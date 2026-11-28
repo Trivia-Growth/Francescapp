@@ -30,13 +30,8 @@
  * - Família só lê: sem catálogo, sem revisão, sem aprovação, sem histórico, mas com os
  *   mesmos campos extras do objetivo público que o servidor já filtrou.
  *
- * **O formulário usa rótulo nativo, envolvendo o controle — não os componentes de
- * `componentes/ui`.** As provas de tela localizam cada campo por
- * `[...label].find(l => l.textContent.includes(nome))?.querySelector('input, textarea')`,
- * o padrão "rótulo que envolve o controle" da versão imperativa. Trocar para rótulo com
- * `htmlFor` (o padrão do resto do produto) quebraria essa busca em quase toda prova deste
- * arquivo; preservar o aninhamento é o hook, não um detalhe de estilo.
  */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -50,14 +45,14 @@ import {
 } from '../packages/contracts/src/plano-cuidado.js';
 import type { criarCicloPlano } from './ciclo-plano.js';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
+import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
-import { classeControle } from './componentes/ui/campo.js';
+import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
-import { juntar } from './componentes/ui/juntar.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
-import { Superficie } from './componentes/ui/superficie.js';
 import { confirmarDescarte } from './confirmacao.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -118,44 +113,38 @@ const VISIBILIDADES = [
   ['publica', 'Pública (a família também vê)'],
 ] as const;
 
+const cartaoObjetivo =
+  'grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5';
+const camposObjetivo = 'm-0 grid min-w-0 max-w-formulario gap-sistema-2 border-0 p-0';
+const classeTituloObjetivo = 'm-0 wrap-anywhere font-sans text-item';
+
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
-/** Rótulo nativo ENVOLVENDO o controle — ver nota do cabeçalho do arquivo. */
-function CampoNativo({
-  rotulo,
+function CampoObjetivo({
   tipo = 'text',
   area,
+  required = true,
+  step,
   ...resto
 }: {
   rotulo: string;
-  tipo?: string;
+  name: string;
+  defaultValue?: string;
+  onInput: () => void;
+  tipo?: 'text' | 'number';
   area?: boolean;
-} & Omit<
-  React.InputHTMLAttributes<HTMLInputElement> & React.TextareaHTMLAttributes<HTMLTextAreaElement>,
-  'type'
->) {
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: o controle está sempre dentro do rótulo — textarea OU input, por `area`. A análise estática do biome não enxerga a ramificação condicional, mas o aninhamento é exatamente o gancho que as provas de tela exigem (ver cabeçalho do arquivo).
-    <label className="grid min-w-0 gap-1 text-(length:--texto-1) font-semibold">
-      <span>{rotulo}</span>
-      {area ? (
-        <textarea
-          required
-          rows={3}
-          className={juntar(classeControle, 'resize-y')}
-          {...(resto as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
-        />
-      ) : (
-        <input
-          type={tipo}
-          required
-          className={classeControle}
-          {...(resto as React.InputHTMLAttributes<HTMLInputElement>)}
-        />
-      )}
-    </label>
+  required?: boolean;
+  step?: 'any';
+}) {
+  const id = useId();
+  return area ? (
+    <AreaTexto {...resto} id={id} required={required} linhas={3} classeEnvelope="mb-0" />
+  ) : (
+    <Campo {...resto} id={id} tipo={tipo} required={required} step={step} classeEnvelope="mb-0" />
   );
 }
 
@@ -166,12 +155,9 @@ function SelecaoObjetivo({
 }: { rotulo: string; children: React.ReactNode } & React.SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId();
   return (
-    <label htmlFor={id} className="grid min-w-0 gap-1 text-(length:--texto-1) font-semibold">
-      <span>{rotulo}</span>
-      <SelecaoAprimorada {...resto} id={id} aria-label={rotulo}>
-        {children}
-      </SelecaoAprimorada>
-    </label>
+    <SelecaoAprimorada {...resto} id={id} rotulo={rotulo}>
+      {children}
+    </SelecaoAprimorada>
   );
 }
 
@@ -235,10 +221,8 @@ function CamposExtras({
 }) {
   const id = useId();
   return (
-    <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0">
-      <legend className="px-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
-        Campos adicionais (opcionais)
-      </legend>
+    <fieldset className={camposObjetivo}>
+      <legend className="mb-sistema-3 p-0 text-controle">Campos adicionais (opcionais)</legend>
       {bloqueios.map(({ id, nome, valor }) => (
         <p key={id} className="m-0">{`${nome}: ${valor}`}</p>
       ))}
@@ -271,7 +255,7 @@ function CamposExtras({
             onInput={onDirty}
           />
         ) : (
-          <CampoNativo
+          <CampoObjetivo
             key={campo.campo_id}
             rotulo={campo.nome}
             name={`extra-${campo.campo_id}`}
@@ -345,11 +329,15 @@ function VisualizadorAtual({
             </article>
           ))}
           {conteudo.proximoCursor ? (
-            <Botao peso="discreto" aoAtivar={onProximaPagina}>
+            <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={onProximaPagina}>
               Próxima página do plano atual
             </Botao>
           ) : null}
-          <Botao peso="secundario" aoAtivar={onDescartarEAbrirAtual}>
+          <Botao
+            className="m-0 justify-self-start"
+            peso="secundario"
+            aoAtivar={onDescartarEAbrirAtual}
+          >
             Descartar rascunho e abrir plano atual
           </Botao>
         </>
@@ -427,6 +415,7 @@ function HistoricoObjetivo({
   return (
     <div className="grid min-w-0 gap-3">
       <Botao
+        className="m-0 justify-self-start"
         peso="discreto"
         disabled={carregando}
         aria-busy={carregando || undefined}
@@ -671,41 +660,41 @@ function FormularioObjetivo({
   const mostrarConsultarAtual = fase === 'incerto' || fase === 'conflito';
 
   return (
-    <Formulario aoEnviar={enviar} noValidate className="grid min-w-0 gap-4">
-      <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-        {atual ? 'Revisar objetivo' : 'Novo objetivo'}
-      </h3>
-      <fieldset disabled={camposTravados} className="m-0 grid min-w-0 gap-4 border-0 p-0">
-        <legend className="px-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
-          Dados do objetivo
-        </legend>
-        <CampoNativo
+    <Formulario
+      aoEnviar={enviar}
+      noValidate
+      className="m-0 grid max-w-none min-w-0 gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+    >
+      <h3 className={classeTituloObjetivo}>{atual ? 'Revisar objetivo' : 'Novo objetivo'}</h3>
+      <fieldset disabled={camposTravados} className={camposObjetivo}>
+        <legend className="mb-sistema-3 p-0 text-controle">Dados do objetivo</legend>
+        <CampoObjetivo
           rotulo="Objetivo"
           area
           name="descricao"
           defaultValue={atual?.objetivo.descricao}
           onInput={onDirty}
         />
-        <CampoNativo
+        <CampoObjetivo
           rotulo="Área"
           name="area"
           defaultValue={atual?.objetivo.area}
           onInput={onDirty}
         />
-        <CampoNativo
+        <CampoObjetivo
           rotulo="Responsável"
           name="responsavel"
           defaultValue={atual?.objetivo.responsavel}
           onInput={onDirty}
         />
-        <CampoNativo
+        <CampoObjetivo
           rotulo="Situação inicial"
           area
           name="situacaoInicial"
           defaultValue={atual?.objetivo.situacaoInicial}
           onInput={onDirty}
         />
-        <CampoNativo
+        <CampoObjetivo
           rotulo="Como observar o progresso"
           area
           name="observacaoProgresso"
@@ -746,11 +735,12 @@ function FormularioObjetivo({
         </SelecaoObjetivo>
         <CamposExtras bloqueios={bloqueios} ativos={ativos} onDirty={onDirty} />
         {atual ? (
-          <CampoNativo rotulo="Motivo da revisão" area name="motivo" onInput={onDirty} />
+          <CampoObjetivo rotulo="Motivo da revisão" area name="motivo" onInput={onDirty} />
         ) : null}
       </fieldset>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
         <Botao
+          className="m-0 justify-self-start"
           peso="principal"
           tipo="submit"
           disabled={acoesTravadas}
@@ -759,7 +749,12 @@ function FormularioObjetivo({
           {atual ? 'Salvar revisão' : 'Salvar objetivo'}
           {fase === 'enviando' ? <Indicador /> : null}
         </Botao>
-        <Botao peso="secundario" disabled={acoesTravadas} aoAtivar={() => void cancelar()}>
+        <Botao
+          className="m-0 justify-self-start"
+          peso="secundario"
+          disabled={acoesTravadas}
+          aoAtivar={() => void cancelar()}
+        >
           Cancelar
         </Botao>
       </div>
@@ -771,7 +766,11 @@ function FormularioObjetivo({
         {aviso}
       </p>
       {mostrarConsultarAtual ? (
-        <Botao peso="secundario" aoAtivar={() => consultarVersaoAtual()}>
+        <Botao
+          className="m-0 justify-self-start"
+          peso="secundario"
+          aoAtivar={() => consultarVersaoAtual()}
+        >
           Consultar versão atual
         </Botao>
       ) : null}
@@ -780,7 +779,11 @@ function FormularioObjetivo({
         // (`bloqueada`) permanece, porque o envio incerto ainda pode se confirmar sozinho.
         // Diferente do "Descartar rascunho e abrir plano atual", que o solicitante só vê
         // depois de CONFERIR o plano vigente (ver cabeçalho do arquivo).
-        <Botao peso="secundario" aoAtivar={() => aoGravado(false)}>
+        <Botao
+          className="m-0 justify-self-start"
+          peso="secundario"
+          aoAtivar={() => aoGravado(false)}
+        >
           Descartar rascunho e confirmar criação
         </Botao>
       ) : null}
@@ -795,13 +798,62 @@ function FormularioObjetivo({
   );
 }
 
+function DadosObjetivo({
+  registro,
+  catalogo,
+  mostrarVisibilidade = false,
+}: {
+  registro: ObjetivoAtual;
+  catalogo: readonly CampoExtraCatalogo[];
+  mostrarVisibilidade?: boolean;
+}) {
+  const { objetivo } = registro;
+  const detalhes = [
+    ['Área', objetivo.area],
+    ['Responsável', objetivo.responsavel],
+    ['Situação inicial', objetivo.situacaoInicial],
+    ['Como observar o progresso', objetivo.observacaoProgresso],
+    ['Data de revisão', objetivo.dataRevisao],
+    ...(mostrarVisibilidade
+      ? [['Visibilidade', registro.visibilidade === 'publica' ? 'Pública' : 'Interna']]
+      : []),
+  ];
+  const adicionais = Object.entries(objetivo.camposExtras ?? {});
+  return (
+    <>
+      <h3 className={classeTituloObjetivo}>{objetivo.descricao}</h3>
+      <dl className="m-0 grid min-w-0 max-w-texto gap-sistema-2 text-corpo">
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
+          <dt className="text-sistema-texto-secundario">Estado</dt>
+          <dd className="m-0 min-w-0">
+            <MarcaEstado>{objetivo.estado}</MarcaEstado>
+          </dd>
+        </div>
+        {detalhes.map(([rotulo, valor]) => (
+          <div key={rotulo} className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-2">
+            <dt className="text-sistema-texto-secundario">{rotulo}</dt>
+            <dd className="m-0 min-w-0 wrap-anywhere">{valor}</dd>
+          </div>
+        ))}
+        {adicionais.map(([id, valor]) => (
+          <div key={id} className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-2">
+            <dt className="wrap-anywhere text-sistema-texto-secundario">
+              {catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional'}
+            </dt>
+            <dd className="m-0 min-w-0 wrap-anywhere">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
 /* --- Um objetivo da lista: exibição, aprovação e histórico. --- */
 
 function ItemObjetivo({
   pacienteId,
   registro,
   catalogo,
-  ehFamilia,
   nomeDoUsuario,
   servico,
   descartarAcesso,
@@ -810,7 +862,6 @@ function ItemObjetivo({
   pacienteId: string;
   registro: ObjetivoAtual;
   catalogo: readonly CampoExtraCatalogo[];
-  ehFamilia: boolean;
   nomeDoUsuario: (usuarioId: string) => string | undefined;
   servico: Pick<
     ServicoPlanoCuidado,
@@ -881,68 +932,46 @@ function ItemObjetivo({
   }
 
   return (
-    <article className="grid min-w-0 gap-2 rounded-cartao border border-borda p-4">
-      <h3 className="m-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
-        {registro.objetivo.descricao}
-      </h3>
-      <p className="m-0">{`Área: ${registro.objetivo.area}`}</p>
-      <p className="m-0">{`Responsável: ${registro.objetivo.responsavel}`}</p>
-      <p className="m-0">{`Situação inicial: ${registro.objetivo.situacaoInicial}`}</p>
-      <p className="m-0">{`Como observar o progresso: ${registro.objetivo.observacaoProgresso}`}</p>
-      <p className="m-0">{`Data de revisão: ${registro.objetivo.dataRevisao}`}</p>
-      <p className="m-0">{`Estado: ${registro.objetivo.estado}`}</p>
-      {ehFamilia ? null : (
-        <p className="m-0">{`Visibilidade: ${registro.visibilidade === 'publica' ? 'Pública' : 'Interna'}`}</p>
-      )}
-      {Object.entries(registro.objetivo.camposExtras ?? {}).map(([id, valor]) => (
-        <p key={id} className="m-0">
-          {`${catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional'}: ${valor}`}
+    <article className={cartaoObjetivo}>
+      <DadosObjetivo registro={registro} catalogo={catalogo} mostrarVisibilidade />
+      {(registro.aprovacoes ?? []).map((aprovacao) => (
+        <p key={aprovacao.registro_id} className="m-0">
+          {`Versão ${registro.versao} aprovada por ${
+            nomeDoUsuario(aprovacao.aprovador_usuario_id) ??
+            'Aprovador sem identificação disponível'
+          } em ${new Date(aprovacao.aprovado_em).toLocaleString('pt-BR')}.`}
         </p>
       ))}
-      {ehFamilia ? null : (
-        <>
-          {(registro.aprovacoes ?? []).map((aprovacao) => (
-            <p key={aprovacao.registro_id} className="m-0">
-              {`Versão ${registro.versao} aprovada por ${
-                nomeDoUsuario(aprovacao.aprovador_usuario_id) ??
-                'Aprovador sem identificação disponível'
-              } em ${new Date(aprovacao.aprovado_em).toLocaleString('pt-BR')}.`}
-            </p>
-          ))}
-          {servico.aprovarObjetivo && registro.registro_id ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <Botao
-                peso="secundario"
-                disabled={aprovando || aprovado}
-                aria-busy={aprovando || undefined}
-                aoAtivar={aprovar}
-              >
-                Aprovar esta versão
-                {aprovando ? <Indicador /> : null}
-              </Botao>
-              {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-              <p
-                role="status"
-                className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden"
-              >
-                {resultadoAprovacao}
-              </p>
-            </div>
-          ) : null}
-          <div className="flex flex-wrap gap-3">
-            <Botao peso="discreto" aoAtivar={onAbrir}>
-              Revisar objetivo
-            </Botao>
-          </div>
-          <HistoricoObjetivo
-            pacienteId={pacienteId}
-            objetivoId={registro.objetivo_id}
-            catalogo={catalogo}
-            consultarHistorico={servico.consultarHistorico}
-            descartarAcesso={descartarAcesso}
-          />
-        </>
-      )}
+      {servico.aprovarObjetivo && registro.registro_id ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Botao
+            className="m-0 justify-self-start"
+            peso="secundario"
+            disabled={aprovando || aprovado}
+            aria-busy={aprovando || undefined}
+            aoAtivar={aprovar}
+          >
+            Aprovar esta versão
+            {aprovando ? <Indicador /> : null}
+          </Botao>
+          {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
+          <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden">
+            {resultadoAprovacao}
+          </p>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={onAbrir}>
+          Revisar objetivo
+        </Botao>
+      </div>
+      <HistoricoObjetivo
+        pacienteId={pacienteId}
+        objetivoId={registro.objetivo_id}
+        catalogo={catalogo}
+        consultarHistorico={servico.consultarHistorico}
+        descartarAcesso={descartarAcesso}
+      />
     </article>
   );
 }
@@ -1058,6 +1087,7 @@ function BarreiraPlano({
             reconhecer o resultado errado exigiria repetir o `paciente_id` recebido como
             prova de identidade, e a tela nunca faz isso (ver cabeçalho do arquivo). */}
         <Botao
+          className="m-0 justify-self-start"
           peso="secundario"
           data-recuperacao-plano=""
           hidden={fase === 'pendente-outro'}
@@ -1245,7 +1275,11 @@ export function TelaPlanoCuidado({
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
           {mensagemFalha(fase.erro)}
         </p>
-        <Botao peso="secundario" aoAtivar={() => consultar(fase.cursor)}>
+        <Botao
+          className="m-0 justify-self-start"
+          peso="secundario"
+          aoAtivar={() => consultar(fase.cursor)}
+        >
           Tentar novamente
         </Botao>
       </div>
@@ -1265,11 +1299,9 @@ export function TelaPlanoCuidado({
   };
 
   return (
-    <section className="grid min-w-0 gap-5">
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Plano de cuidado
-      </h2>
-      <p className="m-0 text-(length:--texto-1) text-texto-suave">
+    <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
+      <h2 className="m-0 font-sans text-secao">Plano de cuidado</h2>
+      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         A lista pode mudar entre páginas. Atualize para consultar novamente.
       </p>
 
@@ -1290,24 +1322,8 @@ export function TelaPlanoCuidado({
       <div className="grid min-w-0 gap-4">
         {objetivos.map((registro) =>
           ehFamilia ? (
-            <article
-              key={registro.objetivo_id}
-              className="grid min-w-0 gap-2 rounded-cartao border border-borda p-4"
-            >
-              <h3 className="m-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
-                {registro.objetivo.descricao}
-              </h3>
-              <p className="m-0">{`Área: ${registro.objetivo.area}`}</p>
-              <p className="m-0">{`Responsável: ${registro.objetivo.responsavel}`}</p>
-              <p className="m-0">{`Situação inicial: ${registro.objetivo.situacaoInicial}`}</p>
-              <p className="m-0">{`Como observar o progresso: ${registro.objetivo.observacaoProgresso}`}</p>
-              <p className="m-0">{`Data de revisão: ${registro.objetivo.dataRevisao}`}</p>
-              <p className="m-0">{`Estado: ${registro.objetivo.estado}`}</p>
-              {Object.entries(registro.objetivo.camposExtras ?? {}).map(([id, valor]) => (
-                <p key={id} className="m-0">
-                  {`${catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional'}: ${valor}`}
-                </p>
-              ))}
+            <article key={registro.objetivo_id} className={cartaoObjetivo}>
+              <DadosObjetivo registro={registro} catalogo={catalogo} />
             </article>
           ) : (
             <ItemObjetivo
@@ -1315,7 +1331,6 @@ export function TelaPlanoCuidado({
               pacienteId={pacienteId}
               registro={registro}
               catalogo={catalogo}
-              ehFamilia={ehFamilia}
               nomeDoUsuario={nomeDoUsuario}
               servico={servicoComumItem}
               descartarAcesso={descartarAcesso}
@@ -1326,38 +1341,41 @@ export function TelaPlanoCuidado({
       </div>
 
       {cursoresAnterioresRef.current.length ? (
-        <Botao peso="discreto" aoAtivar={voltarPagina}>
+        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={voltarPagina}>
           Página anterior de objetivos
         </Botao>
       ) : null}
       {pagina.proximo_cursor ? (
-        <Botao peso="discreto" aoAtivar={avancarPagina}>
+        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={avancarPagina}>
           Próxima página de objetivos
         </Botao>
       ) : null}
 
       {ehFamilia ? null : (
         <>
-          <Botao peso="secundario" disabled={criacaoIncerta} aoAtivar={() => tentarAbrir('novo')}>
+          <Botao
+            className="m-0 justify-self-start"
+            peso="principal"
+            disabled={criacaoIncerta}
+            aoAtivar={() => tentarAbrir('novo')}
+          >
             Adicionar objetivo
           </Botao>
           {formAberto !== null ? (
-            <Superficie>
-              <FormularioObjetivo
-                pacienteId={pacienteId}
-                atual={formAberto === 'novo' ? undefined : formAberto}
-                catalogo={catalogo}
-                servico={servicoComumForm}
-                descartarAcesso={descartarAcesso}
-                aoFechar={fecharFormulario}
-                aoDescartarEAbrirAtual={descartarEAbrirAtual}
-                aoGravado={aoGravado}
-                aoBloquear={definirBloqueada}
-                aoCriacaoIncerta={() => definirCriacaoIncerta(true)}
-                aoGravandoMudou={definirGravando}
-                aoAlterado={() => avisarPendente.current(true)}
-              />
-            </Superficie>
+            <FormularioObjetivo
+              pacienteId={pacienteId}
+              atual={formAberto === 'novo' ? undefined : formAberto}
+              catalogo={catalogo}
+              servico={servicoComumForm}
+              descartarAcesso={descartarAcesso}
+              aoFechar={fecharFormulario}
+              aoDescartarEAbrirAtual={descartarEAbrirAtual}
+              aoGravado={aoGravado}
+              aoBloquear={definirBloqueada}
+              aoCriacaoIncerta={() => definirCriacaoIncerta(true)}
+              aoGravandoMudou={definirGravando}
+              aoAlterado={() => avisarPendente.current(true)}
+            />
           ) : null}
         </>
       )}
