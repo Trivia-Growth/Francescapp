@@ -22,7 +22,12 @@
  * `key`, sem reimplementar a perda de rascunho à mão. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { LoaderCircle } from 'lucide-react';
 import { CampoData } from './componentes/ui/campo-data.js';
+import { Campo, EnvelopeCampo } from './componentes/ui/campo.js';
+import { paraVisivel } from './componentes/ui/data-civil.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { TAMANHO_MAXIMO_DOCUMENTO } from '../packages/contracts/src/documento-caso.js';
 import type {
@@ -53,18 +58,26 @@ const rotuloAudiencia = (valor: AudienciaDocumento) =>
 const rotuloEstado = (valor: EstadoDocumento) =>
   valor === 'disponivel' ? 'Disponível' : valor === 'indisponivel' ? 'Não encontrado' : 'Removido';
 
-function EsqueletoCompacto() {
+const cartaoDocumento =
+  'm-0 grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5';
+const campoDocumento = 'mb-0 max-w-formulario';
+const textoStatus = 'm-0 max-w-texto text-corpo text-sistema-texto-secundario empty:hidden';
+const avisoDocumento =
+  'm-0 max-w-texto rounded-sistema-controle border-l-[3px] border-l-aviso-filete bg-aviso-superficie px-sistema-4 py-sistema-3 text-corpo text-aviso-texto';
+/* O botão do seletor de arquivo é desenhado como o botão secundário do Sistema: pílula
+   com contorno, sem trocar o controle nativo (teclado, leitor de tela e arrastar). */
+const seletorArquivo =
+  'block w-full min-w-0 max-w-formulario rounded-none border-0 bg-transparent p-0 text-corpo text-sistema-texto-secundario file:me-sistema-3 file:min-h-alvo-toque file:cursor-pointer file:rounded-pilula file:border file:border-solid file:border-sistema-contorno file:bg-sistema-superficie file:px-sistema-4 file:font-sans file:text-controle file:text-sistema-acao focus-visible:outline-sistema-foco focus-visible:[outline-width:var(--espessura-foco)] focus-visible:[outline-offset:var(--recuo-foco)] disabled:text-sistema-desabilitado';
+
+function IndicadorAcao() {
   return (
-    <div className="list-loading" data-compacto="" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
   );
 }
 
-function IndicadorAcao() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+/** Data civil do documento no formato que a pessoa lê. */
+function dataVisivel(iso: string | undefined): string | undefined {
+  return iso ? paraVisivel(iso) || iso : undefined;
 }
 
 type EntradaGravar = Parameters<ServicoDocumentos['gravar']>[1];
@@ -153,24 +166,28 @@ function FormularioEnvio({
 
   return (
     <Formulario
-      className="documentos-envio"
+      className={`${cartaoDocumento} max-w-none`}
       aoEnviar={(formulario) => void enviar(formulario)}
       noValidate
     >
-      <h3>Anexar documento</h3>
-      <label htmlFor="documento-arquivo">Arquivo</label>
-      <input
-        ref={arquivoRef}
-        id="documento-arquivo"
-        name="arquivo"
-        type="file"
-        required
-        onChange={marcarPendente}
-      />
+      <h2 className="m-0 font-sans text-item">Anexar documento</h2>
+      <EnvelopeCampo id="documento-arquivo" rotulo="Arquivo" className={campoDocumento}>
+        <input
+          ref={arquivoRef}
+          id="documento-arquivo"
+          name="arquivo"
+          type="file"
+          required
+          aria-describedby="documento-arquivo-erro"
+          className={seletorArquivo}
+          onChange={marcarPendente}
+        />
+      </EnvelopeCampo>
       <SelecaoAprimorada
         ref={categoriaRef}
         id="documento-categoria"
         rotulo="Categoria"
+        classeEnvelope={campoDocumento}
         name="categoria"
         required
         defaultValue=""
@@ -183,13 +200,24 @@ function FormularioEnvio({
           </option>
         ))}
       </SelecaoAprimorada>
-      <label htmlFor="documento-origem">Origem (opcional)</label>
-      <input id="documento-origem" name="origem" maxLength={120} />
-      <CampoData id="documento-data" name="data" rotulo="Data do documento (opcional)" />
+      <Campo
+        id="documento-origem"
+        name="origem"
+        rotulo="Origem (opcional)"
+        classeEnvelope={campoDocumento}
+        maxLength={120}
+      />
+      <CampoData
+        id="documento-data"
+        name="data"
+        rotulo="Data do documento (opcional)"
+        classeEnvelope={campoDocumento}
+      />
       <SelecaoAprimorada
         id="documento-audiencia"
         name="audiencia"
         rotulo="Quem pode ver"
+        classeEnvelope={campoDocumento}
         required
         defaultValue=""
       >
@@ -200,12 +228,19 @@ function FormularioEnvio({
           </option>
         ))}
       </SelecaoAprimorada>
-      <Botao tipo="submit" peso="principal" disabled={enviando || categorias.length === 0}>
-        Anexar
-        {enviando ? <IndicadorAcao /> : null}
-      </Botao>
+      <div>
+        <Botao
+          className="m-0"
+          tipo="submit"
+          peso="principal"
+          disabled={enviando || categorias.length === 0}
+        >
+          Anexar
+          {enviando ? <IndicadorAcao /> : null}
+        </Botao>
+      </div>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` no `<p>` é o gancho que a tela já usa. */}
-      <p role="status">
+      <p role="status" className={textoStatus}>
         {categorias.length === 0
           ? 'Nenhuma categoria de anexo está configurada. A administração define as categorias antes do primeiro envio.'
           : aviso}
@@ -345,12 +380,19 @@ function EditorDocumentoCaso({
   };
 
   return (
-    <details>
-      <summary>Editar dados do documento</summary>
-      <Formulario className="documentos-envio" aoEnviar={aoEnviarFormulario} noValidate>
+    <details className="min-w-0">
+      <summary className="w-fit cursor-pointer py-sistema-2 text-controle text-sistema-acao">
+        Editar dados do documento
+      </summary>
+      <Formulario
+        className="m-0 mt-sistema-2 grid min-w-0 max-w-none gap-sistema-3 rounded-none bg-transparent p-0"
+        aoEnviar={aoEnviarFormulario}
+        noValidate
+      >
         <SelecaoAprimorada
           id={`documento-${documento.documento_id}-categoria`}
           rotulo="Categoria"
+          classeEnvelope={campoDocumento}
           name="categoria"
           required
           disabled={bloqueado}
@@ -367,10 +409,11 @@ function EditorDocumentoCaso({
             </option>
           ))}
         </SelecaoAprimorada>
-        <label htmlFor={`documento-${documento.documento_id}-origem`}>Origem (opcional)</label>
-        <input
+        <Campo
           id={`documento-${documento.documento_id}-origem`}
           name="origem"
+          rotulo="Origem (opcional)"
+          classeEnvelope={campoDocumento}
           maxLength={120}
           disabled={bloqueado}
           defaultValue={documento.origem ?? ''}
@@ -379,12 +422,14 @@ function EditorDocumentoCaso({
           id={`documento-${documento.documento_id}-data`}
           name="data"
           rotulo="Data do documento (opcional)"
+          classeEnvelope={campoDocumento}
           disabled={bloqueado}
           defaultValue={documento.data_documento ?? ''}
         />
         <SelecaoAprimorada
           id={`documento-${documento.documento_id}-audiencia`}
           rotulo="Quem pode ver"
+          classeEnvelope={campoDocumento}
           name="audiencia"
           disabled={bloqueado}
           defaultValue={documento.audiencia}
@@ -398,6 +443,7 @@ function EditorDocumentoCaso({
         <SelecaoAprimorada
           id={`documento-${documento.documento_id}-estado`}
           rotulo="Estado do arquivo"
+          classeEnvelope={campoDocumento}
           name="estado"
           disabled={bloqueado}
           defaultValue={documento.estado}
@@ -408,25 +454,30 @@ function EditorDocumentoCaso({
             </option>
           ))}
         </SelecaoAprimorada>
-        <p>
+        <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
           Alterar dados mantém o arquivo e o histórico. Removido oculta o acesso pelo app; não
           exclui o arquivo do Drive.
         </p>
-        <Botao tipo="submit" peso="principal" disabled={ocupada}>
-          {salvarTexto}
-          {ocupada ? <IndicadorAcao /> : null}
-        </Botao>
-        <Botao
-          peso="secundario"
-          hidden={!conferirVisivel}
-          disabled={ocupada}
-          aoAtivar={() => void conferirResultado()}
-        >
-          Conferir resultado
-          {ocupada ? <IndicadorAcao /> : null}
-        </Botao>
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+          <Botao className="m-0" tipo="submit" peso="principal" disabled={ocupada}>
+            {salvarTexto}
+            {ocupada ? <IndicadorAcao /> : null}
+          </Botao>
+          <Botao
+            className="m-0"
+            peso="secundario"
+            hidden={!conferirVisivel}
+            disabled={ocupada}
+            aoAtivar={() => void conferirResultado()}
+          >
+            Conferir resultado
+            {ocupada ? <IndicadorAcao /> : null}
+          </Botao>
+        </div>
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status">{aviso}</p>
+        <p role="status" className={textoStatus}>
+          {aviso}
+        </p>
       </Formulario>
     </details>
   );
@@ -460,7 +511,7 @@ function LinhaDocumento({
   const detalhe = [
     documento.categoria,
     documento.origem,
-    documento.data_documento,
+    dataVisivel(documento.data_documento),
     rotuloAudiencia(documento.audiencia),
     `versão ${documento.versao}`,
   ]
@@ -468,24 +519,33 @@ function LinhaDocumento({
     .join(' · ');
 
   return (
-    <li className={`documento-item documento-item--${documento.estado}`}>
-      <p className="documento-item__nome">{documento.nome_visivel}</p>
-      <p className="documento-item__meta">{detalhe}</p>
-      <span className="documento-item__estado">{rotuloEstado(documento.estado)}</span>
+    <li className={cartaoDocumento} data-estado={documento.estado}>
+      <div className="grid min-w-0 justify-items-start gap-sistema-2">
+        <p className="m-0 max-w-full font-sans text-item wrap-anywhere">{documento.nome_visivel}</p>
+        <MarcaEstado tom={documento.estado === 'disponivel' ? 'padrao' : 'suave'}>
+          {rotuloEstado(documento.estado)}
+        </MarcaEstado>
+        <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario wrap-anywhere">
+          {detalhe}
+        </p>
+      </div>
       {documento.estado === 'disponivel' && servico.baixar ? (
-        <>
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
           <Botao
-            peso="discreto"
+            className="m-0"
+            peso="secundario"
             rotuloLeitura={`Baixar ${documento.nome_visivel}`}
             disabled={estadoDownload?.ocupado}
             aoAtivar={() => aoBaixar(documento)}
           >
-            Baixar arquivo
+            Baixar
             {estadoDownload?.ocupado ? <IndicadorAcao /> : null}
           </Botao>
           {/* biome-ignore lint/a11y/useSemanticElements: anuncia o andamento do download. */}
-          <p role="status">{estadoDownload?.feedback}</p>
-        </>
+          <p role="status" className={textoStatus}>
+            {estadoDownload?.feedback}
+          </p>
+        </div>
       ) : null}
       {!ehFamilia ? (
         <EditorDocumentoCaso
@@ -499,7 +559,7 @@ function LinhaDocumento({
         />
       ) : null}
       {!ehFamilia && documento.compartilhamento ? (
-        <p>
+        <p className={avisoDocumento}>
           {documento.compartilhamento === 'divergente'
             ? 'Pendência: compartilhamento no Drive incompatível com a audiência. Coordenação deve revisar na origem.'
             : documento.compartilhamento === 'indisponivel'
@@ -508,7 +568,7 @@ function LinhaDocumento({
         </p>
       ) : null}
       {documento.estado === 'indisponivel' ? (
-        <p className="documento-item__orientacao">
+        <p className={avisoDocumento}>
           Este arquivo não foi encontrado no Drive da Francescato. Procure a administração para
           regularizar antes de contar com ele.
         </p>
@@ -532,7 +592,7 @@ function ListaDocumentos(props: {
   if (!props.documentos.length)
     return <EstadoVazio titulo="Nenhum documento anexado a este caso ainda." />;
   return (
-    <ul className="documentos-lista">
+    <ul className="m-0 grid min-w-0 list-none gap-sistema-4 p-0">
       {props.documentos.map((documento) => (
         <LinhaDocumento
           key={documento.documento_id}
@@ -676,17 +736,19 @@ export function TelaDocumentosCaso({
 
   if (fase === 'carregando')
     return (
-      <>
-        <EsqueletoCompacto />
+      <div className="grid min-w-0 gap-sistema-4">
+        <Esqueleto ocupado />
         {/* biome-ignore lint/a11y/useSemanticElements: idem anamnese.tsx. */}
-        <p role="status">Carregando documentos…</p>
-      </>
+        <p role="status" className={textoStatus}>
+          Carregando documentos…
+        </p>
+      </div>
     );
 
   if (fase === 'erro')
     return (
       // biome-ignore lint/a11y/useSemanticElements: idem.
-      <p role="status">
+      <p role="status" className={textoStatus}>
         {erroCarregamento instanceof FalhaApi
           ? mensagemFalha(erroCarregamento)
           : 'Não foi possível carregar os documentos. Tente novamente.'}
@@ -694,7 +756,7 @@ export function TelaDocumentosCaso({
     );
 
   return (
-    <section className="secao-documentos">
+    <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
       {!ehFamilia ? (
         <FormularioEnvio
           key={`envio-${geracao}`}

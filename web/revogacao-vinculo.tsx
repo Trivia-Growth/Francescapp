@@ -1,5 +1,6 @@
 /* Painel de revogação de vínculo, composto pela seção de equipe da ficha.
  * A confirmação precede o envio. A autorização permanece no servidor. */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -191,12 +192,12 @@ export function PainelRevogacao({
   }
 
   return (
-    <section className="grid gap-4">
-      <div className="grid gap-1">
-        <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-          Revogar acesso
-        </h3>
-        <p className="m-0 text-(length:--texto-2)">{nome}</p>
+    <section className="grid min-w-0 gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+      <div className="grid min-w-0 gap-sistema-1">
+        <h3 className="m-0 font-sans text-item">Revogar acesso</h3>
+        <p className="m-0 wrap-anywhere text-corpo text-sistema-texto-secundario empty:hidden">
+          {nome}
+        </p>
       </div>
       <div ref={envelopeRef}>
         <AreaTexto
@@ -205,7 +206,7 @@ export function PainelRevogacao({
           marcaRotulo="obrigatório"
           required
           maxLength={4000}
-          classeEnvelope="max-w-[560px] mb-0"
+          classeEnvelope="mb-0 max-w-formulario"
           value={motivo}
           onChange={(evento) => {
             const valor = evento.currentTarget.value;
@@ -214,17 +215,27 @@ export function PainelRevogacao({
           }}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
         <Botao
+          className="m-0"
           peso="secundario"
           disabled={desligado}
           aria-busy={enviando || undefined}
           aoAtivar={acionar}
         >
           Revogar acesso
-          {enviando ? <span className="loading-indicator" aria-hidden="true" /> : null}
+          {enviando ? (
+            <LoaderCircle
+              size={16}
+              className="shrink-0 motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+          ) : null}
         </Botao>
-        <output className="m-0 text-(length:--texto-1) text-texto-suave block" aria-live="polite">
+        <output
+          className="m-0 block min-w-0 max-w-texto text-corpo text-sistema-texto-secundario"
+          aria-live="polite"
+        >
           {status}
         </output>
       </div>

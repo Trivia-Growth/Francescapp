@@ -77,29 +77,29 @@ export function TelaDadosFamiliar({
   }, [pacienteId, tentativa]);
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Dados do paciente
-      </h2>
+    <div className="grid min-w-0 gap-sistema-4">
+      <h2 className="m-0 font-sans text-secao">Dados do paciente</h2>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as telas e as provas já usam. */}
       <p
         role="status"
         aria-live="polite"
         data-tone={erro ? 'error' : undefined}
-        className="m-0 text-(length:--texto-1) text-texto-suave"
+        className="m-0 max-w-texto text-corpo text-sistema-texto-secundario empty:hidden"
       >
         {status}
       </p>
       <Esqueleto ocupado={!erro && !paciente}>
         {paciente ? (
-          <dl className="ficha-dados">
-            <div>
-              <dt>Nome</dt>
-              <dd>{paciente.nome}</dd>
+          <dl className="m-0 grid min-w-0 max-w-texto gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 text-corpo shadow-cartao lateral:p-sistema-5">
+            <div className="grid min-w-0 gap-sistema-1">
+              <dt className="text-meta text-sistema-texto-secundario">Nome</dt>
+              <dd className="m-0 min-w-0 wrap-anywhere">{paciente.nome}</dd>
             </div>
-            <div>
-              <dt>Nome de preferência</dt>
-              <dd>{paciente.nome_preferencia ?? 'Não informado'}</dd>
+            <div className="grid min-w-0 gap-sistema-1">
+              <dt className="text-meta text-sistema-texto-secundario">Nome de preferência</dt>
+              <dd className="m-0 min-w-0 wrap-anywhere">
+                {paciente.nome_preferencia ?? 'Não informado'}
+              </dd>
             </div>
           </dl>
         ) : null}
@@ -107,7 +107,7 @@ export function TelaDadosFamiliar({
       <Botao
         peso="secundario"
         hidden={!erro}
-        className="justify-self-start"
+        className="m-0 justify-self-start"
         aoAtivar={() => definirTentativa((valor) => valor + 1)}
       >
         Tentar novamente

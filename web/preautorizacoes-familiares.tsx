@@ -32,6 +32,7 @@ import { exigeNovoAcesso, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
 
@@ -78,20 +79,29 @@ function ItemAcessoFamilia({
 }) {
   const encerrado = item.acesso_revogado_em !== null;
   const quando = formatarData(item.acesso_autorizado_em ?? item.criado_em);
+  const autorizado = quando ? `Autorizado em ${quando}` : '';
   const descricao = encerrado
-    ? `${rotulosEstado[item.estado]} · acesso encerrado em ${formatarData(item.acesso_revogado_em)}`
-    : `${rotulosEstado[item.estado]}${quando ? ` · autorizado em ${quando}` : ''}`;
+    ? `${autorizado ? `${autorizado}; a` : 'A'}cesso encerrado em ${formatarData(item.acesso_revogado_em)}.`
+    : autorizado
+      ? `${autorizado}.`
+      : '';
+  const tom = encerrado ? 'suave' : item.estado === 'ativado' ? 'padrao' : 'contorno';
 
   return (
-    <li className="grid min-w-0 gap-3 rounded-cartao border border-borda p-4">
-      <p className="m-0 max-w-[68ch]">{descricao}</p>
+    <li className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+      <div className="grid min-w-0 justify-items-start gap-sistema-2">
+        <MarcaEstado tom={tom}>{rotulosEstado[item.estado]}</MarcaEstado>
+        {descricao ? (
+          <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{descricao}</p>
+        ) : null}
+      </div>
       {!encerrado && item.acesso_preautorizado_id ? (
         <Formulario
           aoEnviar={(formulario) => aoCancelar(formulario, item)}
           noValidate
-          className="grid min-w-0 gap-3"
+          className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-none bg-transparent p-0"
         >
-          <fieldset disabled={desabilitado} className="m-0 grid min-w-0 gap-3 border-0 p-0">
+          <fieldset disabled={desabilitado} className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0">
             <Campo
               id={`preautorizacoes-motivo-${item.convite_id}`}
               name={`motivo-${item.convite_id}`}
@@ -99,10 +109,10 @@ function ItemAcessoFamilia({
               placeholder="Por que está encerrando"
               required
               maxLength={500}
-              classeEnvelope="mb-0"
+              classeEnvelope="mb-0 max-w-formulario"
             />
             <div>
-              <Botao peso="principal" tipo="submit">
+              <Botao className="m-0" peso="principal" tipo="submit">
                 Encerrar acesso
               </Botao>
             </div>
@@ -210,19 +220,21 @@ export function TelaPreautorizacoesFamiliares({
   if (descartada) return null;
 
   return (
-    <section className="grid min-w-0 gap-4">
-      <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-        Acesso da família
-      </h3>
-      <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+    <section className="grid min-w-0 gap-sistema-4">
+      <h2 className="m-0 font-sans text-secao">Acesso da família</h2>
+      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         Quem a equipe autorizou a acompanhar este caso. Encerrar um acesso tem efeito imediato.
       </p>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as telas e as provas já usam. */}
-      <p role="status" aria-live="polite" className="m-0 text-(length:--texto-1) text-texto-suave">
+      <p
+        role="status"
+        aria-live="polite"
+        className="m-0 max-w-texto text-controle text-sistema-texto empty:hidden"
+      >
         {status}
       </p>
       <Esqueleto ocupado={carregandoLista}>
-        <ul className="m-0 grid min-w-0 list-none gap-3 p-0">
+        <ul className="m-0 grid min-w-0 list-none gap-sistema-4 p-0">
           {itens.map((item) => (
             <ItemAcessoFamilia
               key={item.convite_id}

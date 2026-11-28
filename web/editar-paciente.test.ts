@@ -314,7 +314,7 @@ async function abrirComCaso(
   if (!situacao || !responsavel || !motivo) throw new Error('Campos ausentes');
   return { raiz, ciclo, situacao, responsavel, motivo };
 }
-const resumoDe = (raiz: HTMLElement) => raiz.querySelector('.caso-resumo')?.textContent ?? '';
+const resumoDe = (raiz: HTMLElement) => raiz.querySelector('[data-resumo-caso]')?.textContent ?? '';
 
 it('mostra situação, responsável e histórico, oferece só equipe ativa e envia apenas o que mudou', async () => {
   const antigo = mudanca({
@@ -470,7 +470,9 @@ it('no histórico, só o primeiro retrato sem motivo mostra o registro do cadast
     listarResponsaveis: vi.fn().mockResolvedValue(equipe),
   });
   await vi.waitFor(() => expect(resumoDe(raiz)).toContain('ana@exemplo.test'));
-  const itens = [...raiz.querySelectorAll('.caso-resumo ol li')].map((item) => item.textContent);
+  const itens = [...raiz.querySelectorAll('[data-resumo-caso] ol li')].map(
+    (item) => item.textContent,
+  );
   expect(itens).toHaveLength(2);
   expect(itens[0]).toContain('Situação: Pausado');
   expect(itens[0]).toContain('Motivo: Pausa fictícia');

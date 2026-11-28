@@ -83,7 +83,7 @@ describe('acesso da família: concessão de acesso a dado clínico', () => {
     await vi.waitFor(() => expect(raiz.querySelectorAll('li')).toHaveLength(1));
     expect(listar).toHaveBeenCalledWith(caso);
     expect(raiz.textContent).toContain('E-mail confirmado');
-    expect(raiz.textContent).toContain('autorizado em');
+    expect(raiz.textContent).toContain('Autorizado em');
 
     campoMotivo(raiz).value = 'Acompanhamento encerrado (dado fictício).';
     raiz

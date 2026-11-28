@@ -49,7 +49,6 @@ import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
-import { Superficie } from './componentes/ui/superficie.js';
 import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -87,6 +86,11 @@ type ResultadoPendenteEdicao = {
   versao: number | null;
 };
 
+const cartaoCadastro =
+  'm-0 grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5';
+
+const campoCadastro = 'mb-0 max-w-formulario';
+
 function ResumoCaso({
   paciente,
   equipe,
@@ -103,11 +107,9 @@ function ResumoCaso({
     ...(vigente?.responsavel_id ? [] : ['responsável']),
   ];
   return (
-    <section className="caso-resumo grid min-w-0 gap-3">
-      <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-        Situação e responsável do caso
-      </h3>
-      <ul className="visao-lista m-0 grid min-w-0 list-disc gap-1 pl-5">
+    <section data-resumo-caso="" className={cartaoCadastro}>
+      <h3 className="m-0 font-sans text-item">Situação e responsável do caso</h3>
+      <ul className="m-0 grid min-w-0 max-w-texto list-disc gap-sistema-1 pl-sistema-5 text-corpo wrap-anywhere">
         <li>{`Situação: ${textoSituacao(vigente)}`}</li>
         <li>{`Responsável: ${vigente ? descreverResponsavel(vigente, equipe) : 'a completar'}`}</li>
         {vigente ? (
@@ -115,14 +117,16 @@ function ResumoCaso({
         ) : null}
       </ul>
       {faltantes.length ? (
-        <p className="visao-aviso m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+        <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
           {`A completar: ${faltantes.join(', ')}.`}
         </p>
       ) : null}
       {paciente.acompanhamento.length > 1 ? (
-        <details>
-          <summary>{`Histórico de mudanças (${paciente.acompanhamento.length})`}</summary>
-          <ol className="m-0 grid min-w-0 gap-1 pl-5">
+        <details className="min-w-0">
+          <summary className="w-fit cursor-pointer py-sistema-2 text-controle text-sistema-acao">
+            {`Histórico de mudanças (${paciente.acompanhamento.length})`}
+          </summary>
+          <ol className="m-0 grid min-w-0 max-w-texto gap-sistema-2 pl-sistema-5 text-meta text-sistema-texto-secundario wrap-anywhere">
             {paciente.acompanhamento.map((mudanca, indice) => (
               // A posição é a identidade: o histórico não tem outra chave estável.
               // biome-ignore lint/suspicious/noArrayIndexKey: idem.
@@ -440,134 +444,139 @@ export function TelaEdicaoPaciente({
     : '';
 
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
       {fase === 'pronta' && paciente ? (
-        <Superficie>
-          <ResumoCaso
-            paciente={paciente}
-            equipe={equipeEstado.tipo === 'pronta' ? equipeEstado.opcoes : []}
-          />
-        </Superficie>
+        <ResumoCaso
+          paciente={paciente}
+          equipe={equipeEstado.tipo === 'pronta' ? equipeEstado.opcoes : []}
+        />
       ) : null}
 
       {fase === 'carregando' ? (
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 gap-sistema-4">
           <Esqueleto ocupado />
           {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas procuram. */}
-          <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
+          <p role="status" className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
             Carregando cadastro…
           </p>
         </div>
       ) : null}
 
       {fase === 'erro' ? (
-        <div className="grid min-w-0 justify-items-start gap-4">
+        <div className="grid min-w-0 justify-items-start gap-sistema-4">
           {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-          <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
+          <p role="status" className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
             {mensagemFalha(erroCarregamento)}
           </p>
-          <Botao peso="secundario" aoAtivar={() => consultar()}>
+          <Botao className="m-0" peso="secundario" aoAtivar={() => consultar()}>
             Tentar novamente
           </Botao>
         </div>
       ) : null}
 
       {fase === 'pronta' && paciente ? (
-        <Superficie>
-          <Formulario aoEnviar={enviarEdicao} noValidate className="grid min-w-0 gap-4">
-            <fieldset
-              disabled={bloqueada && !camposLiberados}
-              className="m-0 grid min-w-0 gap-4 border-0 p-0"
-            >
-              <legend className="px-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
-                Editar paciente
-              </legend>
-              <Campo
-                id="edicao-nome"
-                name="nome"
-                rotulo="Nome"
-                required
-                maxLength={200}
-                defaultValue={paciente.nome}
-                onInput={() => avisarPendente.current(true)}
-              />
-              <Campo
-                id="edicao-preferencia"
-                name="preferencia"
-                rotulo="Nome de preferência"
-                maxLength={200}
-                defaultValue={paciente.nome_preferencia ?? ''}
-                onInput={() => avisarPendente.current(true)}
-              />
-              <CampoData
-                id="edicao-nascimento"
-                name="nascimento"
-                rotulo="Data de nascimento"
-                defaultValue={paciente.data_nascimento ?? ''}
-                onInput={() => avisarPendente.current(true)}
-              />
-              <SelecaoAprimorada
-                id="edicao-situacao"
-                name="situacao"
-                rotulo="Situação do caso"
-                defaultValue={vigente?.situacao ?? ''}
-                onChange={() => avisarPendente.current(true)}
-              >
-                <option value="">Selecione…</option>
-                {Object.entries(rotulosSituacao).map(([valor, rotulo]) => (
-                  <option key={valor} value={valor}>
-                    {rotulo}
-                  </option>
-                ))}
-              </SelecaoAprimorada>
-              <SelecaoAprimorada
-                key={equipeEstado.tipo}
-                id="edicao-responsavel"
-                name="responsavel"
-                rotulo="Responsável (case manager)"
-                disabled={responsavelDesabilitado}
-                defaultValue={responsavelValorInicial}
-                onChange={() => avisarPendente.current(true)}
-              >
-                <option value="">{primeiraOpcaoResponsavel}</option>
-                {ativos.map((opcao) => (
-                  <option key={opcao.usuario_id} value={opcao.usuario_id}>
-                    {opcao.rotulo}
-                  </option>
-                ))}
-              </SelecaoAprimorada>
-              <AreaTexto
-                id="edicao-motivo"
-                name="motivo"
-                rotulo="Motivo da alteração"
-                required
-                maxLength={500}
-                onInput={() => avisarPendente.current(true)}
-              />
-            </fieldset>
-            <div>
-              <Botao
-                peso="principal"
-                tipo="submit"
-                disabled={bloqueada}
-                aria-busy={enviando || undefined}
-              >
-                Salvar alterações
-              </Botao>
-            </div>
-            {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-            <p
-              role="status"
-              className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave empty:hidden"
-            >
-              {status}
+        <Formulario aoEnviar={enviarEdicao} noValidate className={`${cartaoCadastro} max-w-none`}>
+          <fieldset
+            disabled={bloqueada && !camposLiberados}
+            className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
+          >
+            <legend className="sr-only">Editar paciente</legend>
+            <p aria-hidden="true" className="m-0 font-sans text-item">
+              Editar paciente
             </p>
-          </Formulario>
-        </Superficie>
+            <Campo
+              id="edicao-nome"
+              classeEnvelope={campoCadastro}
+              name="nome"
+              rotulo="Nome"
+              required
+              maxLength={200}
+              defaultValue={paciente.nome}
+              onInput={() => avisarPendente.current(true)}
+            />
+            <Campo
+              id="edicao-preferencia"
+              classeEnvelope={campoCadastro}
+              name="preferencia"
+              rotulo="Nome de preferência"
+              maxLength={200}
+              defaultValue={paciente.nome_preferencia ?? ''}
+              onInput={() => avisarPendente.current(true)}
+            />
+            <CampoData
+              id="edicao-nascimento"
+              classeEnvelope={campoCadastro}
+              name="nascimento"
+              rotulo="Data de nascimento"
+              defaultValue={paciente.data_nascimento ?? ''}
+              onInput={() => avisarPendente.current(true)}
+            />
+            <SelecaoAprimorada
+              id="edicao-situacao"
+              classeEnvelope={campoCadastro}
+              name="situacao"
+              rotulo="Situação do caso"
+              defaultValue={vigente?.situacao ?? ''}
+              onChange={() => avisarPendente.current(true)}
+            >
+              <option value="">Selecione…</option>
+              {Object.entries(rotulosSituacao).map(([valor, rotulo]) => (
+                <option key={valor} value={valor}>
+                  {rotulo}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+            <SelecaoAprimorada
+              key={equipeEstado.tipo}
+              id="edicao-responsavel"
+              classeEnvelope={campoCadastro}
+              name="responsavel"
+              rotulo="Responsável (case manager)"
+              disabled={responsavelDesabilitado}
+              defaultValue={responsavelValorInicial}
+              onChange={() => avisarPendente.current(true)}
+            >
+              <option value="">{primeiraOpcaoResponsavel}</option>
+              {ativos.map((opcao) => (
+                <option key={opcao.usuario_id} value={opcao.usuario_id}>
+                  {opcao.rotulo}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+            <AreaTexto
+              id="edicao-motivo"
+              classeEnvelope={campoCadastro}
+              name="motivo"
+              rotulo="Motivo da alteração"
+              required
+              maxLength={500}
+              onInput={() => avisarPendente.current(true)}
+            />
+          </fieldset>
+          <div>
+            <Botao
+              className="m-0"
+              peso="principal"
+              tipo="submit"
+              disabled={bloqueada}
+              aria-busy={enviando || undefined}
+            >
+              Salvar alterações
+            </Botao>
+          </div>
+          {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
+          <p
+            role="status"
+            className="m-0 max-w-texto text-corpo text-sistema-texto-secundario empty:hidden"
+          >
+            {status}
+          </p>
+        </Formulario>
       ) : null}
 
       {recuperarVisivel ? (
         <Botao
+          className="m-0 justify-self-start"
           peso="secundario"
           disabled={recuperarOcupado}
           aria-busy={recuperarOcupado || undefined}
@@ -580,19 +589,23 @@ export function TelaEdicaoPaciente({
       ) : null}
       {fase === 'inicial' ? (
         // biome-ignore lint/a11y/useSemanticElements: idem.
-        <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
+        <p role="status" className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
           {status}
         </p>
       ) : null}
 
       {conferenciaTexto ? (
-        <p data-conferencia-edicao="" className="m-0 max-w-[68ch] text-(length:--texto-1)">
+        <p
+          data-conferencia-edicao=""
+          className="m-0 max-w-texto wrap-anywhere rounded-sistema-controle border-l-[3px] border-l-sistema-contorno bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo"
+        >
           {conferenciaTexto}
         </p>
       ) : null}
 
       {recarregarVisivel ? (
         <Botao
+          className="m-0 justify-self-start"
           peso="secundario"
           aoAtivar={() => {
             avisarPendente.current(false);
@@ -611,7 +624,7 @@ export function TelaEdicaoPaciente({
           alheia dentro de um contêiner do React, a direção que produziu os `NotFoundError`
           da migração. Sai e volta com a fase, como o efeito fazia; a equipe é a da carga. */}
       {servico.substituicao !== undefined && fase === 'pronta' ? (
-        <div className="ficha-subsecao min-w-0">
+        <div className="mt-sistema-5 min-w-0 border-t border-sistema-divisor pt-sistema-5">
           <SecaoSubstituicaoCaseManager
             key={pacienteId}
             servico={servico.substituicao}
