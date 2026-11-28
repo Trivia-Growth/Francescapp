@@ -5,14 +5,13 @@
  *  destinatário e propósito), nunca conteúdo. A emissão guarda `exportacao_id` e chave numa
  *  tentativa; resultado incerto exige conferir, e repetir é repetir o MESMO envio.
  *  A família não recebe a exportação do caso, e localização não integra estes relatórios.
- *
- *  As classes `relatorios-turno*` e `list-status` continuam: são de `web/styles.css`, não
- *  do kit `web/ui/`, e mantêm o desenho que a tela já tinha. */
+ */
 import { useCallback, useRef, useState } from 'react';
 import type { RelatorioTurnoPublico } from '../packages/contracts/src/turno-execucao-http.ts';
 import type { Turno } from '../packages/contracts/src/turno.ts';
 import { resultadoIncerto } from './api.ts';
 import { Botao } from './componentes/ui/botao.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { Campo } from './componentes/ui/campo.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { ConsolidadoFicha, type FichaDoPlantao } from './consolidado-ficha-plantao.js';
@@ -51,6 +50,12 @@ type Pagina = {
   relatorio: RelatorioTurnoPublico;
   fichas?: ReadonlyMap<string, FichaDoPlantao>;
 };
+
+const classeCartao =
+  'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
+const classeGrupo = 'm-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-3 border-0 p-0';
+const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
+const classeNota = 'm-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario';
 
 const LIMITE_FOTO = 3 * 1024 * 1024;
 
@@ -325,94 +330,87 @@ export function RelatoriosTurno({
   const ultima = paginas?.at(-1)?.relatorio;
 
   return (
-    <section className="turno-execucao relatorios-turno">
-      <h3>Relatórios do cuidado</h3>
-      <p className="relatorios-turno__intro">
+    <section className="grid min-w-0 gap-sistema-4 wrap-anywhere">
+      <h3 className="m-0 text-secao">Relatórios do cuidado</h3>
+      <p className={classeNota}>
         Consulta e PDF usam registros persistidos e a audiência autorizada. Nenhum dado de
         localização integra estes relatórios.
       </p>
-      {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas e `.list-status` já usam. */}
+      {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em parágrafo é o gancho que as provas usam. */}
       <p
         role="status"
         aria-live="polite"
-        className="list-status"
-        data-tone={erro ? 'error' : undefined}
+        className={erro ? 'm-0 text-meta text-sistema-erro' : `${classeNota} empty:absolute`}
       >
         {status}
       </p>
       <Formulario aoEnviar={consultar}>
-        <fieldset disabled={ocupada} className="relatorios-turno__painel">
-          <legend>Período do relatório</legend>
-          <SelecaoAprimorada
-            id="relatorios-turno-tipo"
-            name="tipo"
-            rotulo="Relatório"
-            required
-            value={tipo}
-            onChange={(evento) => {
-              const novo = evento.currentTarget.value as TipoRelatorio;
-              definirTipo(novo);
-              definirFim((atual) => fimAutomatico(novo, inicio, atual));
-            }}
-          >
-            <option value="">Selecione</option>
-            <option value="turno">Relatório de um turno</option>
-            <option value="diario">Consolidado diário</option>
-            <option value="semanal">Consolidado de sete dias</option>
-            {familia ? null : <option value="caso">Exportação do caso por período</option>}
-          </SelecaoAprimorada>
-          <CampoDeData
-            id="relatorios-turno-inicio"
-            nome="inicio"
-            rotulo="Início do período"
-            valor={inicio}
-            aoMudar={(valor) => {
-              definirInicio(valor);
-              definirFim((atual) => fimAutomatico(tipo, valor, atual));
-            }}
-          />
-          <CampoDeData
-            id="relatorios-turno-fim"
-            nome="fim"
-            rotulo="Fim do período"
-            valor={fim}
-            somenteLeitura={fimAutomaticoAtivo}
-            aoMudar={definirFim}
-          />
-          <div hidden={!porTurno}>
+        <div className={classeCartao}>
+          <fieldset disabled={ocupada} className={classeGrupo}>
+            <legend className={classeLegenda}>Período do relatório</legend>
             <SelecaoAprimorada
-              id="relatorios-turno-turno"
-              name="turno_id"
-              rotulo="Turno consultado"
-              required={porTurno}
-              value={turnoEscolhido}
-              onChange={(evento) => definirTurnoEscolhido(evento.currentTarget.value)}
+              id="relatorios-turno-tipo"
+              name="tipo"
+              rotulo="Relatório"
+              required
+              value={tipo}
+              onChange={(evento) => {
+                const novo = evento.currentTarget.value as TipoRelatorio;
+                definirTipo(novo);
+                definirFim((atual) => fimAutomatico(novo, inicio, atual));
+              }}
             >
               <option value="">Selecione</option>
-              {turnos.map((item) => (
-                <option key={item.valor} value={item.valor}>
-                  {item.rotulo}
-                </option>
-              ))}
+              <option value="turno">Relatório de um turno</option>
+              <option value="diario">Consolidado diário</option>
+              <option value="semanal">Consolidado de sete dias</option>
+              {familia ? null : <option value="caso">Exportação do caso por período</option>}
             </SelecaoAprimorada>
-          </div>
-          <p className="relatorios-turno__dica" hidden={!porTurno}>
-            Para escolher um turno anterior, consulte primeiro o consolidado do período.
-          </p>
-          <Botao tipo="submit" peso="principal">
-            Consultar relatório
-          </Botao>
-        </fieldset>
+            <CampoDeData
+              id="relatorios-turno-inicio"
+              nome="inicio"
+              rotulo="Início do período"
+              valor={inicio}
+              aoMudar={(valor) => {
+                definirInicio(valor);
+                definirFim((atual) => fimAutomatico(tipo, valor, atual));
+              }}
+            />
+            <CampoDeData
+              id="relatorios-turno-fim"
+              nome="fim"
+              rotulo="Fim do período"
+              valor={fim}
+              somenteLeitura={fimAutomaticoAtivo}
+              aoMudar={definirFim}
+            />
+            <div hidden={!porTurno}>
+              <SelecaoAprimorada
+                id="relatorios-turno-turno"
+                name="turno_id"
+                rotulo="Turno consultado"
+                required={porTurno}
+                value={turnoEscolhido}
+                onChange={(evento) => definirTurnoEscolhido(evento.currentTarget.value)}
+              >
+                <option value="">Selecione</option>
+                {turnos.map((item) => (
+                  <option key={item.valor} value={item.valor}>
+                    {item.rotulo}
+                  </option>
+                ))}
+              </SelecaoAprimorada>
+            </div>
+            <p className={classeNota} hidden={!porTurno}>
+              Para escolher um turno anterior, consulte primeiro o consolidado do período.
+            </p>
+            <Botao tipo="submit" className="justify-self-start" peso="principal">
+              Consultar relatório
+            </Botao>
+          </fieldset>
+        </div>
       </Formulario>
-      <div className="relatorios-turno__resultados">
-        {consultando ? (
-          // O esqueleto só aparece depois de 300 ms (`.list-loading`) e nunca sobrevive à falha.
-          <div className="list-loading">
-            <span />
-            <span />
-            <span />
-          </div>
-        ) : null}
+      <Esqueleto ocupado={consultando} className="grid gap-sistema-4 empty:not-aria-busy:hidden">
         {(paginas ?? []).map(({ relatorio, fichas }) =>
           relatorio.tipo === 'diario' ? (
             <ConsolidadoFicha
@@ -433,35 +431,34 @@ export function RelatoriosTurno({
           </div>
         ))}
         {ultima ? (
-          <p className="relatorios-turno__corte">
-            {`Corte dos registros: ${new Date(ultima.instante_corte).toLocaleString('pt-BR')}. Os rótulos de identidade são atuais e não comprovam o nome na época do registro.`}
+          <p className={classeNota}>
+            {`Corte dos registros: ${dataTurno(ultima.instante_corte)}. Os rótulos de identidade são atuais e não comprovam o nome na época do registro.`}
           </p>
         ) : null}
-      </div>
-      <div>
-        <Botao hidden={!temMais} disabled={ocupada} aoAtivar={proximaPagina}>
+      </Esqueleto>
+      {temMais ? (
+        <Botao className="justify-self-start" disabled={ocupada} aoAtivar={proximaPagina}>
           Próxima página do relatório
         </Botao>
-      </div>
+      ) : null}
       <Formulario aoEnviar={emitir} onInput={() => pendente.current?.(true)}>
-        <fieldset
-          disabled={ocupada || !consulta || tentativa !== null}
-          className="relatorios-turno__painel"
-        >
-          <legend>PDF gerado no servidor</legend>
-          <CampoTurno rotulo="Destinatário da exportação" nome="destinatario" />
-          <CampoTurno rotulo="Propósito da exportação" nome="proposito" longo />
-          <Botao tipo="submit" peso="secundario">
-            Emitir PDF do período consultado
-          </Botao>
-        </fieldset>
+        <div className={classeCartao}>
+          <fieldset disabled={ocupada || !consulta || tentativa !== null} className={classeGrupo}>
+            <legend className={classeLegenda}>PDF gerado no servidor</legend>
+            <CampoTurno rotulo="Destinatário da exportação" nome="destinatario" />
+            <CampoTurno rotulo="Propósito da exportação" nome="proposito" longo />
+            <Botao tipo="submit" className="justify-self-start" peso="secundario">
+              Emitir PDF do período consultado
+            </Botao>
+          </fieldset>
+        </div>
       </Formulario>
-      <p className="relatorios-turno__pendencia">
+      <p className={`${classeNota} empty:hidden`}>
         {tentativa
-          ? `Emissão pendente: ${tentativa.entrada.tipo}, ${new Date(tentativa.entrada.inicio).toLocaleString('pt-BR')} até ${new Date(tentativa.entrada.fim).toLocaleString('pt-BR')}. A conferência e a repetição referem-se a esse período.`
+          ? `Emissão pendente: ${tentativa.entrada.tipo}, ${dataTurno(tentativa.entrada.inicio)} até ${dataTurno(tentativa.entrada.fim)}. A conferência e a repetição referem-se a esse período.`
           : ''}
       </p>
-      <div className="relatorios-turno__acoes">
+      <div className="flex min-w-0 flex-wrap items-center gap-sistema-3 empty:hidden">
         <Botao hidden={tentativa === null} disabled={ocupada} aoAtivar={() => void consultarPdf()}>
           Conferir emissão anterior de PDF
         </Botao>
@@ -508,6 +505,7 @@ function CampoDeData({
       name={nome}
       rotulo={rotulo}
       tipo="datetime-local"
+      className="min-w-0 px-sistema-2 sm:px-sistema-4"
       required
       readOnly={somenteLeitura}
       value={valor}

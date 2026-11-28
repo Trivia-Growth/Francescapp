@@ -253,7 +253,7 @@ it('monta Meu turno no caso atual e desmonta ao sair da seção', async () => {
   expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/atual`);
   expect(painel()).toContain('Encerrar exige síntese de passagem publicada');
   el('ficha-aba-visao').click();
-  expect(document.querySelector('.turno-proprio')).toBeNull();
+  expect(document.querySelector('[data-turno-proprio]')).toBeNull();
 });
 
 it('só mostra a seção da visão de tarefas ao profissional', async () => {

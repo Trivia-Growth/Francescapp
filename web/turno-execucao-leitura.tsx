@@ -13,7 +13,7 @@ import './estilos/tema.css';
 import { rotulosClasse, rotuloSinal } from './turno-execucao-editor.js';
 
 export function dataTurno(valor: string) {
-  return new Date(valor).toLocaleString('pt-BR');
+  return new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 }
 
 const rotulos: Record<string, string> = {
@@ -141,10 +141,8 @@ function Corpo({ conteudo }: { conteudo: RegistroExecucaoPublico['conteudo'] }) 
   );
 }
 
-/* `.turno-execucao__registro` é preservada de propósito: é gancho de folha de estilo e de
-   prova fora do alcance desta frente, e trocá-la não entrega nada a quem usa. */
 const classeRegistro =
-  'turno-execucao__registro grid min-w-0 gap-1 rounded-cartao border border-borda bg-superficie p-4';
+  'grid min-w-0 gap-sistema-1 wrap-anywhere border-t border-sistema-divisor py-sistema-3';
 
 export function RegistroTurno({ registro }: { registro: RegistroExecucaoPublico }) {
   const conteudo = registro.conteudo;

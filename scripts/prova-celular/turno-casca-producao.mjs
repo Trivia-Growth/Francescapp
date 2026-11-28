@@ -154,9 +154,9 @@ try {
 
     // Abrir e descartar o editor desmonta os controles e suas subárvores.
     await pagina.getByRole('button', { name: 'Registrar medicação prescrita' }).click();
-    await expect(pagina.locator('.turno-execucao__editor')).toBeVisible();
+    await expect(pagina.locator('[data-editor-turno]')).toBeVisible();
     await pagina.getByRole('button', { name: 'Descartar rascunho não enviado' }).click();
-    await expect(pagina.locator('.turno-execucao__editor')).toHaveCount(0);
+    await expect(pagina.locator('[data-editor-turno]')).toHaveCount(0);
 
     // Relatórios: trocar o tipo revela e esconde o seletor de turno.
     await pagina.getByText('Relatórios e PDF', { exact: true }).click();

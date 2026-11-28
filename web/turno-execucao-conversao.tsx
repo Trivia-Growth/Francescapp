@@ -343,64 +343,66 @@ export function TelaConversao({
         aoEnviar={enviar}
         onInput={() => fora((destino) => destino.alteracaoPendente(true))}
       >
-        <fieldset
-          disabled={ocupada || !liberada}
-          className="m-0 grid min-w-0 gap-2 rounded-cartao border border-borda p-4"
-        >
-          <legend className="px-1 text-(length:--texto-2) font-semibold">
-            Converter ocorrência em ação e evolução interna
-          </legend>
-          <CampoTurno rotulo="Motivo da atenção" nome="motivo" longo />
-          <CampoTurno rotulo="Data da atenção" nome="data_atencao" tipo="date" />
-          <CampoTurno rotulo="Encaminhamento / ação acordada" nome="encaminhamento" longo />
-          <SelecaoAprimorada
-            id="turno-conversao-responsavel"
-            name="responsavel"
-            rotulo="Responsável pela ação"
-            required
-            value={responsavel}
-            onChange={(evento) => definirResponsavel(evento.currentTarget.value)}
+        <div className="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5">
+          <fieldset
+            disabled={ocupada || !liberada}
+            className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
           >
-            <option value="">Selecione</option>
-            {elegiveis.map((pessoa) => (
-              <option key={pessoa.usuario_id} value={pessoa.usuario_id}>
-                {pessoa.nome ?? ''}
-              </option>
-            ))}
-          </SelecaoAprimorada>
-          <div className="flex min-w-0 flex-wrap gap-3">
-            <Botao
-              hidden={!temMais}
-              aoAtivar={() =>
-                void executar(() => carregarCandidatos(proximoRef.current ?? undefined))
-              }
+            <legend className="mb-sistema-3 p-0 wrap-anywhere text-controle">
+              Converter ocorrência em ação e evolução interna
+            </legend>
+            <CampoTurno rotulo="Motivo da atenção" nome="motivo" longo />
+            <CampoTurno rotulo="Data da atenção" nome="data_atencao" tipo="date" />
+            <CampoTurno rotulo="Encaminhamento / ação acordada" nome="encaminhamento" longo />
+            <SelecaoAprimorada
+              id="turno-conversao-responsavel"
+              name="responsavel"
+              rotulo="Responsável pela ação"
+              required
+              value={responsavel}
+              onChange={(evento) => definirResponsavel(evento.currentTarget.value)}
             >
-              Mais responsáveis elegíveis
-            </Botao>
-          </div>
-          <CampoTurno rotulo="Prazo da ação" nome="prazo" tipo="date" />
-          <SelecaoTurno rotulo="Prioridade informada" nome="prioridade" opcoes={PRIORIDADES} />
-          <SelecaoAprimorada
-            id="turno-conversao-area"
-            name="area"
-            rotulo="Área configurada do diário"
-            required
-            value={area}
-            onChange={(evento) => definirArea(evento.currentTarget.value)}
-          >
-            <option value="">Selecione</option>
-            {areas.map((nome) => (
-              <option key={nome} value={nome}>
-                {nome}
-              </option>
-            ))}
-          </SelecaoAprimorada>
-          <div className="flex min-w-0 flex-wrap gap-3">
-            <Botao peso="principal" tipo="submit">
-              Criar tarefa e evolução interna atomicamente
-            </Botao>
-          </div>
-        </fieldset>
+              <option value="">Selecione</option>
+              {elegiveis.map((pessoa) => (
+                <option key={pessoa.usuario_id} value={pessoa.usuario_id}>
+                  {pessoa.nome ?? ''}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+            <div className="flex min-w-0 flex-wrap gap-3">
+              <Botao
+                hidden={!temMais}
+                aoAtivar={() =>
+                  void executar(() => carregarCandidatos(proximoRef.current ?? undefined))
+                }
+              >
+                Mais responsáveis elegíveis
+              </Botao>
+            </div>
+            <CampoTurno rotulo="Prazo da ação" nome="prazo" tipo="date" />
+            <SelecaoTurno rotulo="Prioridade informada" nome="prioridade" opcoes={PRIORIDADES} />
+            <SelecaoAprimorada
+              id="turno-conversao-area"
+              name="area"
+              rotulo="Área configurada do diário"
+              required
+              value={area}
+              onChange={(evento) => definirArea(evento.currentTarget.value)}
+            >
+              <option value="">Selecione</option>
+              {areas.map((nome) => (
+                <option key={nome} value={nome}>
+                  {nome}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+            <div className="flex min-w-0 flex-wrap gap-3">
+              <Botao peso="principal" tipo="submit">
+                Criar tarefa e evolução interna atomicamente
+              </Botao>
+            </div>
+          </fieldset>
+        </div>
       </Formulario>
     </section>
   );

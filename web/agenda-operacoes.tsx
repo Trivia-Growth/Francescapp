@@ -363,11 +363,20 @@ export function OperacoesAgenda({
 
   return (
     <>
-      <Botao peso="principal" disabled={abrirDesligado} aoAtivar={() => exibir('criar')}>
+      <Botao
+        className="justify-self-start"
+        peso="principal"
+        disabled={abrirDesligado}
+        aoAtivar={() => exibir('criar')}
+      >
         Novo compromisso
       </Botao>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as telas e as provas já usam. */}
-      <p role="status" aria-live="polite" className="m-0">
+      <p
+        role="status"
+        aria-live="polite"
+        className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:absolute"
+      >
         {resultado}
       </p>
       {reconciliarOculto ? null : (
@@ -381,15 +390,13 @@ export function OperacoesAgenda({
       )}
       <form
         hidden={!formAberto}
-        className="grid min-w-0 gap-4"
+        className="grid min-w-0 max-w-texto gap-sistema-4 border-t border-sistema-divisor pt-sistema-4"
         onSubmit={(evento) => {
           evento.preventDefault();
           aoSubmeter();
         }}
       >
-        <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-          {titulo}
-        </h3>
+        <h3 className="m-0 wrap-anywhere text-secao">{titulo}</h3>
         <p className="m-0">
           Horários no fuso de São Paulo. O compromisso será registrado com título genérico.
         </p>
@@ -414,36 +421,42 @@ export function OperacoesAgenda({
             />
           </>
         )}
-        <Botao
-          ref={acao === 'cancelar' ? salvarFocoRef : undefined}
-          tipo="submit"
-          peso="principal"
-          disabled={ocupado}
-        >
-          {salvarRotulo}
-          {ocupado ? <span className="loading-indicator" aria-hidden="true" /> : null}
-        </Botao>
-        <Botao
-          peso="secundario"
-          disabled={ocupado || incerto}
-          aoAtivar={() => definirFormAberto(false)}
-        >
-          Fechar
-        </Botao>
-        {mostrarConfirmar ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+          <Botao
+            ref={acao === 'cancelar' ? salvarFocoRef : undefined}
+            tipo="submit"
+            peso="principal"
+            disabled={ocupado}
+            salvando={ocupado}
+          >
+            {salvarRotulo}
+          </Botao>
           <Botao
             peso="secundario"
-            disabled={ocupado}
-            aoAtivar={() => {
-              if (pendenteRef.current)
-                void enviar({ ...pendenteRef.current, confirmar_conflito: true });
-            }}
+            disabled={ocupado || incerto}
+            aoAtivar={() => definirFormAberto(false)}
           >
-            Manter mesmo com conflito
+            Fechar
           </Botao>
-        ) : null}
+          {mostrarConfirmar ? (
+            <Botao
+              peso="secundario"
+              disabled={ocupado}
+              aoAtivar={() => {
+                if (pendenteRef.current)
+                  void enviar({ ...pendenteRef.current, confirmar_conflito: true });
+              }}
+            >
+              Manter mesmo com conflito
+            </Botao>
+          ) : null}
+        </div>
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status" aria-live="polite" className="feedback m-0">
+        <p
+          role="status"
+          aria-live="polite"
+          className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:absolute"
+        >
           {feedback}
         </p>
       </form>

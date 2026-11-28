@@ -105,9 +105,11 @@ type Estado = {
   status: string;
 };
 
-const classeGrupo = 'm-0 grid min-w-0 gap-2 rounded-cartao border border-borda p-4';
-const classeLegenda = 'px-1 text-(length:--texto-2) font-semibold';
-const classeResumo = 'cursor-pointer text-(length:--texto-2) font-semibold';
+const classeGrupo = 'm-0 grid min-w-0 gap-sistema-3 border-0 p-0';
+const classeCartao =
+  'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
+const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
+const classeResumo = 'min-h-alvo-toque cursor-pointer py-sistema-3 text-controle text-sistema-acao';
 
 function estadoInicial(): Estado {
   return {
@@ -686,35 +688,37 @@ export function ExecucaoTurno({
   const conversao = opcoes.conversao;
 
   return (
-    <section className="turno-execucao">
-      <h3>Execução do cuidado</h3>
-      <p>
+    <section className="grid min-w-0 justify-items-start gap-sistema-4 wrap-anywhere">
+      <h3 className="m-0 wrap-anywhere text-secao">Execução do cuidado</h3>
+      <p className="m-0 max-w-texto wrap-anywhere text-corpo">
         {turnoAberto
           ? 'Seu turno está aberto. Cada registro preserva autor, instante do servidor e versões anteriores.'
           : 'Registros de execução exigem turno próprio aberto. Prescrições externas, séries e relatórios seguem suas permissões de acesso.'}
       </p>
       <EstadoTurno>{e.status}</EstadoTurno>
-      <div>
-        <p>
+      <div className="grid min-w-0 gap-sistema-2">
+        <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden">
           {recibo
             ? `Recibo pendente: ${rotulosClasse[recibo.classe]}, versão ${recibo.versao}, ${new Date(recibo.registrado_em).toLocaleString('pt-BR')}. ${recibo.paciente_id === pacienteId ? 'Caso atual.' : 'Outro caso. Nenhum conteúdo clínico desse caso é carregado aqui.'} Confira antes de reconhecer.`
             : ''}
         </p>
-        <Botao
-          disabled={
-            e.ocupada || (e.editor !== null && e.tentativa === null && e.reconhecimento === null)
-          }
-          aoAtivar={() => void reconciliarEnvios()}
-        >
-          Conferir envios antes de novo registro
-        </Botao>
-        <Botao
-          hidden={!recibo}
-          disabled={e.ocupada || !e.conferencia}
-          aoAtivar={() => void reconhecerEnvio()}
-        >
-          Reconhecer recibo conferido e liberar novo registro
-        </Botao>
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+          <Botao
+            disabled={
+              e.ocupada || (e.editor !== null && e.tentativa === null && e.reconhecimento === null)
+            }
+            aoAtivar={() => void reconciliarEnvios()}
+          >
+            Conferir envios antes de novo registro
+          </Botao>
+          <Botao
+            hidden={!recibo}
+            disabled={e.ocupada || !e.conferencia}
+            aoAtivar={() => void reconhecerEnvio()}
+          >
+            Reconhecer recibo conferido e liberar novo registro
+          </Botao>
+        </div>
       </div>
       <Botao
         disabled={e.ocupada || e.editor !== null || e.tentativa !== null}
@@ -724,7 +728,7 @@ export function ExecucaoTurno({
       >
         Atualizar catálogo
       </Botao>
-      <div className="turno-execucao__acoes">
+      <div className="flex min-w-0 flex-wrap items-center gap-sistema-3 empty:hidden">
         {e.catalogoPronto
           ? (Object.keys(rotulosClasse) as ClasseExecucao[]).map((nome) => (
               <Botao
@@ -738,7 +742,7 @@ export function ExecucaoTurno({
             ))
           : null}
       </div>
-      <div>
+      <div className="w-full min-w-0 empty:hidden">
         {e.editor ? (
           <EditorExecucao
             key={`${e.editor.classe}-${e.editor.atual?.registro_id ?? 'novo'}-${e.editor.geracao}`}
@@ -777,25 +781,30 @@ export function ExecucaoTurno({
       >
         Conferir registro enviado
       </Botao>
-      <Formulario aoEnviar={consultarSerie}>
-        <fieldset disabled={travaLeitura} className={classeGrupo}>
-          <legend className={classeLegenda}>Consultar série de registros</legend>
-          <SelecaoTurno
-            rotulo="Tipo de registro"
-            nome="classe"
-            opcoes={Object.entries(rotulosClasse).map(([valor, rotulo]) => ({ valor, rotulo }))}
-            valor="afericao"
-          />
-          <CampoTurno rotulo="Desde" nome="inicio" tipo="datetime-local" valor={periodo.inicio} />
-          <CampoTurno rotulo="Até" nome="fim" tipo="datetime-local" valor={periodo.fim} />
-          <div>
-            <Botao tipo="submit" peso="principal">
-              Consultar série
-            </Botao>
-          </div>
-        </fieldset>
+      <Formulario className="w-full min-w-0" aoEnviar={consultarSerie}>
+        <div className={classeCartao}>
+          <fieldset disabled={travaLeitura} className={classeGrupo}>
+            <legend className={classeLegenda}>Consultar série de registros</legend>
+            <SelecaoTurno
+              rotulo="Tipo de registro"
+              nome="classe"
+              opcoes={Object.entries(rotulosClasse).map(([valor, rotulo]) => ({ valor, rotulo }))}
+              valor="afericao"
+            />
+            <CampoTurno rotulo="Desde" nome="inicio" tipo="datetime-local" valor={periodo.inicio} />
+            <CampoTurno rotulo="Até" nome="fim" tipo="datetime-local" valor={periodo.fim} />
+            <div>
+              <Botao tipo="submit" peso="principal">
+                Consultar série
+              </Botao>
+            </div>
+          </fieldset>
+        </div>
       </Formulario>
-      <div aria-busy={e.consultandoSerie || undefined}>
+      <div
+        className="grid w-full min-w-0 gap-sistema-4 empty:not-aria-busy:hidden"
+        aria-busy={e.consultandoSerie || undefined}
+      >
         {e.vazio ? <p>Nenhum registro neste período.</p> : null}
         {e.linhas.map(({ chave, registro, acoes }) => (
           <div key={chave} className="grid min-w-0 gap-2">
@@ -848,7 +857,7 @@ export function ExecucaoTurno({
       <Botao hidden={e.proximo === null} disabled={travaLeitura} aoAtivar={proximaPagina}>
         Próxima página de registros
       </Botao>
-      <div>
+      <div className="w-full min-w-0 empty:hidden">
         {e.historico ? (
           <section className="grid min-w-0 gap-2">
             <h4>Histórico preservado do registro</h4>
@@ -871,7 +880,7 @@ export function ExecucaoTurno({
           </section>
         ) : null}
       </div>
-      <details>
+      <details className="w-full min-w-0 border-t border-sistema-divisor">
         <summary className={classeResumo}>Relatórios e PDF</summary>
         <RelatoriosTurno
           servico={servico}
@@ -883,6 +892,7 @@ export function ExecucaoTurno({
       </details>
       {opcoes.criarServicosFicha ? (
         <details
+          className="w-full min-w-0 border-t border-sistema-divisor"
           onToggle={(evento) => {
             if (evento.currentTarget.open && !abertas.ficha && obterServicosFicha())
               definirAbertas((atual) => ({ ...atual, ficha: true }));
@@ -901,6 +911,7 @@ export function ExecucaoTurno({
         </details>
       ) : null}
       <details
+        className="w-full min-w-0 border-t border-sistema-divisor"
         onToggle={(evento) => {
           if (evento.currentTarget.open && !abertas.gestao)
             definirAbertas((atual) => ({ ...atual, gestao: true }));
@@ -917,6 +928,7 @@ export function ExecucaoTurno({
         ) : null}
       </details>
       <details
+        className="w-full min-w-0 border-t border-sistema-divisor"
         onToggle={(evento) => {
           if (evento.currentTarget.open && !abertas.localizacao)
             definirAbertas((atual) => ({ ...atual, localizacao: true }));

@@ -121,9 +121,9 @@ function agrupar(relatorio: RelatorioTurnoPublico) {
    ficha continua sendo uma `section` com `h4`: é o que as provas de FR-080 procuram, e é
    também a estrutura da ficha de papel que o documento imita. */
 const classePlantao =
-  'turno-execucao__registro grid min-w-0 gap-3 rounded-cartao border border-borda bg-superficie p-4';
+  'grid gap-sistema-4 wrap-anywhere min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
 const classeTituloPlantao = 'm-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]';
-const classeLinha = 'grid min-w-0 gap-1';
+const classeLinha = 'grid min-w-0 gap-sistema-2 border-t border-sistema-divisor pt-sistema-3';
 const classeTituloLinha = 'm-0 text-(length:--texto-2) font-semibold leading-[1.4]';
 const classeTexto = 'm-0 max-w-[68ch] text-(length:--texto-2) leading-[1.5]';
 const classeNota = 'm-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave';

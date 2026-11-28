@@ -142,11 +142,11 @@ it('resposta perdida exige reconciliar; consulta anterior vazia não permite ret
   });
   await vi.waitFor(() => expect(raiz.textContent).toContain('Catálogo consultado'));
   botao(raiz, 'Registrar aferição').click();
-  await vi.waitFor(() => expect(raiz.querySelector('.turno-execucao__editor')).not.toBeNull());
+  await vi.waitFor(() => expect(raiz.querySelector('[data-editor-turno]')).not.toBeNull());
   campo(raiz, 'Tipo de aferição').value = 'temperatura';
   campo(raiz, 'Valor aferido').value = '36';
   campo(raiz, 'Data e horário da aferição').value = '2026-11-19T12:20';
-  raiz.querySelector<HTMLFormElement>('.turno-execucao__editor')?.requestSubmit();
+  raiz.querySelector<HTMLFormElement>('[data-editor-turno]')?.requestSubmit();
   await vi.waitFor(() => expect(api.gravar).toHaveBeenCalledOnce());
   expect(api.gravar.mock.calls[0]?.[0].epoca).toBe(1);
   expect(botao(raiz, 'Registrar aferição').disabled).toBe(true);
@@ -154,7 +154,7 @@ it('resposta perdida exige reconciliar; consulta anterior vazia não permite ret
   await vi.waitFor(() => expect(api.reconciliar).toHaveBeenCalledTimes(2));
   await vi.waitFor(() => expect(botao(raiz, 'Registrar aferição').disabled).toBe(false));
   expect(api.gravar).toHaveBeenCalledOnce();
-  expect(raiz.querySelector('.turno-execucao__editor')).toBeNull();
+  expect(raiz.querySelector('[data-editor-turno]')).toBeNull();
   desmontar();
 });
 it('reload preserva barreira durável de outro caso; somente reconhecimento explícito libera intenção', async () => {
@@ -208,7 +208,7 @@ it('última versão2 continua retificável para versão3 e prescrição admite p
   botao(raiz, 'Retificar preservando o original').click();
   await vi.waitFor(() => expect(campo(raiz, 'Motivo da retificação')).toBeTruthy());
   campo(raiz, 'Motivo da retificação').value = 'Correção de transcrição';
-  raiz.querySelector<HTMLFormElement>('.turno-execucao__editor')?.requestSubmit();
+  raiz.querySelector<HTMLFormElement>('[data-editor-turno]')?.requestSubmit();
   await vi.waitFor(() => expect(api.gravar).toHaveBeenCalled());
   expect(api.gravar.mock.calls[0]?.[0].versao_esperada).toBe(2);
   desmontar();

@@ -34,7 +34,7 @@ function Dado({ nome, valor }: { nome: string; valor: string }) {
   return (
     <>
       <dt className="m-0 text-(length:--texto-1) text-texto-suave">{nome}</dt>
-      <dd className="m-0 text-(length:--texto-2)">{valor}</dd>
+      <dd className="m-0 text-corpo tabular-nums">{valor}</dd>
     </>
   );
 }
@@ -391,10 +391,12 @@ export function TelaTurnoProprio({
   }
 
   return (
-    <section className="turno-proprio grid min-w-0 gap-4" aria-busy={ocupada}>
-      <h3 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Meu turno
-      </h3>
+    <section
+      data-turno-proprio
+      className="grid min-w-0 gap-sistema-4 wrap-anywhere"
+      aria-busy={ocupada}
+    >
+      <h3 className="m-0 wrap-anywhere text-secao">Meu turno</h3>
       <p className="m-0 max-w-[68ch] text-(length:--texto-2) text-texto-suave">
         Consulte ou abra seu turno neste caso. O horário de abertura é registrado pelo sistema.
       </p>

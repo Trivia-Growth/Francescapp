@@ -168,11 +168,14 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
   else estadoTexto = 'Consultando pacientes…';
 
   return (
-    <section hidden={!aberto} className="grid min-w-0 gap-4">
+    <section
+      hidden={!aberto}
+      className="grid min-w-0 max-w-texto gap-sistema-4 border-t border-sistema-divisor pt-sistema-4"
+    >
       <h3
         ref={tituloRef}
         tabIndex={-1}
-        className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]"
+        className="m-0 wrap-anywhere text-secao focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sistema-foco"
       >
         Vincular compromisso a paciente
       </h3>
@@ -184,7 +187,6 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as telas e as provas já usam. */}
       <p role="status" aria-live="polite" className="m-0">
         {estadoTexto}
-        {enviando ? <span className="loading-indicator" aria-hidden="true" /> : null}
       </p>
       <Esqueleto ocupado={carregandoPacientes || enviando} className="grid gap-2">
         {vinculacao.fase === 'falhou' ? (
@@ -207,7 +209,7 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
           ))
         ) : null}
       </Esqueleto>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
         <Botao
           peso="secundario"
           disabled={pagina === 0 || carregandoPacientes}
