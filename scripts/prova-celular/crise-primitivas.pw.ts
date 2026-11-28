@@ -116,6 +116,22 @@ test('Plano de crise mantém avisos e envia a data de revisão exibida a 320 px'
   await expect(
     painel.getByText('Versão 2 ainda sem aprovação do case manager habilitado.', { exact: true }),
   ).toBeVisible();
+  for (const titulo of ['Responsável', 'Contato de urgência']) {
+    const grupo = painel.getByRole('group', { name: titulo, exact: true });
+    await expect(grupo).toBeVisible();
+    const tituloVisivel = grupo.getByText(titulo, { exact: true }).and(grupo.locator('p, span'));
+    const alinhamento = await tituloVisivel.evaluate((no) => {
+      const cartao = no.closest('fieldset');
+      if (!cartao) throw new Error('Título sem grupo de campos.');
+      return {
+        inicio: no.getBoundingClientRect().top - cartao.getBoundingClientRect().top,
+        recuo: Number.parseFloat(getComputedStyle(cartao).paddingTop),
+      };
+    });
+    expect(alinhamento.inicio, 'título dentro do recuo superior do cartão').toBeGreaterThanOrEqual(
+      alinhamento.recuo,
+    );
+  }
   await expect(painel.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCSS(
     'border-radius',
     '999px',

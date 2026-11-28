@@ -47,7 +47,6 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
-import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import './estilos/tema.css';
 import { Formulario } from './telas/formulario.js';
 
@@ -540,9 +539,10 @@ export function TelaPlanoCrise({
           <div className="grid w-full min-w-0 gap-4">
             {responsaveis.map((linha) => (
               <fieldset key={linha.id} className={cartaoCrise}>
-                <legend className="m-0 max-w-full p-0">
-                  <MarcaEstado tom="contorno">Responsável</MarcaEstado>
-                </legend>
+                <legend className="sr-only">Responsável</legend>
+                <p aria-hidden="true" className="m-0 text-item">
+                  Responsável
+                </p>
                 <Campo
                   id={`plano-crise-nome-${linha.id}`}
                   rotulo="Nome"
@@ -593,9 +593,10 @@ export function TelaPlanoCrise({
           <div className="grid w-full min-w-0 gap-4">
             {contatos.map((linha) => (
               <fieldset key={linha.id} className={cartaoCrise}>
-                <legend className="m-0 max-w-full p-0">
-                  <MarcaEstado tom="contorno">Contato de urgência</MarcaEstado>
-                </legend>
+                <legend className="sr-only">Contato de urgência</legend>
+                <p aria-hidden="true" className="m-0 text-item">
+                  Contato de urgência
+                </p>
                 <Campo
                   id={`plano-crise-descricao-${linha.id}`}
                   rotulo="Quando usar"
