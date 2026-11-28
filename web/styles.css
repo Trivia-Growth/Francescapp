@@ -1555,54 +1555,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   font-size: var(--texto-2);
 }
 
-/* ---- Pendências do caso (FR-027) ---------------------------------------- */
-.pendencia-lista {
-  display: grid;
-  gap: var(--espaco-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pendencia-item {
-  display: grid;
-  gap: var(--espaco-2);
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.pendencia-tipo {
-  font-weight: 600;
-}
-.pendencia-motivo {
-  margin: 0;
-}
-.pendencia-marcas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-2);
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-.pendencia-sinal {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 20px;
-  background: var(--soft);
-  font-size: var(--texto-1);
-  font-weight: 600;
-}
-.pendencia-acoes,
-.pendencia-acordo,
-.pendencia-atribuir {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-}
-
 /* ---- Ditar o registro do diário (FR-010) -------------------------------- */
 .transcricao-audio {
   display: grid;
@@ -1632,8 +1584,7 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   .regras-conteudo {
     gap: var(--espaco-4);
   }
-  .habilitacao-crise__acoes .button-primary,
-  .pendencia-acoes .button-primary {
+  .habilitacao-crise__acoes .button-primary {
     width: 100%;
   }
 }
