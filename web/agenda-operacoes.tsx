@@ -15,6 +15,7 @@
  *  VIS-012: a versão imperativa guardava `ativa` e testava `if (!ativa) return` em cada
  *  retomada de `await`. Aqui não sobra nenhuma: desmontar a ilha cancela os efeitos, e
  *  `setState` depois disso não produz tela nenhuma. */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -427,9 +428,16 @@ export function OperacoesAgenda({
             tipo="submit"
             peso="principal"
             disabled={ocupado}
-            salvando={ocupado}
+            aria-busy={ocupado || undefined}
           >
             {salvarRotulo}
+            {ocupado ? (
+              <LoaderCircle
+                size={16}
+                className="shrink-0 motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
           </Botao>
           <Botao
             peso="secundario"

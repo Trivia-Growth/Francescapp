@@ -18,6 +18,7 @@
  *  `setState` depois disso não produz tela nenhuma. */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { AreaTexto } from './componentes/ui/area-texto.js';
+import { LoaderCircle } from 'lucide-react';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
@@ -276,8 +277,15 @@ export function RealizacaoAgenda({ servico, aoRegistrar, registrar }: PropsReali
           {estado}
         </p>
         <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
-          <Botao peso="principal" tipo="submit" disabled={ocupado} salvando={ocupado}>
+          <Botao peso="principal" tipo="submit" disabled={ocupado} aria-busy={ocupado || undefined}>
             Registrar
+            {ocupado ? (
+              <LoaderCircle
+                size={16}
+                className="shrink-0 motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
           </Botao>
           <Botao peso="secundario" disabled={ocupado} aoAtivar={() => definirAberto(false)}>
             Fechar

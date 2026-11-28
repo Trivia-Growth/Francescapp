@@ -37,6 +37,7 @@ let origem: string;
 
 test.use({
   viewport: { width: 320, height: 844 },
+  locale: 'pt-BR',
   serviceWorkers: 'block',
   timezoneId: 'America/Sao_Paulo',
   reducedMotion: 'reduce',
@@ -224,13 +225,26 @@ async function conferirPainel(page: Page, seletor: string, nome: string) {
     if (!antes)
       expect((await conferirAxe(page, `10q — ${nome} a ${width} px`)).toleradas).toEqual([]);
     console.log(`${nome} ${width}px: ${folha}, ${legadas} marcas legadas`);
-    await painel.screenshot({
-      path: resolve(
-        diretorioCapturas,
-        `fatia-10q-${antes ? 'antes' : 'depois'}-${nome}-${width}.png`,
-      ),
-      animations: 'disabled',
+    // O painel pode ser mais alto que a janela. Oculta a barra fixa só na captura.
+    await page.locator('.topbar').evaluateAll((barras) => {
+      for (const barra of barras)
+        if (barra instanceof HTMLElement)
+          barra.style.setProperty('visibility', 'hidden', 'important');
     });
+    try {
+      await painel.screenshot({
+        path: resolve(
+          diretorioCapturas,
+          `fatia-10q-${antes ? 'antes' : 'depois'}-${nome}-${width}.png`,
+        ),
+        animations: 'disabled',
+      });
+    } finally {
+      await page.locator('.topbar').evaluateAll((barras) => {
+        for (const barra of barras)
+          if (barra instanceof HTMLElement) barra.style.removeProperty('visibility');
+      });
+    }
   }
   await page.setViewportSize({ width: 320, height: 844 });
 }
