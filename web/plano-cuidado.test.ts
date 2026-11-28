@@ -72,10 +72,10 @@ it('mostra texto como texto e envia revisão com versão esperada', async () => 
   await vi.waitFor(() => expect(raiz.textContent).toContain('<img src=x>'));
   expect(raiz.querySelector('img')).toBeNull();
   [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Revisar objetivo')?.click();
-  const motivo = [...raiz.querySelectorAll('label')]
-    .find((label) => label.textContent?.includes('Motivo da revisão'))
-    ?.querySelector('textarea');
-  if (!motivo) throw new Error('Motivo ausente');
+  const motivo = [...raiz.querySelectorAll('label')].find((label) =>
+    label.textContent?.includes('Motivo da revisão'),
+  )?.control;
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Ajuste';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() =>
@@ -103,10 +103,10 @@ it('preserva rascunho e bloqueia reenvio quando resultado é incerto', async () 
   );
   await vi.waitFor(() => expect(raiz.textContent).toContain('Revisar objetivo'));
   [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Revisar objetivo')?.click();
-  const motivo = [...raiz.querySelectorAll('label')]
-    .find((label) => label.textContent?.includes('Motivo da revisão'))
-    ?.querySelector('textarea');
-  if (!motivo) throw new Error('Motivo ausente');
+  const motivo = [...raiz.querySelectorAll('label')].find((label) =>
+    label.textContent?.includes('Motivo da revisão'),
+  )?.control;
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Ajuste';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível confirmar'));
@@ -145,10 +145,10 @@ it('consulta plano atual sem perder rascunho nem reenviar após conflito', async
   );
   await vi.waitFor(() => expect(raiz.textContent).toContain('Revisar objetivo'));
   [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Revisar objetivo')?.click();
-  const motivo = [...raiz.querySelectorAll('label')]
-    .find((label) => label.textContent?.includes('Motivo da revisão'))
-    ?.querySelector('textarea');
-  if (!motivo) throw new Error('Motivo ausente');
+  const motivo = [...raiz.querySelectorAll('label')].find((label) =>
+    label.textContent?.includes('Motivo da revisão'),
+  )?.control;
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Rascunho preservado';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() => expect(raiz.textContent).toContain('outra pessoa'));
@@ -189,9 +189,8 @@ it('mantém criação bloqueada após consulta quando salvamento pode concluir d
   const form = raiz.querySelector('form');
   if (!form) throw new Error('Formulário ausente');
   const preencher = (nome: string, valor: string) => {
-    const campo = [...form.querySelectorAll('label')]
-      .find((l) => l.textContent?.includes(nome))
-      ?.querySelector('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null;
+    const campo = [...form.querySelectorAll('label')].find((l) => l.textContent?.includes(nome))
+      ?.control as HTMLInputElement | HTMLTextAreaElement | null;
     if (!campo) throw new Error(`Campo ausente: ${nome}`);
     campo.value = valor;
   };
@@ -332,10 +331,10 @@ it('remove dados quando acesso é revogado após redesenho durante consulta de h
     .find((b) => b.textContent === 'Consultar histórico')
     ?.click();
   [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Revisar objetivo')?.click();
-  const motivo = [...raiz.querySelectorAll('label')]
-    .find((l) => l.textContent?.includes('Motivo da revisão'))
-    ?.querySelector('textarea');
-  if (!motivo) throw new Error('Motivo ausente');
+  const motivo = [...raiz.querySelectorAll('label')].find((l) =>
+    l.textContent?.includes('Motivo da revisão'),
+  )?.control;
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Revisão';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() => expect(raiz.querySelector('form')).toBeNull());
@@ -426,10 +425,10 @@ it('preserva rascunho de revisão e impede abertura durante reconciliação', as
   const botao = (texto: string) =>
     [...raiz.querySelectorAll('button')].find((b) => b.textContent === texto);
   botao('Revisar objetivo')?.click();
-  const motivo = [...raiz.querySelectorAll('label')]
-    .find((l) => l.textContent?.includes('Motivo da revisão'))
-    ?.querySelector('textarea');
-  if (!motivo) throw new Error('Motivo ausente');
+  const motivo = [...raiz.querySelectorAll('label')].find((l) =>
+    l.textContent?.includes('Motivo da revisão'),
+  )?.control;
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Rascunho';
   expect(botao('Conferir e liberar')?.disabled).toBe(true);
   botao('Conferir e liberar')?.click();
@@ -508,10 +507,10 @@ it('ESP-06: mostra e preserva extras ao revisar campos fixos', async () => {
   [...raiz.querySelectorAll('button')]
     .find((item) => item.textContent === 'Revisar objetivo')
     ?.click();
-  const motivo = [...raiz.querySelectorAll('label')]
-    .find((item) => item.textContent?.includes('Motivo da revisão'))
-    ?.querySelector('textarea');
-  if (!motivo) throw new Error('Motivo ausente');
+  const motivo = [...raiz.querySelectorAll('label')].find((item) =>
+    item.textContent?.includes('Motivo da revisão'),
+  )?.control;
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Revisão fictícia';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() =>
@@ -613,9 +612,9 @@ it('mudança de tipo no catálogo mantém valor legado visível e exige correç�
   [...raiz.querySelectorAll('button')]
     .find((item) => item.textContent === 'Revisar objetivo')
     ?.click();
-  const extra = [...raiz.querySelectorAll('label')]
-    .find((item) => item.textContent === campoExtra.nome)
-    ?.querySelector('input');
+  const extra = [...raiz.querySelectorAll('label')].find(
+    (item) => item.textContent === campoExtra.nome,
+  )?.control;
   expect(extra?.value).toBe('Texto legado');
   raiz.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
   expect(revisarObjetivo).not.toHaveBeenCalled();
