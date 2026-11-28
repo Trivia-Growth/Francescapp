@@ -19,6 +19,11 @@
 @import "./casca.css" layer(components);
 @import "tailwindcss/theme.css" layer(legado);
 @import "tailwindcss/utilities.css" layer(utilities);
+/* A demonstração local tem folha própria (`web/demonstracao.css`): suas utilitárias
+   ficam fora do CSS de produção. */
+@source not "../demonstracao.html";
+@source not "../demonstracao.ts";
+@source not "../documentos-locais.tsx";
 
 /* Tokens do SISTEMA-DE-DESIGN.md §2. Os nomes com "sistema" convivem com as
  * utilitárias em uso. Os valores novos entram nas telas quando elas optarem por

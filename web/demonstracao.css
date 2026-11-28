@@ -1,0 +1,7 @@
+/* Folha da demonstração local. `estilos/tema.css` exclui estas fontes da varredura do
+   Tailwind para que as utilitárias da demonstração não entrem no CSS de produção
+   (index.css: 99,47 kB com elas, 92,15 kB sem). Aqui elas voltam, só para esta página. */
+@import "./estilos/tema.css";
+@source "./demonstracao.html";
+@source "./demonstracao.ts";
+@source "./documentos-locais.tsx";
