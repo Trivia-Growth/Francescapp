@@ -149,6 +149,10 @@ test('demonstração segue o Sistema do acesso às tarefas, sem classe legada', 
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await entrar(page);
+  // O painel é contêiner de portal: o "carregando" é do portal e sai quando o vazio chega.
+  const pendencias = page.locator('#pending-panel');
+  await expect(pendencias).toContainText('Nenhuma tarefa em aberto registrada nesta prévia.');
+  await expect(pendencias).not.toContainText('Carregando pendências');
   await cadastrar(page, 'Ângela Souza Ficcional', 'Ângela');
   await cadastrar(page, 'Bruno Teixeira Ficcional', '');
 
@@ -169,7 +173,8 @@ test('demonstração segue o Sistema do acesso às tarefas, sem classe legada', 
     await capturar(page, `tarefas-${largura}`);
   }
   await page.getByRole('button', { name: 'Voltar à lista' }).filter({ visible: true }).click();
-  await expect(page.locator('#pending-panel')).toContainText('Prazo: 15/12/2026');
+  await expect(pendencias).toContainText('Prazo: 15/12/2026');
+  await expect(pendencias).not.toContainText('Carregando pendências');
 
   for (const largura of [320, 390, 1440]) {
     await page.setViewportSize({ width: largura, height: 900 });
