@@ -1127,49 +1127,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   }
 }
 
-/* FR-004: a origem e a situação de cada registro de saúde precisam ser lidas de
-   relance, para que relato de quem convive não seja confundido com diagnóstico. */
-.ficha-secao[data-secao="saude"] form {
-  display: grid;
-  gap: var(--espaco-4);
-}
-.saude-lista {
-  display: grid;
-  gap: 14px;
-}
-.saude-item {
-  display: block;
-  margin: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--brand-olive);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.saude-item legend {
-  padding: 2px 8px;
-  border-radius: var(--radius-field);
-  background: var(--soft);
-  color: var(--muted);
-  font-size: var(--texto-1);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.saude-item[data-natureza="relato_leigo"] {
-  border-left-color: var(--field-line);
-}
-.saude-item[data-situacao="hipotese"] legend {
-  color: var(--error);
-  background: var(--error-superficie);
-}
-.saude-item label {
-  display: block;
-  margin: 12px 0;
-}
-.saude-item textarea {
-  min-height: 72px;
-}
-
 /* Tela de administração da configuração do sistema (web/configuracao-sistema.ts). */
 .configuracao-sistema {
   display: grid;

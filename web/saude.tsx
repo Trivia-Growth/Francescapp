@@ -31,6 +31,7 @@
  * porque a legenda e o resumo dependem dele — e o espelho é alimentado lendo o DOM no
  * próprio evento, nunca o contrário.
  */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -46,7 +47,6 @@ import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
-import { Superficie } from './componentes/ui/superficie.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
 
@@ -111,7 +111,9 @@ const nomes = (id: string) => ({
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
  *  acessível continua no `role="status"` da tela; isto é só a pintura. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 type Consulta = { fase: 'carregando' } | { fase: 'pronta' } | { fase: 'erro'; erro: unknown };
@@ -349,7 +351,11 @@ export function TelaSaude({
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
           {mensagemFalha(consulta.erro)}
         </p>
-        <Botao peso="secundario" aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}>
+        <Botao
+          className="m-0"
+          peso="secundario"
+          aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}
+        >
           Tentar novamente
         </Botao>
       </div>
@@ -361,28 +367,25 @@ export function TelaSaude({
   const travado = temPendente || enviando;
 
   return (
-    <Superficie>
+    <div className="grid min-w-0 gap-sistema-4">
+      <header className="grid min-w-0 gap-sistema-2">
+        <h2 className="m-0 font-sans text-secao">Histórico de saúde</h2>
+        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+          Registre histórico, avaliações e diagnósticos. A origem fica visível em cada item, e
+          hipótese não vira diagnóstico.
+        </p>
+        <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{resumo}</p>
+      </header>
       <Formulario
         aoEnviar={enviarFormulario}
         noValidate
-        className="grid min-w-0 gap-5"
+        className="m-0 grid min-w-0 max-w-none gap-sistema-4 lateral:gap-sistema-5"
         onInput={() => avisarPendente.current(true)}
       >
-        <header className="grid gap-2">
-          <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-            Histórico de saúde
-          </h2>
-          <p className="m-0 max-w-[68ch] text-texto-suave">
-            Registre histórico, avaliações e diagnósticos. A origem fica visível em cada item, e
-            hipótese não vira diagnóstico.
-          </p>
-          <p className="m-0 text-(length:--texto-1) text-texto-suave">{resumo}</p>
-        </header>
-
         {/* `inert` enquanto há gravação reservada: o rascunho não pode mudar entre a
             reserva e a confirmação, senão a chave de idempotência deixaria de descrever o
             que foi enviado. */}
-        <div className="grid min-w-0 gap-4" inert={temPendente}>
+        <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
           {linhas.map((linha) => {
             const nome = nomes(linha.id);
             return (
@@ -390,13 +393,13 @@ export function TelaSaude({
                 key={linha.id}
                 data-natureza={linha.natureza}
                 data-situacao={linha.situacao}
-                className="m-0 grid min-w-0 gap-4 rounded-cartao border border-borda p-4"
+                className="m-0 grid min-w-0 gap-sistema-3 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
               >
                 {/* A legenda mantém origem e situação SEMPRE visíveis: relato de quem
                     convive continua identificado como relato, e hipótese nunca é
                     apresentada como diagnóstico fechado. */}
-                <legend className="px-1">
-                  <MarcaEstado tom="contorno">
+                <legend className="m-0 max-w-full p-0">
+                  <MarcaEstado tom="contorno" className="wrap-anywhere">
                     {`${rotuloDe(TIPOS, linha.tipo)} — ${rotuloDe(NATUREZAS, linha.natureza)} — ${rotuloDe(SITUACOES, linha.situacao)}`}
                   </MarcaEstado>
                 </legend>
@@ -404,6 +407,7 @@ export function TelaSaude({
                   id={`saude-tipo-${linha.id}`}
                   name={nome.tipo}
                   rotulo="Tipo"
+                  classeEnvelope="mb-0 max-w-formulario"
                   defaultValue={linha.inicial.tipo ?? TIPOS[0][0]}
                   onChange={(evento) =>
                     aoTrocarSelecao(linha.id, 'tipo', evento.currentTarget.value)
@@ -419,6 +423,7 @@ export function TelaSaude({
                   id={`saude-descricao-${linha.id}`}
                   name={nome.descricao}
                   rotulo="Descrição"
+                  classeEnvelope="mb-0 max-w-formulario"
                   linhas={3}
                   defaultValue={linha.inicial.descricao ?? ''}
                 />
@@ -426,6 +431,7 @@ export function TelaSaude({
                   id={`saude-origem-${linha.id}`}
                   name={nome.origem}
                   rotulo="Origem"
+                  classeEnvelope="mb-0 max-w-formulario"
                   dica="Quem informou (profissional, familiar, documento)"
                   defaultValue={linha.inicial.origem ?? ''}
                 />
@@ -433,6 +439,7 @@ export function TelaSaude({
                   id={`saude-natureza-${linha.id}`}
                   name={nome.natureza}
                   rotulo="Natureza da origem"
+                  classeEnvelope="mb-0 max-w-formulario"
                   defaultValue={linha.inicial.natureza ?? NATUREZAS[0][0]}
                   onChange={(evento) =>
                     aoTrocarSelecao(linha.id, 'natureza', evento.currentTarget.value)
@@ -448,12 +455,14 @@ export function TelaSaude({
                   id={`saude-data-${linha.id}`}
                   name={nome.data}
                   rotulo="Data"
+                  classeEnvelope="mb-0 max-w-formulario"
                   defaultValue={linha.inicial.data ?? ''}
                 />
                 <SelecaoAprimorada
                   id={`saude-situacao-${linha.id}`}
                   name={nome.situacao}
                   rotulo="Situação"
+                  classeEnvelope="mb-0 max-w-formulario"
                   defaultValue={linha.inicial.situacao ?? SITUACOES[0][0]}
                   onChange={(evento) =>
                     aoTrocarSelecao(linha.id, 'situacao', evento.currentTarget.value)
@@ -466,7 +475,7 @@ export function TelaSaude({
                   ))}
                 </SelecaoAprimorada>
                 <div>
-                  <Botao peso="discreto" aoAtivar={() => remover(linha.id)}>
+                  <Botao className="m-0" peso="discreto" aoAtivar={() => remover(linha.id)}>
                     Remover registro
                   </Botao>
                 </div>
@@ -475,11 +484,12 @@ export function TelaSaude({
           })}
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <Botao peso="secundario" disabled={travado} aoAtivar={adicionar}>
+        <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
+          <Botao className="m-0" peso="secundario" disabled={travado} aoAtivar={adicionar}>
             Adicionar registro
           </Botao>
           <Botao
+            className="m-0"
             id="saude-salvar"
             peso="principal"
             tipo="submit"
@@ -491,6 +501,7 @@ export function TelaSaude({
           </Botao>
           {retryVisivel ? (
             <Botao
+              className="m-0"
               peso="secundario"
               disabled={enviando}
               aria-busy={enviando || undefined}
@@ -510,12 +521,12 @@ export function TelaSaude({
           role="status"
           aria-live="polite"
           data-tone={conflitoVersao ? 'error' : undefined}
-          className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave empty:hidden"
+          className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
         >
           {aviso}
         </p>
       </Formulario>
-    </Superficie>
+    </div>
   );
 }
 
