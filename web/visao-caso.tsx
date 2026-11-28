@@ -56,7 +56,7 @@ import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
-import { Superficie } from './componentes/ui/superficie.js';
+import { classesBotao } from './componentes/ui/botao.js';
 import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
 import { hashFicha, type PacienteFicha } from './ficha-paciente.js';
@@ -110,7 +110,7 @@ function ListaDeLeitura({ itens }: { itens: readonly string[] }) {
   return (
     <ul className="m-0 grid min-w-0 list-disc gap-1 pl-5">
       {itens.map((item) => (
-        <li key={item} className="min-w-0 text-(length:--texto-2) leading-[1.5]">
+        <li key={item} className="min-w-0 wrap-anywhere text-corpo">
           {item}
         </li>
       ))}
@@ -118,12 +118,6 @@ function ListaDeLeitura({ itens }: { itens: readonly string[] }) {
   );
 }
 
-/** A moldura de um bloco: título, acesso à origem e a região que carrega.
- *
- *  `Superficie` entra SEM `titulo` de propósito. O cabeçalho dela monta um `<h2>`, e a
- *  visão já tem um `<h2>` próprio — o título do bloco é `<h3>`, como na versão imperativa.
- *  Rebaixar a hierarquia de cabeçalho seria regressão de acessibilidade, e VIS-018 não
- *  permite trocar comportamento por conveniência de componente. */
 function MolduraBloco({
   id,
   titulo,
@@ -138,26 +132,22 @@ function MolduraBloco({
   children: ReactNode;
 }) {
   return (
-    <div data-bloco={id} className="min-w-0">
-      <Superficie>
-        <div className="grid min-w-0 gap-3">
-          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-              {titulo}
-            </h3>
-            {origem === undefined ? null : (
-              <a
-                href={hashFicha(pacienteId, origem.secao)}
-                className="text-(length:--texto-1) font-semibold text-primaria underline-offset-4 hover:underline"
-              >
-                Ver em {origem.rotulo}
-              </a>
-            )}
-          </div>
-          <div className="grid min-w-0 gap-3">{children}</div>
-        </div>
-      </Superficie>
-    </div>
+    <section data-bloco={id} className="grid min-w-0 gap-sistema-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-sistema-4">
+        <h3 className="m-0 wrap-anywhere font-sans text-item">{titulo}</h3>
+        {origem ? (
+          <a
+            href={hashFicha(pacienteId, origem.secao)}
+            className={classesBotao({ peso: 'discreto' })}
+          >
+            Ver em {origem.rotulo}
+          </a>
+        ) : null}
+      </div>
+      <div className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -271,7 +261,7 @@ function Bloco<T>({
       <>
         {conteudo}
         {aviso === undefined ? null : (
-          <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">{aviso}</p>
+          <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{aviso}</p>
         )}
         {data === undefined || data === null || data === '' ? null : (
           <p className="m-0 text-(length:--texto-1) text-texto-suave">{`Atualizado em ${data}.`}</p>
@@ -318,15 +308,13 @@ export function TelaVisaoCaso({
   const comum = { pacienteId: paciente.id, aoPerderAcesso };
 
   return (
-    <div className="grid min-w-0 gap-5">
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Visão do caso
-      </h2>
+    <div className="grid min-w-0 gap-sistema-6">
+      <h2 className="m-0 font-sans text-secao">Visão do caso</h2>
 
       <MolduraBloco id="identificacao" titulo="Identificação" pacienteId={paciente.id}>
         {/* Nome é dado que se PROCURA, não prosa: Raleway, nunca a serifa. */}
-        <p className="m-0 text-(length:--texto-3) font-semibold">{paciente.nome}</p>
-        <p className="m-0 text-texto-suave">
+        <p className="m-0 wrap-anywhere text-item">{paciente.nome}</p>
+        <p className="m-0 wrap-anywhere text-corpo text-sistema-texto-secundario">
           {paciente.nome_preferencia
             ? `Nome de preferência: ${paciente.nome_preferencia}`
             : 'Nome de preferência não informado.'}
@@ -359,7 +347,7 @@ export function TelaVisaoCaso({
                   <MarcaEstado className="justify-self-start" data-estado={sinal.estado}>
                     {rotulosEstadoSinal[sinal.estado]}
                   </MarcaEstado>
-                  <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+                  <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
                     {avisoSinalOperacional}
                   </p>
                   {linhas.length ? (

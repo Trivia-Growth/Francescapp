@@ -1,0 +1,176 @@
+import { resolve } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import { createServer, type ViteDevServer } from 'vite';
+import type { SinalOperacional } from '../../packages/contracts/src/pendencia.js';
+import { envelope, id } from '../../web/fixtures/comum.js';
+import { responder } from '../../web/fixtures/despachante.js';
+import { PACIENTE_IDS, pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { conferirAxe } from './axe.js';
+import { conferirAlinhamentoDaData } from './controles-nativos.js';
+
+let servidor: ViteDevServer | undefined;
+let origem: string;
+
+test.use({
+  viewport: { width: 320, height: 844 },
+  serviceWorkers: 'block',
+  reducedMotion: 'reduce',
+});
+
+test.beforeAll(async () => {
+  servidor = await createServer({
+    root: resolve('web'),
+    configFile: resolve('web/vite.config.ts'),
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await servidor.listen();
+  const endereco = servidor.httpServer?.address();
+  if (!endereco || typeof endereco === 'string') throw new Error('Vite sem porta local.');
+  origem = `http://127.0.0.1:${endereco.port}`;
+});
+
+test.afterAll(async () => {
+  await servidor?.close();
+});
+
+const caso = PACIENTE_IDS[0];
+const detalhe = `/api/pacientes/${caso}`;
+const caminho = `${detalhe}/pendencias`;
+const motivo = 'OrigemFicticiaSemEspacos'.repeat(10);
+const sinal: SinalOperacional = {
+  paciente_id: caso,
+  estado: 'atencao_operacional',
+  acordo: {
+    versao: 1,
+    dias_entre_atualizacoes: 14,
+    dias_antecedencia_revisao: 7,
+    dias_retorno_encaminhamento: 21,
+    proxima_revisao_em: '2026-12-08',
+  },
+  ultima_atualizacao_em: '2026-11-18T12:00:00Z',
+  pendencias: [
+    {
+      tipo: 'revisao_proxima',
+      chave_origem: 'revisao-ficticia',
+      motivo,
+      desde: '2026-11-28',
+      estado: 'aberta',
+      atribuido_usuario_id: null,
+      tratada_em: null,
+    },
+  ],
+  perfil_escrita_acordo: true,
+};
+
+async function preparar(pagina: Page, perfil: 'administrador' | 'profissional') {
+  await pagina.addInitScript((id) => {
+    sessionStorage.setItem('modo-acesso', 'tecnica');
+    sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
+    sessionStorage.setItem('sessao-tecnica', id);
+  }, sessaoAdministrador.session_id);
+
+  const consultas: string[] = [];
+  await pagina.route('**/*', (rota) => {
+    const req = rota.request();
+    const { origin, pathname } = new URL(req.url());
+    if (origin !== origem) return rota.abort();
+    if (!pathname.startsWith('/api/')) return rota.continue();
+    consultas.push(pathname);
+    if (pathname === '/api/sessao')
+      return rota.fulfill({
+        json: envelope({
+          ...sessaoAdministrador,
+          usuario: { ...sessaoAdministrador.usuario, perfil },
+          capacidades: perfil === 'administrador' ? sessaoAdministrador.capacidades : [],
+        }),
+      });
+    if (pathname === detalhe)
+      return rota.fulfill({
+        json: envelope({
+          id: caso,
+          nome: pacientes.itens[0].nome,
+          nome_preferencia: pacientes.itens[0].nome_preferencia,
+          versao: 3,
+          data_nascimento: null,
+          contatos: [],
+          ...(perfil === 'administrador' ? { acompanhamento: [] } : {}),
+        }),
+      });
+    if (pathname === caminho)
+      return rota.fulfill({
+        json: envelope({ ...sinal, perfil_escrita_acordo: perfil === 'administrador' }),
+      });
+    if (pathname === `${caminho}/acordo`)
+      return rota.fulfill({
+        json: envelope({
+          ...sinal,
+          acordo: { ...sinal.acordo, proxima_revisao_em: '2026-12-09', versao: 2 },
+        }),
+      });
+    if (pathname === `${detalhe}/plano`)
+      return rota.fulfill({ json: envelope({ itens: [], proximo_cursor: null }) });
+    if (pathname === `${detalhe}/tarefas`) return rota.fulfill({ json: envelope([]) });
+    if (pathname === `${detalhe}/anamnese`) return rota.fulfill({ json: envelope(null) });
+    if (pathname === `${detalhe}/ficha-plantao/pendencias`)
+      return rota.fulfill({ json: envelope({ pendencias: [] }) });
+    const json = responder(req.url());
+    return json
+      ? rota.fulfill({ json })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  return consultas;
+}
+
+test('Visão e Pendências conservam o motivo integral e a data confirmada pelo formulário', async ({
+  page,
+}) => {
+  await preparar(page, 'administrador');
+  await page.goto(`${origem}/#paciente/${caso}/visao`);
+  const painel = page.getByRole('tabpanel');
+  const resumo = painel.locator('[data-bloco=pendencias]');
+  await expect(resumo.getByText(motivo, { exact: false })).toBeVisible();
+  expect((await conferirAxe(page, 'Visão do caso — 320 px')).toleradas).toEqual([]);
+  await resumo.getByRole('link', { name: 'Ver em Pendências' }).click();
+  await expect(
+    painel.getByRole('heading', { name: 'Pendências e sinal do acompanhamento' }),
+  ).toBeVisible();
+
+  const conteudo = painel.getByText(motivo, { exact: true });
+  const medidas = await conteudo.evaluate((no) => ({
+    largura: no.clientWidth,
+    texto: no.scrollWidth,
+    documento: document.documentElement.scrollWidth,
+  }));
+  expect(medidas.texto, 'motivo em linhas dentro do cartão').toBe(medidas.largura);
+  expect(medidas.documento).toBe(320);
+  await expect(painel.locator('[class^=pendencia-], [class*=" pendencia-"]')).toHaveCount(0);
+  await expect(painel.getByText('Situação: Aberta', { exact: true })).toHaveCSS(
+    'border-radius',
+    '999px',
+  );
+
+  const botao = painel.getByRole('button', { name: 'Salvar periodicidade' });
+  await expect(botao).toHaveCSS('border-radius', '999px');
+  await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
+  expect((await conferirAxe(page, 'Pendências e acordo — 320 px')).toleradas).toEqual([]);
+  const data = painel.getByRole('textbox', { name: 'Próxima revisão', exact: true });
+  await data.fill('09/12/2026');
+  const envio = page.waitForRequest(
+    (req) => req.method() === 'PUT' && new URL(req.url()).pathname === `${caminho}/acordo`,
+  );
+  await botao.click();
+  expect((await envio).postDataJSON()).toMatchObject({
+    versao_esperada: 1,
+    proxima_revisao_em: '2026-12-09',
+  });
+  await expect(data).toHaveValue('09/12/2026');
+});
+
+test('Profissional lê a periodicidade sem permissão de alterá-la', async ({ page }) => {
+  const consultas = await preparar(page, 'profissional');
+  await page.goto(`${origem}/#paciente/${caso}/pendencias`);
+  const painel = page.getByRole('tabpanel');
+  await expect(painel.getByText(/Atualizar o caso a cada 14 dias/)).toBeVisible();
+  await expect(painel.getByRole('button', { name: 'Salvar periodicidade' })).toHaveCount(0);
+  expect(consultas).not.toContain(`${caminho}/acordo`);
+});

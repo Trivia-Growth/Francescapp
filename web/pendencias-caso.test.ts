@@ -119,8 +119,8 @@ it('atribuir só oferece pessoa ativa da equipe e envia o destinatário escolhid
     () => {},
     async () => EQUIPE,
   );
-  await vi.waitFor(() => expect(raiz.querySelector('.pendencia-atribuir select')).not.toBeNull());
-  const selecao = raiz.querySelector('.pendencia-atribuir select') as HTMLSelectElement;
+  await vi.waitFor(() => expect(raiz.querySelector('select')).not.toBeNull());
+  const selecao = raiz.querySelector('select') as HTMLSelectElement;
   expect([...selecao.options].map((opcao) => opcao.value)).toEqual([
     '',
     '10000000-0000-4000-8000-000000000002',
@@ -165,7 +165,7 @@ it('quem não pode acordar a periodicidade não recebe o formulário', async () 
     () => {},
   );
   await vi.waitFor(() => expect(raiz.textContent).toContain('Periodicidade acordada'));
-  expect(raiz.querySelector('.pendencia-acordo form')).toBeNull();
+  expect(raiz.querySelector('form')).toBeNull();
 });
 
 it('acordar envia a versão vigente e aceita periodicidade em branco', async () => {
@@ -177,8 +177,8 @@ it('acordar envia a versão vigente e aceita periodicidade em branco', async () 
     { consultar: async () => sinal(), acordar, tratar: vi.fn() },
     () => {},
   );
-  await vi.waitFor(() => expect(raiz.querySelector('.pendencia-acordo form')).not.toBeNull());
-  const formulario = raiz.querySelector('.pendencia-acordo form') as HTMLFormElement;
+  await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  const formulario = raiz.querySelector('form') as HTMLFormElement;
   (formulario.elements.namedItem('dias_entre_atualizacoes') as HTMLInputElement).value = '';
   formulario.dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(acordar).toHaveBeenCalled());
@@ -273,12 +273,12 @@ it('impede envios concorrentes que substituem o painel e libera após falha', as
     () => {},
     async () => EQUIPE,
   );
-  await vi.waitFor(() => expect(raiz.querySelector('.pendencia-atribuir select')).not.toBeNull());
-  const selecao = raiz.querySelector<HTMLSelectElement>('.pendencia-atribuir select');
+  await vi.waitFor(() => expect(raiz.querySelector('select')).not.toBeNull());
+  const selecao = raiz.querySelector<HTMLSelectElement>('select');
   const resolver = [...raiz.querySelectorAll('button')].find(
     (botao) => botao.textContent === 'Resolver',
   );
-  const form = raiz.querySelector<HTMLFormElement>('.pendencia-acordo form');
+  const form = raiz.querySelector<HTMLFormElement>('form');
   const salvar = form?.querySelector<HTMLButtonElement>('button[type=submit]');
   const pessoa = EQUIPE[0];
   if (!selecao || !resolver || !form || !salvar || !pessoa)
