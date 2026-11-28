@@ -191,3 +191,104 @@ it('desmontar durante uma consulta em voo não escreve mais nada na raiz', async
   expect(raiz.querySelector('section')).toBeNull();
   expect(raiz.textContent).toBe('');
 });
+
+it('resposta atrasada de um filtro antigo não sobrescreve a lista nem o cursor do filtro atual', async () => {
+  const resposta = (fonte: ItemLinhaTempo['fonte'], area: string, cursor = false): LinhaTempo => ({
+    paciente_id: pacienteId,
+    papel: 'colaborador',
+    itens: [item({ fonte, area })],
+    proximo_cursor: cursor
+      ? { registrado_em: '2026-11-20T12:00:00Z', id: crypto.randomUUID() }
+      : null,
+  });
+  let liberarAntiga: (valor: LinhaTempo) => void = () => {};
+  const antiga = new Promise<LinhaTempo>((resolver) => {
+    liberarAntiga = resolver;
+  });
+  const consultar = vi.fn((_id: string, filtros?: { fontes?: string[] }) => {
+    if (filtros?.fontes?.[0] === 'diario') return antiga;
+    if (filtros?.fontes?.[0] === 'documento')
+      return Promise.resolve(resposta('documento', 'Atual'));
+    return Promise.resolve(resposta('tarefa', 'Inicial'));
+  });
+  const { raiz } = montar(consultar);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('1 registros.'));
+
+  fireEvent.change(campo(raiz, 'Tipo de registro'), { target: { value: 'diario' } });
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+  fireEvent.change(campo(raiz, 'Tipo de registro'), { target: { value: 'documento' } });
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Atual'));
+
+  liberarAntiga(resposta('diario', 'Antiga', true));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(raiz.textContent).toContain('Atual');
+  expect(raiz.textContent).not.toContain('Antiga');
+  // O cursor da resposta antiga não vaza: "Carregar mais" continua escondido.
+  expect(botao(raiz, 'Carregar mais').hidden).toBe(true);
+});
+
+it('erro atrasado de um filtro antigo não apaga o resultado do filtro atual', async () => {
+  let falharAntiga: (erro: unknown) => void = () => {};
+  const antiga = new Promise<LinhaTempo>((_, rejeitar) => {
+    falharAntiga = rejeitar;
+  });
+  const consultar = vi.fn((_id: string, filtros?: { fontes?: string[] }) =>
+    filtros?.fontes?.[0] === 'diario'
+      ? antiga
+      : Promise.resolve({
+          paciente_id: pacienteId,
+          papel: 'colaborador' as const,
+          itens: [item({ area: 'Atual' })],
+          proximo_cursor: null,
+        }),
+  );
+  const { raiz } = montar(consultar);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('1 registros.'));
+  fireEvent.change(campo(raiz, 'Tipo de registro'), { target: { value: 'diario' } });
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+  fireEvent.change(campo(raiz, 'Tipo de registro'), { target: { value: 'documento' } });
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Atual'));
+
+  falharAntiga(new FalhaApi('erro_interno', 500));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(raiz.textContent).toContain('Atual');
+  expect(raiz.textContent).not.toContain('Não foi possível');
+});
+
+it('página de "Carregar mais" que chega depois da troca de filtro não é anexada ao filtro novo', async () => {
+  let liberarPagina: (valor: LinhaTempo) => void = () => {};
+  const pagina = new Promise<LinhaTempo>((resolver) => {
+    liberarPagina = resolver;
+  });
+  const consultar = vi.fn((_id: string, filtros?: { fontes?: string[]; cursor_id?: string }) => {
+    if (filtros?.cursor_id) return pagina;
+    const area = filtros?.fontes?.[0] === 'documento' ? 'Atual' : 'Inicial';
+    return Promise.resolve<LinhaTempo>({
+      paciente_id: pacienteId,
+      papel: 'colaborador',
+      itens: [item({ area })],
+      proximo_cursor:
+        area === 'Inicial'
+          ? { registrado_em: '2026-11-20T12:00:00Z', id: crypto.randomUUID() }
+          : null,
+    });
+  });
+  const { raiz } = montar(consultar);
+  await vi.waitFor(() => expect(botao(raiz, 'Carregar mais').hidden).toBe(false));
+  botao(raiz, 'Carregar mais').click();
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+  fireEvent.change(campo(raiz, 'Tipo de registro'), { target: { value: 'documento' } });
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Atual'));
+
+  liberarPagina({
+    paciente_id: pacienteId,
+    papel: 'colaborador',
+    itens: [item({ area: 'Página antiga' })],
+    proximo_cursor: { registrado_em: '2026-11-19T12:00:00Z', id: crypto.randomUUID() },
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(linhas(raiz)).toHaveLength(1);
+  expect(raiz.textContent).not.toContain('Página antiga');
+  expect(botao(raiz, 'Carregar mais').hidden).toBe(true);
+});
