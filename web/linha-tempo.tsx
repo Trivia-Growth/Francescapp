@@ -1,8 +1,9 @@
 /* Linha do tempo do caso (FR-007), composta pela ficha em React.
  *
  * 1. VIS-012. A ficha desmonta o painel ao sair da seção. A guarda de geração
- *    (`carga === cargaRef.current`) impede que uma resposta antiga substitua
- *    o resultado ou o estado ocupado de uma consulta mais recente.
+ *    (`carga === cargaRef.current`) é conferida logo após o `await`, antes de tocar em
+ *    itens, cursor ou mensagem, tanto no sucesso quanto no erro e na paginação: uma
+ *    resposta antiga não substitui o resultado nem o estado ocupado de uma consulta mais recente.
  * 2. Uma única `Superficie` para o assunto, no lugar da `<section>` solta de antes
  *    (regra "superfície plana" do `DESIGN.md`).
  * 3. O "nada registrado ainda" passa a usar `EstadoVazio`, não mais texto solto no
@@ -137,7 +138,8 @@ export function TelaLinhaTempo({
       });
       try {
         const resposta = await servicoAtual.current.consultar(pacienteId, filtrosRef.current);
-        if (!vivoRef.current) return;
+        // Resposta que não é a carga atual não toca em itens nem cursor (VIS-012).
+        if (!vivoRef.current || carga !== cargaRef.current) return;
         const novos = continuar ? [...itensRef.current, ...resposta.itens] : [...resposta.itens];
         itensRef.current = novos;
         let proximosFiltros = filtrosRef.current;
@@ -164,7 +166,7 @@ export function TelaLinhaTempo({
           );
         });
       } catch (erro) {
-        if (!vivoRef.current) return;
+        if (!vivoRef.current || carga !== cargaRef.current) return;
         if (exigeNovoAcesso(erro)) {
           avisarPerda.current(erro);
           return;
