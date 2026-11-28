@@ -33,6 +33,7 @@
  * `input` e `change` são NATIVOS: a delegação do React não enxerga atribuição crua de
  * `.value`, porque o rastreador dele já considera o valor conhecido.
  */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -46,8 +47,6 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
-import { MarcaEstado } from './componentes/ui/marca-estado.js';
-import { Superficie } from './componentes/ui/superficie.js';
 import './estilos/tema.css';
 import { Formulario } from './telas/formulario.js';
 
@@ -116,8 +115,14 @@ function leitura(raiz: HTMLElement | null, id: string): string {
 
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
  *  acessível continua no `role="status"` da tela; isto é só a pintura. */
+const cartaoCrise =
+  'm-0 grid min-w-0 gap-sistema-3 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5';
+const campoCrise = 'mb-0 max-w-formulario';
+
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 type Consulta = { fase: 'carregando' } | { fase: 'pronta' } | { fase: 'erro'; erro: unknown };
@@ -486,133 +491,146 @@ export function TelaPlanoCrise({
           <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
             {mensagemFalha(consulta.erro)}
           </p>
-          <Botao peso="secundario" aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}>
+          <Botao
+            className="m-0"
+            peso="secundario"
+            aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}
+          >
             Tentar novamente
           </Botao>
         </div>
       );
 
     return (
-      <Superficie>
-        <Formulario aoEnviar={enviarFormulario} noValidate className="grid min-w-0 gap-5">
-          <header className="grid gap-2">
-            <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-              Plano de crise
-            </h2>
-            <p className="m-0 max-w-[68ch] text-texto-suave">
-              Combine antes quem procurar, em qual contato e até onde vai o serviço. Guarde também
-              quando este plano precisa ser revisto.
-            </p>
-            {/* Os dois limites do requisito. Régua à esquerda, nunca caixa colorida, e
+      <Formulario
+        aoEnviar={enviarFormulario}
+        noValidate
+        className="m-0 grid min-w-0 max-w-none gap-sistema-4 lateral:gap-sistema-5"
+      >
+        <header className="grid min-w-0 gap-sistema-2">
+          <h2 className="m-0 font-sans text-secao">Plano de crise</h2>
+          {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram, e é o PRIMEIRO da tela: é aqui que o recado de salvar e de aprovar aparece. */}
+          <p
+            role="status"
+            aria-live="polite"
+            className="m-0 max-w-texto wrap-anywhere text-controle text-sistema-texto empty:hidden"
+          >
+            {situacao}
+          </p>
+          <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+            Combine antes quem procurar, em qual contato e até onde vai o serviço. Guarde também
+            quando este plano precisa ser revisto.
+          </p>
+          {/* Os dois limites do requisito. Régua à esquerda, nunca caixa colorida, e
                 nunca escondidos atrás de um "ver mais": são o que alguém lê no pior
                 momento. */}
-            {[AVISO_DIARIO, AVISO_COORDENACAO].map((texto) => (
-              <p
-                key={texto}
-                className="m-0 max-w-[68ch] border-l-[3px] border-l-aviso-filete bg-aviso-superficie px-4 py-3 text-(length:--texto-2) text-aviso-texto"
-              >
-                {texto}
-              </p>
-            ))}
-            {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram, e é o PRIMEIRO da tela: é aqui que o recado de salvar e de aprovar aparece. */}
+          {[AVISO_DIARIO, AVISO_COORDENACAO].map((texto) => (
             <p
-              role="status"
-              aria-live="polite"
-              className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden"
+              key={texto}
+              className="m-0 max-w-texto rounded-sistema-controle border-l-[3px] border-l-aviso-filete bg-aviso-superficie px-sistema-4 py-sistema-3 text-corpo text-aviso-texto"
             >
-              {situacao}
+              {texto}
             </p>
-          </header>
+          ))}
+        </header>
 
-          <section className="grid min-w-0 justify-items-start gap-4">
-            <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-              Quem responde
-            </h3>
-            <div className="grid w-full min-w-0 gap-4">
-              {responsaveis.map((linha) => (
-                <fieldset
-                  key={linha.id}
-                  className="m-0 grid min-w-0 gap-4 rounded-cartao border border-borda p-4"
-                >
-                  <legend className="px-1">
-                    <MarcaEstado tom="contorno">Responsável</MarcaEstado>
-                  </legend>
-                  <Campo
-                    id={`plano-crise-nome-${linha.id}`}
-                    rotulo="Nome"
-                    maxLength={200}
-                    defaultValue={linha.inicial.nome ?? ''}
-                  />
-                  <Campo
-                    id={`plano-crise-papel-${linha.id}`}
-                    rotulo="Papel"
-                    maxLength={200}
-                    placeholder="Mãe, psiquiatra, escola…"
-                    defaultValue={linha.inicial.papel ?? ''}
-                  />
-                  <Campo
-                    id={`plano-crise-contato-${linha.id}`}
-                    rotulo="Como falar"
-                    maxLength={200}
-                    placeholder="Telefone, e-mail…"
-                    defaultValue={linha.inicial.contato ?? ''}
-                  />
-                  <div>
-                    <Botao peso="discreto" aoAtivar={() => removerResponsavel(linha.id)}>
-                      Remover responsável
-                    </Botao>
-                  </div>
-                </fieldset>
-              ))}
-            </div>
-            <Botao peso="secundario" disabled={travado} aoAtivar={acrescentarResponsavel}>
-              Adicionar responsável
-            </Botao>
-          </section>
+        <section className="grid min-w-0 justify-items-start gap-4">
+          <h3 className="m-0 font-sans text-item">Quem responde</h3>
+          <div className="grid w-full min-w-0 gap-4">
+            {responsaveis.map((linha) => (
+              <fieldset key={linha.id} className={cartaoCrise}>
+                <legend className="sr-only">Responsável</legend>
+                <p aria-hidden="true" className="m-0 text-item">
+                  Responsável
+                </p>
+                <Campo
+                  id={`plano-crise-nome-${linha.id}`}
+                  rotulo="Nome"
+                  classeEnvelope={campoCrise}
+                  maxLength={200}
+                  defaultValue={linha.inicial.nome ?? ''}
+                />
+                <Campo
+                  id={`plano-crise-papel-${linha.id}`}
+                  rotulo="Papel"
+                  classeEnvelope={campoCrise}
+                  maxLength={200}
+                  placeholder="Mãe, psiquiatra, escola…"
+                  defaultValue={linha.inicial.papel ?? ''}
+                />
+                <Campo
+                  id={`plano-crise-contato-${linha.id}`}
+                  rotulo="Como falar"
+                  classeEnvelope={campoCrise}
+                  maxLength={200}
+                  placeholder="Telefone, e-mail…"
+                  defaultValue={linha.inicial.contato ?? ''}
+                />
+                <div>
+                  <Botao
+                    className="m-0"
+                    peso="discreto"
+                    aoAtivar={() => removerResponsavel(linha.id)}
+                  >
+                    Remover responsável
+                  </Botao>
+                </div>
+              </fieldset>
+            ))}
+          </div>
+          <Botao
+            className="m-0"
+            peso="secundario"
+            disabled={travado}
+            aoAtivar={acrescentarResponsavel}
+          >
+            Adicionar responsável
+          </Botao>
+        </section>
 
-          <section className="grid min-w-0 justify-items-start gap-4">
-            <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-              Contatos de urgência
-            </h3>
-            <div className="grid w-full min-w-0 gap-4">
-              {contatos.map((linha) => (
-                <fieldset
-                  key={linha.id}
-                  className="m-0 grid min-w-0 gap-4 rounded-cartao border border-borda p-4"
-                >
-                  <legend className="px-1">
-                    <MarcaEstado tom="contorno">Contato de urgência</MarcaEstado>
-                  </legend>
-                  <Campo
-                    id={`plano-crise-descricao-${linha.id}`}
-                    rotulo="Quando usar"
-                    maxLength={200}
-                    placeholder="Crise fora do horário, risco imediato…"
-                    defaultValue={linha.inicial.descricao ?? ''}
-                  />
-                  <Campo
-                    id={`plano-crise-telefone-${linha.id}`}
-                    rotulo="Telefone"
-                    tipo="tel"
-                    maxLength={100}
-                    defaultValue={linha.inicial.telefone ?? ''}
-                  />
-                  <div>
-                    <Botao peso="discreto" aoAtivar={() => removerContato(linha.id)}>
-                      Remover contato
-                    </Botao>
-                  </div>
-                </fieldset>
-              ))}
-            </div>
-            <Botao peso="secundario" disabled={travado} aoAtivar={acrescentarContato}>
-              Adicionar contato de urgência
-            </Botao>
-          </section>
+        <section className="grid min-w-0 justify-items-start gap-4">
+          <h3 className="m-0 font-sans text-item">Contatos de urgência</h3>
+          <div className="grid w-full min-w-0 gap-4">
+            {contatos.map((linha) => (
+              <fieldset key={linha.id} className={cartaoCrise}>
+                <legend className="sr-only">Contato de urgência</legend>
+                <p aria-hidden="true" className="m-0 text-item">
+                  Contato de urgência
+                </p>
+                <Campo
+                  id={`plano-crise-descricao-${linha.id}`}
+                  rotulo="Quando usar"
+                  classeEnvelope={campoCrise}
+                  maxLength={200}
+                  placeholder="Crise fora do horário, risco imediato…"
+                  defaultValue={linha.inicial.descricao ?? ''}
+                />
+                <Campo
+                  id={`plano-crise-telefone-${linha.id}`}
+                  rotulo="Telefone"
+                  classeEnvelope={campoCrise}
+                  tipo="tel"
+                  maxLength={100}
+                  defaultValue={linha.inicial.telefone ?? ''}
+                />
+                <div>
+                  <Botao className="m-0" peso="discreto" aoAtivar={() => removerContato(linha.id)}>
+                    Remover contato
+                  </Botao>
+                </div>
+              </fieldset>
+            ))}
+          </div>
+          <Botao className="m-0" peso="secundario" disabled={travado} aoAtivar={acrescentarContato}>
+            Adicionar contato de urgência
+          </Botao>
+        </section>
 
+        <div className={cartaoCrise}>
           <AreaTexto
             id={ID_LIMITES}
             rotulo="Limites do serviço"
+            classeEnvelope={campoCrise}
             linhas={4}
             maxLength={4000}
             placeholder="O que este serviço faz e o que não faz em uma crise."
@@ -621,69 +639,73 @@ export function TelaPlanoCrise({
           <CampoData
             id={ID_REVISAO}
             rotulo="Data de revisão"
+            classeEnvelope={campoCrise}
             defaultValue={plano?.conteudo.data_revisao ?? ''}
           />
           <p className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden">{prazo}</p>
+        </div>
 
-          <div className="flex flex-wrap gap-3">
+        <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
+          <Botao
+            className="m-0"
+            id="plano-crise-salvar"
+            peso="principal"
+            tipo="submit"
+            disabled={travado || conflitoVersao}
+            aria-busy={acaoEmCurso === 'salvar' || undefined}
+          >
+            Salvar plano de crise
+            {acaoEmCurso === 'salvar' ? <Indicador /> : null}
+          </Botao>
+          {retryVisivel ? (
             <Botao
-              id="plano-crise-salvar"
-              peso="principal"
-              tipo="submit"
-              disabled={travado || conflitoVersao}
-              aria-busy={acaoEmCurso === 'salvar' || undefined}
+              className="m-0"
+              peso="secundario"
+              disabled={ocupado}
+              aria-busy={acaoEmCurso === 'confirmar' || undefined}
+              aoAtivar={() => void enviar()}
             >
-              Salvar plano de crise
-              {acaoEmCurso === 'salvar' ? <Indicador /> : null}
+              Tentar confirmar salvamento
+              {acaoEmCurso === 'confirmar' ? <Indicador /> : null}
             </Botao>
-            {retryVisivel ? (
-              <Botao
-                peso="secundario"
-                disabled={ocupado}
-                aria-busy={acaoEmCurso === 'confirmar' || undefined}
-                aoAtivar={() => void enviar()}
-              >
-                Tentar confirmar salvamento
-                {acaoEmCurso === 'confirmar' ? <Indicador /> : null}
-              </Botao>
-            ) : null}
-            {/* O botão é MONTADO e apenas escondido quando não cabe aprovar. Esconder para
+          ) : null}
+          {/* O botão é MONTADO e apenas escondido quando não cabe aprovar. Esconder para
                 fingir permissão seria o contrário do que o requisito pede: quem decide é o
                 servidor, e a tela explica a recusa quando ela vem. */}
-            <Botao
-              peso="secundario"
-              hidden={!plano || aprovacao !== null}
-              disabled={travado}
-              aria-busy={acaoEmCurso === 'aprovar' || undefined}
-              aoAtivar={aprovarVersao}
-            >
-              Aprovar esta versão
-              {acaoEmCurso === 'aprovar' ? <Indicador /> : null}
-            </Botao>
-          </div>
-
-          <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-            Só o case manager atual deste caso, com habilitação registrada pela administração e
-            acesso ativo, aprova o plano de crise.
-          </p>
-
-          {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já procuram. */}
-          <p
-            role="status"
-            aria-live="polite"
-            data-tone={conflitoVersao ? 'error' : undefined}
-            className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave empty:hidden"
+          <Botao
+            className="m-0"
+            peso="secundario"
+            hidden={!plano || aprovacao !== null}
+            disabled={travado}
+            aria-busy={acaoEmCurso === 'aprovar' || undefined}
+            aoAtivar={aprovarVersao}
           >
-            {aviso}
-          </p>
+            Aprovar esta versão
+            {acaoEmCurso === 'aprovar' ? <Indicador /> : null}
+          </Botao>
+        </div>
 
-          {plano && aprovacao ? (
-            <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-              Salvar qualquer alteração cria uma nova versão, que precisará de aprovação de novo.
-            </p>
-          ) : null}
-        </Formulario>
-      </Superficie>
+        <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
+          Só o case manager atual deste caso, com habilitação registrada pela administração e acesso
+          ativo, aprova o plano de crise.
+        </p>
+
+        {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já procuram. */}
+        <p
+          role="status"
+          aria-live="polite"
+          data-tone={conflitoVersao ? 'error' : undefined}
+          className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+        >
+          {aviso}
+        </p>
+
+        {plano && aprovacao ? (
+          <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
+            Salvar qualquer alteração cria uma nova versão, que precisará de aprovação de novo.
+          </p>
+        ) : null}
+      </Formulario>
     );
   };
 

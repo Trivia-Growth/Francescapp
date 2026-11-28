@@ -1459,45 +1459,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   gap: 10px 14px;
 }
 
-/* ---- Plano de crise na ficha (FR-020) ----------------------------------- */
-.secao-plano-crise {
-  display: grid;
-  gap: var(--espaco-4);
-}
-.plano-crise__explicacao,
-.plano-crise__situacao,
-.plano-crise__prazo {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-2);
-}
-.plano-crise__lista {
-  display: grid;
-  gap: var(--espaco-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.plano-crise__item {
-  display: grid;
-  gap: var(--espaco-2);
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-/* O limite é o que o plano NÃO cobre: precisa ser lido antes de alguém agir por ele. */
-.plano-crise__limite {
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--aviso-filete);
-  border-left: 4px solid var(--aviso);
-  border-radius: var(--radius-card);
-  background: var(--aviso-superficie);
-  color: var(--aviso-texto);
-  font-size: var(--texto-2);
-}
-
 /* ---- Ditar o registro do diário (FR-010) -------------------------------- */
 .transcricao-audio {
   display: grid;
