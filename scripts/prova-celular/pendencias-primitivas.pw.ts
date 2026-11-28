@@ -174,3 +174,25 @@ test('Profissional lê a periodicidade sem permissão de alterá-la', async ({ p
   await expect(painel.getByRole('button', { name: 'Salvar periodicidade' })).toHaveCount(0);
   expect(consultas).not.toContain(`${caminho}/acordo`);
 });
+
+test('Atribuir a permanece visível e alinhado ao seletor na linha das ações', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await preparar(page, 'administrador');
+  await page.goto(`${origem}/#paciente/${caso}/pendencias`);
+  const painel = page.getByRole('tabpanel');
+  const rotulo = painel.getByText('Atribuir a', { exact: true });
+  const seletor = painel.getByRole('combobox', { name: 'Atribuir a' });
+  const reconhecer = painel.getByRole('button', { name: 'Reconhecer' });
+  await expect(rotulo).toBeVisible();
+  await expect(seletor).toBeVisible();
+  await expect(reconhecer).toBeVisible();
+  const [a, b, c] = await Promise.all([
+    rotulo.boundingBox(),
+    seletor.boundingBox(),
+    reconhecer.boundingBox(),
+  ]);
+  if (!a || !b || !c) throw new Error('Controles de tratativa sem caixa visível.');
+  expect(b.x, 'rótulo ao lado do seletor').toBeGreaterThanOrEqual(a.x + a.width);
+  expect(a.y + a.height / 2, 'centro vertical do rótulo').toBeCloseTo(b.y + b.height / 2, 0);
+  expect(c.y + c.height / 2, 'centro vertical da ação').toBeCloseTo(b.y + b.height / 2, 0);
+});

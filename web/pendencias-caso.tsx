@@ -128,7 +128,7 @@ function SelecaoAtribuir({
     <SelecaoAprimorada
       id={id}
       rotulo="Atribuir a"
-      classeEnvelope="mb-0 min-w-0 max-w-full"
+      classeEnvelope="mb-0 min-w-0 max-w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-sistema-2 [&>label]:mb-0 [&_[role=combobox]]:m-0"
       ref={referencia}
       disabled={disabled}
       defaultValue=""
@@ -189,7 +189,7 @@ function PendenciaItem({
         ) : null}
       </div>
       {acoes.length ? (
-        <div className="flex min-w-0 flex-wrap items-end gap-sistema-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
           {acoes.map(({ acao, rotulo }) =>
             acao === 'atribuida' ? (
               <SelecaoAtribuir
