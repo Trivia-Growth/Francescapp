@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { RegistroExportacoes } from '../packages/contracts/src/exportacao.js';
@@ -142,7 +142,7 @@ it('avisa que está reunindo os anexos e declara o que não veio', async () => {
   };
   montarExportacao(raiz, PACIENTE, servico, vi.fn());
   await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar pacote com índice e anexos'));
-  raiz.querySelector<HTMLButtonElement>('.exportacao__baixar')?.click();
+  within(raiz).getByRole('button', { name: 'Baixar pacote com índice e anexos' }).click();
   await vi.waitFor(() => expect(raiz.textContent).toContain('não puderam ser recuperados'));
   expect(servico.baixarArquivo).toHaveBeenCalledTimes(1);
 });

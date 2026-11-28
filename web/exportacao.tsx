@@ -16,9 +16,9 @@
  * Qualquer gravação bem-sucedida (novo registro, ato confirmado) reconstrói a lista inteira
  * a partir da resposta do servidor, igual a `desenhar()` na versão imperativa. Isso vira um
  * contador `geracao` que remonta a lista via `key`. */
+import { LoaderCircle } from 'lucide-react';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import type {
   ArquivoItemExportacao,
   ConfirmarEntrega,
@@ -29,13 +29,17 @@ import type {
 import { arquivosDoManifesto, reunirAnexosDaExportacao } from './anexos-exportacao.js';
 import type { BytesDeArquivo } from './anexos-exportacao.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
+import { AreaTexto } from './componentes/ui/area-texto.js';
+import { Botao } from './componentes/ui/botao.js';
+import { Campo } from './componentes/ui/campo.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { dataDeInstante } from './datas.js';
 import {
   FalhaPacoteExportacao,
   montarPacoteExportacao,
   nomeDoArquivoPacote,
 } from './pacote-exportacao.js';
-import { Botao } from './componentes/ui/botao.js';
 import { Formulario } from './telas/formulario.js';
 
 export type ServicoExportacao = {
@@ -54,15 +58,8 @@ const ROTULOS_FINALIDADE: Record<RegistrarExportacao['finalidade'], string> = {
 };
 
 function IndicadorAcao() {
-  return <span className="loading-indicator" aria-hidden="true" />;
-}
-
-function EsqueletoCompacto() {
   return (
-    <div className="list-loading" aria-hidden="true">
-      <span />
-      <span />
-    </div>
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
   );
 }
 
@@ -156,20 +153,20 @@ function BotaoBaixarPacote({
 
   return (
     <>
-      <p>
+      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         {reuneAnexos
           ? `Este ZIP traz o índice dos registros e os arquivos anexos que você já pode abrir (${comArquivo} no manifesto), na pasta anexos/. Não inclui o conteúdo clínico escrito dos registros. Para conteúdo persistido em PDF, use Relatórios do cuidado quando autorizado.`
           : 'Este ZIP contém somente o índice dos registros. Não inclui conteúdo clínico nem arquivos anexos. Para conteúdo persistido em PDF, use Relatórios do cuidado quando autorizado.'}
       </p>
-      <button
-        type="button"
-        className="exportacao__baixar"
+      <Botao
+        peso="secundario"
+        className="m-0 max-w-full justify-self-start whitespace-normal"
         disabled={ocupado}
-        onClick={() => void aoClicar()}
+        aoAtivar={() => void aoClicar()}
       >
         {reuneAnexos ? 'Baixar pacote com índice e anexos' : 'Baixar índice dos registros'}
         {ocupado ? <IndicadorAcao /> : null}
-      </button>
+      </Botao>
     </>
   );
 }
@@ -220,15 +217,21 @@ function BotoesEntrega({
 
   return (
     <>
-      <p className="exportacao__entrega">{textoEstado}</p>
+      <p className="m-0 max-w-texto text-controle">{textoEstado}</p>
       {(['entregue', 'conferida'] as const).map((ato) => {
         if (atos.has(ato)) return null;
         if (ato === 'conferida' && !atos.has('entregue')) return null;
         return (
-          <button key={ato} type="button" disabled={ocupado} onClick={() => void confirmar(ato)}>
+          <Botao
+            key={ato}
+            peso="secundario"
+            className="m-0 max-w-full justify-self-start whitespace-normal"
+            disabled={ocupado}
+            aoAtivar={() => void confirmar(ato)}
+          >
             {ato === 'entregue' ? 'Registrar que entreguei' : 'Confirmar que o envio saiu correto'}
             {ocupado ? <IndicadorAcao /> : null}
-          </button>
+          </Botao>
         );
       })}
     </>
@@ -258,10 +261,12 @@ function ItemExportacaoRegistrada({
   const incluidos = exportacao.itens.filter((i) => i.disponibilidade === 'incluido').length;
   const indisponiveis = exportacao.itens.length - incluidos;
   return (
-    <li className="exportacao__item">
-      <p className="exportacao__finalidade">{ROTULOS_FINALIDADE[exportacao.finalidade]}</p>
-      <p className="exportacao__quando">{quando ? `Registrada em ${quando}` : ''}</p>
-      <p className="exportacao__contagem">
+    <li className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+      <h3 className="m-0 font-sans text-item">{ROTULOS_FINALIDADE[exportacao.finalidade]}</h3>
+      {quando ? (
+        <p className="m-0 text-meta text-sistema-texto-secundario">{`Registrada em ${quando}`}</p>
+      ) : null}
+      <p className="m-0 text-corpo text-sistema-texto-secundario">
         {indisponiveis === 0
           ? `${incluidos} referências no índice.`
           : `${incluidos} referências no índice e ${indisponiveis} com conteúdo indisponível.`}
@@ -269,7 +274,7 @@ function ItemExportacaoRegistrada({
       {/* FR-033: o pacote declara que houve omissão de dados de terceiros, sem dizer o que
           foi omitido. Terceiros entram com papel e primeiro nome, nada além disso. */}
       {exportacao.terceiros_reduzidos ? (
-        <p className="exportacao__terceiros">
+        <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
           Dados de outras pessoas entraram apenas como papel e primeiro nome.
         </p>
       ) : null}
@@ -401,31 +406,39 @@ export function TelaExportacao({
   const idPrefixo = `exportacao-${pacienteId}`;
 
   return (
-    <section className="secao-exportacao" aria-labelledby={`${idPrefixo}-titulo`}>
-      <h3 id={`${idPrefixo}-titulo`}>Exportação do caso</h3>
-      <p className="exportacao__explicacao">
-        Toda exportação fica registrada com destinatário e propósito. O registro não pode ser
-        apagado.
-      </p>
-      {/* Decisão de 13/11/2026: o carimbo de entrega é declaração de quem entregou, nunca
-          prova de recebimento — o destinatário não tem conta aqui. Dizer isso com todas as
-          letras é requisito, não enfeite. */}
-      <p className="exportacao__aviso-entrega">
-        Os registros de entrega abaixo são declaração de quem entregou. Quem recebe não confirma
-        nada neste sistema.
-      </p>
+    <section className="grid min-w-0 gap-sistema-4" aria-labelledby={`${idPrefixo}-titulo`}>
+      <header className="grid min-w-0 gap-sistema-2">
+        <h2 id={`${idPrefixo}-titulo`} className="m-0 font-sans text-secao">
+          Exportação do caso
+        </h2>
+        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+          Toda exportação fica registrada com destinatário e propósito. O registro não pode ser
+          apagado.
+        </p>
+        {/* Decisão de 13/11/2026: o carimbo de entrega é declaração de quem entregou, nunca
+            prova de recebimento — o destinatário não tem conta aqui. */}
+        <p className="m-0 max-w-texto rounded-sistema-controle border-l-[3px] border-l-aviso-filete bg-aviso-superficie px-sistema-4 py-sistema-3 text-corpo text-aviso-texto">
+          Os registros de entrega abaixo são declaração de quem entregou. Quem recebe não confirma
+          nada neste sistema.
+        </p>
+      </header>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p className="exportacao__estado" role="status" aria-live="polite">
+      <p
+        role="status"
+        aria-live="polite"
+        className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+      >
         {estadoTexto}
       </p>
       <Formulario
-        className="exportacao__form"
+        className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
         aoEnviar={(formulario) => void aoRegistrar(formulario)}
         noValidate
       >
         <SelecaoAprimorada
           id={`${idPrefixo}-finalidade`}
           rotulo="Finalidade"
+          classeEnvelope="mb-0 max-w-formulario"
           name="finalidade"
           required
           defaultValue="acompanhamento"
@@ -436,35 +449,43 @@ export function TelaExportacao({
             </option>
           ))}
         </SelecaoAprimorada>
-        <label htmlFor={`${idPrefixo}-destinatario`}>Destinatário</label>
-        <input
+        <Campo
           id={`${idPrefixo}-destinatario`}
+          rotulo="Destinatário"
+          classeEnvelope="mb-0 max-w-formulario"
           name="destinatario"
           required
           maxLength={500}
           onChange={(evento) => marcarPendente(evento.currentTarget.form as HTMLFormElement)}
         />
-        <label htmlFor={`${idPrefixo}-proposito`}>Propósito</label>
-        <textarea
+        <AreaTexto
           id={`${idPrefixo}-proposito`}
+          rotulo="Propósito"
+          classeEnvelope="mb-0 max-w-formulario"
+          linhas={3}
           name="proposito"
           required
           maxLength={2000}
           onChange={(evento) => marcarPendente(evento.currentTarget.form as HTMLFormElement)}
         />
-        <Botao tipo="submit" peso="principal" disabled={enviando}>
+        <Botao
+          className="m-0 justify-self-start"
+          tipo="submit"
+          peso="principal"
+          disabled={enviando}
+        >
           Registrar exportação
           {enviando ? <IndicadorAcao /> : null}
         </Botao>
       </Formulario>
       {fase === 'carregando' ? (
-        <ol className="exportacao__lista">
-          <EsqueletoCompacto />
-        </ol>
-      ) : fase === 'erro' || !registro ? (
-        <ol className="exportacao__lista" />
-      ) : (
-        <ol className="exportacao__lista" key={geracao}>
+        <Esqueleto ocupado />
+      ) : fase === 'pronta' && registro ? (
+        <ol
+          aria-label="Exportações registradas"
+          className="m-0 grid list-none gap-sistema-4 p-0 empty:hidden"
+          key={geracao}
+        >
           {registro.exportacoes.map((exportacao) => (
             <ItemExportacaoRegistrada
               key={exportacao.id}
@@ -479,7 +500,7 @@ export function TelaExportacao({
             />
           ))}
         </ol>
-      )}
+      ) : null}
     </section>
   );
 }
