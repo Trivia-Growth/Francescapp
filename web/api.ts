@@ -356,17 +356,7 @@ export class ClienteFFCM {
       }
     };
     let caminho: string = contrato.caminho;
-    if (
-      rota === 'listarVinculosProfissionais' ||
-      rota === 'consultarAnamnese' ||
-      rota === 'salvarAnamnese' ||
-      rota === 'consultarPaciente' ||
-      rota === 'consultarPacienteFamiliar' ||
-      rota === 'atualizarPaciente' ||
-      rota === 'criarContato' ||
-      rota === 'criarAcessoPaciente' ||
-      rota === 'revogarAcessoPaciente'
-    ) {
+    if (caminho.includes(':paciente_id')) {
       const parametros = contratosRotas.consultarAnamnese.parametros.safeParse({
         paciente_id: opcoes.pacienteId,
       });
@@ -381,6 +371,9 @@ export class ClienteFFCM {
       if (!parametros.success) throw new FalhaApi('entrada_invalida', 422);
       caminho = caminho.replace(':acesso_id', encodeURIComponent(parametros.data.acesso_id));
     }
+    // Rota com marcador nunca sai literal: parâmetro novo sem substituição falha aqui,
+    // em vez de pedir `/:paciente_id/...` ao servidor.
+    if (/\/:[a-z_]+/.test(caminho)) throw new FalhaApi('entrada_invalida', 422);
     const url = new URL(caminho, window.location.origin);
     const headers = new Headers({ Accept: 'application/json' });
     if (opcoes.protegido) {

@@ -507,12 +507,13 @@ export function TelaAnamnese({
   }
 
   function consultarHistorico() {
-    const consultarPagina = servicoAtual.current.consultarHistoricoAnamnese;
-    if (!consultarPagina) return;
+    // Chamado como método do serviço: extraí-lo perdia o `this` do `ClienteFFCM` real.
+    if (!servicoAtual.current.consultarHistoricoAnamnese) return;
     definirHistoricoTravado(true);
     definirHistoricoOcupado(true);
     definirHistoricoStatus('Carregando histórico…');
-    void consultarPagina(pacienteId, cursorHistorico.current)
+    void servicoAtual.current
+      .consultarHistoricoAnamnese(pacienteId, cursorHistorico.current)
       .then((pagina) => {
         flushSync(() => {
           definirHistoricoOcupado(false);

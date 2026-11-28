@@ -510,3 +510,58 @@ it('recusa troca de conta entre senha interna e autorização independente', asy
   await expect(cliente.listarPacientes()).rejects.toMatchObject({ status: 401 });
   expect(sessionStorage.getItem('modo-acesso')).toBe('bloqueada');
 });
+
+describe('rotas de leitura com marcador de caminho', () => {
+  // Nenhuma rota pode sair com `:paciente_id` literal (defeito do histórico da Anamnese:
+  // a rota ficou fora da lista de substituição e o servidor recebia o marcador).
+  // As rotas de escrita com marcador passam pela mesma trava final de `#enviar`.
+  const chamadas: Array<(c: ClienteFFCM) => Promise<unknown>> = [
+    (c) => c.listarVinculosProfissionais(id),
+    (c) => c.consultarPaciente(id),
+    (c) => c.consultarAnamnese(id),
+    (c) => c.consultarHistoricoAnamnese(id),
+    (c) => c.consultarHistoricoAnamnese(id, 3),
+  ];
+  const esperadas = [
+    `/api/pacientes/${id}/vinculos-profissionais`,
+    `/api/pacientes/${id}`,
+    `/api/pacientes/${id}/anamnese`,
+    `/api/pacientes/${id}/anamnese/historico`,
+    `/api/pacientes/${id}/anamnese/historico`,
+  ];
+
+  it.each(chamadas.map((chamar, i) => [esperadas[i] as string, chamar] as const))(
+    'monta %s sem marcador',
+    async (esperado, chamar) => {
+      vi.stubGlobal('window', { location: { origin: 'https://app.example.test' } });
+      const urls: string[] = [];
+      vi.stubGlobal('fetch', async (url: URL) => {
+        if (url.pathname === '/api/sessao') return envelope(sessao);
+        urls.push(url.pathname);
+        return new Response(null, { status: 503 });
+      });
+      const cliente = new ClienteFFCM();
+      await cliente.consultarSessao();
+      await chamar(cliente).catch(() => undefined);
+      expect(urls).toEqual([esperado]);
+      expect(urls[0]).not.toContain(':');
+    },
+  );
+
+  it('monta a rota familiar sem marcador', async () => {
+    vi.stubGlobal('window', { location: { origin: 'https://app.example.test' } });
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'a'.repeat(22));
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: URL) => {
+      if (url.pathname === '/api/sessao')
+        return envelope({ ...sessao, usuario: { ...sessao.usuario, perfil: 'familia' } });
+      urls.push(url.pathname);
+      return new Response(null, { status: 503 });
+    });
+    const cliente = new ClienteFFCM();
+    await cliente.consultarSessao();
+    await cliente.consultarPacienteFamiliar(id).catch(() => undefined);
+    expect(urls).toEqual([`/api/familiar/pacientes/${id}`]);
+  });
+});
