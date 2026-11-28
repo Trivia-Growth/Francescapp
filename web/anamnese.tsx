@@ -42,7 +42,6 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
-import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import './estilos/tema.css';
 import { Formulario } from './telas/formulario.js';
@@ -638,17 +637,17 @@ export function TelaAnamnese({
           <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
             {entradas.map((entrada) => {
               const estado = estados[entrada.id] ?? 'pendente';
+              const tituloDoGrupo = `${entrada.secao} — ${entrada.campo}`;
               return (
                 <fieldset
                   key={entrada.id}
                   data-estado={estado}
                   className="m-0 grid min-w-0 gap-sistema-2 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
                 >
-                  <legend className="m-0 max-w-full px-0">
-                    <MarcaEstado tom="contorno" className="wrap-anywhere">
-                      {`${entrada.secao} — ${entrada.campo}`}
-                    </MarcaEstado>
-                  </legend>
+                  <legend className="sr-only">{tituloDoGrupo}</legend>
+                  <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
+                    {tituloDoGrupo}
+                  </p>
                   <SelecaoAprimorada
                     id={`${PREFIXO_ESTADO}${entrada.id}`}
                     classeEnvelope="mb-0 max-w-formulario"

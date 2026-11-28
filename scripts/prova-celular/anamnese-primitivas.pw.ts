@@ -113,7 +113,21 @@ async function preparar(pagina: Page, familia = false) {
 test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', async ({ page }) => {
   await preparar(page);
   const painel = page.locator('[data-secao=anamnese]');
-  await expect(painel.getByRole('group', { name: 'Rotina — Atividade preferida' })).toBeVisible();
+  const titulo = 'Rotina — Atividade preferida';
+  const grupo = painel.getByRole('group', { name: titulo, exact: true });
+  await expect(grupo).toBeVisible();
+  const tituloVisivel = grupo.getByText(titulo, { exact: true }).and(grupo.locator('p, span'));
+  const alinhamento = await tituloVisivel.evaluate((no) => {
+    const cartao = no.closest('fieldset');
+    if (!cartao) throw new Error('Título sem grupo de campos.');
+    return {
+      inicio: no.getBoundingClientRect().top - cartao.getBoundingClientRect().top,
+      recuo: Number.parseFloat(getComputedStyle(cartao).paddingTop),
+    };
+  });
+  expect(alinhamento.inicio, 'título dentro do recuo superior do cartão').toBeGreaterThanOrEqual(
+    alinhamento.recuo,
+  );
   await expect(painel.getByRole('textbox', { name: 'Fonte' })).toHaveCSS('border-radius', '999px');
   await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
   const salvar = painel.getByRole('button', { name: 'Salvar anamnese', exact: true });
