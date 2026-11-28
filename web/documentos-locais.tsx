@@ -3,6 +3,7 @@
  * integração institucional fora da demonstração. */
 import { useState } from 'react';
 import { Botao } from './componentes/ui/botao.js';
+import { Campo } from './componentes/ui/campo.js';
 import { Formulario } from './telas/formulario.js';
 
 export type DocumentoLocal = { nome: string; categoria: string; metadados?: string };
@@ -88,46 +89,83 @@ export function TelaDocumentosLocais({ dados }: { dados: DadosDocumentosLocais }
   }
 
   return (
-    <>
-      <Formulario aoEnviar={(formulario) => void aoEnviarDocumento(formulario)} noValidate>
-        <label>
-          Nome
-          <input name="nome" required maxLength={200} disabled={enviando} />
-        </label>
-        <label>
-          Categoria
-          <input name="categoria" required maxLength={200} disabled={enviando} />
-        </label>
-        <label>
-          Metadados (opcional)
-          <input name="metadados" disabled={enviando} />
-        </label>
-        <Botao tipo="submit" peso="principal" disabled={enviando}>
-          Registrar documento
-        </Botao>
-      </Formulario>
-      {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` no `<p>` é o gancho que a prévia já usa. */}
-      <p role="status">{mensagem}</p>
-      <ul>
-        {documentos.length ? (
-          documentos.map((documento, indice) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: prévia local fictícia, sem id estável vindo do servidor.
-            <li key={indice}>
-              {`${documento.nome} · ${documento.categoria}${
-                documento.metadados ? ` · ${documento.metadados}` : ''
-              }`}
-            </li>
-          ))
-        ) : (
-          <li>Nenhum documento registrado nesta prévia.</li>
-        )}
-      </ul>
+    <div className="grid min-w-0 gap-sistema-5">
+      <section
+        className="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5"
+        aria-label="Documentos fictícios"
+      >
+        <Formulario
+          aoEnviar={(formulario) => void aoEnviarDocumento(formulario)}
+          noValidate
+          className="grid min-w-0 max-w-formulario gap-sistema-4"
+        >
+          <Campo
+            id="documento-nome"
+            name="nome"
+            rotulo="Nome"
+            required
+            maxLength={200}
+            disabled={enviando}
+            classeEnvelope="mb-0"
+          />
+          <Campo
+            id="documento-categoria"
+            name="categoria"
+            rotulo="Categoria"
+            required
+            maxLength={200}
+            disabled={enviando}
+            classeEnvelope="mb-0"
+          />
+          <Campo
+            id="documento-metadados"
+            name="metadados"
+            rotulo="Metadados (opcional)"
+            disabled={enviando}
+            classeEnvelope="mb-0"
+          />
+          <div className="flex flex-wrap gap-sistema-3">
+            <Botao tipo="submit" peso="principal" disabled={enviando}>
+              Registrar documento
+            </Botao>
+          </div>
+        </Formulario>
+        {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` no `<p>` é o gancho que a prévia já usa. */}
+        <p role="status" className="m-0 text-corpo empty:hidden">
+          {mensagem}
+        </p>
+        <ul className="m-0 grid gap-sistema-1 pl-sistema-5 text-corpo wrap-anywhere">
+          {documentos.length ? (
+            documentos.map((documento, indice) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: prévia local fictícia, sem id estável vindo do servidor.
+              <li key={indice}>
+                {`${documento.nome} · ${documento.categoria}${
+                  documento.metadados ? ` · ${documento.metadados}` : ''
+                }`}
+              </li>
+            ))
+          ) : (
+            <li>Nenhum documento registrado nesta prévia.</li>
+          )}
+        </ul>
+      </section>
       {dados.anexos && dados.aoAnexar && dados.urlAnexo ? (
-        <>
-          <h2>Arquivos fictícios</h2>
-          <p>PDF, PNG, JPEG ou TXT, até 2 MB. Use somente arquivos fictícios.</p>
-          <Formulario aoEnviar={(formulario) => void aoEnviarAnexo(formulario)} noValidate>
-            <label>
+        <section
+          className="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5"
+          aria-labelledby="arquivos-ficticios-titulo"
+        >
+          <h2 id="arquivos-ficticios-titulo" className="m-0 font-sans text-secao">
+            Arquivos fictícios
+          </h2>
+          <p className="m-0 text-corpo">
+            PDF, PNG, JPEG ou TXT, até 2 MB. Use somente arquivos fictícios.
+          </p>
+          <Formulario
+            aoEnviar={(formulario) => void aoEnviarAnexo(formulario)}
+            noValidate
+            className="grid min-w-0 max-w-formulario gap-sistema-4"
+          >
+            <label className="grid min-w-0 gap-sistema-2 text-controle">
               Selecionar arquivo fictício
               <input
                 type="file"
@@ -135,19 +173,27 @@ export function TelaDocumentosLocais({ dados }: { dados: DadosDocumentosLocais }
                 accept=".pdf,.png,.jpg,.jpeg,.txt"
                 required
                 disabled={anexando}
+                className="block w-full min-w-0 font-sans text-corpo font-normal text-sistema-texto file:mr-sistema-3 file:min-h-alvo-toque file:cursor-pointer file:rounded-pilula file:border file:border-solid file:border-sistema-contorno file:bg-sistema-superficie file:px-sistema-4 file:font-sans file:text-controle file:text-sistema-acao"
               />
             </label>
-            <Botao tipo="submit" peso="secundario" disabled={anexando}>
-              Anexar arquivo
-            </Botao>
+            <div className="flex flex-wrap gap-sistema-3">
+              <Botao tipo="submit" peso="secundario" disabled={anexando}>
+                Anexar arquivo
+              </Botao>
+            </div>
           </Formulario>
           {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-          <p role="status">{statusAnexo}</p>
-          <ul>
+          <p role="status" className="m-0 text-corpo empty:hidden">
+            {statusAnexo}
+          </p>
+          <ul className="m-0 grid gap-sistema-1 pl-sistema-5 text-corpo wrap-anywhere">
             {anexos.length ? (
               anexos.map((anexo) => (
                 <li key={anexo.id}>
-                  <a href={dados.urlAnexo?.(anexo.id) ?? ''}>
+                  <a
+                    href={dados.urlAnexo?.(anexo.id) ?? ''}
+                    className="text-sistema-acao underline underline-offset-[0.2em]"
+                  >
                     {`${anexo.name} (${anexo.size} bytes) — baixar`}
                   </a>
                 </li>
@@ -156,8 +202,8 @@ export function TelaDocumentosLocais({ dados }: { dados: DadosDocumentosLocais }
               <li>Nenhum arquivo anexado.</li>
             )}
           </ul>
-        </>
+        </section>
       ) : null}
-    </>
+    </div>
   );
 }

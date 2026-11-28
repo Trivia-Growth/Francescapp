@@ -123,9 +123,12 @@ export function RelacoesLocais({ dados }: { dados: Dados }) {
   }
 
   return (
-    <div ref={envelope} className="grid min-w-0 gap-5">
+    <div
+      ref={envelope}
+      className="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5"
+    >
       <p className="m-0">Registrar uma pessoa de referência não cria conta nem concede acesso.</p>
-      <Formulario aoEnviar={enviar} className="grid min-w-0 max-w-[480px] gap-3">
+      <Formulario aoEnviar={enviar} className="grid min-w-0 max-w-formulario gap-sistema-4">
         <Campo
           id="relacao-nome"
           name="nome"
@@ -171,7 +174,7 @@ export function RelacoesLocais({ dados }: { dados: Dados }) {
       <p role="status" className="m-0 empty:hidden">
         {mensagem}
       </p>
-      <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
+      <ul className="m-0 grid min-w-0 list-none gap-sistema-2 p-0 text-corpo wrap-anywhere">
         {!itens.length ? (
           <li>Nenhuma pessoa de referência registrada nesta prévia.</li>
         ) : (

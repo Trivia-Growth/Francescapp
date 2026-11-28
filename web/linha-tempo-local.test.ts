@@ -19,9 +19,9 @@ it('ordena datas fornecidas e distingue acontecimento, prazo e compromisso sem i
   });
   const linhas = [...raiz.querySelectorAll('li')].map((item) => item.textContent);
   expect(linhas).toEqual([
-    'Tarefa · Prazo: 2026-11-04 · Retorno · pendente',
-    'Compromisso · Data: 2026-11-03 às 14:30 · Consulta · cancelado',
-    'Relato · Data do acontecimento: 2026-11-02 · <img src=x>',
+    'Tarefa · Prazo: 04/11/2026 · Retorno · pendente',
+    'Compromisso · Data: 03/11/2026 às 14:30 · Consulta · cancelado',
+    'Relato · Data do acontecimento: 02/11/2026 · <img src=x>',
   ]);
   expect(raiz.querySelector('img')).toBeNull();
 });
@@ -57,9 +57,9 @@ it('inclui evoluções na cronologia e identifica rascunhos sem interpretar HTML
     ],
   });
   expect([...raiz.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
-    'Evolução · Data: 2026-11-03 · <img src=x> · Pessoa fictícia · Atendimento · rascunho',
-    'Relato · Data do acontecimento: 2026-11-02 · Relato fictício',
-    'Evolução · Data: 2026-11-01 · Registro fictício · Pessoa fictícia · Atendimento · publicada',
+    'Evolução · Data: 03/11/2026 · <img src=x> · Pessoa fictícia · Atendimento · rascunho',
+    'Relato · Data do acontecimento: 02/11/2026 · Relato fictício',
+    'Evolução · Data: 01/11/2026 · Registro fictício · Pessoa fictícia · Atendimento · publicada',
   ]);
   expect(raiz.querySelector('img')).toBeNull();
 });

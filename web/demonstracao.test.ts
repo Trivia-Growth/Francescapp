@@ -238,7 +238,7 @@ it('autentica, lista e cadastra com token local', async () => {
   await vi.waitFor(() => expect(document.getElementById('summary-view')?.hidden).toBe(false));
   expect(document.getElementById('summary-content')?.textContent).toContain('pessoa@example.test');
   expect(document.getElementById('summary-content')?.textContent).toContain('11999999999');
-  expect(document.getElementById('summary-content')?.textContent).toContain('2000-02-29');
+  expect(document.getElementById('summary-content')?.textContent).toContain('29/02/2000');
   expect(fetch).toHaveBeenCalledWith(
     '/api/local-feedback/patients',
     expect.objectContaining({
@@ -641,7 +641,7 @@ it('mantém tarefas por paciente e exige registro para concluir sem chamar servi
   await vi.waitFor(() => expect(document.getElementById('tasks-view')?.hidden).toBe(false));
   expect(document.getElementById('tasks-list')?.textContent).toContain('Tarefa revisada');
   expect(document.getElementById('tasks-list')?.textContent).toContain('Outra pessoa fictícia');
-  expect(document.getElementById('tasks-list')?.textContent).toContain('2026-12-15');
+  expect(document.getElementById('tasks-list')?.textContent).toContain('15/12/2026');
   expect(document.getElementById('tasks-list')?.textContent).toContain('Prioridade: Alta');
 });
 

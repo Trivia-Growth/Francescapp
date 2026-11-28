@@ -2,6 +2,10 @@ import type { Objetivo } from '../packages/contracts/src/plano-cuidado';
 import type { RelatoTextual } from '../packages/contracts/src/relato-textual';
 import type { EncaminhamentoLocal } from './encaminhamentos-local';
 import type { OrientacaoLocal } from './orientacoes-local';
+import { paraVisivel } from './componentes/ui/data-civil.js';
+
+/** Data ISO da prévia como dd/mm/aaaa; o que não for data civil fica como está. */
+const dataVisivel = (iso: string) => paraVisivel(iso) || iso;
 
 type RespostaLocal = {
   estado: string;
@@ -51,7 +55,7 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
     const paciente = dados.paciente;
     secao('Paciente', [
       `Nome: ${paciente.name}`,
-      ...(paciente.birthDate ? [`Nascimento: ${paciente.birthDate}`] : []),
+      ...(paciente.birthDate ? [`Nascimento: ${dataVisivel(paciente.birthDate)}`] : []),
       ...(paciente.phone ? [`Telefone: ${paciente.phone}`] : []),
       ...(paciente.email ? [`E-mail: ${paciente.email}`] : []),
     ]);
@@ -61,7 +65,7 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
       `Situação atual: ${dados.paciente.situacao ?? 'não informada'}`,
       ...(dados.paciente.historicoSituacao?.length
         ? dados.paciente.historicoSituacao.map(
-            (item) => `${item.data} · ${item.situacao} · Motivo: ${item.motivo}`,
+            (item) => `${dataVisivel(item.data)} · ${item.situacao} · Motivo: ${item.motivo}`,
           )
         : ['Nenhuma alteração de situação registrada nesta prévia.']),
     ]);
@@ -88,7 +92,7 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
     respostas.length
       ? respostas.map(
           (item) =>
-            `${item.secao ? `${item.secao} · ${item.campo} · ` : ''}Estado: ${item.estado}${item.estado === 'informado' && item.valor ? ` · ${item.valor}` : ''}${item.estado !== 'pendente' ? ` · Fonte: ${item.fonte} · Data: ${item.data}` : ''}`,
+            `${item.secao ? `${item.secao} · ${item.campo} · ` : ''}Estado: ${item.estado}${item.estado === 'informado' && item.valor ? ` · ${item.valor}` : ''}${item.estado !== 'pendente' ? ` · Fonte: ${item.fonte} · Data: ${dataVisivel(item.data)}` : ''}`,
         )
       : ['Informação insuficiente: anamnese pendente nesta prévia.'],
   );
@@ -100,7 +104,7 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
     pendentes.length
       ? pendentes.map(
           (tarefa) =>
-            `${tarefa.descricao} · ${tarefa.responsavel} · Prazo: ${tarefa.prazo} · ${tarefa.estado}`,
+            `${tarefa.descricao} · ${tarefa.responsavel} · Prazo: ${dataVisivel(tarefa.prazo)} · ${tarefa.estado}`,
         )
       : ['Nenhuma tarefa em aberto registrada nesta prévia.'],
   );
@@ -112,7 +116,7 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
     ativos.length
       ? ativos.map(
           (objetivo) =>
-            `${objetivo.descricao} · ${objetivo.estado} · Revisão: ${objetivo.dataRevisao}`,
+            `${objetivo.descricao} · ${objetivo.estado} · Revisão: ${dataVisivel(objetivo.dataRevisao)}`,
         )
       : ['Nenhum objetivo não encerrado registrado nesta prévia.'],
   );
@@ -133,7 +137,7 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
     dados.orientacoes?.length
       ? dados.orientacoes.map(
           (item) =>
-            `${item.texto} · ${item.autor} · ${item.data} · Destinatários: ${item.destinatarios}${item.validade ? ` · Validade: ${item.validade}` : ''}${item.anterior ? ' · Anterior' : ''}`,
+            `${item.texto} · ${item.autor} · ${dataVisivel(item.data)} · Destinatários: ${item.destinatarios}${item.validade ? ` · Validade: ${dataVisivel(item.validade)}` : ''}${item.anterior ? ' · Anterior' : ''}`,
         )
       : [
           dados.orientacoes
@@ -147,16 +151,19 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
   secao(
     'Relatos por data do acontecimento',
     relatos.length
-      ? relatos.map((relato) => `${relato.dataAcontecimento} · ${relato.descricao}`)
+      ? relatos.map((relato) => `${dataVisivel(relato.dataAcontecimento)} · ${relato.descricao}`)
       : ['Nenhum relato registrado nesta prévia.'],
   );
 
   return (
-    <>
+    <div className="grid min-w-0 gap-sistema-4 min-[900px]:grid-cols-2">
       {secoes.map(({ titulo, linhas }) => (
-        <section key={titulo}>
-          <h3>{titulo}</h3>
-          <ul>
+        <section
+          key={titulo}
+          className="grid min-w-0 content-start gap-sistema-2 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4"
+        >
+          <h3 className="m-0 font-sans text-item">{titulo}</h3>
+          <ul className="m-0 grid gap-sistema-1 pl-sistema-5 text-corpo wrap-anywhere">
             {linhas.map((linha, indice) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: itens de leitura sem identificador.
               <li key={indice}>{linha}</li>
@@ -164,6 +171,6 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
           </ul>
         </section>
       ))}
-    </>
+    </div>
   );
 }

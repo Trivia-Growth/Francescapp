@@ -16,6 +16,7 @@ import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
+import { paraVisivel } from './componentes/ui/data-civil.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
 
@@ -73,11 +74,11 @@ export function EvolucoesLocais({ dados }: { dados: Dados }) {
   }
 
   return (
-    <div className="grid min-w-0 gap-5">
+    <div className="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5">
       <p className="m-0">
         Prévia fictícia: use somente dados fictícios. Publicação aqui é simulada.
       </p>
-      <Formulario aoEnviar={enviar} className="grid min-w-0 max-w-[480px] gap-3">
+      <Formulario aoEnviar={enviar} className="grid min-w-0 max-w-formulario gap-sistema-4">
         <AreaTexto
           id="evolucao-texto"
           name="texto"
@@ -134,13 +135,13 @@ export function EvolucoesLocais({ dados }: { dados: Dados }) {
       <p role="status" className="m-0 empty:hidden">
         {mensagem}
       </p>
-      <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
+      <ul className="m-0 grid min-w-0 gap-sistema-1 pl-sistema-5 text-corpo wrap-anywhere">
         {!itens.length ? (
           <li>Nenhuma evolução fictícia registrada nesta prévia.</li>
         ) : (
           itens.map((item) => (
             <li key={item.id}>
-              {`${rotuloEstado(item.estado)} · ${item.data} · ${item.autor} · ${item.area} · ${item.texto}`}
+              {`${rotuloEstado(item.estado)} · ${paraVisivel(item.data) || item.data} · ${item.autor} · ${item.area} · ${item.texto}`}
             </li>
           ))
         )}
