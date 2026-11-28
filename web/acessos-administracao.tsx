@@ -426,7 +426,14 @@ export function TelaAcessos({
         titulo="Novo acesso"
         descricao="A senha inicial não fica disponível para consulta depois do envio."
       >
-        <form method="post" onSubmit={enviar} noValidate>
+        {/* `.administracao-conteudo form` (camada legado, compartilhada) punha uma segunda
+            moldura dentro da superfície: as utilitárias a desfazem. */}
+        <form
+          method="post"
+          onSubmit={enviar}
+          noValidate
+          className="m-0 max-w-none rounded-none border-0 bg-transparent p-0"
+        >
           <fieldset disabled={criacaoFechada} className="m-0 min-w-0 border-0 p-0">
             <legend className="sr-only m-0 p-0 text-(length:--texto-1) font-semibold text-texto-suave">
               Novo acesso

@@ -791,9 +791,8 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   font-weight: 600;
 }
 
-/* Abas legadas da Administração e do Financeiro. */
-.administracao-aba,
-.financeiro__aba {
+/* Abas legadas da Administração. */
+.administracao-aba {
   display: inline-flex;
   align-items: center;
   min-height: 48px;
@@ -813,13 +812,11 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   transition: color var(--mov-estado) var(--curva-entrada), border-color var(--mov-estado)
     var(--curva-entrada), background-color var(--mov-estado) var(--curva-entrada);
 }
-.administracao-aba:hover,
-.financeiro__aba:hover {
+.administracao-aba:hover {
   color: var(--ink);
   background: var(--soft);
 }
-.administracao-aba[aria-current="page"],
-.financeiro__aba[aria-selected="true"] {
+.administracao-aba[aria-current="page"] {
   border-bottom-color: var(--brand-olive);
   color: var(--primary);
   font-weight: 700;
@@ -943,87 +940,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   }
 }
 
-/* Tela de administração da configuração do sistema (web/configuracao-sistema.ts). */
-.configuracao-sistema {
-  display: grid;
-  gap: var(--espaco-4);
-  max-width: 68ch;
-}
-.configuracao-sistema__explicacao {
-  margin: 0;
-  color: var(--muted);
-}
-.configuracao-sistema__status {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-2);
-}
-.configuracao-sistema__lista {
-  display: grid;
-  gap: 14px;
-}
-.configuracao-sistema__item {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--brand-olive);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.configuracao-sistema__rotulo {
-  font-family: var(--font-display);
-  font-size: var(--texto-3);
-  font-weight: 600;
-  line-height: 1.3;
-}
-.configuracao-sistema__controle {
-  width: 100%;
-  min-height: 46px;
-  padding: 10px 12px;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-field);
-  background: var(--white);
-  color: inherit;
-}
-.configuracao-sistema__controle[type="checkbox"] {
-  width: 28px;
-  min-height: 28px;
-  height: 28px;
-  justify-self: start;
-  accent-color: var(--primary);
-}
-.configuracao-sistema__ajuda {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-.configuracao-sistema__autoria {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-.configuracao-sistema__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-}
-.configuracao-sistema__aviso {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-@media (max-width: 560px) {
-  .configuracao-sistema__item {
-    padding: 14px;
-  }
-  .configuracao-sistema__acoes .button-primary {
-    width: 100%;
-  }
-}
-
 /* ---- Navegação lateral -------------------------------------------------- */
 .sidebar-nav {
   display: grid;
@@ -1139,29 +1055,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   min-height: 96px;
   resize: vertical;
 }
-.acessos-administracao {
-  display: grid;
-  gap: var(--espaco-4);
-  min-width: 0;
-}
-.acessos-lista {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.acessos-lista li {
-  padding: 20px 0;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.acessos-lista h3 {
-  margin: 0 0 8px;
-  font-family: inherit;
-}
-.acessos-lista p {
-  margin: 4px 0;
-}
 #interno-confirmacao-form {
   display: grid;
   gap: var(--espaco-3);
@@ -1206,89 +1099,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   font-size: var(--texto-1);
 }
 
-/* ---- Solicitações do titular (FR-040) ----------------------------------- */
-.solicitacoes-titular__explicacao,
-.solicitacoes-titular__status,
-.solicitacoes-titular__aviso,
-.solicitacoes-titular__meta {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-2);
-}
-.solicitacoes-titular__lista {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.solicitacoes-titular__registro {
-  display: grid;
-  gap: 10px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.solicitacoes-titular__resposta {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-field);
-  background: var(--soft);
-}
-.solicitacoes-titular__paginacao {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-}
-
-/* ---- Quem aprova plano de crise (FR-020) -------------------------------- */
-.habilitacao-crise__explicacao,
-.habilitacao-crise__status,
-.habilitacao-crise__ajuda,
-.habilitacao-crise__aviso {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-2);
-}
-.habilitacao-crise__vazio {
-  margin: 0;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  color: var(--muted);
-  background: var(--soft);
-}
-.habilitacao-crise__lista {
-  display: grid;
-  gap: var(--espaco-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.habilitacao-crise__item {
-  display: grid;
-  gap: var(--espaco-2);
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.habilitacao-crise__pessoa {
-  font-weight: 600;
-}
-.habilitacao-crise__rotulo {
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-.habilitacao-crise__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-}
-
 /* ---- Ditar o registro do diário (FR-010) -------------------------------- */
 .transcricao-audio {
   display: grid;
@@ -1317,9 +1127,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   .administracao-conteudo,
   .regras-conteudo {
     gap: var(--espaco-4);
-  }
-  .habilitacao-crise__acoes .button-primary {
-    width: 100%;
   }
 }
 
@@ -1740,90 +1547,6 @@ label > .loading-indicator {
   .substituicao-cm__item .button-secondary {
     width: 100%;
   }
-}
-
-/* Financeiro do cuidado (FR-068, FR-069, FR-070). Usa os tokens já existentes: a área nova
-   não introduz identidade visual própria, porque a direção de marca virá do marketing.
-   O que é decisão desta tela é o conforto no celular: alvo de toque de 44px, foco visível
-   herdado do :focus-visible global, uma coluna só e nada que force rolagem horizontal. */
-.financeiro {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  max-width: 100%;
-  overflow-x: hidden;
-}
-.financeiro__explicacao {
-  color: var(--muted);
-  max-width: 62ch;
-}
-.financeiro__abas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--espaco-1);
-  border-bottom: 1px solid var(--line);
-}
-.financeiro__painel {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  /* As abas e o painel moram no mesmo contêiner de Radix: o respiro que antes vinha do
-     `gap` de `.financeiro` agora é do painel. */
-  padding-top: 1rem;
-}
-.financeiro__formulario {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--soft);
-}
-.financeiro__campo {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-}
-.financeiro__campo input {
-  min-height: 44px;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-.financeiro__formulario button,
-.financeiro__lista button {
-  min-height: 44px;
-}
-.financeiro__lista {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.financeiro__linha {
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--wash);
-  /* Identificadores longos quebram em vez de empurrar a largura da página. */
-  overflow-wrap: anywhere;
-}
-.financeiro__destaque {
-  font-weight: 600;
-  margin: 0 0 0.25rem;
-}
-.financeiro__secundario {
-  color: var(--muted);
-  margin: 0.25rem 0 0;
-}
-.financeiro__status,
-.financeiro__aviso,
-.financeiro__vazio {
-  margin: 0;
-}
-.financeiro__vazio {
-  color: var(--muted);
 }
 
 /* FR-072 — sino de avisos na barra superior. Fica fora da gaveta de propósito: a gaveta é

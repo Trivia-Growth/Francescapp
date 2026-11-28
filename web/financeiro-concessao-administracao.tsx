@@ -104,9 +104,11 @@ function LinhaConcessao({
     <form
       onSubmit={enviar}
       noValidate
-      className="grid gap-2 border-t border-borda px-4 py-4 first:border-t-0"
+      // `.administracao-conteudo form` (camada legado, compartilhada) moldurava cada linha
+      // dentro do cartão da lista: as utilitárias deixam só o filete entre as linhas.
+      className="m-0 grid min-w-0 max-w-none gap-2 rounded-none border-0 border-t border-borda bg-transparent px-4 py-4 first:border-t-0"
     >
-      <p className="m-0 text-(length:--texto-2) font-semibold">
+      <p className="m-0 wrap-anywhere text-(length:--texto-2) font-semibold">
         {`${item.email} — ${PERFIS[item.perfil]} — ${ESTADOS[item.estado]}`}
       </p>
       {ajuda ? (
@@ -122,7 +124,7 @@ function LinhaConcessao({
           defaultChecked={item.habilitado}
           disabled={desligada || enviando}
           {...(ajuda ? { 'aria-describedby': `${identificador}-ajuda` } : {})}
-          className="size-5 accent-primaria"
+          className="size-5 min-h-0 accent-primaria"
         />
         <label htmlFor={identificador} className="m-0 text-(length:--texto-2)">
           Pode ver o financeiro

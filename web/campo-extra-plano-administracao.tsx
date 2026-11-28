@@ -351,6 +351,7 @@ function FormularioCampo({
           </div>
         </div>
         <CaixaDeMarcacao
+          className="min-h-0"
           id={`${identificador}-ativo`}
           name="ativo"
           rotulo="Campo ativo"

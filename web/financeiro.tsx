@@ -11,6 +11,11 @@ import {
 import { Aba, Abas, FaixaAbas, PainelAba } from './componentes/ui/abas.js';
 import { Botao, type PesoBotao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
+import { Campo } from './componentes/ui/campo.js';
+import { paraVisivel } from './componentes/ui/data-civil.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { MarcaEstado, type TomMarcaEstado } from './componentes/ui/marca-estado.js';
+import { LoaderCircle } from 'lucide-react';
 import type {
   ApuracaoRepasse,
   DespesaVersao,
@@ -38,11 +43,44 @@ export function lerCentavos(texto: string): number | null {
   return Number.isSafeInteger(centavos) && centavos > 0 ? centavos : null;
 }
 
-const SITUACOES: Record<string, string> = {
-  apurada: 'Apurada',
-  pendente_resolucao: 'Turno em aberto, pendente de resolução',
-  pendente_valor: 'Sem valor vigente na data',
+const SITUACOES: Record<string, { rotulo: string; tom: TomMarcaEstado }> = {
+  apurada: { rotulo: 'Apurada', tom: 'padrao' },
+  pendente_resolucao: { rotulo: 'Turno em aberto, pendente de resolução', tom: 'contorno' },
+  pendente_valor: { rotulo: 'Sem valor vigente na data', tom: 'contorno' },
 };
+
+const formatadorDia = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+const formatadorInstante = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  // Com segundos: duas apurações do mesmo período precisam ser distinguíveis (FR-070).
+  timeStyle: 'medium',
+  timeZone: 'America/Sao_Paulo',
+});
+
+/** Instante do contrato em dd/mm/aaaa (com hora, quando pedida) no fuso da operação. */
+function instanteLegivel(iso: string, comHora = false): string {
+  const instante = new Date(iso);
+  if (Number.isNaN(instante.getTime())) return iso;
+  return (comHora ? formatadorInstante : formatadorDia).format(instante).replace(', ', ' às ');
+}
+
+/** Data civil do contrato (aaaa-mm-dd) em dd/mm/aaaa. */
+function diaLegivel(iso: string): string {
+  return paraVisivel(iso) || iso;
+}
+
+/** Cartão de uma área da aba: superfície branca, filete e o respiro do Sistema. */
+const CLASSES_CARTAO =
+  'grid min-w-0 gap-sistema-4 rounded-cartao border border-borda bg-superficie p-sistema-4 intermediaria:p-sistema-5';
+/* `.administracao-conteudo form` (camada legado, compartilhada) dá moldura e 54ch a todo
+   formulário da área. Aqui o cartão já é a moldura: as utilitárias desfazem a herdada. */
+const CLASSES_FORM =
+  'm-0 grid min-w-0 max-w-none gap-sistema-4 rounded-none border-0 bg-transparent p-0';
+const CLASSES_TITULO_CARTAO = 'm-0 font-sans text-item text-sistema-texto';
+const CLASSES_RECADO = 'm-0 text-meta text-sistema-texto-secundario empty:hidden';
 
 type IdAba = 'valores' | 'despesas' | 'apuracao';
 
@@ -69,11 +107,21 @@ function CampoTexto({
   entrada?: RefObject<HTMLInputElement | null>;
 } & Omit<ComponentProps<'input'>, 'ref' | 'id'>) {
   const id = useId();
+  const { type, ...resto } = extras;
   return (
-    <p className="financeiro__campo">
-      <label htmlFor={id}>{rotulo}</label>
-      <input id={id} ref={entrada} {...extras} />
-    </p>
+    <Campo
+      id={id}
+      ref={entrada}
+      rotulo={rotulo}
+      tipo={type}
+      classeEnvelope="mb-0 min-w-0"
+      className={
+        type === 'file'
+          ? 'h-auto py-2 file:mr-sistema-3 file:cursor-pointer file:rounded-pilula file:border-0 file:bg-superficie-2 file:px-sistema-3 file:py-1 file:font-sans file:text-controle file:text-sistema-acao'
+          : undefined
+      }
+      {...resto}
+    />
   );
 }
 
@@ -85,21 +133,15 @@ function CampoDataFinanceiro({
   entrada: RefObject<HTMLInputElement | null>;
 }) {
   return (
-    <CampoData
-      id={useId()}
-      ref={entrada}
-      rotulo={rotulo}
-      required
-      classeEnvelope="financeiro__campo"
-    />
+    <CampoData id={useId()} ref={entrada} rotulo={rotulo} required classeEnvelope="mb-0 min-w-0" />
   );
 }
 
 /** Linha de estado anunciada: sempre montada, o texto muda. */
-function Recado({ classe, texto }: { classe: string; texto: string }) {
+function Recado({ texto, somenteLeitor = false }: { texto: string; somenteLeitor?: boolean }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as telas e as provas já usam.
-    <p className={classe} role="status" aria-live="polite">
+    <p className={somenteLeitor ? 'sr-only' : CLASSES_RECADO} role="status" aria-live="polite">
       {texto}
     </p>
   );
@@ -118,12 +160,42 @@ function BotaoOcupavel({
   children: ReactNode;
 }) {
   return (
-    <Botao {...resto} disabled={ocupado} aria-busy={ocupado || undefined}>
+    <Botao {...resto} className="m-0" disabled={ocupado} aria-busy={ocupado || undefined}>
       {children}
-      {ocupado ? <span className="loading-indicator" aria-hidden="true" /> : null}
+      {ocupado ? (
+        <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+      ) : null}
     </Botao>
   );
 }
+
+/** Um registro devolvido pela consulta. Identificadores longos quebram em vez de empurrar
+ * a largura da página. */
+function Linha({
+  destaque,
+  marca,
+  children,
+}: {
+  destaque: ReactNode;
+  marca?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      data-financeiro="linha"
+      className="grid min-w-0 gap-sistema-1 rounded-campo border border-borda bg-superficie p-sistema-4 wrap-anywhere"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-sistema-2">
+        <p className="m-0 text-controle text-sistema-texto">{destaque}</p>
+        {marca}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+const CLASSES_LINHA_TEXTO = 'm-0 text-corpo text-sistema-texto';
+const CLASSES_LINHA_META = 'm-0 text-meta text-sistema-texto-secundario';
 
 type Ciclo<T> =
   | { fase: 'ocioso' }
@@ -163,6 +235,8 @@ function useCiclo<T>() {
 /** Bloco de estados comum às três telas: carregando, erro, vazio e sucesso. O estado vazio
  * só é alcançado quando a consulta devolveu com sucesso. */
 function Consulta<T>({
+  titulo,
+  filtro,
   ciclo,
   rotuloBotao,
   textos,
@@ -170,6 +244,9 @@ function Consulta<T>({
   vazio,
   children,
 }: {
+  titulo: string;
+  /** Campos que definem a consulta, na mesma linha do botão quando há espaço. */
+  filtro: ReactNode;
   ciclo: Ciclo<T>;
   rotuloBotao: string;
   textos: { carregando: string; vazio: string; erro: string };
@@ -192,27 +269,33 @@ function Consulta<T>({
             : 'Consulta concluída.'
           : '';
   return (
-    <>
-      <Recado classe="financeiro__status" texto={status} />
-      <BotaoOcupavel ocupado={ocupado} peso="secundario" aoAtivar={aoConsultar}>
-        {rotuloBotao}
-      </BotaoOcupavel>
-      <div className="financeiro__lista" aria-busy={ocupado || undefined}>
-        {ocupado ? (
-          <div className="list-loading" data-compacto="" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
-        ) : ciclo.fase === 'ok' ? (
+    <section className={CLASSES_CARTAO}>
+      <h3 className={CLASSES_TITULO_CARTAO}>{titulo}</h3>
+      <div className="flex min-w-0 flex-wrap items-end gap-sistema-3">
+        {filtro}
+        <BotaoOcupavel ocupado={ocupado} peso="secundario" aoAtivar={aoConsultar}>
+          {rotuloBotao}
+        </BotaoOcupavel>
+      </div>
+      {/* O vazio já aparece no próprio quadro: a frase repetida fica só para o leitor. */}
+      <Recado texto={status} somenteLeitor={ficouVazio} />
+      <Esqueleto ocupado={ocupado}>
+        {!ocupado && ciclo.fase === 'ok' ? (
           ficouVazio ? (
-            <p className="financeiro__vazio">{textos.vazio}</p>
+            <p
+              data-financeiro="vazio"
+              className="m-0 rounded-campo bg-superficie-2 p-sistema-4 text-corpo text-sistema-texto-secundario"
+            >
+              {textos.vazio}
+            </p>
           ) : (
-            children(ciclo.dados)
+            <ul className="m-0 grid min-w-0 list-none gap-sistema-3 p-0">
+              {children(ciclo.dados)}
+            </ul>
           )
         ) : null}
-      </div>
-    </>
+      </Esqueleto>
+    </section>
   );
 }
 
@@ -287,17 +370,24 @@ function Valores({
 
   return (
     <>
-      <form noValidate className="financeiro__formulario" onSubmit={(e) => e.preventDefault()}>
-        <CampoTexto
-          rotulo="Profissional (identificador)"
-          entrada={profissional}
-          type="text"
-          required
-          autoComplete="off"
-          defaultValue={contexto.profissionalPadrao ?? ''}
-        />
-      </form>
       <Consulta
+        titulo="Valores combinados"
+        filtro={
+          <form
+            noValidate
+            className={`${CLASSES_FORM} flex-[1_1_16rem]`}
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <CampoTexto
+              rotulo="Profissional (identificador)"
+              entrada={profissional}
+              type="text"
+              required
+              autoComplete="off"
+              defaultValue={contexto.profissionalPadrao ?? ''}
+            />
+          </form>
+        }
         ciclo={ciclo.estado}
         rotuloBotao="Consultar valores"
         textos={{
@@ -310,22 +400,31 @@ function Valores({
       >
         {(valores) =>
           valores.map((valor) => (
-            <div className="financeiro__linha" key={valor.valor_id}>
-              <p className="financeiro__destaque">
-                {formatarCentavos(valor.valor_turno_centavos)} por turno
-              </p>
-              <p>
+            <Linha
+              key={valor.valor_id}
+              destaque={`${formatarCentavos(valor.valor_turno_centavos)} por turno`}
+              marca={
+                <MarcaEstado tom={valor.vigencia.fim ? 'contorno' : 'padrao'}>
+                  {valor.vigencia.fim ? 'Encerrado' : 'Vigente'}
+                </MarcaEstado>
+              }
+            >
+              <p className={CLASSES_LINHA_TEXTO}>
                 {valor.vigencia.fim
-                  ? `Vigente de ${valor.vigencia.inicio} a ${valor.vigencia.fim}`
-                  : `Vigente desde ${valor.vigencia.inicio}`}
+                  ? `Vigente de ${diaLegivel(valor.vigencia.inicio)} a ${diaLegivel(valor.vigencia.fim)}`
+                  : `Vigente desde ${diaLegivel(valor.vigencia.inicio)}`}
               </p>
-              <p className="financeiro__secundario">{valor.motivo}</p>
-            </div>
+              <p className={CLASSES_LINHA_META}>{valor.motivo}</p>
+            </Linha>
           ))
         }
       </Consulta>
-      <form noValidate className="financeiro__formulario" onSubmit={(e) => void registrar(e)}>
-        <h3>Registrar novo valor</h3>
+      <form
+        noValidate
+        className={`m-0 max-w-none ${CLASSES_CARTAO}`}
+        onSubmit={(e) => void registrar(e)}
+      >
+        <h3 className={CLASSES_TITULO_CARTAO}>Registrar novo valor</h3>
         <CampoTexto
           rotulo="Valor por turno"
           entrada={dinheiro}
@@ -337,10 +436,12 @@ function Valores({
         />
         <CampoDataFinanceiro rotulo="Início da vigência" entrada={inicio} />
         <CampoTexto rotulo="Motivo" entrada={motivo} type="text" required maxLength={2000} />
-        <BotaoOcupavel ocupado={gravando} tipo="submit" peso="principal">
-          Registrar valor
-        </BotaoOcupavel>
-        <Recado classe="financeiro__aviso" texto={aviso} />
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+          <BotaoOcupavel ocupado={gravando} tipo="submit" peso="principal">
+            Registrar valor
+          </BotaoOcupavel>
+          <Recado texto={aviso} />
+        </div>
       </form>
     </>
   );
@@ -392,26 +493,27 @@ function LinhaDespesa({
     }
   };
   return (
-    <div className="financeiro__linha">
-      <p className="financeiro__destaque">
-        {formatarCentavos(despesa.valor_centavos)} — {despesa.data}
-      </p>
-      <p>{despesa.descricao}</p>
-      <p className="financeiro__secundario">Autorização: {despesa.autorizacao}</p>
-      <p className="financeiro__secundario">
-        {despesa.versao === 1
-          ? 'Lançamento original'
-          : `Retificação da versão ${despesa.retificacao_de_versao ?? despesa.versao - 1}`}
-      </p>
+    <Linha
+      destaque={`${formatarCentavos(despesa.valor_centavos)} — ${diaLegivel(despesa.data)}`}
+      marca={
+        <MarcaEstado tom={despesa.versao === 1 ? 'padrao' : 'contorno'}>
+          {despesa.versao === 1
+            ? 'Lançamento original'
+            : `Retificação da versão ${despesa.retificacao_de_versao ?? despesa.versao - 1}`}
+        </MarcaEstado>
+      }
+    >
+      <p className={CLASSES_LINHA_TEXTO}>{despesa.descricao}</p>
+      <p className={CLASSES_LINHA_META}>Autorização: {despesa.autorizacao}</p>
       {despesa.tem_comprovante ? (
-        <>
+        <div className="mt-sistema-2 flex min-w-0 flex-wrap items-center gap-sistema-3">
           <BotaoOcupavel ocupado={baixando} peso="discreto" aoAtivar={() => void baixar()}>
             Abrir comprovante
           </BotaoOcupavel>
-          <Recado classe="financeiro__aviso" texto={retorno} />
-        </>
+          <Recado texto={retorno} />
+        </div>
       ) : null}
-    </div>
+    </Linha>
   );
 }
 
@@ -543,17 +645,24 @@ function Despesas({
 
   return (
     <>
-      <form noValidate className="financeiro__formulario" onSubmit={(e) => e.preventDefault()}>
-        <CampoTexto
-          rotulo="Caso (identificador)"
-          entrada={caso}
-          type="text"
-          required
-          autoComplete="off"
-          defaultValue={contexto.casoPadrao ?? ''}
-        />
-      </form>
       <Consulta
+        titulo="Despesas lançadas"
+        filtro={
+          <form
+            noValidate
+            className={`${CLASSES_FORM} flex-[1_1_16rem]`}
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <CampoTexto
+              rotulo="Caso (identificador)"
+              entrada={caso}
+              type="text"
+              required
+              autoComplete="off"
+              defaultValue={contexto.casoPadrao ?? ''}
+            />
+          </form>
+        }
         ciclo={ciclo.estado}
         rotuloBotao="Consultar despesas"
         textos={{
@@ -577,13 +686,13 @@ function Despesas({
       </Consulta>
       <form
         noValidate
-        className="financeiro__formulario"
+        className={`m-0 max-w-none ${CLASSES_CARTAO}`}
         onSubmit={(evento) => {
           evento.preventDefault();
           void gravar();
         }}
       >
-        <h3>Registrar despesa</h3>
+        <h3 className={CLASSES_TITULO_CARTAO}>Registrar despesa</h3>
         <CampoTexto rotulo="Descrição" entrada={descricao} type="text" required maxLength={2000} />
         <CampoTexto
           rotulo="Valor"
@@ -615,18 +724,20 @@ function Despesas({
           required
           accept={MIMES_COMPROVANTE.join(',')}
         />
-        <BotaoOcupavel ocupado={gravando} tipo="submit" peso="principal">
-          Registrar despesa
-        </BotaoOcupavel>
-        <BotaoOcupavel
-          ocupado={gravando}
-          peso="secundario"
-          hidden={!podeRepetir}
-          aoAtivar={() => void gravar()}
-        >
-          Tentar de novo este mesmo lançamento
-        </BotaoOcupavel>
-        <Recado classe="financeiro__aviso" texto={aviso} />
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+          <BotaoOcupavel ocupado={gravando} tipo="submit" peso="principal">
+            Registrar despesa
+          </BotaoOcupavel>
+          <BotaoOcupavel
+            ocupado={gravando}
+            peso="secundario"
+            hidden={!podeRepetir}
+            aoAtivar={() => void gravar()}
+          >
+            Tentar de novo este mesmo lançamento
+          </BotaoOcupavel>
+        </div>
+        <Recado texto={aviso} />
       </form>
     </>
   );
@@ -639,25 +750,28 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
   const ciclo = useCiclo<ApuracaoRepasse>();
   return (
     <>
-      <form noValidate className="financeiro__formulario" onSubmit={(e) => e.preventDefault()}>
-        <CampoTexto
-          rotulo="Profissional (identificador)"
-          entrada={profissional}
-          type="text"
-          required
-          autoComplete="off"
-          defaultValue={contexto.profissionalPadrao ?? ''}
-        />
-        <CampoDataFinanceiro rotulo="Início do período" entrada={inicio} />
-        <CampoDataFinanceiro rotulo="Fim do período" entrada={fim} />
-      </form>
-      {/* Sem total antes da consulta: o resumo só ganha texto quando a apuração volta. */}
-      <p className="financeiro__destaque">
-        {ciclo.estado.fase === 'ok'
-          ? `Total ${formatarCentavos(ciclo.estado.dados.total_centavos)} — ${ciclo.estado.dados.pendentes} pendência(s) — consultado em ${ciclo.estado.dados.consultado_em}`
-          : ''}
-      </p>
       <Consulta
+        titulo="Apuração de repasse"
+        filtro={
+          <form
+            noValidate
+            className={`${CLASSES_FORM} min-w-0 flex-[1_1_100%] intermediaria:grid-cols-2`}
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <div className="min-w-0 intermediaria:col-span-2">
+              <CampoTexto
+                rotulo="Profissional (identificador)"
+                entrada={profissional}
+                type="text"
+                required
+                autoComplete="off"
+                defaultValue={contexto.profissionalPadrao ?? ''}
+              />
+            </div>
+            <CampoDataFinanceiro rotulo="Início do período" entrada={inicio} />
+            <CampoDataFinanceiro rotulo="Fim do período" entrada={fim} />
+          </form>
+        }
         ciclo={ciclo.estado}
         rotuloBotao="Apurar período"
         textos={{
@@ -679,21 +793,31 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
         {(apuracao) =>
           apuracao.linhas.map((linha, indice) => (
             // O turno pode repetir no período; a posição desambigua a chave.
-            <div className="financeiro__linha" key={`${linha.turno_id}-${String(indice)}`}>
-              <p className="financeiro__destaque">
-                {linha.valor_centavos === null
-                  ? 'Sem valor'
-                  : formatarCentavos(linha.valor_centavos)}
-              </p>
-              <p>{SITUACOES[linha.situacao] ?? linha.situacao}</p>
-              <p className="financeiro__secundario">
+            <Linha
+              key={`${linha.turno_id}-${String(indice)}`}
+              destaque={
+                linha.valor_centavos === null ? 'Sem valor' : formatarCentavos(linha.valor_centavos)
+              }
+              marca={
+                <MarcaEstado tom={SITUACOES[linha.situacao]?.tom ?? 'contorno'}>
+                  {SITUACOES[linha.situacao]?.rotulo ?? linha.situacao}
+                </MarcaEstado>
+              }
+            >
+              <p className={CLASSES_LINHA_META}>
                 Turno {linha.turno_id}
-                {linha.data ? ` — ${linha.data}` : ''}
+                {linha.data ? ` — ${instanteLegivel(linha.data)}` : ''}
               </p>
-            </div>
+            </Linha>
           ))
         }
       </Consulta>
+      {/* Sem total antes da consulta: o resumo só ganha texto quando a apuração volta. */}
+      <p className="m-0 text-controle text-sistema-texto empty:hidden">
+        {ciclo.estado.fase === 'ok'
+          ? `Total ${formatarCentavos(ciclo.estado.dados.total_centavos)} — ${ciclo.estado.dados.pendentes} pendência(s) — consultado em ${instanteLegivel(ciclo.estado.dados.consultado_em, true)}`
+          : ''}
+      </p>
     </>
   );
 }
@@ -725,28 +849,25 @@ export function TelaFinanceiro({
   const [gravando, definirGravando] = useState(false);
   const contexto = { profissionalPadrao, casoPadrao };
   return (
-    <section className="financeiro">
-      <h2>Financeiro do cuidado</h2>
-      <p className="financeiro__explicacao">
+    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-4">
+      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
+        Financeiro do cuidado
+      </h2>
+      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         Valores combinados por turno, despesas do caso e apuração de repasse. Quem cuida do caso não
         vê esta área; o acesso vem da concessão financeira e é conferido no servidor a cada
         consulta.
       </p>
-      <Abas value={aba} onValueChange={(valor) => definirAba(valor as IdAba)}>
-        <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1} className="financeiro__abas">
+      <Abas className="min-w-0" value={aba} onValueChange={(valor) => definirAba(valor as IdAba)}>
+        <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
           {ABAS.map((item) => (
-            <Aba
-              key={item.id}
-              value={item.id}
-              className="financeiro__aba"
-              disabled={gravando && item.id !== aba}
-            >
+            <Aba key={item.id} value={item.id} disabled={gravando && item.id !== aba}>
               {item.rotulo}
             </Aba>
           ))}
         </FaixaAbas>
         {ABAS.map((item) => (
-          <PainelAba key={item.id} value={item.id} className="financeiro__painel">
+          <PainelAba key={item.id} value={item.id} className="grid gap-sistema-4">
             {item.id === 'valores' ? (
               <Valores servico={servico} contexto={contexto} aoGravar={definirGravando} />
             ) : item.id === 'despesas' ? (

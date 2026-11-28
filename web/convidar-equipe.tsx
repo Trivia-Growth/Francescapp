@@ -206,7 +206,13 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
       titulo="Convidar alguém da equipe"
       descricao="O convite só é liberado depois que a conferência confirma que nada ficou pendente."
     >
-      <form onSubmit={enviar} noValidate>
+      {/* `.administracao-conteudo form` (camada legado, compartilhada) punha uma segunda
+          moldura dentro da superfície: as utilitárias a desfazem. */}
+      <form
+        onSubmit={enviar}
+        noValidate
+        className="m-0 max-w-none rounded-none border-0 bg-transparent p-0"
+      >
         <fieldset
           disabled={!liberada || ocupada}
           className="m-0 min-w-0 border-0 p-0 grid gap-4 max-w-[560px]"
