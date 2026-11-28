@@ -28,6 +28,7 @@
  * invólucro próprio: a delegação do React não enxerga a atribuição crua de `.value`,
  * porque o rastreador dele já considera o valor conhecido e não anuncia mudança nenhuma.
  */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -41,9 +42,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
-import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
-import { Superficie } from './componentes/ui/superficie.js';
 import './estilos/tema.css';
 import { Formulario } from './telas/formulario.js';
 
@@ -140,7 +139,20 @@ function entradaDe(
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
  *  acessível continua no `role="status"` da tela; isto é só a pintura. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
+}
+
+const formatoDaVersao = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'medium',
+  timeZone: 'America/Sao_Paulo',
+});
+
+function exibirDataCivil(iso: string): string {
+  const [ano, mes, dia] = iso.split('-');
+  return ano && mes && dia ? `${dia}/${mes}/${ano}` : iso;
 }
 
 type Consulta = { fase: 'carregando' } | { fase: 'pronta' } | { fase: 'erro'; erro: unknown };
@@ -525,9 +537,15 @@ export function TelaAnamnese({
             return;
           }
           cursorHistorico.current = pagina.versao;
-          definirHistoricoStatus(
-            `Versão ${pagina.versao} — ${pagina.criado_em ?? ''} — autor ${pagina.criado_por_usuario_id ?? ''}`,
-          );
+          const instante = pagina.criado_em ? new Date(pagina.criado_em) : null;
+          const dataDaVersao =
+            instante && !Number.isNaN(instante.getTime()) ? formatoDaVersao.format(instante) : null;
+          const metadados = [
+            `Versão ${pagina.versao}`,
+            ...(dataDaVersao ? [dataDaVersao] : []),
+            ...(pagina.criado_por_usuario_id ? [`autor ${pagina.criado_por_usuario_id}`] : []),
+          ];
+          definirHistoricoStatus(metadados.join(' — '));
           const linhas: LinhaHistorico[] = [];
           for (const secao of pagina.secoes) {
             linhas.push({ chave: `s-${secao.id}`, tipo: 'secao', texto: secao.id });
@@ -535,7 +553,7 @@ export function TelaAnamnese({
               const detalhe =
                 resposta.estado === 'pendente'
                   ? 'Pendente'
-                  : `${resposta.estado}${resposta.estado === 'informado' ? `: ${resposta.valor}` : ''} — ${resposta.fonte} — ${resposta.data}`;
+                  : `${resposta.estado}${resposta.estado === 'informado' ? `: ${resposta.valor}` : ''} — ${resposta.fonte} — ${exibirDataCivil(resposta.data)}`;
               linhas.push({
                 chave: `r-${secao.id}-${resposta.campo}`,
                 tipo: 'resposta',
@@ -587,42 +605,52 @@ export function TelaAnamnese({
           <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
             {mensagemFalha(consulta.erro)}
           </p>
-          <Botao peso="secundario" aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}>
+          <Botao
+            className="m-0"
+            peso="secundario"
+            aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}
+          >
             Tentar novamente
           </Botao>
         </div>
       );
 
     return (
-      <Superficie>
-        <Formulario aoEnviar={enviarFormulario} noValidate className="grid min-w-0 gap-5">
-          <header className="grid gap-2">
-            <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-              Anamnese de coordenação
-            </h2>
-            <p className="m-0 text-(length:--texto-1) text-texto-suave">{resumo}</p>
-            {secoes.length ? null : (
-              <p className="m-0 text-texto-suave">Nenhuma pergunta registrada ainda.</p>
-            )}
-          </header>
-
+      <div className="grid min-w-0 gap-sistema-4">
+        <header className="grid min-w-0 gap-sistema-2">
+          <h2 className="m-0 font-sans text-secao">Anamnese de coordenação</h2>
+          <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
+          {secoes.length ? null : (
+            <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+              Nenhuma pergunta registrada ainda.
+            </p>
+          )}
+        </header>
+        <Formulario
+          aoEnviar={enviarFormulario}
+          noValidate
+          className="m-0 grid min-w-0 max-w-none gap-sistema-4 lateral:gap-sistema-5"
+        >
           {/* `inert` enquanto há gravação reservada: o rascunho não pode mudar entre a
               reserva e a confirmação, senão a chave de idempotência deixaria de descrever
               o que foi enviado. */}
-          <div className="grid min-w-0 gap-4" inert={temPendente}>
+          <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
             {entradas.map((entrada) => {
               const estado = estados[entrada.id] ?? 'pendente';
+              const tituloDoGrupo = `${entrada.secao} — ${entrada.campo}`;
               return (
                 <fieldset
                   key={entrada.id}
                   data-estado={estado}
-                  className="m-0 grid min-w-0 gap-4 rounded-cartao border border-borda p-4"
+                  className="m-0 grid min-w-0 gap-sistema-2 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
                 >
-                  <legend className="px-1">
-                    <MarcaEstado tom="contorno">{`${entrada.secao} — ${entrada.campo}`}</MarcaEstado>
-                  </legend>
+                  <legend className="sr-only">{tituloDoGrupo}</legend>
+                  <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
+                    {tituloDoGrupo}
+                  </p>
                   <SelecaoAprimorada
                     id={`${PREFIXO_ESTADO}${entrada.id}`}
+                    classeEnvelope="mb-0 max-w-formulario"
                     rotulo="Estado"
                     defaultValue={entrada.inicial?.estado ?? 'pendente'}
                   >
@@ -635,6 +663,7 @@ export function TelaAnamnese({
                   <AreaTexto
                     id={`anamnese-valor-${entrada.id}`}
                     rotulo="Resposta"
+                    classeEnvelope="mb-0 max-w-formulario"
                     linhas={3}
                     disabled={estado !== 'informado'}
                     defaultValue={
@@ -644,6 +673,7 @@ export function TelaAnamnese({
                   <Campo
                     id={`anamnese-fonte-${entrada.id}`}
                     rotulo="Fonte"
+                    classeEnvelope="mb-0 max-w-formulario"
                     disabled={estado === 'pendente'}
                     defaultValue={
                       entrada.inicial && entrada.inicial.estado !== 'pendente'
@@ -654,6 +684,7 @@ export function TelaAnamnese({
                   <CampoData
                     id={`anamnese-data-${entrada.id}`}
                     rotulo="Data"
+                    classeEnvelope="mb-0 max-w-formulario"
                     disabled={estado === 'pendente'}
                     defaultValue={
                       entrada.inicial && entrada.inicial.estado !== 'pendente'
@@ -671,6 +702,7 @@ export function TelaAnamnese({
               <SelecaoAprimorada
                 id="anamnese-sugeridas"
                 rotulo="Perguntas sugeridas"
+                classeEnvelope="mb-0 w-full max-w-formulario"
                 value=""
                 disabled={travado}
                 onChange={(evento) => {
@@ -686,22 +718,43 @@ export function TelaAnamnese({
                   </option>
                 ))}
               </SelecaoAprimorada>
-              <Botao peso="secundario" disabled={travado} aoAtivar={() => acrescentar(faltantes)}>
+              <Botao
+                className="m-0"
+                peso="secundario"
+                disabled={travado}
+                aoAtivar={() => acrescentar(faltantes)}
+              >
                 Adicionar todas as sugeridas
               </Botao>
             </div>
           ) : null}
 
-          <div className="grid min-w-0 gap-4">
-            <Campo id={ID_NOVA_SECAO} rotulo="Outra seção" disabled={temPendente} />
-            <Campo id={ID_NOVO_CAMPO} rotulo="Outro campo" disabled={temPendente} />
+          <div className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+            <Campo
+              id={ID_NOVA_SECAO}
+              rotulo="Outra seção"
+              classeEnvelope="mb-0 max-w-formulario"
+              disabled={temPendente}
+            />
+            <Campo
+              id={ID_NOVO_CAMPO}
+              rotulo="Outro campo"
+              classeEnvelope="mb-0 max-w-formulario"
+              disabled={temPendente}
+            />
           </div>
 
-          <div className="flex flex-wrap gap-3">
-            <Botao peso="secundario" disabled={travado} aoAtivar={adicionarDigitado}>
+          <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
+            <Botao
+              className="m-0"
+              peso="secundario"
+              disabled={travado}
+              aoAtivar={adicionarDigitado}
+            >
               Adicionar campo
             </Botao>
             <Botao
+              className="m-0"
               id="anamnese-salvar"
               peso="principal"
               tipo="submit"
@@ -713,6 +766,7 @@ export function TelaAnamnese({
             </Botao>
             {retryVisivel ? (
               <Botao
+                className="m-0"
                 peso="secundario"
                 disabled={enviando}
                 aria-busy={enviando || undefined}
@@ -731,17 +785,16 @@ export function TelaAnamnese({
             role="status"
             aria-live="polite"
             data-tone={conflitoVersao ? 'error' : undefined}
-            className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave empty:hidden"
+            className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
           >
             {aviso}
           </p>
 
           {oferecerHistorico ? (
             <section data-historico="" className="grid min-w-0 justify-items-start gap-3">
-              <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-                Histórico de versões
-              </h3>
+              <h3 className="m-0 font-sans text-item">Histórico de versões</h3>
               <Botao
+                className="m-0"
                 peso="discreto"
                 disabled={historicoTravado}
                 aria-busy={historicoOcupado || undefined}
@@ -758,17 +811,20 @@ export function TelaAnamnese({
               >
                 {historicoStatus}
               </p>
-              <div className="grid min-w-0 gap-1">
+              <div className="grid w-full min-w-0 gap-sistema-2 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao empty:hidden lateral:p-sistema-5">
                 {historicoLinhas.map((linha) =>
                   linha.tipo === 'secao' ? (
                     <h4
                       key={linha.chave}
-                      className="m-0 mt-2 text-(length:--texto-2) font-semibold first:mt-0"
+                      className="m-0 mt-sistema-2 wrap-anywhere text-item first:mt-0"
                     >
                       {linha.texto}
                     </h4>
                   ) : (
-                    <p key={linha.chave} className="m-0 max-w-[68ch] text-(length:--texto-2)">
+                    <p
+                      key={linha.chave}
+                      className="m-0 max-w-texto wrap-anywhere whitespace-pre-wrap text-corpo"
+                    >
                       {linha.texto}
                     </p>
                   ),
@@ -777,7 +833,7 @@ export function TelaAnamnese({
             </section>
           ) : null}
         </Formulario>
-      </Superficie>
+      </div>
     );
   };
 
