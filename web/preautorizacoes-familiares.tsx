@@ -79,18 +79,21 @@ function ItemAcessoFamilia({
 }) {
   const encerrado = item.acesso_revogado_em !== null;
   const quando = formatarData(item.acesso_autorizado_em ?? item.criado_em);
-  const autorizado = quando ? `Autorizado em ${quando}` : '';
+  /* A marca mostra o estado final do acesso. O estado do convite é outro campo: no
+     acesso encerrado ele vai para o texto, como na versão anterior. */
+  const marca = encerrado ? 'Acesso encerrado' : rotulosEstado[item.estado];
+  const autorizado = quando ? ` · autorizado em ${quando}` : '';
   const descricao = encerrado
-    ? `${autorizado ? `${autorizado}; a` : 'A'}cesso encerrado em ${formatarData(item.acesso_revogado_em)}.`
-    : autorizado
-      ? `${autorizado}.`
+    ? `${rotulosEstado[item.estado]}${autorizado}; acesso encerrado em ${formatarData(item.acesso_revogado_em)}.`
+    : quando
+      ? `Autorizado em ${quando}.`
       : '';
   const tom = encerrado ? 'suave' : item.estado === 'ativado' ? 'padrao' : 'contorno';
 
   return (
     <li className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
       <div className="grid min-w-0 justify-items-start gap-sistema-2">
-        <MarcaEstado tom={tom}>{rotulosEstado[item.estado]}</MarcaEstado>
+        <MarcaEstado tom={tom}>{marca}</MarcaEstado>
         {descricao ? (
           <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{descricao}</p>
         ) : null}
@@ -112,7 +115,7 @@ function ItemAcessoFamilia({
               classeEnvelope="mb-0 max-w-formulario"
             />
             <div>
-              <Botao className="m-0" peso="principal" tipo="submit">
+              <Botao className="m-0" peso="perigo" tipo="submit">
                 Encerrar acesso
               </Botao>
             </div>

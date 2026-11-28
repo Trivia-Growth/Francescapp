@@ -87,6 +87,15 @@ const acessoFamilia = {
   acesso_revogado_em: null,
 };
 
+const acessoEncerrado = {
+  ...acessoFamilia,
+  convite_id: id(19, 3),
+  estado: 'enviado',
+  acesso_preautorizado_id: id(19, 4),
+  acesso_autorizado_em: '2026-10-03T12:00:00.000Z',
+  acesso_revogado_em: '2026-10-20T12:00:00.000Z',
+};
+
 /** Classes do CSS legado que esta família usava. Nenhuma pode voltar ao DOM. */
 const LEGADAS = [
   'ficha-dados',
@@ -147,7 +156,7 @@ async function preparar(pagina: Page, secao: string, familia = false) {
     if (pathname === rotaFamilia)
       return req.method() === 'POST'
         ? rota.fulfill({ json: envelope({}) })
-        : rota.fulfill({ json: envelope({ itens: [acessoFamilia] }) });
+        : rota.fulfill({ json: envelope({ itens: [acessoFamilia, acessoEncerrado] }) });
     const json = responder(req.url());
     return json
       ? rota.fulfill({ json })
@@ -238,8 +247,16 @@ test('Documentos mostra data em dd/mm/aaaa, marca compacta e baixar acessível',
 test('Acesso da família exige motivo e envia o encerramento do item visível', async ({ page }) => {
   await preparar(page, 'acesso-familia');
   const painel = page.locator('#ficha-painel');
-  const item = painel.getByRole('listitem');
-  await expect(item).toContainText('Autorizado em 02/11/2026.');
+  const item = painel.getByRole('listitem').filter({ hasText: 'Autorizado em 02/11/2026.' });
+  const encerrado = painel.getByRole('listitem').filter({ hasText: '20/10/2026' });
+  // A marca mostra o estado final do acesso, não o do convite.
+  await expect(encerrado.locator('[data-tom]')).toHaveText('Acesso encerrado');
+  await expect(encerrado).toContainText('Convite enviado · autorizado em 03/10/2026');
+  await expect(encerrado.getByRole('button')).toHaveCount(0);
+  await expect(item.getByRole('button', { name: 'Encerrar acesso' })).toHaveAttribute(
+    'data-peso',
+    'perigo',
+  );
   await conferirMarcaCompacta(item.locator('[data-tom]', { hasText: 'E-mail confirmado' }));
   await conferirPainel(page, 'Acesso da família');
   const encerrar = item.getByRole('button', { name: 'Encerrar acesso' });
