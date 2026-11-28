@@ -65,7 +65,7 @@ test('Consultar histórico carrega a versão anterior pela URL com o UUID', asyn
   });
   await page.goto(`${origem}/scripts/prova-celular/anamnese-historico.html`);
   await page.getByRole('button', { name: 'Consultar histórico' }).click();
-  await expect(page.getByText('Versão 1 —')).toBeVisible();
+  await expect(page.getByText('Versão 1', { exact: true })).toBeVisible();
   await expect(page.getByText('alergia: informado: Anterior fictícia')).toBeVisible();
   expect(pedidos.filter((p) => p.includes(':'))).toEqual([]);
   expect(pedidos).toContain(`/api/pacientes/${paciente}/anamnese/historico`);

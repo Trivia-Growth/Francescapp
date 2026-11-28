@@ -1023,20 +1023,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
 .ficha-secao button:not(.button-primary):hover:not(:disabled) {
   background: var(--panel);
 }
-.ficha-secao[data-secao="anamnese"] form {
-  display: grid;
-  gap: var(--espaco-4);
-}
-.ficha-secao[data-secao="anamnese"] fieldset {
-  display: block;
-  margin: 0;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--primary-filete);
-}
-.ficha-secao[data-secao="anamnese"] label {
-  display: block;
-  margin: 12px 0;
-}
 .ficha-subsecao {
   margin-top: 40px;
   padding-top: var(--espaco-6);
