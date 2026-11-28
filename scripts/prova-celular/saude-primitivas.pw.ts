@@ -100,10 +100,21 @@ test('Saúde mantém hipótese e relato identificados e envia os valores visíve
 }) => {
   await preparar(page);
   const painel = page.locator('[data-secao=saude]');
-  const grupo = painel.getByRole('group', {
-    name: 'Avaliação — Relato de quem convive — Hipótese',
-  });
+  const titulo = 'Avaliação — Relato de quem convive — Hipótese';
+  const grupo = painel.getByRole('group', { name: titulo, exact: true });
   await expect(grupo).toBeVisible();
+  const tituloVisivel = grupo.getByText(titulo, { exact: true }).and(grupo.locator('p, span'));
+  const alinhamento = await tituloVisivel.evaluate((no) => {
+    const cartao = no.closest('fieldset');
+    if (!cartao) throw new Error('Título sem grupo de campos.');
+    return {
+      inicio: no.getBoundingClientRect().top - cartao.getBoundingClientRect().top,
+      recuo: Number.parseFloat(getComputedStyle(cartao).paddingTop),
+    };
+  });
+  expect(alinhamento.inicio, 'título dentro do recuo superior do cartão').toBeGreaterThanOrEqual(
+    alinhamento.recuo,
+  );
   await expect(grupo.getByRole('textbox', { name: 'Origem' })).toHaveCSS('border-radius', '999px');
   await conferirAlinhamentoDaData(grupo.locator('[data-aprimorada=data]'));
   const medida = await painel.evaluate((no) => ({

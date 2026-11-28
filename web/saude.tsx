@@ -45,7 +45,6 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
-import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -388,6 +387,7 @@ export function TelaSaude({
         <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
           {linhas.map((linha) => {
             const nome = nomes(linha.id);
+            const tituloDoGrupo = `${rotuloDe(TIPOS, linha.tipo)} — ${rotuloDe(NATUREZAS, linha.natureza)} — ${rotuloDe(SITUACOES, linha.situacao)}`;
             return (
               <fieldset
                 key={linha.id}
@@ -395,14 +395,13 @@ export function TelaSaude({
                 data-situacao={linha.situacao}
                 className="m-0 grid min-w-0 gap-sistema-3 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
               >
-                {/* A legenda mantém origem e situação SEMPRE visíveis: relato de quem
+                {/* O título mantém origem e situação SEMPRE visíveis: relato de quem
                     convive continua identificado como relato, e hipótese nunca é
                     apresentada como diagnóstico fechado. */}
-                <legend className="m-0 max-w-full p-0">
-                  <MarcaEstado tom="contorno" className="wrap-anywhere">
-                    {`${rotuloDe(TIPOS, linha.tipo)} — ${rotuloDe(NATUREZAS, linha.natureza)} — ${rotuloDe(SITUACOES, linha.situacao)}`}
-                  </MarcaEstado>
-                </legend>
+                <legend className="sr-only">{tituloDoGrupo}</legend>
+                <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
+                  {tituloDoGrupo}
+                </p>
                 <SelecaoAprimorada
                   id={`saude-tipo-${linha.id}`}
                   name={nome.tipo}
