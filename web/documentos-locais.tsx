@@ -173,7 +173,7 @@ export function TelaDocumentosLocais({ dados }: { dados: DadosDocumentosLocais }
                 accept=".pdf,.png,.jpg,.jpeg,.txt"
                 required
                 disabled={anexando}
-                className="block w-full min-w-0 font-sans text-corpo font-normal text-sistema-texto file:mr-sistema-3 file:min-h-alvo-toque file:cursor-pointer file:rounded-pilula file:border file:border-solid file:border-sistema-contorno file:bg-sistema-superficie file:px-sistema-4 file:font-sans file:text-controle file:text-sistema-acao"
+                className="block min-h-0 w-full min-w-0 rounded-none border-0 bg-transparent p-0 font-sans text-corpo font-normal text-sistema-texto file:mr-sistema-3 file:min-h-alvo-toque file:cursor-pointer file:rounded-pilula file:border file:border-solid file:border-sistema-contorno file:bg-sistema-superficie file:px-sistema-4 file:font-sans file:text-controle file:text-sistema-acao"
               />
             </label>
             <div className="flex flex-wrap gap-sistema-3">
