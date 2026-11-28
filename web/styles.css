@@ -224,24 +224,6 @@ a.button-primary:active {
 .button-primary:hover:not(:disabled) {
   background: var(--primary-hover);
 }
-.button-secondary {
-  background: var(--white);
-  border: 1px solid var(--field-line);
-  color: var(--primary);
-}
-.button-secondary:hover:not(:disabled):not([aria-disabled="true"]),
-.button-quiet:hover:not(:disabled) {
-  background: var(--panel);
-}
-.button-quiet {
-  color: var(--primary);
-  background: transparent;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
-.full-width {
-  width: 100%;
-}
 .topbar {
   min-height: 92px;
   display: flex;
@@ -374,10 +356,6 @@ p {
 .access-form-panel > form:first-child {
   margin-top: 0;
 }
-.registration-panel > p:first-of-type {
-  margin: 12px 0 24px;
-  color: var(--muted);
-}
 .access-form-panel > .small-text {
   margin: var(--espaco-3) 0 var(--espaco-5);
   color: var(--muted);
@@ -451,9 +429,6 @@ fieldset {
   border: 0;
   min-width: 0;
 }
-.field {
-  margin-bottom: var(--espaco-4);
-}
 .password-toggle {
   margin-top: var(--espaco-1);
   padding: 8px 0;
@@ -474,11 +449,6 @@ label {
   margin-bottom: 7px;
   font-size: var(--texto-2);
   font-weight: 600;
-}
-.label-detail {
-  color: var(--muted);
-  font-weight: 400;
-  font-size: var(--texto-1);
 }
 input,
 select,
@@ -503,15 +473,6 @@ input:disabled {
 }
 input[aria-invalid="true"] {
   border-color: var(--error);
-}
-.field-error {
-  display: block;
-  color: var(--error);
-  font-size: var(--texto-1);
-  margin-top: 6px;
-}
-.field-error:empty {
-  display: none;
 }
 .feedback {
   font-size: var(--texto-2);
@@ -548,12 +509,6 @@ input[aria-invalid="true"] {
   color: var(--muted);
   margin-top: var(--espaco-3);
 }
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--espaco-7);
-  align-items: start;
-}
 /* Confirmação: substitui o `window.confirm`, que desenhava uma caixa do navegador ACIMA
    da página — fora do conteúdo, invisível para quem olhava a tela. Cabe em uma dobra e
    não rola: é uma decisão, não um texto. O botão seguro é o destaque, porque confirmar
@@ -572,26 +527,6 @@ input[aria-invalid="true"] {
   gap: var(--espaco-4);
   margin-bottom: var(--espaco-1);
 }
-.patient-register {
-  min-width: 0;
-}
-/* A faixa de ferramentas da carteira traz a própria divisória: o cabeçalho fica sem régua. */
-.patient-register .section-heading {
-  padding: 0;
-  border: 0;
-}
-.section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--espaco-4);
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--line);
-}
-.section-heading h2 {
-  font-size: var(--texto-4);
-}
 .list-status {
   color: var(--muted);
   font-size: var(--texto-1);
@@ -599,37 +534,6 @@ input[aria-invalid="true"] {
 }
 .list-status[data-tone="error"] {
   color: var(--error);
-}
-.registration-panel {
-  background: var(--panel);
-  border-radius: 14px;
-  padding: 28px;
-  scroll-margin-top: 24px;
-}
-.registration-panel h2 {
-  font-size: var(--texto-4);
-}
-.registration-panel > p:first-of-type {
-  font-size: var(--texto-2);
-}
-.empty-state {
-  padding: 44px 0;
-}
-.empty-state p {
-  color: var(--muted);
-  margin-top: 10px;
-}
-.pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--espaco-4);
-  margin-top: 28px;
-}
-.pagination span {
-  color: var(--muted);
-  font-size: var(--texto-1);
-  text-align: center;
 }
 .logout-panel {
   max-width: 680px;
@@ -672,12 +576,6 @@ input[aria-invalid="true"] {
 .noscript-message {
   margin: 32px auto;
   padding: var(--espaco-5);
-}
-
-@media (max-width: 1050px) {
-  .registration-panel {
-    padding: var(--espaco-5);
-  }
 }
 
 @media (max-width: 760px) {
@@ -728,20 +626,6 @@ input[aria-invalid="true"] {
   }
   .page-heading > .ui-botao {
     width: 100%;
-  }
-  .registration-panel {
-    padding: 24px 20px;
-  }
-  .pagination {
-    gap: var(--espaco-2);
-    flex-wrap: wrap;
-  }
-  .pagination button {
-    flex: 1;
-  }
-  .pagination span {
-    width: 100%;
-    order: -1;
   }
   .footer {
     margin: 0 22px;
@@ -879,9 +763,6 @@ body:has(#patients-view:not([hidden])) .footer {
   }
   .patients-layout {
     padding: 28px 22px 48px;
-  }
-  .patient-register {
-    padding: 20px 16px;
   }
   body:has(#patients-view:not([hidden])) .footer {
     margin: 0 22px;
@@ -1770,10 +1651,6 @@ body.sidebar-collapsed .sidebar-link:focus-visible .sidebar-tooltip {
   .sidebar-close {
     display: inline-flex;
     align-self: flex-end;
-  }
-  /* No celular a linha empilha — a regra agora é de `.ui-linha` em `web/estilos/ui.css`. */
-  .patient-register {
-    padding: 0;
   }
 }
 
