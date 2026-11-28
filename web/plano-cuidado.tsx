@@ -3,9 +3,8 @@
  *
  * O que NÃO mudou, de propósito (VIS-018):
  *
- * - **Nenhuma frase mudou de palavra**, nem a ausência de formatação de data: os campos
- *   fixos e o histórico continuam mostrando a data como o servidor manda, sem conversão —
- *   só o carimbo de aprovação usa `toLocaleString('pt-BR')`, como antes.
+ * - A data de revisão é civil. A leitura mostra dia/mês/ano e a gravação usa o valor ISO
+ *   do formulário, sem conversão de fuso horário.
  * - Só a CRIAÇÃO de objetivo passa pela barreira (`ciclo-plano.ts`); revisão nunca passa.
  *   Resultado pendente de OUTRO paciente nunca é reconhecido aqui — o botão de conferência
  *   fica oculto e a tela não repete o `paciente_id` recebido (linha "outro paciente" sem o
@@ -112,6 +111,11 @@ const VISIBILIDADES = [
   ['interna', 'Interna (só a equipe vê)'],
   ['publica', 'Pública (a família também vê)'],
 ] as const;
+
+function mostrarDataDeRevisao(iso: string): string {
+  const [ano, mes, dia] = iso.split('-');
+  return ano && mes && dia ? `${dia}/${mes}/${ano}` : iso;
+}
 
 const cartaoObjetivo =
   'grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5';
@@ -324,7 +328,7 @@ function VisualizadorAtual({
               <p className="m-0">{`Responsável: ${registro.objetivo.responsavel}`}</p>
               <p className="m-0">{`Situação inicial: ${registro.objetivo.situacaoInicial}`}</p>
               <p className="m-0">{`Como observar o progresso: ${registro.objetivo.observacaoProgresso}`}</p>
-              <p className="m-0">{`Data de revisão: ${registro.objetivo.dataRevisao}`}</p>
+              <p className="m-0">{`Data de revisão: ${mostrarDataDeRevisao(registro.objetivo.dataRevisao)}`}</p>
               <p className="m-0">{`Estado: ${registro.objetivo.estado}`}</p>
             </article>
           ))}
@@ -361,12 +365,14 @@ function HistoricoObjetivo({
   catalogo,
   consultarHistorico,
   descartarAcesso,
+  children,
 }: {
   pacienteId: string;
   objetivoId: string;
   catalogo: readonly CampoExtraCatalogo[];
   consultarHistorico: ServicoPlanoCuidado['consultarHistorico'];
   descartarAcesso: (erro: unknown) => boolean;
+  children: React.ReactNode;
 }) {
   const [estado, definirEstado] = useState<EstadoHistorico | null>(null);
   const [carregando, definirCarregando] = useState(false);
@@ -414,16 +420,19 @@ function HistoricoObjetivo({
 
   return (
     <div className="grid min-w-0 gap-3">
-      <Botao
-        className="m-0 justify-self-start"
-        peso="discreto"
-        disabled={carregando}
-        aria-busy={carregando || undefined}
-        aoAtivar={() => carregar(estado?.proximoCursor ?? undefined)}
-      >
-        {rotuloBotao}
-        {carregando ? <Indicador /> : null}
-      </Botao>
+      <div className="grid w-fit min-w-0 max-w-full grid-cols-[repeat(2,minmax(0,max-content))] gap-x-sistema-2">
+        {children}
+        <Botao
+          className="m-0 min-w-0 whitespace-normal max-intermediaria:px-sistema-2"
+          peso="discreto"
+          disabled={carregando}
+          aria-busy={carregando || undefined}
+          aoAtivar={() => carregar(estado?.proximoCursor ?? undefined)}
+        >
+          {rotuloBotao}
+          {carregando ? <Indicador /> : null}
+        </Botao>
+      </div>
       {estado ? (
         <div className="grid min-w-0 gap-3">
           {estado.linhas.length ? (
@@ -454,7 +463,7 @@ function HistoricoObjetivo({
               <p className="m-0">{`Responsável: ${versao.objetivo.responsavel}`}</p>
               <p className="m-0">{`Situação inicial: ${versao.objetivo.situacaoInicial}`}</p>
               <p className="m-0">{`Como observar o progresso: ${versao.objetivo.observacaoProgresso}`}</p>
-              <p className="m-0">{`Data de revisão: ${versao.objetivo.dataRevisao}`}</p>
+              <p className="m-0">{`Data de revisão: ${mostrarDataDeRevisao(versao.objetivo.dataRevisao)}`}</p>
               <p className="m-0">{`Estado: ${versao.objetivo.estado}`}</p>
               <p className="m-0">{`Registrado por: ${versao.ator_usuario_id}`}</p>
               <p className="m-0">{`Data do registro: ${versao.data}`}</p>
@@ -813,7 +822,7 @@ function DadosObjetivo({
     ['Responsável', objetivo.responsavel],
     ['Situação inicial', objetivo.situacaoInicial],
     ['Como observar o progresso', objetivo.observacaoProgresso],
-    ['Data de revisão', objetivo.dataRevisao],
+    ['Data de revisão', mostrarDataDeRevisao(objetivo.dataRevisao)],
     ...(mostrarVisibilidade
       ? [['Visibilidade', registro.visibilidade === 'publica' ? 'Pública' : 'Interna']]
       : []),
@@ -960,18 +969,21 @@ function ItemObjetivo({
           </p>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-3">
-        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={onAbrir}>
-          Revisar objetivo
-        </Botao>
-      </div>
       <HistoricoObjetivo
         pacienteId={pacienteId}
         objetivoId={registro.objetivo_id}
         catalogo={catalogo}
         consultarHistorico={servico.consultarHistorico}
         descartarAcesso={descartarAcesso}
-      />
+      >
+        <Botao
+          className="m-0 min-w-0 whitespace-normal max-intermediaria:px-sistema-2"
+          peso="discreto"
+          aoAtivar={onAbrir}
+        >
+          Revisar objetivo
+        </Botao>
+      </HistoricoObjetivo>
     </article>
   );
 }

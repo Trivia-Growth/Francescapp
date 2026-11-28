@@ -13,6 +13,7 @@ let origem: string;
 test.use({
   viewport: { width: 320, height: 844 },
   serviceWorkers: 'block',
+  timezoneId: 'America/Sao_Paulo',
   reducedMotion: 'reduce',
 });
 
@@ -98,6 +99,13 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia') {
           proximo_cursor: null,
         }),
       });
+    if (pathname === `${plano}/${objetivo.objetivo_id}/historico`)
+      return rota.fulfill({
+        json: envelope({
+          itens: [{ ...objetivo, objetivo: { ...objetivo.objetivo, dataRevisao: '2026-11-28' } }],
+          proximo_cursor: null,
+        }),
+      });
     const resposta = responder(requisicao.url());
     return resposta
       ? rota.fulfill({ json: resposta })
@@ -114,6 +122,7 @@ test('Plano mantém o objetivo completo e envia a data e o estado exibidos ao re
   const painel = page.locator('[data-secao=plano]');
   const cartao = painel.getByRole('article').filter({ hasText: objetivo.objetivo.descricao });
   await expect(cartao.getByRole('heading')).toHaveText(objetivo.objetivo.descricao);
+  await expect(cartao.getByText('01/12/2026', { exact: true })).toBeVisible();
   await expect(cartao.getByText('em andamento', { exact: true })).toHaveCSS(
     'border-radius',
     '999px',
@@ -183,6 +192,7 @@ test('Família lê o objetivo público sem consultar catálogo, histórico ou es
   const consultas = await preparar(page, 'familia');
   const painel = page.locator('[data-secao=plano]');
   await expect(painel.getByRole('heading', { name: objetivo.objetivo.descricao })).toBeVisible();
+  await expect(painel.getByText('01/12/2026', { exact: true })).toBeVisible();
   await expect(painel.getByText(privado.objetivo.descricao, { exact: true })).toHaveCount(0);
   for (const nome of [
     'Adicionar objetivo',
@@ -201,4 +211,22 @@ test('Família lê o objetivo público sem consultar catálogo, histórico ou es
     ),
   ).toBe(false);
   expect((await conferirAxe(page, 'Plano de cuidado — Família a 320 px')).toleradas).toEqual([]);
+});
+
+test('Plano põe as ações na mesma linha e formata a revisão no histórico', async ({ page }) => {
+  await preparar(page, 'profissional');
+  const cartao = page.getByRole('article').filter({ hasText: objetivo.objetivo.descricao });
+  const revisar = cartao.getByRole('button', { name: 'Revisar objetivo' });
+  const historico = cartao.getByRole('button', { name: 'Consultar histórico' });
+  await expect(revisar).toBeVisible();
+  await expect(historico).toBeVisible();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [a, b] = await Promise.all([revisar.boundingBox(), historico.boundingBox()]);
+    if (!a || !b) throw new Error('Ações do objetivo sem caixa visível.');
+    expect(b.y, `revisão e histórico na mesma linha a ${width} px`).toBeCloseTo(a.y, 0);
+    expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+  }
+  await historico.click();
+  await expect(cartao.getByText('Data de revisão: 28/11/2026', { exact: true })).toBeVisible();
 });
