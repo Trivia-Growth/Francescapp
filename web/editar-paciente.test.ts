@@ -511,3 +511,48 @@ it.each([
     expect(raiz.textContent?.includes('ainda não está disponível neste ambiente')).toBe(aparece);
   },
 );
+
+/* Defeito observado na fatia 10s: a mensagem de espera da conferência ("Conferindo o
+   cadastro…") e a de rascunho ("Copie seu rascunho…") ficavam no status do formulário depois
+   que o cadastro já tinha sido carregado de novo, dizendo que algo ainda estava em curso. */
+it('carregar o cadastro limpa a mensagem de espera da conferência e do rascunho', async () => {
+  const ciclo = {
+    consultar: vi.fn().mockResolvedValue(vazio),
+    encerrar: vi.fn().mockResolvedValue('vazia'),
+    reconhecer: vi.fn(),
+    liberar: vi.fn(),
+    editar: vi.fn().mockRejectedValue(new Error()),
+  };
+  const raiz = document.createElement('div');
+  montarEdicaoPaciente(
+    raiz,
+    id,
+    {
+      ciclo,
+      consultarPaciente: vi.fn().mockResolvedValue(paciente),
+    } as unknown as ServicoEdicaoPaciente,
+    vi.fn(),
+  );
+  raiz.querySelector('button')?.click();
+  await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  const status = () =>
+    [...raiz.querySelectorAll('[role="status"]')].map((no) => no.textContent).join(' ');
+  expect(status()).not.toContain('Conferindo o cadastro');
+
+  const nome = raiz.querySelector('input');
+  const motivo = raiz.querySelector('textarea');
+  if (!nome || !motivo) throw new Error('Campos ausentes');
+  nome.value = 'Rascunho fictício';
+  motivo.value = 'Correção';
+  raiz.querySelector('form')?.requestSubmit();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('rascunho permanece'));
+  [...raiz.querySelectorAll('button')]
+    .find((b) => b.textContent === 'Conferir o que foi salvo')
+    ?.click();
+  await vi.waitFor(() => expect(status()).toContain('Copie seu rascunho'));
+  [...raiz.querySelectorAll('button')]
+    .find((b) => b.textContent === 'Recarregar cadastro')
+    ?.click();
+  await vi.waitFor(() => expect(raiz.querySelector('input')?.value).toBe(paciente.nome));
+  expect(status()).not.toContain('Copie seu rascunho');
+});
