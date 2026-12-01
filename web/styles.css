@@ -1563,60 +1563,6 @@ body:has(#patients-view:not([hidden])) .breadcrumbs {
   font-style: italic;
 }
 
-/* ── Exportação (FR-032, FR-033) ─────────────────────────────────────────── */
-.secao-exportacao {
-  display: grid;
-  gap: var(--espaco-4);
-}
-.exportacao__explicacao,
-.exportacao__estado,
-.exportacao__contagem {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-2);
-}
-.exportacao__form {
-  display: grid;
-  gap: var(--espaco-3);
-  padding: var(--espaco-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--panel);
-}
-.exportacao__lista {
-  display: grid;
-  gap: var(--espaco-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.exportacao__item {
-  display: grid;
-  gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.exportacao__finalidade {
-  margin: 0;
-  font-weight: 600;
-}
-.exportacao__entrega,
-.exportacao__quando {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-/* FR-033: a declaração de que houve omissão de terceiros. Fica legível, não em nota de
-   rodapé — quem recebe o pacote precisa saber que ele foi reduzido. */
-.exportacao__terceiros {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-1);
-  font-style: italic;
-}
-
 @media (max-width: 560px) {
   .linha-tempo__filtros {
     display: grid;
