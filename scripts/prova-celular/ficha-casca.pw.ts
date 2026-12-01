@@ -427,7 +427,7 @@ test('Voltar fecha a confirmação de revogação junto com a seção', async ({
   await expect(page).toHaveURL(/#carteira$/);
   await expect(linha).toBeVisible();
   await expect(
-    page.locator('.dialogo-confirmacao').filter({ hasText: 'Revogar o acesso de' }),
+    page.locator('.confirmacao-avulsa').filter({ hasText: 'Revogar o acesso de' }),
   ).toHaveCount(0);
   await expect(linha).toBeFocused();
   expect(pedidosDeRevogacao).toBe(0);

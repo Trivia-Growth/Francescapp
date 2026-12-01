@@ -233,7 +233,7 @@ export function NavegacaoCasca({
       }}
     >
       {createPortal(
-        <header className="topbar casca-topbar">
+        <header className="casca-topbar">
           {estreita ? (
             <Dialog.Trigger asChild>
               <button type="button" id="toggle-sidebar" ref={menu} className="casca-menu">

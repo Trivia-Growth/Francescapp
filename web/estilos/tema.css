@@ -10,12 +10,6 @@
    `utilities`, a utilitária volta a ganhar de um reset global, que é a intenção.
    Por isso `index.html` liga ESTE arquivo, e não mais `styles.css`. */
 @import "../styles.css" layer(legado);
-/* `ui.css` era importada de dentro de `styles.css`. Sob `@import ... layer()` o
-   empacotador deixava uma cópia do import solta no topo da folha final, e essa cópia
-   carregaria a camada de componente FORA de camada — onde ela voltaria a vencer as
-   utilitárias, desfazendo exatamente o que o bloco acima conserta. Importada aqui, entra
-   na camada junto com o resto. */
-@import "./ui.css" layer(legado);
 @import "./casca.css" layer(components);
 @import "tailwindcss/theme.css" layer(legado);
 @import "tailwindcss/utilities.css" layer(utilities);

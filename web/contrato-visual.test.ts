@@ -262,7 +262,8 @@ it('mantém o CSS legado dentro de uma camada, para a utilitária poder vencer',
 
   expect(tema).toContain('@layer legado, components, utilities;');
   expect(tema).toContain('@import "../styles.css" layer(legado);');
-  expect(tema).toContain('@import "./ui.css" layer(legado);');
+  // O kit `ui.css` saiu na limpeza final (fatia 10): nenhuma folha o importa de novo.
+  expect(tema).not.toMatch(/ui\.css/);
 
   expect(html).toContain('href="./estilos/tema.css"');
   expect(html).not.toContain('href="./styles.css"');

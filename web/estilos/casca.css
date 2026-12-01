@@ -6,19 +6,16 @@ body:has(#patients-view:not([hidden])) {
 body.casca-recolhida:has(#patients-view:not([hidden])) {
   --largura-casca: var(--largura-trilho);
 }
-body:has(#patients-view:not([hidden])) > :is(main, .footer, #casca-barra) {
+body:has(#patients-view:not([hidden])) > :is(main, #casca-barra) {
   margin-inline: var(--largura-casca) 0;
 }
-body:has(#patients-view:not([hidden])) > .topbar {
-  display: none;
-}
-body:not(:has(#patients-view:not([hidden]))) .footer .chip-ambiente {
+body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente {
   display: none;
 }
 #cadastro-dialogo:not([open]) {
   display: none;
 }
-.patients-layout {
+#patients-view {
   max-width: 1440px;
   padding: var(--spacing-sistema-6) var(--recuo-casca) var(--spacing-sistema-8);
 }

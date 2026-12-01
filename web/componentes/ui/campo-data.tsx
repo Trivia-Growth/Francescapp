@@ -8,7 +8,14 @@ import {
   useState,
 } from 'react';
 import { Botao } from './botao.js';
-import { EnvelopeCampo, classesCampo, type PropsCampo, descritores } from './campo.js';
+import {
+  EnvelopeCampo,
+  classesCampo,
+  type PropsCampo,
+  descritores,
+  classeNativoOculto,
+} from './campo.js';
+import { juntar } from './juntar.js';
 import {
   DIAS,
   MESES,
@@ -176,6 +183,7 @@ export function CampoData({
     <div ref={grupo} className="relative min-w-0" data-aprimorada="data">
       <input
         {...resto}
+        className={juntar(classeNativoOculto, resto.className)}
         ref={(campo) => {
           nativo.current = campo;
           if (typeof ref === 'function') return ref(campo);

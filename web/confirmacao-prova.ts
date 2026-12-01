@@ -26,7 +26,7 @@ export function responderConfirmacoes(
     },
   };
   const atender = () => {
-    for (const dialogo of corpo.querySelectorAll<HTMLElement>('.dialogo-confirmacao')) {
+    for (const dialogo of corpo.querySelectorAll<HTMLElement>('.confirmacao-avulsa')) {
       controle.chamadas.push(dialogo.textContent ?? '');
       const alvo = controle.resposta ? 'confirmar' : 'cancelar';
       dialogo.querySelector<HTMLButtonElement>(`[data-acao="${alvo}"]`)?.click();
