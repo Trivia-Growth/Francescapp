@@ -15,8 +15,12 @@ export const config = {
   ],
 };
 
-const entrada = criarEntradaPacientesNativa(process.env);
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+// A entrada usa o mesmo pool do interruptor de serviço: um só pool por instância.
+const entrada = criarEntradaPacientesNativa(process.env, () => {
+  dependencias ??= configurarDependenciasNativas(process.env);
+  return dependencias;
+});
 
 export default async function pacientes(request: Request): Promise<Response> {
   const caminho = new URL(request.url).pathname;

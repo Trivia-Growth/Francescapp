@@ -55,6 +55,13 @@ export function criarPoolCofre(configuracao: ConfiguracaoPoolCofre): pg.Pool {
     password: senha,
     ssl: { ca: certificadoCa, rejectUnauthorized: true },
     max: 1,
+    // O padrão do `pg` fecha a conexão ociosa após 10 s: no ritmo de uma pessoa navegando,
+    // quase toda tela reabria TCP + TLS + SCRAM ao Supavisor (~5–6 idas e voltas; ~300 ms
+    // entre regiões, medido em 01/12/2026). 60 s cobre a navegação contínua e continua bem
+    // abaixo do corte de conexão ociosa da rede da AWS (350 s). `keepAlive` deixa o sistema
+    // operacional detectar conexão morta em vez de a próxima consulta esperar o prazo inteiro.
+    idleTimeoutMillis: 60_000,
+    keepAlive: true,
     connectionTimeoutMillis: 5000,
     query_timeout: 15000,
   });
