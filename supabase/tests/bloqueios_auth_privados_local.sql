@@ -2,6 +2,15 @@
 \ir bloqueios_auth_fixture_local.sql
 \ir ../migrations/20261106180000_bloqueios_auth.sql
 
+-- A ponte exige o usuário e a sessão do JWT: as provas rodam como o usuário 01 na sessão 02,
+-- inclusive nas conexões dblink abertas adiante (padrão do banco).
+do $$ begin
+  execute format('alter database %I set ffcm_fixture.usuario = %L', current_database(), '00000000-0000-0000-0000-000000000001');
+  execute format('alter database %I set ffcm_fixture.sessao = %L', current_database(), '00000000-0000-0000-0000-000000000002');
+end $$;
+set ffcm_fixture.usuario = '00000000-0000-0000-0000-000000000001';
+set ffcm_fixture.sessao = '00000000-0000-0000-0000-000000000002';
+
 create role ffcm_teste_chamador nologin noinherit;
 grant usage on schema bloqueios_auth to ffcm_teste_chamador;
 grant execute on function bloqueios_auth.travar(uuid, uuid) to ffcm_teste_chamador;
@@ -9,10 +18,10 @@ do $$
 begin
   if has_function_privilege('public', 'bloqueios_auth.travar(uuid,uuid)', 'execute')
      or has_schema_privilege('public', 'bloqueios_auth', 'usage')
-     or pg_has_role('ffcm_teste_chamador', 'ffcmapp_bloqueios_auth_owner', 'member')
-     or has_column_privilege('ffcmapp_bloqueios_auth_owner', 'auth.sessions', 'id', 'update')
-     or has_column_privilege('ffcmapp_bloqueios_auth_owner', 'auth.users', 'id', 'update')
-     or has_column_privilege('ffcmapp_bloqueios_auth_owner', 'auth.identities', 'id', 'update') then
+     or has_table_privilege('ffcm_teste_chamador', 'auth.sessions', 'select')
+     or has_table_privilege('ffcm_teste_chamador', 'auth.users', 'select')
+     or has_column_privilege('ffcm_teste_chamador', 'auth.sessions', 'id', 'update')
+     or has_column_privilege('ffcm_teste_chamador', 'auth.identities', 'id', 'update') then
     raise exception 'Privilégio indevido';
   end if;
 end $$;
@@ -27,6 +36,21 @@ begin
     raise exception 'Vínculo inválido aceito';
   end if;
 end $$;
+-- Negativo: usuário e sessão existem, mas o JWT é de outra pessoa ou de outra sessão.
+set ffcm_fixture.usuario = '00000000-0000-0000-0000-000000000099';
+do $$ begin
+  if bloqueios_auth.travar('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002') then
+    raise exception 'Vínculo aceito com JWT de outro usuário';
+  end if;
+end $$;
+set ffcm_fixture.usuario = '00000000-0000-0000-0000-000000000001';
+set ffcm_fixture.sessao = '00000000-0000-0000-0000-000000000099';
+do $$ begin
+  if bloqueios_auth.travar('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002') then
+    raise exception 'Vínculo aceito com JWT de outra sessão';
+  end if;
+end $$;
+set ffcm_fixture.sessao = '00000000-0000-0000-0000-000000000002';
 reset role;
 
 select dblink_connect('privado', format('host=%L port=%L dbname=%L', current_setting('unix_socket_directories'), current_setting('port'), current_database()));
