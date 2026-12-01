@@ -118,4 +118,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'solicitacoes-titular',
     destino: 'netlify',
   },
+  // Lote da sessão (design E9): só a leitura. `/api/sessao/sair` e `/api/auth/*` ficam na Netlify.
+  { padrao: '/api/sessao', funcao: 'auth', destino: 'netlify' },
 ] as const);
