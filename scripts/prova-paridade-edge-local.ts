@@ -143,11 +143,16 @@ for (const caso of casos) {
   const cabecalhos = await cabecalhosDoCaso(caso);
   const metodo = caso.metodo ?? 'GET';
   const velha = await antiga(
-    new Request(`http://localhost:5173${caso.caminho}`, { method: metodo, headers: cabecalhos }),
+    new Request(`http://localhost:5173${caso.caminho}`, {
+      method: metodo,
+      headers: cabecalhos,
+      ...(caso.corpo === undefined ? {} : { body: caso.corpo }),
+    }),
   );
   const nova = await fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, {
     method: metodo,
     headers: { ...cabecalhos, 'x-nf-sign': assinaturaNetlify() },
+    ...(caso.corpo === undefined ? {} : { body: caso.corpo }),
   });
   const [corpoVelho, corpoNovo] = [normalizar(await velha.text()), normalizar(await nova.text())];
   const divergencias: string[] = [];
