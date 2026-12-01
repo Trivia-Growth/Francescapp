@@ -15,8 +15,10 @@ const REF_SUPABASE = /\b([a-z]{20})\.supabase\.co\b/g;
 const VARIAVEL_FFCM = /\bFFCM_[A-Z0-9_]+/g;
 const MARCADOR_ENSAIO = /ENSAIO|n[ãa]o mesclar/i;
 
-// Texto de contexto (histórico, especificações, relatórios) pode citar refs antigos.
-const FORA_DA_VARREDURA_DE_REFS = /^(docs|openspec)\/|\.md$|^config\/ambientes\.json$/;
+// Texto de contexto (histórico, especificações, relatórios) pode citar refs antigos, e o teste
+// desta checagem cita o ref aposentado de propósito, como contraprova.
+const FORA_DA_VARREDURA_DE_REFS =
+  /^(docs|openspec)\/|\.md$|^config\/ambientes\.json$|^scripts\/test-verificar-ambiente\.mjs$/;
 const CODIGO_DE_PRODUCAO =
   /^(netlify\/functions|supabase\/functions|packages)\/.*\.(ts|tsx|mjs|js)$/;
 const ARQUIVO_DE_TESTE = /\.test\.|\.pw\./;
