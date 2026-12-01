@@ -1,6 +1,6 @@
 {
   "resumo": {
-    "paginas": 116,
+    "paginas": 120,
     "violacoes": 0,
     "toleradas": 0
   },
@@ -566,12 +566,32 @@
       "toleradas": []
     },
     {
+      "rotulo": "Regras · profissional · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Regras · profissional · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Regras · profissional · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
       "rotulo": "Revogação de vínculo — 320 px",
       "violacoes": [],
       "toleradas": []
     },
     {
       "rotulo": "Rotina e recursos — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Seu dia do profissional — erro a 320 px",
       "violacoes": [],
       "toleradas": []
     },
