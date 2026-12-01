@@ -540,9 +540,13 @@ Resolvidos no mesmo dia: a serifa apagada por token autorreferente, a rolagem ho
   Quem vê o financeiro, Auditoria, Solicitações e Regras de atendimento foram vistas
   **só em estado vazio ou de erro**. `revogacao-vinculo` nunca renderizou.
   Não é defeito conhecido — é cobertura ausente, e precisa de fixtures antes da entrega.
-- [ ] **V5. A CSP real nunca foi exercitada em tela montada.** A conferência rodou no
+- [x] **V5. A CSP real nunca foi exercitada em tela montada.** A conferência rodou no
   servidor de desenvolvimento, que relaxa `style-src`. Falta uma passagem sobre o build de
   produção, com a diretiva fechada.
+  *Evidência:* `trusted-types-producao.mjs` percorre o build com a CSP do arquivo e confirma
+  Trusted Types em vigor. Acesso, Carteira, Início, Regras, 19 seções e 13 áreas: zero
+  violações e zero erros. A violação do Zod em produção foi corrigida sem afrouxar a CSP.
+  Detalhe em `estado/v5-csp.md`.
 
 ## Fora desta mudança, registrado para não se perder
 
