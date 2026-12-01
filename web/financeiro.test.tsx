@@ -88,13 +88,13 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
     });
     botao(raiz, 'Consultar valores').click();
     await vi.waitFor(() => expect(raiz.textContent).toContain('Consultando valores combinados…'));
-    expect(raiz.querySelector('.list-loading')).not.toBeNull();
+    expect(raiz.querySelector('[data-forma="vazio"]')).not.toBeNull();
     expect(raiz.textContent).not.toContain('Nenhum valor combinado');
     liberar([]);
     await vi.waitFor(() =>
       expect(raiz.textContent).toContain('Nenhum valor combinado registrado para esta pessoa.'),
     );
-    expect(raiz.querySelector('.list-loading')).toBeNull();
+    expect(raiz.querySelector('[data-forma="vazio"]')).toBeNull();
   });
 
   it('erro não apresenta estado vazio nem dado de exemplo', async () => {
@@ -108,8 +108,8 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
       expect(raiz.textContent).toContain('Não foi possível consultar os valores.'),
     );
     expect(raiz.textContent).not.toContain('Nenhum valor combinado registrado');
-    expect(raiz.querySelector('.financeiro__vazio')).toBeNull();
-    expect(raiz.querySelector('.financeiro__linha')).toBeNull();
+    expect(raiz.querySelector('[data-financeiro="vazio"]')).toBeNull();
+    expect(raiz.querySelector('[data-financeiro="linha"]')).toBeNull();
     expect(raiz.textContent).not.toMatch(/R\$/);
   });
 
@@ -273,7 +273,7 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
     abrirAba(raiz, 'Apuração');
     expect(raiz.textContent).not.toMatch(/R\$/);
     botao(raiz, 'Apurar período').click();
-    await vi.waitFor(() => expect(raiz.textContent).toContain('2026-11-19T12:00:10.000Z'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('19/11/2026 às 09:00:10'));
     expect(raiz.textContent).toContain('Nenhum turno no período consultado.');
   });
 });
@@ -479,10 +479,10 @@ describe('conforto no celular (tarefa 4.3)', () => {
     );
     expect(valor).toBeDefined();
     expect(valor?.type).toBe('text');
-    // Alvo de toque e foco visível vêm de `.financeiro__*` em `styles.css` (min-height 44px
-    // e o `:focus-visible` global); aqui se prova que a tela usa essas classes.
+    // Alvo de toque e foco visível vêm das primitivas do Sistema (`Campo`, 46px e
+    // `focus-visible`); a medida real fica com `administracao-primitivas.pw.ts`.
     expect(raiz.querySelector('[role="tab"]')).not.toBeNull();
-    expect(raiz.querySelector('.financeiro__campo')).not.toBeNull();
+    expect(valor?.closest('.grid')?.querySelector(`label[for="${valor?.id}"]`)).not.toBeNull();
   });
 
   it('todo campo visível tem rótulo associado', () => {

@@ -88,7 +88,7 @@ describe('solicitações do titular sobre dados pessoais (FR-040)', () => {
     medida.value = 'recusada';
     texto.value = 'Guarda legal fictícia mantida; nada foi apagado.';
     raiz
-      .querySelector('.solicitacoes-titular__resposta')
+      .querySelector('[data-solicitacao-parte="resposta"]')
       ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
 
     await vi.waitFor(() => expect(responder).toHaveBeenCalledTimes(1));
@@ -101,7 +101,7 @@ describe('solicitações do titular sobre dados pessoais (FR-040)', () => {
     });
     // Respondida deixa de oferecer o formulário e passa a mostrar a medida adotada.
     await vi.waitFor(() => expect(raiz.textContent).toContain('Não atendida em'));
-    expect(raiz.querySelector('.solicitacoes-titular__resposta')).toBeNull();
+    expect(raiz.querySelector('[data-solicitacao-parte="resposta"]')).toBeNull();
   });
 
   it('recusa de permissão na leitura não mostra pedido nenhum e diz a causa', async () => {
@@ -113,9 +113,9 @@ describe('solicitações do titular sobre dados pessoais (FR-040)', () => {
         'Sua conta não pode ver as solicitações sobre dados pessoais.',
       ),
     );
-    expect(raiz.querySelectorAll('.solicitacoes-titular__item')).toHaveLength(0);
+    expect(raiz.querySelectorAll('[data-solicitacao]')).toHaveLength(0);
     expect(raiz.textContent).not.toContain('Exclusão');
-    expect(raiz.querySelector('.solicitacoes-titular__lista')?.hasAttribute('aria-busy')).toBe(
+    expect(raiz.querySelector('[data-solicitacao-parte="lista"]')?.hasAttribute('aria-busy')).toBe(
       false,
     );
   });
@@ -133,7 +133,7 @@ describe('solicitações do titular sobre dados pessoais (FR-040)', () => {
     if (!texto) throw new Error('Campo de resposta ausente');
     texto.value = 'Resposta fictícia.';
     raiz
-      .querySelector('.solicitacoes-titular__resposta')
+      .querySelector('[data-solicitacao-parte="resposta"]')
       ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
 
     await vi.waitFor(() =>
@@ -160,7 +160,7 @@ describe('solicitações do titular sobre dados pessoais (FR-040)', () => {
     if (!texto) throw new Error('Campo de resposta ausente');
     texto.value = 'Resposta fictícia.';
     raiz
-      .querySelector('.solicitacoes-titular__resposta')
+      .querySelector('[data-solicitacao-parte="resposta"]')
       ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
 
     await vi.waitFor(() =>
@@ -176,7 +176,7 @@ describe('solicitações do titular sobre dados pessoais (FR-040)', () => {
     montarSolicitacoesTitular(raiz, servicoFalso({ registrar }));
 
     await vi.waitFor(() => expect(raiz.textContent).toContain('Exclusão'));
-    expect(raiz.querySelector('.solicitacoes-titular__registro')).toBeNull();
+    expect(raiz.querySelector('[data-solicitacao-parte="registro"]')).toBeNull();
     expect(registrar).not.toHaveBeenCalled();
   });
 
@@ -191,7 +191,7 @@ describe('solicitações do titular sobre dados pessoais (FR-040)', () => {
     if (!descricao) throw new Error('Campo de descrição ausente');
     descricao.value = 'Pedido fictício chegado por e-mail.';
     raiz
-      .querySelector('.solicitacoes-titular__registro')
+      .querySelector('[data-solicitacao-parte="registro"]')
       ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
 
     await vi.waitFor(() =>

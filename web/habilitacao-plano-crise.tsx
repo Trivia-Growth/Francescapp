@@ -130,7 +130,7 @@ function LinhaHabilitacao({
 
   return (
     <Superficie
-      titulo={item.email}
+      titulo={<span className="wrap-anywhere">{item.email}</span>}
       descricao={`${PERFIS[item.perfil]} — ${ESTADOS[item.estado]}`}
       acao={
         <MarcaEstado tom={item.habilitado ? 'padrao' : 'contorno'}>
@@ -138,8 +138,11 @@ function LinhaHabilitacao({
         </MarcaEstado>
       }
     >
+      {/* `.administracao-conteudo label` (camada legado, compartilhada) espalha o rótulo da
+          caixa com `space-between` e quebra de linha: as utilitárias devolvem o rótulo ao lado do quadradinho. */}
       <Formulario
         noValidate
+        className="[&_label]:flex-nowrap [&_label]:justify-start"
         aoEnviar={(formulario) => {
           if (travada || bloqueado) return;
           const habilitado = marcado(formulario, 'habilitado');
@@ -169,8 +172,9 @@ function LinhaHabilitacao({
             });
         }}
       >
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           <CaixaDeMarcacao
+            className="min-h-0"
             id={identificador}
             name="habilitado"
             rotulo="Pode aprovar plano de crise"

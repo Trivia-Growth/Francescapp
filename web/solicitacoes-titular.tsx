@@ -35,6 +35,7 @@ import type {
 } from '../packages/contracts/src/solicitacao-titular.ts';
 import { Botao } from './componentes/ui/botao.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -132,23 +133,29 @@ function ItemSolicitacao({
   const quem = nomeDoPaciente?.(item.paciente_id);
   const partes = [`Recebida em ${dataLegivel(item.recebida_em)}`];
   if (quem && !somenteDoCaso) partes.push(quem);
-  if (item.estado === 'respondida' && item.medida && item.respondida_em)
-    partes.push(`${MEDIDAS[item.medida]} em ${dataLegivel(item.respondida_em)}`);
-  else partes.push('Sem resposta registrada');
+  const respondida = item.estado === 'respondida' && item.medida && item.respondida_em;
+  const situacao = respondida
+    ? `${MEDIDAS[item.medida as MedidaSolicitacaoTitular]} em ${dataLegivel(item.respondida_em as string)}`
+    : 'Sem resposta registrada';
 
   return (
-    <article className={`solicitacoes-titular__item solicitacoes-titular__item--${item.estado}`}>
-      <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-        {TIPOS[item.tipo]}
-      </h3>
-      <p className="solicitacoes-titular__meta m-0 text-(length:--texto-1) text-texto-suave">
-        {partes.join(' · ')}
-      </p>
+    <article
+      data-solicitacao={item.estado}
+      className="grid min-w-0 gap-sistema-3 rounded-cartao border border-borda bg-superficie p-sistema-4 intermediaria:p-sistema-5"
+    >
+      <div className="grid min-w-0 gap-sistema-2">
+        <h3 className="m-0 font-sans text-item text-sistema-texto">{TIPOS[item.tipo]}</h3>
+        <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-sistema-3 gap-y-sistema-2 text-meta text-sistema-texto-secundario">
+          <span>{partes.join(' · ')}</span>
+          <MarcaEstado tom={respondida ? 'padrao' : 'contorno'}>{situacao}</MarcaEstado>
+        </p>
+      </div>
       {item.estado === 'recebida' ? (
         <Formulario
           aoEnviar={enviar}
           noValidate
-          className="solicitacoes-titular__resposta grid min-w-0 gap-3"
+          data-solicitacao-parte="resposta"
+          className="m-0 grid min-w-0 max-w-none gap-sistema-4 border-t border-borda pt-sistema-4"
         >
           <SelecaoAprimorada
             id={`solicitacao-medida-${item.solicitacao_id}`}
@@ -170,8 +177,9 @@ function ItemSolicitacao({
             maxLength={4_000}
             classeEnvelope="mb-0"
           />
-          <div>
+          <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
             <Botao
+              className="m-0"
               peso="principal"
               tipo="submit"
               disabled={enviando}
@@ -179,15 +187,15 @@ function ItemSolicitacao({
             >
               Registrar resposta
             </Botao>
+            {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
+            <p
+              role="status"
+              aria-live="polite"
+              className="m-0 text-meta text-sistema-texto-secundario empty:hidden"
+            >
+              {aviso}
+            </p>
           </div>
-          {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-          <p
-            role="status"
-            aria-live="polite"
-            className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden"
-          >
-            {aviso}
-          </p>
         </Formulario>
       ) : null}
     </article>
@@ -318,11 +326,11 @@ export function TelaSolicitacoesTitular({
   }
 
   return (
-    <section className="solicitacoes-titular grid min-w-0 gap-5">
+    <section className="grid min-w-0 gap-sistema-4">
       <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
         Solicitações sobre dados pessoais
       </h2>
-      <p className="solicitacoes-titular__explicacao m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         Registre aqui quando alguém pedir acesso, correção, portabilidade ou exclusão dos próprios
         dados, e registre a resposta dada. Responder um pedido de exclusão não apaga registros: a
         resposta informa a medida adotada e, quando houver guarda necessária, o motivo dela.
@@ -332,7 +340,8 @@ export function TelaSolicitacoesTitular({
         <Formulario
           aoEnviar={enviarRegistro}
           noValidate
-          className="solicitacoes-titular__registro grid min-w-0 max-w-[480px] gap-3"
+          data-solicitacao-parte="registro"
+          className="m-0 grid min-w-0 max-w-formulario gap-sistema-4 rounded-cartao border border-borda bg-superficie p-sistema-4 intermediaria:p-sistema-5"
         >
           <SelecaoAprimorada
             id="solicitacao-tipo"
@@ -354,8 +363,9 @@ export function TelaSolicitacoesTitular({
             maxLength={4_000}
             classeEnvelope="mb-0"
           />
-          <div>
+          <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
             <Botao
+              className="m-0"
               peso="principal"
               tipo="submit"
               disabled={registroEnviando}
@@ -363,15 +373,15 @@ export function TelaSolicitacoesTitular({
             >
               Registrar solicitação
             </Botao>
+            {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
+            <p
+              role="status"
+              aria-live="polite"
+              className="m-0 text-meta text-sistema-texto-secundario empty:hidden"
+            >
+              {registroAviso}
+            </p>
           </div>
-          {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-          <p
-            role="status"
-            aria-live="polite"
-            className="solicitacoes-titular__aviso m-0 text-(length:--texto-1) text-texto-suave empty:hidden"
-          >
-            {registroAviso}
-          </p>
         </Formulario>
       ) : null}
 
@@ -379,13 +389,14 @@ export function TelaSolicitacoesTitular({
       <p
         role="status"
         aria-live="polite"
-        className="solicitacoes-titular__status m-0 text-(length:--texto-1) text-texto-suave"
+        className="m-0 text-meta text-sistema-texto-secundario empty:hidden"
       >
         {status}
       </p>
 
       <div
-        className="solicitacoes-titular__lista grid min-w-0 gap-3"
+        data-solicitacao-parte="lista"
+        className="grid min-w-0 gap-sistema-3"
         aria-busy={carregandoLista || undefined}
       >
         {itens.map((item) => (
@@ -400,11 +411,17 @@ export function TelaSolicitacoesTitular({
         ))}
       </div>
 
-      <div className="solicitacoes-titular__paginacao flex gap-3">
-        <Botao peso="secundario" disabled={carregandoLista || !temAnterior} aoAtivar={voltar}>
+      <div className="flex min-w-0 flex-wrap gap-sistema-3">
+        <Botao
+          className="m-0"
+          peso="secundario"
+          disabled={carregandoLista || !temAnterior}
+          aoAtivar={voltar}
+        >
           Página anterior
         </Botao>
         <Botao
+          className="m-0"
           peso="secundario"
           disabled={carregandoLista || proximoCursor === null}
           aoAtivar={avancar}

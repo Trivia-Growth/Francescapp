@@ -52,7 +52,7 @@ for (const viewport of VIEWPORTS) {
         await page.goto('/scripts/prova-celular/financeiro.html');
         await page.getByRole('tab', { name: tela.aba }).click();
         await page.getByRole('button', { name: tela.botao }).click();
-        await expect(page.locator('.financeiro__linha').first()).toBeVisible();
+        await expect(page.locator('[data-financeiro="linha"]').first()).toBeVisible();
 
         await conferirAxe(page, `conforto-celular — financeiro ${viewport.nome} — ${tela.aba}`);
         const largura = await medirLargura(page);

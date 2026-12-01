@@ -244,9 +244,16 @@ function Ajuste({
 
   return (
     <Superficie titulo={item.rotulo} descricao={ajuda || undefined}>
-      <Formulario aoEnviar={enviar} noValidate>
+      {/* `.administracao-conteudo label` (camada legado, compartilhada) espalha o rótulo da
+          caixa com `space-between` e quebra de linha: as utilitárias devolvem o rótulo ao lado do quadradinho. */}
+      <Formulario
+        aoEnviar={enviar}
+        noValidate
+        className="[&_label]:flex-nowrap [&_label]:justify-start"
+      >
         {tipo === 'booleano' ? (
           <CaixaDeMarcacao
+            className="min-h-0"
             id={identificador}
             name="valor"
             rotulo={item.rotulo}
