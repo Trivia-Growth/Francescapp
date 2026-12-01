@@ -122,7 +122,7 @@ function ItemHistorico({
           noValidate
           className="substituicao-cm__encerramento grid min-w-0 gap-2"
         >
-          <label className="grid min-w-0 gap-1">
+          <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
             <span>Motivo do encerramento</span>
             <textarea name="motivo-encerramento" required maxLength={500} rows={2} />
           </label>
@@ -310,15 +310,15 @@ function TelaSubstituicaoCaseManager({
             </option>
           ))}
         </SelecaoAprimorada>
-        <label className="grid min-w-0 gap-1">
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           <span>Início</span>
           <input type="datetime-local" name="inicio" required disabled={registrando} />
         </label>
-        <label className="grid min-w-0 gap-1">
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           <span>Fim</span>
           <input type="datetime-local" name="fim" required disabled={registrando} />
         </label>
-        <label className="grid min-w-0 gap-1">
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           <span>Motivo da substituição</span>
           <textarea
             name="motivo"

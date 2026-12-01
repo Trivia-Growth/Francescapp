@@ -2,9 +2,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
-import { envelope } from '../../web/fixtures/comum.js';
+import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
-import { PACIENTE_IDS, pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { PACIENTE_IDS, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 
 /* Prova de "nada mudou" da limpeza final do CSS legado (fatia 10). Não roda na suíte comum:
  * só com `ESTILO_COMPUTADO=<pasta>` e `ESTILO_FASE=antes|depois`. Em `antes`, grava o estilo
@@ -15,6 +15,26 @@ import { PACIENTE_IDS, pacientes, sessaoAdministrador } from '../../web/fixtures
 const PASTA = process.env.ESTILO_COMPUTADO;
 const FASE = process.env.ESTILO_FASE;
 const caso = PACIENTE_IDS[0];
+/** Cadastro completo, com acompanhamento vigente: a edição do cadastro só abre com ele. */
+const paciente = {
+  id: caso,
+  nome: 'Ângela Souza Ficcional',
+  nome_preferencia: 'Gela',
+  versao: 3,
+  data_nascimento: '1958-03-14',
+  contatos: [],
+  acompanhamento: [
+    {
+      versao: 1,
+      situacao: 'ativo',
+      responsavel_id: id(12, 1),
+      responsavel_ativo: true,
+      ator_id: id(12, 1),
+      criado_em: '2026-10-02T13:00:00.000Z',
+      motivo: null,
+    },
+  ],
+};
 
 /* Só o que se vê: caixa (posição e tamanho), cor, tipografia, borda com largura, raio,
    sombra, sublinhado e opacidade. Propriedade sem efeito visível (cor de borda de largura 0,
@@ -77,10 +97,9 @@ async function preparar(pagina: Page) {
     const { origin, pathname } = new URL(rota.request().url());
     if (origin !== origem) return rota.abort();
     if (!pathname.startsWith('/api/')) return rota.continue();
-    if (pathname === `/api/pacientes/${caso}`)
-      return rota.fulfill({
-        json: envelope({ ...pacientes.itens[0], data_nascimento: null, contatos: [] }),
-      });
+    if (pathname === `/api/pacientes/${caso}`) return rota.fulfill({ json: envelope(paciente) });
+    if (pathname === '/api/pacientes/edicao/reserva/encerrar')
+      return rota.fulfill({ json: envelope({ estado: 'vazia' }) });
     const json = responder(rota.request().url());
     return json
       ? rota.fulfill({ json })
@@ -90,7 +109,17 @@ async function preparar(pagina: Page) {
 
 async function estabilizar(pagina: Page) {
   await pagina.waitForLoadState('networkidle');
-  await expect(pagina.locator('[aria-busy="true"]:visible')).toHaveCount(0, { timeout: 10_000 });
+  await expect
+    .poll(
+      () =>
+        pagina
+          .locator('[aria-busy="true"]:visible')
+          .evaluateAll((nos) =>
+            nos.map((no) => `${no.tagName}#${no.id}.${no.className}`.slice(0, 80)),
+          ),
+      { timeout: 10_000, message: 'região ainda em carga' },
+    )
+    .toEqual([]);
   // Captura só vale com a folha aplicada: botão, campo e marca do Sistema são pílula com ela.
   await expect(pagina.locator('[class*="rounded-pilula"]:visible').first()).toHaveCSS(
     'border-top-left-radius',
@@ -164,6 +193,31 @@ async function telas(pagina: Page): Promise<string[]> {
   ];
 }
 
+type Cena = { hash: string; nome?: string; agir?: (pagina: Page) => Promise<void> };
+
+/** Estados que só aparecem com interação: o painel de avisos (na barra a 1440 px e na gaveta
+ *  a 390 px) e a seção de substituição, que vem com o cadastro conferido. */
+const CENAS: Cena[] = [
+  {
+    hash: '#carteira',
+    nome: 'avisos-aberto',
+    agir: async (pagina) => {
+      const sino = pagina.locator('#avisos-sino');
+      if (!(await sino.isVisible())) await pagina.getByRole('button', { name: 'Menu' }).click();
+      await sino.click();
+      await expect(pagina.locator('#avisos-painel')).toBeVisible();
+    },
+  },
+  {
+    hash: `#paciente/${caso}/cadastro`,
+    nome: 'cadastro-conferido',
+    agir: async (pagina) => {
+      await pagina.getByRole('button', { name: 'Conferir o que foi salvo' }).click();
+      await expect(pagina.getByRole('textbox', { name: 'Nome', exact: true })).toBeVisible();
+    },
+  },
+];
+
 test('estilo computado das telas, antes e depois da limpeza', async ({ page }) => {
   test.skip(
     !PASTA || (FASE !== 'antes' && FASE !== 'depois'),
@@ -175,13 +229,18 @@ test('estilo computado das telas, antes e depois da limpeza', async ({ page }) =
   const diferencas: string[] = [];
   for (const largura of [390, 1440]) {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
-    for (const hash of await telas(page)) {
+    const cenas: Cena[] = [...(await telas(page)).map((hash) => ({ hash })), ...CENAS];
+    for (const { hash, nome: rotulo, agir } of cenas) {
       /* Carga nova a cada tela: trocar só o hash deixaria a pergunta "Sair e descartar…" de
          uma seção com rascunho na frente, e a medida seria da tela anterior. */
       await page.goto('about:blank');
       await page.goto(`${origem}/${hash}`);
       await estabilizar(page);
-      const nome = `${hash.replace(/[#/]+/g, '_').replace(caso, 'caso')}-${largura}`;
+      if (agir) {
+        await agir(page);
+        await estabilizar(page);
+      }
+      const nome = `${rotulo ?? hash.replace(/[#/]+/g, '_').replace(caso, 'caso')}-${largura}`;
       const retrato = await retratar(page, PROPRIEDADES);
       const arquivo = join(pasta, `${nome}.json`);
       if (FASE === 'antes') {
