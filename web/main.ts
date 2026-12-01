@@ -268,6 +268,10 @@ async function abrirPelaRota(): Promise<void> {
     return;
   }
   const lista = carregarPacientes();
+  // O Financeiro só é área liberada depois da sondagem de audiência: o link direto espera
+  // por ela, como esperava antes; as demais áreas não dependem dela.
+  const rota = lerRota();
+  if (rota.tipo === 'administracao' && rota.area === 'financeiro') await sondagemFinanceira;
   navegarPelaRota();
   focarDestinoDaCasca();
   await lista;
@@ -1717,8 +1721,19 @@ const nomeDoUsuarioNaEquipe = {
   consultar: equipePorSessao.nome,
 };
 
+/** A sondagem de audiência em voo. O link direto para o Financeiro espera por ela
+ *  (`abrirPelaRota`): antes da resposta a área não está liberada. As reações da promessa
+ *  correm na ordem de registro, então quando esta termina a de `sondar` já gravou o estado. */
+let sondagemFinanceira: Promise<unknown> = Promise.resolve();
 const audienciaFinanceira = criarAudienciaFinanceira(
-  async () => criarServicoFinanceiroHttp(identidadeAtual).consultarAudiencia(),
+  () => {
+    const consulta = criarServicoFinanceiroHttp(identidadeAtual).consultarAudiencia();
+    sondagemFinanceira = consulta.then(
+      () => undefined,
+      () => undefined,
+    );
+    return consulta;
+  },
   () => {
     const atual = sessao;
     if (!atual) return;
