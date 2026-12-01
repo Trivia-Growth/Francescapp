@@ -33,7 +33,7 @@ function Linha({ children }: { children: React.ReactNode }) {
 }
 
 function data(iso: string) {
-  return new Date(iso).toLocaleString('pt-BR');
+  return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 }
 
 function Referencia({
@@ -45,7 +45,7 @@ function Referencia({
 }) {
   const campos: ReadonlyArray<[string, string | undefined]> = [
     ['Área', valor.conteudo.area],
-    ['Data do atendimento', valor.conteudo.data],
+    ['Data do atendimento', valor.conteudo.data?.split('-').reverse().join('/')],
     ['Atividade', valor.conteudo.atividade],
     ['Observações compartilháveis', valor.conteudo.observacoesCompartilhaveis],
     ['Progresso', valor.conteudo.progresso],

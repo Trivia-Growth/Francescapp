@@ -30,8 +30,10 @@ type Tentativa = {
 type Cursor = Awaited<ReturnType<ServicoTurnoExecucao['relatorio']>>['proximo_cursor'];
 type Localizacao = Awaited<ReturnType<ServicoTurnoExecucao['consultarLocalizacao']>>;
 
-const classeGrupo = 'm-0 grid min-w-0 gap-2 rounded-cartao border border-borda p-4';
-const classeLegenda = 'px-1 text-(length:--texto-2) font-semibold';
+const classeGrupo = 'm-0 grid min-w-0 gap-sistema-3 border-0 p-0';
+const classeCartao =
+  'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
+const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
 
 function periodoDeHoje() {
   const hoje = new Date();
@@ -239,7 +241,7 @@ export function LocalizacaoCoordenacao({
   if (perdida) return null;
 
   return (
-    <section className="turno-execucao grid min-w-0 gap-4">
+    <section className="grid min-w-0 gap-sistema-4 wrap-anywhere">
       <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
         Localização declarada — coordenação
       </h3>
@@ -253,71 +255,77 @@ export function LocalizacaoCoordenacao({
           className="grid min-w-0 gap-3"
           aoEnviar={(formulario) => void carregarTurnos(false, formulario)}
         >
+          <div className={classeCartao}>
+            <fieldset disabled={ocupada || !permitida} className={classeGrupo}>
+              <legend className={classeLegenda}>Turnos para consultar localização</legend>
+              <CampoTurno
+                rotulo="Início do período"
+                nome="inicio"
+                tipo="datetime-local"
+                valor={periodo.inicio}
+              />
+              <CampoTurno
+                rotulo="Fim do período"
+                nome="fim"
+                tipo="datetime-local"
+                valor={periodo.fim}
+              />
+              <div className="flex min-w-0 flex-wrap gap-3">
+                <Botao tipo="submit" peso="principal">
+                  Consultar turnos autorizados
+                </Botao>
+              </div>
+            </fieldset>
+          </div>
+        </Formulario>
+        <div className={classeCartao}>
           <fieldset disabled={ocupada || !permitida} className={classeGrupo}>
-            <legend className={classeLegenda}>Turnos para consultar localização</legend>
-            <CampoTurno
-              rotulo="Início do período"
-              nome="inicio"
-              tipo="datetime-local"
-              valor={periodo.inicio}
-            />
-            <CampoTurno
-              rotulo="Fim do período"
-              nome="fim"
-              tipo="datetime-local"
-              valor={periodo.fim}
-            />
+            <SelecaoAprimorada
+              id="turno-coordenacao-turno"
+              name="turno"
+              rotulo="Turno autorizado"
+              required
+              value={turno}
+              onChange={(evento) => {
+                escolherTurno(evento.currentTarget.value);
+                definirResultado(null);
+              }}
+            >
+              <option value="">{turnos.length ? 'Selecione um turno' : 'Selecione'}</option>
+              {turnos.map((item) => (
+                <option key={item.valor} value={item.valor}>
+                  {item.rotulo}
+                </option>
+              ))}
+            </SelecaoAprimorada>
             <div className="flex min-w-0 flex-wrap gap-3">
-              <Botao tipo="submit" peso="principal">
-                Consultar turnos autorizados
+              <Botao hidden={!temMais} aoAtivar={() => void carregarTurnos(true)}>
+                Mais turnos do período
+              </Botao>
+              <Botao aoAtivar={() => void carregarLocalizacao()}>
+                Consultar localização declarada
               </Botao>
             </div>
           </fieldset>
-        </Formulario>
-        <fieldset disabled={ocupada || !permitida} className={classeGrupo}>
-          <SelecaoAprimorada
-            id="turno-coordenacao-turno"
-            name="turno"
-            rotulo="Turno autorizado"
-            required
-            value={turno}
-            onChange={(evento) => {
-              escolherTurno(evento.currentTarget.value);
-              definirResultado(null);
-            }}
-          >
-            <option value="">{turnos.length ? 'Selecione um turno' : 'Selecione'}</option>
-            {turnos.map((item) => (
-              <option key={item.valor} value={item.valor}>
-                {item.rotulo}
-              </option>
-            ))}
-          </SelecaoAprimorada>
-          <div className="flex min-w-0 flex-wrap gap-3">
-            <Botao hidden={!temMais} aoAtivar={() => void carregarTurnos(true)}>
-              Mais turnos do período
-            </Botao>
-            <Botao aoAtivar={() => void carregarLocalizacao()}>
-              Consultar localização declarada
-            </Botao>
-          </div>
-        </fieldset>
+        </div>
         {resultado ? <ResultadoLocalizacao resposta={resultado} /> : null}
         <Formulario
           className="grid min-w-0 gap-3"
           aoEnviar={emitir}
           onInput={() => pendente.current?.(true)}
         >
-          <fieldset disabled={ocupada || !turno || tentativa !== null} className={classeGrupo}>
-            <legend className={classeLegenda}>Exportar localização separadamente</legend>
-            <CampoTurno rotulo="Destinatário" nome="destinatario" />
-            <CampoTurno rotulo="Propósito" nome="proposito" longo />
-            <div className="flex min-w-0 flex-wrap gap-3">
-              <Botao tipo="submit" peso="principal">
-                Emitir PDF restrito de localização
-              </Botao>
-            </div>
-          </fieldset>
+          <div className={classeCartao}>
+            <fieldset disabled={ocupada || !turno || tentativa !== null} className={classeGrupo}>
+              <legend className={classeLegenda}>Exportar localização separadamente</legend>
+              <CampoTurno rotulo="Destinatário" nome="destinatario" />
+              <CampoTurno rotulo="Propósito" nome="proposito" longo />
+              <div className="flex min-w-0 flex-wrap gap-3">
+                <Botao tipo="submit" peso="principal">
+                  Emitir PDF restrito de localização
+                </Botao>
+              </div>
+            </fieldset>
+          </div>
         </Formulario>
         <div className="flex min-w-0 flex-wrap gap-3">
           <Botao hidden={tentativa === null} disabled={ocupada} aoAtivar={() => void conferirPdf()}>

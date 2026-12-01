@@ -38,7 +38,7 @@ const rotulosTipo: Record<EscalaVersao['tipo'], string> = {
 };
 
 function instante(valor: string) {
-  return new Date(valor).toLocaleString('pt-BR');
+  return new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 }
 
 /** Linha de leitura: Raleway, nunca a serifa — é dado procurado, não prosa. */
@@ -318,7 +318,7 @@ export function TelaEscalaTurno({
   const avisarPendencia = () => fora((destino) => destino.alteracaoPendente?.(true));
 
   return (
-    <div className="escala-turno grid min-w-0 gap-5" aria-busy={ocupada}>
+    <div className="grid min-w-0 gap-sistema-5 wrap-anywhere" aria-busy={ocupada}>
       <p
         // biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que as telas e as provas já usam; `<output>` muda a semântica de formulário e o gancho que as provas procuram.
         role="status"
@@ -341,7 +341,10 @@ export function TelaEscalaTurno({
               const atual = versoes[0];
               if (!atual) return null;
               return (
-                <article key={atual.escala_id} className="grid min-w-0 gap-3">
+                <article
+                  key={atual.escala_id}
+                  className="grid gap-sistema-3 min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5"
+                >
                   <h4 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
                     {`${instante(atual.inicio_previsto)} até ${instante(atual.fim_previsto)}`}
                   </h4>

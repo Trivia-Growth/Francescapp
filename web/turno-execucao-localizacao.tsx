@@ -135,7 +135,6 @@ function TelaConsentimento({
   if (vista.encerrada) return null;
   return (
     <Superficie
-      className="turno-execucao"
       titulo="Localização opcional"
       descricao={`${finalidadeLocalizacao} Audiência: ${audienciaLocalizacao} Retenção: 90 dias após o turno. Localização é declarada pelo aparelho, sem comprovar presença. Recusar ou revogar não impede o cuidado.`}
     >

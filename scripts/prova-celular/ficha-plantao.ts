@@ -219,11 +219,7 @@ if (raizFicha && raizConsolidado)
         acessoPerdido: () => {},
       }),
       createPortal(
-        createElement(
-          'section',
-          { className: 'turno-execucao' },
-          createElement(ConsolidadoFicha, { relatorio, fichas }),
-        ),
+        createElement('section', null, createElement(ConsolidadoFicha, { relatorio, fichas })),
         raizConsolidado,
       ),
     ),

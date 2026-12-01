@@ -45,8 +45,10 @@ type Tentativa = {
 };
 type Fundamento = Awaited<ReturnType<ServicoTurnoExecucao['consultarFundamento']>>;
 
-const classeGrupo = 'm-0 grid min-w-0 gap-2 rounded-cartao border border-borda p-4';
-const classeLegenda = 'px-1 text-(length:--texto-2) font-semibold';
+const classeGrupo = 'm-0 grid min-w-0 gap-sistema-3 border-0 p-0';
+const classeCartao =
+  'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
+const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
 const ID_FAMILIAR = 'turno-gestao-familiar';
 
 export function GestaoExecucaoTurno({
@@ -361,7 +363,7 @@ export function GestaoExecucaoTurno({
   const registro = fundamento?.registro ?? null;
 
   return (
-    <section ref={envolucroRef} className="turno-execucao grid min-w-0 gap-4">
+    <section ref={envolucroRef} className="grid min-w-0 gap-sistema-4 wrap-anywhere">
       <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
         Autorizações e configuração do turno
       </h3>
@@ -390,45 +392,53 @@ export function GestaoExecucaoTurno({
         </p>
       ) : (
         <div key={geracao} className="grid min-w-0 gap-4">
-          <fieldset disabled={travado} className={classeGrupo}>
-            <legend className={classeLegenda}>Concessão de registro de medicação</legend>
-            <p className="m-0 max-w-[68ch]">
-              A concessão não comprova habilitação profissional. O servidor confere vínculo e
-              permissão vigentes em cada ato.
-            </p>
-            {profissionais.map((pessoa) => (
-              <p key={pessoa.usuario_id} className="m-0 flex min-w-0 flex-wrap items-center gap-3">
-                <span>
-                  {`${pessoa.nome ?? 'Colaborador sem identificação disponível'} · ${pessoa.concedida ? 'Concedida' : 'Não concedida'}`}
-                </span>
-                <Botao
-                  aoAtivar={() => {
-                    const entrada = { usuario_id: pessoa.usuario_id, concedida: !pessoa.concedida };
-                    const chave = crypto.randomUUID();
-                    iniciar(
-                      'concessão de medicação',
-                      () => servico.concederMedicacao(entrada, chave),
-                      async () =>
-                        (await consultarTodosProfissionaisPara(pessoa.usuario_id))?.concedida ===
-                        entrada.concedida,
-                    );
-                  }}
-                >
-                  {pessoa.concedida ? 'Revogar concessão' : 'Conceder registro'}
-                </Botao>
+          <div className={classeCartao}>
+            <fieldset disabled={travado} className={classeGrupo}>
+              <legend className={classeLegenda}>Concessão de registro de medicação</legend>
+              <p className="m-0 max-w-[68ch]">
+                A concessão não comprova habilitação profissional. O servidor confere vínculo e
+                permissão vigentes em cada ato.
               </p>
-            ))}
-            {profissionais.length ? null : (
-              <p className="m-0">Nenhum profissional elegível nesta página.</p>
-            )}
-            {cursorProfissional ? (
-              <div>
-                <Botao aoAtivar={() => void maisProfissionais(cursorProfissional)}>
-                  Mais profissionais
-                </Botao>
-              </div>
-            ) : null}
-          </fieldset>
+              {profissionais.map((pessoa) => (
+                <p
+                  key={pessoa.usuario_id}
+                  className="m-0 flex min-w-0 flex-wrap items-center gap-3"
+                >
+                  <span>
+                    {`${pessoa.nome ?? 'Colaborador sem identificação disponível'} · ${pessoa.concedida ? 'Concedida' : 'Não concedida'}`}
+                  </span>
+                  <Botao
+                    aoAtivar={() => {
+                      const entrada = {
+                        usuario_id: pessoa.usuario_id,
+                        concedida: !pessoa.concedida,
+                      };
+                      const chave = crypto.randomUUID();
+                      iniciar(
+                        'concessão de medicação',
+                        () => servico.concederMedicacao(entrada, chave),
+                        async () =>
+                          (await consultarTodosProfissionaisPara(pessoa.usuario_id))?.concedida ===
+                          entrada.concedida,
+                      );
+                    }}
+                  >
+                    {pessoa.concedida ? 'Revogar concessão' : 'Conceder registro'}
+                  </Botao>
+                </p>
+              ))}
+              {profissionais.length ? null : (
+                <p className="m-0">Nenhum profissional elegível nesta página.</p>
+              )}
+              {cursorProfissional ? (
+                <div>
+                  <Botao aoAtivar={() => void maisProfissionais(cursorProfissional)}>
+                    Mais profissionais
+                  </Botao>
+                </div>
+              ) : null}
+            </fieldset>
+          </div>
           <Formulario
             className="grid min-w-0 gap-3"
             aoEnviar={gravarFundamento}
@@ -436,119 +446,123 @@ export function GestaoExecucaoTurno({
               if ((evento.target as HTMLElement).id !== ID_FAMILIAR) marcarRascunho(true);
             }}
           >
-            <fieldset disabled={travado} className={classeGrupo}>
-              <legend className={classeLegenda}>Fundamento de autorização familiar</legend>
-              <p className="m-0 max-w-[68ch]">
-                Registre a base específica de autorização do caso. Parentesco ou vínculo genérico
-                não substituem este fundamento; a autorização pode ser revogada.
-              </p>
-              <SelecaoTurno
-                id={ID_FAMILIAR}
-                rotulo="Familiar com acesso ao caso"
-                nome="familiar"
-                opcoes={nomeados.map((item) => ({
-                  valor: item.usuario_id,
-                  rotulo: item.nome ?? '',
-                }))}
-              />
-              {familiares.length ? null : (
-                <p className="m-0">Nenhum familiar elegível nesta página.</p>
-              )}
-              {familiares.some((item) => !item.nome?.trim()) ? (
-                <p className="m-0">
-                  Há cadastro sem identificação disponível; regularize os dados antes de
-                  selecioná-lo.
+            <div className={classeCartao}>
+              <fieldset disabled={travado} className={classeGrupo}>
+                <legend className={classeLegenda}>Fundamento de autorização familiar</legend>
+                <p className="m-0 max-w-[68ch]">
+                  Registre a base específica de autorização do caso. Parentesco ou vínculo genérico
+                  não substituem este fundamento; a autorização pode ser revogada.
                 </p>
-              ) : null}
-              {cursorFamiliar ? (
-                <div>
-                  <Botao aoAtivar={() => void maisFamiliares(cursorFamiliar)}>
-                    Mais familiares
-                  </Botao>
-                </div>
-              ) : null}
-              {fundamento ? (
-                <p className="m-0">
-                  {registro
-                    ? `Versão ${registro.versao} registrada em ${new Date(registro.registrado_em).toLocaleString('pt-BR')}.`
-                    : 'Nenhum fundamento registrado.'}
-                </p>
-              ) : null}
-              {/* A chave troca a cada fundamento consultado: os campos nascem com o valor
-                  gravado, como a versão imperativa fazia ao reescrever cada controle. */}
-              <div key={fundamento ? `${fundamento.id}-${registro?.versao ?? 0}` : 'vazio'}>
                 <SelecaoTurno
-                  rotulo="Estado do fundamento"
-                  nome="estado"
-                  opcoes={[
-                    { valor: 'vigente', rotulo: 'Vigente' },
-                    { valor: 'revogado', rotulo: 'Revogado' },
-                  ]}
-                  valor={registro?.estado}
+                  id={ID_FAMILIAR}
+                  rotulo="Familiar com acesso ao caso"
+                  nome="familiar"
+                  opcoes={nomeados.map((item) => ({
+                    valor: item.usuario_id,
+                    rotulo: item.nome ?? '',
+                  }))}
                 />
-                <CampoTurno
-                  rotulo="Fundamento registrado"
-                  nome="fundamento"
-                  longo
-                  valor={registro?.fundamento ?? ''}
-                />
-                <CampoTurno
-                  rotulo="Início da vigência"
-                  nome="vigencia_inicio"
-                  tipo="datetime-local"
-                  valor={dataLocalTurno(registro?.vigencia_inicio)}
-                />
-                <CampoTurno
-                  rotulo="Fim da vigência (opcional)"
-                  nome="vigencia_fim"
-                  tipo="datetime-local"
-                  obrigatorio={false}
-                  valor={dataLocalTurno(registro?.vigencia_fim ?? undefined)}
-                />
-              </div>
-              <div className="flex min-w-0 flex-wrap gap-3">
-                <Botao tipo="submit" peso="principal" disabled={!fundamento}>
-                  Registrar nova versão do fundamento
-                </Botao>
-              </div>
-            </fieldset>
-          </Formulario>
-          {administrador ? (
-            <fieldset disabled={travado} className={classeGrupo}>
-              <legend className={classeLegenda}>Catálogo de medidas e observações</legend>
-              {catalogo.map((campo) => (
-                <Formulario
-                  key={campo.tipo}
-                  className="grid min-w-0 gap-2"
-                  aoEnviar={(formulario) => configurarTipo(campo, formulario)}
-                  onInput={() => marcarRascunho(true)}
-                >
-                  <h4 className="m-0 text-(length:--texto-2) font-semibold">
-                    {`${rotuloSinal(campo.tipo)}${campo.observacao ? ' — observação de rotina' : campo.unidade ? ` (${campo.unidade})` : ''}`}
-                  </h4>
-                  <CaixaDeMarcacao
-                    id={`turno-gestao-ativo-${campo.tipo}`}
-                    name="ativo"
-                    rotulo="Disponível para novos registros"
-                    defaultChecked={campo.ativo}
-                  />
-                  <CampoTurno
-                    rotulo="Referência informativa (opcional)"
-                    nome="referencia"
-                    longo
-                    obrigatorio={false}
-                    maxLength={300}
-                    valor={campo.referencia_informativa ?? ''}
-                    ajuda="Texto informado pela equipe. Não gera alerta, interpretação ou classificação automática."
-                  />
-                  <div className="flex min-w-0 flex-wrap gap-3">
-                    <Botao tipo="submit" peso="principal">
-                      Salvar configuração do tipo
+                {familiares.length ? null : (
+                  <p className="m-0">Nenhum familiar elegível nesta página.</p>
+                )}
+                {familiares.some((item) => !item.nome?.trim()) ? (
+                  <p className="m-0">
+                    Há cadastro sem identificação disponível; regularize os dados antes de
+                    selecioná-lo.
+                  </p>
+                ) : null}
+                {cursorFamiliar ? (
+                  <div>
+                    <Botao aoAtivar={() => void maisFamiliares(cursorFamiliar)}>
+                      Mais familiares
                     </Botao>
                   </div>
-                </Formulario>
-              ))}
-            </fieldset>
+                ) : null}
+                {fundamento ? (
+                  <p className="m-0">
+                    {registro
+                      ? `Versão ${registro.versao} registrada em ${new Date(registro.registrado_em).toLocaleString('pt-BR')}.`
+                      : 'Nenhum fundamento registrado.'}
+                  </p>
+                ) : null}
+                {/* A chave troca a cada fundamento consultado: os campos nascem com o valor
+                  gravado, como a versão imperativa fazia ao reescrever cada controle. */}
+                <div key={fundamento ? `${fundamento.id}-${registro?.versao ?? 0}` : 'vazio'}>
+                  <SelecaoTurno
+                    rotulo="Estado do fundamento"
+                    nome="estado"
+                    opcoes={[
+                      { valor: 'vigente', rotulo: 'Vigente' },
+                      { valor: 'revogado', rotulo: 'Revogado' },
+                    ]}
+                    valor={registro?.estado}
+                  />
+                  <CampoTurno
+                    rotulo="Fundamento registrado"
+                    nome="fundamento"
+                    longo
+                    valor={registro?.fundamento ?? ''}
+                  />
+                  <CampoTurno
+                    rotulo="Início da vigência"
+                    nome="vigencia_inicio"
+                    tipo="datetime-local"
+                    valor={dataLocalTurno(registro?.vigencia_inicio)}
+                  />
+                  <CampoTurno
+                    rotulo="Fim da vigência (opcional)"
+                    nome="vigencia_fim"
+                    tipo="datetime-local"
+                    obrigatorio={false}
+                    valor={dataLocalTurno(registro?.vigencia_fim ?? undefined)}
+                  />
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-3">
+                  <Botao tipo="submit" peso="principal" disabled={!fundamento}>
+                    Registrar nova versão do fundamento
+                  </Botao>
+                </div>
+              </fieldset>
+            </div>
+          </Formulario>
+          {administrador ? (
+            <div className={classeCartao}>
+              <fieldset disabled={travado} className={classeGrupo}>
+                <legend className={classeLegenda}>Catálogo de medidas e observações</legend>
+                {catalogo.map((campo) => (
+                  <Formulario
+                    key={campo.tipo}
+                    className="grid min-w-0 gap-2"
+                    aoEnviar={(formulario) => configurarTipo(campo, formulario)}
+                    onInput={() => marcarRascunho(true)}
+                  >
+                    <h4 className="m-0 text-(length:--texto-2) font-semibold">
+                      {`${rotuloSinal(campo.tipo)}${campo.observacao ? ' — observação de rotina' : campo.unidade ? ` (${campo.unidade})` : ''}`}
+                    </h4>
+                    <CaixaDeMarcacao
+                      id={`turno-gestao-ativo-${campo.tipo}`}
+                      name="ativo"
+                      rotulo="Disponível para novos registros"
+                      defaultChecked={campo.ativo}
+                    />
+                    <CampoTurno
+                      rotulo="Referência informativa (opcional)"
+                      nome="referencia"
+                      longo
+                      obrigatorio={false}
+                      maxLength={300}
+                      valor={campo.referencia_informativa ?? ''}
+                      ajuda="Texto informado pela equipe. Não gera alerta, interpretação ou classificação automática."
+                    />
+                    <div className="flex min-w-0 flex-wrap gap-3">
+                      <Botao tipo="submit" peso="principal">
+                        Salvar configuração do tipo
+                      </Botao>
+                    </div>
+                  </Formulario>
+                ))}
+              </fieldset>
+            </div>
           ) : null}
         </div>
       )}

@@ -18,6 +18,7 @@
  *  `setState` depois disso não produz tela nenhuma. */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { AreaTexto } from './componentes/ui/area-texto.js';
+import { LoaderCircle } from 'lucide-react';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
@@ -185,16 +186,20 @@ export function RealizacaoAgenda({ servico, aoRegistrar, registrar }: PropsReali
   }
 
   return (
-    <section hidden={!aberto} className="realizacao-compromisso grid min-w-0 gap-4">
+    <section
+      id="realizacao-compromisso"
+      hidden={!aberto}
+      className="grid min-w-0 max-w-texto gap-sistema-4 border-t border-sistema-divisor pt-sistema-4"
+    >
       <h3
         ref={tituloRef}
         tabIndex={-1}
-        className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]"
+        className="m-0 wrap-anywhere text-secao focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sistema-foco"
       >
         Registrar realização do compromisso
       </h3>
       <p className="m-0">{evento}</p>
-      <p className="feedback m-0">
+      <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:absolute">
         Compromisso passado sem registro aparece como realização não confirmada — isso não é falta.
         O motivo identifica barreiras de acesso e não produz avaliação clínica.
       </p>
@@ -264,13 +269,23 @@ export function RealizacaoAgenda({ servico, aoRegistrar, registrar }: PropsReali
           />
         )}
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas já usam. */}
-        <p role="status" aria-live="polite" className="feedback m-0">
+        <p
+          role="status"
+          aria-live="polite"
+          className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:absolute"
+        >
           {estado}
         </p>
-        <div className="flex flex-wrap gap-3">
-          <Botao tipo="submit" peso="principal" disabled={ocupado}>
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+          <Botao peso="principal" tipo="submit" disabled={ocupado} aria-busy={ocupado || undefined}>
             Registrar
-            {ocupado ? <span className="loading-indicator" aria-hidden="true" /> : null}
+            {ocupado ? (
+              <LoaderCircle
+                size={16}
+                className="shrink-0 motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
           </Botao>
           <Botao peso="secundario" disabled={ocupado} aoAtivar={() => definirAberto(false)}>
             Fechar

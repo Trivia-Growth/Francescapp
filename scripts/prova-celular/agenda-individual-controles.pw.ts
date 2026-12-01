@@ -106,7 +106,7 @@ test('agenda monta a seleção React depois da carga', async ({ page }) => {
   await conferirAxe(page, 'agenda-individual — agenda carregada');
 
   await page.getByRole('button', { name: 'Registrar realização' }).click();
-  const painel = page.locator('.realizacao-compromisso');
+  const painel = page.locator('#realizacao-compromisso');
   const situacao = painel.getByRole('combobox', { name: 'O que aconteceu' });
 
   async function conferirControle(id: string) {

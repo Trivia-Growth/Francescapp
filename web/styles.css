@@ -748,34 +748,6 @@ input[aria-invalid="true"] {
   }
 }
 
-.agenda-individual {
-  margin: 1.5rem 0;
-  padding: 1.5rem;
-  background: var(--panel);
-  border-radius: 14px;
-}
-.agenda-individual h2 {
-  margin-top: 0;
-}
-.agenda-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .75rem;
-}
-.agenda-lista {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.agenda-lista li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: .5rem 1rem;
-  padding: .8rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
 /* Área de trabalho: navegação discreta e conteúdo em superfície clara. */
 body:has(#patients-view:not([hidden])) {
   background: var(--superficie-trabalho);
@@ -1996,25 +1968,6 @@ label > .loading-indicator {
   }
 }
 
-/* FR-024: a situação de realização ocupa a linha inteira para ser lida de relance no
-   celular, e o formulário empilha em coluna com alvos de toque confortáveis. */
-.agenda-realizacao {
-  flex-basis: 100%;
-  color: var(--primary-texto-suave);
-}
-.realizacao-compromisso form {
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-  max-width: 34rem;
-}
-.realizacao-compromisso select,
-.realizacao-compromisso input,
-.realizacao-compromisso textarea {
-  min-height: 2.75rem;
-  width: 100%;
-}
-
 /* Financeiro do cuidado (FR-068, FR-069, FR-070). Usa os tokens já existentes: a área nova
    não introduz identidade visual própria, porque a direção de marca virá do marketing.
    O que é decisão desta tela é o conforto no celular: alvo de toque de 44px, foco visível
@@ -2258,114 +2211,6 @@ label > .loading-indicator {
 [role="alert"] {
   animation: none;
   transition: none;
-}
-
-/* ── Relatórios do cuidado (FR-062, FR-066, FR-080) ──────────────────────────
-   A tela e o PDF são o mesmo documento: a ordem da ficha de plantão governa os dois.
-   Aqui ela só recebe a escala de espaço e de texto do produto — nenhuma cor nova, e
-   nenhum destaque por conteúdo, que seria leitura clínica. */
-.relatorios-turno {
-  display: grid;
-  gap: var(--espaco-5);
-}
-.relatorios-turno > h3 {
-  margin: 0;
-  font-size: var(--texto-4);
-}
-.relatorios-turno__intro {
-  max-width: 68ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-.relatorios-turno__painel {
-  display: grid;
-  gap: var(--espaco-4);
-  margin: 0;
-  padding: var(--espaco-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--panel);
-}
-.relatorios-turno__painel > legend {
-  padding-inline: var(--espaco-2);
-  font-size: var(--texto-1);
-  color: var(--muted);
-}
-.relatorios-turno__painel > label {
-  display: grid;
-  gap: var(--espaco-1);
-  margin: 0;
-}
-.relatorios-turno__painel > button {
-  justify-self: start;
-}
-.relatorios-turno__dica,
-.relatorios-turno__corte,
-.relatorios-turno__pendencia {
-  max-width: 68ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-.relatorios-turno__pendencia:empty {
-  display: none;
-}
-.relatorios-turno__resultados {
-  display: grid;
-  gap: var(--espaco-5);
-}
-.relatorios-turno__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-3);
-}
-/* Um plantão é um bloco de leitura, e as linhas da ficha são degraus dentro dele:
-   a régua à esquerda substitui a borda fechada que empilharia caixa dentro de caixa. */
-.relatorios-turno .turno-execucao__registro {
-  display: grid;
-  gap: var(--espaco-3);
-  padding: var(--espaco-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--white);
-}
-.relatorios-turno .turno-execucao__registro > h4 {
-  margin: 0;
-  font-size: var(--texto-3);
-}
-.relatorios-turno .turno-execucao__registro section {
-  display: grid;
-  gap: var(--espaco-2);
-  padding-inline-start: var(--espaco-4);
-  border-inline-start: 2px solid var(--brand-olive);
-}
-.relatorios-turno .turno-execucao__registro section > h4 {
-  margin: 0;
-  font-size: var(--texto-2);
-  font-weight: 600;
-}
-.relatorios-turno .turno-execucao__registro p {
-  max-width: 68ch;
-  margin: 0;
-}
-.relatorios-turno .turno-execucao__registro section p {
-  color: var(--muted);
-  font-size: var(--texto-1);
-}
-.relatorios-turno .turno-execucao__registro section .turno-execucao__registro {
-  padding: var(--espaco-3) 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-@media (max-width: 560px) {
-  .relatorios-turno__painel {
-    padding: var(--espaco-4);
-  }
-  .relatorios-turno .turno-execucao__registro {
-    padding: var(--espaco-4);
-  }
 }
 
 /* ---- Espera com forma --------------------------------------------------

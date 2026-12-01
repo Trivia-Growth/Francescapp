@@ -213,16 +213,18 @@ function coletar(formulario: HTMLFormElement, modelo: CampoExtraCatalogoGenerali
   return conteudo;
 }
 
-const classeGrupo = 'm-0 grid min-w-0 gap-2 rounded-cartao border border-borda p-4';
-const classeLegenda = 'px-1 text-(length:--texto-2) font-semibold';
+const classeGrupo = 'm-0 grid min-w-0 gap-sistema-3 border-0 p-0';
+const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
 const classeTexto = 'm-0 max-w-[68ch]';
 
 function Grupo({ legenda, children }: { legenda: string; children: ReactNode }) {
   return (
-    <fieldset className={classeGrupo}>
-      <legend className={classeLegenda}>{legenda}</legend>
-      {children}
-    </fieldset>
+    <div className="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5">
+      <fieldset className={classeGrupo}>
+        <legend className={classeLegenda}>{legenda}</legend>
+        {children}
+      </fieldset>
+    </div>
   );
 }
 
@@ -502,7 +504,7 @@ export function FichaPlantao({
   if (perdida) return null;
 
   return (
-    <section className="turno-execucao grid min-w-0 gap-4">
+    <section className="grid min-w-0 gap-sistema-4 wrap-anywhere">
       <h3 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
         Ficha do plantão
       </h3>
@@ -746,7 +748,7 @@ function CorpoFicha({
             />
           </Grupo>
         ) : null}
-        <div className="turno-execucao__acoes flex min-w-0 flex-wrap gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
           <Botao aoAtivar={aoGuardar}>Guardar rascunho</Botao>
           <Botao tipo="submit" peso="principal">
             {publicada ? 'Publicar correção' : 'Publicar ficha do plantão'}
@@ -766,7 +768,10 @@ function CorpoFicha({
           <p className={classeTexto}>Nenhuma pendência escrita neste plantão até agora.</p>
         )}
         {pendencias.map((item) => (
-          <article key={item.pendencia_id} className="turno-execucao__registro grid min-w-0 gap-1">
+          <article
+            key={item.pendencia_id}
+            className="grid min-w-0 gap-sistema-1 border-t border-sistema-divisor pt-sistema-3"
+          >
             <h4 className="m-0 text-(length:--texto-2) font-semibold">
               {item.situacao === 'aberta' ? 'Pendência aberta' : 'Pendência resolvida'}
             </h4>

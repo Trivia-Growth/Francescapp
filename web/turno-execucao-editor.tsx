@@ -354,263 +354,268 @@ export function EditorExecucao({
   return (
     <div ref={envolucroRef}>
       <Formulario
-        className="turno-execucao__editor grid min-w-0 gap-4"
+        data-editor-turno
+        className="grid min-w-0 gap-sistema-4"
         aoEnviar={enviarFormulario}
         onInput={() => opcoes.alteracaoPendente(true)}
         onChange={() => opcoes.alteracaoPendente(true)}
       >
-        <fieldset
-          disabled={bloqueado || travado}
-          className="m-0 grid min-w-0 gap-2 rounded-cartao border border-borda p-4"
-        >
-          <legend className="px-1 text-(length:--texto-2) font-semibold">{legenda}</legend>
-          {classe === 'afericao' ? (
-            <>
-              <SelecaoTurno
-                id="turno-editor-afericao-tipo"
-                rotulo="Tipo de aferição"
-                nome="tipo"
-                opcoes={tiposAfericao.map((item) => ({
-                  valor: item.tipo,
-                  rotulo: rotuloSinal(item.tipo),
-                }))}
-                valor={dadosAfericao?.tipo}
-              />
-              <p className="m-0 text-(length:--texto-1) text-texto-suave">{unidadeTexto}</p>
-              <p className="m-0 text-(length:--texto-1) text-texto-suave">{referenciaTexto}</p>
-              <CampoTurno
-                rotulo="Valor aferido"
-                nome="valor"
-                tipo="number"
-                step="any"
-                valor={dadosAfericao ? String(dadosAfericao.valor) : ''}
-              />
-              <CampoTurno
-                rotulo="Data e horário da aferição"
-                nome="instante"
-                tipo="datetime-local"
-                valor={dataLocalTurno(dadosAfericao?.instante_afericao)}
-              />
-              <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-                {RESSALVA_AFERICAO}
-              </p>
-            </>
-          ) : null}
-          {classe === 'prescricao' ? (
-            <>
-              <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-                {RESSALVA_PRESCRICAO}
-              </p>
-              <CampoTurno
-                rotulo="Medicamento conforme prescrição"
-                nome="nome"
-                valor={dadosPrescricao?.nome}
-              />
-              <CampoTurno rotulo="Dose prescrita" nome="dose" valor={dadosPrescricao?.dose} />
-              <CampoTurno rotulo="Via prescrita" nome="via" valor={dadosPrescricao?.via} />
-              <CampoTurno
-                rotulo="Horários previstos"
-                nome="horarios"
-                longo
-                valor={dadosPrescricao?.horarios.join('\n')}
-                ajuda="Um horário por linha, no formato HH:MM:SS (até 48). Copie da prescrição."
-              />
-              <CampoTurno
-                rotulo="Início da vigência"
-                nome="inicio"
-                tipo="datetime-local"
-                valor={dataLocalTurno(dadosPrescricao?.vigencia_inicio)}
-              />
-              <CampoTurno
-                rotulo="Fim da vigência (se informado na fonte)"
-                nome="fim"
-                tipo="datetime-local"
-                valor={dataLocalTurno(dadosPrescricao?.vigencia_fim ?? undefined)}
-                obrigatorio={false}
-              />
-              <CampoTurno
-                rotulo="Fonte documental da prescrição"
-                nome="fonte"
-                longo
-                valor={dadosPrescricao?.fonte_documental}
-              />
-            </>
-          ) : null}
-          {classe === 'administracao' ? (
-            <>
-              <SelecaoTurno
-                id="turno-editor-administracao-item"
-                rotulo="Item prescrito e versão"
-                nome="item"
-                opcoes={opcoesItemAdministracao}
-                valor={
-                  dadosAdministracao
-                    ? `${dadosAdministracao.item_id}:${dadosAdministracao.versao}`
-                    : undefined
-                }
-                disabled={Boolean(dadosAdministracao)}
-              />
-              <p className="m-0 text-(length:--texto-1) text-texto-suave">
-                {detalheItemAdministracao}
-              </p>
-              <CampoTurno
-                rotulo="Quem administrou — nome declarado"
-                nome="executor"
-                valor={dadosAdministracao?.executor.nome}
-              />
-              <CampoTurno
-                rotulo="Vínculo do executor declarado"
-                nome="vinculo"
-                valor={dadosAdministracao?.executor.vinculo}
-                ajuda="Pode ser profissional externo sem conta. O registrador é identificado pelo acesso autenticado."
-              />
-              <SelecaoTurno
-                id="turno-editor-administracao-situacao"
-                rotulo="Situação da administração"
-                nome="situacao"
-                opcoes={OPCOES_SITUACAO_ADMINISTRACAO}
-                valor={dadosAdministracao?.situacao}
-              />
-              <CampoTurno
-                rotulo="Motivo da situação"
-                nome="motivo_situacao"
-                longo
-                valor={dadosAdministracao?.motivo}
-                obrigatorio={situacaoAdministracaoAtual !== 'administrado'}
-              />
-            </>
-          ) : null}
-          {classe === 'ocorrencia' ? (
-            <>
-              <CampoTurno
-                rotulo="Descrição da ocorrência"
-                nome="descricao"
-                longo
-                valor={dadosOcorrencia?.descricao}
-              />
-              <CampoTurno
-                rotulo="Data e horário da ocorrência"
-                nome="instante"
-                tipo="datetime-local"
-                valor={dataLocalTurno(dadosOcorrencia?.instante_ocorrencia)}
-              />
-              <CampoTurno
-                rotulo="Providência tomada"
-                nome="providencia"
-                longo
-                valor={dadosOcorrencia?.providencia}
-              />
-              <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-                Após confirmar o registro, você poderá anexar uma foto privada ou converter a
-                ocorrência em ação.
-              </p>
-            </>
-          ) : null}
-          {classe === 'rotina' ? (
-            <>
-              <SelecaoTurno
-                id="turno-editor-rotina-tipo"
-                rotulo="Observação de rotina"
-                nome="tipo"
-                opcoes={OPCOES_TIPO_ROTINA}
-                valor={dadosRotina?.tipo}
-              />
-              <CampoTurno
-                rotulo="Data e horário da observação"
-                nome="instante"
-                tipo="datetime-local"
-                valor={dataLocalTurno(dadosRotina?.instante_ocorrencia)}
-              />
-              {tipoRotinaAtual === 'refeicao' ? (
-                <>
-                  <SelecaoTurno
-                    rotulo="Momento da refeição"
-                    nome="momento"
-                    opcoes={OPCOES_PRIORIDADE_MOMENTO}
-                    valor={dadosRotina?.tipo === 'refeicao' ? dadosRotina.momento : undefined}
-                  />
-                  <SelecaoTurno
-                    rotulo="Aceitação observada"
-                    nome="aceitacao"
-                    opcoes={OPCOES_ACEITACAO}
-                    valor={dadosRotina?.tipo === 'refeicao' ? dadosRotina.aceitacao : undefined}
-                  />
-                </>
-              ) : null}
-              {tipoRotinaAtual === 'hidratacao' ? (
-                <CampoTurno
-                  rotulo="Volume informado (mL)"
-                  nome="mililitros"
-                  tipo="number"
-                  min="0"
-                  step="any"
-                  valor={dadosRotina?.tipo === 'hidratacao' ? String(dadosRotina.mililitros) : ''}
+        <div className="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5">
+          <fieldset
+            disabled={bloqueado || travado}
+            className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
+          >
+            <legend className="mb-sistema-3 p-0 wrap-anywhere text-controle">{legenda}</legend>
+            {classe === 'afericao' ? (
+              <>
+                <SelecaoTurno
+                  id="turno-editor-afericao-tipo"
+                  rotulo="Tipo de aferição"
+                  nome="tipo"
+                  opcoes={tiposAfericao.map((item) => ({
+                    valor: item.tipo,
+                    rotulo: rotuloSinal(item.tipo),
+                  }))}
+                  valor={dadosAfericao?.tipo}
                 />
-              ) : null}
-              {tipoRotinaAtual === 'sono' ? (
-                <>
+                <p className="m-0 text-(length:--texto-1) text-texto-suave">{unidadeTexto}</p>
+                <p className="m-0 text-(length:--texto-1) text-texto-suave">{referenciaTexto}</p>
+                <CampoTurno
+                  rotulo="Valor aferido"
+                  nome="valor"
+                  tipo="number"
+                  step="any"
+                  valor={dadosAfericao ? String(dadosAfericao.valor) : ''}
+                />
+                <CampoTurno
+                  rotulo="Data e horário da aferição"
+                  nome="instante"
+                  tipo="datetime-local"
+                  valor={dataLocalTurno(dadosAfericao?.instante_afericao)}
+                />
+                <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+                  {RESSALVA_AFERICAO}
+                </p>
+              </>
+            ) : null}
+            {classe === 'prescricao' ? (
+              <>
+                <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+                  {RESSALVA_PRESCRICAO}
+                </p>
+                <CampoTurno
+                  rotulo="Medicamento conforme prescrição"
+                  nome="nome"
+                  valor={dadosPrescricao?.nome}
+                />
+                <CampoTurno rotulo="Dose prescrita" nome="dose" valor={dadosPrescricao?.dose} />
+                <CampoTurno rotulo="Via prescrita" nome="via" valor={dadosPrescricao?.via} />
+                <CampoTurno
+                  rotulo="Horários previstos"
+                  nome="horarios"
+                  longo
+                  valor={dadosPrescricao?.horarios.join('\n')}
+                  ajuda="Um horário por linha, no formato HH:MM:SS (até 48). Copie da prescrição."
+                />
+                <CampoTurno
+                  rotulo="Início da vigência"
+                  nome="inicio"
+                  tipo="datetime-local"
+                  valor={dataLocalTurno(dadosPrescricao?.vigencia_inicio)}
+                />
+                <CampoTurno
+                  rotulo="Fim da vigência (se informado na fonte)"
+                  nome="fim"
+                  tipo="datetime-local"
+                  valor={dataLocalTurno(dadosPrescricao?.vigencia_fim ?? undefined)}
+                  obrigatorio={false}
+                />
+                <CampoTurno
+                  rotulo="Fonte documental da prescrição"
+                  nome="fonte"
+                  longo
+                  valor={dadosPrescricao?.fonte_documental}
+                />
+              </>
+            ) : null}
+            {classe === 'administracao' ? (
+              <>
+                <SelecaoTurno
+                  id="turno-editor-administracao-item"
+                  rotulo="Item prescrito e versão"
+                  nome="item"
+                  opcoes={opcoesItemAdministracao}
+                  valor={
+                    dadosAdministracao
+                      ? `${dadosAdministracao.item_id}:${dadosAdministracao.versao}`
+                      : undefined
+                  }
+                  disabled={Boolean(dadosAdministracao)}
+                />
+                <p className="m-0 text-(length:--texto-1) text-texto-suave">
+                  {detalheItemAdministracao}
+                </p>
+                <CampoTurno
+                  rotulo="Quem administrou — nome declarado"
+                  nome="executor"
+                  valor={dadosAdministracao?.executor.nome}
+                />
+                <CampoTurno
+                  rotulo="Vínculo do executor declarado"
+                  nome="vinculo"
+                  valor={dadosAdministracao?.executor.vinculo}
+                  ajuda="Pode ser profissional externo sem conta. O registrador é identificado pelo acesso autenticado."
+                />
+                <SelecaoTurno
+                  id="turno-editor-administracao-situacao"
+                  rotulo="Situação da administração"
+                  nome="situacao"
+                  opcoes={OPCOES_SITUACAO_ADMINISTRACAO}
+                  valor={dadosAdministracao?.situacao}
+                />
+                <CampoTurno
+                  rotulo="Motivo da situação"
+                  nome="motivo_situacao"
+                  longo
+                  valor={dadosAdministracao?.motivo}
+                  obrigatorio={situacaoAdministracaoAtual !== 'administrado'}
+                />
+              </>
+            ) : null}
+            {classe === 'ocorrencia' ? (
+              <>
+                <CampoTurno
+                  rotulo="Descrição da ocorrência"
+                  nome="descricao"
+                  longo
+                  valor={dadosOcorrencia?.descricao}
+                />
+                <CampoTurno
+                  rotulo="Data e horário da ocorrência"
+                  nome="instante"
+                  tipo="datetime-local"
+                  valor={dataLocalTurno(dadosOcorrencia?.instante_ocorrencia)}
+                />
+                <CampoTurno
+                  rotulo="Providência tomada"
+                  nome="providencia"
+                  longo
+                  valor={dadosOcorrencia?.providencia}
+                />
+                <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+                  Após confirmar o registro, você poderá anexar uma foto privada ou converter a
+                  ocorrência em ação.
+                </p>
+              </>
+            ) : null}
+            {classe === 'rotina' ? (
+              <>
+                <SelecaoTurno
+                  id="turno-editor-rotina-tipo"
+                  rotulo="Observação de rotina"
+                  nome="tipo"
+                  opcoes={OPCOES_TIPO_ROTINA}
+                  valor={dadosRotina?.tipo}
+                />
+                <CampoTurno
+                  rotulo="Data e horário da observação"
+                  nome="instante"
+                  tipo="datetime-local"
+                  valor={dataLocalTurno(dadosRotina?.instante_ocorrencia)}
+                />
+                {tipoRotinaAtual === 'refeicao' ? (
+                  <>
+                    <SelecaoTurno
+                      rotulo="Momento da refeição"
+                      nome="momento"
+                      opcoes={OPCOES_PRIORIDADE_MOMENTO}
+                      valor={dadosRotina?.tipo === 'refeicao' ? dadosRotina.momento : undefined}
+                    />
+                    <SelecaoTurno
+                      rotulo="Aceitação observada"
+                      nome="aceitacao"
+                      opcoes={OPCOES_ACEITACAO}
+                      valor={dadosRotina?.tipo === 'refeicao' ? dadosRotina.aceitacao : undefined}
+                    />
+                  </>
+                ) : null}
+                {tipoRotinaAtual === 'hidratacao' ? (
                   <CampoTurno
-                    rotulo="Início do sono"
-                    nome="inicio"
-                    tipo="datetime-local"
-                    valor={dadosRotina?.tipo === 'sono' ? dataLocalTurno(dadosRotina.inicio) : ''}
-                  />
-                  <CampoTurno
-                    rotulo="Fim do sono"
-                    nome="fim"
-                    tipo="datetime-local"
-                    valor={dadosRotina?.tipo === 'sono' ? dataLocalTurno(dadosRotina.fim) : ''}
-                  />
-                  <SelecaoTurno
-                    rotulo="Qualidade observada"
-                    nome="qualidade"
-                    opcoes={OPCOES_QUALIDADE_SONO}
-                    valor={dadosRotina?.tipo === 'sono' ? dadosRotina.qualidade : undefined}
-                  />
-                </>
-              ) : null}
-              {tipoRotinaAtual === 'eliminacao' ? (
-                <>
-                  <SelecaoTurno
-                    rotulo="Tipo de eliminação"
-                    nome="eliminacao"
-                    opcoes={OPCOES_ELIMINACAO}
-                    valor={dadosRotina?.tipo === 'eliminacao' ? dadosRotina.eliminacao : undefined}
-                  />
-                  <CampoTurno
-                    rotulo="Contagem observada"
-                    nome="contagem"
+                    rotulo="Volume informado (mL)"
+                    nome="mililitros"
                     tipo="number"
                     min="0"
-                    step="1"
-                    valor={dadosRotina?.tipo === 'eliminacao' ? String(dadosRotina.contagem) : ''}
+                    step="any"
+                    valor={dadosRotina?.tipo === 'hidratacao' ? String(dadosRotina.mililitros) : ''}
                   />
-                </>
-              ) : null}
-              <CampoTurno
-                rotulo="Observações adicionais (opcional)"
-                nome="observacao"
-                longo
-                obrigatorio={false}
-                valor={dadosRotina?.observacao}
-              />
-              <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-                {RESSALVA_ROTINA}
-              </p>
-            </>
-          ) : null}
-          {contexto.atual ? (
-            <CampoTurno rotulo="Motivo da retificação" nome="motivo" longo />
-          ) : null}
-          <div className="flex min-w-0 flex-wrap gap-3">
-            <Botao tipo="submit" peso="principal">
-              {contexto.atual ? 'Salvar retificação' : 'Registrar'}
-            </Botao>
-            <Botao peso="secundario" aoAtivar={opcoes.cancelar}>
-              Cancelar edição
-            </Botao>
-          </div>
-        </fieldset>
+                ) : null}
+                {tipoRotinaAtual === 'sono' ? (
+                  <>
+                    <CampoTurno
+                      rotulo="Início do sono"
+                      nome="inicio"
+                      tipo="datetime-local"
+                      valor={dadosRotina?.tipo === 'sono' ? dataLocalTurno(dadosRotina.inicio) : ''}
+                    />
+                    <CampoTurno
+                      rotulo="Fim do sono"
+                      nome="fim"
+                      tipo="datetime-local"
+                      valor={dadosRotina?.tipo === 'sono' ? dataLocalTurno(dadosRotina.fim) : ''}
+                    />
+                    <SelecaoTurno
+                      rotulo="Qualidade observada"
+                      nome="qualidade"
+                      opcoes={OPCOES_QUALIDADE_SONO}
+                      valor={dadosRotina?.tipo === 'sono' ? dadosRotina.qualidade : undefined}
+                    />
+                  </>
+                ) : null}
+                {tipoRotinaAtual === 'eliminacao' ? (
+                  <>
+                    <SelecaoTurno
+                      rotulo="Tipo de eliminação"
+                      nome="eliminacao"
+                      opcoes={OPCOES_ELIMINACAO}
+                      valor={
+                        dadosRotina?.tipo === 'eliminacao' ? dadosRotina.eliminacao : undefined
+                      }
+                    />
+                    <CampoTurno
+                      rotulo="Contagem observada"
+                      nome="contagem"
+                      tipo="number"
+                      min="0"
+                      step="1"
+                      valor={dadosRotina?.tipo === 'eliminacao' ? String(dadosRotina.contagem) : ''}
+                    />
+                  </>
+                ) : null}
+                <CampoTurno
+                  rotulo="Observações adicionais (opcional)"
+                  nome="observacao"
+                  longo
+                  obrigatorio={false}
+                  valor={dadosRotina?.observacao}
+                />
+                <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+                  {RESSALVA_ROTINA}
+                </p>
+              </>
+            ) : null}
+            {contexto.atual ? (
+              <CampoTurno rotulo="Motivo da retificação" nome="motivo" longo />
+            ) : null}
+            <div className="flex min-w-0 flex-wrap gap-3">
+              <Botao tipo="submit" peso="principal">
+                {contexto.atual ? 'Salvar retificação' : 'Registrar'}
+              </Botao>
+              <Botao peso="secundario" aoAtivar={opcoes.cancelar}>
+                Cancelar edição
+              </Botao>
+            </div>
+          </fieldset>
+        </div>
         <EstadoTurno>{status}</EstadoTurno>
       </Formulario>
     </div>

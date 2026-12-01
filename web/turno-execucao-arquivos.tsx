@@ -256,35 +256,37 @@ export function AnexosOcorrencia({
           aoEnviar={aoEnviar}
           onInput={() => pendente.current?.(true)}
         >
-          <fieldset
-            disabled={ocupada || tentativa !== null}
-            className="m-0 grid min-w-0 gap-2 rounded-cartao border border-borda p-4"
-          >
-            <legend className="px-1 text-(length:--texto-2) font-semibold">
-              Foto privada da ocorrência
-            </legend>
-            <label className="grid min-w-0 gap-2 text-(length:--texto-2) font-semibold">
-              Arquivo de imagem (JPEG, PNG ou WebP, até 3 MiB)
-              <input
-                ref={arquivoRef}
-                type="file"
-                name="arquivo"
-                accept={TIPOS_IMAGEM.join(',')}
-                required
-                className="min-w-0 font-normal"
+          <div className="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5">
+            <fieldset
+              disabled={ocupada || tentativa !== null}
+              className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
+            >
+              <legend className="mb-sistema-3 p-0 wrap-anywhere text-controle">
+                Foto privada da ocorrência
+              </legend>
+              <label className="grid min-w-0 gap-2 text-(length:--texto-2) font-semibold">
+                Arquivo de imagem (JPEG, PNG ou WebP, até 3 MiB)
+                <input
+                  ref={arquivoRef}
+                  type="file"
+                  name="arquivo"
+                  accept={TIPOS_IMAGEM.join(',')}
+                  required
+                  className="min-w-0 font-normal"
+                />
+              </label>
+              <SelecaoTurno
+                rotulo="Audiência confirmada para a foto"
+                nome="audiencia"
+                opcoes={AUDIENCIAS}
               />
-            </label>
-            <SelecaoTurno
-              rotulo="Audiência confirmada para a foto"
-              nome="audiencia"
-              opcoes={AUDIENCIAS}
-            />
-            <div className="flex min-w-0 flex-wrap gap-3">
-              <Botao tipo="submit" peso="principal">
-                Enviar foto privada
-              </Botao>
-            </div>
-          </fieldset>
+              <div className="flex min-w-0 flex-wrap gap-3">
+                <Botao tipo="submit" peso="principal">
+                  Enviar foto privada
+                </Botao>
+              </div>
+            </fieldset>
+          </div>
         </Formulario>
       ) : null}
     </section>

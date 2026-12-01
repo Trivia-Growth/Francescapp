@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OperacoesAgenda, type PunhoOperacoes } from './agenda-operacoes.js';
 import { VinculoAgenda, type PunhoVinculo } from './agenda-vinculo.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
+import { LoaderCircle } from 'lucide-react';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { confirmar } from './confirmacao.js';
@@ -58,21 +60,22 @@ function instanteFim(fim: string): string | null {
   return Number.isNaN(instante.getTime()) ? null : instante.toISOString();
 }
 
+const horarioSaoPaulo = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+const diaCivil = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
+
 function formatarHorario(item: Compromisso): string {
-  const data = new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'full',
-    timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
-  });
-  const dia = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' });
   if (/^\d{4}-\d{2}-\d{2}$/.test(item.inicio) && /^\d{4}-\d{2}-\d{2}$/.test(item.fim)) {
     const inicio = new Date(`${item.inicio}T00:00:00Z`);
     const ultimoDia = new Date(new Date(`${item.fim}T00:00:00Z`).getTime() - 86400000);
     return inicio.getTime() === ultimoDia.getTime()
-      ? `${dia.format(inicio)} · Dia inteiro`
-      : `${dia.format(inicio)} – ${dia.format(ultimoDia)} · Dias inteiros`;
+      ? `${diaCivil.format(inicio)} · Dia inteiro`
+      : `${diaCivil.format(inicio)} – ${diaCivil.format(ultimoDia)} · Dias inteiros`;
   }
-  return `${data.format(new Date(item.inicio))} – ${data.format(new Date(item.fim))} · Horário de São Paulo`;
+  return `${horarioSaoPaulo.format(new Date(item.inicio))} – ${horarioSaoPaulo.format(new Date(item.fim))} · Horário de São Paulo`;
 }
 
 function lerPedidoDesconexao(usuarioId: string): {
@@ -691,14 +694,15 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
   const itens = lista.fase === 'pronto' ? lista.itens : [];
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Minha agenda
-      </h2>
+    <div className="my-sistema-5 grid min-w-0 gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5">
+      <h2 className="m-0 text-pagina">Minha agenda</h2>
       <p className="m-0">Consulte os compromissos da sua agenda Google para os próximos 30 dias.</p>
       {mostrarRetornoConsentimento ? (
         // biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as telas e as provas já usam.
-        <p role="status" className="feedback m-0">
+        <p
+          role="status"
+          className="m-0 max-w-texto wrap-anywhere rounded-sistema-controle bg-sistema-fundo-aviso p-sistema-3 text-corpo text-sistema-aviso"
+        >
           A nova autorização da agenda não foi concluída: o Google não forneceu acesso para manter a
           conexão. Uma conexão anterior, se existir, foi preservada. Se a agenda estiver
           desconectada, use “Conectar agenda Google” para tentar autorizar novamente. Se persistir,
@@ -714,14 +718,21 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
           nova autorização seja concluída.
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
         <Botao
           peso="secundario"
           disabled={!conectado || carregandoLista}
+          aria-busy={carregandoLista || undefined}
           aoAtivar={() => void carregar()}
         >
           Atualizar agenda
-          {carregandoLista ? <span className="loading-indicator" aria-hidden="true" /> : null}
+          {carregandoLista ? (
+            <LoaderCircle
+              size={16}
+              className="shrink-0 motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+          ) : null}
         </Botao>
         <Botao
           peso="secundario"
@@ -757,7 +768,11 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         ) : null}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p role="status" aria-live="polite" className="m-0">
+      <p
+        role="status"
+        aria-live="polite"
+        className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:absolute"
+      >
         {status}
       </p>
       <div hidden={!conectado} className="grid min-w-0 gap-4">
@@ -787,7 +802,9 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         />
       </div>
       <Esqueleto ocupado={carregandoLista} className="min-w-0">
-        <ul className="agenda-lista grid min-w-0 gap-3 list-none m-0 p-0">
+        {/* biome-ignore lint/a11y/useSemanticElements: Safari retira a semântica de lista com list-style: none. */}
+        {/* biome-ignore lint/a11y/noRedundantRoles: o papel explícito repõe a semântica no Safari. */}
+        <ul role="list" className="m-0 grid min-w-0 list-none gap-sistema-4 p-0">
           {itens.map((item) => {
             const horario = formatarHorario(item);
             const vinculo = vinculoPorId.get(item.id) ?? { fase: 'consultando' as const };
@@ -820,57 +837,66 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
                   ? vinculo.info
                   : null;
             return (
-              <li key={item.id} className="grid min-w-0 gap-2 border-b border-borda pb-3">
-                <strong>{item.titulo}</strong>
-                <span>{horario}</span>
-                <span>{textoVinculo}</span>
-                {infoParaRetirar ? (
-                  <Botao
-                    peso="secundario"
-                    rotuloLeitura={`Retirar vínculo com ${infoParaRetirar.nome}`}
-                    disabled={vinculoRetirando}
-                    aoAtivar={() => void aoRetirarVinculo(item.id, infoParaRetirar)}
-                  >
-                    Retirar vínculo
-                  </Botao>
-                ) : null}
-                <span className="agenda-realizacao">{textoRealizacao}</span>
-                <Botao
-                  peso="secundario"
-                  rotuloLeitura={`Registrar realização do compromisso de ${horario}`}
-                  aoAtivar={() =>
-                    realizacaoPunhoRef.current?.abrir(item.id, horario, situacoes.get(item.id))
-                  }
-                >
-                  Registrar realização
-                </Botao>
-                {item.etag ? (
-                  <>
-                    {!/^\d{4}-\d{2}-\d{2}$/.test(item.inicio) ? (
-                      <Botao
-                        peso="secundario"
-                        rotuloLeitura={`Alterar compromisso de ${horario}`}
-                        aoAtivar={() => operacoesPunhoRef.current?.editar(item)}
-                      >
-                        Alterar
-                      </Botao>
-                    ) : null}
+              <li
+                key={item.id}
+                className="grid min-w-0 gap-sistema-2 border-t border-sistema-divisor pt-sistema-4"
+              >
+                <h3 className="m-0 wrap-anywhere text-item">{item.titulo}</h3>
+                <p className="m-0 max-w-texto wrap-anywhere text-corpo tabular-nums">{horario}</p>
+                <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
+                  {textoVinculo}
+                </p>
+                <MarcaEstado tom="contorno" className="justify-self-start wrap-anywhere">
+                  {textoRealizacao}
+                </MarcaEstado>
+                <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+                  {infoParaRetirar ? (
                     <Botao
                       peso="secundario"
-                      rotuloLeitura={`Cancelar compromisso de ${horario}`}
-                      aoAtivar={() => operacoesPunhoRef.current?.cancelar(item)}
+                      rotuloLeitura={`Retirar vínculo com ${infoParaRetirar.nome}`}
+                      disabled={vinculoRetirando}
+                      aoAtivar={() => void aoRetirarVinculo(item.id, infoParaRetirar)}
                     >
-                      Cancelar compromisso
+                      Retirar vínculo
                     </Botao>
-                  </>
-                ) : null}
-                <Botao
-                  peso="secundario"
-                  rotuloLeitura={`Vincular paciente ao compromisso de ${horario}`}
-                  aoAtivar={() => vinculoPunhoRef.current?.abrir(item.id, horario)}
-                >
-                  Vincular paciente
-                </Botao>
+                  ) : null}
+                  <Botao
+                    peso="secundario"
+                    rotuloLeitura={`Registrar realização do compromisso de ${horario}`}
+                    aoAtivar={() =>
+                      realizacaoPunhoRef.current?.abrir(item.id, horario, situacoes.get(item.id))
+                    }
+                  >
+                    Registrar realização
+                  </Botao>
+                  {item.etag ? (
+                    <>
+                      {!/^\d{4}-\d{2}-\d{2}$/.test(item.inicio) ? (
+                        <Botao
+                          peso="secundario"
+                          rotuloLeitura={`Alterar compromisso de ${horario}`}
+                          aoAtivar={() => operacoesPunhoRef.current?.editar(item)}
+                        >
+                          Alterar
+                        </Botao>
+                      ) : null}
+                      <Botao
+                        peso="secundario"
+                        rotuloLeitura={`Cancelar compromisso de ${horario}`}
+                        aoAtivar={() => operacoesPunhoRef.current?.cancelar(item)}
+                      >
+                        Cancelar compromisso
+                      </Botao>
+                    </>
+                  ) : null}
+                  <Botao
+                    peso="secundario"
+                    rotuloLeitura={`Vincular paciente ao compromisso de ${horario}`}
+                    aoAtivar={() => vinculoPunhoRef.current?.abrir(item.id, horario)}
+                  >
+                    Vincular paciente
+                  </Botao>
+                </div>
               </li>
             );
           })}

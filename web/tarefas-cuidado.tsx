@@ -38,6 +38,8 @@ import type { criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
 import { confirmar, confirmarDescarte } from './confirmacao.js';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
+import { LoaderCircle } from 'lucide-react';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -84,8 +86,13 @@ function prazoCivil(valor: string): string {
 /** O indicador de ação em curso. A mensagem acessível continua no `role="status"` do
  *  próprio formulário; isto é só a pintura. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
+
+const classeCartao =
+  'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
 
 type ValoresTarefa = {
   descricao: string;
@@ -182,15 +189,13 @@ function FormularioTarefa({
     <Formulario
       aoEnviar={enviar}
       noValidate={validarNativo ? undefined : true}
-      className="grid min-w-0 gap-4"
+      className="m-0 grid min-w-0 gap-sistema-4"
     >
       <fieldset
         disabled={travado && !recuperacaoAtiva}
-        className="m-0 min-w-0 grid gap-4 border-0 p-0"
+        className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
       >
-        <legend className="px-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
-          {titulo}
-        </legend>
+        <legend className="mb-sistema-3 p-0 wrap-anywhere text-controle">{titulo}</legend>
         <Campo
           id={`${idForm}-descricao`}
           name="descricao"
@@ -605,9 +610,7 @@ export function TelaTarefasCuidado({
 
   return (
     <section className="grid min-w-0 gap-5">
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Tarefas da equipe
-      </h2>
+      <h2 className="m-0 wrap-anywhere text-secao">Tarefas da equipe</h2>
 
       {!servico.criarTarefa && !servico.atualizarTarefa ? (
         <p className="m-0 text-(length:--texto-1) text-texto-suave">
@@ -624,35 +627,37 @@ export function TelaTarefasCuidado({
       ) : null}
 
       {servico.criarTarefa && !bloqueada ? (
-        <FormularioTarefa
-          idForm="criar"
-          titulo="Nova tarefa"
-          rotuloSalvar="Criar tarefa"
-          mostrarEstado={false}
-          validarNativo
-          valoresIniciais={{ descricao: '', responsavel: '', prazo: '', prioridade: 'baixa' }}
-          travado={enviando !== null}
-          meuEnvio={enviando === 'criar'}
-          recuperacaoAtiva={recuperacaoFormId !== null}
-          mostrarRecuperarAqui={recuperacaoFormId === 'criar'}
-          status={statusPorForm.criar ?? ''}
-          onDirty={() => marcarAlterado('criar')}
-          aoMudarStatus={(texto) => definirStatusDoForm('criar', texto)}
-          onValidado={(tarefa) => {
-            const criar = servicoAtual.current.criarTarefa;
-            if (!criar) return;
-            const tarefaId = crypto.randomUUID();
-            const chave = crypto.randomUUID();
-            void salvar(
-              'criar',
-              tarefa,
-              () => criar(pacienteId, tarefaId, chave, tarefa),
-              'Criando tarefa…',
-              'criar',
-            );
-          }}
-          onConsultarNovamente={consultarNovamente}
-        />
+        <div className={classeCartao}>
+          <FormularioTarefa
+            idForm="criar"
+            titulo="Nova tarefa"
+            rotuloSalvar="Criar tarefa"
+            mostrarEstado={false}
+            validarNativo
+            valoresIniciais={{ descricao: '', responsavel: '', prazo: '', prioridade: 'baixa' }}
+            travado={enviando !== null}
+            meuEnvio={enviando === 'criar'}
+            recuperacaoAtiva={recuperacaoFormId !== null}
+            mostrarRecuperarAqui={recuperacaoFormId === 'criar'}
+            status={statusPorForm.criar ?? ''}
+            onDirty={() => marcarAlterado('criar')}
+            aoMudarStatus={(texto) => definirStatusDoForm('criar', texto)}
+            onValidado={(tarefa) => {
+              const criar = servicoAtual.current.criarTarefa;
+              if (!criar) return;
+              const tarefaId = crypto.randomUUID();
+              const chave = crypto.randomUUID();
+              void salvar(
+                'criar',
+                tarefa,
+                () => criar(pacienteId, tarefaId, chave, tarefa),
+                'Criando tarefa…',
+                'criar',
+              );
+            }}
+            onConsultarNovamente={consultarNovamente}
+          />
+        </div>
       ) : null}
 
       {!registros.length ? (
@@ -702,12 +707,12 @@ export function TelaTarefasCuidado({
               <article
                 key={registro.tarefa_id}
                 hidden={!corresponde(registro)}
-                className="grid min-w-0 gap-2 rounded-cartao border border-borda p-4"
+                className={`grid gap-sistema-2 wrap-anywhere ${classeCartao}`}
               >
-                <h3 className="m-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
-                  {registro.tarefa.descricao}
-                </h3>
-                <p className="m-0">{`Estado: ${ESTADOS[registro.tarefa.estado]}`}</p>
+                <h3 className="m-0 wrap-anywhere text-item">{registro.tarefa.descricao}</h3>
+                <MarcaEstado tom="contorno" className="justify-self-start">
+                  {`Estado: ${ESTADOS[registro.tarefa.estado]}`}
+                </MarcaEstado>
                 <p className="m-0">{`Responsável: ${registro.tarefa.responsavel}`}</p>
                 <p className="m-0">{`Prazo: ${prazoCivil(registro.tarefa.prazo)}`}</p>
                 <p className="m-0">{`Prioridade: ${PRIORIDADES[registro.tarefa.prioridade]}`}</p>
