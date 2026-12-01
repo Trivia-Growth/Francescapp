@@ -26,9 +26,12 @@ export const classeControle = juntar(
   'aria-invalid:border-erro',
 );
 
+/* Sistema §3: campo e área de texto dividem borda, fundo, texto 16/24, recuo de 16 px, foco e
+   erro. Muda só a forma: o campo de uma linha é pílula; a área de texto tem raio 10 px,
+   começa em 120 px e cresce na vertical. */
 const estiloCampo = cva(
   [
-    'block w-full min-h-alvo-toque rounded-pilula border px-sistema-4 py-2.5',
+    'block w-full border px-sistema-4 py-2.5',
     'bg-sistema-superficie text-sistema-texto caret-sistema-acao',
     'font-sans text-corpo placeholder:text-sistema-texto-secundario',
     'disabled:bg-sistema-fundo-desabilitado disabled:text-sistema-desabilitado',
@@ -38,13 +41,28 @@ const estiloCampo = cva(
   {
     variants: {
       invalido: { true: 'border-sistema-erro', false: 'border-sistema-contorno' },
+      forma: {
+        linha: 'min-h-alvo-toque rounded-pilula',
+        area: 'min-h-30 rounded-sistema-controle resize-y',
+      },
     },
+    defaultVariants: { forma: 'linha' },
   },
 );
+
+/** O controle nativo de `SelecaoAprimorada` e `CampoData` guarda o valor enviado e fica
+ *  fora da vista; o controle aprimorado ao lado é o que a pessoa usa. */
+export const classeNativoOculto =
+  'pointer-events-none absolute -m-px size-px border-0 p-0 opacity-0';
 
 /** Estilo do controle para campos que pertencem ao HTML da página. */
 export function classesCampo(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido }), className);
+}
+
+/** Estilo da área de texto: a moldura do campo com raio 10 px e altura inicial de 120 px. */
+export function classesAreaTexto(invalido = false, className?: string): string {
+  return juntar(estiloCampo({ invalido, forma: 'area' }), className);
 }
 
 export type PropsEnvelope = {

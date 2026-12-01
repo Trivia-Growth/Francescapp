@@ -9,15 +9,8 @@ import {
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
-import { criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
-import { AgendaIndividual } from './agenda-individual.js';
-import { TelaContatoPaciente } from './contatos-paciente.js';
-import { TelaEdicaoPaciente } from './editar-paciente.js';
-import type {
-  sessaoNativaSchema,
-  CriarPaciente,
-  PacienteLista,
-} from '../packages/contracts/src/index.js';
+import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
+import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
 import { ClienteFFCM, exigeNovoAcesso, FalhaApi, mensagemFalha, semPermissao } from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
@@ -28,10 +21,7 @@ import {
   criarServicoModeloFormularioHttp,
   criarServicoPapelDeclaradoHttp,
 } from './servico-catalogo-administrado-http.js';
-import { criarServicoEdicaoPacienteHttp } from './servico-edicao-paciente-http.js';
-import { type ServicoTarefasCuidado, TelaTarefasCuidado } from './tarefas-cuidado.js';
-import { criarServicoTarefasHttp } from './servico-tarefas-http.js';
-import { TarefasComDisponibilidade } from './integracao-tarefas-disponibilidade.js';
+import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   hashFicha,
@@ -52,18 +42,12 @@ import { criarServicoHabilitacaoPlanoCriseHttp } from './servico-habilitacao-pla
 import { criarServicoSubstituicaoCmHttp } from './servico-substituicao-cm-http.js';
 import { criarServicoFinanceiroHttp } from './servico-financeiro-http.js';
 import { criarAudienciaFinanceira } from './financeiro-audiencia.js';
-import { TurnoComExecucao } from './turno-execucao-integracao.js';
-import { ExecucaoTurno } from './turno-execucao.js';
-import { criarServicoTurnoExecucaoHttp } from './servico-turno-execucao-http.js';
-import { criarServicoFichaPlantaoHttp } from './servico-ficha-plantao-http.js';
-import { criarServicoTurnoHttp } from './servico-turno-http.js';
 import './turno-proprio.css';
 import './turno-execucao.css';
-import { TelaConversaoDiario } from './conversao-diario.js';
-import { criarServicoConversaoDiarioHttp } from './servico-conversao-diario-http.js';
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
 import { botao } from './ponte/botao-imperativo.js';
+import { CLASSES_ABA, CLASSES_FAIXA } from './componentes/ui/abas.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -83,7 +67,6 @@ import type { DestinoCasca } from './navegacao-casca.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
 import { criarServicoSegredosIntegracoesHttp } from './servico-segredos-integracoes-http.js';
 import { BarraFiltrosCarteira } from './filtros-carteira.js';
-import { entradaTranscricaoAudio } from './transcricao-audio.js';
 import {
   consultarDisponibilidadeTranscricao,
   criarServicoTranscricaoHttp,
@@ -199,7 +182,6 @@ const loginView = elemento('login-view');
 const patientsView = elemento('patients-view');
 const logoutView = elemento('logout-view');
 const revalidacaoStatus = elemento('revalidacao-status');
-revalidacaoStatus.classList.add('revalidacao-loading');
 const loginForm = elemento<HTMLFormElement>('login-form');
 const familiarForm = elemento<HTMLFormElement>('familiar-login-form');
 const familiarFields = elemento<HTMLFieldSetElement>('familiar-login-fields');
@@ -346,6 +328,12 @@ for (const controle of [reloadButton, previousButton, nextButton]) {
   controle.classList.add(...classesBotao({ peso: 'secundario' }).split(' '));
 }
 buscaCampo.classList.add(...classesCampo().split(' '));
+// Acesso e saída: os botões e campos do HTML recebem as classes das primitivas do Sistema.
+for (const id of ['google-login-submit', 'login-submit', 'familiar-login-submit'])
+  elemento(id).classList.add(...classesBotao({ peso: 'principal', largo: true }).split(' '));
+retryLogout.classList.add(...classesBotao({ peso: 'principal' }).split(' '));
+for (const id of ['email', 'password', 'familiar-email', 'familiar-senha'])
+  elemento(id).classList.add(...classesCampo().split(' '));
 
 // A navegação mantém os mesmos links e seu estado de autorização nas duas larguras.
 let revisaoAvisos = 0;
@@ -487,7 +475,51 @@ function modoDeAcessoAtual(): string | null {
   }
 }
 
+/* D8 (peso do pacote): telas da ficha e do turno saem do chunk de entrada. Cada seção carrega
+ * o que usa no próprio `compor`, que já é assíncrono e já mostra o Esqueleto da ficha enquanto
+ * espera. A conversão em tarefa é chamada de forma síncrona pelo Diário, por isso o `compor`
+ * do Diário a carrega antes de devolver a tela. */
+const carregarConversao = async () => {
+  const [conversao, servico, ciclo, tarefas] = await Promise.all([
+    import('./conversao-diario.js'),
+    import('./servico-conversao-diario-http.js'),
+    import('./ciclo-tarefa-cuidado.js'),
+    import('./servico-tarefas-http.js'),
+  ]);
+  return {
+    TelaConversaoDiario: conversao.TelaConversaoDiario,
+    criarServicoConversaoDiarioHttp: servico.criarServicoConversaoDiarioHttp,
+    criarCicloTarefaCuidado: ciclo.criarCicloTarefaCuidado,
+    criarServicoTarefasHttp: tarefas.criarServicoTarefasHttp,
+  };
+};
+type ModulosConversao = Awaited<ReturnType<typeof carregarConversao>>;
+
+const carregarTurno = async () => {
+  const [integracao, execucao, servicoExecucao, fichaPlantao, turno, ciclo, tarefas] =
+    await Promise.all([
+      import('./turno-execucao-integracao.js'),
+      import('./turno-execucao.js'),
+      import('./servico-turno-execucao-http.js'),
+      import('./servico-ficha-plantao-http.js'),
+      import('./servico-turno-http.js'),
+      import('./ciclo-tarefa-cuidado.js'),
+      import('./servico-tarefas-http.js'),
+    ]);
+  return {
+    TurnoComExecucao: integracao.TurnoComExecucao,
+    ExecucaoTurno: execucao.ExecucaoTurno,
+    criarServicoTurnoExecucaoHttp: servicoExecucao.criarServicoTurnoExecucaoHttp,
+    criarServicoFichaPlantaoHttp: fichaPlantao.criarServicoFichaPlantaoHttp,
+    criarServicoTurnoHttp: turno.criarServicoTurnoHttp,
+    criarCicloTarefaCuidado: ciclo.criarCicloTarefaCuidado,
+    criarServicoTarefasHttp: tarefas.criarServicoTarefasHttp,
+  };
+};
+type ModulosTurno = Awaited<ReturnType<typeof carregarTurno>>;
+
 function comporConversaoDaFicha(
+  m: ModulosConversao,
   pacienteId: string,
   origem: Parameters<ConversaoEmTarefa>[0],
   pendente: (valor: boolean) => void,
@@ -513,9 +545,9 @@ function comporConversaoDaFicha(
       ? atual
       : null;
   };
-  const servico = criarServicoConversaoDiarioHttp(identidadeDaConversao);
-  const tarefas = criarServicoTarefasHttp(identidadeDaConversao);
-  return createElement(TelaConversaoDiario, {
+  const servico = m.criarServicoConversaoDiarioHttp(identidadeDaConversao);
+  const tarefas = m.criarServicoTarefasHttp(identidadeDaConversao);
+  return createElement(m.TelaConversaoDiario, {
     pacienteId,
     origem,
     portas: {
@@ -535,7 +567,7 @@ function comporConversaoDaFicha(
         };
       },
       criarCiclo: (gravar) =>
-        criarCicloTarefaCuidado({
+        m.criarCicloTarefaCuidado({
           identidadeAtual: identidadeDaConversao,
           consultar: () => api.consultarBarreiraTarefa(),
           reservar: async (entrada) => (await api.reservarBarreiraTarefa(entrada)).estado,
@@ -554,7 +586,21 @@ function comporConversaoDaFicha(
   });
 }
 
-function comporSecaoTarefas(pacienteId: string, pendente: (valor: boolean) => void): ReactElement {
+async function comporSecaoTarefas(
+  pacienteId: string,
+  pendente: (valor: boolean) => void,
+): Promise<ReactElement> {
+  const [
+    { TarefasComDisponibilidade },
+    { TelaTarefasCuidado },
+    { criarCicloTarefaCuidado },
+    { criarServicoTarefasHttp },
+  ] = await Promise.all([
+    import('./integracao-tarefas-disponibilidade.js'),
+    import('./tarefas-cuidado.js'),
+    import('./ciclo-tarefa-cuidado.js'),
+    import('./servico-tarefas-http.js'),
+  ]);
   const servicoTarefas = criarServicoTarefasHttp(identidadeAtual);
   return createElement(TarefasComDisponibilidade, {
     pacienteId,
@@ -639,13 +685,19 @@ function servicoSubstituicaoCm(): ReturnType<typeof criarServicoSubstituicaoCmHt
   }
 }
 
-function comporSecaoCadastro(
+async function comporSecaoCadastro(
   pacienteId: string,
   pendente: (valor: boolean) => void,
   listarResponsaveis?: () => Promise<ResponsavelOpcao[]>,
-): ReactElement {
+): Promise<ReactElement> {
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
+  const [{ TelaEdicaoPaciente }, { TelaContatoPaciente }, { criarServicoEdicaoPacienteHttp }] =
+    await Promise.all([
+      import('./editar-paciente.js'),
+      import('./contatos-paciente.js'),
+      import('./servico-edicao-paciente-http.js'),
+    ]);
   const estado = { edicao: false, contato: false };
   const sincronizar = () => pendente(estado.edicao || estado.contato);
   const edicao = edicaoDisponivel
@@ -669,7 +721,7 @@ function comporSecaoCadastro(
     createElement('div', null, edicao),
     createElement(
       'div',
-      { className: 'ficha-subsecao' },
+      { className: 'mt-10 border-t border-sistema-divisor pt-sistema-6' },
       createElement(TelaContatoPaciente, {
         pacienteId,
         api,
@@ -689,11 +741,13 @@ function SecaoExecucaoTurno({
   atual,
   pendente,
   comTurno,
+  m,
 }: {
   pacienteId: string;
   atual: Sessao;
   pendente: (valor: boolean) => void;
   comTurno: boolean;
+  m: ModulosTurno;
 }) {
   const [tela, definirTela] = useState<ReactElement | null>(null);
 
@@ -711,8 +765,8 @@ function SecaoExecucaoTurno({
         ? corrente
         : null;
     };
-    const servico = criarServicoTurnoExecucaoHttp(pacienteId, identidadeDaSecao);
-    const tarefas = criarServicoTarefasHttp(identidadeDaSecao);
+    const servico = m.criarServicoTurnoExecucaoHttp(pacienteId, identidadeDaSecao);
+    const tarefas = m.criarServicoTarefasHttp(identidadeDaSecao);
     const conversao = {
       consultar: (registroId: string) =>
         servico.consultarConversaoOcorrencia({ registro_id: registroId }),
@@ -726,8 +780,8 @@ function SecaoExecucaoTurno({
           areas: diario.areas,
         };
       },
-      criarCiclo: (gravar: Parameters<typeof criarCicloTarefaCuidado>[0]['gravar']) =>
-        criarCicloTarefaCuidado({
+      criarCiclo: (gravar: Parameters<ModulosTurno['criarCicloTarefaCuidado']>[0]['gravar']) =>
+        m.criarCicloTarefaCuidado({
           identidadeAtual: identidadeDaSecao,
           consultar: () => api.consultarBarreiraTarefa(),
           reservar: async (entrada) => (await api.reservarBarreiraTarefa(entrada)).estado,
@@ -747,20 +801,20 @@ function SecaoExecucaoTurno({
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
       // antes de ser aberta. Esconder a seção não autoriza nada — servidor e banco decidem.
       criarServicosFicha: () => ({
-        ficha: criarServicoFichaPlantaoHttp(identidadeDaSecao),
+        ficha: m.criarServicoFichaPlantaoHttp(identidadeDaSecao),
         modelo: criarServicoModeloFormularioHttp(identidadeDaSecao, 'ficha_plantao'),
         papeis: criarServicoPapelDeclaradoHttp(identidadeDaSecao),
       }),
     };
     definirTela(
       comTurno
-        ? createElement(TurnoComExecucao, {
+        ? createElement(m.TurnoComExecucao, {
             pacienteId,
-            turno: criarServicoTurnoHttp(identidadeDaSecao),
+            turno: m.criarServicoTurnoHttp(identidadeDaSecao),
             execucao: servico,
             opcoes,
           })
-        : createElement(ExecucaoTurno, { pacienteId, turno: null, servico, opcoes }),
+        : createElement(m.ExecucaoTurno, { pacienteId, turno: null, servico, opcoes }),
     );
     return () => {
       // A ficha troca o painel com flushSync. Os filhos terminam o desmonte no
@@ -768,7 +822,7 @@ function SecaoExecucaoTurno({
       ativa = false;
       servico.desmontar();
     };
-  }, [pacienteId, atual, pendente, comTurno]);
+  }, [pacienteId, atual, pendente, comTurno, m]);
 
   return tela;
 }
@@ -913,7 +967,11 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
                 }
               : {}),
             ...(atual.usuario.perfil === 'profissional'
-              ? { tarefas: criarServicoTarefasHttp(identidadeAtual) }
+              ? {
+                  tarefas: (await import('./servico-tarefas-http.js')).criarServicoTarefasHttp(
+                    identidadeAtual,
+                  ),
+                }
               : {}),
             pendencias: criarServicoPendenciasHttp(identidadeAtual),
           },
@@ -1027,6 +1085,7 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
           atual,
           pendente,
           comTurno: true,
+          m: await carregarTurno(),
         }),
     });
   if (atual.usuario.perfil === 'administrador')
@@ -1039,6 +1098,7 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
           atual,
           pendente,
           comTurno: false,
+          m: await carregarTurno(),
         }),
     });
   secoes.push({
@@ -1047,7 +1107,7 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
     compor: async (pendente) =>
       createElement((await import('./escala-turno.js')).TelaEscalaTurno, {
         pacienteId: paciente.id,
-        servico: criarServicoTurnoHttp(identidadeAtual),
+        servico: (await import('./servico-turno-http.js')).criarServicoTurnoHttp(identidadeAtual),
         opcoes: {
           acessoPerdido: () => acessoPerdido(new FalhaApi('nao_autenticado', 401)),
           alteracaoPendente: pendente,
@@ -1112,8 +1172,10 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
           acessoPerdido,
           listarResponsaveis: catalogoResponsaveis,
           // Decisão 0.5: a pendência do plantão aparece ao lado das derivadas, com origem visível.
-          listarPendenciasEscritas: () =>
-            criarServicoFichaPlantaoHttp(identidadeAtual).listarPendencias(paciente.id),
+          listarPendenciasEscritas: async () =>
+            (await import('./servico-ficha-plantao-http.js'))
+              .criarServicoFichaPlantaoHttp(identidadeAtual)
+              .listarPendencias(paciente.id),
         }),
     },
     {
@@ -1210,11 +1272,15 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
       pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
-      const converterEmTarefa: ConversaoEmTarefa | undefined =
+      const conversao =
         atual.usuario.perfil === 'profissional' && usaContaDaEquipe
-          ? (origem, alteracao, concluido, comando) =>
-              comporConversaoDaFicha(paciente.id, origem, alteracao, concluido, comando)
-          : undefined;
+          ? await carregarConversao()
+          : null;
+      const converterEmTarefa: ConversaoEmTarefa | undefined = conversao
+        ? (origem, alteracao, concluido, comando) =>
+            comporConversaoDaFicha(conversao, paciente.id, origem, alteracao, concluido, comando)
+        : undefined;
+      const transcricao = usaContaDaEquipe ? await import('./transcricao-audio.js') : null;
       return createElement((await import('./diario.js')).TelaDiario, {
         pacienteId: paciente.id,
         usuarioId: atual.usuario.id,
@@ -1224,10 +1290,10 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
         alteracaoPendente: pendente,
         ehFamilia: false,
         ...(converterEmTarefa ? { converterEmTarefa } : {}),
-        ...(usaContaDaEquipe
+        ...(transcricao
           ? {
               audio: {
-                compor: entradaTranscricaoAudio(
+                compor: transcricao.entradaTranscricaoAudio(
                   paciente.id,
                   () => criarServicoTranscricaoHttp(identidadeAtual),
                   acessoPerdido,
@@ -2038,14 +2104,14 @@ function mostrarAdministracao(areaId: string): void {
     abas.replaceChildren(
       ...disponiveis.map((item) => {
         const link = document.createElement('a');
-        link.className = 'administracao-aba';
+        link.className = `${CLASSES_ABA} no-underline`;
         link.href = `#administracao/${item.id}`;
         link.textContent = item.rotulo;
         return link;
       }),
     );
   }
-  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a.administracao-aba')) {
+  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a')) {
     if (link.hash === `#administracao/${area.id}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
@@ -2112,6 +2178,8 @@ function mostrarRegras(): void {
     tipo: 'regras',
     destino: elemento('regras-conteudo'),
     servico: criarServicoRegrasAtendimentoHttp(identidadeAtual),
+    // Mesma regra que libera a área Configuração, onde estes textos são editados.
+    podeEditar: sessao.usuario.perfil === 'administrador',
   });
   document.getElementById('titulo-casca')?.focus();
 }
@@ -2212,14 +2280,18 @@ function aplicarSessao(atual: Sessao): boolean {
       fecharAgenda();
       sessaoAgenda = atual.session_id;
       elemento('agenda-individual').hidden = false;
-      casca.desenharAgenda(
-        createElement(AgendaIndividual, {
-          key: atual.session_id,
-          sessaoId: atual.session_id,
-          usuarioId: atual.usuario.id,
-          listarPacientes: (cursor) => api.listarPacientes(cursor),
-        }),
-      );
+      // D8: a agenda carrega à parte; só desenha se a sessão ainda for a mesma.
+      void import('./agenda-individual.js').then(({ AgendaIndividual }) => {
+        if (sessaoAgenda !== atual.session_id) return;
+        casca.desenharAgenda(
+          createElement(AgendaIndividual, {
+            key: atual.session_id,
+            sessaoId: atual.session_id,
+            usuarioId: atual.usuario.id,
+            listarPacientes: (cursor) => api.listarPacientes(cursor),
+          }),
+        );
+      });
     }
   } else fecharAgenda();
   const podeCadastrar =
@@ -2773,7 +2845,7 @@ async function sair(): Promise<void> {
   loginView.hidden = true;
   casca.atualizarNavegacao({ visivel: false });
   logoutView.hidden = false;
-  logoutView.classList.add('logout-loading');
+  logoutView.dataset.encerrando = '';
   revalidacaoStatus.hidden = true;
   document.title = 'FFCMApp | Encerrar acesso';
   retryLogout.hidden = true;
@@ -2801,7 +2873,7 @@ async function sair(): Promise<void> {
     retryLogout.hidden = false;
     retryLogout.focus();
   } finally {
-    logoutView.classList.remove('logout-loading');
+    delete logoutView.dataset.encerrando;
     logoutOcupado = false;
   }
 }
@@ -2989,8 +3061,10 @@ function seguirDestino(destino: string): void {
     irPara(destino);
   })();
 }
+// A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
+elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {
-  const alvo = (evento.target as HTMLElement | null)?.closest('a.administracao-aba');
+  const alvo = (evento.target as HTMLElement | null)?.closest('#administracao-abas a');
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
   irPara(new URL(alvo.href).hash);

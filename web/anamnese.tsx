@@ -35,7 +35,7 @@ import {
   salvarAnamneseSchema,
   type Anamnese,
   type SalvarAnamnese,
-} from '../packages/contracts/src/index.js';
+} from '../packages/contracts/src/anamnese.js';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';

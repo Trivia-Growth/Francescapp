@@ -157,6 +157,7 @@ function FormularioTermo({
   const identificador = `estado-emocional-${termo?.estado_id ?? 'novo'}`;
   return (
     <Formulario
+      className="grid max-w-[54ch]"
       aoEnviar={(formulario) =>
         aoEnviar({
           estado_id: termo?.estado_id ?? crypto.randomUUID(),
@@ -177,7 +178,7 @@ function FormularioTermo({
           maxLength={80}
           classeEnvelope="mb-0 w-full max-w-[42ch]"
         />
-        <Botao peso="principal" tipo="submit">
+        <Botao peso="principal" tipo="submit" className="mt-2 min-w-44">
           {termo ? 'Salvar termo' : 'Criar termo'}
         </Botao>
       </fieldset>

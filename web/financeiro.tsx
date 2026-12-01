@@ -20,7 +20,7 @@ import type {
   ApuracaoRepasse,
   DespesaVersao,
   ValorAcordado,
-} from '../packages/contracts/src/index.ts';
+} from '../packages/contracts/src/financeiro.ts';
 import {
   MIMES_COMPROVANTE,
   TAMANHO_MAXIMO_COMPROVANTE_BYTES,

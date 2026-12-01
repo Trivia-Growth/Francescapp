@@ -24,14 +24,14 @@ it('a altura é prop, não ajuste por tela', () => {
   expect(screen.getByLabelText('Anamnese').getAttribute('rows')).toBe('12');
 });
 
-it('usa as mesmas medidas do campo de texto, com 16px por causa do iOS', () => {
+it('usa a moldura do campo do Sistema com raio de área de texto, não pílula', () => {
   render(<AreaTexto id="relato" rotulo="Relato" />);
   const classes = screen.getByLabelText('Relato').className;
-  expect(classes).toContain('min-h-controle-md');
-  expect(classes).toContain('px-3');
-  expect(classes).toContain('rounded-campo');
-  expect(classes).toContain('border-borda-forte');
-  expect(classes).toContain('--texto-2');
+  expect(classes).toContain('rounded-sistema-controle');
+  expect(classes).not.toContain('rounded-pilula');
+  expect(classes).toContain('min-h-30');
+  expect(classes).toContain('border-sistema-contorno');
+  expect(classes).toContain('text-corpo');
   expect(classes).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
 });
 
@@ -56,7 +56,7 @@ it('aria-invalid anda junto com a frase do erro', () => {
   expect(controle.getAttribute('aria-invalid')).toBeNull();
   rerender(<AreaTexto id="relato" rotulo="Relato" erro="Escreva o relato." />);
   expect(controle.getAttribute('aria-invalid')).toBe('true');
-  expect(controle.className).toContain('aria-invalid:border-erro');
+  expect(controle.className).toContain('border-sistema-erro');
 });
 
 it('desabilitado não recebe digitação e recua por token', async () => {
@@ -64,7 +64,7 @@ it('desabilitado não recebe digitação e recua por token', async () => {
   const controle = screen.getByLabelText('Relato') as HTMLTextAreaElement;
   await usuario.type(controle, 'texto');
   expect(controle.value).toBe('');
-  expect(controle.className).toContain('disabled:bg-superficie-3');
+  expect(controle.className).toContain('disabled:bg-sistema-fundo-desabilitado');
 });
 
 it('não anula o foco visível global e aceita digitação', async () => {

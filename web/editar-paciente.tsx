@@ -34,7 +34,7 @@ import {
   atualizarPacienteSchema,
   type AtualizarPaciente,
   type PacienteEdicao,
-} from '../packages/contracts/src/index.js';
+} from '../packages/contracts/src/cadastro.js';
 import {
   descreverResponsavel,
   rotulosSituacao,

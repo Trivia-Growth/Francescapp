@@ -344,7 +344,7 @@ export function RelatoriosTurno({
       >
         {status}
       </p>
-      <Formulario aoEnviar={consultar}>
+      <Formulario className="max-w-[70ch] my-[20px]" aoEnviar={consultar}>
         <div className={classeCartao}>
           <fieldset disabled={ocupada} className={classeGrupo}>
             <legend className={classeLegenda}>Período do relatório</legend>
@@ -441,7 +441,11 @@ export function RelatoriosTurno({
           Próxima página do relatório
         </Botao>
       ) : null}
-      <Formulario aoEnviar={emitir} onInput={() => pendente.current?.(true)}>
+      <Formulario
+        className="max-w-[70ch] my-[20px]"
+        aoEnviar={emitir}
+        onInput={() => pendente.current?.(true)}
+      >
         <div className={classeCartao}>
           <fieldset disabled={ocupada || !consulta || tentativa !== null} className={classeGrupo}>
             <legend className={classeLegenda}>PDF gerado no servidor</legend>
