@@ -202,7 +202,7 @@ it('troca de seção desmontando a anterior e mantendo uma só montada', async (
   await vi.waitFor(() =>
     expect(document.getElementById('ficha-painel')?.textContent).toBe('conteúdo de plano'),
   );
-  expect(document.querySelectorAll('.ficha-secao')).toHaveLength(1);
+  expect(document.querySelectorAll('[data-secao]')).toHaveLength(1);
   expect(aoSelecionar).toHaveBeenLastCalledWith('plano');
 });
 
