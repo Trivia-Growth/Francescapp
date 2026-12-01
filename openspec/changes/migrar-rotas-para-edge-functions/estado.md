@@ -33,3 +33,10 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ## Pendente de confirmação do solicitante
 
 - Nenhuma.
+
+## Lote 4 — paciente, vínculos e concessões (branch `claude/edge-lote4`, sobre `claude/edge-sessao`)
+
+- **Onde está:** 6.1 com código pronto (nove rotas como `criarRota*` compartilhada Netlify/Edge; 20 de 21 caminhos na tabela em `netlify`). Nada publicado, nada cortado.
+- **Evidência:** 16 arquivos de teste do domínio, 66 passaram e 1 falha herdada da base (`rotas-literais`, commit TEMPORÁRIO); `typecheck:deno` e `verificar:rapido` limpos; 15 suítes SQL do domínio via `scripts/local/verificar-banco.sh`: 15/15 ok.
+- **Próximo:** paridade na pilha local por função (6.4), idempotência/reserva (6.2) e revogação imediata (6.3) contra a Edge; medição fria/quente; revisão independente; corte só com ok do dono.
+- **Bloqueadores:** `/api/familiar/pacientes/*` depende de suporte a `*` na infra.

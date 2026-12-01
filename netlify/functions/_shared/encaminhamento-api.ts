@@ -132,6 +132,60 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // ── Lote 3 — plano e coordenação ────────────────────────────────────────────────────────────
 
   // ── Lote 4 — paciente, vínculos e concessões ────────────────────────────────────────────────
+  // `/api/familiar/pacientes/*` (pacientes) fica fora: casarCaminho e o gerador ainda não
+  // suportam `*` — a infra acrescenta e então a linha entra aqui.
+  { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/cadastro/barreira/reconhecer', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/edicao/disponibilidade',
+    funcao: 'edicao-paciente',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/edicao/reserva/consultar',
+    funcao: 'edicao-paciente',
+    destino: 'netlify',
+  },
+  { padrao: '/api/pacientes/edicao/reserva', funcao: 'edicao-paciente', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/edicao/reserva/encerrar',
+    funcao: 'edicao-paciente',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/edicao/reserva/reconhecer',
+    funcao: 'edicao-paciente',
+    destino: 'netlify',
+  },
+  { padrao: '/api/pacientes/:paciente_id/contatos', funcao: 'contato', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/acessos', funcao: 'acesso-paciente', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/acessos/:acesso_id/revogar',
+    funcao: 'acesso-paciente',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/vinculos-profissionais',
+    funcao: 'vinculos-profissionais',
+    destino: 'netlify',
+  },
+  { padrao: '/api/admin/concessoes-equipe', funcao: 'concessoes-equipe', destino: 'netlify' },
+  { padrao: '/api/admin/convites-familiares', funcao: 'convites-familiares', destino: 'netlify' },
+  {
+    padrao: '/api/admin/convites-familiares/cancelamento',
+    funcao: 'cancelar-convite-familiar',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/admin/convites-familiares/consulta',
+    funcao: 'consulta-convite-familiar',
+    destino: 'netlify',
+  },
 
   // ── Lote 5 — conteúdo clínico ───────────────────────────────────────────────────────────────
 

@@ -91,6 +91,33 @@ verify_jwt = false
 
 
 # ── Lote 4 — paciente, vínculos e concessões ──
+[functions.pacientes]
+verify_jwt = false
+
+[functions.edicao-paciente]
+verify_jwt = false
+
+[functions.contato]
+verify_jwt = false
+
+[functions.acesso-paciente]
+verify_jwt = false
+
+[functions.vinculos-profissionais]
+verify_jwt = false
+
+[functions.concessoes-equipe]
+verify_jwt = false
+
+[functions.convites-familiares]
+verify_jwt = false
+
+[functions.cancelar-convite-familiar]
+verify_jwt = false
+
+[functions.consulta-convite-familiar]
+verify_jwt = false
+
 
 
 # ── Lote 5 — conteúdo clínico ──
