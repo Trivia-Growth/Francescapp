@@ -13,17 +13,10 @@
  * a paginação de objetivos com guarda de cursor repetido, a recusa de elemento em branco,
  * e o aviso de conflito de versão sem perder o rascunho.
  *
- * Botões passaram a ser o `Botao` de `componentes/ui` em 26/11/2026. Antes desta data a
- * tela montava `<button className="ui-botao">`, do kit imperativo antigo: marcador React
- * com aparência vinda de `web/estilos/ui.css`. Dois sistemas visuais na mesma tela é
- * exatamente a falta de padronização que o solicitante pediu para eliminar, e era
- * invisível numa revisão de código React.
- * As classes de layout da própria tela (`contexto-cuidado`, `contexto-cuidado__item`,
- * `list-loading`, `loading-indicator`) continuam como estavam.
- *
  * Os campos continuam NÃO controlados — o DOM é quem tem o valor — pela mesma razão de
  * `anamnese.tsx`: `coletar()` lê o formulário no envio, e os testes atribuem `.value` e
  * `.checked` crus antes de disparar `submit`. */
+import { LoaderCircle } from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -36,7 +29,9 @@ import {
   type ColetaEditorDocumento,
   usarEditorDocumentoPaciente,
 } from './editor-documento-paciente.js';
+import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
 import type { ServicoDocumentoPaciente } from './servico-documento-paciente-http.js';
 import { Formulario } from './telas/formulario.js';
 
@@ -70,18 +65,10 @@ function idCampo(id: string): string {
   return `contexto-${id}`;
 }
 
-function EsqueletoCompacto() {
-  return (
-    <div className="list-loading" data-compacto="" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
-  );
-}
-
 function IndicadorAcao() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 type LinhaLocal = {
@@ -104,22 +91,33 @@ function LinhaContexto({
   const exibidos = [...disponiveis.values()];
   const preservados = linha.objetivosOriginais.filter((id) => !disponiveis.has(id));
   return (
-    <li className="contexto-cuidado__item">
-      <label htmlFor={idCampo(linha.id)}>Descrição</label>
-      <textarea
+    <li className="grid min-w-0 gap-sistema-3 border-t border-sistema-contorno pt-sistema-3">
+      <AreaTexto
         id={idCampo(linha.id)}
-        rows={3}
+        rotulo="Descrição"
+        classeEnvelope="mb-0 max-w-formulario"
+        linhas={3}
         maxLength={2000}
         defaultValue={linha.descricaoInicial}
         placeholder={AJUDA[linha.categoria]}
         onInput={(evento) => definirNomeAtual(evento.currentTarget.value)}
       />
-      <fieldset className="contexto-cuidado__objetivos" hidden={exibidos.length === 0}>
-        <legend>Objetivos do plano relacionados</legend>
+      <fieldset
+        className="m-0 grid min-w-0 max-w-formulario gap-sistema-1 border-0 p-0"
+        hidden={exibidos.length === 0}
+      >
+        <legend className="sr-only">Objetivos do plano relacionados</legend>
+        <p className="m-0 text-controle" aria-hidden="true">
+          Objetivos do plano relacionados
+        </p>
         {exibidos.map((objetivo) => (
-          <label key={objetivo.id}>
+          <label
+            key={objetivo.id}
+            className="m-0 flex min-h-alvo-toque min-w-0 flex-nowrap items-center justify-start gap-sistema-2 wrap-anywhere text-controle"
+          >
             <input
               type="checkbox"
+              className="size-5 min-h-5 shrink-0 p-0 accent-sistema-acao"
               data-linha={linha.id}
               value={objetivo.id}
               defaultChecked={linha.objetivosOriginais.includes(objetivo.id)}
@@ -128,12 +126,16 @@ function LinhaContexto({
           </label>
         ))}
       </fieldset>
-      <p hidden={preservados.length === 0}>
+      <p
+        className="m-0 max-w-texto text-meta text-sistema-texto-secundario"
+        hidden={preservados.length === 0}
+      >
         {preservados.length
           ? `${preservados.length} objetivo(s) vinculado(s) fora desta lista continuam guardados.`
           : ''}
       </p>
       <Botao
+        className="m-0 justify-self-start"
         peso="discreto"
         rotuloLeitura={`Remover de ${ROTULOS[linha.categoria].toLowerCase()}: ${
           nomeAtual.trim() || 'elemento em branco'
@@ -315,18 +317,23 @@ const CorpoContextoCuidado = forwardRef<
   return (
     <div
       ref={envelope}
-      className="contexto-cuidado"
+      className="grid min-w-0 gap-sistema-4"
       inert={bloqueado || undefined}
       onInput={aoAlterar}
       onChange={aoAlterar}
     >
       {consultarObjetivos ? (
-        <div>
+        <div className="contents">
           {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` no `<p>` é o gancho que a tela já usa. */}
-          <p role="status" aria-live="polite">
+          <p
+            role="status"
+            aria-live="polite"
+            className="m-0 max-w-texto text-meta text-sistema-texto-secundario empty:hidden"
+          >
             {avisoObjetivos}
           </p>
           <Botao
+            className="m-0 justify-self-start"
             peso="secundario"
             hidden={!carregarMaisVisivel}
             disabled={carregandoObjetivos}
@@ -339,10 +346,18 @@ const CorpoContextoCuidado = forwardRef<
       {CATEGORIAS_CONTEXTO.map((categoria) => {
         const linhasCategoria = linhas.filter((linha) => linha.categoria === categoria);
         return (
-          <fieldset key={categoria} className="contexto-cuidado__bloco">
-            <legend>{ROTULOS[categoria]}</legend>
-            <p>{AJUDA[categoria]}</p>
-            <ul className="contexto-cuidado__lista">
+          <fieldset
+            key={categoria}
+            className="m-0 grid min-w-0 gap-sistema-3 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+          >
+            <legend className="sr-only">{ROTULOS[categoria]}</legend>
+            <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
+              {ROTULOS[categoria]}
+            </p>
+            <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+              {AJUDA[categoria]}
+            </p>
+            <ul className="m-0 grid list-none gap-sistema-3 p-0 empty:hidden">
               {linhasCategoria.map((linha) => (
                 <LinhaContexto
                   key={linha.id}
@@ -352,7 +367,12 @@ const CorpoContextoCuidado = forwardRef<
                 />
               ))}
             </ul>
-            <Botao peso="secundario" disabled={bloqueado} aoAtivar={() => adicionar(categoria)}>
+            <Botao
+              className="m-0 justify-self-start"
+              peso="secundario"
+              disabled={bloqueado}
+              aoAtivar={() => adicionar(categoria)}
+            >
               {`Adicionar em ${ROTULOS[categoria].toLowerCase()}`}
             </Botao>
           </fieldset>
@@ -399,9 +419,7 @@ export function TelaContextoCuidado({
       <>
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
         <p role="status">Carregando contexto do cuidado…</p>
-        <div aria-busy="true">
-          <EsqueletoCompacto />
-        </div>
+        <Esqueleto ocupado />
       </>
     );
 
@@ -427,9 +445,14 @@ export function TelaContextoCuidado({
         if (coletado) editor.enviarColetado(coletado);
       }}
       noValidate
+      className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <h2>Contexto do cuidado</h2>
-      {vazio ? <p>Nenhum elemento registrado ainda. Use “Adicionar” em cada bloco.</p> : null}
+      <h2 className="m-0 font-sans text-secao">Contexto do cuidado</h2>
+      {vazio ? (
+        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+          Nenhum elemento registrado ainda. Use “Adicionar” em cada bloco.
+        </p>
+      ) : null}
       <CorpoContextoCuidado
         key={editor.geracao}
         ref={corpoRef}
@@ -442,19 +465,36 @@ export function TelaContextoCuidado({
         descartarAcesso={editor.descartarAcesso}
       />
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p role="status" aria-live="polite" data-tone={editor.conflitoVersao ? 'error' : undefined}>
+      <p
+        role="status"
+        aria-live="polite"
+        data-tone={editor.conflitoVersao ? 'error' : undefined}
+        className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+      >
         {editor.aviso}
       </p>
-      <Botao tipo="submit" peso="principal" disabled={travado || editor.conflitoVersao}>
-        Salvar contexto
-        {editor.enviando && !editor.retryVisivel ? <IndicadorAcao /> : null}
-      </Botao>
-      {editor.retryVisivel ? (
-        <Botao peso="secundario" disabled={editor.enviando} aoAtivar={editor.confirmarRetry}>
-          Tentar confirmar salvamento
-          {editor.enviando ? <IndicadorAcao /> : null}
+      <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
+        <Botao
+          className="m-0"
+          tipo="submit"
+          peso="principal"
+          disabled={travado || editor.conflitoVersao}
+        >
+          Salvar contexto
+          {editor.enviando && !editor.retryVisivel ? <IndicadorAcao /> : null}
         </Botao>
-      ) : null}
+        {editor.retryVisivel ? (
+          <Botao
+            className="m-0"
+            peso="secundario"
+            disabled={editor.enviando}
+            aoAtivar={editor.confirmarRetry}
+          >
+            Tentar confirmar salvamento
+            {editor.enviando ? <IndicadorAcao /> : null}
+          </Botao>
+        ) : null}
+      </div>
     </Formulario>
   );
 }

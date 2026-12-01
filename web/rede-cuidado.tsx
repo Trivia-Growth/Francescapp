@@ -8,9 +8,8 @@
  * sem vínculo marcado, o aviso de que vínculo é descritivo e não concede acesso, e a
  * ausência de qualquer campo de permissão na estrutura enviada.
  *
- * Botões passaram ao `Botao` de `componentes/ui` em 26/11/2026; as classes de layout da
- * própria tela (`list-loading`, `loading-indicator`) continuam. Mesmos
- * campos não controlados de `contexto-cuidado.tsx`, pela mesma razão. */
+ * Os campos são não controlados: coletar() lê o valor do DOM no envio. */
+import { LoaderCircle } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -23,7 +22,10 @@ import {
   type ColetaEditorDocumento,
   usarEditorDocumentoPaciente,
 } from './editor-documento-paciente.js';
+import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Campo } from './componentes/ui/campo.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
 import type { ServicoDocumentoPaciente } from './servico-documento-paciente-http.js';
 import { Formulario } from './telas/formulario.js';
 import type { RefCorpoDocumento } from './contexto-cuidado.js';
@@ -42,16 +44,8 @@ const ROTULOS: Record<VinculoRede, string> = {
 };
 
 function IndicadorAcao() {
-  return <span className="loading-indicator" aria-hidden="true" />;
-}
-
-function EsqueletoCompacto() {
   return (
-    <div className="list-loading" data-compacto="" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
   );
 }
 
@@ -70,40 +64,50 @@ type LinhaLocal = {
 function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => void }) {
   const [nomeAtual, definirNomeAtual] = useState(linha.nomeInicial);
   return (
-    <li className="rede-cuidado__pessoa">
-      <label htmlFor={idCampo(linha.id, 'nome')}>Nome</label>
-      <input
+    <li className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+      <Campo
         id={idCampo(linha.id, 'nome')}
+        rotulo="Nome"
+        classeEnvelope="mb-0 max-w-formulario"
         required
         maxLength={200}
         defaultValue={linha.nomeInicial}
         onInput={(evento) => definirNomeAtual(evento.currentTarget.value)}
       />
-      <label htmlFor={idCampo(linha.id, 'contato')}>Contato (opcional)</label>
-      <input
+      <Campo
         id={idCampo(linha.id, 'contato')}
+        rotulo="Contato (opcional)"
+        classeEnvelope="mb-0 max-w-formulario"
         maxLength={200}
         defaultValue={linha.contatoInicial}
       />
-      <label htmlFor={idCampo(linha.id, 'observacao')}>Observação (opcional)</label>
-      <textarea
+      <AreaTexto
         id={idCampo(linha.id, 'observacao')}
-        rows={2}
+        rotulo="Observação (opcional)"
+        classeEnvelope="mb-0 max-w-formulario"
+        linhas={2}
         maxLength={1000}
         defaultValue={linha.observacaoInicial}
       />
-      <fieldset className="rede-cuidado__vinculos">
-        <legend>Vínculos com o paciente</legend>
+      <fieldset className="m-0 grid min-w-0 max-w-formulario gap-sistema-1 border-0 p-0">
+        <legend className="sr-only">Vínculos com o paciente</legend>
+        <p className="m-0 text-item" aria-hidden="true">
+          Vínculos com o paciente
+        </p>
         {/* O vínculo descreve a relação; ele não concede acesso ao caso. Quem pode ver a
             ficha continua sendo definido na aba de acesso, nunca aqui. */}
-        <p>
+        <p className="m-0 text-meta text-sistema-texto-secundario">
           Vínculo é descritivo: marcar aqui não dá acesso à ficha. O acesso é concedido
           separadamente.
         </p>
         {VINCULOS_REDE.map((vinculo) => (
-          <label key={vinculo}>
+          <label
+            key={vinculo}
+            className="m-0 flex min-h-alvo-toque min-w-0 flex-nowrap items-center justify-start gap-sistema-2 text-controle"
+          >
             <input
               type="checkbox"
+              className="size-5 min-h-5 shrink-0 p-0 accent-sistema-acao"
               data-linha={linha.id}
               value={vinculo}
               defaultChecked={linha.vinculosIniciais.includes(vinculo)}
@@ -115,8 +119,9 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
       {/* Sem isto, um leitor de tela anuncia "Remover pessoa" N vezes iguais para uma ação
           destrutiva e sem confirmação. */}
       <Botao
+        className="m-0 justify-self-start"
         peso="discreto"
-        rotuloLeitura={`Remover ${nomeAtual.trim() || 'pessoa sem nome'} da rede de cuidado`}
+        rotuloLeitura={`Remover pessoa da rede de cuidado: ${nomeAtual.trim() || 'pessoa sem nome'}`}
         aoAtivar={aoRemover}
       >
         Remover pessoa
@@ -220,17 +225,25 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
     return (
       <div
         ref={envelope}
-        className="rede-cuidado"
+        className="grid min-w-0 gap-sistema-3"
         inert={bloqueado || undefined}
         onInput={aoAlterar}
         onChange={aoAlterar}
       >
-        <ul className="rede-cuidado__lista">
+        <ul
+          aria-label="Pessoas da rede de cuidado"
+          className="m-0 grid list-none gap-sistema-4 p-0 empty:hidden"
+        >
           {linhas.map((linha) => (
             <LinhaRede key={linha.id} linha={linha} aoRemover={() => remover(linha.id)} />
           ))}
         </ul>
-        <Botao peso="secundario" disabled={bloqueado} aoAtivar={adicionar}>
+        <Botao
+          className="m-0 justify-self-start"
+          peso="secundario"
+          disabled={bloqueado}
+          aoAtivar={adicionar}
+        >
           Adicionar pessoa
         </Botao>
       </div>
@@ -271,9 +284,7 @@ export function TelaRedeCuidado({
       <>
         {/* biome-ignore lint/a11y/useSemanticElements: idem anamnese.tsx. */}
         <p role="status">Carregando rede de cuidado…</p>
-        <div aria-busy="true">
-          <EsqueletoCompacto />
-        </div>
+        <Esqueleto ocupado />
       </>
     );
 
@@ -299,9 +310,14 @@ export function TelaRedeCuidado({
         if (coletado) editor.enviarColetado(coletado);
       }}
       noValidate
+      className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <h2>Rede de cuidado</h2>
-      {vazio ? <p>Nenhuma pessoa registrada ainda. Use “Adicionar pessoa”.</p> : null}
+      <h2 className="m-0 font-sans text-secao">Rede de cuidado</h2>
+      {vazio ? (
+        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+          Nenhuma pessoa registrada ainda. Use “Adicionar pessoa”.
+        </p>
+      ) : null}
       <CorpoRedeCuidado
         key={editor.geracao}
         ref={corpoRef}
@@ -310,19 +326,36 @@ export function TelaRedeCuidado({
         aoAlterar={() => alteracaoPendente(true)}
       />
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p role="status" aria-live="polite" data-tone={editor.conflitoVersao ? 'error' : undefined}>
+      <p
+        role="status"
+        aria-live="polite"
+        data-tone={editor.conflitoVersao ? 'error' : undefined}
+        className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+      >
         {editor.aviso}
       </p>
-      <Botao tipo="submit" peso="principal" disabled={travado || editor.conflitoVersao}>
-        Salvar rede de cuidado
-        {editor.enviando && !editor.retryVisivel ? <IndicadorAcao /> : null}
-      </Botao>
-      {editor.retryVisivel ? (
-        <Botao peso="secundario" disabled={editor.enviando} aoAtivar={editor.confirmarRetry}>
-          Tentar confirmar salvamento
-          {editor.enviando ? <IndicadorAcao /> : null}
+      <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
+        <Botao
+          className="m-0"
+          tipo="submit"
+          peso="principal"
+          disabled={travado || editor.conflitoVersao}
+        >
+          Salvar rede de cuidado
+          {editor.enviando && !editor.retryVisivel ? <IndicadorAcao /> : null}
         </Botao>
-      ) : null}
+        {editor.retryVisivel ? (
+          <Botao
+            className="m-0"
+            peso="secundario"
+            disabled={editor.enviando}
+            aoAtivar={editor.confirmarRetry}
+          >
+            Tentar confirmar salvamento
+            {editor.enviando ? <IndicadorAcao /> : null}
+          </Botao>
+        ) : null}
+      </div>
     </Formulario>
   );
 }
