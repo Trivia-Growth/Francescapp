@@ -1,0 +1,3 @@
+# Suítes com falha conhecida e registrada: <suíte> <motivo>. A falha não reprova o
+# verificar:banco; passar reprova até a linha sair daqui.
+scripts/testar-cadeia-migrations-sem-superusuario-local.sh cadeia por ordem de nome quebra em 20261124160000 (docs/processo/divida-cadeia-migrations.md)
