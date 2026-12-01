@@ -77,6 +77,19 @@ Grupos 1 e 2 executados no que não depende de operação remota. Três coisas m
 
 **O gate de interruptor e o roteamento trocam de ordem.** Na Netlify o roteamento é da plataforma (`config.path`) e acontece antes do gate; na Edge o roteamento é da própria função e `criarFuncaoEdge` o aplica antes do gate. A diferença não é observável pelo cliente porque o proxy casa o caminho contra a tabela antes de encaminhar — mas é observável por quem chamar a função direto, e aí o envelope de API substitui o 404 do site.
 
+### E9 — Decisões de 01/12/2026: Netlify só frontend, encaminhamento na CDN, sessão antes
+
+**Direção do dono.** A Netlify serve só o frontend, como no Sinergica; toda função de servidor vai para o Supabase. A pré-condição 0.1 foi levantada por ele. O motivo é o que o usuário sente: em produção, uma partida a frio de Netlify Function custa ~1,5–2 s, e a carga fria tem duas camadas seriais delas (`/api/sessao`, depois as leituras de Seu dia) — 4–6 s na primeira abertura do dia (medição de 01/12/2026, mesmo método de `reports/francescapp-latencia-sp-pos-125.md`).
+
+**O proxy não pode ser uma função.** E1 continua: a tabela por caminho é o mecanismo de migração. Mas o proxy por `fetch` dentro de uma Netlify Function manteria uma partida a frio na frente de toda rota migrada. O encaminhamento passa a ser regra `[[redirects]]` de rewrite no `netlify.toml`, gerada da tabela. Consequências:
+
+- *Precedência.* Na Netlify a função com `config.path` vence o rewrite. Por isso o corte de um caminho retira o caminho do `config.path` da função Netlify no mesmo commit; um teste trava a discordância. A reversão de um caminho continua sendo uma linha da tabela (mais a linha do `config.path`) e uma publicação; a de um lote inteiro, sem build, é restaurar a publicação anterior da Netlify.
+- *Porta direta (E8) fechada por assinatura.* A regra usa `signed`: a Netlify acrescenta `x-nf-sign` (JWS HS256 com `FFCM_PROXY_ASSINATURA`). A Edge Function confere antes de tudo e responde `404` a quem chega sem ele. Com isso `verify_jwt` é desligado — a chave anônima é pública e não fechava nada.
+- *Região.* A regra acrescenta `x-region: sa-east-1`: a função executa perto do banco, não perto de quem chama.
+- *Cabeçalhos.* `[[headers]]` não se aplica a conteúdo proxiado, e medido em produção também não se aplica hoje à resposta de função. A paridade é a dos cabeçalhos da rota. Os cabeçalhos que a plataforma Supabase acrescenta (E8) continuam passando; são achado registrado, não mudança de corpo ou status.
+
+**Ordem: `/api/sessao` antes, `/api/auth/*` no fim.** Desvio deliberado de E2, decidido pela coordenação em 01/12/2026. O GET de `/api/sessao` só **lê** a sessão do Supabase Auth pelo mesmo cookie `sb-<ref>-auth-token` e pela mesma cadeia de validação; não emite nada. O risco que E2 nomeia — emissão nova e consumo novo no mesmo passo — fica com `/api/auth/*` (entrada, callback Google) e com as saídas, que continuam no último lote. Revisão independente de auth no lote da sessão.
+
 ## Riscos
 
 - **Barreiras migradas cedo (lote 2).** É deliberado: elas são o controle, e migrar com volume pequeno dá atenção total. Mas um erro aqui é o pior erro possível. A matriz deste lote é a mais exigente, com prova de acesso direto ao servidor e ao banco.

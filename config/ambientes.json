@@ -23,7 +23,12 @@
   "$comentarioVariaveis": "Toda FFCM_* lida pelo código de produção (netlify/functions, supabase/functions e packages, sem testes). Os contextos production e deploy-preview do Netlify devem declarar todas; o .env.example lista exatamente estas.",
   "variaveis": {
     "supabase": ["FFCM_SUPABASE_ANON_KEY", "FFCM_SUPABASE_AUTH_SECRET_KEY", "FFCM_SUPABASE_URL"],
-    "origemECookie": ["FFCM_ALLOWED_ORIGINS", "FFCM_APP_ORIGIN", "FFCM_COOKIE_SEALING_KEY"],
+    "origemECookie": [
+      "FFCM_ALLOWED_ORIGINS",
+      "FFCM_APP_ORIGIN",
+      "FFCM_COOKIE_SEALING_KEY",
+      "FFCM_PROXY_ASSINATURA"
+    ],
     "cofre": [
       "FFCM_VAULT_ATESTADO_KEY_ID",
       "FFCM_VAULT_CIFRA_KEY_ID",

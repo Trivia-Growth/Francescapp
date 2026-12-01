@@ -1,134 +1,105 @@
-import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
+/** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
+ *
+ * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
+ * Edge Function é uma regra `[[redirects]]` de rewrite (status 200) no `netlify.toml`, gerada
+ * a partir desta tabela — camada de CDN, **nenhuma função no meio**. Uma Netlify Function como
+ * proxy manteria a partida a frio que a migração existe para tirar.
+ *
+ * Cada caminho escolhe o seu destino de forma independente. Na Netlify a função com
+ * `config.path` vence o rewrite (ordem de processamento: funções antes de redirects), então
+ * trocar um caminho para `edge` são duas linhas coerentes: a desta tabela e a retirada do
+ * caminho do `config.path` da função Netlify. O teste `encaminhamento-api.test.ts` recusa
+ * qualquer estado em que as duas discordem, e o bloco do `netlify.toml` é sempre gerado por
+ * `pnpm run encaminhamento:gerar`, nunca editado à mão.
+ *
+ * Reverter um caminho: `destino` volta a `netlify`, o caminho volta ao `config.path`, gerar e
+ * publicar. Reverter um lote inteiro sem build: restaurar a publicação anterior da Netlify.
+ *
+ * O rewrite é transporte: não decide autorização, não lê corpo e não reescreve cabeçalho de
+ * sessão. Ele acrescenta só duas coisas à requisição: `x-nf-sign` (`signed`), que a Edge
+ * Function confere para fechar a porta direta do projeto (design E8), e `x-region`, que fixa
+ * a execução em `sa-east-1`, na região do banco. */
 
-/** Tabela de encaminhamento por caminho de `/api/*` (design E1).
- *
- * É o mecanismo que torna a migração reversível: cada um dos 104 caminhos escolhe o seu
- * destino de forma independente. Reverter um caminho é trocar `destino` nesta tabela — não
- * republicar função e não tocar no cliente, que continua chamando `/api/*` na mesma origem
- * (D6, design E4).
- *
- * O proxy é transporte. Não decide autorização, não lê corpo, não reescreve cabeçalho de
- * sessão e não interpreta resposta. */
+import { variavelAssinaturaProxy } from '../../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 
 export type DestinoDeCaminho = 'netlify' | 'edge';
 
 export type RotaEncaminhada = Readonly<{
-  /** O mesmo padrão hoje declarado em `export const config = { path: [...] }`. */
+  /** O mesmo padrão declarado em `config.path` da função Netlify e em `caminhos` da Edge. */
   padrao: string;
-  /** Nome da Edge Function de domínio (D7), usado só quando `destino` é `edge`. */
+  /** Nome da Edge Function de domínio (D7) e do arquivo `netlify/functions/<funcao>.ts`. */
   funcao: string;
   destino: DestinoDeCaminho;
 }>;
 
-/** Cabeçalhos que `netlify.toml` aplica a `/api/*`. O proxy não os emite nem os substitui;
- * esta constante existe para que a paridade seja verificável num teste (2.2). */
+/** Projeto de produção (`config/ambientes.json`). Endereço público, não é segredo. */
+export const baseEdgeProducao = 'https://ndbzhtraromokxjjmoav.supabase.co';
+/** Região do banco: a Edge Function executa perto dele, não perto de quem chama. */
+export const regiaoEdge = 'sa-east-1';
+
+export const marcadorInicio =
+  '# >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão';
+export const marcadorFim = '# <<< encaminhamento-api';
+
+/** Cabeçalhos que `netlify.toml` declara para `/api/*`. Não se aplicam a resposta de função
+ * nem a conteúdo proxiado (documentação da Netlify e medição de 01/12/2026: produção responde
+ * com os cabeçalhos da rota). Ficam aqui para que a remoção acidental seja percebida (2.2). */
 export const cabecalhosApiDeclarados: Readonly<Record<string, string>> = Object.freeze({
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 });
 
-/** Cabeçalhos que não podem atravessar um salto HTTP, mais os que identificam a invocação
- * da Edge Function. `authorization` e `apikey` vindos do cliente são descartados: quem
- * chama não escolhe a credencial de invocação. */
-const naoEncaminhados = new Set([
-  'host',
-  'connection',
-  'keep-alive',
-  'proxy-authenticate',
-  'proxy-authorization',
-  'te',
-  'trailer',
-  'transfer-encoding',
-  'upgrade',
-  'content-length',
-  'authorization',
-  'apikey',
-]);
+const padraoValido = /^\/api(?:\/(?:[a-z0-9][a-z0-9-]*|:[a-z][a-z0-9_]*))+$/;
+const funcaoValida = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
-export type ConfiguracaoDeEncaminhamento = Readonly<{
-  tabela: readonly RotaEncaminhada[];
-  /** Origem das Edge Functions, ex.: `https://<ref>.functions.supabase.co`. */
-  baseEdge: string;
-  /** Credenciais de invocação da plataforma. Nunca registradas, nunca ecoadas. */
-  cabecalhosDeInvocacao?: Readonly<Record<string, string>>;
-  /** Encaminhamento ao runtime atual: é o destino `netlify` e o estado anterior à migração. */
-  atenderNaNetlify: (request: Request) => Promise<Response>;
-  buscar?: typeof fetch;
-}>;
-
-export type EncaminhamentoApi = Readonly<{
-  destinoDe(caminho: string): DestinoDeCaminho | null;
-  atender(request: Request): Promise<Response>;
-}>;
-
-export function criarEncaminhamentoApi(
-  configuracao: ConfiguracaoDeEncaminhamento,
-): EncaminhamentoApi {
-  const baseEdge = new URL(configuracao.baseEdge);
-  if (baseEdge.protocol !== 'https:' && baseEdge.hostname !== '127.0.0.1')
+/** Uma regra de rewrite. `:parametro` é placeholder nos dois lados, como a Netlify documenta;
+ * a Edge Function reconstrói o caminho `/api/*` a partir do sufixo (`caminho-edge.ts`). */
+export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProducao): string {
+  if (!padraoValido.test(rota.padrao)) throw new TypeError(`Padrão inválido: ${rota.padrao}`);
+  if (!funcaoValida.test(rota.funcao)) throw new TypeError(`Função inválida: ${rota.funcao}`);
+  const origem = new URL(base);
+  if (origem.protocol !== 'https:' || origem.pathname !== '/')
     throw new TypeError('Base das Edge Functions inválida.');
-  const buscar = configuracao.buscar ?? fetch;
-  const padroes = configuracao.tabela.map((rota) => rota.padrao);
+  return [
+    '[[redirects]]',
+    `  from = "${rota.padrao}"`,
+    `  to = "${origem.origin}/functions/v1/${rota.funcao}${rota.padrao}"`,
+    '  status = 200',
+    '  force = true',
+    `  signed = "${variavelAssinaturaProxy}"`,
+    `  headers = { x-region = "${regiaoEdge}" }`,
+  ].join('\n');
+}
 
-  const rotaDe = (caminho: string): RotaEncaminhada | null => {
-    const casado = casarCaminho(padroes, caminho);
-    if (casado === null) return null;
-    return configuracao.tabela.find((rota) => rota.padrao === casado.padrao) ?? null;
-  };
+/** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` geram regra:
+ * caminho em `netlify` continua atendido pela função que o declara em `config.path`. */
+export function gerarBlocoNetlifyToml(
+  tabela: readonly RotaEncaminhada[] = tabelaEncaminhamentoApi,
+  base: string = baseEdgeProducao,
+): string {
+  const vistos = new Set<string>();
+  for (const rota of tabela) {
+    if (vistos.has(rota.padrao)) throw new TypeError(`Padrão repetido: ${rota.padrao}`);
+    vistos.add(rota.padrao);
+  }
+  const regras = tabela.filter((rota) => rota.destino === 'edge').map((r) => regraNetlify(r, base));
+  return [marcadorInicio, ...regras.flatMap((regra) => ['', regra]), '', marcadorFim].join('\n');
+}
 
-  return Object.freeze({
-    destinoDe(caminho: string): DestinoDeCaminho | null {
-      return rotaDe(caminho)?.destino ?? null;
-    },
-
-    async atender(request: Request): Promise<Response> {
-      const url = new URL(request.url);
-      const rota = rotaDe(url.pathname);
-      // Caminho fora da tabela segue exatamente como hoje: quem responde é a Netlify.
-      if (rota === null || rota.destino === 'netlify')
-        return configuracao.atenderNaNetlify(request);
-
-      const destino = new URL(`/functions/v1/${rota.funcao}${url.pathname}${url.search}`, baseEdge);
-      const cabecalhos = new Headers();
-      request.headers.forEach((valor, nome) => {
-        if (!naoEncaminhados.has(nome.toLowerCase())) cabecalhos.set(nome, valor);
-      });
-      for (const [nome, valor] of Object.entries(configuracao.cabecalhosDeInvocacao ?? {}))
-        cabecalhos.set(nome, valor);
-
-      const semCorpo = request.method === 'GET' || request.method === 'HEAD';
-      const inicializacao: RequestInit & { duplex?: 'half' } = {
-        method: request.method,
-        headers: cabecalhos,
-        signal: request.signal,
-        redirect: 'manual',
-      };
-      if (!semCorpo && request.body) {
-        inicializacao.body = request.body;
-        inicializacao.duplex = 'half';
-      }
-      const resposta = await buscar(new Request(destino, inicializacao));
-      // A resposta atravessa inteira: status, corpo e cabeçalhos, inclusive `set-cookie`.
-      return new Response(resposta.body, {
-        status: resposta.status,
-        statusText: resposta.statusText,
-        headers: resposta.headers,
-      });
-    },
-  });
+/** Substitui o bloco gerado dentro do conteúdo do `netlify.toml`. */
+export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string {
+  const inicio = conteudo.indexOf(marcadorInicio);
+  const fim = conteudo.indexOf(marcadorFim);
+  if (inicio === -1 || fim === -1 || fim < inicio)
+    throw new TypeError('Marcadores do encaminhamento ausentes no netlify.toml.');
+  return conteudo.slice(0, inicio) + bloco + conteudo.slice(fim + marcadorFim.length);
 }
 
 /** Estado do encaminhamento de produção, caminho a caminho (design E1/E4).
  *
- * Começa inteiro em `netlify`: publicar a Edge Function e apontar o caminho para ela são
- * dois atos distintos, e o segundo só ocorre depois da paridade provada para aquele
- * caminho. Reverter é trocar `destino` nesta linha — sem republicar função e sem tocar no
- * cliente.
- *
- * Lote 1 (piloto, 5 caminhos) publicado no projeto Supabase em 20/11/2026. Os cinco
- * continuam em `netlify` enquanto 2.5 estiver bloqueada: sem os segredos no projeto, a
- * composição das Edge Functions não tem como atender além do envelope de indisponível. */
+ * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
+ * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
   {
     padrao: '/api/admin/configuracao-sistema',
