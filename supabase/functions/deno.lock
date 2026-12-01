@@ -4,7 +4,7 @@
     "npm:@supabase/ssr@0.12.7": "0.12.7_@supabase+supabase-js@2.118.0",
     "npm:jose@6.2.12": "6.2.12",
     "npm:pg@8.16.3": "8.16.3",
-    "npm:zod@4.6.7": "4.6.7"
+    "npm:zod@4.1.12": "4.1.12"
   },
   "npm": {
     "@supabase/auth-js@2.118.0": {
@@ -139,8 +139,8 @@
     "xtend@4.0.2": {
       "integrity": "sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ=="
     },
-    "zod@4.6.7": {
-      "integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="
+    "zod@4.1.12": {
+      "integrity": "sha512-JInaHOamG8pt5+Ey8kGmdcAcg3OL9reK8ltczgHTAwNhMys/6ThXHityHxVV2p3fkw/c+MAvBHFVYHFZDmjMCQ=="
     }
   },
   "workspace": {
@@ -148,7 +148,7 @@
       "npm:@supabase/ssr@0.12.7",
       "npm:jose@6.2.12",
       "npm:pg@8.16.3",
-      "npm:zod@4.6.7"
+      "npm:zod@4.1.12"
     ]
   }
 }

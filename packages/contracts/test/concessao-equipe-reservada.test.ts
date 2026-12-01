@@ -31,12 +31,13 @@ describe('concessão de equipe reservada', () => {
   });
 
   it('exige reserva e geração também no contrato interno da RPC', () => {
-    // Pelos campos, não por `.pick()`: desde o zod 4.5 `.pick()` recusa objeto com refinamento.
-    const { reserva_id, geracao_reserva } = assinaturasRpc.criarConcessao.entrada.shape;
-    expect(reserva_id.safeParse(id).success).toBe(true);
-    expect(geracao_reserva.safeParse(1).success).toBe(true);
-    expect(reserva_id.safeParse(undefined).success).toBe(false);
-    expect(geracao_reserva.safeParse(undefined).success).toBe(false);
-    expect(geracao_reserva.safeParse(0).success).toBe(false);
+    const schema = assinaturasRpc.criarConcessao.entrada.pick({
+      reserva_id: true,
+      geracao_reserva: true,
+    });
+    expect(schema.safeParse({ reserva_id: id, geracao_reserva: 1 }).success).toBe(true);
+    expect(schema.safeParse({ geracao_reserva: 1 }).success).toBe(false);
+    expect(schema.safeParse({ reserva_id: id }).success).toBe(false);
+    expect(schema.safeParse({ reserva_id: id, geracao_reserva: 0 }).success).toBe(false);
   });
 });
