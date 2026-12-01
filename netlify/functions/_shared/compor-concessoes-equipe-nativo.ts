@@ -115,7 +115,7 @@ export async function comporListagemConcessoesEquipe(
       await cofre.atestador.atestarEntrada(metadados, entrada),
     );
     const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
-    const assinada = assinaturasRpc.listarConcessoes.entrada
+    const assinada = assinaturasRpc.listarConcessoes.entradaBase
       .omit({ atestado: true })
       .parse(JSON.parse(prova.entradaCanonica));
     if (
@@ -299,7 +299,7 @@ export async function comporCriacaoConcessaoEquipe(
       await cofre.atestador.atestarEntrada(metadados, entrada),
     );
     const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
-    const assinada = assinaturasRpc.criarConcessao.entrada
+    const assinada = assinaturasRpc.criarConcessao.entradaBase
       .omit({ atestado: true })
       .parse(JSON.parse(prova.entradaCanonica));
     if (
