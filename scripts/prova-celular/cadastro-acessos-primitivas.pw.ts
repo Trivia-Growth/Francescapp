@@ -1,0 +1,304 @@
+import { resolve } from 'node:path';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { createServer, type ViteDevServer } from 'vite';
+import { envelope, id } from '../../web/fixtures/comum.js';
+import { responder } from '../../web/fixtures/despachante.js';
+import { PACIENTE_IDS, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { conferirAxe } from './axe.js';
+
+/* Fatia 10s: Cadastro, Documentos, Acesso da família, revogação de vínculo e Dados do
+ * paciente da família com as primitivas do Sistema. Dados fictícios, sem tráfego externo. */
+
+let servidor: ViteDevServer | undefined;
+let origem: string;
+
+test.use({
+  viewport: { width: 320, height: 844 },
+  serviceWorkers: 'block',
+  timezoneId: 'America/Sao_Paulo',
+  reducedMotion: 'reduce',
+});
+
+test.beforeAll(async () => {
+  servidor = await createServer({
+    root: resolve('web'),
+    configFile: resolve('web/vite.config.ts'),
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await servidor.listen();
+  const endereco = servidor.httpServer?.address();
+  if (!endereco || typeof endereco === 'string') throw new Error('Vite sem porta local.');
+  origem = `http://127.0.0.1:${endereco.port}`;
+});
+
+test.afterAll(async () => {
+  await servidor?.close();
+});
+
+const caso = PACIENTE_IDS[0];
+const detalhe = `/api/pacientes/${caso}`;
+const rotaFamilia = '/api/admin/preautorizacoes-familiares';
+const paciente = {
+  id: caso,
+  nome: 'Ângela Souza Ficcional',
+  nome_preferencia: 'Gela',
+  versao: 3,
+  data_nascimento: '1958-03-14',
+  contatos: [],
+  acompanhamento: [
+    {
+      versao: 1,
+      situacao: 'ativo',
+      responsavel_id: id(12, 1),
+      responsavel_ativo: true,
+      ator_id: id(12, 1),
+      criado_em: '2026-10-02T13:00:00.000Z',
+      motivo: null,
+    },
+  ],
+};
+const documento = {
+  documento_id: id(18, 1),
+  registro_id: id(18, 2),
+  versao: 2,
+  categoria: 'Laudo',
+  origem: 'Clínica fictícia',
+  data_documento: '2026-10-15',
+  audiencia: 'equipe',
+  estado: 'disponivel',
+  nome_visivel: 'laudo-ficticio-de-acompanhamento-com-nome-longo.pdf',
+  drive_file_id: 'arquivo-ficticio',
+};
+const email = {
+  formato: 1,
+  key_id: 'chave-ficticia',
+  nonce: 'AAAAAAAAAAAAAAAA',
+  ciphertext: 'QkJCQkJC',
+  tag: 'Q0NDQ0ND',
+};
+const acessoFamilia = {
+  convite_id: id(19, 1),
+  paciente_id: caso,
+  estado: 'ativado',
+  email,
+  criado_em: '2026-11-01T12:00:00.000Z',
+  acesso_preautorizado_id: id(19, 2),
+  acesso_autorizado_em: '2026-11-02T12:00:00.000Z',
+  acesso_revogado_em: null,
+};
+
+const acessoEncerrado = {
+  ...acessoFamilia,
+  convite_id: id(19, 3),
+  estado: 'enviado',
+  acesso_preautorizado_id: id(19, 4),
+  acesso_autorizado_em: '2026-10-03T12:00:00.000Z',
+  acesso_revogado_em: '2026-10-20T12:00:00.000Z',
+};
+
+/** Classes do CSS legado que esta família usava. Nenhuma pode voltar ao DOM. */
+const LEGADAS = [
+  'ficha-dados',
+  'caso-resumo',
+  'visao-lista',
+  'visao-aviso',
+  'loading-indicator',
+  'list-loading',
+  'documentos-envio',
+  'documento-item',
+  'documentos-lista',
+  'secao-documentos',
+  'lista-registros',
+];
+
+async function preparar(pagina: Page, secao: string, familia = false) {
+  const modo = familia ? 'familiar' : 'tecnica';
+  await pagina.addInitScript(
+    ({ sid, modo }) => {
+      sessionStorage.setItem('modo-acesso', modo);
+      sessionStorage.setItem(
+        modo === 'tecnica' ? 'fluxo-tecnico' : 'fluxo-familiar',
+        'AAAAAAAAAAAAAAAAAAAAAA',
+      );
+      sessionStorage.setItem(`sessao-${modo}`, sid);
+    },
+    { sid: sessaoAdministrador.session_id, modo },
+  );
+  const consultas: string[] = [];
+  await pagina.route('**/*', (rota) => {
+    const req = rota.request();
+    const { origin, pathname } = new URL(req.url());
+    if (origin !== origem) return rota.abort();
+    if (!pathname.startsWith('/api/')) return rota.continue();
+    consultas.push(`${req.method()} ${pathname}`);
+    if (['/api/sessao', '/api/familiar/sessao'].includes(pathname))
+      return rota.fulfill({
+        json: envelope({
+          ...sessaoAdministrador,
+          usuario: {
+            ...sessaoAdministrador.usuario,
+            perfil: familia ? 'familia' : 'administrador',
+          },
+          capacidades: familia ? [] : sessaoAdministrador.capacidades,
+        }),
+      });
+    if (pathname === `/api/familiar/pacientes/${caso}`)
+      return rota.fulfill({
+        json: envelope({ id: caso, nome: paciente.nome, nome_preferencia: null, versao: 3 }),
+      });
+    if (pathname === detalhe) return rota.fulfill({ json: envelope(paciente) });
+    if (pathname === '/api/pacientes/edicao/reserva/encerrar')
+      return rota.fulfill({ json: envelope({ estado: 'vazia' }) });
+    if (pathname === '/api/documentos/disponibilidade')
+      return rota.fulfill({ json: envelope({ disponivel: true, categorias: ['Laudo'] }) });
+    if (pathname === `${detalhe}/documentos`)
+      return rota.fulfill({ json: envelope({ documentos: [documento] }) });
+    if (pathname === rotaFamilia)
+      return req.method() === 'POST'
+        ? rota.fulfill({ json: envelope({}) })
+        : rota.fulfill({ json: envelope({ itens: [acessoFamilia, acessoEncerrado] }) });
+    const json = responder(req.url());
+    return json
+      ? rota.fulfill({ json })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  await pagina.goto(`${origem}/#paciente/${caso}/${secao}`);
+  return consultas;
+}
+
+async function conferirPainel(pagina: Page, rotulo: string) {
+  const painel = pagina.locator('#ficha-painel');
+  const medida = await painel.evaluate((no, legadas) => {
+    return {
+      largura: no.clientWidth,
+      conteudo: no.scrollWidth,
+      documento: document.documentElement.scrollWidth,
+      legadas: legadas.filter((classe) => no.querySelector(`.${classe}`)),
+    };
+  }, LEGADAS);
+  expect(medida.legadas, `${rotulo}: classes legadas no DOM`).toEqual([]);
+  expect(medida.conteudo, `${rotulo}: conteúdo cabe no painel`).toBe(medida.largura);
+  expect(medida.documento, `${rotulo}: sem rolagem horizontal`).toBe(320);
+  expect((await conferirAxe(pagina, `${rotulo} — 320 px`)).toleradas).toEqual([]);
+}
+
+/** A marca de estado tem a largura do próprio texto: nunca esticada pela grade. */
+async function conferirMarcaCompacta(marca: Locator) {
+  const larguras = await marca.evaluate((no) => {
+    const intervalo = document.createRange();
+    intervalo.selectNodeContents(no);
+    return {
+      marca: no.getBoundingClientRect().width,
+      texto: intervalo.getBoundingClientRect().width,
+    };
+  });
+  expect(larguras.marca, 'marca com a largura do texto').toBeLessThan(larguras.texto + 40);
+}
+
+test('Cadastro mostra o título do formulário dentro do cartão e cabe em 320 px', async ({
+  page,
+}) => {
+  await preparar(page, 'cadastro');
+  await page.getByRole('button', { name: 'Conferir o que foi salvo' }).click();
+  const grupo = page.getByRole('group', { name: 'Editar paciente', exact: true });
+  await expect(grupo.getByRole('textbox', { name: 'Nome', exact: true })).toHaveValue(
+    paciente.nome,
+  );
+  const alinhamento = await page
+    .locator('#ficha-painel form')
+    .filter({ has: grupo })
+    .evaluate((cartao) => {
+      const titulo = [...cartao.querySelectorAll('p')].find(
+        (no) => no.textContent === 'Editar paciente',
+      );
+      if (!titulo) throw new Error('Título visível ausente.');
+      return {
+        inicio: titulo.getBoundingClientRect().top - cartao.getBoundingClientRect().top,
+        recuo: Number.parseFloat(getComputedStyle(cartao).paddingTop),
+      };
+    });
+  expect(alinhamento.inicio, 'título dentro do recuo do cartão').toBeGreaterThanOrEqual(
+    alinhamento.recuo,
+  );
+  await expect(page.getByText('Desde 02/10/2026.', { exact: false })).toBeVisible();
+  await conferirPainel(page, 'Cadastro');
+});
+
+test('Documentos mostra data em dd/mm/aaaa, marca compacta e baixar acessível', async ({
+  page,
+}) => {
+  await preparar(page, 'documentos');
+  const painel = page.locator('#ficha-painel');
+  const item = painel.getByRole('listitem').filter({ hasText: documento.nome_visivel });
+  await expect(item).toContainText('15/10/2026');
+  await expect(item).not.toContainText('2026-10-15');
+  await conferirMarcaCompacta(item.locator('[data-tom]', { hasText: 'Disponível' }));
+  await expect(
+    item.getByRole('button', { name: `Baixar ${documento.nome_visivel}` }),
+  ).toBeVisible();
+  await item.getByText('Editar dados do documento').click();
+  await expect(item.getByRole('textbox', { name: 'Origem (opcional)' })).toHaveValue(
+    documento.origem,
+  );
+  await expect(painel.getByLabel('Arquivo', { exact: true })).toHaveAttribute('type', 'file');
+  await conferirPainel(page, 'Documentos');
+});
+
+test('Acesso da família exige motivo e envia o encerramento do item visível', async ({ page }) => {
+  await preparar(page, 'acesso-familia');
+  const painel = page.locator('#ficha-painel');
+  const item = painel.getByRole('listitem').filter({ hasText: 'Autorizado em 02/11/2026.' });
+  const encerrado = painel.getByRole('listitem').filter({ hasText: '20/10/2026' });
+  // A marca mostra o estado final do acesso, não o do convite.
+  await expect(encerrado.locator('[data-tom]')).toHaveText('Acesso encerrado');
+  await expect(encerrado).toContainText('Convite enviado · autorizado em 03/10/2026');
+  await expect(encerrado.getByRole('button')).toHaveCount(0);
+  await expect(item.getByRole('button', { name: 'Encerrar acesso' })).toHaveAttribute(
+    'data-peso',
+    'perigo',
+  );
+  await conferirMarcaCompacta(item.locator('[data-tom]', { hasText: 'E-mail confirmado' }));
+  await conferirPainel(page, 'Acesso da família');
+  const encerrar = item.getByRole('button', { name: 'Encerrar acesso' });
+  await encerrar.click();
+  await expect(painel.getByText('Informe o motivo para encerrar o acesso.')).toBeVisible();
+  await item.getByRole('textbox', { name: 'Motivo' }).fill('Encerramento fictício.');
+  const pedido = page.waitForRequest(
+    (req) => req.method() === 'POST' && new URL(req.url()).pathname === rotaFamilia,
+  );
+  await encerrar.click();
+  expect((await pedido).postDataJSON()).toEqual({
+    convite_id: acessoFamilia.convite_id,
+    acesso_id: acessoFamilia.acesso_preautorizado_id,
+    motivo: 'Encerramento fictício.',
+  });
+});
+
+test('Revogação de vínculo aparece num cartão do Sistema a 320 px', async ({ page }) => {
+  await preparar(page, 'equipe');
+  await page
+    .getByRole('button', { name: /Selecionar para revogação/ })
+    .first()
+    .click();
+  const motivo = page.getByRole('textbox', { name: /Motivo da revogação/ });
+  const cartao = page.locator('section').filter({ has: motivo }).last();
+  await expect(cartao).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(cartao.getByRole('heading', { name: 'Revogar acesso' })).toBeVisible();
+  await conferirPainel(page, 'Revogação de vínculo');
+});
+
+test('Família vê os próprios dados e não abre Acesso da família nem Cadastro', async ({ page }) => {
+  const consultas = await preparar(page, 'acesso-familia', true);
+  const ficha = page.locator('#ficha-view');
+  await expect(ficha.getByRole('tab', { name: 'Dados do paciente' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(ficha.locator('dd').first()).toHaveText(paciente.nome);
+  await expect(ficha.getByText('Não informado', { exact: true })).toBeVisible();
+  await expect(ficha.getByRole('tab', { name: 'Acesso da família' })).toHaveCount(0);
+  await expect(ficha.getByRole('tab', { name: 'Cadastro' })).toHaveCount(0);
+  await conferirPainel(page, 'Dados do paciente (família)');
+  expect(consultas.some((linha) => linha.endsWith(rotaFamilia))).toBe(false);
+  expect(consultas.some((linha) => linha.endsWith(detalhe))).toBe(false);
+});

@@ -138,9 +138,9 @@ it.each(['familia', 'equipe'])(
       () => {},
       perfil === 'familia',
     );
-    await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar arquivo'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar'));
     const botao = [...raiz.querySelectorAll('button')].find(
-      (item) => item.textContent === 'Baixar arquivo',
+      (item) => item.textContent === 'Baixar',
     );
     botao?.click();
     await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledTimes(1));
@@ -179,7 +179,7 @@ it('família baixa somente via Blob local e desmontagem revoga capacidade tempor
     () => {},
     true,
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar arquivo'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar'));
   const botao = raiz.querySelector('button');
   botao?.click();
   await vi.waitFor(() => expect(clicar).toHaveBeenCalledTimes(1));
@@ -218,7 +218,7 @@ it('descarta o arquivo quando o download responde após sair da seção', async 
     () => {},
     true,
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar arquivo'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar'));
   raiz.querySelector('button')?.click();
   expect(baixar).toHaveBeenCalledExactlyOnceWith(paciente, documento);
   desmontar();
@@ -247,7 +247,7 @@ it('avisa sessão expirada quando o download é recusado após sair da seção',
     () => {},
     true,
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar arquivo'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Baixar'));
   raiz.querySelector('button')?.click();
   expect(baixar).toHaveBeenCalledExactlyOnceWith(paciente, documento);
   desmontar();
