@@ -64,6 +64,7 @@ import { criarServicoConversaoDiarioHttp } from './servico-conversao-diario-http
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
 import { botao } from './ponte/botao-imperativo.js';
+import { CLASSES_ABA, CLASSES_FAIXA } from './componentes/ui/abas.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -199,7 +200,6 @@ const loginView = elemento('login-view');
 const patientsView = elemento('patients-view');
 const logoutView = elemento('logout-view');
 const revalidacaoStatus = elemento('revalidacao-status');
-revalidacaoStatus.classList.add('revalidacao-loading');
 const loginForm = elemento<HTMLFormElement>('login-form');
 const familiarForm = elemento<HTMLFormElement>('familiar-login-form');
 const familiarFields = elemento<HTMLFieldSetElement>('familiar-login-fields');
@@ -346,6 +346,12 @@ for (const controle of [reloadButton, previousButton, nextButton]) {
   controle.classList.add(...classesBotao({ peso: 'secundario' }).split(' '));
 }
 buscaCampo.classList.add(...classesCampo().split(' '));
+// Acesso e saída: os botões e campos do HTML recebem as classes das primitivas do Sistema.
+for (const id of ['google-login-submit', 'login-submit', 'familiar-login-submit'])
+  elemento(id).classList.add(...classesBotao({ peso: 'principal', largo: true }).split(' '));
+retryLogout.classList.add(...classesBotao({ peso: 'principal' }).split(' '));
+for (const id of ['email', 'password', 'familiar-email', 'familiar-senha'])
+  elemento(id).classList.add(...classesCampo().split(' '));
 
 // A navegação mantém os mesmos links e seu estado de autorização nas duas larguras.
 let revisaoAvisos = 0;
@@ -669,7 +675,7 @@ function comporSecaoCadastro(
     createElement('div', null, edicao),
     createElement(
       'div',
-      { className: 'ficha-subsecao' },
+      { className: 'mt-10 border-t border-sistema-divisor pt-sistema-6' },
       createElement(TelaContatoPaciente, {
         pacienteId,
         api,
@@ -2038,14 +2044,14 @@ function mostrarAdministracao(areaId: string): void {
     abas.replaceChildren(
       ...disponiveis.map((item) => {
         const link = document.createElement('a');
-        link.className = 'administracao-aba';
+        link.className = `${CLASSES_ABA} no-underline`;
         link.href = `#administracao/${item.id}`;
         link.textContent = item.rotulo;
         return link;
       }),
     );
   }
-  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a.administracao-aba')) {
+  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a')) {
     if (link.hash === `#administracao/${area.id}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
@@ -2773,7 +2779,7 @@ async function sair(): Promise<void> {
   loginView.hidden = true;
   casca.atualizarNavegacao({ visivel: false });
   logoutView.hidden = false;
-  logoutView.classList.add('logout-loading');
+  logoutView.dataset.encerrando = '';
   revalidacaoStatus.hidden = true;
   document.title = 'FFCMApp | Encerrar acesso';
   retryLogout.hidden = true;
@@ -2801,7 +2807,7 @@ async function sair(): Promise<void> {
     retryLogout.hidden = false;
     retryLogout.focus();
   } finally {
-    logoutView.classList.remove('logout-loading');
+    delete logoutView.dataset.encerrando;
     logoutOcupado = false;
   }
 }
@@ -2989,8 +2995,10 @@ function seguirDestino(destino: string): void {
     irPara(destino);
   })();
 }
+// A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
+elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {
-  const alvo = (evento.target as HTMLElement | null)?.closest('a.administracao-aba');
+  const alvo = (evento.target as HTMLElement | null)?.closest('#administracao-abas a');
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
   irPara(new URL(alvo.href).hash);

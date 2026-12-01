@@ -210,7 +210,7 @@ test('Execução aguarda a abertura da seção e cancela a reconciliação ao sa
   const painel = page.locator('#ficha-painel');
   try {
     await page.goto(`${origem}/#paciente/${caso.id}/visao`);
-    await expect(painel.locator('.ficha-secao')).toHaveAttribute('data-secao', 'visao');
+    await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'visao');
     expect(reconciliacoes).toBe(0);
 
     const pedido = page.waitForRequest(
@@ -230,7 +230,7 @@ test('Execução aguarda a abertura da seção e cancela a reconciliação ao sa
     liberar();
     await expect(page.locator('body')).toHaveAttribute('data-reconciliacao-status', '401');
     await page.evaluate(() => new Promise(requestAnimationFrame));
-    await expect(painel.locator('.ficha-secao')).toHaveAttribute('data-secao', 'visao');
+    await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'visao');
     await expect(page.locator('#session-actions')).toBeVisible();
   } finally {
     liberar();

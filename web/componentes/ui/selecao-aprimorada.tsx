@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { EnvelopeCampo, classesCampo, descritores } from './campo.js';
+import { EnvelopeCampo, classesCampo, descritores, classeNativoOculto } from './campo.js';
+import { juntar } from './juntar.js';
 import { EVENTO_VALOR_NATIVO } from './valor-nativo.js';
 
 type PropsSelecaoAprimorada = Omit<ComponentPropsWithRef<'select'>, 'id' | 'multiple' | 'size'> & {
@@ -193,6 +194,7 @@ export function SelecaoAprimorada({
     <div ref={grupo} className="relative min-w-0" data-aprimorada="selecao">
       <select
         {...resto}
+        className={juntar(classeNativoOculto, resto.className)}
         ref={(campo) => {
           nativa.current = campo;
           if (typeof ref === 'function') return ref(campo);

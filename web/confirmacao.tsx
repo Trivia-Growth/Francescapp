@@ -30,7 +30,7 @@ function ConfirmacaoAvulsa({ pedido, aberta, aoResolver }: PropsConfirmacaoAvuls
       titulo={pedido.titulo}
       {...(pedido.detalhe ? { descricao: pedido.detalhe } : {})}
       medida="decisao"
-      classe="dialogo-confirmacao"
+      classe="confirmacao-avulsa gap-4 p-5"
       acoes={[
         // A ordem no DOM põe "seguir" antes do seguro: é a ordem de tabulação que as
         // provas guardam, e no celular o rodapé inverte visualmente para o seguro ficar

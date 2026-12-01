@@ -124,7 +124,7 @@ export function NavegacaoCasca({
   const estreita = useSyncExternalStore(assinarJanela, janelaEstreita);
   const gavetaVisivel = estado.visivel && estreita && aberta;
   const avisos = estado.avisos ? (
-    <div className="avisos" id="avisos" key={estado.avisos.identidade}>
+    <div className="relative" id="avisos" key={estado.avisos.identidade}>
       <TelaAvisos servico={estado.avisos.servico} revisao={estado.avisos.revisao} />
     </div>
   ) : null;
@@ -233,7 +233,7 @@ export function NavegacaoCasca({
       }}
     >
       {createPortal(
-        <header className="topbar casca-topbar">
+        <header className="casca-topbar">
           {estreita ? (
             <Dialog.Trigger asChild>
               <button type="button" id="toggle-sidebar" ref={menu} className="casca-menu">

@@ -56,8 +56,16 @@ export async function medirLargura(pagina: Page): Promise<Largura> {
     };
     const janela = window.innerWidth;
     const maisLargos: { descricao: string; direita: number }[] = [];
+    /* Quem mora numa faixa com rolagem própria (as abas) não empurra a página: a faixa é
+       que precisa caber, e ela é medida como qualquer outro elemento. Mesma regra da prova
+       de Administração (10r). */
+    const emFaixaRolavel = (elemento: Element): boolean => {
+      for (let pai = elemento.parentElement; pai && pai !== document.body; pai = pai.parentElement)
+        if (/auto|scroll/.test(getComputedStyle(pai).overflowX)) return true;
+      return false;
+    };
     for (const elemento of Array.from(document.body.querySelectorAll('*'))) {
-      if (!eVisivel(elemento)) continue;
+      if (!eVisivel(elemento) || emFaixaRolavel(elemento)) continue;
       const direita = Math.round(elemento.getBoundingClientRect().right * 100) / 100;
       if (direita > janela + 0.5) maisLargos.push({ descricao: descreve(elemento), direita });
     }

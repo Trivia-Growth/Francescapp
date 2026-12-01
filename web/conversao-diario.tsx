@@ -21,6 +21,7 @@
  * quebraria a prova por causa de uma diferença de estrutura, não de comportamento — por
  * isso aqui o `<label>` nativo continua envolvendo o controle, como na versão imperativa.
  */
+import { LoaderCircle } from 'lucide-react';
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -90,7 +91,9 @@ function controle(raiz: HTMLElement | null, id: string): HTMLElement | null {
 /** O indicador de ação em curso; a mensagem acessível continua no `role="status"` da
  *  tela, isto é só a pintura. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 export function TelaConversaoDiario({

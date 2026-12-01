@@ -9,7 +9,7 @@ it('não encerra a indicação de uma operação mais recente ao finalizar a ant
   const atual = iniciarAcao(botao);
   anterior();
   expect(botao.getAttribute('aria-busy')).toBe('true');
-  expect(botao.querySelectorAll('.loading-indicator')).toHaveLength(1);
+  expect(botao.querySelectorAll('[data-indicador]')).toHaveLength(1);
   atual();
   expect(botao.hasAttribute('aria-busy')).toBe(false);
   expect(botao.textContent).toBe('Atualizar');

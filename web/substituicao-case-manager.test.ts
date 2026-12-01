@@ -77,15 +77,15 @@ it('mostra carregamento, depois estado vazio sem esconder o formulário', async 
     encerrar: vi.fn(),
   };
   const { raiz } = montar(servico);
-  expect(raiz.querySelector('.substituicao-cm__historico')?.getAttribute('aria-busy')).toBe('true');
-  expect(raiz.querySelector('.list-loading')).not.toBeNull();
+  expect(raiz.querySelector('[data-parte="historico"]')?.getAttribute('aria-busy')).toBe('true');
+  expect(raiz.querySelector('[data-parte="esqueleto"]')).not.toBeNull();
   liberar(vazio);
   await vi.waitFor(() =>
-    expect(raiz.querySelector('.substituicao-cm__vazio')?.textContent).toContain(
+    expect(raiz.querySelector('[data-parte="vazio"]')?.textContent).toContain(
       'Nenhuma substituição registrada',
     ),
   );
-  expect(raiz.querySelector('.substituicao-cm__status')?.textContent).toBe(
+  expect(raiz.querySelector('[data-parte="status"]')?.textContent).toBe(
     'Sem substituição vigente.',
   );
   // Esconder controle não é autorização: o botão continua visível e habilitado.
@@ -122,7 +122,7 @@ it('registra substituição e repassa início e fim como instantes com fuso', as
     encerrar: vi.fn(),
   };
   const { raiz } = montar(servico);
-  await vi.waitFor(() => expect(raiz.querySelector('.substituicao-cm__vazio')).not.toBeNull());
+  await vi.waitFor(() => expect(raiz.querySelector('[data-parte="vazio"]')).not.toBeNull());
   const escolha = raiz.querySelector<HTMLSelectElement>('select');
   const campos = raiz.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
   // O titular não aparece como opção: ninguém substitui a si mesmo.
@@ -130,7 +130,7 @@ it('registra substituição e repassa início e fim como instantes com fuso', as
   if (escolha) escolha.value = substituta;
   campos[0]?.setAttribute('value', '2026-11-20T09:00');
   campos[1]?.setAttribute('value', '2026-11-27T09:00');
-  const porque = raiz.querySelector<HTMLTextAreaElement>('.substituicao-cm__formulario textarea');
+  const porque = raiz.querySelector<HTMLTextAreaElement>('[data-parte="formulario"] textarea');
   if (porque) porque.value = 'Titular em férias programadas.';
   raiz.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(servico.registrar).toHaveBeenCalledTimes(1));
@@ -141,7 +141,7 @@ it('registra substituição e repassa início e fim como instantes com fuso', as
   expect(corpo.inicio).toMatch(/Z$/);
   expect(Date.parse(corpo.fim)).toBeGreaterThan(Date.parse(corpo.inicio));
   await vi.waitFor(() =>
-    expect(raiz.querySelector('.substituicao-cm__aviso')?.textContent).toBe(
+    expect(raiz.querySelector('[data-parte="aviso"]')?.textContent).toBe(
       'Substituição registrada.',
     ),
   );
@@ -157,19 +157,19 @@ it('explica a recusa de período sobreposto em vez de falar em erro genérico', 
     encerrar: vi.fn(),
   };
   const { raiz } = montar(servico);
-  await vi.waitFor(() => expect(raiz.querySelector('.substituicao-cm__vazio')).not.toBeNull());
+  await vi.waitFor(() => expect(raiz.querySelector('[data-parte="vazio"]')).not.toBeNull());
   const escolha = raiz.querySelector<HTMLSelectElement>('select');
   const campos = raiz.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
   if (escolha) escolha.value = substituta;
   campos[0]?.setAttribute('value', '2026-11-20T09:00');
   campos[1]?.setAttribute('value', '2026-11-27T09:00');
   const porqueSobreposto = raiz.querySelector<HTMLTextAreaElement>(
-    '.substituicao-cm__formulario textarea',
+    '[data-parte="formulario"] textarea',
   );
   if (porqueSobreposto) porqueSobreposto.value = 'Cobertura de plantão.';
   raiz.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() =>
-    expect(raiz.querySelector('.substituicao-cm__aviso')?.textContent).toContain(
+    expect(raiz.querySelector('[data-parte="aviso"]')?.textContent).toContain(
       'Já existe substituição registrada para parte desse período',
     ),
   );
@@ -183,13 +183,11 @@ it('encerra a substituição vigente e devolve o caso ao titular', async () => {
     encerrar: vi.fn(async () => vazio),
   };
   const { raiz } = montar(servico);
-  await vi.waitFor(() => expect(raiz.querySelector('.substituicao-cm__item')).not.toBeNull());
-  const campoFim = raiz.querySelector<HTMLTextAreaElement>(
-    '.substituicao-cm__encerramento textarea',
-  );
+  await vi.waitFor(() => expect(raiz.querySelector('[data-substituicao]')).not.toBeNull());
+  const campoFim = raiz.querySelector<HTMLTextAreaElement>('[data-parte="encerramento"] textarea');
   if (campoFim) campoFim.value = 'Titular voltou antes do previsto.';
   raiz
-    .querySelector('.substituicao-cm__encerramento')
+    .querySelector('[data-parte="encerramento"]')
     ?.dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() =>
     expect(servico.encerrar).toHaveBeenCalledWith(paciente, {
@@ -198,7 +196,7 @@ it('encerra a substituição vigente e devolve o caso ao titular', async () => {
     }),
   );
   await vi.waitFor(() =>
-    expect(raiz.querySelector('.substituicao-cm__aviso')?.textContent).toContain(
+    expect(raiz.querySelector('[data-parte="aviso"]')?.textContent).toContain(
       'O titular volta a responder',
     ),
   );
@@ -216,18 +214,18 @@ it('mostra erro de carregamento sem derrubar a seção', async () => {
   };
   const { raiz } = montar(servico);
   await vi.waitFor(() =>
-    expect(raiz.querySelector('.substituicao-cm__status')?.textContent).toContain(
+    expect(raiz.querySelector('[data-parte="status"]')?.textContent).toContain(
       'Não foi possível carregar',
     ),
   );
-  expect(raiz.querySelector('.substituicao-cm')).not.toBeNull();
+  expect(raiz.querySelector('[data-parte="substituicao"]')).not.toBeNull();
 });
 
 it('com a fatia desligada mostra indisponibilidade honesta, sem erro e sem formulário', () => {
   const { raiz } = montar(null);
-  const secao = raiz.querySelector('.substituicao-cm');
+  const secao = raiz.querySelector('[data-parte="substituicao"]');
   expect(secao).not.toBeNull();
-  expect(raiz.querySelector('.substituicao-cm__status')?.textContent).toContain(
+  expect(raiz.querySelector('[data-parte="status"]')?.textContent).toContain(
     'ainda não está disponível neste ambiente',
   );
   // Nem erro de carregamento nem controle que falharia: a seção só explica o estado.
@@ -255,14 +253,14 @@ it('mostra o motivo do registro e o do encerramento antecipado', async () => {
     encerrar: vi.fn(),
   };
   const { raiz } = montar(servico);
-  await vi.waitFor(() => expect(raiz.querySelector('.substituicao-cm__item')).not.toBeNull());
-  const motivos = [...raiz.querySelectorAll('.substituicao-cm__motivo')].map(
+  await vi.waitFor(() => expect(raiz.querySelector('[data-substituicao]')).not.toBeNull());
+  const motivos = [...raiz.querySelectorAll('[data-parte="motivo"]')].map(
     (no) => no.textContent ?? '',
   );
   expect(motivos[0]).toContain('Titular em férias programadas.');
   expect(motivos[1]).toContain('Titular voltou antes do previsto.');
   // Encerrada não oferece encerrar de novo.
-  expect(raiz.querySelector('.substituicao-cm__encerramento')).toBeNull();
+  expect(raiz.querySelector('[data-parte="encerramento"]')).toBeNull();
 });
 
 it('não registra nem encerra sem motivo, e diz o que falta', async () => {
@@ -273,7 +271,7 @@ it('não registra nem encerra sem motivo, e diz o que falta', async () => {
     encerrar: vi.fn(),
   };
   const { raiz } = montar(servico);
-  await vi.waitFor(() => expect(raiz.querySelector('.substituicao-cm__item')).not.toBeNull());
+  await vi.waitFor(() => expect(raiz.querySelector('[data-substituicao]')).not.toBeNull());
   const escolha = raiz.querySelector<HTMLSelectElement>('select');
   const campos = raiz.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
   if (escolha) escolha.value = substituta;
@@ -281,12 +279,12 @@ it('não registra nem encerra sem motivo, e diz o que falta', async () => {
   campos[1]?.setAttribute('value', '2026-12-08T09:00');
   raiz.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
   expect(servico.registrar).not.toHaveBeenCalled();
-  expect(raiz.querySelector('.substituicao-cm__aviso')?.textContent).toContain('motivo');
+  expect(raiz.querySelector('[data-parte="aviso"]')?.textContent).toContain('motivo');
   raiz
-    .querySelector('.substituicao-cm__encerramento')
+    .querySelector('[data-parte="encerramento"]')
     ?.dispatchEvent(new Event('submit', { cancelable: true }));
   expect(servico.encerrar).not.toHaveBeenCalled();
-  expect(raiz.querySelector('.substituicao-cm__aviso')?.textContent).toBe(
+  expect(raiz.querySelector('[data-parte="aviso"]')?.textContent).toBe(
     'Informe o motivo do encerramento.',
   );
 });
