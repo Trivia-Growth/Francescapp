@@ -409,17 +409,26 @@ export function TelaVisaoCaso({
           titulo="Situação e responsável"
           origem={{ secao: 'cadastro', rotulo: 'Cadastro' }}
           consultar={async () => {
+            // As duas leituras são independentes e vão a Functions diferentes: em série, a
+            // primeira abertura depois de ociosidade pagava duas partidas a frio seguidas.
+            const listar = situacao.listarResponsaveis;
+            const responsaveis = listar
+              ? Promise.resolve()
+                  .then(() => listar())
+                  .then(
+                    (opcoes) => ({ opcoes }),
+                    (erro: unknown) => ({ erro }),
+                  )
+              : undefined;
             const edicao = await situacao.consultarPaciente(paciente.id);
             if (edicao.id.toLowerCase() !== paciente.id.toLowerCase()) throw new Error();
             let opcoes: ResponsavelOpcao[] = [];
-            if (situacao.listarResponsaveis)
-              try {
-                opcoes = await situacao.listarResponsaveis();
-              } catch (erro) {
-                // Sem a lista da equipe o responsável aparece sem identificação, mas a
-                // situação não se perde.
-                if (exigeNovoAcesso(erro)) throw erro;
-              }
+            const lista = await responsaveis;
+            if (lista && 'erro' in lista) {
+              // Sem a lista da equipe o responsável aparece sem identificação, mas a
+              // situação não se perde.
+              if (exigeNovoAcesso(lista.erro)) throw lista.erro;
+            } else if (lista) opcoes = lista.opcoes;
             return { edicao, opcoes };
           }}
           desenhar={({ edicao, opcoes }) => {
