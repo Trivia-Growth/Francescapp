@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -22,6 +23,6 @@ export default defineConfig({
      * número de novo exige medir outra vez, não supor que a máquina aguenta. */
     maxWorkers: 4,
     // Falha o teste que chamar `flushSync` dentro de efeito (ver o arquivo).
-    setupFiles: ['web/guarda-flushsync.ts'],
+    setupFiles: [fileURLToPath(new URL('./web/guarda-flushsync.ts', import.meta.url))],
   },
 });
