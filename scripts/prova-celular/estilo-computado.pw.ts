@@ -88,16 +88,25 @@ test.afterAll(async () => {
 });
 
 async function preparar(pagina: Page) {
+  /* O modo vem da URL (`?modo=interno`) para a cena que precisa da conta da equipe: só nela
+     o Diário oferece a entrada por áudio. Sem parâmetro, entrada técnica. */
   await pagina.addInitScript((sessao) => {
-    sessionStorage.setItem('modo-acesso', 'tecnica');
-    sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
-    sessionStorage.setItem('sessao-tecnica', sessao);
+    const modo = new URLSearchParams(location.search).get('modo') ?? 'tecnica';
+    sessionStorage.setItem('modo-acesso', modo);
+    sessionStorage.setItem(
+      modo === 'tecnica' ? 'fluxo-tecnico' : `fluxo-${modo}`,
+      'AAAAAAAAAAAAAAAAAAAAAA',
+    );
+    sessionStorage.setItem(`sessao-${modo}`, sessao);
   }, sessaoAdministrador.session_id);
   await pagina.route('**/*', (rota) => {
     const { origin, pathname } = new URL(rota.request().url());
     if (origin !== origem) return rota.abort();
     if (!pathname.startsWith('/api/')) return rota.continue();
     if (pathname === `/api/pacientes/${caso}`) return rota.fulfill({ json: envelope(paciente) });
+    if (pathname === `/api/pacientes/${caso}/diario`) return rota.fulfill({ json: envelope([]) });
+    if (pathname === '/api/diario/disponibilidade')
+      return rota.fulfill({ json: envelope({ disponivel: true, areas: [] }) });
     if (pathname === '/api/pacientes/edicao/reserva/encerrar')
       return rota.fulfill({ json: envelope({ estado: 'vazia' }) });
     const json = responder(rota.request().url());
@@ -193,11 +202,24 @@ async function telas(pagina: Page): Promise<string[]> {
   ];
 }
 
-type Cena = { hash: string; nome?: string; agir?: (pagina: Page) => Promise<void> };
+type Cena = {
+  hash: string;
+  busca?: string;
+  nome?: string;
+  agir?: (pagina: Page) => Promise<void>;
+};
 
 /** Estados que só aparecem com interação: o painel de avisos (na barra a 1440 px e na gaveta
  *  a 390 px) e a seção de substituição, que vem com o cadastro conferido. */
 const CENAS: Cena[] = [
+  {
+    hash: `#paciente/${caso}/diario`,
+    busca: '?modo=interno',
+    nome: 'diario-audio',
+    agir: async (pagina) => {
+      await expect(pagina.getByRole('heading', { name: 'Relato por áudio' })).toBeVisible();
+    },
+  },
   {
     hash: '#carteira',
     nome: 'avisos-aberto',
@@ -230,11 +252,11 @@ test('estilo computado das telas, antes e depois da limpeza', async ({ page }) =
   for (const largura of [390, 1440]) {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
     const cenas: Cena[] = [...(await telas(page)).map((hash) => ({ hash })), ...CENAS];
-    for (const { hash, nome: rotulo, agir } of cenas) {
+    for (const { hash, busca, nome: rotulo, agir } of cenas) {
       /* Carga nova a cada tela: trocar só o hash deixaria a pergunta "Sair e descartar…" de
          uma seção com rascunho na frente, e a medida seria da tela anterior. */
       await page.goto('about:blank');
-      await page.goto(`${origem}/${hash}`);
+      await page.goto(`${origem}/${busca ?? ''}${hash}`);
       await estabilizar(page);
       if (agir) {
         await agir(page);
