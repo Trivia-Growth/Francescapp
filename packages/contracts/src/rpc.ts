@@ -804,13 +804,13 @@ const assinatura = <E extends z.ZodType, S extends z.ZodType>(
   transacao,
   perfilExigido,
   argumentoSql: 'p_entrada' as const,
-  /** O mesmo objeto de `entrada`, antes do refinamento do atestado. Existe só para derivar
-   * (`.omit`/`.pick`): desde o zod 4.5 essas derivações recusam objeto refinado, e o zod 4.1
-   * descartava o refinamento em silêncio. Quem deriva omitindo `atestado` não perde nada —
-   * o refinamento só olha `atestado` — e quem mantiver `atestado` deve validar com `entrada`.
+  /** O objeto de `entrada` SEM o refinamento que vincula o atestado à operação e ao
+   * `request_id`. Não valida atestado: serve só para derivar (`.omit`/`.pick`) omitindo
+   * `atestado` — desde o zod 4.5 essas derivações recusam objeto refinado, e o zod 4.1
+   * descartava o refinamento em silêncio. Quem mantiver `atestado` valida com `entrada`.
    * Refinamentos próprios do contrato (ex.: `criarPaciente`) continuam aqui, e derivar deles
    * lança de propósito. */
-  entradaBase: entrada,
+  entradaSemVinculoDoAtestado: entrada,
   entrada: entrada.superRefine((valor, ctx) => {
     const v = valor as { request_id?: string; atestado?: z.infer<typeof atestadoOperacaoSchema> };
     if (v.atestado && (v.atestado.operacao !== rpc || v.atestado.request_id !== v.request_id)) {

@@ -31,7 +31,7 @@ describe('concessão de equipe reservada', () => {
   });
 
   it('exige reserva e geração também no contrato interno da RPC', () => {
-    const schema = assinaturasRpc.criarConcessao.entradaBase.pick({
+    const schema = assinaturasRpc.criarConcessao.entradaSemVinculoDoAtestado.pick({
       reserva_id: true,
       geracao_reserva: true,
     });

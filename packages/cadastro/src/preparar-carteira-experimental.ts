@@ -24,7 +24,7 @@ export async function prepararCarteiraExperimental(
       session_id: validado.session_id.toLowerCase(),
       request_id: validado.request_id.toLowerCase(),
     };
-    const consulta = assinaturasRpc.listarPacientes.entradaBase
+    const consulta = assinaturasRpc.listarPacientes.entradaSemVinculoDoAtestado
       .omit({ atestado: true, request_id: true })
       .parse(solicitacao.consulta);
     const entrada = { ...consulta, request_id: contexto.request_id };
@@ -33,7 +33,7 @@ export async function prepararCarteiraExperimental(
       await atestador.atestarEntrada({ ...metadados }, { ...entrada }),
     );
     const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
-    const entradaAssinada = assinaturasRpc.listarPacientes.entradaBase
+    const entradaAssinada = assinaturasRpc.listarPacientes.entradaSemVinculoDoAtestado
       .omit({ atestado: true })
       .parse(JSON.parse(prova.entradaCanonica));
     if (
