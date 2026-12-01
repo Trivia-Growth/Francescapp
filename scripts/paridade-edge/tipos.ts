@@ -1,0 +1,21 @@
+/** Tipos e identificadores fictícios compartilhados pelos lotes de paridade. */
+
+export type Caso = Readonly<{
+  nome: string;
+  caminho: string;
+  metodo?: string;
+  pessoa?: number | 'jwt_forjado' | 'jwt_expirado' | 'cookie_torto';
+  cabecalhos?: Readonly<Record<string, string>>;
+  /** Status que os dois lados precisam devolver. Paridade sem expectativa esconderia dois
+   * lados errados do mesmo jeito. */
+  esperado: number;
+}>;
+
+export type Lote = Readonly<{
+  funcao: string;
+  modulo: string;
+  casos: Readonly<Record<string, readonly Caso[]>>;
+}>;
+
+export const pessoa = (n: number) => `10000000-0000-4000-8000-00000000000${n}`;
+export const sessao = (n: number) => `20000000-0000-4000-8000-00000000000${n}`;

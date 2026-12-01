@@ -8,7 +8,10 @@
  * Compara status, corpo (com `request_id` normalizado) e os cabeçalhos da rota. Mostra só as
  * falhas; sai com 1 se houver alguma. Nenhuma credencial é impressa.
  *
- * Uso: node --experimental-strip-types scripts/prova-paridade-edge-local.ts <lote> [fase]
+ * Uso: node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+ *        scripts/paridade-edge/<lote>.ts [fase]
+ * Casos e fixture de cada lote ficam em `scripts/paridade-edge/<lote>.{ts,sql}`, um arquivo por
+ * frente; a pilha local sobe com `scripts/local/pilha-edge-local.sh`.
  * Ambiente: FFCM_SUPABASE_URL, FFCM_SUPABASE_ANON_KEY, FFCM_APP_ORIGIN, FFCM_AUTH_ATIVADO (lado
  * Node), FFCM_PROVA_EDGE_BASE (origem do Deno), FFCM_PROXY_ASSINATURA (o mesmo do Deno) e
  * FFCM_PROVA_JWT_SECRET (segredo JWT da pilha LOCAL, nunca o de um projeto remoto). */
@@ -16,89 +19,13 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { createServerClient } from '@supabase/ssr';
 
-type Caso = Readonly<{
-  nome: string;
-  caminho: string;
-  metodo?: string;
-  pessoa?: number | 'jwt_forjado' | 'jwt_expirado' | 'cookie_torto';
-  cabecalhos?: Readonly<Record<string, string>>;
-  /** Status que os dois lados precisam devolver. Paridade sem expectativa esconderia dois
-   * lados errados do mesmo jeito. */
-  esperado: number;
-}>;
+import { type Caso, type Lote, pessoa, sessao } from './paridade-edge/tipos.ts';
 
-type Lote = Readonly<{
-  funcao: string;
-  modulo: string;
-  casos: Readonly<Record<string, readonly Caso[]>>;
-}>;
-
-const pessoa = (n: number) => `10000000-0000-4000-8000-00000000000${n}`;
-const sessao = (n: number) => `20000000-0000-4000-8000-00000000000${n}`;
-
-const lotes: Readonly<Record<string, Lote>> = {
-  sessao: {
-    funcao: 'auth',
-    modulo: '../netlify/functions/auth.ts',
-    casos: {
-      vigente: [
-        { nome: 'administrador vigente', caminho: '/api/sessao', pessoa: 1, esperado: 200 },
-        { nome: 'profissional vigente', caminho: '/api/sessao', pessoa: 2, esperado: 200 },
-        {
-          nome: 'x-sessao da própria sessão',
-          caminho: '/api/sessao',
-          pessoa: 1,
-          cabecalhos: { 'x-sessao': sessao(1) },
-          esperado: 200,
-        },
-        { nome: 'sem cookie', caminho: '/api/sessao', esperado: 401 },
-        {
-          nome: 'cookie malformado',
-          caminho: '/api/sessao',
-          pessoa: 'cookie_torto',
-          esperado: 401,
-        },
-        {
-          nome: 'JWT de outro emissor',
-          caminho: '/api/sessao',
-          pessoa: 'jwt_forjado',
-          esperado: 401,
-        },
-        { nome: 'JWT expirado', caminho: '/api/sessao', pessoa: 'jwt_expirado', esperado: 401 },
-        { nome: 'sem concessão', caminho: '/api/sessao', pessoa: 3, esperado: 401 },
-        { nome: 'sessão encerrada no banco', caminho: '/api/sessao', pessoa: 4, esperado: 401 },
-        { nome: 'usuário inativo', caminho: '/api/sessao', pessoa: 5, esperado: 401 },
-        {
-          nome: 'x-sessao de outra pessoa',
-          caminho: '/api/sessao',
-          pessoa: 1,
-          cabecalhos: { 'x-sessao': sessao(2) },
-          esperado: 401,
-        },
-        {
-          nome: 'método não previsto',
-          caminho: '/api/sessao',
-          metodo: 'POST',
-          pessoa: 1,
-          esperado: 422,
-        },
-        { nome: 'consulta na URL', caminho: '/api/sessao?x=1', pessoa: 1, esperado: 422 },
-      ],
-      // Depois de revogar no Auth a sessão da pessoa 2 (efeito imediato, sem esperar o JWT expirar).
-      revogada: [
-        { nome: 'sessão revogada no Auth', caminho: '/api/sessao', pessoa: 2, esperado: 401 },
-        { nome: 'outra pessoa segue vigente', caminho: '/api/sessao', pessoa: 1, esperado: 200 },
-      ],
-      // Com FFCM_AUTH_ATIVADO desligado nos dois lados.
-      desligada: [
-        { nome: 'interruptor desligado', caminho: '/api/sessao', pessoa: 1, esperado: 503 },
-      ],
-    },
-  },
-};
-
-const [nomeLote = '', fase = 'vigente'] = process.argv.slice(2);
-const lote = lotes[nomeLote];
+const [arquivoLote = '', fase = 'vigente'] = process.argv.slice(2);
+const nomeLote = arquivoLote.replace(/^.*\//, '').replace(/\.ts$/, '');
+const lote = arquivoLote
+  ? ((await import(new URL(arquivoLote, `file://${process.cwd()}/`).href)) as { lote?: Lote }).lote
+  : undefined;
 const casos = lote?.casos[fase];
 const exigir = (nome: string) => {
   const valor = process.env[nome];
@@ -109,7 +36,7 @@ const exigir = (nome: string) => {
   return valor;
 };
 if (!lote || !casos) {
-  console.error(`Lote/fase desconhecidos. Lotes: ${Object.keys(lotes).join(', ')}.`);
+  console.error('Uso: <scripts/paridade-edge/<lote>.ts> <fase>; lote ou fase desconhecidos.');
   process.exit(2);
 }
 const supabaseUrl = exigir('FFCM_SUPABASE_URL');
@@ -200,7 +127,9 @@ const cabecalhosDaRota = [
 const normalizar = (corpo: string) =>
   corpo.replace(/"request_id":"[0-9a-f-]{36}"/g, '"request_id":"X"');
 
-const { default: antiga } = (await import(lote.modulo)) as {
+const { default: antiga } = (await import(
+  new URL(lote.modulo, `file://${process.cwd()}/`).href
+)) as {
   default: (request: Request) => Promise<Response>;
 };
 const assinaturaNetlify = () =>
