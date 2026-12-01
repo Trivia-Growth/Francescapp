@@ -1,6 +1,7 @@
 #!/bin/sh
 # Uso: scripts/local/pilha-edge-local.sh subir <lote>   pilha + esquema de produção + fixture do lote
 #      scripts/local/pilha-edge-local.sh fixture <lote> recarrega só a fixture (zera a anterior)
+#      scripts/local/pilha-edge-local.sh cofre          TLS + cofre fictício na pilha de pé (subir já faz)
 #      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno :8000
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
 #      scripts/local/pilha-edge-local.sh parar
@@ -43,6 +44,56 @@ SQL
   echo "pilha-edge: fixture $1 carregada."
 }
 
+# Cofre local para rotas com pool (lote 5 em diante): TLS no banco com CA fictícia gerada aqui,
+# papel de login do cofre com senha local, as memberships SET-only que o runtime assume e chaves
+# fictícias no Vault. Nada disto é versionado: CA, chave do servidor e senha vivem em $trabalho.
+cofre() {
+  tls="$trabalho/tls"
+  if [ ! -f "$tls/ca.crt" ]; then
+    mkdir -p "$tls" && chmod 700 "$tls"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=CA ficticia pilha-edge" \
+      -keyout "$tls/ca.key" -out "$tls/ca.crt" 2>/dev/null
+    openssl req -newkey rsa:2048 -nodes -subj "/CN=db.localhost" \
+      -keyout "$tls/server.key" -out "$tls/server.csr" 2>/dev/null
+    printf 'subjectAltName=DNS:db.localhost,DNS:localhost\n' > "$tls/san.ext"
+    openssl x509 -req -in "$tls/server.csr" -CA "$tls/ca.crt" -CAkey "$tls/ca.key" -CAcreateserial \
+      -days 30 -extfile "$tls/san.ext" -out "$tls/server.crt" 2>/dev/null
+    (umask 077; head -c 24 /dev/urandom | base64 | tr '+/' '-_' > "$tls/senha-cofre")
+  fi
+  docker exec -u root "$banco" sh -c 'mkdir -p /var/lib/postgresql/tls && chmod 700 /var/lib/postgresql/tls'
+  for arquivo in server.crt server.key; do
+    docker exec -i -u root "$banco" sh -c "cat > /var/lib/postgresql/tls/$arquivo" < "$tls/$arquivo"
+  done
+  docker exec -u root "$banco" sh -c 'chown -R postgres:postgres /var/lib/postgresql/tls && chmod 600 /var/lib/postgresql/tls/server.key'
+  sql >/dev/null <<SQL
+alter system set ssl_cert_file = '/var/lib/postgresql/tls/server.crt';
+alter system set ssl_key_file = '/var/lib/postgresql/tls/server.key';
+alter system set ssl = on;
+select pg_reload_conf();
+alter role ffcmapp_vault_login password '$(cat "$tls/senha-cofre")';
+SQL
+  sql >/dev/null <<'SQL'
+set client_min_messages = warning;
+-- Memberships que o runtime assume com SET LOCAL ROLE, sem herança (como produção). Papel que o
+-- esquema de produção não tem fica de fora (o runtime que o usaria falha fechado também lá).
+do $$ declare papel text; begin
+  foreach papel in array array['ffcmapp_vault_executor', 'ffcmapp_atestado_vault_executor',
+    'ffcmapp_configuracao_leitor_executor', 'ffcmapp_admissao_executor',
+    'ffcmapp_segredo_integracao_executor'] loop
+    if exists (select 1 from pg_roles where rolname = papel) then
+      execute format('grant %I to ffcmapp_vault_login with inherit false, set true', papel);
+    end if;
+  end loop;
+end $$;
+-- Chaves fictícias (32 bytes aleatórios), só na pilha local; a fixture não as apaga.
+select vault.create_secret(encode(extensions.gen_random_bytes(32), 'base64'), nome, 'cofre local fictício')
+from unnest(array['ffcmapp.cifra.fixture-v1', 'ffcmapp.cifra.fixture-hmac', 'ffcmapp.atestado.fixture-v1']) nome
+where not exists (select 1 from vault.secrets s where s.name = nome);
+insert into identidade.referencias_atestado_vault (referencia) values ('ffcmapp.atestado.fixture-v1')
+on conflict do nothing;
+SQL
+}
+
 case "$modo" in
   subir)
     lote=${1:?lote}
@@ -65,11 +116,13 @@ case "$modo" in
     # Grants em vault/extensions/auth/storage que o dump de esquema não traz (sem eles as
     # funções SECURITY DEFINER que leem o cofre falham).
     sql < "$referencia/privilegios-externos.sql" >/dev/null
+    cofre
     sql -c "revoke all on public.usuario from anon, authenticated;" >/dev/null
     fixture "$lote"
     echo "pilha-edge: de pé (API 127.0.0.1:55421)."
     ;;
   fixture) fixture "${1:?lote}" ;;
+  cofre) cofre; echo "pilha-edge: TLS e cofre fictício aplicados." ;;
   ambiente)
     (cd "$trabalho" && supabase status -o env 2>/dev/null) | awk -F= '
       $1=="ANON_KEY"{gsub(/"/,"",$2); print "export FFCM_SUPABASE_ANON_KEY=" $2}
@@ -79,6 +132,14 @@ case "$modo" in
     echo "export FFCM_SUPABASE_URL=http://127.0.0.1:55421"
     echo "export FFCM_APP_ORIGIN=http://localhost:5173"
     echo "export FFCM_PROVA_EDGE_BASE=http://127.0.0.1:8000"
+    if [ -f "$trabalho/tls/ca.crt" ]; then
+      echo "export FFCM_VAULT_DB_HOST=db.localhost FFCM_VAULT_DB_PORT=55422 FFCM_VAULT_DB_NAME=postgres"
+      echo "export FFCM_VAULT_DB_USER=ffcmapp_vault_login FFCM_VAULT_DB_PASSWORD=$(cat "$trabalho/tls/senha-cofre")"
+      echo "export FFCM_VAULT_DB_CA='$(cat "$trabalho/tls/ca.crt")'"
+      echo "export FFCM_VAULT_CIFRA_KEY_ID=fixture-v1 FFCM_VAULT_ATESTADO_KEY_ID=fixture-v1"
+      echo "export FFCM_VAULT_CIFRA_REFERENCIAS=fixture-v1=ffcmapp.cifra.fixture-v1"
+      echo "export FFCM_VAULT_HMAC_REFERENCIA=ffcmapp.cifra.fixture-hmac"
+    fi
     ;;
   servir)
     funcao=${1:?funcao}; shift
