@@ -164,4 +164,61 @@ describe('cofre nativo', () => {
     const rotacionado = await carregarCofreNativo(pool, referencias, 'v1');
     await expect(rotacionado.cursor.abrir(token, identidade)).rejects.toThrow();
   });
+
+  it('lê as chaves em 6 idas e voltas, numa transação, sem referência no texto do SQL', async () => {
+    // Diagnóstico de 01/12/2026: eram 15 idas e voltas por request (3 transações × 5 comandos).
+    const { pool, query, release } = criarPool();
+    await carregarCofreNativo(pool, referencias, 'v1');
+    const chamadas = query.mock.calls.map(([sql, args]) => ({ sql, args }));
+    expect(chamadas).toEqual([
+      {
+        sql: "BEGIN; SET LOCAL statement_timeout = '10s'; SET LOCAL ROLE ffcmapp_vault_executor",
+        args: undefined,
+      },
+      {
+        sql: 'select identidade.ler_chave_cifra_vault($1::text) as chave',
+        args: ['ffcmapp.cifra.ativa'],
+      },
+      {
+        sql: 'select identidade.ler_chave_cifra_vault($1::text) as chave',
+        args: ['ffcmapp.cifra.hmac'],
+      },
+      { sql: 'SET LOCAL ROLE ffcmapp_atestado_vault_executor', args: undefined },
+      {
+        sql: 'select identidade.ler_chave_atestado_vault($1::text) as chave',
+        args: ['ffcmapp.atestado.v1'],
+      },
+      { sql: 'COMMIT', args: undefined },
+    ]);
+    expect(release).toHaveBeenCalledWith(false);
+  });
+
+  it('recusa referência fora da lista antes de conectar', async () => {
+    const { pool, query } = criarPool();
+    for (const referencia of ["ffcmapp.cifra.x'); select 1; --", 'ffcmapp.cifra.X']) {
+      await expect(
+        carregarCofreNativo(pool, { ...referencias, referenciasCifra: { v1: referencia } }, 'v1'),
+      ).rejects.toThrow('Chave criptográfica indisponível.');
+      await expect(
+        carregarCofreNativo(pool, referencias, 'v1', undefined, { v2: referencia }),
+      ).rejects.toThrow('Chave criptográfica indisponível.');
+    }
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'recusa pool sem prazo de conexão ou de consulta válido antes de conectar: %s',
+    async (prazo) => {
+      for (const options of [
+        { connectionTimeoutMillis: prazo, query_timeout: 1000 },
+        { connectionTimeoutMillis: 1000, query_timeout: prazo },
+      ]) {
+        const connect = vi.fn();
+        await expect(
+          carregarCofreNativo({ options, connect } as unknown as Pool, referencias, 'v1'),
+        ).rejects.toThrow('Chave criptográfica indisponível.');
+        expect(connect).not.toHaveBeenCalled();
+      }
+    },
+  );
 });

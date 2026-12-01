@@ -32,7 +32,10 @@ function falha(codigo: 'nao_encontrado' | 'configuracao_indisponivel'): Response
 }
 
 /** Entrada interna: requer registro explícito após aprovação S-02; não publica rotas. */
-export function criarEntradaPacientesNativa(fonte: FonteDeConfiguracao) {
+export function criarEntradaPacientesNativa(
+  fonte: FonteDeConfiguracao,
+  obterDependencias?: () => Parameters<typeof configurarPacientesNativo>[1],
+) {
   let configurada: ReturnType<typeof configurarPacientesNativo> | undefined;
   return {
     async atender(request: Request): Promise<Response> {
@@ -43,7 +46,7 @@ export function criarEntradaPacientesNativa(fonte: FonteDeConfiguracao) {
       )
         return falha('nao_encontrado');
       try {
-        configurada ??= configurarPacientesNativo(fonte);
+        configurada ??= configurarPacientesNativo(fonte, obterDependencias?.());
       } catch {
         return falha('configuracao_indisponivel');
       }
