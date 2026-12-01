@@ -64,6 +64,7 @@ import { criarServicoConversaoDiarioHttp } from './servico-conversao-diario-http
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
 import { botao } from './ponte/botao-imperativo.js';
+import { CLASSES_ABA, CLASSES_FAIXA } from './componentes/ui/abas.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -597,7 +598,7 @@ function comporSecaoCadastro(
     createElement('div', null, edicao),
     createElement(
       'div',
-      { className: 'ficha-subsecao' },
+      { className: 'mt-10 border-t border-sistema-divisor pt-sistema-6' },
       createElement(TelaContatoPaciente, {
         pacienteId,
         api,
@@ -1945,14 +1946,14 @@ function mostrarAdministracao(areaId: string): void {
     abas.replaceChildren(
       ...disponiveis.map((item) => {
         const link = document.createElement('a');
-        link.className = 'administracao-aba';
+        link.className = `${CLASSES_ABA} no-underline`;
         link.href = `#administracao/${item.id}`;
         link.textContent = item.rotulo;
         return link;
       }),
     );
   }
-  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a.administracao-aba')) {
+  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a')) {
     if (link.hash === `#administracao/${area.id}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
@@ -2898,8 +2899,10 @@ function seguirDestino(destino: string): void {
     irPara(destino);
   })();
 }
+// A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
+elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {
-  const alvo = (evento.target as HTMLElement | null)?.closest('a.administracao-aba');
+  const alvo = (evento.target as HTMLElement | null)?.closest('#administracao-abas a');
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
   irPara(new URL(alvo.href).hash);

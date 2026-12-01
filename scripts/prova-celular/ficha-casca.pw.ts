@@ -127,7 +127,7 @@ for (const secao of ['anamnese', 'diario', 'documentos']) {
       await modulo;
       await expect(painel.locator(`[data-secao="${secao}"]`)).toHaveAttribute('aria-busy', 'true');
       await page.locator('#ficha-aba-plano').click();
-      await expect(painel.locator('.ficha-secao')).toHaveAttribute('data-secao', 'plano');
+      await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');
     } finally {
       liberarModulo();
     }
@@ -135,8 +135,8 @@ for (const secao of ['anamnese', 'diario', 'documentos']) {
       await import(caminho);
       await new Promise(requestAnimationFrame);
     }, `/web/${moduloDaSecao}.tsx`);
-    await expect(painel.locator('.ficha-secao')).toHaveCount(1);
-    await expect(painel.locator('.ficha-secao')).toHaveAttribute('data-secao', 'plano');
+    await expect(painel.locator('[data-secao]')).toHaveCount(1);
+    await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');
     await expect(page.locator('#ficha-aba-plano')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
     expect(leiturasDaSecao).toBe(0);
@@ -218,7 +218,7 @@ for (const permiteCadastro of [true, false]) {
       await expect(painel.getByRole('button', { name: 'Adicionar contato' })).toBeEnabled();
       expect(consultasDosContatos).toHaveLength(2);
     } else {
-      await expect(painel.locator('.ficha-secao')).toHaveAttribute('data-secao', 'visao');
+      await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'visao');
       await expect(page.locator('#ficha-aba-cadastro')).toHaveCount(0);
       expect(consultasDosContatos).toEqual([]);
     }
@@ -258,7 +258,7 @@ test('Tarefas abre em leitura quando o servidor recusa escrita', async ({ page }
   await expect(painel.getByText('Nenhuma tarefa encontrada para este paciente.')).toBeVisible();
   await expect(painel.getByText('Nova tarefa')).toHaveCount(0);
   await page.locator('#ficha-aba-plano').click();
-  await expect(painel.locator('.ficha-secao')).toHaveAttribute('data-secao', 'plano');
+  await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');
 });
 
 test('Diário oferece conversão no relato publicado e preserva o rascunho como texto', async ({

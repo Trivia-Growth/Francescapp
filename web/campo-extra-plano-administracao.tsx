@@ -211,6 +211,7 @@ export function TelaAdministracaoPlano({
                 key={`aprovador-${String(catalogo.geracao)}`}
               >
                 <Formulario
+                  className="grid max-w-[54ch]"
                   aoEnviar={(formulario) => {
                     const escolhido = valorDe(formulario, 'colaborador').trim();
                     const existente = aprovadores.find((item) => item.usuario_id === escolhido);
@@ -239,7 +240,7 @@ export function TelaAdministracaoPlano({
                           </option>
                         ))}
                     </SelecaoAprimorada>
-                    <Botao peso="principal" tipo="submit">
+                    <Botao peso="principal" tipo="submit" className="mt-2 min-w-44">
                       Indicar aprovador
                     </Botao>
                   </fieldset>
@@ -296,6 +297,7 @@ function FormularioCampo({
   const eLista = tipo === 'lista';
   return (
     <Formulario
+      className="grid max-w-[54ch]"
       aoEnviar={(formulario) =>
         aoEnviar({
           campo_id: campo?.campo_id ?? crypto.randomUUID(),
@@ -357,7 +359,7 @@ function FormularioCampo({
           rotulo="Campo ativo"
           defaultChecked={campo?.ativo ?? true}
         />
-        <Botao peso="principal" tipo="submit">
+        <Botao peso="principal" tipo="submit" className="mt-2 min-w-44">
           {campo ? 'Salvar campo' : 'Criar campo'}
         </Botao>
       </fieldset>

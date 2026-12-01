@@ -337,7 +337,11 @@ export function TelaContatoPaciente({
       </Superficie>
 
       <Superficie className="rounded-superficie">
-        <Formulario aoEnviar={enviarContato} noValidate className="m-0 grid min-w-0 gap-sistema-4">
+        <Formulario
+          aoEnviar={enviarContato}
+          noValidate
+          className="m-0 grid min-w-0 max-w-[70ch] gap-sistema-4"
+        >
           <fieldset disabled={bloqueada} className="m-0 grid min-w-0 gap-sistema-4 border-0 p-0">
             <legend className="sr-only">Novo contato</legend>
             <h2 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
