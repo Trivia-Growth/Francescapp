@@ -206,7 +206,9 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
   }
 
   return (
-    <div className="grid gap-6">
+    // V2: a lista de Equipe é uma tabela de quatro colunas e pede a largura toda do conteúdo;
+    // as demais áreas continuam no limite de leitura de 78ch (`index.html`).
+    <div className="grid gap-6" data-largura="ampla">
       <Superficie
         titulo="Equipe"
         descricao="Quem já tem acesso ao sistema. Conceder e revogar continua sendo decidido no servidor."
