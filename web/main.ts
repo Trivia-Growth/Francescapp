@@ -2118,6 +2118,8 @@ function mostrarRegras(): void {
     tipo: 'regras',
     destino: elemento('regras-conteudo'),
     servico: criarServicoRegrasAtendimentoHttp(identidadeAtual),
+    // Mesma regra que libera a área Configuração, onde estes textos são editados.
+    podeEditar: sessao.usuario.perfil === 'administrador',
   });
   document.getElementById('titulo-casca')?.focus();
 }

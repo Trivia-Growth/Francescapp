@@ -39,7 +39,13 @@ type Vista =
       servico: ServicoHome;
       acessoPerdido: (erro: unknown) => void;
     }
-  | { tipo: 'regras'; destino: HTMLElement; servico: ServicoRegrasAtendimento }
+  | {
+      tipo: 'regras';
+      destino: HTMLElement;
+      servico: ServicoRegrasAtendimento;
+      /** Quem administra a Configuração, onde estes textos são editados. */
+      podeEditar: boolean;
+    }
   | {
       tipo: 'administracao' | 'ficha';
       destino: HTMLElement;
@@ -102,7 +108,7 @@ function conteudoDaVista(vista: Vista): ReactElement {
     case 'regras':
       return (
         <PainelCasca key="regras">
-          <TelaRegrasAtendimento servico={vista.servico} />
+          <TelaRegrasAtendimento servico={vista.servico} podeEditar={vista.podeEditar} />
         </PainelCasca>
       );
     case 'administracao':
