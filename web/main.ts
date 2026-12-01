@@ -100,6 +100,59 @@ function elemento<T extends HTMLElement>(id: string): T {
 }
 
 const api = new ClienteFFCM();
+
+/* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
+ * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
+ * "Seu dia" e a Equipe repetiam a mesma consulta do início da sessão. Com a leitura
+ * compartilhada, duas consultas iguais em voo viram um GET só, e a volta a uma tela mostra o
+ * que já foi lido (até 60 s, decisão do dono em 01/12/2026) enquanto relê — `staleTime: 0`
+ * continua: nada deixa de ir ao servidor. O módulo é buscado em paralelo com a abertura, fora
+ * do pacote inicial, como antes. */
+const RETENCAO_LEITURA_MS = 60_000;
+let modConsultas: typeof import('./consultas.js') | undefined;
+const carregandoConsultas = import('./consultas.js').then((modulo) => {
+  modConsultas = modulo;
+  return modulo;
+});
+
+async function lerGuardado<D>(
+  recurso: readonly string[],
+  consultar: () => Promise<D>,
+  gcTime = RETENCAO_LEITURA_MS,
+): Promise<D> {
+  const identidade = api.identidadeAtual();
+  if (!identidade) return consultar();
+  const { leituraPorSessao } = modConsultas ?? (await carregandoConsultas);
+  const { consultar: ler, leitura } = leituraPorSessao(identidade, recurso, consultar, gcTime);
+  try {
+    return await ler();
+  } catch (erro) {
+    // O guardado não sobrevive a uma falha: recusa de acesso ou erro, a volta relê.
+    leitura.descartar();
+    throw erro;
+  }
+}
+
+function lidoGuardado<D>(recurso: readonly string[]): D | undefined {
+  const identidade = api.identidadeAtual();
+  if (!identidade || !modConsultas) return undefined;
+  return modConsultas
+    .leituraPorSessao<D>(identidade, recurso, () => Promise.reject(new Error('sem consulta')))
+    .leitura.retida();
+}
+
+/** A chave da primeira página da carteira com um recorte: a lista de pessoas e "Seu dia"
+ *  fazem a mesma consulta e passam a compartilhá-la. */
+function recursoCarteira(filtros?: FiltrosCarteira): string[] {
+  const recorte = Object.entries(filtros ?? {})
+    .filter(([, valor]) => valor !== undefined && valor !== '')
+    .sort(([a], [b]) => a.localeCompare(b));
+  return ['carteira', JSON.stringify(recorte)];
+}
+
+function primeiraPaginaCarteira(filtros?: FiltrosCarteira) {
+  return lerGuardado(recursoCarteira(filtros), () => api.listarPacientes(undefined, filtros));
+}
 const urlInicial = new URL(window.location.href);
 let retornoInvalido = false;
 const retornosFluxo = urlInicial.searchParams.getAll('fluxo');
@@ -200,9 +253,28 @@ async function entrarNaCasca(atual: Sessao): Promise<void> {
   patientsView.hidden = false;
   casca.atualizarNavegacao({ visivel: true });
   document.title = 'FFCMApp | Pacientes';
-  if (await carregarPacientes()) await abrirFichaPelaRota();
+  await abrirPelaRota();
+}
+
+/** Abre a casca na rota pedida. A lista de pessoas e a tela de destino consultam em
+ *  paralelo: antes a tela só montava depois da lista e das sondagens de disponibilidade,
+ *  uma rodada inteira a mais de espera em toda abertura (diagnóstico de 01/12/2026). A ficha
+ *  continua esperando a lista, porque é dela que vem a pessoa para o perfil Profissional. */
+async function abrirPelaRota(): Promise<void> {
+  if (lerRota().tipo === 'ficha') {
+    if (await carregarPacientes()) await abrirFichaPelaRota();
+    navegarPelaRota();
+    focarDestinoDaCasca();
+    return;
+  }
+  const lista = carregarPacientes();
+  // O Financeiro só é área liberada depois da sondagem de audiência: o link direto espera
+  // por ela, como esperava antes; as demais áreas não dependem dela.
+  const rota = lerRota();
+  if (rota.tipo === 'administracao' && rota.area === 'financeiro') await sondagemFinanceira;
   navegarPelaRota();
   focarDestinoDaCasca();
+  await lista;
 }
 
 const retryLogout = elemento<HTMLButtonElement>('retry-logout');
@@ -813,6 +885,7 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
       compor: async () =>
         createElement((await import('./visao-caso.js')).TelaVisaoCaso, {
           paciente,
+          guardadas: { ler: lerGuardado, lido: lidoGuardado },
           fontes: {
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             anamnese: {
@@ -1557,7 +1630,13 @@ const funcoesConta = { ...perfis, familia: 'Familiar', case_manager: 'Case Manag
 /** Uma consulta de equipe por sessão (`web/catalogo-equipe.ts`). O cadastro já mantém um
  * catálogo com cache; os filtros da carteira e as telas de administração reaproveitam esse
  * mesmo catálogo em vez de cada um pedir a sua cópia da lista. */
-const equipePorSessao = criarEquipePorSessao((cursor) => api.listarProfissionais(cursor));
+// A primeira página é a mesma leitura da tela de Equipe (`RECURSO_EQUIPE`, 60 s da fatia 9b):
+// o catálogo do início da sessão e a tela deixam de pedir duas vezes a mesma lista.
+const equipePorSessao = criarEquipePorSessao((cursor) =>
+  cursor
+    ? api.listarProfissionais(cursor)
+    : lerGuardado(['admin', 'equipe'], () => api.listarProfissionais(undefined)),
+);
 
 function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   if (!atual.capacidades.includes('administrar_concessoes')) return null;
@@ -1642,8 +1721,19 @@ const nomeDoUsuarioNaEquipe = {
   consultar: equipePorSessao.nome,
 };
 
+/** A sondagem de audiência em voo. O link direto para o Financeiro espera por ela
+ *  (`abrirPelaRota`): antes da resposta a área não está liberada. As reações da promessa
+ *  correm na ordem de registro, então quando esta termina a de `sondar` já gravou o estado. */
+let sondagemFinanceira: Promise<unknown> = Promise.resolve();
 const audienciaFinanceira = criarAudienciaFinanceira(
-  async () => criarServicoFinanceiroHttp(identidadeAtual).consultarAudiencia(),
+  () => {
+    const consulta = criarServicoFinanceiroHttp(identidadeAtual).consultarAudiencia();
+    sondagemFinanceira = consulta.then(
+      () => undefined,
+      () => undefined,
+    );
+    return consulta;
+  },
   () => {
     const atual = sessao;
     if (!atual) return;
@@ -1910,7 +2000,10 @@ function mostrarHome(): void {
   casca.desenhar({
     tipo: 'home',
     destino: homeView,
-    servico: { listar: (filtros) => api.listarPacientes(undefined, filtros) },
+    servico: {
+      listar: (filtros) => primeiraPaginaCarteira(filtros),
+      retida: (filtros) => lidoGuardado(recursoCarteira(filtros)),
+    },
     acessoPerdido,
   });
 }
@@ -2238,9 +2331,7 @@ async function entrar(evento: SubmitEvent): Promise<void> {
     casca.atualizarNavegacao({ visivel: true });
     document.title = 'FFCMApp | Pacientes';
     aviso('login-feedback', '');
-    if (await carregarPacientes()) await abrirFichaPelaRota();
-    navegarPelaRota();
-    focarDestinoDaCasca();
+    await abrirPelaRota();
   } catch (erro) {
     if (versao !== revisao) return;
     api.limpar();
@@ -2291,9 +2382,7 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
     casca.atualizarNavegacao({ visivel: true });
     document.title = 'FFCMApp | Pacientes';
     aviso('familiar-feedback', '');
-    if (await carregarPacientes()) await abrirFichaPelaRota();
-    navegarPelaRota();
-    focarDestinoDaCasca();
+    await abrirPelaRota();
   } catch (erro) {
     if (versao !== revisao) return;
     api.limpar();
@@ -2421,7 +2510,9 @@ async function carregarPacientes(): Promise<boolean> {
       sessao.usuario.perfil === 'administrador' &&
       sessao.capacidades.includes('administrar_cadastro');
     const [resultado, disponibilidade, disponibilidadeSubstituicao] = await Promise.all([
-      api.listarPacientes(cursores[pagina], filtrosCarteira),
+      cursores[pagina] === undefined
+        ? primeiraPaginaCarteira(filtrosCarteira)
+        : api.listarPacientes(cursores[pagina], filtrosCarteira),
       administraCadastroAgora
         ? api.disponibilidadeEdicao().catch(() => ({ disponivel: false }))
         : Promise.resolve({ disponivel: false }),
@@ -2975,9 +3066,7 @@ async function restaurarSessao(): Promise<void> {
     patientsView.hidden = false;
     casca.atualizarNavegacao({ visivel: true });
     document.title = 'FFCMApp | Pacientes';
-    if (await carregarPacientes()) await abrirFichaPelaRota();
-    navegarPelaRota();
-    focarDestinoDaCasca();
+    await abrirPelaRota();
   } catch (erro) {
     if (versao !== revisao) return;
     mostrarAcesso(

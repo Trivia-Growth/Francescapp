@@ -460,3 +460,57 @@ it('leitura negada da situação leva à nova entrada e limpa o conteúdo', asyn
   await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledTimes(1));
   expect(raiz.textContent).toBe('');
 });
+
+it('na volta, cada bloco mostra o que já leu enquanto relê', async () => {
+  // P1c (decisão do dono, 01/12/2026): o guardado da sessão (até 60 s) fica à vista,
+  // recuado, e a releitura acontece do mesmo jeito.
+  const guardado = new Map<string, unknown>();
+  const lidos: string[] = [];
+  const guardadas = {
+    ler: async <T>(recurso: readonly string[], consultar: () => Promise<T>) => {
+      lidos.push(recurso.join('/'));
+      const dados = await consultar();
+      guardado.set(recurso.join('/'), dados);
+      return dados;
+    },
+    lido: <T>(recurso: readonly string[]) => guardado.get(recurso.join('/')) as T | undefined,
+  };
+  const primeira = render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      fontes: fontes(),
+      acessoPerdido: () => false,
+      guardadas,
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Ligar para a família'));
+  primeira.rerender(null);
+
+  let liberar: () => void = () => {};
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  const consultarTarefas = vi.fn(async () => {
+    await espera;
+    return [tarefa('Tarefa relida', 'pendente')];
+  });
+  lidos.length = 0;
+  render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      fontes: fontes({ tarefas: { consultarTarefas } }),
+      acessoPerdido: () => false,
+      guardadas,
+    }),
+    { container: raiz },
+  );
+  // Antes da resposta: o guardado à vista, recuado, e a releitura já saiu.
+  expect(bloco('tarefas').textContent).toContain('Ligar para a família');
+  expect(bloco('tarefas').querySelector('[data-forma="recuo"]')).not.toBeNull();
+  expect(consultarTarefas).toHaveBeenCalledTimes(1);
+  expect(lidos).toContain(`visao/${id}/tarefas`);
+  liberar();
+  await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Tarefa relida'));
+  expect(bloco('tarefas').querySelector('[data-forma]')).toBeNull();
+});

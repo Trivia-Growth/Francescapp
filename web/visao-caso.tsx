@@ -63,6 +63,14 @@ import { hashFicha, type PacienteFicha } from './ficha-paciente.js';
 import type { ObjetivoAtual, Pagina, ServicoPlanoCuidado } from './plano-cuidado.js';
 import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
 
+/** Leituras guardadas por sessão (`consultas.ts`, até 60 s). A volta à Visão mostra o que
+ *  cada bloco já leu, recuado pelo `Esqueleto`, enquanto relê — nada deixa de ir ao
+ *  servidor, e uma falha descarta o guardado. Ausente, o bloco consulta como antes. */
+export type LeiturasGuardadas = {
+  ler<T>(recurso: readonly string[], consultar: () => Promise<T>): Promise<T>;
+  lido<T>(recurso: readonly string[]): T | undefined;
+};
+
 /** Fontes consultadas pela visão. Fonte ausente significa que o perfil não a lê: o bloco nem aparece. */
 export type FontesVisaoCaso = {
   objetivos?: Pick<ServicoPlanoCuidado, 'consultarObjetivos'>;
@@ -171,6 +179,7 @@ function Bloco<T>({
   desenhar,
   aoPerderAcesso,
   confirmarRecusaIsolada,
+  guardadas,
 }: {
   id: string;
   titulo: string;
@@ -180,9 +189,17 @@ function Bloco<T>({
   desenhar: (dados: T) => Corpo;
   aoPerderAcesso: (erro: unknown) => void;
   confirmarRecusaIsolada?: () => Promise<boolean>;
+  guardadas?: LeiturasGuardadas;
 }) {
   const [tentativa, definirTentativa] = useState(0);
-  const [estado, definirEstado] = useState<Fase<T>>({ fase: 'carregando' });
+  const [recurso] = useState(() => ['visao', pacienteId, id] as const);
+  const [estado, definirEstado] = useState<Fase<T>>(() => {
+    const lido = guardadas?.lido<T>(recurso);
+    return lido === undefined ? { fase: 'carregando' } : { fase: 'pronto', dados: lido };
+  });
+  const [atualizando, definirAtualizando] = useState(false);
+  const guardadasAgora = useRef(guardadas);
+  guardadasAgora.current = guardadas;
 
   /* As três funções mudam de identidade a cada render do pai; guardá-las em referência
      mantém o efeito preso à TENTATIVA, que é o que de fato deve recarregar o bloco. */
@@ -193,43 +210,53 @@ function Bloco<T>({
   const confirmarAgora = useRef(confirmarRecusaIsolada);
   confirmarAgora.current = confirmarRecusaIsolada;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` não é lida no corpo de propósito — é o GATILHO de recarga do bloco, o que o botão "Tentar novamente" incrementa. Tirá-la daqui faria a nova tentativa não acontecer.
+  // `tentativa` é o GATILHO de recarga do bloco (o botão "Tentar novamente" a incrementa) e
+  // distingue a primeira leitura, que mantém o guardado à vista, das novas tentativas.
   useEffect(() => {
     let valida = true;
-    definirEstado({ fase: 'carregando' });
-    consultarAgora.current().then(
-      (dados) => {
-        if (!valida) return;
-        // `flushSync` porque o contrato que estamos preservando é síncrono: quem monta a
-        // visão e lê a raiz logo depois — `main.ts` e as provas de tela — não espera o
-        // agendador do React. Sem isto a pintura cairia numa macrotarefa posterior.
-        flushSync(() => definirEstado({ fase: 'pronto', dados }));
-      },
-      async (erro: unknown) => {
-        if (!valida) return;
-        if (exigeNovoAcesso(erro)) {
-          let preservaBloco = false;
-          let recusa = erro;
-          if (semPermissao(erro) && confirmarAgora.current) {
-            try {
-              preservaBloco = await confirmarAgora.current();
-            } catch (falha) {
-              if (exigeNovoAcesso(falha)) recusa = falha;
+    // Com o guardado à vista (só na montagem), ele fica, recuado; nova tentativa esvazia.
+    definirEstado((anterior) =>
+      tentativa === 0 && anterior.fase === 'pronto' ? anterior : { fase: 'carregando' },
+    );
+    definirAtualizando(true);
+    const guardar = guardadasAgora.current;
+    (guardar ? guardar.ler(recurso, () => consultarAgora.current()) : consultarAgora.current())
+      .finally(() => {
+        if (valida) definirAtualizando(false);
+      })
+      .then(
+        (dados) => {
+          if (!valida) return;
+          // `flushSync` porque o contrato que estamos preservando é síncrono: quem monta a
+          // visão e lê a raiz logo depois — `main.ts` e as provas de tela — não espera o
+          // agendador do React. Sem isto a pintura cairia numa macrotarefa posterior.
+          flushSync(() => definirEstado({ fase: 'pronto', dados }));
+        },
+        async (erro: unknown) => {
+          if (!valida) return;
+          if (exigeNovoAcesso(erro)) {
+            let preservaBloco = false;
+            let recusa = erro;
+            if (semPermissao(erro) && confirmarAgora.current) {
+              try {
+                preservaBloco = await confirmarAgora.current();
+              } catch (falha) {
+                if (exigeNovoAcesso(falha)) recusa = falha;
+              }
+            }
+            if (!valida) return;
+            if (!preservaBloco) {
+              perderAcesso.current(recusa);
+              return;
             }
           }
-          if (!valida) return;
-          if (!preservaBloco) {
-            perderAcesso.current(recusa);
-            return;
-          }
-        }
-        flushSync(() => definirEstado({ fase: 'erro', erro }));
-      },
-    );
+          flushSync(() => definirEstado({ fase: 'erro', erro }));
+        },
+      );
     return () => {
       valida = false;
     };
-  }, [tentativa]);
+  }, [tentativa, recurso]);
 
   function corpo(): ReactNode {
     if (estado.fase === 'carregando')
@@ -258,7 +285,8 @@ function Bloco<T>({
     // tela principal do caso parecer um relatório de falhas.
     const data = dataDeInstante(atualizadoEm);
     return (
-      <>
+      // O mesmo grid da moldura: o envelope não pode tirar o espaço entre conteúdo, aviso e data.
+      <Esqueleto ocupado={atualizando} className="grid gap-sistema-3">
         {conteudo}
         {aviso === undefined ? null : (
           <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{aviso}</p>
@@ -266,7 +294,7 @@ function Bloco<T>({
         {data === undefined || data === null || data === '' ? null : (
           <p className="m-0 text-(length:--texto-1) text-texto-suave">{`Atualizado em ${data}.`}</p>
         )}
-      </>
+      </Esqueleto>
     );
   }
 
@@ -281,10 +309,12 @@ export function TelaVisaoCaso({
   paciente,
   fontes,
   acessoPerdido,
+  guardadas,
 }: {
   paciente: PacienteFicha;
   fontes: FontesVisaoCaso;
   acessoPerdido: (erro: unknown) => boolean;
+  guardadas?: LeiturasGuardadas;
 }) {
   const [descartada, definirDescartada] = useState(false);
   /* Uma vez só: dois blocos podem receber 403 no mesmo instante, e o fluxo de nova entrada
@@ -305,7 +335,7 @@ export function TelaVisaoCaso({
   if (descartada) return null;
 
   const { objetivos, tarefas, anamnese, situacao, pendencias } = fontes;
-  const comum = { pacienteId: paciente.id, aoPerderAcesso };
+  const comum = { pacienteId: paciente.id, aoPerderAcesso, guardadas };
 
   return (
     <div className="grid min-w-0 gap-sistema-6">

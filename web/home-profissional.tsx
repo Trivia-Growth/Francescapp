@@ -18,6 +18,9 @@ export type PaginaCarteira = {
 
 export type ServicoHome = {
   listar(filtros?: FiltrosCarteira): Promise<PaginaCarteira>;
+  /** O que esta sessão já leu com o mesmo recorte (até 60 s). Mostrado, recuado pelo
+   *  `Esqueleto`, enquanto a releitura corre — a volta a "Seu dia" não começa vazia. */
+  retida?(filtros?: FiltrosCarteira): PaginaCarteira | undefined;
 };
 
 function nomeVisivel(paciente: PacienteLista): string {
@@ -138,8 +141,22 @@ export function TelaHomeProfissional({
   nivelTitulo?: 1 | 2;
 }) {
   const [carregando, definirCarregando] = useState(true);
-  const [atencao, definirAtencao] = useState<PromiseSettledResult<PaginaCarteira> | null>(null);
-  const [todos, definirTodos] = useState<PromiseSettledResult<PaginaCarteira> | null>(null);
+  const [retidas] = useState(() => {
+    const atencaoRetida = servico.retida?.({ pendencia: 'abertas' });
+    const todosRetidos = servico.retida?.();
+    return atencaoRetida && todosRetidos
+      ? {
+          atencao: { status: 'fulfilled', value: atencaoRetida } as const,
+          todos: { status: 'fulfilled', value: todosRetidos } as const,
+        }
+      : null;
+  });
+  const [atencao, definirAtencao] = useState<PromiseSettledResult<PaginaCarteira> | null>(
+    retidas?.atencao ?? null,
+  );
+  const [todos, definirTodos] = useState<PromiseSettledResult<PaginaCarteira> | null>(
+    retidas?.todos ?? null,
+  );
   const [descartada, definirDescartada] = useState(false);
 
   const idAtencao = useId();
@@ -167,34 +184,39 @@ export function TelaHomeProfissional({
     return true;
   }, []);
 
-  const carregar = useCallback(async (): Promise<void> => {
-    geracaoRef.current += 1;
-    const numero = geracaoRef.current;
-    definirCarregando(true);
-    definirAtencao(null);
-    definirTodos(null);
+  const carregar = useCallback(
+    async (manterVisivel = false): Promise<void> => {
+      geracaoRef.current += 1;
+      const numero = geracaoRef.current;
+      definirCarregando(true);
+      if (!manterVisivel) {
+        definirAtencao(null);
+        definirTodos(null);
+      }
 
-    // As duas leituras são a mesma consulta da carteira, com recortes diferentes. Elas
-    // seguem em paralelo e são tratadas separadamente: uma falhar não derruba a outra.
-    const [resultadoAtencao, resultadoTodos] = await Promise.allSettled([
-      servicoRef.current.listar({ pendencia: 'abertas' }),
-      servicoRef.current.listar(),
-    ]);
-    if (!ativaRef.current || numero !== geracaoRef.current) return;
+      // As duas leituras são a mesma consulta da carteira, com recortes diferentes. Elas
+      // seguem em paralelo e são tratadas separadamente: uma falhar não derruba a outra.
+      const [resultadoAtencao, resultadoTodos] = await Promise.allSettled([
+        servicoRef.current.listar({ pendencia: 'abertas' }),
+        servicoRef.current.listar(),
+      ]);
+      if (!ativaRef.current || numero !== geracaoRef.current) return;
 
-    for (const resultado of [resultadoAtencao, resultadoTodos])
-      if (resultado.status === 'rejected' && descartarAcesso(resultado.reason)) return;
+      for (const resultado of [resultadoAtencao, resultadoTodos])
+        if (resultado.status === 'rejected' && descartarAcesso(resultado.reason)) return;
 
-    flushSync(() => {
-      definirCarregando(false);
-      definirAtencao(resultadoAtencao);
-      definirTodos(resultadoTodos);
-    });
-  }, [descartarAcesso]);
+      flushSync(() => {
+        definirCarregando(false);
+        definirAtencao(resultadoAtencao);
+        definirTodos(resultadoTodos);
+      });
+    },
+    [descartarAcesso],
+  );
 
   useEffect(() => {
-    void carregar();
-  }, [carregar]);
+    void carregar(retidas !== null);
+  }, [carregar, retidas]);
 
   if (descartada) return null;
 
@@ -202,7 +224,7 @@ export function TelaHomeProfissional({
   let apoio = '';
   const blocos: ReactNode[] = [];
 
-  if (!carregando && atencao && todos) {
+  if (atencao && todos) {
     if (atencao.status === 'fulfilled') {
       const casos = atencao.value.itens;
       const parcial = atencao.value.proximo_cursor !== null;
