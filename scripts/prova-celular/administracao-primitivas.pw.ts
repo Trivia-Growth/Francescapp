@@ -320,6 +320,18 @@ test('Solicitações do titular: marca do estado com a largura do texto e respos
   });
 });
 
+/* Defeito da base registrado na 10r: a primeira carga de Solicitações chamava `flushSync`
+   dentro do efeito de montagem, e o React avisava no console. */
+test('Solicitações do titular carrega sem aviso de flushSync no console', async ({ page }) => {
+  const avisos: string[] = [];
+  page.on('console', (mensagem) => {
+    if (/flushSync/.test(mensagem.text())) avisos.push(mensagem.text().slice(0, 160));
+  });
+  await abrir(page, 'solicitacoes');
+  await expect(page.getByText('Sem resposta registrada', { exact: true }).first()).toBeVisible();
+  expect(avisos).toEqual([]);
+});
+
 const CAPTURA = process.env.CAPTURA;
 
 test('capturas de aprovação visual', async ({ page }) => {

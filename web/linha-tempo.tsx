@@ -125,10 +125,10 @@ export function TelaLinhaTempo({
   }, []);
 
   const carregar = useCallback(
-    async (continuar: boolean): Promise<void> => {
+    async (continuar: boolean, doEfeito = false): Promise<void> => {
       const carga = ++cargaRef.current;
       if (!continuar) itensRef.current = [];
-      flushSync(() => {
+      const aplicar = () => {
         definirOcupado(true);
         definirMensagem('Carregando a linha do tempo…');
         if (continuar) definirCarregandoMais(true);
@@ -136,7 +136,11 @@ export function TelaLinhaTempo({
           definirItens([]);
           definirFalhou(false);
         }
-      });
+      };
+      /* Do efeito, o React aplica o lote logo depois dele, e `flushSync` só avisaria. De um
+         clique, o lote precisa entrar antes da consulta. */
+      if (doEfeito) aplicar();
+      else flushSync(aplicar);
       try {
         const resposta = await servicoAtual.current.consultar(pacienteId, filtrosRef.current);
         // Resposta que não é a carga atual não toca em itens nem cursor (VIS-012).
@@ -189,7 +193,7 @@ export function TelaLinhaTempo({
   );
 
   useEffect(() => {
-    void carregar(false);
+    void carregar(false, true);
   }, [carregar]);
 
   function reiniciar(): void {

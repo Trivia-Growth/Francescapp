@@ -181,11 +181,10 @@ function TelaSubstituicaoCaseManager({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` não é lida no corpo de propósito — é o GATILHO de recarga que o botão "Recarregar" incrementa. Tirá-la daqui faria a nova tentativa não acontecer.
   useEffect(() => {
     let valida = true;
-    flushSync(() => {
-      definirStatus('Carregando substituição…');
-      definirCarregandoHistorico(true);
-      definirRecarregarDesabilitado(true);
-    });
+    // Dentro do efeito o React já aplica o lote depois dele; `flushSync` aqui só avisaria.
+    definirStatus('Carregando substituição…');
+    definirCarregandoHistorico(true);
+    definirRecarregarDesabilitado(true);
     servicoAtual.current
       .consultar(pacienteId)
       .then((recebido) => {
