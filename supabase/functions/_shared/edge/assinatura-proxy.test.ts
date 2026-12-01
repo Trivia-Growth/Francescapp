@@ -32,11 +32,25 @@ it('recusa assinatura ausente, segredo errado, alg trocado, emissor errado e tok
     comToken(await assinarComoNetlify({ iss: 'outro' })),
     comToken(await assinarComoNetlify({ exp: agora - 120 })),
     comToken(await assinarComoNetlify({ exp: undefined })),
+    // Deploy preview, branch ou contexto ausente não alcançam a função de produção.
+    comToken(await assinarComoNetlify({ deploy_context: 'deploy-preview' })),
+    comToken(await assinarComoNetlify({ deploy_context: 'branch-deploy' })),
+    comToken(await assinarComoNetlify({ deploy_context: undefined })),
     comToken('a.b'),
     comToken('###.###.###'),
   ];
   for (const pedido of forjados)
     await expect(conferirAssinaturaProxy(pedido, fonteComSegredoProxy)).resolves.toBe('invalida');
+});
+
+it('aceita outro contexto só quando ampliado explicitamente', async () => {
+  const preview = comToken(await assinarComoNetlify({ deploy_context: 'deploy-preview' }));
+  await expect(
+    conferirAssinaturaProxy(preview, {
+      ...fonteComSegredoProxy,
+      FFCM_PROXY_CONTEXTOS: 'production, deploy-preview',
+    }),
+  ).resolves.toBe('valida');
 });
 
 it('sem segredo configurado, ou com segredo curto, não aceita nada (falha fechada)', async () => {

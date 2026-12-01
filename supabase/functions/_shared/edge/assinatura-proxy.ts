@@ -13,6 +13,11 @@ import type { FonteDeConfiguracao } from '../configuracao.ts';
  * requisição veio pela mesma origem do site. */
 
 export const variavelAssinaturaProxy = 'FFCM_PROXY_ASSINATURA';
+/** Contextos de publicação da Netlify aceitos, separados por vírgula. Padrão: só `production`.
+ * O mesmo segredo assina em todo contexto da Netlify; sem esta checagem, um deploy preview ou
+ * uma branch com regra própria alcançaria a função de produção (revisão independente de
+ * 01/12/2026). Ampliar é decisão de prova, temporária e registrada. */
+export const variavelContextosProxy = 'FFCM_PROXY_CONTEXTOS';
 export const cabecalhoAssinaturaProxy = 'x-nf-sign';
 
 /** Tolerância de relógio entre a borda da Netlify e o isolate. */
@@ -67,6 +72,12 @@ export async function conferirAssinaturaProxy(
   const carga = lerJson(cargaJws);
   if (carga === null || carga.iss !== 'netlify') return 'invalida';
   if (typeof carga.exp !== 'number' || carga.exp + toleranciaSegundos < agora / 1000)
+    return 'invalida';
+  const contextos = (fonte[variavelContextosProxy] ?? 'production')
+    .split(',')
+    .map((contexto) => contexto.trim())
+    .filter(Boolean);
+  if (typeof carga.deploy_context !== 'string' || !contextos.includes(carga.deploy_context))
     return 'invalida';
 
   const assinatura = decodificarBase64Url(assinaturaJws);

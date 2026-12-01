@@ -60,14 +60,15 @@ it('todo caminho encaminhado tem Edge Function publicável que o declara', () =>
   }
 });
 
-it('nenhum caminho fica sem dono: cada padrão da tabela é de uma única função Netlify', () => {
+it('caminho em netlify tem um único dono; caminho em edge não tem nenhum', () => {
   const donos = new Map<string, string[]>();
   for (const [funcao, caminhos] of caminhosDasFuncoesNetlify())
     for (const caminho of caminhos) donos.set(caminho, [...(donos.get(caminho) ?? []), funcao]);
   for (const rota of tabelaEncaminhamentoApi) {
-    const dono = donos.get(rota.padrao) ?? [];
-    expect(dono.length, rota.padrao).toBeLessThanOrEqual(1);
-    if (rota.destino === 'netlify') expect(dono).toEqual([rota.funcao]);
+    // Caminho em `edge` não pode ter dono na Netlify: a função venceria o rewrite em silêncio.
+    expect(donos.get(rota.padrao) ?? [], rota.padrao).toEqual(
+      rota.destino === 'netlify' ? [rota.funcao] : [],
+    );
   }
 });
 

@@ -32,10 +32,10 @@ export function criarFuncaoEdge(
   fonte: FonteDeConfiguracao = lerAmbienteDoIsolate(),
 ): (request: Request) => Promise<Response> {
   return async function atenderNaBorda(request: Request): Promise<Response> {
-    // Antes de tudo: só atende o que atravessou o rewrite assinado da Netlify (design E8).
-    // Sem assinatura válida a resposta é a mesma de um caminho desconhecido, para que a
-    // chamada direta não descubra nem que a função existe. Sem segredo configurado, a função
-    // não atende ninguém — falha fechada, nunca aberta.
+    // Antes de tudo: só atende o que atravessou o rewrite assinado da Netlify, publicado em
+    // produção (design E8/E9). Sem assinatura válida a resposta é o envelope de caminho
+    // desconhecido — nada da composição é alcançado. Sem segredo configurado, a função não
+    // atende ninguém: falha fechada, nunca aberta.
     const assinatura = await conferirAssinaturaProxy(request, fonte);
     if (assinatura === 'sem_segredo') return respostaDeErroEdge('servico_indisponivel');
     if (assinatura === 'invalida') return respostaDeErroEdge('nao_encontrado');
@@ -50,8 +50,9 @@ export function criarFuncaoEdge(
     // enxergava: a origem pública do site. Rotas de identidade conferem `request.url` contra
     // `FFCM_APP_ORIGIN` e recusariam a origem `supabase.co` (achado da paridade de 01/12/2026).
     // A origem vem da configuração, nunca de cabeçalho do cliente; ausente ou torta, falha fechada.
+    // Mesmo código que a rota Netlify devolve quando a configuração falta (`servico_indisponivel`).
     const origem = origemPublica(fonte);
-    if (origem === null) return respostaDeErroEdge('configuracao_indisponivel');
+    if (origem === null) return respostaDeErroEdge('servico_indisponivel');
     const pedido = reconstruirRequisicao(request, definicao.nome, origem);
     if (pedido === null) return respostaDeErroEdge('nao_encontrado');
     try {
@@ -68,13 +69,15 @@ export function criarFuncaoEdge(
   };
 }
 
-/** `FFCM_APP_ORIGIN` como origem exata (https, ou http só em localhost), ou `null`. */
+/** `FFCM_APP_ORIGIN` como origem (https, ou http só em localhost), ou `null`. Aceita o mesmo
+ * que `carregarConfiguracaoAuthNativo`: barra final sim; caminho, consulta e credencial não. */
 function origemPublica(fonte: FonteDeConfiguracao): string | null {
   try {
     const url = new URL(fonte.FFCM_APP_ORIGIN ?? '');
     const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
     if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return null;
-    return url.origin === fonte.FFCM_APP_ORIGIN ? url.origin : null;
+    if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
+    return url.origin;
   } catch {
     return null;
   }
