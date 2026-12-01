@@ -134,7 +134,7 @@ const { default: antiga } = (await import(
 };
 const assinaturaNetlify = () =>
   jws(
-    { iss: 'netlify', exp: Math.floor(Date.now() / 1000) + 60, deploy_context: 'local' },
+    { iss: 'netlify', exp: Math.floor(Date.now() / 1000) + 60, deploy_context: 'production' },
     assinatura,
   );
 

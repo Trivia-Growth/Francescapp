@@ -9,7 +9,7 @@
 # functions): banco, Auth, PostgREST e Kong, com o ESQUEMA DE PRODUÇÃO de
 # supabase/referencia/producao (a cadeia de migrations não aplica do zero; ver
 # docs/processo/divida-cadeia-migrations.md) e a fixture fictícia scripts/paridade-edge/<lote>.sql.
-# Sobe a partir de uma cópia do config.toml sem migrations, sob a trava ffcm-supabase. As chaves
+# Sobe a partir de uma cópia do config.toml sem migrations, sob a trava ffcm-pilha. As chaves
 # impressas por `ambiente` são as de demonstração da pilha local, nunca as de um projeto remoto.
 set -eu
 local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -25,7 +25,11 @@ fixture() {
   arquivo="$raiz/scripts/paridade-edge/${1:?lote}.sql"
   [ -f "$arquivo" ] || { echo "pilha-edge: fixture ausente: $arquivo" >&2; exit 64; }
   # Zera o que uma fixture anterior deixou: só linhas fictícias (@example.test e ids 10000000-/20000000-/30000000-).
+  # A trilha de auditoria é só de inserção por gatilho; na pilha local descartável a limpeza da
+  # fixture desliga gatilhos só nesta sessão (session_replication_role), nunca fora dela.
   sql >/dev/null <<'SQL'
+set session_replication_role = replica;
+delete from auditoria.evento where ator_usuario_id::text like '10000000-%' or objeto_id::text like '20000000-%';
 delete from identidade.sessao where session_id::text like '20000000-%';
 delete from identidade.concessao_equipe where id::text like '30000000-%';
 delete from public.usuario where id::text like '10000000-%';
@@ -45,7 +49,7 @@ case "$modo" in
     rm -rf "$trabalho" && mkdir -p "$trabalho/supabase/migrations"
     # Seções [functions.*] exigem os arquivos das funções; a pilha não serve funções (servir usa Deno).
     awk '/^\[functions\./{pular=1; next} /^\[/{pular=0} !pular' "$raiz/supabase/config.toml" > "$trabalho/supabase/config.toml"
-    (cd "$trabalho" && "$local_dir/com-trava.sh" supabase supabase start --ignore-health-check \
+    (cd "$trabalho" && "$local_dir/com-trava.sh" pilha supabase start --ignore-health-check \
       -x studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,supavisor,edge-runtime) >/dev/null
     referencia="$raiz/supabase/referencia/producao"
     existentes=$(sql -At -c "select rolname from pg_roles")
@@ -58,6 +62,9 @@ case "$modo" in
     sql < "$referencia/schema.sql" > "$trabalho/restauracao.log" 2>&1 || {
       grep -m5 ERROR "$trabalho/restauracao.log"; exit 1; }
     sql < "$referencia/complemento.sql" >/dev/null
+    # Grants em vault/extensions/auth/storage que o dump de esquema não traz (sem eles as
+    # funções SECURITY DEFINER que leem o cofre falham).
+    sql < "$referencia/privilegios-externos.sql" >/dev/null
     sql -c "revoke all on public.usuario from anon, authenticated;" >/dev/null
     fixture "$lote"
     echo "pilha-edge: de pé (API 127.0.0.1:55421)."
