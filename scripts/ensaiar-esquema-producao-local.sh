@@ -44,16 +44,31 @@ if [ "$modo" = preparar ]; then
 fi
 
 [ "$modo" = ensaiar ] || { echo "MODO_INVALIDO"; exit 1; }
+dir_saida=$(mktemp -d)
 docker rm -f "$conteiner" >/dev/null 2>&1 || true
 docker run -d --name "$conteiner" --network none -v "$projeto:/repo:ro" -v "$(cd "$dir" && pwd):/dump:ro" \
   -e POSTGRES_PASSWORD=ensaio-descartavel "$imagem" >/dev/null
-[ "${MANTER:-0}" = 1 ] || trap 'docker rm -f "$conteiner" >/dev/null 2>&1 || true' EXIT
+[ "${MANTER:-0}" = 1 ] || trap 'docker rm -f "$conteiner" >/dev/null 2>&1 || true; rm -rf -- "$dir_saida"' EXIT
 until docker exec "$conteiner" pg_isready -U postgres -h localhost >/dev/null 2>&1; do sleep 2; done; sleep 5
 psql_como() { local papel=$1; shift; docker exec -i "$conteiner" psql -X -U "$papel" -h localhost -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 # Papéis criados como postgres reproduzem a membership ADMIN automática de produção (PG16+).
-sed '/"supabase_admin" SET/d;/^GRANT /d' "$dir/roles.sql" | psql_como postgres >/dev/null
-psql_como postgres < "$dir/members.sql"
-psql_como supabase_admin < "$dir/schema.sql" >/dev/null 2>&1 || { echo "FALHA_RESTAURACAO"; exit 1; }
+if [ -f "$dir/roles.sql" ]; then
+  sed '/"supabase_admin" SET/d;/^GRANT /d' "$dir/roles.sql" | psql_como postgres >/dev/null
+else
+  # Referência só com esquema (supabase/referencia/producao): os papéis do projeto são os que
+  # o dump cita e a imagem não traz, criados como os das migrations (sem login, sem herança).
+  # Memberships entre eles não estão no dump de esquema; só `preparar` as traz (members.sql).
+  existentes=$(psql_como postgres -At -c "select rolname from pg_roles")
+  grep -oE '(OWNER TO|TO|FROM) "[a-z_][a-z0-9_]*"' "$dir/schema.sql" | grep -oE '"[a-z_0-9]+"' | tr -d '"' | sort -u |
+    grep -vxF -e public -e "$existentes" | while read -r papel; do
+      case "$papel" in *_login) atributo=login ;; *) atributo=nologin ;; esac
+      echo "create role \"$papel\" $atributo noinherit;"
+    done | psql_como postgres >/dev/null
+fi
+[ ! -f "$dir/members.sql" ] || psql_como postgres < "$dir/members.sql"
+if ! psql_como supabase_admin < "$dir/schema.sql" >"$dir_saida/restauracao.log" 2>&1; then
+  grep -m5 ERROR "$dir_saida/restauracao.log"; echo "FALHA_RESTAURACAO"; exit 1
+fi
 psql_como supabase_admin >/dev/null <<'SQL'
 -- Default privileges da restauração concedem a anon/authenticated o que produção não concede.
 revoke all on public.usuario from anon, authenticated;
@@ -70,16 +85,26 @@ create table supabase_migrations.schema_migrations(version text primary key, sta
 alter table supabase_migrations.schema_migrations owner to postgres;
 create or replace function auth.uid() returns uuid language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid $$;
 SQL
-psql_como supabase_admin < "$dir/privilegios_externos.sql" >/dev/null
-psql_como supabase_admin < "$dir/historico.sql" >/dev/null
-local_inv=$(psql_como supabase_admin -At < "$projeto/supabase/tests/ensaio_producao_inventario.sql")
-if [ "$local_inv" != "$(cat "$dir/inventario_producao.txt")" ]; then
-  echo "INVENTARIO_DIVERGENTE: local=$local_inv producao=$(cat "$dir/inventario_producao.txt")"; exit 1
+[ ! -f "$dir/privilegios_externos.sql" ] || psql_como supabase_admin < "$dir/privilegios_externos.sql" >/dev/null
+[ ! -f "$dir/historico.sql" ] || psql_como supabase_admin < "$dir/historico.sql" >/dev/null
+if [ -f "$dir/inventario_producao.txt" ]; then
+  local_inv=$(psql_como supabase_admin -At < "$projeto/supabase/tests/ensaio_producao_inventario.sql")
+  if [ "$local_inv" != "$(cat "$dir/inventario_producao.txt")" ]; then
+    echo "INVENTARIO_DIVERGENTE: local=$local_inv producao=$(cat "$dir/inventario_producao.txt")"; exit 1
+  fi
+  echo "INVENTARIO_IGUAL_A_PRODUCAO: $local_inv"
 fi
-echo "INVENTARIO_IGUAL_A_PRODUCAO: $local_inv"
+[ ! -f "$dir/complemento.sql" ] || psql_como supabase_admin < "$dir/complemento.sql" >/dev/null
+if [ -f "$dir/inventario.sql" ]; then
+  psql_como supabase_admin < "$dir/inventario.sql" 2>&1 | grep -E 'NOTICE|ERROR' | sed 's/^.*\(NOTICE\|ERROR\): *//'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "FALHA_INVENTARIO"; exit 1; }
+fi
+echo "ESQUEMA_DE_PRODUCAO_RESTAURADO"
+# Migrations rodam como postgres, como no db push; arquivos de prova trocam de papel sozinhos.
+papel=${PAPEL_ENSAIO:-supabase_admin}
 for arquivo in "$@"; do
   echo "== $arquivo"
-  if saida=$(psql_como supabase_admin -f "/repo/$arquivo" 2>&1); then rc=0; else rc=$?; fi
+  if saida=$(psql_como "$papel" -f "/repo/$arquivo" 2>&1); then rc=0; else rc=$?; fi
   printf '%s\n' "$saida" | grep -E 'NOTICE:  [A-Z0-9_]+_OK|ERROR|DETAIL|CONTEXT' || true
   [ "$rc" = 0 ] || { echo "FALHOU: $arquivo"; exit 1; }
 done
