@@ -1,10 +1,125 @@
 {
   "resumo": {
-    "paginas": 34,
+    "paginas": 116,
     "violacoes": 0,
     "toleradas": 0
   },
   "paginas": [
+    {
+      "rotulo": "10q — agenda a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "10q — escala a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "10q — meu-turno a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "10q — relatorios a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "10q — tarefas a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso da família — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso sem rede · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — acessos a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — configuracao a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — convidar-equipe a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — equipe a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — estado-emocional a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — financeiro-concessao a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — financeiro/Apuração a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — financeiro/Despesas do caso a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — financeiro/Valor por turno a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — integracoes a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — papel-declarado a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — plano-de-crise a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Administração — solicitacoes a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
     {
       "rotulo": "agenda-individual — agenda carregada",
       "violacoes": [],
@@ -12,6 +127,96 @@
     },
     {
       "rotulo": "agenda-individual — painel de realização aberto",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Anamnese e histórico — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · anamnese · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · anamnese · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · anamnese · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · diario · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · diario · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · diario · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · galeria com erro · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · plano · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · plano · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · plano · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Auditoria — registros a 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Auditoria — registros a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Auditoria — registros a 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Cadastro — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Cadastro — 320 px com o corpo rolado",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Carteira — Família a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Carteira — filtros abertos a 320 px",
       "violacoes": [],
       "toleradas": []
     },
@@ -66,6 +271,11 @@
       "toleradas": []
     },
     {
+      "rotulo": "Contatos cadastrados a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
       "rotulo": "convidar-equipe — com erros 1440x900",
       "violacoes": [],
       "toleradas": []
@@ -76,12 +286,127 @@
       "toleradas": []
     },
     {
+      "rotulo": "convidar-equipe — Equipe 1440x900",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "convidar-equipe — Equipe 390x844",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
       "rotulo": "convidar-equipe — inicial 1440x900",
       "violacoes": [],
       "toleradas": []
     },
     {
       "rotulo": "convidar-equipe — inicial 390x844",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Dados do paciente (família) — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Agenda do paciente · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Anamnese de coordenação · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Documentos fictícios · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Encaminhamentos fictícios · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Evoluções fictícias · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Orientações fictícias · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · pacientes · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · pacientes · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · pacientes · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Pessoas de referência fictícias · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Plano de cuidado · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Relato fictício · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · resumo · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · resumo · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · resumo · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Diário da Família a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Diário profissional a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Documentos — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Encaminhamentos em edição a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Exportação — 320 px",
       "violacoes": [],
       "toleradas": []
     },
@@ -151,12 +476,57 @@
       "toleradas": []
     },
     {
+      "rotulo": "Histórico de saúde — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Linha do tempo com registros — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Moldura da ficha com Mais seções aberto a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Orientações em substituição a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
       "rotulo": "painel-cadastro — diálogo aberto",
       "violacoes": [],
       "toleradas": []
     },
     {
       "rotulo": "painel-cadastro — diálogo fechado",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Pendências e acordo — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Plano de crise — aprovação recusada a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Plano de crise — versão em revisão a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Plano de cuidado — Família a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Plano de cuidado — revisão a 320 px",
       "violacoes": [],
       "toleradas": []
     },
@@ -172,6 +542,46 @@
     },
     {
       "rotulo": "preenchimento-controles — orientações em substituição",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Rede de cuidado — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Regras · administrador · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Regras · administrador · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Regras · administrador · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Revogação de vínculo — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Rotina e recursos — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Seu dia do profissional — lista a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Visão do caso — 320 px",
       "violacoes": [],
       "toleradas": []
     }

@@ -162,8 +162,9 @@ async function lerGuardado<D>(
   const identidade = api.identidadeAtual();
   if (!identidade) return consultar();
   const antecipada = adotarPreleitura<D>(JSON.stringify(recurso));
-  // Falhou a antecipada (inclusive recusa): a consulta normal decide, como sem ela.
-  const primeira = antecipada ? () => antecipada.catch(() => consultar()) : consultar;
+  // Adotada só depois de a sessão confirmada ser a do pedido: a falha dela é a falha da tela,
+  // como seria a da consulta normal (que não é repetida às escondidas).
+  const primeira = antecipada ? () => antecipada : consultar;
   const { leituraPorSessao } = modConsultas ?? (await carregandoConsultas);
   const { consultar: ler, leitura } = leituraPorSessao(identidade, recurso, primeira, gcTime);
   try {
