@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { fireEvent } from '@testing-library/dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 import { FalhaApi } from './api.ts';
 import { clienteConsultas, esquecerConsultas } from './consultas.js';
@@ -343,6 +343,9 @@ describe('quem alcança o registro de acessos', () => {
 /* Fatia 9b (28/11/2026), política da Auditoria: nada é guardado. O cache de leituras só
  * junta pedidos iguais simultâneos; a resposta de uma consulta superada não aparece. */
 describe('consultas da auditoria sem retenção', () => {
+  // Isolamento: a casca montada nos testes acima guarda a primeira página da carteira
+  // (leitura por sessão, #113); este bloco mede só o que a Auditoria deixa no cache.
+  beforeEach(() => esquecerConsultas());
   afterEach(() => esquecerConsultas());
 
   function adiada<T>() {
