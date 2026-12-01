@@ -1,6 +1,63 @@
 # Estado — migrar-interface-para-react
 
-**Atualizado em:** 28/11/2026 · **Branch:** `codex/cadastro-css` · **Por:** Codex
+**Atualizado em:** 01/12/2026 · **Branch:** `claude/fatia10-fechamento` · **Por:** Claude
+
+## Fatia 10 — fechamento da limpeza final e da reforma visual
+
+A reforma visual do plano de 27/11 termina com seis PRs da limpeza final, que entram antes
+deste: #107 (10u, AreaTexto), #108 (10w, defeitos do Cadastro e de Solicitações), #109 (10v,
+regras compartilhadas e mortas), #110 (10x, Avisos, Substituição de CM e Transcrição), #114
+(10y, acesso, saída e casca; `ui.css` sai) e #115 (10z, `flushSync` fora dos efeitos). O
+detalhe de cada um está em `estado/10u.md` a `estado/10z.md`. As medidas abaixo vêm de uma
+integração local dos seis sobre a main `a9cf610`, montada em 01/12. Ela não foi publicada; as
+resoluções de conflito em `web/styles.css` são as que farei no rebase depois de cada merge.
+
+| Medida | Início da reforma | Antes da limpeza final (`a9cf610`) | Depois (integração) |
+| --- | ---: | ---: | ---: |
+| `web/styles.css` | 87.363 B · 3.444 linhas (`a8a3f8a`) | 47.993 B · 1.782 linhas | 14.373 B · 439 linhas |
+| `web/estilos/ui.css` | 19.971 B | 9.331 B | removido |
+| Seletores com classe em `styles.css` | — | 33 regras | 0 |
+| CSS do build (`build:web`) | 104.459 B · 19.300 B gzip (`313adfb`) | 81,78 kB · 15,90 kB gzip | 66,44 kB · 13,37 kB gzip |
+| Classes legadas no DOM (Chromium, 36 telas e 10 cenas, 390 e 1440 px) | — | 58 classes · 6.086 ocorrências | 0 |
+| Exceções de axe (`axe-excecoes.json`) | — | 0 | 0 |
+
+- **Prova:** na integração, `test:web` passou com 996 testes (com a guarda de `flushSync`
+  ligada), assim como `build:web`, Trusted Types e `verificar:celular`. Os 158 cenários
+  Chromium passaram com axe sem violação, agora com as utilitárias na bancada da 5174. O
+  comparador de estilo computado (#109) contra `a9cf610` deu 4.036 linhas, todas com causa:
+  - controles estáticos do acesso e da saída na pílula do Sistema (478);
+  - AreaTexto no Sistema (276);
+  - rótulos de caixa de marcação de 13 para 16 px (436);
+  - controles da Administração de 44 para 48 px (92);
+  - caixa desabilitada (14);
+  - legendas `sr-only`, que não aparecem (250);
+  - o parágrafo "Conferindo o cadastro…", que deixa de ficar na tela (#108, 2);
+  - efeitos dessas causas: 1.804 deslocamentos verticais, 581 alturas e 103 ajustes
+    horizontais.
+- **O que sobra em `web/styles.css` e por quê:** são 439 linhas sem nenhum seletor de classe.
+  - `@font-face` das fontes provisórias;
+  - os tokens em `:root`, que `estilos/tema.css` reexpõe ao Tailwind (`contrato-visual.test.ts`
+    confere os nomes e os pares de contraste);
+  - o reset de elementos nativos (`body`, `a`, `button`, `input`, `label`, `h1`–`h3`, `p`,
+    `fieldset`, `:focus-visible`, `[hidden]`), na camada `legado` para a utilitária vencer;
+  - o vocabulário de Movimento, com as entradas por id e o laço de espera;
+  - a "espera com forma" por `aria-busy`, que vale para toda a aplicação;
+  - o bloco único de `prefers-reduced-motion`.
+
+  Tirar o reset exigiria refazer o desenho de todo controle cru que ainda depende dele; fica
+  fora desta reforma. `web/estilos/casca.css` (camada `components`) continua sendo a folha do
+  Sistema para a casca. Seus ganchos agora são ids.
+- **Achados registrados:**
+  - a bancada da 5174 rodava sem o Tailwind (corrigido no #114);
+  - o mesmo aviso de `flushSync` aparecia em mais telas do que o log sugeria (lista exata e
+    guarda no #115);
+  - `filtros-data.pw.ts` (Linha do tempo, alinhamento da data) falhou uma vez na CI do #110
+    por 1,02 px e passou na repetição; não reproduziu localmente;
+  - `SelecaoSimples` e `web/telas/lista-pacientes.tsx` ainda usam `classeControle`, com o raio
+    de 7 px do campo antigo. Não é CSS legado, mas fica como desalinhamento com o Sistema.
+- **Pendências da mudança:** 7.3 (textos `ffcm.regras.*`) e 7.4 (medição contra D8, `DESIGN.md`,
+  specs e arquivamento) seguem abertas.
+
 
 ## Fatia 10b do plano visual — moldura e controles próprios do Cadastro
 
