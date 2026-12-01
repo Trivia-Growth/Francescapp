@@ -91,7 +91,10 @@ export function criarServicoPreautorizacoesHttp(
       return envelope;
     } catch (erro) {
       if (erro instanceof FalhaApi) throw erro;
-      throw new FalhaApi('servico_indisponivel');
+      /* Falha deste lado (rede, tempo esgotado, resposta que não é o envelope esperado). Não é
+         `servico_indisponivel`: esse código é a recusa do servidor quando o convite familiar
+         está desligado, e a tela o apresenta como "acesso não liberado" (A4). */
+      throw new FalhaApi('falha_conexao');
     }
   };
   return {

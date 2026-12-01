@@ -176,18 +176,17 @@ describe('acesso da família: concessão de acesso a dado clínico', () => {
     expect(raiz.querySelector('section')).not.toBeNull();
   });
 
-  /** O convite familiar está desligado por decisão de produto e a recusa chega como
-   * `servico_indisponivel`. Observação registrada em 25/11/2026: `servico-preautorizacoes-http`
-   * usa esse mesmo código para falha de rede, então uma indisponibilidade passageira é
-   * apresentada como "não foi liberado". Não é falha de autorização — nada é concedido a mais —,
-   * mas a mensagem mente sobre a causa. Fica provado aqui o comportamento de hoje. */
+  /** O convite familiar está desligado por decisão de produto e a recusa do servidor chega como
+   * `servico_indisponivel` (503). A falha de rede tem código próprio desde a correção de A4. */
   it('convite desligado por produto avisa que a família não entra, sem mandar repetir', async () => {
     const raiz = document.createElement('div');
     const acessoPerdido = vi.fn();
     montarPreautorizacoesFamiliares(
       raiz,
       caso,
-      servicoFalso({ listar: vi.fn().mockRejectedValue(new FalhaApi('servico_indisponivel')) }),
+      servicoFalso({
+        listar: vi.fn().mockRejectedValue(new FalhaApi('servico_indisponivel', 503)),
+      }),
       acessoPerdido,
     );
 
@@ -195,6 +194,26 @@ describe('acesso da família: concessão de acesso a dado clínico', () => {
       expect(raiz.textContent).toContain('O acesso da família ainda não foi liberado.'),
     );
     expect(raiz.textContent).not.toContain('Tente de novo');
+    expect(acessoPerdido).not.toHaveBeenCalled();
+  });
+
+  /** A4: perder a conexão não é "acesso não liberado". A tela diz que não conseguiu falar com o
+   * servidor e oferece tentar de novo. */
+  it('falha de conexão diz que não falou com o servidor, não que o acesso não foi liberado', async () => {
+    const raiz = document.createElement('div');
+    const acessoPerdido = vi.fn();
+    montarPreautorizacoesFamiliares(
+      raiz,
+      caso,
+      servicoFalso({ listar: vi.fn().mockRejectedValue(new FalhaApi('falha_conexao')) }),
+      acessoPerdido,
+    );
+
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Não foi possível falar com o servidor.'),
+    );
+    expect(raiz.textContent).not.toContain('ainda não foi liberado');
+    expect(raiz.textContent).toContain('tente de novo');
     expect(acessoPerdido).not.toHaveBeenCalled();
   });
 
