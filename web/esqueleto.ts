@@ -1,22 +1,14 @@
-/** Esqueleto de carregamento. A lista de pessoas já carregava assim; ficha, cadastro e
- *  contatos usavam texto solto, e a troca de linguagem visual a cada tela parecia defeito. */
-export function esqueletoCarregando(linhas = 3, compacto = false): HTMLElement {
-  const bloco = document.createElement('div');
-  bloco.className = 'list-loading';
-  if (compacto) bloco.dataset.compacto = '';
-  // O texto de carregamento continua no elemento com role="status" de cada tela.
-  bloco.setAttribute('aria-hidden', 'true');
-  for (let linha = 0; linha < linhas; linha += 1) bloco.append(document.createElement('span'));
-  return bloco;
-}
-
 const indicadores = new WeakMap<HTMLElement, HTMLElement>();
 
 /** Feedback visual de uma ação em curso; a mensagem acessível permanece no status da tela. */
 export function iniciarAcao(botao: HTMLElement): () => void {
   const indicador = document.createElement('span');
-  indicador.className = 'loading-indicator';
+  /* Ponto girando no canto do botão, depois de 300 ms; o texto da espera fica no status. */
+  indicador.className =
+    'pointer-events-none absolute top-[3px] right-[3px] m-0 inline-block size-2 rounded-full border-2 border-current border-r-transparent animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite]';
+  indicador.dataset.indicador = '';
   indicador.setAttribute('aria-hidden', 'true');
+  botao.classList.add('relative');
   indicadores.get(botao)?.remove();
   indicadores.set(botao, indicador);
   botao.setAttribute('aria-busy', 'true');

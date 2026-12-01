@@ -146,7 +146,6 @@ const loginView = elemento('login-view');
 const patientsView = elemento('patients-view');
 const logoutView = elemento('logout-view');
 const revalidacaoStatus = elemento('revalidacao-status');
-revalidacaoStatus.classList.add('revalidacao-loading');
 const loginForm = elemento<HTMLFormElement>('login-form');
 const familiarForm = elemento<HTMLFormElement>('familiar-login-form');
 const familiarFields = elemento<HTMLFieldSetElement>('familiar-login-fields');
@@ -274,6 +273,12 @@ for (const controle of [reloadButton, previousButton, nextButton]) {
   controle.classList.add(...classesBotao({ peso: 'secundario' }).split(' '));
 }
 buscaCampo.classList.add(...classesCampo().split(' '));
+// Acesso e saída: os botões e campos do HTML recebem as classes das primitivas do Sistema.
+for (const id of ['google-login-submit', 'login-submit', 'familiar-login-submit'])
+  elemento(id).classList.add(...classesBotao({ peso: 'principal', largo: true }).split(' '));
+retryLogout.classList.add(...classesBotao({ peso: 'principal' }).split(' '));
+for (const id of ['email', 'password', 'familiar-email', 'familiar-senha'])
+  elemento(id).classList.add(...classesCampo().split(' '));
 
 // A navegação mantém os mesmos links e seu estado de autorização nas duas larguras.
 let revisaoAvisos = 0;
@@ -2682,7 +2687,7 @@ async function sair(): Promise<void> {
   loginView.hidden = true;
   casca.atualizarNavegacao({ visivel: false });
   logoutView.hidden = false;
-  logoutView.classList.add('logout-loading');
+  logoutView.dataset.encerrando = '';
   revalidacaoStatus.hidden = true;
   document.title = 'FFCMApp | Encerrar acesso';
   retryLogout.hidden = true;
@@ -2710,7 +2715,7 @@ async function sair(): Promise<void> {
     retryLogout.hidden = false;
     retryLogout.focus();
   } finally {
-    logoutView.classList.remove('logout-loading');
+    delete logoutView.dataset.encerrando;
     logoutOcupado = false;
   }
 }

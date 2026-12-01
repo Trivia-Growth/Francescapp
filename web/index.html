@@ -61,31 +61,31 @@ SOFTWARE.
     <script type="module" src="./main.ts"></script>
   </head>
   <body>
-    <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
-    <header class="topbar">
-      <div class="brand"><span class="brand-name">FFCMApp</span><span class="brand-organization">Francescato</span></div>
+    <a class="fixed -top-[100px] left-4 z-10 bg-(--white) p-3 focus:top-3" href="#conteudo">Ir para o conteúdo</a>
+    <header id="topo-acesso" class="[body:has(#patients-view:not([hidden]))_&]:hidden flex min-h-[92px] flex-wrap items-center justify-between gap-x-[24px] gap-y-3 border-b border-(--line) bg-(--white) px-[5%] py-[20px] max-[760px]:min-h-[78px] max-[760px]:gap-3 max-[760px]:px-[22px] max-[760px]:py-4">
+      <div class="flex items-baseline gap-4 max-[760px]:block"><span class="text-(length:--texto-3) font-bold tracking-[-.025em] text-(--primary) max-[760px]:block">FFCMApp</span><span class="text-(length:--texto-1) text-(--muted)">Francescato</span></div>
     </header>
     <div id="casca-barra"></div>
     <main id="conteudo" tabindex="-1">
       <div id="estado-rede-raiz" class="contents"></div>
-      <p id="revalidacao-status" class="service-status" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
+      <p id="revalidacao-status" class="before:inline-block before:size-[.8em] before:me-[.6em] before:rounded-full before:border-2 before:border-current before:border-r-transparent before:content-[''] before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mb-4 rounded-[7px] bg-(--panel) px-[14px] py-3 text-(length:--texto-2) data-[tone=error]:text-(--error)" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
       <!-- Acesso. A coluna estreita boiando no branco era o tell de amadorismo mais visível
            da entrada: no computador a página agora usa a largura toda em grade clara, com a
            marca e a frase de um lado e os caminhos de entrada numa superfície só do outro.
            No celular a mesma ordem do DOM volta a ser uma coluna, e quem chega encontra o
            caminho de entrada antes do aviso de ambiente. Nenhum texto acordado mudou. -->
-      <section id="login-view" class="acesso" aria-labelledby="login-title">
-        <div class="acesso__apresentacao">
-          <img class="institutional-logo" src="./assets/ffcm-logo-branco.jpg" width="96" height="96" alt="FFCM, marca Francescato">
-          <h1 id="login-title" tabindex="-1">Estamos aqui com você.</h1>
+      <section id="login-view" class="mx-auto grid max-w-[1180px] gap-6 px-[5%] pt-8 pb-7 max-[760px]:gap-5 max-[760px]:px-5 max-[760px]:pt-7 max-[760px]:pb-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(360px,460px)] min-[900px]:grid-rows-[auto_1fr] min-[900px]:items-start min-[900px]:gap-x-8 min-[900px]:pt-[calc(var(--espaco-8)+var(--espaco-5))] min-[900px]:[grid-template-areas:'apresentacao_caminhos'_'rodape_caminhos']" aria-labelledby="login-title">
+        <div class="grid justify-items-start gap-5 min-[900px]:[grid-area:apresentacao]">
+          <img class="mb-5 block size-24 object-contain max-[760px]:mb-4 max-[760px]:size-20" src="./assets/ffcm-logo-branco.jpg" width="96" height="96" alt="FFCM, marca Francescato">
+          <h1 id="login-title" class="mb-0 max-w-[14ch] max-[760px]:max-w-none" tabindex="-1">Estamos aqui com você.</h1>
         </div>
-        <section class="acesso__caminhos ui-superficie" aria-label="Formas de entrar">
-          <div class="ui-superficie__corpo access-form-panel">
+        <section class="w-full max-w-[460px] rounded-cartao border border-(--line) bg-(--white) min-[900px]:max-w-none min-[900px]:[grid-area:caminhos]" aria-label="Formas de entrar">
+          <div class="p-5 [&>form:first-child]:mt-0 [&>details]:border-t [&>details]:border-(--line) [&>details:last-of-type]:border-b [&_details>summary+p]:mb-4 [&_details>summary+p]:text-(length:--texto-1) [&_details>summary+p]:text-(--muted) [&_details>details]:mt-4 [&_details>details]:border-t [&_details>details]:border-(--line) [&_summary]:flex [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-3 [&_summary]:py-3 [&_summary]:font-semibold [&_summary]:text-(--primary) [&_summary]:after:content-['▾'] [&_details[open]>summary]:after:content-['▴'] [&_summary::-webkit-details-marker]:hidden">
             <form id="google-login-form" action="/api/auth/google" method="post">
               <input type="hidden" name="fluxo" id="google-fluxo">
-              <button class="ui-botao ui-botao--largo" data-peso="principal" type="submit">Entrar com Google da organização</button>
+              <button id="google-login-submit" data-peso="principal" type="submit">Entrar com Google da organização</button>
             </form>
-            <p class="small-text">Entrar não concede acesso automaticamente. A conexão com a agenda será solicitada separadamente.</p>
+            <p class="mt-3 mb-5 text-(length:--texto-1) text-(--muted)">Entrar não concede acesso automaticamente. A conexão com a agenda será solicitada separadamente.</p>
             <details id="acesso-interno" aria-busy="false">
               <summary>Entrar com e-mail e senha</summary>
             </details>
@@ -101,12 +101,12 @@ SOFTWARE.
               <form id="familiar-login-form" method="post" autocomplete="on" aria-describedby="familiar-feedback">
                 <fieldset id="familiar-login-fields" disabled>
                   <legend class="sr-only">Credenciais da conta familiar</legend>
-                  <div class="ui-campo"><label class="ui-campo__rotulo" for="familiar-email">E-mail</label><input class="ui-campo__controle" id="familiar-email" name="email" type="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false"></div>
-                  <div class="ui-campo"><label class="ui-campo__rotulo" for="familiar-senha">Senha</label><input class="ui-campo__controle" id="familiar-senha" name="senha" type="password" autocomplete="current-password" required maxlength="1024"></div>
-                  <button id="familiar-login-submit" class="ui-botao ui-botao--largo" data-peso="principal" type="submit">Entrar</button>
+                  <div class="mb-4 grid min-w-0 gap-2"><label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="familiar-email">E-mail</label><input id="familiar-email" name="email" type="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false"></div>
+                  <div class="mb-4 grid min-w-0 gap-2"><label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="familiar-senha">Senha</label><input id="familiar-senha" name="senha" type="password" autocomplete="current-password" required maxlength="1024"></div>
+                  <button id="familiar-login-submit" data-peso="principal" type="submit">Entrar</button>
                 </fieldset>
               </form>
-              <p id="familiar-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+              <p id="familiar-feedback" class="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)" role="status" aria-live="polite" aria-atomic="true"></p>
             </details>
             <details id="acesso-tecnico">
               <summary>Acesso técnico excepcional</summary>
@@ -114,34 +114,34 @@ SOFTWARE.
               <form id="login-form" method="post" autocomplete="on" aria-describedby="login-feedback">
                 <fieldset id="login-fields" disabled>
                   <legend class="sr-only">Credenciais da conta técnica</legend>
-                  <div class="ui-campo">
-                    <label class="ui-campo__rotulo" for="email">E-mail</label>
-                    <input class="ui-campo__controle" id="email" name="email" type="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false">
+                  <div class="mb-4 grid min-w-0 gap-2">
+                    <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="email">E-mail</label>
+                    <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false">
                   </div>
-                  <div class="ui-campo">
-                    <label class="ui-campo__rotulo" for="password">Senha</label>
-                    <input class="ui-campo__controle" id="password" name="senha" type="password" autocomplete="current-password" required maxlength="1024">
-                    <button id="toggle-password" class="password-toggle" type="button" aria-controls="password">Mostrar senha</button>
+                  <div class="mb-4 grid min-w-0 gap-2">
+                    <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="password">Senha</label>
+                    <input id="password" name="senha" type="password" autocomplete="current-password" required maxlength="1024">
+                    <button id="toggle-password" class="mt-1 bg-transparent px-0 py-2 text-(--primary) underline underline-offset-[.2em] hover:text-(--primary-hover)" type="button" aria-controls="password">Mostrar senha</button>
                   </div>
-                  <button id="login-submit" class="ui-botao ui-botao--largo" data-peso="principal" type="submit">Entrar</button>
+                  <button id="login-submit" data-peso="principal" type="submit">Entrar</button>
                 </fieldset>
               </form>
             </details>
-            <p id="login-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+            <p id="login-feedback" class="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)" role="status" aria-live="polite" aria-atomic="true"></p>
           </div>
         </section>
         <!-- O aviso de ambiente e a nota de restrição continuam na tela, por exigência de
              ambiente e de política, mas depois do bloco de acesso: quem chega procura o
              caminho de entrada, não o aviso. A política não muda, só o lugar da fala. -->
-        <div class="acesso__rodape access-rodape">
-          <span class="chip-ambiente">Ambiente de teste · dados fictícios</span>
-          <p class="access-note">Acesso restrito a pessoas previamente autorizadas.</p>
+        <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 max-[760px]:mt-5 min-[900px]:[grid-area:rodape]">
+          <span class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] flex-none text-start">Ambiente de teste · dados fictícios</span>
+          <p class="m-0 text-(length:--texto-1) text-(--muted)">Acesso restrito a pessoas previamente autorizadas.</p>
         </div>
       </section>
 
-      <section id="patients-view" class="patients-layout" aria-label="Pacientes" hidden>
+      <section id="patients-view" class="mx-auto" aria-label="Pacientes" hidden>
         <div id="casca-lateral"></div>
-        <p id="workspace-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+        <p id="workspace-feedback" class="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)" role="status" aria-live="polite" aria-atomic="true"></p>
         <div id="home-view" hidden></div>
         <div id="lista-view">
           <!-- Carteira. As ferramentas de filtrar, buscar e atualizar ficam numa faixa,
@@ -239,7 +239,7 @@ SOFTWARE.
           </dialog>
         </div>
         <section id="administracao-view" class="administracao" aria-labelledby="administracao-title" hidden>
-          <div class="page-heading">
+          <div class="mb-9 flex flex-wrap items-center justify-between gap-5 max-[760px]:mb-[20px] max-[760px]:gap-4 [&_p]:mt-3 [&_p]:text-(--muted)">
             <div><h2 id="administracao-title" class="sr-only" tabindex="-1">Administração</h2><p>Ajustes, autorizações e registros institucionais do acompanhamento.</p></div>
           </div>
           <nav id="administracao-abas" class="administracao-abas" aria-label="Áreas da administração"></nav>
@@ -247,7 +247,7 @@ SOFTWARE.
         </section>
 
         <section id="regras-view" class="regras-view" aria-labelledby="regras-title" hidden>
-          <div class="page-heading">
+          <div class="mb-9 flex flex-wrap items-center justify-between gap-5 max-[760px]:mb-[20px] max-[760px]:gap-4 [&_p]:mt-3 [&_p]:text-(--muted)">
             <div><h2 id="regras-title" class="sr-only" tabindex="-1">Como funciona o acompanhamento</h2><p>Regras combinadas, periodicidade, canais de retorno e uso do diário.</p></div>
           </div>
           <div id="regras-conteudo" class="regras-conteudo"></div>
@@ -256,14 +256,14 @@ SOFTWARE.
         <section id="ficha-view" class="min-w-0 [contain:inline-size]" aria-label="Ficha do paciente" hidden></section>
       </section>
 
-      <section id="logout-view" class="logout-panel" aria-labelledby="logout-title" hidden>
+      <section id="logout-view" class="data-[encerrando]:before:inline-block data-[encerrando]:before:size-[.8em] data-[encerrando]:before:me-[.6em] data-[encerrando]:before:rounded-full data-[encerrando]:before:border-2 data-[encerrando]:before:border-current data-[encerrando]:before:border-r-transparent data-[encerrando]:before:content-[''] data-[encerrando]:before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mx-auto max-w-[680px] px-[24px] py-[72px]" aria-labelledby="logout-title" hidden>
         <h1 id="logout-title" tabindex="-1">Encerrar acesso</h1>
-        <p id="logout-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-        <button id="retry-logout" class="button-primary" type="button" hidden>Tentar encerrar novamente</button>
+        <p id="logout-feedback" class="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)" role="status" aria-live="polite" aria-atomic="true"></p>
+        <button id="retry-logout" data-peso="principal" type="button" hidden>Tentar encerrar novamente</button>
       </section>
-      <noscript><p class="noscript-message">Ative JavaScript para entrar e consultar pacientes. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
+      <noscript><p class="mx-auto my-[32px] p-5">Ative JavaScript para entrar e consultar pacientes. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
     </main>
     <div id="raiz-react"></div>
-    <footer class="footer">FFCMApp <span>Francescato · Family Case Management</span><span class="chip-ambiente">Ambiente de teste · dados fictícios</span></footer>
+    <footer id="rodape" class="[body:has(#patients-view:not([hidden]))_&]:ms-(--largura-casca) [body:has(#patients-view:not([hidden]))_&]:me-0 [body:has(#patients-view:not([hidden]))_&]:pl-[4%] max-[760px]:[body:has(#patients-view:not([hidden]))_&]:pl-0 mx-[5%] flex flex-wrap justify-between gap-x-[24px] gap-y-2 border-t border-(--line) py-[22px] text-(length:--texto-1) text-(--muted) max-[760px]:mx-[22px]">FFCMApp <span>Francescato · Family Case Management</span><span id="rodape-ambiente" class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] max-[760px]:order-3 max-[760px]:basis-full max-[760px]:text-center max-[760px]:[body:has(#patients-view:not([hidden]))_&]:px-2 max-[760px]:[body:has(#patients-view:not([hidden]))_&]:py-[3px]">Ambiente de teste · dados fictícios</span></footer>
   </body>
 </html>
