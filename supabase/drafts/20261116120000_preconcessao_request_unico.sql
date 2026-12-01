@@ -20,7 +20,7 @@ returns text language plpgsql security definer set search_path = '' as $$
 declare operador text; linhas integer;
 begin
  operador := auditoria.operador_tecnico_atual();
- if p_projeto is distinct from 'drdpuxcllpymtoskmuqv' or p_id is null or p_request is null or p_email is null or p_motivo is null or p_hmac is null or btrim(p_hmac)='' or p_perfil is distinct from 'administrador' then raise exception 'ENTRADA_INVALIDA' using errcode='22023'; end if;
+ if p_projeto is distinct from 'ndbzhtraromokxjjmoav' or p_id is null or p_request is null or p_email is null or p_motivo is null or p_hmac is null or btrim(p_hmac)='' or p_perfil is distinct from 'administrador' then raise exception 'ENTRADA_INVALIDA' using errcode='22023'; end if;
  -- Serializa o request antes de consultar auditoria, inclusive chamadas concorrentes.
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_request::text, 741893));
  if not exists (select 1 from auditoria.operador_tecnico o where o.codigo=operador and o.tipo='servico_teste' and o.ativo and o.posse_ativa is not null and o.expira_em>clock_timestamp())

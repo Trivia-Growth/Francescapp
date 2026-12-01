@@ -15,6 +15,7 @@
  * O que NÃO mudou, de propósito (VIS-018): a lista, os rótulos que recusam valor
  * desconhecido e a barreira por linha.
  */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClienteFFCM } from './api.js';
 import { leituraPorSessao, RECURSO_EQUIPE } from './consultas.js';
@@ -91,7 +92,9 @@ const tituloRegistros = 'Pessoas com acesso concedido';
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
  *  acessível continua no `role="status"` da tela; isto é só a pintura. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {

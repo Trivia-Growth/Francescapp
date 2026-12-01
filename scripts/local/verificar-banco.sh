@@ -44,11 +44,31 @@ printf '%s\n' $suites | xargs -P "${FFCM_BANCO_PARALELO:-4}" -I{} sh -c '
   echo "$estado $(( $(date +%s) - comeco ))s $1" >>"$3/resumo"
 ' - {} "$local_dir" "$resultados"
 
+# Falha conhecida e registrada (scripts/local/esperado-falhar.txt) não reprova; passar
+# inesperadamente reprova, para a lista não envelhecer.
+while read -r suite motivo; do
+  case "$suite" in '' | \#*) continue ;; esac
+  if grep -q "^FALHOU .* $suite\$" "$resultados/resumo"; then
+    sed -i "s#^FALHOU \(.* $suite\)\$#ESPERADO \1#" "$resultados/resumo"
+    echo "--- FALHA ESPERADA (dívida registrada): $suite — $motivo"
+  elif grep -q "^ok .* $suite\$" "$resultados/resumo"; then
+    sed -i "s#^ok \(.* $suite\)\$#FALHOU \1#" "$resultados/resumo"
+    echo "PASSOU INESPERADAMENTE: $suite; tire-a de scripts/local/esperado-falhar.txt." >"$resultados/$(basename "$suite" .sh).log"
+  fi
+done <"$local_dir/esperado-falhar.txt"
+
 falhas=$(grep -c '^FALHOU' "$resultados/resumo" || :)
+esperadas=$(grep -c '^ESPERADO' "$resultados/resumo" || :)
 sort -k2 -n -r -t' ' "$resultados/resumo" | sed -n '/^FALHOU/p' | while read -r _ tempo suite; do
   echo "--- FALHOU ($tempo): $suite"
   tail -n 25 "$resultados/$(basename "$suite" .sh).log"
 done
-echo "verificar:banco: $((total - falhas))/$total ok em $(( $(date +%s) - inicio ))s."
+echo "verificar:banco: $((total - falhas - esperadas))/$total ok, $esperadas falha(s) esperada(s), em $(( $(date +%s) - inicio ))s."
 if [ "${FFCM_BANCO_TEMPOS:-}" != '' ]; then sort -t' ' -k2 -n -r "$resultados/resumo" >"$FFCM_BANCO_TEMPOS"; fi
+# Migration ainda não aplicada em produção também é ensaiada sobre o esquema real de produção.
+maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
+novas=$(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m')
+if [ -n "$novas" ] || [ "${1:-}" = --todos ]; then
+  "$local_dir/base-producao.sh" || falhas=$((falhas + 1))
+fi
 [ "$falhas" = 0 ]

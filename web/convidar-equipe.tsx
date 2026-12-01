@@ -12,8 +12,9 @@
  * inválido. O erro é anunciado UMA vez, pelo foco: este arquivo não o repete em região
  * viva. O payload enviado é o `data` do próprio schema, sem remontagem.
  */
+import { LoaderCircle } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { criarConcessaoEquipeSchema } from '../packages/contracts/src/index.js';
+import { criarConcessaoEquipeSchema } from '../packages/contracts/src/identidade.js';
 import { invalidarCatalogoDaEquipe } from './catalogo-equipe.js';
 import { descartarLeitura, RECURSO_EQUIPE } from './consultas.js';
 import type { ClienteFFCM } from './api.js';
@@ -39,7 +40,9 @@ const mensagensConvite = {
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
  *  acessível continua no `role="status"` da tela; isto é só a pintura. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {

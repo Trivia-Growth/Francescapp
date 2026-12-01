@@ -36,7 +36,20 @@ function ordenar(itens: readonly RegraAtendimento[]): RegraAtendimento[] {
  * Somente leitura. Quem edita o texto é Administrador, na tela de configuração do sistema —
  * aqui não há formulário de propósito, para que a tela sirva igual a profissional, paciente e
  * familiar sem precisar de um caminho diferente por perfil. */
-export function TelaRegrasAtendimento({ servico }: { servico: ServicoRegrasAtendimento }) {
+/** Os quatro textos de FR-041 nascem com uma instrução de partida, "Preencha aqui…" (migration
+ * `20261119320000_regras_atendimento_publicas.sql`), para a tela não nascer vazia. Enquanto
+ * ninguém a substituir, ela não pode chegar à família como se fosse a regra (tarefa 7.3). */
+export function eTextoDeSemente(valor: string): boolean {
+  return valor.trimStart().startsWith('Preencha aqui');
+}
+
+export function TelaRegrasAtendimento({
+  servico,
+  podeEditar = false,
+}: {
+  servico: ServicoRegrasAtendimento;
+  podeEditar?: boolean;
+}) {
   const [tela, definirTela] = useState<{
     itens: readonly RegraAtendimento[];
     carregando: boolean;
@@ -89,6 +102,21 @@ export function TelaRegrasAtendimento({ servico }: { servico: ServicoRegrasAtend
         ? null
         : ordenar(tela.itens).map((item) => {
             const quando = new Date(item.atualizado_em);
+            if (eTextoDeSemente(item.valor))
+              return (
+                <Superficie key={item.chave} titulo={item.rotulo}>
+                  <p className="m-0 max-w-[68ch] text-texto-suave" data-semente="">
+                    A equipe ainda não publicou este texto.
+                  </p>
+                  {podeEditar ? (
+                    <p className="mt-3 mb-0 max-w-[68ch] text-(length:--texto-1)">
+                      Este ainda é o texto de partida, oculto para quem não administra. Escreva o
+                      definitivo em{' '}
+                      <a href="#administracao/configuracao">Administração → Configuração</a>.
+                    </p>
+                  ) : null}
+                </Superficie>
+              );
             return (
               <Superficie key={item.chave} titulo={item.rotulo}>
                 <p className="m-0 max-w-[68ch] whitespace-pre-line">{item.valor}</p>

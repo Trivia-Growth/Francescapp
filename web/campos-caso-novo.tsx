@@ -1,6 +1,6 @@
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { novoContatoSchema, type SituacaoCaso } from '../packages/contracts/src/index.js';
+import { novoContatoSchema, type SituacaoCaso } from '../packages/contracts/src/cadastro.js';
 import { type ResponsavelOpcao, rotulosSituacao } from './acompanhamento-caso.js';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';

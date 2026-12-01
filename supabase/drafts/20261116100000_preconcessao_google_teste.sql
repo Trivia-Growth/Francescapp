@@ -39,7 +39,7 @@ returns text language plpgsql security definer set search_path = '' as $$
 declare operador text; linhas integer;
 begin
  operador := auditoria.operador_tecnico_atual();
- if p_projeto is distinct from 'drdpuxcllpymtoskmuqv' or p_id is null or p_request is null or p_email is null or p_motivo is null or p_hmac is null or btrim(p_hmac)='' or p_perfil is distinct from 'administrador' then raise exception 'ENTRADA_INVALIDA' using errcode='22023'; end if;
+ if p_projeto is distinct from 'ndbzhtraromokxjjmoav' or p_id is null or p_request is null or p_email is null or p_motivo is null or p_hmac is null or btrim(p_hmac)='' or p_perfil is distinct from 'administrador' then raise exception 'ENTRADA_INVALIDA' using errcode='22023'; end if;
  if not exists (select 1 from identidade.bootstrap_tecnico_controle b join public.usuario u on u.id=b.usuario_id join identidade.concessao_equipe c on c.id=b.concessao_id and c.usuario_id=u.id where b.unico and b.projeto_ref=p_projeto and u.ativo and u.perfil='administrador' and c.estado='vinculada' and c.metodo='tecnica' and c.perfil='administrador') or not exists (select 1 from identidade.configuracao_auth_nativo where singleton and dominio_workspace='francescato.com.br' and google_unico_oauth_confirmado) then raise exception 'CONFIGURACAO_INDISPONIVEL' using errcode='55000'; end if;
  insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,motivo_cifrado) values(p_id,p_email,p_hmac,p_perfil,'google_workspace','pendente',p_motivo);
  get diagnostics linhas = row_count;

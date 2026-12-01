@@ -4,6 +4,9 @@ create schema auth;
 create table auth.users (id uuid primary key);
 create table auth.sessions (id uuid primary key, user_id uuid references auth.users(id), valor integer);
 create table auth.identities (id uuid primary key, user_id uuid references auth.users(id), valor integer);
+-- auth.uid()/auth.jwt() mínimos, no padrão das demais fixtures: leem parâmetros da sessão.
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('ffcm_fixture.usuario', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('session_id', current_setting('ffcm_fixture.sessao', true)) $$;
 insert into auth.users values ('00000000-0000-0000-0000-000000000001');
 insert into auth.sessions values ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 0);
 insert into auth.identities values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001', 0);

@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { BuscaPacientesLocal, correspondeBuscaPacienteLocal } from './busca-pacientes-local';
 import { Confirmacoes, confirmar, confirmarDescarte } from './confirmacao';
 import { classesBotao, type PesoBotao } from './componentes/ui/botao.js';
-import { classeControle, classesCampo } from './componentes/ui/campo.js';
+import { classesAreaTexto, classesCampo } from './componentes/ui/campo.js';
 import { paraVisivel } from './componentes/ui/data-civil.js';
 import { juntar } from './componentes/ui/juntar.js';
 
@@ -35,8 +35,8 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
      clonagem (o modelo da anamnese) e antes de as ilhas React desenharem nos contêineres. */
   const BOTAO = classesBotao({ className: 'justify-self-start' });
   const CAMPO = classesCampo();
-  // A área de texto segue `AreaTexto`: cantos de campo, não pílula, e altura ajustável.
-  const AREA = juntar(classeControle, 'resize-y');
+  // A área de texto segue `AreaTexto`: raio 10 px, não pílula, e altura ajustável.
+  const AREA = classesAreaTexto();
   for (const botao of document.querySelectorAll<HTMLElement>('[data-peso]'))
     botao.className = juntar(
       classesBotao({

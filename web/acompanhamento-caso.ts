@@ -1,4 +1,4 @@
-import type { AcompanhamentoCaso, SituacaoCaso } from '../packages/contracts/src/index.js';
+import type { AcompanhamentoCaso, SituacaoCaso } from '../packages/contracts/src/cadastro.js';
 
 export const rotulosSituacao: Readonly<Record<SituacaoCaso, string>> = Object.freeze({
   entrada: 'Entrada',

@@ -234,7 +234,10 @@ function Credencial({
     : 'Não cadastrado.';
   return (
     <Superficie titulo={rotulos[item.chave]} descricao={autoria}>
-      <Formulario aoEnviar={(formulario) => aoEnviar(item, formulario)}>
+      <Formulario
+        className="grid max-w-[54ch]"
+        aoEnviar={(formulario) => aoEnviar(item, formulario)}
+      >
         <Campo
           id={`segredo-${item.chave.replaceAll('.', '-')}`}
           ref={limparCredencialAoDesmontar}

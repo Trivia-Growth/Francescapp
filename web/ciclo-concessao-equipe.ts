@@ -1,13 +1,15 @@
 import { consultaBarreiraEquipeSchema } from '../packages/contracts/src/barreira-equipe.ts';
 import {
-  criarConcessaoEquipeSchema,
   estadoEncerramentoCadastroSchema,
   estadoReconhecimentoCadastroSchema,
   estadoReservaCadastroSchema,
+} from '../packages/contracts/src/barreira-cadastro.ts';
+import { uuidSchema } from '../packages/contracts/src/comum.ts';
+import {
+  criarConcessaoEquipeSchema,
   concessaoEquipeSchema,
-  uuidSchema,
   type CriarConcessaoEquipe,
-} from '../packages/contracts/src/index.ts';
+} from '../packages/contracts/src/identidade.ts';
 
 type Consulta = ReturnType<typeof consultaBarreiraEquipeSchema.parse>;
 type Identidade = Readonly<{ usuario_id: string; session_id: string }>;
