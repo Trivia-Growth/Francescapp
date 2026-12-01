@@ -1,6 +1,30 @@
 # Estado — migrar-interface-para-react
 
-**Atualizado em:** 01/12/2026 · **Branch:** `claude/fatia10-fechamento` · **Por:** Claude
+**Atualizado em:** 01/12/2026 · **Branch:** `claude/fechar-migrar-interface` · **Por:** Claude
+
+## Fechamento da mudança (7.4)
+
+- **Onde está:** todas as tarefas de implementação estão marcadas em `tasks.md`, cada uma com
+  a evidência conferida no código da main `397522d`. As specs foram sincronizadas e a mudança
+  foi arquivada neste PR.
+- **Últimas entregas:**
+  - A4 corrigido no #132 (falha de rede com mensagem própria, com teste);
+  - D8 dentro do limite, +20,0 KiB (#131);
+  - `DESIGN.md` no estado real (#129);
+  - texto de semente das regras escondido (#130);
+  - CSP de produção com Trusted Types (#128).
+- **V2 e V3:** corrigidos no #133, que aguarda a aprovação visual do dono. O #133 não depende
+  deste PR. Se entrar depois do arquivamento, `estado/v2-v3.md` vai para a pasta arquivada e
+  as duas caixas são marcadas.
+- **Pendências com dono, sem bloquear o arquivamento:**
+  - **A2, cor de sucesso:** marketing da Edilaine. O provisório é `--color-sistema-sucesso`
+    igual à cor de ação, sempre com texto e ícone.
+  - **A7, ordem das migrations sem superusuário:** Plataforma/Supabase. É tratada na frente
+    de testes locais (#126).
+  - **Aba "Plano de crise" só para habilitados:** Plano de crise. Exige
+    `habilitado_plano_crise` no contrato de sessão, que é mudança de API, não de interface.
+  - **Textos `ffcm.regras.*`:** conteúdo da Edilaine (`estado/7-3-regras.md`).
+- **Próximo passo:** nenhum nesta mudança. O merge atualiza `docs/processo/estado-do-projeto.md`.
 
 ## Fatia 10 — fechamento da limpeza final e da reforma visual
 
