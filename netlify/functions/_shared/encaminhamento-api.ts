@@ -101,6 +101,10 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
+  // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
+  // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.
+
+  // ── Piloto (lote 1) ─────────────────────────────────────────────────────────────────────
   {
     padrao: '/api/admin/configuracao-sistema',
     funcao: 'configuracao-sistema',
@@ -118,4 +122,16 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'solicitacoes-titular',
     destino: 'netlify',
   },
+
+  // ── Sessão (lote 3b) ────────────────────────────────────────────────────────────────────
+
+  // ── Seu dia e Pessoas ───────────────────────────────────────────────────────────────────
+
+  // ── Ficha e Visão do caso ───────────────────────────────────────────────────────────────
+
+  // ── Turno e plantão ─────────────────────────────────────────────────────────────────────
+
+  // ── Administração e barreiras ───────────────────────────────────────────────────────────
+
+  // ── Identidade: entrada e saída (último) ────────────────────────────────────────────────
 ] as const);
