@@ -17,26 +17,29 @@ import {
   revogarAcessoReservadoHttpSchema,
   contratosBarreiraAcessoHttp,
 } from '../packages/contracts/src/barreira-acesso-servidor.js';
+import type { SalvarAnamnese } from '../packages/contracts/src/anamnese.js';
+import { contratosBarreiraContatoHttp } from '../packages/contracts/src/barreira-contato-servidor.js';
+import { contratosBarreiraHttp } from '../packages/contracts/src/barreira-http.js';
 import {
-  contratosRotas,
-  contratosBarreiraHttp,
-  contratosBarreiraContatoHttp,
-  erroRespostaSchema,
-  mensagensErro,
-  statusErroHttp,
-  sucessoRespostaSchema,
-  sessaoNativaSchema,
-  entrarTecnicoSchema,
-  entrarFamiliarSchema,
-  chaveIdempotenciaSchema,
   pacienteEdicaoSchema,
   pacienteBasicoSchema,
   type novoContatoSchema,
   type AtualizarPaciente,
   type CriarPaciente,
+} from '../packages/contracts/src/cadastro.js';
+import {
+  erroRespostaSchema,
+  sucessoRespostaSchema,
+  chaveIdempotenciaSchema,
+} from '../packages/contracts/src/comum.js';
+import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
+import {
+  sessaoNativaSchema,
+  entrarTecnicoSchema,
+  entrarFamiliarSchema,
   type CriarConcessaoEquipe,
-  type SalvarAnamnese,
-} from '../packages/contracts/src/index.js';
+} from '../packages/contracts/src/identidade.js';
+import { contratosRotas } from '../packages/contracts/src/rotas.js';
 
 export class FalhaApi extends Error {
   constructor(

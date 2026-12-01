@@ -37,7 +37,8 @@
  */
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Anamnese, PacienteEdicao } from '../packages/contracts/src/index.js';
+import type { Anamnese } from '../packages/contracts/src/anamnese.js';
+import type { PacienteEdicao } from '../packages/contracts/src/cadastro.js';
 import {
   avisoSinalOperacional,
   rotulosEstadoSinal,

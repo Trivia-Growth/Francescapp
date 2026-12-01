@@ -1,16 +1,16 @@
-import {
-  financeiroHttp,
-  type ApuracaoRepasse,
-  type ConcessaoFinanceira,
-  type ConsultarApuracao,
-  type Despesa,
-  type DespesaVersao,
-  type EnvioComprovante,
-  type GravarConcessaoFinanceira,
-  type RegistrarDespesa,
-  type RegistrarValorAcordado,
-  type ValorAcordado,
-} from '../packages/contracts/src/index.ts';
+import type {
+  ApuracaoRepasse,
+  ConcessaoFinanceira,
+  ConsultarApuracao,
+  Despesa,
+  DespesaVersao,
+  EnvioComprovante,
+  GravarConcessaoFinanceira,
+  RegistrarDespesa,
+  RegistrarValorAcordado,
+  ValorAcordado,
+} from '../packages/contracts/src/financeiro.ts';
+import { financeiroHttp } from '../packages/contracts/src/financeiro-http.ts';
 import {
   erroRespostaSchema,
   sucessoRespostaSchema,

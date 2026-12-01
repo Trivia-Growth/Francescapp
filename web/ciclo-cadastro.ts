@@ -1,13 +1,15 @@
 import {
   consultaBarreiraCadastroResultadoSchema,
-  criarPacienteSchema,
   estadoEncerramentoCadastroSchema,
   estadoReconhecimentoCadastroSchema,
   estadoReservaCadastroSchema,
+} from '../packages/contracts/src/barreira-cadastro.ts';
+import {
+  criarPacienteSchema,
   pacienteAdministrativoSchema,
-  uuidSchema,
   type CriarPaciente,
-} from '../packages/contracts/src/index.ts';
+} from '../packages/contracts/src/cadastro.ts';
+import { uuidSchema } from '../packages/contracts/src/comum.ts';
 
 type Consulta = ReturnType<typeof consultaBarreiraCadastroResultadoSchema.parse>;
 type Identidade = Readonly<{ usuario_id: string; session_id: string }>;

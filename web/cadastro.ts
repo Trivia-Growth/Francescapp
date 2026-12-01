@@ -1,4 +1,4 @@
-import { criarPacienteSchema } from '../packages/contracts/src/index.js';
+import { criarPacienteSchema } from '../packages/contracts/src/cadastro.js';
 import type { ContatoDigitado } from './campos-caso-novo.js';
 
 /** Caso novo: o contrato exige todos os campos. Nada é omitido nem preenchido por padrão;
