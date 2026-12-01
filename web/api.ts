@@ -223,6 +223,9 @@ const rotas = {
 type Rota = keyof typeof rotas;
 type Dados<R extends Rota> = ReturnType<(typeof rotas)[R]['saida']['parse']>;
 
+/** Formato do id de sessão guardado na aba; outro formato não é endereçado. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const limiteResposta = 1_048_576;
 
 async function lerJsonLimitado(resposta: Response, sinal: AbortSignal): Promise<unknown> {
@@ -316,6 +319,12 @@ export class ClienteFFCM {
   #revisao = 0;
   #tentativaEntrada = 0;
   #saindo = false;
+  /* Leitura antecipada (diagnóstico de carregamento de 01/12/2026, F1): enquanto
+   * `/api/sessao` não responde, um GET pode sair com o id que a aba já guardou. O id não
+   * autoriza nada sozinho — o servidor confere cookie e `x-sessao` juntos — e a resposta só é
+   * entregue depois da confirmação, se a sessão confirmada for a mesma do pedido. */
+  #presumida: string | null = null;
+  #confirmacao: Promise<void> | null = null;
   #vinculosPaciente = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
@@ -326,7 +335,50 @@ export class ClienteFFCM {
     this.#familiaConta = false;
     this.#saindo = false;
     this.#revisao += 1;
+    try {
+      sessionStorage.removeItem('sessao-google');
+    } catch {
+      /* Sem armazenamento não há id guardado. */
+    }
     esquecerLeituras();
+  }
+
+  /** O id de sessão que esta aba guardou para o modo de acesso atual, antes de qualquer
+   *  confirmação. Serve só para endereçar `x-sessao`; nunca é tratado como sessão válida. */
+  sessaoPresumida(): string | null {
+    try {
+      const modo = sessionStorage.getItem('modo-acesso');
+      const chave =
+        modo === 'google'
+          ? 'sessao-google'
+          : modo === 'interno'
+            ? 'sessao-interno'
+            : modo === 'tecnica'
+              ? 'sessao-tecnica'
+              : modo === 'familiar'
+                ? 'sessao-familiar'
+                : null;
+      const id = chave ? sessionStorage.getItem(chave) : null;
+      return id && UUID.test(id) ? id : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Dispara um GET protegido durante a confirmação da sessão, com o id presumido. Devolve
+   *  `null` quando não há confirmação em curso, quando a sessão já está confirmada ou quando a
+   *  aba não guardou id. A resposta espera a confirmação: sessão diferente, recusa ou nova
+   *  entrada no meio do caminho viram `nao_autenticado`, e nada do pedido chega à tela. */
+  anteciparLeitura<T>(ler: () => Promise<T>): Promise<T> | null {
+    if (this.#sessionId || !this.#confirmacao || this.#saindo) return null;
+    const presumida = this.sessaoPresumida();
+    if (!presumida) return null;
+    this.#presumida = presumida;
+    try {
+      return ler();
+    } finally {
+      this.#presumida = null;
+    }
   }
 
   async #enviar<R extends Rota>(
@@ -350,7 +402,11 @@ export class ClienteFFCM {
     const validada = contrato.entrada.safeParse(entrada);
     if (!validada.success) throw new FalhaApi('entrada_invalida', 422);
     const revisao = this.#revisao;
-    const sessionId = this.#sessionId;
+    // Só GET protegido pode sair com o id presumido, e só dentro de `anteciparLeitura`.
+    const antecipada =
+      opcoes.protegido && contrato.metodo === 'GET' && !this.#sessionId ? this.#presumida : null;
+    const confirmacao = antecipada ? this.#confirmacao : null;
+    const sessionId = this.#sessionId ?? antecipada;
     const conferirGeracao = () => {
       if (revisao !== this.#revisao || (opcoes.protegido && sessionId !== this.#sessionId)) {
         if (opcoes.protegido && contrato.metodo !== 'GET')
@@ -461,6 +517,9 @@ export class ClienteFFCM {
     } catch {
       throw new FalhaApi('servico_indisponivel');
     }
+    // A resposta antecipada espera a sessão: sem confirmação do MESMO id, `conferirGeracao`
+    // recusa abaixo, porque `#sessionId` continua vazio ou é outro.
+    if (confirmacao) await confirmacao;
     try {
       conferirGeracao();
     } catch (erro) {
@@ -524,6 +583,7 @@ export class ClienteFFCM {
       sessionStorage.removeItem('fluxo-google');
       sessionStorage.removeItem('sessao-tecnica');
       sessionStorage.removeItem('sessao-interno');
+      sessionStorage.removeItem('sessao-google');
       sessionStorage.removeItem('fluxo-interno');
       sessionStorage.removeItem('fluxo-familiar');
       sessionStorage.removeItem('sessao-familiar');
@@ -596,6 +656,23 @@ export class ClienteFFCM {
     familiar = false,
   ): Promise<Dados<'sessaoAtual'>> {
     if (this.#saindo) throw new FalhaApi('nao_autenticado', 401);
+    let confirmar = () => {};
+    const confirmacao = new Promise<void>((resolver) => {
+      confirmar = resolver;
+    });
+    this.#confirmacao = confirmacao;
+    try {
+      return await this.#confirmarSessao(entrada, familiar);
+    } finally {
+      if (this.#confirmacao === confirmacao) this.#confirmacao = null;
+      confirmar();
+    }
+  }
+
+  async #confirmarSessao(
+    entrada: Dados<'sessaoAtual'> | undefined,
+    familiar: boolean,
+  ): Promise<Dados<'sessaoAtual'>> {
     const revisao = this.#revisao;
     const anterior = this.#sessionId;
     let modo: string | null;
@@ -648,6 +725,16 @@ export class ClienteFFCM {
       } catch {
         this.limpar();
         throw new FalhaApi('nao_autenticado', 401);
+      }
+    }
+    if (modo === 'google') {
+      // Como nos outros modos, a aba guarda o id para endereçar `x-sessao` na próxima
+      // abertura (leitura antecipada). Não é credencial: sem o cookie da sessão o servidor
+      // recusa. Sai em `limpar()` (recusa, nova entrada, troca de identidade) e na saída.
+      try {
+        sessionStorage.setItem('sessao-google', atual.session_id);
+      } catch {
+        /* Sem armazenamento a próxima abertura apenas não antecipa. */
       }
     }
     this.#familiaConta = atual.usuario.perfil === 'familia';
@@ -976,6 +1063,7 @@ export class ClienteFFCM {
       sessionStorage.removeItem('fluxo-google');
       sessionStorage.removeItem('sessao-tecnica');
       sessionStorage.removeItem('sessao-interno');
+      sessionStorage.removeItem('sessao-google');
       sessionStorage.removeItem('fluxo-interno');
       sessionStorage.removeItem('fluxo-tecnico');
       sessionStorage.removeItem('fluxo-familiar');

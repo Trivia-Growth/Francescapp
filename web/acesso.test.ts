@@ -18,12 +18,17 @@ afterEach(() => {
 
 it('restaura sessão ao carregar e informa falha ao tentar entrar', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
-  const fetch = vi.fn(async () => {
+  const fetch = vi.fn(async (_url: URL | string) => {
     throw new TypeError('indisponível');
   });
   vi.stubGlobal('fetch', fetch);
+  // Na recarga a carteira é pedida junto com a sessão (leitura antecipada); aqui conta só o
+  // que decide a tela de acesso.
+  const pedidos = (caminho: string) =>
+    fetch.mock.calls.filter(([url]) => new URL(String(url), location.origin).pathname === caminho)
+      .length;
   await montarCascaParaTeste();
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(pedidos('/api/sessao')).toBe(1));
   const campos = document.getElementById('login-fields') as HTMLFieldSetElement;
   await vi.waitFor(() => expect(campos.disabled).toBe(false));
   (document.getElementById('email') as HTMLInputElement).value = 'tecnica@example.test';
@@ -32,7 +37,8 @@ it('restaura sessão ao carregar e informa falha ao tentar entrar', async () => 
   await vi.waitFor(() =>
     expect(document.getElementById('login-feedback')?.dataset.tone).toBe('error'),
   );
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(pedidos('/api/sessao')).toBe(1);
+  expect(pedidos('/api/auth/tecnica')).toBe(1);
   expect(campos.disabled).toBe(false);
 });
 
