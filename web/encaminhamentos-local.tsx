@@ -26,8 +26,11 @@ import { flushSync } from 'react-dom';
 import { confirmarDescarte } from './confirmacao.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
+import { EstadoVazio } from './componentes/ui/estado-vazio.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
+import { ListaRotulada } from './componentes/ui/tabela.js';
 import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -89,8 +92,14 @@ function FiltroRetornoPendente({
     return () => no.removeEventListener('change', ouvir);
   }, []);
   return (
-    <label className="flex items-center gap-2 text-(length:--texto-1) text-texto-suave">
-      <input ref={referencia} type="checkbox" defaultChecked={false} disabled={disabled} />
+    <label className="flex min-h-alvo-toque w-fit max-w-full items-center gap-sistema-2 text-controle text-sistema-texto">
+      <input
+        ref={referencia}
+        type="checkbox"
+        defaultChecked={false}
+        disabled={disabled}
+        className="m-0 size-5 min-h-0 shrink-0 p-0 accent-sistema-acao focus-visible:outline-sistema-foco"
+      />
       Mostrar apenas retorno pendente
     </label>
   );
@@ -211,8 +220,12 @@ function EncaminhamentosLocaisTela({
   const visiveis = filtroAtivo ? itens.filter((item) => item.estado === 'retorno pendente') : itens;
 
   return (
-    <div ref={envelope} className="grid min-w-0 gap-5">
-      <Formulario aoEnviar={enviar} noValidate className="grid min-w-0 max-w-[480px] gap-3">
+    <div ref={envelope} className="grid min-w-0 gap-sistema-5">
+      <Formulario
+        aoEnviar={enviar}
+        noValidate
+        className="m-0 grid min-w-0 max-w-formulario-duas-colunas gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:grid-cols-2 lateral:p-sistema-5"
+      >
         <Campo
           id="encaminhamento-destino"
           name="destino"
@@ -220,7 +233,7 @@ function EncaminhamentosLocaisTela({
           maxLength={200}
           required
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         />
         <Campo
           id="encaminhamento-motivo"
@@ -229,7 +242,7 @@ function EncaminhamentosLocaisTela({
           maxLength={200}
           required
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         />
         <Campo
           id="encaminhamento-responsavel"
@@ -238,14 +251,14 @@ function EncaminhamentosLocaisTela({
           maxLength={200}
           required
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         />
         <Selecao
           id="encaminhamento-estado"
           name="estado"
           rotulo="Estado"
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         >
           {ESTADOS.map((valor) => (
             <option key={valor} value={valor}>
@@ -253,12 +266,13 @@ function EncaminhamentosLocaisTela({
             </option>
           ))}
         </Selecao>
-        <div className="flex flex-wrap gap-3">
-          <Botao peso="principal" tipo="submit" disabled={salvando}>
+        <div className="flex flex-wrap items-center gap-sistema-3 lateral:col-span-2">
+          <Botao peso="principal" tipo="submit" className="m-0" disabled={salvando}>
             {editando === null ? 'Registrar encaminhamento' : 'Salvar alterações'}
           </Botao>
           <Botao
             peso="secundario"
+            className="m-0"
             hidden={editando === null}
             disabled={salvando}
             aoAtivar={() => void aoClicarCancelar()}
@@ -267,36 +281,56 @@ function EncaminhamentosLocaisTela({
           </Botao>
         </div>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-        <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden">
+        <p
+          role="status"
+          className="m-0 text-meta text-sistema-texto-secundario empty:hidden lateral:col-span-2"
+        >
           {mensagem}
         </p>
       </Formulario>
 
-      <FiltroRetornoPendente disabled={salvando} aoAlternar={definirFiltroAtivo} />
-
-      <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
-        {!visiveis.length ? (
-          <li>
-            {filtroAtivo
-              ? 'Nenhum encaminhamento com retorno pendente.'
-              : 'Nenhum encaminhamento registrado nesta prévia.'}
-          </li>
+      <div className="grid min-w-0 max-w-formulario-duas-colunas gap-sistema-2">
+        <FiltroRetornoPendente disabled={salvando} aoAlternar={definirFiltroAtivo} />
+        {visiveis.length ? (
+          <ListaRotulada
+            itens={visiveis}
+            chave={(item) => item.id}
+            rotulo="Encaminhamentos registrados"
+            colunas={[
+              {
+                titulo: 'Destino',
+                celula: (item) => (
+                  <div className="flex flex-wrap items-center gap-x-sistema-3 gap-y-sistema-1">
+                    <span>{item.destino}</span>
+                    <MarcaEstado tom={item.estado === 'retorno pendente' ? 'padrao' : 'contorno'}>
+                      {item.estado}
+                    </MarcaEstado>
+                    <Botao
+                      peso="discreto"
+                      className="m-0 ms-auto"
+                      disabled={salvando}
+                      rotuloLeitura={`Editar encaminhamento para ${item.destino}`}
+                      aoAtivar={() => void aoClicarEditar(item)}
+                    >
+                      Editar
+                    </Botao>
+                  </div>
+                ),
+              },
+              { titulo: 'Motivo', celula: (item) => item.motivo },
+              { titulo: 'Responsável', celula: (item) => item.responsavel },
+            ]}
+          />
         ) : (
-          visiveis.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center gap-3">
-              <span>{`${item.destino} · ${item.motivo} · ${item.responsavel} · ${item.estado}`}</span>
-              <Botao
-                peso="discreto"
-                disabled={salvando}
-                rotuloLeitura={`Editar encaminhamento para ${item.destino}`}
-                aoAtivar={() => void aoClicarEditar(item)}
-              >
-                Editar
-              </Botao>
-            </li>
-          ))
+          <EstadoVazio
+            titulo={
+              filtroAtivo
+                ? 'Nenhum encaminhamento com retorno pendente.'
+                : 'Nenhum encaminhamento registrado nesta prévia.'
+            }
+          />
         )}
-      </ul>
+      </div>
     </div>
   );
 }

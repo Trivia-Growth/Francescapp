@@ -24,8 +24,11 @@ import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
+import { EstadoVazio } from './componentes/ui/estado-vazio.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
+import { ListaRotulada } from './componentes/ui/tabela.js';
 import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -46,23 +49,79 @@ type Dados = {
   aoSalvar: (orientacoes: OrientacaoLocal[]) => Promise<void>;
 };
 
-function descricaoItem(item: OrientacaoLocal): string {
-  const rotuloVisibilidade = item.visibilidade === 'publica' ? 'Pública' : 'Interna';
-  return `${item.anterior ? 'Anterior' : 'Atual'} · ${item.texto} · ${item.autor} · ${item.data} · ${item.destinatarios}${item.validade ? ` · Validade/revisão: ${item.validade}` : ''} · ${rotuloVisibilidade}`;
+function DataOrientacao({ iso }: { iso: string }) {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!partes) return iso;
+  const [, ano, mes, dia] = partes;
+  return <time dateTime={iso}>{`${dia}/${mes}/${ano}`}</time>;
 }
 
-function TelaOrientacoesLocaisFamilia({
+function ListaOrientacoes({
   orientacoes,
-}: { orientacoes: readonly OrientacaoLocal[] }) {
-  if (!orientacoes.length) return <ul>Nenhuma orientação registrada.</ul>;
+  substituir,
+  salvando,
+}: {
+  orientacoes: readonly OrientacaoLocal[];
+  substituir?: (item: OrientacaoLocal) => void;
+  salvando?: boolean;
+}) {
+  if (!orientacoes.length)
+    return (
+      <EstadoVazio
+        titulo={
+          substituir
+            ? 'Nenhuma orientação registrada nesta prévia.'
+            : 'Nenhuma orientação registrada.'
+        }
+      />
+    );
+
   return (
-    <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
-      {orientacoes.map((item) => (
-        <li key={item.id}>
-          {`${item.anterior ? 'Anterior' : 'Atual'} · ${item.texto} · ${item.autor} · ${item.data} · ${item.destinatarios}${item.validade ? ` · Validade/revisão: ${item.validade}` : ''}`}
-        </li>
-      ))}
-    </ul>
+    <ListaRotulada
+      itens={orientacoes}
+      chave={(item) => item.id}
+      rotulo="Orientações registradas"
+      className="max-w-formulario-duas-colunas"
+      colunas={[
+        {
+          titulo: 'Orientação',
+          celula: (item) => (
+            <div className="grid gap-sistema-2">
+              <div className="flex flex-wrap items-center gap-sistema-2">
+                <MarcaEstado tom={item.anterior ? 'contorno' : 'padrao'}>
+                  {item.anterior ? 'Anterior' : 'Atual'}
+                </MarcaEstado>
+                {substituir ? (
+                  <MarcaEstado tom="contorno">
+                    {item.visibilidade === 'publica' ? 'Pública' : 'Interna'}
+                  </MarcaEstado>
+                ) : null}
+                {substituir && !item.anterior ? (
+                  <Botao
+                    peso="discreto"
+                    className="m-0 ms-auto"
+                    disabled={salvando}
+                    aoAtivar={() => substituir(item)}
+                  >
+                    Substituir
+                  </Botao>
+                ) : null}
+              </div>
+              <p className="m-0 max-w-texto whitespace-pre-wrap text-corpo font-normal">
+                {item.texto}
+              </p>
+            </div>
+          ),
+        },
+        { titulo: 'Autor', celula: (item) => item.autor },
+        { titulo: 'Data', celula: (item) => <DataOrientacao iso={item.data} /> },
+        { titulo: 'Destinatários', celula: (item) => item.destinatarios },
+        {
+          titulo: 'Validade ou revisão',
+          celula: (item) => (item.validade ? <DataOrientacao iso={item.validade} /> : '—'),
+        },
+      ]}
+    />
   );
 }
 
@@ -165,8 +224,12 @@ function TelaOrientacoesLocaisEdicao({
   }
 
   return (
-    <div ref={envelope} className="grid min-w-0 gap-5">
-      <Formulario aoEnviar={enviar} noValidate className="grid min-w-0 max-w-[480px] gap-3">
+    <div ref={envelope} className="grid min-w-0 gap-sistema-5">
+      <Formulario
+        aoEnviar={enviar}
+        noValidate
+        className="m-0 grid min-w-0 max-w-formulario-duas-colunas gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:grid-cols-2 lateral:p-sistema-5"
+      >
         <AreaTexto
           id="orientacao-texto"
           name="texto"
@@ -175,7 +238,7 @@ function TelaOrientacoesLocaisEdicao({
           maxLength={5_000}
           required
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0 lateral:col-span-2"
         />
         <Campo
           id="orientacao-autor"
@@ -184,7 +247,7 @@ function TelaOrientacoesLocaisEdicao({
           maxLength={200}
           required
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         />
         <Data
           id="orientacao-data"
@@ -193,7 +256,7 @@ function TelaOrientacoesLocaisEdicao({
           {...tipoNativo}
           required
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         />
         <Campo
           id="orientacao-destinatarios"
@@ -202,7 +265,7 @@ function TelaOrientacoesLocaisEdicao({
           maxLength={200}
           required
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         />
         <Data
           id="orientacao-validade"
@@ -211,24 +274,25 @@ function TelaOrientacoesLocaisEdicao({
           {...tipoNativo}
           required={false}
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0"
         />
         <Selecao
           id="orientacao-visibilidade"
           name="visibilidade"
           rotulo="Visibilidade para a família"
           disabled={salvando}
-          classeEnvelope="mb-0"
+          classeEnvelope="m-0 lateral:col-span-2"
         >
           <option value="interna">Interna (só a equipe vê)</option>
           <option value="publica">Pública (a família também vê)</option>
         </Selecao>
-        <div className="flex flex-wrap gap-3">
-          <Botao peso="principal" tipo="submit" disabled={salvando}>
+        <div className="flex flex-wrap items-center gap-sistema-3 lateral:col-span-2">
+          <Botao peso="principal" tipo="submit" className="m-0" disabled={salvando}>
             {substituindo === null ? 'Registrar orientação' : 'Salvar nova versão'}
           </Botao>
           <Botao
             peso="secundario"
+            className="m-0"
             hidden={substituindo === null}
             disabled={salvando}
             aoAtivar={() => void aoClicarCancelar()}
@@ -237,31 +301,19 @@ function TelaOrientacoesLocaisEdicao({
           </Botao>
         </div>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-        <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden">
+        <p
+          role="status"
+          className="m-0 text-meta text-sistema-texto-secundario empty:hidden lateral:col-span-2"
+        >
           {mensagem}
         </p>
       </Formulario>
 
-      <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
-        {!itens.length ? (
-          <li>Nenhuma orientação registrada nesta prévia.</li>
-        ) : (
-          itens.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center gap-3">
-              <span>{descricaoItem(item)}</span>
-              {item.anterior ? null : (
-                <Botao
-                  peso="discreto"
-                  disabled={salvando}
-                  aoAtivar={() => void aoClicarSubstituir(item)}
-                >
-                  Substituir
-                </Botao>
-              )}
-            </li>
-          ))
-        )}
-      </ul>
+      <ListaOrientacoes
+        orientacoes={itens}
+        substituir={(item) => void aoClicarSubstituir(item)}
+        salvando={salvando}
+      />
     </div>
   );
 }
@@ -280,7 +332,7 @@ export function OrientacoesLocais({
   aprimorarControles = false,
 }: { dados: Dados; ehFamilia?: boolean; aprimorarControles?: boolean }) {
   return ehFamilia ? (
-    <TelaOrientacoesLocaisFamilia orientacoes={dados.orientacoes} />
+    <ListaOrientacoes orientacoes={dados.orientacoes} />
   ) : (
     <TelaOrientacoesLocaisEdicao dados={dados} aprimorarControles={aprimorarControles} />
   );

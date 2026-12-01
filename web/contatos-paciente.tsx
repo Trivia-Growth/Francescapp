@@ -28,11 +28,12 @@ import type { consultaBarreiraContatoSchema } from '../packages/contracts/src/ba
 import { novoContatoSchema, type PacienteAdministrativo } from '../packages/contracts/src/index.js';
 import { exigeNovoAcesso, FalhaApi, mensagemFalha, type ClienteFFCM } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
-import { classeControle, EnvelopeCampo } from './componentes/ui/campo.js';
+import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Superficie } from './componentes/ui/superficie.js';
+import { ListaRotulada } from './componentes/ui/tabela.js';
 import { criarCicloContato } from './ciclo-contato.js';
 import { confirmar } from './confirmacao.js';
 import './estilos/tema.css';
@@ -305,36 +306,47 @@ export function TelaContatoPaciente({
   }
 
   return (
-    <div className="grid min-w-0 gap-6">
-      <Superficie titulo="Contatos cadastrados">
+    <div className="grid min-w-0 gap-sistema-5">
+      <Superficie titulo="Contatos cadastrados" className="rounded-superficie">
         {listaConteudo.tipo === 'carregando' ? (
           <Esqueleto ocupado />
         ) : listaConteudo.tipo === 'limpo' ? null : listaConteudo.tipo === 'atualizando' ? (
-          <p className="m-0 text-(length:--texto-1) text-texto-suave">Atualizando contatos…</p>
+          <p className="m-0 text-meta text-sistema-texto-secundario">Atualizando contatos…</p>
         ) : listaConteudo.tipo === 'erro' ? (
-          <p className="m-0 text-(length:--texto-1) text-texto-suave">{listaConteudo.texto}</p>
+          <p className="m-0 text-meta text-sistema-texto-secundario">{listaConteudo.texto}</p>
         ) : listaConteudo.tipo === 'vazio' ? (
           <EstadoVazio titulo="Nenhum contato cadastrado." />
         ) : (
-          <ul className="m-0 grid min-w-0 gap-2 list-none p-0">
-            {listaConteudo.contatos.map((contato) => (
-              <li key={contato.id} className="min-w-0 text-(length:--texto-2)">
-                {`${contato.tipo === 'email' ? 'E-mail' : 'Telefone'}: ${contato.valor}`}
-              </li>
-            ))}
-          </ul>
+          <ListaRotulada
+            itens={listaConteudo.contatos}
+            chave={(contato) => contato.id}
+            rotulo="Contatos cadastrados"
+            colunas={[
+              {
+                titulo: 'Contato',
+                celula: (contato) => (
+                  <span className="text-corpo font-normal">
+                    <strong>{contato.tipo === 'email' ? 'E-mail' : 'Telefone'}:</strong>{' '}
+                    {contato.valor}
+                  </span>
+                ),
+              },
+            ]}
+          />
         )}
       </Superficie>
 
-      <Superficie titulo="Novo contato">
-        <Formulario aoEnviar={enviarContato} noValidate className="grid min-w-0 gap-4">
-          <fieldset disabled={bloqueada} className="m-0 grid min-w-0 gap-4 border-0 p-0">
-            <legend className="px-0 font-serifada text-(length:--texto-3) font-semibold leading-[1.2]">
+      <Superficie className="rounded-superficie">
+        <Formulario aoEnviar={enviarContato} noValidate className="m-0 grid min-w-0 gap-sistema-4">
+          <fieldset disabled={bloqueada} className="m-0 grid min-w-0 gap-sistema-4 border-0 p-0">
+            <legend className="sr-only">Novo contato</legend>
+            <h2 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
               Novo contato
-            </legend>
+            </h2>
             <SelecaoAprimorada
               id="contato-tipo"
               rotulo="Tipo de contato"
+              classeEnvelope="m-0"
               value={tipoContato}
               onChange={(evento) => {
                 definirTipoContato(evento.currentTarget.value as 'telefone' | 'email');
@@ -344,30 +356,27 @@ export function TelaContatoPaciente({
               <option value="telefone">Telefone</option>
               <option value="email">E-mail</option>
             </SelecaoAprimorada>
-            <EnvelopeCampo
+            <Campo
+              ref={valorRef}
               id="contato-valor"
+              name="valor"
               rotulo={tipoContato === 'email' ? 'E-mail' : 'Telefone'}
-            >
-              <input
-                ref={valorRef}
-                id="contato-valor"
-                name="valor"
-                type={tipoContato === 'email' ? 'email' : 'tel'}
-                maxLength={tipoContato === 'email' ? 254 : 32}
-                required
-                autoComplete="off"
-                className={classeControle}
-                onInput={() => avisarPendente.current(true)}
-              />
-            </EnvelopeCampo>
+              classeEnvelope="m-0"
+              tipo={tipoContato === 'email' ? 'email' : 'tel'}
+              maxLength={tipoContato === 'email' ? 254 : 32}
+              required
+              autoComplete="off"
+              onInput={() => avisarPendente.current(true)}
+            />
           </fieldset>
-          <div className="flex flex-wrap items-center gap-3">
-            <Botao peso="principal" tipo="submit" disabled={bloqueada}>
+          <div className="flex flex-wrap items-center gap-sistema-3">
+            <Botao peso="principal" tipo="submit" className="m-0" disabled={bloqueada}>
               Adicionar contato
             </Botao>
             {recuperarVisivel ? (
               <Botao
                 peso="secundario"
+                className="m-0"
                 disabled={recuperarOcupado}
                 aria-busy={recuperarOcupado || undefined}
                 aoAtivar={() => void reconciliar()}
@@ -380,7 +389,7 @@ export function TelaContatoPaciente({
           <p
             role="status"
             aria-live="polite"
-            className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave empty:hidden"
+            className="m-0 max-w-texto text-meta text-sistema-texto-secundario empty:hidden"
           >
             {status}
           </p>
