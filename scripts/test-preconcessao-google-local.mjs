@@ -14,7 +14,7 @@ test('pré-concessão exige operador e registra auditoria atomicamente', () => {
     LC_ALL: 'C',
   };
   const run = (cmd, args, input) => {
-    const r = spawnSync('rtk', ['proxy', cmd, ...args], { env, input, encoding: 'utf8' });
+    const r = spawnSync(cmd, [...args], { env, input, encoding: 'utf8' });
     assert.equal(r.status, 0, `${cmd}: ${r.stderr}`);
     return r.stdout;
   };
@@ -87,7 +87,7 @@ test('pré-concessão exige operador e registra auditoria atomicamente', () => {
       end $$;`);
   } finally {
     if (started)
-      spawnSync('rtk', ['proxy', 'pg_ctl', '-D', join(dir, 'data'), 'stop', '-m', 'fast'], { env });
+      spawnSync('pg_ctl', ['-D', join(dir, 'data'), 'stop', '-m', 'fast'], { env });
     rmSync(dir, { recursive: true, force: true });
   }
 });

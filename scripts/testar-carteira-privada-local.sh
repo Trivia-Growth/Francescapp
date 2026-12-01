@@ -3,7 +3,7 @@ set -eu
 FFCM_CARTEIRA_PRIVADA_PROJETO=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
 export FFCM_CARTEIRA_PRIVADA_PROJETO
 unset FFCM_TESTE_EXECUTOR_CADASTRO FFCM_TESTE_EXECUTOR_CARTEIRA
-rtk proxy sed \
+sed \
   -e 's@^projeto=.*@projeto=$FFCM_CARTEIRA_PRIVADA_PROJETO@' \
   -e 's/fundacao_verificador_atestado_local.sql/fundacao_carteira_privada_local.sql/' \
-  "$FFCM_CARTEIRA_PRIVADA_PROJETO/scripts/testar-carteira-local.sh" | rtk proxy sh
+  "$FFCM_CARTEIRA_PRIVADA_PROJETO/scripts/testar-carteira-local.sh" | sh

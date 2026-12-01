@@ -8,7 +8,7 @@ const data = join(dir, 'data');
 const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', LC_ALL: 'C', PGHOST: dir, PGPORT: '55332', PGDATABASE: 'postgres' };
 let iniciado = false;
 const executar = (comando, args) => {
-  const resultado = spawnSync('rtk', ['proxy', comando, ...args], { env, encoding: 'utf8', timeout: 30000 });
+  const resultado = spawnSync(comando, [...args], { env, encoding: 'utf8', timeout: 30000 });
   assert.equal(resultado.status, 0, `${comando}: ${resultado.stderr}`);
 };
 try {
@@ -22,7 +22,7 @@ try {
   executar('pnpm', ['exec', 'vitest', 'run', 'supabase/functions/_shared/autorizacao-curta-postgres.test.ts']);
   process.stdout.write('Experimento de autorização curta aprovado.\n');
 } finally {
-  if (iniciado) spawnSync('rtk', ['proxy', 'pg_ctl', '-D', data, 'stop', '-m', 'fast'], { env, timeout: 20000 });
-  const estado = iniciado ? spawnSync('rtk', ['proxy', 'pg_ctl', '-D', data, 'status'], { env, timeout: 20000 }) : null;
+  if (iniciado) spawnSync('pg_ctl', ['-D', data, 'stop', '-m', 'fast'], { env, timeout: 20000 });
+  const estado = iniciado ? spawnSync('pg_ctl', ['-D', data, 'status'], { env, timeout: 20000 }) : null;
   if (estado?.status === 3) rmSync(dir, { recursive: true, force: true });
 }
