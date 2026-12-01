@@ -95,6 +95,11 @@ export async function carregarCofreNativo(
       throw new Error();
     verificarCancelamento();
     cliente = await poolCancelavel.connect();
+    // Três comandos numa mensagem só exigem o protocolo SIMPLES: é o que o `pg` usa para uma
+    // consulta sem parâmetros e sem `queryMode: 'extended'`. Não acrescente parâmetros nem
+    // `queryMode` aqui — no protocolo estendido o PostgreSQL recusa mais de um comando.
+    // Provado contra o Supavisor em modo transação em 01/12/2026 (PR #111): papel e prazo
+    // valem até o COMMIT, no mesmo backend, e voltam ao padrão depois dele.
     await cliente.query(
       "BEGIN; SET LOCAL statement_timeout = '10s'; SET LOCAL ROLE ffcmapp_vault_executor",
     );
@@ -113,7 +118,6 @@ export async function carregarCofreNativo(
       [referenciaAtestado],
     );
     await cliente.query('COMMIT');
-    if (lidas.size !== referenciasCifra.length) throw new Error();
     // Executor em memória sobre o que já foi lido: decodificação, tamanho e recusa de
     // referência fora da lista continuam nas mesmas funções de antes.
     const executor: ExecutorCofreInterno = {
