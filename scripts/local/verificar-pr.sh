@@ -4,7 +4,7 @@
 # Testes afetados pelo diff contra origin/main, rodados neste servidor antes de ativar o PR:
 #   1. Vitest `related` sobre os arquivos alterados (maxWorkers 4 do vitest.config.ts);
 #   2. Playwright: os .pw.ts alterados, ou todos quando muda web/, a prova de celular ou a
-#      configuração do Vite/Playwright (a porta 5174 é fixa: um Playwright por vez na VM);
+#      configuração do Vite/Playwright, numa porta livre (outro worktree pode estar na 5174);
 #   3. provas SQL afetadas (scripts/local/verificar-banco.sh), cada uma no próprio cluster.
 # Vitest e Playwright rodam sob a trava ffcm-testes; o banco, sob ffcm-banco. Tudo passa pela
 # guarda anti-produção. Se tudo passar, grava o selo do HEAD em $(git rev-parse --git-path
@@ -43,6 +43,8 @@ echo "verificar:pr: Vitest dos arquivos afetados."
 etapa vitest "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
   pnpm exec vitest related --run --passWithNoTests $alterados
 
+FFCM_PROVA_CELULAR_PORTA=$(node -e "const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
+export FFCM_PROVA_CELULAR_PORTA
 pw=$(printf '%s\n' $alterados | grep '\.pw\.ts$' || :)
 if printf '%s\n' $alterados | grep -qE '^(web/|scripts/prova-celular|playwright\.config\.ts|scripts/prova-celular-vite)'; then
   pw=todos
