@@ -142,7 +142,7 @@ function LinhaHabilitacao({
           caixa com `space-between` e quebra de linha: as utilitárias devolvem o rótulo ao lado do quadradinho. */}
       <Formulario
         noValidate
-        className="[&_label]:flex-nowrap [&_label]:justify-start"
+        className="grid max-w-[54ch] [&_label]:flex-nowrap [&_label]:justify-start"
         aoEnviar={(formulario) => {
           if (travada || bloqueado) return;
           const habilitado = marcado(formulario, 'habilitado');

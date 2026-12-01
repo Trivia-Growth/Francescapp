@@ -153,6 +153,7 @@ function FormularioPapel({
   const identificador = `papel-${papel?.papel_id ?? 'novo'}`;
   return (
     <Formulario
+      className="grid max-w-[54ch]"
       aoEnviar={(formulario) =>
         aoEnviar({
           papel_id: papel?.papel_id ?? crypto.randomUUID(),
@@ -173,7 +174,7 @@ function FormularioPapel({
           maxLength={80}
           classeEnvelope="mb-0 w-full max-w-[42ch]"
         />
-        <Botao peso="principal" tipo="submit">
+        <Botao peso="principal" tipo="submit" className="mt-2 min-w-44">
           {papel ? 'Salvar nome' : 'Criar papel'}
         </Botao>
       </fieldset>

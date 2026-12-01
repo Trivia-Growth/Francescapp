@@ -342,9 +342,14 @@ autorização onde a tela tiver autorização própria.
   *Evidência:* Chromium com componentes e tema reais. A sentinela nativa preserva
   o pai original. Religar a observação na Administração falha nessa asserção.
 
-- [ ] **7.1 [C]** Remover `web/ui/` vanilla e as regras de `web/styles.css` substituídas.
+- [x] **7.1 [C]** Remover `web/ui/` vanilla e as regras de `web/styles.css` substituídas.
   *Dependência:* Fase 6 completa.
   *Evidência:* nenhuma tela importa o CSS removido; captura sem regressão.
+  Concluída com #107–#110, #114 e #115, que entram antes deste registro. `ui.css` saiu, e
+  `styles.css` ficou sem seletor de classe. No Chromium, 0 classes legadas no DOM em
+  36 telas e 10 cenas, contra 6.086 ocorrências antes. Capturas antes e depois estão em
+  `docs/auditoria-visual-2026-11/fatia-10{u,v,x,y}-*`, e o comparador de estilo computado
+  classificou cada diferença. Medidas e ressalvas em `estado.md`, seção "Fatia 10 — fechamento".
 
 - [x] **7.2 [C]** Remover `web/ponte/ilha.ts` e o último `montar*` que escreve no DOM.
   *Evidência:* `rg -n '^export function montar' web` encontra só os seis geradores puros de
@@ -535,9 +540,13 @@ Resolvidos no mesmo dia: a serifa apagada por token autorreferente, a rolagem ho
   Quem vê o financeiro, Auditoria, Solicitações e Regras de atendimento foram vistas
   **só em estado vazio ou de erro**. `revogacao-vinculo` nunca renderizou.
   Não é defeito conhecido — é cobertura ausente, e precisa de fixtures antes da entrega.
-- [ ] **V5. A CSP real nunca foi exercitada em tela montada.** A conferência rodou no
+- [x] **V5. A CSP real nunca foi exercitada em tela montada.** A conferência rodou no
   servidor de desenvolvimento, que relaxa `style-src`. Falta uma passagem sobre o build de
   produção, com a diretiva fechada.
+  *Evidência:* `trusted-types-producao.mjs` percorre o build com a CSP do arquivo e confirma
+  Trusted Types em vigor. Acesso, Carteira, Início, Regras, 19 seções e 13 áreas: zero
+  violações e zero erros. A violação do Zod em produção foi corrigida sem afrouxar a CSP.
+  Detalhe em `estado/v5-csp.md`.
 
 ## Fora desta mudança, registrado para não se perder
 

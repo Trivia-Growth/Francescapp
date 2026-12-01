@@ -15,6 +15,7 @@
  * O seletor e o motivo da concessão continuam NÃO controlados — o DOM é dono do valor — e
  * `change`/`input` são ouvidos no próprio nó: as provas disparam os eventos sem `bubbles`,
  * e a liberação do botão precisa valer na linha seguinte. */
+import { LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
@@ -202,10 +203,15 @@ function estadoInicial(): Estado {
   };
 }
 
+/** O status da tela: corpo 16 px e 16 px acima e abaixo quando tem texto. */
+const classeStatus = 'text-(length:--texto-2) wrap-anywhere not-empty:my-4';
+
 /** O indicador de ação em curso; a mensagem acessível continua no texto da tela. Substitui
  *  `iniciarAcao` (`web/esqueleto.ts`), que mutava o nó do botão por fora do React. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 export function TelaSelecaoProfissional({
@@ -709,8 +715,8 @@ export function TelaSelecaoProfissional({
         </Botao>
         <p>Conclua a conferência acima antes de alterar vínculos.</p>
       </section>
-      {/* biome-ignore lint/a11y/useSemanticElements: idem; `.feedback` vem de `web/styles.css`. */}
-      <p className="feedback" role="status" aria-live="polite">
+      {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
+      <p className={classeStatus} role="status" aria-live="polite">
         {e.status}
       </p>
       <SelecaoAprimorada
@@ -746,9 +752,9 @@ export function TelaSelecaoProfissional({
       <Botao hidden={e.tentarOculto} aoAtivar={() => void p.carregar()}>
         Tentar novamente
       </Botao>
-      <label>
+      <label className="grid grid-cols-[minmax(0,1fr)] gap-[7px]">
         Motivo da concessão
-        <textarea ref={motivoRef} required maxLength={4000} />
+        <textarea ref={motivoRef} required maxLength={4000} className="min-h-[100px] resize-y" />
       </label>
       <p>{e.explicacao}</p>
       <Botao

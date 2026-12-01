@@ -50,6 +50,11 @@ const estiloCampo = cva(
   },
 );
 
+/** O controle nativo de `SelecaoAprimorada` e `CampoData` guarda o valor enviado e fica
+ *  fora da vista; o controle aprimorado ao lado é o que a pessoa usa. */
+export const classeNativoOculto =
+  'pointer-events-none absolute -m-px size-px border-0 p-0 opacity-0';
+
 /** Estilo do controle para campos que pertencem ao HTML da página. */
 export function classesCampo(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido }), className);
