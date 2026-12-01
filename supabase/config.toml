@@ -62,6 +62,7 @@ enabled = false
 # porque quem chama é o rewrite assinado da Netlify, sem JWT do Supabase: a função confere o
 # `x-nf-sign` antes de qualquer coisa (`_shared/edge/assinatura-proxy.ts`) e recusa chamada
 # direta. Exigir a chave anônima não fecharia nada — ela é pública por construção (design E8).
+# ── Piloto (lote 1) ──
 [functions.configuracao-sistema]
 verify_jwt = false
 
@@ -77,5 +78,22 @@ verify_jwt = false
 [functions.solicitacoes-titular]
 verify_jwt = false
 
+# Uma seção por frente: acrescentar só no fim da própria seção (frentes paralelas).
+# ── Sessão (lote 3b) ──
 [functions.auth]
 verify_jwt = false
+
+
+# ── Seu dia e Pessoas ──
+
+
+# ── Ficha e Visão do caso ──
+
+
+# ── Turno e plantão ──
+
+
+# ── Administração e barreiras ──
+
+
+# ── Identidade: entrada e saída (último) ──
