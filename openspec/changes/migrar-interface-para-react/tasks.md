@@ -361,9 +361,13 @@ autorização onde a tela tiver autorização própria.
   A ativação passou com 84 cenários Chromium, axe sem violação e autorização local
   positiva e negativa. A contraprova da importação tardia foi revertida e consta em `estado.md`.
 
-- [ ] **7.3 [C]** Conferir os textos `ffcm.regras.*` que ainda mostram marcador de semente
+- [x] **7.3 [C]** Conferir os textos `ffcm.regras.*` que ainda mostram marcador de semente
   às famílias.
   *Evidência:* os quatro textos preenchidos ou a pendência registrada.
+  Em produção, os quatro ainda eram a semente (01/12). A tela deixou de mostrá-los: a família
+  vê "A equipe ainda não publicou este texto.", e quem administra vê o caminho da
+  Configuração. A pendência do conteúdo (textos da Edilaine) está registrada em
+  `estado/7-3-regras.md`.
 
 - [ ] **7.4 [C]** Medição final do pacote contra D8; `DESIGN.md` atualizado para o estado
   real; sincronizar specs e arquivar a mudança.

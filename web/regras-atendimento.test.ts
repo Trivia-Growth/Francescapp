@@ -67,3 +67,47 @@ it('negativo: recusa do servidor não expõe regra nenhuma e oferece recuperaç�
     desmontar();
   }
 });
+
+/* Tarefa 7.3: as quatro chaves nascem com "Preencha aqui…" (migration de semente). Conferido em
+ * produção em 01/12/2026: continuavam assim, e a família via a instrução como se fosse regra. */
+const semente = regra(
+  'ffcm.regras.canais',
+  'Onde pedir ajuda',
+  'Preencha aqui por onde pedir ajuda: telefone, e-mail e horário de atendimento.',
+);
+
+it('família não vê o texto de semente: aparece que a equipe ainda não publicou', async () => {
+  const raiz = document.createElement('div');
+  const consultar = vi
+    .fn()
+    .mockResolvedValue([semente, regra('ffcm.regras.diario', 'Uso do diário', 'Texto real.')]);
+  const desmontar = montarRegrasAtendimento(raiz, { consultar });
+  try {
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Texto real.'));
+    expect(raiz.textContent).not.toContain('Preencha aqui');
+    expect(raiz.textContent).toContain('A equipe ainda não publicou este texto.');
+    expect(raiz.querySelector('a[href="#administracao/configuracao"]')).toBeNull();
+  } finally {
+    desmontar();
+  }
+});
+
+it('quem administra vê o aviso com o caminho da Configuração, sem o texto de semente', async () => {
+  const raiz = document.createElement('div');
+  const consultar = vi.fn().mockResolvedValue([semente]);
+  const desmontar = render(
+    createElement(TelaRegrasAtendimento, { servico: { consultar }, podeEditar: true }),
+    { container: raiz },
+  ).unmount;
+  try {
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('A equipe ainda não publicou este texto.'),
+    );
+    expect(raiz.textContent).not.toContain('Preencha aqui');
+    expect(raiz.querySelector('a[href="#administracao/configuracao"]')?.textContent).toBe(
+      'Administração → Configuração',
+    );
+  } finally {
+    desmontar();
+  }
+});
