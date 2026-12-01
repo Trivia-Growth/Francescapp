@@ -11,3 +11,5 @@ pre-push:
       run: pnpm run lint
     typecheck:
       run: pnpm run typecheck
+    migrations:
+      run: pnpm run verificar:migrations
