@@ -27,7 +27,7 @@ it('apresenta dados fictícios disponíveis e informação insuficiente sem inte
   });
   expect(raiz.textContent).toContain('Informação insuficiente');
   expect(raiz.textContent).toContain('Agendar retorno');
-  expect(raiz.textContent).toContain('2026-11-03');
+  expect(raiz.textContent).toContain('03/11/2026');
   expect(raiz.textContent).toContain('<img src=x onerror=alert(1)>');
   expect(raiz.querySelector('img')).toBeNull();
 });
@@ -98,7 +98,7 @@ it('exibe dados opcionais do paciente como texto e omite campos ausentes', () =>
     relatos: [],
   });
   expect(raiz.textContent).toContain('Nome: <b>Paciente fictício</b>');
-  expect(raiz.textContent).toContain('Nascimento: 1990-02-03');
+  expect(raiz.textContent).toContain('Nascimento: 03/02/1990');
   expect(raiz.textContent).toContain('Telefone: (11) 99999-0000');
   expect(raiz.textContent).not.toContain('E-mail:');
   expect(raiz.querySelector('b')).toBeNull();
@@ -135,7 +135,7 @@ it('apresenta situação e histórico como texto, incluindo ausência de histór
     },
   });
   expect(raiz.textContent).toContain('Situação atual: pausado');
-  expect(raiz.textContent).toContain('2026-11-04 · pausado · Motivo: <b>Motivo fictício</b>');
+  expect(raiz.textContent).toContain('04/11/2026 · pausado · Motivo: <b>Motivo fictício</b>');
   expect(raiz.querySelector('b')).toBeNull();
   renderizar(raiz, { ...dados, paciente: { name: 'Paciente fictício' } });
   expect(raiz.textContent).toContain('Situação atual: não informada');

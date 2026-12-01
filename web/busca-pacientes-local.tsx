@@ -1,3 +1,5 @@
+import { Campo } from './componentes/ui/campo.js';
+
 type PacienteBuscavelLocal = {
   name: string;
   preferredName?: string;
@@ -20,9 +22,12 @@ export function correspondeBuscaPacienteLocal(
 /** Filtra a lista que já foi carregada pela demonstração. */
 export function BuscaPacientesLocal({ aoBuscar }: { aoBuscar(texto: string): void }) {
   return (
-    <label>
-      Buscar paciente por nome ou nome preferido
-      <input type="search" onInput={(evento) => aoBuscar(evento.currentTarget.value)} />
-    </label>
+    <Campo
+      id="busca-paciente-local"
+      rotulo="Buscar paciente por nome ou nome preferido"
+      tipo="search"
+      classeEnvelope="mb-0"
+      onInput={(evento) => aoBuscar(evento.currentTarget.value)}
+    />
   );
 }

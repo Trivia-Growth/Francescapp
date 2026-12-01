@@ -7,236 +7,235 @@
     <meta name="referrer" content="no-referrer">
     <meta name="color-scheme" content="light">
     <title>FFCMApp | Acesso</title>
-    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./demonstracao.css">
     <script type="module" src="./demonstracao.ts"></script>
   </head>
-  <body hidden>
-    <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
-    <header class="topbar">
-      <div class="brand"><span class="brand-name">FFCMApp</span><span class="brand-organization">Francescato</span></div>
-      <div id="session-actions" class="session-actions" hidden>
-        <span id="session-role"></span>
-        <button id="logout" class="button-quiet" type="button">Sair</button>
+  <body class="min-h-dvh bg-sistema-fundo font-sans text-sistema-texto" hidden>
+    <a class="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-sistema-3 focus-visible:left-sistema-3 focus-visible:z-50 focus-visible:rounded-pilula focus-visible:bg-sistema-superficie focus-visible:px-sistema-4 focus-visible:py-sistema-2 focus-visible:text-controle focus-visible:text-sistema-acao" href="#conteudo">Ir para o conteúdo</a>
+    <header class="ml-0 flex min-h-0 flex-wrap items-center justify-between gap-sistema-3 border-b border-sistema-divisor bg-sistema-superficie px-sistema-4 py-sistema-3 md:px-sistema-6">
+      <div class="grid"><span class="font-sans text-item">FFCMApp</span><span class="text-meta text-sistema-texto-secundario">Francescato</span></div>
+      <div id="session-actions" class="flex flex-wrap items-center gap-sistema-3" hidden>
+        <span id="session-role" class="text-meta text-sistema-texto-secundario"></span>
+        <button id="logout" data-peso="discreto" type="button">Sair</button>
       </div>
     </header>
-    <main id="conteudo" tabindex="-1">
-      <p id="revalidacao-status" class="service-status" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
-      <section id="login-view" class="access-layout" aria-labelledby="login-title">
-        <img class="institutional-logo" src="./assets/ffcm-logo-branco.jpg" width="96" height="96" alt="FFCM, marca Francescato">
-        <h1 id="login-title" tabindex="-1">Acesso ao FFCMApp</h1>
-        <div class="access-form-panel">
-          <p class="feedback">Demonstração local: use somente dados fictícios. Cadastros ficam salvos neste computador.</p>
-          <h2>Entrar na demonstração</h2>
-          <p>Use a senha definida ao iniciar o servidor local.</p>
-          <form id="demo-login-form">
-            <div class="field"><label for="demo-password">Senha da demonstração</label><input id="demo-password" type="password" autocomplete="current-password" required></div>
-            <button id="demo-login" class="button-primary full-width" type="submit">Entrar</button>
+    <main id="conteudo" class="ml-0 flex-1 px-sistema-4 pt-sistema-6 pb-sistema-8 md:px-sistema-6" tabindex="-1">
+      <p id="revalidacao-status" class="mx-auto mb-sistema-4 max-w-trabalho m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
+      <section id="login-view" class="mx-auto grid w-full min-w-0 max-w-formulario gap-sistema-5" aria-labelledby="login-title">
+        <img class="size-24 rounded-superficie" src="./assets/ffcm-logo-branco.jpg" width="96" height="96" alt="FFCM, marca Francescato">
+        <h1 id="login-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Acesso ao FFCMApp</h1>
+        <div class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5 [&>button]:justify-self-start">
+          <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Demonstração local: use somente dados fictícios. Cadastros ficam salvos neste computador.</p>
+          <h2 class="m-0 font-sans text-secao">Entrar na demonstração</h2>
+          <p class="m-0 text-corpo">Use a senha definida ao iniciar o servidor local.</p>
+          <form id="demo-login-form" class="grid min-w-0 gap-sistema-4">
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="demo-password">Senha da demonstração</label><input id="demo-password" type="password" autocomplete="current-password" required></div>
+            <button id="demo-login" data-peso="principal" data-largo="" type="submit">Entrar</button>
           </form>
-          <p id="login-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-          <button id="open-relato" class="button-secondary" type="button">Experimentar relato fictício</button>
+          <p id="login-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="open-relato" data-peso="secundario" type="button">Experimentar relato fictício</button>
         </div>
-        <div class="access-rodape">
-          <p class="access-note">Ambiente de demonstração local com dados fictícios.</p>
+        <div>
+          <p class="m-0 text-meta text-sistema-texto-secundario">Ambiente de demonstração local com dados fictícios.</p>
         </div>
       </section>
 
-      <section id="relato-view" class="patients-layout" aria-labelledby="relato-title" hidden>
-        <button id="relato-back" class="button-secondary" type="button">Voltar ao acesso</button>
-        <h1 id="relato-title" tabindex="-1">Relato fictício</h1>
-        <p id="relato-patient"></p>
-        <ul id="relato-list"></ul>
-        <div id="relato-content"></div>
+      <section id="relato-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="relato-title" hidden>
+        <button id="relato-back" data-peso="secundario" type="button">Voltar ao acesso</button>
+        <div class="grid gap-sistema-1"><h1 id="relato-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Relato fictício</h1><p id="relato-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <ul id="relato-list" data-lista=""></ul>
+        <div id="relato-content" class="min-w-0"></div>
       </section>
 
-      <section id="patients-view" class="patients-layout" aria-labelledby="patients-title" hidden>
-        <div class="page-heading">
-          <div><h1 id="patients-title" tabindex="-1">Pacientes</h1><p id="scope-description">Cadastros disponíveis para seu acesso.</p></div>
-          <button id="open-general-agenda" class="button-secondary" type="button">Agenda geral</button><a id="new-patient-link" class="button-primary" href="#cadastro" hidden>Cadastrar paciente</a>
+      <section id="patients-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="patients-title" hidden>
+        <div class="flex flex-wrap items-end justify-between gap-sistema-3">
+          <div class="grid gap-sistema-1"><h1 id="patients-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Pacientes</h1><p id="scope-description" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden">Cadastros disponíveis para seu acesso.</p></div>
+          <div class="flex flex-wrap gap-sistema-2"><button id="open-general-agenda" data-peso="secundario" type="button">Agenda geral</button><a id="new-patient-link" data-peso="principal" href="#cadastro" hidden>Cadastrar paciente</a></div>
         </div>
-        <p id="workspace-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-        <p class="feedback">Demonstração local com dados fictícios. Cadastros, anamneses e tarefas ficam salvos neste computador.</p>
-        <section aria-labelledby="pending-title"><h2 id="pending-title">Pendências</h2><div id="pending-panel" role="status">Carregando pendências…</div></section>
-        <div id="workspace" class="workspace">
-          <section class="patient-register" aria-labelledby="list-title">
-            <div class="section-heading"><h2 id="list-title">Lista de pacientes</h2><button id="reload-patients" class="button-secondary" type="button">Atualizar lista</button></div>
-            <div id="patient-search"></div>
-            <div class="field"><label for="patient-situation-filter">Situação do acompanhamento</label><select id="patient-situation-filter"><option value="todos">Todas</option><option value="entrada">Entrada</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option><option value="transferido">Transferido</option><option value="">Não informada</option></select></div>
-            <p id="list-status" class="list-status" role="status" aria-live="polite" aria-atomic="true"></p>
-            <div id="list-loading" class="list-loading" aria-hidden="true" hidden><span></span><span></span><span></span></div>
-            <div id="list-empty" class="empty-state" hidden><h3>Nenhum paciente nesta lista</h3><p id="empty-description">Nenhum cadastro disponível para seu acesso.</p></div>
-            <table id="patients-table" hidden>
+        <p id="workspace-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Demonstração local com dados fictícios. Cadastros, anamneses e tarefas ficam salvos neste computador.</p>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="pending-title"><h2 id="pending-title" class="m-0 font-sans text-secao">Pendências</h2><div id="pending-panel" class="grid min-w-0 gap-sistema-4 text-corpo" role="status"></div></section>
+        <div id="workspace" class="grid min-w-0 gap-sistema-5">
+          <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="list-title">
+            <div class="flex flex-wrap items-center justify-between gap-sistema-3"><h2 id="list-title" class="m-0 font-sans text-secao">Lista de pacientes</h2><button id="reload-patients" data-peso="secundario" type="button">Atualizar lista</button></div>
+            <div id="patient-search" class="min-w-0 max-w-formulario"></div>
+            <div class="grid min-w-0 gap-sistema-1 max-w-formulario"><label class="text-controle" for="patient-situation-filter">Situação do acompanhamento</label><select id="patient-situation-filter"><option value="todos">Todas</option><option value="entrada">Entrada</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option><option value="transferido">Transferido</option><option value="">Não informada</option></select></div>
+            <p id="list-status" class="m-0 text-meta text-sistema-texto-secundario empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+            <div id="list-loading" class="grid gap-sistema-2 [&>span]:h-14 [&>span]:rounded-sistema-controle [&>span]:bg-sistema-hoje" aria-hidden="true" hidden><span></span><span></span><span></span></div>
+            <div id="list-empty" class="grid gap-sistema-2 rounded-superficie border border-sistema-divisor p-sistema-4" hidden><h3 class="m-0 font-sans text-item">Nenhum paciente nesta lista</h3><p id="empty-description" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden">Nenhum cadastro disponível para seu acesso.</p></div>
+            <table id="patients-table" class="w-full border-collapse text-left text-corpo [&_th]:border-b [&_th]:border-sistema-divisor [&_th]:px-sistema-3 [&_th]:py-sistema-2 [&_th]:text-meta [&_th]:text-sistema-texto-secundario [&_td]:border-b [&_td]:border-sistema-divisor [&_td]:px-sistema-3 [&_td]:py-sistema-3 [&_td]:align-top max-md:block max-md:[&_thead]:sr-only max-md:[&_tbody]:grid max-md:[&_tbody]:gap-sistema-4 max-md:[&_tr]:grid max-md:[&_tr]:gap-sistema-2 max-md:[&_tr]:border-b max-md:[&_tr]:border-sistema-divisor max-md:[&_tr]:pb-sistema-4 max-md:[&_td]:border-0 max-md:[&_td]:p-0 max-md:[&_td:first-child]:text-item md:[&_td:first-child]:min-w-48 max-md:[&_td[data-rotulo]]:before:text-sistema-texto-secundario max-md:[&_td[data-rotulo]]:before:content-[attr(data-rotulo)]" hidden>
               <caption class="sr-only">Pacientes fictícios da demonstração</caption>
               <thead><tr><th scope="col">Nome</th><th scope="col">Nome de preferência</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
               <tbody id="patients-body"></tbody>
             </table>
-            <nav id="pagination" class="pagination" aria-label="Páginas de pacientes" hidden><button id="previous-page" class="button-secondary" type="button">Página anterior</button><span id="page-number"></span><button id="next-page" class="button-secondary" type="button">Próxima página</button></nav>
+            <nav id="pagination" class="flex flex-wrap items-center justify-end gap-sistema-2" aria-label="Páginas de pacientes" hidden><button id="previous-page" data-peso="secundario" type="button">Página anterior</button><span id="page-number" class="text-meta text-sistema-texto-secundario"></span><button id="next-page" data-peso="secundario" type="button">Próxima página</button></nav>
           </section>
-          <section id="cadastro" class="registration-panel" aria-labelledby="create-title" hidden>
-            <h2 id="create-title" tabindex="-1">Novo paciente</h2>
-            <p>Use apenas nomes fictícios. O nome de preferência é opcional.</p>
-            <form id="create-form" method="post" autocomplete="off" aria-describedby="create-feedback">
-              <fieldset id="create-fields">
+          <section id="cadastro" class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="create-title" hidden>
+            <h2 id="create-title" class="m-0 font-sans text-secao" tabindex="-1">Novo paciente</h2>
+            <p class="m-0 text-corpo text-sistema-texto-secundario empty:hidden">Use apenas nomes fictícios. O nome de preferência é opcional.</p>
+            <form id="create-form" class="grid min-w-0 max-w-formulario gap-sistema-4 [&>button]:justify-self-start" method="post" autocomplete="off" aria-describedby="create-feedback">
+              <fieldset id="create-fields" class="m-0 grid min-w-0 gap-sistema-4 border-0 p-0">
                 <legend class="sr-only">Dados do paciente</legend>
-                <div class="field"><label for="patient-name">Nome <span class="label-detail">obrigatório</span></label><input id="patient-name" name="nome" type="text" required maxlength="200" autocomplete="off" aria-describedby="name-error"><span id="name-error" class="field-error"></span></div>
-                <div class="field"><label for="preferred-name">Nome de preferência <span class="label-detail">opcional</span></label><input id="preferred-name" name="nome_preferencia" type="text" maxlength="200" autocomplete="off" aria-describedby="preferred-error"><span id="preferred-error" class="field-error"></span></div>
-                <div class="field"><label for="birth-date">Data de nascimento <span class="label-detail">opcional</span></label><input id="birth-date" name="nascimento" type="date"></div>
-                <div class="field"><label for="patient-phone">Telefone <span class="label-detail">opcional</span></label><input id="patient-phone" name="telefone" type="tel" maxlength="32" pattern="(?=.*[0-9])[+0-9\(\) .\-]{7,32}"></div>
-                <div class="field"><label for="patient-email">E-mail <span class="label-detail">opcional</span></label><input id="patient-email" name="email" type="email" maxlength="254"></div>
-                <div id="patient-situation-fields">
-                  <div class="field"><label for="patient-situation">Situação do acompanhamento</label><select id="patient-situation"><option value="">Selecione</option><option value="entrada">Entrada</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option><option value="transferido">Transferido</option></select></div>
-                  <div class="field"><label for="patient-situation-reason">Motivo da situação ou mudança</label><textarea id="patient-situation-reason" maxlength="1000" rows="2"></textarea></div>
-                  <h3>Histórico de situação</h3><ul id="patient-situation-history"></ul><p id="patient-situation-empty">Nenhuma mudança registrada nesta prévia.</p>
+                <div class="grid min-w-0 gap-sistema-1"><label class="flex flex-wrap items-baseline justify-between gap-x-sistema-3 text-controle" for="patient-name">Nome <span class="text-meta text-sistema-texto-secundario">obrigatório</span></label><input id="patient-name" name="nome" type="text" required maxlength="200" autocomplete="off" aria-describedby="name-error"><span id="name-error" class="text-meta text-sistema-erro empty:hidden"></span></div>
+                <div class="grid min-w-0 gap-sistema-1"><label class="flex flex-wrap items-baseline justify-between gap-x-sistema-3 text-controle" for="preferred-name">Nome de preferência <span class="text-meta text-sistema-texto-secundario">opcional</span></label><input id="preferred-name" name="nome_preferencia" type="text" maxlength="200" autocomplete="off" aria-describedby="preferred-error"><span id="preferred-error" class="text-meta text-sistema-erro empty:hidden"></span></div>
+                <div class="grid min-w-0 gap-sistema-1"><label class="flex flex-wrap items-baseline justify-between gap-x-sistema-3 text-controle" for="birth-date">Data de nascimento <span class="text-meta text-sistema-texto-secundario">opcional</span></label><input id="birth-date" name="nascimento" type="date"></div>
+                <div class="grid min-w-0 gap-sistema-1"><label class="flex flex-wrap items-baseline justify-between gap-x-sistema-3 text-controle" for="patient-phone">Telefone <span class="text-meta text-sistema-texto-secundario">opcional</span></label><input id="patient-phone" name="telefone" type="tel" maxlength="32" pattern="(?=.*[0-9])[+0-9\(\) .\-]{7,32}"></div>
+                <div class="grid min-w-0 gap-sistema-1"><label class="flex flex-wrap items-baseline justify-between gap-x-sistema-3 text-controle" for="patient-email">E-mail <span class="text-meta text-sistema-texto-secundario">opcional</span></label><input id="patient-email" name="email" type="email" maxlength="254"></div>
+                <div id="patient-situation-fields" class="grid min-w-0 gap-sistema-4">
+                  <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="patient-situation">Situação do acompanhamento</label><select id="patient-situation"><option value="">Selecione</option><option value="entrada">Entrada</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option><option value="transferido">Transferido</option></select></div>
+                  <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="patient-situation-reason">Motivo da situação ou mudança</label><textarea id="patient-situation-reason" maxlength="1000" rows="2"></textarea></div>
+                  <h3 class="m-0 font-sans text-item">Histórico de situação</h3><ul id="patient-situation-history" class="m-0 grid gap-sistema-1 pl-sistema-5 text-corpo empty:hidden"></ul><p id="patient-situation-empty" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden">Nenhuma mudança registrada nesta prévia.</p>
                 </div>
               </fieldset>
-              <button id="create-submit" class="button-primary full-width" type="submit">Cadastrar paciente</button>
-              <button id="cancel-edit" class="button-secondary" type="button" hidden>Cancelar edição</button>
+              <button id="create-submit" data-peso="principal" data-largo="" type="submit">Cadastrar paciente</button>
+              <button id="cancel-edit" data-peso="secundario" type="button" hidden>Cancelar edição</button>
             </form>
-            <p id="create-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-            <p class="small-text">O cadastro não cria conta nem concede acesso ao paciente ou a familiares.</p>
+            <p id="create-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+            <p class="m-0 text-meta text-sistema-texto-secundario">O cadastro não cria conta nem concede acesso ao paciente ou a familiares.</p>
           </section>
         </div>
       </section>
 
-      <section id="anamnese-view" class="patients-layout" aria-labelledby="anamnese-title" hidden>
-        <button id="back-patients" class="button-secondary" type="button">Voltar à lista</button>
-        <div class="page-heading"><div><h1 id="anamnese-title" tabindex="-1">Anamnese de coordenação</h1><p id="anamnese-patient"></p></div></div>
-        <p class="feedback">Prévia local: use somente dados fictícios. Informações são salvas neste computador; esta tela não está conectada.</p>
-        <section aria-labelledby="section-title">
-          <h2 id="section-title">Seções e campos</h2>
-          <p>Defina seções e campos para esta prévia fictícia.</p>
-          <p id="anamnese-progress" role="status" aria-live="polite"></p>
-          <form id="anamnese-form" autocomplete="off" aria-describedby="anamnese-feedback">
-            <div id="anamnese-fields"><fieldset class="anamnese-field"><legend>Campo</legend><div class="field"><label>Seção <input name="secao" maxlength="200" value="Exemplo" required></label></div><div class="field"><label>Campo <input name="campo" maxlength="200" value="Exemplo" required></label></div><div class="field"><label for="anamnese-state">Estado</label><select id="anamnese-state"><option value="pendente">Pendente</option><option value="informado">Informado</option><option value="desconhecido">Desconhecido</option><option value="nao_se_aplica">Não se aplica</option></select></div>
-            <div class="field"><label for="anamnese-value">Informação fictícia</label><textarea id="anamnese-value" rows="3"></textarea></div>
-            <div class="field"><label for="anamnese-source">Fonte</label><input id="anamnese-source" type="text" maxlength="200"></div>
-            <div class="field"><label for="anamnese-date">Data</label><input id="anamnese-date" type="date"></div>
-            </fieldset></div><button id="anamnese-add" type="button">Adicionar campo</button>
-            <button class="button-primary" type="submit">Guardar nesta prévia</button>
+      <section id="anamnese-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="anamnese-title" hidden>
+        <button id="back-patients" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="anamnese-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Anamnese de coordenação</h1><p id="anamnese-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local: use somente dados fictícios. Informações são salvas neste computador; esta tela não está conectada.</p>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="section-title">
+          <h2 id="section-title" class="m-0 font-sans text-secao">Seções e campos</h2>
+          <p class="m-0 text-corpo">Defina seções e campos para esta prévia fictícia.</p>
+          <p id="anamnese-progress" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite"></p>
+          <form id="anamnese-form" class="grid min-w-0 max-w-formulario gap-sistema-4 [&>button]:justify-self-start" autocomplete="off" aria-describedby="anamnese-feedback">
+            <div id="anamnese-fields" class="grid min-w-0 gap-sistema-4"><fieldset class="m-0 grid min-w-0 gap-sistema-4 rounded-superficie border border-sistema-divisor p-sistema-4"><legend class="float-left m-0 w-full p-0 font-sans text-item">Campo</legend><div class="grid min-w-0 gap-sistema-1"><label class="grid grid-cols-1 gap-sistema-1 text-controle">Seção <input name="secao" maxlength="200" value="Exemplo" required></label></div><div class="grid min-w-0 gap-sistema-1"><label class="grid grid-cols-1 gap-sistema-1 text-controle">Campo <input name="campo" maxlength="200" value="Exemplo" required></label></div><div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="anamnese-state">Estado</label><select id="anamnese-state"><option value="pendente">Pendente</option><option value="informado">Informado</option><option value="desconhecido">Desconhecido</option><option value="nao_se_aplica">Não se aplica</option></select></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="anamnese-value">Informação fictícia</label><textarea id="anamnese-value" rows="3"></textarea></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="anamnese-source">Fonte</label><input id="anamnese-source" type="text" maxlength="200"></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="anamnese-date">Data</label><input id="anamnese-date" type="date"></div>
+            </fieldset></div><button id="anamnese-add" data-peso="secundario" type="button">Adicionar campo</button>
+            <button data-peso="principal" type="submit">Guardar nesta prévia</button>
           </form>
-          <p id="anamnese-feedback" class="feedback" role="status" aria-live="polite"></p>
+          <p id="anamnese-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite"></p>
         </section>
       </section>
 
-      <section id="summary-view" class="patients-layout" aria-labelledby="summary-title" hidden>
-        <button id="summary-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="summary-title" tabindex="-1">Resumo do caso</h1><p id="summary-patient"></p>
-        <p class="feedback">Prévia local com dados fictícios. Informações incompletas não representam um resumo clínico.</p>
-        <div id="summary-content"></div>
-        <section aria-labelledby="summary-timeline-title"><h2 id="summary-timeline-title">Linha do tempo da prévia fictícia</h2><div id="summary-timeline"></div></section>
+      <section id="summary-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="summary-title" hidden>
+        <button id="summary-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="summary-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Resumo do caso</h1><p id="summary-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local com dados fictícios. Informações incompletas não representam um resumo clínico.</p>
+        <div id="summary-content" class="min-w-0"></div>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="summary-timeline-title"><h2 id="summary-timeline-title" class="m-0 font-sans text-secao">Linha do tempo da prévia fictícia</h2><div id="summary-timeline" class="min-w-0"></div></section>
       </section>
 
-      <section id="general-agenda-view" class="patients-layout" aria-labelledby="general-agenda-title" hidden>
-        <button id="general-agenda-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="general-agenda-title" tabindex="-1">Agenda geral</h1>
-        <p class="feedback">Demonstração local com dados fictícios. Sem conexão com Google Agenda.</p>
-        <p id="general-agenda-status" role="status" aria-live="polite"></p>
-        <ul id="general-agenda-list"></ul>
+      <section id="general-agenda-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="general-agenda-title" hidden>
+        <button id="general-agenda-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <h1 id="general-agenda-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Agenda geral</h1>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Demonstração local com dados fictícios. Sem conexão com Google Agenda.</p>
+        <p id="general-agenda-status" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite"></p>
+        <ul id="general-agenda-list" data-lista=""></ul>
       </section>
 
-      <section id="agenda-view" class="patients-layout" aria-labelledby="agenda-title" hidden>
-        <button id="agenda-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="agenda-title" tabindex="-1">Agenda do paciente</h1><p id="agenda-patient"></p>
-        <p class="feedback">Demonstração local com dados fictícios. Não há conexão ou atualização no Google Agenda.</p>
-        <h2>Compromissos</h2><p id="agenda-empty">Nenhum compromisso nesta prévia.</p><ul id="agenda-list"></ul>
-        <h2 id="agenda-form-title">Cadastrar compromisso</h2>
-        <form id="agenda-form" autocomplete="off" aria-describedby="agenda-feedback">
-          <div class="field"><label for="agenda-description">Compromisso fictício</label><input id="agenda-description" maxlength="200" required></div>
-          <div class="field"><label for="agenda-professional">Profissional</label><input id="agenda-professional" maxlength="200" required></div>
-          <div class="field"><label for="agenda-date">Data</label><input id="agenda-date" type="date" required></div>
-          <div class="field"><label for="agenda-time">Horário</label><input id="agenda-time" type="time" required></div>
-          <div class="field"><label for="agenda-duration">Duração em minutos</label><input id="agenda-duration" type="number" min="1" max="1440" required></div>
-          <div class="field"><label for="agenda-location">Local ou modalidade</label><input id="agenda-location" maxlength="200" required></div>
-          <div class="field"><label for="agenda-participants">Participantes fictícios</label><input id="agenda-participants" maxlength="200" required></div>
-          <button class="button-primary" type="submit">Guardar nesta prévia</button>
-          <button id="agenda-cancel-edit" class="button-secondary" type="button" hidden>Cancelar edição</button>
-        </form><p id="agenda-feedback" class="feedback" role="status" aria-live="polite"></p>
+      <section id="agenda-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="agenda-title" hidden>
+        <button id="agenda-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="agenda-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Agenda do paciente</h1><p id="agenda-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Demonstração local com dados fictícios. Não há conexão ou atualização no Google Agenda.</p>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-label="Compromissos"><h2 class="m-0 font-sans text-secao">Compromissos</h2><p id="agenda-empty" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden">Nenhum compromisso nesta prévia.</p><ul id="agenda-list" data-lista=""></ul></section>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="agenda-form-title"><h2 id="agenda-form-title" class="m-0 font-sans text-secao">Cadastrar compromisso</h2>
+        <form id="agenda-form" class="grid min-w-0 max-w-formulario gap-sistema-4 [&>button]:justify-self-start" autocomplete="off" aria-describedby="agenda-feedback">
+          <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="agenda-description">Compromisso fictício</label><input id="agenda-description" maxlength="200" required></div>
+          <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="agenda-professional">Profissional</label><input id="agenda-professional" maxlength="200" required></div>
+          <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="agenda-date">Data</label><input id="agenda-date" type="date" required></div>
+          <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="agenda-time">Horário</label><input id="agenda-time" type="time" required></div>
+          <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="agenda-duration">Duração em minutos</label><input id="agenda-duration" type="number" min="1" max="1440" required></div>
+          <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="agenda-location">Local ou modalidade</label><input id="agenda-location" maxlength="200" required></div>
+          <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="agenda-participants">Participantes fictícios</label><input id="agenda-participants" maxlength="200" required></div>
+          <button data-peso="principal" type="submit">Guardar nesta prévia</button>
+          <button id="agenda-cancel-edit" data-peso="secundario" type="button" hidden>Cancelar edição</button>
+        </form><p id="agenda-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite"></p></section>
       </section>
 
-      <section id="relations-view" class="patients-layout" aria-labelledby="relations-title" hidden>
-        <button id="relations-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="relations-title" tabindex="-1">Pessoas de referência fictícias</h1><p id="relations-patient"></p>
-        <p class="feedback">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador. Este registro não cria acesso ou permissões.</p>
-        <div id="relations-content"></div>
+      <section id="relations-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="relations-title" hidden>
+        <button id="relations-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="relations-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Pessoas de referência fictícias</h1><p id="relations-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador. Este registro não cria acesso ou permissões.</p>
+        <div id="relations-content" class="min-w-0"></div>
       </section>
-      <section id="evolutions-view" class="patients-layout" aria-labelledby="evolutions-title" hidden>
-        <button id="evolutions-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="evolutions-title" tabindex="-1">Evoluções fictícias</h1><p id="evolutions-patient"></p>
-        <p class="feedback">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador. Publicação é apenas simulada.</p>
-        <div id="evolutions-content"></div>
+      <section id="evolutions-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="evolutions-title" hidden>
+        <button id="evolutions-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="evolutions-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Evoluções fictícias</h1><p id="evolutions-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador. Publicação é apenas simulada.</p>
+        <div id="evolutions-content" class="min-w-0"></div>
       </section>
-      <section id="guidance-view" class="patients-layout" aria-labelledby="guidance-title" hidden>
-        <button id="guidance-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="guidance-title" tabindex="-1">Orientações fictícias</h1><p id="guidance-patient"></p>
-        <p class="feedback">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador.</p>
-        <div id="guidance-content"></div>
+      <section id="guidance-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="guidance-title" hidden>
+        <button id="guidance-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="guidance-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Orientações fictícias</h1><p id="guidance-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador.</p>
+        <div id="guidance-content" class="min-w-0"></div>
       </section>
-      <section id="referrals-view" class="patients-layout" aria-labelledby="referrals-title" hidden>
-        <button id="referrals-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="referrals-title" tabindex="-1">Encaminhamentos fictícios</h1><p id="referrals-patient"></p>
-        <p class="feedback">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador.</p>
-        <div id="referrals-content"></div>
+      <section id="referrals-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="referrals-title" hidden>
+        <button id="referrals-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="referrals-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Encaminhamentos fictícios</h1><p id="referrals-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local: use somente dados fictícios. Informações ficam salvas neste computador.</p>
+        <div id="referrals-content" class="min-w-0"></div>
       </section>
-      <section id="documents-view" class="patients-layout" aria-labelledby="documents-title" hidden>
-        <button id="documents-back" class="button-secondary" type="button">Voltar à lista</button>
-        <h1 id="documents-title" tabindex="-1">Documentos fictícios</h1><p id="documents-patient"></p>
-        <p class="feedback">Use somente documentos fictícios. Metadados e anexos ficam salvos neste computador; esta prévia não se conecta ao Google Drive.</p>
-        <div id="documents-content"></div>
+      <section id="documents-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="documents-title" hidden>
+        <button id="documents-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="documents-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Documentos fictícios</h1><p id="documents-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Use somente documentos fictícios. Metadados e anexos ficam salvos neste computador; esta prévia não se conecta ao Google Drive.</p>
+        <div id="documents-content" class="min-w-0"></div>
       </section>
 
-      <section id="tasks-view" class="patients-layout" aria-labelledby="tasks-title" hidden>
-        <button id="tasks-back" class="button-secondary" type="button">Voltar à lista</button>
-        <div class="page-heading"><div><h1 id="tasks-title" tabindex="-1">Tarefas do plano</h1><p id="tasks-patient"></p></div></div>
-        <p class="feedback">Prévia local: use somente dados fictícios. Tarefas são salvas neste computador; esta tela não está conectada.</p>
-        <section aria-labelledby="tasks-list-title">
-          <h2 id="tasks-list-title">Tarefas deste paciente</h2>
-          <p id="tasks-empty">Nenhuma tarefa nesta prévia. Cadastre uma tarefa fictícia abaixo.</p>
-          <ul id="tasks-list"></ul>
+      <section id="tasks-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="tasks-title" hidden>
+        <button id="tasks-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="tasks-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Tarefas do plano</h1><p id="tasks-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local: use somente dados fictícios. Tarefas são salvas neste computador; esta tela não está conectada.</p>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="tasks-list-title">
+          <h2 id="tasks-list-title" class="m-0 font-sans text-secao">Tarefas deste paciente</h2>
+          <p id="tasks-empty" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden">Nenhuma tarefa nesta prévia. Cadastre uma tarefa fictícia abaixo.</p>
+          <ul id="tasks-list" data-lista=""></ul>
         </section>
-        <section aria-labelledby="task-form-title">
-          <h2 id="task-form-title">Cadastrar tarefa</h2>
-          <p id="task-form-help">Objetivo é opcional. Ação realizada ou justificativa é obrigatória apenas para conclusão; os demais campos são obrigatórios.</p>
-          <form id="task-form" autocomplete="off" aria-describedby="task-form-help task-feedback">
-            <div class="field"><label for="task-description">Tarefa</label><input id="task-description" type="text" maxlength="200" required></div>
-            <div class="field"><label for="task-responsible">Responsável</label><input id="task-responsible" type="text" maxlength="200" required></div>
-            <div class="field"><label for="task-deadline">Prazo</label><input id="task-deadline" type="date" required></div>
-            <div class="field"><label for="task-priority">Prioridade</label><input id="task-priority" type="text" maxlength="200" required></div>
-            <div class="field"><label for="task-goal">Objetivo (opcional)</label><select id="task-goal"><option value="">Sem objetivo</option></select></div>
-            <div class="field"><label for="task-status">Estado</label><select id="task-status"><option value="pendente">Pendente</option><option value="em_andamento">Em andamento</option><option value="concluida">Concluída</option><option value="cancelada">Cancelada</option></select></div>
-            <div class="field"><label for="task-action">Ação realizada ou justificativa <span class="label-detail">obrigatória para conclusão</span></label><textarea id="task-action" rows="3"></textarea></div>
-            <button class="button-primary" type="submit">Guardar tarefa nesta prévia</button>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="task-form-title">
+          <h2 id="task-form-title" class="m-0 font-sans text-secao">Cadastrar tarefa</h2>
+          <p id="task-form-help" class="m-0 max-w-texto text-corpo">Objetivo é opcional. Ação realizada ou justificativa é obrigatória apenas para conclusão; os demais campos são obrigatórios.</p>
+          <form id="task-form" class="grid min-w-0 max-w-formulario gap-sistema-4 [&>button]:justify-self-start" autocomplete="off" aria-describedby="task-form-help task-feedback">
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="task-description">Tarefa</label><input id="task-description" type="text" maxlength="200" required></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="task-responsible">Responsável</label><input id="task-responsible" type="text" maxlength="200" required></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="task-deadline">Prazo</label><input id="task-deadline" type="date" required></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="task-priority">Prioridade</label><input id="task-priority" type="text" maxlength="200" required></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="task-goal">Objetivo (opcional)</label><select id="task-goal"><option value="">Sem objetivo</option></select></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="task-status">Estado</label><select id="task-status"><option value="pendente">Pendente</option><option value="em_andamento">Em andamento</option><option value="concluida">Concluída</option><option value="cancelada">Cancelada</option></select></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="flex flex-wrap items-baseline justify-between gap-x-sistema-3 text-controle" for="task-action">Ação realizada ou justificativa <span class="text-meta text-sistema-texto-secundario">obrigatória para conclusão</span></label><textarea id="task-action" rows="3"></textarea></div>
+            <button data-peso="principal" type="submit">Guardar tarefa nesta prévia</button>
           </form>
-          <p id="task-feedback" class="feedback" role="status" aria-live="polite"></p>
+          <p id="task-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite"></p>
         </section>
       </section>
 
-      <section id="goals-view" class="patients-layout" aria-labelledby="goals-title" hidden>
-        <button id="goals-back" class="button-secondary" type="button">Voltar à lista</button>
-        <div class="page-heading"><div><h1 id="goals-title" tabindex="-1">Plano de cuidado</h1><p id="goals-patient"></p></div></div>
-        <p class="feedback">Prévia local: use somente dados fictícios. Objetivos são salvos neste computador; esta tela não está conectada.</p>
-        <section aria-labelledby="goals-list-title"><h2 id="goals-list-title">Objetivos deste paciente</h2><p id="goals-empty">Nenhum objetivo nesta prévia. Cadastre um objetivo fictício abaixo.</p><ul id="goals-list"></ul></section>
-        <section aria-labelledby="goal-form-title"><h2 id="goal-form-title">Cadastrar objetivo</h2><p>Todos os campos são obrigatórios.</p>
-          <form id="goal-form" autocomplete="off" aria-describedby="goal-feedback">
-            <div class="field"><label for="goal-description">Objetivo da pessoa ou equipe</label><input id="goal-description" required maxlength="2000"></div>
-            <div class="field"><label for="goal-area">Área</label><input id="goal-area" required maxlength="2000"></div>
-            <div class="field"><label for="goal-responsible">Responsável</label><input id="goal-responsible" required maxlength="2000"></div>
-            <div class="field"><label for="goal-initial">Situação inicial</label><textarea id="goal-initial" required maxlength="2000"></textarea></div>
-            <div class="field"><label for="goal-progress">Como observar o progresso</label><textarea id="goal-progress" required maxlength="2000"></textarea></div>
-            <div class="field"><label for="goal-date">Data de revisão</label><input id="goal-date" type="date" required></div>
-            <div class="field"><label for="goal-status">Estado</label><select id="goal-status"><option value="proposto">Proposto</option><option value="em andamento">Em andamento</option><option value="atingido">Atingido</option><option value="pausado">Pausado</option><option value="revisar">Revisar</option><option value="encerrado">Encerrado</option></select></div>
-            <div id="goal-reason-field" class="field" hidden><label for="goal-reason">Motivo da revisão</label><textarea id="goal-reason" maxlength="2000"></textarea></div>
-            <button class="button-primary" type="submit">Guardar objetivo nesta prévia</button>
-          </form><p id="goal-feedback" class="feedback" role="status" aria-live="polite"></p>
+      <section id="goals-view" class="mx-auto grid w-full min-w-0 max-w-trabalho content-start gap-sistema-5 [&>button]:justify-self-start" aria-labelledby="goals-title" hidden>
+        <button id="goals-back" data-peso="secundario" type="button">Voltar à lista</button>
+        <div class="grid gap-sistema-1"><h1 id="goals-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Plano de cuidado</h1><p id="goals-patient" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden"></p></div>
+        <p class="m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Prévia local: use somente dados fictícios. Objetivos são salvos neste computador; esta tela não está conectada.</p>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="goals-list-title"><h2 id="goals-list-title" class="m-0 font-sans text-secao">Objetivos deste paciente</h2><p id="goals-empty" class="m-0 text-corpo text-sistema-texto-secundario empty:hidden">Nenhum objetivo nesta prévia. Cadastre um objetivo fictício abaixo.</p><ul id="goals-list" data-lista=""></ul></section>
+        <section class="grid min-w-0 content-start gap-sistema-4 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 md:p-sistema-5" aria-labelledby="goal-form-title"><h2 id="goal-form-title" class="m-0 font-sans text-secao">Cadastrar objetivo</h2><p class="m-0 text-corpo">Todos os campos são obrigatórios.</p>
+          <form id="goal-form" class="grid min-w-0 max-w-formulario gap-sistema-4 [&>button]:justify-self-start" autocomplete="off" aria-describedby="goal-feedback">
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="goal-description">Objetivo da pessoa ou equipe</label><input id="goal-description" required maxlength="2000"></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="goal-area">Área</label><input id="goal-area" required maxlength="2000"></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="goal-responsible">Responsável</label><input id="goal-responsible" required maxlength="2000"></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="goal-initial">Situação inicial</label><textarea id="goal-initial" required maxlength="2000"></textarea></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="goal-progress">Como observar o progresso</label><textarea id="goal-progress" required maxlength="2000"></textarea></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="goal-date">Data de revisão</label><input id="goal-date" type="date" required></div>
+            <div class="grid min-w-0 gap-sistema-1"><label class="text-controle" for="goal-status">Estado</label><select id="goal-status"><option value="proposto">Proposto</option><option value="em andamento">Em andamento</option><option value="atingido">Atingido</option><option value="pausado">Pausado</option><option value="revisar">Revisar</option><option value="encerrado">Encerrado</option></select></div>
+            <div id="goal-reason-field" class="grid min-w-0 gap-sistema-1" hidden><label class="text-controle" for="goal-reason">Motivo da revisão</label><textarea id="goal-reason" maxlength="2000"></textarea></div>
+            <button data-peso="principal" type="submit">Guardar objetivo nesta prévia</button>
+          </form><p id="goal-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite"></p>
         </section>
       </section>
 
-      <section id="logout-view" class="logout-panel" aria-labelledby="logout-title" hidden>
-        <h1 id="logout-title" tabindex="-1">Encerrar acesso</h1>
-        <p id="logout-feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-        <button id="retry-logout" class="button-primary" type="button" hidden>Tentar encerrar novamente</button>
+      <section id="logout-view" class="mx-auto grid w-full min-w-0 max-w-formulario gap-sistema-4 [&>button]:justify-self-start" aria-labelledby="logout-title" hidden>
+        <h1 id="logout-title" class="m-0 font-serifada text-pagina md:text-pagina-desktop" tabindex="-1">Encerrar acesso</h1>
+        <p id="logout-feedback" class="m-0 max-w-texto text-corpo empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+        <button id="retry-logout" data-peso="principal" type="button" hidden>Tentar encerrar novamente</button>
       </section>
-      <noscript><p class="noscript-message">Ative JavaScript para entrar e consultar pacientes. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
+      <noscript><p class="mx-auto max-w-trabalho m-0 max-w-texto rounded-r-sistema-controle border-l-[3px] border-sistema-marca bg-sistema-superficie px-sistema-4 py-sistema-3 text-corpo">Ative JavaScript para entrar e consultar pacientes. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
     </main>
-    <footer class="footer">FFCMApp <span>Francescato · Family Case Management</span></footer>
+    <footer class="ml-0 flex flex-wrap justify-between gap-sistema-2 border-t border-sistema-divisor px-sistema-4 py-sistema-4 text-meta text-sistema-texto-secundario md:px-sistema-6">FFCMApp <span>Francescato · Family Case Management</span></footer>
     <div id="demonstracao-react" hidden></div>
   </body>
 </html>

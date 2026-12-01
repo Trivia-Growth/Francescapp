@@ -6,6 +6,10 @@ import { createRoot } from 'react-dom/client';
 
 import { BuscaPacientesLocal, correspondeBuscaPacienteLocal } from './busca-pacientes-local';
 import { Confirmacoes, confirmar, confirmarDescarte } from './confirmacao';
+import { classesBotao, type PesoBotao } from './componentes/ui/botao.js';
+import { classeControle, classesCampo } from './componentes/ui/campo.js';
+import { paraVisivel } from './componentes/ui/data-civil.js';
+import { juntar } from './componentes/ui/juntar.js';
 
 import { objetivoSchema, type Objetivo } from '../packages/contracts/src/plano-cuidado';
 import { validarTarefaPlano } from '../packages/cadastro/src/tarefa-plano';
@@ -27,6 +31,31 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
     if (!item) throw new Error('Elemento da demonstração indisponível.');
     return item as T;
   };
+  /* O HTML da prévia é dono destes nós: as classes das primitivas entram antes de qualquer
+     clonagem (o modelo da anamnese) e antes de as ilhas React desenharem nos contêineres. */
+  const BOTAO = classesBotao({ className: 'justify-self-start' });
+  const CAMPO = classesCampo();
+  // A área de texto segue `AreaTexto`: cantos de campo, não pílula, e altura ajustável.
+  const AREA = juntar(classeControle, 'resize-y');
+  for (const botao of document.querySelectorAll<HTMLElement>('[data-peso]'))
+    botao.className = juntar(
+      classesBotao({
+        peso: botao.dataset.peso as PesoBotao,
+        largo: botao.dataset.largo !== undefined,
+      }),
+      botao.className,
+    );
+  for (const controle of document.querySelectorAll<HTMLElement>(
+    'main input:not([type="checkbox"]):not([type="radio"]), main select',
+  ))
+    controle.className = juntar(CAMPO, controle.className);
+  for (const area of document.querySelectorAll<HTMLElement>('main textarea'))
+    area.className = juntar(AREA, area.className);
+  for (const lista of document.querySelectorAll<HTMLElement>('[data-lista]'))
+    lista.className =
+      'm-0 grid min-w-0 list-none gap-sistema-3 p-0 empty:hidden [&>li]:grid [&>li]:min-w-0 [&>li]:justify-items-start [&>li]:gap-sistema-2 [&>li]:rounded-superficie [&>li]:border [&>li]:border-sistema-divisor [&>li]:bg-sistema-superficie [&>li]:p-sistema-4 [&_h3]:m-0 [&_h3]:font-sans [&_h3]:text-item [&_p]:m-0 [&_p]:wrap-anywhere [&_p]:text-corpo [&_details]:text-corpo';
+  /** A data ISO da prévia aparece como dd/mm/aaaa; o que não for data civil fica como está. */
+  const dataVisivel = (iso: string) => paraVisivel(iso) || iso;
   const arvore = createRoot(elemento('demonstracao-react'));
   const paineis = new Map<string, ReactElement>();
   let visita = 0;
@@ -373,10 +402,12 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
     for (const registro of resultados) {
       const linha = corpo.insertRow();
       linha.insertCell().textContent = registro.name;
-      linha.insertCell().textContent = registro.preferredName || '—';
+      const celulaPreferencia = linha.insertCell();
+      celulaPreferencia.dataset.rotulo = 'Nome de preferência: ';
+      celulaPreferencia.textContent = registro.preferredName || '—';
       const abrir = document.createElement('button');
       abrir.type = 'button';
-      abrir.className = 'button-secondary';
+      abrir.className = BOTAO;
       abrir.textContent = 'Abrir anamnese';
       abrir.setAttribute('aria-label', `Abrir anamnese de ${registro.name}`);
       abrir.addEventListener('click', async () => {
@@ -417,7 +448,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirDocumentos = document.createElement('button');
       abrirDocumentos.type = 'button';
-      abrirDocumentos.className = 'button-secondary';
+      abrirDocumentos.className = BOTAO;
       abrirDocumentos.textContent = 'Abrir documentos';
       abrirDocumentos.setAttribute('aria-label', `Abrir documentos de ${registro.name}`);
       abrirDocumentos.addEventListener('click', async () => {
@@ -485,7 +516,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirEncaminhamentos = document.createElement('button');
       abrirEncaminhamentos.type = 'button';
-      abrirEncaminhamentos.className = 'button-secondary';
+      abrirEncaminhamentos.className = BOTAO;
       abrirEncaminhamentos.textContent = 'Abrir encaminhamentos';
       abrirEncaminhamentos.setAttribute('aria-label', `Abrir encaminhamentos de ${registro.name}`);
       abrirEncaminhamentos.addEventListener('click', async () => {
@@ -536,7 +567,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirOrientacoes = document.createElement('button');
       abrirOrientacoes.type = 'button';
-      abrirOrientacoes.className = 'button-secondary';
+      abrirOrientacoes.className = BOTAO;
       abrirOrientacoes.textContent = 'Abrir orientações';
       abrirOrientacoes.setAttribute('aria-label', `Abrir orientações de ${registro.name}`);
       abrirOrientacoes.addEventListener('click', async () => {
@@ -579,7 +610,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirEvolucoes = document.createElement('button');
       abrirEvolucoes.type = 'button';
-      abrirEvolucoes.className = 'button-secondary';
+      abrirEvolucoes.className = BOTAO;
       abrirEvolucoes.textContent = 'Abrir evoluções';
       abrirEvolucoes.setAttribute('aria-label', `Abrir evoluções de ${registro.name}`);
       abrirEvolucoes.addEventListener('click', async () => {
@@ -621,7 +652,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirRelacoes = document.createElement('button');
       abrirRelacoes.type = 'button';
-      abrirRelacoes.className = 'button-secondary';
+      abrirRelacoes.className = BOTAO;
       abrirRelacoes.textContent = 'Abrir pessoas de referência';
       abrirRelacoes.setAttribute('aria-label', `Abrir pessoas de referência de ${registro.name}`);
       abrirRelacoes.addEventListener('click', async () => {
@@ -677,7 +708,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirResumo = document.createElement('button');
       abrirResumo.type = 'button';
-      abrirResumo.className = 'button-secondary';
+      abrirResumo.className = BOTAO;
       abrirResumo.textContent = 'Abrir resumo';
       abrirResumo.setAttribute('aria-label', `Abrir resumo de ${registro.name}`);
       abrirResumo.addEventListener('click', async () => {
@@ -724,19 +755,19 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirAgenda = document.createElement('button');
       abrirAgenda.type = 'button';
-      abrirAgenda.className = 'button-secondary';
+      abrirAgenda.className = BOTAO;
       abrirAgenda.textContent = 'Abrir agenda';
       abrirAgenda.setAttribute('aria-label', `Abrir agenda de ${registro.name}`);
       abrirAgenda.addEventListener('click', () => void abrirAgendaPaciente(registro, false));
       const abrirTarefas = document.createElement('button');
       abrirTarefas.type = 'button';
-      abrirTarefas.className = 'button-secondary';
+      abrirTarefas.className = BOTAO;
       abrirTarefas.textContent = 'Abrir tarefas';
       abrirTarefas.setAttribute('aria-label', `Abrir tarefas de ${registro.name}`);
       abrirTarefas.addEventListener('click', () => void abrirTarefasPaciente(registro));
       const abrirObjetivos = document.createElement('button');
       abrirObjetivos.type = 'button';
-      abrirObjetivos.className = 'button-secondary';
+      abrirObjetivos.className = BOTAO;
       abrirObjetivos.textContent = 'Abrir plano';
       abrirObjetivos.setAttribute('aria-label', `Abrir plano de ${registro.name}`);
       abrirObjetivos.addEventListener('click', async () => {
@@ -764,7 +795,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const abrirRelato = document.createElement('button');
       abrirRelato.type = 'button';
-      abrirRelato.className = 'button-secondary';
+      abrirRelato.className = BOTAO;
       abrirRelato.textContent = 'Abrir relatos';
       abrirRelato.setAttribute('aria-label', `Abrir relatos de ${registro.name}`);
       abrirRelato.addEventListener('click', async () => {
@@ -874,7 +905,8 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       });
       const editar = document.createElement('button');
       editar.type = 'button';
-      editar.className = 'button-secondary editar-cadastro';
+      editar.className = BOTAO;
+      editar.dataset.acao = 'editar-cadastro';
       editar.disabled = salvandoCadastro;
       editar.textContent = 'Editar cadastro';
       editar.setAttribute('aria-label', `Editar cadastro de ${registro.name}`);
@@ -909,36 +941,28 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
           nome.focus();
         })();
       });
-      linha.insertCell().textContent = registro.situacao
+      const celulaSituacao = linha.insertCell();
+      celulaSituacao.dataset.rotulo = 'Situação: ';
+      celulaSituacao.textContent = registro.situacao
         ? rotulosSituacao[registro.situacao]
         : 'Não informada';
-      linha
-        .insertCell()
-        .append(
-          abrir,
-          document.createTextNode(' '),
-          abrirResumo,
-          document.createTextNode(' '),
-          abrirDocumentos,
-          document.createTextNode(' '),
-          abrirEncaminhamentos,
-          document.createTextNode(' '),
-          abrirOrientacoes,
-          document.createTextNode(' '),
-          abrirEvolucoes,
-          document.createTextNode(' '),
-          abrirRelacoes,
-          document.createTextNode(' '),
-          abrirAgenda,
-          document.createTextNode(' '),
-          abrirTarefas,
-          document.createTextNode(' '),
-          abrirObjetivos,
-          document.createTextNode(' '),
-          abrirRelato,
-          document.createTextNode(' '),
-          editar,
-        );
+      const acoesLinha = document.createElement('div');
+      acoesLinha.className = 'flex flex-wrap gap-sistema-2';
+      acoesLinha.append(
+        abrir,
+        abrirResumo,
+        abrirDocumentos,
+        abrirEncaminhamentos,
+        abrirOrientacoes,
+        abrirEvolucoes,
+        abrirRelacoes,
+        abrirAgenda,
+        abrirTarefas,
+        abrirObjetivos,
+        abrirRelato,
+        editar,
+      );
+      linha.insertCell().append(acoesLinha);
     }
     tabela.hidden = resultados.length === 0;
     vazio.hidden = resultados.length !== 0;
@@ -1052,10 +1076,10 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       for (const item of appointments) {
         const linha = document.createElement('li');
         const resumo = document.createElement('p');
-        resumo.textContent = `${item.data} às ${item.hora} · ${item.patientName} · ${item.descricao} · ${item.estado === 'cancelado' ? 'Cancelado' : 'Agendado'}`;
+        resumo.textContent = `${dataVisivel(item.data)} às ${item.hora} · ${item.patientName} · ${item.descricao} · ${item.estado === 'cancelado' ? 'Cancelado' : 'Agendado'}`;
         const abrir = document.createElement('button');
         abrir.type = 'button';
-        abrir.className = 'button-secondary';
+        abrir.className = BOTAO;
         abrir.textContent = 'Abrir agenda do paciente';
         abrir.setAttribute('aria-label', `Abrir agenda de ${item.patientName}`);
         abrir.addEventListener(
@@ -1154,12 +1178,12 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
     for (const [indice, item] of itens.entries()) {
       const linha = document.createElement('li');
       const resumo = document.createElement('p');
-      resumo.textContent = `${item.data} às ${item.hora} · ${item.descricao} · ${item.profissional} · ${item.duracao} min · ${item.local} · Participantes: ${item.participantes} · ${item.estado === 'cancelado' ? 'Cancelado' : 'Agendado'} · Origem: prévia local`;
+      resumo.textContent = `${dataVisivel(item.data)} às ${item.hora} · ${item.descricao} · ${item.profissional} · ${item.duracao} min · ${item.local} · Participantes: ${item.participantes} · ${item.estado === 'cancelado' ? 'Cancelado' : 'Agendado'} · Origem: prévia local`;
       linha.append(resumo);
       if (item.estado === 'agendado') {
         const editar = document.createElement('button');
         editar.type = 'button';
-        editar.className = 'button-secondary';
+        editar.className = BOTAO;
         editar.textContent = 'Editar';
         editar.setAttribute('aria-label', `Editar ${item.descricao}`);
         editar.addEventListener('click', () => {
@@ -1185,7 +1209,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
         });
         const cancelar = document.createElement('button');
         cancelar.type = 'button';
-        cancelar.className = 'button-secondary';
+        cancelar.className = BOTAO;
         cancelar.textContent = 'Cancelar compromisso';
         cancelar.setAttribute('aria-label', `Cancelar ${item.descricao}`);
         cancelar.addEventListener('click', async () => {
@@ -1227,7 +1251,10 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
             for (const botao of lista.querySelectorAll('button')) botao.disabled = false;
           }
         });
-        linha.append(editar, document.createTextNode(' '), cancelar);
+        const acoesCompromisso = document.createElement('div');
+        acoesCompromisso.className = 'flex flex-wrap gap-sistema-2';
+        acoesCompromisso.append(editar, cancelar);
+        linha.append(acoesCompromisso);
       }
       lista.append(linha);
     }
@@ -1329,7 +1356,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
         `Responsável: ${objetivo.responsavel}`,
         `Situação inicial: ${objetivo.situacaoInicial}`,
         `Como observar o progresso: ${objetivo.observacaoProgresso}`,
-        `Revisão: ${objetivo.dataRevisao}`,
+        `Revisão: ${dataVisivel(objetivo.dataRevisao)}`,
         `Estado: ${objetivo.estado}`,
       ]) {
         const detalhe = document.createElement('p');
@@ -1343,13 +1370,14 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
         historico.append(resumo);
         for (const [versao, anterior] of objetivo.historico.entries()) {
           const registro = document.createElement('p');
-          registro.textContent = `Versão ${versao + 1}: ${anterior.objetivo.descricao} | Área: ${anterior.objetivo.area} | Responsável: ${anterior.objetivo.responsavel} | Situação inicial: ${anterior.objetivo.situacaoInicial} | Progresso: ${anterior.objetivo.observacaoProgresso} | Revisão: ${anterior.objetivo.dataRevisao} | Estado: ${anterior.objetivo.estado} | Motivo da alteração: ${anterior.motivo}`;
+          registro.textContent = `Versão ${versao + 1}: ${anterior.objetivo.descricao} | Área: ${anterior.objetivo.area} | Responsável: ${anterior.objetivo.responsavel} | Situação inicial: ${anterior.objetivo.situacaoInicial} | Progresso: ${anterior.objetivo.observacaoProgresso} | Revisão: ${dataVisivel(anterior.objetivo.dataRevisao)} | Estado: ${anterior.objetivo.estado} | Motivo da alteração: ${anterior.motivo}`;
           historico.append(registro);
         }
         item.append(historico);
       }
       const revisar = document.createElement('button');
       revisar.type = 'button';
+      revisar.className = BOTAO;
       revisar.disabled = salvandoObjetivo;
       revisar.textContent = 'Revisar objetivo';
       revisar.setAttribute('aria-label', `Revisar objetivo ${objetivo.descricao}`);
@@ -1498,7 +1526,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       const titulo = document.createElement('h3');
       titulo.textContent = tarefa.descricao;
       const detalhes = document.createElement('p');
-      detalhes.textContent = `Responsável: ${tarefa.responsavel} · Prazo: ${tarefa.prazo} · Prioridade: ${tarefa.prioridade} · Estado: ${rotulosEstado[tarefa.estado]}`;
+      detalhes.textContent = `Responsável: ${tarefa.responsavel} · Prazo: ${dataVisivel(tarefa.prazo)} · Prioridade: ${tarefa.prioridade} · Estado: ${rotulosEstado[tarefa.estado]}`;
       const vinculo = document.createElement('p');
       const mostrarObjetivo = () => {
         vinculo.textContent =
@@ -1512,6 +1540,8 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
         ? `Ação ou justificativa: ${tarefa.acaoOuJustificativa}`
         : '';
       const form = document.createElement('form');
+      form.className =
+        'grid w-full min-w-0 max-w-formulario gap-sistema-3 [&>label]:grid [&>label]:grid-cols-1 [&>label]:gap-sistema-1 [&>label]:text-controle';
       const campos = [
         ['Descrição', 'descricao', 'text', 200],
         ['Responsável', 'responsavel', 'text', 200],
@@ -1522,6 +1552,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
         const label = document.createElement('label');
         label.textContent = rotulo;
         const input = document.createElement('input');
+        input.className = CAMPO;
         input.type = tipo;
         input.value = tarefa[chave];
         input.required = true;
@@ -1534,11 +1565,13 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       const rotuloObjetivo = document.createElement('label');
       rotuloObjetivo.textContent = 'Objetivo (opcional)';
       const objetivo = document.createElement('select');
+      objetivo.className = CAMPO;
       preencherObjetivos(objetivo, tarefa.objetivoId);
       rotuloObjetivo.append(objetivo);
       const rotuloEstado = document.createElement('label');
       rotuloEstado.textContent = 'Alterar estado';
       const estado = document.createElement('select');
+      estado.className = CAMPO;
       for (const [valor, rotulo] of Object.entries(rotulosEstado))
         estado.add(new Option(rotulo, valor));
       estado.value = tarefa.estado;
@@ -1546,13 +1579,15 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       const rotuloAcao = document.createElement('label');
       rotuloAcao.textContent = 'Ação realizada ou justificativa';
       const campoAcao = document.createElement('textarea');
+      campoAcao.className = AREA;
       campoAcao.value = tarefa.acaoOuJustificativa;
       rotuloAcao.append(campoAcao);
       const botao = document.createElement('button');
       botao.type = 'submit';
-      botao.className = 'button-secondary';
+      botao.className = BOTAO;
       botao.textContent = 'Atualizar tarefa';
       const feedback = document.createElement('p');
+      feedback.className = 'm-0 text-corpo empty:hidden';
       feedback.setAttribute('role', 'status');
       form.append(rotuloEstado, rotuloObjetivo, rotuloAcao, botao, feedback);
       form.addEventListener('input', () => formulariosAlterados.add(form));
@@ -1600,7 +1635,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
           liberarTela();
         }
         titulo.textContent = tarefa.descricao;
-        detalhes.textContent = `Responsável: ${tarefa.responsavel} · Prazo: ${tarefa.prazo} · Prioridade: ${tarefa.prioridade} · Estado: ${rotulosEstado[tarefa.estado]}`;
+        detalhes.textContent = `Responsável: ${tarefa.responsavel} · Prazo: ${dataVisivel(tarefa.prazo)} · Prioridade: ${tarefa.prioridade} · Estado: ${rotulosEstado[tarefa.estado]}`;
         acao.textContent = tarefa.acaoOuJustificativa
           ? `Ação ou justificativa: ${tarefa.acaoOuJustificativa}`
           : '';
@@ -1706,6 +1741,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       }
       const remover = document.createElement('button');
       remover.type = 'button';
+      remover.className = BOTAO;
       remover.textContent = 'Remover campo';
       remover.setAttribute('aria-label', `Remover campo ${resposta.campo || indice + 1}`);
       remover.addEventListener('click', () => {
@@ -1928,7 +1964,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
     geracaoCadastros++;
     bloquearFormulario(formulario, true);
     elemento<HTMLButtonElement>('reload-patients').disabled = true;
-    for (const botao of corpo.querySelectorAll<HTMLButtonElement>('.editar-cadastro'))
+    for (const botao of corpo.querySelectorAll<HTMLButtonElement>('[data-acao="editar-cadastro"]'))
       botao.disabled = true;
     elemento('create-feedback').textContent = 'Salvando cadastro…';
     try {
@@ -1964,7 +2000,9 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
       salvandoCadastro = false;
       bloquearFormulario(formulario, false);
       elemento<HTMLButtonElement>('reload-patients').disabled = false;
-      for (const botao of corpo.querySelectorAll<HTMLButtonElement>('.editar-cadastro'))
+      for (const botao of corpo.querySelectorAll<HTMLButtonElement>(
+        '[data-acao="editar-cadastro"]',
+      ))
         botao.disabled = false;
     }
   });
