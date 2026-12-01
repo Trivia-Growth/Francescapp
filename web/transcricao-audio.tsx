@@ -449,12 +449,15 @@ export function TelaTranscricaoAudio({
   if (descartada) return null;
 
   return (
-    <section ref={envelope} className="transcricao-audio">
+    <section
+      ref={envelope}
+      className="grid gap-[10px] rounded-cartao border border-(--line) bg-(--soft) px-4 py-[14px]"
+    >
       <h3>Relato por áudio</h3>
       <p>
         {`Grave até ${duracaoMaxima} segundos para receber um rascunho de texto. O rascunho precisa da sua revisão antes de virar relato: o que ficou incerto no áudio continua incerto no texto.`}
       </p>
-      <div className="transcricao-comandos">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-[10px]">
         <Botao
           peso="secundario"
           hidden={gravando}
@@ -477,7 +480,10 @@ export function TelaTranscricaoAudio({
         linhas={6}
         defaultValue={opcoes.textoInicial ?? ''}
       />
-      <div className="transcricao-original" hidden={!urlAudio}>
+      <div
+        className="m-0 rounded-campo bg-(--white) px-[14px] py-3 text-(length:--texto-2) whitespace-pre-wrap"
+        hidden={!urlAudio}
+      >
         <p>Áudio original, para conferir enquanto revisa:</p>
         {/* biome-ignore lint/a11y/useMediaCaption: áudio gravado pelo próprio autor, sem faixa de legenda a oferecer. */}
         <audio controls src={urlAudio ?? undefined} />

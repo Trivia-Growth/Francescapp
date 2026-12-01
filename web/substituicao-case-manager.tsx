@@ -3,11 +3,8 @@
  *
  * O que NÃO mudou, de propósito:
  *
- * - `.list-loading` continua sendo o marcador do esqueleto de carregamento do histórico —
- *   NÃO trocado pelo componente `Esqueleto` do design system, porque é o gancho exato que
- *   a prova de tela já verifica (`esqueletoCarregando` original). Reescrita documentada:
- *   DOM equivalente composto em JSX, mesma classe, mesmo `aria-hidden`, mesma contagem de
- *   linhas.
+ * - O esqueleto do histórico mantém o DOM de antes (duas linhas, `aria-hidden`), agora
+ *   desenhado por utilitárias; o gancho das provas é `data-parte="esqueleto"`.
  * - Encerrar uma substituição não trava nenhum controle (nem o próprio formulário de
  *   encerramento): preservado tal como estava, para não mudar o comportamento sob
  *   concorrência sem um motivo novo.
@@ -53,13 +50,19 @@ function mensagemDeErro(erro: unknown): string {
   return 'Não foi possível concluir. Tente de novo.';
 }
 
-/** Esqueleto de carregamento do histórico — ver nota de cabeçalho: gancho `.list-loading`
- *  preservado literalmente porque a prova de tela depende dele. */
+/** Esqueleto de carregamento do histórico, com a forma compacta que `.list-loading` dava:
+ *  duas faixas de 36 px, a última em 60%, reveladas depois de 300 ms. */
 function EsqueletoHistorico() {
+  const faixa =
+    'block h-9 rounded-campo bg-(--soft) animate-[loading-reveal_0s_linear_300ms_backwards]';
   return (
-    <div className="list-loading" data-compacto="" aria-hidden="true">
-      <span />
-      <span />
+    <div
+      data-parte="esqueleto"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 animate-[loading-reveal_0s_linear_300ms_backwards]"
+      aria-hidden="true"
+    >
+      <span className={faixa} />
+      <span className={`${faixa} w-3/5`} />
     </div>
   );
 }
@@ -109,22 +112,38 @@ function ItemHistorico({
       : 'Programada';
 
   return (
-    <li className="substituicao-cm__item" data-substituicao={item.id}>
+    <li
+      className="grid gap-2 rounded-cartao border border-(--line) bg-(--white) px-4 py-[14px]"
+      data-substituicao={item.id}
+    >
       <p className="m-0">{`${nomear(item.substituto_usuario_id)} — de ${quando(item.inicio)} até ${quando(item.fim)}`}</p>
-      <p className="substituicao-cm__situacao m-0">{situacao}</p>
-      <p className="substituicao-cm__motivo m-0">{`Motivo: ${item.motivo}`}</p>
+      <p className="m-0 text-(length:--texto-2) text-(--muted)">{situacao}</p>
+      <p
+        data-parte="motivo"
+        className="m-0 text-(length:--texto-2) text-(--muted)"
+      >{`Motivo: ${item.motivo}`}</p>
       {item.motivo_encerramento ? (
-        <p className="substituicao-cm__motivo m-0">{`Motivo do encerramento: ${item.motivo_encerramento}`}</p>
+        <p
+          data-parte="motivo"
+          className="m-0 text-(length:--texto-2) text-(--muted)"
+        >{`Motivo do encerramento: ${item.motivo_encerramento}`}</p>
       ) : null}
       {item.encerrada_em ? null : (
         <Formulario
           aoEnviar={enviarEncerramento}
           noValidate
-          className="substituicao-cm__encerramento grid min-w-0 gap-2"
+          data-parte="encerramento"
+          className="grid min-w-0 gap-2"
         >
-          <label className="grid min-w-0 gap-1">
+          <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
             <span>Motivo do encerramento</span>
-            <textarea name="motivo-encerramento" required maxLength={500} rows={2} />
+            <textarea
+              name="motivo-encerramento"
+              required
+              maxLength={500}
+              rows={2}
+              className="min-h-[66px] w-full resize-y rounded-campo border border-(--line) px-3 py-[10px]"
+            />
           </label>
           <div>
             <Botao peso="secundario" tipo="submit">
@@ -257,11 +276,11 @@ function TelaSubstituicaoCaseManager({
     : [];
 
   return (
-    <section className="substituicao-cm grid min-w-0 gap-4">
+    <section data-parte="substituicao" className="grid min-w-0 gap-4">
       <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
         Substituição temporária da case manager
       </h2>
-      <p className="substituicao-cm__explicacao m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+      <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
         Durante o período registrado, a substituta responde como case manager atual deste caso. A
         substituição não vale para outros casos nem para a carteira, e não concede acesso ao
         conteúdo do caso.
@@ -270,11 +289,12 @@ function TelaSubstituicaoCaseManager({
       <p
         role="status"
         aria-live="polite"
-        className="substituicao-cm__status m-0 text-(length:--texto-1) text-texto-suave"
+        data-parte="status"
+        className="m-0 text-(length:--texto-1) text-texto-suave"
       >
         {status}
       </p>
-      <dl className="substituicao-cm__resumo m-0 grid min-w-0 gap-1">
+      <dl className="m-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 rounded-cartao border border-(--line) bg-(--soft) px-4 py-[14px] min-[640px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>dd]:m-0 [&>dd]:mb-2 [&>dd]:font-semibold min-[640px]:[&>dd]:mb-0 [&>dt]:text-(length:--texto-1) [&>dt]:text-(--muted)">
         {painel ? (
           <>
             <dt>Case manager titular</dt>
@@ -294,7 +314,8 @@ function TelaSubstituicaoCaseManager({
       <Formulario
         aoEnviar={enviarRegistro}
         noValidate
-        className="substituicao-cm__formulario grid min-w-0 max-w-[480px] gap-3"
+        data-parte="formulario"
+        className="grid min-w-0 max-w-[480px] gap-3"
       >
         <SelecaoAprimorada
           id="substituicao-cm-pessoa"
@@ -310,15 +331,27 @@ function TelaSubstituicaoCaseManager({
             </option>
           ))}
         </SelecaoAprimorada>
-        <label className="grid min-w-0 gap-1">
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           <span>Início</span>
-          <input type="datetime-local" name="inicio" required disabled={registrando} />
+          <input
+            type="datetime-local"
+            name="inicio"
+            required
+            disabled={registrando}
+            className="min-h-[44px] w-full"
+          />
         </label>
-        <label className="grid min-w-0 gap-1">
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           <span>Fim</span>
-          <input type="datetime-local" name="fim" required disabled={registrando} />
+          <input
+            type="datetime-local"
+            name="fim"
+            required
+            disabled={registrando}
+            className="min-h-[44px] w-full"
+          />
         </label>
-        <label className="grid min-w-0 gap-1">
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           <span>Motivo da substituição</span>
           <textarea
             name="motivo"
@@ -327,6 +360,7 @@ function TelaSubstituicaoCaseManager({
             rows={3}
             disabled={registrando}
             aria-describedby="substituicao-cm-motivo-ajuda"
+            className="min-h-[66px] w-full resize-y rounded-campo border border-(--line) px-3 py-[10px]"
           />
         </label>
         <p
@@ -345,24 +379,29 @@ function TelaSubstituicaoCaseManager({
         <p
           role="status"
           aria-live="polite"
-          className="substituicao-cm__aviso m-0 text-(length:--texto-1) text-texto-suave empty:hidden"
+          data-parte="aviso"
+          className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden"
         >
           {aviso}
         </p>
       </Formulario>
 
       <div
-        className="substituicao-cm__historico grid min-w-0 gap-3"
+        data-parte="historico"
+        className="grid min-w-0 gap-3"
         aria-busy={carregandoHistorico || undefined}
       >
         {carregandoHistorico ? (
           <EsqueletoHistorico />
         ) : painel === null ? null : painel.substituicoes.length === 0 ? (
-          <p className="substituicao-cm__vazio m-0 text-(length:--texto-1) text-texto-suave">
+          <p
+            data-parte="vazio"
+            className="m-0 rounded-cartao border border-(--line) bg-(--soft) p-[18px] text-(length:--texto-1) text-texto-suave"
+          >
             Nenhuma substituição registrada neste caso.
           </p>
         ) : (
-          <ul className="substituicao-cm__lista m-0 grid min-w-0 list-none gap-3 p-0">
+          <ul className="m-0 grid min-w-0 list-none gap-3 p-0">
             {painel.substituicoes.map((item) => (
               <ItemHistorico
                 key={item.id}
@@ -394,11 +433,11 @@ function TelaSubstituicaoCaseManager({
  * não houve falha, a funcionalidade é que não está ligada. */
 function TelaIndisponivel() {
   return (
-    <section className="substituicao-cm substituicao-cm--indisponivel grid min-w-0 gap-4">
+    <section data-parte="substituicao" className="grid min-w-0 gap-4">
       <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
         Substituição temporária da case manager
       </h2>
-      <p className="substituicao-cm__explicacao m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
+      <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
         Durante o período registrado, a substituta responde como case manager atual deste caso. A
         substituição não vale para outros casos nem para a carteira, e não concede acesso ao
         conteúdo do caso.
@@ -407,7 +446,8 @@ function TelaIndisponivel() {
       <p
         role="status"
         aria-live="polite"
-        className="substituicao-cm__status m-0 text-(length:--texto-1) text-texto-suave"
+        data-parte="status"
+        className="m-0 text-(length:--texto-1) text-texto-suave"
       >
         A substituição temporária ainda não está disponível neste ambiente. Quem lidera o caso
         continua sendo o responsável registrado no cadastro.
