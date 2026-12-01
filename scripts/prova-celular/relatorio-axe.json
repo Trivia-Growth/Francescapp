@@ -1,6 +1,6 @@
 {
   "resumo": {
-    "paginas": 34,
+    "paginas": 59,
     "violacoes": 0,
     "toleradas": 0
   },
@@ -12,6 +12,56 @@
     },
     {
       "rotulo": "agenda-individual — painel de realização aberto",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · anamnese · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · anamnese · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · anamnese · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · diario · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · diario · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · diario · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · galeria com erro · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · plano · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · plano · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Área de texto · plano · 390 px",
       "violacoes": [],
       "toleradas": []
     },
@@ -82,6 +132,81 @@
     },
     {
       "rotulo": "convidar-equipe — inicial 390x844",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Agenda do paciente · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Anamnese de coordenação · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Documentos fictícios · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Encaminhamentos fictícios · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Evoluções fictícias · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Orientações fictícias · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · pacientes · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · pacientes · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · pacientes · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Pessoas de referência fictícias · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Plano de cuidado · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · Relato fictício · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · resumo · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · resumo · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Demonstração · resumo · 390 px",
       "violacoes": [],
       "toleradas": []
     },
