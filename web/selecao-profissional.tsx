@@ -203,6 +203,9 @@ function estadoInicial(): Estado {
   };
 }
 
+/** O status da tela: corpo 16 px e 16 px acima e abaixo quando tem texto. */
+const classeStatus = 'text-(length:--texto-2) wrap-anywhere not-empty:my-4';
+
 /** O indicador de ação em curso; a mensagem acessível continua no texto da tela. Substitui
  *  `iniciarAcao` (`web/esqueleto.ts`), que mutava o nó do botão por fora do React. */
 function Indicador() {
@@ -713,7 +716,7 @@ export function TelaSelecaoProfissional({
         <p>Conclua a conferência acima antes de alterar vínculos.</p>
       </section>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p className="text-(length:--texto-2) wrap-anywhere" role="status" aria-live="polite">
+      <p className={classeStatus} role="status" aria-live="polite">
         {e.status}
       </p>
       <SelecaoAprimorada
