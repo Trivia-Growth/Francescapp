@@ -5,7 +5,8 @@
 #   1. Vitest `related` sobre os arquivos alterados (maxWorkers 4 do vitest.config.ts);
 #   2. Playwright: os .pw.ts alterados, ou todos quando muda web/, a prova de celular ou a
 #      configuração do Vite/Playwright, numa porta livre (outro worktree pode estar na 5174);
-#   3. provas SQL afetadas (scripts/local/verificar-banco.sh), cada uma no próprio cluster.
+#   3. typecheck do Deno quando muda supabase/functions (Edge Functions) ou código compartilhado;
+#   4. provas SQL afetadas (scripts/local/verificar-banco.sh), cada uma no próprio cluster.
 # Vitest e Playwright rodam sob a trava ffcm-testes; o banco, sob ffcm-banco. Tudo passa pela
 # guarda anti-produção. Se tudo passar, grava o selo do HEAD em $(git rev-parse --git-path
 # ffcm-selo), que scripts/pr-pronto.sh exige antes de `gh pr ready`.
@@ -60,6 +61,13 @@ elif [ -n "$pw" ]; then
     pnpm exec playwright test --config playwright.config.ts $pw
 else
   echo "verificar:pr: nenhum cenário Playwright afetado."
+fi
+
+# Edge Functions (Deno): o typecheck do Deno é o que o Vitest não pega (imports npm:, deno.json).
+if printf '%s\n' $alterados | grep -qE '^(supabase/functions/|netlify/functions/_shared/encaminhamento-api\.ts|packages/)'; then
+  echo "verificar:pr: typecheck do Deno (mudou supabase/functions ou código compartilhado)."
+  [ -d "$HOME/.deno/bin" ] && PATH="$HOME/.deno/bin:$PATH"
+  etapa deno pnpm run typecheck:deno
 fi
 
 etapa banco "$local_dir/verificar-banco.sh"
