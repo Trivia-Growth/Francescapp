@@ -3,7 +3,7 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaRegrasAtendimentoNativa } from './_shared/entrada-regras-atendimento-nativa.ts';
 
-export const config = { path: '/api/regras-atendimento' };
+export const config = { path: [] as string[] };
 
 let entrada: ReturnType<typeof criarEntradaRegrasAtendimentoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
