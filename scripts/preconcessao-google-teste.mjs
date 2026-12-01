@@ -4,7 +4,7 @@ import { validarConexao } from './preparar-bootstrap-tecnico.mjs';
 import { criarPoolCofre } from '../supabase/functions/_shared/pool-cofre.ts';
 import { criarCifraAutenticada } from '../supabase/functions/_shared/cifra-autenticada.ts';
 
-const projeto = 'drdpuxcllpymtoskmuqv';
+const projeto = 'ndbzhtraromokxjjmoav';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function preconcessaoGoogleTeste(entrada) {
