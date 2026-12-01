@@ -32,9 +32,24 @@ export async function conferirAlinhamentoDaData(grupo: Locator) {
   const botao = grupo.getByRole('button', { name: 'Escolher no calendário' });
   await expect(campo).toBeVisible();
   await expect(botao).toBeVisible();
-  const [campoCaixa, botaoCaixa] = await Promise.all([campo.boundingBox(), botao.boundingBox()]);
-  if (!campoCaixa || !botaoCaixa) throw new Error('Campo de data ou calendário sem caixa visível.');
-  const deslocamento =
-    botaoCaixa.y + botaoCaixa.height / 2 - (campoCaixa.y + campoCaixa.height / 2);
+  /* Falhou uma vez na CI do #110 com 1,02 px. As duas `boundingBox()` eram leituras em
+     momentos distintos, e a seção ainda podia estar na animação de entrada
+     (`mov-entrada-troca`, `translateY` de 4 px): cada leitura pegava o ancestral num ponto
+     diferente da animação. Agora a medida espera as animações finitas terminarem e lê as
+     duas caixas no mesmo quadro. O giro de espera, que é infinito, não entra na espera. */
+  const deslocamento = await grupo.evaluate(async (raiz) => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animacao) => animacao.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY)
+        .map((animacao) => animacao.finished.catch(() => undefined)),
+    );
+    const campoNo = raiz.querySelector('[data-valor-visivel]');
+    const botaoNo = raiz.querySelector('button[aria-label="Escolher no calendário"]');
+    if (!campoNo || !botaoNo) throw new Error('Campo de data ou calendário sem caixa visível.');
+    const c = campoNo.getBoundingClientRect();
+    const b = botaoNo.getBoundingClientRect();
+    return b.top + b.height / 2 - (c.top + c.height / 2);
+  });
   expect(deslocamento, 'centro vertical do botão em relação ao campo de data').toBeCloseTo(0, 0);
 }

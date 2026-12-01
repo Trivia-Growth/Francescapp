@@ -48,11 +48,10 @@ export function TelaDadosFamiliar({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` não é lida no corpo de propósito — é o GATILHO de recarga que o botão "Tentar novamente" incrementa.
   useEffect(() => {
     let valida = true;
-    flushSync(() => {
-      definirErro(false);
-      definirStatus('Consultando paciente…');
-      definirPaciente(null);
-    });
+    // Dentro do efeito o React já aplica o lote depois dele; `flushSync` aqui só avisaria.
+    definirErro(false);
+    definirStatus('Consultando paciente…');
+    definirPaciente(null);
     servicoAtual.current
       .consultarPacienteFamiliar(pacienteId)
       .then((recebido) => {
