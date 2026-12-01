@@ -155,35 +155,43 @@ export function TelaPreautorizacoesFamiliares({
     return true;
   }, []);
 
-  const carregar = useCallback(async (): Promise<void> => {
-    flushSync(() => {
-      definirStatus('Carregando os acessos da família…');
-      definirCarregandoLista(true);
-    });
-    try {
-      const recebidos = (await servicoAtual.current.listar(pacienteId)).filter(
-        (item) => item.paciente_id === pacienteId,
-      );
-      flushSync(() => {
-        definirItens(recebidos);
-        definirStatus(recebidos.length === 0 ? 'Nenhum familiar autorizado neste caso ainda.' : '');
-        definirCarregandoLista(false);
-      });
-    } catch (erro) {
-      if (descartarAcesso(erro)) return;
-      flushSync(() => {
-        definirCarregandoLista(false);
-        definirStatus(
-          acessoFamiliarNaoLiberado(erro)
-            ? AVISO_NAO_LIBERADO
-            : 'Não foi possível carregar os acessos da família agora. Tente de novo.',
+  const carregar = useCallback(
+    async (doEfeito = false): Promise<void> => {
+      const aplicar = () => {
+        definirStatus('Carregando os acessos da família…');
+        definirCarregandoLista(true);
+      };
+      // Do efeito, o React aplica o lote logo depois dele, e `flushSync` só avisaria.
+      if (doEfeito) aplicar();
+      else flushSync(aplicar);
+      try {
+        const recebidos = (await servicoAtual.current.listar(pacienteId)).filter(
+          (item) => item.paciente_id === pacienteId,
         );
-      });
-    }
-  }, [pacienteId, descartarAcesso]);
+        flushSync(() => {
+          definirItens(recebidos);
+          definirStatus(
+            recebidos.length === 0 ? 'Nenhum familiar autorizado neste caso ainda.' : '',
+          );
+          definirCarregandoLista(false);
+        });
+      } catch (erro) {
+        if (descartarAcesso(erro)) return;
+        flushSync(() => {
+          definirCarregandoLista(false);
+          definirStatus(
+            acessoFamiliarNaoLiberado(erro)
+              ? AVISO_NAO_LIBERADO
+              : 'Não foi possível carregar os acessos da família agora. Tente de novo.',
+          );
+        });
+      }
+    },
+    [pacienteId, descartarAcesso],
+  );
 
   useEffect(() => {
-    void carregar();
+    void carregar(true);
   }, [carregar]);
 
   const cancelar = useCallback(

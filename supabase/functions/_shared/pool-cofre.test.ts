@@ -23,6 +23,11 @@ describe('pool dedicado ao cofre', () => {
       expect(pool.options.query_timeout).toBe(15000);
       expect(pool.options.max).toBe(1);
       expect(pool.options.connectionString).toBeUndefined();
+      // Conexão ociosa sobrevive à navegação de uma pessoa (o padrão do `pg`, 10 s, reabria
+      // TLS + SCRAM a quase toda tela) e fica abaixo do corte de 350 s da rede da AWS.
+      expect(pool.options.idleTimeoutMillis).toBeGreaterThanOrEqual(60_000);
+      expect(pool.options.idleTimeoutMillis).toBeLessThan(350_000);
+      expect(pool.options.keepAlive).toBe(true);
     } finally {
       await pool.end();
     }

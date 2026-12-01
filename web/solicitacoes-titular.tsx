@@ -223,11 +223,15 @@ export function TelaSolicitacoesTitular({
   const pilhaAnterioresRef = useRef<(string | undefined)[]>([]);
 
   const carregar = useCallback(
-    async (cursor?: string): Promise<void> => {
-      flushSync(() => {
-        definirStatus('Carregando solicitações…');
-        definirCarregandoLista(true);
-      });
+    async (cursor?: string, montagem = false): Promise<void> => {
+      /* Na montagem o estado inicial já é "carregando", e `flushSync` dentro do efeito
+         seria recusado pelo React (aviso no console). Nas trocas de página, o lote é
+         aplicado antes da consulta. */
+      if (!montagem)
+        flushSync(() => {
+          definirStatus('Carregando solicitações…');
+          definirCarregandoLista(true);
+        });
       try {
         const pagina = await servicoAtual.current.listar({
           limite: 25,
@@ -264,7 +268,7 @@ export function TelaSolicitacoesTitular({
   carregarRef.current = carregar;
 
   useEffect(() => {
-    void carregarRef.current(undefined);
+    void carregarRef.current(undefined, true);
   }, []);
 
   function avancar() {

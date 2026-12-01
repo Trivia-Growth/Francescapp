@@ -211,3 +211,33 @@ it('desmontar interrompe a tela sem deixar resto no DOM', async () => {
   await esperar();
   expect(raiz.childElementCount).toBe(0);
 });
+
+it('na volta, mostra o que a sessão já leu enquanto relê, sem passar pela tela vazia', async () => {
+  // P1c (decisão do dono, 01/12/2026): até 60 s de leitura guardada à vista durante a
+  // releitura. A releitura continua acontecendo; só a espera deixa de ser uma tela vazia.
+  const raiz = document.createElement('div');
+  const atencao = caso(1, { estado: 'atencao_operacional', motivos: ['Motivo guardado.'] });
+  let liberar: (valor: PaginaCarteira) => void = () => {};
+  const listar = vi.fn(
+    () =>
+      new Promise<PaginaCarteira>((resolver) => {
+        liberar = resolver;
+      }),
+  );
+  montarHomeProfissional(
+    raiz,
+    {
+      listar,
+      retida: (filtros?: FiltrosCarteira) =>
+        filtros?.pendencia === 'abertas' ? pagina([atencao]) : pagina([atencao]),
+    },
+    vi.fn(),
+  );
+  // Antes de qualquer resposta: o guardado está na tela, recuado, e as duas leituras saíram.
+  expect(raiz.querySelector('#home-saudacao')?.textContent).toBe('Um caso precisa de você');
+  expect(raiz.textContent).toContain('Motivo guardado.');
+  expect(raiz.querySelector('[aria-busy="true"]')?.getAttribute('data-forma')).toBe('recuo');
+  expect(listar).toHaveBeenCalledTimes(2);
+  liberar(pagina([]));
+  await esperar();
+});
