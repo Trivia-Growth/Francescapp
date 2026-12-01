@@ -3,8 +3,10 @@ import { cabecalhoAssinaturaProxy, variavelAssinaturaProxy } from './assinatura-
 /** Apoio de teste: assina como a Netlify assina o rewrite (`signed`), com segredo fictício. */
 
 export const segredoProxyFicticio = 'segredo-ficticio-de-teste-com-mais-de-32-caracteres';
+export const origemFicticia = 'https://site-ficticio.netlify.app';
 export const fonteComSegredoProxy = Object.freeze({
   [variavelAssinaturaProxy]: segredoProxyFicticio,
+  FFCM_APP_ORIGIN: origemFicticia,
 });
 
 function base64Url(bytes: Uint8Array): string {

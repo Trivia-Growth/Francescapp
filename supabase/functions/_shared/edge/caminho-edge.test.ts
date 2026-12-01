@@ -2,7 +2,11 @@ import { expect, it } from 'vitest';
 import { criarEntradaConfiguracaoSistemaNativa } from '../../../../netlify/functions/_shared/entrada-configuracao-sistema-nativa.ts';
 import { casarCaminho, extrairCaminhoApi, reconstruirRequisicao } from './caminho-edge.ts';
 import { criarFuncaoEdge } from './funcao-edge.ts';
-import { fonteComSegredoProxy, pedidoAssinado } from './assinatura-proxy.teste-apoio.ts';
+import {
+  fonteComSegredoProxy,
+  origemFicticia,
+  pedidoAssinado,
+} from './assinatura-proxy.teste-apoio.ts';
 
 function listarCabecalhos(cabecalhos: Headers): string[] {
   const lista: string[] = [];
@@ -149,4 +153,32 @@ it('entrega caminho e parâmetros à composição quando o caminho é conhecido'
   );
   expect(resposta.status).toBe(204);
   expect(vistos).toEqual([{ paciente_id: paciente, objetivo_id: objetivo }]);
+});
+
+it('a composição enxerga a origem pública do site, não a do projeto Supabase', async () => {
+  let origemVista = '';
+  const definicao = {
+    nome: 'auth',
+    caminhos: ['/api/sessao'],
+    atender: (pedido: Request) => {
+      origemVista = new URL(pedido.url).origin;
+      return Promise.resolve(new Response(null, { status: 204 }));
+    },
+  };
+  const url = 'https://ref-ficticio.supabase.co/functions/v1/auth/api/sessao';
+  const resposta = await criarFuncaoEdge(
+    definicao,
+    fonteComSegredoProxy,
+  )(await pedidoAssinado(url));
+  expect(resposta.status).toBe(204);
+  expect(origemVista).toBe(origemFicticia);
+  // Sem origem configurada (ou com caminho, ou http fora de localhost), falha fechada.
+  for (const FFCM_APP_ORIGIN of [
+    undefined,
+    'https://site-ficticio.netlify.app/x',
+    'http://site.example',
+  ]) {
+    const semOrigem = criarFuncaoEdge(definicao, { ...fonteComSegredoProxy, FFCM_APP_ORIGIN });
+    expect((await semOrigem(await pedidoAssinado(url))).status).toBe(503);
+  }
 });

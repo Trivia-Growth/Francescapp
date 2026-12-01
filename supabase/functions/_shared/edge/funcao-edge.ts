@@ -46,7 +46,13 @@ export function criarFuncaoEdge(
     if (caminho === null) return respostaDeErroEdge('nao_encontrado');
     const casado = casarCaminho(definicao.caminhos, caminho);
     if (casado === null) return respostaDeErroEdge('nao_encontrado');
-    const pedido = reconstruirRequisicao(request, definicao.nome, url.origin);
+    // O pedido chega com a origem do projeto Supabase, mas a composição enxerga o que a Netlify
+    // enxergava: a origem pública do site. Rotas de identidade conferem `request.url` contra
+    // `FFCM_APP_ORIGIN` e recusariam a origem `supabase.co` (achado da paridade de 01/12/2026).
+    // A origem vem da configuração, nunca de cabeçalho do cliente; ausente ou torta, falha fechada.
+    const origem = origemPublica(fonte);
+    if (origem === null) return respostaDeErroEdge('configuracao_indisponivel');
+    const pedido = reconstruirRequisicao(request, definicao.nome, origem);
     if (pedido === null) return respostaDeErroEdge('nao_encontrado');
     try {
       return await definicao.atender(pedido, {
@@ -60,4 +66,16 @@ export function criarFuncaoEdge(
       return respostaDeErroEdge('servico_indisponivel');
     }
   };
+}
+
+/** `FFCM_APP_ORIGIN` como origem exata (https, ou http só em localhost), ou `null`. */
+function origemPublica(fonte: FonteDeConfiguracao): string | null {
+  try {
+    const url = new URL(fonte.FFCM_APP_ORIGIN ?? '');
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return null;
+    return url.origin === fonte.FFCM_APP_ORIGIN ? url.origin : null;
+  } catch {
+    return null;
+  }
 }
