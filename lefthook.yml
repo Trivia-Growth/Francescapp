@@ -13,3 +13,5 @@ pre-push:
       run: pnpm run typecheck
     migrations:
       run: pnpm run verificar:migrations
+    ambiente:
+      run: pnpm run verificar:ambiente
