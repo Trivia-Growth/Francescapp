@@ -54,7 +54,7 @@ test('pré-concessão exige operador e registra auditoria atomicamente', () => {
       insert into auditoria.operador_tecnico(codigo,papel_oid,papel_nome,ativo,tipo,expira_em,posse_ativa) values ('op_0123456789abcdef0123456789abcdef','operador_fixture'::regrole::oid,'operador_fixture',true,'servico_teste',clock_timestamp() + interval '1 hour',repeat('a',64));
       insert into public.usuario(id,perfil) values ('51000000-0000-4000-8000-000000000001','administrador');
       insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,motivo_cifrado,vinculada_em) values ('52000000-0000-4000-8000-000000000001','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','bootstrap','administrador','tecnica','vinculada','51000000-0000-4000-8000-000000000001','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}',clock_timestamp() + interval '1 second');
-      insert into identidade.bootstrap_tecnico_controle(unico,projeto_ref,usuario_id,concessao_id) values (true,'drdpuxcllpymtoskmuqv','51000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000001');`);
+      insert into identidade.bootstrap_tecnico_controle(unico,projeto_ref,usuario_id,concessao_id) values (true,'ndbzhtraromokxjjmoav','51000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000001');`);
     file('supabase/drafts/20261116100000_preconcessao_google_teste.sql');
     file('supabase/drafts/20261116120000_preconcessao_request_unico.sql');
     sql(`insert into auditoria.evento(id,operador_restrito,acao,tipo_objeto,resultado,request_id) values (gen_random_uuid(),'op_0123456789abcdef0123456789abcdef','preconcessao_teste.autorizada','operacao','permitido','54000000-0000-4000-8000-000000000002');
@@ -64,22 +64,22 @@ test('pré-concessão exige operador e registra auditoria atomicamente', () => {
       grant execute on function identidade.preconcessao_google_teste(text,uuid,jsonb,text,text,jsonb,uuid) to operador_fixture, outro_fixture;
       set session authorization outro_fixture;
       do $$ begin
-        begin perform identidade.preconcessao_google_teste('drdpuxcllpymtoskmuqv',gen_random_uuid(),'{}','h','administrador','{}',gen_random_uuid()); raise exception 'operador não cadastrado aceito'; exception when insufficient_privilege then null; end;
+        begin perform identidade.preconcessao_google_teste('ndbzhtraromokxjjmoav',gen_random_uuid(),'{}','h','administrador','{}',gen_random_uuid()); raise exception 'operador não cadastrado aceito'; exception when insufficient_privilege then null; end;
       end $$;
       reset session authorization;
       set session authorization operador_fixture;
       do $$ begin
-        begin perform identidade.preconcessao_google_teste('drdpuxcllpymtoskmuqv','53000000-0000-4000-8000-000000000002','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','falha-hmac','administrador','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','54000000-0000-4000-8000-000000000002'); raise exception 'falha de auditoria aceita'; exception when raise_exception then if SQLERRM <> 'FALHA_AUDITORIA' then raise; end if; end;
+        begin perform identidade.preconcessao_google_teste('ndbzhtraromokxjjmoav','53000000-0000-4000-8000-000000000002','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','falha-hmac','administrador','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','54000000-0000-4000-8000-000000000002'); raise exception 'falha de auditoria aceita'; exception when raise_exception then if SQLERRM <> 'FALHA_AUDITORIA' then raise; end if; end;
       end $$;
       reset session authorization;
       do $$ begin if exists (select 1 from identidade.concessao_equipe where id='53000000-0000-4000-8000-000000000002') then raise exception 'rollback ausente'; end if; end $$;
       drop trigger fixture_falha on auditoria.evento;
       insert into auditoria.evento(id,operador_restrito,acao,tipo_objeto,resultado,request_id) values (gen_random_uuid(),'op_0123456789abcdef0123456789abcdef','preconcessao_teste.autorizada','operacao','permitido','54000000-0000-4000-8000-000000000001');
       set session authorization operador_fixture;
-      select identidade.preconcessao_google_teste('drdpuxcllpymtoskmuqv','53000000-0000-4000-8000-000000000001','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','google-hmac','administrador','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','54000000-0000-4000-8000-000000000001');
+      select identidade.preconcessao_google_teste('ndbzhtraromokxjjmoav','53000000-0000-4000-8000-000000000001','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','google-hmac','administrador','{"formato":1,"key_id":"t","nonce":"n","ciphertext":"c","tag":"t"}','54000000-0000-4000-8000-000000000001');
       do $$ begin
-        begin perform identidade.preconcessao_google_teste('drdpuxcllpymtoskmuqv',gen_random_uuid(),'{}','outro','administrador','{}','54000000-0000-4000-8000-000000000001'); raise exception 'request reutilizado'; exception when unique_violation then null; end;
-        begin perform identidade.preconcessao_google_teste('drdpuxcllpymtoskmuqv',gen_random_uuid(),'{}','outro','administrador','{}',gen_random_uuid()); raise exception 'request não autorizado'; exception when insufficient_privilege then null; end;
+        begin perform identidade.preconcessao_google_teste('ndbzhtraromokxjjmoav',gen_random_uuid(),'{}','outro','administrador','{}','54000000-0000-4000-8000-000000000001'); raise exception 'request reutilizado'; exception when unique_violation then null; end;
+        begin perform identidade.preconcessao_google_teste('ndbzhtraromokxjjmoav',gen_random_uuid(),'{}','outro','administrador','{}',gen_random_uuid()); raise exception 'request não autorizado'; exception when insufficient_privilege then null; end;
       end $$;
       reset session authorization;
       do $$ begin

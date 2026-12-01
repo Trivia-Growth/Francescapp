@@ -13,7 +13,7 @@ export async function executarPreconcessaoGoogle(entrada, dependencias = {}) {
   const { projetoRef, projetoRefConfirmado, requestId } = preparador ?? {};
   const recuperar = modo === 'recuperar';
   if (
-    projetoRef !== 'drdpuxcllpymtoskmuqv' ||
+    projetoRef !== 'ndbzhtraromokxjjmoav' ||
     projetoRef !== projetoRefConfirmado ||
     !/^op_[0-9a-f]{32}$/.test(codigo ?? '') ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
