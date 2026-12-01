@@ -79,21 +79,27 @@ verify_jwt = false
 verify_jwt = false
 
 # Uma seção por frente: acrescentar só no fim da própria seção (frentes paralelas).
-# ── Sessão (lote 3b) ──
+# ── Sessão (3b) ──
 [functions.auth]
 verify_jwt = false
 
 
-# ── Seu dia e Pessoas ──
+# ── Lote 2 — barreiras ──
 
 
-# ── Ficha e Visão do caso ──
+# ── Lote 3 — plano e coordenação ──
 
 
-# ── Turno e plantão ──
+# ── Lote 4 — paciente, vínculos e concessões ──
 
 
-# ── Administração e barreiras ──
+# ── Lote 5 — conteúdo clínico ──
 
 
-# ── Identidade: entrada e saída (último) ──
+# ── Lote 6 — integrações externas ──
+
+
+# ── Lote 7 — identidade: entrada e saída (último) ──
+
+
+# ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ──

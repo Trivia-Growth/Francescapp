@@ -123,17 +123,21 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'netlify',
   },
 
-  // ── Sessão (lote 3b) ────────────────────────────────────────────────────────────────────
+  // ── Sessão (3b) ─────────────────────────────────────────────────────────────────────────────
   // Só a leitura (design E9). `/api/sessao/sair` e `/api/auth/*` ficam na Netlify até o fim.
   { padrao: '/api/sessao', funcao: 'auth', destino: 'netlify' },
 
-  // ── Seu dia e Pessoas ───────────────────────────────────────────────────────────────────
+  // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
 
-  // ── Ficha e Visão do caso ───────────────────────────────────────────────────────────────
+  // ── Lote 3 — plano e coordenação ────────────────────────────────────────────────────────────
 
-  // ── Turno e plantão ─────────────────────────────────────────────────────────────────────
+  // ── Lote 4 — paciente, vínculos e concessões ────────────────────────────────────────────────
 
-  // ── Administração e barreiras ───────────────────────────────────────────────────────────
+  // ── Lote 5 — conteúdo clínico ───────────────────────────────────────────────────────────────
 
-  // ── Identidade: entrada e saída (último) ────────────────────────────────────────────────
+  // ── Lote 6 — integrações externas ───────────────────────────────────────────────────────────
+
+  // ── Lote 7 — identidade: entrada e saída (último) ───────────────────────────────────────────
+
+  // ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ────────────────────
 ] as const);
