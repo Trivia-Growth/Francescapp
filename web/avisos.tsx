@@ -39,6 +39,28 @@ function chaveAviso(item: Pick<Aviso, 'tipo' | 'chave_origem'>): string {
  * o botão antes de `falhar()` apagar a lista inteira (o nó era removido um instante depois
  * de voltar a ficar clicável). Aqui a lista inteira é esvaziada direto, com o mesmo
  * resultado final em tela. */
+/* Desenho que `web/styles.css` (`.avisos-*`) e `web/estilos/casca.css` davam ao sino e ao
+   painel, agora junto do componente. O sino muda com o lugar: pílula na barra superior e
+   linha inteira da gaveta no celular (`in-[.casca-*]`). */
+const classeSino = [
+  'inline-flex min-h-alvo-toque min-w-alvo-toque cursor-pointer items-center gap-[0.35rem]',
+  'rounded-[0.5rem] border border-(--line) bg-transparent px-[0.6rem] text-inherit',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current',
+  'in-[.casca-topbar]:rounded-pilula',
+  'in-[.casca-gaveta]:min-h-[56px] in-[.casca-gaveta]:w-full in-[.casca-gaveta]:justify-start',
+  'in-[.casca-gaveta]:rounded-none in-[.casca-gaveta]:border-0',
+  'in-[.casca-gaveta]:px-[calc(var(--spacing-sistema-4)+var(--espessura-barra-ativa))]',
+].join(' ');
+
+const classeIndicador =
+  'min-w-[1.25rem] rounded-[999px] bg-(--alerta) px-[0.3rem] text-center text-(length:--texto-1) leading-[1.25rem] font-semibold text-(--white)';
+
+const classePainel = [
+  'absolute top-[calc(100%+0.4rem)] left-0 z-40 max-h-[min(60vh,28rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto',
+  'rounded-[0.6rem] border border-(--line) bg-(--superficie) p-[0.75rem] [box-shadow:0_10px_30px_rgb(0_0_0/12%)]',
+  'in-[.casca-gaveta]:static in-[.casca-gaveta]:mx-sistema-4 in-[.casca-gaveta]:w-auto',
+].join(' ');
+
 export function TelaAvisos({
   servico,
   revisao,
@@ -144,26 +166,30 @@ export function TelaAvisos({
       <button
         type="button"
         id="avisos-sino"
-        className="avisos-sino"
+        className={classeSino}
         aria-expanded={painelAberto}
         aria-controls="avisos-painel"
         onClick={aoClicarSino}
       >
-        <Bell aria-hidden="true" className="chrome-icon" size={16} />
-        <span className="avisos-sino-rotulo">Avisos</span>{' '}
-        <span id="avisos-indicador" className="avisos-indicador" hidden={naoLidos <= 0}>
+        <Bell aria-hidden="true" className="flex-none" size={16} />
+        <span>Avisos</span>{' '}
+        <span id="avisos-indicador" className={classeIndicador} hidden={naoLidos <= 0}>
           {naoLidos > 0 ? String(naoLidos) : ''}
         </span>
         {naoLidos > 0 ? (
           <span className="sr-only">{naoLidos === 1 ? ' não lido' : ' não lidos'}</span>
         ) : null}
       </button>
-      <div id="avisos-painel" className="avisos-painel" hidden={!painelAberto}>
+      <div id="avisos-painel" className={classePainel} hidden={!painelAberto}>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que a tela e as provas já usam. */}
-        <p id="avisos-situacao" className="avisos-situacao" role="status">
+        <p id="avisos-situacao" className="m-0 mb-2 text-(length:--texto-1)" role="status">
           {situacao}
         </p>
-        <ul id="avisos-lista" className="avisos-lista" aria-busy={carregandoLista || undefined}>
+        <ul
+          id="avisos-lista"
+          className="m-0 grid list-none gap-2 p-0"
+          aria-busy={carregandoLista || undefined}
+        >
           {itens.map((item) => {
             const chave = chaveAviso(item);
             const partes = [formatarInstante(item.instante)];
@@ -172,17 +198,17 @@ export function TelaAvisos({
             return (
               <li
                 key={chave}
-                className="avisos-item"
+                className="grid gap-[0.2rem] rounded-[0.5rem] border border-(--line) p-2 data-[lido=true]:opacity-75"
                 data-tipo={item.tipo}
                 data-lido={String(item.lido)}
               >
-                <p className="avisos-item-titulo">{rotulosTipoAviso[item.tipo]}</p>
-                <p className="avisos-item-detalhe">{partes.join(' · ')}</p>
-                {item.motivo ? <p className="avisos-item-motivo">{item.motivo}</p> : null}
+                <p className="m-0 font-semibold">{rotulosTipoAviso[item.tipo]}</p>
+                <p className="m-0 text-(length:--texto-1)">{partes.join(' · ')}</p>
+                {item.motivo ? <p className="m-0 text-(length:--texto-1)">{item.motivo}</p> : null}
                 {item.lido ? null : (
                   <Botao
                     peso="discreto"
-                    className="avisos-item-lido"
+                    className="justify-self-start"
                     title="Tira do indicador. Não registra ciência nem encerra a pendência."
                     disabled={pendentes.has(chave)}
                     aoAtivar={() => marcarLido(item)}

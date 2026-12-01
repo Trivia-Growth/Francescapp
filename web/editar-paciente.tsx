@@ -209,6 +209,9 @@ export function TelaEdicaoPaciente({
         flushSync(() => {
           definirPaciente(dados);
           definirFase('pronta');
+          /* Cadastro recém-lido: a espera da conferência ("Conferindo o cadastro…") e o
+             aviso do rascunho ("Copie seu rascunho…") já não descrevem a tela. */
+          definirStatus('');
         });
       },
       (erro: unknown) => {
