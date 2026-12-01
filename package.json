@@ -31,13 +31,17 @@
     "validar:configuracao": "node scripts/validar-configuracao-local.mjs",
     "test:local": "node --test scripts/local/test-trava-guarda.mjs scripts/local/test-selecionar-banco.mjs",
     "verificar:banco": "scripts/local/verificar-banco.sh",
+    "verificar:migrations": "node scripts/verificar-migrations.mjs",
+    "test:migrations": "node --test scripts/test-verificar-migrations.mjs",
+    "verificar:ambiente": "node scripts/verificar-ambiente.mjs",
+    "test:ambiente": "node --test scripts/test-verificar-ambiente.mjs",
     "verificar:celular": "playwright test --config playwright.config.ts",
     "preparar:bootstrap-tecnico": "node --experimental-strip-types scripts/preparar-bootstrap-tecnico.mjs",
     "prepare": "lefthook install",
     "verificar:rapido": "lefthook run pre-push --force",
     "verificar:ativacao": "pnpm run verificar:fundacao",
-    "lint": "biome check packages/contracts packages/cadastro supabase/functions/_shared supabase/functions/*/index.ts netlify/functions web scripts/validar-configuracao-local.mjs scripts/local scripts/prova-celular scripts/prova-celular-vite.config.mjs playwright.config.ts",
-    "verificar:fundacao": "pnpm run lint && pnpm run typecheck && pnpm run typecheck:deno && pnpm run test:contratos && pnpm run test:cadastro && pnpm run test:funcoes && pnpm run test:proxy && pnpm run test:web && pnpm run build:web && node --experimental-strip-types scripts/prova-celular/trusted-types-producao.mjs && pnpm run validar:configuracao && pnpm run test:local && pnpm run verificar:celular"
+    "lint": "biome check packages/contracts packages/cadastro supabase/functions/_shared supabase/functions/*/index.ts netlify/functions web scripts/validar-configuracao-local.mjs scripts/local scripts/verificar-migrations.mjs scripts/test-verificar-migrations.mjs scripts/verificar-ambiente.mjs scripts/test-verificar-ambiente.mjs scripts/prova-celular scripts/prova-celular-vite.config.mjs playwright.config.ts",
+    "verificar:fundacao": "pnpm run lint && pnpm run typecheck && pnpm run typecheck:deno && pnpm run test:contratos && pnpm run test:cadastro && pnpm run test:funcoes && pnpm run test:proxy && pnpm run test:web && pnpm run build:web && node --experimental-strip-types scripts/prova-celular/trusted-types-producao.mjs && pnpm run validar:configuracao && pnpm run test:local && pnpm run test:migrations && pnpm run verificar:migrations && pnpm run test:ambiente && pnpm run verificar:ambiente && pnpm run verificar:celular"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -78,6 +82,6 @@
     "pg": "8.16.3",
     "react": "19",
     "react-dom": "19",
-    "zod": "4.1.12"
+    "zod": "4.6.7"
   }
 }

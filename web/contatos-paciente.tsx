@@ -25,7 +25,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { consultaBarreiraContatoSchema } from '../packages/contracts/src/barreira-contato.js';
-import { novoContatoSchema, type PacienteAdministrativo } from '../packages/contracts/src/index.js';
+import {
+  novoContatoSchema,
+  type PacienteAdministrativo,
+} from '../packages/contracts/src/cadastro.js';
 import { exigeNovoAcesso, FalhaApi, mensagemFalha, type ClienteFFCM } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -337,7 +340,11 @@ export function TelaContatoPaciente({
       </Superficie>
 
       <Superficie className="rounded-superficie">
-        <Formulario aoEnviar={enviarContato} noValidate className="m-0 grid min-w-0 gap-sistema-4">
+        <Formulario
+          aoEnviar={enviarContato}
+          noValidate
+          className="m-0 grid min-w-0 max-w-[70ch] gap-sistema-4"
+        >
           <fieldset disabled={bloqueada} className="m-0 grid min-w-0 gap-sistema-4 border-0 p-0">
             <legend className="sr-only">Novo contato</legend>
             <h2 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">

@@ -53,7 +53,7 @@ test('host remoto do cofre e pooler citado em qualquer variável são recusados'
     77,
   );
   const qualquer = rodar(guarda, ['true'], {
-    OUTRA_URL: 'postgres://u@db.drdpuxcllpymtoskmuqv.supabase.co/x',
+    OUTRA_URL: 'postgres://u@db.abcdefghijklmnopqrst.supabase.co/x',
   });
   assert.equal(qualquer.status, 77);
   assert.match(qualquer.stderr, /OUTRA_URL/);

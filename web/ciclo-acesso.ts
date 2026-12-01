@@ -1,13 +1,15 @@
 import { consultaBarreiraAcessoSchema } from '../packages/contracts/src/barreira-acesso.ts';
 import {
-  criarAcessoPacienteSchema,
-  revogarAcessoPacienteSchema,
-  contratosRotas,
   estadoEncerramentoCadastroSchema,
   estadoReconhecimentoCadastroSchema,
   estadoReservaCadastroSchema,
-  uuidSchema,
-} from '../packages/contracts/src/index.ts';
+} from '../packages/contracts/src/barreira-cadastro.ts';
+import {
+  criarAcessoPacienteSchema,
+  revogarAcessoPacienteSchema,
+} from '../packages/contracts/src/cadastro.ts';
+import { uuidSchema } from '../packages/contracts/src/comum.ts';
+import { contratosRotas } from '../packages/contracts/src/rotas.ts';
 
 type Consulta = ReturnType<typeof consultaBarreiraAcessoSchema.parse>;
 type Identidade = Readonly<{ usuario_id: string; session_id: string }>;

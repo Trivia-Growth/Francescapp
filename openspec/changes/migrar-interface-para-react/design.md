@@ -159,6 +159,20 @@ Testing Library entra no jsdom já configurado. Playwright continua cobrindo cel
 
 ## D8 — Peso do pacote
 
+**Estado em 01/12/2026, depois da divisão (PR `claude/d8-pacote-inicial`).** O JavaScript
+inicial (gzip -9 do que o `index.html` carrega, inclusive `modulepreload`) caiu de 263,4 KiB
+(+84,3) para **199,1 KiB (+20,0)** contra 179,1 KiB antes do React, dentro da faixa "segue
+sem discussão". As telas da ficha e do turno passaram a carregar sob demanda, e os contratos
+são importados por domínio, sem o barril `index.ts`. Carga a frio da Carteira no preview
+(CPU 4×, 1,6 Mbps / 150 ms, mediana de 5): de 3.829 para 3.417 ms. Medição em
+`scripts/prova-celular/medir-pacote-d8.mjs`.
+
+*Trade-off registrado (decisão da coordenação, 01/12):* o Zod (26,7 KiB) continua no
+pré-carregamento da rota inicial. Tirá-lo exigiria carregar sob demanda os contratos do
+`api.ts` (sessão, entrada e paciente) e dos ciclos de barreira, no caminho de sessão e
+idempotência. O ganho ficaria só no acesso sem sessão, porque a Carteira valida a sessão com
+Zod logo na abertura e o buscaria em seguida, numa ida a mais.
+
 React + react-dom + Radix acrescentam peso onde hoje não há framework.
 
 **Correção de 25/11/2026.** A primeira versão deste corte fixava limites absolutos de 180 KB
@@ -230,6 +244,32 @@ Conclusão operacional: a divisão por rota sai da Fase 7 e passa a ser **requis
 4**, junto com a casca — que é onde as rotas passam a existir de verdade e onde a divisão
 é barata. Medir de novo ao fim da Fase 4 e ao fim da Fase 6; se o saldo não cair, a decisão
 de continuar é do solicitante, não minha.
+
+**Medição final da Fase 7 (01/12/2026, main `a124b32`)**, pelo mesmo método do
+`estado.md`: gzip -9 do JavaScript que o `index.html` carrega, inclusive `modulepreload`,
+contra a referência de 179,1 KiB antes do React (`fa72f8d`).
+
+| Medida | Comprimido |
+| --- | --- |
+| JavaScript inicial (6 arquivos) | **263,2 KiB** |
+| Saldo contra a referência | **+84,1 KiB** |
+| JavaScript total (44 chunks, com o que carrega por rota) | 373,8 KiB |
+| CSS inicial | 66,4 kB, 13,4 kB gzip (era 16,6 kB gzip na Fase 3) |
+
+O saldo passa do limite de +70 KiB, e pela régua a decisão volta à coordenação.
+Composição do chunk de entrada (219 KiB comprimidos), pelo sourcemap, em fonte não
+comprimida:
+- `react-dom` (~627 KB);
+- `packages/contracts` (~342 KB), carregados inteiros na entrada;
+- `main.ts` (~121 KB);
+- várias telas da ficha e do turno importadas estaticamente (`agenda-individual`,
+  `turno-execucao*`, `ficha-plantao`, `tarefas-cuidado`, `editar-paciente`,
+  `transcricao-audio`, `passagem-turno`, `turno-proprio`, `conversao-diario`,
+  `substituicao-case-manager`, cada uma com 18 a 36 KB de fonte).
+
+O chunk `configuracao-sistema` (27 KiB, com o Zod) continua em `modulepreload`. As frentes
+mais baratas são a divisão por rota dessas telas e o carregamento dos contratos por tela.
+A divisão por rota é requisito desde a Fase 4 e ficou parcial.
 
 ## D9 — Riscos
 

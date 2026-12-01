@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { SituacaoCaso } from '../packages/contracts/src/index.js';
+import type { SituacaoCaso } from '../packages/contracts/src/cadastro.js';
 
 export type PacienteFicha = {
   id: string;

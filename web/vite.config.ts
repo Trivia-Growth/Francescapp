@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
@@ -27,4 +28,13 @@ function cspDeDesenvolvimento(): Plugin {
  * entender JSX e a compilar as utilitárias. */
 export default defineConfig({
   plugins: [react(), tailwind(), cspDeDesenvolvimento()],
+  // `zod` passa por `zod-configurado.ts`, que liga `jitless` antes de qualquer contrato existir.
+  resolve: {
+    alias: [
+      {
+        find: /^zod$/,
+        replacement: fileURLToPath(new URL('./zod-configurado.ts', import.meta.url)),
+      },
+    ],
+  },
 });

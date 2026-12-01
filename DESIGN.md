@@ -2,67 +2,65 @@
 name: FFCMApp
 description: Coordenação serena do cuidado — precisão editorial, superfície plana, oliva como área e nunca como palavra.
 colors:
-  primary: "#475436"
-  primary-hover: "#38442a"
-  primary-suave: "#edf2e6"
-  primary-filete: "#d4ddc8"
-  primary-texto-suave: "#4a5240"
-  brand-olive: "#839352"
-  brand-charcoal: "#1f1f1d"
-  ink: "#273123"
-  muted: "#58634f"
-  wash: "#fbfcf8"
-  white: "#ffffff"
-  soft: "#f1f4e9"
-  panel: "#f2f5eb"
-  superficie-trabalho: "#fafbf8"
-  line: "#dfe5d4"
-  field-line: "#859077"
-  error: "#903a30"
-  error-superficie: "#f6ece9"
-  aviso: "#b4801f"
-  aviso-filete: "#d8c08a"
-  aviso-superficie: "#fdf6e7"
-  aviso-texto: "#5c431a"
+  # Tokens do Sistema (`docs/auditoria-visual-2026-11/SISTEMA-DE-DESIGN.md` §2), declarados em
+  # `@theme static` de `web/estilos/tema.css` como `--color-sistema-*`.
+  fundo: "#f4f5f3"
+  superficie: "#ffffff"
+  texto: "#273123"
+  texto-secundario: "#58634f"
+  acao: "#475436"
+  acao-hover: "#38442a"
+  hoje: "#edf2e6"
+  marca: "#839352"
+  divisor: "#dfe5d4"
+  contorno: "#737e67"
+  erro: "#903a30"
+  fundo-erro: "#f6ece9"
+  perigo-hover: "#763027"
+  perigo-pressionada: "#5c241d"
+  aviso: "#5c431a"
+  fundo-aviso: "#fdf6e7"
+  fundo-desabilitado: "#e9ede3"
+  sobreposicao: "#27312366"
   areia-superficie: "#f4ece1"
   areia-texto: "#5a4e3b"
 typography:
-  display:
+  pagina:
     fontFamily: '"Cormorant Garamond", Georgia, serif'
-    fontSize: "2.4375rem"
-    fontWeight: 500
-    lineHeight: 1.2
-  headline:
-    fontFamily: '"Cormorant Garamond", Georgia, serif'
-    fontSize: "1.9375rem"
-    fontWeight: 500
-    lineHeight: 1.2
-  title:
-    fontFamily: '"Cormorant Garamond", Georgia, serif'
-    fontSize: "1.5625rem"
+    fontSize: "2rem"
+    fontSizeDesktop: "2.5rem"
     fontWeight: 600
-    lineHeight: 1.2
-  subtitle:
+    lineHeight: "2.25rem"
+  secao:
     fontFamily: Raleway, Arial, sans-serif
     fontSize: "1.25rem"
-    fontWeight: 500
-    lineHeight: 1.5
-  body:
+    fontWeight: 700
+    lineHeight: "1.75rem"
+  item:
+    fontFamily: Raleway, Arial, sans-serif
+    fontSize: "1.125rem"
+    fontWeight: 700
+    lineHeight: "1.5rem"
+  corpo:
     fontFamily: Raleway, Arial, sans-serif
     fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.6
-  label:
+    lineHeight: "1.5rem"
+  controle:
     fontFamily: Raleway, Arial, sans-serif
-    fontSize: "0.8125rem"
+    fontSize: "1rem"
     fontWeight: 600
-    lineHeight: 1.4
+    lineHeight: "1.5rem"
+  meta:
+    fontFamily: Raleway, Arial, sans-serif
+    fontSize: "0.875rem"
+    fontWeight: 500
+    lineHeight: "1.25rem"
 rounded:
-  field: "7px"
-  control: "8px"
-  card: "12px"
-  panel: "14px"
-  chip: "20px"
+  pilula: "999px"
+  controle: "10px"
+  superficie: "24px"
+  dialogo: "16px"
 spacing:
   "1": "4px"
   "2": "8px"
@@ -73,18 +71,16 @@ spacing:
   "7": "48px"
   "8": "72px"
 controls:
-  sm: "36px"
-  md: "46px"
+  alvo-toque: "46px"
 navigation:
-  sidebar: "248px"
-  rail: "80px"
+  lateral: "240px"
+  trilho: "80px"
 icons:
   base: "16px"
-  chrome: "18px"
+  navegacao: "20px"
 shadows:
-  control: "0 3px 12px rgb(39 49 35 / 12%)"
-  menu: "0 12px 28px rgb(39 49 35 / 16%)"
-  modal: "0 18px 48px rgb(39 49 35 / 20%)"
+  cartao: "0 2px 8px rgb(39 49 35 / 6%)"
+  dialogo: "0 18px 48px rgb(39 49 35 / 20%)"
 motion:
   estado: "120ms"
   troca: "180ms"
@@ -93,46 +89,50 @@ motion:
   saida: "cubic-bezier(0.4, 0, 1, 1)"
 components:
   botao-principal:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.white}"
-    rounded: "{rounded.control}"
-    padding: "10px 18px"
-    height: "{controls.md}"
+    backgroundColor: "{colors.acao}"
+    textColor: "{colors.superficie}"
+    rounded: "{rounded.pilula}"
+    padding: "10px 16px"
+    height: "{controls.alvo-toque}"
   botao-principal-hover:
-    backgroundColor: "{colors.primary-hover}"
+    backgroundColor: "{colors.acao-hover}"
   botao-secundario:
-    backgroundColor: "{colors.white}"
-    textColor: "{colors.primary}"
-    borderColor: "{colors.field-line}"
-    rounded: "{rounded.control}"
-    height: "{controls.md}"
+    backgroundColor: "{colors.superficie}"
+    textColor: "{colors.acao}"
+    borderColor: "{colors.contorno}"
+    rounded: "{rounded.pilula}"
+    height: "{controls.alvo-toque}"
   botao-discreto:
     backgroundColor: transparent
-    textColor: "{colors.primary}"
-    rounded: "{rounded.control}"
-    height: "{controls.md}"
+    textColor: "{colors.acao}"
+    rounded: "{rounded.pilula}"
+    height: "{controls.alvo-toque}"
   campo:
-    backgroundColor: "{colors.white}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.field-line}"
-    rounded: "{rounded.field}"
-    height: "{controls.md}"
+    backgroundColor: "{colors.superficie}"
+    textColor: "{colors.texto}"
+    borderColor: "{colors.contorno}"
+    rounded: "{rounded.pilula}"
+    height: "{controls.alvo-toque}"
+  area-de-texto:
+    backgroundColor: "{colors.superficie}"
+    borderColor: "{colors.contorno}"
+    rounded: "{rounded.controle}"
+    minHeight: "120px"
   superficie:
-    backgroundColor: "{colors.white}"
-    borderColor: "{colors.line}"
-    rounded: "{rounded.card}"
+    backgroundColor: "{colors.superficie}"
+    rounded: "{rounded.superficie}"
+    shadow: "{shadows.cartao}"
   navegacao-ativa:
-    backgroundColor: "{colors.primary-suave}"
-    textColor: "{colors.primary}"
-    rounded: "{rounded.control}"
+    backgroundColor: "{colors.hoje}"
+    textColor: "{colors.acao}"
   marca-estado:
-    backgroundColor: "{colors.soft}"
-    textColor: "{colors.primary}"
-    rounded: "{rounded.chip}"
+    backgroundColor: "{colors.hoje}"
+    textColor: "{colors.acao}"
+    rounded: "{rounded.pilula}"
   aba-selecionada:
     backgroundColor: transparent
-    textColor: "{colors.primary}"
-    borderBottom: "3px solid {colors.brand-olive}"
+    textColor: "{colors.acao}"
+    borderBottom: "3px solid {colors.marca}"
 ---
 
 # Design System: FFCMApp
@@ -155,7 +155,7 @@ Este documento descreve **o que está implementado**, conferido por
 
 **Características:**
 
-- Branco e lavado contínuos; oliva pontual em área, filete e marcação.
+- Fundo `#F4F5F3` com superfícies brancas; oliva pontual em área, filete e marcação.
 - Cormorant Garamond nos títulos; Raleway em corpo, controles e metadados.
 - Hierarquia por tamanho, peso e espaço — nunca por caixa dentro de caixa.
 - Uma navegação por vez: lateral completa ou trilho de ícones.
@@ -163,8 +163,13 @@ Este documento descreve **o que está implementado**, conferido por
 
 ## Colors
 
-Todo valor nasce no `:root` de `web/styles.css`. **Nenhuma cor literal existe fora dele** —
-`web/contrato-visual.test.ts` reprova se uma aparecer.
+**Estado real (01/12/2026, fim da reforma visual).** Os valores das telas vêm dos tokens do
+Sistema (`docs/auditoria-visual-2026-11/SISTEMA-DE-DESIGN.md` §2), declarados em
+`@theme static` de `web/estilos/tema.css` e usados por utilitárias (`bg-sistema-*`,
+`text-sistema-*`, `rounded-pilula` etc.). O `:root` de `web/styles.css` ainda guarda os
+tokens antigos (`--primary`, `--ink`, `--line`…), que `tema.css` reexpõe como apelidos;
+`web/styles.css` não tem mais nenhum seletor de classe. **Nenhuma cor literal existe fora
+das declarações de token** — `web/contrato-visual.test.ts` reprova se uma aparecer.
 
 Isso não é zelo abstrato. Antes de 25/11/2026 havia 25 cores literais na folha e só 12
 declaradas: o sistema de aviso inteiro estava escrito por extenso em dois lugares, e
@@ -206,16 +211,17 @@ A serifa é o que separa este produto de um painel genérico. O acento destacado
 Cormorant Garamond é desenho do tipo, não defeito de arquivo — conferido em 25/11/2026,
 `U+00EA` composto e a fonte carregando no peso 500.
 
-Seis degraus e só seis, razão 1,25 ancorada em 16px:
+Escala do Sistema, em `tema.css` (`text-pagina`, `text-secao`, `text-item`, `text-corpo`,
+`text-controle`, `text-meta`):
 
-| Degrau | Papel |
-| --- | --- |
-| 6 — 2,4375rem | título de tela |
-| 5 — 1,9375rem | título de tela no celular; título de seção |
-| 4 — 1,5625rem | título de bloco |
-| 3 — 1,25rem | subtítulo; entrada de leitura longa |
-| 2 — 1rem | corpo, campo e nome em lista |
-| 1 — 0,8125rem | metadado |
+| Papel | Tamanho / linha | Peso |
+| --- | --- | --- |
+| Título de tela | 2rem / 2,25rem; 2,5rem no desktop | 600, serifa |
+| Título de seção | 1,25rem / 1,75rem | 700 |
+| Item de lista | 1,125rem / 1,5rem | 700 |
+| Corpo | 1rem / 1,5rem | 400 |
+| Controle (rótulo, botão) | 1rem / 1,5rem | 600 |
+| Metadado | 0,875rem / 1,25rem | 500 |
 
 **The Dado operacional não é editorial Rule.** Nome, estado e número nunca usam a serifa:
 são **procurados**, não lidos. A serifa pertence ao que se lê em prosa.
@@ -225,12 +231,13 @@ são **procurados**, não lidos. A serifa pertence ao que se lê em prosa.
 Ritmo de 4px, oito degraus. Dentro de um controle 1–3; entre campos de um grupo 4; entre
 grupos 5; entre blocos 6; entre seções 7; primeira dobra 8.
 
-Controles têm duas alturas: **46px** padrão, que é o alvo de toque confortável, e **36px**
-compacto para barra de ferramentas. Campo no celular usa 16px de fonte — abaixo disso o iOS
+Controles têm **46px** de altura mínima, o alvo de toque; o botão compacto da barra desktop
+tem altura visual de 36px com área acionável de 46px. Campo no celular usa 16px de fonte — abaixo disso o iOS
 dá zoom ao focar, e a tela salta.
 
-Lateral de **248px** no desktop, recolhida a **80px** de trilho. Abaixo de 760px a lateral
-cede lugar a gaveta com fundo escurecido, fechável por `Esc`.
+Lateral de **240px** no desktop (`--largura-casca` em `web/estilos/casca.css`), recolhida a
+**80px** de trilho. Abaixo de 1024px a lateral cede lugar a gaveta com fundo escurecido,
+fechável por `Esc`.
 
 **The Navegação única Rule.** Lateral completa **ou** trilho, nunca as duas. A preferência
 persiste em `localStorage`. Recolher e expandir mantêm o foco no controle.
@@ -252,12 +259,14 @@ Camada compartilhada em `web/componentes/ui/`. Mudar o botão num lugar muda em 
 
 ### Botão
 
-Três pesos e só três: a ação do assunto, a alternativa, o comando discreto. Altura de 46px
-pelo alvo de toque. `aria-disabled` anuncia e **bloqueia a ação**, mantendo o foco.
+Três pesos e só três: a ação do assunto, a alternativa, o comando discreto, mais `perigo`
+para a ação destrutiva explícita. Pílula, altura de 46px pelo alvo de toque, "Salvando…"
+enquanto envia. `aria-disabled` anuncia e **bloqueia a ação**, mantendo o foco.
 
 ### Campo, área de texto e seleção
 
-Mesma moldura: rótulo, marca opcional, dica e erro num lugar só. O nome acessível inclui a
+Mesma moldura: rótulo, marca opcional, dica e erro num lugar só. O campo de uma linha é
+pílula; a área de texto tem raio 10px, começa em 120px e cresce na vertical. O nome acessível inclui a
 marca — "Nome completo obrigatório" — porque a marca mora dentro do rótulo.
 
 ### Diálogo

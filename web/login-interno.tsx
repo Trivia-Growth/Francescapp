@@ -232,7 +232,7 @@ export function TelaLoginInterno({
       <p
         role="status"
         id="interno-feedback"
-        className="feedback"
+        className="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)"
         aria-live="polite"
         aria-atomic="true"
       >
@@ -249,6 +249,7 @@ export function TelaLoginInterno({
           method="post"
           autoComplete="off"
           aria-describedby="interno-confirmacao-feedback"
+          className="mt-3 grid gap-3"
           aoEnviar={aoEnviarConfirmacao}
         >
           <Campo
@@ -298,7 +299,7 @@ export function TelaLoginInterno({
         <p
           role="status"
           id="interno-confirmacao-feedback"
-          className="feedback"
+          className="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)"
           aria-live="polite"
           aria-atomic="true"
         >
