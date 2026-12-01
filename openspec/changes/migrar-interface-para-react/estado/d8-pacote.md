@@ -21,4 +21,4 @@
 - **Trade-off registrado:** o Zod fica no pré-carregamento; motivo na D8 de `design.md`.
 - Ativação local (01/12): lint, typecheck, contratos, cadastro, funções, proxy, web (997),
   build, CSP de produção, configuração e `verificar:celular` (158) passaram.
-  `typecheck:deno` não rodou (deno ausente).
+  RLS local saiu 0. `typecheck:deno` não rodou (deno ausente).
