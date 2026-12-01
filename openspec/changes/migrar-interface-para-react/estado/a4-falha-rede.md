@@ -14,3 +14,6 @@
   "ainda não foi liberado", e o caso de produto continua com o aviso antigo.
 - **Contraprova:** com o código antigo no serviço, o teste novo falhou recebendo
   `servico_indisponivel`. Revertido, passou.
+- Ativação local (01/12): lint, typecheck, contratos, cadastro, funções, proxy, web (1.002),
+  build, CSP de produção, configuração e `verificar:celular` (160) passaram. RLS local saiu 0.
+  `typecheck:deno` não rodou (deno ausente).
