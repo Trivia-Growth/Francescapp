@@ -1,3 +1,4 @@
+import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fabrica from '../../../supabase/functions/_shared/pool-cofre.ts';
 import * as composicao from './compor-pacientes-nativo.ts';
@@ -82,6 +83,18 @@ describe('configuração da composição nativa', () => {
       referenciasCifra: { v1: 'ffcmapp.cifra.antiga', v2: 'ffcmapp.cifra.ativa' },
       referenciaHmac: 'ffcmapp.cifra.hmac',
     });
+    await configurada.encerrar();
+  });
+
+  it('reaproveita as dependências da function em vez de abrir um segundo pool', async () => {
+    const criar = vi.spyOn(fabrica, 'criarPoolCofre');
+    const compor = vi.spyOn(composicao, 'comporPacientesNativo').mockResolvedValue(new Response());
+    const dependencias = configurarDependenciasNativas(fonte);
+    const chamadas = criar.mock.calls.length;
+    const configurada = configurarPacientesNativo(fonte, dependencias);
+    await configurada.executar(new Request('https://app.example.test/api/pacientes'), 'carteira');
+    expect(criar.mock.calls.length).toBe(chamadas);
+    expect(compor.mock.calls.at(-1)?.[2].pool).toBe(dependencias.pool);
     await configurada.encerrar();
   });
 });
