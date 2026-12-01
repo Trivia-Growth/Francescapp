@@ -233,6 +233,17 @@ type Cena = {
 /** Estados que só aparecem com interação: o painel de avisos (na barra a 1440 px e na gaveta
  *  a 390 px) e a seção de substituição, que vem com o cadastro conferido. */
 const CENAS: Cena[] = [
+  {
+    hash: `#paciente/${caso}/execucao-cuidado`,
+    nome: 'confirmacao-saida',
+    agir: async (pagina) => {
+      // A seção abre com rascunho pendente; sair dela pede confirmação no diálogo do Sistema.
+      await pagina.evaluate(() => {
+        location.hash = '#carteira';
+      });
+      await expect(pagina.getByRole('dialog')).toBeVisible();
+    },
+  },
   { hash: '', busca: '?modo=nenhum', nome: 'acesso' },
   {
     hash: '',
