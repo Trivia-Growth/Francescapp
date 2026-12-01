@@ -4,8 +4,7 @@
  *    (`carga === cargaRef.current`) é conferida logo após o `await`, antes de tocar em
  *    itens, cursor ou mensagem, tanto no sucesso quanto no erro e na paginação: uma
  *    resposta antiga não substitui o resultado nem o estado ocupado de uma consulta mais recente.
- * 2. Uma única `Superficie` para o assunto, no lugar da `<section>` solta de antes
- *    (regra "superfície plana" do `DESIGN.md`).
+ * 2. Os filtros e os registros têm superfícies próprias dentro da seção.
  * 3. O "nada registrado ainda" passa a usar `EstadoVazio`, não mais texto solto no
  *    parágrafo de status.
  *
@@ -30,6 +29,7 @@
  * aqui não há prova nenhuma atribuindo `.value` cru e despachando evento à mão, e os
  * filtros não têm texto de rascunho para perder com um "repaint" perdido.
  */
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type {
@@ -44,7 +44,6 @@ import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
-import { Superficie } from './componentes/ui/superficie.js';
 import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
 
@@ -85,7 +84,9 @@ function dataCivil(valor: string | null): string {
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
  *  acessível continua no `aria-live` da tela; isto é só a pintura. */
 function Indicador() {
-  return <span className="loading-indicator" aria-hidden="true" />;
+  return (
+    <LoaderCircle size={16} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+  );
 }
 
 export function TelaLinhaTempo({
@@ -228,110 +229,118 @@ export function TelaLinhaTempo({
   );
 
   return (
-    <Superficie titulo="Linha do tempo" className="min-w-0">
-      <div className="grid min-w-0 gap-4">
-        <output
-          aria-live="polite"
-          className="m-0 block text-(length:--texto-1) text-texto-suave empty:hidden"
-        >
-          {mensagem}
-        </output>
+    <section
+      className="grid min-w-0 gap-sistema-4"
+      aria-labelledby={`linha-tempo-titulo-${pacienteId}`}
+    >
+      <h2 id={`linha-tempo-titulo-${pacienteId}`} className="m-0 font-sans text-secao">
+        Linha do tempo
+      </h2>
+      <output
+        aria-live="polite"
+        className="m-0 block max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+      >
+        {mensagem}
+      </output>
 
-        <div className="flex flex-wrap items-end gap-3">
+      <div className="grid min-w-0 items-start gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao sm:grid-cols-2 lateral:grid-cols-3 lateral:p-sistema-5">
+        <SelecaoAprimorada
+          id={`linha-tempo-fonte-${pacienteId}`}
+          rotulo="Tipo de registro"
+          classeEnvelope="mb-0 [&_[role=combobox]]:m-0"
+          onChange={(evento) => aoTrocarFonte(evento.currentTarget.value)}
+        >
+          <option value="">Todos</option>
+          {Object.entries(ROTULOS_FONTE).map(([chave, rotulo]) => (
+            <option key={chave} value={chave}>
+              {rotulo}
+            </option>
+          ))}
+        </SelecaoAprimorada>
+        <div className="min-w-0" hidden={areas.length === 0}>
           <SelecaoAprimorada
-            id={`linha-tempo-fonte-${pacienteId}`}
-            rotulo="Tipo de registro"
-            onChange={(evento) => aoTrocarFonte(evento.currentTarget.value)}
+            id={`linha-tempo-area-${pacienteId}`}
+            rotulo="Área"
+            classeEnvelope="mb-0 [&_[role=combobox]]:m-0"
+            onChange={(evento) => aoTrocarArea(evento.currentTarget.value)}
           >
-            <option value="">Todos</option>
-            {Object.entries(ROTULOS_FONTE).map(([chave, rotulo]) => (
-              <option key={chave} value={chave}>
-                {rotulo}
+            <option value="">Todas</option>
+            {areas.map((area) => (
+              <option key={area} value={area}>
+                {area}
               </option>
             ))}
           </SelecaoAprimorada>
-          <div hidden={areas.length === 0}>
-            <SelecaoAprimorada
-              id={`linha-tempo-area-${pacienteId}`}
-              rotulo="Área"
-              onChange={(evento) => aoTrocarArea(evento.currentTarget.value)}
-            >
-              <option value="">Todas</option>
-              {areas.map((area) => (
-                <option key={area} value={area}>
-                  {area}
-                </option>
-              ))}
-            </SelecaoAprimorada>
-          </div>
-          <CampoData
-            id={`linha-tempo-de-${pacienteId}`}
-            rotulo="A partir de"
-            aoAlterar={aoTrocarDe}
-          />
         </div>
-
-        <Esqueleto ocupado={ocupado}>
-          {itens.length > 0 ? (
-            <ol className="m-0 grid min-w-0 list-none gap-3 p-0">
-              {itens.map((item) => {
-                const registrado = dataDeInstante(item.registrado_em);
-                return (
-                  <li
-                    key={item.id}
-                    className="grid min-w-0 gap-1.5 rounded-cartao border border-borda bg-superficie p-4"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-(length:--texto-1) text-texto-suave">
-                        {ROTULOS_FONTE[item.fonte]}
-                      </span>
-                      <span className="text-(length:--texto-2) font-semibold">
-                        {ROTULOS_EVENTO[item.tipo_evento]}
-                      </span>
-                    </div>
-                    <p className="m-0 text-(length:--texto-1) text-texto-suave">
-                      {registrado ? `Registrado em ${registrado}` : 'Data de registro indisponível'}
-                    </p>
-                    {item.aconteceu_em ? (
-                      <p className="m-0 text-(length:--texto-2) text-texto">
-                        {`Aconteceu em ${dataCivil(item.aconteceu_em)}`}
-                      </p>
-                    ) : null}
-                    {item.area ? (
-                      <p className="m-0 text-(length:--texto-1) text-texto-suave">{item.area}</p>
-                    ) : null}
-                    {item.detalhe.estado === 'indisponivel' ? (
-                      <p className="m-0 text-(length:--texto-1) text-texto-suave italic">
-                        Conteúdo indisponível
-                      </p>
-                    ) : null}
-                    {item.audiencia === 'equipe_e_familia' ? (
-                      <MarcaEstado tom="suave" className="justify-self-start">
-                        Visível também para a família
-                      </MarcaEstado>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
-          ) : !ocupado && !falhou ? (
-            <EstadoVazio titulo="Nada registrado neste caso ainda." />
-          ) : null}
-        </Esqueleto>
-
-        <Botao
-          peso="secundario"
-          hidden={!maisDisponivel}
-          disabled={ocupado}
-          aria-busy={carregandoMais || undefined}
-          aoAtivar={() => void carregar(true)}
-          className="justify-self-start"
-        >
-          Carregar mais
-          {carregandoMais ? <Indicador /> : null}
-        </Botao>
+        <CampoData
+          id={`linha-tempo-de-${pacienteId}`}
+          rotulo="A partir de"
+          classeEnvelope="mb-0"
+          aoAlterar={aoTrocarDe}
+        />
       </div>
-    </Superficie>
+
+      <Esqueleto ocupado={ocupado}>
+        {itens.length > 0 ? (
+          <ol
+            aria-label="Registros na linha do tempo"
+            className="m-0 grid min-w-0 list-none gap-sistema-3 p-0"
+          >
+            {itens.map((item) => {
+              const registrado = dataDeInstante(item.registrado_em);
+              return (
+                <li
+                  key={item.id}
+                  className="grid min-w-0 gap-sistema-2 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
+                    <span className="text-item">{ROTULOS_FONTE[item.fonte]}</span>
+                    <MarcaEstado tom="contorno">{ROTULOS_EVENTO[item.tipo_evento]}</MarcaEstado>
+                  </div>
+                  {item.aconteceu_em ? (
+                    <p className="m-0 text-corpo text-sistema-texto">
+                      {`Aconteceu em ${dataCivil(item.aconteceu_em)}`}
+                    </p>
+                  ) : null}
+                  <p className="m-0 text-meta text-sistema-texto-secundario">
+                    {registrado ? `Registrado em ${registrado}` : 'Data de registro indisponível'}
+                  </p>
+                  {item.area ? (
+                    <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
+                      {item.area}
+                    </p>
+                  ) : null}
+                  {item.detalhe.estado === 'indisponivel' ? (
+                    <p className="m-0 text-meta text-sistema-texto-secundario italic">
+                      Conteúdo indisponível
+                    </p>
+                  ) : null}
+                  {item.audiencia === 'equipe_e_familia' ? (
+                    <MarcaEstado tom="suave" className="justify-self-start">
+                      Visível também para a família
+                    </MarcaEstado>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        ) : !ocupado && !falhou ? (
+          <EstadoVazio titulo="Nada registrado neste caso ainda." />
+        ) : null}
+      </Esqueleto>
+
+      <Botao
+        peso="secundario"
+        hidden={!maisDisponivel}
+        disabled={ocupado}
+        aria-busy={carregandoMais || undefined}
+        aoAtivar={() => void carregar(true)}
+        className="m-0 justify-self-start"
+      >
+        Carregar mais
+        {carregandoMais ? <Indicador /> : null}
+      </Botao>
+    </section>
   );
 }
 
