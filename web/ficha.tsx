@@ -332,12 +332,14 @@ export function TelaFicha({
         {conteudo ? (
           <div
             key={conteudo.geracao}
-            className="ficha-secao"
+            className="min-w-0 animate-[mov-entrada-troca_var(--mov-troca)_var(--curva-entrada)]"
             data-secao={conteudo.secao.id}
             aria-busy={conteudo.fase === 'carregando' || undefined}
           >
             {conteudo.fase === 'falha' ? (
-              <p data-tone="error">Não foi possível abrir esta seção. Tente novamente.</p>
+              <p className="text-sistema-erro">
+                Não foi possível abrir esta seção. Tente novamente.
+              </p>
             ) : conteudo.tela ? (
               <LimiteErroPainel
                 aoFalhar={() => {

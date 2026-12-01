@@ -68,7 +68,7 @@ it('percorre os quatro estados sem confundir vazio com falha', async () => {
   await vi.waitFor(() => expect(situacao().textContent).toBe('2 aviso(s) na lista.'));
   expect(indicador().hidden).toBe(false);
   expect(indicador().textContent).toBe('2');
-  expect(raiz.querySelectorAll('.avisos-item')).toHaveLength(2);
+  expect(raiz.querySelectorAll('#avisos-lista > li')).toHaveLength(2);
 
   // Vazio só depois de consulta real bem-sucedida, e sem indicador de quantidade.
   listar.mockImplementation(() => Promise.resolve({ itens: [], nao_lidos: 0 }));
@@ -86,7 +86,7 @@ it('percorre os quatro estados sem confundir vazio com falha', async () => {
   expect(situacao().textContent).not.toContain('Nenhum aviso');
   expect(indicador().hidden).toBe(true);
   expect(indicador().textContent).toBe('');
-  expect(document.querySelectorAll('.avisos-item')).toHaveLength(0);
+  expect(document.querySelectorAll('#avisos-lista > li')).toHaveLength(0);
 });
 
 it('mostra a origem do aviso e nunca o seu teor, e separa lido de ciência', async () => {
@@ -110,10 +110,12 @@ it('mostra a origem do aviso e nunca o seu teor, e separa lido de ciência', asy
   );
   const { raiz, abrirAvisos } = montar({ listar: () => Promise.resolve(lista), marcarLido });
   abrirAvisos();
-  await vi.waitFor(() => expect(raiz.querySelectorAll('.avisos-item')).toHaveLength(3));
+  await vi.waitFor(() => expect(raiz.querySelectorAll('#avisos-lista > li')).toHaveLength(3));
 
   // O texto descreve a origem; nada do conteúdo do caso aparece.
-  const textos = [...raiz.querySelectorAll('.avisos-item')].map((item) => item.textContent ?? '');
+  const textos = [...raiz.querySelectorAll('#avisos-lista > li')].map(
+    (item) => item.textContent ?? '',
+  );
   expect(textos[0]).toContain('Pendência de acompanhamento em aberto');
   expect(textos[1]).toContain('Registro marcado como necessitando atenção');
   expect(textos[1]).toContain('recebido por substituição');
@@ -122,10 +124,10 @@ it('mostra a origem do aviso e nunca o seu teor, e separa lido de ciência', asy
   // Lido permanece na lista, identificado, e sem botão de marcar de novo.
   const jaLido = raiz.querySelector('[data-tipo="sinal_atencao_operacional"]') as HTMLElement;
   expect(jaLido.dataset.lido).toBe('true');
-  expect(jaLido.querySelector('.avisos-item-lido')).toBeNull();
+  expect(jaLido.querySelector('button')).toBeNull();
 
   // Marcar como lido é ato local: o rótulo diz que não registra ciência nem encerra nada.
-  const botao = raiz.querySelector('.avisos-item-lido') as HTMLButtonElement;
+  const botao = raiz.querySelector('#avisos-lista button') as HTMLButtonElement;
   expect(botao.title).toContain('Não registra ciência');
   botao.click();
   await vi.waitFor(() => expect(indicador().hidden).toBe(true));
@@ -135,7 +137,7 @@ it('mostra a origem do aviso e nunca o seu teor, e separa lido de ciência', asy
     chave_origem: 'pendencia:revisao_proxima:revisao:2026-11-16',
   });
   // Permanência: o aviso lido continua na lista.
-  expect(raiz.querySelectorAll('.avisos-item')).toHaveLength(3);
+  expect(raiz.querySelectorAll('#avisos-lista > li')).toHaveLength(3);
   expect(situacao().textContent).toBe('3 aviso(s) na lista.');
 });
 

@@ -124,7 +124,7 @@ export function NavegacaoCasca({
   const estreita = useSyncExternalStore(assinarJanela, janelaEstreita);
   const gavetaVisivel = estado.visivel && estreita && aberta;
   const avisos = estado.avisos ? (
-    <div className="avisos" id="avisos" key={estado.avisos.identidade}>
+    <div className="relative" id="avisos" key={estado.avisos.identidade}>
       <TelaAvisos servico={estado.avisos.servico} revisao={estado.avisos.revisao} />
     </div>
   ) : null;

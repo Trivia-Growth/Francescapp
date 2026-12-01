@@ -384,6 +384,54 @@ it('Administrador vê situação e responsável persistidos com a data da últim
   expect(raiz.querySelector('[data-bloco="indisponivel"]')).toBeNull();
 });
 
+it('situação e equipe são pedidas juntas; a falha da situação continua mandando no bloco', async () => {
+  // Em série, a primeira abertura após ociosidade pagava duas partidas a frio seguidas
+  // (pacientes e depois acessos): ~3 s medidos em produção em 01/12/2026.
+  let liberarPaciente: (valor: ReturnType<typeof edicao>) => void = () => {};
+  let falharPaciente: (erro: unknown) => void = () => {};
+  const listarResponsaveis = vi.fn(async () => equipe);
+  desmontarAtual = montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      situacao: {
+        consultarPaciente: () =>
+          new Promise((resolver, rejeitar) => {
+            liberarPaciente = resolver;
+            falharPaciente = rejeitar;
+          }),
+        listarResponsaveis,
+      },
+    }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(listarResponsaveis).toHaveBeenCalledTimes(1));
+  liberarPaciente(edicao([mudanca()]));
+  await vi.waitFor(() =>
+    expect(bloco('situacao').textContent).toContain('Responsável: ana@exemplo.test (Profissional)'),
+  );
+
+  desmontarAtual?.();
+  desmontarAtual = montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      situacao: {
+        consultarPaciente: () =>
+          new Promise((_, rejeitar) => {
+            falharPaciente = rejeitar;
+          }),
+        listarResponsaveis: async () => equipe,
+      },
+    }),
+    () => false,
+  );
+  await aguardar();
+  falharPaciente(new FalhaApi('servico_indisponivel', 503));
+  await vi.waitFor(() => expect(bloco('situacao').textContent).toContain('Tentar novamente'));
+  expect(bloco('situacao').textContent).not.toContain('Responsável:');
+});
+
 it('indica a completar sem acompanhamento e sinaliza responsável inativo, sem inventar valor', async () => {
   desmontarAtual = montarVisaoCaso(
     raiz,
@@ -459,4 +507,58 @@ it('leitura negada da situação leva à nova entrada e limpa o conteúdo', asyn
   );
   await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledTimes(1));
   expect(raiz.textContent).toBe('');
+});
+
+it('na volta, cada bloco mostra o que já leu enquanto relê', async () => {
+  // P1c (decisão do dono, 01/12/2026): o guardado da sessão (até 60 s) fica à vista,
+  // recuado, e a releitura acontece do mesmo jeito.
+  const guardado = new Map<string, unknown>();
+  const lidos: string[] = [];
+  const guardadas = {
+    ler: async <T>(recurso: readonly string[], consultar: () => Promise<T>) => {
+      lidos.push(recurso.join('/'));
+      const dados = await consultar();
+      guardado.set(recurso.join('/'), dados);
+      return dados;
+    },
+    lido: <T>(recurso: readonly string[]) => guardado.get(recurso.join('/')) as T | undefined,
+  };
+  const primeira = render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      fontes: fontes(),
+      acessoPerdido: () => false,
+      guardadas,
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Ligar para a família'));
+  primeira.rerender(null);
+
+  let liberar: () => void = () => {};
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  const consultarTarefas = vi.fn(async () => {
+    await espera;
+    return [tarefa('Tarefa relida', 'pendente')];
+  });
+  lidos.length = 0;
+  render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      fontes: fontes({ tarefas: { consultarTarefas } }),
+      acessoPerdido: () => false,
+      guardadas,
+    }),
+    { container: raiz },
+  );
+  // Antes da resposta: o guardado à vista, recuado, e a releitura já saiu.
+  expect(bloco('tarefas').textContent).toContain('Ligar para a família');
+  expect(bloco('tarefas').querySelector('[data-forma="recuo"]')).not.toBeNull();
+  expect(consultarTarefas).toHaveBeenCalledTimes(1);
+  expect(lidos).toContain(`visao/${id}/tarefas`);
+  liberar();
+  await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Tarefa relida'));
+  expect(bloco('tarefas').querySelector('[data-forma]')).toBeNull();
 });
