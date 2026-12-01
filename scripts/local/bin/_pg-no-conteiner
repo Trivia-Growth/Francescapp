@@ -1,0 +1,75 @@
+#!/bin/bash
+# Executa um binário do PostgreSQL dentro do contêiner de ferramentas (FFCM_PG_CONTEINER),
+# no diretório atual e com as variáveis PG* do host. Chamado pelos atalhos desta pasta
+# (initdb, pg_ctl, psql, createdb, pg_isready), que scripts/local/pg.sh põe na frente do PATH.
+#
+# O Docker desta VM é rootless: o root do contêiner é o usuário do host, e o PostgreSQL recusa
+# rodar como root. Por isso initdb e pg_ctl rodam como o usuário `postgres` do contêiner (os
+# clientes rodam como root do contêiner) e este atalho ajusta só os diretórios do cluster:
+#   - initdb: a pasta-mãe do -D passa ao grupo postgres (0770) para receber dados, socket e log;
+#     sem -U, o superusuário recebe o nome do usuário do host, como num initdb nativo;
+#   - pg_ctl: devolve o -D ao postgres antes de cada comando e ao usuário do host depois do
+#     stop, para que o `rm -r` da limpeza da suíte funcione; unix_socket_permissions=0700 vira
+#     0777 para que processos do host (Vitest) alcancem o socket. Continua privado: a pasta
+#     da suíte é 0770 (dono: usuário do host; grupo: postgres do contêiner).
+set -euo pipefail
+binario=$(basename -- "$0")
+conteiner=${FFCM_PG_CONTEINER:?use scripts/local/pg.sh}
+usuario_host=$(id -un)
+
+como_root() { docker exec -u 0 "$conteiner" "$@"; }
+
+argumentos=()
+dados=
+log=
+tem_usuario=0
+anterior=
+for argumento in "$@"; do
+  case "$anterior" in
+    -D) dados=$argumento ;;
+    -l) log=$argumento ;;
+    -U) tem_usuario=1 ;;
+  esac
+  case "$argumento" in
+    --pgdata=*) dados=${argumento#--pgdata=} ;;
+    --log=*) log=${argumento#--log=} ;;
+    --username=* | -U?*) tem_usuario=1 ;;
+  esac
+  [ "$anterior" = -o ] && argumento=${argumento//unix_socket_permissions=0700/unix_socket_permissions=0777}
+  argumentos+=("$argumento")
+  anterior=$argumento
+done
+
+case "$binario" in
+  initdb)
+    if [ -n "$dados" ]; then
+      mae=$(dirname -- "$dados")
+      como_root sh -c 'chgrp postgres "$1" && chmod 0770 "$1"' - "$mae"
+    fi
+    [ "$tem_usuario" = 1 ] || argumentos+=(-U "$usuario_host")
+    argumentos+=(--no-sync)
+    ;;
+  pg_ctl)
+    if [ -n "$dados" ]; then
+      como_root sh -c '[ ! -d "$1" ] || chown -R postgres:postgres "$1"' - "$dados"
+    fi
+    ;;
+esac
+
+ambiente=(-e "PGUSER=${PGUSER:-$usuario_host}")
+while IFS= read -r nome; do
+  [ "$nome" = PGUSER ] || ambiente+=(-e "$nome")
+done < <(env | sed -n 's/^\(PG[A-Z]*\)=.*/\1/p')
+
+# Servidor (initdb, pg_ctl) roda como postgres; clientes rodam como root do contêiner, que é o
+# usuário do host: leem os arquivos do projeto e alcançam o socket do cluster.
+case "$binario" in initdb | pg_ctl) papel=postgres ;; *) papel=0 ;; esac
+case "$PWD/" in "$HOME"/* | /tmp/*) pasta=$PWD ;; *) pasta=/ ;; esac
+
+status=0
+docker exec -i -u "$papel" -w "$pasta" "${ambiente[@]}" "$conteiner" "$binario" "${argumentos[@]}" || status=$?
+
+if [ "$binario" = pg_ctl ] && [ -n "$dados" ] && [[ " ${argumentos[*]} " == *" stop "* ]]; then
+  como_root sh -c 'chown -R 0:0 "$1"; [ -z "$2" ] || [ ! -e "$2" ] || chown 0:0 "$2"' - "$dados" "$log"
+fi
+exit "$status"

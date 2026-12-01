@@ -2,19 +2,19 @@
 set -eu
 unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGPASSFILE PGSERVICE PGSERVICEFILE PGOPTIONS
 projeto=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
-temporario=$(rtk proxy mktemp -d "${TMPDIR:-/tmp}/ffcm-substituicao-conc.XXXXXX")
+temporario=$(mktemp -d "${TMPDIR:-/tmp}/ffcm-substituicao-conc.XXXXXX")
 iniciado=0
 limpar() {
-  if [ "$iniciado" = 1 ]; then rtk proxy pg_ctl -D "$temporario/data" -m immediate -w stop >/dev/null; fi
-  rtk proxy rm -r -- "$temporario"
+  if [ "$iniciado" = 1 ]; then pg_ctl -D "$temporario/data" -m immediate -w stop >/dev/null; fi
+  rm -r -- "$temporario"
 }
 trap limpar EXIT HUP INT TERM
-rtk proxy initdb -D "$temporario/data" -U cadeia_fixture --no-instructions --auth=trust >/dev/null
-rtk proxy pg_ctl -D "$temporario/data" -t 30 -o "-k $temporario -p 55462 -c listen_addresses= -c unix_socket_permissions=0700" -l "$temporario/postgres.log" start >/dev/null
+initdb -D "$temporario/data" -U cadeia_fixture --no-instructions --auth=trust >/dev/null
+pg_ctl -D "$temporario/data" -t 30 -o "-k $temporario -p 55462 -c listen_addresses= -c unix_socket_permissions=0700" -l "$temporario/postgres.log" start >/dev/null
 iniciado=1
-rtk proxy createdb -h "$temporario" -p 55462 -U cadeia_fixture ffcm_cadeia_local
-psql() { rtk proxy psql -X -h "$temporario" -p 55462 -U cadeia_fixture -d ffcm_cadeia_local "$@"; }
-psql -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/tests/substituicao_case_manager_concorrencia_local.sql" >"$temporario/preparo.log" 2>&1 || { rtk proxy cat "$temporario/preparo.log"; exit 1; }
+createdb -h "$temporario" -p 55462 -U cadeia_fixture ffcm_cadeia_local
+psql() { command psql -X -h "$temporario" -p 55462 -U cadeia_fixture -d ffcm_cadeia_local "$@"; }
+psql -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/tests/substituicao_case_manager_concorrencia_local.sql" >"$temporario/preparo.log" 2>&1 || { cat "$temporario/preparo.log"; exit 1; }
 
 primeiro='11111111-1111-4111-8111-111111111111'
 segundo='22222222-2222-4222-8222-222222222222'
@@ -23,19 +23,19 @@ psql -v ON_ERROR_STOP=1 -Atq -c "begin; set statement_timeout='30s'; select publ
 pid1=$!
 tentativas=0
 while [ "$(psql -Atq -c "select exists(select 1 from pg_locks where locktype='advisory' and objid=99101 and granted)")" != t ]; do
-  tentativas=$((tentativas+1)); [ "$tentativas" -lt 200 ] || { wait "$pid1" || :; echo 'conexao 1 nao chegou ao lock'; exit 1; }; rtk proxy sleep 0.05
+  tentativas=$((tentativas+1)); [ "$tentativas" -lt 200 ] || { wait "$pid1" || :; echo 'conexao 1 nao chegou ao lock'; exit 1; }; sleep 0.05
 done
 psql -v ON_ERROR_STOP=1 -Atq -c "begin; set application_name='substituicao_concorrente'; set statement_timeout='30s'; select public.registrar_sub_fixture('$segundo','conc-2'); commit;" >"$temporario/conexao2" 2>&1 &
 pid2=$!
 tentativas=0
 while [ "$(psql -Atq -c "select exists(select 1 from pg_stat_activity where application_name='substituicao_concorrente' and wait_event_type='Lock' and cardinality(pg_blocking_pids(pid))>0)")" != t ]; do
-  tentativas=$((tentativas+1)); [ "$tentativas" -lt 200 ] || { wait "$pid2" || :; wait "$pid1" || :; echo 'conexao 2 nao bloqueou'; exit 1; }; rtk proxy sleep 0.05
+  tentativas=$((tentativas+1)); [ "$tentativas" -lt 200 ] || { wait "$pid2" || :; wait "$pid1" || :; echo 'conexao 2 nao bloqueou'; exit 1; }; sleep 0.05
 done
 echo 'bloqueio observado: a segunda conexao esperou a primeira no indice de exclusao'
 wait "$pid1"
 wait "$pid2"
-rtk proxy grep -q '"ok": true' "$temporario/conexao1" || { rtk proxy cat "$temporario/conexao1"; exit 1; }
-rtk proxy grep -q '"codigo": "conflito"' "$temporario/conexao2" || { rtk proxy cat "$temporario/conexao2"; exit 1; }
+grep -q '"ok": true' "$temporario/conexao1" || { cat "$temporario/conexao1"; exit 1; }
+grep -q '"codigo": "conflito"' "$temporario/conexao2" || { cat "$temporario/conexao2"; exit 1; }
 psql -v ON_ERROR_STOP=1 -q -c "do \$\$ begin
  if (select count(*) from cadastro.substituicao_case_manager where paciente_id='40000000-0000-4000-8000-000000000001')<>1
   or not exists(select 1 from cadastro.substituicao_case_manager where id='$primeiro')
