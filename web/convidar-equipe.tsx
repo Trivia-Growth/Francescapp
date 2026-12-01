@@ -14,7 +14,7 @@
  */
 import { LoaderCircle } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { criarConcessaoEquipeSchema } from '../packages/contracts/src/index.js';
+import { criarConcessaoEquipeSchema } from '../packages/contracts/src/identidade.js';
 import { invalidarCatalogoDaEquipe } from './catalogo-equipe.js';
 import { descartarLeitura, RECURSO_EQUIPE } from './consultas.js';
 import type { ClienteFFCM } from './api.js';

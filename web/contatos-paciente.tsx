@@ -25,7 +25,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { consultaBarreiraContatoSchema } from '../packages/contracts/src/barreira-contato.js';
-import { novoContatoSchema, type PacienteAdministrativo } from '../packages/contracts/src/index.js';
+import {
+  novoContatoSchema,
+  type PacienteAdministrativo,
+} from '../packages/contracts/src/cadastro.js';
 import { exigeNovoAcesso, FalhaApi, mensagemFalha, type ClienteFFCM } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';

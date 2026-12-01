@@ -7,8 +7,8 @@ import {
   estadoEncerramentoCadastroSchema,
   estadoReconhecimentoCadastroSchema,
   estadoReservaCadastroSchema,
-  uuidSchema,
-} from '../packages/contracts/src/index.ts';
+} from '../packages/contracts/src/barreira-cadastro.ts';
+import { uuidSchema } from '../packages/contracts/src/comum.ts';
 
 // A conexão das portas exige autenticação, atestação e autorização transacional.
 type Identidade = { usuario_id: string; session_id: string };

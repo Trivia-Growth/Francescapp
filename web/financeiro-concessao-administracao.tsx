@@ -21,7 +21,7 @@
  * depois disso não produz efeito.
  */
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import type { ConcessaoFinanceira } from '../packages/contracts/src/index.js';
+import type { ConcessaoFinanceira } from '../packages/contracts/src/financeiro.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';

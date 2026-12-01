@@ -159,6 +159,20 @@ Testing Library entra no jsdom já configurado. Playwright continua cobrindo cel
 
 ## D8 — Peso do pacote
 
+**Estado em 01/12/2026, depois da divisão (PR `claude/d8-pacote-inicial`).** O JavaScript
+inicial (gzip -9 do que o `index.html` carrega, inclusive `modulepreload`) caiu de 263,4 KiB
+(+84,3) para **199,1 KiB (+20,0)** contra 179,1 KiB antes do React, dentro da faixa "segue
+sem discussão". As telas da ficha e do turno passaram a carregar sob demanda, e os contratos
+são importados por domínio, sem o barril `index.ts`. Carga a frio da Carteira no preview
+(CPU 4×, 1,6 Mbps / 150 ms, mediana de 5): de 3.829 para 3.417 ms. Medição em
+`scripts/prova-celular/medir-pacote-d8.mjs`.
+
+*Trade-off registrado (decisão da coordenação, 01/12):* o Zod (26,7 KiB) continua no
+pré-carregamento da rota inicial. Tirá-lo exigiria carregar sob demanda os contratos do
+`api.ts` (sessão, entrada e paciente) e dos ciclos de barreira, no caminho de sessão e
+idempotência. O ganho ficaria só no acesso sem sessão, porque a Carteira valida a sessão com
+Zod logo na abertura e o buscaria em seguida, numa ida a mais.
+
 React + react-dom + Radix acrescentam peso onde hoje não há framework.
 
 **Correção de 25/11/2026.** A primeira versão deste corte fixava limites absolutos de 180 KB

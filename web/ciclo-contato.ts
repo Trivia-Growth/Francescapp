@@ -1,12 +1,14 @@
 import { consultaBarreiraContatoSchema } from '../packages/contracts/src/barreira-contato.ts';
 import {
-  novoContatoSchema,
   estadoEncerramentoCadastroSchema,
   estadoReconhecimentoCadastroSchema,
   estadoReservaCadastroSchema,
+} from '../packages/contracts/src/barreira-cadastro.ts';
+import {
+  novoContatoSchema,
   pacienteAdministrativoSchema,
-  uuidSchema,
-} from '../packages/contracts/src/index.ts';
+} from '../packages/contracts/src/cadastro.ts';
+import { uuidSchema } from '../packages/contracts/src/comum.ts';
 
 type Consulta = ReturnType<typeof consultaBarreiraContatoSchema.parse>;
 type Identidade = Readonly<{ usuario_id: string; session_id: string }>;

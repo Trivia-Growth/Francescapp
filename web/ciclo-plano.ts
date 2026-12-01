@@ -1,14 +1,16 @@
 import {
   consultaBarreiraPlanoResultadoSchema,
-  objetivoSchema,
   estadoEncerramentoPlanoSchema,
   estadoReconhecimentoPlanoSchema,
   estadoReservaPlanoSchema,
-  uuidSchema,
+} from '../packages/contracts/src/barreira-plano.ts';
+import { uuidSchema } from '../packages/contracts/src/comum.ts';
+import {
+  objetivoSchema,
   visibilidadeObjetivoSchema,
   type Objetivo,
   type VisibilidadeObjetivo,
-} from '../packages/contracts/src/index.ts';
+} from '../packages/contracts/src/plano-cuidado.ts';
 
 type Consulta = ReturnType<typeof consultaBarreiraPlanoResultadoSchema.parse>;
 type Identidade = Readonly<{ usuario_id: string; session_id: string }>;
