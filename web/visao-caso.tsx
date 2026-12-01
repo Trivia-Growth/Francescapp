@@ -285,7 +285,8 @@ function Bloco<T>({
     // tela principal do caso parecer um relatório de falhas.
     const data = dataDeInstante(atualizadoEm);
     return (
-      <Esqueleto ocupado={atualizando}>
+      // O mesmo grid da moldura: o envelope não pode tirar o espaço entre conteúdo, aviso e data.
+      <Esqueleto ocupado={atualizando} className="grid gap-sistema-3">
         {conteudo}
         {aviso === undefined ? null : (
           <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{aviso}</p>
