@@ -204,6 +204,8 @@ test('Cadastro mostra o título do formulário dentro do cartão e cabe em 320 p
   await expect(grupo.getByRole('textbox', { name: 'Nome', exact: true })).toHaveValue(
     paciente.nome,
   );
+  // Defeito da base registrado na 10s: a espera da conferência ficava sob o formulário pronto.
+  await expect(page.getByText('Conferindo o cadastro…')).toHaveCount(0);
   const alinhamento = await page
     .locator('#ficha-painel form')
     .filter({ has: grupo })
