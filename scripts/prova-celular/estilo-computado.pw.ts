@@ -92,6 +92,11 @@ async function preparar(pagina: Page) {
      o Diário oferece a entrada por áudio. Sem parâmetro, entrada técnica. */
   await pagina.addInitScript((sessao) => {
     const modo = new URLSearchParams(location.search).get('modo') ?? 'tecnica';
+    // `?modo=nenhum`: sem sessão guardada, a página abre na tela de acesso.
+    if (modo === 'nenhum') {
+      sessionStorage.clear();
+      return;
+    }
     sessionStorage.setItem('modo-acesso', modo);
     sessionStorage.setItem(
       modo === 'tecnica' ? 'fluxo-tecnico' : `fluxo-${modo}`,
@@ -103,6 +108,11 @@ async function preparar(pagina: Page) {
     const { origin, pathname } = new URL(rota.request().url());
     if (origin !== origem) return rota.abort();
     if (!pathname.startsWith('/api/')) return rota.continue();
+    // Recusas fixas: a entrada interna recusada e a saída que o serviço não confirmou.
+    if (pathname === '/api/auth/interno')
+      return rota.fulfill({ status: 401, json: { codigo: 'nao_autenticado' } });
+    if (pathname === '/api/sessao/sair')
+      return rota.fulfill({ status: 503, json: { codigo: 'indisponivel' } });
     if (pathname === `/api/pacientes/${caso}`) return rota.fulfill({ json: envelope(paciente) });
     if (pathname === `/api/pacientes/${caso}/diario`) return rota.fulfill({ json: envelope([]) });
     if (pathname === '/api/diario/disponibilidade')
@@ -116,7 +126,9 @@ async function preparar(pagina: Page) {
   });
 }
 
-async function estabilizar(pagina: Page) {
+/** `inicial`: tira o foco e volta ao topo. Depois de uma ação da cena, o foco e a rolagem
+ *  que ela deixou fazem parte do que se mede (o skip-link em foco, por exemplo). */
+async function estabilizar(pagina: Page, inicial = true) {
   await pagina.waitForLoadState('networkidle');
   await expect
     .poll(
@@ -129,11 +141,20 @@ async function estabilizar(pagina: Page) {
       { timeout: 10_000, message: 'região ainda em carga' },
     )
     .toEqual([]);
-  // Captura só vale com a folha aplicada: botão, campo e marca do Sistema são pílula com ela.
-  await expect(pagina.locator('[class*="rounded-pilula"]:visible').first()).toHaveCSS(
-    'border-top-left-radius',
-    '999px',
-  );
+  /* Captura só vale com a folha aplicada: um elemento de teste com a utilitária de pílula
+     precisa medir 999 px. Funciona também na tela de acesso, que não tem pílula visível. */
+  expect(
+    await pagina.evaluate(() => {
+      const sonda = document.createElement('div');
+      sonda.className = 'rounded-pilula';
+      document.body.append(sonda);
+      const raio = getComputedStyle(sonda).borderTopLeftRadius;
+      sonda.remove();
+      return raio;
+    }),
+    'folha do Sistema aplicada',
+  ).toBe('999px');
+  if (!inicial) return;
   await pagina.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
     window.scrollTo(0, 0);
@@ -212,6 +233,65 @@ type Cena = {
 /** Estados que só aparecem com interação: o painel de avisos (na barra a 1440 px e na gaveta
  *  a 390 px) e a seção de substituição, que vem com o cadastro conferido. */
 const CENAS: Cena[] = [
+  { hash: '', busca: '?modo=nenhum', nome: 'acesso' },
+  {
+    hash: '',
+    busca: '?modo=nenhum',
+    nome: 'acesso-skip-link',
+    agir: async (pagina) => {
+      // A tela põe o foco no título; o skip-link recebe o foco com teclado ativo, como no Tab
+      // a partir do topo da página.
+      const atalho = pagina.getByRole('link', { name: 'Ir para o conteúdo' });
+      await pagina.keyboard.press('Shift');
+      await atalho.focus();
+      await expect(atalho).toBeFocused();
+      expect(await atalho.evaluate((no) => no.matches(':focus-visible'))).toBe(true);
+    },
+  },
+  {
+    hash: '',
+    busca: '?modo=nenhum',
+    nome: 'acesso-interno-recusa',
+    agir: async (pagina) => {
+      const interno = pagina.locator('#acesso-interno');
+      await interno.locator('summary').first().click();
+      await interno.getByLabel('E-mail', { exact: true }).fill('equipe@example.test');
+      await interno.getByLabel('Senha', { exact: true }).fill('senha-ficticia');
+      await interno.getByRole('button', { name: 'Entrar com e-mail e senha' }).click();
+      await expect(interno.locator('#interno-feedback')).not.toBeEmpty();
+      await expect(interno.getByLabel('Senha', { exact: true })).toHaveValue('');
+      await pagina.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    },
+  },
+  {
+    hash: '',
+    busca: '?modo=nenhum',
+    nome: 'acesso-tecnico',
+    agir: async (pagina) => {
+      await pagina.locator('#acesso-tecnico summary').click();
+      await expect(pagina.locator('#login-form')).toBeVisible();
+    },
+  },
+  {
+    hash: '#carteira',
+    nome: 'sem-rede',
+    agir: async (pagina) => {
+      await pagina.context().setOffline(true);
+      await pagina.evaluate(() => window.dispatchEvent(new Event('offline')));
+      await expect(pagina.locator('#estado-rede')).toBeVisible();
+    },
+  },
+  {
+    hash: '#carteira',
+    nome: 'saida-falhou',
+    agir: async (pagina) => {
+      const sair = pagina.locator('#logout');
+      if (!(await sair.isVisible())) await pagina.locator('summary[aria-label="Conta"]').click();
+      await sair.click();
+      await expect(pagina.locator('#retry-logout')).toBeVisible();
+      await pagina.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    },
+  },
   {
     hash: `#paciente/${caso}/diario`,
     busca: '?modo=interno',
@@ -255,12 +335,13 @@ test('estilo computado das telas, antes e depois da limpeza', async ({ page }) =
     for (const { hash, busca, nome: rotulo, agir } of cenas) {
       /* Carga nova a cada tela: trocar só o hash deixaria a pergunta "Sair e descartar…" de
          uma seção com rascunho na frente, e a medida seria da tela anterior. */
+      await page.context().setOffline(false);
       await page.goto('about:blank');
       await page.goto(`${origem}/${busca ?? ''}${hash}`);
       await estabilizar(page);
       if (agir) {
         await agir(page);
-        await estabilizar(page);
+        await estabilizar(page, false);
       }
       const nome = `${rotulo ?? hash.replace(/[#/]+/g, '_').replace(caso, 'caso')}-${largura}`;
       const retrato = await retratar(page, PROPRIEDADES);
