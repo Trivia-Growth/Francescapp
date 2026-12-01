@@ -1,4 +1,4 @@
-import type { Pool, PoolClient, QueryResult } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { criarCursorCarteira } from '../../../packages/cadastro/src/cursor-carteira.ts';
 import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
@@ -27,8 +27,19 @@ export async function carregarCofreNativo(
     const verificarCancelamento = () => {
       if (signal?.aborted) throw new Error();
     };
+    // Mesma exigência de `criarExecutorCofrePostgres` (cofre-vault-postgres.ts), que este
+    // caminho não usa mais: sem prazo de conexão e de consulta, uma conexão presa seguraria a
+    // request até o limite da Function em vez de falhar fechada.
+    const prazoConexao = pool?.options?.connectionTimeoutMillis;
+    const prazoConsulta = pool?.options?.query_timeout;
     if (
       !pool ||
+      typeof prazoConexao !== 'number' ||
+      !Number.isSafeInteger(prazoConexao) ||
+      prazoConexao <= 0 ||
+      typeof prazoConsulta !== 'number' ||
+      !Number.isSafeInteger(prazoConsulta) ||
+      prazoConsulta <= 0 ||
       typeof keyIdAtestado !== 'string' ||
       !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(keyIdAtestado)
     )
@@ -61,16 +72,12 @@ export async function carregarCofreNativo(
         };
       },
     });
-    // Uma ida e volta só ao banco: as três leituras (cifra, HMAC e atestado, mais as versões de
-    // idempotência quando pedidas) saem numa única mensagem do protocolo simples, dentro de uma
-    // transação. Antes eram 3 transações de 5 comandos cada, todos em série — 15 idas e voltas,
-    // ~750 ms entre Ohio e Oregon, para ~5 ms de banco (diagnóstico de 01/12/2026).
-    //
-    // O protocolo simples não aceita parâmetros, por isso as referências entram como literais.
-    // Elas vêm da configuração do servidor (variáveis de ambiente), nunca da requisição, e só
-    // chegam aqui depois de casar com a lista fechada `ffcmapp.(cifra|atestado).[a-z0-9_-]`;
-    // `escapeLiteral` fica como segunda barreira. Os papéis, as funções do banco e a
-    // transação são os mesmos de antes: nenhuma permissão muda.
+    // Menos idas e voltas, mesma transação e mesmos papéis. Antes eram 3 transações de 5
+    // comandos em série — 15 idas e voltas, ~750 ms entre Ohio e Oregon, para ~5 ms de banco
+    // (diagnóstico de 01/12/2026). Agora: os comandos FIXOS (BEGIN, prazo e papel) seguem
+    // juntos numa mensagem do protocolo simples, e cada leitura de chave continua sendo uma
+    // consulta parametrizada própria — nenhuma referência entra no texto do SQL. São
+    // 4 + (uma por chave) idas e voltas: 6 no caso comum (cifra e HMAC).
     const referenciasCifra = [
       ...new Set([
         ...Object.values(referencias.referenciasCifra),
@@ -88,26 +95,24 @@ export async function carregarCofreNativo(
       throw new Error();
     verificarCancelamento();
     cliente = await poolCancelavel.connect();
-    const literal = (valor: string) => (cliente as PoolClient).escapeLiteral(valor);
-    const resultados = (await cliente.query(
-      [
-        'BEGIN',
-        "SET LOCAL statement_timeout = '10s'",
-        'SET LOCAL ROLE ffcmapp_vault_executor',
-        `select r as referencia, identidade.ler_chave_cifra_vault(r) as chave from unnest(array[${referenciasCifra.map(literal).join(', ')}]::text[]) as r`,
-        'SET LOCAL ROLE ffcmapp_atestado_vault_executor',
-        `select identidade.ler_chave_atestado_vault(${literal(referenciaAtestado)}::text) as chave`,
-        'COMMIT',
-      ].join(';\n'),
-    )) as unknown as QueryResult[];
-    if (!Array.isArray(resultados) || resultados.length !== 7) throw new Error();
-    const [, , , leituraCifra, , resultado] = resultados;
-    if (!leituraCifra || !resultado) throw new Error();
+    await cliente.query(
+      "BEGIN; SET LOCAL statement_timeout = '10s'; SET LOCAL ROLE ffcmapp_vault_executor",
+    );
     const lidas = new Map<string, unknown>();
-    for (const linha of leituraCifra.rows) {
-      if (typeof linha.referencia !== 'string' || lidas.has(linha.referencia)) throw new Error();
-      lidas.set(linha.referencia, linha.chave);
+    for (const referencia of referenciasCifra) {
+      const leitura = await cliente.query(
+        'select identidade.ler_chave_cifra_vault($1::text) as chave',
+        [referencia],
+      );
+      if (leitura.rows.length !== 1) throw new Error();
+      lidas.set(referencia, leitura.rows[0]?.chave);
     }
+    await cliente.query('SET LOCAL ROLE ffcmapp_atestado_vault_executor');
+    const resultado = await cliente.query(
+      'select identidade.ler_chave_atestado_vault($1::text) as chave',
+      [referenciaAtestado],
+    );
+    await cliente.query('COMMIT');
     if (lidas.size !== referenciasCifra.length) throw new Error();
     // Executor em memória sobre o que já foi lido: decodificação, tamanho e recusa de
     // referência fora da lista continuam nas mesmas funções de antes.
