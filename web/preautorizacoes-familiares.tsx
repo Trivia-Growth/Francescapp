@@ -57,6 +57,14 @@ function acessoFamiliarNaoLiberado(erro: unknown): boolean {
   return erro instanceof FalhaApi && erro.codigo === 'servico_indisponivel';
 }
 
+/** A4: a falha local tem código próprio e mensagem própria. */
+function falhaDeConexao(erro: unknown): boolean {
+  return erro instanceof FalhaApi && erro.codigo === 'falha_conexao';
+}
+
+const AVISO_SEM_CONEXAO =
+  'Não foi possível falar com o servidor. Confira a conexão e tente de novo.';
+
 const AVISO_NAO_LIBERADO =
   'O acesso da família ainda não foi liberado. Ninguém da família entra no aplicativo por ' +
   'enquanto, e não há acessos a mostrar aqui. Combine com a família pelo canal que o ' +
@@ -182,7 +190,9 @@ export function TelaPreautorizacoesFamiliares({
           definirStatus(
             acessoFamiliarNaoLiberado(erro)
               ? AVISO_NAO_LIBERADO
-              : 'Não foi possível carregar os acessos da família agora. Tente de novo.',
+              : falhaDeConexao(erro)
+                ? AVISO_SEM_CONEXAO
+                : 'Não foi possível carregar os acessos da família agora. Tente de novo.',
           );
         });
       }
@@ -217,7 +227,9 @@ export function TelaPreautorizacoesFamiliares({
           definirStatus(
             acessoFamiliarNaoLiberado(erro)
               ? AVISO_NAO_LIBERADO
-              : 'Não foi possível encerrar o acesso agora. Tente de novo.',
+              : falhaDeConexao(erro)
+                ? AVISO_SEM_CONEXAO
+                : 'Não foi possível encerrar o acesso agora. Tente de novo.',
           );
         })
         .finally(() => {
