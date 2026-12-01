@@ -84,6 +84,7 @@
 - `main` deve permanecer verde e recebe alterações somente por PR aprovado pelo solicitante, com CI verde.
 - Um PR corresponde a uma fatia vertical com valor testável pelo solicitante, mesmo que seja grande. Infraestrutura sem resultado testável só entra quando solicitada.
 - Use branches `codex/<fatia>` ou `claude/<fatia>` e abra o PR como draft no início da fatia. Faça push ao fim de cada dia de trabalho.
+- Ative o PR (tirar de draft) somente com `scripts/pr-pronto.sh`, nunca com `gh pr ready` direto nem abrindo o PR já pronto. Ele exige o selo que `pnpm run verificar:pr` grava para o HEAD (Vitest `related` e Playwright afetados, sob a trava `ffcm-testes`, e provas de banco afetadas), com a árvore limpa e o HEAD publicado. O selo não substitui `verificar:ativacao` nem o roteiro “Como testar”.
 - Dentro do PR, faça um commit por tarefa concluída e não deixe passar mais de um dia sem commit.
 - Se uma fatia passar de aproximadamente dez dias, pare e proponha ao solicitante dividi-la em duas fatias, ambas testáveis.
 - A descrição do PR inclui **Como testar**: ambiente ou URL, usuário fictício, passos numerados, resultado esperado e ao menos um caso negativo de permissão. Se ainda não for testável, registre a pendência com clareza.
