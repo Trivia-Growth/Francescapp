@@ -41,6 +41,9 @@ create table vault.secrets(id uuid primary key default gen_random_uuid(),name te
 revoke all on vault.secrets from public,anon,authenticated,service_role;
 create function vault.create_secret(new_secret text,new_name text default null,new_description text default '',new_key_id uuid default null) returns uuid language plpgsql security definer set search_path='' as $$ declare resultado uuid;begin insert into vault.secrets(name,secret) values(new_name,new_secret) returning id into resultado;return resultado;end $$;
 revoke all on function vault.create_secret(text,text,text,uuid) from public,anon,authenticated,service_role;
+-- Mesma assinatura do supabase_vault 0.3 (vault.update_secret), usada desde 20261124160000.
+create function vault.update_secret(secret_id uuid,new_secret text default null,new_name text default null,new_description text default null,new_key_id uuid default null) returns void language plpgsql security definer set search_path='' as $$ begin update vault.secrets set secret=coalesce(new_secret,secret),name=coalesce(new_name,name) where id=secret_id;end $$;
+revoke all on function vault.update_secret(uuid,text,text,text,uuid) from public,anon,authenticated,service_role;
 create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, raw_app_meta_data jsonb default '{}'::jsonb);
 create table auth.sessions (id uuid primary key, user_id uuid references auth.users, not_after timestamptz);
 create table auth.identities (id uuid primary key, user_id uuid references auth.users, provider text, provider_id text, identity_data jsonb);
