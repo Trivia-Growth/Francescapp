@@ -48,3 +48,9 @@
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para
+# que cada ida e volta ao banco fique local. Conferido contra config/ambientes.json por
+# `pnpm run verificar:ambiente`.
+[functions."*"]
+  region = "gru"

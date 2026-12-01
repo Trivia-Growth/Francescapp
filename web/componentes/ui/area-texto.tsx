@@ -1,13 +1,9 @@
 import type { ComponentPropsWithRef } from 'react';
-import { EnvelopeCampo, classeControle, descritores } from './campo.js';
-import { juntar } from './juntar.js';
+import { EnvelopeCampo, classesAreaTexto, descritores } from './campo.js';
 
-/** Área de texto com as mesmas medidas do campo de texto (§3 de `componentes.md`).
- *
- *  Hoje o `textarea` é atendido só pelo reset global (`web/styles.css:470-484`) e cada
- *  tela ajusta a altura por conta própria em seis lugares diferentes
- *  (`web/styles.css:1157, 1392, 1582, 1616, 2800, 2868`). A altura passa a ser prop:
- *  `linhas`. O tamanho de fonte continua `--texto-2` pela mesma razão do iOS. */
+/** Área de texto do Sistema §3: a moldura do `Campo` (borda, texto 16/24, recuo de 16 px,
+ *  foco e erro) com raio 10 px, altura inicial de 120 px e expansão vertical. A altura em
+ *  linhas é prop (`linhas`); abaixo de 120 px vale o mínimo do Sistema. */
 
 /* `ComponentPropsWithRef` e não `TextareaHTMLAttributes`: o segundo não inclui `ref`. Mesma
    armadilha de `campo.tsx` e `botao.tsx` — sem referência a tela não move o foco nem
@@ -49,7 +45,7 @@ export function AreaTexto({
         rows={linhas}
         aria-describedby={descritores(id, dica)}
         aria-invalid={erro ? true : undefined}
-        className={juntar(classeControle, 'resize-y', className)}
+        className={classesAreaTexto(Boolean(erro), className)}
         {...resto}
       />
     </EnvelopeCampo>

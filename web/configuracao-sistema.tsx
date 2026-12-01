@@ -249,7 +249,7 @@ function Ajuste({
       <Formulario
         aoEnviar={enviar}
         noValidate
-        className="[&_label]:flex-nowrap [&_label]:justify-start"
+        className="grid max-w-[54ch] [&_label]:flex-nowrap [&_label]:justify-start"
       >
         {tipo === 'booleano' ? (
           <CaixaDeMarcacao

@@ -384,6 +384,54 @@ it('Administrador vê situação e responsável persistidos com a data da últim
   expect(raiz.querySelector('[data-bloco="indisponivel"]')).toBeNull();
 });
 
+it('situação e equipe são pedidas juntas; a falha da situação continua mandando no bloco', async () => {
+  // Em série, a primeira abertura após ociosidade pagava duas partidas a frio seguidas
+  // (pacientes e depois acessos): ~3 s medidos em produção em 01/12/2026.
+  let liberarPaciente: (valor: ReturnType<typeof edicao>) => void = () => {};
+  let falharPaciente: (erro: unknown) => void = () => {};
+  const listarResponsaveis = vi.fn(async () => equipe);
+  desmontarAtual = montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      situacao: {
+        consultarPaciente: () =>
+          new Promise((resolver, rejeitar) => {
+            liberarPaciente = resolver;
+            falharPaciente = rejeitar;
+          }),
+        listarResponsaveis,
+      },
+    }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(listarResponsaveis).toHaveBeenCalledTimes(1));
+  liberarPaciente(edicao([mudanca()]));
+  await vi.waitFor(() =>
+    expect(bloco('situacao').textContent).toContain('Responsável: ana@exemplo.test (Profissional)'),
+  );
+
+  desmontarAtual?.();
+  desmontarAtual = montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      situacao: {
+        consultarPaciente: () =>
+          new Promise((_, rejeitar) => {
+            falharPaciente = rejeitar;
+          }),
+        listarResponsaveis: async () => equipe,
+      },
+    }),
+    () => false,
+  );
+  await aguardar();
+  falharPaciente(new FalhaApi('servico_indisponivel', 503));
+  await vi.waitFor(() => expect(bloco('situacao').textContent).toContain('Tentar novamente'));
+  expect(bloco('situacao').textContent).not.toContain('Responsável:');
+});
+
 it('indica a completar sem acompanhamento e sinaliza responsável inativo, sem inventar valor', async () => {
   desmontarAtual = montarVisaoCaso(
     raiz,

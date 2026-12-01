@@ -161,6 +161,11 @@ function Vitrine() {
             linhas={3}
             dica="Fica registrado na auditoria."
           />
+          <AreaTexto
+            id="demo-observacao"
+            rotulo="Observação do turno"
+            erro="Escreva a observação antes de salvar."
+          />
           <Campo id="demo-telefone" rotulo="Telefone" erro="Informe um número com DDD." />
           <div className="flex flex-wrap items-center gap-sistema-2">
             <Botao
