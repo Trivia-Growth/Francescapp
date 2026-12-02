@@ -1,4 +1,3 @@
-import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 import { criarRotaPacientes } from '../../../netlify/functions/_shared/rota-pacientes.ts';
 import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
 import { lerAmbienteDoIsolate } from '../_shared/edge/ambiente-isolate.ts';
@@ -11,7 +10,11 @@ export const nome = 'pacientes';
 export const caminhos = [
   '/api/pacientes',
   '/api/pacientes/resumo',
-  ...Object.values(caminhosEtapasCaso),
+  '/api/casos/:paciente_id/etapa',
+  '/api/casos/:paciente_id/etapa/historico',
+  '/api/casos/:paciente_id/andamento',
+  '/api/carteira/etapas',
+  '/api/carteira/distribuicao-etapas',
   '/api/pacientes/:paciente_id/vinculo',
   '/api/familiar/pacientes',
   '/api/cadastro/barreira',
