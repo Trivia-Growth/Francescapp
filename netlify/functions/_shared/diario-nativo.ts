@@ -14,6 +14,7 @@ import {
   respostaDiarioPrivadaSchema,
   salvarRegistroDiarioSchema,
   type RegistroDiario,
+  type SalvarRegistroDiario,
 } from '../../../packages/contracts/src/diario.ts';
 import {
   campoCifradoSchema,
@@ -189,14 +190,16 @@ export async function operarDiarioNativo(
       );
     // Forma da resposta é parte do contrato: lista devolve coleção, gravação devolve um registro.
     if ((comando.operacao === 'ler') !== Array.isArray(resposta.dados)) throw new Error();
+    if (comando.operacao === 'ler' && resposta.repeticao) throw new Error();
     if (comando.operacao === 'ler') conferirVersaoExportacao(comando, resposta.dados);
     const registros = Array.isArray(resposta.dados) ? resposta.dados : [resposta.dados];
-    // Na repetição de uma chave de idempotência o banco devolve o registro já gravado; o
-    // identificador recém-sorteado não vale como confirmação, só o que voltou do banco vale.
+    const repetiuCriacao = resposta.repeticao && salvar?.versao_esperada === 0;
     if (
       comando.operacao === 'gravar' &&
       salvar &&
-      (registros[0]?.diario_registro_id.toLowerCase() !== diarioId ||
+      ((!repetiuCriacao && registros[0]?.diario_registro_id.toLowerCase() !== diarioId) ||
+        (!resposta.repeticao && registros[0]?.registro_id.toLowerCase() !== registroId) ||
+        registros[0]?.autor_usuario_id.toLowerCase() !== identidade.usuario_id ||
         registros[0]?.versao !== salvar.versao_esperada + 1 ||
         registros[0]?.estado !== salvar.estado)
     )
@@ -228,6 +231,19 @@ export async function operarDiarioNativo(
           : justificativaDiarioSchema.parse(
               JSON.parse(await portas.cifra.decifrar(registro.justificativa, aad('justificativa'))),
             );
+      // No replay de criação, o AAD usa os IDs originais devolvidos pelo banco.
+      if (
+        repetiuCriacao &&
+        salvar &&
+        portas.atestador.canonicalizar(
+          intencaoCriacaoDiario(pacienteId, {
+            ...registro,
+            conteudo: esperado.data,
+            justificativa,
+          }),
+        ) !== portas.atestador.canonicalizar(intencaoCriacaoDiario(pacienteId, salvar))
+      )
+        throw new Error();
       resultado.push(
         registroDiarioSchema.parse({
           diario_registro_id: registro.diario_registro_id,
@@ -267,6 +283,32 @@ export async function operarDiarioNativo(
   }
 }
 
+type CamposCriacaoDiario = Omit<
+  SalvarRegistroDiario,
+  'diario_registro_id' | 'versao_esperada' | 'responde_registro_id' | 'tarefa_id'
+> & {
+  responde_registro_id?: string | null;
+  tarefa_id?: string | null;
+};
+
+function intencaoCriacaoDiario(pacienteId: string, salvar: CamposCriacaoDiario) {
+  return {
+    operacao: 'api.gravar_diario',
+    paciente_id: pacienteId,
+    versao_esperada: 0,
+    tipo: salvar.tipo,
+    estado: salvar.estado,
+    audiencia: salvar.audiencia,
+    atencao: salvar.atencao,
+    retorno_solicitado: salvar.retorno_solicitado,
+    origem_conteudo: salvar.origem_conteudo,
+    responde_registro_id: salvar.responde_registro_id?.toLowerCase() ?? null,
+    tarefa_id: salvar.tarefa_id?.toLowerCase() ?? null,
+    conteudo: salvar.conteudo,
+    justificativa: salvar.justificativa ?? null,
+  };
+}
+
 type EntradaPreparacaoDiario = {
   requestId: string;
   pacienteId: string;
@@ -294,14 +336,19 @@ async function prepararEntradaGravacaoDiarioNativa(
     formato: 1,
   });
   const digest = await portas.idempotencia.calcularDigestIdempotencia(
-    portas.atestador.canonicalizar({
-      paciente_id: pacienteId,
-      diario_registro_id: diarioId,
-      versao_esperada: salvar.versao_esperada,
-      estado: salvar.estado,
-      conteudo: salvar.conteudo,
-      justificativa: salvar.justificativa ?? null,
-    }),
+    portas.atestador.canonicalizar(
+      salvar.versao_esperada === 0
+        ? intencaoCriacaoDiario(pacienteId, salvar)
+        : {
+            // Preserva os digests de revisões já gravadas.
+            paciente_id: pacienteId,
+            diario_registro_id: diarioId,
+            versao_esperada: salvar.versao_esperada,
+            estado: salvar.estado,
+            conteudo: salvar.conteudo,
+            justificativa: salvar.justificativa ?? null,
+          },
+    ),
   );
   if (!/^[A-Za-z0-9_-]{43}$/.test(digest)) throw new Error();
   const aadConteudo = aad('conteudo');
