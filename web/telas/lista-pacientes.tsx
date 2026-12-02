@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, ClipboardList, Plus } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
+import type { ItemListaCasos } from '../../packages/contracts/src/lista-casos.js';
 import { avisoSinalOperacional } from '../../packages/contracts/src/pendencia.js';
 import type { ResponsavelOpcao } from '../acompanhamento-caso.js';
 import {
@@ -12,7 +13,11 @@ import { Botao } from '../componentes/ui/botao.js';
 import { BarreiraDaLinha, mensagemFalhaLinha } from '../componentes/ui/barreira-da-linha.js';
 import { Esqueleto } from '../componentes/ui/esqueleto.js';
 import { hashFicha, iniciais } from '../ficha-paciente.js';
-import { type AoFiltrar, BarraFiltrosCarteira } from '../filtros-carteira.js';
+import {
+  type AoFiltrar,
+  BarraFiltrosCarteira,
+  type FiltrosListaCasos,
+} from '../filtros-carteira.js';
 import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
 import { LimiteErroPainel } from '../limite-erro-painel.js';
 import { TabelaCasos } from '../linhas-carteira.js';
@@ -28,6 +33,12 @@ export type OrigemFocoCarteira = 'pendencias' | 'atencao';
 export type PropsListaPacientes = {
   /** Página já autorizada, antes da busca local. */
   pacientes: readonly PacienteLista[];
+  /** Página rica autorizada. Um vetor vazio seleciona o modo também antes da primeira resposta. */
+  casosRicos?: readonly ItemListaCasos[];
+  buscaAplicada?: string;
+  aoAplicarBusca?: (texto: string) => void;
+  filtrosRicos?: FiltrosListaCasos;
+  aoFiltrarRicos?: (filtros: FiltrosListaCasos) => void;
   carregando?: boolean;
   /** Releitura em curso com a página vigente do mesmo acesso e recorte, inclusive vazia. */
   atualizando?: boolean;
@@ -55,6 +66,8 @@ export type PropsListaPacientes = {
   /** A audiência da agenda é verificada separadamente da leitura dos casos. */
   agenda?: PropsPainelAgenda;
   resumoCarteira?: PropsResumoCarteira;
+  /** Painel de etapas fornecido pelo consumidor após confirmar a audiência e a leitura. */
+  distribuicaoEtapas?: ReactNode;
   /** Releitura com resumo pronto e ainda vigente. */
   atualizandoResumo?: boolean;
   aoCadastrar?: () => void;
@@ -130,8 +143,53 @@ function AtalhoPendencias({
   );
 }
 
+function BuscaIntegralCarteira({
+  texto,
+  aoEditar,
+  aoAplicar,
+}: {
+  texto: string;
+  aoEditar: (texto: string) => void;
+  aoAplicar: (texto: string) => void;
+}) {
+  const idEscopo = useId();
+  return (
+    <form
+      aria-label="Busca na carteira"
+      className="francescato-busca francescato-casos-busca-integral"
+      onSubmit={(evento) => {
+        evento.preventDefault();
+        aoAplicar(texto.trim());
+      }}
+    >
+      <label className="francescato-busca-campo">
+        <span className="sr-only">Buscar por nome ou código do caso</span>
+        <input
+          id="busca-carteira"
+          type="search"
+          autoComplete="off"
+          maxLength={120}
+          aria-describedby={idEscopo}
+          placeholder="Nome ou código"
+          value={texto}
+          onChange={(evento) => aoEditar(evento.currentTarget.value)}
+        />
+      </label>
+      <Botao tipo="submit" peso="secundario">
+        Buscar
+      </Botao>
+      <small id={idEscopo}>Busca em toda a carteira autorizada.</small>
+    </form>
+  );
+}
+
 export function TelaListaPacientes({
   pacientes,
+  casosRicos,
+  buscaAplicada,
+  aoAplicarBusca,
+  filtrosRicos,
+  aoFiltrarRicos,
   carregando = false,
   atualizando = false,
   paginaConfirmada = false,
@@ -153,16 +211,33 @@ export function TelaListaPacientes({
   paginacao,
   agenda,
   resumoCarteira,
+  distribuicaoEtapas,
   atualizandoResumo = false,
   aoCadastrar,
 }: PropsListaPacientes) {
   const [buscaLocal, definirBuscaLocal] = useState('');
   const [tentativaFiltros, definirTentativaFiltros] = useState(0);
+  const itensRicos = seletor ? undefined : casosRicos;
+  const modoRico = itensRicos !== undefined;
+  const itens = itensRicos ?? pacientes;
+  const recorte = modoRico ? filtrosRicos : filtros;
+  const filtrar = modoRico ? aoFiltrarRicos : aoFiltrar;
   const texto = busca ?? buscaLocal;
   const aoEditarBusca = (valor: string) => {
     if (busca === undefined) definirBuscaLocal(valor);
     aoBuscar?.(valor);
   };
+  const limparBusca = () => {
+    aoEditarBusca('');
+    if (modoRico) aoAplicarBusca?.('');
+  };
+  const controleBusca = modoRico ? (
+    aoAplicarBusca ? (
+      <BuscaIntegralCarteira texto={texto} aoEditar={aoEditarBusca} aoAplicar={aoAplicarBusca} />
+    ) : null
+  ) : (
+    <BuscaPacientesLocal aoBuscar={aoEditarBusca} valor={texto} apresentacao="carteira" />
+  );
   const idTitulo = useId();
   const tituloCarteira = useRef<HTMLHeadingElement>(null);
   const idAtencao = useId();
@@ -170,33 +245,43 @@ export function TelaListaPacientes({
   const nivelPainel = nivelTitulo === 1 ? 2 : 3;
   const TituloPainel = nivelTitulo === 1 ? 'h2' : 'h3';
   const resumo = seletor ? undefined : resumoCarteira;
+  const painelEtapas = modoRico && projecaoAdministrativa ? distribuicaoEtapas : undefined;
   const dados =
     resumo?.estado === 'pronto' && resumo.dados.distribuicao_por_situacao !== null
       ? resumo.dados
       : undefined;
   const listaOcupada = !erro && (carregando || atualizando);
   const paginaDisponivel =
-    paginaConfirmada || (!erro && (!carregando || atualizando || pacientes.length > 0));
+    paginaConfirmada || (!erro && (!carregando || atualizando || itens.length > 0));
   const atencaoElegivel = !seletor && Boolean(aoAbrirPendencias) && (!erro || paginaDisponivel);
-  const temFiltro = Object.values(filtros ?? {}).some(Boolean);
-  const buscaAtiva = texto.trim() !== '';
-  const visiveis = buscaAtiva
-    ? pacientes.filter((paciente) =>
-        correspondeBuscaPacienteLocal(
-          { name: paciente.nome, preferredName: paciente.nome_preferencia ?? undefined },
-          texto,
-        ),
-      )
-    : pacientes;
-  const mensagem = buscaAtiva
-    ? `${visiveis.length} de ${pacientes.length} nesta página correspondem à busca.`
-    : `${pacientes.length} ${pacientes.length === 1 ? 'pessoa' : 'pessoas'} nesta página.`;
+  const temFiltro = Object.values(recorte ?? {}).some(Boolean);
+  const termoAplicado = modoRico ? (buscaAplicada ?? '') : texto.trim();
+  const buscaAtiva = termoAplicado !== '';
+  const visiveis =
+    !modoRico && buscaAtiva
+      ? itens.filter((paciente) =>
+          correspondeBuscaPacienteLocal(
+            { name: paciente.nome, preferredName: paciente.nome_preferencia ?? undefined },
+            texto,
+          ),
+        )
+      : itens;
+  const contagem = `${itens.length} ${itens.length === 1 ? 'pessoa' : 'pessoas'} nesta página`;
+  const mensagem = !buscaAtiva
+    ? `${contagem}.`
+    : modoRico
+      ? `${contagem} para “${termoAplicado}”.`
+      : `${visiveis.length} de ${itens.length} nesta página correspondem à busca.`;
   const casosComAtencao =
     atencaoElegivel && paginaDisponivel
       ? visiveis.filter(({ sinal }) => sinal?.estado === 'atencao_operacional').slice(0, 3)
       : [];
   return (
-    <section className="francescato-tela francescato-casos" aria-labelledby={idTitulo}>
+    <section
+      className="francescato-tela francescato-casos"
+      data-modo-rico={modoRico || undefined}
+      aria-labelledby={idTitulo}
+    >
       <header className="francescato-casos-cabecalho">
         <div>
           <Titulo id={idTitulo} ref={tituloCarteira} tabIndex={-1} data-titulo-carteira="">
@@ -223,22 +308,22 @@ export function TelaListaPacientes({
               key={tentativaFiltros}
               aoTentarNovamente={() => definirTentativaFiltros((valor) => valor + 1)}
             >
-              <BarraFiltrosCarteira
-                administrador={administrador}
-                {...(responsaveis ? { responsaveis } : {})}
-                {...(filtros ? { inicial: filtros } : {})}
-                {...(aoSolicitarResponsaveis ? { aoSolicitarResponsaveis } : {})}
-                aoFiltrar={aoFiltrar}
-                apresentacao="editorial"
-                mostrarRapidos={!seletor}
-                busca={
-                  <BuscaPacientesLocal
-                    aoBuscar={aoEditarBusca}
-                    valor={texto}
-                    apresentacao="carteira"
-                  />
-                }
-              />
+              {filtrar ? (
+                <BarraFiltrosCarteira
+                  key={modoRico ? 'rico' : 'compativel'}
+                  administrador={administrador}
+                  {...(responsaveis ? { responsaveis } : {})}
+                  {...(recorte ? { inicial: recorte } : {})}
+                  {...(aoSolicitarResponsaveis ? { aoSolicitarResponsaveis } : {})}
+                  aoFiltrar={filtrar}
+                  modoRico={modoRico}
+                  apresentacao="editorial"
+                  mostrarRapidos={!seletor}
+                  busca={controleBusca}
+                />
+              ) : (
+                controleBusca
+              )}
             </LimiteErroPainel>
           </div>
           <div className="francescato-painel francescato-casos-resultados">
@@ -278,6 +363,7 @@ export function TelaListaPacientes({
                     pacientes={visiveis}
                     carregando={listaOcupada}
                     administrador={projecaoAdministrativa}
+                    modoRico={modoRico}
                     aoAbrir={aoAbrir}
                     {...(seletor
                       ? {
@@ -292,7 +378,9 @@ export function TelaListaPacientes({
                   <div className="francescato-estado">
                     <p>
                       {buscaAtiva
-                        ? 'Nenhuma correspondência nesta página.'
+                        ? modoRico
+                          ? 'Nenhuma pessoa encontrada na carteira para a busca aplicada.'
+                          : 'Nenhuma correspondência nesta página.'
                         : temFiltro
                           ? 'Nenhuma pessoa nesta página com os filtros aplicados.'
                           : 'Nenhuma pessoa nesta página.'}
@@ -305,15 +393,11 @@ export function TelaListaPacientes({
                     !paginacao?.aoProxima ? (
                       <p>Cadastre o primeiro paciente informando todos os campos exigidos.</p>
                     ) : null}
-                    {buscaAtiva && paginacao?.aoProxima ? (
+                    {!modoRico && buscaAtiva && paginacao?.aoProxima ? (
                       <p>Avance para as próximas páginas para continuar procurando.</p>
                     ) : null}
-                    {buscaAtiva ? (
-                      <Botao
-                        peso="secundario"
-                        marca="limpar-busca"
-                        aoAtivar={() => aoEditarBusca('')}
-                      >
+                    {buscaAtiva && (!modoRico || aoAplicarBusca) ? (
+                      <Botao peso="secundario" marca="limpar-busca" aoAtivar={limparBusca}>
                         Limpar busca
                       </Botao>
                     ) : null}
@@ -355,7 +439,7 @@ export function TelaListaPacientes({
             ) : null}
           </div>
         ) : null}
-        {!seletor && (agenda || dados || atencaoElegivel) ? (
+        {!seletor && (agenda || dados || painelEtapas || atencaoElegivel) ? (
           <div className="francescato-casos-apoio">
             {agenda ? (
               <div>
@@ -374,6 +458,7 @@ export function TelaListaPacientes({
                 <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} />
               </Esqueleto>
             ) : null}
+            {painelEtapas}
             {atencaoElegivel && aoAbrirPendencias ? (
               <section className="francescato-painel" aria-labelledby={idAtencao}>
                 <header className="francescato-painel-cabecalho">

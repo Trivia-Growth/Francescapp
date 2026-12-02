@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { PacienteLista, ResumoCarteira } from '../../packages/contracts/src/cadastro.js';
+import type { ItemListaCasos } from '../../packages/contracts/src/lista-casos.js';
 import {
   restaurarFocoCarteira,
   TelaListaPacientes,
@@ -493,4 +494,95 @@ it('mantém a página vigente e os atalhos após falha transitória até a nova 
   atualizar({ ...emFalha, pacientes: [] });
   expect(screen.getByText('Nenhuma pessoa nesta página.')).toBeTruthy();
   expect(screen.getByRole('alert')).toBeTruthy();
+});
+
+const ANA_RICA: ItemListaCasos = {
+  ...ANA,
+  codigo: 'CASO-0001',
+  responsavel_nome: 'Carla Fictícia',
+  etapa: 'coordenacao',
+  proxima_acao: { tipo: 'revisao_objetivo', data: '2026-12-04' },
+  ultimo_contato: { tipo: 'turno', em: '2026-12-02T01:30:00Z' },
+  prazo: '2026-12-08',
+};
+
+it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecidas', () => {
+  montar({
+    casosRicos: [ANA_RICA, { ...BRUNO, proxima_acao: null, prazo: null, etapa: null }],
+  });
+  const tabela = within(screen.getByRole('table'));
+  const [ana, bruno] = tabela.getAllByRole('row').slice(1);
+  expect(ana?.textContent).toContain('CASO-0001');
+  expect(ana?.textContent).toContain('Carla Fictícia');
+  expect(ana?.textContent).toContain('Coordenação');
+  expect(ana?.textContent).toContain('Revisão de objetivo04/12/2026');
+  expect(ana?.textContent).toContain('Turno01/12/2026');
+  expect(ana?.textContent).toContain('08/12/2026');
+  expect(bruno?.textContent).toContain('Sem ação prevista');
+  expect(bruno?.textContent).toContain('Sem revisão marcada');
+  expect(bruno?.textContent).toContain('Sem etapa definida');
+  expect(bruno?.textContent).toContain('Último registroIndisponível');
+  expect(tabela.queryByRole('columnheader', { name: /contato|progresso/i })).toBeNull();
+});
+
+it('omite colunas sem projeção e retira dados ricos ao voltar ao modo compatível', () => {
+  const { atualizar } = montar({
+    administrador: false,
+    projecaoAdministrativa: false,
+    casosRicos: [{ ...ANA, codigo: 'CASO-0001', responsavel_nome: 'Carla Fictícia' }],
+  });
+  expect(screen.getByText('CASO-0001')).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Situação' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Etapa' })).toBeNull();
+  expect(screen.queryByText('Carla Fictícia')).toBeNull();
+  atualizar({ casosRicos: undefined } as Partial<PropsListaPacientes>);
+  expect(screen.queryByText('CASO-0001')).toBeNull();
+  expect(screen.getByText('Busca restrita à página.')).toBeTruthy();
+});
+
+it('separa digitação e termo aplicado e entrega a busca integral por Enter e botão', async () => {
+  const usuario = userEvent.setup();
+  const aoAplicarBusca = vi.fn();
+  const { atualizar, props } = montar({
+    casosRicos: [ANA_RICA],
+    buscaAplicada: 'termo anterior',
+    aoAplicarBusca,
+  });
+  const busca = screen.getByRole('searchbox', { name: 'Buscar por nome ou código do caso' });
+  await usuario.type(busca, '  CASO-0001  ');
+  expect(aoAplicarBusca).not.toHaveBeenCalled();
+  expect(screen.getByText('1 pessoa nesta página para “termo anterior”.')).toBeTruthy();
+  expect(screen.getByText('Aninha Fictícia')).toBeTruthy();
+  await usuario.keyboard('{Enter}');
+  expect(aoAplicarBusca).toHaveBeenLastCalledWith('CASO-0001');
+  await usuario.click(screen.getByRole('button', { name: 'Buscar', exact: true }));
+  expect(aoAplicarBusca).toHaveBeenCalledTimes(2);
+
+  atualizar({ casosRicos: [], buscaAplicada: 'CASO-0001' });
+  expect(
+    screen.getByText('Nenhuma pessoa encontrada na carteira para a busca aplicada.'),
+  ).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
+  expect(aoAplicarBusca).toHaveBeenLastCalledWith('');
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+});
+
+it('envia motivo como estado do sinal junto do recorte rico e conserva a etapa na tabela', () => {
+  const aoFiltrarRicos = vi.fn();
+  const { container, props } = montar({
+    casosRicos: [ANA_RICA],
+    filtrosRicos: { pendencia: 'abertas' },
+    aoFiltrarRicos,
+  });
+  const motivo = container.querySelector('select[name="motivo"]') as HTMLSelectElement;
+  motivo.value = 'informacao_insuficiente';
+  fireEvent(motivo, new Event('change'));
+  expect(aoFiltrarRicos).toHaveBeenCalledExactlyOnceWith({
+    pendencia: 'abertas',
+    motivo: 'informacao_insuficiente',
+  });
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+  expect(container.querySelector('select[name="etapa"]')).toBeNull();
+  expect(screen.getByRole('columnheader', { name: 'Etapa' })).toBeTruthy();
 });

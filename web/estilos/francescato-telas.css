@@ -812,6 +812,15 @@
   min-width: 0;
 }
 
+.francescato-casos-busca-integral {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 6px;
+}
+
+.francescato-casos-busca-integral small {
+  grid-column: 1 / -1;
+}
+
 .francescato-busca-campo {
   display: flex;
   flex-wrap: nowrap;
@@ -960,6 +969,39 @@
 
 .francescato-casos-tabela[data-projecao-administrativa] th:nth-child(4) {
   width: 16%;
+}
+
+.francescato-casos[data-modo-rico] .francescato-casos-tabela th:first-child {
+  width: 19%;
+}
+
+.francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(2) {
+  width: 20%;
+}
+
+.francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(n + 3) {
+  width: auto;
+}
+
+.francescato-casos[data-modo-rico] .francescato-casos-tabela :is(th, td) {
+  padding-inline: 8px;
+}
+
+.francescato-casos[data-modo-rico] .francescato-casos-tabela :is(th, td):first-child {
+  padding-inline-start: var(--francescato-recuo);
+}
+
+.francescato-casos[data-modo-rico] .francescato-caso-dado {
+  font-size: 0.875rem;
+}
+
+.francescato-caso-datado {
+  display: grid;
+}
+
+.francescato-caso-datado time {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .francescato-casos-tabela td {
@@ -1154,7 +1196,7 @@
 }
 
 @container francescato (min-width: 980px) {
-  .francescato-casos-grade:has(.francescato-casos-apoio) {
+  .francescato-casos:not([data-modo-rico]) .francescato-casos-grade:has(.francescato-casos-apoio) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 29%);
   }
 
@@ -1163,8 +1205,12 @@
     width: 83%;
   }
 
-  .francescato-casos-grade > .francescato-casos-apoio {
+  .francescato-casos:not([data-modo-rico]) .francescato-casos-grade > .francescato-casos-apoio {
     grid-column: 2;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-apoio {
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   }
 }
 
@@ -1258,6 +1304,95 @@
   }
 }
 
+@container francescato (max-width: 1040px) {
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela,
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela tbody {
+    display: block;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 6px 0 8px;
+    border-block-start: 1px solid var(--francescato-divisor);
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela td {
+    min-inline-size: 0;
+    padding: 3px 8px;
+    border: 0;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela td:first-child {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-caso-motivo {
+    grid-column: 1 / -1;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela .francescato-caso-dado {
+    display: block;
+    font-size: 0.8125rem;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-coluna-movel {
+    display: block;
+    color: var(--color-francescato-tinta);
+    font-weight: 600;
+  }
+}
+
+/* Com campos operacionais projetados, a comparação exige a largura útil da tabela.
+   Em telas largas o painel volta ao eixo direito, sem estreitar a leitura na transição. */
+@container francescato (min-width: 1340px) {
+  .francescato-casos[data-modo-rico] .francescato-casos-grade:has(.francescato-casos-apoio) {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 24%);
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-apoio {
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container francescato (max-width: 315px) {
+  .francescato-casos[data-modo-rico]
+    .francescato-filtros:not([open])
+    .francescato-filtros-gatilho:not(:has(.francescato-filtros-recorte)) {
+    min-inline-size: 44px;
+    justify-content: center;
+  }
+
+  .francescato-casos[data-modo-rico]
+    .francescato-filtros:not([open])
+    .francescato-filtros-gatilho:not(:has(.francescato-filtros-recorte))
+    > svg:last-child {
+    display: none;
+  }
+
+  .francescato-casos[data-modo-rico]
+    .francescato-filtros:not([open])
+    .francescato-filtros-gatilho:not(:has(.francescato-filtros-recorte))
+    .francescato-filtros-rotulo {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @container francescato (max-width: 520px) {
   .francescato-casos-cabecalho p {
     display: none;
@@ -1288,6 +1423,11 @@
 
   .francescato-busca-campo svg {
     flex: 0 0 16px;
+  }
+
+  .francescato-casos-busca-integral button[data-peso] {
+    padding-inline: 8px;
+    font-size: 0.8125rem;
   }
 
   .francescato-busca-campo input::placeholder {

@@ -1,7 +1,9 @@
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import type { output } from 'zod';
 import type { FiltrosCarteira } from '../packages/contracts/src/cadastro.js';
+import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import {
   avisoSinalOperacional,
   rotulosEstadoSinal,
@@ -19,6 +21,7 @@ import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
  * `responsavel` e `situacao` só aparecem para o Administrador, que é quem o servidor
  * autoriza a lê-los. Esconder o controle é conveniência; a recusa está no banco. */
 export type AoFiltrar = (filtros: FiltrosCarteira) => void;
+export type FiltrosListaCasos = NonNullable<output<typeof consultaListaCasosSchema>['filtros']>;
 
 const REVISAO: [NonNullable<FiltrosCarteira['revisao']>, string][] = [
   ['vencida', 'Revisão vencida'],
@@ -43,7 +46,7 @@ const FILTROS_RAPIDOS = [
 }[keyof FiltrosCarteira][];
 
 type Recorte = {
-  nome: keyof FiltrosCarteira;
+  nome: keyof FiltrosListaCasos;
   rotulo: string;
   vazio: string;
   opcoes: [string, string][];
@@ -52,6 +55,7 @@ type Recorte = {
 function recortes(
   administrador: boolean,
   responsaveis: readonly ResponsavelOpcao[] | undefined,
+  modoRico: boolean,
 ): Recorte[] {
   const lista: Recorte[] = [];
   if (administrador) {
@@ -83,14 +87,23 @@ function recortes(
     { nome: 'revisao', rotulo: 'Revisão', vazio: 'Qualquer revisão', opcoes: REVISAO },
     { nome: 'pendencia', rotulo: 'Pendências', vazio: 'Com ou sem pendência', opcoes: PENDENCIA },
   );
+  if (modoRico) {
+    lista.push({
+      nome: 'motivo',
+      rotulo: 'Motivo de atenção',
+      vazio: 'Qualquer estado do sinal',
+      opcoes: Object.entries(rotulosEstadoSinal),
+    });
+  }
   return lista;
 }
 
 export type PropsFiltrosCarteira = {
   administrador: boolean;
   responsaveis?: readonly ResponsavelOpcao[];
-  inicial?: FiltrosCarteira;
-  aoFiltrar: AoFiltrar;
+  inicial?: FiltrosListaCasos;
+  aoFiltrar: (filtros: FiltrosListaCasos) => void;
+  modoRico?: boolean;
   apresentacao?: 'editorial';
   busca?: ReactNode;
   mostrarRapidos?: boolean;
@@ -112,6 +125,7 @@ export function BarraFiltrosCarteira({
   inicial,
   aoFiltrar,
   apresentacao,
+  modoRico = false,
   busca,
   mostrarRapidos = false,
   aoSolicitarResponsaveis,
@@ -119,8 +133,8 @@ export function BarraFiltrosCarteira({
   const formulario = useRef<HTMLFormElement>(null);
   const avisar = useRef(aoFiltrar);
   avisar.current = aoFiltrar;
-  const campos = recortes(administrador, responsaveis);
-  const [escolhidos, definirEscolhidos] = useState<FiltrosCarteira>(() => inicial ?? {});
+  const campos = recortes(administrador, responsaveis, modoRico);
+  const [escolhidos, definirEscolhidos] = useState<FiltrosListaCasos>(() => inicial ?? {});
   const editorial = apresentacao === 'editorial';
   const ativos = campos.filter(({ nome }) => escolhidos[nome]);
 
@@ -136,7 +150,7 @@ export function BarraFiltrosCarteira({
     const preenchidos = atuais.filter((campo) => campo.value !== '');
     const filtros = Object.fromEntries(
       preenchidos.map((campo) => [campo.name, campo.value]),
-    ) as FiltrosCarteira;
+    ) as FiltrosListaCasos;
     flushSync(() => definirEscolhidos(filtros));
     avisar.current(filtros);
   }, [selecoes]);
@@ -156,7 +170,7 @@ export function BarraFiltrosCarteira({
   useEffect(() => {
     if (!inicial) return;
     for (const campo of selecoes())
-      campo.value = inicial[campo.name as keyof FiltrosCarteira] ?? '';
+      campo.value = inicial[campo.name as keyof FiltrosListaCasos] ?? '';
     definirEscolhidos(inicial);
   }, [inicial, responsaveis, selecoes]);
 
@@ -210,13 +224,15 @@ export function BarraFiltrosCarteira({
           }
         >
           {editorial ? <SlidersHorizontal size={18} aria-hidden="true" /> : null}
-          {editorial
-            ? ativos.length
-              ? `Filtros (${ativos.length})`
-              : 'Filtros'
-            : ativos.length
-              ? `Filtrar pessoas (${ativos.length} ${ativos.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
-              : 'Filtrar pessoas'}
+          <span className="francescato-filtros-rotulo">
+            {editorial
+              ? ativos.length
+                ? `Filtros (${ativos.length})`
+                : 'Filtros'
+              : ativos.length
+                ? `Filtrar pessoas (${ativos.length} ${ativos.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
+                : 'Filtrar pessoas'}
+          </span>
           {editorial && ativos.length ? (
             <span className="francescato-filtros-recorte">
               {ativos
