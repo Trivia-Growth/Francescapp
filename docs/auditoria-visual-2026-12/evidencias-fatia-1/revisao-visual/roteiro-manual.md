@@ -17,7 +17,7 @@ scripts/local/com-trava.sh playwright scripts/local/guarda-local.sh \
 
 1. Abra a URL que termina em `/_francescato`. A fila de **Seu dia** fica disponível enquanto o resumo aguarda. O atraso é de 1 segundo no GET `/api/pacientes/resumo`. Para repetir com a Agenda, reinicie com `profissional agenda-lenta`.
 2. Abra **Casos**. Abra **Filtros**, selecione **Com pendência em aberto** e avance para a **Página 2**. Use a busca `de Prova 1` e abra **Ângela Ficcional de Prova 1**. O resumo profissional conserva **25** casos e **22** casos com pendência aberta. A busca atua na página. A distribuição administrativa fica oculta.
-3. Escolha **Voltar para a lista**. Confira filtro, busca, página e foco na mesma linha. Se o navegador mostrar a aba Rede, a mudança de filtro e o avanço usam um GET da lista cada.
+3. Escolha **Voltar para a lista**. Confira filtro, busca, página e foco na mesma linha. Se o navegador mostrar a aba Rede, a mudança de filtro e o avanço usam um GET da lista cada. Repita pelo atalho da mesma pessoa em **Casos que exigem atenção** e confira o foco no atalho. Em `agenda-lenta`, confira novamente a posição após os compromissos aparecerem.
 4. Reabra a mesma ficha, passe para outra aba e digite `revogar-vinculo` no terminal do servidor. Volte à aba da ficha. Aguarde a revalidação. A rota de vínculo retorna 403, a ficha é retirada e a lista deixa de exibir o caso revogado. O resumo se ajusta a **24** casos e **21** com pendências abertas.
 5. Passe novamente para outra aba, digite `expirar-sessao` no terminal e retorne. A consulta da sessão recebe 401 e a aplicação apresenta a tela de acesso. Use Ctrl+C para encerrar e reinicie o servidor para repor a massa fictícia.
 
@@ -29,7 +29,7 @@ scripts/local/com-trava.sh playwright scripts/local/guarda-local.sh \
 
 ## Família fictícia
 
-1. Reinicie com `familia normal`. Abra a URL de entrada. **Meu acompanhamento** abre os dados de **Ângela Souza Ficcional** após confirmar o vínculo único. O navegador usa as rotas familiares de sessão, carteira e dados do caso.
+1. Reinicie com `familia normal`. Abra a URL de entrada. **Meu acompanhamento** abre os dados de **Ângela Souza Ficcional** após confirmar o vínculo único. A ficha traz o atalho **Ver plano**. O navegador usa as rotas familiares de sessão, carteira e dados do caso para essa abertura.
 2. Abra, na mesma aba, o endereço de **Caso sem vínculo** impresso no terminal. A consulta familiar recebe 403 e volta à lista autorizada.
 3. Reinicie com `familia familia-sem-vinculo`. A entrada orienta a procurar a equipe. Confira que não há ficha, painel de resumo ou destinos administrativos.
 
