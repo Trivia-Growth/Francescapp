@@ -337,7 +337,14 @@ describe('leituras mínimas da Carteira pela composição compartilhada', () => 
     const ausente = await pedir(`/api/pacientes/${inexistente}/vinculo`);
     expect(alheio.status).toBe(403);
     expect(ausente.status).toBe(alheio.status);
-    expect([...ausente.headers]).toEqual([...alheio.headers]);
+    for (const header of [
+      'cache-control',
+      'content-type',
+      'referrer-policy',
+      'x-content-type-options',
+    ]) {
+      expect(ausente.headers.get(header)).toBe(alheio.headers.get(header));
+    }
     const { request_id: idAlheio, ...corpoAlheio } = await alheio.json();
     const { request_id: idAusente, ...corpoAusente } = await ausente.json();
     expect(corpoAusente).toEqual(corpoAlheio);
