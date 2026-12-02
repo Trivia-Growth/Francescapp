@@ -10,6 +10,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - `tasks.md` 0.1 levantada por decisão do dono (01/12/2026).
 - 2.1 — prova histórica em `tasks.md`: preview com rewrite em `sa-east-1`, paridade sem sessão e reversão por caminho. Ativação do #134 passa pelo selo do HEAD e pela CI do repositório; os checks do site ativo são de `ffcmapp`.
+- Revisão do #134 — Edge aceita só `production`, com chave por regra, `site_url` conferido, teto no `exp` e `x-nf-sign` removido antes da composição. Os dois drivers de TLS (Node/Deno) e persistência/revogação passaram com PostgreSQL 18.6 nativo sob `ffcm-banco`, em `TMPDIR` privado em disco. O selo coleta os drivers quando seu código ou suas fixtures mudam.
 - 2.5 (parcial) — 34 `FFCM_*` copiadas da Netlify `production` para os segredos do Supabase; `FFCM_PROXY_ASSINATURA` criado nos dois lados e rotacionado após eco em log (valor vazado nunca publicado).
 - Lote 1 republicado em `ndbzhtraromokxjjmoav` com `verify_jwt=false` + assinatura: chamada direta sem `x-nf-sign`, e com JWS `alg: none` forjado, responde `404 nao_encontrado`.
 
@@ -17,14 +18,15 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Próximo passo
 
-- Conferir os gates de ativação e CI do #134 e do #138.
-- A publicação de `auth` e o corte de `GET /api/sessao` exigem autorização explícita da coordenação. O commit de corte está guardado em uma branch local.
+- Lote da sessão (#138): integrar o novo contrato de assinatura à pilha local e repetir a prova de `GET /api/sessao` com conta fictícia. O corte depende do gate de login em preview (E9), da prova com assinatura real do provedor e da autorização explícita da coordenação.
+- Conferir selo e CI do #138 na base `main` após o squash do #134. O commit de corte anterior está guardado em uma branch local e precede o contrato novo de assinatura.
 
 ## Bloqueadores
 
 - Os cortes dos lotes 1–5 exigem paridade HTTP usando o Supavisor em transaction mode sem pool no isolate (D8). A leitura de sessão usa Auth/PostgREST e não passa pelo pool do cofre.
 - Publicação de Edge Function pela CLI exige `--import-map supabase/functions/deno.json` com `--use-api`; sem isso o bundle falha em `pg`.
 - Corte de cada lote em produção depende de aviso prévio à coordenação.
+- O segredo antigo do piloto ainda consta no ambiente remoto. Provisionar as novas chaves restritas a `production`, retirar a chave compartilhada e publicar os verificadores novos exigem autorização explícita. As provas históricas do piloto não demonstram o isolamento das chaves novas nem o teto de `exp`.
 
 ## Decisões vigentes nesta mudança
 

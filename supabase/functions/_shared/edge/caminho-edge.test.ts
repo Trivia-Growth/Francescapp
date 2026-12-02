@@ -119,6 +119,8 @@ it('responde a caminho desconhecido exatamente o que a plataforma antiga respond
   const nova = await funcao(
     await pedidoAssinado(
       'https://exemplo.invalid/functions/v1/configuracao-sistema/api/admin/caminho-inexistente',
+      'configuracao-sistema',
+      '/api/admin/configuracao-sistema',
     ),
   );
   expect(nova.status).toBe(velha.status);
@@ -149,6 +151,8 @@ it('entrega caminho e parâmetros à composição quando o caminho é conhecido'
   const resposta = await funcao(
     await pedidoAssinado(
       `https://exemplo.invalid/functions/v1/plano/api/pacientes/${paciente}/plano/${objetivo}`,
+      'plano',
+      '/api/pacientes/:paciente_id/plano/:objetivo_id',
     ),
   );
   expect(resposta.status).toBe(204);
@@ -169,7 +173,7 @@ it('a composição enxerga a origem pública do site, não a do projeto Supabase
   const resposta = await criarFuncaoEdge(
     definicao,
     fonteComSegredoProxy,
-  )(await pedidoAssinado(url));
+  )(await pedidoAssinado(url, 'auth', '/api/sessao'));
   expect(resposta.status).toBe(204);
   expect(origemVista).toBe(origemFicticia);
   // Sem origem configurada (ou com caminho, ou http fora de localhost), falha fechada.
@@ -179,6 +183,6 @@ it('a composição enxerga a origem pública do site, não a do projeto Supabase
     'http://site.example',
   ]) {
     const semOrigem = criarFuncaoEdge(definicao, { ...fonteComSegredoProxy, FFCM_APP_ORIGIN });
-    expect((await semOrigem(await pedidoAssinado(url))).status).toBe(503);
+    expect((await semOrigem(await pedidoAssinado(url, 'auth', '/api/sessao'))).status).toBe(503);
   }
 });

@@ -57,6 +57,19 @@ while read -r suite motivo; do
   fi
 done <"$local_dir/esperado-falhar.txt"
 
+# Na CI, teste Vitest *-postgres-local pulado é prova ausente, não aprovação: com
+# FFCM_BANCO_SEM_PULO=1 a suíte que reportar Vitest pulado reprova.
+if [ "${FFCM_BANCO_SEM_PULO:-}" = 1 ]; then
+  for log in "$resultados"/*.log; do
+    [ -e "$log" ] || continue
+    if grep -qE '^ +Tests +.*[0-9]+ skipped' "$log"; then
+      suite=$(basename "$log" .log)
+      sed -i "s#^ok \(.* scripts/$suite.sh\)\$#FALHOU \1#" "$resultados/resumo"
+      echo "VITEST PULADO: há teste postgres-local pulado em scripts/$suite.sh" >>"$log"
+    fi
+  done
+fi
+
 falhas=$(grep -c '^FALHOU' "$resultados/resumo" || :)
 esperadas=$(grep -c '^ESPERADO' "$resultados/resumo" || :)
 sort -k2 -n -r -t' ' "$resultados/resumo" | sed -n '/^FALHOU/p' | while read -r _ tempo suite; do
