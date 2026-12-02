@@ -88,6 +88,33 @@ verify_jwt = false
 
 
 # ── Lote 3 — plano e coordenação ──
+[functions.plano]
+verify_jwt = false
+
+[functions.aprovador-plano]
+verify_jwt = false
+
+[functions.aprovar-objetivo]
+verify_jwt = false
+
+[functions.campo-extra-plano]
+verify_jwt = false
+
+[functions.habilitacao-plano-crise]
+verify_jwt = false
+
+[functions.plano-crise]
+verify_jwt = false
+
+[functions.orientacao]
+verify_jwt = false
+
+[functions.encaminhamento]
+verify_jwt = false
+
+[functions.tarefas-cuidado]
+verify_jwt = false
+
 
 
 # ── Lote 4 — paciente, vínculos e concessões ──

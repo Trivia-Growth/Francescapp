@@ -212,14 +212,22 @@ Depende de 3.4. `barreira-acesso`, `barreira-contato`, `barreira-equipe`, `barre
 - [ ] 4.3 Provar que a negação não vaza existência de recurso de outro caso, como hoje. Evidência: comparação da resposta negada entre as duas plataformas.
 - [ ] 4.4 Encaminhar os 16 caminhos e verificar paridade. Evidência: comparação registrada.
 
-## 5. Lote 3 — plano e coordenação, 9 rotas e 19 caminhos
+## 5. Lote 3 — plano e coordenação, 9 rotas e 20 caminhos
 
-Depende de 4.4. `plano`, `aprovador-plano`, `aprovar-objetivo`, `campo-extra-plano`, `habilitacao-plano-crise`, `plano-crise`, `orientacao`, `encaminhamento`, `tarefas-cuidado`. Primeiro lote com parâmetro em volume.
+Depende de 4.4. `plano`, `aprovador-plano`, `aprovar-objetivo`, `campo-extra-plano`, `habilitacao-plano-crise`, `plano-crise`, `orientacao`, `encaminhamento`, `tarefas-cuidado`. Primeiro lote com parâmetro em volume. O inventário original estimava 19 caminhos. A conferência de `config.path` nas nove rotas atuais confirmou 20, todos preservados.
 
-- [ ] 5.1 Migrar as nove rotas. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 5.2 Provar o parseamento de sufixo nos caminhos com parâmetro, incluindo identificador inexistente, de outro caso e malformado. Evidência: testes cobrindo os três casos com a mesma resposta de hoje.
-- [ ] 5.3 Reexecutar a matriz de autorização do domínio, incluindo a visibilidade familiar de plano e orientações. Evidência: testes positivos e negativos (D5).
-- [ ] 5.4 Encaminhar os 19 caminhos e verificar paridade. Evidência: comparação registrada.
+- [x] 5.1 Migrar as nove rotas. Evidência: testes existentes sem alteração de expectativa.
+  - As nove funções estão no PR #140 com os 20 caminhos na tabela e destino `netlify`. O runner de banco executou as 11 suítes originais do domínio, com 11 aprovadas e nenhuma alteração de expectativa. As nove entradas usam a conexão D8 incorporada à `main` em `b260d0a`. A paridade HTTP passou no Supavisor local em modo transação, sem pool no isolate.
+- [x] 5.2 Provar o parseamento de sufixo nos caminhos com parâmetro, incluindo identificador inexistente, de outro caso e malformado. Evidência: testes cobrindo os três casos com a mesma resposta de hoje.
+  - No histórico do plano, o objetivo do caso devolveu 200, os UUIDs inexistente e de outro caso devolveram 403 e o segmento malformado devolveu 422, nos dois lados. A prova do gerador conferiu cobertura dos 20 caminhos e a recusa de separadores codificados no matcher local. O comportamento do rewrite da CDN para esses sufixos ainda será conferido em 5.4.
+- [x] 5.3 Reexecutar a matriz de autorização do domínio, incluindo a visibilidade familiar de plano e orientações. Evidência: testes positivos e negativos (D5).
+  - `scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh scripts/paridade-edge/plano-rodar.sh` saiu com 0. Foram 180 casos vigentes, quatro após revogação e 12 com os interruptores desligados. Node e Deno devolveram os mesmos status esperados, corpos com `request_id` normalizado e os mesmos quatro cabeçalhos da rota, sem `set-cookie`. As nove chamadas diretas sem assinatura devolveram `404 nao_encontrado`.
+  - A equipe viu registros fictícios internos e públicos de plano e orientações, a família vinculada viu somente registros públicos e a família de outro caso recebeu 403. Após a revogação, a família perdeu as duas leituras e o profissional perdeu a leitura de tarefas. SQL direto confirmou a sessão familiar e a ausência de grants de leitura das tabelas de plano e orientação para `anon` e `authenticated`.
+- [ ] 5.4 Encaminhar os 20 caminhos e verificar paridade. Evidência: comparação registrada.
+  - Na base `b260d0a`, a prova assinada por caminho passou em 220 comparações HTTP. Às 196 comparações de autorização e disponibilidade somaram-se 24 de escrita. Cada rota gravou primeiro no Edge e depois no Node, com chaves e alvos próprios. Plano, tarefas de cuidado, plano de crise, aprovador, campo extra e habilitação confirmaram gravação, repetição com resultado idêntico e `409 conflito_idempotencia` para corpo diferente com a mesma chave. Em tarefas, a colisão usou outra reserva válida.
+  - Orientação e encaminhamento confirmaram criação, revisão e `409 conflito_versao` diante de uma revisão desatualizada. O defeito pré-existente de criação duplicada com a mesma chave foi registrado no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos). A prova preserva os contratos das duas rotas.
+  - O gerador preservou as demais regras nas 20 reversões individuais em memória. Na amostra local de uma primeira solicitação e quatro aquecidas por função, Node registrou 79–88 ms e 0–1 ms. Deno registrou 53–130 ms e 3–6 ms. As amostras usaram disponibilidade pública ou recusa sem sessão.
+  - A revisão independente do código em `86a9c5a` deu PASS e pediu a prova de escrita acima antes do corte. O ensaio usou Deno em loopback, Auth/PostgREST local e Supavisor local em modo transação. Node usou PostgreSQL local com TLS. Publicação e corte exigem autorização. Na plataforma publicada, conferir assinatura, precedência do rewrite, paridade, cabeçalhos, reversão e latência fria e quente.
 
 ## 6. Lote 4 — paciente, vínculos e concessões, 9 rotas e 21 caminhos
 
