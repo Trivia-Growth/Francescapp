@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Portal da família · backlog C prioridade 4
+
+Recorte do servidor iniciado em 687fe7a. A coordenação confirmou o [DEFAULT de audiência e privacidade](adr-portal-da-familia.md). O redesign consome o feed somente após a seleção do vínculo e consulta objetivos públicos em bloco independente. Equipe, fotos e Agenda permanecem conforme o ADR. Próximo passo: implementar e provar C4.1 em ambiente descartável.
+
 ## Revisão de conteúdo e ações · PR #170
 
 Lucas reabriu o aceite de Home e navegação no SHA `efcf365`. Os originais definem o conteúdo de cada painel e o destino de cada ação, além da composição. O recorte autorizado é HN.3–HN.4, com inventário de todas as telas e implementação da Home e da navegação. A apresentação anterior abaixo registra a versão que recebeu esse feedback. Casos, Detalhe, Portal e Turno continuarão em entregas separadas. Qualquer capacidade ausente vai para o backlog do dono.
