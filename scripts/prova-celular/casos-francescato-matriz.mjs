@@ -2,12 +2,20 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
-const indiceRico = process.argv.indexOf('--rico', 2);
-const modoRico = indiceRico >= 0;
-if (modoRico) process.argv.splice(indiceRico, 1);
+function consumirOpcao(opcao) {
+  const indice = process.argv.indexOf(opcao, 2);
+  if (indice < 0) return false;
+  process.argv.splice(indice, 1);
+  return true;
+}
+
+const modoRico = consumirOpcao('--rico');
+const rodada300 = consumirOpcao('--300');
+const administrador = consumirOpcao('--administrador');
+assert.ok(!administrador || rodada300, '--administrador exige --300');
 assert.ok(
-  !modoRico || !process.argv.includes('--interacoes'),
-  '--rico mede somente a matriz normal',
+  !(modoRico || rodada300) || !process.argv.includes('--interacoes'),
+  '--rico e --300 medem somente a matriz normal',
 );
 
 const modulo = new URL('./francescato.mjs', import.meta.url).href;
@@ -82,6 +90,29 @@ const leiturasRicas = [
   ],
   ["modo: modo ?? 'matriz',", "modo: 'matriz-rica',"],
 ];
+const serie300 = [
+  ['for (const atraso of modo ? [0] : [0, 300, 1200])', 'for (const atraso of [300])'],
+  [
+    'capturar: atraso === 0 && amostra === 1,',
+    `capturar: amostra === 1, perfil: ${JSON.stringify(administrador ? 'administrador' : 'profissional')},`,
+  ],
+  [
+    "        if (cenario.extra === 'volta-expirada') {",
+    '        inicio = rede.rede.length;\n' +
+      "        await interagir(linhaAlvo, 'ficha', formato, teclado);\n" +
+      "        await medir('ficha-antes-de-expirar', 'ficha', inicio);\n" +
+      '        await pagina.evaluate(() => {\n' +
+      '          const agora = Date.now.bind(Date);\n' +
+      '          Date.now = () => agora() + 61000;\n' +
+      '        });\n' +
+      '        inicio = rede.rede.length;\n' +
+      "        await interagir(pagina.locator(voltar), 'casos', formato, teclado);\n" +
+      "        const expirado = await medir('retorno-expirado', 'casos', inicio);\n" +
+      "        const paginaNova = expirado.requisicoes.find((r) => ['/api/pacientes', '/api/pacientes/casos'].includes(r.caminho));\n" +
+      "        assert.ok(paginaNova?.fim > 0 && expirado.marcos.acao.ms >= paginaNova.fim, 'A volta após 61 s aguarda a nova página.');\n" +
+      "        if (cenario.extra === 'volta-expirada') {",
+  ],
+];
 const gancho = registerHooks({
   load(url, contexto, carregar) {
     const resultado = carregar(url, contexto);
@@ -90,9 +121,7 @@ const gancho = registerHooks({
     if (modoInteracoes && !process.argv.includes('retorno-paginado')) return resultado;
     const alteracoes = modoInteracoes
       ? geometriaDoRetorno
-      : modoRico
-        ? [...recortes, ...leiturasRicas]
-        : recortes;
+      : [...recortes, ...(modoRico ? leiturasRicas : []), ...(rodada300 ? serie300 : [])];
     let fonte = Buffer.from(resultado.source).toString('utf8');
     for (const [original, alteracao] of alteracoes) {
       assert.equal(fonte.split(original).length, 2, 'O roteiro compartilhado mudou.');

@@ -174,9 +174,10 @@ export async function criarFixtureRica({ somenteLista = false } = {}) {
       }
       if (cenario.perfil !== 'administrador') return erro('sem_permissao');
       if (somenteLista) return erro('nao_encontrado');
-      if (cenario.falharDistribuicao) {
+      const falha = cenario.falharDistribuicao;
+      if (falha) {
         cenario.falharDistribuicao = false;
-        return erro('servico_indisponivel');
+        return erro(falha === true ? 'servico_indisponivel' : falha);
       }
       return distribuir(cenario);
     },

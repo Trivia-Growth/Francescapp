@@ -26,8 +26,8 @@ import {
 
 const [build, saida, recorte] = process.argv.slice(2);
 assert.ok(
-  build && saida && (!recorte || recorte === '--so-lista'),
-  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista]',
+  build && saida && (!recorte || ['--so-lista', '--modulo-404', '--painel'].includes(recorte)),
+  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista|--modulo-404|--painel]',
 );
 const somenteLista = recorte === '--so-lista';
 mkdirSync(saida, { recursive: true });
@@ -95,6 +95,15 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
       const pedido = rota.request();
       const url = new URL(pedido.url());
       if (url.origin !== origem) return rota.abort();
+      if (
+        cenario.falharModulo &&
+        url.pathname.startsWith('/assets/lista-pacientes-') &&
+        url.pathname.endsWith('.js')
+      ) {
+        cenario.falharModulo = false;
+        pedidos.push({ caminho: url.pathname, metodo: 'GET', status: 404 });
+        return rota.fulfill({ status: 404 });
+      }
       if (!url.pathname.startsWith('/api/')) return rota.continue();
       const caminho = url.pathname;
       const metodo = pedido.method();
@@ -141,12 +150,13 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
         location.hash = destino;
       }, hash);
     await pagina.goto(origem + entrada, { waitUntil: 'commit' });
-    const foto = (nome) =>
-      pagina.screenshot({
+    const foto = (nome, alvo = pagina) =>
+      alvo.screenshot({
         path: join(saida, `${nome}-${largura}.jpg`),
         quality: 85,
       });
     await roteiro({
+      cenario,
       pagina,
       area,
       linhas,
@@ -198,6 +208,11 @@ async function pesquisa({ pagina, area, linhas, pedidos, consultas, foto, marcar
   await expect(area.getByLabel('Responsável', { exact: true })).toHaveCount(0);
   marcarScriptsFrios();
   await foto('lista-rica-profissional');
+  assert.ok(
+    await pagina.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  );
 
   const form = buscaRica(area);
   const campo = form.getByRole('searchbox');
@@ -265,12 +280,12 @@ async function resumoEtapas({ area, linhas, distribuicao, pedidos, foto, marcarS
   assert.equal(pedidos.find(({ caminho }) => caminho === rotaDistribuicao).status, null);
   await expect(painel).toBeVisible();
   await expect(linhas.first()).toBeEnabled();
-  await foto('distribuicao-espera');
+  await foto('distribuicao-espera', painel);
   distribuicao.resolve();
   const repetir = painel.getByRole('button', { name: 'Tentar novamente' });
   await expect(repetir).toBeVisible();
   await expect(linhas).toHaveCount(20);
-  await foto('distribuicao-erro');
+  await foto('distribuicao-erro', painel);
   const inicio = pedidos.length;
   await repetir.click();
   await expect(repetir).toBeHidden();
@@ -280,6 +295,7 @@ async function resumoEtapas({ area, linhas, distribuicao, pedidos, foto, marcarS
     [[rotaDistribuicao, 200]],
   );
   marcarScriptsFrios();
+  await foto('distribuicao-pronta', painel);
   const quantidade = rotasRicas(pedidos).filter(
     ({ caminho }) => caminho === rotaDistribuicao,
   ).length;
@@ -322,6 +338,38 @@ async function falha503({ area, linhas, pedidos }) {
   assert.equal(pedidos.filter(({ caminho }) => caminho === caminhoLista).length, 0);
 }
 
+async function distribuicaoOculta({ area, linhas, pedidos }, status) {
+  await expect(linhas).toHaveCount(20);
+  await expect
+    .poll(() => pedidos.find(({ caminho }) => caminho === rotaDistribuicao)?.status)
+    .toBe(status);
+  await expect(area.getByRole('region', { name: /Distribuição por etapa/i })).toHaveCount(0);
+  await expect(buscaRica(area)).toBeVisible();
+  await expect(linhas.first()).toBeEnabled();
+  assert.equal(pedidos.filter(({ caminho }) => caminho === caminhoLista).length, 0);
+}
+
+async function recusaLista({ area, pagina, linhas, pedidos, cenario, ir }, status) {
+  await expect(linhas).toHaveCount(20);
+  await ir('#regras');
+  await expect(area).toBeHidden();
+  cenario.falharListaRica = status === 401 ? 'nao_autenticado' : 'sem_permissao';
+  await ir('#carteira');
+  await expect.poll(() => rotasRicas(pedidos).at(-1)?.status).toBe(status);
+  if (status === 401) {
+    await expect(pagina.locator('#login-view')).toBeVisible();
+    await expect(area).toBeHidden();
+  } else {
+    await expect(erroLista(area)).toBeVisible();
+    await expect(linhas).toHaveCount(0);
+    await expect(area.getByText(/^Nenhuma pessoa nesta página/)).toBeHidden();
+    await area.locator('[data-acao="tentar-carteira"]').click();
+    await expect(linhas).toHaveCount(20);
+    assert.equal(rotasRicas(pedidos).at(-1).status, 200);
+  }
+  assert.equal(pedidos.filter(({ caminho }) => caminho === caminhoLista).length, 0);
+}
+
 async function outrasRotas({ pagina, area, linhas, ir, pedidos }) {
   const home = pagina.locator('#home-view');
   await expect(home.locator('a[href="#carteira"]').first()).toBeVisible();
@@ -340,11 +388,27 @@ async function outrasRotas({ pagina, area, linhas, ir, pedidos }) {
   assert.deepEqual(rotasRicas(pedidos), []);
 }
 
-async function familia({ pagina, pedidos }) {
+async function modulo404({ area, linhas, pedidos, foto }) {
+  await expect(area.getByRole('alert')).toHaveText('Não foi possível abrir Casos.');
+  await expect(linhas).toHaveCount(0);
+  assert.equal(
+    pedidos.filter(
+      ({ caminho, status }) => caminho.startsWith('/assets/lista-pacientes-') && status === 404,
+    ).length,
+    1,
+  );
+  await foto('modulo-404');
+  await area.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(linhas).toHaveCount(20);
+  await expect(buscaRica(area)).toBeVisible();
+}
+
+async function familia({ pagina, pedidos, foto }) {
   await expect(pagina.locator('#ficha-view')).toBeVisible();
   await expect
     .poll(() => pedidos.some(({ caminho }) => caminho === caminhoListaFamiliar))
     .toBe(true);
+  await foto('familia-sem-painel');
   assert.deepEqual(rotasRicas(pedidos), []);
 }
 
@@ -369,8 +433,30 @@ try {
     ['rotas sem consumidor', { perfil: 'administrador' }, 1440, outrasRotas, '#home'],
     ['família', { perfil: 'familia' }, 390, familia, '#home'],
   ];
+  if (!somenteLista) {
+    jornadas.push(['módulo 404', { perfil: 'profissional', falharModulo: true }, 390, modulo404]);
+    for (const [status, codigo] of [
+      [403, 'sem_permissao'],
+      [404, 'nao_encontrado'],
+    ])
+      jornadas.push([
+        `distribuição ${status}`,
+        { perfil: 'administrador', falharDistribuicao: codigo },
+        1440,
+        (ctx) => distribuicaoOculta(ctx, status),
+      ]);
+    for (const status of [401, 403])
+      jornadas.push([
+        `lista ${status}`,
+        { perfil: 'profissional' },
+        390,
+        (ctx) => recusaLista(ctx, status),
+      ]);
+  }
   for (const [nome, cenario, largura, roteiro, entrada] of jornadas) {
     if (somenteLista && nome === 'distribuição') continue;
+    if (recorte === '--modulo-404' && nome !== 'módulo 404') continue;
+    if (recorte === '--painel' && nome !== 'distribuição') continue;
     try {
       resultados.push({
         nome,
