@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Ajustes solicitados em 02/12
+
+O PR #163 desativou o Impeccable na main. A branch publicada do #150 incorporou dba659d por merge normal. A tarefa 1.8 está em execução com arquivos separados de tema/casca e Home/Casos. A próxima aprovação visual exige comparação lateral com os originais e prova no navegador. O contrato de resumo e vínculo, no draft #162, aguarda revisão independente de autorização antes de consumo pela interface.
+
 ## Retomada da fatia 1
 
 O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) contém o percurso Home → Casos → Ficha → mesma lista e o modo manual em loopback. Os revisores examinaram o diff de implementação desde 278ea19 pelos eixos padrões e specs. A revisão final de f0418e7..bce767d confirmou a solução dos três achados remanescentes de revalidação administrativa, 503 transitório e agenda fora do seletor. Os testes focais sobre esses ajustes passaram. As tarefas 1.1–1.5 têm implementação e evidências locais registradas abaixo. O fechamento aguarda o gate do HEAD e o aceite visual e funcional do solicitante. A tarefa 1.7 mantém registrado o desvio residual de tempo de publicação.
