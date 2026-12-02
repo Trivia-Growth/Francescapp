@@ -11,7 +11,14 @@ import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
-import { ClienteFFCM, exigeNovoAcesso, FalhaApi, mensagemFalha, semPermissao } from './api.js';
+import {
+  aoEsquecerSessao,
+  ClienteFFCM,
+  exigeNovoAcesso,
+  FalhaApi,
+  mensagemFalha,
+  semPermissao,
+} from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
 import { criarCicloCadastro } from './ciclo-cadastro.js';
@@ -98,6 +105,61 @@ const carregandoConsultas = import('./consultas.js').then((modulo) => {
   return modulo;
 });
 
+/* Leituras antecipadas da abertura (F1 do diagnóstico de carregamento de 01/12/2026). Na
+ * recarga, a aba já sabe o id da sessão: as leituras que a rota pede de qualquer jeito (a
+ * primeira página da carteira, o resumo de "Seu dia", a disponibilidade da edição) saem junto
+ * com `/api/sessao`, em vez de depois dela. Quem autoriza continua sendo o servidor, pedido a
+ * pedido; o cliente só entrega a resposta depois de a sessão confirmada ser a do pedido
+ * (`ClienteFFCM.anteciparLeitura`). Cada uma é adotada uma vez pela consulta igual da tela, e
+ * o que não for adotado em pouco tempo, ou pertencer a outra identidade, é descartado. Só
+ * leituras que a rota aberta faria de todo modo: nada de pré-carga por intenção aqui. */
+const PRAZO_PRELEITURA_MS = 15_000;
+const preleituras = new Map<string, { leitura: Promise<unknown>; criada: number }>();
+aoEsquecerSessao(() => preleituras.clear());
+
+function anteciparLeitura(chave: string, ler: () => Promise<unknown>): void {
+  const leitura = api.anteciparLeitura(ler);
+  if (!leitura) return;
+  // A falha é tratada por quem adotar; sem adoção, não vira rejeição solta.
+  leitura.catch(() => undefined);
+  preleituras.set(chave, { leitura, criada: Date.now() });
+}
+
+function adotarPreleitura<D>(chave: string): Promise<D> | undefined {
+  const antecipada = preleituras.get(chave);
+  if (!antecipada) return undefined;
+  preleituras.delete(chave);
+  if (Date.now() - antecipada.criada > PRAZO_PRELEITURA_MS) return undefined;
+  return antecipada.leitura as Promise<D>;
+}
+
+/** Dispara as leituras da rota aberta junto com a confirmação da sessão. Sem id guardado na
+ *  aba (1ª abertura depois do Google) nada sai antes: `anteciparLeitura` devolve `null`.
+ *
+ *  ATENÇÃO, segurança: toda rota protegida nova incluída aqui sai com o id presumido, antes
+ *  da confirmação. Ela só pode entrar com um teste no servidor provando que o id sem o cookie
+ *  da sessão é recusado antes de qualquer dado (modelo:
+ *  `netlify/functions/_shared/sessao-presumida-sem-cookie.test.ts`), e precisa ser uma
+ *  leitura que a rota aberta faria de qualquer jeito. */
+function anteciparAbertura(): void {
+  const rota = lerRota();
+  const familiar = modoDeAcessoAtual() === 'familiar';
+  // A primeira página da carteira é lida em toda abertura (`abrirPelaRota`).
+  anteciparLeitura(JSON.stringify(recursoCarteira()), () => api.listarPacientes());
+  if (rota.tipo === 'home' && !familiar)
+    anteciparLeitura(JSON.stringify(recursoCarteira({ pendencia: 'abertas' })), () =>
+      api.listarPacientes(undefined, { pendencia: 'abertas' }),
+    );
+  if (rota.tipo === 'ficha') {
+    // Interruptor de configuração, sem dado de paciente nem auditoria; a Visão do
+    // Administrador espera por ele antes de montar.
+    if (!familiar) anteciparLeitura('disponibilidade-edicao', () => api.disponibilidadeEdicao());
+    const secao = rota.ficha.secao;
+    if (secao === undefined || secao === 'visao') void import('./visao-caso.js');
+    else if (secao === 'diario') void import('./diario.js');
+  }
+}
+
 async function lerGuardado<D>(
   recurso: readonly string[],
   consultar: () => Promise<D>,
@@ -105,8 +167,12 @@ async function lerGuardado<D>(
 ): Promise<D> {
   const identidade = api.identidadeAtual();
   if (!identidade) return consultar();
+  const antecipada = adotarPreleitura<D>(JSON.stringify(recurso));
+  // Adotada só depois de a sessão confirmada ser a do pedido: a falha dela é a falha da tela,
+  // como seria a da consulta normal (que não é repetida às escondidas).
+  const primeira = antecipada ? () => antecipada : consultar;
   const { leituraPorSessao } = modConsultas ?? (await carregandoConsultas);
-  const { consultar: ler, leitura } = leituraPorSessao(identidade, recurso, consultar, gcTime);
+  const { consultar: ler, leitura } = leituraPorSessao(identidade, recurso, primeira, gcTime);
   try {
     return await ler();
   } catch (erro) {
@@ -201,6 +267,7 @@ googleForm.addEventListener('submit', (evento) => {
       .replaceAll('/', '_')
       .replaceAll('=', '');
     sessionStorage.setItem('modo-acesso', 'bloqueada');
+    sessionStorage.removeItem('sessao-google');
     sessionStorage.setItem('fluxo-google', fluxo);
     if (sessionStorage.getItem('fluxo-google') !== fluxo) throw new Error();
     elemento<HTMLInputElement>('google-fluxo').value = fluxo;
@@ -409,10 +476,13 @@ let fichaAssinatura = '';
 let consultaFicha = 0;
 let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPlanoHttp> } | null =
   null;
-let edicaoDisponivel = false;
-/** FR-037: sondagem da fatia de substituição temporária. Falsa por padrão; com a flag
- * desligada a seção é desenhada em estado honesto de indisponibilidade, não com erro. */
-let substituicaoCmDisponivel = false;
+/** Sondagens de edição e de substituição temporária (FR-037) da última `carregarPacientes`.
+ *  Quem monta seção da ficha que depende delas espera a promessa e usa o valor que ELA
+ *  devolve, não uma variável solta: uma sondagem superada não deixa valor anterior para trás.
+ *  Falsas por padrão; com a flag desligada a seção é desenhada em estado honesto de
+ *  indisponibilidade, não com erro. */
+let edicaoPronta: Promise<boolean> = Promise.resolve(false);
+let substituicaoPronta: Promise<boolean> = Promise.resolve(false);
 let pacientesDaPagina: PacienteLista[] = [];
 let buscaTexto = '';
 
@@ -676,8 +746,10 @@ async function sondarSubstituicaoCm(): Promise<{ disponivel: boolean }> {
 
 /** `null` quando a fatia está desligada ou a sessão não serve: a seção é desenhada em estado
  * honesto de indisponibilidade em vez de falhar ao carregar. */
-function servicoSubstituicaoCm(): ReturnType<typeof criarServicoSubstituicaoCmHttp> | null {
-  if (!substituicaoCmDisponivel) return null;
+function servicoSubstituicaoCm(
+  disponivel: boolean,
+): ReturnType<typeof criarServicoSubstituicaoCmHttp> | null {
+  if (!disponivel) return null;
   try {
     return criarServicoSubstituicaoCmHttp(identidadeAtual);
   } catch {
@@ -692,12 +764,19 @@ async function comporSecaoCadastro(
 ): Promise<ReactElement> {
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
-  const [{ TelaEdicaoPaciente }, { TelaContatoPaciente }, { criarServicoEdicaoPacienteHttp }] =
-    await Promise.all([
-      import('./editar-paciente.js'),
-      import('./contatos-paciente.js'),
-      import('./servico-edicao-paciente-http.js'),
-    ]);
+  const [
+    { TelaEdicaoPaciente },
+    { TelaContatoPaciente },
+    { criarServicoEdicaoPacienteHttp },
+    edicaoDisponivel,
+    substituicaoCmDisponivel,
+  ] = await Promise.all([
+    import('./editar-paciente.js'),
+    import('./contatos-paciente.js'),
+    import('./servico-edicao-paciente-http.js'),
+    edicaoPronta,
+    substituicaoPronta,
+  ]);
   const estado = { edicao: false, contato: false };
   const sincronizar = () => pendente(estado.edicao || estado.contato);
   const edicao = edicaoDisponivel
@@ -706,7 +785,7 @@ async function comporSecaoCadastro(
         servico: {
           ...criarServicoEdicaoPacienteHttp(identidadeAtual),
           ...(listarResponsaveis ? { listarResponsaveis } : {}),
-          substituicao: servicoSubstituicaoCm(),
+          substituicao: servicoSubstituicaoCm(substituicaoCmDisponivel),
         },
         acessoPerdido,
         alteracaoPendente: (valor) => {
@@ -936,8 +1015,14 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
     {
       id: 'visao',
       rotulo: 'Visão do caso',
-      compor: async () =>
-        createElement((await import('./visao-caso.js')).TelaVisaoCaso, {
+      compor: async () => {
+        // A Visão do Administrador decide o bloco de situação pela sondagem da edição: espera
+        // por ela (não pela lista), junto com o módulo.
+        const [{ TelaVisaoCaso }, edicaoDisponivel] = await Promise.all([
+          import('./visao-caso.js'),
+          administraCadastro ? edicaoPronta : false,
+        ]);
+        return createElement(TelaVisaoCaso, {
           paciente,
           guardadas: { ler: lerGuardado, lido: lidoGuardado },
           fontes: {
@@ -976,7 +1061,8 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
             pendencias: criarServicoPendenciasHttp(identidadeAtual),
           },
           acessoPerdido,
-        }),
+        });
+      },
     },
     {
       id: 'linha-tempo',
@@ -2258,6 +2344,9 @@ function aplicarSessao(atual: Sessao): boolean {
     fecharHome();
     fecharAdministracao();
     fecharRegras();
+    // As sondagens da ficha eram da conta anterior.
+    edicaoPronta = Promise.resolve(false);
+    substituicaoPronta = Promise.resolve(false);
   } else if (ficha && fichaAssinatura !== assinaturaSessao(atual)) {
     fecharFicha();
     aviso('workspace-feedback', 'Seu acesso foi atualizado. Abra a ficha novamente.');
@@ -2581,20 +2670,24 @@ async function carregarPacientes(): Promise<boolean> {
     const administraCadastroAgora =
       sessao.usuario.perfil === 'administrador' &&
       sessao.capacidades.includes('administrar_cadastro');
-    const [resultado, disponibilidade, disponibilidadeSubstituicao] = await Promise.all([
-      cursores[pagina] === undefined
-        ? primeiraPaginaCarteira(filtrosCarteira)
-        : api.listarPacientes(cursores[pagina], filtrosCarteira),
-      administraCadastroAgora
-        ? api.disponibilidadeEdicao().catch(() => ({ disponivel: false }))
-        : Promise.resolve({ disponivel: false }),
-      administraCadastroAgora
-        ? sondarSubstituicaoCm()
-        : Promise.resolve({ disponivel: false as boolean }),
-    ]);
+    /* As sondagens de edição e substituição só decidem o que a FICHA oferece (`compor` da
+       Visão e do Cadastro esperam por elas). A lista não depende delas e deixa de esperar a
+       mais lenta das três (F2 do diagnóstico de 01/12/2026). */
+    const antecipada = administraCadastroAgora
+      ? adotarPreleitura<{ disponivel: boolean }>('disponibilidade-edicao')
+      : undefined;
+    const edicao: Promise<{ disponivel: boolean }> = administraCadastroAgora
+      ? (antecipada ?? api.disponibilidadeEdicao()).catch(() => ({ disponivel: false }))
+      : Promise.resolve({ disponivel: false });
+    const substituicao: Promise<{ disponivel: boolean }> = administraCadastroAgora
+      ? sondarSubstituicaoCm()
+      : Promise.resolve({ disponivel: false });
+    edicaoPronta = edicao.then((valor) => valor.disponivel);
+    substituicaoPronta = substituicao.then((valor) => valor.disponivel);
+    const resultado = await (cursores[pagina] === undefined
+      ? primeiraPaginaCarteira(filtrosCarteira)
+      : api.listarPacientes(cursores[pagina], filtrosCarteira));
     if (!atual()) return false;
-    edicaoDisponivel = disponibilidade.disponivel;
-    substituicaoCmDisponivel = disponibilidadeSubstituicao.disponivel;
     pacientesDaPagina = resultado.itens;
     renderizarLista();
     proximoCursor = resultado.proximo_cursor;
@@ -3120,8 +3213,18 @@ async function restaurarSessao(): Promise<void> {
   loginView.hidden = true;
   revalidacaoStatus.hidden = false;
   try {
-    const atual = await api.consultarSessao();
+    const confirmando = api.consultarSessao();
+    const presumida = api.sessaoPresumida();
+    anteciparAbertura();
+    const atual = await confirmando;
     if (versao !== revisao) return;
+    // Antecipadas de outra sessão, ou da rota de equipe para uma conta da família que entrou
+    // pelo Google, não servem: as telas fazem as próprias consultas.
+    if (
+      atual.session_id !== presumida ||
+      (atual.usuario.perfil === 'familia' && modoDeAcessoAtual() !== 'familiar')
+    )
+      preleituras.clear();
     aplicarSessao(atual);
     if (falhaGoogle || semAutorizacaoGoogle) {
       aviso(
@@ -3142,6 +3245,7 @@ async function restaurarSessao(): Promise<void> {
     document.title = 'FFCMApp | Pacientes';
     await abrirPelaRota();
   } catch (erro) {
+    preleituras.clear();
     if (versao !== revisao) return;
     mostrarAcesso(
       erro instanceof FalhaApi && erro.status === 401
