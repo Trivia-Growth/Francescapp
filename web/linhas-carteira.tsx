@@ -85,13 +85,27 @@ const colunasOperacionais: readonly ColunaOperacional[] = [
   },
 ];
 
-function DadoCaso({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+function DadoCaso({
+  rotulo,
+  children,
+  secundario,
+}: {
+  rotulo: string;
+  children: ReactNode;
+  secundario?: { rotulo: string; valor: ReactNode };
+}) {
   return (
     <td className="francescato-caso-dado">
       <span className="francescato-coluna-movel" aria-hidden="true">
         {rotulo}
       </span>
       {children}
+      {secundario ? (
+        <div className="francescato-caso-secundario">
+          <strong>{secundario.rotulo}</strong>
+          <div>{secundario.valor}</div>
+        </div>
+      ) : null}
     </td>
   );
 }
@@ -102,6 +116,7 @@ function LinhaCaso({
   modoRico,
   mostrarResponsavel,
   mostrarSituacao,
+  revisaoAgrupada,
   colunas,
   nomesResponsaveis,
   aoAbrirPendencias,
@@ -112,6 +127,7 @@ function LinhaCaso({
   modoRico: boolean;
   mostrarResponsavel: boolean;
   mostrarSituacao: boolean;
+  revisaoAgrupada: ColunaOperacional | undefined;
   colunas: readonly ColunaOperacional[];
   nomesResponsaveis: ReadonlyMap<string, string>;
   aoAbrirPendencias?: (paciente: PacienteLista) => void;
@@ -120,6 +136,19 @@ function LinhaCaso({
   const nome = paciente.nome_preferencia || paciente.nome;
   const { sinal, situacao, responsavel_usuario_id: responsavel } = paciente;
   const nomeProjetado = modoRico ? paciente.responsavel_nome : undefined;
+  const situacaoAgrupada = modoRico && mostrarResponsavel && mostrarSituacao;
+  const seloSituacao = mostrarSituacao ? (
+    <MarcaEstado
+      className="francescato-caso-situacao"
+      tom={situacao === 'ativo' ? 'padrao' : 'suave'}
+    >
+      {situacao === null
+        ? 'A completar'
+        : situacao === undefined
+          ? 'Situação indisponível'
+          : rotulosSituacao[situacao]}
+    </MarcaEstado>
+  ) : null;
   return (
     <>
       <td>
@@ -171,7 +200,10 @@ function LinhaCaso({
         )}
       </td>
       {mostrarResponsavel ? (
-        <DadoCaso rotulo="Responsável">
+        <DadoCaso
+          rotulo="Responsável"
+          {...(situacaoAgrupada ? { secundario: { rotulo: 'Situação', valor: seloSituacao } } : {})}
+        >
           <span>
             {nomeProjetado !== undefined
               ? (nomeProjetado ?? 'Sem responsável indicado')
@@ -182,23 +214,26 @@ function LinhaCaso({
         </DadoCaso>
       ) : null}
       {colunas.map(({ campo, rotulo, mostrar }) => (
-        <DadoCaso key={campo} rotulo={rotulo}>
+        <DadoCaso
+          key={campo}
+          rotulo={rotulo}
+          {...(campo === 'proxima_acao' && revisaoAgrupada
+            ? {
+                secundario: {
+                  rotulo: revisaoAgrupada.rotulo,
+                  valor:
+                    paciente.prazo === undefined
+                      ? 'Indisponível'
+                      : revisaoAgrupada.mostrar(paciente),
+                },
+              }
+            : {})}
+        >
           {paciente[campo] === undefined ? <span>Indisponível</span> : mostrar(paciente)}
         </DadoCaso>
       ))}
-      {mostrarSituacao ? (
-        <DadoCaso rotulo="Situação">
-          <MarcaEstado
-            className="francescato-caso-situacao"
-            tom={situacao === 'ativo' ? 'padrao' : 'suave'}
-          >
-            {situacao === null
-              ? 'A completar'
-              : situacao === undefined
-                ? 'Situação indisponível'
-                : rotulosSituacao[situacao]}
-          </MarcaEstado>
-        </DadoCaso>
+      {mostrarSituacao && !situacaoAgrupada ? (
+        <DadoCaso rotulo="Situação">{seloSituacao}</DadoCaso>
       ) : null}
     </>
   );
@@ -228,7 +263,7 @@ export function TabelaCasos({
   const nomesResponsaveis = new Map(
     responsaveis?.map(({ usuario_id, rotulo }) => [usuario_id, rotulo]),
   );
-  const colunas = modoRico
+  const projetadas = modoRico
     ? colunasOperacionais.filter(({ campo }) => pacientes.some((caso) => caso[campo] !== undefined))
     : [];
   const mostrarResponsavel =
@@ -239,7 +274,14 @@ export function TabelaCasos({
       ));
   const mostrarSituacao =
     administrador && (!modoRico || pacientes.some((caso) => caso.situacao !== undefined));
-  const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(mostrarSituacao);
+  const revisaoAgrupada = projetadas.some(({ campo }) => campo === 'proxima_acao')
+    ? projetadas.find(({ campo }) => campo === 'prazo')
+    : undefined;
+  const colunas = revisaoAgrupada
+    ? projetadas.filter((coluna) => coluna !== revisaoAgrupada)
+    : projetadas;
+  const situacaoSeparada = mostrarSituacao && (!modoRico || !mostrarResponsavel);
+  const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(situacaoSeparada);
   // O papel explícito preserva a semântica quando o CSS empilha as células.
   const semantica = { role: 'table' } as const;
   return (
@@ -256,11 +298,11 @@ export function TabelaCasos({
           <th scope="col">Motivo de atenção</th>
           {mostrarResponsavel ? <th scope="col">Responsável</th> : null}
           {colunas.map(({ campo, rotulo }) => (
-            <th key={campo} scope="col">
+            <th key={campo} scope="col" data-campo={campo}>
               {rotulo}
             </th>
           ))}
-          {mostrarSituacao ? <th scope="col">Situação</th> : null}
+          {situacaoSeparada ? <th scope="col">Situação</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -275,6 +317,7 @@ export function TabelaCasos({
                 modoRico={modoRico}
                 mostrarResponsavel={mostrarResponsavel}
                 mostrarSituacao={mostrarSituacao}
+                revisaoAgrupada={revisaoAgrupada}
                 colunas={colunas}
                 nomesResponsaveis={nomesResponsaveis}
                 aoAbrir={aoAbrir}

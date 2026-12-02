@@ -1028,11 +1028,11 @@
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:first-child {
-  width: 19%;
+  width: 24%;
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(2) {
-  width: 20%;
+  width: 21%;
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(n + 3) {
@@ -1040,7 +1040,7 @@
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela :is(th, td) {
-  padding-inline: 8px;
+  padding-inline: 7px;
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela :is(th, td):first-child {
@@ -1049,6 +1049,18 @@
 
 .francescato-casos[data-modo-rico] .francescato-caso-dado {
   font-size: 0.875rem;
+}
+
+.francescato-caso-secundario {
+  display: grid;
+  gap: 2px;
+  margin-block-start: 6px;
+}
+
+.francescato-caso-secundario strong {
+  color: var(--color-francescato-tinta);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .francescato-caso-datado {
@@ -1252,8 +1264,8 @@
 }
 
 @container francescato (min-width: 980px) {
-  .francescato-casos:not([data-modo-rico]) .francescato-casos-grade:has(.francescato-casos-apoio) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 29%);
+  .francescato-casos-grade:has(> .francescato-casos-apoio) {
+    grid-template-columns: minmax(0, 71fr) minmax(0, 29fr);
   }
 
   .francescato-casos-grade > .francescato-casos-indicadores {
@@ -1261,12 +1273,33 @@
     width: 83%;
   }
 
-  .francescato-casos:not([data-modo-rico]) .francescato-casos-grade > .francescato-casos-apoio {
+  .francescato-casos-grade > .francescato-casos-apoio {
     grid-column: 2;
   }
+}
 
-  .francescato-casos[data-modo-rico] .francescato-casos-apoio {
-    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+@container francescato (min-width: 1041px) {
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela th[data-campo="etapa"] {
+    width: 14.5%;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela td {
+    padding-block: 10px;
+    vertical-align: top;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-caso-pessoa {
+    gap: 6px;
+    padding-inline: 3px;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-caso-pessoa .francescato-avatar {
+    inline-size: 30px;
+    block-size: 30px;
+  }
+
+  .francescato-casos[data-modo-rico] .francescato-caso-pessoa svg {
+    inline-size: 14px;
   }
 }
 
@@ -1401,23 +1434,24 @@
     font-size: 0.8125rem;
   }
 
+  .francescato-casos[data-modo-rico]
+    .francescato-casos-tabela:not([data-projecao-administrativa])
+    .francescato-caso-dado:has(.francescato-caso-secundario) {
+    grid-row: span 2;
+  }
+
+  .francescato-caso-secundario {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+    margin-block-start: 3px;
+  }
+
   .francescato-casos[data-modo-rico] .francescato-coluna-movel {
     display: block;
     color: var(--color-francescato-tinta);
     font-weight: 600;
-  }
-}
-
-/* Com campos operacionais projetados, a comparação exige a largura útil da tabela.
-   Em telas largas o painel volta ao eixo direito, sem estreitar a leitura na transição. */
-@container francescato (min-width: 1340px) {
-  .francescato-casos[data-modo-rico] .francescato-casos-grade:has(.francescato-casos-apoio) {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 24%);
-  }
-
-  .francescato-casos[data-modo-rico] .francescato-casos-apoio {
-    grid-column: 2;
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
