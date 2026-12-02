@@ -68,6 +68,7 @@ export async function operarEncaminhamentoNativo(
       cifrar(valor: string, aad: Aad): Promise<CampoCifrado>;
       decifrar(valor: CampoCifrado, aad: Aad): Promise<string>;
     };
+    idempotencia: { calcularDigestIdempotencia(comandoLogico: string): Promise<string> };
     atestador: {
       canonicalizar(valor: unknown): string;
       atestarEntrada(dados: unknown, entrada: Record<string, unknown>): Promise<unknown>;
@@ -91,6 +92,7 @@ export async function operarEncaminhamentoNativo(
       | 'nao_autenticado'
       | 'sem_permissao'
       | 'conflito_versao'
+      | 'conflito_idempotencia'
       | 'servico_indisponivel'
       | 'pendencia_externa',
   ) => ({ ok: false as const, erro: { codigo }, request_id: requestId });
@@ -107,12 +109,14 @@ export async function operarEncaminhamentoNativo(
       typeof comando.apenas_sem_retorno !== 'boolean'
     )
       return erro('entrada_invalida');
+    let chaveIdempotencia: string | undefined;
     let encaminhamentoId: string | undefined;
     let etapa: Encaminhamento['etapa'] | undefined;
     let conteudo: ReturnType<typeof conteudoEncaminhamentoSchema.parse> | undefined;
     if (comando.operacao === 'gravar') {
-      if (!chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia')).success)
-        return erro('entrada_invalida');
+      const chave = chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia'));
+      if (!chave.success) return erro('entrada_invalida');
+      chaveIdempotencia = chave.data;
       if (
         !Number.isInteger(comando.versao_esperada) ||
         comando.versao_esperada < 0 ||
@@ -152,7 +156,18 @@ export async function operarEncaminhamentoNativo(
     if (comando.operacao === 'ler') incluirSeletorExportacao(comando, entrada);
     if (comando.operacao === 'ler' && comando.apenas_sem_retorno === true)
       entrada.apenas_sem_retorno = true;
-    if (comando.operacao === 'gravar' && encaminhamentoId && conteudo) {
+    if (comando.operacao === 'gravar' && encaminhamentoId && conteudo && chaveIdempotencia) {
+      if (comando.versao_esperada === 0) {
+        entrada.chave_idempotencia = chaveIdempotencia;
+        entrada.digest_idempotencia = await portas.idempotencia.calcularDigestIdempotencia(
+          portas.atestador.canonicalizar({
+            operacao: 'api.gravar_encaminhamento',
+            paciente_id: pacienteId,
+            etapa,
+            conteudo,
+          }),
+        );
+      }
       const registroId = crypto.randomUUID();
       const aad: Aad = {
         tabela: 'cadastro.encaminhamento_versao',
@@ -209,15 +224,18 @@ export async function operarEncaminhamentoNativo(
     );
     if (request.signal.aborted || resposta.request_id !== requestId) throw new Error();
     if (!resposta.ok)
-      return erro(resposta.erro.codigo === 'conflito' ? 'conflito_versao' : 'sem_permissao');
+      return erro(resposta.erro.codigo === 'conflito' ? 'conflito_versao' : resposta.erro.codigo);
+    if (resposta.repeticao && (comando.operacao !== 'gravar' || comando.versao_esperada !== 0))
+      throw new Error();
     // Forma da resposta é parte do contrato: lista devolve coleção, gravação devolve um registro.
     if ((comando.operacao === 'ler') !== Array.isArray(resposta.dados)) throw new Error();
     if (comando.operacao === 'ler') conferirVersaoExportacao(comando, resposta.dados);
     const registros = Array.isArray(resposta.dados) ? resposta.dados : [resposta.dados];
     if (
       comando.operacao === 'gravar' &&
-      (registros[0]?.registro_id !== entrada.registro_id ||
-        registros[0]?.encaminhamento_id !== encaminhamentoId ||
+      ((!resposta.repeticao &&
+        (registros[0]?.registro_id !== entrada.registro_id ||
+          registros[0]?.encaminhamento_id !== encaminhamentoId)) ||
         registros[0]?.versao !== comando.versao_esperada + 1 ||
         registros[0]?.etapa !== etapa)
     )
@@ -237,6 +255,11 @@ export async function operarEncaminhamentoNativo(
       const claro = conteudoEncaminhamentoSchema.parse(
         JSON.parse(await portas.cifra.decifrar(registro.conteudo, aad)),
       );
+      if (
+        resposta.repeticao &&
+        portas.atestador.canonicalizar(claro) !== portas.atestador.canonicalizar(conteudo)
+      )
+        throw new Error();
       resultado.push(
         encaminhamentoSchema.parse({
           ...claro,
