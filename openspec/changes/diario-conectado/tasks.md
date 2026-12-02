@@ -37,6 +37,13 @@
   com o mesmo registro; a mesma chave com digest diferente devolve `conflito_idempotencia`; AAD
   apontando para `cadastro.saude_versao` devolve `ENTRADA_INVALIDA`; MAC falso é recusado como
   `insufficient_privilege` antes de qualquer leitura.
+  **Regressão do #170:** `scripts/testar-diario-operacoes-local.sh` também prova o handler
+  compartilhado com cifra, atestado e RPC autenticada em PostgreSQL descartável. Em
+  `a56b6c6`, o reenvio após perda de resposta devolveu `conflito_idempotencia`. Com a correção,
+  devolveu os IDs originais e o conteúdo decifrado. Mudanças no conteúdo ou na audiência
+  devolveram `conflito_idempotencia` e a sessão revogada recebeu `sem_permissao`.
+  A correção vale para criações gravadas com o digest novo. Criações já gravadas com o UUID
+  sorteado no digest anterior continuam consultáveis no Diário, com conflito ao reenviar a chave.
 - [x] 2.8 Auditoria obrigatória e identidade Auth sem perfil. Evidência (blocos 8 e 9): a
   identidade sem perfil é negada, auditada em `ator_auth_id` e **não** vira usuário; com a
   auditoria falhando por trigger, nada é persistido (nem `operacao.requisicao`, nem o registro).
