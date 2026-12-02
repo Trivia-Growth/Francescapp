@@ -74,7 +74,15 @@ function usarLeitura<T>({ ler, lido }: Leitura<T>, executar: Executar) {
     const controle = new AbortController();
     pedido.current = controle;
     const { signal } = controle;
-    void executar(() => ler(signal), signal).then(
+    const consultar = async () => {
+      try {
+        return await ler(signal);
+      } catch (erro) {
+        if (!signal.aborted && semPermissao(erro)) definirEstado({ fase: 'carregando' });
+        throw erro;
+      }
+    };
+    void executar(consultar, signal).then(
       (dado) => {
         if (!signal.aborted) definirEstado({ fase: 'pronto', dado });
       },
@@ -416,8 +424,12 @@ export function EtapaEAndamento({
     return leitura;
   }, [fontes, acessoPerdido]);
 
-  const executar = useCallback<Executar>(
-    async (operacao, sinal) => {
+  const executarNoEscopo = useCallback(
+    async <T,>(
+      operacao: () => Promise<T>,
+      sinal: AbortSignal,
+      confirmar: () => Promise<unknown>,
+    ) => {
       try {
         sinal.throwIfAborted();
         const dado = await operacao();
@@ -425,17 +437,33 @@ export function EtapaEAndamento({
         return dado;
       } catch (erro) {
         sinal.throwIfAborted();
-        if (semPermissao(erro)) await reconfirmar();
-        else if (exigeNovoAcesso(erro)) acessoPerdido(erro);
+        if (semPermissao(erro)) {
+          try {
+            await confirmar();
+          } catch (falha) {
+            sinal.throwIfAborted();
+            if (exigeNovoAcesso(falha)) acessoPerdido(falha);
+            throw falha;
+          }
+        } else if (exigeNovoAcesso(erro)) acessoPerdido(erro);
         sinal.throwIfAborted();
         throw erro;
       }
     },
-    [acessoPerdido, reconfirmar],
+    [acessoPerdido],
   );
 
+  const executar = useCallback<Executar>(
+    (operacao, sinal) => executarNoEscopo(operacao, sinal, reconfirmar),
+    [executarNoEscopo, reconfirmar],
+  );
+  const confirmarVinculo = fontes.confirmarVinculo;
+  const executarAndamento = useCallback<Executar>(
+    (operacao, sinal) => executarNoEscopo(operacao, sinal, () => confirmarVinculo(sinal)),
+    [executarNoEscopo, confirmarVinculo],
+  );
   const etapa = usarLeitura(fontes.etapa, executar);
-  const andamento = usarLeitura(fontes.andamento, executar);
+  const andamento = usarLeitura(fontes.andamento, executarAndamento);
   const { definirEstado: definirEtapaAtual, interromper: interromperLeituraEtapa } = etapa;
   const lerEtapaAtual = fontes.etapa.ler;
   const relerAndamento = andamento.reler;
