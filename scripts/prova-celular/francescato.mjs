@@ -42,6 +42,7 @@ const interacoes = [
   'revogacao-em-voo',
   ...interacoesDoVinculo,
   'retorno-paginado',
+  'retorno-atencao',
   'acesso-negado',
   'familia-com-vinculo',
   'familia-sem-vinculo',
@@ -421,14 +422,31 @@ async function interagir(acao, alvo, formato, teclado = false) {
   return acao.click();
 }
 
+async function assentarQuadros(pagina) {
+  return pagina.evaluate(async () => {
+    await document.fonts.ready;
+    const animacoesFinitas = document
+      .getAnimations()
+      .filter((animacao) => Number.isFinite(animacao.effect?.getComputedTiming().endTime));
+    await Promise.allSettled(animacoesFinitas.map((animacao) => animacao.finished));
+    await new Promise((resolver) => requestAnimationFrame(() => requestAnimationFrame(resolver)));
+    return [
+      ...new Set(
+        [...document.fonts].filter(({ status }) => status === 'loaded').map(({ family }) => family),
+      ),
+    ];
+  });
+}
+
 async function captura(pagina, nome, formato, topo = true) {
-  await pagina.evaluate(() => document.fonts.ready);
   if (topo) await pagina.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  const fontes = await assentarQuadros(pagina);
   await pagina.screenshot({
     path: join(saida, `${nome}-${formato.width}.jpg`),
     quality: 85,
     animations: 'disabled',
   });
+  return fontes;
 }
 
 async function esperarEstado(predicado, descricao) {
@@ -437,6 +455,110 @@ async function esperarEstado(predicado, descricao) {
     assert.ok(Date.now() < limite, descricao);
     await esperar(25);
   }
+}
+
+async function verificarGavetaMovel(pagina, formato, perfil) {
+  const menu = pagina
+    .getByRole('navigation', { name: 'Área de trabalho' })
+    .getByRole('button', { name: 'Mais', exact: true });
+  const topo = pagina.getByRole('button', { name: 'Abrir menu', exact: true });
+  const gaveta = pagina.getByRole('dialog', { name: 'Mais', exact: true });
+  assert.equal(await menu.getAttribute('aria-controls'), await topo.getAttribute('aria-controls'));
+  assert.ok((await menu.boundingBox()).height >= 44);
+  const marca = await pagina.locator('.casca-identidade-movel').boundingBox();
+  assert.ok(Math.abs(marca.x + marca.width / 2 - formato.width / 2) <= 1);
+  const controle = {};
+  for (const [nome, botao] of [
+    ['inferior', menu],
+    ['superior', topo],
+  ]) {
+    assert.equal(await botao.getAttribute('aria-expanded'), 'false');
+    await botao.focus();
+    await pagina.keyboard.press('Enter');
+    await gaveta.waitFor();
+    await gaveta.locator('#close-sidebar').and(pagina.locator(':focus')).waitFor();
+    assert.equal(await pagina.locator('#patients-sidebar').count(), 1);
+    // A gaveta modal retira o acionador de cima da árvore acessível enquanto está aberta.
+    assert.equal(await pagina.locator('#toggle-sidebar').getAttribute('aria-expanded'), 'true');
+    if (perfil === 'familia') {
+      assert.equal(await gaveta.getByRole('link', { name: 'Administração' }).count(), 0);
+      await gaveta.getByRole('link', { name: 'Como funciona' }).waitFor();
+    }
+    if (nome === 'inferior') await captura(pagina, `gaveta-${perfil}`, formato, false);
+    await pagina.keyboard.press('Escape');
+    await gaveta.waitFor({ state: 'hidden' });
+    await botao.and(pagina.locator(':focus-visible')).waitFor();
+    controle[nome] = 'abre a mesma gaveta e restaura foco visível';
+  }
+  return controle;
+}
+
+async function medirRetornoDeAtencao(pagina, rede, formato, medir) {
+  const apoio = pagina.getByRole('region', { name: 'Casos que exigem atenção' });
+  const filtros = pagina.locator('#lista-view .francescato-filtros');
+  const gatilho = filtros.locator('summary');
+  const filtro = filtros.getByLabel('Pendências', { exact: true });
+  const busca = pagina.locator('#busca-carteira');
+  const numeroPagina = pagina.locator('.francescato-casos-paginacao > span');
+  await pagina.locator(linha).first().waitFor();
+  await apoio.getByRole('link').first().waitFor();
+  await gatilho.click();
+  await filtro.selectOption('abertas');
+  await pagina.getByText('2 pessoas nesta página.', { exact: true }).waitFor();
+  await gatilho.click();
+  const recorteAtivo = filtros.locator('.francescato-filtros-recorte');
+  await recorteAtivo.waitFor();
+  assert.equal(await recorteAtivo.innerText(), 'Com pendência em aberto');
+  assert.equal(await recorteAtivo.evaluate((n) => getComputedStyle(n).clipPath), 'none');
+  if (formato.width === 390) await captura(pagina, 'recorte-ativo', formato);
+  await pagina.getByRole('button', { name: 'Próxima', exact: true }).click();
+  await pagina.getByText('20 pessoas nesta página.', { exact: true }).waitFor();
+  await busca.fill('Prova 7');
+  const atalho = apoio.getByRole('link', {
+    name: /Abrir pendências de Ângela Ficcional de Prova 7/,
+  });
+  await atalho.waitFor();
+  const motivo = pagina.locator('[data-pendencias-paciente-id]:visible');
+  assert.equal(await motivo.getAttribute('href'), await atalho.getAttribute('href'));
+  await rede.estabilizar();
+  await atalho.scrollIntoViewIfNeeded();
+  await captura(pagina, 'atencao-antes', formato, false);
+  const scroll = () => pagina.evaluate(() => window.scrollY);
+  const antes = await scroll();
+  const caixaAntes = await atalho.boundingBox();
+  if (formato.width === 390) await atalho.tap();
+  else await atalho.click();
+  await pagina.waitForURL('**/#paciente/**/pendencias');
+  await pagina.getByRole('heading', { name: 'Pendências e sinal do acompanhamento' }).waitFor();
+  await rede.estabilizar();
+  const desde = rede.rede.length;
+  await interagir(pagina.locator(voltar), 'casos', formato);
+  await pagina.waitForURL('**/#carteira');
+  await atalho.and(pagina.locator(':focus')).waitFor();
+  const durante = await scroll();
+  const consultasDaVolta = () => rede.rede.slice(desde);
+  assert.ok(
+    !consultasDaVolta().some(
+      ({ caminho, status }) => [caminhoAgenda, caminhoResumo].includes(caminho) && status === 200,
+    ),
+    'Foco volta ao atalho ainda durante a espera auxiliar',
+  );
+  const retorno = await medir('retorno-ao-painel-atencao', 'casos', desde);
+  await pagina.getByText(compromisso, { exact: true }).waitFor();
+  const fontes = await captura(pagina, 'atencao-depois', formato, false);
+  const depois = await scroll();
+  const caixaDepois = await atalho.boundingBox();
+  assert.ok(Math.abs(depois - antes) <= 1 && Math.abs(caixaDepois.y - caixaAntes.y) <= 1);
+  assert.equal(await atalho.evaluate((n) => n === document.activeElement), true);
+  assert.equal(await busca.inputValue(), 'Prova 7');
+  assert.equal(await filtro.inputValue(), 'abertas');
+  assert.equal(await numeroPagina.textContent(), 'Página 2');
+  retorno.fontes = fontes;
+  return {
+    scroll: [antes, durante, depois],
+    posicaoDoAtalho: [caixaAntes, caixaDepois],
+    foco: true,
+  };
 }
 
 function indicador(pagina, alvo, rotulo) {
@@ -693,6 +815,11 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
       if (comVinculo) {
         await pagina.waitForURL(`**/#paciente/${caso.id}/dados`);
         await pagina.locator('#ficha-painel').getByText(caso.nome, { exact: true }).waitFor();
+        await pagina.getByRole('button', { name: 'Ver plano', exact: true }).waitFor();
+        assert.equal(
+          await pagina.getByRole('button', { name: 'Novo objetivo', exact: true }).count(),
+          0,
+        );
       } else {
         await pagina
           .locator('#casca-orientacao-familiar')
@@ -716,7 +843,13 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         await pagina.locator('.francescato-resumo, .francescato-distribuicao').count(),
         0,
       );
-      await captura(pagina, cenario.extra, formato);
+      fase.fontes = await captura(pagina, cenario.extra, formato);
+      if (formato.width === 390 && comVinculo)
+        controle = await verificarGavetaMovel(pagina, formato, perfil);
+    } else if (cenario.extra === 'retorno-atencao') {
+      controle = await medirRetornoDeAtencao(pagina, rede, formato, medir);
+      if (formato.width === 390)
+        controle.gaveta = await verificarGavetaMovel(pagina, formato, perfil);
     } else if (interacoesDoVinculo.includes(cenario.extra)) {
       try {
         controle = await medirRevalidacaoDoVinculo(pagina, rede, cenario, formato);
@@ -779,14 +912,16 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
       if (cenario.extra === 'sessao-lenta') {
         const sessao = fria.requisicoes.find(({ caminho }) => caminho === caminhoSessao);
         const carteiras = fria.requisicoes.filter(({ caminho }) => caminho === caminhoLista);
-        assert.equal(carteiras.length, 2, 'Home adota os dois recortes sem repetir GET');
-        for (const consulta of carteiras) {
+        assert.equal(carteiras.length, 2, 'A Home abre os dois recortes após a confirmação');
+        for (const consulta of fria.requisicoes.filter(
+          ({ tipo, caminho }) => tipo === 'api' && caminho !== caminhoSessao,
+        )) {
           assert.ok(
-            consulta.fim < sessao.resposta,
-            'O GET de Carteira termina antes da sessão lenta',
+            consulta.inicio >= sessao.fim,
+            'A restauração aguarda o perfil confirmado antes de consultar suas rotas',
           );
         }
-        assert.ok(fria.marcos.acao.ms >= sessao.resposta, 'A fila espera a sessão confirmada');
+        assert.ok(fria.marcos.acao.ms >= sessao.fim, 'A fila espera a sessão confirmada');
       }
       if (entrada === 'home') {
         assert.equal(
@@ -832,17 +967,25 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         recuperacao.resumo = { totalExibido: await verificarResumo(pagina, entrada, perfil) };
         cenario.extra = 'resumo-falha';
       }
-      if (cenario.extra === 'casos-administrador')
-        await captura(pagina, 'casos-administrador', formato);
+      if (cenario.extra === 'casos-administrador') {
+        let desde = rede.rede.length;
+        await interagir(pagina.locator('a[href="#home"]:visible').first(), 'home', formato);
+        await medir('home-administrador', 'home', desde);
+        desde = rede.rede.length;
+        await interagir(pagina.locator(atalhos).first(), 'casos', formato);
+        const chegada = await medir('casos-administrador-por-home', 'casos', desde);
+        await verificarResumo(pagina, 'casos', perfil);
+        chegada.fontes = await captura(pagina, 'casos-administrador', formato);
+      }
 
       if (jornada) {
-        if (cenario.capturar) await captura(pagina, 'home', formato);
+        if (cenario.capturar) fria.fontes = await captura(pagina, 'home', formato);
         let inicio = rede.rede.length;
         await interagir(pagina.locator(atalhos).first(), 'casos', formato);
         const casosQuente = await medir('casos-quente', 'casos', inicio);
         const totalIntegral = await verificarResumo(pagina, 'casos', perfil);
         casosQuente.resumo = { totalExibido: totalIntegral };
-        if (cenario.capturar) await captura(pagina, 'casos', formato);
+        if (cenario.capturar) casosQuente.fontes = await captura(pagina, 'casos', formato);
         const filtro = pagina.locator('#filtro-carteira-pendencia');
         const paginado = cenario.extra === 'retorno-paginado';
         if (cenario.extra === 'retorno-com-filtro' || paginado) {
@@ -951,7 +1094,7 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
           retorno.retorno.linhasComBusca = await pagina.locator(linha).count();
         }
         if (paginado) {
-          await captura(pagina, 'retorno-paginado', formato, false);
+          retorno.fontes = await captura(pagina, 'retorno-paginado', formato, false);
           controle = { paginaAntes, ...retorno.retorno };
         }
         if (cenario.capturar) await captura(pagina, 'retorno', formato, false);
@@ -1078,6 +1221,7 @@ try {
           await verificar(formato, extra, 'home');
         for (const extra of interacoesDoVinculo) await verificar(formato, extra, 'casos');
         await verificar(formato, 'retorno-paginado', 'home', true);
+        await verificar(formato, 'retorno-atencao', 'casos');
         await verificar(formato, 'acesso-negado', 'ficha', false, 'administrador');
         await verificar(formato, 'casos-administrador', 'casos', false, 'administrador');
         await verificar(formato, 'familia-com-vinculo', 'familia', false, 'familia');

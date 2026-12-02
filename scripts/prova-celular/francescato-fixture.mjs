@@ -266,6 +266,7 @@ export function obterResposta(url, metodo, cenario) {
     });
   if (paciente && secao === '/tarefas') return sucesso([]);
   if (paciente && secao === '/anamnese') return sucesso(null);
+  if (paciente && secao === '/ficha-plantao/pendencias') return sucesso({ pendencias: [] });
   if (paciente && secao === '/pendencias')
     return sucesso({
       paciente_id: pacienteId,
@@ -326,6 +327,7 @@ export function atrasoDaResposta(url, cenario) {
   const seletivo =
     (cenario.extra === 'resumo-lento' && caminho === caminhoResumo) ||
     (cenario.extra === 'agenda-lenta' && caminho === caminhoAgenda) ||
+    (cenario.extra === 'retorno-atencao' && [caminhoAgenda, caminhoResumo].includes(caminho)) ||
     (cenario.extra === 'sessao-lenta' && caminho === '/api/sessao') ||
     (cenario.extra === 'sondagens-lentas' && sondagens.includes(caminho)) ||
     (cenario.extra === 'anamnese-lenta' && caminho.endsWith('/anamnese'));
