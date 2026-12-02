@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
 import type { ResponsavelOpcao } from '../acompanhamento-caso.js';
@@ -120,7 +120,7 @@ export function TelaListaPacientes({
           <Titulo id={idTitulo} tabIndex={-1} data-titulo-carteira="">
             {aoVoltarDoSeletor ? 'Escolher caso para consultar documentos' : 'Casos'}
           </Titulo>
-          {aoVoltarDoSeletor ? null : <p>Pessoas em acompanhamento</p>}
+          {aoVoltarDoSeletor ? null : <p>Consulte e acompanhe os casos da sua carteira.</p>}
         </div>
         {aoVoltarDoSeletor ? (
           <Botao peso="secundario" aoAtivar={aoVoltarDoSeletor}>
@@ -206,7 +206,7 @@ export function TelaListaPacientes({
                   disabled={carregando || !paginacao.aoAnterior}
                   onClick={paginacao.aoAnterior}
                 >
-                  Anterior
+                  <ChevronLeft size={16} aria-hidden="true" /> Anterior
                 </Botao>
                 <span>Página {paginacao.pagina}</span>
                 <Botao
@@ -214,7 +214,7 @@ export function TelaListaPacientes({
                   disabled={carregando || !paginacao.aoProxima}
                   onClick={paginacao.aoProxima}
                 >
-                  Próxima
+                  Próxima <ChevronRight size={16} aria-hidden="true" />
                 </Botao>
               </nav>
             ) : null}

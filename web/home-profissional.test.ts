@@ -46,6 +46,7 @@ it('torna a fila acionável enquanto o resumo e a agenda continuam carregando', 
   );
   montar(listar, { agenda: { leitura: { estado: 'carregando' } }, nome: 'Aline Fictícia' });
 
+  expect(screen.getByRole('heading', { name: 'Olá, Aline Fictícia!' })).toBeTruthy();
   const link = await screen.findByRole('link', { name: /Lia/ });
   expect(link.getAttribute('href')).toBe(`#paciente/${caso.id}/pendencias`);
   expect(link.textContent).toContain('Revisão acordada em atraso.');
@@ -72,6 +73,7 @@ it('confirma zero de pendências sem deduzir agenda nem descartar a fila sem per
     ),
   );
 
+  expect(screen.getByRole('heading', { name: 'Que bom ver você!' })).toBeTruthy();
   expect(
     await screen.findByText('Nenhum caso com pendência aberta na página consultada.'),
   ).toBeTruthy();

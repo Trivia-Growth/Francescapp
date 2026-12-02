@@ -33,7 +33,7 @@ function LinhaCaso({
           data-paciente-id={paciente.id}
           onClick={() => aoAbrir(paciente)}
         >
-          <span className="francescato-icone" aria-hidden="true">
+          <span className="francescato-avatar" aria-hidden="true">
             {iniciais(nome)}
           </span>
           <span>
@@ -45,9 +45,6 @@ function LinhaCaso({
         </button>
       </td>
       <td className="francescato-caso-motivo">
-        <span className="francescato-coluna-movel" aria-hidden="true">
-          Motivo de atenção
-        </span>
         {sinal?.estado === 'atencao_operacional' && aoAbrirPendencias ? (
           <a
             className="francescato-caso-pendencias"
@@ -90,11 +87,16 @@ function LinhaCaso({
             <span className="francescato-coluna-movel" aria-hidden="true">
               Situação
             </span>
-            {situacao === null
-              ? 'A completar'
-              : situacao === undefined
-                ? 'Situação indisponível'
-                : rotulosSituacao[situacao]}
+            <MarcaEstado
+              className="francescato-caso-situacao"
+              tom={situacao === 'ativo' ? 'padrao' : 'suave'}
+            >
+              {situacao === null
+                ? 'A completar'
+                : situacao === undefined
+                  ? 'Situação indisponível'
+                  : rotulosSituacao[situacao]}
+            </MarcaEstado>
           </td>
         </>
       ) : null}

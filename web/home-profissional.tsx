@@ -13,7 +13,7 @@ import type { FiltrosCarteira, PacienteLista } from '../packages/contracts/src/c
 import { avisoSinalOperacional } from '../packages/contracts/src/pendencia.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
-import { hashFicha } from './ficha-paciente.js';
+import { hashFicha, iniciais } from './ficha-paciente.js';
 
 export type PaginaCarteira = {
   itens: PacienteLista[];
@@ -163,19 +163,25 @@ function Fila({ pacientes }: { pacientes: readonly PacienteLista[] }) {
     <>
       <p className="francescato-escopo">{avisoSinalOperacional}</p>
       <ul className="francescato-fila">
-        {pacientes.map((paciente) => (
-          <li key={paciente.id}>
-            <a href={hashFicha(paciente.id, 'pendencias')} data-paciente-id={paciente.id}>
-              <span>
-                <strong>{paciente.nome_preferencia ?? paciente.nome}</strong>
-                {paciente.sinal?.motivos.map((motivo) => (
-                  <small key={motivo}>{motivo}</small>
-                ))}
-              </span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </a>
-          </li>
-        ))}
+        {pacientes.map((paciente) => {
+          const nomePessoa = paciente.nome_preferencia ?? paciente.nome;
+          return (
+            <li key={paciente.id}>
+              <a href={hashFicha(paciente.id, 'pendencias')} data-paciente-id={paciente.id}>
+                <span className="francescato-avatar" aria-hidden="true">
+                  {iniciais(nomePessoa)}
+                </span>
+                <span>
+                  <strong>{nomePessoa}</strong>
+                  {paciente.sinal?.motivos.map((motivo) => (
+                    <small key={motivo}>{motivo}</small>
+                  ))}
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </>
   );
@@ -269,6 +275,7 @@ export function TelaHomeProfissional({
 
   if (descartada) return null;
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
+  const nomeConfirmado = nome?.trim();
   const Subtitulo = nivelTitulo === 1 ? 'h2' : 'h3';
   const semAcordo =
     pagina?.status === 'fulfilled'
@@ -280,12 +287,12 @@ export function TelaHomeProfissional({
       <header className="francescato-hero">
         <div>
           <Titulo id="home-saudacao" tabIndex={-1}>
-            {nome ? (
+            {nomeConfirmado ? (
               <>
-                Olá, <em>{nome}.</em>
+                Olá, <span>{nomeConfirmado}!</span>
               </>
             ) : (
-              'Seu dia'
+              'Que bom ver você!'
             )}
           </Titulo>
           <p>Acompanhe os casos e saiba o que precisa de atenção.</p>
