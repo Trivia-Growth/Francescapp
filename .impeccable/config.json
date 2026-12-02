@@ -1,0 +1,22 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": ["docs/auditoria-visual-2026-12/home.html"],
+        "createdAt": "2026-12-02T02:31:02.561Z",
+        "reason": "Fundo marfim exigido pelo gabarito R8 da Home."
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": ["docs/auditoria-visual-2026-12/casos.html"],
+        "createdAt": "2026-12-02T02:43:44.469Z",
+        "reason": "Base marfim prevista na referência R4 escolhida para a Carteira."
+      }
+    ]
+  }
+}

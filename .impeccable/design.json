@@ -1,388 +1,160 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-15T13:03:02.585Z",
-  "title": "FFCMApp - marca recebida e interface provisória",
+  "generatedAt": "2026-12-02T01:51:19Z",
+  "title": "FFCMApp | Alvo Francescato e base implementada",
   "extensions": {
-    "colorMeta": {
-      "primary": {
-        "displayName": "primary",
-        "role": "primary",
-        "tonalRamp": [
-          "oklch(15% 0.0500 127.43)",
-          "oklch(26% 0.0500 127.43)",
-          "oklch(38% 0.0500 127.43)",
-          "oklch(49% 0.0500 127.43)",
-          "oklch(61% 0.0500 127.43)",
-          "oklch(72% 0.0500 127.43)",
-          "oklch(84% 0.0500 127.43)",
-          "oklch(95% 0.0500 127.43)"
-        ]
-      },
-      "olive": {
-        "displayName": "olive",
-        "role": "primary",
-        "tonalRamp": [
-          "oklch(15% 0.0824 117.43)",
-          "oklch(26% 0.0824 117.43)",
-          "oklch(38% 0.0824 117.43)",
-          "oklch(49% 0.0824 117.43)",
-          "oklch(61% 0.0824 117.43)",
-          "oklch(72% 0.0824 117.43)",
-          "oklch(84% 0.0824 117.43)",
-          "oklch(95% 0.0824 117.43)"
-        ]
-      },
-      "lime": {
-        "displayName": "lime",
-        "role": "primary",
-        "tonalRamp": [
-          "oklch(15% 0.0854 117.25)",
-          "oklch(26% 0.0854 117.25)",
-          "oklch(38% 0.0854 117.25)",
-          "oklch(49% 0.0854 117.25)",
-          "oklch(61% 0.0854 117.25)",
-          "oklch(72% 0.0854 117.25)",
-          "oklch(84% 0.0854 117.25)",
-          "oklch(95% 0.0854 117.25)"
-        ]
-      },
-      "sand": {
-        "displayName": "sand",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0456 72.60)",
-          "oklch(26% 0.0456 72.60)",
-          "oklch(38% 0.0456 72.60)",
-          "oklch(49% 0.0456 72.60)",
-          "oklch(61% 0.0456 72.60)",
-          "oklch(72% 0.0456 72.60)",
-          "oklch(84% 0.0456 72.60)",
-          "oklch(95% 0.0456 72.60)"
-        ]
-      },
-      "brown": {
-        "displayName": "brown",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0372 76.00)",
-          "oklch(26% 0.0372 76.00)",
-          "oklch(38% 0.0372 76.00)",
-          "oklch(49% 0.0372 76.00)",
-          "oklch(61% 0.0372 76.00)",
-          "oklch(72% 0.0372 76.00)",
-          "oklch(84% 0.0372 76.00)",
-          "oklch(95% 0.0372 76.00)"
-        ]
-      },
-      "ink": {
-        "displayName": "ink",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0282 136.85)",
-          "oklch(26% 0.0282 136.85)",
-          "oklch(38% 0.0282 136.85)",
-          "oklch(49% 0.0282 136.85)",
-          "oklch(61% 0.0282 136.85)",
-          "oklch(72% 0.0282 136.85)",
-          "oklch(84% 0.0282 136.85)",
-          "oklch(95% 0.0282 136.85)"
-        ]
-      },
-      "muted": {
-        "displayName": "muted",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0292 134.44)",
-          "oklch(26% 0.0292 134.44)",
-          "oklch(38% 0.0292 134.44)",
-          "oklch(49% 0.0292 134.44)",
-          "oklch(61% 0.0292 134.44)",
-          "oklch(72% 0.0292 134.44)",
-          "oklch(84% 0.0292 134.44)",
-          "oklch(95% 0.0292 134.44)"
-        ]
-      },
-      "line": {
-        "displayName": "line",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0236 122.75)",
-          "oklch(26% 0.0236 122.75)",
-          "oklch(38% 0.0236 122.75)",
-          "oklch(49% 0.0236 122.75)",
-          "oklch(61% 0.0236 122.75)",
-          "oklch(72% 0.0236 122.75)",
-          "oklch(84% 0.0236 122.75)",
-          "oklch(95% 0.0236 122.75)"
-        ]
-      },
-      "wash": {
-        "displayName": "wash",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0054 117.92)",
-          "oklch(26% 0.0054 117.92)",
-          "oklch(38% 0.0054 117.92)",
-          "oklch(49% 0.0054 117.92)",
-          "oklch(61% 0.0054 117.92)",
-          "oklch(72% 0.0054 117.92)",
-          "oklch(84% 0.0054 117.92)",
-          "oklch(95% 0.0054 117.92)"
-        ]
-      },
-      "soft": {
-        "displayName": "soft",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0149 119.10)",
-          "oklch(26% 0.0149 119.10)",
-          "oklch(38% 0.0149 119.10)",
-          "oklch(49% 0.0149 119.10)",
-          "oklch(61% 0.0149 119.10)",
-          "oklch(72% 0.0149 119.10)",
-          "oklch(84% 0.0149 119.10)",
-          "oklch(95% 0.0149 119.10)"
-        ]
-      },
-      "white": {
-        "displayName": "white",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0000 89.88)",
-          "oklch(26% 0.0000 89.88)",
-          "oklch(38% 0.0000 89.88)",
-          "oklch(49% 0.0000 89.88)",
-          "oklch(61% 0.0000 89.88)",
-          "oklch(72% 0.0000 89.88)",
-          "oklch(84% 0.0000 89.88)",
-          "oklch(95% 0.0000 89.88)"
-        ]
-      },
-      "panel": {
-        "displayName": "panel",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0136 120.28)",
-          "oklch(26% 0.0136 120.28)",
-          "oklch(38% 0.0136 120.28)",
-          "oklch(49% 0.0136 120.28)",
-          "oklch(61% 0.0136 120.28)",
-          "oklch(72% 0.0136 120.28)",
-          "oklch(84% 0.0136 120.28)",
-          "oklch(95% 0.0136 120.28)"
-        ]
-      },
-      "primary-hover": {
-        "displayName": "primary-hover",
-        "role": "primary",
-        "tonalRamp": [
-          "oklch(15% 0.0452 128.57)",
-          "oklch(26% 0.0452 128.57)",
-          "oklch(38% 0.0452 128.57)",
-          "oklch(49% 0.0452 128.57)",
-          "oklch(61% 0.0452 128.57)",
-          "oklch(72% 0.0452 128.57)",
-          "oklch(84% 0.0452 128.57)",
-          "oklch(95% 0.0452 128.57)"
-        ]
-      },
-      "brand-olive": {
-        "displayName": "brand-olive",
-        "role": "primary",
-        "tonalRamp": [
-          "oklch(15% 0.0910 120.38)",
-          "oklch(26% 0.0910 120.38)",
-          "oklch(38% 0.0910 120.38)",
-          "oklch(49% 0.0910 120.38)",
-          "oklch(61% 0.0910 120.38)",
-          "oklch(72% 0.0910 120.38)",
-          "oklch(84% 0.0910 120.38)",
-          "oklch(95% 0.0910 120.38)"
-        ]
-      },
-      "brand-charcoal": {
-        "displayName": "brand-charcoal",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0037 106.68)",
-          "oklch(26% 0.0037 106.68)",
-          "oklch(38% 0.0037 106.68)",
-          "oklch(49% 0.0037 106.68)",
-          "oklch(61% 0.0037 106.68)",
-          "oklch(72% 0.0037 106.68)",
-          "oklch(84% 0.0037 106.68)",
-          "oklch(95% 0.0037 106.68)"
-        ]
-      },
-      "brand-support-olive": {
-        "displayName": "brand-support-olive",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0550 105.52)",
-          "oklch(26% 0.0550 105.52)",
-          "oklch(38% 0.0550 105.52)",
-          "oklch(49% 0.0550 105.52)",
-          "oklch(61% 0.0550 105.52)",
-          "oklch(72% 0.0550 105.52)",
-          "oklch(84% 0.0550 105.52)",
-          "oklch(95% 0.0550 105.52)"
-        ]
-      },
-      "brand-beige": {
-        "displayName": "brand-beige",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0260 73.16)",
-          "oklch(26% 0.0260 73.16)",
-          "oklch(38% 0.0260 73.16)",
-          "oklch(49% 0.0260 73.16)",
-          "oklch(61% 0.0260 73.16)",
-          "oklch(72% 0.0260 73.16)",
-          "oklch(84% 0.0260 73.16)",
-          "oklch(95% 0.0260 73.16)"
-        ]
-      },
-      "brand-sand": {
-        "displayName": "brand-sand",
-        "role": "neutral",
-        "tonalRamp": [
-          "oklch(15% 0.0551 69.63)",
-          "oklch(26% 0.0551 69.63)",
-          "oklch(38% 0.0551 69.63)",
-          "oklch(49% 0.0551 69.63)",
-          "oklch(61% 0.0551 69.63)",
-          "oklch(72% 0.0551 69.63)",
-          "oklch(84% 0.0551 69.63)",
-          "oklch(95% 0.0551 69.63)"
-        ]
-      }
+    "source": "web/estilos/tema.css",
+    "designTarget": {
+      "status": "Direção do redesign. As amostras de componentes e valores abaixo representam a base implementada.",
+      "visualReference": "docs/auditoria-visual-2026-12/gabarito-visual.html",
+      "functionalStudy": "docs/auditoria-visual-2026-12/prancha-redesign.html",
+      "source": "openspec/changes/redesign-experiencia-francescato/design.md",
+      "contentInventory": "openspec/changes/redesign-experiencia-francescato/inventario-de-informacoes.md"
+    },
+    "brandReference": {
+      "productName": "FFCMApp",
+      "documentation": "docs/projeto/identidade-visual.md",
+      "assets": "assets/brand/francescato",
+      "interfaceStatus": "Logo atual preservado. O material final de marca segue com o marketing da Edilaine."
     },
     "shadows": [
       {
-        "name": "dialog",
-        "value": "0 25px 90px #26301e2b",
-        "purpose": "Diálogo do mock."
+        "name": "cartao",
+        "value": "0 2px 8px rgb(39 49 35 / 6%)",
+        "purpose": "Elevação de painel na base."
+      },
+      {
+        "name": "dialogo",
+        "value": "0 18px 48px rgb(39 49 35 / 20%)",
+        "purpose": "Elevação de diálogo na base."
       }
     ],
     "motion": [
       {
-        "name": "nav",
-        "value": "background .18s",
-        "purpose": "Transição de navegação; removida por prefers-reduced-motion."
+        "name": "controle",
+        "value": "120ms",
+        "purpose": "Mudança em controles, com movimento reduzido respeitado."
+      },
+      {
+        "name": "sobreposicao",
+        "value": "180ms",
+        "purpose": "Mudança em sobreposições, com movimento reduzido respeitado."
       }
     ],
     "breakpoints": [
       {
-        "name": "compact-desktop",
-        "value": "1200px"
+        "name": "intermediaria",
+        "value": "640px"
       },
       {
-        "name": "mobile",
-        "value": "760px"
+        "name": "lateral-da-base",
+        "value": "1024px"
       }
-    ],
-    "provisional": true,
-    "source": "docs/legacy/mockup/source/styles.css",
-    "tonalRampNote": "Rampas OKLCH sintetizadas somente para visualização do painel; não são cores implementadas ou aprovadas.",
-    "brandReference": {
-      "productName": "FFCMApp",
-      "receivedAt": "2026-10-15",
-      "documentation": "docs/projeto/identidade-visual.md",
-      "assets": "assets/brand/francescato",
-      "colorStatus": "Amostras dos JPEGs recebidos; códigos do manual ainda não fornecidos.",
-      "interfaceStatus": "Fontes e componentes do mock provisórios; mock e PDF anterior não alterados."
-    }
+    ]
   },
   "components": [
     {
       "name": "Botão principal",
       "kind": "button",
-      "refersTo": "button-primary",
-      "description": "Ação principal do mock.",
-      "html": "<button class=\"ds-control ds-primary\">Salvar registro</button>",
-      "css": ".ds-primary{font:14px Raleway,Arial,sans-serif;padding:11px 16px;border:1px solid var(--deep,#475436);background:var(--deep,#475436);color:white;border-radius:8px;cursor:pointer}.ds-primary:hover{background:#38442a}.ds-control:focus-visible{outline:3px solid var(--olive,#879257);outline-offset:4px}.ds-control:disabled{opacity:.55;cursor:default}"
+      "refersTo": "botao-principal",
+      "description": "Variante compartilhada de Botao na base implementada.",
+      "html": "<button type=\"button\" class=\"ds-botao-principal\">Salvar</button>",
+      "css": ".ds-botao-principal { border: 1px solid transparent; border-radius: 999px; min-height: 46px; padding: 10px 16px; font: 600 1rem/1.5 Raleway, Arial, sans-serif; cursor: pointer; background: #475436; color: #ffffff;  } .ds-botao-principal:hover { background: #38442a; } .ds-botao-principal:active { background: #273123; } .ds-botao-principal:focus-visible { outline: 2px solid #475436; outline-offset: 2px; }"
     },
     {
-      "name": "Botão neutro",
+      "name": "Botão secundario",
       "kind": "button",
-      "description": "Ação secundária do mock.",
-      "html": "<button class=\"ds-control ds-secondary\">Cancelar</button>",
-      "css": ".ds-secondary{font:14px Raleway,Arial,sans-serif;padding:11px 16px;border:1px solid var(--line,#dfe5d4);background:white;color:var(--ink,#273123);border-radius:8px;cursor:pointer}.ds-secondary:hover{background:#f3f5ef}.ds-control:focus-visible{outline:3px solid var(--olive,#879257);outline-offset:4px}.ds-control:disabled{opacity:.55;cursor:default}"
+      "refersTo": "botao-secundario",
+      "description": "Variante compartilhada de Botao na base implementada.",
+      "html": "<button type=\"button\" class=\"ds-botao-secundario\">Cancelar</button>",
+      "css": ".ds-botao-secundario { border: 1px solid transparent; border-radius: 999px; min-height: 46px; padding: 10px 16px; font: 600 1rem/1.5 Raleway, Arial, sans-serif; cursor: pointer; background: #ffffff; color: #475436; border-color: #737e67; } .ds-botao-secundario:hover { background: #edf2e6; } .ds-botao-secundario:active { background: #e9ede3; } .ds-botao-secundario:focus-visible { outline: 2px solid #475436; outline-offset: 2px; }"
     },
     {
-      "name": "Campo",
+      "name": "Botão discreto",
+      "kind": "button",
+      "refersTo": "botao-discreto",
+      "description": "Variante compartilhada de Botao na base implementada.",
+      "html": "<button type=\"button\" class=\"ds-botao-discreto\">Ver detalhes</button>",
+      "css": ".ds-botao-discreto { border: 1px solid transparent; border-radius: 999px; min-height: 46px; padding: 10px 16px; font: 600 1rem/1.5 Raleway, Arial, sans-serif; cursor: pointer; background: transparent; color: #475436; text-decoration: underline; text-underline-offset: .2em; } .ds-botao-discreto:hover { background: #edf2e6; } .ds-botao-discreto:active { background: #e9ede3; } .ds-botao-discreto:focus-visible { outline: 2px solid #475436; outline-offset: 2px; }"
+    },
+    {
+      "name": "Botão perigo",
+      "kind": "button",
+      "refersTo": "botao-perigo",
+      "description": "Variante compartilhada de Botao na base implementada.",
+      "html": "<button type=\"button\" class=\"ds-botao-perigo\">Revogar acesso</button>",
+      "css": ".ds-botao-perigo { border: 1px solid transparent; border-radius: 999px; min-height: 46px; padding: 10px 16px; font: 600 1rem/1.5 Raleway, Arial, sans-serif; cursor: pointer; background: #903a30; color: #ffffff;  } .ds-botao-perigo:hover { background: #763027; } .ds-botao-perigo:active { background: #5c241d; } .ds-botao-perigo:focus-visible { outline: 2px solid #475436; outline-offset: 2px; }"
+    },
+    {
+      "name": "Campo de texto",
       "kind": "input",
-      "refersTo": "field",
-      "description": "Campo de registro com tamanho legível.",
-      "html": "<label class=\"ds-label\">Descrição<input class=\"ds-input\" placeholder=\"O que aconteceu?\"></label>",
-      "css": ".ds-label{display:grid;gap:8px;font:14px Raleway,Arial,sans-serif;color:var(--ink,#273123)}.ds-input{font:16px Raleway,Arial,sans-serif;padding:11px 12px;min-height:41px;border:1px solid #dce2d3;border-radius:7px;background:white;color:var(--ink,#273123)}.ds-input:focus-visible{outline:2px solid var(--lime,#aeba7b);outline-offset:1px}"
+      "refersTo": "campo",
+      "description": "Campo de uma linha na base implementada.",
+      "html": "<label class=\"ds-rotulo\">Nome<input class=\"ds-campo\" type=\"text\"></label>",
+      "css": ".ds-rotulo { display: grid; gap: 8px; color: #273123; font: 600 1rem/1.5 Raleway, Arial, sans-serif; } .ds-campo { border: 1px solid #737e67; border-radius: 999px; min-height: 46px; padding-inline: 16px; background: #ffffff; color: #273123; font: 400 1rem/1.5 Raleway, Arial, sans-serif; } .ds-campo:focus-visible { outline: 2px solid #475436; outline-offset: 2px; } .ds-campo[aria-invalid=\"true\"] { border-color: #903a30; }"
     },
     {
-      "name": "Navegação",
+      "name": "Seleção na lateral",
       "kind": "nav",
-      "refersTo": "nav-active",
-      "description": "Item ativo da sidebar.",
-      "html": "<nav><button class=\"ds-control ds-nav\" aria-current=\"page\">Pessoas acompanhadas</button></nav>",
-      "css": ".ds-nav{font:700 14px Raleway,Arial,sans-serif;padding:13px 12px;border:0;border-radius:8px;background:var(--soft,#f1f4e9);color:var(--deep,#475436);transition:background .18s;cursor:pointer}.ds-nav:hover{background:var(--wash,#fbfcf8)}.ds-control:focus-visible{outline:3px solid var(--olive,#879257);outline-offset:4px}.ds-control:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-nav{transition:none}}"
+      "refersTo": "navegacao-ativa",
+      "description": "Seleção na lateral branca da base anterior ao redesign.",
+      "html": "<nav class=\"ds-lateral\" aria-label=\"Navegação\"><a class=\"ds-destino\" href=\"#carteira\" aria-current=\"page\">Pessoas acompanhadas</a></nav>",
+      "css": ".ds-lateral { background: #ffffff; border-inline-end: 1px solid #dfe5d4; } .ds-destino { display: flex; align-items: center; min-height: 56px; padding-inline: 12px; border-inline-start: 4px solid transparent; color: #58634f; font: 400 1rem/1.5 Raleway, Arial, sans-serif; text-decoration: none; } .ds-destino:is(:hover, [aria-current=\"page\"]) { background: #edf2e6; color: #475436; } .ds-destino[aria-current=\"page\"] { border-inline-start-color: #839352; font-weight: 700; } .ds-destino:focus-visible { outline: 2px solid #475436; outline-offset: 2px; outline-offset: -2px; }"
     },
     {
-      "name": "Filtro",
+      "name": "Marca de estado",
       "kind": "chip",
-      "description": "Filtro com estado ativo.",
-      "html": "<button class=\"ds-control ds-chip\" aria-pressed=\"true\">Todos os relatos</button>",
-      "css": ".ds-chip{font:550 14px Raleway,Arial,sans-serif;padding:9px 13px;border:1px solid var(--deep,#475436);border-radius:20px;background:var(--deep,#475436);color:white;cursor:pointer}.ds-chip:hover{border-color:var(--olive,#879257)}.ds-control:focus-visible{outline:3px solid var(--olive,#879257);outline-offset:4px}.ds-control:disabled{opacity:.55;cursor:default}"
+      "refersTo": "marca-estado",
+      "description": "Estado com texto visível na base implementada.",
+      "html": "<span class=\"ds-marca-estado\">Em acompanhamento</span>",
+      "css": ".ds-marca-estado { display: inline-flex; border-radius: 999px; padding: 2px 8px; background: #edf2e6; color: #475436; font: 600 1rem/1.5 Raleway, Arial, sans-serif; }"
     },
     {
-      "name": "Painel auxiliar",
+      "name": "Superfície de painel",
       "kind": "card",
-      "refersTo": "panel",
-      "description": "Apoio tonal de agenda.",
-      "html": "<section class=\"ds-panel\"><h2>Hoje, na agenda</h2><p>09:00 · Encontro de acompanhamento</p></section>",
-      "css": ".ds-panel{padding:24px;background:#f2f5eb;border-radius:14px;color:var(--ink,#273123);font:16px/1.62 Raleway,Arial,sans-serif}.ds-panel h2{margin:0;font:500 31px/1.15 Cormorant,Georgia,serif}.ds-panel p{margin:18px 0 0}"
-    },
-    {
-      "name": "Linha de caso",
-      "kind": "custom",
-      "description": "Caso em linha, sem cartão elevado.",
-      "html": "<button class=\"ds-control ds-case\"><strong>Paciente de exemplo</strong><span>Rotina e autonomia</span></button>",
-      "css": ".ds-case{display:grid;gap:4px;width:100%;text-align:left;padding:19px 4px;background:transparent;border:0;border-bottom:1px solid var(--line,#dfe5d4);border-radius:0;color:var(--ink,#273123);cursor:pointer}.ds-case strong{font:650 16px Raleway,Arial,sans-serif}.ds-case span{font:14px Raleway,Arial,sans-serif;color:var(--muted,#65705f)}.ds-case:hover{background:#f6f8f1}.ds-control:focus-visible{outline:3px solid var(--olive,#879257);outline-offset:4px}.ds-control:disabled{opacity:.55;cursor:default}"
+      "refersTo": "superficie",
+      "description": "Superfície com raio e sombra da base implementada.",
+      "html": "<section class=\"ds-painel\"><h2>Plano de cuidado</h2><p>Objetivos do acompanhamento</p></section>",
+      "css": ".ds-painel { display: grid; gap: 12px; padding: 16px; border-radius: 24px; background: #ffffff; color: #273123; box-shadow: 0 2px 8px rgb(39 49 35 / 6%); font: 400 1rem/1.5 Raleway, Arial, sans-serif; } .ds-painel h2 { margin: 0; font-size: 1.25rem; font-weight: 700; } .ds-painel p { margin: 0; }"
     }
   ],
   "narrative": {
-    "northStar": "Mesa de coordenação serena",
-    "overview": "A referência provisória é o mock arquivado: leitura ampla, fundo claro, oliva e poucos elementos competindo pela atenção. A carteira se apresenta em linhas, com a agenda como apoio, em vez de um painel repetitivo de cartões de indicadores.\n\nAtualizado em 15/10/2026: o solicitante confirmou o nome **FFCMApp** e forneceu logos e paleta. [Materiais e limites de uso](docs/projeto/identidade-visual.md); originais em [assets/brand/francescato](assets/brand/francescato/). Os tokens `brand-*` são cores extraídas das imagens, ainda sem códigos de manual. Os demais tokens e os componentes descrevem o mock, não uma migração de marca já executada. Fontes e desenho dos componentes continuam provisórios.\n\nA fonte da interface documentada é [o CSS da demonstração arquivada](docs/legacy/mockup/source/styles.css), considerando os refinamentos finais. A [direção original arquivada](docs/legacy/mockup/source/DESIGN.md) continua como referência histórica; a extração de 14/10/2026 não incluiu inspeção renderizada, pois não havia navegador disponível.",
+    "northStar": "Cuidado familiar Francescato",
+    "overview": "O gabarito dos originais R1–R13 vincula layout, composição, densidade e cores de menus, cabeçalhos, botões, imagens e blocos de informação. Base marfim, lateral em oliva escuro e dourado conforme a referência. O estudo funcional demonstra navegação e jornadas.",
     "keyCharacteristics": [
-      "Superfícies claras e apoio tonal suave.",
-      "Títulos editoriais com texto funcional legível.",
-      "Casos e relatos em linhas, sem profundidade ornamental.",
-      "Ações simples e foco visível."
+      "Lateral fixa em oliva escuro no desktop, trilho no tablet e barra inferior por audiência conforme a referência móvel.",
+      "Acolhimento ilustrado discreto, cards funcionais e ações junto do conteúdo.",
+      "R8 orienta a separação por espaço, tom e sombra suave em painéis sem moldura.",
+      "Configuração alinhada ao eixo da página, cabeçalho único da Ficha e ações integradas em Equipe."
     ],
     "rules": [
       {
-        "name": "The Francescato Rule",
-        "body": "Não aplicar à aplicação a identidade Trivia da proposta comercial nem azul, laranja, leão ou transparências do HED. HED orienta processo, não marca.",
+        "name": "Paleta do redesign",
+        "body": "Usar as cores dos originais em cada superfície. Base marfim. Em R8, #242b1a é uma amostra do oliva escuro da lateral e #67582d uma amostra do dourado.",
         "section": "colors"
       },
       {
-        "name": "The Readability Rule",
-        "body": "Documentar tamanhos reais não significa aprovar todo texto pequeno. Conferir leitura no celular, zoom, texto longo e estados reais antes de produção.",
+        "name": "Hierarquia editorial",
+        "body": "Cormorant Garamond no acolhimento e títulos principais. Raleway na leitura e operação.",
         "section": "typography"
       },
       {
-        "name": "The Quiet Surface Rule",
-        "body": "Preservar a composição serena do mock; não transformar todos os blocos em cartões elevados.",
+        "name": "Elevação leve",
+        "body": "Seguir R8. Espaço, tom e sombras quentes rasas demarcam áreas e cards funcionais. Campos identificáveis e foco visível preservam a operação.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do preservar a leitura ampla, a composição serena e o foco visível.",
-      "Do validar celular, zoom, textos longos e estados reais ao implementar.",
-      "Do usar os logos e a paleta recebidos como referência de marca, mantendo fontes e componentes provisórios até aprovação."
+      "Manter ações no painel ou registro a que pertencem.",
+      "Preservar arte, proporções e fundo do logo atual.",
+      "Conferir foco, contraste, leitura e destinos por audiência.",
+      "Consultar o inventário para rastrear a origem e a condição de uso do conteúdo inspirado nas R1–R13."
     ],
     "donts": [
-      "Don't aplicar a marca Trivia da proposta ou a identidade HED à aplicação.",
-      "Don't tratar tokens do mock ou cores extraídas de JPEG como manual final ou prova de acessibilidade.",
-      "Don't copiar simulações, limitações de jornada ou problemas de cascade para produção."
+      "Recolhimento da lateral no rodapé.",
+      "Configuração estreita e deslocada.",
+      "Cabeçalho repetido na Ficha e linhas e botões soltos em Equipe.",
+      "Molduras e filetes ornamentais adicionais em cabeçalhos, lateral, listas, tabelas, abas e cards."
     ]
   }
 }

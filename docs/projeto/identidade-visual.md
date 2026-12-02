@@ -33,7 +33,8 @@ Cada área amostrada da Foto 2 continha 21.000 pixels uniformes. Coordenadas em 
 
 - Os materiais recebidos passam a orientar a marca, acima da aproximação visual anterior do mock.
 - Não aplicar a marca Trivia da proposta comercial nem a identidade HED à aplicação.
-- Tipografia, medidas, componentes e layout do mock continuam provisórios. As imagens não identificam a fonte da interface nem aprovam um design system completo.
+- As referências R1–R13 definem o layout e as cores da interface, com base marfim, lateral em oliva escuro e dourado conforme o gabarito. Em R8, `#242b1a` e `#67582d` são amostras desse oliva e dourado. [Gabarito visual](../auditoria-visual-2026-12/gabarito-visual.html) · [Direção de interface](../../DESIGN.md)
+- Preservar o logo atual, inclusive fundo e proporções. O marketing da Edilaine fornece o material final de marca.
 - Não esticar logos, remover fundos com aproximação, simular transparência ou inventar variantes. Pedir SVG ou PDF vetorial e PNG transparente antes de derivados finais de favicon/ícone e usos pequenos.
 - Preservar uma interface clara e confortável no celular. A paleta não obriga usar oliva como fundo de todas as telas ou como texto de todos os controles.
 
