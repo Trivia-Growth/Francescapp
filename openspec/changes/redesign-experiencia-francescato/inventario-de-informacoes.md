@@ -29,7 +29,7 @@ Contratos desta seção conferidos em `origin/main` (`904498b`).
 
 ### Indicadores e distribuição
 
-A lista atual devolve itens e cursor. Os indicadores e o gráfico dependem de **novo contrato agregado de leitura**, calculado no servidor sobre a Carteira inteira que o perfil pode consultar e antes da paginação. Mostrar “Carteira autorizada” como escopo. Busca da página e filtros da tabela recortam a lista, enquanto os indicadores descrevem a Carteira. O período semanal é próprio de **Cadastros na semana** e permanece explícito junto à métrica, independente de qualquer período visível na agenda ou na lista.
+A lista devolve itens e cursor. Os indicadores e o gráfico usam o contrato agregado de leitura do [#162](https://github.com/Trivia-Growth/Francescapp/pull/162), calculado no servidor sobre a Carteira inteira que o perfil pode consultar e antes da paginação. Mostrar “Carteira autorizada” como escopo. Busca da página e filtros da tabela recortam a lista, enquanto os indicadores descrevem a Carteira. O período semanal é próprio de **Cadastros na semana** e permanece explícito junto à métrica, independente de qualquer período visível na agenda ou na lista.
 
 | Medida | Grão e origem | Apresentação |
 |---|---|---|

@@ -2,9 +2,13 @@
 
 ## Ajustes solicitados em 02/12
 
-O draft #150 incorporou a desativação do Impeccable do #163 e a main até `9ce3f70` por merge normal. Em 02/12 a coordenação confirmou a revisão independente do #162 em `d781cef` e autorizou seu consumo na fatia 1. A branch incorpora o servidor revisado. Integração da interface, novas medições e gate do conjunto estão em andamento. A migration `20261202170000` e o merge aguardam autorização do dono. [Backend, perfis, revogação, provas locais e revisão](https://github.com/Trivia-Growth/Francescapp/pull/162).
+O draft #150 incorporou a desativação do Impeccable do #163 e a main até `9ce3f70` por merge normal. Em 02/12 a coordenação confirmou a revisão independente do #162 em `d781cef` e autorizou seu consumo na fatia 1. O build integrado em `d7ba4ee` consulta o servidor revisado para o resumo da Home/Casos e a revalidação do vínculo da equipe. A revisão dos componentes, a matriz de navegador e o gate do conjunto estão em andamento. A migration `20261202170000` e o merge aguardam autorização do dono. [Backend, perfis, revogação, provas locais e revisão](https://github.com/Trivia-Growth/Francescapp/pull/162).
 
 A tarefa 1.8 já tem a casca e os painéis refinados em Chromium. Com dados fictícios no build anterior à integração das rotas novas, em 390 px a assinatura ficou centrada em x=195, a primeira linha de Casos em y=269 e a primeira ação da fila em y=568. A prova de produção da gaveta registrou zero violações inesperadas de CSP, confirmou contenção e retorno de foco e exercitou 19 seções e 13 áreas. A aprovação visual vai usar as capturas e medidas com os novos indicadores já integrados.
+
+A suíte SQL `scripts/testar-leituras-carteira-redesign-local.sh` passou no checkout integrado em PostgreSQL descartável (1/1, 17 s). O ensaio restaurou o snapshot local, confirmou o inventário e aplicou as migrations na ordem da main, inclusive `20261202170000`. Com os dois consumidores ligados, 77 testes focais de integração e 19 de componentes passaram nos checkouts de execução. Na composição da UI com fixture, a linha profissional a 390 px saiu aos 384 ms com Agenda e resumo retidos até 1.549 e 1.567 ms. O navegador encontrou a primeira linha a 255 px no perfil profissional e a 269 px no administrativo.
+
+A revisão de especificação de `2ada47c...d7ba4ee` identificou a falta de Mais na barra móvel, do recorte ativo visível e da fila de atenção no painel de R4. Estes três ajustes seguem em execução. Em `08255a9`, o período válido do resumo passou a prevalecer quando relógio do aparelho e servidor indicam semanas diferentes. O atalho familiar passou a apresentar “Ver plano” para a seção de leitura. Três testes focais passaram para esses dois ajustes.
 
 ## Evidência da primeira apresentação
 
