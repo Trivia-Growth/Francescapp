@@ -1,5 +1,7 @@
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+import { caminhoPortalFamilia } from '../../../packages/contracts/src/portal-familia.ts';
+import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 import {
   configurarDependenciasNativas,
@@ -32,6 +34,10 @@ export function criarRotaPacientes(
         : familiar && ambiente.FFCM_FAMILIAR_PACIENTES_ATIVO !== 'true'
     )
       return indisponivel();
+    if (casarCaminho([caminhoPortalFamilia], caminho)) {
+      // A própria RPC consulta a flag e as fontes na mesma transação.
+      return entrada.atender(request);
+    }
     if (!familiar && !pacienteFamiliar) {
       try {
         dependencias ??= configurar(ambiente);

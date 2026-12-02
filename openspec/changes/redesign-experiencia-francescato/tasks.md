@@ -82,6 +82,12 @@ Cada linha terá seu próprio PR e aceite visual e funcional de Lucas. A impleme
 
 Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encaminhamento, gerar a chave de idempotência uma única vez por intenção de envio. Reutilizar a mesma chave em todas as tentativas após erro ou resposta incerta, até sucesso ou cancelamento explícito. Na fatia que alterar o formulário, provar que reenviar a mesma intenção mantém a chave e produz uma única criação, e que uma nova intenção recebe outra chave. Origem: achado do PR #151.
 
+## Backlog C · 4. Portal da família
+
+- [x] C4.1 Implementar o feed e a marca individual por vínculo com os [DEFAULTs reversíveis do ADR](adr-portal-da-familia.md). Provar audiência e disponibilidade por fonte, ausência de efeitos no Diário, cursor íntegro e vinculado ao caso, auditoria atômica da marca, isolamento entre familiares, negação dos demais perfis, flag e revogação.
+- [ ] C4.2 Integrar no redesign o feed e o relatório de objetivos publicados em carregamentos independentes. Respeitar 0/1/vários vínculos, estados vazio/erro e exibição de equipe vazia. Medir a primeira ação e provar as jornadas móvel e desktop.
+- [ ] C4.3 Registrar revisão independente do servidor e do consumidor antes do merge. Fotos, publicação voluntária de nome/função da equipe e agenda compartilhada continuam no backlog.
+
 ## Workflow follow-up
 
 - Em cada fatia, após a revisão e correções, rodar `pnpm run verificar:pr` para o HEAD, `pnpm run verificar:ativacao` uma vez, `pnpm run verificar:banco --todos` e o roteiro **Como testar** antes de ativar pelo `scripts/pr-pronto.sh`. Prova obrigatória de autorização/RLS pulada deve constar como bloqueio da tarefa. Registrar revisão independente nos dois eixos, comandos rodados, resultados, ressalvas e aviso ao solicitante.
