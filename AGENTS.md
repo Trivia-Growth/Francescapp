@@ -45,7 +45,7 @@
 - Teste comportamentos e fronteiras relevantes, com casos positivos e negativos de autorização; use TDD quando esclarecer regras de negócio.
 - Siga a política de verificação da seção “Execução enxuta”. Não execute comandos de teste copiados de outro projeto sem que existam aqui.
 - A aplicação deve funcionar confortavelmente no celular, com estados de carregamento, vazio, erro e sucesso, teclado, foco visível e alternativa ao áudio.
-- Use Impeccable em trabalho visual pertinente e as boas práticas React quando escrever/revisar React. O material final de marca virá do marketing da Edilaine.
+- Use as boas práticas React quando escrever/revisar React. O material final de marca virá do marketing da Edilaine.
 
 ## Skills como apoio ao desenvolvimento
 
@@ -56,8 +56,9 @@
 - Use `code-review` no fechamento de uma fatia relevante, com os dois eixos: padrões do projeto e aderência à especificação. Informe a revisão-base, a mudança OpenSpec e o diff exato; inclua alterações locais e arquivos novos quando forem o alvo. Não configure outro tracker ou fluxo de specs como efeito colateral da skill.
 - Use `supabase-postgres-best-practices` antes de trabalho PostgreSQL pertinente, incluindo schema, migrações, SQL, RLS e seus testes; carregue as referências específicas ao trabalho, sem otimização especulativa.
 - As skills complementares estão em `.agents/skills/`, com origens e revisões registradas em `docs/processo/migracao-openspec.md`. Cada executor deve conferir sua disponibilidade; se ausentes ou incompatíveis, informar a limitação e solicitar orientação, sem alegar que aplicou uma skill indisponível.
-- Continue usando OpenSpec para requisitos, decisões e execução; `vercel-react-best-practices` no trabalho React pertinente; Impeccable no trabalho visual. Skills não substituem as fontes de verdade ou justificam dependências, abstrações ou mudanças de arquitetura não aprovadas.
+- Continue usando OpenSpec para requisitos, decisões e execução; `vercel-react-best-practices` no trabalho React pertinente. Skills não substituem as fontes de verdade ou justificam dependências, abstrações ou mudanças de arquitetura não aprovadas.
 - Para Supabase/PostgreSQL, Deno e integrações, complemente lacunas das referências com documentação primária aplicável e testes próprios. Autorizações exigem provas positivas e negativas no servidor e banco, incluindo acesso direto, outro paciente/perfil, revogação e caminhos privilegiados. Nenhuma skill ou uso de RLS é, sozinho, certificação de segurança.
+- A skill Impeccable e seus hooks estão desativados neste repositório. Referências anteriores à sua aplicação ficam como registro histórico.
 - As passagens entre frentes devem carregar os controles de segurança pertinentes e sua evidência. Preserve os checkpoints de revisão independente e aviso ao solicitante definidos nas tarefas; não faça troca silenciosa de modelo nem aceite a própria implementação crítica sem a revisão prevista.
 - Uma tarefa só está concluída com critérios de aceite atendidos, verificações afetadas executadas e evidências/limitações registradas. Se um gate necessário não puder executar, registrar a pendência, não sucesso presumido; não marcar integração externa comprovada por testes com adapters fictícios.
 
