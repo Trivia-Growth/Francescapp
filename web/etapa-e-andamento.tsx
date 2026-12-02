@@ -64,6 +64,11 @@ function usarLeitura<T>({ ler, lido }: Leitura<T>, executar: Executar) {
   const [tentativa, definirTentativa] = useState(0);
   const pedido = useRef<AbortController | null>(null);
   const interromper = useCallback(() => pedido.current?.abort(), []);
+  const reler = useCallback(() => {
+    interromper();
+    definirEstado({ fase: 'carregando' });
+    definirTentativa((anterior) => anterior + 1);
+  }, [interromper]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: o botão de recuperação solicita outra leitura.
   useEffect(() => {
     const controle = new AbortController();
@@ -86,10 +91,7 @@ function usarLeitura<T>({ ler, lido }: Leitura<T>, executar: Executar) {
     estado,
     definirEstado,
     interromper,
-    reler: () => {
-      definirEstado({ fase: 'carregando' });
-      definirTentativa((anterior) => anterior + 1);
-    },
+    reler,
   };
 }
 
@@ -436,6 +438,7 @@ export function EtapaEAndamento({
   const andamento = usarLeitura(fontes.andamento, executar);
   const { definirEstado: definirEtapaAtual, interromper: interromperLeituraEtapa } = etapa;
   const lerEtapaAtual = fontes.etapa.ler;
+  const relerAndamento = andamento.reler;
 
   useLayoutEffect(() => {
     if (!registrarRevalidacao) return;
@@ -451,6 +454,10 @@ export function EtapaEAndamento({
       const sinal = AbortSignal.any([sinalDaFicha, controle.signal]);
       sinal.throwIfAborted();
       interromperLeituraEtapa();
+      // Histórico volta somente por ação explícita. Andamento confirma a própria audiência
+      // em paralelo, já com o conteúdo anterior retirado e sem reservar o editor.
+      abrirHistorico(false);
+      relerAndamento();
       try {
         const atual = await lerEtapaAtual(sinal);
         sinal.throwIfAborted();
@@ -460,7 +467,6 @@ export function EtapaEAndamento({
         sinal.throwIfAborted();
         if (!semPermissao(erro) && !fechado(erro)) throw erro;
         descartarEdicao();
-        abrirHistorico(false);
         definirEtapaAtual({ fase: 'erro', erro });
       }
     });
@@ -474,6 +480,7 @@ export function EtapaEAndamento({
     interromperLeituraEtapa,
     lerEtapaAtual,
     registrarRevalidacao,
+    relerAndamento,
   ]);
 
   useEffect(() => {
