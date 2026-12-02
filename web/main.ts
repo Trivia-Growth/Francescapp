@@ -1768,7 +1768,7 @@ function secoesDaFicha(
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
         focarEvolucao,
-        areasProntas,
+        ...(focarEvolucao ? { areasProntas } : {}),
         obterAreas: () => areasDiario,
         acessoPerdido,
         alteracaoPendente: pendente,
