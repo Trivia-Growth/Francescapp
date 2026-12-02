@@ -3,30 +3,33 @@ import { resolve } from 'node:path';
 import { preview } from 'vite';
 import { criarErroPublicoSemCampos, statusErroHttp } from '../../packages/contracts/src/erros.ts';
 import { id } from '../../web/fixtures/comum.ts';
-import { sessaoAdministrador } from '../../web/fixtures/sessao.ts';
 import {
-  caminhoLista,
-  caminhoSessao,
+  acessoFixture,
+  atrasoDaResposta,
+  caminhoResumo,
   casoNegado,
   cookieFixture,
+  exigeTransporteFixture,
   fluxoFixture,
   obterResposta,
-  sondagens,
   transporteFixtureValido,
 } from './francescato-fixture.mjs';
 
-const [build, perfil = 'profissional', ...excedentes] = process.argv.slice(2);
+const [build, perfil = 'profissional', extra = 'normal', ...excedentes] = process.argv.slice(2);
+const cenarios = ['normal', 'resumo-lento', 'resumo-falha', 'agenda-lenta', 'familia-sem-vinculo'];
 assert.ok(
-  build && ['profissional', 'administrador'].includes(perfil) && excedentes.length === 0,
-  'Uso: francescato-manual.mjs BUILD [profissional|administrador]',
+  build &&
+    ['profissional', 'administrador', 'familia'].includes(perfil) &&
+    cenarios.includes(extra) &&
+    (extra !== 'familia-sem-vinculo' || perfil === 'familia') &&
+    excedentes.length === 0,
+  `Uso: francescato-manual.mjs BUILD [profissional|administrador|familia] [${cenarios.join('|')}]`,
 );
 
 const entrada = '/_francescato';
 const cookie = `${cookieFixture.name}=${cookieFixture.value}`;
-const cenario = { administrador: perfil === 'administrador', extra: 'normal' };
-const modo = cenario.administrador ? 'tecnica' : 'google';
-const chaveFluxo = cenario.administrador ? 'fluxo-tecnico' : 'fluxo-google';
-const entradasComSessao = [caminhoSessao, caminhoLista, sondagens[0]];
+const cenario = { perfil, extra, atraso: 0 };
+const { modo, chaveFluxo, sessao } = acessoFixture(perfil);
 const csp = "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'";
 
 function responder(resposta, status, tipo, corpo) {
@@ -102,7 +105,7 @@ const servidor = await preview({
               `
 sessionStorage.setItem('modo-acesso', ${JSON.stringify(modo)});
 sessionStorage.setItem(${JSON.stringify(chaveFluxo)}, ${JSON.stringify(fluxoFixture)});
-sessionStorage.setItem(${JSON.stringify(`sessao-${modo}`)}, ${JSON.stringify(sessaoAdministrador.session_id)});
+sessionStorage.setItem(${JSON.stringify(`sessao-${modo}`)}, ${JSON.stringify(sessao)});
 location.replace('/#home');
 `,
             );
@@ -111,13 +114,25 @@ location.replace('/#home');
             const cookies = pedido.headers.cookie?.split(';').map((item) => item.trim()) ?? [];
             if (
               !cookies.includes(cookie) ||
-              (entradasComSessao.includes(url.pathname) &&
-                !transporteFixtureValido(url.pathname, pedido.headers))
+              (exigeTransporteFixture(url.pathname) &&
+                !transporteFixtureValido(url.pathname, pedido.headers, perfil))
             )
               return responderApi(resposta, erro('nao_autenticado'));
 
-            const fixture = obterResposta(url, pedido.method, cenario);
-            return responderApi(resposta, fixture ?? erro('nao_encontrado'));
+            const fixture = obterResposta(url, pedido.method, cenario) ?? erro('nao_encontrado');
+            const atraso = atrasoDaResposta(url, cenario);
+            if (
+              url.pathname === caminhoResumo &&
+              extra === 'resumo-falha' &&
+              fixture.status === 503
+            )
+              cenario.extra = 'normal';
+            if (atraso) {
+              const espera = setTimeout(() => responderApi(resposta, fixture), atraso);
+              resposta.on('close', () => clearTimeout(espera));
+              return;
+            }
+            return responderApi(resposta, fixture);
           }
           proximo();
         });
@@ -129,6 +144,7 @@ location.replace('/#home');
 const endereco = servidor.httpServer.address();
 assert.ok(endereco && typeof endereco !== 'string');
 const origem = `http://127.0.0.1:${endereco.port}`;
-console.log(`Sessão fictícia (${perfil}): ${origem}${entrada}`);
-console.log(`Negativa na mesma aba: ${origem}/#paciente/${casoNegado}/visao`);
+console.log(`Sessão fictícia (${perfil}, ${extra}): ${origem}${entrada}`);
+const secao = perfil === 'familia' ? 'dados' : 'visao';
+console.log(`Caso sem vínculo na mesma aba: ${origem}/#paciente/${casoNegado}/${secao}`);
 console.log('Ctrl+C encerra a demonstração.');

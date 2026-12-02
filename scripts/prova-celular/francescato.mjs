@@ -6,34 +6,48 @@ import { join, resolve } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';
-import { sessaoAdministrador } from '../../web/fixtures/sessao.ts';
 import {
+  acessoFixture,
   atrasoDaResposta,
   caminhoAgenda,
   caminhoLista,
+  caminhoListaFamiliar,
+  caminhoResumo,
   caminhoSessao,
+  caminhoSessaoFamiliar,
+  caminhoVinculo,
   caso,
+  casoForaDaPagina,
   casoNegado,
   compromisso,
   cookieFixture,
+  exigeTransporteFixture,
   fluxoFixture,
   objetivo,
   obterResposta,
   recorte,
-  sondagens,
   transporteFixtureValido,
 } from './francescato-fixture.mjs';
 
-const entradasComSessao = [caminhoSessao, caminhoLista, sondagens[0]];
-
 const [build, saida, modo, cenarioSelecionado] = process.argv.slice(2);
+const interacoesDoVinculo = [
+  'vinculo-fora-da-pagina',
+  'vinculo-revogado',
+  'vinculo-sessao-expirada',
+];
 const interacoes = [
   'agenda-lenta-acao',
   'clique-em-voo',
   'preleitura-abandonada',
   'revogacao-em-voo',
+  ...interacoesDoVinculo,
   'retorno-paginado',
   'acesso-negado',
+  'familia-com-vinculo',
+  'familia-sem-vinculo',
+  'casos-administrador',
+  'resumo-lento',
+  'resumo-falha',
   'zoom-200',
 ];
 assert.ok(
@@ -54,26 +68,42 @@ const fila =
 const voltar = '#ficha-voltar';
 const atalhos = '#home-view a[href="#carteira"]';
 const plano = '[data-bloco="objetivos"] li';
+const vinculoForaDaPagina = semId(caminhoVinculo(casoForaDaPagina.id));
+const planoDoCaso = `${caminhoLista}/${casoForaDaPagina.id}/plano`;
 const rotas = {
   home: {
     hash: '#home',
     estrutura: '#home-saudacao, #home-view h1, #home-view h2',
     acao: fila,
+    resumo: '#home-view .francescato-resumo dd strong',
   },
   casos: {
     hash: '#carteira',
     estrutura: '#lista-view :is(#list-status, #scope-description, [data-titulo-carteira])',
     acao: linha,
+    resumo: '#lista-view .francescato-resumo dd strong',
   },
   ficha: {
     hash: `#paciente/${caso.id}/visao`,
     estrutura: '#ficha-view #ficha-painel',
     acao: voltar,
   },
+  familia: {
+    hash: '#home',
+    estrutura: '#ficha-view #ficha-painel',
+    acao: '#ficha-painel dl',
+  },
+  familiaSemVinculo: {
+    hash: '#home',
+    estrutura: '#scope-description',
+    acao: '#casca-orientacao-familiar p',
+  },
 };
 
 const arredondar = (valor) => Math.round(valor * 10) / 10;
-const semId = (caminho) => caminho.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, ':id');
+function semId(caminho) {
+  return caminho.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, ':id');
+}
 const assets = (tipo) => tipo !== 'api' && tipo !== 'bloqueado';
 const tipoDeRecurso = (pedido, url) => {
   if (url.pathname.startsWith('/api/')) return 'api';
@@ -82,10 +112,10 @@ const tipoDeRecurso = (pedido, url) => {
 
 // Executado no documento antes do primeiro quadro. Seletores nomeiam regiões observáveis da
 // aplicação. Um quadro disponível abaixo da dobra ainda exige rolagem, registrada à parte.
-function observar({ seletores, entrada, sessao, google, fluxo }) {
-  sessionStorage.setItem('modo-acesso', google ? 'google' : 'tecnica');
-  sessionStorage.setItem(google ? 'fluxo-google' : 'fluxo-tecnico', fluxo);
-  sessionStorage.setItem(google ? 'sessao-google' : 'sessao-tecnica', sessao);
+function observar({ seletores, entrada, sessao, modo, chaveFluxo, fluxo }) {
+  sessionStorage.setItem('modo-acesso', modo);
+  sessionStorage.setItem(chaveFluxo, fluxo);
+  sessionStorage.setItem(`sessao-${modo}`, sessao);
 
   const deslocamentos = [];
   new PerformanceObserver((lista) => {
@@ -103,12 +133,13 @@ function observar({ seletores, entrada, sessao, google, fluxo }) {
     window.provaFrancescato.fase = fase;
     const conferir = (agora) => {
       if (window.provaFrancescato.fase !== fase) return;
-      const { estrutura, acao } = seletores[alvo];
+      const { estrutura, acao, resumo } = seletores[alvo];
       for (const [marco, seletor] of Object.entries({
         espera: '#revalidacao-status',
         casca: '#titulo-casca',
         estrutura,
         acao,
+        ...(resumo ? { resumo } : {}),
         ...(alvo === 'ficha' ? { objetivo: seletores.objetivo } : {}),
       })) {
         if (marco in fase.marcas) continue;
@@ -173,6 +204,9 @@ function registrarRede(pagina, origem, cenario) {
   let ordemGeral = 0;
   const geralRetido = Promise.withResolvers();
   const agendaRetida = Promise.withResolvers();
+  const resumoRetido = Promise.withResolvers();
+  const vinculoRetido = Promise.withResolvers();
+  const planoRetido = Promise.withResolvers();
   pagina.on('request', (pedido) => {
     const url = new URL(pedido.url());
     const tipo = url.origin === origem ? tipoDeRecurso(pedido, url) : 'bloqueado';
@@ -225,8 +259,12 @@ function registrarRede(pagina, origem, cenario) {
       if (url.origin !== origem) return rota.abort();
       if (!url.pathname.startsWith('/api/')) return rota.continue();
 
-      if (entradasComSessao.includes(url.pathname)) {
-        const valida = transporteFixtureValido(url.pathname, await pedido.allHeaders());
+      if (exigeTransporteFixture(url.pathname)) {
+        const valida = transporteFixtureValido(
+          url.pathname,
+          await pedido.allHeaders(),
+          cenario.perfil,
+        );
         pedidos.get(pedido).transporteFixtureValido = valida;
         if (!valida) {
           foraDoContrato.push(url.pathname);
@@ -251,6 +289,18 @@ function registrarRede(pagina, origem, cenario) {
         await geralRetido.promise;
       if (cenario.extra === 'agenda-lenta-acao' && url.pathname === caminhoAgenda)
         await agendaRetida.promise;
+      if (
+        ['clique-em-voo', 'revogacao-em-voo'].includes(cenario.extra) &&
+        url.pathname === caminhoResumo
+      )
+        await resumoRetido.promise;
+      if (
+        interacoesDoVinculo.includes(cenario.extra) &&
+        url.pathname === caminhoVinculo(casoForaDaPagina.id)
+      )
+        await vinculoRetido.promise;
+      if (cenario.extra === 'vinculo-revogado' && url.pathname === planoDoCaso)
+        await planoRetido.promise;
       try {
         await rota.fulfill({
           status: resposta?.status ?? 404,
@@ -289,6 +339,9 @@ function registrarRede(pagina, origem, cenario) {
     estabilizar,
     geralRetido,
     agendaRetida,
+    resumoRetido,
+    vinculoRetido,
+    planoRetido,
   };
 }
 
@@ -386,6 +439,48 @@ async function esperarEstado(predicado, descricao) {
   }
 }
 
+function indicador(pagina, alvo, rotulo) {
+  return pagina
+    .locator(`#${alvo} .francescato-resumo dt`)
+    .filter({ hasText: new RegExp(`^${rotulo}$`) })
+    .locator('xpath=following-sibling::dd/strong');
+}
+
+async function verificarResumo(pagina, entrada, perfil) {
+  const alvo = entrada === 'home' ? 'home-view' : 'lista-view';
+  const administrador = perfil === 'administrador';
+  const total = indicador(
+    pagina,
+    alvo,
+    administrador ? 'Casos ativos' : 'Total de casos na carteira',
+  );
+  await total.waitFor();
+  const medir = async (rotulo) => Number(await indicador(pagina, alvo, rotulo).textContent());
+  const retornos = indicador(pagina, alvo, 'Casos aguardando retorno de encaminhamento');
+  assert.equal(Number(await total.textContent()), administrador ? 21 : 25);
+  assert.equal(await medir('Casos com pendência aberta'), 22);
+  assert.equal(await medir('Cadastros na semana'), 2);
+  const distribuicao = pagina.getByRole('region', { name: 'Distribuição por situação' });
+  if (administrador) {
+    assert.equal(await retornos.count(), 0, 'Sessão técnica não exibe o total de encaminhamentos');
+    if (entrada === 'casos') {
+      const legenda = distribuicao.locator('dd');
+      await legenda.first().waitFor();
+      const valores = await legenda.allTextContents();
+      assert.deepEqual(
+        valores.map(Number).sort((a, b) => a - b),
+        [1, 1, 1, 1, 1, 21],
+      );
+      assert.equal(await distribuicao.getByText('26', { exact: true }).count(), 1);
+    }
+  } else {
+    assert.equal(Number(await retornos.textContent()), 2);
+    assert.equal(await distribuicao.count(), 0);
+    assert.equal(await indicador(pagina, alvo, 'Casos ativos').count(), 0);
+  }
+  return Number(await total.textContent());
+}
+
 async function medirInteracao(pagina, rede, cenario, formato, medir) {
   const gerais = () =>
     rede.rede.filter((item) => item.caminho === caminhoLista && item.recorte === 'geral');
@@ -418,17 +513,26 @@ async function medirInteracao(pagina, rede, cenario, formato, medir) {
 
   assert.equal(gerais().length, 1, 'A Home abriu uma leitura geral');
   assert.equal(gerais()[0].estado, 'pendente', 'O GET geral ainda está em voo');
+  const resumos = () => rede.rede.filter(({ caminho }) => caminho === caminhoResumo);
+  await esperarEstado(() => resumos().length > 0, 'A Home abriu a leitura agregada');
+  assert.equal(resumos()[0].estado, 'pendente', 'O resumo ainda está em voo');
   if (cenario.extra === 'clique-em-voo') {
     await interagir(atalho, 'casos', formato);
     await pagina.waitForURL('**/#carteira');
     assert.equal(gerais()[0].estado, 'pendente', 'O acionamento adotou a leitura ainda em voo');
     rede.geralRetido.resolve();
+    rede.resumoRetido.resolve();
     const abertura = await medir('casos-adota-leitura-em-voo', 'casos', 0);
     abertura.intencao = {
       leiturasGerais: gerais().length,
+      leiturasResumo: resumos().length,
       ponteiros: await pagina.evaluate(() => window.provaFrancescato.ponteirosCarteira),
     };
     assert.equal(gerais().length, 1, 'Casos não repete o GET geral');
+    assert.equal(gerais()[0].metodo, 'GET');
+    assert.equal(gerais()[0].status, 200);
+    assert.equal(resumos().length, 1, 'Casos adota o resumo em voo quando o painel o consome');
+    assert.equal(resumos()[0].status, 200);
     if (formato.width === 390) {
       const { ponteiros } = abertura.intencao;
       assert.ok(
@@ -442,25 +546,112 @@ async function medirInteracao(pagina, rede, cenario, formato, medir) {
     return abertura.intencao;
   }
 
-  // Mantemos uma resposta antiga disponível no transporte até a confirmação 401.
+  // Mantemos respostas antigas disponíveis no transporte até a confirmação 401.
   // O evento de retorno à aba exercita o mesmo handler que o navegador despacha.
   cenario.sessaoRevogada = true;
   await pagina.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await pagina.locator('#login-view').waitFor();
   rede.geralRetido.resolve();
+  rede.resumoRetido.resolve();
   await rede.estabilizar();
   assert.equal(await pagina.locator('#home-view .francescato-home').count(), 0);
   assert.equal(await pagina.locator(`${linha}:visible`).count(), 0);
   assert.equal(await pagina.locator('#patients-view').isVisible(), false);
+  assert.equal(await pagina.locator('.francescato-resumo').count(), 0);
   const revalidacao = rede.rede.filter(({ caminho }) => caminho === caminhoSessao);
   assert.deepEqual(
     revalidacao.map(({ status }) => status),
     [200, 401],
   );
-  return { sessao: [200, 401], leituraAnterior: gerais()[0].estado, conteudoRetirado: true };
+  return {
+    sessao: [200, 401],
+    leituraAnterior: gerais()[0].estado,
+    resumoAnterior: resumos()[0].estado,
+    conteudoRetirado: true,
+  };
+}
+
+async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
+  const ficha = pagina.locator('#ficha-view');
+  const objetivoDaFicha = ficha.getByText(objetivo, { exact: false }).first();
+  const linhaAlvo = pagina.locator(`${linha}[data-paciente-id="${casoForaDaPagina.id}"]`);
+  await pagina.locator(linha).first().waitFor();
+  assert.equal(await linhaAlvo.count(), 0, 'O caso só aparece na página seguinte');
+  await pagina.getByRole('button', { name: 'Próxima', exact: true }).click();
+  await interagir(linhaAlvo, 'ficha', formato);
+  await ficha.waitFor();
+  const revogado = cenario.extra === 'vinculo-revogado';
+  const status = revogado ? 403 : cenario.extra === 'vinculo-sessao-expirada' ? 401 : 200;
+  const leituraAnterior = () => rede.rede.find(({ caminho }) => caminho === semId(planoDoCaso));
+  if (revogado) {
+    await esperarEstado(() => Boolean(leituraAnterior()), 'A seção abriu uma leitura em voo');
+    assert.equal(leituraAnterior().estado, 'pendente');
+    cenario.vinculoRevogado = true;
+  } else {
+    await objetivoDaFicha.waitFor();
+    await rede.estabilizar();
+  }
+  const desde = rede.rede.length;
+  const pedidos = () => rede.rede.slice(desde).filter(({ tipo }) => tipo === 'api');
+  await pagina.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const eVinculo = ({ caminho }) => caminho === vinculoForaDaPagina;
+  await esperarEstado(() => pedidos().some(eVinculo), 'A revalidação chamou a rota de vínculo');
+  assert.deepEqual(
+    pedidos().map(({ caminho, metodo }) => [caminho, metodo]),
+    [
+      [caminhoSessao, 'GET'],
+      [vinculoForaDaPagina, 'GET'],
+    ],
+    'A revalidação usa só a sessão e a rota mínima enquanto a ficha está oculta',
+  );
+  assert.equal(await ficha.isVisible(), false);
+  assert.equal(await objetivoDaFicha.isVisible(), false);
+  const vinculo = pedidos().find(eVinculo);
+  assert.equal(vinculo.status, null);
+  rede.vinculoRetido.resolve();
+
+  if (status === 200) {
+    await ficha.waitFor();
+    await objetivoDaFicha.waitFor();
+  } else {
+    if (status === 401) {
+      await pagina.locator('#login-view').waitFor();
+    } else {
+      await pagina.waitForURL('**/#carteira');
+      await pagina.locator(linha).first().waitFor();
+      // A resposta de Visão começou com o vínculo válido e só é liberada após a negativa.
+      rede.planoRetido.resolve();
+    }
+    await ficha.waitFor({ state: 'hidden' });
+  }
+  await rede.estabilizar();
+  assert.deepEqual(
+    pedidos()
+      .filter(eVinculo)
+      .map(({ status }) => status),
+    [status],
+  );
+  if (status !== 200) {
+    assert.equal(await objetivoDaFicha.count(), 0);
+    assert.equal(await linhaAlvo.count(), 0);
+    assert.equal(await pagina.getByText(casoForaDaPagina.nome, { exact: true }).count(), 0);
+  }
+  await captura(pagina, cenario.extra, formato);
+  return {
+    vinculo: status,
+    fichaVisivel: await ficha.isVisible(),
+    ...(revogado ? { leituraAnterior: leituraAnterior().estado } : {}),
+    revalidacao: pedidos().map(({ caminho, metodo, status, estado }) => ({
+      caminho,
+      metodo,
+      status,
+      estado,
+    })),
+  };
 }
 
 async function executar(navegador, origem, formato, cenario, entrada, jornada) {
+  const perfil = cenario.perfil ?? 'profissional';
   const dispositivo = formato.width === 390;
   const contexto = await navegador.newContext({
     viewport: formato,
@@ -479,8 +670,7 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
     await pagina.addInitScript(observar, {
       seletores: { ...rotas, objetivo: plano },
       entrada,
-      sessao: sessaoAdministrador.session_id,
-      google: !cenario.administrador,
+      ...acessoFixture(perfil),
       fluxo: fluxoFixture,
     });
     const rede = registrarRede(pagina, origem, cenario);
@@ -497,7 +687,44 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
     const hash = negada ? `#paciente/${casoNegado}/visao` : rotas[entrada].hash;
     await pagina.goto(origem + hash, { waitUntil: 'commit' });
     let controle;
-    if (negada) {
+    if (perfil === 'familia') {
+      const fase = await medir('familia-fria', entrada, 0);
+      const comVinculo = entrada === 'familia';
+      if (comVinculo) {
+        await pagina.waitForURL(`**/#paciente/${caso.id}/dados`);
+        await pagina.locator('#ficha-painel').getByText(caso.nome, { exact: true }).waitFor();
+      } else {
+        await pagina
+          .locator('#casca-orientacao-familiar')
+          .getByText(/procure a equipe/i)
+          .waitFor();
+        assert.equal(await pagina.locator('#ficha-view').isVisible(), false);
+      }
+      const rotasPermitidas = [
+        caminhoSessaoFamiliar,
+        caminhoListaFamiliar,
+        ...(comVinculo ? [`${caminhoListaFamiliar}/:id`] : []),
+      ];
+      const consultas = fase.requisicoes.filter(({ tipo }) => tipo === 'api');
+      assert.deepEqual(
+        new Set(consultas.map(({ caminho }) => caminho)),
+        new Set(rotasPermitidas),
+        'Família consome somente as projeções familiares exibidas',
+      );
+      assert.ok(consultas.every(({ metodo, status }) => metodo === 'GET' && status === 200));
+      assert.equal(
+        await pagina.locator('.francescato-resumo, .francescato-distribuicao').count(),
+        0,
+      );
+      await captura(pagina, cenario.extra, formato);
+    } else if (interacoesDoVinculo.includes(cenario.extra)) {
+      try {
+        controle = await medirRevalidacaoDoVinculo(pagina, rede, cenario, formato);
+      } finally {
+        rede.vinculoRetido.resolve();
+        rede.planoRetido.resolve();
+      }
+    } else if (negada) {
       await pagina.waitForURL('**/#carteira');
       await pagina.locator(linha).first().waitFor();
       await rede.estabilizar();
@@ -532,9 +759,23 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         if (cenario.extra === 'revogacao-em-voo') await captura(pagina, 'revogacao', formato);
       } finally {
         rede.geralRetido.resolve();
+        rede.resumoRetido.resolve();
       }
     } else {
       const fria = await medir(`${entrada}-fria`, entrada, 0);
+      if (['home', 'casos'].includes(entrada)) {
+        const resumos = fria.requisicoes.filter(({ caminho }) => caminho === caminhoResumo);
+        assert.equal(resumos.length, 1, 'Um GET agregado por entrada com painel consumidor');
+        assert.equal(resumos[0].metodo, 'GET');
+        assert.equal(resumos[0].status, cenario.extra === 'resumo-falha' ? 503 : 200);
+        if (cenario.extra !== 'resumo-falha')
+          fria.resumo = { totalExibido: await verificarResumo(pagina, entrada, perfil) };
+        if (cenario.extra === 'resumo-lento') {
+          fria.resumo.resposta = resumos[0].resposta;
+          fria.resumo.acaoAntesDaResposta = fria.marcos.acao.ms < resumos[0].resposta;
+          assert.ok(fria.resumo.acaoAntesDaResposta, 'A ação fica disponível antes do resumo');
+        }
+      }
       if (cenario.extra === 'sessao-lenta') {
         const sessao = fria.requisicoes.find(({ caminho }) => caminho === caminhoSessao);
         const carteiras = fria.requisicoes.filter(({ caminho }) => caminho === caminhoLista);
@@ -564,6 +805,7 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
           acaoAntesDaResposta: agenda?.resposta != null && fria.marcos.acao.ms < agenda.resposta,
           acaoNaDobra: fria.marcos.acao.centroLivre,
         };
+        assert.ok(fria.agenda.acaoAntesDaResposta, 'A ação fica disponível antes da Agenda');
       }
       if (cenario.extra === 'agenda-falha') {
         await pagina
@@ -573,21 +815,33 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         await pagina.locator(linha).first().waitFor();
       }
       if (cenario.extra === 'resumo-falha') {
-        const erro = pagina.getByRole('button', { name: 'Tentar novamente' });
+        const erro = pagina
+          .locator('.francescato-resumo:visible')
+          .getByRole('button', { name: 'Tentar novamente' });
         await erro.waitFor();
         const inicio = rede.rede.length;
         cenario.extra = 'normal';
-        await interagir(erro, 'home', formato);
-        await pagina.locator(atalhos).first().waitFor();
-        await medir('recuperar-resumo', 'home', inicio);
+        await interagir(erro, entrada, formato);
+        const recuperacao = await medir('recuperar-resumo', entrada, inicio);
+        assert.deepEqual(
+          recuperacao.requisicoes
+            .filter(({ tipo }) => tipo === 'api')
+            .map(({ caminho, metodo, status }) => [caminho, metodo, status]),
+          [[caminhoResumo, 'GET', 200]],
+        );
+        recuperacao.resumo = { totalExibido: await verificarResumo(pagina, entrada, perfil) };
         cenario.extra = 'resumo-falha';
       }
+      if (cenario.extra === 'casos-administrador')
+        await captura(pagina, 'casos-administrador', formato);
 
       if (jornada) {
         if (cenario.capturar) await captura(pagina, 'home', formato);
         let inicio = rede.rede.length;
         await interagir(pagina.locator(atalhos).first(), 'casos', formato);
-        await medir('casos-quente', 'casos', inicio);
+        const casosQuente = await medir('casos-quente', 'casos', inicio);
+        const totalIntegral = await verificarResumo(pagina, 'casos', perfil);
+        casosQuente.resumo = { totalExibido: totalIntegral };
         if (cenario.capturar) await captura(pagina, 'casos', formato);
         const filtro = pagina.locator('#filtro-carteira-pendencia');
         const paginado = cenario.extra === 'retorno-paginado';
@@ -619,6 +873,13 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
             1,
             'Filtro de servidor pede exatamente um GET de abertas',
           );
+          assert.deepEqual(
+            filtrada.requisicoes.filter(({ caminho }) => caminho === caminhoResumo),
+            [],
+            'Troca do filtro não consulta o resumo',
+          );
+          filtrada.resumo = { totalExibido: await verificarResumo(pagina, 'casos', perfil) };
+          assert.equal(filtrada.resumo.totalExibido, totalIntegral);
           await alternarFiltros.click();
         }
         const editorial = await pagina.locator('[data-titulo-carteira]').isVisible();
@@ -645,6 +906,13 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
             ).length,
             1,
           );
+          assert.deepEqual(
+            segunda.requisicoes.filter(({ caminho }) => caminho === caminhoResumo),
+            [],
+            'Paginação não consulta o resumo',
+          );
+          segunda.resumo = { totalExibido: await verificarResumo(pagina, 'casos', perfil) };
+          assert.equal(segunda.resumo.totalExibido, totalIntegral);
         }
         await busca.fill('Ângela');
         await linhaAlvo.waitFor();
@@ -666,6 +934,8 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         inicio = rede.rede.length;
         await interagir(pagina.locator(voltar), 'casos', formato, teclado);
         const retorno = await medir('retorno-quente', 'casos', inicio);
+        retorno.resumo = { totalExibido: await verificarResumo(pagina, 'casos', perfil) };
+        assert.equal(retorno.resumo.totalExibido, totalIntegral);
         retorno.retorno = {
           buscaPreservada: (await busca.inputValue()) === 'Ângela',
           paginaPreservada: (await lerNumeroPagina()) === paginaAntes,
@@ -765,7 +1035,7 @@ try {
           chromium: navegador.version(),
           transporte: 'Vite preview em 127.0.0.1, API same-origin interceptada (fixture)',
           sessaoFixture:
-            'ID restaurado em Google e técnica, cookie sintético e cabeçalhos conferidos',
+            'IDs restaurados em Google, técnica e familiar, cookie sintético e cabeçalhos conferidos',
           cacheHttp: 'desativado pela interceptação Playwright, sem Service Worker',
           coleta:
             'primeiro requestAnimationFrame com marco visível e conclusão de requisições pelo Chromium',
@@ -780,24 +1050,24 @@ try {
       { width: 1440, height: 900 },
     ];
     const falhas = [];
-    const verificar = async (formato, extra, entrada, jornada = false) => {
+    const verificar = async (formato, extra, entrada, jornada = false, perfil = 'profissional') => {
       if (cenarioSelecionado && cenarioSelecionado !== extra) return;
       try {
         await executar(
           navegador,
           origem,
           formato,
-          { atraso: 300, extra, administrador: extra === 'acesso-negado' },
+          { atraso: 300, extra, perfil },
           entrada,
           jornada,
         );
-        console.log(`${formato.width}px, ${extra}: completo`);
+        console.log(`${formato.width}px, ${extra} (${perfil}, ${entrada}): completo`);
       } catch (erro) {
-        falhas.push(`${formato.width}px ${extra}`);
+        falhas.push(`${formato.width}px ${extra} (${perfil}, ${entrada})`);
         console.error(`${formato.width}px, ${extra}: ${semId(erro.message)}`);
         appendFileSync(
           arquivo,
-          `${JSON.stringify({ cenario: { extra }, viewport: formato, falha: semId(erro.message) })}\n`,
+          `${JSON.stringify({ cenario: { extra, perfil }, entrada, viewport: formato, falha: semId(erro.message) })}\n`,
         );
       }
     };
@@ -806,8 +1076,16 @@ try {
         await verificar(formato, 'agenda-lenta-acao', 'casos');
         for (const extra of ['clique-em-voo', 'preleitura-abandonada', 'revogacao-em-voo'])
           await verificar(formato, extra, 'home');
+        for (const extra of interacoesDoVinculo) await verificar(formato, extra, 'casos');
         await verificar(formato, 'retorno-paginado', 'home', true);
-        await verificar(formato, 'acesso-negado', 'ficha');
+        await verificar(formato, 'acesso-negado', 'ficha', false, 'administrador');
+        await verificar(formato, 'casos-administrador', 'casos', false, 'administrador');
+        await verificar(formato, 'familia-com-vinculo', 'familia', false, 'familia');
+        await verificar(formato, 'familia-sem-vinculo', 'familiaSemVinculo', false, 'familia');
+        for (const extra of ['resumo-lento', 'resumo-falha']) {
+          await verificar(formato, extra, 'home');
+          await verificar(formato, extra, 'casos');
+        }
         continue;
       }
       if (modo === '--agenda-falha') {
@@ -837,24 +1115,19 @@ try {
         console.log(`${formato.width}px, ${atraso} ms: amostras completas`);
       }
       if (modo) continue;
-      for (const [extra, entrada, administrador] of [
-        ['resumo-lento', 'home', false],
-        ['agenda-lenta', 'home', false],
-        ['agenda-lenta', 'casos', false],
-        ['sondagens-lentas', 'casos', true],
-        ['sessao-lenta', 'home', false],
-        ['anamnese-lenta', 'ficha', false],
-        ['resumo-falha', 'home', false],
-        ['agenda-falha', 'casos', false],
+      for (const [extra, entrada, perfil] of [
+        ['resumo-lento', 'home'],
+        ['resumo-lento', 'casos'],
+        ['agenda-lenta', 'home'],
+        ['agenda-lenta', 'casos'],
+        ['sondagens-lentas', 'casos', 'administrador'],
+        ['sessao-lenta', 'home'],
+        ['anamnese-lenta', 'ficha'],
+        ['resumo-falha', 'home'],
+        ['resumo-falha', 'casos'],
+        ['agenda-falha', 'casos'],
       ]) {
-        await executar(
-          navegador,
-          origem,
-          formato,
-          { atraso: 300, extra, administrador },
-          entrada,
-          false,
-        );
+        await executar(navegador, origem, formato, { atraso: 300, extra, perfil }, entrada, false);
         console.log(`${formato.width}px, ${extra} em ${entrada}: completo`);
       }
       await executar(
