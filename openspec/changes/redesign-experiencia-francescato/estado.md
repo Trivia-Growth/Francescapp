@@ -22,6 +22,10 @@ A revisão de Padrões identificou retenção de conteúdo de seção recusada e
 
 A repetição conectada em `d686d0e` passou no SQL (2/2), no HTTP e no Chromium. A sessão da equipe usou a rota de sessão via rewrite assinado para Auth em Deno. Após a revogação, a mesma sessão permaneceu 200, a ficha saiu, o resumo foi de 27 para 26 e o vínculo passou a 403. Nas duas entradas de Família, inclusive na recarga da conta gerenciada, o navegador registrou zero tentativas de consultar a Carteira de equipe, resumo ou vínculo. A pilha foi encerrada. [Método, contas e resultados](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/autorizacao-integrada/README.md).
 
+O retorno pelo painel de atenção em `2631bd1` preservou a posição da página e do atalho em 390 px depois que a Agenda terminou. Na amostra profissional o scroll voltou a 783 px e o atalho a y=392, com zero leitura adicional. A rolagem manual cancela o ajuste. A revisão de Spec confirmou Mais, recorte ativo e painel R4.
+
+Em `5a8a616`, o horário HTTP do servidor define a expiração do intervalo semanal. A estimativa do aparelho apenas solicita uma nova leitura. Quando faltam cabeçalho e referência compatível, o painel ativo reconcilia o resumo a cada cinco minutos até poder agendar a virada. Os 14 testes focais passaram, inclusive para o servidor ainda no domingo quando o aparelho cruza a segunda-feira, retorno com cache, 503 e resposta antiga. A matriz e o gate da apresentação seguem pendentes.
+
 ## Evidência da primeira apresentação
 
 O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) entregou o percurso Home → Casos → Ficha → mesma lista em `6d431fb`. O gate daquele SHA aprovou 807 Vitest e 168 Playwright, com quatro cenários opcionais pulados. O desvio residual de publicação da tarefa 1.7 segue sob medição. O aceite visual foi reaberto pelo dono.
