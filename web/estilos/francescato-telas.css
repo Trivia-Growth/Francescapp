@@ -640,7 +640,8 @@
   margin: 0;
   padding-inline: 12px;
   gap: 8px;
-  border: 1px solid var(--francescato-contorno);
+  outline: 1px solid var(--francescato-contorno);
+  outline-offset: -1px;
   background: var(--color-francescato-papel);
   color: var(--color-francescato-dourado);
 }
@@ -648,7 +649,7 @@
 .francescato-busca-campo input {
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
