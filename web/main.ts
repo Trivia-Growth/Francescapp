@@ -3913,7 +3913,7 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string, focarTituloFicha = false): void {
+function irPara(hash: string, focarTituloFicha: boolean | Element = false): void {
   gravarRota(hash, 'push');
   navegarPelaRota(focarTituloFicha);
   focarDestinoDaCasca();
@@ -3940,7 +3940,7 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
-function navegarPelaRota(focarTituloFicha = false): void {
+function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -3966,7 +3966,13 @@ function navegarPelaRota(focarTituloFicha = false): void {
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
           if (ficha !== aberta) return;
           if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
-          if (selecionada && focarTituloFicha && aberta.secaoAtual() === rota.ficha.secao)
+          const foco = document.activeElement;
+          if (
+            selecionada &&
+            focarTituloFicha &&
+            aberta.secaoAtual() === rota.ficha.secao &&
+            (focarTituloFicha === true || foco === focarTituloFicha || foco === document.body)
+          )
             aberta.focarTitulo();
         });
       }
@@ -5160,7 +5166,7 @@ function focarAbaDaFicha(secao: string): void {
   if (document.activeElement !== aba) elemento('ficha-painel').focus();
 }
 
-function seguirDestino(destino: string): void {
+function seguirDestino(destino: string, focoDaVisao?: HTMLAnchorElement): void {
   const secao = ficha?.secaoAtual();
   if (secao && fichaPaciente && destino === hashFicha(fichaPaciente.id, secao)) {
     fecharGavetaLateral();
@@ -5171,9 +5177,29 @@ function seguirDestino(destino: string): void {
   executarNaCasca(() => {
     const atalho = atalhoDaRota(destino);
     if (atalho) abrirSeletor(atalho, origem);
-    else irPara(destino, true);
+    else irPara(destino, focoDaVisao ?? true);
   });
 }
+
+fichaView.addEventListener('click', (evento) => {
+  if (
+    evento.defaultPrevented ||
+    evento.button !== 0 ||
+    evento.ctrlKey ||
+    evento.metaKey ||
+    evento.altKey ||
+    evento.shiftKey ||
+    !(evento.target instanceof Element)
+  )
+    return;
+  const link = evento.target.closest<HTMLAnchorElement>('a[data-atalho-da-visao]');
+  if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+  const destino = link.getAttribute('href');
+  const rota = lerRotaFicha(destino ?? '');
+  if (!destino || !rota || rota.id !== fichaPaciente?.id || ficha?.secaoAtual() !== 'visao') return;
+  evento.preventDefault();
+  seguirDestino(destino, link);
+});
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
 elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {

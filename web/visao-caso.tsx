@@ -190,6 +190,7 @@ function MolduraBloco({
         {origem ? (
           <a
             href={hashFicha(pacienteId, origem.secao)}
+            data-atalho-da-visao
             className={classesBotao({ peso: 'discreto', className: 'max-w-full px-sistema-2' })}
           >
             {origem.acao ?? `Ver em ${origem.rotulo}`}
