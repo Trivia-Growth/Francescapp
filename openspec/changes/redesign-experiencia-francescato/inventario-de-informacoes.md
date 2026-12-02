@@ -4,6 +4,19 @@
 
 **A** indica jornada de interface ligada a fonte e destino na base, para os perfis e condições indicados. **B** indica parte reaproveitável em UI ou API e a lacuna até o bloco ou ação mostrado. **C** indica falta da capacidade ou medida específica no recorte lido. O inventário foi verificado por leitura estática. A disponibilidade operacional de serviços sujeitos a configuração e a execução real das jornadas exigem teste próprio. As larguras identificam a prancha ou o arquivo original em pixels. Em mosaicos, D e M indicam recortes desktop e móvel dentro da prancha de 1536 px, sem inferir largura CSS do telefone.
 
+## O que o #170 já ligou na Home
+
+A classificação abaixo registra o que existia em `efcf365`. Na revisão de conteúdo, o #170 levou estas capacidades para o ponto da jornada mostrado nas pranchas.
+
+| Bloco ou ação | Entrega no #170 | Condição ou lacuna |
+|---|---|---|
+| Indicadores, fila, tabela e destaques | O resumo da carteira mostra as medidas autorizadas. A fila abre Pendências da pessoa e a tabela abre a Ficha. A ação de ver pendências abre a Carteira com o filtro correspondente. | A fila e a tabela indicam o escopo de página. Recência, prioridade clínica e percentual global seguem no backlog. |
+| Compromissos | Consultar a agenda abre o dia da pessoa elegível. A ação de verificar disponibilidade leva ao protocolo existente e abre o editor de compromisso quando a escrita está liberada. | A conexão de leitura e a autorização de escrita são distintas. Convites a participantes e agenda familiar exigem outras capacidades. |
+| Cadastro, Diário e Documentos | Novo caso usa o cadastro autorizado. Registrar evolução e Anexar documento pedem a escolha da pessoa e abrem os editores correspondentes. Abrir Diário e Consultar documentos mantêm os percursos de leitura. | O destino verifica vínculo e audiência. O teste de reenvio da evolução gravada após perda da resposta depende do [item 26, PR #175](https://github.com/Trivia-Growth/Francescapp/pull/175). |
+| Método, equipe e turno | Como funciona abre a orientação institucional. Rede de cuidado, Meu turno e Execução e relatórios abrem a seção do caso escolhido, conforme o perfil. | A identificação de uma equipe específica depende do caso. A metodologia institucional não registra a etapa atual de cada pessoa. |
+
+O [roteiro em Chromium e os painéis lado a lado](../../../docs/auditoria-visual-2026-12/evidencias-home-conteudo/README.md) identificam os SHAs e os perfis exercitados. Casos, Detalhe, Portal da família e Turno têm [entregas e aceites próprios](tasks.md#conteúdos-e-funcionalidades-do-gabarito).
+
 ## Casca e destinos recorrentes
 
 | Tela, referência e largura | Bloco ou ação original → uso no cuidado | Classe e fonte real | Observação e próximo passo |
