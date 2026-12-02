@@ -3615,12 +3615,12 @@ async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
     return false;
   } finally {
     if (atual()) {
+      // Os caminhos de sucesso e erro já publicaram o estado editorial.
       listLoading.hidden = true;
       reloadButton.removeAttribute('aria-disabled');
       previousButton.removeAttribute('aria-disabled');
       nextButton.removeAttribute('aria-disabled');
       listaPacientes.removeAttribute('aria-busy');
-      desenharCarteiraEditorial();
     }
   }
 }
