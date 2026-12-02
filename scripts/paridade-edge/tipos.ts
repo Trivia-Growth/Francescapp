@@ -5,7 +5,10 @@ export type Caso = Readonly<{
   caminho: string;
   metodo?: string;
   pessoa?: number | 'jwt_forjado' | 'jwt_expirado' | 'cookie_torto';
+  metodoAuth?: 'oauth' | 'password';
   cabecalhos?: Readonly<Record<string, string>>;
+  /** Corpo enviado igual aos dois lados (JSON já serializado, por exemplo). */
+  corpo?: string;
   /** Status que os dois lados precisam devolver. Paridade sem expectativa esconderia dois
    * lados errados do mesmo jeito. */
   esperado: number;

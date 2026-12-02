@@ -40,9 +40,14 @@ etapa() {
 }
 
 echo "verificar:pr: Vitest dos arquivos afetados."
+# Estas duas provas em scripts/ exigem clusters descartáveis próprios. Seus drivers
+# (test-tls-cofre.mjs e test-saida-prova-experimento.mjs) preparam as fixtures antes de
+# chamar o Vitest; a coleta geral disparada por package.json não tem essas fixtures.
 # shellcheck disable=SC2086
 etapa vitest "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
-  pnpm exec vitest related --run --passWithNoTests $alterados
+  pnpm exec vitest related --run --passWithNoTests \
+  --exclude scripts/test-tls-cofre.test.ts \
+  --exclude scripts/test-persistencia-postgres-experimento.test.ts $alterados
 
 FFCM_PROVA_CELULAR_PORTA=$(node -e "const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
 export FFCM_PROVA_CELULAR_PORTA

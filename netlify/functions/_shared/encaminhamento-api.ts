@@ -110,7 +110,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'configuracao-sistema',
     destino: 'netlify',
   },
-  { padrao: '/api/regras-atendimento', funcao: 'regras-atendimento', destino: 'edge' },
+  { padrao: '/api/regras-atendimento', funcao: 'regras-atendimento', destino: 'netlify' },
   { padrao: '/api/admin/auditoria', funcao: 'auditoria', destino: 'netlify' },
   {
     padrao: '/api/admin/preautorizacoes-familiares',

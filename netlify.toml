@@ -55,14 +55,6 @@
 # pela Netlify Function que o declara em `config.path`.
 # >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão
 
-[[redirects]]
-  from = "/api/regras-atendimento"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/regras-atendimento/api/regras-atendimento"
-  status = 200
-  force = true
-  signed = "FFCM_PROXY_ASSINATURA"
-  headers = { x-region = "sa-east-1" }
-
 # <<< encaminhamento-api
 
 # Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para
