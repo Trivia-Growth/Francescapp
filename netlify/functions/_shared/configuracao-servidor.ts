@@ -1,4 +1,7 @@
-import type { Pool, PoolClient } from 'pg';
+import type {
+  ClienteCofrePostgres,
+  ConexaoCofrePostgres,
+} from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import {
   tipoConfiguracaoSchema,
   valorConfiguracaoSchema,
@@ -48,8 +51,8 @@ export function esquecerConfiguracaoServidor(): void {
   emVoo = undefined;
 }
 
-async function ler(pool: Pool): Promise<ReadonlyMap<string, Linha>> {
-  let cliente: PoolClient | undefined;
+async function ler(pool: ConexaoCofrePostgres): Promise<ReadonlyMap<string, Linha>> {
+  let cliente: ClienteCofrePostgres | undefined;
   let destruir = true;
   try {
     cliente = await pool.connect();
@@ -85,13 +88,15 @@ async function ler(pool: Pool): Promise<ReadonlyMap<string, Linha>> {
     }
     return valores;
   } finally {
-    cliente?.release(destruir);
+    await cliente?.release(destruir);
   }
 }
 
 /** Primeira leitura do processo: tenta duas vezes antes de desistir. Já havendo cache, uma
  * falha mantém o valor conhecido e não custa uma segunda conexão. */
-async function lerComRetentativaNoFrio(pool: Pool): Promise<ReadonlyMap<string, Linha>> {
+async function lerComRetentativaNoFrio(
+  pool: ConexaoCofrePostgres,
+): Promise<ReadonlyMap<string, Linha>> {
   try {
     return await ler(pool);
   } catch (erro) {
@@ -104,7 +109,7 @@ async function lerComRetentativaNoFrio(pool: Pool): Promise<ReadonlyMap<string, 
 /** Carrega (com janela curta de cache) o mapa de configuração do servidor. Devolve um mapa
  * vazio quando a leitura falha — quem chama decide o padrão. */
 export async function carregarConfiguracaoServidor(
-  pool: Pool,
+  pool: ConexaoCofrePostgres,
 ): Promise<ReadonlyMap<string, Linha>> {
   const agora = Date.now();
   if (cache && agora - cache.em < JANELA_MS) return cache.valores;
@@ -139,7 +144,7 @@ export async function carregarConfiguracaoServidor(
  * informado, é a lista fechada do catálogo: valor fora dela cai no padrão em vez de ser
  * repassado ao provedor — identificador inválido viraria falha só em produção. */
 export async function textoConfigurado(
-  pool: Pool,
+  pool: ConexaoCofrePostgres,
   chave: string,
   padrao: string,
   aceitos?: readonly string[],
@@ -170,7 +175,7 @@ export async function textoConfigurado(
  * como falha fechada de leitura: se um valor fora de faixa chegar a este ponto, ele cai no
  * padrão em vez de virar limite. */
 export async function numeroConfigurado(
-  pool: Pool,
+  pool: ConexaoCofrePostgres,
   chave: string,
   padrao: number,
   minimo: number,
@@ -194,7 +199,7 @@ export async function numeroConfigurado(
  * o banco não traz a chave, não traz lista ou não responde — pelo mesmo motivo de
  * `servicoAtivo`: falha de leitura não inventa configuração, mantém a que já valia. */
 export async function listaConfigurada(
-  pool: Pool,
+  pool: ConexaoCofrePostgres,
   chave: string,
   padrao: readonly string[],
 ): Promise<string[]> {
@@ -211,7 +216,7 @@ export async function listaConfigurada(
 /** Decide um interruptor booleano. `padraoAmbiente` é o valor que a variável de ambiente já
  * dizia; ele vence sempre que o banco não traz a chave, não traz booleano, ou não responde. */
 export async function servicoAtivo(
-  pool: Pool,
+  pool: ConexaoCofrePostgres,
   chave: string,
   padraoAmbiente: boolean,
 ): Promise<boolean> {

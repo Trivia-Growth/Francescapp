@@ -1,10 +1,10 @@
 # Estado — migrar-rotas-para-edge-functions
 
-**Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-sessao` · **Por:** Codex (worker da coordenação)
+**Atualizado em:** 02/12/2026 · **Branch:** `codex/edge-d8` · **Por:** Codex (worker da coordenação)
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. O #138 prepara a leitura de sessão sobre essa base. A tarefa 2.5 segue parcial no projeto de produção `ndbzhtraromokxjjmoav`. Nenhum caminho de produção encaminhado para Edge Function.
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. A tarefa 2.5 segue parcial no projeto de produção `ndbzhtraromokxjjmoav`. Nenhum caminho de produção encaminhado para Edge Function.
 
 ## Última tarefa concluída
 
@@ -16,10 +16,17 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - S.2 — paridade local repetida com a base `904498b` e assinatura por regra, sob `ffcm-pilha` e guarda anti-produção, em Node 22 e Deno na porta 55428. API local na 55441 em projeto descartável e `TMPDIR` privado em disco. Status, corpo e cabeçalhos coincidiram em 13 casos vigentes, dois após revogação no Auth e um com o interruptor desligado. A chamada direta sem assinatura devolveu 404. A pilha exclusiva foi parada.
 
+- 1.3 (D8) — `GET /api/regras-atendimento` passa em cinco casos de paridade HTTP pela pilha fictícia com Supavisor transaction `:55425` e em um caso adicional com papel Vault retirado (503). Chamada direta sem assinatura: 404. Prova SQL confirmou papel restrito, `SET LOCAL ROLE` e retorno ao login após o commit. Não restou conexão cliente Deno ociosa.
+- A composição Edge seleciona uma conexão `pg.Client` por transação. A composição Netlify continua criando o seu `pg.Pool`. O cofre passou a verificar cancelamento diretamente antes de consultar para aceitar a conexão imutável do adaptador.
+
+- Revisão do #142: o cliente Supavisor agora contém o evento de erro e fecha uma conexão quebrada sem enviar rollback. O teste com fechamento simulado do socket falhou antes da correção e passou depois dela. A suíte isolada de 23 testes passou e inclui as guardas da conexão Edge sem rede. `pnpm run verificar:rapido` também passou.
+- O roteiro `scripts/paridade-edge/regras-atendimento-d8.sh` prepara a prova da borda e da revogação temporária do papel do cofre. A fixture estável da sessão veio do #147 e garante uma admissão anterior ao encerramento.
+
 ## Próximo passo
 
-- Conferir selo e CI do #138 na base `main` e encaminhar o HEAD para revisão independente. O corte depende das autorizações de S.5, do gate de login em preview (E9) e da prova da assinatura real. O commit de corte anterior está guardado em uma branch local e precede o contrato novo de assinatura.
-- Após a integração do #147, usar `pnpm run pilha` e a fixture unificada nas próximas provas.
+- Integrar o #142 à base principal após o novo selo e a confirmação da CI. A revisão independente da correção em `54ff179` deu PASS.
+- Atualizar os lotes dependentes e repetir suas provas pela pilha local com Supavisor em modo transação.
+- A publicação de `auth` e o corte de `GET /api/sessao` dependem de autorização, do login em preview (E9) e da prova de assinatura real.
 
 ## Bloqueadores
 

@@ -5,6 +5,7 @@
 #      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 55426)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
 #      scripts/local/pilha-edge-local.sh parar
+# FFCM_PILHA_SUPAVISOR=1 inclui o pooler em modo transação na porta 55425.
 #
 # Pilha Supabase LOCAL para provar paridade Netlify × Edge Function (migrar-rotas-para-edge-
 # functions): banco, Auth, PostgREST e Kong, com o ESQUEMA DE PRODUÇÃO de
@@ -103,8 +104,10 @@ case "$modo" in
     rm -rf "$trabalho" && mkdir -p "$trabalho/supabase/migrations"
     # Seções [functions.*] exigem os arquivos das funções; a pilha não serve funções (servir usa Deno).
     awk '/^\[functions\./{pular=1; next} /^\[/{pular=0} !pular' "$raiz/supabase/config.toml" > "$trabalho/supabase/config.toml"
+    excluidos=studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,edge-runtime
+    if [ "${FFCM_PILHA_SUPAVISOR:-}" != 1 ]; then excluidos="$excluidos,supavisor"; fi
     (cd "$trabalho" && "$local_dir/com-trava.sh" pilha supabase start --ignore-health-check \
-      -x studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,supavisor,edge-runtime) >/dev/null
+      -x "$excluidos") >/dev/null
     referencia="$raiz/supabase/referencia/producao"
     existentes=$(sql -At -c "select rolname from pg_roles")
     # Papéis citados pelo dump e ausentes da imagem, como base-producao os cria.

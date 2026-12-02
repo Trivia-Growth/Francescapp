@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import {
   criarErroPublicoSemCampos,
   statusErroHttp,
@@ -28,7 +28,7 @@ export async function comporBarreiraContatoNativa(
   rota: OperacaoBarreira,
   dependencias: {
     fonte: FonteDeConfiguracao;
-    pool: Pool;
+    pool: ConexaoCofrePostgres;
     referencias: ReferenciasCifraCofre;
     keyIdAtestado: string;
   },
