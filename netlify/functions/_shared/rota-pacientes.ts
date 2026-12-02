@@ -1,12 +1,15 @@
 import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+import { caminhoPortalFamilia } from '../../../packages/contracts/src/portal-familia.ts';
+import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 import {
   configurarDependenciasNativas,
   type DependenciasNativas,
 } from './configurar-dependencias-nativas.ts';
 import { criarEntradaPacientesNativa } from './entrada-pacientes-nativa.ts';
+import { atenderEtapasCaso, caminhosDaRotaEtapasCaso, falhaEtapasCaso } from './etapas-caso.ts';
 
 /** Rota de pacientes, a mesma nos dois runtimes: a função Netlify a monta com `process.env`
  * e a Edge Function com a fotografia do isolate (migrar-rotas-para-edge-functions, 6.1, D3). */
@@ -22,6 +25,16 @@ export function criarRotaPacientes(
   });
   return async function pacientes(request: Request): Promise<Response> {
     const caminho = new URL(request.url).pathname;
+    if (casarCaminho(caminhosDaRotaEtapasCaso, caminho)) {
+      try {
+        dependencias ??= configurar(ambiente);
+      } catch {
+        return falhaEtapasCaso('configuracao_indisponivel');
+      }
+      if (!(await servicoAtivo(dependencias.pool, 'ffcm.etapas_caso.ativo', false)))
+        return falhaEtapasCaso('nao_encontrado');
+      return atenderEtapasCaso(request, dependencias);
+    }
     const familiar = caminho === '/api/familiar/pacientes';
     const pacienteFamiliar = /^\/api\/familiar\/pacientes\/[^/]+$/.test(caminho);
     // Os dois caminhos da família continuam governados pela variável de ambiente, e não pela
@@ -35,6 +48,10 @@ export function criarRotaPacientes(
       return indisponivel();
     if (caminho === caminhoListaCasos && ambiente.FFCM_LISTA_CASOS_RICA !== 'true')
       return entrada.atender(request);
+    if (casarCaminho([caminhoPortalFamilia], caminho)) {
+      // A própria RPC consulta a flag e as fontes na mesma transação.
+      return entrada.atender(request);
+    }
     if (!familiar && !pacienteFamiliar) {
       try {
         dependencias ??= configurar(ambiente);

@@ -278,6 +278,11 @@ Meu acompanhamento SHALL reunir acolhimento, identidade validada, último compar
 - **WHEN** há zero ou vários vínculos, leitura de compartilhamentos sem itens, fonte de compromissos pendente ou revogação do caso
 - **THEN** o portal orienta liberação, seleção de caso ou estado adequado da fonte, conforme o que já se confirmou. O último compartilhamento é apresentado com fonte e escopo, sem supor ordenação global entre fontes independentes. Informações de caso e ações desaparecem ao perder autorização.
 
+#### Scenario: SC-VIS-032-C — Atualizações e resumo familiar sob flag
+
+- **WHEN** o portal está habilitado e o familiar seleciona um caso com vínculo vigente
+- **THEN** o portal mostra uma página de publicações autorizadas conforme o [ADR do Portal da família](../../adr-portal-da-familia.md). A data da versão vigente ordena os itens exibidos. Cada item oferece acesso à fonte publicada. A consulta preserva a leitura do Diário, e a marca explícita de visto vale para aquele familiar e caso. O resumo de objetivos publicados carrega separadamente, com o escopo informado pela fonte. A região de equipe fica vazia até existir publicação autorizada. Flag desligada e perda do vínculo bloqueiam o feed e a marca.
+
 ### Requirement: VIS-033 — Meu turno combina horas confirmadas e registro pertinente
 
 Meu turno SHALL apresentar identidade do caso, estado e horas disponíveis do turno autorizado, registro pertinente e acesso à passagem. A composição SHALL priorizar o trabalho corrente em tela estreita e manter revisão, confirmação e alçadas dos fluxos vigentes.
