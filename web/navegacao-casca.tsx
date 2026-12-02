@@ -219,10 +219,12 @@ function BuscaDestinos({
   estreita,
   destinos,
   seguir,
+  registrarResultado,
 }: {
   estreita: boolean;
   destinos: readonly LinkCasca[];
   seguir: SeguirLink;
+  registrarResultado: Ref<HTMLLIElement>;
 }) {
   const [aberta, definirAberta] = useState(false);
   const [texto, definirTexto] = useState('');
@@ -312,7 +314,7 @@ function BuscaDestinos({
             </output>
             <ul ref={resultados}>
               {encontrados.map((link) => (
-                <li key={link.id}>
+                <li key={link.id} ref={registrarResultado}>
                   <Destino
                     resultado
                     link={
@@ -377,7 +379,15 @@ export function NavegacaoCasca({
   const primeiroControle = useRef<HTMLButtonElement>(null);
   const conta = useRef<HTMLDetailsElement>(null);
   const focoAoFechar = useRef<HTMLButtonElement | null>(null);
-  const transferirFoco = useRef(false);
+  const transferirFoco = useRef<{ origem: Element; destino: 'busca' | 'menu' } | null>(null);
+  const registrarResultado = useCallback((linha: HTMLLIElement | null) => {
+    if (!linha) return;
+    return () => {
+      // A ref sai antes do nó. Depois da remoção, o navegador já pode ter focado o body.
+      const origem = document.activeElement;
+      if (origem && linha.contains(origem)) transferirFoco.current = { origem, destino: 'busca' };
+    };
+  }, []);
   const assinarJanela = useCallback(
     (notificar: () => void) => {
       let eraEstreita = janelaEstreita();
@@ -385,12 +395,21 @@ export function NavegacaoCasca({
         const agoraEstreita = janelaEstreita();
         if (agoraEstreita !== eraEstreita) {
           const ativo = document.activeElement;
-          transferirFoco.current =
-            ativo === menu.current ||
-            lateral.contains(ativo) ||
-            Boolean(gaveta.current?.contains(ativo)) ||
-            Boolean(barraMovel.current?.contains(ativo)) ||
-            Boolean(conta.current?.contains(ativo));
+          const busca = barra.querySelector('.casca-busca');
+          if (ativo && busca?.contains(ativo)) {
+            transferirFoco.current = { origem: ativo, destino: 'busca' };
+          } else if (
+            ativo &&
+            (ativo === menu.current ||
+              lateral.contains(ativo) ||
+              gaveta.current?.contains(ativo) ||
+              barraMovel.current?.contains(ativo) ||
+              conta.current?.contains(ativo))
+          ) {
+            transferirFoco.current = { origem: ativo, destino: 'menu' };
+          } else {
+            transferirFoco.current = null;
+          }
           eraEstreita = agoraEstreita;
         }
         notificar();
@@ -398,17 +417,29 @@ export function NavegacaoCasca({
       window.addEventListener('resize', redimensionar);
       return () => window.removeEventListener('resize', redimensionar);
     },
-    [lateral],
+    [barra, lateral],
   );
   const estreita = useSyncExternalStore(assinarJanela, janelaEstreita);
   const gavetaVisivel = estado.visivel && estreita && aberta;
   useTravaRolagem(gavetaVisivel);
 
   useLayoutEffect(() => {
-    if (!transferirFoco.current) return;
-    transferirFoco.current = false;
-    (estreita ? menu.current : recolher.current)?.focus();
-  }, [estreita]);
+    const transferencia = transferirFoco.current;
+    transferirFoco.current = null;
+    if (
+      !transferencia ||
+      (document.activeElement !== document.body && document.activeElement !== transferencia.origem)
+    )
+      return;
+    const alvo =
+      transferencia.destino === 'busca'
+        ? (barra.querySelector<HTMLElement>('.casca-busca-painel:not([hidden]) input') ??
+          barra.querySelector<HTMLElement>('.casca-busca-abrir'))
+        : estreita
+          ? menu.current
+          : recolher.current;
+    alvo?.focus();
+  });
 
   useLayoutEffect(() => {
     document.body.classList.toggle('casca-recolhida', recolhida && !estreita && estado.visivel);
@@ -577,7 +608,13 @@ export function NavegacaoCasca({
     caso?.secao,
   ]);
   const busca = familia ? null : (
-    <BuscaDestinos key={contextoBusca} estreita={estreita} destinos={buscaveis} seguir={seguir} />
+    <BuscaDestinos
+      key={contextoBusca}
+      estreita={estreita}
+      destinos={buscaveis}
+      seguir={seguir}
+      registrarResultado={registrarResultado}
+    />
   );
   const trilho = recolhida && !estreita;
   const links = (grupo: readonly LinkCasca[]) =>

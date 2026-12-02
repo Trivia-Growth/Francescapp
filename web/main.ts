@@ -1970,6 +1970,14 @@ function fecharAgendaDetalhada(): void {
   }
 }
 
+function temDestinoParaAgenda(): boolean {
+  if (patientsView.hidden) return false;
+  const { tipo } = lerRota();
+  return tipo === 'home'
+    ? !homeView.hidden
+    : tipo === 'carteira' && !listaView.hidden && !escolhendoCasoParaDocumentos();
+}
+
 function acaoAgenda(): EstadoNavegacao['agenda'] {
   if (agendaConfiguravel) return 'configurar';
   if (agendaEditorial?.aoAbrir) return 'abrir';
@@ -1978,7 +1986,7 @@ function acaoAgenda(): EstadoNavegacao['agenda'] {
 
 function publicarAgenda(agenda?: PropsPainelAgenda): void {
   agendaEditorial = agenda;
-  casca.atualizarNavegacao({ agenda: acaoAgenda() });
+  casca.atualizarNavegacao({ agenda: temDestinoParaAgenda() ? acaoAgenda() : undefined });
   desenharHomeEditorial();
   desenharCarteiraEditorial();
 }
@@ -1993,7 +2001,7 @@ function invalidarProjecaoAgenda(configuravel: boolean): void {
 function atualizarAgenda(conexaoConfirmada?: 'conectado'): void {
   const atual = sessao;
   if (
-    patientsView.hidden ||
+    !temDestinoParaAgenda() ||
     atual?.usuario.perfil !== 'profissional' ||
     modoDeAcessoAtual() !== 'google'
   ) {
@@ -2061,7 +2069,7 @@ function abrirAgendaDetalhada(): void {
   const destino = elemento('agenda-individual');
   const atual = sessao;
   if (
-    patientsView.hidden ||
+    !temDestinoParaAgenda() ||
     atual?.usuario.perfil !== 'profissional' ||
     modoDeAcessoAtual() !== 'google' ||
     !acaoAgenda()
@@ -2108,7 +2116,12 @@ function abrirAgendaDetalhada(): void {
 
 window.addEventListener('storage', (evento) => {
   const atual = sessao;
-  if (atual?.usuario.perfil !== 'profissional' || modoDeAcessoAtual() !== 'google') return;
+  if (
+    !temDestinoParaAgenda() ||
+    atual?.usuario.perfil !== 'profissional' ||
+    modoDeAcessoAtual() !== 'google'
+  )
+    return;
   if (evento.key === chaveDesconexaoAgenda(atual.usuario.id)) {
     const { pedido } = lerPedidoDesconexao(atual.usuario.id);
     fecharAgendaDetalhada();
@@ -3259,7 +3272,7 @@ function navegarPelaRota(focarSecao = false): void {
           if (ficha !== aberta) return;
           if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
           if (focarSecao && aberta.secaoAtual() === rota.ficha.secao)
-            document.getElementById(`ficha-aba-${rota.ficha.secao}`)?.focus();
+            focarAbaDaFicha(rota.ficha.secao);
         });
       }
       return;
@@ -4323,7 +4336,19 @@ function executarNaCasca(acao: () => void): void {
   })();
 }
 
+function focarAbaDaFicha(secao: string): void {
+  const aba = document.getElementById(`ficha-aba-${secao}`);
+  aba?.focus();
+  if (document.activeElement !== aba) elemento('ficha-painel').focus();
+}
+
 function seguirDestino(destino: string): void {
+  const secao = ficha?.secaoAtual();
+  if (secao && fichaPaciente && destino === hashFicha(fichaPaciente.id, secao)) {
+    fecharGavetaLateral();
+    focarAbaDaFicha(secao);
+    return;
+  }
   executarNaCasca(() => {
     if (destino === ROTA_SELETOR_DOCUMENTOS) abrirSeletorDocumentos();
     else irPara(destino, true);

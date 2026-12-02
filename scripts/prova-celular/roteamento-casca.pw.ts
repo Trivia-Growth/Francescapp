@@ -759,3 +759,100 @@ test('seletor de Documentos não consulta Agenda ao entrar nem ao voltar da Fich
   await consultaLegitima;
   expect(agenda).toEqual(['/api/agenda/google/conexao', '/api/agenda/google/compromissos']);
 });
+
+test('foco da busca sobrevive às duas travessias do limite de 1024 px', async ({ page }) => {
+  await prepararSessao(page, 'tecnica');
+  await page.route('**/api/**', (rota) => {
+    const dados = responder(rota.request().url());
+    return rota.fulfill({ status: dados ? 200 : 404, json: dados ?? {} });
+  });
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await page.goto('/web/index.html#home');
+  const busca = page.getByRole('search', { name: 'Destinos' });
+  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+  const abrir = busca.getByRole('button', { name: 'Buscar destinos' });
+  await campo.fill('funciona');
+  await campo.press('Tab');
+  await expect(busca.getByRole('link', { name: 'Como funciona' })).toBeFocused();
+  await page.setViewportSize({ width: 1023, height: 844 });
+  await expect(abrir).toBeFocused({ timeout: 2000 });
+  await abrir.press('Enter');
+  await expect(campo).toBeFocused();
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await expect(campo).toBeFocused({ timeout: 2000 });
+});
+
+for (const manterBusca of [true, false]) {
+  test(`recusa de seção descarta resultado e ${manterBusca ? 'recupera seu foco' : 'respeita o foco externo'}`, async ({
+    page,
+  }) => {
+    await prepararSessao(page, 'tecnica');
+    const id = PACIENTE_IDS[0];
+    let liberar = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    await page.route('**/api/**', async (rota) => {
+      const url = new URL(rota.request().url());
+      if (url.pathname === `/api/pacientes/${id}/diario`) {
+        await espera;
+        return rota.fulfill({ status: 403, json: criarErroPublico('sem_permissao', id) });
+      }
+      const dados = obterResposta(url, rota.request().method(), { perfil: 'administrador' });
+      return rota.fulfill({ status: dados?.status ?? 404, json: dados?.corpo ?? {} });
+    });
+    try {
+      await page.goto(`/web/index.html#paciente/${id}/diario`);
+      const busca = page.getByRole('search', { name: 'Destinos' });
+      await busca.getByRole('button', { name: 'Buscar destinos' }).press('Enter');
+      const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+      await campo.fill('Diário');
+      await campo.press('Tab');
+      const resultado = busca.getByRole('link', { name: 'Diário' });
+      await expect(resultado).toBeFocused();
+      const voltar = page.locator('#ficha-voltar');
+      if (!manterBusca) await voltar.focus();
+      liberar();
+      await expect(page.locator('#workspace-feedback')).toContainText(
+        'Esta área não está liberada',
+      );
+      await expect(resultado).toHaveCount(0);
+      if (manterBusca) {
+        await expect(campo).toBeFocused({ timeout: 2000 });
+        await expect(busca.getByRole('status')).toHaveText('Nenhum destino encontrado.');
+      } else {
+        await expect(voltar).toBeFocused();
+      }
+    } finally {
+      liberar();
+    }
+  });
+}
+
+test('buscar a seção atual conserva rascunho, histórico e foco sem confirmação', async ({
+  page,
+}) => {
+  await prepararSessao(page, 'tecnica');
+  const id = PACIENTE_IDS[0];
+  await page.route('**/api/**', (rota) => {
+    const url = new URL(rota.request().url());
+    if (url.pathname === `/api/pacientes/${id}/diario`) return rota.fulfill({ json: envelope([]) });
+    const dados = obterResposta(url, rota.request().method(), { perfil: 'administrador' });
+    return rota.fulfill({ status: dados?.status ?? 404, json: dados?.corpo ?? {} });
+  });
+  await page.goto(`/web/index.html#paciente/${id}/diario`);
+  const tamanho = await page.evaluate(() => history.length);
+  const atividade = page.locator('#ficha-painel textarea').first();
+  await atividade.fill('Rascunho fictício ainda aberto');
+  const busca = page.getByRole('search', { name: 'Destinos' });
+  await busca.getByRole('button', { name: 'Buscar destinos' }).press('Enter');
+  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+  await campo.fill('Diário');
+  await campo.press('Tab');
+  await busca.getByRole('link', { name: 'Diário' }).press('Enter');
+  await expect(page.getByRole('tab', { name: 'Diário' })).toBeFocused({ timeout: 2000 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/diario$/);
+  await expect(atividade).toHaveValue('Rascunho fictício ainda aberto');
+  expect(await page.evaluate(() => history.length)).toBe(tamanho);
+});
