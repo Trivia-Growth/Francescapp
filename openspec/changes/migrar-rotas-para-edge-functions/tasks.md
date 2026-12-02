@@ -242,12 +242,45 @@ Depende de 5.4. `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `v
 
 Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diario` (2), `saude` (2), `linha-tempo` (1), `contexto-cuidado` (1), `rede-cuidado` (1), `pendencias` (4) e `documentos` (3).
 
-- [ ] 7.1 Migrar as oito rotas. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 7.2 Provar que a cifra de campo e o AAD continuam funcionando no isolate, com o conteúdo decifrando igual. Evidência: teste de leitura de conteúdo cifrado gravado antes da migração.
-- [ ] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
+- [x] 7.1 Migrar as oito rotas. Evidência: testes existentes sem alteração de expectativa.
+- [x] 7.2 Provar que a cifra de campo e o AAD continuam funcionando no isolate, com o conteúdo decifrando igual. Evidência: teste de leitura de conteúdo cifrado gravado antes da migração.
+- [x] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
 - [ ] 7.4 Encaminhar os 17 caminhos e verificar paridade. Evidência: comparação registrada.
 
-### Provas do draft #141 na VM, 01/12/2026
+### Provas do #141 com D8, 02/12/2026
+
+- Base `main` com #134, #138, #140, #142, #147, #148 e #153, mais a correção de vínculo do #154. As oito funções compõem com `configurarDependenciasEdge`, que usa uma conexão por transação pelo Supavisor e nenhum pool no isolate. Antes da troca, todas as rotas devolviam `configuracao_indisponivel` com o D8. O Deno é servido em `127.0.0.1:55426` pelo wrapper `plano-servir.ts` do lote 3, porque as funções chamam `Deno.serve` sem porta. A versão anterior de `clinico.sh` matava o processo da 8000.
+- Pilha descartável com `FFCM_PILHA_SUPAVISOR=1`, sob `ffcm-pilha` e a guarda anti-produção. O Node usou TLS direto e o Deno usou o Supavisor em modo transação na `:55425`. `clinico.sh` aplica na pilha as migrations posteriores a `versao-maxima.txt` e remove concessões pendentes sem usuário antes e na saída. Resultado: saída 0, com 34 etapas ok e 223 casos.
+  - Paridade: status, corpo e cabeçalhos das oito rotas e dos 17 caminhos nas fases ligada e desligada.
+  - Oito recusas 404 de chamada direta sem assinatura.
+  - Cifra/AAD em saúde e contexto, nos dois sentidos, com o envelope de outro paciente recusado.
+  - Audiência de diário e linha do tempo com conteúdo fictício.
+- Matriz de vínculo nas oito rotas:
+  - Profissional U2 sem vínculo com P2: 403.
+  - Administrador sem vínculo individual em P2: 200, exceto na anamnese, que exige vínculo também do administrador (decisão de 17/11/2026) e responde 403.
+  - Família: vigente lê o compartilhado; revogada e sem fundamento recebem 403.
+- Escritas pela Edge primeiro (P3) e depois pelo Node (P4), com chaves distintas, em anamnese, saúde, contexto, rede e diário. Os dois lados devolveram a mesma sequência:
+  - Rotas versionadas: criação, repetição idêntica, 409 `conflito_idempotencia` e 409 `conflito_versao`.
+  - Diário: a repetição da criação devolve 409 `conflito_idempotencia` sem duplicar, nos dois runtimes. É pendência registrada no roteiro de especificações. A retificação repete com idempotência completa e recusa versão vencida.
+  - Pendências e documentos ficaram só na matriz de leitura e entrada. A entrega de bytes do Drive não foi exercitada.
+- O histórico de anamnese fica desligado (interruptor e EXECUTE revogado), fora do escopo deste lote, com entrega própria em `openspec/changes/anamnese-gradual-dominio`. Os dois runtimes devolvem 503 igual com o interruptor desligado. Os seis casos com interruptor forçado do ensaio de 01/12 saíram da matriz.
+
+Primeira leitura e mediana das cinco seguintes, em ms, pelo processo local, sem CDN e sem inicialização completa do isolate. No Deno, as leituras passaram pelo Supavisor.
+
+| Rota | Node primeira / quentes | Deno primeira / quentes |
+| --- | ---: | ---: |
+| anamnese | 190 / 71 | 155 / 79 |
+| diário | 202 / 77 | 180 / 82 |
+| saúde | 193 / 72 | 165 / 81 |
+| linha do tempo | 173 / 76 | 158 / 82 |
+| contexto de cuidado | 165 / 67 | 155 / 76 |
+| rede de cuidado | 166 / 72 | 154 / 87 |
+| pendências | 182 / 77 | 173 / 87 |
+| documentos | 178 / 75 | 167 / 84 |
+
+7.4 segue aberta: publicação, troca de destino, paridade e reversão pela CDN e medição do isolate exigem autorização.
+
+### Provas do draft #141 na VM, 01/12/2026 (histórico, antes do D8 e da correção de vínculo)
 
 - `scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh sh scripts/paridade-edge/clinico.sh`, com Node 22 e Deno CLI, comparou status, corpo sem `request_id` e cabeçalhos de rota em todos os 17 caminhos. 180 de 186 casos atenderam às expectativas. As oito funções recusaram com 404 a leitura direta sem assinatura, mesmo com sessão válida. Nenhum caso divergiu entre Node e Deno. O arquivo de documento foi exercitado com ID inválido e inexistente. A entrega de bytes do Drive não foi exercitada.
 - Saúde e contexto de cuidado gravaram pela rota anterior e leram na Edge, e vice-versa. As quatro verificações por domínio passaram: leitura antiga/nova, leitura nova/antiga, envelope sem texto no banco e recusa 503 do envelope copiado a outro paciente. O Vault e a sessão eram fictícios e o Deno CLI conectou ao PostgreSQL local por TLS direto. Ainda falta comprovar o Edge Runtime com Supavisor em transaction mode sem pool próprio, como exige 1.3/D8.

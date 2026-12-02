@@ -57,6 +57,23 @@ limpar() {
   sql -c "delete from identidade.configuracao_sistema where chave = 'ffcm.documentos.ativo'" >/dev/null || :
 }
 
+# Entrypoint real sob Deno; o wrapper do lote 3 só troca o bind para 127.0.0.1:$porta (as funções
+# chamam Deno.serve sem porta, que cairia na 8000).
+servir() { # funcao [VAR=valor...]
+  funcao_servida=$1; shift
+  encerrar_deno
+  log="${TMPDIR:-/tmp}/ffcm-clinico-deno-$funcao_servida.log"
+  # 9>&-: o Deno em segundo plano não herda o descritor da trava (senão a segura depois do fim).
+  env "$@" "${DENO:-$HOME/.deno/bin/deno}" run --frozen --allow-net --allow-env --allow-read \
+    --config supabase/functions/deno.json scripts/paridade-edge/plano-servir.ts \
+    "$funcao_servida" "$porta" > "$log" 2>&1 9>&- &
+  tentativas=0
+  until grep -q "^Listening on http://127.0.0.1:$porta/" "$log"; do
+    if [ "$tentativas" -ge 60 ]; then cat "$log" >&2; exit 1; fi
+    tentativas=$((tentativas + 1)); sleep 0.5
+  done
+}
+
 if [ -n "$(ss -H -ltn "sport = :$porta")" ]; then
   echo "A porta local $porta já está ocupada." >&2
   exit 1
@@ -86,8 +103,7 @@ for funcao in $funcoes; do
     vars=""; for v in $(interruptores "$funcao"); do vars="$vars $v=$valor"; done
     [ "$funcao" = documentos ] && documentos_no_banco "$valor"
     # shellcheck disable=SC2086
-    # 9>&-: o Deno em segundo plano não herda o descritor da trava (senão a segura depois do fim).
-    "$pilha" servir "$funcao" $d8 $vars >/dev/null 9>&-
+    servir "$funcao" $d8 $vars
     if [ "$fase" = ligada ]; then
       # Primeira requisição do processo Deno novo, cinco quentes e recusa de acesso direto.
       # shellcheck disable=SC2086

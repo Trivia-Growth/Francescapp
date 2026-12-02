@@ -154,14 +154,13 @@ async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Es
   const chave = `paridade_l5_${funcao}_${plataforma}`;
   const corpo = escrita.corpo('a');
   const gravada = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
-  if (escrita.versionada)
-    assert.equal(gravada.json.dados?.versao, 1, `${plataforma} não criou a versão 1`);
-  const repetida = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
-  assert.equal(repetida.normalizado, gravada.normalizado, `${plataforma} repetiu a gravação`);
-  const conflito = await pedir(chamar, plataforma, escrita, escrita.corpo('b'), chave, 409);
-  assert.equal(conflito.json.erro?.codigo, 'conflito_idempotencia');
-  const passos = [gravada, repetida, conflito];
+  assert.equal(gravada.json.dados?.versao, 1, `${plataforma} não criou a versão 1`);
+  const passos = [gravada];
   if (escrita.versionada) {
+    const repetida = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
+    assert.equal(repetida.normalizado, gravada.normalizado, `${plataforma} repetiu a gravação`);
+    const conflito = await pedir(chamar, plataforma, escrita, escrita.corpo('b'), chave, 409);
+    assert.equal(conflito.json.erro?.codigo, 'conflito_idempotencia');
     const vencida = await pedir(
       chamar,
       plataforma,
@@ -171,7 +170,47 @@ async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Es
       409,
     );
     assert.equal(vencida.json.erro?.codigo, 'conflito_versao');
-    passos.push(vencida);
+    passos.push(repetida, conflito, vencida);
+  } else {
+    // Diário: a criação gera o `diario_registro_id` no servidor a cada pedido e ele entra no digest
+    // (diario-nativo.ts). Repetir a criação com a mesma chave devolve 409 em vez da resposta
+    // anterior, sem duplicar o registro. Comportamento atual dos dois runtimes, registrado como
+    // pendência; a idempotência completa vale na revisão, que traz o identificador no corpo.
+    const repetida = await pedir(chamar, plataforma, escrita, corpo, chave, 409);
+    assert.equal(repetida.json.erro?.codigo, 'conflito_idempotencia');
+    const id = (gravada.json.dados as { diario_registro_id?: string } | undefined)
+      ?.diario_registro_id;
+    assert(id, `${plataforma} não devolveu o diario_registro_id`);
+    // Publicado só muda por retificação com justificativa (regra do banco).
+    const retificar = (marca: string) => ({
+      ...escrita.corpo(marca),
+      diario_registro_id: id,
+      versao_esperada: 1,
+      estado: 'retificado',
+      justificativa: `Correção fictícia ${marca}`,
+    });
+    const revisao = retificar('a');
+    const revisada = await pedir(chamar, plataforma, escrita, revisao, `${chave}_revisao`, 200);
+    assert.equal(revisada.json.dados?.versao, 2, `${plataforma} não criou a versão 2`);
+    const repetidaRevisao = await pedir(
+      chamar,
+      plataforma,
+      escrita,
+      revisao,
+      `${chave}_revisao`,
+      200,
+    );
+    assert.equal(
+      repetidaRevisao.normalizado,
+      revisada.normalizado,
+      `${plataforma} repetiu a revisão`,
+    );
+    const outra = retificar('b');
+    const conflito = await pedir(chamar, plataforma, escrita, outra, `${chave}_revisao`, 409);
+    assert.equal(conflito.json.erro?.codigo, 'conflito_idempotencia');
+    const vencida = await pedir(chamar, plataforma, escrita, outra, `${chave}_versao`, 409);
+    assert.equal(vencida.json.erro?.codigo, 'conflito_versao');
+    passos.push(repetida, revisada, repetidaRevisao, conflito, vencida);
   }
   return passos.map((p) => `${p.status} ${p.normalizado}`);
 }

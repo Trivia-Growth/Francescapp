@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { listaConfigurada } from '../../../netlify/functions/_shared/configuracao-servidor.ts';
 import { criarEntradaDiarioNativa } from '../../../netlify/functions/_shared/entrada-diario-nativa.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
@@ -15,7 +15,7 @@ export const caminhos = [
 ] as const;
 
 let entrada: ReturnType<typeof criarEntradaDiarioNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -23,7 +23,7 @@ export const atender = criarFuncaoEdge({
   async atender(request, { fonte }) {
     const url = new URL(request.url);
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaDiarioNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');

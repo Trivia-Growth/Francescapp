@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import {
   listaConfigurada,
   servicoAtivo,
@@ -19,7 +19,7 @@ export const caminhos = [
 ] as const;
 
 let entrada: ReturnType<typeof criarEntradaDocumentoCasoNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -33,7 +33,7 @@ export const atender = criarFuncaoEdge({
     // Categorias (FR-029): metadado organizacional, sem dado pessoal.
     let categorias: readonly string[] = [];
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       ligado = await servicoAtivo(dependencias.pool, 'ffcm.documentos.ativo', false);
       if (ligado && disponibilidade)
         categorias = await listaConfigurada(dependencias.pool, 'ffcm.documentos.categorias', []);

@@ -3,7 +3,7 @@ import {
   salvarContextoCuidadoSchema,
 } from '../../../packages/contracts/src/contexto-cuidado.ts';
 import { DOCUMENTO_CONTEXTO_CUIDADO } from '../../../netlify/functions/_shared/compor-documento-paciente-nativo.ts';
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaDocumentoPacienteNativa } from '../../../netlify/functions/_shared/entrada-documento-paciente-nativa.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -21,14 +21,14 @@ const corpoSchema = salvarContextoCuidadoSchema.transform((valor) => ({
 }));
 
 let entrada: ReturnType<typeof criarEntradaDocumentoPacienteNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
   caminhos,
   async atender(request, { fonte }) {
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaDocumentoPacienteNativa(
         DOCUMENTO_CONTEXTO_CUIDADO,
         'contexto-cuidado',

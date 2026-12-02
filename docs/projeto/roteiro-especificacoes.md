@@ -59,6 +59,12 @@ Hoje, Netlify e Edge validam `x-chave-idempotencia`, mas repetir a criação com
 
 A futura change deve provar que a mesma chave com o mesmo conteúdo devolve a entidade original e que a mesma chave com conteúdo diferente retorna `409 conflito_idempotencia`, inclusive sob concorrência. A autorização vigente e a proteção por versão nas revisões devem ser preservadas.
 
+### Idempotência ao criar registros do diário
+
+Pendência encontrada na prova de escritas do lote 5 da migração para Edge Functions (02/12/2026). Pode ser detalhada na mesma change da pendência acima.
+
+Hoje a criação (`versao_esperada: 0`) gera um `diario_registro_id` novo no servidor a cada pedido, e esse identificador entra no digest de idempotência (`netlify/functions/_shared/diario-nativo.ts`). Por isso, repetir a criação com a mesma chave e o mesmo corpo devolve `409 conflito_idempotencia` em vez da resposta original. Nada é duplicado, mas quem perdeu a resposta não consegue recuperá-la. Netlify e Edge se comportam igual. A retificação traz o identificador no corpo e já repete com idempotência completa.
+
 ## Contrato de cada pacote implementável
 
 1. Escopo e exclusões, IDs FR/SC e decisões confirmadas.

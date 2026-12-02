@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaPendenciaNativa } from '../../../netlify/functions/_shared/entrada-pendencia-nativa.ts';
 import { decidirServicoAtivo, interruptorDeAmbiente } from '../_shared/edge/ambiente-isolate.ts';
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -16,7 +16,7 @@ export const caminhos = [
 ] as const;
 
 let entrada: ReturnType<typeof criarEntradaPendenciaNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -27,7 +27,7 @@ export const atender = criarFuncaoEdge({
     if (disponibilidade && (request.method !== 'GET' || url.search || url.hash))
       return respostaDeErroEdge('servico_indisponivel');
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaPendenciaNativa(dependencias);
     } catch {
       // Sem acesso ao banco, o ambiente é o padrão de última instância (como na Netlify).
