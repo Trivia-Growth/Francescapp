@@ -160,6 +160,40 @@ def acoes(prova, saida):
     (destino / "acoes.md").write_text("\n".join(linhas) + "\n")
 
 
+def relatar_http(prova, saida):
+    arquivo = prova / "http/prova.json"
+    if not arquivo.exists():
+        return
+    dados = json.loads(arquivo.read_text())
+    if dados["falhas"]:
+        raise ValueError("A prova HTTP tem falhas")
+    destino = saida / dados["sha"][:8]
+    destino.mkdir(exist_ok=True)
+    linhas = [
+        f"# Chromium sobre HTTP · {dados['sha'][:8]}",
+        "",
+        f"Chromium {dados['chromium']}, Node {dados['node']}. Cada visita abriu a rota real "
+        "de bootstrap do servidor manual, que configurou a conta fictícia. "
+        "O servidor respondeu as chamadas de API em loopback. Antes do bootstrap, "
+        "a mesma origem devolveu 401 a GET /api/sessao sem cookie. "
+        "As portas abaixo registram a execução e foram encerradas ao fim.",
+        "",
+        "| Largura | Perfil | Ação | Endereço local usado | Captura |",
+        "| ---: | --- | --- | --- | --- |",
+    ]
+    for a in dados["amostras"]:
+        largura = a["viewport"]["width"]
+        chave = a["chave"]
+        nome = f"negativa-{a['perfil']}" if chave == "negativa" else chave
+        destino_ui = "Negativa" if chave == "negativa" else a["destino"]["titulo"]
+        foto = f"http/capturas/{nome}-{largura}.png"
+        linhas.append(
+            f"| {largura} | {a['perfil']} | {a.get('cta', 'Negativa')} | "
+            f"`{a['enderecoSessao']}` | [{destino_ui}]({foto}) |"
+        )
+    (destino / "http.md").write_text("\n".join(linhas) + "\n")
+
+
 cli = ArgumentParser(description="Compara a Home e as três amostras por etapa sob 300 ms.")
 cli.add_argument("referencias", type=Path)
 cli.add_argument("base", type=Path, help="Pasta com matriz/ e visual/")
@@ -171,4 +205,5 @@ for rodada in (args.base, args.integrado):
     if rodada:
         performance(rodada, args.saida)
         acoes(rodada, args.saida)
+        relatar_http(rodada, args.saida)
 imagens(args.referencias, args.base, args.integrado, args.saida)

@@ -1,79 +1,46 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
-import { envelope } from '../../web/fixtures/comum.ts';
-import { sessaoAdministrador } from '../../web/fixtures/sessao.ts';
 import {
   acessoFixture,
   caminhoAgenda,
   caminhoLista,
   caminhoResumo,
-  caminhoSessao,
   caso,
   cookieFixture,
   exigeTransporteFixture,
   fluxoFixture,
-  obterResposta,
   transporteFixtureValido,
 } from './francescato-fixture.mjs';
+import {
+  aceitaPedidoDeConteudo,
+  obterRespostaConteudo,
+  reconciliarTurno,
+} from './home-conteudo-fixture.mjs';
 
 const [build, saida, modo, acaoSelecionada] = process.argv.slice(2);
 assert.ok(
-  build && saida && ['--base', '--integrado'].includes(modo),
-  'Uso: home-conteudo-francescato.mjs BUILD SAIDA --base|--integrado [ACAO]',
+  build && saida && ['--base', '--integrado', '--http'].includes(modo),
+  'Uso: home-conteudo-francescato.mjs BUILD SAIDA --base|--integrado|--http [ACAO]',
 );
 
 const base = modo === '--base';
+const http = modo === '--http';
 const formatos = [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ];
 const menor = { width: 320, height: 740 };
-const atraso = 300;
+const atraso = http ? 0 : 300;
 const fila = '#home-view .francescato-home-fila a[href^="#paciente/"]';
-const detalhe = `${caminhoLista}/${caso.id}`;
-const reconciliarTurno = `${detalhe}/execucao-turno/reconciliar`;
-const leiturasPost = new Set([
-  '/api/agenda/google/vinculos/consulta',
-  '/api/agenda/realizacao/consulta',
-]);
 const porCaso = /^\/api\/(?:familiar\/)?pacientes\/[\da-f-]{36}(?:\/|$)/i;
 const semId = (caminho) => caminho.replace(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi, ':id');
-
-function respostaDaProva(url, metodo, perfil, escritaCadastro) {
-  if (metodo === 'POST' && url.pathname === reconciliarTurno && perfil === 'profissional') {
-    return { status: 200, corpo: envelope({ epoca: 1, resultado_pendente: null }) };
-  }
-  if (metodo === 'GET' && perfil !== 'familia') {
-    // Mesmas formas das provas focais de Diário, Documentos e Meu turno.
-    const dados = new Map([
-      ['/api/diario/disponibilidade', { disponivel: true, areas: [] }],
-      ['/api/documentos/disponibilidade', { disponivel: true, categorias: ['Laudo'] }],
-      [`${detalhe}/diario`, []],
-      [`${detalhe}/documentos`, { documentos: [] }],
-      [`${detalhe}/turnos/atual`, null],
-      [`${detalhe}/turnos/ultimo`, null],
-      [`${detalhe}/rede-cuidado`, null],
-      [`${detalhe}/execucao-turno/catalogo`, []],
-      [`${detalhe}/execucao-turno/consentimento`, null],
-    ]);
-    if (dados.has(url.pathname)) return { status: 200, corpo: envelope(dados.get(url.pathname)) };
-    if (url.pathname === caminhoSessao && perfil === 'administrador' && !escritaCadastro) {
-      return {
-        status: 200,
-        corpo: envelope({
-          ...sessaoAdministrador,
-          capacidades: sessaoAdministrador.capacidades.filter((c) => c !== 'administrar_cadastro'),
-        }),
-      };
-    }
-  }
-  return obterResposta(url, metodo, { perfil, atraso, extra: 'normal' });
-}
 
 async function criarSessao(navegador, origem, viewport, perfil, opcoes) {
   const touch = viewport.width < 700;
@@ -87,15 +54,17 @@ async function criarSessao(navegador, origem, viewport, perfil, opcoes) {
   });
   const pagina = await contexto.newPage();
   pagina.setDefaultTimeout(6000);
-  await contexto.addCookies([{ ...cookieFixture, url: origem, httpOnly: true, sameSite: 'Lax' }]);
-  await pagina.addInitScript(
-    ({ modo, chaveFluxo, sessao, fluxo }) => {
-      sessionStorage.setItem('modo-acesso', modo);
-      sessionStorage.setItem(chaveFluxo, fluxo);
-      sessionStorage.setItem(`sessao-${modo}`, sessao);
-    },
-    { ...acessoFixture(perfil), fluxo: fluxoFixture },
-  );
+  if (!http) {
+    await contexto.addCookies([{ ...cookieFixture, url: origem, httpOnly: true, sameSite: 'Lax' }]);
+    await pagina.addInitScript(
+      ({ modo, chaveFluxo, sessao, fluxo }) => {
+        sessionStorage.setItem('modo-acesso', modo);
+        sessionStorage.setItem(chaveFluxo, fluxo);
+        sessionStorage.setItem(`sessao-${modo}`, sessao);
+      },
+      { ...acessoFixture(perfil), fluxo: fluxoFixture },
+    );
+  }
 
   const rede = [];
   const erros = [];
@@ -140,13 +109,14 @@ async function criarSessao(navegador, origem, viewport, perfil, opcoes) {
     if (!url.pathname.startsWith('/api/')) return rota.continue();
 
     const metodo = pedido.method();
-    const postPermitido =
-      metodo === 'POST' &&
-      (leiturasPost.has(url.pathname) || (opcoes.turno && url.pathname === reconciliarTurno));
-    if (metodo !== 'GET' && !postPermitido) {
+    if (
+      !aceitaPedidoDeConteudo(url.pathname, metodo) ||
+      (url.pathname === reconciliarTurno && !opcoes.turno)
+    ) {
       erros.push(`Mutação bloqueada: ${metodo} ${semId(url.pathname)}`);
-      return rota.fulfill({ status: 405 });
+      return rota.abort();
     }
+    if (http) return rota.continue();
     if (
       exigeTransporteFixture(url.pathname) &&
       !transporteFixtureValido(url.pathname, await pedido.allHeaders(), perfil)
@@ -154,10 +124,18 @@ async function criarSessao(navegador, origem, viewport, perfil, opcoes) {
       erros.push(`Transporte de fixture inválido: ${semId(url.pathname)}`);
       return rota.fulfill({ status: 401 });
     }
-    const resposta = respostaDaProva(url, metodo, perfil, opcoes.escritaCadastro ?? true);
+    const resposta = obterRespostaConteudo(url, metodo, {
+      ...opcoes,
+      perfil,
+      atraso,
+      extra: 'normal',
+    });
     if (!resposta) erros.push(`Fixture ausente: ${metodo} ${semId(url.pathname)}`);
     await esperar(atraso);
-    if (opcoes.lenta && [caminhoAgenda, caminhoResumo].includes(url.pathname))
+    if (
+      (opcoes.lenta && [caminhoAgenda, caminhoResumo].includes(url.pathname)) ||
+      (opcoes.diarioLento && url.pathname === '/api/diario/disponibilidade')
+    )
       await liberar.promise;
     try {
       await rota.fulfill({ status: resposta?.status ?? 404, json: resposta?.corpo ?? {} });
@@ -243,7 +221,8 @@ async function foto(pagina, nome, inteira = false) {
 }
 
 async function irPara(pagina, origem, hash) {
-  await pagina.goto(`${origem}/${hash}`);
+  const caminho = http && hash === '#home' ? '_francescato' : hash;
+  await pagina.goto(`${origem}/${caminho}`);
 }
 
 function acaoHome(pagina, rotulo) {
@@ -303,13 +282,37 @@ const roteiros = [
   {
     chave: 'agendar-compromisso',
     base: agenda.base,
-    cta: /^Agendar compromisso/,
+    cta: /^(Agendar compromisso|Verificar disponibilidade para agendar)/,
     titulo: /^Novo compromisso$/,
     campos: ['#agenda-inicio', '#agenda-fim'],
     foco: '#agenda-inicio',
     botao: 'Salvar compromisso',
     completarBase: async (pagina) => {
       await pagina.getByRole('button', { name: 'Novo compromisso', exact: true }).click();
+    },
+  },
+  {
+    chave: 'agenda-sem-escrita',
+    cta: /^Verificar disponibilidade para agendar/,
+    titulo: /^Minha agenda$/,
+    somenteIntegrado: true,
+    agendaNegada: true,
+    observar: async (pagina) => {
+      await expect(
+        pagina.locator('#agenda-individual').getByRole('heading', {
+          name: 'Consulta fictícia',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        pagina.getByText('O acesso para alterar a agenda não está disponível.'),
+      ).toBeVisible();
+      await expect(
+        pagina.getByRole('heading', { name: 'Novo compromisso', exact: true }),
+      ).toBeHidden();
+      await expect(
+        pagina.getByRole('button', { name: 'Novo compromisso', exact: true }),
+      ).toBeHidden();
     },
   },
   {
@@ -339,6 +342,14 @@ const roteiros = [
     campos: ['#documento-arquivo', '#documento-categoria', '#documento-audiencia'],
     botao: 'Anexar',
     foco: '#documento-arquivo',
+    observar: async (pagina) => {
+      await expect(
+        pagina.locator('#documento-categoria option').filter({ hasText: 'Laudo' }),
+      ).toHaveCount(1);
+      await expect(
+        pagina.locator('#documento-audiencia option[value="equipe_e_familia"]'),
+      ).toHaveCount(1);
+    },
   },
   {
     chave: 'meu-turno',
@@ -380,6 +391,8 @@ const roteiros = [
     cta: /^Novo caso/,
     titulo: /^Novo paciente$/,
     perfil: 'administrador',
+    campos: ['#patient-name'],
+    foco: '#create-title',
   },
   {
     chave: 'rede-de-cuidado',
@@ -400,6 +413,7 @@ async function provarAcao(pagina, origem, sessao, viewport, roteiro) {
   const fimDaEntrada = sessao.rede.length;
   let cta;
   let seletor;
+  let inicioEscolha;
   if (roteiro.linha) cta = pagina.locator(fila).first();
   else if (roteiro.menu) {
     if (viewport.width < 700)
@@ -425,6 +439,7 @@ async function provarAcao(pagina, origem, sessao, viewport, roteiro) {
       };
       if (['registrar-evolucao', 'anexar-documento'].includes(roteiro.chave))
         await foto(pagina, `seletor-${roteiro.chave}-${viewport.width}`);
+      inicioEscolha = sessao.rede.length;
       await selecionarCaso(pagina);
     }
     cta = rotulo.replace(/\s+/g, ' ').trim();
@@ -451,10 +466,34 @@ async function provarAcao(pagina, origem, sessao, viewport, roteiro) {
         .some(({ caminho, recorte }) => caminho === caminhoLista && recorte === 'abertas'),
     );
   }
+  const posEscolha = inicioEscolha === undefined ? undefined : sessao.rede.slice(inicioEscolha);
+  if (!base && roteiro.secao === 'diario') {
+    const prova = posEscolha.findIndex(
+      ({ caminho, status }) => caminho === '/api/pacientes/:id/vinculo' && status === 200,
+    );
+    const leitura = posEscolha.findIndex(({ caminho }) => caminho === '/api/pacientes/:id/diario');
+    assert.ok(
+      prova >= 0 && leitura > prova,
+      'Escolher o caso confirma o vínculo antes de ler Diário',
+    );
+    assert.ok(
+      posEscolha.every(({ metodo }) => metodo === 'GET'),
+      'A intenção Diário não faz escrita',
+    );
+  }
+  if (roteiro.agendaNegada)
+    assert.ok(
+      sessao.rede
+        .slice(fimDaEntrada)
+        .some(
+          ({ caminho, status }) => caminho === '/api/agenda/google/pendencia' && status === 403,
+        ),
+    );
   await foto(pagina, `${roteiro.chave}-${viewport.width}`);
   return {
     cta,
     seletor,
+    posEscolha,
     destino,
     pedidos: sessao.rede.slice(fimDaEntrada),
   };
@@ -537,19 +576,109 @@ async function provarEspera(pagina, origem, sessao, viewport) {
   return { medida, pedidos: cadeia };
 }
 
+async function diarioComCatalogoLento(pagina, origem, sessao, viewport, evolucao) {
+  await chegar(pagina, origem, sessao, 'profissional');
+  const inicio = sessao.rede.length;
+  await acaoHome(pagina, evolucao ? /^Registrar evolução/ : /^Abrir Diário/).press('Enter');
+  await expect(pagina.getByRole('heading', { name: /^Escolher caso para/ })).toBeVisible();
+  await sessao.estabilizar();
+  const seletor = redeDoSeletor(sessao, inicio);
+  const escolha = sessao.rede.length;
+  await selecionarCaso(pagina);
+  const catalogo = () => sessao.rede.find((r) => r.caminho === '/api/diario/disponibilidade');
+  await expect.poll(() => catalogo()?.estado).toBe('pendente');
+  await expect(
+    pagina.getByRole('heading', { name: 'Diário e evolução', exact: true }),
+  ).toBeVisible();
+  const publicar = pagina.getByRole('button', { name: 'Publicar', exact: true });
+  const campo = pagina.locator('#ficha-painel :is(input,textarea):visible').first();
+  if (evolucao) await expect(publicar).toBeHidden();
+  else await expect(publicar).toBeEnabled();
+  assert.equal(catalogo().estado, 'pendente');
+  const antes = { catalogo: catalogo().estado, editorVisivel: await publicar.isVisible() };
+  await foto(
+    pagina,
+    `diario-${evolucao ? 'evolucao' : 'comum'}-catalogo-pendente-${viewport.width}`,
+  );
+  sessao.liberar.resolve();
+  await expect(publicar).toBeEnabled();
+  if (evolucao) await expect(campo).toBeFocused();
+  else await expect(campo).not.toBeFocused();
+  await sessao.estabilizar();
+  assert.equal(catalogo().status, 200);
+  const depois = { catalogo: catalogo().estado, campo: await caixa(campo) };
+  await foto(pagina, `diario-${evolucao ? 'evolucao' : 'comum'}-catalogo-pronto-${viewport.width}`);
+  return { antes, depois, seletor, posEscolha: sessao.rede.slice(escolha) };
+}
+
 async function provar(navegador, origem, viewport, perfil, executar, opcoes = {}) {
-  const sessao = await criarSessao(navegador, origem, viewport, perfil, opcoes);
+  const manual = http ? await iniciarServidorManual(perfil, opcoes) : undefined;
+  const origemDaProva = manual?.origem ?? origem;
+  let sessao;
   try {
-    const resultado = await executar(sessao.pagina, sessao);
+    sessao = await criarSessao(navegador, origemDaProva, viewport, perfil, opcoes);
+    const resultado = await executar(sessao.pagina, sessao, origemDaProva);
     assert.deepEqual(sessao.erros, [], 'Falha de fixture, página ou tentativa de escrita');
     assert.ok(
       sessao.rede.every(({ caminho }) => caminho !== '<externo>'),
       'Rede externa bloqueada',
     );
-    return { perfil, viewport, ...resultado, rede: sessao.rede };
+    return {
+      perfil,
+      viewport,
+      ...resultado,
+      rede: sessao.rede,
+      ...(manual ? { enderecoSessao: `${origemDaProva}/_francescato` } : {}),
+    };
   } finally {
-    sessao.liberar.resolve();
-    await sessao.contexto.close();
+    sessao?.liberar.resolve();
+    try {
+      await sessao?.contexto.close();
+    } finally {
+      await manual?.fechar();
+    }
+  }
+}
+
+async function iniciarServidorManual(perfil, { agendaNegada, escritaCadastro }) {
+  const extra = agendaNegada
+    ? 'agenda-sem-escrita'
+    : perfil === 'administrador' && escritaCadastro === false
+      ? 'administrador-sem-cadastro'
+      : 'normal';
+  const filho = spawn(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      'scripts/prova-celular/francescato-manual.mjs',
+      build,
+      perfil,
+      extra,
+    ],
+    { stdio: ['pipe', 'pipe', 'inherit'] },
+  );
+  const linhas = createInterface({ input: filho.stdout });
+  const terminou = once(filho, 'exit');
+  const fechar = async () => {
+    filho.kill();
+    await terminou;
+    linhas.close();
+  };
+  try {
+    const [linha] = await Promise.race([
+      once(linhas, 'line', { signal: AbortSignal.timeout(8000) }),
+      terminou.then(([codigo]) => assert.fail(`Servidor manual saiu com ${codigo}`)),
+    ]);
+    const url = new URL(linha.slice(linha.indexOf('http://')));
+    assert.equal(url.hostname, '127.0.0.1');
+    assert.equal(url.pathname, '/_francescato');
+    const bloqueio = await fetch(`${url.origin}/api/sessao`);
+    assert.equal(bloqueio.status, 401, 'O servidor manual deve recusar a API sem cookie fictício');
+    await bloqueio.body.cancel();
+    return { origem: url.origin, fechar };
+  } catch (erro) {
+    await fechar();
+    throw erro;
   }
 }
 
@@ -582,23 +711,35 @@ async function negativa(pagina, origem, sessao, perfil) {
       pagina.getByRole('heading', { name: 'Registrar evolução profissional' }),
     ).toHaveCount(0);
     await expect(pagina.getByRole('heading', { name: 'Anexar documento' })).toHaveCount(0);
+    if (!base) {
+      await irPara(pagina, origem, '#carteira/registrar-evolucao');
+      await pagina.waitForURL('**/#carteira');
+      await sessao.estabilizar();
+      await expect(
+        pagina.getByRole('heading', { name: /Escolher caso para registrar/ }),
+      ).toHaveCount(0);
+      assert.ok(sessao.rede.every(({ caminho }) => caminho.startsWith('/api/familiar/')));
+    }
   }
   await expect(pagina.locator('#cadastro-dialogo')).toBeHidden();
   return { cadastroOculto: true, homeForaDaFamilia: perfil === 'familia' };
 }
 
 mkdirSync(saida, { recursive: true });
-const servidor = await preview({
-  configFile: false,
-  envDir: false,
-  root: resolve('web'),
-  preview: { host: '127.0.0.1', port: 0, cors: false },
-  build: { outDir: resolve(build) },
-});
+const servidor = http
+  ? undefined
+  : await preview({
+      configFile: false,
+      envDir: false,
+      root: resolve('web'),
+      preview: { host: '127.0.0.1', port: 0, cors: false },
+      build: { outDir: resolve(build) },
+    });
 try {
-  const endereco = servidor.httpServer.address();
-  assert.ok(endereco && typeof endereco !== 'string');
-  const origem = `http://127.0.0.1:${endereco.port}`;
+  const endereco = servidor?.httpServer.address();
+  assert.ok(http || (endereco && typeof endereco !== 'string'));
+  const origem =
+    typeof endereco === 'object' && endereco ? `http://127.0.0.1:${endereco.port}` : undefined;
   const navegador = await chromium.launch();
   try {
     const resultado = {
@@ -610,8 +751,21 @@ try {
       amostras: [],
       falhas: [],
     };
+    const acoesHttp = new Set([
+      'negativa',
+      'ver-agenda',
+      'agendar-compromisso',
+      'agenda-sem-escrita',
+      'consultar-diario',
+      'registrar-evolucao',
+      'consultar-documentos',
+      'anexar-documento',
+      'meu-turno',
+      'novo-caso',
+    ]);
     const salvar = async (chave, viewport, perfil, executar, opcoes) => {
       if (acaoSelecionada && chave !== acaoSelecionada) return;
+      if (http && !acoesHttp.has(chave)) return;
       try {
         const linha = await provar(navegador, origem, viewport, perfil, executar, opcoes);
         resultado.amostras.push({ chave, ...linha });
@@ -622,16 +776,20 @@ try {
       }
       writeFileSync(join(saida, 'prova.json'), `${JSON.stringify(resultado, null, 2)}\n`);
     };
-    for (const viewport of [...formatos, menor]) {
-      await salvar('home', viewport, 'profissional', (pagina, sessao) =>
-        chegadaEComposicao(pagina, origem, sessao, viewport),
+    for (const viewport of http ? formatos : [...formatos, menor]) {
+      await salvar('home', viewport, 'profissional', (pagina, sessao, enderecoDaProva) =>
+        chegadaEComposicao(pagina, enderecoDaProva, sessao, viewport),
       );
       for (const perfil of ['familia', 'administrador'])
         await salvar(
           'negativa',
           viewport,
           perfil,
-          (pagina, sessao) => negativa(pagina, origem, sessao, perfil),
+          async (pagina, sessao, enderecoDaProva) => {
+            const resultado = await negativa(pagina, enderecoDaProva, sessao, perfil);
+            if (http) await foto(pagina, `negativa-${perfil}-${viewport.width}`);
+            return resultado;
+          },
           { escritaCadastro: false },
         );
       if (viewport.width === menor.width) continue;
@@ -639,13 +797,28 @@ try {
         'auxiliares-lentos',
         viewport,
         'profissional',
-        (pagina, sessao) => provarEspera(pagina, origem, sessao, viewport),
+        (pagina, sessao, enderecoDaProva) =>
+          provarEspera(pagina, enderecoDaProva, sessao, viewport),
         { lenta: true },
       );
       if (!base)
-        await salvar('retorno-tabela', viewport, 'profissional', (pagina, sessao) =>
-          voltarDaTabela(pagina, origem, sessao, viewport),
+        await salvar(
+          'retorno-tabela',
+          viewport,
+          'profissional',
+          (pagina, sessao, enderecoDaProva) =>
+            voltarDaTabela(pagina, enderecoDaProva, sessao, viewport),
         );
+      if (!base && !http)
+        for (const evolucao of [false, true])
+          await salvar(
+            evolucao ? 'diario-evolucao-lento' : 'diario-comum-lento',
+            viewport,
+            'profissional',
+            (pagina, sessao, enderecoDaProva) =>
+              diarioComCatalogoLento(pagina, enderecoDaProva, sessao, viewport, evolucao),
+            { diarioLento: true },
+          );
       for (const roteiro of roteiros) {
         if (base && roteiro.somenteIntegrado) continue;
         const perfil = roteiro.perfil ?? 'profissional';
@@ -653,11 +826,11 @@ try {
           roteiro.chave,
           viewport,
           perfil,
-          async (pagina, sessao) => {
-            await chegar(pagina, origem, sessao, perfil);
-            return provarAcao(pagina, origem, sessao, viewport, roteiro);
+          async (pagina, sessao, enderecoDaProva) => {
+            await chegar(pagina, enderecoDaProva, sessao, perfil);
+            return provarAcao(pagina, enderecoDaProva, sessao, viewport, roteiro);
           },
-          { turno: roteiro.chave === 'meu-turno' },
+          { turno: roteiro.chave === 'meu-turno', agendaNegada: roteiro.agendaNegada },
         );
       }
     }
@@ -667,5 +840,5 @@ try {
     await navegador.close();
   }
 } finally {
-  await servidor.close();
+  await servidor?.close();
 }
