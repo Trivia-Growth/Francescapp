@@ -4,6 +4,11 @@ export const config = {
   path: [
     '/api/pacientes',
     '/api/pacientes/resumo',
+    '/api/casos/:paciente_id/etapa',
+    '/api/casos/:paciente_id/etapa/historico',
+    '/api/casos/:paciente_id/andamento',
+    '/api/carteira/etapas',
+    '/api/carteira/distribuicao-etapas',
     '/api/pacientes/:paciente_id/vinculo',
     '/api/familiar/pacientes',
     '/api/familiar/pacientes/:paciente_id/portal',
