@@ -64,7 +64,7 @@ export type FontesVisaoCaso = {
   };
   tarefas?: Pick<ServicoTarefasCuidado, 'consultarTarefas'>;
   anamnese?: {
-    consultarAnamnese(pacienteId: string): Promise<Anamnese | null>;
+    consultarAnamnese(pacienteId: string, sinal?: AbortSignal): Promise<Anamnese | null>;
     confirmarRecusaIsolada?: () => Promise<boolean>;
   };
   /** Só o Administrador: situação e responsável vêm da leitura de edição, que o servidor nega aos demais. */
@@ -74,7 +74,7 @@ export type FontesVisaoCaso = {
   };
   /** FR-006: pendências, próxima revisão e data da última mudança do caso. As três vinham
    * anunciadas como indisponíveis; agora têm fonte real no sinal operacional do caso. */
-  pendencias?: { consultar(pacienteId: string): Promise<SinalOperacional> };
+  pendencias?: { consultar(pacienteId: string, sinal: AbortSignal): Promise<SinalOperacional> };
 };
 
 const LIMITE_TAREFAS = 8;
@@ -419,7 +419,7 @@ export function TelaVisaoCaso({
 
   const { objetivos, tarefas, anamnese, situacao, pendencias, linhaTempo, documentos, rede } =
     fontes;
-  const comum = { pacienteId: paciente.id, aoPerderAcesso, guardadas };
+  const comum = { pacienteId: paciente.id, aoPerderAcesso, guardadas, confirmarVinculoFonte };
 
   const temContexto = pendencias || etapaEAndamento || situacao;
   const temPrincipal = linhaTempo || objetivos;
@@ -448,7 +448,7 @@ export function TelaVisaoCaso({
               id="pendencias"
               titulo="Pendências e próxima revisão"
               origem={{ secao: 'pendencias', rotulo: 'Pendências' }}
-              consultar={() => pendencias.consultar(paciente.id)}
+              consultar={(sinal) => pendencias.consultar(paciente.id, sinal)}
               desenhar={(sinal) => {
                 const abertas = sinal.pendencias.filter((item) => item.estado !== 'resolvida');
                 const linhas = [
@@ -559,7 +559,6 @@ export function TelaVisaoCaso({
               {linhaTempo ? (
                 <Bloco
                   {...comum}
-                  confirmarVinculoFonte={confirmarVinculoFonte}
                   id="historico"
                   titulo="Linha do tempo do acompanhamento"
                   origem={{
@@ -637,7 +636,7 @@ export function TelaVisaoCaso({
                       </Botao>
                     ) : null
                   }
-                  consultar={() => objetivos.consultarObjetivos(paciente.id)}
+                  consultar={(sinal) => objetivos.consultarObjetivos(paciente.id, undefined, sinal)}
                   desenhar={(pagina) => {
                     const ativos = pagina.itens.filter(
                       ({ objetivo }) => !OBJETIVOS_ENCERRADOS.has(objetivo.estado),
@@ -685,7 +684,6 @@ export function TelaVisaoCaso({
               {rede ? (
                 <Bloco
                   {...comum}
-                  confirmarVinculoFonte={confirmarVinculoFonte}
                   id="rede"
                   titulo="Rede de cuidado"
                   origem={{ secao: 'rede', rotulo: 'Rede de cuidado', acao: 'Ver rede completa' }}
@@ -711,7 +709,6 @@ export function TelaVisaoCaso({
               {documentos ? (
                 <Bloco
                   {...comum}
-                  confirmarVinculoFonte={confirmarVinculoFonte}
                   id="documentos"
                   titulo="Documentos recentes"
                   origem={{ secao: 'documentos', rotulo: 'Documentos', acao: 'Ver documentos' }}
@@ -753,7 +750,7 @@ export function TelaVisaoCaso({
                   id="tarefas"
                   titulo="Tarefas pendentes"
                   origem={{ secao: 'tarefas', rotulo: 'Tarefas' }}
-                  consultar={() => tarefas.consultarTarefas(paciente.id)}
+                  consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
                   desenhar={(registros) => {
                     const abertas = registros
                       .filter(
@@ -792,7 +789,7 @@ export function TelaVisaoCaso({
                   titulo="Resumo da anamnese"
                   origem={{ secao: 'anamnese', rotulo: 'Anamnese' }}
                   confirmarRecusaIsolada={anamnese.confirmarRecusaIsolada}
-                  consultar={() => anamnese.consultarAnamnese(paciente.id)}
+                  consultar={(sinal) => anamnese.consultarAnamnese(paciente.id, sinal)}
                   desenhar={(registro) => {
                     if (!registro)
                       return {

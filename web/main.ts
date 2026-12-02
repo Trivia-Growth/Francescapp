@@ -1304,7 +1304,6 @@ function VisaoComSituacao({
   const [falha, definirFalha] = useState<string>();
   const id = visao.paciente.id;
   const perderAcesso = visao.acessoPerdido;
-  const confirmarVinculo = visao.confirmarVinculoFonte;
   useLayoutEffect(() => {
     const controle = new AbortController();
     const { signal } = controle;
@@ -1323,15 +1322,7 @@ function VisaoComSituacao({
       if (tentativa > 0 && sondagemEdicao === sondagem) sondagemEdicao = Promise.resolve(resposta);
       if (resposta.disponivel) {
         definirSituacao({
-          consultarPaciente: async () => {
-            try {
-              return await api.consultarPaciente(id, signal);
-            } catch (erro) {
-              if (!semPermissao(erro) || !confirmarVinculo) throw erro;
-              await confirmarVinculo(signal);
-              throw new FalhaApi('sem_permissao');
-            }
-          },
+          consultarPaciente: () => api.consultarPaciente(id, signal),
           ...(listarResponsaveis
             ? {
                 listarResponsaveis: async () => {
@@ -1351,7 +1342,7 @@ function VisaoComSituacao({
       }
     });
     return () => controle.abort();
-  }, [id, confirmarVinculo, listarResponsaveis, perderAcesso, sondagem, tentativa]);
+  }, [id, listarResponsaveis, perderAcesso, sondagem, tentativa]);
 
   return createElement(Tela, {
     ...visao,
@@ -1559,22 +1550,7 @@ function secoesDaFicha(
           fontes: {
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             ...fontesExtras,
-            anamnese: {
-              consultarAnamnese: (id) => api.consultarAnamnese(id),
-              confirmarRecusaIsolada:
-                atual.usuario.perfil === 'administrador' &&
-                atual.capacidades.includes('consultar_carteira_integral')
-                  ? async () => {
-                      const confirmada = await api.consultarSessao();
-                      return (
-                        confirmada.session_id === atual.session_id &&
-                        confirmada.usuario.id === atual.usuario.id &&
-                        confirmada.usuario.perfil === 'administrador' &&
-                        confirmada.capacidades.includes('consultar_carteira_integral')
-                      );
-                    }
-                  : undefined,
-            },
+            anamnese: { consultarAnamnese: (id, sinal) => api.consultarAnamnese(id, sinal) },
             ...(atual.usuario.perfil === 'profissional'
               ? {
                   tarefas: (await import('./servico-tarefas-http.js')).criarServicoTarefasHttp(
@@ -1582,7 +1558,7 @@ function secoesDaFicha(
                   ),
                 }
               : {}),
-            pendencias: criarServicoPendenciasHttp(identidadeAtual),
+            pendencias: { consultar: (id, sinal) => api.consultarPendenciasDoCaso(id, sinal) },
           },
           acessoPerdido,
         } satisfies PropsVisao;
@@ -2729,7 +2705,7 @@ const blocosDaVisaoPorSecao = new Map<string, readonly string[]>([
   ['anamnese', ['anamnese']],
   ['cadastro', ['situacao']],
   ['documentos', ['documentos']],
-  ['linha-tempo', ['linha-tempo']],
+  ['linha-tempo', ['historico']],
   ['pendencias', ['pendencias']],
   ['plano', ['objetivos', 'andamento']],
   ['rede', ['rede']],
