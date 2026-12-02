@@ -474,8 +474,12 @@ it('verifica Agenda por intenção na Ficha, aguarda a permissão e cancela ao s
   window.history.replaceState(null, '', `#paciente/${ana}/visao`);
   await montarCascaParaTeste();
   const verificar = await vi.waitFor(() => {
-    const painel = ficha().getByRole('tabpanel');
-    return within(painel).getByRole('button', {
+    // O jsdom não aplica a consulta de contêiner que alterna as ações por largura.
+    const acoesDesktop = document.querySelector<HTMLElement>(
+      '#ficha-view .ficha-equipe-acoes-amplas',
+    );
+    if (!acoesDesktop) throw new Error('Ações da Ficha de desktop indisponíveis.');
+    return within(acoesDesktop).getByRole('button', {
       name: 'Verificar disponibilidade para agendar',
     });
   });

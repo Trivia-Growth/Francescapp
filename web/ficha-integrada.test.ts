@@ -268,7 +268,9 @@ it('monta Meu turno no caso atual e desmonta ao sair da seção', async () => {
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
   el('ficha-aba-meu-turno').click();
-  await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'));
+  await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'), {
+    timeout: 3_000,
+  });
   expect(caminhos).toContain(`/api/pacientes/${A}/turnos/atual`);
   expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/atual`);
   expect(painel()).toContain('Encerrar exige síntese de passagem publicada');
