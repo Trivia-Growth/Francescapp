@@ -48,6 +48,10 @@ button {
 a {
   color: inherit;
 }
+nav a,
+a.text-link {
+  text-decoration: none;
+}
 button:focus-visible,
 a:focus-visible,
 label:focus-within,
@@ -128,22 +132,21 @@ strong {
 }
 .brand {
   display: block;
-  width: 90%;
+  width: min(56%, 145px);
   margin: 8px auto clamp(21px, 2.2vw, 38px);
 }
 .brand img {
   display: block;
   width: 100%;
-  mask-image: linear-gradient(to right, transparent, #000 10% 90%, transparent),
-    linear-gradient(to bottom, transparent, #000 12% 90%, transparent);
-  mask-composite: intersect;
+  height: auto;
+  border-radius: 10px;
 }
 #lateral nav {
   padding: 0 6%;
   display: grid;
   gap: clamp(3px, .45vw, 8px);
 }
-#lateral nav button {
+#lateral nav :is(button, a) {
   display: flex;
   gap: 16px;
   align-items: center;
@@ -154,7 +157,7 @@ strong {
   font-size: clamp(15px, 1vw, 18px);
   border-radius: 15px;
 }
-#lateral nav button:hover {
+#lateral nav :is(button, a):hover {
   background: #ffffff13;
 }
 #lateral nav [aria-current="page"] {
@@ -271,9 +274,10 @@ main {
 .hero::before {
   content: "";
   position: absolute;
-  inset: 0 0 0 32%;
-  background: url("home-media/justica.webp") center / 100% 100% no-repeat;
-  mask-image: linear-gradient(to right, transparent, #000 12%);
+  inset: 0 0 0 auto;
+  width: min(60%, clamp(438px, 31.2vw, 595px));
+  background: url("home-media/poltrona.webp") right bottom / auto 145% no-repeat;
+  mask-image: linear-gradient(to right, transparent, #000 46%);
 }
 .hero > div {
   position: relative;
@@ -610,7 +614,7 @@ dialog::backdrop {
   :root {
     --rail: 150px;
   }
-  #lateral nav button {
+  #lateral nav :is(button, a) {
     gap: 8px;
   }
   .panels {
@@ -691,11 +695,12 @@ dialog::backdrop {
     padding: 20px;
   }
   .hero::before {
-    inset: 0 0 0 39%;
-    background-size: auto 100%;
-    background-position: 51% center;
-    mask-image: linear-gradient(to right, transparent, #000 42%);
-    opacity: 0.88;
+    width: 55%;
+    background-image: linear-gradient(to bottom, #242b1acc, transparent 60%),
+      url("home-media/poltrona.webp");
+    background-position: center, right bottom;
+    background-size: 100% 100%, auto 116%;
+    mask-image: linear-gradient(to right, transparent 7%, #000 88%);
   }
   .hero h1 {
     font-size: clamp(32px, 6vw, 43px);
@@ -816,7 +821,7 @@ dialog::backdrop {
     box-shadow: 0 -3px 10px #4f422019;
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
   }
-  .bottom button {
+  .bottom :is(button, a) {
     min-height: 48px;
     min-width: 52px;
     display: grid;

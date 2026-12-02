@@ -22,7 +22,7 @@ Os identificadores R1–R13 seguem a ordem da última mensagem do solicitante. O
 
 | Superfície | Gabarito e pontos de alinhamento |
 |---|---|
-| Home executiva | R8 a 1672 × 941. A lateral termina em x=257. O banner começa em (275, 75) e termina em y=277. Os quatro atalhos ocupam a faixa y=295–384. Agenda e casos começam em y=404, com aproximadamente 40% e 60% da largura útil. Destaques começam em y=810. No telefone usar o recorte Home de R9. |
+| Home executiva | R8 a 1672 × 941. Aplicar a assinatura institucional Francescato e a foto da poltrona escolhida pelo solicitante. A lateral termina em x=257. O banner começa em (275, 75) e termina em y=277. Os quatro atalhos ocupam a faixa y=295–384. Agenda e casos começam em y=404, com aproximadamente 40% e 60% da largura útil. Destaques começam em y=810. No telefone usar o recorte Home de R9. |
 | Central de Acolhimento institucional | R2 e R3 são a mesma imagem. Em 1586 × 992 a lateral termina em x=228, o cabeçalho em y=69. Quatro indicadores precedem três painéis, depois dois e por fim a faixa de ações. Esta composição informa o acolhimento institucional quando aplicável. A página inicial da equipe usa R8. |
 | Carteira | R4 em desktop. A tabela e seus filtros ocupam cerca de 71% da área útil e dividem o eixo esquerdo. Agenda, distribuição e prioritários formam a coluna direita. No telefone usar a lista de R9. |
 | Ficha | R5 em desktop. Lateral até x=197, contexto no topo, identidade de y=163 a 325. Abaixo, linha do tempo e plano à esquerda, equipe, documentos e próximos passos à direita. No telefone seguir o detalhe de R13. |

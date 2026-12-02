@@ -209,7 +209,7 @@ Seu dia SHALL apresentar hero breve com imagem e saudação, indicadores operaci
 #### Scenario: SC-VIS-029-A — Central em desktop e celular
 
 - **WHEN** a equipe autorizada abre a Central de acolhimento em tela ampla ou estreita
-- **THEN** vê a composição da Home de R8, com acolhimento fotográfico clínico de R2/R3, indicadores do dia, atalhos existentes e filas de trabalho. Cores, posicionamento e proporção seguem os originais indicados. O celular usa a reorganização de R9/R13, com o primeiro conteúdo autorizado e acionável acima da navegação. Motivo, destino e responsável liberado ficam junto à fila correspondente.
+- **THEN** vê a composição da Home de R8, com a foto fornecida da poltrona e a assinatura oficial da Francescato, indicadores do dia, atalhos existentes e filas de trabalho. Cores, posicionamento e proporção seguem os originais indicados. O celular usa a reorganização de R9/R13, com o primeiro conteúdo autorizado e acionável acima da navegação. Motivo, destino e responsável liberado ficam junto à fila correspondente.
 
 #### Scenario: SC-VIS-029-B — Indicador com origem e escopo
 

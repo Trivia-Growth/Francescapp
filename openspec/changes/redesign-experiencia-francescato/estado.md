@@ -4,7 +4,7 @@
 
 ## Onde está
 
-[PR de planejamento em rascunho](https://github.com/Trivia-Growth/Francescapp/pull/143). Planejamento baseado em `origin/main` no commit `bea442a`. Os relatórios de inspeção preservam os resultados do build local. A proposta, o design e os cenários convertem as referências do solicitante em direção para o frontend. O gabarito exibe os PNGs originais. O estudo de interação usa dados fictícios e os recortes de arte de R8 e R7. O comportamento do aplicativo publicado continua sendo a linha de base.
+[PR de planejamento em rascunho](https://github.com/Trivia-Growth/Francescapp/pull/143). Planejamento baseado em `origin/main` no commit `bea442a`. Os relatórios de inspeção preservam os resultados do build local. A proposta, o design e os cenários convertem as referências do solicitante em direção para o frontend. O gabarito exibe os PNGs originais. O estudo de interação usa dados fictícios e a poltrona fornecida para a Home e o ramo de oliveira de R7 para a Família. O comportamento do aplicativo publicado continua sendo a linha de base.
 
 ## Última tarefa concluída
 
@@ -12,7 +12,9 @@ Entrega documental solicitada. `pnpm exec openspec validate redesign-experiencia
 
 ## Prévia para aprovação
 
-A [Home isolada](../../../docs/auditoria-visual-2026-12/home.html) reproduz R8 com dados fictícios de cuidado. A 1672 × 941, banner, painéis e destaques começam em y=76, 406 e 811 (R8: 75, 404 e 810). Chromium verificou seis larguras entre 320 e 1672 px, quatro atalhos, filtro por pessoa, estado vazio, menu móvel e detalhe local. O marfim do gabarito tem exceção Impeccable restrita à Home. A próxima tela aguarda aprovação do solicitante.
+A [Home isolada](../../../docs/auditoria-visual-2026-12/home.html) reproduz R8 com dados fictícios de cuidado. A 1672 × 941, banner, painéis e destaques começam em y=76, 406 e 811 (R8: 75, 404 e 810). Chromium verificou seis larguras entre 320 e 1672 px, quatro atalhos, filtro por pessoa, estado vazio, menu móvel e detalhe local. O marfim do gabarito tem exceção Impeccable restrita à Home. O solicitante aprovou a composição da Home e pediu a fotografia da poltrona e o logo oficial. Ambos foram aplicados. A navegação, o atalho Gestão de casos e o link Ver todos abrem a Carteira.
+
+A [Carteira de casos](../../../docs/auditoria-visual-2026-12/casos.html) aguarda aprovação. Segue R4 com sete casos fictícios e retratos sintéticos. A agenda, os filtros, os quatro indicadores e a distribuição por etapa usam dados de demonstração. Em 1586 × 992 a tabela começa em (244, 436) e a agenda em (1194, 296). Chromium verificou oito larguras de 320 a 1586 px, navegação Home → Casos → Home, contagens, filtros combinados, estado vazio e detalhes por pessoa.
 
 ## Próximo passo
 
