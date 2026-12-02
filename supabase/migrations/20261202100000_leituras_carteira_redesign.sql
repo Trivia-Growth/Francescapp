@@ -14,7 +14,12 @@ create policy carteira_encaminhamento_versao on cadastro.encaminhamento_versao
     exists (select 1 from cadastro.encaminhamento e where e.id = encaminhamento_id)
   );
 
+grant ffcmapp_auth_nativo_owner to current_user with inherit false, set true;
+set local role ffcmapp_auth_nativo_owner;
 grant execute on function api.consultar_sessao_nativa(uuid) to ffcmapp_carteira_owner;
+reset role;
+revoke ffcmapp_auth_nativo_owner from current_user;
+
 grant ffcmapp_carteira_owner to current_user with inherit false, set true;
 grant usage, create on schema api to ffcmapp_carteira_owner;
 grant create on schema identidade to ffcmapp_carteira_owner;

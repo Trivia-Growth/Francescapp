@@ -1,6 +1,7 @@
 import { metadadosAadExecucaoTurnoSchema } from './turno-execucao.ts';
 import { z } from 'zod';
 import { eventoAuditoriaSchema } from './auditoria.ts';
+import { resumoCarteiraSchema, vinculoPacienteSchema } from './cadastro.ts';
 
 import {
   base64UrlSchema,
@@ -1227,6 +1228,25 @@ export const assinaturasRpc = {
       .strict(),
     paginaInterna(eventoAuditoriaSchema),
   ),
+} as const;
+
+const contextoLeiturasCarteiraRpcSchema = z.strictObject({
+  p_sessao_id: uuidSchema,
+  p_request_id: uuidSchema,
+});
+
+/** RPCs com argumentos nomeados do PostgREST e identidade do JWT da sessão. */
+export const assinaturasLeiturasCarteiraRpc = {
+  consultarResumoCarteira: {
+    nome: 'consultar_resumo_carteira',
+    entrada: contextoLeiturasCarteiraRpcSchema,
+    saida: resumoCarteiraSchema,
+  },
+  confirmarVinculoPaciente: {
+    nome: 'confirmar_vinculo_paciente',
+    entrada: contextoLeiturasCarteiraRpcSchema.extend({ p_paciente_id: uuidSchema }),
+    saida: vinculoPacienteSchema.nullable(),
+  },
 } as const;
 
 /** Catálogo das operações financeiras, montado pelo mesmo `assinatura(...)` das vizinhas.

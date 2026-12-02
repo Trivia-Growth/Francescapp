@@ -5,6 +5,7 @@ import {
   type CodigoErro,
 } from '../../../packages/contracts/src/erros.ts';
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
+import { assinaturasLeiturasCarteiraRpc } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 
@@ -53,9 +54,14 @@ export async function consultarLeiturasCarteira(
 
   const args = { p_sessao_id: sessao.data.toLowerCase(), p_request_id: requestId };
   const api = contexto.cliente.schema('api');
+  const rpcResumo = assinaturasLeiturasCarteiraRpc.consultarResumoCarteira;
+  const rpcVinculo = assinaturasLeiturasCarteiraRpc.confirmarVinculoPaciente;
   const resultado = pacienteId
-    ? await api.rpc('confirmar_vinculo_paciente', { ...args, p_paciente_id: pacienteId })
-    : await api.rpc('consultar_resumo_carteira', args);
+    ? await api.rpc(
+        rpcVinculo.nome,
+        rpcVinculo.entrada.parse({ ...args, p_paciente_id: pacienteId }),
+      )
+    : await api.rpc(rpcResumo.nome, rpcResumo.entrada.parse(args));
   if (request.signal.aborted) return erro('servico_indisponivel');
   if (contexto.cookiesAlterados) return erro('nao_autenticado');
   if (resultado.error) {
@@ -65,11 +71,12 @@ export async function consultarLeiturasCarteira(
     if (code === '42501' && message === 'SEM_PERMISSAO') return erro('sem_permissao');
     return erro('servico_indisponivel');
   }
-  if (pacienteId && resultado.data === null) return erro('sem_permissao');
   const dados = pacienteId
-    ? vinculo.saida.safeParse(resultado.data)
-    : resumo.saida.safeParse(resultado.data);
-  if (!dados.success || ('paciente_id' in dados.data && dados.data.paciente_id !== pacienteId))
+    ? rpcVinculo.saida.safeParse(resultado.data)
+    : rpcResumo.saida.safeParse(resultado.data);
+  if (!dados.success) return erro('servico_indisponivel');
+  if (dados.data === null) return erro('sem_permissao');
+  if ('paciente_id' in dados.data && dados.data.paciente_id !== pacienteId)
     return erro('servico_indisponivel');
   return Response.json({ dados: dados.data, request_id: requestId }, { headers });
 }
