@@ -189,30 +189,39 @@ it.each([
   {
     perfil: 'profissional' as const,
     capacidades: [],
-    // Destinos primários (decisão de design 3.1): Visão do caso, Diário, Plano de cuidado
-    // e Pendências. O restante fica em "Mais seções", sem mudar o que o perfil acessa.
-    primarias: ['Visão do caso', 'Diário', 'Plano de cuidado', 'Pendências'],
-    secundarias: [
+    primarias: [
+      'Visão do caso',
+      'Diário',
+      'Plano de cuidado',
+      'Pendências',
       'Linha do tempo',
+      'Documentos',
+      'Meu turno',
+    ],
+    secundarias: [
       'Anamnese',
       'Saúde',
       'Plano de crise',
       'Tarefas',
-      'Meu turno',
       'Escala de turnos',
       'Encaminhamentos',
       'Orientações',
       'Rotina e recursos',
       'Rede de cuidado',
-      'Documentos',
     ],
   },
   {
     perfil: 'administrador' as const,
     capacidades: ['administrar_cadastro', 'administrar_concessoes'],
-    primarias: ['Visão do caso', 'Diário', 'Plano de cuidado', 'Pendências'],
-    secundarias: [
+    primarias: [
+      'Visão do caso',
+      'Diário',
+      'Plano de cuidado',
+      'Pendências',
       'Linha do tempo',
+      'Documentos',
+    ],
+    secundarias: [
       'Anamnese',
       'Saúde',
       'Plano de crise',
@@ -226,7 +235,6 @@ it.each([
       'Orientações',
       'Rotina e recursos',
       'Rede de cuidado',
-      'Documentos',
     ],
   },
 ])(
@@ -240,10 +248,10 @@ it.each([
       primarias,
     );
     expect(
-      [...document.querySelectorAll('#ficha-mais-secoes button[aria-current]')].map(
-        (aba) => aba.textContent,
-      ),
-    ).toEqual(secundarias);
+      [...document.querySelectorAll('#ficha-mais-secoes button[id][aria-current]')]
+        .map((aba) => aba.textContent)
+        .sort(),
+    ).toEqual([...secundarias].sort());
   },
 );
 
@@ -260,7 +268,9 @@ it('monta Meu turno no caso atual e desmonta ao sair da seção', async () => {
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
   el('ficha-aba-meu-turno').click();
-  await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'));
+  await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'), {
+    timeout: 3_000,
+  });
   expect(caminhos).toContain(`/api/pacientes/${A}/turnos/atual`);
   expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/atual`);
   expect(painel()).toContain('Encerrar exige síntese de passagem publicada');
@@ -273,7 +283,9 @@ it('só mostra a seção da visão de tarefas ao profissional', async () => {
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
-  await vi.waitFor(() => expect(el('ficha-painel').textContent).toContain('Objetivos ativos'));
+  await vi.waitFor(() =>
+    expect(el('ficha-painel').textContent).toContain('Nenhum objetivo ativo nesta consulta.'),
+  );
   expect(el('ficha-painel').textContent).not.toContain('Tarefas pendentes');
   expect(el('ficha-painel').textContent).not.toContain('Tarefa de Helena');
 });

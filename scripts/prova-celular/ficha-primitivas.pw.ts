@@ -81,6 +81,8 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia') {
     if (url.pathname === `${detalhe}/plano`)
       return rota.fulfill({ json: envelope({ itens: [], proximo_cursor: null }) });
     if (url.pathname === `${detalhe}/tarefas`) return rota.fulfill({ json: envelope([]) });
+    if (url.pathname === `${detalhe}/documentos`)
+      return rota.fulfill({ json: envelope({ documentos: [] }) });
     if (url.pathname === `${detalhe}/anamnese`) return rota.fulfill({ json: envelope(null) });
     const resposta = responder(url.href);
     return resposta
@@ -101,7 +103,7 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   const ficha = page.locator('#ficha-view');
   await expect(ficha.locator('#ficha-title')).toHaveText('Ângela Souza Ficcional');
   await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
-  await expect(ficha.getByRole('button', { name: 'Voltar para a lista' })).toHaveCSS(
+  await expect(ficha.getByRole('button', { name: 'Voltar aos casos' })).toHaveCSS(
     'border-radius',
     '9px',
   );
@@ -113,10 +115,13 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
     'Diário',
     'Plano de cuidado',
     'Pendências',
+    'Linha do tempo',
+    'Documentos',
+    'Meu turno',
   ]);
   const mais = ficha.locator('#ficha-mais-secoes');
   await mais.locator('summary').press('Enter');
-  await expect(mais.getByRole('button', { name: 'Linha do tempo' })).toBeVisible();
+  await expect(mais.getByRole('button', { name: 'Rede de cuidado' })).toBeVisible();
   const medidas = await ficha.evaluate((no) => {
     const resumo = (elemento: Element | null) => {
       if (!elemento) throw new Error('Região esperada da ficha não encontrada.');
@@ -125,7 +130,6 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
     return {
       documento: resumo(document.documentElement),
       ficha: resumo(no),
-      faixa: resumo(no.querySelector('[role=tablist]')),
       mais: resumo(no.querySelector('#ficha-mais-secoes')),
     };
   });
@@ -154,10 +158,58 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'ficha-aba-plano');
   await expect(page).toHaveURL(/\/plano$/);
 
-  const voltar = ficha.getByRole('button', { name: 'Voltar para a lista' });
+  const voltar = ficha.getByRole('button', { name: 'Voltar aos casos' });
   await voltar.press('Enter');
   await expect(linha).toBeFocused();
 });
+
+for (const largura of [320, 390, 768, 820, 1024, 1440]) {
+  test(`índice mostra a seção atual e abre Documentos por teclado a ${largura} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    const consultas = await preparar(page, 'profissional');
+    await page.goto(`${origem}/#carteira`);
+    const linha = page.locator(`[data-paciente-id="${caso}"]`);
+    await linha.click();
+
+    const ficha = page.locator('#ficha-view');
+    const indice = ficha.locator('#ficha-mais-secoes');
+    const resumo = indice.locator('summary');
+    await expect(resumo).toBeVisible();
+    await expect(ficha.locator('#ficha-painel [aria-busy="true"]')).toHaveCount(0);
+    const antes = consultas.length;
+    await resumo.press('Enter');
+
+    const grupo = indice.getByRole('group', { name: 'Documentos' });
+    const documentos = grupo.getByRole('button', { name: 'Documentos', exact: true });
+    await expect(documentos).toBeVisible();
+    await expect(indice.getByRole('button', { name: 'Meu turno', exact: true })).toBeVisible();
+    await expect(resumo).toHaveAccessibleName('Seções · Visão do caso');
+    await expect(resumo).toBeFocused();
+    await expect(indice.getByRole('button', { name: 'Visão do caso' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(indice.getByRole('button', { name: 'Equipe com acesso' })).toHaveCount(0);
+    expect(consultas.slice(antes)).toEqual([]);
+
+    await page.keyboard.press('Tab');
+    await expect(indice.getByRole('button', { name: 'Visão do caso' })).toBeFocused();
+    await documentos.press('Enter');
+    await expect(page).toHaveURL(/\/documentos$/);
+    await expect(resumo).toHaveAccessibleName('Seções · Documentos');
+    await expect(resumo).toBeFocused();
+    await expect(indice).not.toHaveAttribute('open');
+    await expect(ficha.getByRole('tabpanel')).toHaveAccessibleName('Documentos');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
+
+    await resumo.press('Enter');
+    await expect(documentos).toHaveAttribute('aria-current', 'true');
+    await ficha.getByRole('button', { name: 'Voltar aos casos' }).press('Enter');
+    await expect(linha).toBeFocused();
+  });
+}
 
 test('link direto do Cadastro não expõe a seção nem consulta o cadastro para Família', async ({
   page,

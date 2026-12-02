@@ -5,14 +5,17 @@ import {
   createRef,
   Fragment,
   type ReactElement,
+  type ComponentProps,
   useLayoutEffect,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
 import {
@@ -39,6 +42,7 @@ import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   hashFicha,
   lerRotaFicha,
+  type AcaoFichaEquipe,
   type Ficha,
   type PacienteFicha,
   type SecaoFicha,
@@ -637,15 +641,44 @@ let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPl
  *  devolve, não uma variável solta: uma sondagem superada não deixa valor anterior para trás.
  *  Falsas por padrão; com a flag desligada a seção é desenhada em estado honesto de
  *  indisponibilidade, não com erro. */
-let edicaoPronta: Promise<boolean> = Promise.resolve(false);
+type SondagemEdicao = { disponivel: boolean } | { erro: unknown };
+let sondagemEdicao: Promise<SondagemEdicao> = Promise.resolve({ disponivel: false });
 let substituicaoPronta: Promise<boolean> = Promise.resolve(false);
 let pacientesDaPagina: PacienteLista[] = [];
 let buscaTexto = '';
 let leituraHome: AbortController | null = null;
 let leituraLista: AbortController | null = null;
 let leituraFicha: AbortController | null = null;
+let reconfirmacaoDocumentos: AbortController | null = null;
+let etapaAberta: { id: string; revalidar: (sinal: AbortSignal) => Promise<void> } | null = null;
+let visaoSuspensa = false;
+function leituraDaVisaoSuspensa(): boolean {
+  return visaoSuspensa;
+}
+function suspenderLeituraDaVisao(suspensa: boolean): void {
+  if (visaoSuspensa === suspensa) return;
+  visaoSuspensa = suspensa;
+  for (const ouvinte of ouvintesDasSecoes) ouvinte();
+}
+
 let sondagensCadastro: AbortController | null = null;
 let navegacaoDoCaso: NonNullable<EstadoNavegacao['caso']> | null = null;
+const ouvintesDasSecoes = new Set<() => void>();
+function assinarSecoesDaFicha(ouvinte: () => void): () => void {
+  ouvintesDasSecoes.add(ouvinte);
+  return () => {
+    ouvintesDasSecoes.delete(ouvinte);
+  };
+}
+function secoesDisponiveisDaFicha() {
+  return navegacaoDoCaso?.secoes;
+}
+function definirNavegacaoDoCaso(atual: typeof navegacaoDoCaso): void {
+  const mudouAudiencia = navegacaoDoCaso?.secoes !== atual?.secoes;
+  navegacaoDoCaso = atual;
+  if (mudouAudiencia) for (const ouvinte of ouvintesDasSecoes) ouvinte();
+}
+
 let entradaFamiliar: NonNullable<EstadoNavegacao['entradaFamiliar']> | null = null;
 type PosicaoPagina = { x: number; y: number };
 type RetornoCarteira = {
@@ -704,11 +737,16 @@ function fecharFicha(): void {
   consultaFicha += 1;
   leituraFicha?.abort();
   leituraFicha = null;
+  reconfirmacaoDocumentos?.abort();
+  reconfirmacaoDocumentos = null;
+  if (ficha) fecharAgendaDetalhada();
   ficha?.desmontar();
   casca.fecharVista('ficha');
   ficha = null;
   fichaPaciente = null;
-  navegacaoDoCaso = null;
+  definirNavegacaoDoCaso(null);
+  etapaAberta = null;
+  suspenderLeituraDaVisao(false);
   planoAberto = null;
   fichaView.hidden = true;
   listaView.hidden = false;
@@ -1071,7 +1109,8 @@ async function comporSecaoTarefas(
 function fecharSondagensCadastro(): void {
   sondagensCadastro?.abort();
   sondagensCadastro = null;
-  edicaoPronta = substituicaoPronta = Promise.resolve(false);
+  sondagemEdicao = Promise.resolve({ disponivel: false });
+  substituicaoPronta = Promise.resolve(false);
 }
 
 /** Cada sondagem governa apenas a sua ação. Visão e Cadastro partilham a sondagem
@@ -1085,18 +1124,22 @@ function sondarCadastro(): void {
     return;
   const controle = new AbortController();
   sondagensCadastro = controle;
-  const sondar = async (ler: (sinal: AbortSignal) => Promise<{ disponivel: boolean }>) => {
+  const sondar = async (
+    ler: (sinal: AbortSignal) => Promise<{ disponivel: boolean }>,
+  ): Promise<SondagemEdicao> => {
     try {
       const resposta = await ler(controle.signal);
-      return !controle.signal.aborted && resposta.disponivel;
+      return { disponivel: !controle.signal.aborted && resposta.disponivel };
     } catch (erro) {
       if (sondagensCadastro === controle && exigeNovoAcesso(erro) && !semPermissao(erro))
         acessoPerdido(erro);
-      return false;
+      return { erro };
     }
   };
-  edicaoPronta = sondar((sinal) => api.disponibilidadeEdicao(sinal));
-  substituicaoPronta = sondar((sinal) => api.disponibilidadeSubstituicao(sinal));
+  sondagemEdicao = sondar((sinal) => api.disponibilidadeEdicao(sinal));
+  substituicaoPronta = sondar((sinal) => api.disponibilidadeSubstituicao(sinal)).then(
+    (resposta) => 'disponivel' in resposta && resposta.disponivel,
+  );
 }
 
 /** `null` quando a fatia está desligada ou a sessão não serve: a seção é desenhada em estado
@@ -1135,7 +1178,7 @@ async function comporSecaoCadastro(
     import('./editar-paciente.js'),
     import('./contatos-paciente.js'),
     import('./servico-edicao-paciente-http.js'),
-    edicaoPronta,
+    sondagemEdicao.then((resposta) => 'disponivel' in resposta && resposta.disponivel),
     substituicaoPronta,
   ]);
   const estado = { edicao: false, contato: false };
@@ -1269,16 +1312,214 @@ function SecaoExecucaoTurno({
   return tela;
 }
 
+type ComandosDetalheEquipe = {
+  acoesEquipe: readonly AcaoFichaEquipe[];
+  aoAbrirDestino: (acao: AcaoFichaEquipe) => void;
+};
+
+type TelaVisao = typeof import('./visao-caso.js').TelaVisaoCaso;
+type PropsVisao = ComponentProps<TelaVisao>;
+type FonteSituacao = NonNullable<PropsVisao['fontes']['situacao']>;
+
+function secaoDaAcaoEquipe(acao: AcaoFichaEquipe): string | undefined {
+  if (acao === 'agendar-compromisso') return undefined;
+  return acao === 'novo-objetivo' ? 'plano' : atalhosCaso[acao].secao;
+}
+
+function acoesDasSecoes(acoes: readonly AcaoFichaEquipe[], secoes: readonly string[]) {
+  return acoes.filter((acao) => {
+    const secao = secaoDaAcaoEquipe(acao);
+    return !secao || secoes.includes(secao);
+  });
+}
+
+function FichaComAudiencia(props: ComponentProps<typeof TelaFicha>) {
+  const disponiveis = useSyncExternalStore(assinarSecoesDaFicha, secoesDisponiveisDaFicha);
+  if (!disponiveis) return null;
+  return createElement(TelaFicha, {
+    ...props,
+    secoes: props.secoes.filter(({ id }) => disponiveis.includes(id)),
+    acoesEquipe: acoesDasSecoes(props.acoesEquipe ?? [], disponiveis),
+  });
+}
+
+function VisaoComAudiencia({
+  Tela,
+  visao,
+  sondagem,
+  listarResponsaveis,
+}: {
+  Tela: TelaVisao;
+  visao: PropsVisao;
+  sondagem: Promise<SondagemEdicao> | undefined;
+  listarResponsaveis: (() => Promise<ResponsavelOpcao[]>) | undefined;
+}) {
+  const disponiveis = useSyncExternalStore(assinarSecoesDaFicha, secoesDisponiveisDaFicha);
+  const suspensa = useSyncExternalStore(assinarSecoesDaFicha, leituraDaVisaoSuspensa);
+  if (!disponiveis) return null;
+  const fontes = suspensa ? {} : { ...visao.fontes };
+  const fonteDaSecao = {
+    anamnese: 'anamnese',
+    documentos: 'documentos',
+    'linha-tempo': 'linhaTempo',
+    pendencias: 'pendencias',
+    plano: 'objetivos',
+    rede: 'rede',
+    tarefas: 'tarefas',
+  } as const;
+  for (const [secao, fonte] of Object.entries(fonteDaSecao)) {
+    if (!disponiveis.includes(secao)) delete fontes[fonte];
+  }
+  const atual = {
+    ...visao,
+    fontes,
+    acoesEquipe: acoesDasSecoes(visao.acoesEquipe ?? [], disponiveis),
+  };
+  return sondagem && disponiveis.includes('cadastro')
+    ? createElement(VisaoComSituacao, {
+        Tela,
+        visao: atual,
+        sondagem,
+        listarResponsaveis,
+        suspensa,
+      })
+    : createElement(Tela, atual);
+}
+
+function confirmarVinculoDaVisao(id: string, sinal: AbortSignal) {
+  return lerGuardado(
+    ['visao', id, 'vinculo'],
+    (signal) => api.confirmarVinculoPaciente(id, signal),
+    0,
+    sinal,
+  );
+}
+
+function VisaoComSituacao({
+  Tela,
+  visao,
+  sondagem,
+  listarResponsaveis,
+  suspensa,
+}: {
+  Tela: TelaVisao;
+  visao: PropsVisao;
+  sondagem: Promise<SondagemEdicao>;
+  listarResponsaveis?: (() => Promise<ResponsavelOpcao[]>) | undefined;
+  suspensa: boolean;
+}) {
+  const [tentativa, definirTentativa] = useState(0);
+  const [situacao, definirSituacao] = useState<FonteSituacao>();
+  const [falha, definirFalha] = useState<string>();
+  const id = visao.paciente.id;
+  const perderAcesso = visao.acessoPerdido;
+  useLayoutEffect(() => {
+    if (suspensa) {
+      definirSituacao(undefined);
+      return;
+    }
+    const controle = new AbortController();
+    const { signal } = controle;
+    const tentar =
+      tentativa === 0
+        ? sondagem
+        : api.disponibilidadeEdicao(signal).catch((erro: unknown) => ({ erro }));
+    void tentar.then((resposta) => {
+      if (signal.aborted) return;
+      if ('erro' in resposta) {
+        if (semPermissao(resposta.erro)) return;
+        if (exigeNovoAcesso(resposta.erro)) perderAcesso(resposta.erro);
+        else definirFalha(mensagemFalha(resposta.erro));
+        return;
+      }
+      if (tentativa > 0 && sondagemEdicao === sondagem) sondagemEdicao = Promise.resolve(resposta);
+      if (resposta.disponivel) {
+        definirSituacao({
+          consultarPaciente: () => api.consultarPaciente(id, signal),
+          ...(listarResponsaveis
+            ? {
+                listarResponsaveis: async () => {
+                  signal.throwIfAborted();
+                  try {
+                    const opcoes = await listarResponsaveis();
+                    signal.throwIfAborted();
+                    return opcoes;
+                  } catch (erro) {
+                    if (!semPermissao(erro)) throw erro;
+                    return [];
+                  }
+                },
+              }
+            : {}),
+        });
+      }
+    });
+    return () => controle.abort();
+  }, [id, listarResponsaveis, perderAcesso, sondagem, suspensa, tentativa]);
+
+  return createElement(Tela, {
+    ...visao,
+    etapaEAndamento: createElement(
+      Fragment,
+      null,
+      visao.etapaEAndamento,
+      falha
+        ? createElement(EstadoErro, {
+            titulo: 'Situação e responsável',
+            texto: falha,
+            acao: createElement(
+              'button',
+              {
+                type: 'button',
+                className: classesBotao({ peso: 'secundario' }),
+                onClick: () => {
+                  definirFalha(undefined);
+                  definirTentativa((valor) => valor + 1);
+                },
+              },
+              'Tentar novamente',
+            ),
+          })
+        : null,
+    ),
+    fontes: { ...visao.fontes, ...(!suspensa && situacao ? { situacao } : {}) },
+  });
+}
+
 function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
   acessoPerdido: (erro: unknown) => boolean,
-  atalhoInicial?: AtalhoCaso,
+  intencao: { atual: AtalhoCaso | 'novo-objetivo' | undefined },
+  comandosEquipe: ComandosDetalheEquipe,
 ): SecaoFicha[] {
-  let intencaoInicial = atalhoInicial;
   const acessoPerdidoDocumentos = (erro: unknown) => {
-    if (sessao?.session_id === atual.session_id && sessao.usuario.id === atual.usuario.id)
-      acessoPerdido(erro);
+    if (sessao?.session_id !== atual.session_id || sessao.usuario.id !== atual.usuario.id) return;
+    const ativa = ficha;
+    if (fichaPaciente?.id !== paciente.id || ativa?.secaoAtual() !== 'documentos') return;
+    acessoPerdido(erro);
+    if (atual.usuario.perfil === 'familia' || !semPermissao(erro) || reconfirmacaoDocumentos)
+      return;
+
+    const controle = new AbortController();
+    reconfirmacaoDocumentos = controle;
+    void confirmarVinculoDaVisao(paciente.id, controle.signal)
+      .catch((falha: unknown) => {
+        if (controle.signal.aborted || ficha !== ativa) return;
+        if (semPermissao(falha)) {
+          descartarVinculoDaFicha(paciente.id);
+          trocarRota('#carteira');
+          mostrarCarteira(true);
+          aviso(
+            'workspace-feedback',
+            'Não foi possível confirmar acesso à ficha. Confira a lista.',
+            'error',
+          );
+        } else if (exigeNovoAcesso(falha)) acessoPerdido(falha);
+      })
+      .finally(() => {
+        if (reconfirmacaoDocumentos === controle) reconfirmacaoDocumentos = null;
+      });
   };
   if (atual.usuario.perfil === 'familia')
     return [
@@ -1385,43 +1626,79 @@ function secoesDaFicha(
     {
       id: 'visao',
       rotulo: 'Visão do caso',
-      compor: async () => {
+      descarte:
+        'Sair da Visão? Se uma mudança de etapa ficou sem confirmação, confira a etapa e o histórico ao voltar.',
+      compor: async (alteracaoPendente) => {
         sondarCadastro();
-        // A Visão do Administrador decide o bloco de situação pela sondagem da edição: espera
-        // por ela (não pela lista), junto com o módulo.
-        const [{ TelaVisaoCaso }, edicaoDisponivel] = await Promise.all([
+        const sondagem = sondagemEdicao;
+        const [{ TelaVisaoCaso }, { EtapaEAndamento }] = await Promise.all([
           import('./visao-caso.js'),
-          administraCadastro ? edicaoPronta : false,
+          import('./etapa-e-andamento.js'),
         ]);
-        return createElement(TelaVisaoCaso, {
+        const id = paciente.id;
+        const recursoEtapa = ['visao', id, 'etapa-atual', assinaturaSessao(atual)];
+        const recursoAndamento = ['visao', id, 'andamento', assinaturaSessao(atual)];
+        const consultarEtapa = (sinal: AbortSignal) => api.consultarEtapaDaEquipe(id, sinal);
+        const consultarAndamento = (sinal: AbortSignal) => api.consultarAndamentoDoCaso(id, sinal);
+        const revisaoVisao = revisao;
+        const confirmarVinculoFonte = (sinal: AbortSignal) => confirmarVinculoDaVisao(id, sinal);
+        const revalidacaoDaEtapa = {
+          registrarRevalidacao: (revalidar: (sinal: AbortSignal) => Promise<void>) => {
+            const editor = { id, revalidar };
+            etapaAberta = editor;
+            return () => {
+              if (etapaAberta === editor) etapaAberta = null;
+            };
+          },
+        };
+        const etapaEAndamento = createElement(EtapaEAndamento, {
+          ...revalidacaoDaEtapa,
+          fontes: {
+            etapa: {
+              ler: (sinal) => lerGuardado(recursoEtapa, consultarEtapa, undefined, sinal),
+              lido: () => lidoGuardado<Awaited<ReturnType<typeof consultarEtapa>>>(recursoEtapa),
+            },
+            andamento: {
+              ler: (sinal) => lerGuardado(recursoAndamento, consultarAndamento, undefined, sinal),
+              lido: () =>
+                lidoGuardado<Awaited<ReturnType<typeof consultarAndamento>>>(recursoAndamento),
+            },
+            historico: (sinal, antes) => api.consultarHistoricoDaEtapa(id, antes, sinal),
+            registrar: async (entrada, chave, sinal) => {
+              await api.registrarEtapa(id, entrada, chave, sinal);
+              if (revisaoVisao !== revisao) return;
+              const identidade = api.identidadeAtual();
+              if (identidade)
+                modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira', 'rica');
+              fecharDistribuicaoEtapas();
+            },
+            invalidarEtapa: () => esquecerGuardado(recursoEtapa),
+            confirmarVinculo: confirmarVinculoFonte,
+          },
+          acessoPerdido,
+          alteracaoPendente,
+        });
+        const fontesExtras = {
+          linhaTempo: criarServicoLinhaTempoHttp(identidadeAtual),
+          documentos: criarServicoDocumentosHttp(identidadeAtual),
+          rede: criarServicoDocumentoPacienteHttp(
+            identidadeAtual,
+            'rede-cuidado',
+            documentoRedeCuidadoSchema,
+            'pessoas',
+          ),
+        };
+        const visao = {
+          ...comandosEquipe,
+          etapaEAndamento,
+          confirmarVinculoFonte,
+          aoRecusarDocumentos: () => negarSecaoDaFicha('documentos'),
           paciente,
           guardadas: { ler: lerGuardado, lido: lidoGuardado },
           fontes: {
             objetivos: criarServicoPlanoHttp(identidadeAtual),
-            anamnese: {
-              consultarAnamnese: (id) => api.consultarAnamnese(id),
-              confirmarRecusaIsolada:
-                atual.usuario.perfil === 'administrador' &&
-                atual.capacidades.includes('consultar_carteira_integral')
-                  ? async () => {
-                      const confirmada = await api.consultarSessao();
-                      return (
-                        confirmada.session_id === atual.session_id &&
-                        confirmada.usuario.id === atual.usuario.id &&
-                        confirmada.usuario.perfil === 'administrador' &&
-                        confirmada.capacidades.includes('consultar_carteira_integral')
-                      );
-                    }
-                  : undefined,
-            },
-            ...(administraCadastro && edicaoDisponivel
-              ? {
-                  situacao: {
-                    consultarPaciente: (id: string) => api.consultarPaciente(id),
-                    ...(catalogoResponsaveis ? { listarResponsaveis: catalogoResponsaveis } : {}),
-                  },
-                }
-              : {}),
+            ...fontesExtras,
+            anamnese: { consultarAnamnese: (id, sinal) => api.consultarAnamnese(id, sinal) },
             ...(atual.usuario.perfil === 'profissional'
               ? {
                   tarefas: (await import('./servico-tarefas-http.js')).criarServicoTarefasHttp(
@@ -1429,9 +1706,15 @@ function secoesDaFicha(
                   ),
                 }
               : {}),
-            pendencias: criarServicoPendenciasHttp(identidadeAtual),
+            pendencias: { consultar: (id, sinal) => api.consultarPendenciasDoCaso(id, sinal) },
           },
           acessoPerdido,
+        } satisfies PropsVisao;
+        return createElement(VisaoComAudiencia, {
+          Tela: TelaVisaoCaso,
+          visao,
+          sondagem: administraCadastro ? sondagem : undefined,
+          listarResponsaveis: catalogoResponsaveis,
         });
       },
     },
@@ -1500,26 +1783,51 @@ function secoesDaFicha(
       rotulo: 'Plano de cuidado',
       descarte: descartePlano,
       compor: async (pendente) => {
+        const abrirCriacao = intencao.atual === 'novo-objetivo';
+        if (abrirCriacao) intencao.atual = undefined;
         const servico = criarServicoPlanoHttp(identidadeAtual);
+        const versaoPlano = revisao;
+        const invalidarAndamento = (id: string) => {
+          const identidade = api.identidadeAtual();
+          if (identidade)
+            modConsultas?.descartarGrupoDeLeituras(identidade, 'visao', id, 'andamento');
+        };
+        const confirmarMudancaNoPlano = () => {
+          invalidarAndamento(paciente.id);
+          return true;
+        };
         const aberto = {
           pacienteId: paciente.id,
           servico: {
             ...servico,
             ciclo: {
               ...servico.ciclo,
-              criar: aoConfirmarGravacaoNaCarteira(servico.ciclo.criar),
+              criar: aoConfirmarGravacaoNaCarteira(servico.ciclo.criar, confirmarMudancaNoPlano),
               encerrar: aoConfirmarGravacaoNaCarteira(
                 servico.ciclo.encerrar,
                 (estado) => estado === 'confirmada',
               ),
-              consultar: aoConfirmarGravacaoNaCarteira(
-                servico.ciclo.consultar,
-                (estado) => estado.resultado_pendente?.resultado === 'confirmada',
-              ),
+              consultar: async () => {
+                const estado = await servico.ciclo.consultar();
+                const recibo = estado.resultado_pendente;
+                if (versaoPlano === revisao && recibo?.resultado === 'confirmada') {
+                  invalidarAndamento(recibo.paciente_id);
+                  atualizarCarteiraAposGravacao(recibo.paciente_id);
+                }
+                return estado;
+              },
             },
-            revisarObjetivo: aoConfirmarGravacaoNaCarteira(servico.revisarObjetivo),
+            revisarObjetivo: aoConfirmarGravacaoNaCarteira(
+              servico.revisarObjetivo,
+              confirmarMudancaNoPlano,
+            ),
             ...(servico.aprovarObjetivo
-              ? { aprovarObjetivo: aoConfirmarGravacaoNaCarteira(servico.aprovarObjetivo) }
+              ? {
+                  aprovarObjetivo: aoConfirmarGravacaoNaCarteira(
+                    servico.aprovarObjetivo,
+                    confirmarMudancaNoPlano,
+                  ),
+                }
               : {}),
           },
         };
@@ -1529,6 +1837,7 @@ function secoesDaFicha(
           acessoPerdido,
           alteracaoPendente: pendente,
           ehFamilia: false,
+          abrirCriacao,
           nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
           acompanharRevalidacao: () => {
             planoAberto = aberto;
@@ -1749,9 +2058,10 @@ function secoesDaFicha(
   secoes.push({
     id: 'documentos',
     rotulo: 'Documentos',
+    descarte: 'Há alterações em documentos sem confirmação. Deseja sair da seção?',
     compor: async (pendente) => {
-      const focarEnvio = intencaoInicial === 'anexar-documento';
-      if (focarEnvio) intencaoInicial = undefined;
+      const focarEnvio = intencao.atual === 'anexar-documento';
+      if (focarEnvio) intencao.atual = undefined;
       const categoriasProntas = pedirCategoriasDeDocumento();
       const { TelaDocumentosCaso } = await import('./documentos-caso.js');
       return createElement(TelaDocumentosCaso, {
@@ -1771,9 +2081,9 @@ function secoesDaFicha(
     rotulo: 'Diário',
     descarte: descarteDiario,
     compor: async (pendente) => {
-      const focarEvolucao = intencaoInicial === 'registrar-evolucao';
-      const confirmarLeituraAntesDoEditor = focarEvolucao || intencaoInicial === 'diario';
-      if (confirmarLeituraAntesDoEditor) intencaoInicial = undefined;
+      const focarEvolucao = intencao.atual === 'registrar-evolucao';
+      const confirmarLeituraAntesDoEditor = focarEvolucao || intencao.atual === 'diario';
+      if (confirmarLeituraAntesDoEditor) intencao.atual = undefined;
       const areasProntas = pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
@@ -1880,15 +2190,59 @@ function abrirFicha(
   casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
+  const intencao = { atual: atalhoInicial as AtalhoCaso | 'novo-objetivo' | undefined };
+  const modo = modoDeAcessoAtual();
+  const acoesEquipe: AcaoFichaEquipe[] =
+    atual.usuario.perfil !== 'familia' && (modo === 'google' || modo === 'interno')
+      ? ['registrar-evolucao', 'anexar-documento', 'novo-objetivo']
+      : [];
+  if (atual.usuario.perfil === 'profissional' && modo === 'google')
+    acoesEquipe.push('agendar-compromisso');
+  const comandosEquipe: ComandosDetalheEquipe = {
+    acoesEquipe,
+    aoAbrirDestino: (acao) => {
+      if (!acoesEquipe.includes(acao) || abertura !== consultaFicha || patientsView.hidden) return;
+      executarNaCasca(() => {
+        const aberta = ficha;
+        if (!aberta || abertura !== consultaFicha) return;
+        if (acao === 'agendar-compromisso') {
+          if (aberta.pendencia()) {
+            aberta.limparSecao();
+            aberta.remontarSecao();
+          }
+          abrirAgendaDetalhada(true, 'ficha');
+          return;
+        }
+        const destino = secaoDaAcaoEquipe(acao);
+        if (!destino || !navegacaoDoCaso?.secoes.includes(destino)) {
+          aviso('workspace-feedback', 'Esta área não está disponível para o seu acesso.', 'error');
+          return;
+        }
+        intencao.atual = acao;
+        if (aberta.secaoAtual() === destino) {
+          aberta.limparSecao();
+          aberta.remontarSecao();
+          aberta.focarTitulo();
+          return;
+        }
+        void aberta.selecionar(destino, { confirmar: false }).then((selecionada) => {
+          if (aberta !== ficha || abertura !== consultaFicha) return;
+          if (selecionada && aberta.secaoAtual() === destino) aberta.focarTitulo();
+          else if (intencao.atual === acao) intencao.atual = undefined;
+        });
+      });
+    },
+  };
   const secoesAtual = secoesDaFicha(
     paciente,
     atual,
     (erro) => (abertura === consultaFicha ? acessoPerdido(erro) : true),
-    atalhoInicial,
+    intencao,
+    comandosEquipe,
   );
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
-  navegacaoDoCaso = inicial ? { id: paciente.id, secoes, secao: inicial } : null;
+  definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
   casca.desenhar({
@@ -1897,7 +2251,8 @@ function abrirFicha(
     chave: paciente.id,
     aoTentarNovamente: () =>
       abrirFicha(paciente, ficha?.secaoAtual() || secao, false, atalhoInicial),
-    tela: createElement(TelaFicha, {
+    tela: createElement(FichaComAudiencia, {
+      ...comandosEquipe,
       comando,
       paciente,
       secoes: secoesAtual,
@@ -1905,11 +2260,12 @@ function abrirFicha(
       nivelTitulo: 2,
       confirmar: confirmarSaidaDaSecao,
       aoSelecionar: (escolhida) => {
-        navegacaoDoCaso = {
+        fecharAgendaDetalhada();
+        definirNavegacaoDoCaso({
           id: paciente.id,
           secoes: navegacaoDoCaso?.secoes ?? secoes,
           secao: escolhida,
-        };
+        });
         registrarRota(paciente.id, escolhida, primeira);
         casca.atualizarNavegacao({ caso: navegacaoDoCaso, rota: window.location.hash });
         primeira = false;
@@ -2105,7 +2461,9 @@ function fecharAgendaDetalhada(): void {
     agendaDetalhada.abort();
     agendaDetalhada = null;
     casca.desenharAgenda(null);
-    elemento('agenda-individual').hidden = true;
+    const destino = elemento('agenda-individual');
+    destino.hidden = true;
+    if (destino.parentElement !== listaView) listaView.insertBefore(destino, elemento('workspace'));
   }
 }
 
@@ -2204,59 +2562,84 @@ function atualizarAgenda(conexaoConfirmada?: 'conectado'): void {
   })();
 }
 
-function abrirAgendaDetalhada(criarCompromisso = false): void {
+function abrirAgendaDetalhada(criarCompromisso = false, origem?: 'ficha'): void {
+  const daFicha = origem === 'ficha';
   const destino = elemento('agenda-individual');
   const atual = sessao;
   if (
-    !temDestinoParaAgenda() ||
     atual?.usuario.perfil !== 'profissional' ||
     modoDeAcessoAtual() !== 'google' ||
-    !acaoAgenda() ||
-    (criarCompromisso && (acaoAgenda() !== 'abrir' || agendaEscritaNegada))
+    (daFicha
+      ? fichaView.hidden || patientsView.hidden || !ficha
+      : !temDestinoParaAgenda() ||
+        !acaoAgenda() ||
+        (criarCompromisso && (acaoAgenda() !== 'abrir' || agendaEscritaNegada)))
   )
     return;
   if (agendaDetalhada) {
     destino.focus();
     return;
   }
-  if (destinoCasca !== 'carteira') irPara('#carteira');
+  if (!daFicha && destinoCasca !== 'carteira') irPara('#carteira');
+  const origemDoFoco = document.activeElement;
   const controle = new AbortController();
   agendaDetalhada = controle;
+  // O mesmo painel atende a Carteira e a Ficha, que mantém a lista oculta.
+  if (daFicha) fichaView.before(destino);
   destino.hidden = false;
   void import('./agenda-individual.js').then(
     ({ AgendaIndividual }) => {
       if (controle.signal.aborted) return;
+      const agenda = createElement(AgendaIndividual, {
+        key: `${atual.usuario.id}|${atual.session_id}`,
+        sessaoId: atual.session_id,
+        usuarioId: atual.usuario.id,
+        abrirCriacao: criarCompromisso,
+        sinal: controle.signal,
+        aoNegarEscrita: () => {
+          if (controle.signal.aborted) return;
+          agendaEscritaNegada = true;
+          desenharHomeEditorial();
+        },
+        listarPacientes: (cursor) => lerCarteira({ cursor }, controle.signal),
+        aoAlterarConexao: (estado) => {
+          if (controle.signal.aborted || daFicha) return;
+          if (estado === 'conectado') {
+            if (!leituraAgenda || agendaConfiguravel) {
+              invalidarProjecaoAgenda(false);
+              atualizarAgenda('conectado');
+            }
+          } else invalidarProjecaoAgenda(estado !== 'negado');
+        },
+      });
       casca.desenharAgenda(
-        createElement(AgendaIndividual, {
-          key: `${atual.usuario.id}|${atual.session_id}`,
-          sessaoId: atual.session_id,
-          usuarioId: atual.usuario.id,
-          abrirCriacao: criarCompromisso,
-          sinal: controle.signal,
-          aoNegarEscrita: () => {
-            if (controle.signal.aborted) return;
-            agendaEscritaNegada = true;
-            desenharHomeEditorial();
-          },
-          listarPacientes: (cursor) => lerCarteira({ cursor }, controle.signal),
-          aoAlterarConexao: (estado) => {
-            if (controle.signal.aborted) return;
-            if (estado === 'conectado') {
-              if (!leituraAgenda || agendaConfiguravel) {
-                invalidarProjecaoAgenda(false);
-                atualizarAgenda('conectado');
-              }
-            } else invalidarProjecaoAgenda(estado !== 'negado');
-          },
-        }),
+        daFicha
+          ? createElement(
+              Fragment,
+              null,
+              createElement(
+                'button',
+                {
+                  type: 'button',
+                  className: classesBotao({ peso: 'discreto' }),
+                  onClick: () => {
+                    fecharAgendaDetalhada();
+                    if (origemDoFoco instanceof HTMLElement && origemDoFoco.isConnected)
+                      origemDoFoco.focus();
+                    else ficha?.focarTitulo();
+                  },
+                },
+                'Fechar agenda',
+              ),
+              agenda,
+            )
+          : agenda,
       );
       destino.tabIndex = -1;
       destino.focus();
     },
     () => {
-      if (agendaDetalhada !== controle) return;
-      agendaDetalhada = null;
-      destino.hidden = true;
+      if (agendaDetalhada === controle) fecharAgendaDetalhada();
     },
   );
 }
@@ -2487,13 +2870,33 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
 }
 
 // A Visão guarda projeções sob chaves próprias, mas usa a audiência da fonte.
-const blocosDaVisaoPorSecao = new Map([
-  ['anamnese', 'anamnese'],
-  ['cadastro', 'situacao'],
-  ['pendencias', 'pendencias'],
-  ['plano', 'objetivos'],
-  ['tarefas', 'tarefas'],
+const blocosDaVisaoPorSecao = new Map<string, readonly string[]>([
+  ['anamnese', ['anamnese']],
+  ['cadastro', ['situacao']],
+  ['documentos', ['documentos']],
+  ['linha-tempo', ['historico']],
+  ['pendencias', ['pendencias']],
+  ['plano', ['objetivos', 'andamento']],
+  ['rede', ['rede']],
+  ['tarefas', ['tarefas']],
 ]);
+
+function negarSecaoDaFicha(secao: string): void {
+  const identidade = api.identidadeAtual();
+  const caso = fichaPaciente;
+  if (identidade && caso && modConsultas) {
+    modConsultas.descartarGrupoDeLeituras(identidade, secao, caso.id);
+    for (const bloco of blocosDaVisaoPorSecao.get(secao) ?? [])
+      modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, bloco);
+  }
+  if (navegacaoDoCaso?.secoes.includes(secao)) {
+    definirNavegacaoDoCaso({
+      ...navegacaoDoCaso,
+      secoes: navegacaoDoCaso.secoes.filter((id) => id !== secao),
+    });
+    casca.atualizarNavegacao({ caso: navegacaoDoCaso });
+  }
+}
 
 /**
  * Decide o que fazer quando uma leitura é recusada. Devolve `true` quando tratou — e quem
@@ -2521,22 +2924,8 @@ function acessoPerdido(erro: unknown): boolean {
        Visão. `limparSecao()` descarta o conteúdo montado e invalida sua geração. */
     const secao = ficha?.secaoAtual();
     if (ficha && secao !== undefined && secao !== 'visao') {
-      const identidade = api.identidadeAtual();
-      const caso = fichaPaciente;
-      if (identidade && caso && modConsultas) {
-        modConsultas.descartarGrupoDeLeituras(identidade, secao, caso.id);
-        const blocoDaVisao = blocosDaVisaoPorSecao.get(secao);
-        if (blocoDaVisao)
-          modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, blocoDaVisao);
-      }
       ficha.limparSecao();
-      if (navegacaoDoCaso?.secoes.includes(secao)) {
-        navegacaoDoCaso = {
-          ...navegacaoDoCaso,
-          secoes: navegacaoDoCaso.secoes.filter((id) => id !== secao),
-        };
-        casca.atualizarNavegacao({ caso: navegacaoDoCaso });
-      }
+      negarSecaoDaFicha(secao);
       aviso(
         'workspace-feedback',
         'Esta área não está liberada para o seu acesso. Sua sessão continua ativa, e as demais áreas deste caso seguem disponíveis.',
@@ -3697,7 +4086,7 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string, focarTituloFicha = false): void {
+function irPara(hash: string, focarTituloFicha: boolean | Element = false): void {
   gravarRota(hash, 'push');
   navegarPelaRota(focarTituloFicha);
   focarDestinoDaCasca();
@@ -3724,7 +4113,7 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
-function navegarPelaRota(focarTituloFicha = false): void {
+function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -3750,7 +4139,13 @@ function navegarPelaRota(focarTituloFicha = false): void {
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
           if (ficha !== aberta) return;
           if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
-          if (selecionada && focarTituloFicha && aberta.secaoAtual() === rota.ficha.secao)
+          const foco = document.activeElement;
+          if (
+            selecionada &&
+            focarTituloFicha &&
+            aberta.secaoAtual() === rota.ficha.secao &&
+            (focarTituloFicha === true || foco === focarTituloFicha || foco === document.body)
+          )
             aberta.focarTitulo();
         });
       }
@@ -4630,6 +5025,11 @@ async function confirmarAudienciaDaSecao(
 ): Promise<void> {
   // O vínculo confirma a ficha. A seção já montada conserva sua própria autorização.
   switch (secao) {
+    case 'visao':
+      if (!visaoSuspensa) return;
+      if (etapaAberta?.id !== id) throw new FalhaApi('servico_indisponivel');
+      await etapaAberta.revalidar(sinal);
+      return;
     case 'anamnese':
       await api.consultarAnamnese(id, sinal);
       return;
@@ -4772,6 +5172,7 @@ async function revalidarAcesso(): Promise<void> {
     if (versao === revisao && sessao && !document.hidden && !revalidacaoPendente) {
       revalidacaoStatus.hidden = true;
       acoesRevalidacao.hidden = true;
+      suspenderLeituraDaVisao(false);
       patientsView.hidden = false;
       casca.atualizarNavegacao({ visivel: true, caso: navegacaoDoCaso, entradaFamiliar });
       const rota = lerRota();
@@ -4944,7 +5345,7 @@ function focarAbaDaFicha(secao: string): void {
   if (document.activeElement !== aba) elemento('ficha-painel').focus();
 }
 
-function seguirDestino(destino: string): void {
+function seguirDestino(destino: string, focoDaVisao?: HTMLAnchorElement): void {
   const secao = ficha?.secaoAtual();
   if (secao && fichaPaciente && destino === hashFicha(fichaPaciente.id, secao)) {
     fecharGavetaLateral();
@@ -4955,9 +5356,29 @@ function seguirDestino(destino: string): void {
   executarNaCasca(() => {
     const atalho = atalhoDaRota(destino);
     if (atalho) abrirSeletor(atalho, origem);
-    else irPara(destino, true);
+    else irPara(destino, focoDaVisao ?? true);
   });
 }
+
+fichaView.addEventListener('click', (evento) => {
+  if (
+    evento.defaultPrevented ||
+    evento.button !== 0 ||
+    evento.ctrlKey ||
+    evento.metaKey ||
+    evento.altKey ||
+    evento.shiftKey ||
+    !(evento.target instanceof Element)
+  )
+    return;
+  const link = evento.target.closest<HTMLAnchorElement>('a[data-atalho-da-visao]');
+  if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+  const destino = link.getAttribute('href');
+  const rota = lerRotaFicha(destino ?? '');
+  if (!destino || !rota || rota.id !== fichaPaciente?.id || ficha?.secaoAtual() !== 'visao') return;
+  evento.preventDefault();
+  seguirDestino(destino, link);
+});
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
 elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {
@@ -4993,15 +5414,23 @@ document.addEventListener('visibilitychange', () => {
       renderizarLista();
     }
   }
-  // Leituras familiares precisam consultar novamente a audiência de cada conteúdo.
-  // O Diário preserva o editor e invalida suas próprias leituras ao ocultar.
-  if (
-    document.hidden &&
-    ficha &&
-    (ficha.secaoAtual() === 'visao' ||
-      (sessao?.usuario.perfil === 'familia' && ficha.secaoAtual() !== 'diario'))
-  )
-    ficha.limparSecao();
+  if (document.hidden && ficha && fichaPaciente) {
+    const secao = ficha.secaoAtual();
+    if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
+      // A Etapa conserva a intenção no mesmo caso. As outras fontes voltam a consultar
+      // somente depois que a casca e o editor reconfirmarem o acesso.
+      suspenderLeituraDaVisao(true);
+      const identidade = api.identidadeAtual();
+      if (identidade && modConsultas) {
+        for (const blocos of blocosDaVisaoPorSecao.values()) {
+          for (const bloco of blocos)
+            if (bloco !== 'andamento')
+              modConsultas.descartarGrupoDeLeituras(identidade, 'visao', fichaPaciente.id, bloco);
+        }
+      }
+    } else if (secao === 'visao' || (sessao?.usuario.perfil === 'familia' && secao !== 'diario'))
+      ficha.limparSecao();
+  }
   void revalidarAcesso();
 });
 homeView.addEventListener('click', (evento) => {

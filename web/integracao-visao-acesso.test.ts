@@ -1,0 +1,666 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { fireEvent, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { etapaCasoSchema } from '../packages/contracts/src/etapas-caso.js';
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.js';
+import { montarCascaParaTeste } from './teste-casca.js';
+
+const ana = '10000000-0000-4000-8000-00000000000a';
+const bia = '10000000-0000-4000-8000-00000000000b';
+const sessao = '20000000-0000-4000-8000-000000000001';
+const base = `/api/pacientes/${ana}`;
+const envelope = (dados: unknown) => Response.json({ dados, request_id: ana });
+const recusa = () =>
+  Response.json(criarErroPublicoSemCampos('sem_permissao', ana), { status: 403 });
+const pessoa = (id: string, nome: string) => ({ id, nome, nome_preferencia: null, versao: 1 });
+const titulo = () => document.getElementById('ficha-title');
+const ficha = () => within(document.getElementById('ficha-view') as HTMLElement);
+const painel = () => within(document.getElementById('ficha-painel') as HTMLElement);
+
+function preparar(
+  rota: string,
+  excecao: (url: URL, init: RequestInit) => Response | Promise<Response> | undefined,
+  administrador = false,
+) {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  sessionStorage.setItem('modo-acesso', 'interno');
+  sessionStorage.setItem('fluxo-interno', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-interno', sessao);
+  window.history.replaceState(null, '', rota);
+  onTestFinished(() => window.dispatchEvent(new Event('pagehide')));
+  const chamadas: URL[] = [];
+  vi.stubGlobal('fetch', async (entrada: URL | string, init: RequestInit) => {
+    const url = new URL(entrada, location.origin);
+    const { pathname } = url;
+    chamadas.push(url);
+    const especifica = excecao(url, init);
+    if (especifica) return especifica;
+    if (pathname === '/api/sessao')
+      return envelope({
+        session_id: sessao,
+        usuario: {
+          id: ana,
+          perfil: administrador ? 'administrador' : 'profissional',
+          ativo: true,
+          versao: 1,
+        },
+        capacidades: administrador ? ['consultar_carteira_integral'] : [],
+      });
+    if (pathname === '/api/pacientes')
+      return envelope({
+        itens: [pessoa(ana, 'Ana fictícia'), pessoa(bia, 'Bia fictícia')],
+        proximo_cursor: null,
+      });
+    const id = pathname.split('/')[3];
+    if (pathname.endsWith('/vinculo')) return envelope({ paciente_id: id });
+    if (pathname.endsWith('/pendencias'))
+      return envelope({
+        paciente_id: id,
+        estado: 'em_dia',
+        acordo: null,
+        ultima_atualizacao_em: null,
+        pendencias: [],
+        perfil_escrita_acordo: false,
+      });
+    if (pathname.endsWith('/linha-tempo'))
+      return envelope({ paciente_id: id, papel: 'colaborador', itens: [], proximo_cursor: null });
+    if (pathname.endsWith('/plano')) return envelope({ itens: [], proximo_cursor: null });
+    if (pathname.endsWith('/tarefas') || pathname.endsWith('/documentos')) return envelope([]);
+    if (pathname.endsWith('/anamnese') || pathname.endsWith('/rede-cuidado')) return envelope(null);
+    if (pathname === '/api/documentos/disponibilidade')
+      return envelope({ categorias: ['Relatório'] });
+    return new Response(null, { status: 503 });
+  });
+  return chamadas;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.resetModules();
+  sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
+});
+
+it('reconfirma vínculo mínimo e preserva a Visão quando apenas Pendências é negada', async () => {
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    pathname === `${base}/pendencias` ? recusa() : undefined,
+  );
+  await montarCascaParaTeste();
+  await vi.waitFor(
+    () => {
+      expect(chamadas.map(({ pathname }) => pathname)).toContain(`${base}/vinculo`);
+      const bloco = document.querySelector<HTMLElement>('[data-bloco="pendencias"]');
+      expect(bloco?.textContent).toContain('Este bloco não foi carregado.');
+    },
+    { timeout: 4_000 },
+  );
+  expect(location.hash).toBe(`#paciente/${ana}/visao`);
+  expect(titulo()?.textContent).toBe('Ana fictícia');
+  expect(painel().getByRole('link', { name: 'Ver histórico completo' })).toBeDefined();
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/vinculo`)).toHaveLength(1);
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/pendencias`)).toHaveLength(1);
+  expect(chamadas.some(({ pathname }) => pathname.endsWith('/diario'))).toBe(false);
+}, 12_000);
+
+it('Enter no link canônico leva o foco ao título da Ficha ao abrir o histórico', async () => {
+  preparar(`#paciente/${ana}/visao`, () => undefined);
+  await montarCascaParaTeste();
+  const link = await ficha().findByRole('link', { name: 'Ver histórico completo' });
+  expect(link.getAttribute('href')).toBe(`#paciente/${ana}/linha-tempo`);
+  // Modificadores permanecem disponíveis para o navegador e a seção atual fica montada.
+  const modificado = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+  document.addEventListener(
+    'click',
+    (evento) => {
+      expect(evento.defaultPrevented).toBe(false);
+      evento.preventDefault();
+    },
+    { once: true },
+  );
+  fireEvent(link, modificado);
+  expect(location.hash).toBe(`#paciente/${ana}/visao`);
+  link.focus();
+  await userEvent.setup().keyboard('{Enter}');
+  await vi.waitFor(() => {
+    expect(location.hash).toBe(`#paciente/${ana}/linha-tempo`);
+    expect(document.activeElement?.id).toBe('ficha-title');
+  });
+});
+
+it('retira o atalho de anexar após negativa da seção e o recupera em outro caso', async () => {
+  let negarDocumentos = false;
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    negarDocumentos && pathname === `${base}/documentos` ? recusa() : undefined,
+  );
+  await montarCascaParaTeste();
+  await ficha().findAllByRole('button', { name: 'Anexar documento' });
+  negarDocumentos = true;
+  (await painel().findByRole('link', { name: 'Ver documentos' })).click();
+  await vi.waitFor(() =>
+    expect(document.getElementById('workspace-feedback')?.textContent).toContain(
+      'Esta área não está liberada para o seu acesso',
+    ),
+  );
+  expect(titulo()?.textContent).toBe('Ana fictícia');
+  document.getElementById('ficha-aba-visao')?.click();
+  await painel().findByRole('link', { name: 'Ver histórico completo' });
+  expect(ficha().queryAllByRole('button', { name: 'Anexar documento' })).toHaveLength(0);
+  expect(painel().queryByRole('link', { name: 'Ver documentos' })).toBeNull();
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/documentos`)).toHaveLength(2);
+  window.history.pushState(null, '', `#paciente/${bia}/visao`);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  await ficha().findByRole('heading', { name: 'Bia fictícia' });
+  expect(ficha().getAllByRole('button', { name: 'Anexar documento' }).length).toBeGreaterThan(0);
+});
+
+it('descarta toda a Ficha quando o vínculo é recusado, sem usar a lista para autorizar', async () => {
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    pathname === `${base}/pendencias` || pathname === `${base}/vinculo` ? recusa() : undefined,
+  );
+  await montarCascaParaTeste();
+  await vi.waitFor(() => {
+    expect(location.hash).toBe('#carteira');
+    expect(titulo()).toBeNull();
+  });
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/vinculo`)).toHaveLength(1);
+  expect(document.getElementById('login-view')?.hidden).toBe(true);
+});
+
+it('consulta um só vínculo para recusas simultâneas e cancela a confirmação ao trocar de caso', async () => {
+  let responder: ((resposta: Response) => void) | undefined;
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) => {
+    if (pathname === `${base}/pendencias` || pathname === `${base}/rede-cuidado`) return recusa();
+    if (pathname === `${base}/vinculo`)
+      return new Promise<Response>((resolver) => {
+        responder = resolver;
+      });
+  });
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(responder).toBeDefined());
+  window.history.pushState(null, '', `#paciente/${bia}/visao`);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  await ficha().findByRole('heading', { name: 'Bia fictícia' });
+  responder?.(recusa());
+  await vi.waitFor(() =>
+    expect(ficha().getByRole('link', { name: 'Ver histórico completo' })).toBeDefined(),
+  );
+  expect(location.hash).toBe(`#paciente/${bia}/visao`);
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/vinculo`)).toHaveLength(1);
+});
+
+it('a troca na mesma guia respeita rascunho e preserva foco movido para fora da Ficha', async () => {
+  preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    pathname === `/api/casos/${ana}/etapa`
+      ? envelope({
+          etapa: null,
+          versao: 0,
+          pode_alterar: true,
+          motivos_atencao: [],
+        })
+      : undefined,
+  );
+  await montarCascaParaTeste();
+  (await ficha().findByRole('button', { name: 'Alterar etapa' })).click();
+  const motivo = await ficha().findByLabelText('Motivo (opcional)');
+  fireEvent.change(motivo, { target: { value: 'Motivo fictício ainda não gravado' } });
+  const link = ficha().getByRole('link', { name: 'Ver histórico completo' });
+  link.focus();
+  await userEvent.setup().keyboard('{Enter}');
+  const continuar = await within(document.body).findByRole('button', {
+    name: 'Continuar nesta seção',
+  });
+  expect(location.hash).toBe(`#paciente/${ana}/visao`);
+  continuar.click();
+  await vi.waitFor(() => expect(continuar.isConnected).toBe(false));
+  expect(ficha().getByDisplayValue('Motivo fictício ainda não gravado')).toBe(motivo);
+  ficha().getByRole('button', { name: 'Cancelar' }).click();
+  await vi.waitFor(() => expect(ficha().queryByLabelText('Motivo (opcional)')).toBeNull());
+
+  const focoExterno = document.createElement('button');
+  document.body.prepend(focoExterno);
+  focoExterno.focus();
+  fireEvent.click(link);
+  await vi.waitFor(() => expect(location.hash).toBe(`#paciente/${ana}/linha-tempo`));
+  expect(document.activeElement).toBe(focoExterno);
+  window.history.back();
+  await vi.waitFor(() => expect(location.hash).toBe(`#paciente/${ana}/visao`));
+  expect(document.activeElement).toBe(focoExterno);
+});
+
+function adiarResposta() {
+  let responder!: (value: Response) => void;
+  const promessa = new Promise<Response>((resolver) => {
+    responder = resolver;
+  });
+  return { promessa, responder };
+}
+
+function abrir(rota: string) {
+  window.history.pushState(null, '', rota);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
+it('descarta o histórico retido quando a Linha do tempo é negada e nunca repinta o conteúdo antigo', async () => {
+  const novaPrevia = adiarResposta();
+  let previa = 0;
+  const antiga = {
+    paciente_id: ana,
+    papel: 'colaborador',
+    proximo_cursor: null,
+    itens: [
+      {
+        id: ana,
+        fonte: 'diario',
+        subtipo: null,
+        tipo_evento: 'registro',
+        registrado_em: '2026-12-02T15:00:00Z',
+        aconteceu_em: null,
+        autor_usuario_id: null,
+        audiencia: 'equipe',
+        versao: 1,
+        registro_id: bia,
+        objetivo_id: null,
+        area: 'Área histórica fictícia',
+        detalhe: {},
+      },
+    ],
+  };
+  preparar(`#paciente/${ana}/visao`, (url) => {
+    if (url.pathname !== `${base}/linha-tempo`) return;
+    if (url.searchParams.get('limite') !== '5') return recusa();
+    return ++previa === 1 ? envelope(antiga) : novaPrevia.promessa;
+  });
+  await montarCascaParaTeste();
+  await ficha().findByText(/Área histórica fictícia/);
+  const { clienteConsultas } = await import('./consultas.js');
+  const previaRetida = () =>
+    clienteConsultas
+      .getQueryCache()
+      .findAll()
+      .find(
+        ({ queryKey }) =>
+          queryKey.includes('visao') && queryKey.includes(ana) && queryKey.includes('historico'),
+      )?.state.data;
+  expect(previaRetida()).toBeDefined();
+  ficha().getByRole('link', { name: 'Ver histórico completo' }).click();
+  await vi.waitFor(() => expect(previaRetida()).toBeUndefined());
+  document.getElementById('ficha-aba-visao')?.click();
+  await vi.waitFor(() =>
+    expect(painel().getByRole('link', { name: 'Ver plano completo' })).toBeDefined(),
+  );
+  expect(painel().queryByText(/Área histórica fictícia/)).toBeNull();
+  expect(previa).toBe(1);
+  document.getElementById('ficha-voltar')?.click();
+  await vi.waitFor(() => expect(location.hash).toBe('#carteira'));
+  abrir(`#paciente/${ana}/visao`);
+  await vi.waitFor(() => expect(previa).toBe(2));
+  expect(painel().queryByText(/Área histórica fictícia/)).toBeNull();
+  novaPrevia.responder(envelope({ ...antiga, itens: [] }));
+  await painel().findByText('Nada registrado neste caso ainda.');
+});
+
+it('mantém o andamento no erro incerto do Plano e o invalida só após o recibo confirmado', async () => {
+  const seguinte = adiarResposta();
+  const andamento = `/api/casos/${ana}/andamento`;
+  const barreira = '/api/plano/reserva/consultar';
+  let leituras = 0;
+  let consultas = 0;
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) => {
+    if (pathname === andamento)
+      return ++leituras === 1
+        ? envelope({ andamento: { concluidos: 1, total: 2 } })
+        : seguinte.promessa;
+    if (pathname === `/api/casos/${ana}/etapa`)
+      return envelope({ etapa: null, versao: 0, pode_alterar: true, motivos_atencao: [] });
+    if (pathname === '/api/admin/campo-extra-plano') return envelope([]);
+    if (pathname === barreira)
+      return ++consultas === 1
+        ? new Response(null, { status: 503 })
+        : envelope({
+            epoca: 2,
+            reserva: null,
+            resultado_pendente: {
+              resultado: 'confirmada',
+              recibo_id: ana,
+              reserva_id: bia,
+              paciente_id: ana,
+              objetivo_id: bia,
+            },
+          });
+  });
+  await montarCascaParaTeste();
+  await ficha().findByText('1 de 2 objetivos vigentes atingidos');
+  const { clienteConsultas } = await import('./consultas.js');
+  const retido = () =>
+    clienteConsultas
+      .getQueryCache()
+      .findAll()
+      .find(
+        ({ queryKey }) =>
+          queryKey.includes('visao') && queryKey.includes(ana) && queryKey.includes('andamento'),
+      )?.state.data;
+  expect(retido()).toBeDefined();
+  ficha().getByRole('link', { name: 'Ver plano completo' }).click();
+  const conferir = await ficha().findByRole('button', { name: 'Conferir e liberar' });
+  conferir.click();
+  await ficha().findByText('Não foi possível conferir agora. Tente novamente.');
+  expect(retido()).toBeDefined();
+  conferir.click();
+  await ficha().findByText(/O objetivo enviado antes foi salvo/);
+  expect(retido()).toBeUndefined();
+  expect(leituras).toBe(1);
+  document.getElementById('ficha-aba-visao')?.click();
+  await vi.waitFor(() => expect(leituras).toBe(2));
+  expect(painel().queryByText('1 de 2 objetivos vigentes atingidos')).toBeNull();
+  seguinte.responder(envelope({ andamento: { concluidos: 1, total: 3 } }));
+  await painel().findByText('1 de 3 objetivos vigentes atingidos');
+  expect(
+    chamadas
+      .filter(({ pathname }) => pathname.startsWith('/api/plano/reserva/'))
+      .map(({ pathname }) => pathname),
+  ).toEqual([barreira, barreira]);
+});
+
+it('a Etapa só invalida a lista rica e a distribuição após o reenvio confirmado', async () => {
+  vi.stubEnv('VITE_FFCM_LISTA_CASOS_RICA', 'true');
+  let posts = 0;
+  let listas = 0;
+  let agregados = 0;
+  const listaNova = adiarResposta();
+  const agregadoNovo = adiarResposta();
+  const distribuicao = (nova: boolean) => ({
+    total: 1,
+    sem_etapa: nova ? 0 : 1,
+    etapas: etapaCasoSchema.options.map((etapa) => ({
+      etapa,
+      quantidade: Number(nova && etapa === 'planejamento'),
+    })),
+  });
+  const pagina = (nova: boolean) => ({
+    itens: [
+      { ...pessoa(ana, 'Ana fictícia'), codigo: 'CASO-0123', etapa: nova ? 'planejamento' : null },
+    ],
+    proximo_cursor: null,
+  });
+  preparar(
+    '#carteira',
+    ({ pathname }, init) => {
+      if (pathname === '/api/pacientes/casos')
+        return ++listas === 1 ? envelope(pagina(false)) : listaNova.promessa;
+      if (pathname === '/api/carteira/distribuicao-etapas')
+        return ++agregados === 1 ? envelope(distribuicao(false)) : agregadoNovo.promessa;
+      if (pathname === `/api/casos/${ana}/etapa`) {
+        if (init.method === 'POST') {
+          if (++posts === 1) return new Response(null, { status: 503 });
+          return envelope({ etapa: 'planejamento', versao: 1 });
+        }
+        return envelope({
+          etapa: posts === 2 ? 'planejamento' : null,
+          versao: posts === 2 ? 1 : 0,
+          pode_alterar: true,
+          motivos_atencao: [],
+        });
+      }
+    },
+    true,
+  );
+  await montarCascaParaTeste();
+  const { clienteConsultas } = await import('./consultas.js');
+  const retidas = () =>
+    clienteConsultas
+      .getQueryCache()
+      .findAll()
+      .filter(
+        ({ queryKey, state }) =>
+          queryKey.includes('carteira') && queryKey.includes('rica') && state.data !== undefined,
+      );
+  await vi.waitFor(() => expect(retidas()).toHaveLength(2));
+  abrir(`#paciente/${ana}/visao`);
+  (await ficha().findByRole('button', { name: 'Alterar etapa' })).click();
+  fireEvent.change(await ficha().findByRole('combobox', { name: 'Nova etapa' }), {
+    target: { value: 'planejamento' },
+  });
+  ficha().getByRole('button', { name: 'Salvar etapa' }).click();
+  const conferir = await ficha().findByRole('button', { name: 'Conferir a mesma solicitação' });
+  expect(retidas()).toHaveLength(2);
+  conferir.click();
+  await ficha().findByText('Etapa registrada.');
+  expect(retidas()).toHaveLength(0);
+  expect({ listas, agregados, posts }).toEqual({ listas: 1, agregados: 1, posts: 2 });
+  document.getElementById('ficha-voltar')?.click();
+  await vi.waitFor(() => expect(listas).toBe(2));
+  expect(retidas()).toHaveLength(0);
+  listaNova.responder(envelope(pagina(true)));
+  await vi.waitFor(() => expect(agregados).toBe(2));
+  agregadoNovo.responder(envelope(distribuicao(true)));
+  await vi.waitFor(() => expect(retidas()).toHaveLength(2));
+});
+
+it.each(['mantido', 'vinculo negado', 'alçada retirada'] as const)(
+  'mantém a Ficha neutra no retorno da aba com acesso %s e resolve a intenção no mesmo caso',
+  async (destino) => {
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'hidden');
+    });
+    const primeiraGravacao = adiarResposta();
+    const novaSessao = adiarResposta();
+    const novoVinculo = adiarResposta();
+    const vinculoDoAndamento = adiarResposta();
+    const novaEtapa = adiarResposta();
+    const novoAndamento = adiarResposta();
+    const enviadas: { chave: string | null; corpo: BodyInit | null | undefined }[] = [];
+    const etapa = `/api/casos/${ana}/etapa`;
+    const andamento = `/api/casos/${ana}/andamento`;
+    const historico = `${etapa}/historico`;
+    const dadosSessao = {
+      session_id: sessao,
+      usuario: { id: ana, perfil: 'profissional', ativo: true, versao: 1 },
+      capacidades: [],
+    };
+    const inicial = { etapa: null, versao: 0, pode_alterar: true, motivos_atencao: [] };
+    let retornando = false;
+    let vinculos = 0;
+    let etapas = 0;
+    let andamentos = 0;
+    let historicos = 0;
+    const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }, init) => {
+      if (pathname === '/api/sessao' && retornando) return novaSessao.promessa;
+      if (pathname === `${base}/vinculo`) {
+        return ++vinculos === 1 ? novoVinculo.promessa : vinculoDoAndamento.promessa;
+      }
+      if (pathname === andamento) {
+        if (++andamentos === 1) return envelope({ andamento: { concluidos: 2, total: 4 } });
+        return novoAndamento.promessa;
+      }
+      if (pathname === historico) {
+        historicos++;
+        return envelope({ itens: [], proxima_versao: null });
+      }
+      if (pathname === etapa) {
+        if (init.method === 'POST') {
+          enviadas.push({
+            chave: new Headers(init.headers).get('x-chave-idempotencia'),
+            corpo: init.body,
+          });
+          return enviadas.length === 1
+            ? primeiraGravacao.promessa
+            : envelope({ etapa: 'planejamento', versao: 1 });
+        }
+        etapas++;
+        if (!retornando) return envelope(inicial);
+        return etapas === 2
+          ? novaEtapa.promessa
+          : envelope({ ...inicial, etapa: 'planejamento', versao: 1 });
+      }
+    });
+    await montarCascaParaTeste();
+    await ficha().findByText('2 de 4 objetivos vigentes atingidos');
+    ficha().getByRole('button', { name: 'Ver histórico de etapas' }).click();
+    await ficha().findByText('Nenhuma mudança de etapa registrada.');
+    ficha().getByRole('button', { name: 'Alterar etapa' }).click();
+    fireEvent.change(await ficha().findByRole('combobox', { name: 'Nova etapa' }), {
+      target: { value: 'planejamento' },
+    });
+    const texto = 'Motivo fictício preservado no mesmo caso';
+    fireEvent.change(ficha().getByLabelText('Motivo (opcional)'), { target: { value: texto } });
+    ficha().getByRole('button', { name: 'Salvar etapa' }).click();
+    await vi.waitFor(() => expect(enviadas).toHaveLength(1));
+
+    function visibilidade(oculta: boolean) {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: oculta });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+    const ocultou = () => document.getElementById('patients-view')?.hidden;
+    visibilidade(true);
+    expect(ocultou()).toBe(true);
+    primeiraGravacao.responder(new Response(null, { status: 503 }));
+    retornando = true;
+    visibilidade(false);
+    await vi.waitFor(() =>
+      expect(chamadas.filter(({ pathname }) => pathname === '/api/sessao')).toHaveLength(2),
+    );
+    expect(ocultou()).toBe(true);
+    expect(vinculos).toBe(0);
+    expect(etapas).toBe(1);
+    novaSessao.responder(envelope(dadosSessao));
+    await vi.waitFor(() => expect(vinculos).toBe(1));
+    expect(ocultou()).toBe(true);
+    expect(etapas).toBe(1);
+    novoVinculo.responder(destino === 'vinculo negado' ? recusa() : envelope({ paciente_id: ana }));
+
+    if (destino === 'vinculo negado') {
+      await vi.waitFor(() => expect(location.hash).toBe('#carteira'));
+      expect(titulo()).toBeNull();
+      expect(document.getElementById('login-view')?.hidden).toBe(true);
+      expect(etapas).toBe(1);
+      expect(enviadas).toHaveLength(1);
+      return;
+    }
+    await vi.waitFor(() => expect(etapas).toBe(2));
+    expect(ocultou()).toBe(true);
+    expect(enviadas).toHaveLength(1);
+    novaEtapa.responder(
+      envelope({
+        ...inicial,
+        etapa: 'planejamento',
+        versao: 1,
+        pode_alterar: destino === 'mantido',
+      }),
+    );
+    await vi.waitFor(() => expect(ocultou()).toBe(false));
+    await vi.waitFor(() => expect(andamentos).toBe(2));
+    expect(ficha().queryByText('2 de 4 objetivos vigentes atingidos')).toBeNull();
+    expect(ficha().queryByRole('region', { name: 'Histórico de etapas' })).toBeNull();
+    expect(historicos).toBe(1);
+    if (destino === 'alçada retirada') {
+      expect(ficha().queryByLabelText('Motivo (opcional)')).toBeNull();
+      expect(ficha().queryByRole('button', { name: 'Conferir a mesma solicitação' })).toBeNull();
+      expect(ficha().queryByRole('button', { name: 'Alterar etapa' })).toBeNull();
+      expect(enviadas).toHaveLength(1);
+      novoAndamento.responder(envelope({ andamento: null }));
+      return;
+    }
+    const conferir = await ficha().findByRole('button', { name: 'Conferir a mesma solicitação' });
+    expect(ficha().getByDisplayValue(texto)).toBeDefined();
+    expect(enviadas).toHaveLength(1);
+    novoAndamento.responder(recusa());
+    await vi.waitFor(() => expect(vinculos).toBe(2));
+    expect(ficha().getByRole('button', { name: 'Conferir a mesma solicitação' })).toBe(conferir);
+    vinculoDoAndamento.responder(envelope({ paciente_id: ana }));
+    const regiao = within(ficha().getByRole('region', { name: 'Andamento do plano' }));
+    await regiao.findByText('Esta área não está disponível para o seu acesso.');
+    expect(regiao.queryByText('2 de 4 objetivos vigentes atingidos')).toBeNull();
+    expect(location.hash).toBe(`#paciente/${ana}/visao`);
+    expect(ficha().getByRole('button', { name: 'Conferir a mesma solicitação' })).toBe(conferir);
+    ficha().getByRole('button', { name: 'Ver histórico de etapas' }).click();
+    await vi.waitFor(() => expect(historicos).toBe(2));
+    conferir.click();
+    await ficha().findByText('Etapa registrada.');
+    expect(enviadas).toHaveLength(2);
+    expect(enviadas[0]?.chave).toBeTruthy();
+    expect(enviadas[1]).toEqual(enviadas[0]);
+    expect(JSON.parse(String(enviadas[1]?.corpo))).toEqual({
+      etapa: 'planejamento',
+      versao_esperada: 0,
+      motivo: texto,
+    });
+  },
+);
+
+it('fecha a Ficha se a recusa de Documentos também recusa o vínculo', async () => {
+  const chamadas = preparar(`#paciente/${ana}/documentos`, ({ pathname }) =>
+    pathname === `${base}/documentos` || pathname === `${base}/vinculo` ? recusa() : undefined,
+  );
+  await montarCascaParaTeste();
+  await vi.waitFor(() => {
+    expect(location.hash).toBe('#carteira');
+    expect(titulo()).toBeNull();
+  });
+  expect(document.getElementById('login-view')?.hidden).toBe(true);
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/vinculo`)).toHaveLength(1);
+  expect(chamadas.some(({ pathname }) => pathname.startsWith('/api/casos/'))).toBe(false);
+});
+
+it('a revisão confirmada do Plano invalida apenas o andamento do caso alterado', async () => {
+  const andamento = `/api/casos/${ana}/andamento`;
+  const respostaAtualizada = adiarResposta();
+  const objetivo = {
+    objetivo_id: bia,
+    versao: 1,
+    visibilidade: 'interna',
+    ator_usuario_id: ana,
+    data: '2026-12-02T15:00:00Z',
+    objetivo: {
+      descricao: 'Objetivo fictício revisável',
+      area: 'Cuidado',
+      responsavel: 'Equipe',
+      situacaoInicial: 'Inicial',
+      observacaoProgresso: 'Observação',
+      dataRevisao: '2026-12-02',
+      estado: 'proposto',
+    },
+  };
+  let revisoes = 0;
+  let leituras = 0;
+  preparar(`#paciente/${ana}/visao`, ({ pathname }, init) => {
+    if (pathname === andamento)
+      return ++leituras === 1
+        ? envelope({ andamento: { concluidos: 0, total: 1 } })
+        : respostaAtualizada.promessa;
+    if (pathname === '/api/admin/campo-extra-plano') return envelope([]);
+    if (pathname === `${base}/plano`)
+      return envelope({ itens: [{ ...objetivo, versao: 1 + revisoes }], proximo_cursor: null });
+    if (pathname === `${base}/plano/${bia}` && init.method === 'PATCH') {
+      revisoes++;
+      return envelope({ ...objetivo, versao: 2 });
+    }
+  });
+  await montarCascaParaTeste();
+  await ficha().findByText('0 de 1 objetivos vigentes atingidos');
+  const { clienteConsultas, chaveDaSessao } = await import('./consultas.js');
+  const outroCaso = chaveDaSessao(
+    { usuario_id: ana, session_id: sessao },
+    'visao',
+    bia,
+    'andamento',
+    'prova',
+  );
+  clienteConsultas.setQueryData(outroCaso, { andamento: null });
+  ficha().getByRole('link', { name: 'Ver plano completo' }).click();
+  (await ficha().findByRole('button', { name: 'Revisar objetivo' })).click();
+  const motivo = ficha().getByLabelText('Motivo da revisão') as HTMLTextAreaElement;
+  fireEvent.input(motivo, { target: { value: 'Revisão fictícia' } });
+  motivo.form?.requestSubmit();
+  await vi.waitFor(() => expect(revisoes).toBe(1));
+  await vi.waitFor(() => expect(ficha().queryByLabelText('Motivo da revisão')).toBeNull());
+  expect(clienteConsultas.getQueryData(outroCaso)).toEqual({ andamento: null });
+  expect(leituras).toBe(1);
+  document.getElementById('ficha-aba-visao')?.click();
+  await vi.waitFor(() => expect(leituras).toBe(2));
+  expect(painel().queryByText('0 de 1 objetivos vigentes atingidos')).toBeNull();
+  respostaAtualizada.responder(envelope({ andamento: { concluidos: 1, total: 1 } }));
+  await painel().findByText('1 de 1 objetivos vigentes atingidos');
+});

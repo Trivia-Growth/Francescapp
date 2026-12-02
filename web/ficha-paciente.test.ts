@@ -300,7 +300,7 @@ it('não deixa resíduo do paciente anterior nem herda pendência dele', async (
   pendenteAntiga?.(true);
   expect(seguinte.pendencia()).toBeNull();
   expect(raiz.textContent).not.toContain('Helena');
-  expect(raiz.textContent).toContain('Nome de preferência não informado');
+  expect(raiz.textContent).not.toContain('Nome de preferência');
 });
 
 it('limpa a seção atual e a remonta quando pedido', async () => {
@@ -330,14 +330,17 @@ it('mostra erro genérico quando a seção não consegue montar', async () => {
   ]);
   const painel = document.getElementById('ficha-painel') as HTMLElement;
   await vi.waitFor(() =>
-    expect(painel.textContent).toBe('Não foi possível abrir esta seção. Tente novamente.'),
+    expect(painel.querySelector('[role=alert]')?.textContent).toContain(
+      'Não foi possível abrir esta seção.',
+    ),
   );
+  expect(painel.querySelector('button')?.textContent).toBe('Tentar novamente');
   expect(painel.textContent).not.toContain('detalhe interno');
 });
 
-it('sem lista de primárias mantém todas as seções numa faixa só, como antes', () => {
+it('sem lista de primárias mantém todas as abas da equipe também no índice', () => {
   abrir([secao('visao').definicao, secao('plano').definicao, secao('anamnese').definicao]);
-  expect(document.querySelector('#ficha-mais-secoes')).toBeNull();
+  expect(document.querySelectorAll('#ficha-mais-secoes button')).toHaveLength(3);
   expect(aba('visao').getAttribute('role')).toBe('tab');
   expect(aba('anamnese').getAttribute('role')).toBe('tab');
 });
@@ -453,4 +456,26 @@ it('mantém entrada por Tab nas abas primárias com seção secundária ativa', 
   aba('visao').focus();
   aba('visao').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   expect(document.activeElement).toBe(aba('plano'));
+});
+
+it('o cabeçalho da equipe oferece somente intenções confirmadas com destino utilizável', () => {
+  const aoAbrirDestino = vi.fn();
+  abrir([secao('visao').definicao, secao('diario').definicao], {
+    acoesEquipe: ['registrar-evolucao', 'anexar-documento'],
+    aoAbrirDestino,
+  });
+
+  const acoes = raiz.querySelector('.ficha-equipe-acoes');
+  const botoes = Array.from(acoes?.querySelectorAll('button') ?? []);
+  expect(botoes.map((botao) => botao.textContent)).toEqual(['Registrar evolução']);
+  botoes[0]?.click();
+  expect(aoAbrirDestino).toHaveBeenCalledExactlyOnceWith('registrar-evolucao');
+});
+
+it('uma Ficha de leitura mantém Plano e Diário no índice sem anunciar escrita', () => {
+  abrir(['visao', 'diario', 'plano', 'documentos'].map((id) => secao(id).definicao));
+  expect(raiz.querySelector('.ficha-equipe-acoes')).toBeNull();
+  expect(aba('diario')).toBeTruthy();
+  expect(aba('plano')).toBeTruthy();
+  expect(aba('documentos')).toBeTruthy();
 });
