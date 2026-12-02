@@ -37,9 +37,9 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
 
-## Lote 4 — paciente, vínculos e concessões (branch `claude/edge-lote4`, sobre `claude/edge-sessao`)
+## Lote 4 — paciente, vínculos e concessões (branch `claude/edge-lote4`, PR #139, sobre `claude/edge-sessao`)
 
-- **Onde está:** 6.1 com código pronto (nove rotas como `criarRota*` compartilhada Netlify/Edge; 20 de 21 caminhos na tabela em `netlify`). Nada publicado, nada cortado.
-- **Evidência:** 16 arquivos de teste do domínio, 66 passaram e 1 falha herdada da base (`rotas-literais`, commit TEMPORÁRIO); `typecheck:deno` e `verificar:rapido` limpos; 15 suítes SQL do domínio via `scripts/local/verificar-banco.sh`: 15/15 ok.
-- **Próximo:** paridade na pilha local por função (6.4), idempotência/reserva (6.2) e revogação imediata (6.3) contra a Edge; medição fria/quente; revisão independente; corte só com ok do dono.
-- **Bloqueadores:** `/api/familiar/pacientes/*` depende de suporte a `*` na infra.
+- **Onde está:** 6.1–6.4 provados na pilha local, sem corte e sem publicação. Aguarda revisão independente e ok do dono para publicar/cortar.
+- **Evidência:** `scripts/local/com-trava.sh pilha sh scripts/paridade-edge/lote4.sh` — 0 falhas (semente `756bc62b`): paridade nas 9 funções, idempotência cruzada Netlify→Edge sem duplicar (cadastro, contato, concessão, revogação), revogação com efeito na primeira leitura, acesso direto sem assinatura → 404. SQL direto: 15/15 suítes. Medição local fria/quente em tasks.md 6.4.
+- **Depende de:** `scripts/paridade-edge/sessao-ficticia.ts` do PR do shift-left (N3; usa `jws`, `jwtDaPessoa`, `cookiesDaSessao`); até ele entrar, o roteiro do lote 4 não roda neste branch sozinho.
+- **Bloqueadores:** `/api/familiar/pacientes/*` (infra, suporte a `*`); fixture comum `sessao.sql` intermitente (`sessao_encerrada_em_chk`, infra); publicar e cortar exigem ok do dono.
