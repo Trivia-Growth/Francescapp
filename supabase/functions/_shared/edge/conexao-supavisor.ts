@@ -103,6 +103,10 @@ export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): Cone
       ssl: certificadoCa ? { ca: certificadoCa, rejectUnauthorized: true } : false,
       ...options,
     });
+    let quebrado = false;
+    cliente.on('error', () => {
+      quebrado = true;
+    });
     try {
       await cliente.connect();
     } catch (erro) {
@@ -112,7 +116,7 @@ export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): Cone
     return {
       query: cliente.query.bind(cliente),
       async release(descartar) {
-        if (descartar) await cliente.query('ROLLBACK').catch(() => undefined);
+        if (descartar && !quebrado) await cliente.query('ROLLBACK').catch(() => undefined);
         await cliente.end().catch(() => undefined);
       },
     };

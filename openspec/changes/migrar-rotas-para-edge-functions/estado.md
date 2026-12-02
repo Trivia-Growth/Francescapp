@@ -19,9 +19,12 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - 1.3 (D8) — `GET /api/regras-atendimento` passa em cinco casos de paridade HTTP pela pilha fictícia com Supavisor transaction `:55425` e em um caso adicional com papel Vault retirado (503). Chamada direta sem assinatura: 404. Prova SQL confirmou papel restrito, `SET LOCAL ROLE` e retorno ao login após o commit. Não restou conexão cliente Deno ociosa.
 - A composição Edge seleciona uma conexão `pg.Client` por transação. A composição Netlify continua criando o seu `pg.Pool`. O cofre passou a verificar cancelamento diretamente antes de consultar para aceitar a conexão imutável do adaptador.
 
+- Revisão do #142: o cliente Supavisor agora contém o evento de erro e fecha uma conexão quebrada sem enviar rollback. O teste com fechamento simulado do socket falhou antes da correção e passou depois dela. A suíte isolada de 23 testes passou e inclui as guardas da conexão Edge sem rede. `pnpm run verificar:rapido` também passou.
+- O roteiro `scripts/paridade-edge/regras-atendimento-d8.sh` prepara a prova da borda e da revogação temporária do papel do cofre. A fixture usa timestamps fixados na mesma instrução para garantir que a sessão de teste seja admitida antes de ser encerrada.
+
 ## Próximo passo
 
-- Revisar de forma independente o diff D8 e aplicar a composição Edge nos lotes 2–5. Reexecutar a paridade e a matriz de cada lote via `:55425`.
+- Reverificar de forma independente a correção do #142 e aplicar a composição Edge nos lotes 2–5. Reexecutar a paridade e a matriz de cada lote via `:55425`.
 - Aguardar a revisão do #134 e conferir os gates do #138.
 - A publicação de `auth` e o corte de `GET /api/sessao` exigem autorização explícita da coordenação. O commit de corte está guardado em uma branch local.
 
