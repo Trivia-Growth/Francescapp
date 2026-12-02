@@ -226,6 +226,16 @@ Seu dia SHALL apresentar hero breve com imagem e saudação, indicadores operaci
 - **WHEN** a imagem do hero falha ou uma consulta de KPI, agenda ou resumo permanece pendente
 - **THEN** o hero reserva o mesmo espaço, usa o fundo do gabarito e mantém o texto e a composição funcionais. Filas e ações já autorizadas permanecem acionáveis e a falha ou espera é localizada. Uma negativa de acesso que invalida a área retira os dados da área.
 
+#### Scenario: SC-VIS-029-D — Da ação rápida ao fluxo autorizado
+
+- **WHEN** alguém da equipe escolhe na Home uma ação disponível no seu perfil, como agendar um compromisso, registrar evolução ou anexar documento
+- **THEN** chega ao fluxo real correspondente, escolhendo a pessoa quando a operação exige um caso. A seção confirma o vínculo, a audiência e os requisitos da operação. A abertura da Home não consulta em lote os registros de cada pessoa. Uma conta de consulta não recebe uma ação de escrita indisponível e nenhum comando grava apenas por ser aberto.
+
+#### Scenario: SC-VIS-029-E — Conteúdo disponível e lacunas da referência
+
+- **WHEN** a referência mostra indicadores, próximos compromissos, lista de casos com andamento, destaques, metodologia e equipe
+- **THEN** a Home apresenta o conteúdo existente para o perfil e uma ação utilizável para o caso ou a informação institucional pertinente. Escopo, período e significado correspondem à fonte. Recência, porcentagem de progresso, prioridade clínica, composição da equipe e passos do método exigem dados ou definições que os sustentem. O inventário registra as parcelas ausentes e seu encaminhamento.
+
 ### Requirement: VIS-030 — Carteira combina filtros, colunas e contexto secundário
 
 A Carteira SHALL mostrar busca e filtros próximos dos resultados, lista ou tabela comparável e painel secundário com contexto oficial disponível. Em largura estreita, a lista SHALL manter nomes, estados e destinos legíveis, com contexto secundário reordenado ou aberto por controle identificado.

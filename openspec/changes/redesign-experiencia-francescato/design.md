@@ -49,6 +49,8 @@ A família de telas R1–R13 define o resultado visual. Reproduzir as superfíci
 
 ## Goals / Non-Goals
 
+**Conteúdo e funcionalidade por referência.** Para reproduzir uma tela, identificar também cada bloco, valor, coluna, filtro, comando e resultado da ação no [inventário](inventario-de-informacoes.md). A Home usa R8 e as fontes institucionais e operacionais de R2/R3, com a ordem móvel de R9. Um botão de criação deve chegar ao editor existente e respeitar os mesmos bloqueios de escrita. A autorização para consultar o caso, anexar um documento ou criar um compromisso é conferida no fluxo correspondente. No primeiro quadro, os blocos usam somente projeções autorizadas para a Home. Itens sem fonte ou fluxo ficam no backlog para decisão do dono.
+
 **Resultados de uso.** Reduzir o caminho entre entrada e primeira decisão, aumentar o espaço útil de trabalho e permitir reconhecer identidade, audiência e estado de gravação à primeira leitura. A experiência de alto padrão virá da continuidade entre telas, de texto legível, da qualidade da composição e da rapidez com que o conteúdo útil aparece.
 
 **Limites de escopo.** O planejamento cobre a apresentação e as consultas dos fluxos existentes. Busca global, mensagens, avaliação clínica automática, novas integrações e novos papéis exigiriam decisões de produto. A marca definitiva, as fotografias autorizadas e a liberação de produção têm seus próprios responsáveis.
