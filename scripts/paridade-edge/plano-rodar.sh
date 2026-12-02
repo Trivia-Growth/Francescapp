@@ -25,6 +25,7 @@ trap 'encerrar_servidor; rm -r -- "$resultados"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+node --experimental-strip-types scripts/paridade-edge/plano-prova-borda.ts
 "$pilha" fixture plano
 "$pilha" cofre
 eval "$("$pilha" ambiente)"

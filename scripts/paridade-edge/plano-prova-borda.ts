@@ -51,6 +51,11 @@ if (!funcao) {
       `A reversão de ${caminho.padrao} só remove seu próprio rewrite.`,
     );
   }
+  const padroes = caminhos.map((caminho) => caminho.padrao);
+  for (const segmento of ['nao%2fuuid', '%2e%2e']) {
+    const url = new URL(`http://localhost:5173/api/pacientes/${segmento}/plano`);
+    assert.equal(casarCaminho(padroes, url.pathname), null, 'Segmento malformado na borda.');
+  }
   console.log(`ok     ${caminhos.length} reversões individuais no gerador de rewrites`);
 } else {
   assert.ok(funcoes.includes(funcao), 'Função fora do lote 3.');

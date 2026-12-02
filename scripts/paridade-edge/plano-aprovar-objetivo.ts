@@ -23,6 +23,10 @@ export const lote: Lote = {
       de(1, 'GET não previsto', caminho, 404),
       de(1, 'administrador aprova o objetivo', caminho, 200, pedido),
       de(2, 'profissional sem concessão de aprovador', caminho, 403, pedido),
+      de(1, 'origem incompatível com o site', caminho, 422, {
+        ...pedido,
+        cabecalhos: { ...pedido.cabecalhos, origin: 'http://localhost:5174' },
+      }),
       de(6, 'família não aprova objetivo', caminho, 403, pedido),
       ...negativosDeIdentidade(caminho, pedido),
     ],

@@ -4,6 +4,12 @@ import type { Lote } from './tipos.ts';
 const base = `/api/pacientes/${paciente}/plano`;
 const objetivo = '60000000-0000-4000-8000-000000000031';
 const objetivoOutroCaso = '60000000-0000-4000-8000-000000000033';
+const consultarReserva = '/api/plano/reserva/consultar';
+const consulta = {
+  metodo: 'POST',
+  corpo: '{}',
+  cabecalhos: { origin: 'http://localhost:5173', 'content-type': 'application/json' },
+};
 
 /** Lote 3, função `plano` (7 caminhos). Fixture em `plano.sql`. */
 export const lote: Lote = {
@@ -28,17 +34,14 @@ export const lote: Lote = {
       de(1, 'método não previsto', base, 404, { metodo: 'DELETE' }),
       de(1, 'criar sem corpo', base, 422, { metodo: 'POST' }),
       de(1, 'revisar sem corpo', `${base}/${objetivo}`, 422, { metodo: 'PATCH' }),
-      de(1, 'consultar reserva em GET', '/api/plano/reserva/consultar', 404),
-      de(1, 'consultar reserva sem corpo', '/api/plano/reserva/consultar', 422, { metodo: 'POST' }),
+      de(1, 'consultar reserva em GET', consultarReserva, 404),
+      de(2, 'profissional consulta a própria reserva', consultarReserva, 200, consulta),
+      de(1, 'consultar reserva sem corpo', consultarReserva, 422, { metodo: 'POST' }),
       de(1, 'reservar sem corpo', '/api/plano/reserva', 422, { metodo: 'POST' }),
       de(1, 'encerrar sem corpo', '/api/plano/reserva/encerrar', 422, { metodo: 'POST' }),
       de(1, 'reconhecer sem corpo', '/api/plano/reserva/reconhecer', 422, { metodo: 'POST' }),
       ...negativosDeIdentidade(base),
-      ...negativosDeIdentidade('/api/plano/reserva/consultar', {
-        metodo: 'POST',
-        corpo: '{}',
-        cabecalhos: { origin: 'http://localhost:5173', 'content-type': 'application/json' },
-      }),
+      ...negativosDeIdentidade(consultarReserva, consulta),
     ],
     // Depois de revogar o acesso da família U6 ao paciente (efeito imediato).
     revogada: [

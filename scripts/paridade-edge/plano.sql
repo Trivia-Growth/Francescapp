@@ -4,7 +4,7 @@
 -- somente a P32. Os conteúdos cifrados são carregados por plano-dados.ts.
 begin;
 set local session_replication_role = replica;
-delete from identidade.acesso_gerenciado where operacao_id::text like '31000000-0000-4000-8000-00000000000%';
+delete from identidade.acesso_gerenciado where usuario_id in ('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000007');
 delete from cadastro.objetivo_cuidado_aprovacao where registro_id::text like '61000000-0000-4000-8000-00000000003%';
 delete from cadastro.objetivo_cuidado_versao where id::text like '61000000-0000-4000-8000-00000000003%';
 delete from cadastro.objetivo_cuidado where id::text like '60000000-0000-4000-8000-00000000003%';
@@ -31,8 +31,8 @@ select replace(id::text,'10000000-','30000000-')::uuid,
  'hmac-ficticio-'||id, perfil, 'google_workspace','vinculada', id, 'google-'||id,
  '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'::jsonb, now()-interval '1 day', now()
 from public.usuario;
-insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo,encerrada_em)
-select replace(c.usuario_id::text,'10000000-','20000000-')::uuid, c.usuario_id, c.id, c.versao, 'google_workspace',
+insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo,admitida_em,encerrada_em)
+select replace(c.usuario_id::text,'10000000-','20000000-')::uuid, c.usuario_id, c.id, c.versao, 'google_workspace', now() - interval '1 minute',
  case when c.usuario_id='10000000-0000-4000-8000-000000000004' then clock_timestamp() end
 from identidade.concessao_equipe c;
 
