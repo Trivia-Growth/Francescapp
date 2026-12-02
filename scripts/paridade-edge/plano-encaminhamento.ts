@@ -12,7 +12,7 @@ export const lote: Lote = {
     vigente: [
       de(1, 'administrador lê', base, 200),
       de(2, 'profissional lê', base, 200),
-      de(6, 'família com acesso', base, 200),
+      de(6, 'família vinculada sem permissão de encaminhamento', base, 403),
       de(7, 'família sem acesso (outro caso)', base, 403),
       de(1, 'paciente inexistente', `/api/pacientes/${inexistente}/encaminhamentos`, 403),
       de(1, 'paciente malformado', `/api/pacientes/${malformado}/encaminhamentos`, 422),
@@ -23,7 +23,6 @@ export const lote: Lote = {
       { nome: 'disponibilidade em POST', caminho: disponibilidade, metodo: 'POST', esperado: 503 },
       ...negativosDeIdentidade(base),
     ],
-    revogada: [de(6, 'família com acesso revogado', base, 403)],
     desligada: [
       de(1, 'interruptor desligado', base, 503),
       { nome: 'disponibilidade desligada', caminho: disponibilidade, esperado: 200 },

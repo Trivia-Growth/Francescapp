@@ -30,11 +30,15 @@ select replace(id::text,'10000000-','30000000-')::uuid,
  '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'::jsonb,
  'hmac-ficticio-'||id, perfil, 'google_workspace','vinculada', id, 'google-'||id,
  '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'::jsonb, now()-interval '1 day', now()
-from public.usuario;
+from public.usuario
+where id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002',
+             '10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000005');
 insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo,admitida_em,encerrada_em)
 select replace(c.usuario_id::text,'10000000-','20000000-')::uuid, c.usuario_id, c.id, c.versao, 'google_workspace', now() - interval '1 minute',
  case when c.usuario_id='10000000-0000-4000-8000-000000000004' then clock_timestamp() end
-from identidade.concessao_equipe c;
+from identidade.concessao_equipe c
+where c.id in ('30000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002',
+               '30000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000005');
 
 
 -- Limpeza própria: a da pilha só conhece as tabelas da sessão (sem gatilhos nesta sessão).

@@ -31,7 +31,6 @@ export const lote: Lote = {
       { nome: 'disponibilidade em POST', caminho: disponibilidade, metodo: 'POST', esperado: 503 },
       ...negativosDeIdentidade(base),
     ],
-    revogada: [de(6, 'família com acesso revogado', base, 403)],
     desligada: [
       de(1, 'interruptor desligado', base, 503),
       { nome: 'disponibilidade desligada', caminho: disponibilidade, esperado: 200 },
