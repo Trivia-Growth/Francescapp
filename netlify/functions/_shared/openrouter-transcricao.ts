@@ -4,6 +4,7 @@ import {
   textoTranscricaoSchema,
   type MimeAudio,
 } from '../../../packages/contracts/src/transcricao.ts';
+import { resolverUrlIntegracao } from '../../../supabase/functions/_shared/integracao-url.ts';
 
 /** Adaptador do provedor de transcrição (decisão do solicitante de 11/11/2026: OpenRouter,
  * com o modelo escolhido na plataforma entre opções Whisper/Groq).
@@ -78,7 +79,7 @@ export function criarPortaTranscricaoOpenRouter(
       corpo.set('response_format', 'json');
       let resposta: Response;
       try {
-        resposta = await buscar(ENDERECO, {
+        resposta = await buscar(resolverUrlIntegracao(ENDERECO).href, {
           method: 'POST',
           headers: { Authorization: `Bearer ${chave}`, Accept: 'application/json' },
           body: corpo,

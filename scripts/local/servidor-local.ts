@@ -15,8 +15,10 @@
  * Uso: node --experimental-strip-types scripts/local/servidor-local.ts   (variáveis da pilha
  * no ambiente; ver `pnpm run pilha:servir`). Porta: FFCM_SERVIDOR_LOCAL_PORTA (padrão 55427). */
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServer } from 'node:https';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
@@ -39,7 +41,9 @@ const casador = (padrao: string) =>
 
 const raiz = fileURLToPath(new URL('../..', import.meta.url));
 const porta = Number(process.env.FFCM_SERVIDOR_LOCAL_PORTA ?? 55427);
-const origem = `http://localhost:${porta}`;
+// HTTPS, como em produção: a configuração OAuth da agenda recusa redirect_uri sem https, e o
+// cookie de sessão sai com Secure. Certificado autoassinado, gerado uma vez fora do /tmp.
+const origem = `https://localhost:${porta}`;
 const edgeBase = process.env.FFCM_PROVA_EDGE_BASE ?? 'http://127.0.0.1:55426';
 // Chave mestra local: o segredo de cada regra é derivado dela, como a CDN assina por regra.
 const segredoProxy = process.env[variavelAssinaturaProxy];
@@ -53,6 +57,17 @@ for (const [nome, valor] of Object.entries(process.env)) {
 }
 if (process.env.FFCM_INTEGRACOES_SIMULADAS === '1') {
   await import('./integracoes-simuladas.ts');
+}
+// Stub das integrações no mesmo processo, no endereço que o Deno da Edge também recebe
+// (pilha.sh servir). Sem a variável, integracao-url.ts recusa as integrações (contraprova).
+const stubUrl = process.env.FFCM_INTEGRACOES_STUB_URL;
+if (stubUrl) {
+  const { iniciarStubIntegracoes } = await import('./stub-integracoes.ts');
+  await iniciarStubIntegracoes({
+    porta: Number(new URL(stubUrl).port),
+    sub: process.env.FFCM_STUB_GOOGLE_SUB,
+    dominio: process.env.FFCM_STUB_GOOGLE_DOMINIO,
+  });
 }
 
 // FFCM_LOCAL_EDGE (padrões separados por vírgula) encaminha à Edge caminhos que a tabela ainda
@@ -171,7 +186,39 @@ function servirArquivo(caminhoUrl: string, res: ServerResponse): void {
   res.end(readFileSync(arquivo));
 }
 
-createServer(async (req, res) => {
+const pastaTls =
+  process.env.FFCM_SERVIDOR_LOCAL_TLS ??
+  join(process.env.HOME ?? raiz, '.cache', 'ffcm-servidor-local');
+if (!existsSync(join(pastaTls, 'cert.pem'))) {
+  mkdirSync(pastaTls, { recursive: true, mode: 0o700 });
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '30',
+      '-subj',
+      '/CN=localhost',
+      '-addext',
+      'subjectAltName=DNS:localhost,IP:127.0.0.1',
+      '-keyout',
+      join(pastaTls, 'key.pem'),
+      '-out',
+      join(pastaTls, 'cert.pem'),
+    ],
+    { stdio: 'ignore' },
+  );
+}
+const tls = {
+  key: readFileSync(join(pastaTls, 'key.pem')),
+  cert: readFileSync(join(pastaTls, 'cert.pem')),
+};
+
+createServer(tls, async (req, res) => {
   try {
     if (req.url?.startsWith('/api/')) {
       await responder(res, await atenderApi(await paraRequest(req)));
@@ -185,6 +232,6 @@ createServer(async (req, res) => {
   }
 }).listen(porta, '127.0.0.1', () => {
   console.log(
-    `servidor-local: ${origem} — ${rotasEdge.length} caminho(s) na Edge, ${rotasNetlify.length} função(ões) Netlify.`,
+    `servidor-local: ${origem} — ${rotasEdge.length} caminho(s) na Edge, ${rotasNetlify.length} função(ões) Netlify${stubUrl ? `, stub de integrações em ${stubUrl}` : ', sem stub (integrações recusadas)'}.`,
   );
 });
