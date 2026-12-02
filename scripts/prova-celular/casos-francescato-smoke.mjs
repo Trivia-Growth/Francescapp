@@ -6,19 +6,18 @@ import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
 import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
 import { id } from '../../web/fixtures/comum.ts';
+import { obterRespostaCasos } from './casos-francescato-fixture.mjs';
 import {
   acessoFixture,
   caminhoAgenda,
   caminhoLista,
   caminhoListaFamiliar,
   caminhoResumo,
-  caso,
   casoNegado,
   cookieFixture,
   exigeTransporteFixture,
   fluxoFixture,
   objetivo,
-  obterResposta,
   transporteFixtureValido,
 } from './francescato-fixture.mjs';
 
@@ -100,17 +99,7 @@ async function executar(navegador, perfil, largura, roteiro, rota = '#carteira')
       const transporteValido =
         !exigeTransporteFixture(caminho) ||
         transporteFixtureValido(caminho, await pedido.allHeaders(), perfil);
-      const resposta = transporteValido ? obterResposta(url, metodo, cenario) : undefined;
-      // A fixture compartilhada não atribui calendário de revisão às pessoas.
-      // Neste roteiro, apenas a primeira pessoa tem revisão vencida.
-      if (
-        resposta?.status === 200 &&
-        caminho === caminhoLista &&
-        url.searchParams.get('filtro_revisao') === 'vencida'
-      ) {
-        resposta.corpo.dados.itens = resposta.corpo.dados.itens.filter(({ id }) => id === caso.id);
-        resposta.corpo.dados.proximo_cursor = null;
-      }
+      const resposta = transporteValido ? obterRespostaCasos(url, metodo, cenario) : undefined;
       const falhar = falharLista && caminho === caminhoLista;
       if (falhar) falharLista = false;
       const portao = esperas.get(caminho);
