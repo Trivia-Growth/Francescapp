@@ -219,14 +219,14 @@ Depende de 5.4. `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `v
 - [ ] 6.3 Reexecutar a matriz de concessão e revogação, provando efeito imediato da revogação. Evidência: testes positivos e negativos, SQL direto incluído (D5).
 - [ ] 6.4 Encaminhar os 21 caminhos e verificar paridade. Evidência: comparação registrada.
 
-## 7. Lote 5 — conteúdo clínico, 8 rotas e 16 caminhos
+## 7. Lote 5 — conteúdo clínico, 8 rotas e 17 caminhos
 
-Depende de 6.4. `anamnese`, `diario`, `saude`, `linha-tempo`, `contexto-cuidado`, `rede-cuidado`, `pendencias`, `documentos`.
+Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diario` (2), `saude` (2), `linha-tempo` (1), `contexto-cuidado` (1), `rede-cuidado` (1), `pendencias` (4) e `documentos` (3).
 
 - [ ] 7.1 Migrar as oito rotas. Evidência: testes existentes sem alteração de expectativa.
 - [ ] 7.2 Provar que a cifra de campo e o AAD continuam funcionando no isolate, com o conteúdo decifrando igual. Evidência: teste de leitura de conteúdo cifrado gravado antes da migração.
 - [ ] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
-- [ ] 7.4 Encaminhar os 16 caminhos e verificar paridade. Evidência: comparação registrada.
+- [ ] 7.4 Encaminhar os 17 caminhos e verificar paridade. Evidência: comparação registrada.
 
 ## 8. Lote 6 — integrações externas, 3 rotas e 18 caminhos
 
