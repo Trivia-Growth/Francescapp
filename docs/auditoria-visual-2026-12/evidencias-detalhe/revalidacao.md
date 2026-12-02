@@ -4,9 +4,14 @@ Rodada de 02/12/2026. Frontend `a593be2bad47b2679e80c4b29876c2726c77b01a`, backe
 
 ## Roteiro para Lucas
 
-Compile o candidato em uma worktree local e, com Node 22 e as dependências instaladas, cole na raiz da worktree que contém os roteiros de prova:
+Com Node 22 e as dependências do lockfile instaladas, execute na raiz da worktree do #181. A demonstração usa pessoas fictícias e imprime o endereço local para abrir no navegador.
 
 ```sh
+umask 077
+mkdir -p "$HOME/.cache"
+export TMPDIR=$(mktemp -d "$HOME/.cache/detalhe-demo.XXXXXXXX")
+build_off="$TMPDIR/detalhe-final"
+VITE_FFCM_LISTA_CASOS_RICA=false scripts/local/com-trava.sh build-web scripts/local/guarda-local.sh pnpm run build:web --outDir "$build_off"
 scripts/local/com-trava.sh playwright scripts/local/guarda-local.sh \
   node --experimental-strip-types scripts/prova-celular/detalhe-francescato-manual.mjs \
   "$build_off" case_manager etapa-incerta
