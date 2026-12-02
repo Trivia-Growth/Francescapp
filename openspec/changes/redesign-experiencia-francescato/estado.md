@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Casos · em implementação
+
+Lucas aprovou o conteúdo e a navegação da Home. A [CI de ativação e banco](https://github.com/Trivia-Growth/Francescapp/actions/runs/46928054269) passou no SHA selado do [#170](https://github.com/Trivia-Growth/Francescapp/pull/170). A coordenação confirmou o merge e a publicação de `687fe7ae`. Casos parte desse SHA e abrange CA.1–CA.3. Os executores Sol trabalham em frentes separadas de apresentação, consumo e prova. A comparação usará R4 e os recortes móveis R9/R13. A base medida do JS inicial do #170 é 218,1 KiB comprimidos. A implementação, as medições após integração e o aceite visual de Casos estão pendentes. O backlog C aguarda a ordem de Lucas.
+
 ## Revisão de conteúdo e ações · PR #170
 
 Lucas reabriu o aceite de Home e navegação no SHA `efcf365`. Os originais definem o conteúdo de cada painel e o destino de cada ação, além da composição. O recorte autorizado é HN.3–HN.4, com inventário de todas as telas e implementação da Home e da navegação. A apresentação anterior abaixo registra a versão que recebeu esse feedback. Casos, Detalhe, Portal e Turno continuarão em entregas separadas. Qualquer capacidade ausente vai para o backlog do dono.

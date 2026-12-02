@@ -52,6 +52,12 @@ Lucas pediu que cada tela reproduza também as informações e os fluxos das ref
 
 Cada linha terá seu próprio PR e aceite visual e funcional de Lucas. A implementação da Home não antecipa as telas seguintes.
 
+## Casos · tabela e filtros da equipe
+
+- [ ] CA.1 Compor a tabela e os filtros de R4 com as fontes A/B do inventário. Separar estado do sinal e motivos, conservar o atalho de Pendências e apresentar responsável e situação conforme a projeção administrativa. Sincronizar os atalhos de filtro com os filtros aplicados. Distinguir a busca na página dos filtros do servidor. Conferir a primeira linha e os comandos em 390 e 320 px.
+- [ ] CA.2 Na entrada fria, apresentar espera por região. Na atualização, conservar a página confirmada da mesma sessão, audiência, filtros e cursor, inclusive quando vazia. Reutilizar a leitura em voo e recuperar a página após falha transitória. Provar o descarte na revogação e na mudança de audiência. Medir o efeito na primeira linha e na volta da Ficha com as fontes auxiliares lentas. **VIS-034, VIS-035.**
+- [ ] CA.3 Comparar R4 e os recortes móveis R9/R13 lado a lado com o build integrado. Registrar os pedidos, D8, tempos frios e de retorno e o roteiro de teste para Lucas. Submeter Casos a aceite específico. Os itens C dependem da priorização do dono.
+
 ## 2. Abrir a Ficha e concluir a tarefa permitida
 
 - [ ] 2.1 Reproduzir o cabeçalho único e a organização da Ficha de R5, segundo os recortes móveis de R9/R13 e com Meu turno em contexto autorizado, títulos e ações de leitura ou escrita correspondentes ao destino. **SC-VIS-020-D, SC-VIS-022-A/B/C/E, SC-VIS-028-A.** Após 1.5. Arquivos `web/ficha.tsx`, `web/main.ts`, `web/casca-react.tsx` e controles de sobreposição existentes. Aceite com passagem por link direto, hashes e nova guia, teclas e Voltar, tentativa de sair com rascunho, troca rápida de caso e ausência de flash do nome anterior. Provar alvo autorizado e rota de outro caso negada. Usar o contrato atual de resolução de caso, com moldura neutra enquanto o vínculo é conferido.
