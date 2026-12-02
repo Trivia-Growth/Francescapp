@@ -1,4 +1,6 @@
-import { type Caso, type Lote, sessao } from './tipos.ts';
+import assert from 'node:assert/strict';
+import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
+import { type Caso, type ChamarCaso, type Lote, type Plataforma, sessao } from './tipos.ts';
 
 const pacienteVinculado = '41000000-0000-4000-8000-000000000001';
 const pacienteAlheio = '41000000-0000-4000-8000-000000000002';
@@ -67,6 +69,97 @@ const reservar = comando(
   200,
 );
 
+function escritas(plataforma: Plataforma) {
+  const epoca = plataforma === 'edge' ? 1 : 2;
+  const reserva = plataforma === 'edge' ? reservaId : reservaNetlify;
+  const recibo = plataforma === 'edge' ? comandoId : comandoNetlify;
+  const encerramento = { epoca, reserva_id: reserva, comando_id: recibo };
+  const reconhecimento = { comando_id: recibo };
+  return [
+    {
+      original: comando(
+        'reservar',
+        'reservar',
+        corpoReserva(pacienteVinculado, epoca, reserva),
+        200,
+      ),
+      estado: 'aberta',
+      alterado: comando(
+        'reservar em outra época',
+        'reservar',
+        corpoReserva(pacienteVinculado, epoca + 1, reserva),
+        200,
+      ),
+      estadoAlterado: 'id_reutilizado',
+    },
+    {
+      original: comando('encerrar', 'encerrar', encerramento, 200),
+      estado: 'cancelada',
+      alterado: comando(
+        'encerrar em outra época',
+        'encerrar',
+        { ...encerramento, epoca: epoca + 1 },
+        200,
+      ),
+      estadoAlterado: 'id_reutilizado',
+    },
+    {
+      original: comando('reconhecer', 'reconhecer', reconhecimento, 200),
+      estado: 'reconhecido',
+      // O contrato estrito aceita somente comando_id. A mudança de corpo chega a 422.
+      alterado: comando(
+        'reconhecer com época no corpo',
+        'reconhecer',
+        { ...reconhecimento, epoca: epoca + 1 },
+        422,
+      ),
+      estadoAlterado: undefined,
+    },
+  ];
+}
+
+async function provarEscrita(chamar: ChamarCaso): Promise<number> {
+  async function confirmar(plataforma: Plataforma, caso: Caso, estado?: string) {
+    const contexto = `${plataforma}: ${caso.nome}`;
+    const resposta = await chamar(caso, plataforma);
+    assert.equal(resposta.status, caso.esperado, contexto);
+    const { request_id, ...corpo } = await resposta.json();
+    assert.match(request_id, /^[0-9a-f-]{36}$/, contexto);
+    if (estado !== undefined) assert.equal(corpo.dados?.estado, estado, contexto);
+    else {
+      const { request_id: _, ...esperado } = criarErroPublicoSemCampos(
+        'entrada_invalida',
+        request_id,
+      );
+      assert.deepEqual(corpo, esperado, contexto);
+    }
+    assert.equal(resposta.headers.has('set-cookie'), false, contexto);
+    const cabecalhos = [
+      'cache-control',
+      'content-type',
+      'referrer-policy',
+      'x-content-type-options',
+    ].map((nome) => resposta.headers.get(nome));
+    return { status: resposta.status, corpo, cabecalhos };
+  }
+
+  async function executar(plataforma: Plataforma) {
+    const resultados = [];
+    for (const { original, estado, alterado, estadoAlterado } of escritas(plataforma)) {
+      const primeira = await confirmar(plataforma, original, estado);
+      const repetida = await confirmar(plataforma, original, estado);
+      assert.deepEqual(repetida, primeira, `${plataforma}: repetição de ${original.nome}`);
+      resultados.push(primeira, repetida, await confirmar(plataforma, alterado, estadoAlterado));
+    }
+    return resultados;
+  }
+
+  const edge = await executar('edge');
+  const netlify = await executar('node');
+  assert.deepEqual(edge, netlify, 'paridade das escritas entre Edge e Netlify');
+  return edge.length;
+}
+
 export const lote: Lote = {
   funcao,
   modulo: `netlify/functions/${funcao}.ts`,
@@ -116,32 +209,6 @@ export const lote: Lote = {
         : []),
       { nome: 'método sem contrato', caminho, metodo: 'POST', esperado: 404 },
     ],
-    escrita: [
-      {
-        ...reservar,
-        corpoNetlify: JSON.stringify(corpoReserva(pacienteVinculado, 2, reservaNetlify)),
-        estadoEsperado: 'aberta',
-      },
-      {
-        ...comando(
-          'encerrar',
-          'encerrar',
-          { epoca: 1, reserva_id: reservaId, comando_id: comandoId },
-          200,
-        ),
-        corpoNetlify: JSON.stringify({
-          epoca: 2,
-          reserva_id: reservaNetlify,
-          comando_id: comandoNetlify,
-        }),
-        estadoEsperado: 'cancelada',
-      },
-      {
-        ...comando('reconhecer', 'reconhecer', { comando_id: comandoId }, 200),
-        corpoNetlify: JSON.stringify({ comando_id: comandoNetlify }),
-        estadoEsperado: 'reconhecido',
-      },
-    ],
     revogada: [
       {
         nome: 'sessão revogada no Auth',
@@ -156,4 +223,5 @@ export const lote: Lote = {
         ? [negarReserva('paciente com vínculo revogado', pacienteVinculado, 3)]
         : [],
   },
+  provas: { escrita: provarEscrita },
 };

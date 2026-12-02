@@ -24,10 +24,11 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - 4.1–4.3 — quatro entrypoints Edge e 16 destinos Netlify preparados no #144. A prova original em pilha fictícia via Supavisor registrou 51 comparações sem divergência, quatro 404 sem assinatura, negativa indistinguível para paciente alheio ou inexistente e sete provas SQL de domínio. A atualização sobre `b260d0a` incorpora o harness e a assinatura por regra da `main`.
 - A repetição no harness de `main` (`:55425` / `:55426` / `:55427`) confirmou 51 comparações sem divergência, incluindo as quatro negativas depois de revogar a sessão no Auth. As quatro sequências de escrita rodaram primeiro no Edge com chaves distintas das da Netlify. SQL direto confirmou as reservas e recibos das duas épocas, 24 eventos permitidos e as barreiras liberadas. A pilha descartável foi parada e devolvida à coordenação.
 - `verificar:ativacao` terminou com 162 cenários Playwright. `verificar:banco --todos` terminou com 146/147 suítes e a falha esperada da cadeia, mais a restauração do esquema. O #144 integra `66ccda1` e reaproveita a assinatura local do #140 no runner.
+- O #144 entrou por squash em `17db4291`, após revisão independente. O #155 registra os achados pré-corte. O roteiro versionado executou 75 comparações via Supavisor, incluindo 36 de escrita com Edge primeiro, repetição com resposta idêntica sem `request_id` e recusa quando o corpo muda. O SQL confirmou 48 eventos permitidos sem duplicar reservas ou recibos. A pilha foi devolvida livre.
 
 ## Próximo passo
 
-- Encaminhar o HEAD do #144 selado e com CI verde para revisão independente.
+- Encaminhar o HEAD do #155 selado e com CI verde. Os 16 caminhos continuam na Netlify até aprovação do corte e cumprimento das dependências de 4.4.
 - A publicação de `auth` e o corte de `GET /api/sessao` dependem de autorização, do login em preview (E9) e da prova de assinatura real.
 
 ## Bloqueadores
