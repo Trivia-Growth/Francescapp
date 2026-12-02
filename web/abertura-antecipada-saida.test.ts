@@ -15,11 +15,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-/* Revisão de segurança do #136 (B1): a leitura antecipada que a tela não adotou (aqui, a
- * disponibilidade da edição, que o Profissional não usa) fica até 15 s esperando adoção. Sair
- * dentro dessa janela apaga o que sobrou: a conta que entra em seguida faz as próprias
- * consultas, nada é herdado da anterior. */
-it('saída dentro da janela de adoção descarta as leituras antecipadas da conta anterior', async () => {
+it('restaura a ficha do profissional e sonda edição apenas ao abrir Casos como administrador', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   window.history.replaceState(null, '', `/#paciente/${casoId}/visao`);
   sessionStorage.setItem('modo-acesso', 'tecnica');
@@ -54,9 +50,8 @@ it('saída dentro da janela de adoção descarta as leituras antecipadas da cont
   });
   await montarCascaParaTeste();
   const elemento = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
-  // Saiu com a leitura antecipada da conta anterior ainda não adotada.
-  expect(disponibilidades).toEqual([sessaoProfissional]);
+  await vi.waitFor(() => expect(elemento('ficha-title').textContent).toBe('Pessoa Fictícia'));
+  expect(disponibilidades).toEqual([]);
   elemento('logout').click();
   await vi.waitFor(() => expect(elemento('login-view').hidden).toBe(false));
   atual = {
@@ -76,11 +71,9 @@ it('saída dentro da janela de adoção descarta as leituras antecipadas da cont
   elemento<HTMLInputElement>('password').value = 'senha-ficticia';
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(elemento('home-view').hidden).toBe(false));
-  expect(disponibilidades).toEqual([sessaoProfissional]);
+  expect(disponibilidades).toEqual([]);
   window.history.pushState(null, '', '#carteira');
   window.dispatchEvent(new PopStateEvent('popstate'));
   // O Administrador consulta a própria disponibilidade, com a própria sessão.
-  await vi.waitFor(() =>
-    expect(disponibilidades).toEqual([sessaoProfissional, sessaoAdministrador]),
-  );
+  await vi.waitFor(() => expect(disponibilidades).toEqual([sessaoAdministrador]));
 });

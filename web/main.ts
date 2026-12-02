@@ -13,14 +13,7 @@ import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
-import {
-  aoEsquecerSessao,
-  ClienteFFCM,
-  exigeNovoAcesso,
-  FalhaApi,
-  mensagemFalha,
-  semPermissao,
-} from './api.js';
+import { ClienteFFCM, exigeNovoAcesso, FalhaApi, mensagemFalha, semPermissao } from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
 import { criarCicloCadastro } from './ciclo-cadastro.js';
@@ -113,88 +106,6 @@ const carregandoConsultas = import('./consultas.js').then((modulo) => {
   modConsultas = modulo;
   return modulo;
 });
-
-/* Leituras antecipadas da abertura (F1 do diagnóstico de carregamento de 01/12/2026). Na
- * recarga, a aba já sabe o id da sessão: as leituras que a rota pede de qualquer jeito (a
- * primeira página da carteira, a fila de "Seu dia", a disponibilidade da edição) saem junto
- * com `/api/sessao`, em vez de depois dela. Quem autoriza continua sendo o servidor, pedido a
- * pedido; o cliente só entrega a resposta depois de a sessão confirmada ser a do pedido
- * (`ClienteFFCM.anteciparLeitura`). Cada uma é adotada uma vez pela consulta igual da tela, e
- * o que não for adotado em pouco tempo, ou pertencer a outra identidade, é descartado. Só
- * leituras que a rota aberta faria de todo modo: nada de pré-carga por intenção aqui. */
-const PRAZO_PRELEITURA_MS = 15_000;
-const preleituras = new Map<
-  string,
-  { leitura: Promise<unknown>; cancelar: () => void; prazo: ReturnType<typeof setTimeout> }
->();
-aoEsquecerSessao(descartarPreleituras);
-
-function descartarPreleituras(): void {
-  for (const { cancelar, prazo } of preleituras.values()) {
-    clearTimeout(prazo);
-    cancelar();
-  }
-  preleituras.clear();
-}
-
-function anteciparLeitura(chave: string, ler: (sinal: AbortSignal) => Promise<unknown>): void {
-  const controle = new AbortController();
-  const leitura = api.anteciparLeitura(() => ler(controle.signal));
-  if (!leitura) return;
-  // A falha é tratada por quem adotar; sem adoção, não vira rejeição solta.
-  leitura.catch(() => undefined);
-  const cancelar = () => controle.abort();
-  const prazo = setTimeout(() => {
-    preleituras.delete(chave);
-    cancelar();
-  }, PRAZO_PRELEITURA_MS);
-  preleituras.set(chave, { leitura, cancelar, prazo });
-}
-
-function adotarPreleitura<D>(chave: string) {
-  const antecipada = preleituras.get(chave);
-  if (!antecipada) return undefined;
-  preleituras.delete(chave);
-  clearTimeout(antecipada.prazo);
-  return (sinal: AbortSignal) => {
-    const cancelar = antecipada.cancelar;
-    if (sinal.aborted) cancelar();
-    else sinal.addEventListener('abort', cancelar, { once: true });
-    return (antecipada.leitura as Promise<D>).finally(() => {
-      sinal.removeEventListener('abort', cancelar);
-    });
-  };
-}
-
-/** Dispara as leituras da rota aberta junto com a confirmação da sessão. Sem id guardado na
- *  aba (1ª abertura depois do Google) nada sai antes: `anteciparLeitura` devolve `null`.
- *
- *  ATENÇÃO, segurança: toda rota protegida nova incluída aqui sai com o id presumido, antes
- *  da confirmação. Ela só pode entrar com um teste no servidor provando que o id sem o cookie
- *  da sessão é recusado antes de qualquer dado (modelo:
- *  `netlify/functions/_shared/sessao-presumida-sem-cookie.test.ts`), e precisa ser uma
- *  leitura que a rota aberta faria de qualquer jeito. */
-function anteciparAbertura(): void {
-  const rota = lerRota();
-  const familiar = modoDeAcessoAtual() === 'familiar';
-  if (['home', 'carteira', 'ficha'].includes(rota.tipo))
-    anteciparLeitura(JSON.stringify(recursoCarteira()), (sinal) =>
-      api.listarPacientes(undefined, undefined, sinal),
-    );
-  if (rota.tipo === 'home' && !familiar)
-    anteciparLeitura(JSON.stringify(recursoCarteira({ pendencia: 'abertas' })), (sinal) =>
-      api.listarPacientes(undefined, { pendencia: 'abertas' }, sinal),
-    );
-  if (rota.tipo === 'ficha') {
-    // Interruptor de configuração, sem dado de paciente nem auditoria; a Visão do
-    // Administrador espera por ele antes de montar.
-    if (!familiar)
-      anteciparLeitura('disponibilidade-edicao', (sinal) => api.disponibilidadeEdicao(sinal));
-    const secao = rota.ficha.secao;
-    if (secao === undefined || secao === 'visao') void import('./visao-caso.js');
-    else if (secao === 'diario') void import('./diario.js');
-  }
-}
 
 /* F4 do diagnóstico de 01/12/2026: o CÓDIGO da seção começa a descer no gesto (ponteiro
  * sobre a linha da carteira ou a aba da ficha, toque, foco), antes do clique terminar. Só
@@ -306,7 +217,7 @@ async function lerGuardado<D>(
   const { consultar: ler, leitura } = leituraPorSessao(
     identidade,
     chaveDoRecurso(recurso),
-    (sinalConsulta) => (adotarPreleitura<D>(JSON.stringify(recurso)) ?? consultar)(sinalConsulta),
+    consultar,
     gcTime,
   );
   try {
@@ -1029,9 +940,7 @@ function sondarCadastro(): void {
       return false;
     }
   };
-  edicaoPronta = sondar(
-    adotarPreleitura('disponibilidade-edicao') ?? ((sinal) => api.disponibilidadeEdicao(sinal)),
-  );
+  edicaoPronta = sondar((sinal) => api.disponibilidadeEdicao(sinal));
   substituicaoPronta = sondar((sinal) => api.disponibilidadeSubstituicao(sinal));
 }
 
@@ -2173,7 +2082,6 @@ function limparContextoCarteira(): void {
 
 function invalidarLeiturasCarteira(): void {
   encerrarResumoCarteira();
-  descartarPreleituras();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
   const identidade = api.identidadeAtual();
@@ -3272,7 +3180,6 @@ function aplicarSessao(atual: Sessao): void {
     ciclo = null;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
-    descartarPreleituras();
     apagarPacientes();
   }
   sessao = atual;
@@ -4349,17 +4256,15 @@ async function restaurarSessao(): Promise<void> {
   revalidacaoStatus.hidden = false;
   try {
     const confirmando = api.consultarSessao();
-    const presumida = api.sessaoPresumida();
-    anteciparAbertura();
+    // A resposta da sessão determina a audiência dos dados. Enquanto ela está
+    // pendente, preparamos apenas os módulos da ficha.
+    const rota = lerRota();
+    if (rota.tipo === 'ficha') {
+      const secao = rota.ficha.secao ?? 'visao';
+      if (secao === 'visao' || secao === 'diario') precarregarSecao(secao);
+    }
     const atual = await confirmando;
     if (versao !== revisao) return;
-    // Antecipadas de outra sessão, ou da rota de equipe para uma conta da família que entrou
-    // pelo Google, não servem: as telas fazem as próprias consultas.
-    if (
-      atual.session_id !== presumida ||
-      (atual.usuario.perfil === 'familia' && modoDeAcessoAtual() !== 'familiar')
-    )
-      descartarPreleituras();
     aplicarSessao(atual);
     if (falhaGoogle || semAutorizacaoGoogle) {
       aviso(
@@ -4381,7 +4286,6 @@ async function restaurarSessao(): Promise<void> {
     document.title = 'FFCMApp | Pacientes';
     await abrirPelaRota();
   } catch (erro) {
-    descartarPreleituras();
     if (versao !== revisao) return;
     mostrarAcesso(
       erro instanceof FalhaApi && erro.status === 401
