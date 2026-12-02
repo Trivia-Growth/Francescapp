@@ -15,7 +15,13 @@ import {
   objetivo,
   obterResposta,
   recorte,
+  sondagens,
 } from './francescato-fixture.mjs';
+
+const fluxoFixture = 'AAAAAAAAAAAAAAAAAAAAAA';
+const cookieFixture = { name: `ffcm-auth-${fluxoFixture}`, value: 'sessao-ficticia' };
+const caminhoSessao = '/api/sessao';
+const entradasComSessao = [caminhoSessao, caminhoLista, sondagens[0]];
 
 const [build, saida, modo] = process.argv.slice(2);
 assert.ok(
@@ -59,10 +65,10 @@ const tipoDeRecurso = (pedido, url) => {
 
 // Executado no documento antes do primeiro quadro. Seletores nomeiam regiões observáveis da
 // aplicação. Um quadro disponível abaixo da dobra ainda exige rolagem, registrada à parte.
-function observar({ seletores, entrada, sessao, google }) {
+function observar({ seletores, entrada, sessao, google, fluxo }) {
   sessionStorage.setItem('modo-acesso', google ? 'google' : 'tecnica');
-  sessionStorage.setItem(google ? 'fluxo-google' : 'fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
-  if (!google) sessionStorage.setItem('sessao-tecnica', sessao);
+  sessionStorage.setItem(google ? 'fluxo-google' : 'fluxo-tecnico', fluxo);
+  sessionStorage.setItem(google ? 'sessao-google' : 'sessao-tecnica', sessao);
 
   const deslocamentos = [];
   new PerformanceObserver((lista) => {
@@ -124,6 +130,7 @@ function registrarRede(pagina, origem, cenario) {
   const rede = [];
   const pedidos = new Map();
   const semFixture = [];
+  const foraDoContrato = [];
   const externos = new Set();
   let ultimaMudanca = Date.now();
   pagina.on('request', (pedido) => {
@@ -176,6 +183,25 @@ function registrarRede(pagina, origem, cenario) {
       if (url.origin !== origem) return rota.abort();
       if (!url.pathname.startsWith('/api/')) return rota.continue();
 
+      if (entradasComSessao.includes(url.pathname)) {
+        const cabecalhos = await pedido.allHeaders();
+        const cookies = cabecalhos.cookie?.split(';').map((item) => item.trim()) ?? [];
+        const fluxoValido = cabecalhos['x-fluxo'] === fluxoFixture;
+        const sessaoValida =
+          url.pathname === caminhoSessao
+            ? cabecalhos['x-sessao'] === undefined
+            : cabecalhos['x-sessao'] === sessaoAdministrador.session_id;
+        const valida =
+          fluxoValido &&
+          sessaoValida &&
+          cookies.includes(`${cookieFixture.name}=${cookieFixture.value}`);
+        pedidos.get(pedido).transporteFixtureValido = valida;
+        if (!valida) {
+          foraDoContrato.push(url.pathname);
+          return rota.fulfill({ status: 401, json: { codigo: 'transporte_fixture_invalido' } });
+        }
+      }
+
       const resposta = obterResposta(url, pedido.method(), cenario);
       if (!resposta) semFixture.push(`${pedido.method()} ${semId(url.pathname)}`);
       const atraso = atrasoDaResposta(url, cenario);
@@ -209,7 +235,7 @@ function registrarRede(pagina, origem, cenario) {
       await esperar(25);
     }
   };
-  return { rede, externos, semFixture, interceptar, estabilizar };
+  return { rede, externos, semFixture, foraDoContrato, interceptar, estabilizar };
 }
 
 async function medirFase(pagina, rede, nome, alvo, desde, formato) {
@@ -309,6 +335,7 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
     timezoneId: 'America/Sao_Paulo',
   });
   try {
+    await contexto.addCookies([{ ...cookieFixture, url: origem, httpOnly: true, sameSite: 'Lax' }]);
     const pagina = await contexto.newPage();
     pagina.setDefaultTimeout(10000);
     const erros = [];
@@ -318,6 +345,7 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
       entrada,
       sessao: sessaoAdministrador.session_id,
       google: !cenario.administrador,
+      fluxo: fluxoFixture,
     });
     const rede = registrarRede(pagina, origem, cenario);
     await rede.interceptar();
@@ -330,7 +358,19 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
     }
 
     await pagina.goto(origem + rotas[entrada].hash, { waitUntil: 'commit' });
-    await medir(`${entrada}-fria`, entrada, 0);
+    const fria = await medir(`${entrada}-fria`, entrada, 0);
+    if (cenario.extra === 'sessao-lenta') {
+      const sessao = fria.requisicoes.find(({ caminho }) => caminho === caminhoSessao);
+      const carteiras = fria.requisicoes.filter(({ caminho }) => caminho === caminhoLista);
+      assert.equal(carteiras.length, 2, 'Home adota os dois recortes sem repetir GET');
+      for (const consulta of carteiras) {
+        assert.ok(
+          consulta.fim < sessao.resposta,
+          'O GET de Carteira termina antes da sessão lenta',
+        );
+      }
+      assert.ok(fria.marcos.acao.ms >= sessao.resposta, 'A fila espera a sessão confirmada');
+    }
     if (entrada === 'home') {
       assert.equal(
         await pagina.locator(fila).count(),
@@ -367,6 +407,33 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
       await interagir(pagina.locator(atalhos).first(), 'casos', formato);
       await medir('casos-quente', 'casos', inicio);
       if (cenario.capturar) await captura(pagina, 'casos', formato);
+      const filtro = pagina.locator('#filtro-carteira-pendencia');
+      if (cenario.extra === 'retorno-com-filtro') {
+        const alternarFiltros = pagina.locator('#filtros-carteira summary');
+        await alternarFiltros.click();
+        inicio = rede.rede.length;
+        await filtro.evaluate((campo) => {
+          campo.addEventListener(
+            'change',
+            (evento) => {
+              window.provaFrancescato.iniciar('casos', evento.timeStamp);
+            },
+            { capture: true, once: true },
+          );
+        });
+        await filtro.selectOption('abertas');
+        await pagina.locator(linha).nth(2).waitFor({ state: 'detached' });
+        const filtrada = await medir('filtrar-casos', 'casos', inicio);
+        assert.equal(await pagina.locator(linha).count(), 2, 'Lista aplica o filtro de abertas');
+        assert.equal(
+          filtrada.requisicoes.filter(
+            ({ caminho, recorte }) => caminho === caminhoLista && recorte === 'abertas',
+          ).length,
+          1,
+          'Filtro de servidor pede exatamente um GET de abertas',
+        );
+        await alternarFiltros.click();
+      }
       const busca = pagina.locator(':is(#busca-pacientes, .casca-busca):visible');
       const linhaAlvo = pagina.locator(`${linha}[data-paciente-id="${caso.id}"]`);
       await busca.fill('Ângela');
@@ -397,6 +464,10 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         diferencaScroll: retorno.scroll - scrollAntes,
         interacao: dispositivo ? 'toque' : teclado ? 'teclado' : 'mouse',
       };
+      if (cenario.extra === 'retorno-com-filtro') {
+        retorno.retorno.filtroPreservado = (await filtro.inputValue()) === 'abertas';
+        retorno.retorno.linhasComBusca = await pagina.locator(linha).count();
+      }
       if (cenario.capturar) await captura(pagina, 'retorno', formato, false);
       if (cenario.extra === 'volta-expirada') {
         if (dispositivo) await pagina.locator('#toggle-sidebar').tap();
@@ -414,12 +485,14 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
       cenario,
       fases,
       semFixture: rede.semFixture,
+      foraDoContrato: rede.foraDoContrato,
       externosBloqueados: [...rede.externos],
       erros,
     };
     appendFileSync(arquivo, `${JSON.stringify(resultado)}\n`);
     assert.deepEqual(erros, [], 'Erros de execução no navegador');
     assert.deepEqual(rede.semFixture, [], 'Requisições sem fixture');
+    assert.deepEqual(rede.foraDoContrato, [], 'Requisições sem o transporte esperado');
   } finally {
     await contexto.close();
   }
@@ -447,6 +520,8 @@ try {
           cargaInicial1m: arredondar(loadavg()[0]),
           chromium: navegador.version(),
           transporte: 'Vite preview em 127.0.0.1, API same-origin interceptada (fixture)',
+          sessaoFixture:
+            'ID restaurado em Google e técnica, cookie sintético e cabeçalhos conferidos',
           cacheHttp: 'desativado pela interceptação Playwright, sem Service Worker',
           coleta:
             'primeiro requestAnimationFrame com marco visível e conclusão de requisições pelo Chromium',
@@ -493,6 +568,7 @@ try {
         ['agenda-lenta', 'home', false],
         ['agenda-lenta', 'casos', false],
         ['sondagens-lentas', 'casos', true],
+        ['sessao-lenta', 'home', false],
         ['anamnese-lenta', 'ficha', false],
         ['resumo-falha', 'home', false],
         ['agenda-falha', 'casos', false],
@@ -507,6 +583,15 @@ try {
         );
         console.log(`${formato.width}px, ${extra} em ${entrada}: completo`);
       }
+      await executar(
+        navegador,
+        origem,
+        formato,
+        { atraso: 300, extra: 'retorno-com-filtro', amostra: 2 },
+        'home',
+        true,
+      );
+      console.log(`${formato.width}px, retorno com filtro de servidor: completo`);
     }
     if (!modo)
       await Promise.all(

@@ -150,6 +150,7 @@ export function atrasoDaResposta(url, cenario) {
   const seletivo =
     (cenario.extra === 'resumo-lento' && caminho === caminhoLista && recorte(url) === 'geral') ||
     (cenario.extra === 'agenda-lenta' && caminho === caminhoAgenda) ||
+    (cenario.extra === 'sessao-lenta' && caminho === '/api/sessao') ||
     (cenario.extra === 'sondagens-lentas' && sondagens.includes(caminho)) ||
     (cenario.extra === 'anamnese-lenta' && caminho.endsWith('/anamnese'));
   return cenario.atraso + (seletivo ? 1000 : 0);
