@@ -3222,9 +3222,9 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string, focarSecao = false): void {
+function irPara(hash: string, focarTituloFicha = false): void {
   gravarRota(hash, 'push');
-  navegarPelaRota(focarSecao);
+  navegarPelaRota(focarTituloFicha);
   focarDestinoDaCasca();
 }
 
@@ -3245,7 +3245,7 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
-function navegarPelaRota(focarSecao = false): void {
+function navegarPelaRota(focarTituloFicha = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -3266,13 +3266,13 @@ function navegarPelaRota(focarSecao = false): void {
       fecharRegras();
       if (ficha && fichaPaciente?.id !== rota.ficha.id) fecharFicha();
       if (!ficha) void abrirFichaPelaRota();
-      else if (focarSecao || ficha.secaoAtual() !== rota.ficha.secao) {
+      else if (ficha.secaoAtual() !== rota.ficha.secao) {
         const aberta = ficha;
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
           if (ficha !== aberta) return;
           if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
-          if (focarSecao && aberta.secaoAtual() === rota.ficha.secao)
-            focarAbaDaFicha(rota.ficha.secao);
+          if (selecionada && focarTituloFicha && aberta.secaoAtual() === rota.ficha.secao)
+            aberta.focarTitulo();
         });
       }
       return;

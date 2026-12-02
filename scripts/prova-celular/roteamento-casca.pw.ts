@@ -856,3 +856,98 @@ test('buscar a seção atual conserva rascunho, histórico e foco sem confirmaç
   await expect(atividade).toHaveValue('Rascunho fictício ainda aberto');
   expect(await page.evaluate(() => history.length)).toBe(tamanho);
 });
+
+for (const { largura, origem } of [
+  { largura: 1440, origem: 'busca' },
+  { largura: 390, origem: 'busca' },
+  { largura: 390, origem: 'Mais' },
+] as const) {
+  test(`navegação por ${origem} a ${largura} px foca o título da Ficha enquanto o Plano carrega`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await prepararSessao(page, 'tecnica');
+    const id = PACIENTE_IDS[0];
+    let liberarPlano = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberarPlano = resolver;
+    });
+    await page.route('**/api/**', async (rota) => {
+      const url = new URL(rota.request().url());
+      if (url.pathname === `/api/pacientes/${id}/diario`)
+        return rota.fulfill({ json: envelope([]) });
+      if (url.pathname === `/api/pacientes/${id}/plano`) await espera;
+      const dados = obterResposta(url, rota.request().method(), { perfil: 'administrador' });
+      return rota.fulfill({ status: dados?.status ?? 404, json: dados?.corpo ?? {} });
+    });
+    try {
+      await page.goto(`/web/index.html#paciente/${id}/diario`);
+      const tamanho = await page.evaluate(() => history.length);
+      const ficha = page.locator('#ficha-view');
+      const titulo = ficha.getByRole('heading', { level: 2, name: pacientes.itens[0].nome });
+      const diario = ficha.getByRole('tab', { name: 'Diário' });
+      const plano = ficha.getByRole('tab', { name: 'Plano de cuidado' });
+      const atividade = ficha.locator('#ficha-painel textarea').first();
+      const rascunho = 'Rascunho fictício ainda em edição';
+      await atividade.fill(rascunho);
+
+      const busca = page.getByRole('search', { name: 'Destinos' });
+      const abrirBusca = busca.getByRole('button', { name: 'Buscar destinos' });
+      const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+      const mais = page.getByRole('button', { name: 'Mais', exact: true });
+      const gaveta = page.getByRole('dialog', { name: 'Mais' });
+      const linkPlano = (origem === 'Mais' ? gaveta : busca).getByRole('link', {
+        name: 'Plano de cuidado',
+      });
+      async function ativar(rotulo: string) {
+        if (origem === 'Mais') {
+          if (!(await gaveta.isVisible())) await mais.press('Enter');
+          const link = gaveta.getByRole('link', { name: rotulo, exact: true });
+          await link.focus();
+          await link.press('Enter');
+        } else {
+          if (largura === 390) await abrirBusca.press('Enter');
+          await campo.fill(rotulo);
+          await campo.press('Tab');
+          const link = busca.getByRole('link', { name: rotulo, exact: true });
+          await expect(link).toBeFocused();
+          await link.press('Enter');
+        }
+      }
+
+      await ativar('Diário');
+      await expect(diario).toBeFocused();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(atividade).toHaveValue(rascunho);
+      expect(await page.evaluate(() => history.length)).toBe(tamanho);
+
+      const descarte = page.getByRole('dialog', {
+        name: 'Sair e descartar o que ainda não foi confirmado?',
+      });
+      await ativar('Plano de cuidado');
+      await descarte.getByRole('button', { name: 'Continuar nesta seção' }).press('Enter');
+      await expect(descarte).toHaveCount(0);
+      const controleOrigem = origem === 'Mais' ? linkPlano : largura === 390 ? abrirBusca : campo;
+      await expect(controleOrigem).toBeFocused();
+      await expect(page).toHaveURL(/\/diario$/);
+      await expect(atividade).toHaveValue(rascunho);
+      expect(await page.evaluate(() => history.length)).toBe(tamanho);
+
+      await ativar('Plano de cuidado');
+      await descarte.getByRole('button', { name: 'Sair e descartar' }).press('Enter');
+      await expect(page).toHaveURL(/\/plano$/);
+      await expect(plano).toHaveAttribute('aria-selected', 'true');
+      await expect(ficha.getByText('Carregando plano de cuidado…')).toBeVisible();
+      const tituloPlano = ficha.getByRole('heading', { name: 'Plano de cuidado', exact: true });
+      await expect(tituloPlano).toHaveCount(0);
+      await expect(titulo).toBeFocused({ timeout: 2000 });
+      await expect(titulo).toBeInViewport();
+      liberarPlano();
+      await expect(tituloPlano).toBeVisible();
+      await expect(titulo).toBeFocused();
+      expect(await page.evaluate(() => history.length)).toBe(tamanho + 1);
+    } finally {
+      liberarPlano();
+    }
+  });
+}
