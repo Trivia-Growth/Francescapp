@@ -338,9 +338,9 @@ it('mostra erro genérico quando a seção não consegue montar', async () => {
   expect(painel.textContent).not.toContain('detalhe interno');
 });
 
-it('sem lista de primárias mantém todas as seções numa faixa só, como antes', () => {
+it('sem lista de primárias mantém todas as abas da equipe também no índice', () => {
   abrir([secao('visao').definicao, secao('plano').definicao, secao('anamnese').definicao]);
-  expect(document.querySelector('#ficha-mais-secoes')).toBeNull();
+  expect(document.querySelectorAll('#ficha-mais-secoes button')).toHaveLength(3);
   expect(aba('visao').getAttribute('role')).toBe('tab');
   expect(aba('anamnese').getAttribute('role')).toBe('tab');
 });

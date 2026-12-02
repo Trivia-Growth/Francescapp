@@ -259,25 +259,21 @@ export function TelaFicha({
     }
   }
 
-  function aba(secao: SecaoFicha, secundaria: boolean, copiaEstreita = false) {
+  function aba(secao: SecaoFicha, secundaria: boolean, atalhoDeAba = false) {
     const ativa = selecionada === secao.id;
     return (
       <button
         type="button"
         key={secao.id}
-        id={copiaEstreita ? undefined : `ficha-aba-${secao.id}`}
-        className={juntar(
-          classeAbaFicha,
-          equipe && 'ficha-equipe-aba',
-          copiaEstreita && 'ficha-equipe-indice-estreito',
-        )}
+        id={atalhoDeAba ? undefined : `ficha-aba-${secao.id}`}
+        className={juntar(classeAbaFicha, equipe && 'ficha-equipe-aba')}
         aria-controls="ficha-painel"
         role={secundaria ? undefined : 'tab'}
         aria-current={secundaria ? ativa : undefined}
         aria-selected={secundaria ? undefined : ativa}
         tabIndex={secundaria ? undefined : abaFocavel === secao.id ? 0 : -1}
         ref={
-          copiaEstreita
+          atalhoDeAba
             ? undefined
             : (botao) => {
                 if (botao) botoes.set(secao.id, botao);
@@ -286,7 +282,7 @@ export function TelaFicha({
         }
         onClick={() =>
           void selecionar(secao.id).then((mudou) => {
-            if (copiaEstreita) {
+            if (atalhoDeAba) {
               const indice = mais.current;
               if (mudou && indice) {
                 indice.open = false;
@@ -312,9 +308,7 @@ export function TelaFicha({
   }
 
   const secaoAtual = porId.get(selecionada);
-  const secaoSecundaria = secaoAtual && secundarias.includes(secaoAtual) ? secaoAtual : undefined;
-  const temIndiceEstreito = equipe && primariosEncontrados.length > 0;
-  const destinosIndice = temIndiceEstreito ? secoes : secundarias;
+  const destinosIndice = equipe ? secoes : secundarias;
   const outrosDestinos = destinosIndice.filter(
     ({ id }) => !gruposSecoes.some((grupo) => grupo.ids.includes(id)),
   );
@@ -439,12 +433,7 @@ export function TelaFicha({
           <details
             id="ficha-mais-secoes"
             className={
-              equipe
-                ? juntar(
-                    'group ficha-equipe-indice',
-                    !secundarias.length && 'ficha-equipe-indice-estreito',
-                  )
-                : 'group border-b border-sistema-divisor'
+              equipe ? 'group ficha-equipe-indice' : 'group border-b border-sistema-divisor'
             }
             ref={mais}
           >
@@ -454,13 +443,9 @@ export function TelaFicha({
                 className: 'my-sistema-1 list-none [&::-webkit-details-marker]:hidden',
               })}
             >
-              {temIndiceEstreito ? (
-                <span className="ficha-equipe-indice-estreito">
-                  {secaoAtual ? `Seções · ${secaoAtual.rotulo}` : 'Seções da ficha'}
-                </span>
-              ) : null}
-              <span className={temIndiceEstreito ? 'ficha-equipe-indice-amplo' : undefined}>
-                {secaoSecundaria && equipe ? `Seções · ${secaoSecundaria.rotulo}` : 'Mais seções'}
+              <span>
+                {equipe ? 'Seções' : 'Mais seções'}
+                {equipe && secaoAtual ? ` · ${secaoAtual.rotulo}` : null}
               </span>
               <ChevronDown
                 aria-hidden="true"
@@ -473,27 +458,14 @@ export function TelaFicha({
                 {gruposSecoes.map(({ rotulo, ids }) => {
                   const destinos = destinosIndice.filter(({ id }) => ids.includes(id));
                   return destinos.length ? (
-                    <fieldset
-                      key={rotulo}
-                      className={
-                        destinos.every((secao) => grupoPrimario.includes(secao))
-                          ? 'ficha-equipe-indice-estreito'
-                          : undefined
-                      }
-                    >
+                    <fieldset key={rotulo}>
                       <legend>{rotulo}</legend>
                       {destinos.map((secao) => aba(secao, true, grupoPrimario.includes(secao)))}
                     </fieldset>
                   ) : null;
                 })}
                 {outrosDestinos.length ? (
-                  <fieldset
-                    className={
-                      outrosDestinos.every((secao) => grupoPrimario.includes(secao))
-                        ? 'ficha-equipe-indice-estreito'
-                        : undefined
-                    }
-                  >
+                  <fieldset>
                     <legend>Outras seções</legend>
                     {outrosDestinos.map((secao) => aba(secao, true, grupoPrimario.includes(secao)))}
                   </fieldset>

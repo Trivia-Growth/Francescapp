@@ -163,7 +163,7 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(linha).toBeFocused();
 });
 
-for (const largura of [320, 390]) {
+for (const largura of [320, 390, 768, 820, 1024, 1440]) {
   test(`índice mostra a seção atual e abre Documentos por teclado a ${largura} px`, async ({
     page,
   }) => {
@@ -176,7 +176,7 @@ for (const largura of [320, 390]) {
     const ficha = page.locator('#ficha-view');
     const indice = ficha.locator('#ficha-mais-secoes');
     const resumo = indice.locator('summary');
-    await expect(resumo).toHaveAccessibleName('Seções · Visão do caso');
+    await expect(resumo).toBeVisible();
     await expect(ficha.locator('#ficha-painel [aria-busy="true"]')).toHaveCount(0);
     const antes = consultas.length;
     await resumo.press('Enter');
@@ -184,6 +184,9 @@ for (const largura of [320, 390]) {
     const grupo = indice.getByRole('group', { name: 'Documentos' });
     const documentos = grupo.getByRole('button', { name: 'Documentos', exact: true });
     await expect(documentos).toBeVisible();
+    await expect(indice.getByRole('button', { name: 'Meu turno', exact: true })).toBeVisible();
+    await expect(resumo).toHaveAccessibleName('Seções · Visão do caso');
+    await expect(resumo).toBeFocused();
     await expect(indice.getByRole('button', { name: 'Visão do caso' })).toHaveAttribute(
       'aria-current',
       'true',
@@ -191,12 +194,15 @@ for (const largura of [320, 390]) {
     await expect(indice.getByRole('button', { name: 'Equipe com acesso' })).toHaveCount(0);
     expect(consultas.slice(antes)).toEqual([]);
 
+    await page.keyboard.press('Tab');
+    await expect(indice.getByRole('button', { name: 'Visão do caso' })).toBeFocused();
     await documentos.press('Enter');
     await expect(page).toHaveURL(/\/documentos$/);
     await expect(resumo).toHaveAccessibleName('Seções · Documentos');
     await expect(resumo).toBeFocused();
     await expect(indice).not.toHaveAttribute('open');
     await expect(ficha.getByRole('tabpanel')).toHaveAccessibleName('Documentos');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
 
     await resumo.press('Enter');
     await expect(documentos).toHaveAttribute('aria-current', 'true');
