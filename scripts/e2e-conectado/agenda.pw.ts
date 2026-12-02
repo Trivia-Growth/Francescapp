@@ -83,10 +83,10 @@ test('agenda Google pelo simulador: a conexão é gravada e a casca volta conect
   page,
 }) => {
   test.skip(!stubUrl, 'modo sem simulador (FFCM_INTEGRACOES_STUB=0): roda a contraprova');
-  // Dívida registrada (02/12/2026): identidade.agenda_google_vault chama
-  // vault.create_secret(p_refresh, null, null, null), e o supabase_vault 0.3.2 (o de produção)
-  // recusa description nula. Falha esperada: quando a migration corrigir, este teste passa a
-  // reprovar por "passou inesperadamente" e a marcação sai.
+  // Falha esperada nesta base: o esquema de referência (01/12/2026) tem
+  // vault.create_secret(p_refresh, null, null, null), que o supabase_vault 0.3.2 recusa. A
+  // correção é a 20261202150000 (já em produção); a pilha passa a aplicá-la como migration
+  // pendente no PR empilhado (#158), que tira esta marcação.
   test.fail(true, 'agenda_google_vault grava o segredo com description nula');
   await conectarPeloSimulador(context, page);
   await expect(page).toHaveURL(/\/\?agenda=conectada$/);
