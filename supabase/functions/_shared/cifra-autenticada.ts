@@ -50,6 +50,7 @@ const codificador = new TextEncoder();
 const decodificador = new TextDecoder('utf-8', { fatal: true });
 const tabelasAad = new Set([
   'cadastro.paciente',
+  'cadastro.etapa_caso_transicao',
   'cadastro.contato_paciente',
   'cadastro.pessoa_relacionada',
   'cadastro.relacao_paciente',

@@ -1,3 +1,4 @@
+import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -197,6 +198,11 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // `/api/familiar/pacientes/*` (pacientes) fica fora: casarCaminho e o gerador ainda não
   // suportam `*` — a infra acrescenta e então a linha entra aqui.
   { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'netlify' },
+  ...Object.values(caminhosEtapasCaso).map((padrao) => ({
+    padrao,
+    funcao: 'pacientes',
+    destino: 'netlify' as const,
+  })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/pacientes/:paciente_id/vinculo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'netlify' },
