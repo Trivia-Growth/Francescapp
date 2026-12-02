@@ -92,6 +92,16 @@ test('trava: segundo worker no mesmo recurso espera e desiste com 75; outro recu
   assert.equal(rodar(trava, ['banco', 'true'], { FFCM_TRAVA_ESPERA: '0' }).status, 0);
 });
 
+test('trava reentrante: descendente de quem detém o recurso não espera o próprio pai', () => {
+  // pilha.sh subir pega ffcm-pilha e chama pilha-edge-local.sh, que pede a mesma trava.
+  // O filho roda num processo próprio enquanto o pai segue com o descritor da trava aberto.
+  const aninhado = rodar(trava, ['pilha', 'sh', '-c', `"${trava}" pilha true && echo dentro`], {
+    FFCM_TRAVA_ESPERA: '0',
+  });
+  assert.equal(aninhado.status, 0, aninhado.stderr);
+  assert.equal(aninhado.stdout.trim(), 'dentro');
+});
+
 test('trava recusa nome de recurso que escaparia do diretório de travas', () => {
   assert.equal(rodar(trava, ['../x', 'true']).status, 64);
 });
