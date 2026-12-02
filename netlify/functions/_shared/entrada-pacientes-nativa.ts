@@ -3,6 +3,7 @@ import {
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
 import { contratosBarreiraHttp } from '../../../packages/contracts/src/barreira-http.ts';
+import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
 import { caminhoPortalFamilia } from '../../../packages/contracts/src/portal-familia.ts';
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
@@ -14,6 +15,7 @@ type Rota = Parameters<ReturnType<typeof configurarPacientesNativo>['executar']>
 
 function identificarRota(request: Request): Rota | undefined {
   const caminho = new URL(request.url).pathname;
+  if (request.method === 'POST' && caminho === caminhoListaCasos) return 'lista-casos';
   if (casarCaminho([caminhoPortalFamilia], caminho) && ['GET', 'POST'].includes(request.method))
     return 'portal-familia';
   if (request.method === 'GET' && casarCaminho(caminhosLeiturasCarteira, caminho))
@@ -49,6 +51,7 @@ export function criarEntradaPacientesNativa(
       const rota = identificarRota(request);
       if (
         !rota ||
+        (rota === 'lista-casos' && fonte.FFCM_LISTA_CASOS_RICA !== 'true') ||
         (rota === 'paciente-familiar' && fonte.FFCM_CONSULTA_PACIENTE_FAMILIAR !== 'true')
       )
         return falha('nao_encontrado');

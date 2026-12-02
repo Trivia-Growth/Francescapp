@@ -22,6 +22,7 @@ export const caminhos = [
   '/api/cadastro/barreira/reservar',
   '/api/cadastro/barreira/encerrar',
   '/api/cadastro/barreira/reconhecer',
+  '/api/pacientes/casos',
 ] as const;
 
 const fonte = lerAmbienteDoIsolate();

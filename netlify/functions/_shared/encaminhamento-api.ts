@@ -204,6 +204,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'netlify' as const,
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/pacientes/:paciente_id/vinculo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'netlify' },
   {
