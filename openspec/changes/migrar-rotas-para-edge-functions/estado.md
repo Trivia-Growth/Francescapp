@@ -1,6 +1,6 @@
 # Estado — migrar-rotas-para-edge-functions
 
-**Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-lote2` · **Por:** Codex (worker da coordenação)
+**Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-sessao` · **Por:** Codex (worker da coordenação)
 
 ## Onde está
 
@@ -13,13 +13,16 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - 2.5 (parcial) — 34 `FFCM_*` copiadas da Netlify `production` para os segredos do Supabase; `FFCM_PROXY_ASSINATURA` criado nos dois lados e rotacionado após eco em log (valor vazado nunca publicado).
 - Lote 1 republicado em `ndbzhtraromokxjjmoav` com `verify_jwt=false` + assinatura: chamada direta sem `x-nf-sign`, e com JWS `alg: none` forjado, responde `404 nao_encontrado`.
 
+- S.2 — paridade local do #138, sob `ffcm-pilha` e guarda anti-produção, em Node 22 e Deno na porta 18538. Status, corpo e cabeçalhos coincidiram em 13 casos vigentes, dois após revogação no Auth e um com o interruptor desligado. A chamada direta sem assinatura devolveu 404.
+
 ## Próximo passo
 
-- Ativar e conferir CI do #134.
-- Lote da sessão (#138): validar `GET /api/sessao` na pilha local com conta fictícia e conferir o selo/CI. O corte em produção exige autorização explícita da coordenação.
+- Conferir os gates de ativação e CI do #134 e do #138.
+- A publicação de `auth` e o corte de `GET /api/sessao` exigem autorização explícita da coordenação. O commit de corte está guardado em uma branch local.
 
 ## Bloqueadores
 
+- Os cortes dos lotes 1–5 exigem paridade HTTP usando o Supavisor em transaction mode sem pool no isolate (D8). A leitura de sessão usa Auth/PostgREST e não passa pelo pool do cofre.
 - Publicação de Edge Function pela CLI exige `--import-map supabase/functions/deno.json` com `--use-api`; sem isso o bundle falha em `pg`.
 - Corte de cada lote em produção depende de aviso prévio à coordenação.
 
