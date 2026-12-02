@@ -9,8 +9,10 @@ import { preview } from 'vite';
 import { sessaoAdministrador } from '../../web/fixtures/sessao.ts';
 import {
   atrasoDaResposta,
+  caminhoAgenda,
   caminhoLista,
   caso,
+  casoNegado,
   compromisso,
   objetivo,
   obterResposta,
@@ -23,17 +25,31 @@ const cookieFixture = { name: `ffcm-auth-${fluxoFixture}`, value: 'sessao-fictic
 const caminhoSessao = '/api/sessao';
 const entradasComSessao = [caminhoSessao, caminhoLista, sondagens[0]];
 
-const [build, saida, modo] = process.argv.slice(2);
+const [build, saida, modo, cenarioSelecionado] = process.argv.slice(2);
+const interacoes = [
+  'agenda-lenta-acao',
+  'clique-em-voo',
+  'preleitura-abandonada',
+  'revogacao-em-voo',
+  'retorno-paginado',
+  'acesso-negado',
+  'zoom-200',
+];
 assert.ok(
-  build && saida && (!modo || ['--rapida', '--agenda-falha'].includes(modo)),
-  'Uso: francescato.mjs BUILD SAIDA [--rapida|--agenda-falha]',
+  build &&
+    saida &&
+    (!modo || ['--rapida', '--agenda-falha', '--interacoes'].includes(modo)) &&
+    (!cenarioSelecionado || (modo === '--interacoes' && interacoes.includes(cenarioSelecionado))),
+  'Uso: francescato.mjs BUILD SAIDA [--rapida|--agenda-falha|--interacoes [CENARIO]]',
 );
 mkdirSync(saida, { recursive: true });
 const arquivo = join(saida, 'medicoes.jsonl');
 writeFileSync(arquivo, '');
 
-const linha = '#patients-body :is(button, a)[data-paciente-id]';
-const fila = '#home-view [aria-label="Casos que precisam de atenção"] a';
+const linha =
+  '#lista-view :is(#patients-body, .francescato-casos) :is(button, a)[data-paciente-id]';
+const fila =
+  '#home-view :is([aria-label="Casos que precisam de atenção"], .francescato-home-fila) a[href^="#paciente/"]';
 const voltar = '#ficha-voltar';
 const atalhos = '#home-view a[href="#carteira"]';
 const plano = '[data-bloco="objetivos"] li';
@@ -45,7 +61,7 @@ const rotas = {
   },
   casos: {
     hash: '#carteira',
-    estrutura: '#lista-view #list-status, #lista-view #scope-description',
+    estrutura: '#lista-view :is(#list-status, #scope-description, [data-titulo-carteira])',
     acao: linha,
   },
   ficha: {
@@ -122,7 +138,27 @@ function observar({ seletores, entrada, sessao, google, fluxo }) {
     };
     requestAnimationFrame(conferir);
   };
-  window.provaFrancescato = { iniciar, deslocamentos };
+  const ponteirosCarteira = [];
+  for (const tipo of [
+    'pointerover',
+    'pointerdown',
+    'pointerout',
+    'pointercancel',
+    'touchstart',
+    'focusin',
+    'focusout',
+    'click',
+  ]) {
+    document.addEventListener(
+      tipo,
+      (evento) => {
+        if (evento.target.closest?.('a[href="#carteira"]')?.closest('#home-view'))
+          ponteirosCarteira.push({ tipo, ponteiro: evento.pointerType ?? null });
+      },
+      true,
+    );
+  }
+  window.provaFrancescato = { iniciar, deslocamentos, ponteirosCarteira };
   iniciar(entrada, 0);
 }
 
@@ -133,6 +169,9 @@ function registrarRede(pagina, origem, cenario) {
   const foraDoContrato = [];
   const externos = new Set();
   let ultimaMudanca = Date.now();
+  let ordemGeral = 0;
+  const geralRetido = Promise.withResolvers();
+  const agendaRetida = Promise.withResolvers();
   pagina.on('request', (pedido) => {
     const url = new URL(pedido.url());
     const tipo = url.origin === origem ? tipoDeRecurso(pedido, url) : 'bloqueado';
@@ -141,7 +180,9 @@ function registrarRede(pagina, origem, cenario) {
       tipo,
       metodo: pedido.method(),
       caminho: tipo === 'bloqueado' ? '<externo>' : semId(url.pathname),
-      ...(url.pathname === caminhoLista ? { recorte: recorte(url) } : {}),
+      ...(url.pathname === caminhoLista
+        ? { recorte: recorte(url), comCursor: url.searchParams.has('cursor') }
+        : {}),
       inicio: pedido.timing().startTime,
       status: null,
       estado: 'pendente',
@@ -202,10 +243,23 @@ function registrarRede(pagina, origem, cenario) {
         }
       }
 
-      const resposta = obterResposta(url, pedido.method(), cenario);
+      const geral = url.pathname === caminhoLista && recorte(url) === 'geral';
+      const ordemDoPedido = geral ? ++ordemGeral : 0;
+      const resposta = obterResposta(url, pedido.method(), {
+        ...cenario,
+        ordemGeral: ordemDoPedido,
+      });
       if (!resposta) semFixture.push(`${pedido.method()} ${semId(url.pathname)}`);
       const atraso = atrasoDaResposta(url, cenario);
       if (atraso) await esperar(atraso);
+      if (
+        geral &&
+        ((['clique-em-voo', 'revogacao-em-voo'].includes(cenario.extra) && ordemDoPedido === 1) ||
+          (cenario.extra === 'preleitura-abandonada' && ordemDoPedido === 2))
+      )
+        await geralRetido.promise;
+      if (cenario.extra === 'agenda-lenta-acao' && url.pathname === caminhoAgenda)
+        await agendaRetida.promise;
       try {
         await rota.fulfill({
           status: resposta?.status ?? 404,
@@ -235,7 +289,16 @@ function registrarRede(pagina, origem, cenario) {
       await esperar(25);
     }
   };
-  return { rede, externos, semFixture, foraDoContrato, interceptar, estabilizar };
+  return {
+    rede,
+    externos,
+    semFixture,
+    foraDoContrato,
+    interceptar,
+    estabilizar,
+    geralRetido,
+    agendaRetida,
+  };
 }
 
 async function medirFase(pagina, rede, nome, alvo, desde, formato) {
@@ -324,6 +387,88 @@ async function captura(pagina, nome, formato, topo = true) {
   });
 }
 
+async function esperarEstado(predicado, descricao) {
+  const limite = Date.now() + 5000;
+  while (!predicado()) {
+    assert.ok(Date.now() < limite, descricao);
+    await esperar(25);
+  }
+}
+
+async function medirInteracao(pagina, rede, cenario, formato, medir) {
+  const gerais = () =>
+    rede.rede.filter((item) => item.caminho === caminhoLista && item.recorte === 'geral');
+  const atalho = pagina.locator(atalhos).first();
+  await pagina.locator(fila).first().waitFor();
+  if (cenario.extra === 'preleitura-abandonada') {
+    await pagina.getByRole('button', { name: 'Tentar novamente' }).waitFor();
+    const pedido = pagina.waitForRequest(
+      (pedido) => new URL(pedido.url()).pathname === caminhoLista,
+    );
+    await atalho.focus();
+    await pedido;
+    const abandonado = gerais()[1];
+    assert.equal(abandonado?.estado, 'pendente', 'A intenção abriu uma leitura em voo');
+    await pagina.locator('#home-saudacao').focus();
+    await esperarEstado(
+      () => abandonado.estado === 'cancelado',
+      'Transporte da intenção abandonada',
+    );
+    rede.geralRetido.resolve();
+    const desde = rede.rede.length;
+    await interagir(atalho, 'casos', formato);
+    const abertura = await medir('após-intenção-abandonada', 'casos', desde);
+    abertura.intencao = { estado: abandonado.estado, leiturasGerais: gerais().length };
+    return {
+      chamadosGerais: gerais().map(({ estado, status }) => ({ estado, status })),
+      ponteiros: await pagina.evaluate(() => window.provaFrancescato.ponteirosCarteira),
+    };
+  }
+
+  assert.equal(gerais().length, 1, 'A Home abriu uma leitura geral');
+  assert.equal(gerais()[0].estado, 'pendente', 'O GET geral ainda está em voo');
+  if (cenario.extra === 'clique-em-voo') {
+    await interagir(atalho, 'casos', formato);
+    await pagina.waitForURL('**/#carteira');
+    assert.equal(gerais()[0].estado, 'pendente', 'O acionamento adotou a leitura ainda em voo');
+    rede.geralRetido.resolve();
+    const abertura = await medir('casos-adota-leitura-em-voo', 'casos', 0);
+    abertura.intencao = {
+      leiturasGerais: gerais().length,
+      ponteiros: await pagina.evaluate(() => window.provaFrancescato.ponteirosCarteira),
+    };
+    assert.equal(gerais().length, 1, 'Casos não repete o GET geral');
+    if (formato.width === 390) {
+      const { ponteiros } = abertura.intencao;
+      assert.ok(
+        ponteiros.some(({ tipo, ponteiro }) => tipo === 'pointerdown' && ponteiro === 'touch'),
+      );
+      assert.ok(
+        ponteiros.every(({ ponteiro }) => ponteiro === null || ponteiro === 'touch'),
+        'Toque sem hover de mouse',
+      );
+    }
+    return abertura.intencao;
+  }
+
+  // Mantemos uma resposta antiga disponível no transporte até a confirmação 401.
+  // O evento de retorno à aba exercita o mesmo handler que o navegador despacha.
+  cenario.sessaoRevogada = true;
+  await pagina.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await pagina.locator('#login-view').waitFor();
+  rede.geralRetido.resolve();
+  await rede.estabilizar();
+  assert.equal(await pagina.locator('#home-view .francescato-home').count(), 0);
+  assert.equal(await pagina.locator(`${linha}:visible`).count(), 0);
+  assert.equal(await pagina.locator('#patients-view').isVisible(), false);
+  const revalidacao = rede.rede.filter(({ caminho }) => caminho === caminhoSessao);
+  assert.deepEqual(
+    revalidacao.map(({ status }) => status),
+    [200, 401],
+  );
+  return { sessao: [200, 401], leituraAnterior: gerais()[0].estado, conteudoRetirado: true };
+}
+
 async function executar(navegador, origem, formato, cenario, entrada, jornada) {
   const dispositivo = formato.width === 390;
   const contexto = await navegador.newContext({
@@ -357,133 +502,232 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
       return fase;
     }
 
-    await pagina.goto(origem + rotas[entrada].hash, { waitUntil: 'commit' });
-    const fria = await medir(`${entrada}-fria`, entrada, 0);
-    if (cenario.extra === 'sessao-lenta') {
-      const sessao = fria.requisicoes.find(({ caminho }) => caminho === caminhoSessao);
-      const carteiras = fria.requisicoes.filter(({ caminho }) => caminho === caminhoLista);
-      assert.equal(carteiras.length, 2, 'Home adota os dois recortes sem repetir GET');
-      for (const consulta of carteiras) {
-        assert.ok(
-          consulta.fim < sessao.resposta,
-          'O GET de Carteira termina antes da sessão lenta',
-        );
-      }
-      assert.ok(fria.marcos.acao.ms >= sessao.resposta, 'A fila espera a sessão confirmada');
-    }
-    if (entrada === 'home') {
-      assert.equal(
-        await pagina.locator(fila).count(),
-        2,
-        'A fila deve refletir apenas o recorte de abertas',
-      );
-    }
-    if (cenario.extra === 'agenda-lenta' && entrada === 'casos') {
-      await pagina.getByText(compromisso, { exact: true }).waitFor();
-    }
-    if (cenario.extra === 'agenda-falha') {
-      await pagina
-        .locator('#agenda-individual')
-        .getByText('Não foi possível consultar a agenda.', {
-          exact: false,
-        })
-        .waitFor();
+    const negada = cenario.extra === 'acesso-negado';
+    const hash = negada ? `#paciente/${casoNegado}/visao` : rotas[entrada].hash;
+    await pagina.goto(origem + hash, { waitUntil: 'commit' });
+    let controle;
+    if (negada) {
+      await pagina.waitForURL('**/#carteira');
       await pagina.locator(linha).first().waitFor();
-    }
-    if (cenario.extra === 'resumo-falha') {
-      const erro = pagina.getByRole('button', { name: 'Tentar novamente' });
-      await erro.waitFor();
-      const inicio = rede.rede.length;
-      cenario.extra = 'normal';
-      await interagir(erro, 'home', formato);
-      await pagina.locator(atalhos).waitFor();
-      await medir('recuperar-resumo', 'home', inicio);
-      cenario.extra = 'resumo-falha';
-    }
-
-    if (jornada) {
-      if (cenario.capturar) await captura(pagina, 'home', formato);
-      let inicio = rede.rede.length;
-      await interagir(pagina.locator(atalhos).first(), 'casos', formato);
-      await medir('casos-quente', 'casos', inicio);
-      if (cenario.capturar) await captura(pagina, 'casos', formato);
-      const filtro = pagina.locator('#filtro-carteira-pendencia');
-      if (cenario.extra === 'retorno-com-filtro') {
-        const alternarFiltros = pagina.locator('#filtros-carteira summary');
-        await alternarFiltros.click();
-        inicio = rede.rede.length;
-        await filtro.evaluate((campo) => {
-          campo.addEventListener(
-            'change',
-            (evento) => {
-              window.provaFrancescato.iniciar('casos', evento.timeStamp);
-            },
-            { capture: true, once: true },
+      await rede.estabilizar();
+      assert.equal(await pagina.locator('#ficha-view').isVisible(), false);
+      assert.equal(await pagina.getByText(objetivo, { exact: false }).count(), 0);
+      assert.equal(rede.rede.filter(({ status }) => status === 403).length, 1);
+      await pagina
+        .locator('#workspace-feedback')
+        .getByText(/Operação não permitida/)
+        .waitFor();
+      controle = { leituraDireta: 403, fichaOculta: true };
+      await captura(pagina, 'acesso-negado', formato);
+    } else if (cenario.extra === 'agenda-lenta-acao') {
+      const consulta = () => rede.rede.find(({ caminho }) => caminho === caminhoAgenda);
+      try {
+        await esperarEstado(() => consulta() !== undefined, 'A agenda elegível iniciou leitura');
+        const agendaAntesDoClique = consulta().estado;
+        assert.equal(agendaAntesDoClique, 'pendente');
+        await interagir(pagina.locator(linha).first(), 'ficha', formato);
+        await pagina.locator(voltar).waitFor();
+        controle = { fichaAberta: true, agendaAntesDoClique, agendaAoAbrir: consulta().estado };
+        assert.equal(consulta().status, null, 'A ficha abre antes da resposta de agenda');
+      } finally {
+        rede.agendaRetida.resolve();
+      }
+      await medir('ficha-com-agenda-pendente', 'ficha', 0);
+    } else if (
+      ['clique-em-voo', 'preleitura-abandonada', 'revogacao-em-voo'].includes(cenario.extra)
+    ) {
+      try {
+        controle = await medirInteracao(pagina, rede, cenario, formato, medir);
+        if (cenario.extra === 'revogacao-em-voo') await captura(pagina, 'revogacao', formato);
+      } finally {
+        rede.geralRetido.resolve();
+      }
+    } else {
+      const fria = await medir(`${entrada}-fria`, entrada, 0);
+      if (cenario.extra === 'sessao-lenta') {
+        const sessao = fria.requisicoes.find(({ caminho }) => caminho === caminhoSessao);
+        const carteiras = fria.requisicoes.filter(({ caminho }) => caminho === caminhoLista);
+        assert.equal(carteiras.length, 2, 'Home adota os dois recortes sem repetir GET');
+        for (const consulta of carteiras) {
+          assert.ok(
+            consulta.fim < sessao.resposta,
+            'O GET de Carteira termina antes da sessão lenta',
           );
-        });
-        await filtro.selectOption('abertas');
-        await pagina.locator(linha).nth(2).waitFor({ state: 'detached' });
-        const filtrada = await medir('filtrar-casos', 'casos', inicio);
-        assert.equal(await pagina.locator(linha).count(), 2, 'Lista aplica o filtro de abertas');
+        }
+        assert.ok(fria.marcos.acao.ms >= sessao.resposta, 'A fila espera a sessão confirmada');
+      }
+      if (entrada === 'home') {
         assert.equal(
-          filtrada.requisicoes.filter(
-            ({ caminho, recorte }) => caminho === caminhoLista && recorte === 'abertas',
-          ).length,
-          1,
-          'Filtro de servidor pede exatamente um GET de abertas',
+          await pagina.locator(fila).count(),
+          cenario.extra === 'retorno-paginado' ? 1 : 2,
+          'A fila deve refletir apenas o recorte de abertas',
         );
-        await alternarFiltros.click();
       }
-      const busca = pagina.locator(':is(#busca-pacientes, .casca-busca):visible');
-      const linhaAlvo = pagina.locator(`${linha}[data-paciente-id="${caso.id}"]`);
-      await busca.fill('Ângela');
-      await linhaAlvo.waitFor();
-      assert.equal(
-        await pagina.locator(linha).count(),
-        1,
-        'Busca local deve encontrar a pessoa fictícia',
-      );
-      const paginaAntes = await pagina.locator('#page-number').textContent();
-      await linhaAlvo.scrollIntoViewIfNeeded();
-      const scrollAntes = await pagina.evaluate(() => window.scrollY);
-      const teclado = !dispositivo && cenario.amostra === 2;
-      inicio = rede.rede.length;
-      await interagir(linhaAlvo, 'ficha', formato, teclado);
-      await medir('ficha-quente', 'ficha', inicio);
-      if (cenario.capturar) await captura(pagina, 'ficha', formato);
-      inicio = rede.rede.length;
-      await interagir(pagina.locator(voltar), 'casos', formato, teclado);
-      const retorno = await medir('retorno-quente', 'casos', inicio);
-      retorno.retorno = {
-        buscaPreservada: (await busca.inputValue()) === 'Ângela',
-        paginaPreservada: (await pagina.locator('#page-number').textContent()) === paginaAntes,
-        focoNaLinha: await linhaAlvo
-          .evaluate((no) => no === document.activeElement)
-          .catch(() => false),
-        scrollAntes,
-        diferencaScroll: retorno.scroll - scrollAntes,
-        interacao: dispositivo ? 'toque' : teclado ? 'teclado' : 'mouse',
-      };
-      if (cenario.extra === 'retorno-com-filtro') {
-        retorno.retorno.filtroPreservado = (await filtro.inputValue()) === 'abertas';
-        retorno.retorno.linhasComBusca = await pagina.locator(linha).count();
+      if (cenario.extra === 'agenda-lenta' && entrada === 'casos') {
+        await pagina.getByText(compromisso, { exact: true }).waitFor();
       }
-      if (cenario.capturar) await captura(pagina, 'retorno', formato, false);
-      if (cenario.extra === 'volta-expirada') {
-        if (dispositivo) await pagina.locator('#toggle-sidebar').tap();
-        inicio = rede.rede.length;
-        await interagir(pagina.locator('#nav-home'), 'home', formato);
-        await medir('home-reaberta', 'home', inicio);
-        await esperar(61000);
-        inicio = rede.rede.length;
+      if (cenario.extra === 'agenda-lenta') {
+        const agenda = fria.requisicoes.find(({ caminho }) => caminho === caminhoAgenda);
+        fria.agenda = {
+          resposta: agenda?.resposta ?? null,
+          acaoAntesDaResposta: agenda?.resposta != null && fria.marcos.acao.ms < agenda.resposta,
+          acaoNaDobra: fria.marcos.acao.centroLivre,
+        };
+      }
+      if (cenario.extra === 'agenda-falha') {
+        await pagina
+          .locator(':is(#agenda-individual, .francescato-agenda):visible')
+          .getByText(/Não foi possível consultar a agenda\.|A agenda está indisponível\./)
+          .waitFor();
+        await pagina.locator(linha).first().waitFor();
+      }
+      if (cenario.extra === 'resumo-falha') {
+        const erro = pagina.getByRole('button', { name: 'Tentar novamente' });
+        await erro.waitFor();
+        const inicio = rede.rede.length;
+        cenario.extra = 'normal';
+        await interagir(erro, 'home', formato);
+        await pagina.locator(atalhos).first().waitFor();
+        await medir('recuperar-resumo', 'home', inicio);
+        cenario.extra = 'resumo-falha';
+      }
+
+      if (jornada) {
+        if (cenario.capturar) await captura(pagina, 'home', formato);
+        let inicio = rede.rede.length;
         await interagir(pagina.locator(atalhos).first(), 'casos', formato);
-        await medir('casos-apos-61s', 'casos', inicio);
+        await medir('casos-quente', 'casos', inicio);
+        if (cenario.capturar) await captura(pagina, 'casos', formato);
+        const filtro = pagina.locator('#filtro-carteira-pendencia');
+        const paginado = cenario.extra === 'retorno-paginado';
+        if (cenario.extra === 'retorno-com-filtro' || paginado) {
+          const alternarFiltros = pagina.locator('#lista-view summary:visible');
+          await alternarFiltros.click();
+          inicio = rede.rede.length;
+          await filtro.evaluate((campo) => {
+            campo.addEventListener(
+              'change',
+              (evento) => {
+                window.provaFrancescato.iniciar('casos', evento.timeStamp);
+              },
+              { capture: true, once: true },
+            );
+          });
+          await filtro.selectOption('abertas');
+          await pagina.locator(linha).nth(2).waitFor({ state: 'detached' });
+          const filtrada = await medir('filtrar-casos', 'casos', inicio);
+          assert.equal(
+            await pagina.locator(linha).count(),
+            paginado ? 1 : 2,
+            'Lista aplica o filtro de abertas',
+          );
+          assert.equal(
+            filtrada.requisicoes.filter(
+              ({ caminho, recorte }) => caminho === caminhoLista && recorte === 'abertas',
+            ).length,
+            1,
+            'Filtro de servidor pede exatamente um GET de abertas',
+          );
+          await alternarFiltros.click();
+        }
+        const editorial = await pagina.locator('[data-titulo-carteira]').isVisible();
+        const busca = pagina.locator(
+          editorial ? '#busca-carteira' : ':is(#busca-pacientes, .casca-busca):visible',
+        );
+        const numeroPagina = pagina.locator(
+          editorial ? '.francescato-casos-paginacao > span' : '#page-number',
+        );
+        const linhaAlvo = pagina.locator(`${linha}[data-paciente-id="${caso.id}"]`);
+        if (paginado) {
+          inicio = rede.rede.length;
+          await interagir(
+            pagina.getByRole('button', { name: 'Próxima', exact: true }),
+            'casos',
+            formato,
+          );
+          await linhaAlvo.waitFor();
+          const segunda = await medir('segunda-pagina', 'casos', inicio);
+          assert.equal(
+            segunda.requisicoes.filter(
+              ({ caminho, comCursor, recorte }) =>
+                caminho === caminhoLista && comCursor && recorte === 'abertas',
+            ).length,
+            1,
+          );
+        }
+        await busca.fill('Ângela');
+        await linhaAlvo.waitFor();
+        assert.equal(
+          await pagina.locator(linha).count(),
+          paginado ? 21 : 1,
+          'Busca local deve encontrar a pessoa fictícia',
+        );
+        const lerNumeroPagina = async () =>
+          (await numeroPagina.count()) ? numeroPagina.textContent() : null;
+        const paginaAntes = await lerNumeroPagina();
+        await linhaAlvo.scrollIntoViewIfNeeded();
+        const scrollAntes = await pagina.evaluate(() => window.scrollY);
+        const teclado = !dispositivo && cenario.amostra === 2;
+        inicio = rede.rede.length;
+        await interagir(linhaAlvo, 'ficha', formato, teclado);
+        await medir('ficha-quente', 'ficha', inicio);
+        if (cenario.capturar) await captura(pagina, 'ficha', formato);
+        inicio = rede.rede.length;
+        await interagir(pagina.locator(voltar), 'casos', formato, teclado);
+        const retorno = await medir('retorno-quente', 'casos', inicio);
+        retorno.retorno = {
+          buscaPreservada: (await busca.inputValue()) === 'Ângela',
+          paginaPreservada: (await lerNumeroPagina()) === paginaAntes,
+          focoNaLinha: await linhaAlvo
+            .evaluate((no) => no === document.activeElement)
+            .catch(() => false),
+          scrollAntes,
+          diferencaScroll: retorno.scroll - scrollAntes,
+          interacao: dispositivo ? 'toque' : teclado ? 'teclado' : 'mouse',
+        };
+        if (cenario.extra === 'retorno-com-filtro' || paginado) {
+          retorno.retorno.filtroPreservado = (await filtro.inputValue()) === 'abertas';
+          retorno.retorno.linhasComBusca = await pagina.locator(linha).count();
+        }
+        if (paginado) {
+          await captura(pagina, 'retorno-paginado', formato, false);
+          controle = { paginaAntes, ...retorno.retorno };
+        }
+        if (cenario.capturar) await captura(pagina, 'retorno', formato, false);
+        if (cenario.extra === 'volta-expirada') {
+          if (dispositivo && !editorial) await pagina.locator('#toggle-sidebar').tap();
+          inicio = rede.rede.length;
+          await interagir(pagina.locator('a[href="#home"]:visible').first(), 'home', formato);
+          await medir('home-reaberta', 'home', inicio);
+          await esperar(61000);
+          inicio = rede.rede.length;
+          await interagir(pagina.locator(atalhos).first(), 'casos', formato);
+          await medir('casos-apos-61s', 'casos', inicio);
+        }
+      }
+      if (cenario.extra === 'zoom-200') {
+        await pagina.evaluate(() => document.fonts.ready);
+        controle = await pagina.evaluate(() => ({
+          viewport: document.documentElement.clientWidth,
+          larguraDocumento: document.documentElement.scrollWidth,
+          zoomEquivalente: 200,
+        }));
+        await captura(pagina, 'casos-zoom-equivalente', formato);
       }
     }
 
     const resultado = {
       cenario,
+      viewport: formato,
       fases,
+      ...(controle ? { controle } : {}),
+      ...(fases.length === 0
+        ? {
+            api: rede.rede
+              .filter(({ tipo }) => tipo === 'api')
+              .map(({ caminho, metodo, status, estado }) => ({ caminho, metodo, status, estado })),
+          }
+        : {}),
       semFixture: rede.semFixture,
       foraDoContrato: rede.foraDoContrato,
       externosBloqueados: [...rede.externos],
@@ -493,6 +737,15 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
     assert.deepEqual(erros, [], 'Erros de execução no navegador');
     assert.deepEqual(rede.semFixture, [], 'Requisições sem fixture');
     assert.deepEqual(rede.foraDoContrato, [], 'Requisições sem o transporte esperado');
+    if (cenario.extra === 'preleitura-abandonada')
+      assert.equal(controle.chamadosGerais.length, 3, 'A rota usa uma nova leitura após abandono');
+    if (cenario.extra === 'retorno-paginado') {
+      assert.equal(controle.paginaAntes, 'Página 2');
+      assert.ok(controle.buscaPreservada && controle.paginaPreservada && controle.filtroPreservado);
+      assert.ok(
+        controle.focoNaLinha && controle.scrollAntes > 0 && Math.abs(controle.diferencaScroll) <= 1,
+      );
+    }
   } finally {
     await contexto.close();
   }
@@ -535,7 +788,37 @@ try {
       { width: 390, height: 844 },
       { width: 1440, height: 900 },
     ];
+    const falhas = [];
+    const verificar = async (formato, extra, entrada, jornada = false) => {
+      if (cenarioSelecionado && cenarioSelecionado !== extra) return;
+      try {
+        await executar(
+          navegador,
+          origem,
+          formato,
+          { atraso: 300, extra, administrador: extra === 'acesso-negado' },
+          entrada,
+          jornada,
+        );
+        console.log(`${formato.width}px, ${extra}: completo`);
+      } catch (erro) {
+        falhas.push(`${formato.width}px ${extra}`);
+        console.error(`${formato.width}px, ${extra}: ${semId(erro.message)}`);
+        appendFileSync(
+          arquivo,
+          `${JSON.stringify({ cenario: { extra }, viewport: formato, falha: semId(erro.message) })}\n`,
+        );
+      }
+    };
     for (const formato of formatos) {
+      if (modo === '--interacoes') {
+        await verificar(formato, 'agenda-lenta-acao', 'casos');
+        for (const extra of ['clique-em-voo', 'preleitura-abandonada', 'revogacao-em-voo'])
+          await verificar(formato, extra, 'home');
+        await verificar(formato, 'retorno-paginado', 'home', true);
+        await verificar(formato, 'acesso-negado', 'ficha');
+        continue;
+      }
       if (modo === '--agenda-falha') {
         await executar(
           navegador,
@@ -592,6 +875,11 @@ try {
         true,
       );
       console.log(`${formato.width}px, retorno com filtro de servidor: completo`);
+    }
+    if (modo === '--interacoes') {
+      // Equivalência geométrica de zoom do desktop (1440 × 900 a 200%).
+      await verificar({ width: 720, height: 450 }, 'zoom-200', 'casos');
+      assert.deepEqual(falhas, [], 'Cenários de interação com falha');
     }
     if (!modo)
       await Promise.all(

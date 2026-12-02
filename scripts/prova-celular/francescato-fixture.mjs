@@ -1,8 +1,10 @@
+import { criarErroPublicoSemCampos, statusErroHttp } from '../../packages/contracts/src/erros.ts';
 import { envelope, id, USUARIO_ID } from '../../web/fixtures/comum.ts';
 import { responder } from '../../web/fixtures/despachante.ts';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.ts';
 
 export const caso = pacientes.itens[0];
+export const casoNegado = id(80, 1);
 export const objetivo = 'Organizar uma rotina de leitura';
 export const compromisso = 'Consulta fictícia';
 export const caminhoLista = '/api/pacientes';
@@ -35,9 +37,9 @@ export function recorte(url) {
 export function obterResposta(url, metodo, cenario) {
   const caminho = url.pathname;
   const sucesso = (dados) => ({ status: 200, corpo: envelope(dados) });
-  const erro = (status, codigo, mensagem) => ({
-    status,
-    corpo: { erro: { codigo, mensagem }, request_id: id(99, 1) },
+  const erro = (codigo) => ({
+    status: statusErroHttp[codigo],
+    corpo: criarErroPublicoSemCampos(codigo, id(99, 1)),
   });
 
   // Só estas duas consultas da agenda usam POST para leitura em lote.
@@ -48,6 +50,7 @@ export function obterResposta(url, metodo, cenario) {
   if (metodo !== 'GET' && !(metodo === 'POST' && leituraEmLote)) return undefined;
 
   if (caminho === '/api/sessao') {
+    if (cenario.sessaoRevogada) return erro('nao_autenticado');
     return sucesso(cenario.administrador ? sessaoAdministrador : profissional);
   }
   if (caminho === caminhoLista) {
@@ -55,13 +58,42 @@ export function obterResposta(url, metodo, cenario) {
     const itens = pacientes.itens.filter(
       (item) => !abertas || casosComPendenciaAberta.has(item.id),
     );
-    if (cenario.extra === 'resumo-falha' && !abertas)
-      return erro(503, 'servico_indisponivel', 'Serviço temporariamente indisponível.');
+    if (
+      !abertas &&
+      (cenario.extra === 'resumo-falha' ||
+        (cenario.extra === 'preleitura-abandonada' && cenario.ordemGeral === 1))
+    )
+      return erro('servico_indisponivel');
+    if (cenario.extra === 'retorno-paginado' && abertas) {
+      const cursor = url.searchParams.get('cursor');
+      const cursorEsperado = 'cursor-abertas-ficticio';
+      if (!cursor)
+        return sucesso({
+          itens: [projecaoEquipe(pacientes.itens[4])],
+          proximo_cursor: cursorEsperado,
+        });
+      if (cursor === cursorEsperado)
+        return sucesso({
+          itens: [
+            ...Array.from({ length: 20 }, (_, i) => ({
+              ...projecaoEquipe(caso),
+              id: id(82, i + 1),
+              nome: `Ângela Ficcional de Prova ${i + 1}`,
+              nome_preferencia: null,
+            })),
+            projecaoEquipe(caso),
+            projecaoEquipe(pacientes.itens[4]),
+          ],
+          proximo_cursor: null,
+        });
+      return erro('entrada_invalida');
+    }
     return sucesso({
       itens: cenario.administrador ? itens : itens.map(projecaoEquipe),
       proximo_cursor: abertas ? null : pacientes.proximo_cursor,
     });
   }
+  if (caminho === `${caminhoLista}/${casoNegado}`) return erro('sem_permissao');
   if (caminho === `${caminhoLista}/${caso.id}`) {
     const { sinal, ...basico } = projecaoEquipe(caso);
     return sucesso({
@@ -119,8 +151,7 @@ export function obterResposta(url, metodo, cenario) {
   if (caminho === '/api/agenda/google/pendencia')
     return { status: 200, corpo: { estado: 'nenhuma' } };
   if (caminho === caminhoAgenda) {
-    if (cenario.extra === 'agenda-falha')
-      return erro(503, 'servico_indisponivel', 'Serviço temporariamente indisponível.');
+    if (cenario.extra === 'agenda-falha') return erro('servico_indisponivel');
     return {
       status: 200,
       corpo: {
