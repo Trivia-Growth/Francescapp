@@ -175,7 +175,7 @@ Alvo literal das palavras do solicitante em 24/11/2026. Duas frentes.
     cabe nesta fatia. Levar para a Fase 4, junto com a casca.
     *Registro de 01/12/2026:* a casca migrou (4.1) sem o campo; `habilitado_plano_crise`
     não existe no contrato de sessão (conferido por `rg`). Continua mudança de contrato de
-    API, não de interface. Dono proposto: Plano de crise (contrato de sessão e proxy).
+    API, não de interface. Dono proposto: Plano de crise (contrato de sessão e proxy), a confirmar com o dono.
     Não bloqueia o arquivamento.
 
 **Fecha a fase:** `pnpm run verificar:ativacao` e captura das quatro telas ao solicitante.
