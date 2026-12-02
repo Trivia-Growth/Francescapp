@@ -1,4 +1,5 @@
 begin;
+set local lock_timeout = '5s';
 -- Profissional só alcança diário, saúde, contexto e rede de cuidado de caso com vínculo vigente.
 --
 -- Regra do solicitante (`docs/projeto/especificacoes-para-joao.md`, cenário da linha 58):
