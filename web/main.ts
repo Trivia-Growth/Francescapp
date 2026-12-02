@@ -134,7 +134,13 @@ function adotarPreleitura<D>(chave: string): Promise<D> | undefined {
 }
 
 /** Dispara as leituras da rota aberta junto com a confirmação da sessão. Sem id guardado na
- *  aba (1ª abertura depois do Google) nada sai antes: `anteciparLeitura` devolve `null`. */
+ *  aba (1ª abertura depois do Google) nada sai antes: `anteciparLeitura` devolve `null`.
+ *
+ *  ATENÇÃO, segurança: toda rota protegida nova incluída aqui sai com o id presumido, antes
+ *  da confirmação. Ela só pode entrar com um teste no servidor provando que o id sem o cookie
+ *  da sessão é recusado antes de qualquer dado (modelo:
+ *  `netlify/functions/_shared/sessao-presumida-sem-cookie.test.ts`), e precisa ser uma
+ *  leitura que a rota aberta faria de qualquer jeito. */
 function anteciparAbertura(): void {
   const rota = lerRota();
   const familiar = modoDeAcessoAtual() === 'familiar';
@@ -538,14 +544,13 @@ let fichaAssinatura = '';
 let consultaFicha = 0;
 let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPlanoHttp> } | null =
   null;
-let edicaoDisponivel = false;
-/** FR-037: sondagem da fatia de substituição temporária. Falsa por padrão; com a flag
- * desligada a seção é desenhada em estado honesto de indisponibilidade, não com erro. */
-let substituicaoCmDisponivel = false;
-/** Sondagens de edição e substituição em voo (`carregarPacientes`). Quem monta seção da
- *  ficha que depende delas espera por estas promessas, não pela lista. */
-let edicaoPronta: Promise<void> = Promise.resolve();
-let substituicaoPronta: Promise<void> = Promise.resolve();
+/** Sondagens de edição e de substituição temporária (FR-037) da última `carregarPacientes`.
+ *  Quem monta seção da ficha que depende delas espera a promessa e usa o valor que ELA
+ *  devolve, não uma variável solta: uma sondagem superada não deixa valor anterior para trás.
+ *  Falsas por padrão; com a flag desligada a seção é desenhada em estado honesto de
+ *  indisponibilidade, não com erro. */
+let edicaoPronta: Promise<boolean> = Promise.resolve(false);
+let substituicaoPronta: Promise<boolean> = Promise.resolve(false);
 let pacientesDaPagina: PacienteLista[] = [];
 let buscaTexto = '';
 
@@ -809,8 +814,10 @@ async function sondarSubstituicaoCm(): Promise<{ disponivel: boolean }> {
 
 /** `null` quando a fatia está desligada ou a sessão não serve: a seção é desenhada em estado
  * honesto de indisponibilidade em vez de falhar ao carregar. */
-function servicoSubstituicaoCm(): ReturnType<typeof criarServicoSubstituicaoCmHttp> | null {
-  if (!substituicaoCmDisponivel) return null;
+function servicoSubstituicaoCm(
+  disponivel: boolean,
+): ReturnType<typeof criarServicoSubstituicaoCmHttp> | null {
+  if (!disponivel) return null;
   try {
     return criarServicoSubstituicaoCmHttp(identidadeAtual);
   } catch {
@@ -825,14 +832,19 @@ async function comporSecaoCadastro(
 ): Promise<ReactElement> {
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
-  const [{ TelaEdicaoPaciente }, { TelaContatoPaciente }, { criarServicoEdicaoPacienteHttp }] =
-    await Promise.all([
-      import('./editar-paciente.js'),
-      import('./contatos-paciente.js'),
-      import('./servico-edicao-paciente-http.js'),
-      edicaoPronta,
-      substituicaoPronta,
-    ]);
+  const [
+    { TelaEdicaoPaciente },
+    { TelaContatoPaciente },
+    { criarServicoEdicaoPacienteHttp },
+    edicaoDisponivel,
+    substituicaoCmDisponivel,
+  ] = await Promise.all([
+    import('./editar-paciente.js'),
+    import('./contatos-paciente.js'),
+    import('./servico-edicao-paciente-http.js'),
+    edicaoPronta,
+    substituicaoPronta,
+  ]);
   const estado = { edicao: false, contato: false };
   const sincronizar = () => pendente(estado.edicao || estado.contato);
   const edicao = edicaoDisponivel
@@ -841,7 +853,7 @@ async function comporSecaoCadastro(
         servico: {
           ...criarServicoEdicaoPacienteHttp(identidadeAtual),
           ...(listarResponsaveis ? { listarResponsaveis } : {}),
-          substituicao: servicoSubstituicaoCm(),
+          substituicao: servicoSubstituicaoCm(substituicaoCmDisponivel),
         },
         acessoPerdido,
         alteracaoPendente: (valor) => {
@@ -1072,11 +1084,11 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
       id: 'visao',
       rotulo: 'Visão do caso',
       compor: async () => {
-        // A Visão do Administrador decide o bloco de situação por `edicaoDisponivel`: espera a
-        // sondagem dela (não a lista), junto com o módulo.
-        const [{ TelaVisaoCaso }] = await Promise.all([
+        // A Visão do Administrador decide o bloco de situação pela sondagem da edição: espera
+        // por ela (não pela lista), junto com o módulo.
+        const [{ TelaVisaoCaso }, edicaoDisponivel] = await Promise.all([
           import('./visao-caso.js'),
-          administraCadastro ? edicaoPronta : undefined,
+          administraCadastro ? edicaoPronta : false,
         ]);
         return createElement(TelaVisaoCaso, {
           paciente,
@@ -2418,6 +2430,9 @@ function aplicarSessao(atual: Sessao): boolean {
     fecharHome();
     fecharAdministracao();
     fecharRegras();
+    // As sondagens da ficha eram da conta anterior.
+    edicaoPronta = Promise.resolve(false);
+    substituicaoPronta = Promise.resolve(false);
   } else if (ficha && fichaAssinatura !== assinaturaSessao(atual)) {
     fecharFicha();
     aviso('workspace-feedback', 'Seu acesso foi atualizado. Abra a ficha novamente.');
@@ -2753,12 +2768,8 @@ async function carregarPacientes(): Promise<boolean> {
     const substituicao: Promise<{ disponivel: boolean }> = administraCadastroAgora
       ? sondarSubstituicaoCm()
       : Promise.resolve({ disponivel: false });
-    edicaoPronta = edicao.then((valor) => {
-      if (atual()) edicaoDisponivel = valor.disponivel;
-    });
-    substituicaoPronta = substituicao.then((valor) => {
-      if (atual()) substituicaoCmDisponivel = valor.disponivel;
-    });
+    edicaoPronta = edicao.then((valor) => valor.disponivel);
+    substituicaoPronta = substituicao.then((valor) => valor.disponivel);
     const resultado = await (cursores[pagina] === undefined
       ? primeiraPaginaCarteira(filtrosCarteira)
       : api.listarPacientes(cursores[pagina], filtrosCarteira));
