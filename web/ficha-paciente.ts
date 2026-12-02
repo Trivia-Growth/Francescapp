@@ -9,12 +9,21 @@ export type PacienteFicha = {
   situacao?: SituacaoCaso | null;
 };
 
+export type PontosPortalFamiliar = {
+  acolhimento: HTMLElement;
+  atalhos: HTMLElement;
+};
+
 export type SecaoFicha = {
   id: string;
   rotulo: string;
   rotuloAtalho?: string;
   /** Seção carregada sob demanda e renderizada no painel React da ficha. */
-  compor?: (pendente: (pendente: boolean) => void) => Promise<ReactElement>;
+  compor?: (
+    pendente: (pendente: boolean) => void,
+    pontosPortal?: PontosPortalFamiliar,
+  ) => Promise<ReactElement>;
+  portalFamiliar?: true;
   /** Aviso de descarte quando a seção tem alteração não confirmada. */
   descarte?: string;
 };

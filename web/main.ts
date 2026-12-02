@@ -1487,9 +1487,26 @@ function VisaoComSituacao({
   });
 }
 
+type PropsPortal = ComponentProps<typeof import('./portal-familia.js').PortalFamilia>;
+
+function PortalComAudiencia({
+  Tela,
+  ...props
+}: Omit<PropsPortal, 'secoes'> & {
+  Tela: typeof import('./portal-familia.js').PortalFamilia;
+}) {
+  const secoes = useSyncExternalStore(assinarSecoesDaFicha, secoesDisponiveisDaFicha);
+  if (!secoes) return null;
+  return createElement(Tela, { ...props, secoes });
+}
+
+function chavePortalFamiliar(pacienteId: string, sessao: Sessao): string[] {
+  return ['portal-familia', pacienteId, assinaturaSessao(sessao)];
+}
+
 function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFamilia {
   const abertura = consultaFicha;
-  const escopo = ['portal-familia', pacienteId, assinaturaSessao(atual)];
+  const escopo = chavePortalFamiliar(pacienteId, atual);
   const descartarPortal = () => {
     const identidade = api.identidadeAtual();
     if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, ...escopo);
@@ -1504,9 +1521,11 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
     if (!vinculada()) return;
     descartarPortal();
     if (semPermissao(erro)) {
+      const focar = fichaView.contains(document.activeElement);
       descartarVinculoDaFicha(pacienteId);
       trocarRota('#carteira');
       mostrarCarteira(true);
+      if (focar) focarTituloCasca();
       aviso(
         'workspace-feedback',
         'Não foi possível confirmar acesso à ficha. Confira a lista.',
@@ -1552,6 +1571,9 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
     },
     aoDesativar: descartarPortal,
     aoPerderAcesso: perdeuAcesso,
+    aoNegarPlano: () => {
+      if (vinculada()) negarSecaoDaFicha('plano');
+    },
     confirmarEscopo: async (erro, sinal) => {
       if (erro instanceof FalhaApi && erro.status === 401) {
         // O Plano tem entrada própria. A sessão só é descartada quando sua rota
@@ -1615,13 +1637,16 @@ function secoesDaFicha(
       {
         id: 'dados',
         rotulo: 'Dados do paciente',
-        compor: async () => {
+        portalFamiliar: true,
+        compor: async (_pendente, pontos) => {
           const [{ PortalFamilia }, { TelaDadosFamiliar }] = await Promise.all([
             import('./portal-familia.js'),
             import('./secao-dados-familiar.js'),
           ]);
-          return createElement(PortalFamilia, {
+          return createElement(PortalComAudiencia, {
+            Tela: PortalFamilia,
             pacienteId: paciente.id,
+            pontos,
             acesso: portal,
             legado: createElement(TelaDadosFamiliar, {
               pacienteId: paciente.id,
@@ -2985,6 +3010,8 @@ function negarSecaoDaFicha(secao: string): void {
   const caso = fichaPaciente;
   if (identidade && caso && modConsultas) {
     modConsultas.descartarGrupoDeLeituras(identidade, secao, caso.id);
+    if (sessao?.usuario.perfil === 'familia' && secao === 'plano')
+      modConsultas.descartarLeitura(identidade, ...chavePortalFamiliar(caso.id, sessao), 'plano');
     for (const bloco of blocosDaVisaoPorSecao.get(secao) ?? [])
       modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, bloco);
   }
@@ -5479,6 +5506,7 @@ fichaView.addEventListener('click', (evento) => {
   const origem = link.hasAttribute('data-atalho-do-portal') ? 'dados' : 'visao';
   if (!destino || !rota || rota.id !== fichaPaciente?.id || ficha?.secaoAtual() !== origem) return;
   evento.preventDefault();
+  if (origem === 'dados' && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
   seguirDestino(destino, link);
 });
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.

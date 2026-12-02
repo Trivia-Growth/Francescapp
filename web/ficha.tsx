@@ -104,6 +104,9 @@ export function TelaFicha({
     vazia: true,
   }).current;
   const titulo = useRef<HTMLHeadingElement>(null);
+  const acolhimentoPortal = useRef<HTMLDivElement>(null);
+  const atalhosPortal = useRef<HTMLDivElement>(null);
+  const estruturaPortal = secoes.some((secao) => secao.id === selecionada && secao.portalFamiliar);
   const painel = useRef<HTMLDivElement>(null);
   const mais = useRef<HTMLDetailsElement>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
@@ -178,7 +181,13 @@ export function TelaFicha({
     };
     if (!secao.compor) return;
     try {
-      void secao.compor(aoAlterarPendencia).then((tela) => {
+      const acolhimento = acolhimentoPortal.current;
+      const atalhosDoPortal = atalhosPortal.current;
+      const pontos =
+        secao.portalFamiliar && acolhimento && atalhosDoPortal
+          ? { acolhimento, atalhos: atalhosDoPortal }
+          : undefined;
+      void secao.compor(aoAlterarPendencia, pontos).then((tela) => {
         if (estaAtiva()) mostrar('pronta', geracao, tela);
       }, falhar);
     } catch {
@@ -321,20 +330,27 @@ export function TelaFicha({
     })();
   }
 
+  const acaoVoltar = (
+    <Botao
+      id="ficha-voltar"
+      rotuloLeitura={estruturaPortal ? 'Voltar para a lista' : undefined}
+      className="max-w-full justify-self-start"
+      peso="discreto"
+      aoAtivar={voltar}
+    >
+      <ArrowLeft aria-hidden="true" size={16} />
+      {equipe ? 'Voltar aos casos' : estruturaPortal ? 'Voltar' : 'Voltar para a lista'}
+    </Botao>
+  );
+
   return (
     <>
+      {estruturaPortal ? <div ref={acolhimentoPortal} data-portal-acolhimento /> : null}
       <header
         className={equipe ? 'ficha-equipe-cabecalho' : 'mb-sistema-5 grid min-w-0 gap-sistema-3'}
+        data-portal-identidade={estruturaPortal || undefined}
       >
-        <Botao
-          id="ficha-voltar"
-          className="max-w-full justify-self-start"
-          peso="discreto"
-          aoAtivar={voltar}
-        >
-          <ArrowLeft aria-hidden="true" size={16} />
-          {equipe ? 'Voltar aos casos' : 'Voltar para a lista'}
-        </Botao>
+        {!estruturaPortal ? acaoVoltar : null}
         <div
           className={
             equipe
@@ -415,8 +431,13 @@ export function TelaFicha({
             </div>
           ) : null}
         </div>
+        {estruturaPortal ? <div ref={atalhosPortal} data-portal-atalhos /> : null}
       </header>
-      <div className={equipe ? 'ficha-equipe-navegacao' : undefined}>
+      <div
+        className={equipe ? 'ficha-equipe-navegacao' : undefined}
+        data-portal-indice={estruturaPortal || undefined}
+      >
+        {estruturaPortal ? acaoVoltar : null}
         <div
           className={
             equipe

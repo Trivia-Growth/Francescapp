@@ -6,11 +6,18 @@
 
 .portal-familia-acolhimento {
   color: var(--color-sistema-superficie);
-  background: radial-gradient(ellipse at 94% 6%, rgb(180 154 97 / 28%), transparent 55%),
-    linear-gradient(109deg, var(--color-francescato-oliva-extremo), var(--color-sistema-acao));
+  background: linear-gradient(
+      90deg,
+      #252d1c 8%,
+      #252d1c 47%,
+      rgb(37 45 28 / 40%) 80%,
+      rgb(37 45 28 / 15%)
+    ), url("../../docs/auditoria-visual-2026-12/casos-media/botanica.webp") right center / auto 135%
+    no-repeat, var(--color-francescato-oliva);
+  overflow-wrap: anywhere;
   border-radius: var(--radius-card);
   min-width: 0;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: clamp(1rem, 2.2vw, 1.65rem);
 }
 
 .portal-familia-acolhimento h2 {
@@ -73,7 +80,7 @@
   line-height: 1.25;
 }
 
-.portal-familia-atalhos > a:first-child {
+.portal-familia-atalhos > a[href$="/diario"] {
   color: var(--color-sistema-superficie);
   background: var(--color-sistema-acao);
 }
@@ -139,7 +146,7 @@
   border-top: 1px solid var(--color-sistema-divisor);
 }
 
-.portal-familia-lista a {
+.portal-familia-lista :is(a, .portal-familia-metadado) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -152,18 +159,18 @@
   text-decoration: none;
 }
 
-.portal-familia-lista a svg {
+.portal-familia-lista :is(a, .portal-familia-metadado) svg {
   color: var(--color-francescato-dourado);
 }
 
-.portal-familia-lista a time {
+.portal-familia-lista :is(a, .portal-familia-metadado) time {
   grid-column: 2;
   color: var(--color-sistema-texto-secundario);
   font-size: 0.79rem;
   font-weight: 400;
 }
 
-.portal-familia-lista a small {
+.portal-familia-lista :is(a, .portal-familia-metadado) small {
   grid-column: 3;
   grid-row: 1;
   padding: 0.12rem 0.45rem;
@@ -235,14 +242,23 @@
   }
 }
 
-/* A Ficha continua sendo o destino canônico. No resumo, a mesma identidade ganha
-   um cartão e os atalhos do cabeçalho cedem espaço às ações da família. */
-#ficha-view:has([data-portal-familia]) header:has(#ficha-title) {
-  gap: var(--espaco-1);
+[data-portal-acolhimento]:empty,
+[data-portal-atalhos]:empty {
+  display: none;
+}
+
+[data-portal-acolhimento]:not(:empty) {
+  margin-block-end: var(--espaco-3);
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-identidade] {
+  gap: var(--espaco-2);
   margin-block-end: var(--espaco-2);
 }
 
-#ficha-view:has([data-portal-familia]) header > div:has(#ficha-title) {
+#ficha-view:has([data-portal-acolhimento]:not(:empty))
+  [data-portal-identidade]
+  > div:has(#ficha-title) {
   align-items: center;
   border: 1px solid var(--color-sistema-divisor);
   border-radius: var(--radius-card);
@@ -251,32 +267,78 @@
   padding: var(--espaco-2) var(--espaco-3);
 }
 
-#ficha-view:has([data-portal-familia]) #ficha-title {
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) #ficha-title {
   font-family: var(--font-display);
 }
 
-#ficha-view:has([data-portal-familia]) header :has(> #ficha-title) ~ div {
+#ficha-view:has([data-portal-acolhimento]:not(:empty))
+  [data-portal-identidade]
+  :has(> #ficha-title)
+  ~ div {
   display: none;
 }
 
-#ficha-view:has([data-portal-familia]) #ficha-painel {
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--espaco-2);
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] #ficha-voltar {
+  flex-shrink: 0;
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] [role="tablist"] {
+  flex: 1;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] [role="tab"] {
+  flex: none;
+  white-space: nowrap;
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) #ficha-painel {
   padding-block-start: var(--espaco-3);
 }
 
-body:has(#ficha-view:not([hidden]) [data-portal-familia])
+body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
   .casca-contexto:has(> #crumb-paciente:only-child) {
   display: none;
 }
 
+body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
+  #titulo-casca:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.portal-familia [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--color-francescato-foco);
+  outline-offset: 2px;
+}
+
 @media (max-width: 44rem) {
-  #ficha-view:has([data-portal-familia]) div[role="tablist"] {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
+  .portal-familia-acolhimento {
+    background-size: auto, auto 112%;
+  }
+}
+
+@media (min-width: 68rem) {
+  #ficha-view:has([data-portal-atalhos]:not(:empty)) [data-portal-identidade] {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.75fr);
+    align-items: stretch;
   }
 
-  #ficha-view:has([data-portal-familia]) button[role="tab"] {
-    flex: none;
-    white-space: nowrap;
+  .portal-familia-atalhos {
+    block-size: 100%;
   }
 }

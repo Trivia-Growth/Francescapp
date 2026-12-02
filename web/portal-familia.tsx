@@ -9,12 +9,13 @@ import {
   Users,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Objetivo } from '../packages/contracts/src/plano-cuidado.js';
 import type { FeedPortalFamilia } from '../packages/contracts/src/portal-familia.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
-import { hashFicha } from './ficha-paciente.js';
+import { hashFicha, type PontosPortalFamiliar } from './ficha-paciente.js';
 import './estilos/portal-familia.css';
 
 type Publicacao = FeedPortalFamilia['itens'][number];
@@ -52,6 +53,7 @@ export type AcessoPortalFamilia = {
   aoPerderAcesso: (erro: unknown) => void;
   confirmarEscopo: (erro: unknown, sinal: AbortSignal) => Promise<void>;
   aoDesativar: () => void;
+  aoNegarPlano: () => void;
   /** Intenção da Ficha atual. Sobrevive à remontagem da seção no mesmo caso. */
   marca: { corte: string | undefined };
 };
@@ -60,6 +62,8 @@ type Props = {
   pacienteId: string;
   acesso: AcessoPortalFamilia;
   legado: ReactNode;
+  secoes: readonly string[];
+  pontos: PontosPortalFamiliar | undefined;
 };
 
 function erroHttp(erro: unknown, status: number): boolean {
@@ -84,15 +88,33 @@ function LinkPortal({
   );
 }
 
-function Tentar({ children, aoAtivar }: { children: ReactNode; aoAtivar: () => void }) {
+function Tentar({
+  children,
+  aoAtivar,
+  titulo,
+}: {
+  children: ReactNode;
+  aoAtivar: () => void;
+  titulo: { current: HTMLHeadingElement | null };
+}) {
+  const botao = useRef<HTMLButtonElement>(null);
   return (
-    <Botao className="justify-self-start" peso="secundario" aoAtivar={aoAtivar}>
+    <Botao
+      ref={botao}
+      className="justify-self-start"
+      peso="secundario"
+      aoAtivar={() => {
+        if (document.activeElement === botao.current)
+          titulo.current?.focus({ preventScroll: true });
+        aoAtivar();
+      }}
+    >
       {children}
     </Botao>
   );
 }
 
-export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
+export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Props) {
   const [feed, definirFeed] = useState<Regiao<FeedPortalFamilia> | { fase: 'legado' }>({
     fase: 'lendo',
   });
@@ -102,6 +124,10 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
   const [relerPlano, definirRelerPlano] = useState(0);
   const [pagina, definirPagina] = useState<'lendo' | 'erro' | 'reiniciar' | 'fim'>();
   const [marca, definirMarca] = useState<'lendo' | 'erro' | 'pronta' | 'recusada'>();
+  const tituloFeed = useRef<HTMLHeadingElement>(null);
+  const tituloPlano = useRef<HTMLHeadingElement>(null);
+  const controlePagina = useRef<HTMLButtonElement>(null);
+  const planoPermitido = secoes.includes('plano');
   const paginacao = useRef<AbortController | null>(null);
   const marcacao = useRef<AbortController | null>(null);
   const planoAtivo = useRef<AbortController | null>(null);
@@ -156,6 +182,7 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: o contador aciona uma nova leitura; as portas são estáveis para este caso.
   useEffect(() => {
+    if (!planoPermitido) return;
     const controle = new AbortController();
     planoAtivo.current = controle;
     const { signal } = controle;
@@ -169,6 +196,7 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
           motivoDeReconfirmacao.current = undefined;
           definirEscopoIncerto(false);
           definirPlano({ fase: 'negada' });
+          if (erroHttp(erro, 403)) acesso.aoNegarPlano();
         }
       } catch (falha) {
         if (signal.aborted) return;
@@ -194,7 +222,7 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
       }
     })();
     return () => controle.abort();
-  }, [acesso, relerPlano]);
+  }, [acesso, planoPermitido, relerPlano]);
 
   async function carregarMais() {
     if (feed.fase !== 'pronta' || !feed.dados.proximo_cursor || paginacao.current) return;
@@ -203,11 +231,16 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
     const controle = new AbortController();
     paginacao.current = controle;
     definirPagina('lendo');
+    const reiniciar = () => {
+      if (document.activeElement === controlePagina.current)
+        tituloFeed.current?.focus({ preventScroll: true });
+      definirPagina('reiniciar');
+    };
     try {
       const dados = await acesso.consultarFeed(controle.signal, cursor);
       if (controle.signal.aborted) return;
       if (dados.corte !== anterior.corte || dados.proximo_cursor === cursor) {
-        definirPagina('reiniciar');
+        reiniciar();
         return;
       }
       definirFeed((atual) => {
@@ -230,7 +263,8 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
       if (controle.signal.aborted) return;
       if (erroHttp(erro, 401) || erroHttp(erro, 403)) negarPortal(erro);
       else if (erroHttp(erro, 404)) usarLegado();
-      else definirPagina(erroHttp(erro, 422) ? 'reiniciar' : 'erro');
+      else if (erroHttp(erro, 422)) reiniciar();
+      else definirPagina('erro');
     } finally {
       paginacao.current = null;
     }
@@ -285,59 +319,56 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
 
   if (feed.fase === 'legado') return legado;
   if (feed.fase === 'negada') return null;
-  if (escopoIncerto)
-    return (
-      <div className="portal-familia-cartao">
-        {plano.fase === 'erro' ? (
-          <>
-            <p role="alert">Não foi possível confirmar o acesso ao acompanhamento.</p>
-            <Tentar aoAtivar={() => definirRelerPlano((valor) => valor + 1)}>
-              Confirmar acesso novamente
-            </Tentar>
-          </>
-        ) : (
-          <Esqueleto
-            ocupado
-            className="portal-familia-esqueleto"
-            aria-label="Confirmando acesso ao acompanhamento"
-          />
-        )}
-      </div>
-    );
   const lido = feed.fase === 'pronta' ? feed.dados : undefined;
-  const objetivos = plano.fase === 'pronta' ? plano.dados.itens : undefined;
+  const objetivos = planoPermitido && plano.fase === 'pronta' ? plano.dados.itens : undefined;
   const novos = lido?.itens.some((item) => item.novo);
   const marcaPendente = acesso.marca.corte !== undefined;
   const permitePagina = pagina !== 'lendo' && marca !== 'lendo';
   const hoje = hojeCivil.format(new Date());
 
+  const atalhosDisponiveis = atalhos.filter(({ secao }) => secoes.includes(secao));
+  const acolhimento = (
+    <header className="portal-familia-acolhimento">
+      <h2>
+        Bem-vinda, <em>família.</em>
+      </h2>
+      <p>Acompanhe o cuidado e consulte o que foi compartilhado com você.</p>
+    </header>
+  );
+  const navegacao = atalhosDisponiveis.length ? (
+    <nav className="portal-familia-atalhos" aria-label="Ações do acompanhamento">
+      {atalhosDisponiveis.map(({ rotulo, secao, Icone }) => (
+        <LinkPortal key={secao} pacienteId={pacienteId} secao={secao}>
+          <Icone size={22} aria-hidden="true" />
+          <span>{rotulo}</span>
+          <ArrowRight className="portal-familia-seta-atalho" size={16} aria-hidden="true" />
+        </LinkPortal>
+      ))}
+    </nav>
+  ) : null;
+
   return (
     <div className="portal-familia" data-portal-familia>
-      <header className="portal-familia-acolhimento">
-        <h2>
-          Bem-vinda, <em>família.</em>
-        </h2>
-        <p>Acompanhe o cuidado e consulte o que foi compartilhado com você.</p>
-      </header>
-      <nav className="portal-familia-atalhos" aria-label="Ações do acompanhamento">
-        {atalhos.map(({ rotulo, secao, Icone }) => (
-          <LinkPortal key={secao} pacienteId={pacienteId} secao={secao}>
-            <Icone size={22} aria-hidden="true" />
-            <span>{rotulo}</span>
-            <ArrowRight className="portal-familia-seta-atalho" size={16} aria-hidden="true" />
-          </LinkPortal>
-        ))}
-      </nav>
+      {!escopoIncerto
+        ? pontos
+          ? createPortal(acolhimento, pontos.acolhimento)
+          : acolhimento
+        : null}
+      {!escopoIncerto ? (pontos ? createPortal(navegacao, pontos.atalhos) : navegacao) : null}
       <div className="portal-familia-regioes">
-        <section className="portal-familia-cartao" aria-labelledby="portal-atualizacoes">
-          <h2 id="portal-atualizacoes">
+        <section
+          className="portal-familia-cartao"
+          aria-labelledby="portal-atualizacoes"
+          hidden={escopoIncerto}
+        >
+          <h2 id="portal-atualizacoes" ref={tituloFeed} tabIndex={-1}>
             <Layers size={21} aria-hidden="true" /> Atualizações do caso
           </h2>
           <Esqueleto ocupado={feed.fase === 'lendo'} className="portal-familia-esqueleto">
             {feed.fase === 'erro' ? (
               <>
                 <p role="alert">Não foi possível consultar as atualizações.</p>
-                <Tentar aoAtivar={() => definirRelerFeed((valor) => valor + 1)}>
+                <Tentar titulo={tituloFeed} aoAtivar={() => definirRelerFeed((valor) => valor + 1)}>
                   Tentar atualizações novamente
                 </Tentar>
               </>
@@ -349,16 +380,30 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
               <ul className="portal-familia-lista">
                 {lido.itens.map((item) => {
                   const { rotulo, secao, Icone } = publicacoes[item.tipo];
+                  const permitido = secoes.includes(secao);
+                  const metadado = (
+                    <>
+                      <Icone size={18} aria-hidden="true" />
+                      <span>
+                        {!permitido && item.tipo === 'documento'
+                          ? 'Documento compartilhado'
+                          : rotulo}
+                      </span>
+                      {item.novo ? <small>Novo</small> : null}
+                      <time dateTime={item.publicado_em}>
+                        {dia.format(new Date(item.publicado_em))}
+                      </time>
+                    </>
+                  );
                   return (
                     <li key={chaveItem(item)}>
-                      <LinkPortal pacienteId={pacienteId} secao={secao}>
-                        <Icone size={18} aria-hidden="true" />
-                        <span>{rotulo}</span>
-                        {item.novo ? <small>Novo</small> : null}
-                        <time dateTime={item.publicado_em}>
-                          {dia.format(new Date(item.publicado_em))}
-                        </time>
-                      </LinkPortal>
+                      {permitido ? (
+                        <LinkPortal pacienteId={pacienteId} secao={secao}>
+                          {metadado}
+                        </LinkPortal>
+                      ) : (
+                        <div className="portal-familia-metadado">{metadado}</div>
+                      )}
                     </li>
                   );
                 })}
@@ -368,12 +413,13 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
           {pagina === 'reiniciar' ? (
             <>
               <output>A lista mudou. Atualize para voltar à primeira página.</output>
-              <Tentar aoAtivar={() => definirRelerFeed((valor) => valor + 1)}>
+              <Tentar titulo={tituloFeed} aoAtivar={() => definirRelerFeed((valor) => valor + 1)}>
                 Atualizar lista
               </Tentar>
             </>
           ) : lido?.proximo_cursor || pagina === 'fim' ? (
             <Botao
+              ref={controlePagina}
               peso="discreto"
               className="justify-self-start"
               aria-disabled={!permitePagina || pagina === 'fim'}
@@ -416,19 +462,32 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
         </section>
         <div className="portal-familia-apoio">
           <section className="portal-familia-cartao" aria-labelledby="portal-plano">
-            <h2 id="portal-plano">
-              <ClipboardList size={21} aria-hidden="true" /> Objetivos do Plano
+            <h2 id="portal-plano" ref={tituloPlano} tabIndex={-1}>
+              <ClipboardList size={21} aria-hidden="true" />
+              {escopoIncerto ? 'Confirmação do acesso' : 'Objetivos do Plano'}
             </h2>
-            <Esqueleto ocupado={plano.fase === 'lendo'} className="portal-familia-esqueleto">
-              {plano.fase === 'erro' ? (
+            <Esqueleto
+              ocupado={planoPermitido && plano.fase === 'lendo'}
+              className="portal-familia-esqueleto"
+            >
+              {planoPermitido && plano.fase === 'erro' ? (
                 <>
-                  <p role="alert">Não foi possível consultar os objetivos.</p>
-                  <Tentar aoAtivar={() => definirRelerPlano((valor) => valor + 1)}>
-                    Tentar objetivos novamente
+                  <p role="alert">
+                    {escopoIncerto
+                      ? 'Não foi possível confirmar o acesso ao acompanhamento.'
+                      : 'Não foi possível consultar os objetivos.'}
+                  </p>
+                  <Tentar
+                    titulo={tituloPlano}
+                    aoAtivar={() => definirRelerPlano((valor) => valor + 1)}
+                  >
+                    {escopoIncerto ? 'Confirmar acesso novamente' : 'Tentar objetivos novamente'}
                   </Tentar>
                 </>
               ) : null}
-              {plano.fase === 'negada' ? <p>Objetivos indisponíveis para este acesso.</p> : null}
+              {!planoPermitido || plano.fase === 'negada' ? (
+                <p>Objetivos indisponíveis para este acesso.</p>
+              ) : null}
               {objetivos?.length === 0 ? <p>Nenhum objetivo publicado para a família.</p> : null}
               {objetivos?.length ? (
                 <ul className="portal-familia-lista portal-familia-objetivos">
@@ -449,14 +508,14 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
                 </ul>
               ) : null}
             </Esqueleto>
-            {plano.fase === 'pronta' ? (
+            {planoPermitido && plano.fase === 'pronta' ? (
               <LinkPortal pacienteId={pacienteId} secao="plano" className="portal-familia-link">
                 {plano.dados.mais ? 'Ver mais objetivos no Plano' : 'Ver Plano de cuidado'}
                 <ArrowRight size={16} aria-hidden="true" />
               </LinkPortal>
             ) : null}
           </section>
-          {lido ? (
+          {lido && !escopoIncerto ? (
             <section
               className="portal-familia-cartao portal-familia-equipe"
               aria-labelledby="portal-equipe"
