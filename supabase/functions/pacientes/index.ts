@@ -9,6 +9,8 @@ import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts
 export const nome = 'pacientes';
 export const caminhos = [
   '/api/pacientes',
+  '/api/pacientes/resumo',
+  '/api/pacientes/:paciente_id/vinculo',
   '/api/familiar/pacientes',
   '/api/cadastro/barreira',
   '/api/cadastro/barreira/reservar',

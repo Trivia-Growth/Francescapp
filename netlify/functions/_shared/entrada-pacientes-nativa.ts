@@ -5,12 +5,16 @@ import {
 import { contratosBarreiraHttp } from '../../../packages/contracts/src/barreira-http.ts';
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { configurarPacientesNativo } from './configurar-pacientes-nativo.ts';
+import { caminhosLeiturasCarteira } from './leituras-carteira.ts';
 
 type Rota = Parameters<ReturnType<typeof configurarPacientesNativo>['executar']>[1];
 
 function identificarRota(request: Request): Rota | undefined {
   const caminho = new URL(request.url).pathname;
+  if (request.method === 'GET' && casarCaminho(caminhosLeiturasCarteira, caminho))
+    return 'leituras-carteira';
   if (/^\/api\/familiar\/pacientes\/[^/]+$/.test(caminho) && request.method === 'GET')
     return 'paciente-familiar';
   if (caminho === '/api/familiar/pacientes' && request.method === 'GET') return 'carteira-familiar';
