@@ -40,6 +40,11 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
+import {
+  caminhoListaCasos,
+  consultaListaCasosSchema,
+  paginaListaCasosSchema,
+} from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
 import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
 
@@ -80,6 +85,12 @@ const rotas = {
   },
   sairFamiliar: { ...contratosRotas.sairSessao, caminho: '/api/familiar/sessao/sair' },
   listarPacientes: contratosRotas.listarPacientes,
+  listarCasos: {
+    metodo: 'POST',
+    caminho: caminhoListaCasos,
+    entrada: consultaListaCasosSchema,
+    saida: paginaListaCasosSchema,
+  },
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   listarConcessoes: contratosRotas.listarConcessoes,
@@ -248,6 +259,8 @@ const rotas = {
     saida: contratosBarreiraHttp.reconhecer.saida.shape.dados,
   },
 } as const;
+export type ConsultaListaCasos = z.input<typeof consultaListaCasosSchema>;
+
 type Rota = keyof typeof rotas;
 type Dados<R extends Rota> = ReturnType<(typeof rotas)[R]['saida']['parse']>;
 
@@ -427,8 +440,12 @@ export class ClienteFFCM {
     } = {},
   ): Promise<Dados<R>> {
     const contrato = rotas[rota];
+    // A busca de Casos envia o termo no corpo. Ela continua sujeita às
+    // garantias de uma leitura confirmada, sem aceitar sessão presumida.
+    const mutacaoProtegida =
+      opcoes.protegido && contrato.metodo !== 'GET' && rota !== 'listarCasos';
     const falhaRespostaInvalida = (status: number): FalhaApi => {
-      if (opcoes.protegido && contrato.metodo !== 'GET')
+      if (mutacaoProtegida)
         return new FalhaApi('servico_indisponivel', 0, status === 401 || status === 403);
       return new FalhaApi('servico_indisponivel', status);
     };
@@ -442,8 +459,7 @@ export class ClienteFFCM {
     const sessionId = this.#sessionId ?? antecipada;
     const conferirGeracao = () => {
       if (revisao !== this.#revisao || (opcoes.protegido && sessionId !== this.#sessionId)) {
-        if (opcoes.protegido && contrato.metodo !== 'GET')
-          throw new FalhaApi('servico_indisponivel');
+        if (mutacaoProtegida) throw new FalhaApi('servico_indisponivel');
         throw new FalhaApi('nao_autenticado', 401);
       }
     };
@@ -586,11 +602,7 @@ export class ClienteFFCM {
     if (!resposta.ok) {
       const falha = erroRespostaSchema.safeParse(envelope);
       if (!falha.success) throw falhaRespostaInvalida(resposta.status);
-      if (
-        opcoes.protegido &&
-        contrato.metodo !== 'GET' &&
-        statusErroHttp[falha.data.erro.codigo] !== resposta.status
-      )
+      if (mutacaoProtegida && statusErroHttp[falha.data.erro.codigo] !== resposta.status)
         throw falhaRespostaInvalida(resposta.status);
       throw new FalhaApi(falha.data.erro.codigo, resposta.status);
     }
@@ -805,6 +817,10 @@ export class ClienteFFCM {
       { limite: 25, ...(cursor ? { cursor } : {}), ...recorte },
       { protegido: true, sinal },
     );
+  }
+
+  listarCasos(entrada: ConsultaListaCasos, sinal: AbortSignal) {
+    return this.#enviar('listarCasos', entrada, { protegido: true, sinal });
   }
 
   async consultarResumoCarteira(sinal: AbortSignal) {
