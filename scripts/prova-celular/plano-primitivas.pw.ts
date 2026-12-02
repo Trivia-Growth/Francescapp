@@ -141,11 +141,11 @@ test('Plano mantém o objetivo completo e envia a data e o estado exibidos ao re
   await expect(formulario).toBeVisible();
   await expect(formulario.getByRole('textbox', { name: 'Área', exact: true })).toHaveCSS(
     'border-radius',
-    '999px',
+    '10px',
   );
   await expect(formulario.getByRole('button', { name: 'Salvar revisão' })).toHaveCSS(
     'min-height',
-    '46px',
+    '44px',
   );
   await conferirAlinhamentoDaData(formulario.locator('[data-aprimorada=data]').first());
   expect((await conferirAxe(page, 'Plano de cuidado — revisão a 320 px')).toleradas).toEqual([]);

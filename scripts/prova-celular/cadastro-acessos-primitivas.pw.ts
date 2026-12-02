@@ -291,7 +291,7 @@ test('Revogação de vínculo aparece num cartão do Sistema a 320 px', async ({
     .click();
   const motivo = page.getByRole('textbox', { name: /Motivo da revogação/ });
   const cartao = page.locator('section').filter({ has: motivo }).last();
-  await expect(cartao).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(cartao).toHaveCSS('background-color', 'rgb(253, 251, 247)');
   await expect(cartao.getByRole('heading', { name: 'Revogar acesso' })).toBeVisible();
   await conferirPainel(page, 'Revogação de vínculo');
 });

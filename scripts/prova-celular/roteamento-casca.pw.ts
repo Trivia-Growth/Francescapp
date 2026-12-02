@@ -532,7 +532,9 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   const leituras: string[] = [];
   await page.route('**/api/**', (rota) => {
     const url = new URL(rota.request().url());
-    if (/^\/api\/pacientes\/[^/]+$/.test(url.pathname)) leituras.push(url.pathname);
+    // O resumo da Home é agregado. Só as consultas a um UUID identificam um caso.
+    if (/^\/api\/pacientes\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.pathname))
+      leituras.push(url.pathname);
     if (url.pathname === '/api/pacientes')
       return rota.fulfill({
         json: envelope({
