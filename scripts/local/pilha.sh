@@ -1,7 +1,7 @@
 #!/bin/sh
 # Uso: scripts/local/pilha.sh subir <lote>      pilha + esquema de produção + fixture (pnpm run pilha subir <lote>)
 #      scripts/local/pilha.sh resetar <lote>    volta a fixture ao estado inicial, < 1 s
-#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem (:55427)
+#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem (https://localhost:55427) + stub de integrações (:55428)
 #      scripts/local/pilha.sh provar <lote>     paridade Netlify × Edge do lote
 #      scripts/local/pilha.sh e2e <lote> <funcao> [VAR=valor...]  Playwright e2e-conectado (pnpm run e2e:conectado)
 #      scripts/local/pilha.sh estado            quem é o dono, desde quando, o que está de pé
@@ -54,9 +54,13 @@ case "$modo" in
     shift
     exigir_dono
     porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
-    "$local_dir/pilha-edge-local.sh" servir "$funcao" "FFCM_APP_ORIGIN=http://localhost:$porta" "$@"
+    # Integrações vão ao stub (no processo do servidor local) nos dois runtimes; com
+    # FFCM_INTEGRACOES_STUB=0 não há stub e integracao-url.ts as recusa (contraprova).
+    stub=
+    [ "${FFCM_INTEGRACOES_STUB:-1}" = 0 ] || stub="FFCM_INTEGRACOES_STUB_URL=http://127.0.0.1:${FFCM_STUB_PORTA:-55428}"
+    "$local_dir/pilha-edge-local.sh" servir "$funcao" "FFCM_APP_ORIGIN=https://localhost:$porta" $stub "$@"
     eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
-    exec env "$@" FFCM_APP_ORIGIN="http://localhost:$porta" FFCM_INTEGRACOES_SIMULADAS=1 \
+    exec env "$@" $stub FFCM_APP_ORIGIN="https://localhost:$porta" FFCM_INTEGRACOES_SIMULADAS=1 \
       "$local_dir/guarda-local.sh" node --experimental-transform-types --no-warnings \
       "$local_dir/servidor-local.ts"
     ;;
@@ -74,6 +78,14 @@ case "$modo" in
     shift 2
     exigir_dono
     "$local_dir/com-trava.sh" pilha "$local_dir/pilha-edge-local.sh" fixture "$lote"
+    # Complementos do e2e (ex.: agenda Google) sobre a fixture do lote; só dados fictícios.
+    for complemento in "$raiz"/scripts/e2e-conectado/*.sql; do
+      [ -f "$complemento" ] || continue
+      docker exec -i supabase_db_ffcmapp psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+        <"$complemento" >/dev/null
+    done
+    # Identidade Google que o stub devolve: a da pessoa 2 da fixture da sessão (profissional).
+    export FFCM_STUB_GOOGLE_SUB="${FFCM_STUB_GOOGLE_SUB:-google-10000000-0000-4000-8000-000000000002}"
     [ -f "$raiz/web/dist/index.html" ] || (cd "$raiz" && pnpm run -s build:web)
     porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
     log=$(mktemp)
@@ -87,6 +99,7 @@ case "$modo" in
     done
     eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
     cd "$raiz"
+    [ "${FFCM_INTEGRACOES_STUB:-1}" = 0 ] || export FFCM_INTEGRACOES_STUB_URL="http://127.0.0.1:${FFCM_STUB_PORTA:-55428}"
     FFCM_SERVIDOR_LOCAL_PORTA=$porta "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
       pnpm exec playwright test --config playwright.e2e-conectado.config.ts
     ;;
