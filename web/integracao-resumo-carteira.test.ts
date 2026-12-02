@@ -21,6 +21,15 @@ const resumo: ResumoCarteira = {
   distribuicao_por_situacao: null,
 };
 
+const resumoDaSemanaSeguinte: ResumoCarteira = {
+  ...resumo,
+  semana: { ...resumo.semana, inicio: '2026-12-07', fim_exclusivo: '2026-12-14' },
+  cadastros_na_semana: 0,
+};
+
+const resumoComData = (dados: ResumoCarteira, utc: string) =>
+  Response.json({ dados, request_id: id }, { headers: { Date: new Date(utc).toUTCString() } });
+
 function preparar() {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'tecnica');
@@ -127,9 +136,9 @@ it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete s
   await vi.waitFor(() => expect(casos.getByText('43')).toBeDefined());
 });
 
-it('reconsulta o agregado no início da nova semana civil de São Paulo', async () => {
+it('agenda a nova semana pelo relógio local compatível quando a resposta vem sem Date', async () => {
   preparar();
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
   // Domingo ainda vigente em São Paulo, embora o dia UTC já seja segunda.
   vi.setSystemTime(new Date('2026-12-07T02:59:55Z'));
   let leituras = 0;
@@ -137,11 +146,7 @@ it('reconsulta o agregado no início da nova semana civil de São Paulo', async 
     if (url.pathname === caminhoResumo) {
       leituras++;
       if (leituras === 1) return envelope(resumo);
-      return envelope({
-        ...resumo,
-        semana: { ...resumo.semana, inicio: '2026-12-07', fim_exclusivo: '2026-12-14' },
-        cadastros_na_semana: 0,
-      });
+      return envelope(resumoDaSemanaSeguinte);
     }
     return respostaDaJornada(url.pathname);
   });
@@ -156,4 +161,87 @@ it('reconsulta o agregado no início da nova semana civil de São Paulo', async 
   await vi.waitFor(() => expect(casos.getByText('0')).toBeDefined());
   expect(leituras).toBe(2);
   expect(casos.queryByText('3')).toBeNull();
+});
+
+it('renova o período pela segunda-feira do servidor com o relógio do aparelho defasado', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-21T03:00:03Z'));
+  const pedidos: string[] = [];
+  const responderResumo: ((resposta: Response) => void)[] = [];
+  vi.stubGlobal('fetch', async (url: URL) => {
+    pedidos.push(url.pathname);
+    if (url.pathname === caminhoResumo)
+      return new Promise<Response>((resolver) => responderResumo.push(resolver));
+    return respostaDaJornada(url.pathname);
+  });
+
+  await montarCascaParaTeste('#carteira');
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(responderResumo).toHaveLength(1));
+  responderResumo[0]?.(resumoComData(resumo, '2026-12-07T02:59:55Z'));
+  await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
+  const antesDaVirada = [...pedidos];
+
+  vi.setSystemTime(new Date('2026-10-11T18:00:00Z'));
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(pedidos).toEqual(antesDaVirada);
+  expect(casos.getByText('3')).toBeDefined();
+
+  await vi.advanceTimersByTimeAsync(2_000);
+  await vi.waitFor(() => expect(responderResumo).toHaveLength(2));
+  expect(casos.queryByText('3')).toBeNull();
+  expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined();
+  responderResumo[1]?.(resumoComData(resumoDaSemanaSeguinte, '2026-12-07T03:00:00Z'));
+  await vi.waitFor(() => expect(casos.getByText('0')).toBeDefined());
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(pedidos).toEqual([...antesDaVirada, caminhoResumo]);
+});
+
+it('cancela a revalidação em voo na virada e bloqueia o retorno da semana anterior', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-07T02:59:50Z'));
+  const pedidos: { sinal: AbortSignal; responder: (resposta: Response) => void }[] = [];
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
+    const sinal = init.signal;
+    if (!sinal) throw new Error('Sinal da leitura ausente');
+    // Simula transporte que ainda entrega uma resposta mesmo após o cancelamento.
+    return new Promise<Response>((responder) => pedidos.push({ sinal, responder }));
+  });
+
+  await montarCascaParaTeste('#carteira');
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(pedidos).toHaveLength(1));
+  pedidos[0]?.responder(resumoComData(resumo, '2026-12-07T02:59:50Z'));
+  await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
+
+  irPara('#home');
+  const home = within(document.getElementById('home-view') as HTMLElement);
+  await vi.waitFor(() => expect(pedidos).toHaveLength(2));
+  expect(home.getByText('3')).toBeDefined();
+  expect(pedidos[1]?.sinal.aborted).toBe(false);
+
+  await vi.advanceTimersByTimeAsync(10_000);
+  await vi.waitFor(() => expect(pedidos).toHaveLength(3));
+  expect(pedidos[1]?.sinal.aborted).toBe(true);
+  expect(home.queryByText('3')).toBeNull();
+  pedidos[2]?.responder(resumoComData(resumo, '2026-12-07T02:59:59Z'));
+  const destaques = within(home.getByRole('region', { name: 'Destaques' }));
+  await vi.waitFor(() => expect(destaques.getByRole('alert')).toBeDefined());
+  expect(home.queryByText('3')).toBeNull();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(pedidos).toHaveLength(3);
+
+  destaques.getByRole('button', { name: 'Tentar novamente' }).click();
+  await vi.waitFor(() => expect(pedidos).toHaveLength(4));
+  pedidos[3]?.responder(resumoComData(resumoDaSemanaSeguinte, '2026-12-07T03:00:01Z'));
+  await vi.waitFor(() => expect(home.getByText('0')).toBeDefined());
+
+  pedidos[1]?.responder(resumoComData({ ...resumo, total_casos: 999 }, '2026-12-07T02:59:59Z'));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(home.getByText('0')).toBeDefined();
+  expect(home.queryByText('999')).toBeNull();
+  expect(pedidos).toHaveLength(4);
 });

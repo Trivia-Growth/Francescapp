@@ -423,6 +423,7 @@ export class ClienteFFCM {
       fluxoEntrada?: string;
       sinal?: AbortSignal | undefined;
       respostaDireta?: boolean;
+      aoReceberDataHttp?: (data: string | null) => void;
     } = {},
   ): Promise<Dados<R>> {
     const contrato = rotas[rota];
@@ -562,6 +563,7 @@ export class ClienteFFCM {
       if (resposta.body) void resposta.body.cancel().catch(() => undefined);
       throw erro;
     }
+    if (resposta.ok) opcoes.aoReceberDataHttp?.(resposta.headers.get('date'));
     // 202 confirma apenas aceitação, não conclusão da mutação.
     if (opcoes.protegido && contrato.metodo !== 'GET' && resposta.status === 202) {
       if (resposta.body) void resposta.body.cancel().catch(() => undefined);
@@ -805,8 +807,21 @@ export class ClienteFFCM {
     );
   }
 
-  consultarResumoCarteira(sinal: AbortSignal) {
-    return this.#enviar('consultarResumoCarteira', {}, { protegido: true, sinal });
+  async consultarResumoCarteira(sinal: AbortSignal) {
+    let horaHttp: { utc: number; recebidaEm: number } | undefined;
+    const dados = await this.#enviar(
+      'consultarResumoCarteira',
+      {},
+      {
+        protegido: true,
+        sinal,
+        aoReceberDataHttp: (data) => {
+          const utc = Date.parse(data ?? '');
+          if (Number.isFinite(utc)) horaHttp = { utc, recebidaEm: performance.now() };
+        },
+      },
+    );
+    return { dados, horaHttp };
   }
 
   async confirmarVinculoPaciente(pacienteId: string, sinal: AbortSignal) {

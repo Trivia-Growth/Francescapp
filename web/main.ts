@@ -2627,24 +2627,20 @@ const relogioCivilDaCarteira = new Intl.DateTimeFormat('sv-SE', {
   timeStyle: 'medium',
 });
 
-function semanaCivilDaCarteira() {
-  const agora = new Date();
-  const civil = relogioCivilDaCarteira.format(agora).replace(' ', 'T');
-  const dia = new Date(`${civil.slice(0, 10)}T00:00:00Z`);
-  const inicio = new Date(dia);
-  inicio.setUTCDate(dia.getUTCDate() - ((dia.getUTCDay() + 6) % 7));
-  const fim = new Date(inicio);
-  fim.setUTCDate(inicio.getUTCDate() + 7);
-  return {
-    inicio: inicio.toISOString().slice(0, 10),
-    ateProximaSemana: fim.getTime() - Date.parse(`${civil}Z`) - agora.getUTCMilliseconds(),
-  };
+function meiaNoiteDaCarteira(data: string): number {
+  const civil = Date.parse(`${data}T00:00:00Z`);
+  const corrigir = (utc: number) =>
+    utc + civil - Date.parse(`${relogioCivilDaCarteira.format(utc).replace(' ', 'T')}Z`);
+  // Reconfere o deslocamento no instante convertido para aplicar as regras da data-alvo.
+  return corrigir(corrigir(civil));
 }
 
+const recursoResumoCarteira = ['carteira', 'resumo'] as const;
+type LeituraResumoCarteira = { dados: ResumoCarteira; venceEm: number | null };
+
 let resumoCarteira: {
-  semana: string;
   controle: AbortController;
-  prazo: number;
+  prazo: number | undefined;
   emVoo: boolean;
   props: PropsResumoCarteira;
 } | null = null;
@@ -2656,7 +2652,7 @@ function encerrarResumoCarteira(): void {
   resumoCarteira = null;
 }
 
-function atualizarResumoCarteira(redesenhar = true): void {
+function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): void {
   const emHome = destinoCasca === 'home' && homeEditorial && !homeView.hidden;
   const emCasos =
     destinoCasca === 'carteira' && !listaView.hidden && !escolhendoCasoParaDocumentos();
@@ -2668,61 +2664,75 @@ function atualizarResumoCarteira(redesenhar = true): void {
     (!emHome && !emCasos)
   )
     return;
-  const { inicio, ateProximaSemana } = semanaCivilDaCarteira();
-  if (resumoCarteira?.semana === inicio && resumoCarteira.emVoo) return;
+  if (resumoCarteira?.emVoo && !renovarApartir) return;
   encerrarResumoCarteira();
-  const recurso = ['carteira', 'resumo', inicio];
-  const retido = lidoGuardado<ResumoCarteira>(recurso);
+  const anterior = lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
+  const venceu = anterior?.venceEm != null && anterior.venceEm <= performance.now();
+  const semanaMinima =
+    renovarApartir ??
+    (venceu ? anterior.dados.semana.fim_exclusivo : anterior?.dados.semana.inicio);
+  const retido = renovarApartir || venceu ? undefined : anterior;
+  if (renovarApartir || venceu) esquecerGuardado(chaveDoRecurso(recursoResumoCarteira));
   const administrador = sessao?.usuario.perfil === 'administrador';
   const controle = new AbortController();
   const pedido: NonNullable<typeof resumoCarteira> = {
-    semana: inicio,
     controle,
-    prazo: window.setTimeout(() => atualizarResumoCarteira(), ateProximaSemana),
+    prazo: undefined,
     emVoo: true,
-    props: retido ? { estado: 'pronto', dados: retido } : { estado: 'carregando' },
+    props: retido ? { estado: 'pronto', dados: retido.dados } : { estado: 'carregando' },
   };
   resumoCarteira = pedido;
   const publicar = () => {
     if (destinoCasca === 'home') desenharHomeEditorial();
     else desenharCarteiraEditorial();
   };
-  const falhou = () => {
-    pedido.props = {
-      estado: 'erro',
-      aoTentarNovamente: () => {
-        if (resumoCarteira === pedido) atualizarResumoCarteira();
+  const agendarVirada = ({ dados, venceEm }: LeituraResumoCarteira) => {
+    clearTimeout(pedido.prazo);
+    if (venceEm === null) return;
+    pedido.prazo = window.setTimeout(
+      () => {
+        if (resumoCarteira === pedido) atualizarResumoCarteira(true, dados.semana.fim_exclusivo);
       },
-    };
+      Math.max(0, Math.ceil(venceEm - performance.now())),
+    );
   };
+  if (retido) agendarVirada(retido);
   if (redesenhar) publicar();
   void lerGuardado(
-    recurso,
-    async (sinal) => {
-      const dados = await api.consultarResumoCarteira(sinal);
-      // O servidor determina o período dos indicadores. O relógio local só agenda a releitura.
+    recursoResumoCarteira,
+    async (sinal): Promise<LeituraResumoCarteira> => {
+      const { dados, horaHttp } = await api.consultarResumoCarteira(sinal);
       const segunda = new Date(dados.semana.inicio);
       segunda.setUTCDate(segunda.getUTCDate() + 7);
       if (
         segunda.getUTCDay() !== 1 ||
         segunda.toISOString().slice(0, 10) !== dados.semana.fim_exclusivo ||
+        (semanaMinima && dados.semana.inicio < semanaMinima) ||
         (!administrador &&
           (dados.casos_ativos !== null || dados.distribuicao_por_situacao !== null))
       )
         throw new FalhaApi('servico_indisponivel');
-      return dados;
+
+      const inicio = meiaNoiteDaCarteira(dados.semana.inicio);
+      const fim = meiaNoiteDaCarteira(dados.semana.fim_exclusivo);
+      const hora = horaHttp ?? { utc: Date.now(), recebidaEm: performance.now() };
+      if (horaHttp && hora.utc >= fim) throw new FalhaApi('servico_indisponivel');
+      // Sem Date, o relógio local agenda somente quando coincide com o intervalo recebido.
+      // O prazo usa tempo decorrido, inclusive se o aparelho mudar de hora após a leitura.
+      const venceEm =
+        hora.utc >= inicio && hora.utc < fim ? hora.recebidaEm + (fim - hora.utc) : null;
+      if (venceEm !== null && venceEm <= performance.now())
+        throw new FalhaApi('servico_indisponivel');
+      return { dados, venceEm };
     },
     RETENCAO_LEITURA_MS,
     controle.signal,
   ).then(
-    (dados) => {
+    (leitura) => {
       if (resumoCarteira !== pedido) return;
       pedido.emVoo = false;
-      if (semanaCivilDaCarteira().inicio !== inicio) {
-        atualizarResumoCarteira();
-        return;
-      }
-      pedido.props = { estado: 'pronto', dados };
+      agendarVirada(leitura);
+      pedido.props = { estado: 'pronto', dados: leitura.dados };
       publicar();
     },
     (erro: unknown) => {
@@ -2732,11 +2742,13 @@ function atualizarResumoCarteira(redesenhar = true): void {
         acessoPerdido(erro);
         return;
       }
-      if (semanaCivilDaCarteira().inicio !== inicio) {
-        atualizarResumoCarteira();
-        return;
-      }
-      falhou();
+      clearTimeout(pedido.prazo);
+      pedido.props = {
+        estado: 'erro',
+        aoTentarNovamente: () => {
+          if (resumoCarteira === pedido) atualizarResumoCarteira(true, semanaMinima);
+        },
+      };
       publicar();
     },
   );
