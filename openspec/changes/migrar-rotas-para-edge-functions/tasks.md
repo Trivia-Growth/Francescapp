@@ -228,6 +228,28 @@ Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diari
 - [ ] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
 - [ ] 7.4 Encaminhar os 17 caminhos e verificar paridade. Evidência: comparação registrada.
 
+### Provas do draft #141 na VM, 01/12/2026
+
+- `scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh sh scripts/paridade-edge/clinico.sh`, com Node 22 e Deno CLI, comparou status, corpo sem `request_id` e cabeçalhos de rota em todos os 17 caminhos. 180 de 186 casos atenderam às expectativas. As oito funções recusaram com 404 a leitura direta sem assinatura, mesmo com sessão válida. Nenhum caso divergiu entre Node e Deno. O arquivo de documento foi exercitado com ID inválido e inexistente. A entrega de bytes do Drive não foi exercitada.
+- Saúde e contexto de cuidado gravaram pela rota anterior e leram na Edge, e vice-versa. As quatro verificações por domínio passaram: leitura antiga/nova, leitura nova/antiga, envelope sem texto no banco e recusa 503 do envelope copiado a outro paciente. O Vault e a sessão eram fictícios e o Deno CLI conectou ao PostgreSQL local por TLS direto. Ainda falta comprovar o Edge Runtime com Supavisor em transaction mode sem pool próprio, como exige 1.3/D8.
+- Diário e linha do tempo passaram também com duas evoluções fictícias publicadas. A equipe viu ambas, o familiar com fundamento vigente viu só a compartilhada e as identidades com fundamento revogado ou ausente receberam 403. Anamnese corrente, linha do tempo, pendências e documentos recusaram o profissional U2 em P2. Diário, saúde, contexto e rede retornaram 200 nos dois lados. A fixture só atribui a U2 o perfil profissional, uma sessão de equipe e acesso explícito a P1. U1 criou P2, que não tem vínculo explícito ou indireto com U2, responsabilidade de caso ou capacidade extra na fixture. Nos quatro módulos o gate de colaborador e as políticas de referência admitem U2 pelo perfil de equipe. Essa regra diverge da expectativa de vínculo de `docs/projeto/especificacoes-para-joao.md` (linhas 42 e 58). A decisão e a eventual correção exigem mudança de autorização própria, com testes de servidor e RLS.
+- As seis falhas são do histórico de anamnese com o interruptor forçado no ensaio. PostgREST recusou a execução de `api.historico_anamnese_privada(jsonb)` e ambos os lados devolveram 503 onde a matriz exercitava leitura autorizada ou recusa por audiência. O esquema de referência coincide com `20261112340000_historico_anamnese_privado.sql`, que revoga a execução de `public`, `anon`, `authenticated` e `service_role`. Nenhuma migration versionada concede a execução, e `supabase/tests/historico_anamnese_local.sql` exige o bloqueio. A pendência de abertura da flag e prova real HTTP consta em `openspec/changes/anamnese-gradual-dominio/tasks.md`. Nesta migração a ACL foi preservada.
+
+A primeira leitura após iniciar cada processo e a mediana das cinco seguintes ficaram assim, em ms. O código já estava carregado no início da medição, com o banco compartilhado da VM. Os números medem a primeira requisição ao processo local, sem CDN, Supavisor ou inicialização completa do isolate.
+
+| Rota | Node primeira / quentes | Deno primeira / quentes |
+| --- | ---: | ---: |
+| anamnese | 177 / 74 | 215 / 75 |
+| diário | 217 / 78 | 247 / 73 |
+| saúde | 170 / 74 | 214 / 72 |
+| linha do tempo | 183 / 82 | 221 / 79 |
+| contexto de cuidado | 226 / 78 | 237 / 74 |
+| rede de cuidado | 195 / 74 | 233 / 76 |
+| pendências | 216 / 83 | 250 / 84 |
+| documentos | 180 / 76 | 226 / 72 |
+
+O draft conserva todos os destinos em Netlify. A reversão de configuração é ensaiada em `scripts/paridade-edge/clinico-roteamento.test.ts`. Medição, paridade e reversão pela CDN dependem de uma etapa de corte autorizada. A revisão independente foi solicitada sobre `git diff 87ccded...b736ddc`.
+
 ## 8. Lote 6 — integrações externas, 3 rotas e 18 caminhos
 
 Depende de 7.4. `agenda-google` (13 caminhos), `transcricao`, `exportacoes`.

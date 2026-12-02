@@ -1,5 +1,11 @@
 # Estado — migrar-rotas-para-edge-functions
 
+## Lote 5 · 01/12/2026
+
+- Draft #141 sobre `claude/edge-sessao`. Oito funções e 17 caminhos em Netlify. Código e provas em `b736ddc`, comparado com `87ccded` para revisão independente.
+- Prova local Deno CLI, com TLS direto e dados fictícios: 180 de 186 casos de paridade passaram. Cifra/AAD em saúde e contexto, audiência com conteúdo em diário e linha do tempo e oito negativas de acesso direto sem assinatura passaram.
+- Bloqueios para corte: D8, audiência de profissional sem vínculo em quatro rotas e histórico de anamnese sem EXECUTE para `authenticated`, conforme seção 7 de `tasks.md`. Falta obter a revisão independente e concluir as provas de plataforma, incluindo a medição e a reversão pela CDN. Publicação e troca de destino continuam pendentes de autorização.
+
 **Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-lote2` · **Por:** Claude (worker da coordenação)
 
 ## Onde está
