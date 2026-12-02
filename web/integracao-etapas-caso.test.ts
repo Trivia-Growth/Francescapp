@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { fireEvent, within } from '@testing-library/dom';
-import type { ReactNode } from 'react';
+import { createElement, Fragment, type ReactNode } from 'react';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { criarErroPublicoSemCampos, type CodigoErro } from '../packages/contracts/src/erros.js';
 import { montarCascaParaTeste } from './teste-casca.js';
@@ -9,7 +9,38 @@ import { montarCascaParaTeste } from './teste-casca.js';
 // O encaixe visual é entregue na outra frente. O teste usa main, Ficha, cliente,
 // cache e painel reais, deixando a Visão só como região consumidora.
 vi.mock('./visao-caso.js', () => ({
-  TelaVisaoCaso: ({ etapaEAndamento }: { etapaEAndamento?: ReactNode }) => etapaEAndamento,
+  TelaVisaoCaso: ({
+    etapaEAndamento,
+    acoesEquipe = [],
+    aoAbrirDestino,
+  }: {
+    etapaEAndamento?: ReactNode;
+    acoesEquipe?: readonly string[];
+    aoAbrirDestino?: (acao: string) => void;
+  }) =>
+    createElement(
+      Fragment,
+      null,
+      etapaEAndamento,
+      ...(
+        [
+          ['novo-objetivo', 'Novo objetivo na Visão'],
+          ['agendar-compromisso', 'Verificar disponibilidade para agendar'],
+        ] as const
+      )
+        .filter(([acao]) => acoesEquipe.includes(acao))
+        .map(([acao, rotulo]) =>
+          createElement(
+            'button',
+            {
+              key: acao,
+              type: 'button',
+              onClick: () => aoAbrirDestino?.(acao),
+            },
+            rotulo,
+          ),
+        ),
+    ),
 }));
 
 const ana = '10000000-0000-4000-8000-000000000001';
@@ -354,4 +385,96 @@ it('consulta histórico para a equipe sem alçada, só nas páginas solicitadas'
       .filter(({ url }) => url.pathname === historico)
       .map(({ url }) => url.search),
   ).toEqual(['', '?antes_da_versao=2']);
+});
+
+it('o atalho do Plano usa o caso aberto, espera a barreira e foca um único editor sem enviar objetivo', async () => {
+  const plano = `/api/pacientes/${ana}/plano`;
+  const verificacao = promessaResposta();
+  let consultas = 0;
+  const estadoSeguro = { epoca: 1, reserva: null, resultado_pendente: null };
+  const chamadas = preparar(({ pathname }, init) => {
+    if (pathname === plano && init.method === 'GET')
+      return envelope({ itens: [], proximo_cursor: null });
+    if (pathname === '/api/admin/campo-extra-plano') return envelope([]);
+    if (pathname === '/api/plano/reserva/consultar')
+      return ++consultas === 1 ? verificacao.promessa : envelope(estadoSeguro);
+    if (pathname === '/api/plano/reserva/encerrar') return envelope({ estado: 'vazia' });
+    if (pathname.startsWith('/api/casos/')) return falha('nao_encontrado', 404);
+  });
+  await montarCascaParaTeste();
+  (
+    await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
+  ).click();
+  (await ficha().findByRole('button', { name: 'Novo objetivo na Visão' })).click();
+  const conferir = await ficha().findByRole('button', { name: 'Conferir e liberar' });
+  expect(location.hash).toBe(`#paciente/${ana}/plano`);
+  expect(chamadas().filter(({ init }) => init.method === 'POST')).toHaveLength(0);
+  const editor = { name: 'Novo objetivo', level: 3 };
+  expect(ficha().queryByRole('heading', editor)).toBeNull();
+  conferir.click();
+  await vi.waitFor(() => expect(consultas).toBe(1));
+  expect(ficha().queryByRole('heading', editor)).toBeNull();
+  verificacao.responder(envelope(estadoSeguro));
+  const titulo = await ficha().findByRole('heading', editor);
+  expect(document.activeElement).toBe(titulo);
+  expect(
+    chamadas().filter(({ init, url }) => init.method === 'POST' && url.pathname === plano),
+  ).toHaveLength(0);
+  ficha().getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await vi.waitFor(() => expect(ficha().queryByRole('heading', editor)).toBeNull());
+});
+
+it('cancela a leitura da Rede e rejeita um sucesso tardio do transporte', async () => {
+  const { criarServicoDocumentoPacienteHttp } = await import(
+    './servico-documento-paciente-http.js'
+  );
+  const { documentoRedeCuidadoSchema } = await import('../packages/contracts/src/rede-cuidado.js');
+  const resposta = promessaResposta();
+  const rede = `/api/pacientes/${ana}/rede-cuidado`;
+  const chamadas = preparar(({ pathname }) => {
+    if (pathname === rede) return resposta.promessa;
+  });
+  const servico = criarServicoDocumentoPacienteHttp(
+    () => ({ session_id: sessao, usuario_id: ana }),
+    'rede-cuidado',
+    documentoRedeCuidadoSchema,
+    'pessoas',
+  );
+  const controle = new AbortController();
+  const consulta = servico.consultar(ana, controle.signal);
+  controle.abort();
+  const pedido = chamadas().find(({ url }) => url.pathname === rede);
+  expect(pedido?.init.signal?.aborted).toBe(true);
+  resposta.responder(envelope(null));
+  await expect(consulta).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+it('verifica Agenda por intenção na Ficha, aguarda a permissão e cancela ao sair da seção', async () => {
+  const conexao = '/api/agenda/google/conexao';
+  const resposta = promessaResposta();
+  const chamadas = preparar(({ pathname }) => {
+    if (pathname === conexao) return resposta.promessa;
+    if (pathname.startsWith('/api/casos/')) return falha('nao_encontrado', 404);
+  });
+  sessionStorage.setItem('modo-acesso', 'google');
+  sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-google', sessao);
+  window.history.replaceState(null, '', `#paciente/${ana}/visao`);
+  await montarCascaParaTeste();
+  const verificar = await ficha().findByRole('button', {
+    name: 'Verificar disponibilidade para agendar',
+  });
+  expect(chamadas().filter(({ url }) => url.pathname.startsWith('/api/agenda/'))).toHaveLength(0);
+  verificar.click();
+  await within(document.body).findByRole('button', { name: 'Fechar agenda' });
+  const pedido = chamadas().find(({ url }) => url.pathname === conexao);
+  expect(pedido).toBeDefined();
+  expect(chamadas().filter(({ init }) => init.method === 'POST')).toHaveLength(0);
+  expect(location.hash).toBe(`#paciente/${ana}/visao`);
+  expect(within(document.body).queryByRole('button', { name: 'Novo compromisso' })).toBeNull();
+  rota(`#paciente/${ana}/saude`);
+  await vi.waitFor(() => expect(pedido?.init.signal?.aborted).toBe(true));
+  resposta.responder(falha('sem_permissao', 403));
+  expect(document.getElementById('agenda-individual')?.hidden).toBe(true);
+  expect(location.hash).toBe(`#paciente/${ana}/saude`);
 });

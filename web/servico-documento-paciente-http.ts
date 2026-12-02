@@ -10,7 +10,10 @@ import { FalhaApi } from './api.ts';
 type Identidade = { usuario_id: string; session_id: string };
 
 export type ServicoDocumentoPaciente<T> = {
-  consultar(pacienteId: string): Promise<{ versao: number; conteudo: T } | null>;
+  consultar(
+    pacienteId: string,
+    sinal?: AbortSignal,
+  ): Promise<{ versao: number; conteudo: T } | null>;
   salvar(
     pacienteId: string,
     versaoEsperada: number,
@@ -35,7 +38,9 @@ export function criarServicoDocumentoPacienteHttp<T>(
     pacienteId: string,
     corpo?: unknown,
     chave?: string,
+    sinal?: AbortSignal,
   ) => {
+    sinal?.throwIfAborted();
     const atual = identidadeAtual();
     if (
       !atual ||
@@ -68,6 +73,7 @@ export function criarServicoDocumentoPacienteHttp<T>(
     headers.set('x-fluxo', fluxo);
     if (chave) headers.set('x-chave-idempotencia', uuidSchema.parse(chave));
     if (metodo !== 'GET') headers.set('Content-Type', 'application/json');
+    const prazo = AbortSignal.timeout(20_000);
     try {
       const resposta = await fetch(caminho, {
         method: metodo,
@@ -77,8 +83,12 @@ export function criarServicoDocumentoPacienteHttp<T>(
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20_000),
+        signal: sinal ? AbortSignal.any([sinal, prazo]) : prazo,
       });
+      if (sinal?.aborted) {
+        void resposta.body?.cancel().catch(() => undefined);
+        sinal.throwIfAborted();
+      }
       if (metodo !== 'GET' && resposta.status === 202) throw new Error();
       if (!resposta.headers.get('content-type')?.includes('application/json')) throw new Error();
       if (!resposta.body) throw new Error();
@@ -106,6 +116,7 @@ export function criarServicoDocumentoPacienteHttp<T>(
         posicao += parte.length;
       }
       const envelope: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      sinal?.throwIfAborted();
       const depois = identidadeAtual();
       if (
         !depois ||
@@ -124,12 +135,13 @@ export function criarServicoDocumentoPacienteHttp<T>(
       }
       return sucessoRespostaSchema(saidaSchema).parse(envelope).dados;
     } catch (erro) {
+      sinal?.throwIfAborted();
       if (erro instanceof FalhaApi) throw erro;
       throw new FalhaApi('servico_indisponivel');
     }
   };
   return {
-    consultar: (pacienteId) => enviar('GET', pacienteId),
+    consultar: (pacienteId, sinal) => enviar('GET', pacienteId, undefined, undefined, sinal),
     salvar: (pacienteId, versaoEsperada, conteudo, chave) =>
       enviar(
         'PATCH',
