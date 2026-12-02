@@ -3,6 +3,7 @@ import {
   createRef,
   Fragment,
   type ReactElement,
+  type ComponentProps,
   useLayoutEffect,
   useState,
 } from 'react';
@@ -11,6 +12,7 @@ import { createRoot } from 'react-dom/client';
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
 import { ClienteFFCM, exigeNovoAcesso, FalhaApi, mensagemFalha, semPermissao } from './api.js';
@@ -599,7 +601,8 @@ let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPl
  *  devolve, não uma variável solta: uma sondagem superada não deixa valor anterior para trás.
  *  Falsas por padrão; com a flag desligada a seção é desenhada em estado honesto de
  *  indisponibilidade, não com erro. */
-let edicaoPronta: Promise<boolean> = Promise.resolve(false);
+type SondagemEdicao = { disponivel: boolean } | { erro: unknown };
+let sondagemEdicao: Promise<SondagemEdicao> = Promise.resolve({ disponivel: false });
 let substituicaoPronta: Promise<boolean> = Promise.resolve(false);
 let pacientesDaPagina: PacienteLista[] = [];
 let buscaTexto = '';
@@ -1032,7 +1035,8 @@ async function comporSecaoTarefas(
 function fecharSondagensCadastro(): void {
   sondagensCadastro?.abort();
   sondagensCadastro = null;
-  edicaoPronta = substituicaoPronta = Promise.resolve(false);
+  sondagemEdicao = Promise.resolve({ disponivel: false });
+  substituicaoPronta = Promise.resolve(false);
 }
 
 /** Cada sondagem governa apenas a sua ação. Visão e Cadastro partilham a sondagem
@@ -1046,18 +1050,22 @@ function sondarCadastro(): void {
     return;
   const controle = new AbortController();
   sondagensCadastro = controle;
-  const sondar = async (ler: (sinal: AbortSignal) => Promise<{ disponivel: boolean }>) => {
+  const sondar = async (
+    ler: (sinal: AbortSignal) => Promise<{ disponivel: boolean }>,
+  ): Promise<SondagemEdicao> => {
     try {
       const resposta = await ler(controle.signal);
-      return !controle.signal.aborted && resposta.disponivel;
+      return { disponivel: !controle.signal.aborted && resposta.disponivel };
     } catch (erro) {
       if (sondagensCadastro === controle && exigeNovoAcesso(erro) && !semPermissao(erro))
         acessoPerdido(erro);
-      return false;
+      return { erro };
     }
   };
-  edicaoPronta = sondar((sinal) => api.disponibilidadeEdicao(sinal));
-  substituicaoPronta = sondar((sinal) => api.disponibilidadeSubstituicao(sinal));
+  sondagemEdicao = sondar((sinal) => api.disponibilidadeEdicao(sinal));
+  substituicaoPronta = sondar((sinal) => api.disponibilidadeSubstituicao(sinal)).then(
+    (resposta) => 'disponivel' in resposta && resposta.disponivel,
+  );
 }
 
 /** `null` quando a fatia está desligada ou a sessão não serve: a seção é desenhada em estado
@@ -1096,7 +1104,7 @@ async function comporSecaoCadastro(
     import('./editar-paciente.js'),
     import('./contatos-paciente.js'),
     import('./servico-edicao-paciente-http.js'),
-    edicaoPronta,
+    sondagemEdicao.then((resposta) => 'disponivel' in resposta && resposta.disponivel),
     substituicaoPronta,
   ]);
   const estado = { edicao: false, contato: false };
@@ -1235,6 +1243,104 @@ type ComandosDetalheEquipe = {
   aoAbrirDestino: (acao: AcaoFichaEquipe) => void;
 };
 
+type TelaVisao = typeof import('./visao-caso.js').TelaVisaoCaso;
+type PropsVisao = ComponentProps<TelaVisao>;
+type FonteSituacao = NonNullable<PropsVisao['fontes']['situacao']>;
+
+function VisaoComSituacao({
+  Tela,
+  visao,
+  sondagem,
+  listarResponsaveis,
+}: {
+  Tela: TelaVisao;
+  visao: PropsVisao;
+  sondagem: Promise<SondagemEdicao>;
+  listarResponsaveis?: (() => Promise<ResponsavelOpcao[]>) | undefined;
+}) {
+  const [tentativa, definirTentativa] = useState(0);
+  const [situacao, definirSituacao] = useState<FonteSituacao>();
+  const [falha, definirFalha] = useState<string>();
+  const id = visao.paciente.id;
+  const perderAcesso = visao.acessoPerdido;
+  const confirmarVinculo = visao.confirmarVinculoFonte;
+  useLayoutEffect(() => {
+    const controle = new AbortController();
+    const { signal } = controle;
+    const tentar =
+      tentativa === 0
+        ? sondagem
+        : api.disponibilidadeEdicao(signal).catch((erro: unknown) => ({ erro }));
+    void tentar.then((resposta) => {
+      if (signal.aborted) return;
+      if ('erro' in resposta) {
+        if (semPermissao(resposta.erro)) return;
+        if (exigeNovoAcesso(resposta.erro)) perderAcesso(resposta.erro);
+        else definirFalha(mensagemFalha(resposta.erro));
+        return;
+      }
+      if (tentativa > 0 && sondagemEdicao === sondagem) sondagemEdicao = Promise.resolve(resposta);
+      if (resposta.disponivel) {
+        definirSituacao({
+          consultarPaciente: async () => {
+            try {
+              return await api.consultarPaciente(id, signal);
+            } catch (erro) {
+              if (!semPermissao(erro) || !confirmarVinculo) throw erro;
+              await confirmarVinculo(signal);
+              throw new FalhaApi('sem_permissao');
+            }
+          },
+          ...(listarResponsaveis
+            ? {
+                listarResponsaveis: async () => {
+                  signal.throwIfAborted();
+                  try {
+                    const opcoes = await listarResponsaveis();
+                    signal.throwIfAborted();
+                    return opcoes;
+                  } catch (erro) {
+                    if (!semPermissao(erro)) throw erro;
+                    return [];
+                  }
+                },
+              }
+            : {}),
+        });
+      }
+    });
+    return () => controle.abort();
+  }, [id, confirmarVinculo, listarResponsaveis, perderAcesso, sondagem, tentativa]);
+
+  return createElement(Tela, {
+    ...visao,
+    etapaEAndamento: createElement(
+      Fragment,
+      null,
+      visao.etapaEAndamento,
+      falha
+        ? createElement(EstadoErro, {
+            titulo: 'Situação e responsável',
+            texto: falha,
+            acao: createElement(
+              'button',
+              {
+                type: 'button',
+                className: classesBotao({ peso: 'secundario' }),
+                onClick: () => {
+                  definirFalha(undefined);
+                  definirTentativa((valor) => valor + 1);
+                },
+              },
+              'Tentar novamente',
+            ),
+          })
+        : null,
+    ),
+    fontes: { ...visao.fontes, ...(situacao ? { situacao } : {}) },
+  });
+}
+
 function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
@@ -1355,11 +1461,9 @@ function secoesDaFicha(
         'Sair da Visão? Se uma mudança de etapa ficou sem confirmação, confira a etapa e o histórico ao voltar.',
       compor: async (alteracaoPendente) => {
         sondarCadastro();
-        // A Visão do Administrador decide o bloco de situação pela sondagem da edição: espera
-        // por ela (não pela lista), junto com o módulo.
-        const [{ TelaVisaoCaso }, edicaoDisponivel, { EtapaEAndamento }] = await Promise.all([
+        const sondagem = sondagemEdicao;
+        const [{ TelaVisaoCaso }, { EtapaEAndamento }] = await Promise.all([
           import('./visao-caso.js'),
-          administraCadastro ? edicaoPronta : false,
           import('./etapa-e-andamento.js'),
         ]);
         const id = paciente.id;
@@ -1430,14 +1534,6 @@ function secoesDaFicha(
                     }
                   : undefined,
             },
-            ...(administraCadastro && edicaoDisponivel
-              ? {
-                  situacao: {
-                    consultarPaciente: (id: string) => api.consultarPaciente(id),
-                    ...(catalogoResponsaveis ? { listarResponsaveis: catalogoResponsaveis } : {}),
-                  },
-                }
-              : {}),
             ...(atual.usuario.perfil === 'profissional'
               ? {
                   tarefas: (await import('./servico-tarefas-http.js')).criarServicoTarefasHttp(
@@ -1448,8 +1544,15 @@ function secoesDaFicha(
             pendencias: criarServicoPendenciasHttp(identidadeAtual),
           },
           acessoPerdido,
-        } satisfies Parameters<typeof TelaVisaoCaso>[0];
-        return createElement(TelaVisaoCaso, visao);
+        } satisfies PropsVisao;
+        return administraCadastro
+          ? createElement(VisaoComSituacao, {
+              Tela: TelaVisaoCaso,
+              visao,
+              sondagem,
+              listarResponsaveis: catalogoResponsaveis,
+            })
+          : createElement(TelaVisaoCaso, visao);
       },
     },
     {
@@ -1902,11 +2005,12 @@ function abrirFicha(
   let primeira = empilhar;
   const abertura = consultaFicha;
   const intencao = { atual: atalhoInicial as AtalhoCaso | 'novo-objetivo' | undefined };
+  const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
-    atual.usuario.perfil === 'familia'
-      ? []
-      : ['registrar-evolucao', 'anexar-documento', 'novo-objetivo'];
-  if (atual.usuario.perfil === 'profissional' && modoDeAcessoAtual() === 'google')
+    atual.usuario.perfil !== 'familia' && (modo === 'google' || modo === 'interno')
+      ? ['registrar-evolucao', 'anexar-documento', 'novo-objetivo']
+      : [];
+  if (atual.usuario.perfil === 'profissional' && modo === 'google')
     acoesEquipe.push('agendar-compromisso');
   const comandosEquipe: ComandosDetalheEquipe = {
     acoesEquipe,

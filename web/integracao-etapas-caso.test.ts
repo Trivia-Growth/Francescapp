@@ -82,10 +82,11 @@ function ficha() {
 
 function preparar(
   responder: (url: URL, init: RequestInit) => Response | Promise<Response> | undefined,
-  perfil: 'profissional' | 'familia' = 'profissional',
+  perfil: 'administrador' | 'profissional' | 'familia' = 'profissional',
+  modoEquipe: 'tecnica' | 'interno' | 'google' = 'tecnica',
 ) {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
-  const modo = perfil === 'familia' ? 'familiar' : 'tecnica';
+  const modo = perfil === 'familia' ? 'familiar' : modoEquipe;
   const chave = modo === 'tecnica' ? 'tecnico' : modo;
   sessionStorage.setItem('modo-acesso', modo);
   sessionStorage.setItem(`fluxo-${chave}`, 'AAAAAAAAAAAAAAAAAAAAAA');
@@ -100,7 +101,7 @@ function preparar(
       return envelope({
         session_id: sessao,
         usuario: { id: ana, perfil, ativo: true, versao: 1 },
-        capacidades: [],
+        capacidades: perfil === 'administrador' ? ['administrar_cadastro'] : [],
       });
     if (url.pathname === '/api/pacientes' || url.pathname === '/api/familiar/pacientes')
       return envelope({ itens: pessoas, proximo_cursor: null });
@@ -371,6 +372,13 @@ it('consulta histórico para a equipe sem alçada, só nas páginas solicitadas'
   ).click();
   const abrir = await ficha().findByRole('button', { name: 'Ver histórico de etapas' });
   expect(ficha().queryByRole('button', { name: 'Alterar etapa' })).toBeNull();
+  for (const nome of [
+    'Registrar evolução',
+    'Anexar documento',
+    'Novo objetivo',
+    'Novo objetivo na Visão',
+  ])
+    expect(ficha().queryByRole('button', { name: nome, exact: true })).toBeNull();
   expect(chamadas().filter(({ url }) => url.pathname === historico)).toHaveLength(0);
   abrir.click();
   const anterior = await ficha().findByRole('button', { name: 'Mudanças anteriores' });
@@ -392,15 +400,19 @@ it('o atalho do Plano usa o caso aberto, espera a barreira e foca um único edit
   const verificacao = promessaResposta();
   let consultas = 0;
   const estadoSeguro = { epoca: 1, reserva: null, resultado_pendente: null };
-  const chamadas = preparar(({ pathname }, init) => {
-    if (pathname === plano && init.method === 'GET')
-      return envelope({ itens: [], proximo_cursor: null });
-    if (pathname === '/api/admin/campo-extra-plano') return envelope([]);
-    if (pathname === '/api/plano/reserva/consultar')
-      return ++consultas === 1 ? verificacao.promessa : envelope(estadoSeguro);
-    if (pathname === '/api/plano/reserva/encerrar') return envelope({ estado: 'vazia' });
-    if (pathname.startsWith('/api/casos/')) return falha('nao_encontrado', 404);
-  });
+  const chamadas = preparar(
+    ({ pathname }, init) => {
+      if (pathname === plano && init.method === 'GET')
+        return envelope({ itens: [], proximo_cursor: null });
+      if (pathname === '/api/admin/campo-extra-plano') return envelope([]);
+      if (pathname === '/api/plano/reserva/consultar')
+        return ++consultas === 1 ? verificacao.promessa : envelope(estadoSeguro);
+      if (pathname === '/api/plano/reserva/encerrar') return envelope({ estado: 'vazia' });
+      if (pathname.startsWith('/api/casos/')) return falha('nao_encontrado', 404);
+    },
+    'profissional',
+    'interno',
+  );
   await montarCascaParaTeste();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
@@ -461,8 +473,11 @@ it('verifica Agenda por intenção na Ficha, aguarda a permissão e cancela ao s
   sessionStorage.setItem('sessao-google', sessao);
   window.history.replaceState(null, '', `#paciente/${ana}/visao`);
   await montarCascaParaTeste();
-  const verificar = await ficha().findByRole('button', {
-    name: 'Verificar disponibilidade para agendar',
+  const verificar = await vi.waitFor(() => {
+    const painel = ficha().getByRole('tabpanel');
+    return within(painel).getByRole('button', {
+      name: 'Verificar disponibilidade para agendar',
+    });
   });
   expect(chamadas().filter(({ url }) => url.pathname.startsWith('/api/agenda/'))).toHaveLength(0);
   verificar.click();
@@ -477,4 +492,42 @@ it('verifica Agenda por intenção na Ficha, aguarda a permissão e cancela ao s
   resposta.responder(falha('sem_permissao', 403));
   expect(document.getElementById('agenda-individual')?.hidden).toBe(true);
   expect(location.hash).toBe(`#paciente/${ana}/saude`);
+});
+
+it('publica cabeçalho e Etapa do administrador antes da sondagem de edição e recupera 503 no bloco auxiliar', async () => {
+  const disponibilidade = '/api/pacientes/edicao/disponibilidade';
+  const aguardar = promessaResposta();
+  let sondagens = 0;
+  const chamadas = preparar(
+    ({ pathname }) => {
+      if (pathname === disponibilidade)
+        return ++sondagens === 1 ? aguardar.promessa : envelope({ disponivel: false });
+      if (pathname === caminho()) return envelope({ ...etapa, etapa: 'planejamento' });
+      if (pathname === caminho(ana, 'andamento')) return progresso();
+    },
+    'administrador',
+    'interno',
+  );
+  await montarCascaParaTeste();
+  (
+    await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
+  ).click();
+  await ficha().findByRole('heading', { name: 'Ana exemplo' });
+  await ficha().findByText('Planejamento');
+  expect(ficha().getByRole('button', { name: 'Alterar etapa' })).toBeDefined();
+  expect(sondagens).toBe(1);
+  const leiturasEdicao = () =>
+    chamadas().filter(({ url }) => url.pathname === `/api/pacientes/${ana}`);
+  expect(leiturasEdicao()).toHaveLength(0);
+
+  aguardar.responder(falha('servico_indisponivel', 503));
+  const alerta = within(await ficha().findByRole('alert'));
+  expect(alerta.getByText('Situação e responsável')).toBeDefined();
+  expect(ficha().getByText('Planejamento')).toBeDefined();
+  alerta.getByRole('button', { name: 'Tentar novamente' }).click();
+  await vi.waitFor(() => expect(sondagens).toBe(2));
+  expect(ficha().queryByRole('alert')).toBeNull();
+  expect(ficha().getByText('Planejamento')).toBeDefined();
+  expect(leiturasEdicao()).toHaveLength(0);
+  expect(chamadas().filter(({ url }) => url.pathname === caminho())).toHaveLength(1);
 });
