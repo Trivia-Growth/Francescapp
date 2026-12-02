@@ -32,7 +32,26 @@ fi
 "$local_dir/pg.sh" true
 
 resultados=$(mktemp -d "${TMPDIR:-/tmp}/ffcm-banco.XXXXXXXX")
-trap 'rm -rf -- "$resultados"' EXIT
+# Suítes que falham (ou que preservam de propósito) deixam o cluster em /tmp/ffcm-*: ~50 MB cada,
+# e /tmp é tmpfs. Em 01/12/2026 eram 260 sobras (9,2 GB) e a VM ficou sem espaço. No fim desta
+# rodada saem os diretórios que ELA criou; FFCM_BANCO_PRESERVAR=1 guarda para depurar.
+ls -d /tmp/ffcm-* 2>/dev/null | sort >"$resultados/antes"
+limpar() {
+  if [ "${FFCM_BANCO_PRESERVAR:-}" != 1 ]; then
+    ls -d /tmp/ffcm-* 2>/dev/null | sort | comm -13 "$resultados/antes" - |
+      grep -E '^/tmp/ffcm-[A-Za-z0-9_.-]+$' | grep -v "^$resultados\$" >"$resultados/novos" || :
+    if [ -s "$resultados/novos" ]; then
+      # Dados do cluster pertencem ao postgres do contêiner (Docker rootless): o root dele apaga.
+      if docker inspect -f '{{.State.Running}}' "${FFCM_PG_CONTEINER:-ffcm-pg}" 2>/dev/null | grep -q true; then
+        docker exec -i -u 0 "${FFCM_PG_CONTEINER:-ffcm-pg}" xargs rm -rf -- <"$resultados/novos" || :
+      else
+        xargs rm -rf -- <"$resultados/novos" 2>/dev/null || :
+      fi
+    fi
+  fi
+  rm -rf -- "$resultados"
+}
+trap limpar EXIT
 total=$(echo "$suites" | wc -w)
 inicio=$(date +%s)
 echo "verificar:banco: $total suíte(s), ${FFCM_BANCO_PARALELO:-4} por vez."
@@ -56,6 +75,19 @@ while read -r suite motivo; do
     echo "PASSOU INESPERADAMENTE: $suite; tire-a de scripts/local/esperado-falhar.txt." >"$resultados/$(basename "$suite" .sh).log"
   fi
 done <"$local_dir/esperado-falhar.txt"
+
+# Na CI, teste Vitest *-postgres-local pulado é prova ausente, não aprovação: com
+# FFCM_BANCO_SEM_PULO=1 a suíte que reportar Vitest pulado reprova.
+if [ "${FFCM_BANCO_SEM_PULO:-}" = 1 ]; then
+  for log in "$resultados"/*.log; do
+    [ -e "$log" ] || continue
+    if grep -qE '^ +Tests +.*[0-9]+ skipped' "$log"; then
+      suite=$(basename "$log" .log)
+      sed -i "s#^ok \(.* scripts/$suite.sh\)\$#FALHOU \1#" "$resultados/resumo"
+      echo "VITEST PULADO: há teste postgres-local pulado em scripts/$suite.sh" >>"$log"
+    fi
+  done
+fi
 
 falhas=$(grep -c '^FALHOU' "$resultados/resumo" || :)
 esperadas=$(grep -c '^ESPERADO' "$resultados/resumo" || :)

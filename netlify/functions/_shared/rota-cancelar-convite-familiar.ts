@@ -7,7 +7,10 @@ import {
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 
@@ -17,8 +20,9 @@ const caminho = '/api/admin/convites-familiares/cancelamento';
  * função Netlify a monta com `process.env`, a Edge Function com a fotografia do isolate. */
 export function criarRotaCancelarConviteFamiliar(
   ambiente: FonteDeConfiguracao,
+  configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
 ): (request: Request) => Promise<Response> {
-  let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+  let dependencias: DependenciasNativas | undefined;
   return async function cancelarConvite(request: Request): Promise<Response> {
     const requestId = crypto.randomUUID();
     const headers = {
@@ -80,7 +84,7 @@ export function criarRotaCancelarConviteFamiliar(
     const tentativa = uuidSchema.safeParse(campos.tentativa_id);
     if (!convite.success || !tentativa.success) return erro('entrada_invalida', 422);
     try {
-      dependencias ??= configurarDependenciasNativas(ambiente);
+      dependencias ??= configurar(ambiente);
       const cofre = await carregarCofreNativo(
         dependencias.pool,
         dependencias.referencias,

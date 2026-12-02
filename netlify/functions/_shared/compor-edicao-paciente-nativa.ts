@@ -4,7 +4,7 @@ import {
   resultadoAtestacaoSchema,
 } from '../../../packages/contracts/src/index.ts';
 import { projetarPacienteEdicaoExperimental } from '../../../packages/cadastro/src/projetar-paciente-experimental.ts';
-import type { Pool } from 'pg';
+import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
@@ -37,7 +37,7 @@ export async function comporEdicaoPacienteNativa(
   comando: Comando,
   dependencias: {
     fonte: FonteDeConfiguracao;
-    pool: Pool;
+    pool: ConexaoCofrePostgres;
     referencias: ReferenciasCifraCofre;
     keyIdAtestado: string;
   },

@@ -10,7 +10,10 @@ import { paginaVinculosProfissionaisSchema as pagina } from '../../../packages/c
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 
 const resposta = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), dados: pagina, request_id: uuidSchema }).strict(),
@@ -28,8 +31,9 @@ const resposta = z.discriminatedUnion('ok', [
  * Edge Function com a fotografia do isolate. */
 export function criarRotaVinculosProfissionais(
   ambiente: FonteDeConfiguracao,
+  configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
 ): (request: Request) => Promise<Response> {
-  let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+  let dependencias: DependenciasNativas | undefined;
   return async function vinculosProfissionais(request: Request): Promise<Response> {
     const requestId = crypto.randomUUID();
     const headers = {
@@ -53,7 +57,7 @@ export function criarRotaVinculosProfissionais(
     // Não é autorização: mesmo ligada, a rota segue exigindo sessão, atestado e perfil
     // administrador no banco, logo abaixo.
     try {
-      dependencias ??= configurarDependenciasNativas(ambiente);
+      dependencias ??= configurar(ambiente);
     } catch {
       // Sem acesso ao banco não há configuração a ler: falha fechada, independentemente do
       // que o ambiente diga.

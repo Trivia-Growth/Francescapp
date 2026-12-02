@@ -118,8 +118,6 @@ verify_jwt = false
 [functions.consulta-convite-familiar]
 verify_jwt = false
 
-
-
 # ── Lote 5 — conteúdo clínico ──
 
 

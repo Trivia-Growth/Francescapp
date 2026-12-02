@@ -8,6 +8,7 @@ import {
   type RotaEncaminhada,
   regraNetlify,
   tabelaEncaminhamentoApi,
+  variavelAssinaturaDaRegra,
 } from './encaminhamento-api.ts';
 
 /** O encaminhamento é configuração da CDN da Netlify (tarefa 2.1): o comportamento do rewrite
@@ -73,19 +74,27 @@ it('caminho em netlify tem um único dono; caminho em edge não tem nenhum', () 
 });
 
 it('a regra é rewrite assinado em sa-east-1, preservando parâmetro e consulta pelo sufixo', () => {
-  const regra = toml.parse(
-    regraNetlify({ padrao: '/api/pacientes/:paciente_id/plano', funcao: 'plano', destino: 'edge' }),
-  ) as { redirects: Array<Record<string, unknown>> };
+  const rota = {
+    padrao: '/api/pacientes/:paciente_id/plano',
+    funcao: 'plano',
+    destino: 'edge',
+  } as const;
+  const nomeDoSegredo = variavelAssinaturaDaRegra(rota);
+  const regra = toml.parse(regraNetlify(rota)) as { redirects: Array<Record<string, unknown>> };
   expect(regra.redirects).toEqual([
     {
       from: '/api/pacientes/:paciente_id/plano',
       to: 'https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/plano/api/pacientes/:paciente_id/plano',
       status: 200,
       force: true,
-      signed: 'FFCM_PROXY_ASSINATURA',
+      signed: nomeDoSegredo,
       headers: { 'x-region': 'sa-east-1' },
     },
   ]);
+  expect(nomeDoSegredo).toMatch(/^NETLIFY_ASSINATURA_ROTA_[A-F0-9]{24}$/);
+  expect(variavelAssinaturaDaRegra({ ...rota, padrao: `${rota.padrao}/historico` })).not.toBe(
+    nomeDoSegredo,
+  );
   // Padrão ou função fora do formato não vira regra: o `to` nunca é montado com entrada torta.
   for (const torta of [
     { padrao: '/api/x/../y', funcao: 'plano' },

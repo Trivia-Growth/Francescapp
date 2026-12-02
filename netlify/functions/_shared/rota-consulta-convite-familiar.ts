@@ -7,7 +7,10 @@ import {
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 
@@ -17,8 +20,9 @@ const caminho = '/api/admin/convites-familiares/consulta';
  * função Netlify a monta com `process.env`, a Edge Function com a fotografia do isolate. */
 export function criarRotaConsultaConviteFamiliar(
   ambiente: FonteDeConfiguracao,
+  configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
 ): (request: Request) => Promise<Response> {
-  let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+  let dependencias: DependenciasNativas | undefined;
   return async function consultaConvite(request: Request): Promise<Response> {
     const requestId = crypto.randomUUID();
     const headers = {
@@ -55,7 +59,7 @@ export function criarRotaConsultaConviteFamiliar(
     )
       return erro('sem_permissao', 403);
     try {
-      dependencias ??= configurarDependenciasNativas(ambiente);
+      dependencias ??= configurar(ambiente);
       const cofre = await carregarCofreNativo(
         dependencias.pool,
         dependencias.referencias,

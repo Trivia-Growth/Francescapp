@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { validarContextoCuidado } from '../../../packages/contracts/src/contexto-cuidado.ts';
 import { validarRedeCuidado } from '../../../packages/contracts/src/rede-cuidado.ts';
@@ -44,7 +44,7 @@ export async function comporDocumentoPacienteNativo<T>(
   comando: ComandoDocumentoPaciente,
   dependencias: {
     fonte: FonteDeConfiguracao;
-    pool: Pool;
+    pool: ConexaoCofrePostgres;
     referencias: ReferenciasCifraCofre;
     keyIdAtestado: string;
   },

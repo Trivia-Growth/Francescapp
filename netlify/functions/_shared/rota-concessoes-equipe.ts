@@ -3,7 +3,10 @@ import {
   statusErroHttp,
 } from '../../../packages/contracts/src/index.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 import { configurarIdempotenciaConcessao } from './configurar-idempotencia-concessao.ts';
 import {
   cabecalhosConcessoesEquipe,
@@ -15,12 +18,13 @@ import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts'
  * 6.1, D3): a função Netlify a monta com `process.env`, a Edge Function com o isolate. */
 export function criarRotaConcessoesEquipe(
   ambiente: FonteDeConfiguracao,
+  configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
 ): (request: Request) => Promise<Response> {
   let entrada: ReturnType<typeof criarEntradaConcessoesEquipeNativa> | undefined;
-  let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+  let dependencias: DependenciasNativas | undefined;
   return async function concessoesEquipe(request: Request): Promise<Response> {
     try {
-      dependencias ??= configurarDependenciasNativas(ambiente);
+      dependencias ??= configurar(ambiente);
       entrada ??= criarEntradaConcessoesEquipeNativa(dependencias);
     } catch (falha) {
       // Último `catch` cego desta rota. Em 25/11/2026 a listagem devolvia

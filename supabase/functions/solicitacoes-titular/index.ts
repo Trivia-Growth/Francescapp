@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaSolicitacaoTitularNativa } from '../../../netlify/functions/_shared/entrada-solicitacao-titular-nativa.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -10,7 +10,7 @@ export const nome = 'solicitacoes-titular';
 export const caminhos = ['/api/admin/solicitacoes-titular'] as const;
 
 let entrada: ReturnType<typeof criarEntradaSolicitacaoTitularNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -20,7 +20,7 @@ export const atender = criarFuncaoEdge({
     // que o texto só trafega cifrado e de que `responder` não altera nada além da própria
     // solicitação (FR-040). Variável ausente = serviço indisponível.
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaSolicitacaoTitularNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');

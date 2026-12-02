@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaPreautorizacaoFamiliarNativa } from '../../../netlify/functions/_shared/entrada-preautorizacao-familiar-nativa.ts';
 import { interruptorDeAmbiente } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -10,7 +10,7 @@ export const nome = 'preautorizacoes-familiares';
 export const caminhos = ['/api/admin/preautorizacoes-familiares'] as const;
 
 let entrada: ReturnType<typeof criarEntradaPreautorizacaoFamiliarNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -27,7 +27,7 @@ export const atender = criarFuncaoEdge({
     )
       return respostaDeErroEdge('servico_indisponivel');
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaPreautorizacaoFamiliarNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');

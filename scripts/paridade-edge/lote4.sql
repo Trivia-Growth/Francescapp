@@ -48,3 +48,8 @@ on conflict do nothing;
 insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo)
 select '20000000-0000-4000-8000-000000000009','10000000-0000-4000-8000-000000000009', c.id, c.versao, 'google_workspace'
 from identidade.concessao_equipe c where c.id = '30000000-0000-4000-8000-000000000009' on conflict do nothing;
+
+-- Idempotência da criação de concessão de equipe: referência fictícia no Vault, citada por
+-- FFCM_VAULT_IDEMPOTENCIA_EQUIPE_* no ambiente do roteiro. Mantida entre execuções.
+select vault.create_secret(encode(extensions.gen_random_bytes(32), 'base64'), 'ffcmapp.cifra.fixture-idem', 'cofre local fictício')
+where not exists (select 1 from vault.secrets where name = 'ffcmapp.cifra.fixture-idem');

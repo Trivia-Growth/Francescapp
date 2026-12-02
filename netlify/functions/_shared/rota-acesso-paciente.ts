@@ -3,7 +3,10 @@ import {
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 import {
   cabecalhosAcessoPaciente,
   criarEntradaAcessoPacienteNativa,
@@ -13,12 +16,13 @@ import {
  * (migrar-rotas-para-edge-functions, 6.1, D3). */
 export function criarRotaAcessoPaciente(
   ambiente: FonteDeConfiguracao,
+  configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
 ): (request: Request) => Promise<Response> {
   let entrada: ReturnType<typeof criarEntradaAcessoPacienteNativa> | undefined;
-  let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+  let dependencias: DependenciasNativas | undefined;
   return async function acessoPaciente(request: Request): Promise<Response> {
     try {
-      dependencias ??= configurarDependenciasNativas(ambiente);
+      dependencias ??= configurar(ambiente);
       entrada ??= criarEntradaAcessoPacienteNativa(dependencias);
     } catch {
       return Response.json(

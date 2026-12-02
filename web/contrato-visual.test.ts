@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
-/* Contrato visual — VIS-017 de `openspec/changes/migrar-interface-para-react`.
+/* Contrato visual — VIS-017 de `openspec/specs/interface-e-navegacao`.
  *
  * Por que existe: em 25/11/2026 `web/styles.css` tinha 25 cores literais e só 12
  * declaradas no `:root`. As outras 13 estavam soltas no meio das regras, e o mesmo papel

@@ -1,14 +1,14 @@
 import type { FonteDeConfiguracao } from '../configuracao.ts';
 import { lerAmbienteDoIsolate } from './ambiente-isolate.ts';
-import { conferirAssinaturaProxy } from './assinatura-proxy.ts';
+import { cabecalhoAssinaturaProxy, conferirAssinaturaProxy } from './assinatura-proxy.ts';
 import { casarCaminho, extrairCaminhoApi, reconstruirRequisicao } from './caminho-edge.ts';
 import { respostaDeErroEdge } from './erro-edge.ts';
 
 /** Borda comum de uma Edge Function de domínio (D7: uma função por domínio).
  *
- * Faz só o que a plataforma deixou de fazer por configuração: conferir que a requisição veio
- * pelo rewrite assinado da Netlify, reconstruir o caminho
- * `/api/*` a partir do sufixo, recusar caminho desconhecido e traduzir falha. A composição
+ * Casa o caminho `/api/*` do sufixo, confere a assinatura da regra da Netlify e reconstrói
+ * a requisição na origem pública. Caminhos desconhecidos e assinaturas inválidas recebem
+ * o mesmo erro público. A composição
  * continua inteira em `netlify/functions/_shared` e `packages/`; nenhuma regra de negócio
  * entra aqui (D3). */
 
@@ -32,13 +32,6 @@ export function criarFuncaoEdge(
   fonte: FonteDeConfiguracao = lerAmbienteDoIsolate(),
 ): (request: Request) => Promise<Response> {
   return async function atenderNaBorda(request: Request): Promise<Response> {
-    // Antes de tudo: só atende o que atravessou o rewrite assinado da Netlify, publicado em
-    // produção (design E8/E9). Sem assinatura válida a resposta é o envelope de caminho
-    // desconhecido — nada da composição é alcançado. Sem segredo configurado, a função não
-    // atende ninguém: falha fechada, nunca aberta.
-    const assinatura = await conferirAssinaturaProxy(request, fonte);
-    if (assinatura === 'sem_segredo') return respostaDeErroEdge('servico_indisponivel');
-    if (assinatura === 'invalida') return respostaDeErroEdge('nao_encontrado');
     const url = new URL(request.url);
     const caminho = extrairCaminhoApi(url, definicao.nome);
     // Caminho desconhecido responde o mesmo envelope `nao_encontrado` que a composição já
@@ -53,8 +46,17 @@ export function criarFuncaoEdge(
     // Mesmo código que a rota Netlify devolve quando a configuração falta (`servico_indisponivel`).
     const origem = origemPublica(fonte);
     if (origem === null) return respostaDeErroEdge('servico_indisponivel');
+    // O casamento do padrão seleciona a chave da regra. Composição só após a verificação.
+    const assinatura = await conferirAssinaturaProxy(request, fonte, {
+      funcao: definicao.nome,
+      padrao: casado.padrao,
+      origem,
+    });
+    if (assinatura === 'sem_segredo') return respostaDeErroEdge('servico_indisponivel');
+    if (assinatura === 'invalida') return respostaDeErroEdge('nao_encontrado');
     const pedido = reconstruirRequisicao(request, definicao.nome, origem);
     if (pedido === null) return respostaDeErroEdge('nao_encontrado');
+    pedido.headers.delete(cabecalhoAssinaturaProxy);
     try {
       return await definicao.atender(pedido, {
         fonte,

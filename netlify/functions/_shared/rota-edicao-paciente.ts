@@ -1,16 +1,20 @@
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 import { criarEntradaEdicaoPacienteNativa } from './entrada-edicao-paciente-nativa.ts';
 
 /** Rota de edição de paciente, a mesma nos dois runtimes (migrar-rotas-para-edge-functions,
  * 6.1, D3): a função Netlify a monta com `process.env`, a Edge Function com o isolate. */
 export function criarRotaEdicaoPaciente(
   ambiente: FonteDeConfiguracao,
+  configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
 ): (request: Request) => Promise<Response> {
   let entrada: ReturnType<typeof criarEntradaEdicaoPacienteNativa> | undefined;
-  let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+  let dependencias: DependenciasNativas | undefined;
   return async function edicaoPaciente(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const disponibilidade = url.pathname === '/api/pacientes/edicao/disponibilidade';
@@ -19,7 +23,7 @@ export function criarRotaEdicaoPaciente(
     // Configuração ilegível continua fechando a disponibilidade em vez de estourar: a tela
     // esconde a edição em vez de oferecer um botão que falharia.
     try {
-      dependencias ??= configurarDependenciasNativas(ambiente);
+      dependencias ??= configurar(ambiente);
       entrada ??= criarEntradaEdicaoPacienteNativa(dependencias);
     } catch {
       if (disponibilidade) return respostaDisponibilidade(false);
