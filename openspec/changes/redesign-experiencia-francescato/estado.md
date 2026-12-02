@@ -20,6 +20,8 @@ Em `53ef2b3`, a barra inferior de equipe e Família recuperou Mais, o recorte da
 
 A revisão de Padrões identificou retenção de conteúdo de seção recusada e quatro reconfirmações sem cancelamento do transporte. Em `ba9e2e6`, 19 testes focais passaram com cancelamento, descarte da consulta da seção e de sua projeção na Visão após 403, retorno com GET retido e resposta tardia. A semana do servidor com relógio de aparelho adiantado segue em revisão.
 
+A repetição conectada em `d686d0e` passou no SQL (2/2), no HTTP e no Chromium. A sessão da equipe usou a rota de sessão via rewrite assinado para Auth em Deno. Após a revogação, a mesma sessão permaneceu 200, a ficha saiu, o resumo foi de 27 para 26 e o vínculo passou a 403. Nas duas entradas de Família, inclusive na recarga da conta gerenciada, o navegador registrou zero tentativas de consultar a Carteira de equipe, resumo ou vínculo. A pilha foi encerrada. [Método, contas e resultados](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/autorizacao-integrada/README.md).
+
 ## Evidência da primeira apresentação
 
 O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) entregou o percurso Home → Casos → Ficha → mesma lista em `6d431fb`. O gate daquele SHA aprovou 807 Vitest e 168 Playwright, com quatro cenários opcionais pulados. O desvio residual de publicação da tarefa 1.7 segue sob medição. O aceite visual foi reaberto pelo dono.
