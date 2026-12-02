@@ -1614,6 +1614,7 @@ function secoesDaFicha(
         const recursoAndamento = ['visao', id, 'andamento', assinaturaSessao(atual)];
         const consultarEtapa = (sinal: AbortSignal) => api.consultarEtapaDaEquipe(id, sinal);
         const consultarAndamento = (sinal: AbortSignal) => api.consultarAndamentoDoCaso(id, sinal);
+        const revisaoVisao = revisao;
         const confirmarVinculoFonte = (sinal: AbortSignal) => confirmarVinculoDaVisao(id, sinal);
         const etapaEAndamento = createElement(EtapaEAndamento, {
           fontes: {
@@ -1629,6 +1630,11 @@ function secoesDaFicha(
             historico: (sinal, antes) => api.consultarHistoricoDaEtapa(id, antes, sinal),
             registrar: async (entrada, chave, sinal) => {
               await api.registrarEtapa(id, entrada, chave, sinal);
+              if (revisaoVisao !== revisao) return;
+              const identidade = api.identidadeAtual();
+              if (identidade)
+                modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira', 'rica');
+              fecharDistribuicaoEtapas();
             },
             invalidarEtapa: () => esquecerGuardado(recursoEtapa),
             confirmarVinculo: confirmarVinculoFonte,
@@ -1744,25 +1750,48 @@ function secoesDaFicha(
         const abrirCriacao = intencao.atual === 'novo-objetivo';
         if (abrirCriacao) intencao.atual = undefined;
         const servico = criarServicoPlanoHttp(identidadeAtual);
+        const versaoPlano = revisao;
+        const invalidarAndamento = (id: string) => {
+          const identidade = api.identidadeAtual();
+          if (identidade)
+            modConsultas?.descartarGrupoDeLeituras(identidade, 'visao', id, 'andamento');
+        };
+        const confirmarMudancaNoPlano = () => {
+          invalidarAndamento(paciente.id);
+          return true;
+        };
         const aberto = {
           pacienteId: paciente.id,
           servico: {
             ...servico,
             ciclo: {
               ...servico.ciclo,
-              criar: aoConfirmarGravacaoNaCarteira(servico.ciclo.criar),
+              criar: aoConfirmarGravacaoNaCarteira(servico.ciclo.criar, confirmarMudancaNoPlano),
               encerrar: aoConfirmarGravacaoNaCarteira(
                 servico.ciclo.encerrar,
                 (estado) => estado === 'confirmada',
               ),
-              consultar: aoConfirmarGravacaoNaCarteira(
-                servico.ciclo.consultar,
-                (estado) => estado.resultado_pendente?.resultado === 'confirmada',
-              ),
+              consultar: async () => {
+                const estado = await servico.ciclo.consultar();
+                const recibo = estado.resultado_pendente;
+                if (versaoPlano === revisao && recibo?.resultado === 'confirmada') {
+                  invalidarAndamento(recibo.paciente_id);
+                  atualizarCarteiraAposGravacao(recibo.paciente_id);
+                }
+                return estado;
+              },
             },
-            revisarObjetivo: aoConfirmarGravacaoNaCarteira(servico.revisarObjetivo),
+            revisarObjetivo: aoConfirmarGravacaoNaCarteira(
+              servico.revisarObjetivo,
+              confirmarMudancaNoPlano,
+            ),
             ...(servico.aprovarObjetivo
-              ? { aprovarObjetivo: aoConfirmarGravacaoNaCarteira(servico.aprovarObjetivo) }
+              ? {
+                  aprovarObjetivo: aoConfirmarGravacaoNaCarteira(
+                    servico.aprovarObjetivo,
+                    confirmarMudancaNoPlano,
+                  ),
+                }
               : {}),
           },
         };
