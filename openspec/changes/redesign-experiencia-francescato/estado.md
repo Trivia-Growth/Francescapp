@@ -4,6 +4,14 @@
 
 A main incorporou o #150 em `6743aee9`, o #149 foi fechado e a coordenação confirmou a publicação. A próxima entrega abrange HN.1 e HN.2 do [plano por tela](https://github.com/Trivia-Growth/Francescapp/pull/150#issuecomment-7345059955). A coordenação reservou a casca e as ligações de navegação a um executor Sol e o roteiro de navegador, medições e comparativos a outro. O alcance proposto da busca é o conjunto de destinos já permitidos. O aceite visual e desse alcance ocorre no PR desta tela.
 
+### Entrega ao dono · Home e navegação
+
+HN.1 e HN.2 estão implementadas no [draft #170](https://github.com/Trivia-Growth/Francescapp/pull/170). No desktop, o campo de destinos e o banner começam no mesmo eixo. No celular, a lupa de 44 px abre a busca sem ocupar a faixa da primeira ação da fila. A lateral e Mais mostram Consultar documentos e a Agenda nos contextos elegíveis. A família mantém a navegação própria.
+
+O [relatório comparável e o roteiro para Lucas](../../../docs/auditoria-visual-2026-12/evidencias-home-navegacao/README.md) trazem R8/R9, R7/R6, perfis fictícios e 78 contextos de navegador em cada um dos builds `6743aee9` e `ebbc8e77`. Em 22 etapas, abrir, filtrar e fechar destinos gerou zero pedidos. Sob 300 ms por chamada, a mediana móvel de Casos frio aumentou 35,8 ms em três amostras e o retorno chegou a 78,4 ms com a mesma contagem de GETs. A primeira pessoa da fila ainda exige rolagem em 320 px, como na base.
+
+Os eixos Spec e Padrões encontraram problemas de contexto e foco. Em `7b2916c`, Pessoas acompanhadas continua como área global da Ficha, o cadastro abre na lista visível, a confirmação de descarte preserva ou transfere o foco, a desconexão de Agenda respeita a rota consumidora e repetir a seção corrente mantém rascunho e histórico. O executor confirmou quatro falhas na base, um controle positivo e 26 Playwright focais aprovados após as correções. As provas locais usam fixtures. A descrição do PR identifica o SHA selado e a execução final de navegador. Próximo passo: Lucas testar a busca de destinos e decidir sobre o cabeçalho e os menus antes da entrega da tabela de Pessoas.
+
 ## Aceite da fatia 1 em 02/12
 
 Lucas aprovou a direção visual e aceitou a entrada fria próxima de 950 ms para esta entrega. A coordenação confirmou a aplicação em produção da migration `20261202170000` e o merge do #162 em `9fd68ed4`. O #150 passou a apontar para a main, com os commits de especificação do #149 incluídos. O resultado da verificação e o SHA selado de integração constam no [PR #150](https://github.com/Trivia-Growth/Francescapp/pull/150). A coordenação fará o merge e fechará o #149. O passo seguinte é apresentar o plano por tela com os ajustes de cabeçalho, navegação lateral, busca e tabela de pessoas, além da otimização da entrada fria. Cada nova fatia visual depende do aceite do dono.

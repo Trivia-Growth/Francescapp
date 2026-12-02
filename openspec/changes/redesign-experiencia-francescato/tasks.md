@@ -33,8 +33,8 @@ O [inventário de informações](inventario-de-informacoes.md) orienta as passag
 
 Esta entrega segue o [plano por tela](https://github.com/Trivia-Growth/Francescapp/pull/150#issuecomment-7345059955). A tabela de Pessoas e os resumos adicionais são a entrega seguinte. As referências desta Home são R8 no desktop e R9 no celular.
 
-- [ ] HN.1 Alinhar o cabeçalho ao conteúdo da Home e promover destinos existentes da equipe na lateral. Conservar os predicados do perfil, o contexto confirmado, a indicação de área e Mais no celular. Incluir a busca local de destinos no cabeçalho com alcance legível, operação por toque e teclado e retorno de foco. **VIS-019, SC-VIS-020-A/B/C/D/E.**
-- [ ] HN.2 Demonstrar a Home profissional e o acesso familiar com fixtures, comparar a implementação com os originais lado a lado em 390 e 1440 px e conferir 320 px, primeira ação e foco. Medir as chamadas ao usar a busca e a entrada fria na mesma condição de 300 ms por chamada da fatia 1. Registrar chamadas, retorno, desvios e roteiro de teste no PR draft. Apresentar ao dono para aceite.
+- [x] HN.1 Alinhar o cabeçalho ao conteúdo da Home e promover destinos existentes da equipe na lateral. Conservar os predicados do perfil, o contexto confirmado, a indicação de área e Mais no celular. Incluir a busca local de destinos no cabeçalho com alcance legível, operação por toque e teclado e retorno de foco. **VIS-019, SC-VIS-020-A/B/C/D/E.**
+- [x] HN.2 Demonstrar a Home profissional e o acesso familiar com fixtures, comparar a implementação com os originais lado a lado em 390 e 1440 px e conferir 320 px, primeira ação e foco. Medir as chamadas ao usar a busca e a entrada fria na mesma condição de 300 ms por chamada da fatia 1. Registrar chamadas, retorno, desvios e roteiro de teste no PR draft. Apresentar ao dono para aceite.
 
 ## 2. Abrir a Ficha e concluir a tarefa permitida
 
