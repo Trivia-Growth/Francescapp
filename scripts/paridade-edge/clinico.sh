@@ -1,16 +1,32 @@
 #!/bin/sh
 # Paridade Netlify × Edge do lote 5 (conteúdo clínico) na pilha local, função por função.
-# Uso: scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh sh scripts/paridade-edge/clinico.sh [funcao...]
-# Requer a pilha de pé com TLS/cofre (pilha-edge-local.sh subir clinico, ou fixture clinico + cofre).
+# Node conecta ao PostgreSQL por TLS direto; o Deno usa o Supavisor em modo transação (D8), sem
+# pool no isolate. Rodar sob a trava da pilha, com ela de pé e FFCM_PILHA_SUPAVISOR=1:
+#   scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh sh scripts/paridade-edge/clinico.sh [funcao...]
+# O histórico de anamnese fica desligado (fora do lote 5, entrega própria).
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 pilha="$raiz/scripts/local/pilha-edge-local.sh"
 cd "$raiz"
 sql() { docker exec -i supabase_db_ffcmapp psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
 
+if [ "$(docker inspect --format '{{.State.Running}}' supabase_pooler_ffcmapp 2>/dev/null)" != true ]; then
+  echo 'A pilha descartável do Francescapp deve estar de pé com o Supavisor em :55425 (FFCM_PILHA_SUPAVISOR=1).' >&2
+  exit 1
+fi
+# Faixa do Francescapp; nunca a 8000, que outros projetos da VM usam.
+porta=${FFCM_EDGE_PORTA:-55426}
+case "$porta" in
+  5542[6-9]|5543[0-9]) ;;
+  *) echo 'Escolha uma porta local do Francescapp entre 55426 e 55439.' >&2; exit 64 ;;
+esac
+export FFCM_EDGE_PORTA="$porta"
+# Deno pelo pooler em modo transação, como o isolate publicado (D8).
+d8="FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA="
+
 interruptores() { # variáveis de ambiente que ligam a função (padrão de última instância)
   case "$1" in
-    anamnese) echo FFCM_ANAMNESE_ATIVADA FFCM_HISTORICO_ANAMNESE_ATIVADO ;;
+    anamnese) echo FFCM_ANAMNESE_ATIVADA ;; # histórico fica desligado (fora do lote 5)
     diario) echo FFCM_DIARIO_ATIVADO ;;
     saude) echo FFCM_SAUDE_ATIVADA ;;
     linha-tempo) echo FFCM_LINHA_TEMPO_ATIVA ;;
@@ -29,18 +45,41 @@ on conflict (chave) do update set valor = excluded.valor;
 SQL
 }
 
+encerrar_deno() { # só o listener desta prova, na porta validada acima
+  pid=$(ss -Hltpn "sport = :$porta" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
+  [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
+}
+# Concessões pendentes sem usuário (de outros lotes) quebram sessao.sql e esta fixture.
+sem_pendentes() { sql -c "delete from identidade.concessao_equipe where usuario_id is null" >/dev/null; }
 limpar() {
-  pid=$(ss -ltnp 2>/dev/null | grep ':8000 ' | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
-  [ -z "$pid" ] || kill "$pid"
-  sql -c "delete from identidade.configuracao_sistema where chave = 'ffcm.documentos.ativo'" >/dev/null
+  encerrar_deno
+  sem_pendentes || :
+  sql -c "delete from identidade.configuracao_sistema where chave = 'ffcm.documentos.ativo'" >/dev/null || :
 }
 
+if [ -n "$(ss -H -ltn "sport = :$porta")" ]; then
+  echo "A porta local $porta já está ocupada." >&2
+  exit 1
+fi
 funcoes=${*:-anamnese diario saude linha-tempo contexto-cuidado rede-cuidado pendencias documentos}
 gravou_diario=false
+"$pilha" cofre >/dev/null
+# Migrations ainda não aplicadas em produção (maiores que versao-maxima.txt), como o base-producao
+# faz: a pilha restaura só o esquema de referência. Todas são idempotentes.
+maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
+for migration in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
+  docker exec -i supabase_db_ffcmapp psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 < "$migration" >/dev/null
+  printf 'ok     migration %s\n' "${migration##*/}"
+done
+sem_pendentes
 "$pilha" fixture clinico >/dev/null
 eval "$("$pilha" ambiente)"
 trap limpar EXIT
 falhou=0
+rodar() { # rótulo, comando...
+  rotulo=$1; shift
+  if "$@"; then ultimo=0; printf 'ok     %s\n' "$rotulo"; else ultimo=1; falhou=1; printf 'FALHOU %s\n' "$rotulo"; fi
+}
 for funcao in $funcoes; do
   for fase in ligada desligada; do
     valor=false; [ "$fase" = ligada ] && valor=true
@@ -48,34 +87,38 @@ for funcao in $funcoes; do
     [ "$funcao" = documentos ] && documentos_no_banco "$valor"
     # shellcheck disable=SC2086
     # 9>&-: o Deno em segundo plano não herda o descritor da trava (senão a segura depois do fim).
-    "$pilha" servir "$funcao" $vars >/dev/null 9>&-
+    "$pilha" servir "$funcao" $d8 $vars >/dev/null 9>&-
     if [ "$fase" = ligada ]; then
       # Primeira requisição do processo Deno novo, cinco quentes e recusa de acesso direto.
       # shellcheck disable=SC2086
-      if ! env $vars node --experimental-strip-types --no-warnings \
-        scripts/paridade-edge/clinico-cifra.ts "$funcao" medir; then falhou=1; fi
+      rodar "$funcao medida e acesso direto" env $vars node --experimental-strip-types --no-warnings \
+        scripts/paridade-edge/clinico-cifra.ts "$funcao" medir
     fi
     # shellcheck disable=SC2086
-    if ! env $vars node --experimental-strip-types --no-warnings scripts/prova-paridade-edge-local.ts \
-      "scripts/paridade-edge/clinico-$funcao.ts" "$fase"; then falhou=1; fi
+    rodar "$funcao $fase" env $vars node --experimental-strip-types --no-warnings scripts/prova-paridade-edge-local.ts \
+      "scripts/paridade-edge/clinico-$funcao.ts" "$fase"
     if [ "$fase" = ligada ]; then
       case "$funcao" in
         saude|contexto-cuidado)
           # shellcheck disable=SC2086
-          if ! env $vars node --experimental-strip-types --no-warnings \
-            scripts/paridade-edge/clinico-cifra.ts "$funcao"; then falhou=1; fi
+          rodar "$funcao cifra" env $vars node --experimental-strip-types --no-warnings \
+            scripts/paridade-edge/clinico-cifra.ts "$funcao"
           ;;
         diario|linha-tempo)
           if [ "$funcao" = diario ] || [ "$gravou_diario" = true ]; then
             # A linha do tempo lê as duas evoluções já gravadas pelo diário neste ensaio.
             # shellcheck disable=SC2086
-            if env $vars node --experimental-strip-types --no-warnings \
-              scripts/paridade-edge/clinico-cifra.ts "$funcao" audiencia; then
-              [ "$funcao" != diario ] || gravou_diario=true
-            else
-              falhou=1
-            fi
+            rodar "$funcao audiência" env $vars node --experimental-strip-types --no-warnings \
+              scripts/paridade-edge/clinico-cifra.ts "$funcao" audiencia
+            [ "$ultimo" = 1 ] || [ "$funcao" != diario ] || gravou_diario=true
           fi
+          ;;
+      esac
+      case "$funcao" in
+        anamnese|diario|saude|contexto-cuidado|rede-cuidado)
+          # shellcheck disable=SC2086
+          rodar "$funcao escritas" env $vars node --experimental-strip-types --no-warnings \
+            scripts/prova-paridade-edge-local.ts scripts/paridade-edge/clinico-escritas.ts "$funcao"
           ;;
       esac
     fi

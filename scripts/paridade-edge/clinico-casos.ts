@@ -21,11 +21,13 @@ type Opcoes = Readonly<{
   disponibilidade?: string;
   /** Status da leitura autorizada (200 quando a rota lê sem corpo). */
   leitura?: number;
-  /** Matriz de audiência (7.3): status da leitura para o profissional em paciente sem acesso
-   * (outro caso) e para a família com fundamento vigente em P1. Revogado e sem fundamento são
-   * sempre recusa. Padrão: rota da equipe inteira, sem trilha familiar. */
-  outroCaso?: number;
+  /** Matriz de audiência (7.3): status da leitura para a família com fundamento vigente em P1.
+   * Revogado e sem fundamento são sempre recusa. Padrão: sem trilha familiar. O profissional
+   * sem vínculo com o caso (P2) é sempre recusado (`especificacoes-para-joao.md`, linha 58). */
   familia?: number;
+  /** Administrador sem vínculo individual em P2. Padrão: lê, como na regra do dono. A anamnese
+   * ainda exige vínculo do administrador (decisão de 17/11/2026) e informa 403. */
+  administradorOutroCaso?: number;
   /** Casos próprios do domínio, por fase. */
   extras?: Readonly<Record<string, readonly Caso[]>>;
 }>;
@@ -56,7 +58,14 @@ export function loteClinico(opcoes: Opcoes): Lote {
         caminho: `/api/pacientes/${paciente(2)}/${recurso}`,
         pessoa: 2,
         cabecalhos: comSessao(2),
-        esperado: opcoes.outroCaso ?? leitura,
+        esperado: 403,
+      },
+      {
+        nome: `${recurso}: administrador sem vínculo individual`,
+        caminho: `/api/pacientes/${paciente(2)}/${recurso}`,
+        pessoa: 1,
+        cabecalhos: comSessao(1),
+        esperado: opcoes.administradorOutroCaso ?? leitura,
       },
       {
         nome: `${recurso}: familiar com fundamento vigente`,

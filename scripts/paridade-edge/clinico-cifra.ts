@@ -5,7 +5,7 @@
  * copiado (por SQL direto) para a versão de outro não decifra na Edge — o AAD prende o texto
  * ao paciente, à tabela e à versão. Conferido também que o banco guarda só o envelope.
  *
- * Uso (pilha local, fixture clinico, Edge da função servida em :8000):
+ * Uso (pilha local, fixture clinico, Edge da função servida em FFCM_PROVA_EDGE_BASE):
  *   node --experimental-strip-types scripts/paridade-edge/clinico-cifra.ts <saude|contexto-cuidado>
  * Com `<função> medir`, compara a primeira leitura e cinco leituras seguintes no processo de
  * cada runtime e verifica a recusa do mesmo pedido autenticado sem assinatura do proxy.
@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createServerClient } from '@supabase/ssr';
+import { assinarCaminhoLocal } from './assinatura-local.ts';
 import { paciente } from './clinico-casos.ts';
 import { pessoa, sessao } from './tipos.ts';
 
@@ -119,12 +120,10 @@ async function cookieDaPessoa(n: number): Promise<string> {
 const { default: antiga } = (await import(`../../netlify/functions/${funcao}.ts`)) as {
   default: (request: Request) => Promise<Response>;
 };
-const assinatura = () =>
-  jws(
-    { iss: 'netlify', exp: Math.floor(Date.now() / 1000) + 60, deploy_context: 'production' },
-    env('FFCM_PROXY_ASSINATURA'),
-  );
-const cookies = new Map([[2, await cookieDaPessoa(2)]]);
+const assinaturaMestra = env('FFCM_PROXY_ASSINATURA_MESTRA');
+// Por padrão o administrador U1: ele alcança P2 sem vínculo individual (regra do dono); o
+// profissional U2 só tem vínculo em P1 e seria recusado em P2.
+const cookies = new Map([[1, await cookieDaPessoa(1)]]);
 
 async function chamar(
   lado: 'antiga' | 'edge',
@@ -134,7 +133,7 @@ async function chamar(
   opcoes: { assinar?: boolean; pessoa?: number } = {},
 ) {
   const caminho = `/api/pacientes/${p}/${funcao}`;
-  const n = opcoes.pessoa ?? 2;
+  const n = opcoes.pessoa ?? 1;
   const cookie = cookies.get(n) ?? (await cookieDaPessoa(n));
   cookies.set(n, cookie);
   const cabecalhos: Record<string, string> = { cookie, 'x-sessao': sessao(n) };
@@ -145,13 +144,16 @@ async function chamar(
       'x-chave-idempotencia': randomUUID(),
     });
   const init = { method: metodo, headers: cabecalhos, body: corpo && JSON.stringify(corpo) };
+  const assinatura =
+    opcoes.assinar === false
+      ? null
+      : await assinarCaminhoLocal(funcao, new URL(`${origem}${caminho}`), assinaturaMestra);
   const resposta =
     lado === 'antiga'
       ? await antiga(new Request(`${origem}${caminho}`, init))
       : await fetch(`${edgeBase}/${funcao}${caminho}`, {
           ...init,
-          headers:
-            opcoes.assinar === false ? cabecalhos : { ...cabecalhos, 'x-nf-sign': assinatura() },
+          headers: assinatura ? { ...cabecalhos, 'x-nf-sign': assinatura } : cabecalhos,
         });
   return { status: resposta.status, json: (await resposta.json()) as Resposta };
 }

@@ -1,8 +1,9 @@
 -- Fixture fictícia do lote 5 (conteúdo clínico), só na pilha local. Pessoas como em sessao.sql:
 -- U1 administrador e U2 profissional vigentes; U3 sem concessão; U4 com sessão encerrada; U5
 -- inativo. Pacientes P1 e P2 (60000000-...) sem conteúdo: o que existir é escrito pela prova.
--- Audiência (7.3): U2 profissional com acesso só a P1 (P2 é 'outro caso'); família por acesso
--- gerenciado Google: U6 com fundamento em P1, U7 com fundamento revogado, U8 sem fundamento.
+-- Audiência (7.3): U2 profissional com acesso só a P1; P2 é 'outro caso', sem vínculo individual de
+-- ninguém. P3 e P4 recebem as escritas da Edge e do Node, ambos com acesso vigente de U2.
+-- Família por acesso gerenciado Google: U6 com fundamento em P1, U7 com fundamento revogado, U8 sem fundamento.
 -- Recarregar zera o que a prova anterior escreveu nos pacientes fictícios (filhos diretos de
 -- cadastro.paciente), com gatilhos desligados só nesta sessão da pilha descartável.
 set session_replication_role = replica;
@@ -71,7 +72,7 @@ set local session_replication_role = replica;
 insert into cadastro.paciente (id, nome_cifrado, criado_por_usuario_id)
 select ('60000000-0000-4000-8000-00000000000'||n)::uuid,
  '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'::jsonb,
- '10000000-0000-4000-8000-000000000001' from generate_series(1,2) n;
+ '10000000-0000-4000-8000-000000000001' from generate_series(1,4) n;
 set local session_replication_role = origin;
 select vault.create_secret(encode(extensions.gen_random_bytes(32),'base64'), (select referencia_hmac_email from identidade.configuracao_auth_nativo), 'fixture local fictícia');
 
@@ -88,4 +89,9 @@ select gen_random_uuid(), '60000000-0000-4000-8000-000000000001', a.u::uuid, '10
  case when a.revogado then '10000000-0000-4000-8000-000000000001'::uuid end, case when a.revogado then now() end, case when a.revogado then e.env end
 from (values ('10000000-0000-4000-8000-000000000001',false),('10000000-0000-4000-8000-000000000002',false),('10000000-0000-4000-8000-000000000006',false),('10000000-0000-4000-8000-000000000007',true)) a(u,revogado),
  (select '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'::jsonb env) e;
+insert into cadastro.acesso_paciente (id,paciente_id,usuario_id,concedido_por_usuario_id,concedido_em,motivo_concessao_cifrado)
+select gen_random_uuid(), ('60000000-0000-4000-8000-00000000000'||n)::uuid, '10000000-0000-4000-8000-000000000002',
+ '10000000-0000-4000-8000-000000000001', now()-interval '1 day',
+ '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'::jsonb
+from generate_series(3,4) n;
 commit;

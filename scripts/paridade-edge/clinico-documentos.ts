@@ -1,10 +1,8 @@
 import { sessao } from './tipos.ts';
 import { loteClinico, paciente } from './clinico-casos.ts';
-
 export const lote = loteClinico({
   funcao: 'documentos',
   familia: 200,
-  outroCaso: 403,
   recursos: ['documentos'],
   extras: {
     ligada: [
