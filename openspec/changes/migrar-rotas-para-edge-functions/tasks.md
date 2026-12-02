@@ -261,6 +261,9 @@ Depende de 5.4. `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `v
   - Medição local fria/quente (01/12/2026, pedido sem sessão): Netlify em processo novo, import + 1ª chamada 506–570 ms, quente 1–2 ms; Edge em Deno novo, subida 275–315 ms, 1ª chamada 101–128 ms, quente 1,6–6,1 ms. A medição na plataforma publicada depende de publicar.
   - Reversão por linha: a mesma linha da tabela (`destino: 'netlify'` + caminho de volta ao `config.path`), travada por `encaminhamento-api.test.ts`; as escritas Edge-primeiro repetidas na Netlify mostram que a volta preserva o resultado.
   - Achado para a fixture comum: concessões de equipe criadas por prova quebram `sessao.sql` (deriva sessões de todas as concessões); `lote4.sh` as apaga antes da fixture e ao sair.
+  - **Mergeado em 02/12/2026 (#139, `206dce8`) após revisão independente com PASS; corte ainda não feito.** Condições do corte, que depende de autorização do dono:
+    - Repetir `scripts/paridade-edge/lote4.sh` na pilha com Supavisor **no SHA do corte** e registrar aqui o resultado; a evidência acima é de `94071ab`, anterior às mesclas finais.
+    - Manter `/api/familiar/pacientes/*` no `config.path` de `netlify/functions/pacientes.ts`: o corte troca só os 20 caminhos da tabela; esse caminho continua na Netlify até `casarCaminho` e o gerador aceitarem `*`.
 
 ## 7. Lote 5 — conteúdo clínico, 8 rotas e 16 caminhos
 
