@@ -31,6 +31,7 @@ import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { type Coluna, Lista } from './componentes/ui/lista.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
@@ -171,14 +172,12 @@ export function TelaAcessos({
       definirItens(todos);
       cursorRef.current = pagina.proximo_cursor;
       definirTemMais(Boolean(pagina.proximo_cursor));
-      let frase =
-        pagina.itens.length || adicionar
-          ? 'Acessos consultados.'
-          : 'Nenhum acesso criado por esta administração ainda. Preencha o novo acesso abaixo.';
+      // V3: a lista vazia aparece no estado vazio, como nas outras telas; o status só fala do resto.
+      let frase = pagina.itens.length || adicionar ? 'Acessos consultados.' : '';
       if (pendenteRef.current) frase += ' Há um cadastro pendente de conferência.';
       if (!recuperacaoRef.current)
         frase += ' Recuperação local indisponível. Criação bloqueada; reabra a sessão.';
-      definirStatus(frase);
+      definirStatus(frase.trim());
     },
     [servico, atual, definirListaConfirmada],
   );
@@ -385,7 +384,10 @@ export function TelaAcessos({
         }
       >
         <div className="grid gap-4">
-          <output className="m-0 text-(length:--texto-1) text-texto-suave block" aria-live="polite">
+          <output
+            className="m-0 block text-(length:--texto-1) text-texto-suave empty:hidden"
+            aria-live="polite"
+          >
             {status}
           </output>
           <Botao
@@ -397,7 +399,13 @@ export function TelaAcessos({
           >
             Conferir cadastro pendente
           </Botao>
-          <Esqueleto ocupado={ocupada}>
+          {listaConfirmada && !ocupada && itens.length === 0 ? (
+            <EstadoVazio
+              titulo="Nenhum acesso criado por esta administração ainda."
+              texto="Preencha o novo acesso abaixo."
+            />
+          ) : null}
+          <Esqueleto ocupado={ocupada} hidden={listaConfirmada && !ocupada && itens.length === 0}>
             <Lista
               itens={itens}
               colunas={colunas}

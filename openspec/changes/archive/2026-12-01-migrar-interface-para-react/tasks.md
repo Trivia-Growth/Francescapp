@@ -569,14 +569,16 @@ Resolvidos no mesmo dia: a serifa apagada por token autorreferente, a rolagem ho
   molduras ancestrais — cartão da seção, cartão interno do formulário, campo. A versão
   imperativa tinha uma só. Contraria a regra **Superfície plana** do `DESIGN.md`, e é
   literalmente a queixa de 24/11/2026 ("uma caixa solta").
-- [ ] **V2. Truncamento desnecessário em 1440.** Em Equipe o e-mail vira
+- [x] **V2. Truncamento desnecessário em 1440.** Em Equipe o e-mail vira
   `profissional.um@ex…` com ~380px de folga à direita: a lista fica presa a ~714px
   enquanto a coluna de conteúdo vai até 1060.
-  *Corrigido no #133, aguardando a aprovação visual do dono* (capturas antes/depois em
-  `docs/auditoria-visual-2026-11/v2v3-*.png`).
-- [ ] **V3. Estado vazio incoerente entre telas.** Agora é corpo semibold em todas, mas em
+  *Corrigido no #133, integrado em `df73b65`:* a seção passa de 1.000 px e o e-mail
+  ocupa uma linha a 1440 px. Prova em `administracao-equipe-acessos.pw.ts` e capturas
+  antes/depois em `docs/auditoria-visual-2026-11/v2v3-*.png`.
+- [x] **V3. Estado vazio incoerente entre telas.** Agora é corpo semibold em todas, mas em
   Acessos o mesmo papel ainda usa um `output` de 13px. Unificar no componente.
-  *Corrigido no #133, aguardando a aprovação visual do dono* (mesmas capturas).
+  *Corrigido no #133, integrado em `df73b65`:* `EstadoVazio` a 320 e 1440 px,
+  fora do status, sem rolagem horizontal ou violações de axe na mesma prova.
 - [x] **V4. Telas de administração nunca vistas com conteúdo.** As fixtures cobrem sessão,
   pacientes, avisos e concessões de equipe; o resto responde lista vazia. Integrações,
   Configuração, Plano de cuidado, Ficha de plantão, Papéis declarados, Estado emocional,

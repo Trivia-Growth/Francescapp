@@ -1,6 +1,6 @@
 # Estado — migrar-interface-para-react
 
-**Atualizado em:** 01/12/2026 · **Branch:** `claude/fechar-migrar-interface` · **Por:** Claude
+**Atualizado em:** 01/12/2026 · **Branch:** `claude/fechar-migrar-interface` · **Por:** Claude Code e Codex
 
 ## Fechamento da mudança (7.4)
 
@@ -13,9 +13,9 @@
   - `DESIGN.md` no estado real (#129);
   - texto de semente das regras escondido (#130);
   - CSP de produção com Trusted Types (#128).
-- **V2 e V3:** corrigidos no #133, que aguarda a aprovação visual do dono. O #133 não depende
-  deste PR. Se entrar depois do arquivamento, `estado/v2-v3.md` vai para a pasta arquivada e
-  as duas caixas são marcadas.
+- **V2 e V3:** integrados no #133 (`df73b65`). Equipe ocupa mais de 1.000 px a 1440 px
+  e o e-mail cabe em uma linha. Acessos usa `EstadoVazio`, com prova a 320 e 1440 px.
+  O roteiro Chromium, as contraprovas e as capturas estão em `estado/v2-v3.md`.
 - **Pendências com dono, sem bloquear o arquivamento:**
   - **A2, cor de sucesso:** marketing da Edilaine. O provisório é `--color-sistema-sucesso`
     igual à cor de ação, sempre com texto e ícone.
