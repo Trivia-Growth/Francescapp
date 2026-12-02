@@ -28,6 +28,7 @@ import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   hashFicha,
   lerRotaFicha,
+  type AcaoFichaEquipe,
   type Ficha,
   type PacienteFicha,
   type SecaoFicha,
@@ -1229,15 +1230,9 @@ function SecaoExecucaoTurno({
   return tela;
 }
 
-type AcaoDetalheEquipe =
-  | 'registrar-evolucao'
-  | 'anexar-documento'
-  | 'novo-objetivo'
-  | 'agendar-compromisso';
-
 type ComandosDetalheEquipe = {
-  acoesEquipe: readonly AcaoDetalheEquipe[];
-  aoAbrirDestino: (acao: AcaoDetalheEquipe) => void;
+  acoesEquipe: readonly AcaoFichaEquipe[];
+  aoAbrirDestino: (acao: AcaoFichaEquipe) => void;
 };
 
 function secoesDaFicha(
@@ -1453,12 +1448,7 @@ function secoesDaFicha(
             pendencias: criarServicoPendenciasHttp(identidadeAtual),
           },
           acessoPerdido,
-        } satisfies Parameters<typeof TelaVisaoCaso>[0] &
-          ComandosDetalheEquipe & {
-            etapaEAndamento: ReactElement;
-            confirmarVinculoFonte: typeof confirmarVinculoFonte;
-            fontes: typeof fontesExtras;
-          };
+        } satisfies Parameters<typeof TelaVisaoCaso>[0];
         return createElement(TelaVisaoCaso, visao);
       },
     },
@@ -1912,7 +1902,7 @@ function abrirFicha(
   let primeira = empilhar;
   const abertura = consultaFicha;
   const intencao = { atual: atalhoInicial as AtalhoCaso | 'novo-objetivo' | undefined };
-  const acoesEquipe: AcaoDetalheEquipe[] =
+  const acoesEquipe: AcaoFichaEquipe[] =
     atual.usuario.perfil === 'familia'
       ? []
       : ['registrar-evolucao', 'anexar-documento', 'novo-objetivo'];
