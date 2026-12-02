@@ -125,6 +125,21 @@ export function TelaFicha({
       return acoesEquipe?.includes(acao) && (!secao || Boolean(porId.get(secao)?.compor));
     },
   );
+  const botoesEquipe = aoAbrirDestino
+    ? atalhosEquipe.map((acao) => {
+        const { rotulo, Icone } = acoesCabecalho[acao];
+        return (
+          <Botao
+            key={acao}
+            peso={acao === 'registrar-evolucao' ? 'principal' : 'secundario'}
+            aoAtivar={() => aoAbrirDestino(acao)}
+          >
+            <Icone size={16} className="shrink-0" aria-hidden="true" />
+            {rotulo}
+          </Botao>
+        );
+      })
+    : [];
   const atalhos = secoes
     .filter((secao) => rotulosAtalhos[secao.id] && disponivel(secao))
     .slice(0, 2);
@@ -351,22 +366,31 @@ export function TelaFicha({
             ) : null}
           </div>
           {equipe ? (
-            aoAbrirDestino && atalhosEquipe.length ? (
-              <div className="ficha-equipe-acoes" aria-label="Ações do caso">
-                {atalhosEquipe.map((acao) => {
-                  const { rotulo, Icone } = acoesCabecalho[acao];
-                  return (
-                    <Botao
-                      key={acao}
-                      peso={acao === 'registrar-evolucao' ? 'principal' : 'secundario'}
-                      aoAtivar={() => aoAbrirDestino(acao)}
-                    >
-                      <Icone size={16} aria-hidden="true" />
-                      {rotulo}
-                    </Botao>
-                  );
-                })}
-              </div>
+            botoesEquipe.length ? (
+              <>
+                <div className="ficha-equipe-acoes ficha-equipe-acoes-amplas">{botoesEquipe}</div>
+                <div className="ficha-equipe-acoes ficha-equipe-acoes-compactas">
+                  {botoesEquipe[0]}
+                  {botoesEquipe.length > 1 ? (
+                    <details className="group ficha-equipe-acoes-secundarias" key={selecionada}>
+                      <summary
+                        className={classesBotao({
+                          peso: 'discreto',
+                          className: 'list-none [&::-webkit-details-marker]:hidden',
+                        })}
+                      >
+                        Mais ações
+                        <ChevronDown
+                          aria-hidden="true"
+                          size={16}
+                          className="shrink-0 group-open:rotate-180"
+                        />
+                      </summary>
+                      <div>{botoesEquipe.slice(1)}</div>
+                    </details>
+                  ) : null}
+                </div>
+              </>
             ) : null
           ) : atalhos.length ? (
             <div className="col-span-full flex min-w-0 flex-wrap gap-sistema-2 lateral:col-span-1">

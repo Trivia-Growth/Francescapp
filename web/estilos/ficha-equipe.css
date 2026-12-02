@@ -5,6 +5,21 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho)
   display: none;
 }
 
+body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#ficha-view:has(.ficha-equipe-cabecalho) {
+  container-type: inline-size;
+}
+
 .ficha-equipe-cabecalho {
   display: grid;
   gap: var(--espaco-2);
@@ -25,11 +40,26 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho)
 }
 
 .ficha-equipe-acoes {
+  min-width: 0;
+}
+
+.ficha-equipe-acoes-amplas {
+  display: none;
+}
+
+.ficha-equipe-acoes-compactas {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--espaco-2);
-  min-width: 0;
+}
+
+.ficha-equipe-acoes-secundarias > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-2);
+  padding-block-start: var(--espaco-2);
 }
 
 .ficha-equipe-acoes button {
@@ -104,11 +134,22 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho)
 
   .ficha-equipe-identidade {
     grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
-    padding: var(--espaco-5);
+    padding: var(--espaco-4) var(--espaco-5);
   }
 
-  .ficha-equipe-acoes {
+  .ficha-equipe-acoes-compactas {
+    display: none;
+  }
+
+  .ficha-equipe-acoes-amplas {
+    display: grid;
     grid-column: auto;
-    justify-content: end;
+    gap: var(--espaco-1);
+    max-inline-size: 18rem;
+  }
+
+  .ficha-equipe-acoes button {
+    justify-content: start;
+    text-align: left;
   }
 }

@@ -2,9 +2,13 @@
 
 ## Detalhe do caso da equipe · 2.1–2.2
 
-Planejamento iniciado na base `b09ea210` (#179), branch `codex/redesign-detalhe-caso`. A composição da Ficha e da Visão fica nesta frente. A montagem em `main.ts`, as leituras adicionais e as Etapas entram pela frente complementar. A primeira prova será abrir um caso fictício da equipe, ver seu contexto e chegar à origem de um bloco autorizado. Próximos passos: fechar contratos de apresentação, implementar, comparar em Chromium e registrar lacunas de fonte/ações. Provas e revisão independente pendentes. Ativação fora deste recorte.
+Planejamento iniciado na base `b09ea210` (#179), branch `codex/redesign-detalhe-caso` e [draft #181](https://github.com/Trivia-Growth/Francescapp/pull/181). A composição da Ficha e da Visão fica nesta frente. A montagem em `main.ts`, as leituras adicionais e as Etapas entram pela frente complementar. A primeira prova será abrir um caso fictício da equipe, ver seu contexto e chegar à origem de um bloco autorizado. Próximos passos: fechar contratos de apresentação, implementar, comparar em Chromium e registrar lacunas de fonte/ações. Provas e revisão independente pendentes. Ativação fora deste recorte.
 
 A composição de 2.1 já apresenta uma identidade da equipe, volta à lista, abas frequentes, índice agrupado e ações explícitas recebidas da montagem. Node 22.23.5 com guarda e trava: `web/ficha-paciente.test.ts` passou (24 testes), e `scripts/prova-celular/ficha-primitivas.pw.ts` passou (4 testes em Chromium). A prova a 320 px confirmou teclado, retorno de foco e nenhuma rolagem horizontal do documento, e o caso Familiar recusou o atalho direto de Cadastro. Integração das intenções e aceite de 2.1 seguem pendentes junto da prova de 2.2.
+
+A composição de 2.2 agora publica Pendências, Plano e as prévias de histórico, Rede e Documentos por região. O painel de Etapa e Andamento é montado por prop opcional. O Diário permanece por ação explícita, pois a consulta registra a marca de leitura de não autores. As prévias abortam na desmontagem. A recusa remove o conteúdo anterior e pede confirmação isolada de vínculo antes de decidir sobre o descarte da Ficha.
+
+A prova inicial com a montagem de consumo `8ef8228b` em cópia descartável e a base `b09ea210` produziu capturas a 320, 390, 1440 e 1586 px com a mesma fixture. Em todas as larguras, o documento e a Ficha ficaram sem rolagem horizontal. Teclado abriu o Plano e permitiu voltar à Visão, e o endereço do outro caso retornou à Carteira. A comparação levou à compactação das ações móveis. A main `d6b41199` (#180) foi integrada normalmente para incorporar a correção de importação duplicada da base. Após essa integração, `pnpm run verificar:rapido` passou no Node 22 com guarda e trava. Falta selar a composição final com as intenções integradas, revisão independente e aceite do solicitante.
 
 ## Portal da família · backlog C prioridade 4
 
