@@ -266,6 +266,7 @@
   gap: 8px;
   min-height: 44px;
   border: 0;
+  padding: 0;
   background: transparent;
   color: var(--color-francescato-dourado);
   font-size: 0.875rem;
@@ -425,6 +426,7 @@
 }
 
 .francescato-casos-cabecalho :is(h1, h2) {
+  inline-size: fit-content;
   color: var(--color-francescato-oliva);
   font-size: clamp(1.875rem, 2.5vw, 2.25rem);
 }
@@ -574,11 +576,6 @@
 
 .francescato-casos-tabela th:first-child {
   width: 40%;
-  border-start-start-radius: 8px;
-}
-
-.francescato-casos-tabela th:last-child {
-  border-start-end-radius: 8px;
 }
 
 .francescato-casos-tabela[data-projecao-administrativa] th:first-child {
@@ -665,6 +662,32 @@
   margin-top: 16px;
   color: var(--francescato-texto-suave);
   font-size: 0.8125rem;
+}
+
+@container francescato (min-width: 621px) {
+  .francescato-casos-resultados {
+    padding-inline: 0;
+  }
+
+  .francescato-casos-resultados > :is(.francescato-escopo, .francescato-estado, nav) {
+    margin-inline: var(--francescato-recuo);
+  }
+
+  .francescato-casos-tabela :is(th, td):first-child {
+    padding-inline-start: var(--francescato-recuo);
+  }
+
+  .francescato-casos-tabela :is(th, td):last-child {
+    padding-inline-end: var(--francescato-recuo);
+  }
+
+  .francescato-casos-tabela th {
+    border-block: 1px solid var(--francescato-divisor);
+  }
+
+  .francescato-caso-pessoa {
+    font-size: var(--texto-2);
+  }
 }
 
 @container francescato (min-width: 790px) {
