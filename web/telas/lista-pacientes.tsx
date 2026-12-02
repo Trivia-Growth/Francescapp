@@ -475,7 +475,7 @@ export function TelaListaPacientes({
                     <p>
                       {buscaAtiva
                         ? modoRico
-                          ? 'Nenhuma pessoa encontrada na carteira para a busca aplicada.'
+                          ? 'Nenhuma pessoa nesta página para a busca aplicada.'
                           : 'Nenhuma correspondência nesta página.'
                         : temFiltro
                           ? 'Nenhuma pessoa nesta página com os filtros aplicados.'

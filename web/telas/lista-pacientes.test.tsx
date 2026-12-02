@@ -561,12 +561,35 @@ it('separa digitação e termo aplicado e entrega a busca integral por Enter e b
   expect(aoAplicarBusca).toHaveBeenCalledTimes(2);
 
   atualizar({ casosRicos: [], buscaAplicada: 'CASO-0001' });
-  expect(
-    screen.getByText('Nenhuma pessoa encontrada na carteira para a busca aplicada.'),
-  ).toBeTruthy();
+  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
   await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
   expect(aoAplicarBusca).toHaveBeenLastCalledWith('');
   expect(props.aoFiltrar).not.toHaveBeenCalled();
+});
+
+it('delimita a página vazia de uma busca rica que já retornou pessoas', async () => {
+  const usuario = userEvent.setup();
+  const aoAnterior = vi.fn();
+  const aoProxima = vi.fn();
+  const aoAplicarBusca = vi.fn();
+  const { atualizar } = montar({
+    casosRicos: [ANA_RICA],
+    busca: 'Ana',
+    buscaAplicada: 'Ana',
+    aoAplicarBusca,
+    paginacao: { pagina: 1, aoProxima },
+  });
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Próxima' }));
+  expect(aoProxima).toHaveBeenCalledOnce();
+
+  atualizar({ casosRicos: [], paginacao: { pagina: 2, aoAnterior } });
+  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
+  expect(screen.getByText('Página 2')).toBeTruthy();
+  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Ana');
+  expect(aoAplicarBusca).not.toHaveBeenCalled();
+  await usuario.click(screen.getByRole('button', { name: 'Anterior' }));
+  expect(aoAnterior).toHaveBeenCalledOnce();
 });
 
 it('envia motivo como estado do sinal junto do recorte rico e conserva a etapa na tabela', () => {

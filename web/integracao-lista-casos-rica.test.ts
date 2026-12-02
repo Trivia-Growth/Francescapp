@@ -275,14 +275,20 @@ it.each([401, 403, 404, 503])('classifica HTTP %i na checagem da lista rica', as
   irPara('#carteira');
   const releitura = await leitura.pedido(rotaRica, 2);
   expect(props().pacientes[0]?.nome).toBe('Projeção anterior');
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  if (status === 404) casos.getByRole('searchbox').focus();
   releitura.responder(new Response(null, { status }));
   if (status === 404) {
     const fallback = await leitura.pedido(rotaBasica);
     expect(fallback.url.searchParams.has('cursor')).toBe(false);
     expect(props().casosRicos).toBeUndefined();
     expect(props().pacientes).toEqual([]);
+    const buscaLocal = casos.getByRole('searchbox', { name: /Buscar paciente por nome/ });
+    expect(document.activeElement).toBe(buscaLocal);
     fallback.responder(paginaBasica('Modo compatível'));
     await vi.waitFor(() => expect(props().pacientes[0]?.nome).toBe('Modo compatível'));
+    expect(document.activeElement).toBe(buscaLocal);
+    expect(leitura.de(rotaRica)).toHaveLength(2);
     return;
   }
   if (status === 401) {
@@ -301,6 +307,28 @@ it.each([401, 403, 404, 503])('classifica HTTP %i na checagem da lista rica', as
     }
   }
   expect(leitura.de(rotaBasica)).toHaveLength(0);
+});
+
+it('preserva o foco externo no fallback e respeita a navegação antes do GET básico terminar', async () => {
+  const leitura = await montar();
+  const rica = await leitura.pedido(rotaRica);
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  (await casos.findByRole('searchbox')).focus();
+  const conteudo = document.getElementById('conteudo');
+  conteudo?.focus();
+  expect(document.activeElement).toBe(conteudo);
+  rica.responder(new Response(null, { status: 404 }));
+  const basica = await leitura.pedido(rotaBasica);
+  expect(document.activeElement).toBe(conteudo);
+
+  irPara('#regras');
+  const foco = document.activeElement;
+  await vi.waitFor(() => expect(basica.init.signal?.aborted).toBe(true));
+  basica.responder(paginaBasica('Resposta abandonada'));
+  expect(window.location.hash).toBe('#regras');
+  expect(document.activeElement).toBe(foco);
+  expect(casos.queryByRole('searchbox')).toBeNull();
+  expect(leitura.de(rotaRica)).toHaveLength(1);
 });
 
 it('consulta uma distribuição integral independente da tabela e repete somente o agregado', async () => {

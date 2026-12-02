@@ -4314,6 +4314,8 @@ async function carregarPacientes(): Promise<boolean> {
   } catch (erro) {
     if (!atual()) return false;
     if (rica && erro instanceof FalhaApi && erro.status === 404 && !exigeNovoAcesso(erro)) {
+      const foco = document.activeElement;
+      const focoNaCarteira = raizCasos.contains(foco);
       listaRicaIndisponivel = true;
       const identidade = api.identidadeAtual();
       if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira', 'rica');
@@ -4321,7 +4323,22 @@ async function carregarPacientes(): Promise<boolean> {
       contextosCarteira.rica = undefined;
       reiniciarPaginacaoCarteira();
       if (window.location.hash === ROTA_PENDENCIAS) filtrosCarteira = { pendencia: 'abertas' };
-      return carregarPacientes();
+      const basica = carregarPacientes();
+      // Recupere o foco no primeiro quadro do modo básico. A resposta do GET
+      // pode chegar depois de a pessoa mudar o foco ou sair da Carteira.
+      if (
+        focoNaCarteira &&
+        !foco?.isConnected &&
+        document.activeElement === document.body &&
+        carteiraEditorialVisivel()
+      ) {
+        if (foco?.id === 'busca-carteira')
+          raizCasos
+            .querySelector<HTMLInputElement>('#busca-carteira')
+            ?.focus({ preventScroll: true });
+        if (document.activeElement === document.body) focarTituloCasca();
+      }
+      return basica;
     }
     focoAposCarregarCarteira = null;
     carregandoCarteira = false;
