@@ -40,7 +40,8 @@
 }
 
 .portal-familia-atalhos,
-.portal-familia-regioes {
+.portal-familia-regioes,
+.portal-familia-apoio {
   display: grid;
   min-width: 0;
   gap: var(--espaco-3);
@@ -199,6 +200,9 @@
 
   .portal-familia-atalhos > a {
     min-height: 4.5rem;
+    justify-items: center;
+    padding-inline: 0.33rem;
+    text-align: center;
     font-size: 0.75rem;
   }
 
@@ -207,13 +211,27 @@
   }
 }
 
+@media (max-width: 350px) {
+  .portal-familia-atalhos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .portal-familia-atalhos > a {
+    display: flex;
+    min-height: 3.3rem;
+    align-items: center;
+    padding: 0.5rem;
+    text-align: start;
+  }
+
+  .portal-familia-atalhos > a svg {
+    flex: none;
+  }
+}
+
 @media (min-width: 58rem) {
   .portal-familia-regioes {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  }
-
-  .portal-familia-equipe {
-    grid-column: 2;
   }
 }
 

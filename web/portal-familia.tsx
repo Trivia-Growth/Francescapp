@@ -414,58 +414,60 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
             <p role="alert">Não foi possível usar esse corte para marcar.</p>
           ) : null}
         </section>
-        <section className="portal-familia-cartao" aria-labelledby="portal-plano">
-          <h2 id="portal-plano">
-            <ClipboardList size={21} aria-hidden="true" /> Objetivos do Plano
-          </h2>
-          <Esqueleto ocupado={plano.fase === 'lendo'} className="portal-familia-esqueleto">
-            {plano.fase === 'erro' ? (
-              <>
-                <p role="alert">Não foi possível consultar os objetivos.</p>
-                <Tentar aoAtivar={() => definirRelerPlano((valor) => valor + 1)}>
-                  Tentar objetivos novamente
-                </Tentar>
-              </>
-            ) : null}
-            {plano.fase === 'negada' ? <p>Objetivos indisponíveis para este acesso.</p> : null}
-            {objetivos?.length === 0 ? <p>Nenhum objetivo publicado para a família.</p> : null}
-            {objetivos?.length ? (
-              <ul className="portal-familia-lista portal-familia-objetivos">
-                {objetivos.map(({ id, descricao, estado, dataRevisao }) => (
-                  <li key={id}>
-                    <strong>{descricao}</strong>
-                    <span className="portal-familia-meta">{estado}</span>
-                    {dataRevisao ? (
-                      <span className="portal-familia-meta">
-                        {dataRevisao >= hoje ? 'Próxima revisão em ' : 'Revisão informada para '}
-                        <time dateTime={dataRevisao}>
-                          {diaRevisao.format(new Date(dataRevisao))}
-                        </time>
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </Esqueleto>
-          {plano.fase === 'pronta' ? (
-            <LinkPortal pacienteId={pacienteId} secao="plano" className="portal-familia-link">
-              {plano.dados.mais ? 'Ver mais objetivos no Plano' : 'Ver Plano de cuidado'}
-              <ArrowRight size={16} aria-hidden="true" />
-            </LinkPortal>
-          ) : null}
-        </section>
-        {lido ? (
-          <section
-            className="portal-familia-cartao portal-familia-equipe"
-            aria-labelledby="portal-equipe"
-          >
-            <h2 id="portal-equipe">
-              <Users size={21} aria-hidden="true" /> Equipe de cuidado
+        <div className="portal-familia-apoio">
+          <section className="portal-familia-cartao" aria-labelledby="portal-plano">
+            <h2 id="portal-plano">
+              <ClipboardList size={21} aria-hidden="true" /> Objetivos do Plano
             </h2>
-            <p>A equipe ainda não tem informações publicadas para a família.</p>
+            <Esqueleto ocupado={plano.fase === 'lendo'} className="portal-familia-esqueleto">
+              {plano.fase === 'erro' ? (
+                <>
+                  <p role="alert">Não foi possível consultar os objetivos.</p>
+                  <Tentar aoAtivar={() => definirRelerPlano((valor) => valor + 1)}>
+                    Tentar objetivos novamente
+                  </Tentar>
+                </>
+              ) : null}
+              {plano.fase === 'negada' ? <p>Objetivos indisponíveis para este acesso.</p> : null}
+              {objetivos?.length === 0 ? <p>Nenhum objetivo publicado para a família.</p> : null}
+              {objetivos?.length ? (
+                <ul className="portal-familia-lista portal-familia-objetivos">
+                  {objetivos.map(({ id, descricao, estado, dataRevisao }) => (
+                    <li key={id}>
+                      <strong>{descricao}</strong>
+                      <span className="portal-familia-meta">{estado}</span>
+                      {dataRevisao ? (
+                        <span className="portal-familia-meta">
+                          {dataRevisao >= hoje ? 'Próxima revisão em ' : 'Revisão informada para '}
+                          <time dateTime={dataRevisao}>
+                            {diaRevisao.format(new Date(dataRevisao))}
+                          </time>
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </Esqueleto>
+            {plano.fase === 'pronta' ? (
+              <LinkPortal pacienteId={pacienteId} secao="plano" className="portal-familia-link">
+                {plano.dados.mais ? 'Ver mais objetivos no Plano' : 'Ver Plano de cuidado'}
+                <ArrowRight size={16} aria-hidden="true" />
+              </LinkPortal>
+            ) : null}
           </section>
-        ) : null}
+          {lido ? (
+            <section
+              className="portal-familia-cartao portal-familia-equipe"
+              aria-labelledby="portal-equipe"
+            >
+              <h2 id="portal-equipe">
+                <Users size={21} aria-hidden="true" /> Equipe de cuidado
+              </h2>
+              <p>A equipe ainda não tem informações publicadas para a família.</p>
+            </section>
+          ) : null}
+        </div>
       </div>
     </div>
   );
