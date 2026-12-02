@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -61,9 +62,12 @@ function usarLeitura<T>({ ler, lido }: Leitura<T>, executar: Executar) {
     anterior: lido?.(),
   }));
   const [tentativa, definirTentativa] = useState(0);
+  const pedido = useRef<AbortController | null>(null);
+  const interromper = useCallback(() => pedido.current?.abort(), []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: o botão de recuperação solicita outra leitura.
   useEffect(() => {
     const controle = new AbortController();
+    pedido.current = controle;
     const { signal } = controle;
     void executar(() => ler(signal), signal).then(
       (dado) => {
@@ -73,10 +77,15 @@ function usarLeitura<T>({ ler, lido }: Leitura<T>, executar: Executar) {
         if (!signal.aborted) definirEstado({ fase: 'erro', erro });
       },
     );
-    return () => controle.abort();
+    return () => {
+      controle.abort();
+      if (pedido.current === controle) pedido.current = null;
+    };
   }, [executar, ler, tentativa]);
   return {
     estado,
+    definirEstado,
+    interromper,
     reler: () => {
       definirEstado({ fase: 'carregando' });
       definirTentativa((anterior) => anterior + 1);
@@ -88,18 +97,28 @@ function fechado(erro: unknown) {
   return erro instanceof FalhaApi && erro.status === 404 && erro.codigo === 'nao_encontrado';
 }
 
+function focarTituloAoTrocarLeitura(
+  botao: HTMLButtonElement,
+  titulo: HTMLHeadingElement | null | undefined,
+) {
+  if (botao.ownerDocument.activeElement === botao) titulo?.focus({ preventScroll: true });
+}
+
 function Bloco<T>({
   titulo,
   leitura,
+  tituloRef,
   children,
 }: {
   titulo: string;
+  tituloRef?: RefObject<HTMLHeadingElement | null>;
   leitura: ReturnType<typeof usarLeitura<T>>;
   children: (dado: T) => ReactNode;
 }) {
   const id = useId();
   const { estado, reler } = leitura;
-  if (estado.fase === 'erro' && fechado(estado.erro)) return null;
+  const indisponivel = estado.fase === 'erro' && fechado(estado.erro);
+  if (indisponivel && !tituloRef) return null;
 
   const dado =
     estado.fase === 'pronto'
@@ -112,16 +131,30 @@ function Bloco<T>({
       aria-labelledby={id}
       className="grid min-w-0 gap-sistema-2 rounded-cartao border border-sistema-contorno bg-sistema-superficie p-sistema-4"
     >
-      <h3 id={id} className="m-0 font-sans text-item">
+      <h3
+        id={id}
+        ref={tituloRef}
+        tabIndex={tituloRef ? -1 : undefined}
+        className="m-0 font-sans text-item"
+      >
         {titulo}
       </h3>
-      {estado.fase === 'erro' ? (
+      {indisponivel ? (
+        <output>Esta área está indisponível.</output>
+      ) : estado.fase === 'erro' ? (
         semPermissao(estado.erro) ? (
           <output>Esta área não está disponível para o seu acesso.</output>
         ) : (
           <div>
             <p role="alert">{mensagemFalha(estado.erro)}</p>
-            <Botao aoAtivar={reler}>Tentar novamente</Botao>
+            <Botao
+              aoAtivar={({ currentTarget }) => {
+                focarTituloAoTrocarLeitura(currentTarget, tituloRef?.current);
+                reler();
+              }}
+            >
+              Tentar novamente
+            </Botao>
           </div>
         )
       ) : (
@@ -139,18 +172,23 @@ function Bloco<T>({
 function PaginaHistorico({
   consultar,
   executar,
-  antes,
-  avancar,
 }: {
   consultar: FontesEtapaEAndamento['historico'];
   executar: Executar;
-  antes?: number | undefined;
-  avancar: (antes?: number) => void;
 }) {
+  const [antes, definirAntes] = useState<number>();
+  const titulo = useRef<HTMLHeadingElement>(null);
   const ler = useCallback((sinal: AbortSignal) => consultar(sinal, antes), [consultar, antes]);
   const leitura = usarLeitura({ ler }, executar);
+
+  function avancar(botao: HTMLButtonElement, cursor?: number) {
+    focarTituloAoTrocarLeitura(botao, titulo.current);
+    definirAntes(cursor);
+    leitura.reler();
+  }
+
   return (
-    <Bloco titulo="Histórico de etapas" leitura={leitura}>
+    <Bloco titulo="Histórico de etapas" leitura={leitura} tituloRef={titulo}>
       {({ itens, proxima_versao }) => (
         <>
           {itens.length ? (
@@ -168,9 +206,15 @@ function PaginaHistorico({
             <p>Nenhuma mudança de etapa registrada.</p>
           )}
           <div className="flex flex-wrap gap-sistema-2">
-            {antes ? <Botao aoAtivar={() => avancar()}>Voltar ao início do histórico</Botao> : null}
+            {antes ? (
+              <Botao aoAtivar={({ currentTarget }) => avancar(currentTarget)}>
+                Voltar ao início do histórico
+              </Botao>
+            ) : null}
             {proxima_versao ? (
-              <Botao aoAtivar={() => avancar(proxima_versao)}>Mudanças anteriores</Botao>
+              <Botao aoAtivar={({ currentTarget }) => avancar(currentTarget, proxima_versao)}>
+                Mudanças anteriores
+              </Botao>
             ) : null}
           </div>
         </>
@@ -181,6 +225,10 @@ function PaginaHistorico({
 
 type Resultado = 'confirmada' | 'conflito' | 'recusada' | 'indisponivel';
 
+function podeEditarEtapa(atual: EtapaAtual) {
+  return atual.pode_alterar && atual.versao < 2147483647;
+}
+
 function EditorEtapa({
   atual,
   registrar,
@@ -188,6 +236,7 @@ function EditorEtapa({
   finalizar,
   cancelar,
   alteracaoPendente,
+  requisicao,
 }: {
   atual: EtapaAtual;
   registrar: FontesEtapaEAndamento['registrar'];
@@ -195,20 +244,25 @@ function EditorEtapa({
   finalizar: (resultado: Resultado) => void;
   cancelar: () => void;
   alteracaoPendente: (pendente: boolean) => void;
+  requisicao: RefObject<AbortController | null>;
 }) {
   const campo = useRef<HTMLSelectElement>(null);
-  const requisicao = useRef<AbortController | null>(null);
   const intencao = useRef<{ comando: Comando; chave: string } | null>(null);
   const [etapa, definirEtapa] = useState('');
   const [motivo, definirMotivo] = useState('');
   const [salvando, definirSalvando] = useState(false);
   const [incerta, definirIncerta] = useState(false);
   const [falha, definirFalha] = useState('');
+  const etapaDaIntencao = salvando || incerta ? etapa : null;
 
   useLayoutEffect(() => {
     campo.current?.focus();
-    return () => requisicao.current?.abort();
-  }, []);
+    return () => {
+      requisicao.current?.abort();
+      requisicao.current = null;
+      intencao.current = null;
+    };
+  }, [requisicao]);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -247,7 +301,7 @@ function EditorEtapa({
         definirFalha(mensagemFalha(erro));
       }
     } finally {
-      requisicao.current = null;
+      if (requisicao.current === controle) requisicao.current = null;
       if (!controle.signal.aborted) definirSalvando(false);
     }
   }
@@ -272,7 +326,7 @@ function EditorEtapa({
           >
             <option value="">Escolha a etapa</option>
             {etapaCasoSchema.options
-              .filter((opcao) => opcao !== atual.etapa)
+              .filter((opcao) => opcao !== atual.etapa || opcao === etapaDaIntencao)
               .map((opcao) => (
                 <option key={opcao} value={opcao}>
                   {rotulos[opcao]}
@@ -312,16 +366,18 @@ export function EtapaEAndamento({
   fontes,
   acessoPerdido,
   alteracaoPendente,
+  registrarRevalidacao,
 }: {
   fontes: FontesEtapaEAndamento;
   acessoPerdido: (erro: unknown) => boolean;
   alteracaoPendente: (pendente: boolean) => void;
+  registrarRevalidacao?: (revalidar: (sinal: AbortSignal) => Promise<void>) => () => void;
 }) {
   const escopo = useRef<AbortController | null>(null);
+  const requisicao = useRef<AbortController | null>(null);
   const reconfirmacao = useRef<Promise<void> | null>(null);
   const [acesso, definirAcesso] = useState<'livre' | 'confirmando' | 'inconclusivo'>('livre');
   const [historico, abrirHistorico] = useState(false);
-  const [antes, definirAntes] = useState<number>();
   const [editando, definirEditando] = useState(false);
   const [resultado, definirResultado] = useState<Resultado>();
   const focoResultado = useRef<HTMLParagraphElement>(null);
@@ -378,6 +434,48 @@ export function EtapaEAndamento({
 
   const etapa = usarLeitura(fontes.etapa, executar);
   const andamento = usarLeitura(fontes.andamento, executar);
+  const { definirEstado: definirEtapaAtual, interromper: interromperLeituraEtapa } = etapa;
+  const lerEtapaAtual = fontes.etapa.ler;
+
+  useLayoutEffect(() => {
+    if (!registrarRevalidacao) return;
+    const controle = new AbortController();
+    function descartarEdicao() {
+      requisicao.current?.abort();
+      definirEditando(false);
+      definirResultado(undefined);
+      alteracaoPendente(false);
+    }
+    // A Ficha já confirmou o vínculo e segue oculta até a leitura atual da Etapa.
+    const cancelarRegistro = registrarRevalidacao(async (sinalDaFicha) => {
+      const sinal = AbortSignal.any([sinalDaFicha, controle.signal]);
+      sinal.throwIfAborted();
+      interromperLeituraEtapa();
+      try {
+        const atual = await lerEtapaAtual(sinal);
+        sinal.throwIfAborted();
+        definirEtapaAtual({ fase: 'pronto', dado: atual });
+        if (!podeEditarEtapa(atual)) descartarEdicao();
+      } catch (erro) {
+        sinal.throwIfAborted();
+        if (!semPermissao(erro) && !fechado(erro)) throw erro;
+        descartarEdicao();
+        abrirHistorico(false);
+        definirEtapaAtual({ fase: 'erro', erro });
+      }
+    });
+    return () => {
+      controle.abort();
+      cancelarRegistro();
+    };
+  }, [
+    alteracaoPendente,
+    definirEtapaAtual,
+    interromperLeituraEtapa,
+    lerEtapaAtual,
+    registrarRevalidacao,
+  ]);
+
   useEffect(() => {
     if (resultado) focoResultado.current?.focus();
   }, [resultado]);
@@ -388,7 +486,6 @@ export function EtapaEAndamento({
     definirResultado(confirmacao);
     if (confirmacao === 'recusada') return;
     fontes.invalidarEtapa();
-    definirAntes(undefined);
     etapa.reler();
   }
 
@@ -432,19 +529,10 @@ export function EtapaEAndamento({
                 ) : null}
                 {etapa.estado.fase === 'pronto' ? (
                   <div className="flex flex-wrap gap-sistema-2">
-                    <Botao
-                      aria-expanded={historico}
-                      aoAtivar={() => {
-                        abrirHistorico(!historico);
-                        definirAntes(undefined);
-                      }}
-                    >
+                    <Botao aria-expanded={historico} aoAtivar={() => abrirHistorico(!historico)}>
                       {historico ? 'Fechar histórico' : 'Ver histórico de etapas'}
                     </Botao>
-                    {atual.pode_alterar &&
-                    atual.versao < 2147483647 &&
-                    !editando &&
-                    resultado !== 'recusada' ? (
+                    {podeEditarEtapa(atual) && !editando && resultado !== 'recusada' ? (
                       <Botao
                         aoAtivar={() => {
                           definirResultado(undefined);
@@ -462,6 +550,7 @@ export function EtapaEAndamento({
                     registrar={fontes.registrar}
                     executar={executar}
                     alteracaoPendente={alteracaoPendente}
+                    requisicao={requisicao}
                     finalizar={finalizar}
                     cancelar={() => {
                       definirEditando(false);
@@ -509,13 +598,7 @@ export function EtapaEAndamento({
             }
           </Bloco>
           {historico && etapa.estado.fase === 'pronto' ? (
-            <PaginaHistorico
-              key={antes ?? 'inicio'}
-              consultar={fontes.historico}
-              executar={executar}
-              antes={antes}
-              avancar={definirAntes}
-            />
+            <PaginaHistorico consultar={fontes.historico} executar={executar} />
           ) : null}
         </div>
       </div>
