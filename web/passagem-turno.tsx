@@ -11,6 +11,7 @@ import type {
 import type { Turno } from '../packages/contracts/src/turno.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
 import './estilos/tema.css';
 import {
   CAMPOS_SINTESE,
@@ -23,7 +24,7 @@ import type { ServicoTurnoHttp } from './servico-turno-http.js';
 import { Formulario } from './telas/formulario.js';
 
 type OpcoesPassagem = {
-  acessoPerdido(): void;
+  acessoPerdido(erro?: unknown): void;
   alteracaoPendente?(valor: boolean): void;
   encerrar(registroId: string): Promise<void>;
 };
@@ -176,8 +177,10 @@ export function PassagemTurnoTela({
       const codigo =
         erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
       if (codigo === 'sem_permissao' || codigo === 'nao_autenticado') {
+        passagemRef.current = null;
+        definirPassagem(null);
         definirPerdido(true);
-        fora((destino) => destino.acessoPerdido());
+        fora((destino) => destino.acessoPerdido(erro));
         return;
       }
       recusaDefinitivaRef.current =
@@ -348,7 +351,7 @@ export function PassagemTurnoTela({
       >
         {status}
       </p>
-      <div className="grid min-w-0 gap-5">
+      <Esqueleto ocupado={ocupada} className="grid min-w-0 gap-5">
         {passagem === null ? null : (
           <>
             <Linha>
@@ -482,7 +485,7 @@ export function PassagemTurnoTela({
             ) : null}
           </>
         )}
-      </div>
+      </Esqueleto>
       <div className="flex min-w-0 flex-wrap gap-3">
         <Botao disabled={ocupada} aoAtivar={() => void executar(carregar)}>
           Consultar passagem

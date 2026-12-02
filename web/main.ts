@@ -59,7 +59,6 @@ import { criarServicoHabilitacaoPlanoCriseHttp } from './servico-habilitacao-pla
 import { criarServicoSubstituicaoCmHttp } from './servico-substituicao-cm-http.js';
 import { criarServicoFinanceiroHttp } from './servico-financeiro-http.js';
 import { criarAudienciaFinanceira } from './financeiro-audiencia.js';
-import './turno-proprio.css';
 import './turno-execucao.css';
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
@@ -636,6 +635,7 @@ let fichaPaciente: PacienteFicha | null = null;
 let consultaFicha = 0;
 let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPlanoHttp> } | null =
   null;
+let turnoAberto: { pacienteId: string; revalidar(sinal: AbortSignal): Promise<void> } | null = null;
 /** Sondagens de edição e de substituição temporária (FR-037) da última `carregarPacientes`.
  *  Quem monta seção da ficha que depende delas espera a promessa e usa o valor que ELA
  *  devolve, não uma variável solta: uma sondagem superada não deixa valor anterior para trás.
@@ -748,6 +748,7 @@ function fecharFicha(): void {
   etapaAberta = null;
   suspenderLeituraDaVisao(false);
   planoAberto = null;
+  turnoAberto = null;
   fichaView.hidden = true;
   listaView.hidden = false;
   casca.atualizarNavegacao({ pessoa: '', caso: null });
@@ -1241,12 +1242,15 @@ function SecaoExecucaoTurno({
 
   useLayoutEffect(() => {
     const identidade = identidadeAtual();
+    const audiencia = assinaturaSessao(atual);
     let ativa = true;
     const identidadeDaSecao = () => {
       const corrente = identidadeAtual();
       return ativa &&
         identidade &&
         corrente &&
+        sessao &&
+        assinaturaSessao(sessao) === audiencia &&
         fichaPaciente?.id === pacienteId &&
         corrente.usuario_id === identidade.usuario_id &&
         corrente.session_id === identidade.session_id
@@ -1282,6 +1286,13 @@ function SecaoExecucaoTurno({
         if (ativa) acessoPerdido(erro ?? new FalhaApi('nao_autenticado', 401));
       },
       alteracaoPendente: pendente,
+      acompanharRevalidacao: (revalidar: (sinal: AbortSignal) => Promise<void>) => {
+        const aberto = { pacienteId, revalidar };
+        turnoAberto = aberto;
+        return () => {
+          if (turnoAberto === aberto) turnoAberto = null;
+        };
+      },
       conversao,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
       // antes de ser aberta. Esconder a seção não autoriza nada — servidor e banco decidem.
@@ -5058,6 +5069,11 @@ async function confirmarAudienciaDaSecao(
       const { criarServicoTarefasHttp } = await import('./servico-tarefas-http.js');
       sinal.throwIfAborted();
       await criarServicoTarefasHttp(identidadeAtual).consultarTarefas(id, sinal);
+      return;
+    }
+    case 'meu-turno': {
+      if (turnoAberto?.pacienteId !== id) throw new FalhaApi('servico_indisponivel');
+      await turnoAberto.revalidar(sinal);
     }
   }
 }

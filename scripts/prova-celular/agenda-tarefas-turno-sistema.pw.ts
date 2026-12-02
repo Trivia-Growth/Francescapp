@@ -309,6 +309,7 @@ test('Turno sem plantão aberto e Escala em consulta', async ({ page }) => {
   await preparar(page, 'profissional');
   await page.goto(`${origem}/#paciente/${caso.id}/meu-turno`);
   await expect(page.getByText('Você não tem turno aberto neste caso.')).toBeVisible();
+  await page.getByRole('button', { name: 'Consultar execução', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Registrar aferição', exact: true }),
   ).toBeDisabled();

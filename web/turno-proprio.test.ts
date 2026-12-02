@@ -212,7 +212,7 @@ it('recuperação cancelada não fabrica turno confirmado', async () => {
   await aguardar();
   expect(servico.consultar).not.toHaveBeenCalled();
   expect(servico.reconhecer).toHaveBeenCalledWith({ comando_id: recibo.recibo_id });
-  expect(raiz.textContent).toContain('cancelada sem abrir turno');
+  expect(raiz.textContent).toContain('A tentativa anterior foi cancelada');
   expect(raiz.textContent).toContain('Você não tem turno aberto');
 });
 it('usa geração recebida do servidor e não repete abertura após resposta perdida', async () => {
@@ -245,8 +245,13 @@ it('recarga recupera passagem do último turno encerrado e mantém abertura sepa
   });
   renderizarTurno(raiz, paciente, servico, { acessoPerdido });
   await aguardar();
-  expect(servico.consultarAtual).toHaveBeenCalledWith(paciente);
-  expect(servico.consultarUltimo).toHaveBeenCalledWith(paciente);
+  expect(servico.consultarAtual).toHaveBeenCalledWith(paciente, expect.any(AbortSignal));
+  expect(servico.consultarUltimo).toHaveBeenCalledWith(paciente, expect.any(AbortSignal));
+  expect(servico.consultarPassagem).not.toHaveBeenCalled();
+  expect(raiz.textContent).toContain('Duração confirmada');
+  expect(raiz.textContent).toContain('1 h');
+  botao(raiz, 'Ver passagem do turno').click();
+  await aguardar();
   expect(servico.consultarPassagem).toHaveBeenCalledWith(paciente, turnoId);
   expect(raiz.textContent).toContain('Encerrado');
   expect(botao(raiz, 'Abrir meu turno').hidden).toBe(false);

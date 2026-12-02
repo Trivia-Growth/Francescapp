@@ -2,7 +2,9 @@
 
 ## Meu turno · 2.4
 
-Implementação paralela autorizada a partir de `a8cf62db` do #181, com o aceite de 2.1 ainda pendente. A branch `codex/redesign-meu-turno` parte desse ponto e mantém a Ficha como entrada. A entrega compara R11 e R13 com o percurso local do Profissional vinculado, incluindo ausência confirmada, erro temporário, ações por alçada e reconciliação explícita de respostas incertas.
+O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) usa `a8cf62db` do #181 e mantém a Ficha como entrada. A implementação paralela começou com autorização do dono, que aprovou o #181 durante a execução. Worktree `/home/lucas/worktrees/redesign-meu-turno`.
+
+O primeiro código executável reúne situação, horários oficiais, execução e passagem e conserva a recuperação explícita da barreira. O roteiro conectado, a comparação R11/R13 e a revisão de 2.4 seguem pendentes.
 
 ## Detalhe do caso da equipe · 2.1–2.2
 

@@ -42,6 +42,7 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
     corpo?: unknown,
     chave?: string,
     metodo?: 'GET' | 'POST' | 'PATCH',
+    cancelamento?: AbortSignal,
   ): Promise<T> {
     const sessao = identidadeAtual();
     if (
@@ -72,7 +73,8 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
     const mutacao = corpo !== undefined;
     let enviada = false;
     try {
-      const sinal = AbortSignal.timeout(20_000);
+      const prazo = AbortSignal.timeout(20_000);
+      const sinal = cancelamento ? AbortSignal.any([cancelamento, prazo]) : prazo;
       enviada = mutacao;
       const resposta = await fetch(caminho, {
         method: metodo ?? (mutacao ? 'POST' : 'GET'),
@@ -160,14 +162,21 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
     if (!resultado.success) throw new FalhaApi('entrada_invalida', 422);
     return resultado.data.toLowerCase();
   };
-  async function consultar(pacienteId: string, turnoId?: string) {
+  async function consultar(pacienteId: string, turnoId?: string, sinal?: AbortSignal) {
     const id = paciente(pacienteId);
     const alvo = turnoId === undefined ? 'atual' : paciente(turnoId);
     const caminho =
       turnoId === undefined
         ? consultaTurnoAtualHttp.caminho.replace(':paciente_id', id)
         : `/api/pacientes/${id}/turnos/${alvo}`;
-    const { dados } = await solicitar(caminho, consultaTurnoAtualHttp.saida);
+    const { dados } = await solicitar(
+      caminho,
+      consultaTurnoAtualHttp.saida,
+      undefined,
+      undefined,
+      undefined,
+      sinal,
+    );
     const atual = identidadeAtual();
     if (
       dados &&
@@ -320,12 +329,17 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
         throw new FalhaApi('pendencia_externa', 0, true);
       return dados;
     },
-    consultarAtual: (pacienteId: string) => consultar(pacienteId),
-    async consultarUltimo(pacienteId: string) {
+    consultarAtual: (pacienteId: string, sinal?: AbortSignal) =>
+      consultar(pacienteId, undefined, sinal),
+    async consultarUltimo(pacienteId: string, sinal?: AbortSignal) {
       const id = paciente(pacienteId);
       const { dados } = await solicitar(
         `/api/pacientes/${id}/turnos/ultimo`,
         sucessoRespostaSchema(turnoSchema.nullable()),
+        undefined,
+        undefined,
+        undefined,
+        sinal,
       );
       if (
         dados &&
@@ -335,7 +349,8 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
         throw new FalhaApi('servico_indisponivel');
       return dados;
     },
-    consultar: (pacienteId: string, turnoId: string) => consultar(pacienteId, turnoId),
+    consultar: (pacienteId: string, turnoId: string, sinal?: AbortSignal) =>
+      consultar(pacienteId, turnoId, sinal),
     async abrir(pacienteId: string, entrada: AberturaTurno, chave: string) {
       const id = paciente(pacienteId);
       const corpo = aberturaTurnoSchema.safeParse(entrada);
@@ -357,11 +372,15 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
         throw new FalhaApi('pendencia_externa', 0, true);
       return dados;
     },
-    async consultarBarreira() {
+    async consultarBarreira(sinal?: AbortSignal) {
       return (
         await solicitar(
           contratosBarreiraTurnoHttp.consultar.caminho,
           contratosBarreiraTurnoHttp.consultar.saida,
+          undefined,
+          undefined,
+          undefined,
+          sinal,
         )
       ).dados;
     },
