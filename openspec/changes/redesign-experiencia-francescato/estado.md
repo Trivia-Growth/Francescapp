@@ -43,3 +43,5 @@ Correções dos componentes para SC-VIS-034-C e para o cabeçalho móvel recebid
 A prova Playwright de Cadastro familiar passou isoladamente após a fixture fornecer a lista com um vínculo. O cenário verificou a URL da seção Dados e preservou as negativas para Cadastro, Acesso da família e consultas de equipe. A mudança do teste não altera a autorização.
 
 Correções pós-revisão integradas até e3eebc5 da frente de navegação. A revalidação usa prova autorizada independente do filtro, preserva rascunho e mantém moldura neutra quando falta confirmação. O painel da Agenda acompanha desconexão e descarte. O retorno recupera a origem na Home ou em Casos, incluindo motivo de atenção. O executor confirmou verificar:rapido, 88 testes Vitest e 81 Playwright afetados com fixtures e trava local. A verificação sobre o HEAD integrado e a reexecução da interação móvel são os próximos passos.
+
+A revisão de ad6440a identificou dependência de módulos opcionais na revalidação. A coordenação aprovou usar apenas a Carteira ou a seção em uso, preservando o rascunho oculto enquanto o resultado for inconclusivo. Decisão registrada em 1.5; correção e prova pendentes.
