@@ -5,14 +5,14 @@
 # Uso: scripts/local/com-trava.sh pilha sh scripts/paridade-edge/lote4.sh
 #
 # Segura a trava da pilha (a fixture comum é compartilhada). Serve cada Edge Function sob Deno
-# numa porta própria (LOTE4_PORTA, padrão 8104; a :8000 é do `servir` dos outros lotes), roda as
+# numa porta própria (LOTE4_PORTA, padrão 55428, na faixa do Francescapp; nunca a 8000, que é da Sinergica), roda as
 # fases em ordem e confere no banco que a repetição na Edge não duplicou nada. Mostra só falhas e
 # o resumo; sai com 1 se qualquer passo falhar. Nenhuma credencial é impressa.
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 deno=${DENO:-$HOME/.deno/bin/deno}
-porta=${LOTE4_PORTA:-8104}
+porta=${LOTE4_PORTA:-55428}
 eval "$(scripts/local/pilha-edge-local.sh ambiente)"
 export FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$porta"
 LOTE4_SEMENTE=$(head -c4 /dev/urandom | od -An -tx1 | tr -d ' \n')
