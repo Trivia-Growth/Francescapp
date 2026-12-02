@@ -216,3 +216,49 @@
     grid-column: 2;
   }
 }
+
+/* A Ficha continua sendo o destino canônico. No resumo, a mesma identidade ganha
+   um cartão e os atalhos do cabeçalho cedem espaço às ações da família. */
+#ficha-view:has([data-portal-familia]) header:has(#ficha-title) {
+  gap: var(--espaco-1);
+  margin-block-end: var(--espaco-2);
+}
+
+#ficha-view:has([data-portal-familia]) header > div:has(#ficha-title) {
+  align-items: center;
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--sombra-cartao);
+  padding: var(--espaco-2) var(--espaco-3);
+}
+
+#ficha-view:has([data-portal-familia]) #ficha-title {
+  font-family: var(--font-display);
+}
+
+#ficha-view:has([data-portal-familia]) header :has(> #ficha-title) ~ div {
+  display: none;
+}
+
+#ficha-view:has([data-portal-familia]) #ficha-painel {
+  padding-block-start: var(--espaco-3);
+}
+
+body:has(#ficha-view:not([hidden]) [data-portal-familia])
+  .casca-contexto:has(> #crumb-paciente:only-child) {
+  display: none;
+}
+
+@media (max-width: 44rem) {
+  #ficha-view:has([data-portal-familia]) div[role="tablist"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  #ficha-view:has([data-portal-familia]) button[role="tab"] {
+    flex: none;
+    white-space: nowrap;
+  }
+}
