@@ -79,6 +79,7 @@ async function provarDetalhe({
     404: 'nao_encontrado',
     409: 'conflito_versao',
   };
+  const provarCiclo = process.env.FFCM_PROVA_DETALHE_CICLO === '1';
   const motivo = 'Mudança fictícia com confirmação interrompida.';
   const comando = (valor, versao_esperada) => ({ etapa: valor, versao_esperada, motivo });
 
@@ -119,6 +120,22 @@ async function provarDetalhe({
     where t.paciente_id=${literal(caso(n))};
   `),
     );
+  const auditoriasDoCm = () =>
+    Number(
+      sql(`select count(*) from auditoria.evento where ator_usuario_id=${literal(usuario(4))}
+        and objeto_id=${literal(caso(1))} and acao='api.etapas.registrar' and resultado='permitido';`),
+    );
+  async function mudarVisibilidade(pagina, ocultar) {
+    await pagina.evaluate((oculta) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: oculta });
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: oculta ? 'hidden' : 'visible',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, ocultar);
+  }
+
   const admin = await loginHttp(1);
   const profissional = await loginHttp(3);
   const cm = await loginHttp(4);
@@ -188,6 +205,7 @@ async function provarDetalhe({
         const pedidos = [];
         const { pagina, contexto, erros: errosPagina } = await abrir(navegador, 4, pedidos);
         const intencoes = [];
+        const liberarVinculoDaFonte = Promise.withResolvers();
         try {
           await pagina.goto(`${origem}/#paciente/${caso(1)}/visao`);
           const secao = pagina.getByRole('region', { name: 'Etapa atual' });
@@ -195,6 +213,16 @@ async function provarDetalhe({
           await expect(alterar).toBeVisible();
           await expect(secao.getByText('Sem etapa registrada.')).toBeVisible();
           assert.ok(!pedidos.includes(historico(1)));
+          const blocoAndamento = pagina.getByRole('region', { name: 'Andamento do plano' });
+          const progressoAnterior = '1 de 2 objetivos vigentes atingidos';
+          const blocoHistorico = pagina.getByRole('region', { name: 'Histórico de etapas' });
+          if (provarCiclo) {
+            await expect(blocoAndamento.getByText(progressoAnterior)).toBeVisible();
+            await pagina.getByRole('button', { name: 'Ver histórico de etapas' }).click();
+            await expect(
+              blocoHistorico.getByText('Nenhuma mudança de etapa registrada.'),
+            ).toBeVisible();
+          }
           await pagina.route(`**${etapa(1)}`, async (rota) => {
             const req = rota.request();
             if (req.method() !== 'POST') return rota.continue();
@@ -217,6 +245,69 @@ async function provarDetalhe({
           assert.equal(intencoes[0].statusReal, 200);
           assert.deepEqual(intencoes[0].dadosReais, { etapa: 'diagnostico', versao: 1 });
           assert.deepEqual(transicoes(1), { transicoes: 1, auditoria_permitida: 1 });
+          if (provarCiclo) {
+            assert.equal(auditoriasDoCm(), 1);
+            await mudarVisibilidade(pagina, true);
+            await expect(repetir).toHaveCount(0);
+            await expect(blocoAndamento.getByText(progressoAnterior)).toHaveCount(0);
+            await expect(blocoHistorico).toHaveCount(0);
+
+            const endpointVinculo = `${origem}/api/pacientes/${caso(1)}/vinculo`;
+            let consultasVinculo = 0;
+            let statusVinculoDaFonte;
+            await pagina.route(endpointVinculo, async (rota) => {
+              consultasVinculo++;
+              if (consultasVinculo === 1) return rota.continue();
+              const resposta = await rota.fetch();
+              statusVinculoDaFonte = resposta.status();
+              await liberarVinculoDaFonte.promise;
+              await rota.fulfill({ response: resposta });
+            });
+            await pagina.route(origem + andamento(1), (rota) =>
+              rota.fulfill({
+                status: 403,
+                json: {
+                  erro: { codigo: 'sem_permissao', mensagem: 'Acesso não permitido.' },
+                  request_id: crypto.randomUUID(),
+                },
+              }),
+            );
+            const observarGet = (url) =>
+              pagina.waitForResponse((r) => r.url() === url && r.request().method() === 'GET');
+            const confirmacoes = [
+              observarGet(`${origem}/api/sessao`),
+              observarGet(endpointVinculo),
+              observarGet(origem + etapa(1)),
+            ];
+            const cookies = await contexto.cookies(origem);
+            await mudarVisibilidade(pagina, false);
+            const [sessaoConfirmada, vinculoConfirmado, etapaConfirmada] =
+              await Promise.all(confirmacoes);
+            assert.deepEqual(
+              [sessaoConfirmada, vinculoConfirmado, etapaConfirmada].map((r) => r.status()),
+              [200, 200, 200],
+            );
+            const { dados: etapaAtual } = await etapaConfirmada.json();
+            assert.equal(etapaAtual.versao, 1);
+            assert.equal(etapaAtual.pode_alterar, true);
+            assert.deepEqual(await contexto.cookies(origem), cookies);
+            await expect.poll(() => statusVinculoDaFonte).toBe(200);
+            await expect(repetir).toBeEnabled();
+            await expect(secao.getByLabel('Motivo (opcional)')).toHaveValue(motivo);
+            await expect(blocoAndamento.getByText(progressoAnterior)).toHaveCount(0);
+            await expect(blocoHistorico).toHaveCount(0);
+            assert.equal(intencoes.length, 1);
+            emitir(
+              'Chromium + HTTP | aba oculta e reexibida por evento de visibilidade, sessão/vínculo/Etapa 200 e nenhuma tentativa automática',
+            );
+            emitir(
+              'Chromium | Andamento recebeu 403 simulado, vínculo real da fonte ficou retido e editor voltou sem o andamento antigo ou histórico aberto',
+            );
+            liberarVinculoDaFonte.resolve();
+            await expect(
+              blocoAndamento.getByText('Esta área não está disponível para o seu acesso.'),
+            ).toBeVisible();
+          }
           const depois = pagina.waitForResponse(
             (r) => r.url() === origem + etapa(1) && r.request().method() === 'POST',
           );
@@ -229,6 +320,12 @@ async function provarDetalhe({
           assert.equal(intencoes[0].chave, intencoes[1].chave);
           assert.deepEqual(intencoes[1].corpo, intencoes[0].corpo);
           assert.deepEqual(transicoes(1), { transicoes: 1, auditoria_permitida: 1 });
+          if (provarCiclo) {
+            assert.equal(auditoriasDoCm(), 2);
+            emitir(
+              'SQL | uma transição ligada à auditoria original e dois eventos permitidos de solicitação conforme contrato de replay',
+            );
+          }
           await expect(secao.getByText('Diagnóstico', { exact: true })).toBeVisible();
           await pagina.getByRole('button', { name: 'Ver histórico de etapas' }).click();
           await expect(
@@ -236,6 +333,7 @@ async function provarDetalhe({
           ).toBeVisible();
           assert.deepEqual(errosPagina, []);
         } finally {
+          liberarVinculoDaFonte.resolve();
           await contexto.close();
         }
       },
@@ -295,7 +393,18 @@ async function provarNavegacao({
         const { pagina, contexto, erros } = await abrir(navegador, 3);
         try {
           const ficha = pagina.locator('#ficha-view');
+          const consultaRica =
+            process.env.FFCM_LISTA_CASOS_RICA === 'true'
+              ? respostaDe(pagina, '/api/pacientes/casos')
+              : undefined;
           await pagina.locator('#home-view a[href="#carteira"]').first().click();
+          if (consultaRica) {
+            const resposta = await consultaRica;
+            assert.equal(resposta.request().method(), 'POST');
+            assert.equal(resposta.status(), 200);
+            await expect(pagina.getByText('Busca em toda a carteira autorizada.')).toBeVisible();
+            emitir('HTTP + Chromium | Carteira rica ON abriu com POST autorizado 200');
+          }
           const primeira = pagina.locator(linha).first();
           await expect(primeira).toBeVisible();
           const id = await primeira.getAttribute('data-paciente-id');
@@ -379,10 +488,10 @@ const adaptacoes = [
   [
     "    if (modo === 'http') await provarHttp();\n    else await provarChromium();",
     `${provarDetalhe.toString()}\n${provarNavegacao.toString()}\n
-if (process.env.FFCM_PROVA_DETALHE_NAVEGACAO === '1')
-  await provarNavegacao({ assert, chromium, expect, fase, emitir, abrir, caso, numeros, revogar, respostaDe, vinculo, linha });
-else
-  await provarDetalhe({ assert, chromium, expect, origem, fase, emitir, sql, literal, caso, usuario, envelope, loginHttp, abrir });`,
+if (process.env.FFCM_PROVA_DETALHE_NAVEGACAO !== '1')
+  await provarDetalhe({ assert, chromium, expect, origem, fase, emitir, sql, literal, caso, usuario, envelope, loginHttp, abrir });
+if (process.env.FFCM_PROVA_DETALHE_NAVEGACAO === '1' || process.env.FFCM_PROVA_DETALHE_CICLO === '1')
+  await provarNavegacao({ assert, chromium, expect, fase, emitir, abrir, caso, numeros, revogar, respostaDe, vinculo, linha });`,
   ],
 ];
 

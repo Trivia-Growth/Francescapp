@@ -1,0 +1,10 @@
+02/12/2026 · Frontend a593be2bad47b2679e80c4b29876c2726c77b01a · Carteira ON
+Servidor d6b41199430147e7367d3247e405a151a038d0c5
+Edge Auth local | consulta direta sem assinatura: 404
+HTTP + Chromium | Carteira rica ON abriu com POST autorizado 200
+Chromium | Carteira, Ficha do vínculo, Voltar com foco e revogação na mesma sessão
+Chromium | Ficha da família sem editor, histórico ou pedidos aos recursos internos de Etapas
+Chromium 159.0.8154.6
+Código de saída: 0
+Stopped supabase local development setup.
+ffcm-fatia1-lab

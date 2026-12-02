@@ -1,5 +1,7 @@
 # Detalhe do caso da equipe · R5/R13
 
+[Revalidação do candidato a593be2b · volta à aba, Carteira ON, medições e roteiro para Lucas](revalidacao.md)
+
 Rodada local de 02/12/2026 com Node 22.23.5 e Chromium 159.0.8154.6. O candidato `a638ba829f7302eff03cb565d5461d04c194edf0` incorpora a Carteira aprovada e a apresentação de `8adcbe9a6c4484bb941a7e894dd00f7969673fb9`. A comparação usa a base `44858ed9e08cf52ee95aeb66010f0bf788bf8dd8`. O backend local `d6b41199430147e7367d3247e405a151a038d0c5` contém #179 e #180. As pranchas de apresentação pertencem à frente de UI.
 
 ## Prova de autorização e gravação
