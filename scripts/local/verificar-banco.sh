@@ -32,7 +32,26 @@ fi
 "$local_dir/pg.sh" true
 
 resultados=$(mktemp -d "${TMPDIR:-/tmp}/ffcm-banco.XXXXXXXX")
-trap 'rm -rf -- "$resultados"' EXIT
+# Suítes que falham (ou que preservam de propósito) deixam o cluster em /tmp/ffcm-*: ~50 MB cada,
+# e /tmp é tmpfs. Em 01/12/2026 eram 260 sobras (9,2 GB) e a VM ficou sem espaço. No fim desta
+# rodada saem os diretórios que ELA criou; FFCM_BANCO_PRESERVAR=1 guarda para depurar.
+ls -d /tmp/ffcm-* 2>/dev/null | sort >"$resultados/antes"
+limpar() {
+  if [ "${FFCM_BANCO_PRESERVAR:-}" != 1 ]; then
+    ls -d /tmp/ffcm-* 2>/dev/null | sort | comm -13 "$resultados/antes" - |
+      grep -E '^/tmp/ffcm-[A-Za-z0-9_.-]+$' | grep -v "^$resultados\$" >"$resultados/novos" || :
+    if [ -s "$resultados/novos" ]; then
+      # Dados do cluster pertencem ao postgres do contêiner (Docker rootless): o root dele apaga.
+      if docker inspect -f '{{.State.Running}}' "${FFCM_PG_CONTEINER:-ffcm-pg}" 2>/dev/null | grep -q true; then
+        docker exec -i -u 0 "${FFCM_PG_CONTEINER:-ffcm-pg}" xargs rm -rf -- <"$resultados/novos" || :
+      else
+        xargs rm -rf -- <"$resultados/novos" 2>/dev/null || :
+      fi
+    fi
+  fi
+  rm -rf -- "$resultados"
+}
+trap limpar EXIT
 total=$(echo "$suites" | wc -w)
 inicio=$(date +%s)
 echo "verificar:banco: $total suíte(s), ${FFCM_BANCO_PARALELO:-4} por vez."
