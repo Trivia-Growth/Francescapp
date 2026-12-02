@@ -10,6 +10,10 @@ A suíte SQL `scripts/testar-leituras-carteira-redesign-local.sh` passou no chec
 
 A revisão de especificação de `2ada47c...d7ba4ee` identificou a falta de Mais na barra móvel, do recorte ativo visível e da fila de atenção no painel de R4. Estes três ajustes seguem em execução. Em `08255a9`, o período válido do resumo passou a prevalecer quando relógio do aparelho e servidor indicam semanas diferentes. O atalho familiar passou a apresentar “Ver plano” para a seção de leitura. Três testes focais passaram para esses dois ajustes.
 
+No laboratório conectado em `d7ba4ee`, o Chromium acessou a Ficha da equipe e a mesma sessão permaneceu válida após revogar o caso. A Ficha saiu da tela, o total caiu de 27 para 26 e a consulta direta de vínculo retornou 403. A Família de acesso dedicado consultou somente rotas familiares. Na recarga de uma sessão familiar gerenciada, o navegador iniciou duas leituras de equipe antes de confirmar o perfil e a asserção de zero chamadas falhou. A correção e a repetição da prova seguem pendentes. [Prova conectada](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/autorizacao-integrada/README.md).
+
+A matriz preliminar no mesmo SHA registrou 78 contextos e 154 fases. As 33 interações e seis jornadas manuais passaram. O processo da matriz saiu com 143 após gravar a última medição. O roteiro de aprovação será repetido no build corrigido. [Amostras e comparação com a base](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/revisao-visual/d7ba4ee/README.md).
+
 ## Evidência da primeira apresentação
 
 O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) entregou o percurso Home → Casos → Ficha → mesma lista em `6d431fb`. O gate daquele SHA aprovou 807 Vitest e 168 Playwright, com quatro cenários opcionais pulados. O desvio residual de publicação da tarefa 1.7 segue sob medição. O aceite visual foi reaberto pelo dono.
