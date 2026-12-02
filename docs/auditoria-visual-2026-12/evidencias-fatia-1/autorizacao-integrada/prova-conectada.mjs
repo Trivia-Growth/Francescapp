@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { openSync, closeSync, realpathSync } from 'node:fs';
+import { openSync, closeSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 import { criarCifraAutenticada } from '../../../../supabase/functions/_shared/cifra-autenticada.ts';
 
 const origem = 'http://localhost:56827';
+const edge = 'http://127.0.0.1:56866';
 const banco = 'supabase_db_ffcmfatia1lab';
 const resumo = '/api/pacientes/resumo';
 const vinculo = (n) => `/api/pacientes/${caso(n)}/vinculo`;
@@ -22,6 +24,7 @@ assert.ok(process.env.FFCM_APP_ORIGIN === origem, 'Origem local incorreta');
 assert.ok(process.env.FFCM_SUPABASE_URL === 'http://127.0.0.1:56821', 'API local incorreta');
 assert.ok(process.env.FFCM_VAULT_DB_HOST === 'db.localhost', 'Host do Vault local incorreto');
 assert.ok(process.env.FFCM_VAULT_DB_PORT === '56822', 'Porta do Vault local incorreta');
+assert.ok(process.env.FFCM_PROVA_EDGE_BASE === edge, 'Edge local incorreta');
 assert.equal(process.env.FFCM_INTEGRACOES_SIMULADAS, '1');
 const docker = (args, input) =>
   execFileSync('docker', args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
@@ -454,25 +457,77 @@ async function provarChromium() {
   }
 }
 
-const log = openSync(join(lab, 'servidor-local.log'), 'w', 0o600);
-const servidor = spawn(
-  process.execPath,
-  ['--experimental-transform-types', 'scripts/local/servidor-local.ts'],
-  {
-    stdio: ['ignore', 'pipe', log],
-    env: { ...process.env, FFCM_SERVIDOR_LOCAL_PORTA: '56827' },
-  },
-);
-closeSync(log);
-try {
-  let pronto = false;
-  servidor.stdout.setEncoding('utf8').on('data', (s) => {
-    if (s.startsWith('servidor-local:')) pronto = true;
+function iniciar(executavel, argumentos, log, ambiente) {
+  const arquivo = openSync(join(lab, log), 'w', 0o600);
+  try {
+    return spawn(executavel, argumentos, {
+      stdio: ['ignore', arquivo, arquivo],
+      env: ambiente,
+    });
+  } finally {
+    closeSync(arquivo);
+  }
+}
+
+async function aguardarEscuta(processo, log, prefixo, mensagem) {
+  let falhou = false;
+  processo.on('error', () => {
+    falhou = true;
   });
-  for (let i = 0; i < 100 && !pronto && servidor.exitCode === null; i++) await esperar(100);
-  assert.ok(pronto, 'Servidor local não subiu. Consulte o log privado do laboratório');
-  if (modo === 'http') await provarHttp();
-  else await provarChromium();
+  for (let i = 0; i < 100 && !falhou && processo.exitCode === null; i++) {
+    if (readFileSync(join(lab, log), 'utf8').includes(prefixo)) return;
+    await esperar(100);
+  }
+  throw new Error(mensagem);
+}
+
+const deno = iniciar(
+  process.env.DENO ?? join(homedir(), '.deno', 'bin', 'deno'),
+  [
+    'run',
+    '--cached-only',
+    '--no-prompt',
+    '--allow-env',
+    '--allow-read',
+    '--allow-net=127.0.0.1:56821,127.0.0.1:56866',
+    '--config',
+    'supabase/functions/deno.json',
+    'supabase/functions/auth/index.ts',
+    '--porta-local',
+    '56866',
+  ],
+  'edge-auth.log',
+  process.env,
+);
+try {
+  await aguardarEscuta(
+    deno,
+    'edge-auth.log',
+    'Listening on http://127.0.0.1:56866',
+    'Edge local não subiu. Consulte o log privado do laboratório',
+  );
+  const direta = await fetch(`${edge}/auth/api/sessao`, { redirect: 'error' });
+  assert.equal(direta.status, 404, 'A sessão na Edge precisa do encaminhamento assinado');
+  emitir('Edge Auth local | consulta direta sem assinatura: 404');
+
+  const servidor = iniciar(
+    process.execPath,
+    ['--experimental-transform-types', 'scripts/local/servidor-local.ts'],
+    'servidor-local.log',
+    { ...process.env, FFCM_SERVIDOR_LOCAL_PORTA: '56827' },
+  );
+  try {
+    await aguardarEscuta(
+      servidor,
+      'servidor-local.log',
+      'servidor-local:',
+      'Servidor local não subiu. Consulte o log privado do laboratório',
+    );
+    if (modo === 'http') await provarHttp();
+    else await provarChromium();
+  } finally {
+    servidor.kill();
+  }
 } finally {
-  servidor.kill();
+  deno.kill();
 }
