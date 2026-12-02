@@ -1,0 +1,114 @@
+/* A moldura confirmada é a única identidade visível da equipe. A casca
+   conserva o contexto que usa para busca e atalhos, inclusive na Família. */
+body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho)
+  .casca-contexto:has(#crumb-paciente:not([hidden])) {
+  display: none;
+}
+
+.ficha-equipe-cabecalho {
+  display: grid;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-3);
+  min-width: 0;
+}
+
+.ficha-equipe-identidade {
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--sombra-cartao);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--espaco-3);
+  align-items: center;
+  padding: var(--espaco-4);
+}
+
+.ficha-equipe-acoes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.ficha-equipe-acoes button {
+  border-radius: var(--radius-field);
+  max-width: 100%;
+  white-space: normal;
+}
+
+.ficha-equipe-navegacao {
+  display: grid;
+  gap: var(--espaco-1);
+  min-width: 0;
+  border-bottom: 1px solid var(--color-sistema-divisor);
+}
+
+.ficha-equipe-abas {
+  display: flex;
+  gap: var(--espaco-1);
+  min-width: 0;
+  padding: var(--espaco-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ficha-equipe-aba {
+  border-radius: var(--radius-field);
+  border-bottom-width: 0;
+  text-wrap: nowrap;
+}
+
+.ficha-equipe-aba[aria-selected="true"],
+.ficha-equipe-aba[aria-current="true"] {
+  background: var(--color-sistema-acao);
+  color: var(--color-sistema-superficie);
+}
+
+.ficha-equipe-grupos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--espaco-3);
+  padding: var(--espaco-3);
+  border-top: 1px solid var(--color-sistema-divisor);
+}
+
+.ficha-equipe-grupos fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.ficha-equipe-grupos legend {
+  margin: 0;
+  padding-inline: var(--espaco-3);
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--texto-1);
+  font-weight: 600;
+}
+
+.ficha-equipe-grupos button {
+  display: flex;
+  width: 100%;
+  white-space: normal;
+  text-wrap: wrap;
+}
+
+@container (min-width: 48rem) {
+  .ficha-equipe-navegacao:not(:has(details[open])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .ficha-equipe-identidade {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+    padding: var(--espaco-5);
+  }
+
+  .ficha-equipe-acoes {
+    grid-column: auto;
+    justify-content: end;
+  }
+}

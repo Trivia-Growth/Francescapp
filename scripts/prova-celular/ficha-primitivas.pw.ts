@@ -101,7 +101,7 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   const ficha = page.locator('#ficha-view');
   await expect(ficha.locator('#ficha-title')).toHaveText('Ângela Souza Ficcional');
   await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
-  await expect(ficha.getByRole('button', { name: 'Voltar para a lista' })).toHaveCSS(
+  await expect(ficha.getByRole('button', { name: 'Voltar aos casos' })).toHaveCSS(
     'border-radius',
     '9px',
   );
@@ -113,10 +113,13 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
     'Diário',
     'Plano de cuidado',
     'Pendências',
+    'Linha do tempo',
+    'Documentos',
+    'Meu turno',
   ]);
   const mais = ficha.locator('#ficha-mais-secoes');
   await mais.locator('summary').press('Enter');
-  await expect(mais.getByRole('button', { name: 'Linha do tempo' })).toBeVisible();
+  await expect(mais.getByRole('button', { name: 'Rede de cuidado' })).toBeVisible();
   const medidas = await ficha.evaluate((no) => {
     const resumo = (elemento: Element | null) => {
       if (!elemento) throw new Error('Região esperada da ficha não encontrada.');
@@ -125,7 +128,6 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
     return {
       documento: resumo(document.documentElement),
       ficha: resumo(no),
-      faixa: resumo(no.querySelector('[role=tablist]')),
       mais: resumo(no.querySelector('#ficha-mais-secoes')),
     };
   });
@@ -154,7 +156,7 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'ficha-aba-plano');
   await expect(page).toHaveURL(/\/plano$/);
 
-  const voltar = ficha.getByRole('button', { name: 'Voltar para a lista' });
+  const voltar = ficha.getByRole('button', { name: 'Voltar aos casos' });
   await voltar.press('Enter');
   await expect(linha).toBeFocused();
 });

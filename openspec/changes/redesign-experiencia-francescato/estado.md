@@ -4,6 +4,8 @@
 
 Planejamento iniciado na base `b09ea210` (#179), branch `codex/redesign-detalhe-caso`. A composição da Ficha e da Visão fica nesta frente. A montagem em `main.ts`, as leituras adicionais e as Etapas entram pela frente complementar. A primeira prova será abrir um caso fictício da equipe, ver seu contexto e chegar à origem de um bloco autorizado. Próximos passos: fechar contratos de apresentação, implementar, comparar em Chromium e registrar lacunas de fonte/ações. Provas e revisão independente pendentes. Ativação fora deste recorte.
 
+A composição de 2.1 já apresenta uma identidade da equipe, volta à lista, abas frequentes, índice agrupado e ações explícitas recebidas da montagem. Node 22.23.5 com guarda e trava: `web/ficha-paciente.test.ts` passou (24 testes), e `scripts/prova-celular/ficha-primitivas.pw.ts` passou (4 testes em Chromium). A prova a 320 px confirmou teclado, retorno de foco e nenhuma rolagem horizontal do documento, e o caso Familiar recusou o atalho direto de Cadastro. Integração das intenções e aceite de 2.1 seguem pendentes junto da prova de 2.2.
+
 ## Portal da família · backlog C prioridade 4
 
 C4.1 implementada sobre 687fe7a no [PR #178](https://github.com/Trivia-Growth/Francescapp/pull/178), com migration `20261202204000` e flag desligada por padrão. O ADR registra os [DEFAULTs de audiência e privacidade](adr-portal-da-familia.md). O contrato é `packages/contracts/src/portal-familia.ts`. O redesign consulta o feed após escolher um vínculo e carrega o resumo a partir dos objetivos públicos do Plano.
