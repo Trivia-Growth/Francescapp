@@ -22,10 +22,11 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - Revisão do #142: o cliente Supavisor agora contém o evento de erro e fecha uma conexão quebrada sem enviar rollback. O teste com fechamento simulado do socket falhou antes da correção e passou depois dela. A suíte isolada de 23 testes passou e inclui as guardas da conexão Edge sem rede. `pnpm run verificar:rapido` também passou.
 - O roteiro `scripts/paridade-edge/regras-atendimento-d8.sh` prepara a prova da borda e da revogação temporária do papel do cofre. A fixture estável da sessão veio do #147 e garante uma admissão anterior ao encerramento.
 - 4.1–4.3 — quatro entrypoints Edge e 16 destinos Netlify preparados no #144. A prova original em pilha fictícia via Supavisor registrou 51 comparações sem divergência, quatro 404 sem assinatura, negativa indistinguível para paciente alheio ou inexistente e sete provas SQL de domínio. A atualização sobre `b260d0a` incorpora o harness e a assinatura por regra da `main`.
+- A repetição no harness de `main` (`:55425` / `:55426` / `:55427`) confirmou 50 comparações sem divergência. As quatro sequências de escrita rodaram primeiro no Edge com chaves distintas das da Netlify. SQL direto confirmou as reservas e recibos das duas épocas, 24 eventos permitidos e as barreiras liberadas. A pilha descartável foi parada e devolvida à coordenação.
 
 ## Próximo passo
 
-- Repetir a matriz do #144 pelo Supavisor, com a sequência de escritas do Edge antes da Netlify, chaves próprias e prova de persistência. Selar o HEAD e encaminhar para revisão independente.
+- Adiantar o selo do #144. Repetir a negativa de sessão revogada da barreira de tarefa após a liberação da pilha, atualizar a evidência e encaminhar o HEAD selado e com CI verde para revisão independente.
 - A publicação de `auth` e o corte de `GET /api/sessao` dependem de autorização, do login em preview (E9) e da prova de assinatura real.
 
 ## Bloqueadores
