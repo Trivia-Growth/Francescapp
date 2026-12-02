@@ -49,6 +49,14 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Encaminhamento de `/api/*` para as Edge Functions do Supabase (decisão de 01/12/2026: a
+# Netlify serve só o frontend). Rewrite na camada de CDN, sem função no meio; ver
+# `netlify/functions/_shared/encaminhamento-api.ts`. Caminho sem regra aqui continua atendido
+# pela Netlify Function que o declara em `config.path`.
+# >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão
+
+# <<< encaminhamento-api
+
 # Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para
 # que cada ida e volta ao banco fique local. Conferido contra config/ambientes.json por
 # `pnpm run verificar:ambiente`.

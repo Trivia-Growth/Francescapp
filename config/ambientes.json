@@ -20,10 +20,11 @@
       "origem": "http://localhost:5173"
     }
   },
-  "$comentarioVariaveis": "Toda FFCM_* lida pelo código de produção (netlify/functions, supabase/functions e packages, sem testes). Os contextos production e deploy-preview do Netlify devem declarar todas; o .env.example lista exatamente estas.",
+  "$comentarioVariaveis": "Toda FFCM_* lida pelo código de produção (netlify/functions, supabase/functions e packages, sem testes). O .env.example lista estas variáveis. As exclusivas da Edge pertencem aos segredos do Supabase. As chaves derivadas por rewrite ficam apenas no Runtime de production da Netlify, conforme o design E9.",
   "variaveis": {
     "supabase": ["FFCM_SUPABASE_ANON_KEY", "FFCM_SUPABASE_AUTH_SECRET_KEY", "FFCM_SUPABASE_URL"],
     "origemECookie": ["FFCM_ALLOWED_ORIGINS", "FFCM_APP_ORIGIN", "FFCM_COOKIE_SEALING_KEY"],
+    "exclusivasEdge": ["FFCM_PROXY_ASSINATURA_MESTRA"],
     "cofre": [
       "FFCM_VAULT_ATESTADO_KEY_ID",
       "FFCM_VAULT_CIFRA_KEY_ID",

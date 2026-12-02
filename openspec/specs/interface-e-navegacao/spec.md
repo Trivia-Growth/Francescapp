@@ -1,12 +1,13 @@
 # interface-e-navegacao Specification
 
 ## Purpose
-Acrescentar à capability `interface-e-navegacao` os contratos que a reconstrução em React
-precisa cumprir para não regredir comportamento já entregue: ciclo de vida de tela,
-componentes acessíveis, contrato de estados, navegação única e sistema visual verificável.
+Define a interface e a navegação do FFCMApp: casca única com navegação por perfil,
+ciclo de vida de tela, componentes acessíveis, contrato de estados (carregamento, vazio,
+erro e sucesso) e sistema visual verificável, para que a interface em React não regrida
+comportamento já entregue.
 
-Os requisitos VIS-001 a VIS-011 de `redesenhar-interface-ffcmapp` e
-`refinamento-visual-ffcmapp` permanecem válidos e não são reescritos aqui. Nenhum ID FR/SC
+Os requisitos VIS-001 a VIS-011 vêm de `redesenhar-interface-ffcmapp` e
+`refinamento-visual-ffcmapp`; VIS-012 em diante vêm de `migrar-interface-para-react`. Nenhum ID FR/SC
 de outra capability é alterado. Nenhuma audiência, permissão ou regra de domínio é criada.
 Nada neste contrato autoriza remover rótulo, aviso de audiência, confirmação de descarte,
 barreira de gravação, guarda de alteração pendente ou revalidação de acesso para acomodar

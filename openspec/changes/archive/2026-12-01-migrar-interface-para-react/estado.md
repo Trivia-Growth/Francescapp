@@ -18,14 +18,16 @@
   O roteiro Chromium, as contraprovas e as capturas estão em `estado/v2-v3.md`.
 - **Verificação sobre a main `bea442a1`:** OpenSpec validou nove specs, com aviso existente
   em VIS-018. O roteiro de Administração e casca passou em 13 cenários Chromium, inclusive
-  o link direto recusado para Família. O relatório axe acumulado passou de 120 cenas locais
-  para 123, com zero violações e zero exceções, após incluir as três cenas do #133.
-- **Pendências com dono, sem bloquear o arquivamento:**
+  o link direto recusado para Família. O relatório axe local acumulado da sessão (não o
+  relatório da main, que é outro artefato) ganhou as três cenas do #133 e terminou com zero
+  violações e zero exceções.
+- **Pendências com dono (definido ou proposto), sem bloquear o arquivamento:**
   - **A2, cor de sucesso:** marketing da Edilaine. O provisório é `--color-sistema-sucesso`
     igual à cor de ação, sempre com texto e ícone.
   - **A7, ordem das migrations sem superusuário:** Plataforma/Supabase. É tratada na frente
     de testes locais (#126).
-  - **Aba "Plano de crise" só para habilitados:** Plano de crise. Exige
+  - **Aba "Plano de crise" só para habilitados:** dono proposto Plano de crise (a confirmar
+    com o dono). Exige
     `habilitado_plano_crise` no contrato de sessão, que é mudança de API, não de interface.
   - **Textos `ffcm.regras.*`:** conteúdo da Edilaine (`estado/7-3-regras.md`).
 - **Próximo passo:** nenhum nesta mudança. O merge atualiza `docs/processo/estado-do-projeto.md`.
