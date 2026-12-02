@@ -1,5 +1,6 @@
 # Casos · prova e comparação
 
+[Modo rico · preparação e smoke preliminar](modo-rico.md)
 ## Comparação no integrado A/B
 
 O build `f403f0de260a76abe83b91dbf282bfd29f44c303` repete o protocolo do #170 com a Carteira compatível. O modo de projeção rica é uma entrega posterior. A primeira linha ficou na dobra e com o centro livre em 18 de 18 entradas. A série voltou a registrar **7 GETs frios** e **4 GETs na volta**. [Ambiente](f403f0de/ambiente.json) · [18 amostras e requisições](f403f0de/medicoes.jsonl)

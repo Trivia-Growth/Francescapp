@@ -7,6 +7,7 @@ import { preview } from 'vite';
 import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
 import { id } from '../../web/fixtures/comum.ts';
 import { obterRespostaCasos } from './casos-francescato-fixture.mjs';
+import { rotaDistribuicao, rotaListaRica } from './casos-francescato-rico-fixture.mjs';
 import {
   acessoFixture,
   caminhoAgenda,
@@ -144,6 +145,11 @@ async function executar(navegador, perfil, largura, roteiro, rota = '#carteira')
       },
     });
     assert.deepEqual(erros, [], 'Erros de página');
+    assert.ok(
+      !pedidos.some(({ caminho }) => [rotaListaRica, rotaDistribuicao].includes(caminho)),
+      'O modo compatível não consulta endpoints ricos',
+    );
+
     return { perfil, largura, controle, pedidos };
   } finally {
     for (const portao of esperas.values()) portao.resolve();
