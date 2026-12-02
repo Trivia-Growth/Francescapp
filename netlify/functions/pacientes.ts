@@ -17,6 +17,7 @@ export const config = {
     '/api/cadastro/barreira/reservar',
     '/api/cadastro/barreira/encerrar',
     '/api/cadastro/barreira/reconhecer',
+    '/api/pacientes/casos',
   ],
 };
 

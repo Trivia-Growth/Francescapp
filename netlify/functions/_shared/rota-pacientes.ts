@@ -1,3 +1,4 @@
+import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { caminhoPortalFamilia } from '../../../packages/contracts/src/portal-familia.ts';
@@ -9,7 +10,6 @@ import {
 } from './configurar-dependencias-nativas.ts';
 import { criarEntradaPacientesNativa } from './entrada-pacientes-nativa.ts';
 import { atenderEtapasCaso, caminhosDaRotaEtapasCaso, falhaEtapasCaso } from './etapas-caso.ts';
-import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 
 /** Rota de pacientes, a mesma nos dois runtimes: a função Netlify a monta com `process.env`
  * e a Edge Function com a fotografia do isolate (migrar-rotas-para-edge-functions, 6.1, D3). */
@@ -46,6 +46,8 @@ export function criarRotaPacientes(
         : familiar && ambiente.FFCM_FAMILIAR_PACIENTES_ATIVO !== 'true'
     )
       return indisponivel();
+    if (caminho === caminhoListaCasos && ambiente.FFCM_LISTA_CASOS_RICA !== 'true')
+      return entrada.atender(request);
     if (casarCaminho([caminhoPortalFamilia], caminho)) {
       // A própria RPC consulta a flag e as fontes na mesma transação.
       return entrada.atender(request);
