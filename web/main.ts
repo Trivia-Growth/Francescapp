@@ -82,11 +82,7 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
-import {
-  type OrigemFocoCarteira,
-  restaurarFocoCarteira,
-  TelaListaPacientes,
-} from './telas/lista-pacientes.js';
+import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
 import { criarServicoSegredosIntegracoesHttp } from './servico-segredos-integracoes-http.js';
@@ -195,6 +191,7 @@ function aoIntencaoCarteira(evento: Event): void {
   }
   if (!atalho || destinoCasca !== 'home' || !leituraHome || patientsView.hidden) return;
   if (evento.type === 'pointerover' && (evento as PointerEvent).pointerType !== 'mouse') return;
+  prepararTelaCarteira();
   if (podeUsarListaRica()) {
     prepararListaCasos();
     return;
@@ -736,7 +733,7 @@ function voltarParaLista(destinoExplicito?: string): void {
   aviso('workspace-feedback', '');
   if (retorno && focarLinhaDaCarteira(retorno)) return;
   focarTituloCasca();
-  if (retorno && listLoading.hidden === false)
+  if (retorno && (!listLoading.hidden || (usaCarteiraEditorial() && !moduloCarteira)))
     focoAposCarregarCarteira = { retorno, foco: document.activeElement };
 }
 
@@ -833,8 +830,8 @@ function concluirAjusteRetornoCarteira(): void {
 
 function focarLinhaDaCarteira({ id, posicao, origem, topoAtalho }: RetornoCarteira): boolean {
   if (sessao?.usuario.perfil !== 'familia') {
-    if (carregandoCarteira) return false;
-    const alvo = restaurarFocoCarteira(raizCasos, id, origem, {
+    if (carregandoCarteira || !moduloCarteira) return false;
+    const alvo = moduloCarteira.restaurarFocoCarteira(raizCasos, id, origem, {
       preventScroll: Boolean(posicao),
     });
     if (!alvo || !posicao) return Boolean(alvo);
@@ -3306,8 +3303,99 @@ function iniciarDistribuicaoEtapas(redesenhar: boolean): void {
   );
 }
 
+let moduloCarteira: typeof import('./telas/lista-pacientes.js') | undefined;
+let pedidoModuloCarteira: Promise<void> | undefined;
+let erroModuloCarteira = false;
+
+function prepararTelaCarteira(): void {
+  if (moduloCarteira || pedidoModuloCarteira) return;
+  erroModuloCarteira = false;
+  pedidoModuloCarteira = import('./telas/lista-pacientes.js').then(
+    (modulo) => {
+      pedidoModuloCarteira = undefined;
+      moduloCarteira = modulo;
+      if (!carteiraEditorialVisivel()) return;
+      const focoAnterior = document.activeElement;
+      desenharCarteiraEditorial();
+      if (
+        focoAnterior instanceof HTMLElement &&
+        !focoAnterior.isConnected &&
+        document.activeElement === document.body
+      ) {
+        focarTituloCasca();
+        if (focoAposCarregarCarteira?.foco === focoAnterior)
+          focoAposCarregarCarteira.foco = document.activeElement;
+      }
+      restaurarFocoAposCarregarCarteira();
+    },
+    () => {
+      pedidoModuloCarteira = undefined;
+      erroModuloCarteira = true;
+      desenharCarteiraEditorial();
+    },
+  );
+}
+
+function carteiraEditorialVisivel(): boolean {
+  return (
+    usaCarteiraEditorial() &&
+    !listaView.hidden &&
+    !patientsView.hidden &&
+    lerRota().tipo === 'carteira'
+  );
+}
+
+function desenharEsperaDaCarteira(): void {
+  if (!erroModuloCarteira) prepararTelaCarteira();
+  if (
+    raizCasos.querySelector('[data-espera-carteira]')?.getAttribute('data-erro') ===
+    String(erroModuloCarteira)
+  )
+    return;
+  flushSync(() =>
+    arvoreCasos.render(
+      createElement(
+        'section',
+        {
+          className: 'francescato-tela',
+          'aria-labelledby': 'titulo-espera-carteira',
+          'data-espera-carteira': '',
+          'data-erro': String(erroModuloCarteira),
+        },
+        createElement(
+          'h2',
+          { id: 'titulo-espera-carteira', tabIndex: -1, 'data-titulo-carteira': '' },
+          seletorEmUso() ? 'Escolher caso' : 'Casos',
+        ),
+        createElement(
+          'p',
+          { role: erroModuloCarteira ? 'alert' : 'status' },
+          erroModuloCarteira ? 'Não foi possível abrir Casos.' : 'Preparando a lista de casos…',
+        ),
+        erroModuloCarteira
+          ? createElement(
+              'button',
+              {
+                type: 'button',
+                className: classesBotao({ peso: 'secundario' }),
+                // O navegador pode guardar a falha de importação até a próxima abertura.
+                onClick: () => window.location.reload(),
+              },
+              'Tentar novamente',
+            )
+          : null,
+      ),
+    ),
+  );
+}
+
 function desenharCarteiraEditorial(): void {
-  if (!usaCarteiraEditorial() || listaView.hidden || patientsView.hidden) return;
+  if (!carteiraEditorialVisivel()) return;
+  if (!moduloCarteira) {
+    desenharEsperaDaCarteira();
+    return;
+  }
+  const { TelaListaPacientes } = moduloCarteira;
   const administrador = filtrosAdministrativos();
   const selecionando = seletorEmUso();
   const atualizacoes = {
@@ -4132,6 +4220,11 @@ function publicarPaginaCarteira(resultado: PaginaDaCarteira): void {
   previousButton.disabled = semAnterior;
   nextButton.disabled = semProximo;
   pagination.hidden = ocultarPaginacao;
+  restaurarFocoAposCarregarCarteira();
+}
+
+function restaurarFocoAposCarregarCarteira(): void {
+  if (usaCarteiraEditorial() && (!moduloCarteira || carregandoCarteira)) return;
   const restaurar = focoAposCarregarCarteira;
   focoAposCarregarCarteira = null;
   if (restaurar && restaurar.foco === document.activeElement)
@@ -4926,13 +5019,9 @@ async function restaurarSessao(): Promise<void> {
     if (rota.tipo === 'ficha') {
       const secao = rota.ficha.secao ?? 'visao';
       if (secao === 'visao' || secao === 'diario') precarregarSecao(secao);
-    } else if (
-      listaRicaHabilitada &&
-      rota.tipo === 'carteira' &&
-      !atalhoDaRota(window.location.hash) &&
-      modoDeAcessoAtual() !== 'familiar'
-    ) {
-      prepararListaCasos();
+    } else if (rota.tipo === 'carteira' && modoDeAcessoAtual() !== 'familiar') {
+      prepararTelaCarteira();
+      if (listaRicaHabilitada && !atalhoDaRota(window.location.hash)) prepararListaCasos();
     }
     const atual = await confirmando;
     if (versao !== revisao) return;
