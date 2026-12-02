@@ -10,6 +10,7 @@ test('TLS do cofre em PostgreSQL descartável', () => {
   const env = {
     PATH: process.env.PATH ?? '/usr/bin:/bin',
     LC_ALL: 'C',
+    TMPDIR: tmpdir(),
     PGHOST: diretorio,
     PGDATABASE: 'postgres',
   };
