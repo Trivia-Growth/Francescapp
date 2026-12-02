@@ -507,12 +507,21 @@
 }
 
 .francescato-home-acoes .francescato-atalhos {
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
   gap: 8px;
 }
 
 .francescato-home-acoes .francescato-atalho {
+  gap: 8px;
   min-height: 56px;
+  padding: 8px 12px;
+  overflow-wrap: normal;
   box-shadow: none;
+}
+
+.francescato-home-acoes .francescato-icone {
+  width: 32px;
+  height: 32px;
 }
 
 .francescato-resumo {
@@ -1271,6 +1280,19 @@
 
   .francescato-home .francescato-atalho {
     min-height: 52px;
+  }
+
+  .francescato-home-acoes .francescato-atalhos {
+    grid-template-columns: repeat(auto-fit, minmax(min(9.75rem, 100%), 1fr));
+  }
+
+  .francescato-home-acoes .francescato-atalho {
+    padding-inline: 8px;
+  }
+
+  .francescato-home-acoes .francescato-atalho .francescato-icone {
+    width: 28px;
+    height: 28px;
   }
 
   .francescato-home > .francescato-resumo:not(.francescato-destaques) > header :is(h2, h3) {
