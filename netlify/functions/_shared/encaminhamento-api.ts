@@ -130,6 +130,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
 
   // ── Sessão (3b) ─────────────────────────────────────────────────────────────────────────────
+  // Só a leitura (design E9). `/api/sessao/sair` e `/api/auth/*` ficam na Netlify até o fim.
+  { padrao: '/api/sessao', funcao: 'auth', destino: 'netlify' },
 
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
 

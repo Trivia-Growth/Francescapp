@@ -80,6 +80,8 @@ verify_jwt = false
 
 # Uma seção por frente: acrescentar só no fim da própria seção (frentes paralelas).
 # ── Sessão (3b) ──
+[functions.auth]
+verify_jwt = false
 
 
 # ── Lote 2 — barreiras ──

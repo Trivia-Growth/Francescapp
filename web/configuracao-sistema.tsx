@@ -93,16 +93,20 @@ function autoriaDoItem(
 export function TelaConfiguracaoSistema({
   servico,
   nomeDoUsuario,
+  retidos,
 }: {
   servico: ServicoConfiguracaoSistema;
   nomeDoUsuario?: (usuarioId: string) => string | undefined;
+  /** O que esta sessão já leu (até 60 s, `lerGuardado` em `main.ts`): aparece recuado e
+   *  bloqueado enquanto a releitura da montagem não volta. */
+  retidos?: readonly ConfiguracaoSistema[];
 }) {
   const [tela, definirTela] = useState<{
     itens: readonly ConfiguracaoSistema[];
     geracao: number;
     carregando: boolean;
     status: string;
-  }>({ itens: [], geracao: 0, carregando: true, status: 'Carregando ajustes…' });
+  }>({ itens: retidos ?? [], geracao: 0, carregando: true, status: 'Carregando ajustes…' });
   const ativa = useRef(true);
   const servicoRef = useRef(servico);
   servicoRef.current = servico;

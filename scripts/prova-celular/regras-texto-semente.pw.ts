@@ -90,7 +90,11 @@ async function abrir(pagina: Page, perfil: 'profissional' | 'administrador') {
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await pagina.goto(`${origem}/#regras`);
-  await expect(pagina.getByRole('heading', { name: 'Onde pedir ajuda' })).toBeVisible();
+  // `exact`: o título da tela ("Como funciona e onde pedir ajuda") também contém o nome. Sem
+  // isso o teste dependia de o título ainda não estar na tela no primeiro instante.
+  await expect(
+    pagina.getByRole('heading', { name: 'Onde pedir ajuda', exact: true }),
+  ).toBeVisible();
 }
 
 for (const perfil of ['profissional', 'administrador'] as const) {
