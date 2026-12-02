@@ -49,6 +49,10 @@ O [inventário de informações](inventario-de-informacoes.md) orienta as passag
 
 **Demonstração.** Percursos completos por público em largura móvel e ampla, falha auxiliar com recuperação, troca de identidade e revogação. Apresentar medição comparável e pendências explicitamente identificadas.
 
+## Requisito transversal dos formulários de criação
+
+Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encaminhamento, gerar a chave de idempotência uma única vez por intenção de envio. Reutilizar a mesma chave em todas as tentativas após erro ou resposta incerta, até sucesso ou cancelamento explícito. Na fatia que alterar o formulário, provar que reenviar a mesma intenção mantém a chave e produz uma única criação, e que uma nova intenção recebe outra chave. Origem: achado do PR #151.
+
 ## Workflow follow-up
 
 - Em cada fatia, após a revisão e correções, rodar `pnpm run verificar:pr` para o HEAD, `pnpm run verificar:ativacao` uma vez, `pnpm run verificar:banco --todos` e o roteiro **Como testar** antes de ativar pelo `scripts/pr-pronto.sh`. Prova obrigatória de autorização/RLS pulada deve constar como bloqueio da tarefa. Registrar revisão independente nos dois eixos, comandos rodados, resultados, ressalvas e aviso ao solicitante.
