@@ -373,3 +373,124 @@ it('preserva o foco no título após repetir o resumo, inclusive se falhar de no
   expect(document.activeElement).toBe(pessoa);
   expect(aoTentarNovamente).toHaveBeenCalledTimes(3);
 });
+
+it('combina filtros rápidos com os refinamentos e espelha o recorte restaurado', async () => {
+  const usuario = userEvent.setup();
+  const { atualizar, props } = montar({ filtros: { situacao: 'ativo', revisao: 'proxima' } });
+  const rapidos = within(screen.getByRole('group', { name: 'Filtros rápidos' }));
+  const pendencias = rapidos.getByRole('button', { name: 'Pendências abertas' });
+  const ativos = rapidos.getByRole('button', { name: 'Ativos' });
+  const todos = rapidos.getByRole('button', { name: 'Todos' });
+
+  expect(ativos.getAttribute('aria-pressed')).toBe('true');
+  expect(todos.getAttribute('aria-pressed')).toBe('false');
+  await usuario.click(pendencias);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({
+    situacao: 'ativo',
+    revisao: 'proxima',
+    pendencia: 'abertas',
+  });
+  expect(pendencias.getAttribute('aria-pressed')).toBe('true');
+  await usuario.click(ativos);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({ revisao: 'proxima', pendencia: 'abertas' });
+
+  atualizar({ filtros: { revisao: 'vencida' } });
+  expect(pendencias.getAttribute('aria-pressed')).toBe('false');
+  expect(
+    rapidos.getByRole('button', { name: 'Revisão vencida' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+  await usuario.click(todos);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({});
+  expect(todos.getAttribute('aria-pressed')).toBe('true');
+  await usuario.click(todos);
+  expect(props.aoFiltrar).toHaveBeenCalledTimes(3);
+});
+
+it('preserva a seleção da Home e mantém resultados de apoio fora do seletor', () => {
+  const aoVoltar = vi.fn();
+  const { props } = montar({
+    seletor: { acao: 'registrar evolução', rotuloVoltar: 'Voltar ao Seu dia', aoVoltar },
+    administrador: false,
+    agenda: { leitura: { estado: 'carregando' } },
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+    aoAbrirPendencias: vi.fn(),
+    aoCadastrar: vi.fn(),
+  });
+  expect(screen.queryByRole('group', { name: 'Filtros rápidos' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Carteira autorizada' })).toBeNull();
+  expect(screen.queryByRole('link', { name: /Abrir pendências/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Novo caso' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Registrar evolução de Aninha/ }));
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Seu dia' }));
+  expect(aoVoltar).toHaveBeenCalledTimes(1);
+});
+
+it('distingue espera sem resposta, vazio vigente em atualização e erro da lista', () => {
+  const { atualizar, container } = montar({
+    pacientes: [],
+    carregando: true,
+    filtros: { revisao: 'proxima' },
+  });
+  const regiao = () => container.querySelector('.francescato-casos-leitura');
+  expect(regiao()?.getAttribute('data-forma')).toBe('vazio');
+  expect(screen.queryByText(/Nenhuma pessoa/)).toBeNull();
+
+  atualizar({ carregando: false, atualizando: true });
+  expect(regiao()?.getAttribute('data-forma')).toBe('recuo');
+  expect(screen.getByText('Nenhuma pessoa nesta página com os filtros aplicados.')).toBeTruthy();
+  expect(screen.getByText(/Atualizando casos/)).toBeTruthy();
+
+  atualizar({ carregando: false, erro: 'A consulta falhou.', pacientes: [ANA] });
+  expect(screen.getByRole('alert').textContent).toContain('A consulta falhou.');
+  expect(screen.queryByRole('button', { name: /Aninha/ })).toBeNull();
+  expect(regiao()).toBeNull();
+});
+
+it('preserva linha, detalhe e indicação de página durante a releitura vigente', () => {
+  const aoAnterior = vi.fn();
+  const { atualizar } = montar({
+    paginacao: { pagina: 2, aoAnterior },
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+  });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  pessoa.focus();
+  atualizar({ atualizando: true, atualizandoResumo: true });
+  expect(document.activeElement).toBe(pessoa);
+  expect(pessoa.closest('[data-forma]')?.getAttribute('data-forma')).toBe('recuo');
+  expect(screen.getByText('Página 2')).toBeTruthy();
+  expect(screen.getByText(/Atualizando indicadores/)).toBeTruthy();
+  expect(screen.getByText('28')).toBeTruthy();
+  const anterior = screen.getByRole('button', { name: 'Anterior' });
+  expect(anterior.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(anterior);
+  expect(aoAnterior).not.toHaveBeenCalled();
+
+  atualizar({ atualizando: false });
+  fireEvent.click(anterior);
+  expect(aoAnterior).toHaveBeenCalledExactlyOnceWith(expect.anything());
+});
+
+it('mantém a página vigente e os atalhos após falha transitória até a nova tentativa', () => {
+  const aoTentarNovamente = vi.fn();
+  const aoAbrirPendencias = vi.fn();
+  const { atualizar, props } = montar({ aoAbrirPendencias, aoTentarNovamente });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  const emFalha = { paginaConfirmada: true, erro: 'A consulta falhou.' };
+
+  atualizar(emFalha);
+  expect(screen.getByRole('alert').textContent).toContain('A consulta falhou.');
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBe(pessoa);
+  fireEvent.click(pessoa);
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+  const apoio = screen.getByRole('region', { name: 'Casos que exigem atenção' });
+  fireEvent.click(within(apoio).getByRole('link', { name: /Abrir pendências de Aninha/ }));
+  expect(aoAbrirPendencias).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+
+  atualizar({ ...emFalha, pacientes: [] });
+  expect(screen.getByText('Nenhuma pessoa nesta página.')).toBeTruthy();
+  expect(screen.getByRole('alert')).toBeTruthy();
+});

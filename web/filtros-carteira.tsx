@@ -1,5 +1,5 @@
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { FiltrosCarteira } from '../packages/contracts/src/cadastro.js';
 import {
@@ -29,6 +29,18 @@ const PENDENCIA: [NonNullable<FiltrosCarteira['pendencia']>, string][] = [
   ['abertas', 'Com pendência em aberto'],
   ['nenhuma', 'Sem pendência em aberto'],
 ];
+
+const FILTROS_RAPIDOS = [
+  { nome: 'situacao', valor: 'ativo', rotulo: 'Ativos' },
+  { nome: 'pendencia', valor: 'abertas', rotulo: 'Pendências abertas' },
+  { nome: 'revisao', valor: 'vencida', rotulo: 'Revisão vencida' },
+] as const satisfies readonly {
+  [Nome in keyof Required<FiltrosCarteira>]: {
+    nome: Nome;
+    valor: NonNullable<FiltrosCarteira[Nome]>;
+    rotulo: string;
+  };
+}[keyof FiltrosCarteira][];
 
 type Recorte = {
   nome: keyof FiltrosCarteira;
@@ -80,6 +92,8 @@ export type PropsFiltrosCarteira = {
   inicial?: FiltrosCarteira;
   aoFiltrar: AoFiltrar;
   apresentacao?: 'editorial';
+  busca?: ReactNode;
+  mostrarRapidos?: boolean;
   aoSolicitarResponsaveis?: () => void;
 };
 
@@ -98,6 +112,8 @@ export function BarraFiltrosCarteira({
   inicial,
   aoFiltrar,
   apresentacao,
+  busca,
+  mostrarRapidos = false,
   aoSolicitarResponsaveis,
 }: PropsFiltrosCarteira) {
   const formulario = useRef<HTMLFormElement>(null);
@@ -145,94 +161,128 @@ export function BarraFiltrosCarteira({
   }, [inicial, responsaveis, selecoes]);
 
   return (
-    <details
-      className={editorial ? 'group francescato-filtros' : 'group min-w-0'}
-      onToggle={(evento) => {
-        if (administrador && evento.currentTarget.open) aoSolicitarResponsaveis?.();
-      }}
-    >
-      <summary
-        className={
-          editorial
-            ? 'francescato-filtros-gatilho'
-            : classesBotao({
-                className: 'list-none wrap-anywhere [&::-webkit-details-marker]:hidden',
-              })
-        }
-      >
-        {editorial ? <SlidersHorizontal size={18} aria-hidden="true" /> : null}
-        {editorial
-          ? ativos.length
-            ? `Filtros (${ativos.length})`
-            : 'Filtros'
-          : ativos.length
-            ? `Filtrar pessoas (${ativos.length} ${ativos.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
-            : 'Filtrar pessoas'}
-        {editorial && ativos.length ? (
-          <span className="francescato-filtros-recorte">
-            {ativos
-              .map(
-                ({ nome, opcoes }) =>
-                  opcoes.find(([valor]) => valor === escolhidos[nome])?.[1] ??
-                  'Responsável selecionado',
-              )
-              .join(' · ')}
-          </span>
-        ) : null}
-        <ChevronDown aria-hidden="true" size={16} className="shrink-0 group-open:rotate-180" />
-      </summary>
-      <form
-        ref={formulario}
-        noValidate
-        className={
-          editorial
-            ? 'francescato-filtros-form'
-            : 'mt-sistema-2 grid min-w-0 items-end gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lg:grid-cols-2'
-        }
-        onSubmit={(evento) => {
-          evento.preventDefault();
-          aplicar();
+    <>
+      {mostrarRapidos ? (
+        <fieldset className="francescato-filtros-rapidos">
+          <legend className="sr-only">Filtros rápidos</legend>
+          <Botao
+            aria-pressed={!ativos.length}
+            aoAtivar={() => {
+              if (ativos.length) limpar();
+            }}
+          >
+            Todos
+          </Botao>
+          {FILTROS_RAPIDOS.map(({ nome, valor, rotulo }) => {
+            if (nome === 'situacao' && !administrador) return null;
+            const ativo = escolhidos[nome] === valor;
+            return (
+              <Botao
+                key={nome}
+                aria-pressed={ativo}
+                aoAtivar={() => {
+                  const campo = selecoes().find((selecao) => selecao.name === nome);
+                  if (!campo) return;
+                  campo.value = ativo ? '' : valor;
+                  aplicar();
+                }}
+              >
+                {rotulo}
+              </Botao>
+            );
+          })}
+        </fieldset>
+      ) : null}
+      {busca}
+      <details
+        className={editorial ? 'group francescato-filtros' : 'group min-w-0'}
+        onToggle={(evento) => {
+          if (administrador && evento.currentTarget.open) aoSolicitarResponsaveis?.();
         }}
       >
-        <h2
+        <summary
           className={
-            editorial ? 'sr-only' : 'm-0 font-sans text-controle font-semibold lg:col-span-2'
+            editorial
+              ? 'francescato-filtros-gatilho'
+              : classesBotao({
+                  className: 'list-none wrap-anywhere [&::-webkit-details-marker]:hidden',
+                })
           }
         >
-          Filtrar carteira
-        </h2>
-        {campos.map((campo) => (
-          <SelecaoSimples
-            key={campo.nome}
-            id={`filtro-carteira-${campo.nome}`}
-            name={campo.nome}
-            rotulo={campo.rotulo}
-            defaultValue={inicial?.[campo.nome] ?? ''}
-            classeEnvelope="mb-0"
-          >
-            <option value="">{campo.vazio}</option>
-            {campo.nome === 'responsavel' &&
-            escolhidos.responsavel &&
-            !campo.opcoes.some(([opcao]) => opcao === escolhidos.responsavel) ? (
-              <option value={escolhidos.responsavel}>Responsável selecionado</option>
-            ) : null}
-            {campo.opcoes.map(([valorOpcao, legenda]) => (
-              <option key={valorOpcao} value={valorOpcao}>
-                {legenda}
-              </option>
-            ))}
-          </SelecaoSimples>
-        ))}
-        <Botao
-          peso="secundario"
-          marca="limpar-filtros"
-          className="justify-self-start"
-          aoAtivar={limpar}
+          {editorial ? <SlidersHorizontal size={18} aria-hidden="true" /> : null}
+          {editorial
+            ? ativos.length
+              ? `Filtros (${ativos.length})`
+              : 'Filtros'
+            : ativos.length
+              ? `Filtrar pessoas (${ativos.length} ${ativos.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
+              : 'Filtrar pessoas'}
+          {editorial && ativos.length ? (
+            <span className="francescato-filtros-recorte">
+              {ativos
+                .map(
+                  ({ nome, opcoes }) =>
+                    opcoes.find(([valor]) => valor === escolhidos[nome])?.[1] ??
+                    'Responsável selecionado',
+                )
+                .join(' · ')}
+            </span>
+          ) : null}
+          <ChevronDown aria-hidden="true" size={16} className="shrink-0 group-open:rotate-180" />
+        </summary>
+        <form
+          ref={formulario}
+          noValidate
+          className={
+            editorial
+              ? 'francescato-filtros-form'
+              : 'mt-sistema-2 grid min-w-0 items-end gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lg:grid-cols-2'
+          }
+          onSubmit={(evento) => {
+            evento.preventDefault();
+            aplicar();
+          }}
         >
-          Limpar filtros
-        </Botao>
-      </form>
-    </details>
+          <h2
+            className={
+              editorial ? 'sr-only' : 'm-0 font-sans text-controle font-semibold lg:col-span-2'
+            }
+          >
+            Filtrar carteira
+          </h2>
+          {campos.map((campo) => (
+            <SelecaoSimples
+              key={campo.nome}
+              id={`filtro-carteira-${campo.nome}`}
+              name={campo.nome}
+              rotulo={campo.rotulo}
+              defaultValue={inicial?.[campo.nome] ?? ''}
+              classeEnvelope="mb-0"
+            >
+              <option value="">{campo.vazio}</option>
+              {campo.nome === 'responsavel' &&
+              escolhidos.responsavel &&
+              !campo.opcoes.some(([opcao]) => opcao === escolhidos.responsavel) ? (
+                <option value={escolhidos.responsavel}>Responsável selecionado</option>
+              ) : null}
+              {campo.opcoes.map(([valorOpcao, legenda]) => (
+                <option key={valorOpcao} value={valorOpcao}>
+                  {legenda}
+                </option>
+              ))}
+            </SelecaoSimples>
+          ))}
+          <Botao
+            peso="secundario"
+            marca="limpar-filtros"
+            className="justify-self-start"
+            aoAtivar={limpar}
+          >
+            Limpar filtros
+          </Botao>
+        </form>
+      </details>
+    </>
   );
 }
 

@@ -79,9 +79,11 @@ function LinhaCaso({
             <span className="francescato-coluna-movel" aria-hidden="true">
               Responsável
             </span>
-            {responsavel === null
-              ? 'Sem responsável indicado'
-              : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')}
+            <span>
+              {responsavel === null
+                ? 'Sem responsável indicado'
+                : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')}
+            </span>
           </td>
           <td className="francescato-caso-dado">
             <span className="francescato-coluna-movel" aria-hidden="true">
