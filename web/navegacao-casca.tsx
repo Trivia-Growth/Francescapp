@@ -80,6 +80,12 @@ type LinkCasca = {
   contextual?: boolean;
 } & ({ hash: string; executar?: never } | { hash?: never; executar: () => void });
 
+type SeguirLink = (
+  evento: MouseEvent<HTMLAnchorElement>,
+  hash: string,
+  antesDeNavegar?: () => void,
+) => void;
+
 export type DestinoCasca = keyof typeof destinos;
 export type EntradaFamiliar = 'sem-vinculo' | 'escolher' | { id: string };
 export type EstadoNavegacao = {
@@ -150,7 +156,7 @@ function Destino({
   resultado = false,
 }: {
   link: LinkCasca;
-  seguir: (evento: MouseEvent<HTMLAnchorElement>, hash: string) => void;
+  seguir: SeguirLink;
   trilho?: boolean;
   resultado?: boolean;
 }) {
@@ -216,7 +222,7 @@ function BuscaDestinos({
 }: {
   estreita: boolean;
   destinos: readonly LinkCasca[];
-  seguir: (evento: MouseEvent<HTMLAnchorElement>, hash: string) => void;
+  seguir: SeguirLink;
 }) {
   const [aberta, definirAberta] = useState(false);
   const [texto, definirTexto] = useState('');
@@ -320,12 +326,7 @@ function BuscaDestinos({
                           }
                         : link
                     }
-                    seguir={(evento, hash) => {
-                      seguir(evento, hash);
-                      if (evento.defaultPrevented) {
-                        fechar(resultados.current?.contains(document.activeElement) ?? false);
-                      }
-                    }}
+                    seguir={(evento, hash) => seguir(evento, hash, () => fechar(true))}
                   />
                 </li>
               ))}
@@ -447,12 +448,14 @@ export function NavegacaoCasca({
     definirAberta(true);
   }
 
-  function seguir(evento: MouseEvent<HTMLAnchorElement>, hash: string) {
+  const seguir: SeguirLink = (evento, hash, antesDeNavegar) => {
     if (evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey)
       return;
     evento.preventDefault();
+    // A confirmação de descarte precisa devolver foco a um controle que continue montado.
+    antesDeNavegar?.();
     aoNavegar(hash);
-  }
+  };
 
   if (!estado.visivel) return null;
 

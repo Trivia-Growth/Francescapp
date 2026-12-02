@@ -2936,7 +2936,8 @@ function solicitarResponsaveisCarteira(): void {
 
 function abrirCadastroEditorial(): void {
   if (patientsView.hidden || registration.hidden) return;
-  if (destinoCasca !== 'carteira') irPara('#carteira');
+  if (destinoCasca !== 'carteira' || listaView.hidden || escolhendoCasoParaDocumentos())
+    irPara('#carteira');
   newPatientLink.click();
 }
 
@@ -3208,9 +3209,9 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string): void {
+function irPara(hash: string, focarSecao = false): void {
   gravarRota(hash, 'push');
-  navegarPelaRota();
+  navegarPelaRota(focarSecao);
   focarDestinoDaCasca();
 }
 
@@ -3231,7 +3232,7 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
-function navegarPelaRota(): void {
+function navegarPelaRota(focarSecao = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -3252,11 +3253,13 @@ function navegarPelaRota(): void {
       fecharRegras();
       if (ficha && fichaPaciente?.id !== rota.ficha.id) fecharFicha();
       if (!ficha) void abrirFichaPelaRota();
-      else if (ficha.secaoAtual() !== rota.ficha.secao) {
+      else if (focarSecao || ficha.secaoAtual() !== rota.ficha.secao) {
         const aberta = ficha;
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
-          if (!selecionada && ficha === aberta)
-            registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+          if (ficha !== aberta) return;
+          if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+          if (focarSecao && aberta.secaoAtual() === rota.ficha.secao)
+            document.getElementById(`ficha-aba-${rota.ficha.secao}`)?.focus();
         });
       }
       return;
@@ -4323,7 +4326,7 @@ function executarNaCasca(acao: () => void): void {
 function seguirDestino(destino: string): void {
   executarNaCasca(() => {
     if (destino === ROTA_SELETOR_DOCUMENTOS) abrirSeletorDocumentos();
-    else irPara(destino);
+    else irPara(destino, true);
   });
 }
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
