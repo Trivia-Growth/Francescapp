@@ -68,7 +68,8 @@ test('entrada interna continua funcionando após falha de renderização na nave
   await page.route('**/web/navegacao-casca.tsx', (rota) =>
     rota.fulfill({
       contentType: 'application/javascript',
-      body: `export function navegacaoFamiliar() { return false; }
+      body: `export const ROTA_SELETOR_DOCUMENTOS = '#carteira/documentos';
+      export function navegacaoFamiliar() { return false; }
       export function NavegacaoCasca({ estado }) {
         if (!estado.visivel) return null;
         if (!window.navegacaoRecuperada) {

@@ -278,7 +278,6 @@ export function iniciarCasca(
     perfil: '',
     pessoa: '',
     area: '',
-    busca: null,
     avisos: null,
   };
   const atualizar = () => {

@@ -54,8 +54,11 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   margin: 0 0 var(--spacing-sistema-4);
   font-size: var(--text-corpo);
 }
-#patients-view {
+#patients-view,
+.casca-topbar {
   max-width: 1700px;
+}
+#patients-view {
   padding: 0 var(--recuo-casca) var(--spacing-sistema-7);
 }
 #casca-barra {
@@ -68,17 +71,101 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   min-height: var(--altura-barra);
+  margin-inline: auto;
   padding: var(--spacing-sistema-2) var(--recuo-casca);
   gap: 0 var(--spacing-sistema-3);
   background: var(--color-sistema-fundo);
   color: var(--color-sistema-texto);
 }
-.casca-identidade-desktop {
-  justify-self: start;
-  border-inline-start: var(--espessura-foco) solid var(--color-francescato-ouro);
-  padding-inline-start: var(--spacing-sistema-3);
+.casca-busca {
+  grid-area: 1 / 1;
+  width: min(100%, 29rem);
+  color: var(--color-sistema-texto);
+}
+.casca-busca-painel {
+  position: relative;
+}
+.casca-busca-forma {
+  border-radius: var(--radius-sistema-controle);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--shadow-cartao);
+}
+.casca-busca-campo {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sistema-2);
+  min-height: var(--spacing-alvo-toque);
+  padding-inline: var(--spacing-sistema-3);
+  border: var(--espessura-borda) solid var(--color-sistema-contorno);
+  border-radius: inherit;
   color: var(--color-francescato-oliva);
-  font: 600 var(--text-pagina-barra) / 1.1 var(--font-display);
+}
+.casca-busca-campo:focus-within {
+  outline: var(--espessura-foco) solid var(--color-francescato-foco);
+  outline-offset: var(--recuo-foco);
+}
+.casca-busca-campo svg {
+  flex: none;
+}
+.casca-busca-campo input {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--spacing-alvo-toque) - 2 * var(--espessura-borda));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-sistema-texto);
+  font-size: var(--text-controle);
+}
+.casca-busca-campo input:focus-visible {
+  outline: none;
+}
+.casca-busca-campo input::-webkit-search-cancel-button {
+  display: none;
+}
+.casca-busca-campo input::placeholder {
+  color: var(--color-sistema-texto-secundario);
+  opacity: 1;
+}
+.casca-busca-forma:has(~ .casca-busca-fechar) .casca-busca-campo {
+  padding-inline-end: var(--spacing-alvo-toque);
+}
+.casca-busca-painel .casca-busca-fechar {
+  position: absolute;
+  inset: 0 0 auto auto;
+}
+.casca-busca-resultados {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + var(--spacing-sistema-2)) 0 auto;
+  max-height: min(28rem, 62dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-sistema-2);
+  border: var(--espessura-borda) solid var(--color-sistema-divisor);
+  border-radius: var(--radius-sistema-controle);
+  background: var(--color-francescato-papel);
+  box-shadow: var(--sombra-menu);
+}
+.casca-busca-resultados > :is(p, output:not(.sr-only)) {
+  display: block;
+  padding: var(--spacing-sistema-1) var(--spacing-sistema-3);
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--text-meta);
+}
+.casca-busca-resultados ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.casca-busca-resultados .casca-destino {
+  width: 100%;
+}
+.casca-busca-resultados .casca-destino:focus-visible {
+  outline-offset: -3px;
+}
+.casca-topbar[data-busca] h1:not(.sr-only) {
+  grid-column: 1 / -1;
 }
 .casca-topbar h1 {
   justify-self: start;
@@ -256,6 +343,10 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   text-align: start;
   transition: background-color var(--movimento-controle) ease-out;
 }
+:is(.casca-lateral, .casca-gaveta) button.casca-destino {
+  width: 100%;
+  cursor: pointer;
+}
 .casca-destino svg {
   flex: none;
 }
@@ -412,6 +503,9 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   #patients-view {
     padding-block-start: var(--spacing-sistema-3);
   }
+  #patients-view:has(#home-view:not([hidden])) {
+    padding-block-start: var(--spacing-sistema-2);
+  }
   .casca-topbar {
     grid-template-columns: minmax(var(--controle-md), 1fr) auto minmax(var(--controle-md), 1fr);
     row-gap: var(--spacing-sistema-2);
@@ -445,6 +539,43 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   }
   .casca-acoes {
     grid-column: 3;
+  }
+  .casca-topbar[data-busca] {
+    position: relative;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .casca-topbar[data-busca] .casca-identidade-movel {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: center;
+    pointer-events: none;
+  }
+  .casca-topbar[data-busca] .casca-identidade-movel .casca-assinatura {
+    width: clamp(100px, 32vw, 152px);
+  }
+  .casca-busca {
+    width: auto;
+  }
+  .casca-busca .casca-busca-abrir {
+    color: var(--color-francescato-claro);
+    padding: var(--spacing-sistema-2);
+  }
+  .casca-busca-abrir:is(:hover, :active) {
+    background: var(--color-francescato-oliva-hover);
+  }
+  .casca-busca-abrir:focus-visible {
+    outline-color: var(--color-francescato-claro);
+  }
+  .casca-busca-painel {
+    position: absolute;
+    z-index: 4;
+    inset: var(--spacing-sistema-2) var(--recuo-casca) auto;
+    padding-top: env(safe-area-inset-top);
+  }
+  .casca-busca-painel .casca-busca-fechar {
+    inset-block-start: env(safe-area-inset-top);
+  }
+  .casca-busca-campo input {
+    font-size: 1rem;
   }
   .casca-topbar h1:not(.sr-only) {
     grid-column: 1 / -1;

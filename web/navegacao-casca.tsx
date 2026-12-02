@@ -1,11 +1,15 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import {
+  Bell,
   BookOpen,
+  CalendarDays,
+  ClipboardCheck,
   ClipboardList,
   Ellipsis,
   FileText,
   HeartHandshake,
   House,
+  LayoutDashboard,
   type LucideIcon,
   LogOut,
   Menu,
@@ -13,12 +17,15 @@ import {
   NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
+  Search,
   Shield,
   UserRound,
   UsersRound,
   X,
 } from 'lucide-react';
 import {
+  type KeyboardEvent as EventoTecladoReact,
   type MouseEvent,
   type Ref,
   useCallback,
@@ -33,6 +40,8 @@ import { createPortal } from 'react-dom';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
+
+export const ROTA_SELETOR_DOCUMENTOS = '#carteira/documentos';
 
 const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
 const destinos = {
@@ -52,7 +61,10 @@ const destinos = {
   regras: { id: 'regras', hash: '#regras', rotulo: 'Como funciona', Icone: BookOpen },
 } as const;
 const secoesContextuais = [
+  { id: 'visao', rotulo: 'Visão do caso', Icone: LayoutDashboard },
   { id: 'diario', rotulo: 'Diário', Icone: NotebookPen },
+  { id: 'pendencias', rotulo: 'Pendências', Icone: Bell },
+  { id: 'tarefas', rotulo: 'Tarefas', Icone: ClipboardCheck },
   { id: 'documentos', rotulo: 'Documentos', Icone: FileText },
   { id: 'plano', rotulo: 'Plano de cuidado', Icone: HeartHandshake },
   { id: 'orientacoes', rotulo: 'Orientações', Icone: MessageSquareText },
@@ -62,11 +74,10 @@ const secoesContextuais = [
 
 type LinkCasca = {
   id: string;
-  hash: string;
   rotulo: string;
   Icone: LucideIcon;
   ativo?: boolean;
-};
+} & ({ hash: string; executar?: never } | { hash?: never; executar: () => void });
 
 export type DestinoCasca = keyof typeof destinos;
 export type EntradaFamiliar = 'sem-vinculo' | 'escolher' | { id: string };
@@ -78,7 +89,12 @@ export type EstadoNavegacao = {
   perfil: string;
   pessoa: string;
   area: string;
-  busca: string | null;
+  rota?: string;
+  revisaoAcesso?: number;
+  areaAdministrativa?: string;
+  entradaAdministracao?: string;
+  cadastro?: boolean;
+  agenda?: 'abrir' | 'configurar';
   avisos: { identidade: string; revisao: number; servico: ServicoAvisos } | null;
   familia?: boolean;
   /** Só da primeira página familiar confirmada, com o cursor original. */
@@ -130,10 +146,12 @@ function Destino({
   link,
   seguir,
   trilho = false,
+  resultado = false,
 }: {
   link: LinkCasca;
   seguir: (evento: MouseEvent<HTMLAnchorElement>, hash: string) => void;
   trilho?: boolean;
+  resultado?: boolean;
 }) {
   const [legendaDispensada, definirLegendaDispensada] = useState(false);
   const [sobPonteiro, definirSobPonteiro] = useState(false);
@@ -145,28 +163,27 @@ function Destino({
     document.addEventListener('keydown', dispensar);
     return () => document.removeEventListener('keydown', dispensar);
   }, [trilho, sobPonteiro]);
-  const { id, hash, rotulo, Icone, ativo } = link;
-  return (
-    <a
-      id={`nav-${id}`}
-      href={hash}
-      aria-current={ativo ? 'page' : undefined}
-      aria-label={rotulo}
-      className="casca-destino"
-      onClick={(evento) => seguir(evento, hash)}
-      onBlur={() => definirLegendaDispensada(false)}
-      onPointerEnter={() => {
-        if (!trilho) return;
-        definirSobPonteiro(true);
-        definirLegendaDispensada(false);
-      }}
-      onPointerLeave={() => {
-        if (trilho) definirSobPonteiro(false);
-      }}
-      onKeyDown={(evento) => {
-        if (trilho && evento.key === 'Escape') definirLegendaDispensada(true);
-      }}
-    >
+  const { id, hash, rotulo, Icone, ativo, executar } = link;
+  const atributos = {
+    id: resultado ? undefined : `nav-${id}`,
+    'aria-current': !resultado && ativo ? ('page' as const) : undefined,
+    'aria-label': rotulo,
+    className: 'casca-destino',
+    onBlur: () => definirLegendaDispensada(false),
+    onPointerEnter: () => {
+      if (!trilho) return;
+      definirSobPonteiro(true);
+      definirLegendaDispensada(false);
+    },
+    onPointerLeave: () => {
+      if (trilho) definirSobPonteiro(false);
+    },
+    onKeyDown: (evento: EventoTecladoReact) => {
+      if (trilho && evento.key === 'Escape') definirLegendaDispensada(true);
+    },
+  };
+  const conteudo = (
+    <>
       <Icone aria-hidden="true" size={20} strokeWidth={1.5} />
       <span className="casca-rotulo">{rotulo}</span>
       {trilho && !legendaDispensada ? (
@@ -174,7 +191,157 @@ function Destino({
           {rotulo}
         </span>
       ) : null}
+    </>
+  );
+  return executar ? (
+    <button type="button" {...atributos} onClick={executar}>
+      {conteudo}
+    </button>
+  ) : (
+    <a {...atributos} href={hash} onClick={(evento) => seguir(evento, hash)}>
+      {conteudo}
     </a>
+  );
+}
+
+const normalizarBusca = (texto: string) =>
+  texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
+
+function BuscaDestinos({
+  estreita,
+  destinos,
+  seguir,
+}: {
+  estreita: boolean;
+  destinos: readonly LinkCasca[];
+  seguir: (evento: MouseEvent<HTMLAnchorElement>, hash: string) => void;
+}) {
+  const [aberta, definirAberta] = useState(false);
+  const [texto, definirTexto] = useState('');
+  const campo = useRef<HTMLInputElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  const resultados = useRef<HTMLUListElement>(null);
+  const consulta = normalizarBusca(texto);
+  const encontrados = aberta
+    ? destinos.filter(({ rotulo }) => normalizarBusca(rotulo).includes(consulta))
+    : [];
+
+  useLayoutEffect(() => {
+    if (estreita && aberta) campo.current?.focus();
+  }, [estreita, aberta]);
+
+  function fechar(devolverFoco: boolean) {
+    if (devolverFoco) (estreita ? botao.current : campo.current)?.focus();
+    definirAberta(false);
+    definirTexto('');
+  }
+
+  return (
+    <search
+      aria-label="Destinos"
+      className="casca-busca"
+      onBlur={(evento) => {
+        if (!evento.currentTarget.contains(evento.relatedTarget)) fechar(false);
+      }}
+      onKeyDown={(evento) => {
+        if (evento.key !== 'Escape' || !aberta) return;
+        evento.preventDefault();
+        fechar(true);
+      }}
+    >
+      {estreita ? (
+        <button
+          type="button"
+          ref={botao}
+          className="casca-menu casca-busca-abrir"
+          aria-label="Buscar destinos"
+          aria-expanded={aberta}
+          aria-controls="casca-busca-painel"
+          onClick={() => {
+            if (aberta) fechar(true);
+            else definirAberta(true);
+          }}
+        >
+          <Search size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      ) : null}
+      <div id="casca-busca-painel" className="casca-busca-painel" hidden={estreita && !aberta}>
+        <form
+          className="casca-busca-forma"
+          onSubmit={(evento) => {
+            evento.preventDefault();
+            if (!aberta) definirAberta(true);
+            else resultados.current?.querySelector<HTMLElement>('a, button')?.focus();
+          }}
+        >
+          <label className="casca-busca-campo">
+            <Search size={19} strokeWidth={1.5} aria-hidden="true" />
+            <span className="sr-only">Buscar destinos</span>
+            <input
+              ref={campo}
+              type="search"
+              value={texto}
+              placeholder="Buscar destinos"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={aberta ? 'casca-busca-escopo' : undefined}
+              onFocus={() => definirAberta(true)}
+              onClick={() => definirAberta(true)}
+              onChange={(evento) => {
+                definirTexto(evento.currentTarget.value);
+                definirAberta(true);
+              }}
+            />
+          </label>
+        </form>
+        {aberta ? (
+          <div className="casca-busca-resultados">
+            <p id="casca-busca-escopo">Destinos disponíveis para seu perfil.</p>
+            <output className={encontrados.length > 0 ? 'sr-only' : undefined}>
+              {encontrados.length === 0
+                ? 'Nenhum destino encontrado.'
+                : `${encontrados.length} ${encontrados.length === 1 ? 'destino' : 'destinos'}`}
+            </output>
+            <ul ref={resultados}>
+              {encontrados.map((link) => (
+                <li key={link.id}>
+                  <Destino
+                    resultado
+                    link={
+                      link.executar
+                        ? {
+                            ...link,
+                            executar: () => {
+                              fechar(true);
+                              link.executar();
+                            },
+                          }
+                        : link
+                    }
+                    seguir={(evento, hash) => {
+                      seguir(evento, hash);
+                      if (evento.defaultPrevented) {
+                        fechar(resultados.current?.contains(document.activeElement) ?? false);
+                      }
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {aberta ? (
+          <button
+            type="button"
+            className="casca-menu casca-busca-fechar"
+            aria-label="Fechar busca"
+            onClick={() => fechar(true)}
+          >
+            <X size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    </search>
   );
 }
 
@@ -185,6 +352,8 @@ export function NavegacaoCasca({
   comando,
   aoNavegar,
   aoSair,
+  aoCadastrar,
+  aoAbrirAgenda,
 }: {
   barra: HTMLElement;
   lateral: HTMLElement;
@@ -192,10 +361,12 @@ export function NavegacaoCasca({
   comando: Ref<ComandoGaveta>;
   aoNavegar: (hash: string) => void;
   aoSair: () => void;
-  aoBuscar: (texto: string) => void;
+  aoCadastrar: () => void;
+  aoAbrirAgenda: () => void;
 }) {
   const [recolhida, definirRecolhida] = useState(preferenciaRecolhida);
   const [aberta, definirAberta] = useState(false);
+  const [revisaoBusca, redefinirBusca] = useState(0);
   const menu = useRef<HTMLButtonElement>(null);
   const recolher = useRef<HTMLButtonElement>(null);
   const gaveta = useRef<HTMLDivElement>(null);
@@ -251,6 +422,7 @@ export function NavegacaoCasca({
       fechar() {
         focoAoFechar.current = null;
         definirAberta(false);
+        redefinirBusca((atual) => atual + 1);
         if (conta.current) conta.current.open = false;
       },
     }),
@@ -309,16 +481,62 @@ export function NavegacaoCasca({
       ...destinos.carteira,
       ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
       hash: acompanhamento ?? destinos.carteira.hash,
-      ativo: destino === 'carteira' && (!familia || !contextuais.some((link) => link.ativo)),
+      ativo:
+        destino === 'carteira' &&
+        (caso || estado.rota !== ROTA_SELETOR_DOCUMENTOS) &&
+        !contextuais.some((link) => link.ativo),
     },
   ];
+  const operacao: LinkCasca[] = !familia
+    ? [
+        ...(!caso
+          ? [
+              {
+                id: 'consultar-documentos',
+                hash: ROTA_SELETOR_DOCUMENTOS,
+                rotulo: 'Consultar documentos',
+                Icone: FileText,
+                ativo: estado.rota === ROTA_SELETOR_DOCUMENTOS,
+              },
+            ]
+          : []),
+        ...(estado.agenda
+          ? [
+              {
+                id: 'agenda',
+                rotulo: estado.agenda === 'configurar' ? 'Configurar agenda' : 'Abrir agenda',
+                Icone: CalendarDays,
+                executar: aoAbrirAgenda,
+              },
+            ]
+          : []),
+        ...(estado.cadastro
+          ? [{ id: 'novo-caso', rotulo: 'Novo caso', Icone: Plus, executar: aoCadastrar }]
+          : []),
+      ]
+    : [];
   const gestao: LinkCasca[] =
     !familia && estado.administracao
       ? [
           ...(estado.equipe
-            ? [{ id: 'equipe', rotulo: 'Equipe', hash: '#administracao/equipe', Icone: UsersRound }]
+            ? [
+                {
+                  id: 'equipe',
+                  rotulo: 'Equipe',
+                  hash: '#administracao/equipe',
+                  Icone: UsersRound,
+                  ativo:
+                    estado.destino === 'administracao' && estado.areaAdministrativa === 'equipe',
+                },
+              ]
             : []),
-          { ...destinos.administracao, ativo: estado.destino === 'administracao' },
+          {
+            ...destinos.administracao,
+            hash: estado.entradaAdministracao ?? destinos.administracao.hash,
+            ativo:
+              estado.destino === 'administracao' &&
+              !(estado.equipe && estado.areaAdministrativa === 'equipe'),
+          },
         ]
       : [];
   const utilidades: LinkCasca[] = [
@@ -333,11 +551,27 @@ export function NavegacaoCasca({
   const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
   const maisAtivo =
     !principais.some(({ ativo }) => ativo) &&
-    [...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo);
+    [...operacao, ...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo);
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   const tituloNoConteudo = !familia && (destino === 'home' || (destino === 'carteira' && !caso));
 
   const caminho = estado.pessoa || estado.area;
+  const buscaveis = [...principais, ...operacao, ...contextuais, ...gestao, ...utilidades];
+  const contextoBusca = JSON.stringify([
+    estreita,
+    revisaoBusca,
+    estado.revisaoAcesso,
+    estado.rota,
+    estado.destino,
+    estado.perfil,
+    estado.areaAdministrativa,
+    estado.entradaAdministracao,
+    caso?.id,
+    caso?.secao,
+  ]);
+  const busca = familia ? null : (
+    <BuscaDestinos key={contextoBusca} estreita={estreita} destinos={buscaveis} seguir={seguir} />
+  );
   const trilho = recolhida && !estreita;
   const links = (grupo: readonly LinkCasca[]) =>
     grupo.map((link) => <Destino key={link.id} link={link} seguir={seguir} trilho={trilho} />);
@@ -360,6 +594,7 @@ export function NavegacaoCasca({
       {createPortal(
         <header
           className="casca-topbar"
+          data-busca={!familia || undefined}
           id={tituloNoConteudo ? 'titulo-casca' : undefined}
           tabIndex={tituloNoConteudo ? -1 : undefined}
           aria-labelledby={tituloNoConteudo ? 'casca-rota-atual' : undefined}
@@ -390,10 +625,10 @@ export function NavegacaoCasca({
                 <Marca />
               </span>
             </>
-          ) : tituloNoConteudo ? (
-            <span className="casca-identidade-desktop">Francescato</span>
           ) : null}
+          {estreita ? null : busca}
           <div id="session-actions" className="casca-acoes">
+            {estreita ? busca : null}
             {!familia && estado.avisos ? (
               <div
                 className="relative [&_#avisos-painel]:right-0 [&_#avisos-painel]:left-auto [&_#avisos-painel]:text-francescato-tinta"
@@ -492,6 +727,7 @@ export function NavegacaoCasca({
                 </Dialog.Close>
               </div>
               <nav aria-label="Outros destinos" className="casca-destinos">
+                {links(operacao)}
                 {links(outrosContextuais)}
                 {links(gestao)}
                 {links(utilidades)}
@@ -528,7 +764,7 @@ export function NavegacaoCasca({
               <Marca />
             </div>
             <nav aria-label="Navegação principal" className="casca-destinos">
-              {lista('Acompanhamento', principais)}
+              {lista(familia ? 'Acompanhamento' : 'Operação', [...principais, ...operacao])}
               {contextuais.length ? lista('Neste caso', contextuais) : null}
               {gestao.length ? lista('Gestão', gestao) : null}
               {lista('Utilidades', utilidades)}
