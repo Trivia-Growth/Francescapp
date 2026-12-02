@@ -60,6 +60,7 @@ import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
+import type { LeiturasGuardadas } from './visao-caso.js';
 
 export type ServicoPendencias = {
   consultar(pacienteId: string): Promise<SinalOperacional>;
@@ -230,15 +231,12 @@ function PendenciaItem({
   );
 }
 
-type Fase =
-  | { fase: 'carregando' }
-  | {
-      fase: 'pronta';
-      sinal: SinalOperacional;
-      equipe: readonly ResponsavelOpcao[];
-      escritas: PendenciaPlantaoHttp[] | null;
-    }
-  | { fase: 'erro'; erro: unknown };
+type Lidas = {
+  sinal: SinalOperacional;
+  equipe: readonly ResponsavelOpcao[];
+  escritas: PendenciaPlantaoHttp[] | null;
+};
+type Fase = { fase: 'carregando' } | ({ fase: 'pronta' } & Lidas) | { fase: 'erro'; erro: unknown };
 
 /** Interface das pendências do caso (FR-027) e do sinal operacional (FR-028).
  *
@@ -256,15 +254,25 @@ export function TelaPendenciasCaso({
   acessoPerdido,
   listarResponsaveis,
   listarPendenciasEscritas,
+  guardadas,
 }: {
   pacienteId: string;
   servico: ServicoPendencias;
   acessoPerdido: (erro: unknown) => void;
   listarResponsaveis?: () => Promise<ResponsavelOpcao[]>;
   listarPendenciasEscritas?: () => Promise<PendenciaPlantaoHttp[]>;
+  /** Leituras da sessão (até 60 s, `lerGuardado` em `main.ts`). A volta à aba mostra o que
+   *  já foi lido, recuado pelo Esqueleto, enquanto relê; falha descarta o guardado. */
+  guardadas?: LeiturasGuardadas;
 }) {
   const [descartada, definirDescartada] = useState(false);
-  const [estado, definirEstado] = useState<Fase>({ fase: 'carregando' });
+  const [estado, definirEstado] = useState<Fase>(() => {
+    const lidas = guardadas?.lido<Lidas>(['pendencias', pacienteId]);
+    return lidas ? { fase: 'pronta', ...lidas } : { fase: 'carregando' };
+  });
+  const [atualizando, definirAtualizando] = useState(false);
+  const guardadasAgora = useRef(guardadas);
+  guardadasAgora.current = guardadas;
   const [aviso, definirAviso] = useState('');
   const [avisoTom, definirAvisoTom] = useState<'error' | undefined>(undefined);
   const [erroAcordo, definirErroAcordo] = useState('');
@@ -301,36 +309,48 @@ export function TelaPendenciasCaso({
      carregamento sem nada para mostrar (smoke de 13/11/2026). */
   useEffect(() => {
     let valida = true;
+    definirAtualizando(true);
+    const ler = async (): Promise<Lidas> => {
+      const equipePedida = listarResponsaveisAtual.current
+        ? listarResponsaveisAtual.current().catch((erro: unknown) => {
+            // Sem a lista da equipe a atribuição fica indisponível, mas a pendência não se perde.
+            if (exigeNovoAcesso(erro)) throw erro;
+            return [] as ResponsavelOpcao[];
+          })
+        : Promise.resolve([] as ResponsavelOpcao[]);
+      // A ficha de plantão tem interruptor próprio e pode estar desligada: a falha dela
+      // não pode derrubar a carteira nem alterar as quatro derivadas. Falha de leitura
+      // NÃO pode virar "ninguém escreveu pendência": `null` distingue "não deu para ler"
+      // de "leu e não há nenhuma".
+      const escritasPedidas: Promise<PendenciaPlantaoHttp[] | null> =
+        listarPendenciasEscritasAtual.current
+          ? listarPendenciasEscritasAtual.current().catch((erro: unknown) => {
+              if (exigeNovoAcesso(erro)) throw erro;
+              return null;
+            })
+          : Promise.resolve([] as PendenciaPlantaoHttp[]);
+      const [sinal, equipe, escritas] = await Promise.all([
+        servicoAtual.current.consultar(pacienteId),
+        equipePedida,
+        escritasPedidas,
+      ]);
+      return { sinal, equipe, escritas };
+    };
+    const guardar = guardadasAgora.current;
     (async () => {
       try {
-        const equipePedida = listarResponsaveisAtual.current
-          ? listarResponsaveisAtual.current().catch((erro: unknown) => {
-              // Sem a lista da equipe a atribuição fica indisponível, mas a pendência não se perde.
-              if (exigeNovoAcesso(erro)) throw erro;
-              return [] as ResponsavelOpcao[];
-            })
-          : Promise.resolve([] as ResponsavelOpcao[]);
-        // A ficha de plantão tem interruptor próprio e pode estar desligada: a falha dela
-        // não pode derrubar a carteira nem alterar as quatro derivadas. Falha de leitura
-        // NÃO pode virar "ninguém escreveu pendência": `null` distingue "não deu para ler"
-        // de "leu e não há nenhuma".
-        const escritasPedidas: Promise<PendenciaPlantaoHttp[] | null> =
-          listarPendenciasEscritasAtual.current
-            ? listarPendenciasEscritasAtual.current().catch((erro: unknown) => {
-                if (exigeNovoAcesso(erro)) throw erro;
-                return null;
-              })
-            : Promise.resolve([] as PendenciaPlantaoHttp[]);
-        const [sinal, equipe, escritas] = await Promise.all([
-          servicoAtual.current.consultar(pacienteId),
-          equipePedida,
-          escritasPedidas,
-        ]);
+        const lidas = await (guardar ? guardar.ler(['pendencias', pacienteId], ler) : ler());
         if (!valida) return;
-        flushSync(() => definirEstado({ fase: 'pronta', sinal, equipe, escritas }));
+        flushSync(() => {
+          definirEstado({ fase: 'pronta', ...lidas });
+          definirAtualizando(false);
+        });
       } catch (erro) {
         if (!valida || descartarAcesso(erro)) return;
-        flushSync(() => definirEstado({ fase: 'erro', erro }));
+        flushSync(() => {
+          definirEstado({ fase: 'erro', erro });
+          definirAtualizando(false);
+        });
       }
     })();
     return () => {
@@ -452,7 +472,7 @@ export function TelaPendenciasCaso({
   const mostrarEscritas = escritas === null || escritas.length > 0;
 
   return (
-    <div className="grid min-w-0 gap-sistema-6">
+    <Esqueleto ocupado={atualizando} className="grid min-w-0 gap-sistema-6">
       <h2 className="m-0 font-sans text-secao">Pendências e sinal do acompanhamento</h2>
 
       <div data-estado={sinal.estado} className={`grid gap-sistema-2 ${classeCartao}`}>
@@ -649,6 +669,6 @@ export function TelaPendenciasCaso({
       >
         {aviso}
       </p>
-    </div>
+    </Esqueleto>
   );
 }

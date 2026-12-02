@@ -170,9 +170,13 @@ Alvo literal das palavras do solicitante em 24/11/2026. Duas frentes.
     `ficha.limparSecao()` quando a recusa é de uma área, e só fecha a ficha quando a recusa
     é de `visao` — que é a leitura do caso em si. Prova em `web/integracao-plano.test.ts`:
     o conteúdo da área negada some, a moldura fica, e a troca de aba funciona.
-  - [ ] **Aba "Plano de crise" só para quem está habilitado: em aberto.** Exige
+  - [ ] **Aba "Plano de crise" só para quem está habilitado: pendência fora desta mudança.** Exige
     `habilitado_plano_crise` no contrato de sessão, que é mudança de contrato de API e não
     cabe nesta fatia. Levar para a Fase 4, junto com a casca.
+    *Registro de 01/12/2026:* a casca migrou (4.1) sem o campo; `habilitado_plano_crise`
+    não existe no contrato de sessão (conferido por `rg`). Continua mudança de contrato de
+    API, não de interface. Dono proposto: Plano de crise (contrato de sessão e proxy), a confirmar com o dono.
+    Não bloqueia o arquivamento.
 
 **Fecha a fase:** `pnpm run verificar:ativacao` e captura das quatro telas ao solicitante.
 
@@ -180,7 +184,7 @@ Alvo literal das palavras do solicitante em 24/11/2026. Duas frentes.
 
 ## Fase 4 — Casca e navegação
 
-- [ ] **4.1 [C]** Reconstruir a casca de `web/main.ts` (3.132 linhas) em React: navegação
+- [x] **4.1 [C]** Reconstruir a casca de `web/main.ts` (3.132 linhas) em React: navegação
   única, lateral completa ou trilho, preferência persistida, foco preservado na troca.
   Inclui **ligar `montarListaPacientes`** (pendência herdada de 3.3) e dar ao controle de
   recolher uma affordance em repouso e rótulo visível (achado de 0.4: ele funciona, mas é
@@ -197,20 +201,30 @@ Alvo literal das palavras do solicitante em 24/11/2026. Duas frentes.
   (`383-386`), e a separação recolher (desktop) × gaveta (celular).
   Limpar junto o CSS morto: `web/styles.css:717`, `:784` e `:735` usam 240px, sobrepostos
   mais adiante por `:2304`/`:2310`, que usam `--sidebar-width` (248px).
+  *Feito (01/12/2026):* `web/navegacao-casca.tsx` monta lateral ou trilho, com o recolher
+  persistido em `localStorage` (`navegacao-recolhida`); `web/gaveta-lateral.test.ts` verde;
+  a Carteira apresenta a lista nova (10a). Entrou com a casca única da fatia 8 (7.2).
 
-- [ ] **4.2 [C]** Navegação de celular própria, sem duplicar a lateral; conteúdo reservando
+- [x] **4.2 [C]** Navegação de celular própria, sem duplicar a lateral; conteúdo reservando
   a altura; tela cheia onde o fluxo pedir.
   *Requisito:* VIS-015. *Dependência:* 4.1.
   *Evidência:* `pnpm run verificar:celular` verde.
+  *Feito:* gaveta `casca-gaveta` abaixo de 1024 px, sem lateral duplicada;
+  `verificar:celular` verde na ativação do #132 (160 cenários Chromium).
 
-- [ ] **4.3 [C]** Roteamento: substituir o despacho por `hash` por rotas, preservando os
+- [x] **4.3 [C]** Roteamento: substituir o despacho por `hash` por rotas, preservando os
   endereços atuais (ficha, abas) para não quebrar vínculo salvo.
   *Dependência:* 4.1.
   *Evidência:* todo endereço antigo continua abrindo a mesma tela.
+  *Feito, pela decisão 8 do dono (27/11/2026):* em vez de trocar por rotas, o despacho por
+  `hash` foi mantido e portado para React (`web/casca-react.tsx`, `lerRota`/`gravarRota`).
+  Os endereços antigos são provados por `scripts/prova-celular/roteamento-casca.pw.ts`
+  (link antigo, consulta da URL, histórico).
 
-- [ ] **4.4 [A]** Remover a ilha das telas já migradas: passam a montar na raiz React única.
+- [x] **4.4 [A]** Remover a ilha das telas já migradas: passam a montar na raiz React única.
   *Dependência:* 4.1.
   *Evidência:* `web/ponte/ilha.ts` sem uso nas telas migradas; nenhuma mudança visual.
+  *Feito:* `web/ponte/ilha.ts` não existe mais; prova em 7.2.
 
 **Fecha a fase:** `pnpm run verificar:ativacao` mais o roteiro de navegação completo.
 
@@ -220,7 +234,7 @@ Alvo literal das palavras do solicitante em 24/11/2026. Duas frentes.
 
 Maior volume, menor risco visual. Duas frentes, arquivos exclusivos.
 
-- [ ] **5.1 [A] Frente A — ficha.** `ficha-paciente.ts` (352), `visao-caso.ts` (348),
+- [x] **5.1 [A] Frente A — ficha.** `ficha-paciente.ts` (352), `visao-caso.ts` (348),
   `anamnese.ts` (447), `saude.ts` (309), `plano-cuidado.ts` (663), `plano-crise.ts` (422),
   `diario.ts` (815), `tarefas-cuidado.ts` (518), `pendencias-caso.ts` (472),
   `contexto-cuidado.ts` (287), `rede-cuidado.ts` (200), `linha-tempo.ts` (237),
@@ -228,8 +242,10 @@ Maior volume, menor risco visual. Duas frentes, arquivos exclusivos.
   *Requisito:* VIS-012, VIS-014, VIS-018. *Dependência:* Fase 4.
   *Evidência:* `web/integracao-plano.test.ts` e os demais de integração verdes; barreira de
   gravação, guarda de pendência e revalidação de acesso preservadas.
+  *Feito:* os módulos de tela da lista estão em `.tsx`; `web/ficha-paciente.ts` ficou só
+  com tipos e funções, sem DOM. Suíte web verde na ativação do #132 (1002 testes).
 
-- [ ] **5.2 [A] Frente B — plantão e turno.** Em duas levas, por acoplamento real.
+- [x] **5.2 [A] Frente B — plantão e turno.** Em duas levas, por acoplamento real.
 
   - [x] **Leva 1, entregue:** `turno-proprio` (340), `passagem-turno` (355),
     `escala-turno` (351). Fatia vertical fechada — `turno-proprio` compõe
@@ -243,10 +259,12 @@ Maior volume, menor risco visual. Duas frentes, arquivos exclusivos.
     React). Achado real corrigido: colisão de nome `motivo`/`motivo_situacao` entre dois
     campos do mesmo formulário, que quebraria `formulario.elements.namedItem`; a chave no
     JSON de saída não mudou. Verificado: 13 testes, lint e typecheck limpos.
-  - [ ] **Leva 2, itens 2-7 em aberto** (`-arquivos`, `-gestao`, `-relatorios`,
+  - [x] **Leva 2, itens 2-7, entregues** (`-arquivos`, `-gestao`, `-relatorios`,
     `-localizacao-coordenacao`, `turno-execucao.ts`, `ficha-plantao.ts`). A camada
-    imperativa de `turno-execucao-campos.tsx` permanece — 5 consumidores a migrar antes
-    de poder sair.
+    imperativa de `turno-execucao-campos.tsx` ainda tinha cinco consumidores antes desta leva.
+    *Feito:* `turno-execucao-{arquivos,gestao,relatorios,localizacao-coordenacao}`,
+    `turno-execucao` e `ficha-plantao` estão em `.tsx`, e as fábricas imperativas
+    (`elementoTurno`, `campoTurno`, `botaoTurno`) saíram de `turno-execucao-campos.tsx`.
 
   **Achado de arquitetura:** o bloco `turno-execucao-*` **não migra em partes**.
   `turno-execucao-campos.ts` exporta `elementoTurno`, `campoTurno` e `botaoTurno` —
@@ -266,18 +284,21 @@ Maior volume, menor risco visual. Duas frentes, arquivos exclusivos.
   estava errada e foi removida em 25/11/2026.
   *Evidência:* protocolo de barreira inalterado, com prova positiva e negativa.
 
-- [ ] **5.3 [A]** Áudio e transcrição: `transcricao-audio.ts` (407),
+- [x] **5.3 [A]** Áudio e transcrição: `transcricao-audio.ts` (407),
   `relato-textual.ts` (150), `conversao-diario.ts` (360). Alternativa ao áudio preservada.
   *Dependência:* 5.1.
   *Evidência:* a alternativa textual continua disponível e anunciada.
+  *Feito:* `transcricao-audio`, `relato-textual` e `conversao-diario` estão em `.tsx`; o
+  relato textual continua no Diário.
 
 ---
 
 ## Fase 6 — Resto das telas
 
-- [ ] **6.1 [A]** Agenda: `agenda-individual.ts` (742), `agenda-operacoes.ts` (360),
+- [x] **6.1 [A]** Agenda: `agenda-individual.ts` (742), `agenda-operacoes.ts` (360),
   `agenda-vinculo.ts` (179), `realizacao-compromisso.ts` (262).
-- [ ] **6.2 [A]** Financeiro e auditoria: `financeiro.ts` (567),
+  *Feito:* os quatro estão em `.tsx`; a realização usa a seleção React (7.0a).
+- [x] **6.2 [A]** Financeiro e auditoria: `financeiro.ts` (567),
   `financeiro-audiencia.ts` (48), `auditoria.ts` (292).
 
   - [x] **Auditoria, entregue por frente em Sonnet 5, conferida pela coordenação.**
@@ -289,7 +310,8 @@ Maior volume, menor risco visual. Duas frentes, arquivos exclusivos.
     testado explicitamente. `if (!ativa)` 3 → 0. 13/13 testes verdes; lint e
     typecheck limpos. `financeiro-audiencia.ts` revisado e dispensado de migração:
     é lógica pura sem DOM.
-  - [ ] **Financeiro e as duas agendas, não iniciados.**
+  - [x] **Financeiro e as duas agendas, entregues.** `web/financeiro.tsx` (fatia 10r);
+    as agendas estão em 6.1.
 - [x] **6.3 [A] Documentos e exportação — entregue, conferida pela coordenação.**
   Migrados: `documentos-locais`, `documentos-caso`, `exportacao`, e o trio
   `editor-documento-paciente` + `contexto-cuidado` + `rede-cuidado` na mesma leva,
@@ -306,12 +328,16 @@ Maior volume, menor risco visual. Duas frentes, arquivos exclusivos.
 
   Durante o trabalho esta frente esbarrou no bloqueio do dublê de `navigator` e
   **reportou em vez de contornar** — foi o que levou à correção registrada na Fase 3.3.
-- [ ] **6.4 [A]** Família e titular: `preautorizacoes-familiares.ts` (191),
+- [x] **6.4 [A]** Família e titular: `preautorizacoes-familiares.ts` (191),
   `solicitacoes-titular.ts` (296), `orientacoes.ts` (127),
   `secao-dados-familiar.ts` (71), `encaminhamentos.ts` (137).
-- [ ] **6.5 [A]** Restantes: `home-profissional.ts` (247), `avisos.ts` (186),
+  *Feito:* os cinco estão em `.tsx`. A mensagem de falha de rede foi corrigida em A4 (#132).
+- [x] **6.5 [A]** Restantes: `home-profissional.ts` (247), `avisos.ts` (186),
   `substituicao-case-manager.ts` (363), `casca-offline.ts` (178),
   `login-interno.ts` (123), `ciclo-acesso.ts` (305).
+  *Feito:* `home-profissional`, `avisos`, `substituicao-case-manager` e `login-interno`
+  estão em `.tsx`. `casca-offline.ts` e `ciclo-acesso.ts` são lógica sem DOM (nenhuma
+  referência a `document` ou `HTMLElement`) e não migram, como `anexos-exportacao` na 6.3.
 
 *Requisito de todas:* VIS-012, VIS-014, VIS-016, VIS-018.
 *Evidência de todas:* testes de comportamento verdes; prova positiva e negativa de
@@ -369,9 +395,13 @@ autorização onde a tela tiver autorização própria.
   Configuração. A pendência do conteúdo (textos da Edilaine) está registrada em
   `estado/7-3-regras.md`.
 
-- [ ] **7.4 [C]** Medição final do pacote contra D8; `DESIGN.md` atualizado para o estado
+- [x] **7.4 [C]** Medição final do pacote contra D8; `DESIGN.md` atualizado para o estado
   real; sincronizar specs e arquivar a mudança.
   *Evidência:* `pnpm run verificar:ativacao` completo; `openspec validate` verde.
+  *Feito:* D8 medido e trazido para dentro do limite (+20,0 KiB, #131); `DESIGN.md` no estado
+  real (#129); specs sincronizadas e mudança arquivada no PR de fechamento.
+  *Limite do ensaio local de banco:* o runner não executou as provas de conexão Deno,
+  Supavisor e Regras na stack local (scripts de integração fora do diff do #137).
 
 ---
 
@@ -384,13 +414,19 @@ Encontrados durante a execução, nenhum causado por esta mudança.
   mas com 50% de saturação contra 76,5%, e 7,41:1 contra 6,57:1 sobre branco. `--alerta`
   virou apelido. O contador do sino de avisos muda de tom — é a única mudança visual
   intencional desta fase.
-- [ ] **A2. Sem cor de sucesso.** Nunca houve verde distinto do da marca. Enquanto não vier
+- [ ] **A2. Sem cor de sucesso — pendência com dono, não bloqueia o arquivamento.** Nunca houve verde distinto do da marca. Enquanto não vier
   do marketing, sucesso vai por texto e ícone, que VIS-014 exige de qualquer forma.
+  *Registro de 01/12/2026:* provisório em uso, `--color-sistema-sucesso` igual à cor de ação,
+  sempre com texto e ícone. Dono: marketing da Edilaine (marca).
 - [x] **A3.** O proxy extrai `paciente_id` antes de validar o corpo estrito, valida o UUID à parte e o encaminha para conferir o paciente do pedido. Dono técnico proposto: Governança/LGPD. Custo: conferência por leitura. A ativação de `ffcm.lgpd.ativa` segue pendente.
-- [ ] **A4. `servico_indisponivel` com dois significados.**
+- [x] **A4. `servico_indisponivel` com dois significados.**
   `web/preautorizacoes-familiares.ts` apresenta esse código como "o acesso da família ainda
   não foi liberado", enquanto `web/servico-preautorizacoes-http.ts` usa o mesmo código para
   falha de rede. Nada é concedido a mais; a mensagem é que mente sobre a causa.
+  *Corrigido no #132:* a falha de rede vira `falha_conexao` e mostra "Não foi possível falar
+  com o servidor. Confira a conexão e tente de novo."; `servico_indisponivel` continua só
+  para a resposta do servidor. Testes em `web/servico-preautorizacoes-http.test.ts` e
+  `web/preautorizacoes-familiares.test.ts`; contraprova em `estado/a4-falha-rede.md`.
 - [x] **A5.** A lista de acessos familiares descarta itens de outro paciente antes de exibir ações. Dono técnico proposto: Acessos familiares. Custo baixo, filtro por item e regressão focada.
 - [x] **A6. `web/painel-cadastro.ts` — NÃO é código morto. Achado anterior INVALIDADO
   em 25/11/2026.** A suspeita vinha de uma varredura por `import`, que nunca o acharia:
@@ -404,11 +440,12 @@ Encontrados durante a execução, nenhum causado por esta mudança.
   Lição: varredura por `import` não encontra módulo carregado por `<script>`. Os outros
   achados de "sem uso" desta mudança foram obtidos pelo mesmo método e podem ter o mesmo
   viés.
-- [ ] **A7.** Reproduzido por `testar-cadeia-migrations-sem-superusuario-local.sh` em PostgreSQL 17 com pg_cron: grant de `20261124160000:200` recusa o papel criado só em `20261125020000`. Dono técnico proposto: Plataforma/Supabase. Custo médio, conciliar a ordem limpa com o histórico aplicado e provar instalação e upgrade sem superusuário. A política de substituição de credenciais segue na decisão do cofre.
-- [ ] **A8. 30 testes alcançam elementos por `getElementById` de `web/index.html`.** Se a
+- [ ] **A7 — pendência com dono, não bloqueia o arquivamento.** Reproduzido por `testar-cadeia-migrations-sem-superusuario-local.sh` em PostgreSQL 17 com pg_cron: grant de `20261124160000:200` recusa o papel criado só em `20261125020000`. Dono técnico proposto: Plataforma/Supabase. Custo médio, conciliar a ordem limpa com o histórico aplicado e provar instalação e upgrade sem superusuário. A política de substituição de credenciais segue na decisão do cofre. *Registro de 01/12/2026:* tratada na frente de testes locais (#126 registra a cadeia do zero como dívida). Dono: Plataforma/Supabase.
+- [x] **A8. 30 testes alcançam elementos por `getElementById` de `web/index.html`.** Se a
   casca React trocar esses identificadores, os 30 ficam vermelhos juntos e some a distinção
   entre "seletor mudou" e "regrediu". Migrar a casca em fatia isolada, com os seletores no
   mesmo commit.
+  *Superado:* a casca migrou na fatia 8 com a suíte verde; o risco previsto não ocorreu.
 - [x] **A9.** O teste resolve cada módulo em `.ts` ou `.tsx` e exige fonte única, preservando as asserções. Dono técnico proposto: Qualidade web. Custo baixo, alteração no próprio teste.
 
 ## Divisão por rota e portão de ativação — 26/11/2026
@@ -533,17 +570,24 @@ Resolvidos no mesmo dia: a serifa apagada por token autorreferente, a rolagem ho
   molduras ancestrais — cartão da seção, cartão interno do formulário, campo. A versão
   imperativa tinha uma só. Contraria a regra **Superfície plana** do `DESIGN.md`, e é
   literalmente a queixa de 24/11/2026 ("uma caixa solta").
-- [ ] **V2. Truncamento desnecessário em 1440.** Em Equipe o e-mail vira
+- [x] **V2. Truncamento desnecessário em 1440.** Em Equipe o e-mail vira
   `profissional.um@ex…` com ~380px de folga à direita: a lista fica presa a ~714px
   enquanto a coluna de conteúdo vai até 1060.
-- [ ] **V3. Estado vazio incoerente entre telas.** Agora é corpo semibold em todas, mas em
+  *Corrigido no #133, integrado em `df73b65`:* a seção passa de 1.000 px e o e-mail
+  ocupa uma linha a 1440 px. Prova em `administracao-equipe-acessos.pw.ts` e capturas
+  antes/depois em `docs/auditoria-visual-2026-11/v2v3-*.png`.
+- [x] **V3. Estado vazio incoerente entre telas.** Agora é corpo semibold em todas, mas em
   Acessos o mesmo papel ainda usa um `output` de 13px. Unificar no componente.
-- [ ] **V4. Telas de administração nunca vistas com conteúdo.** As fixtures cobrem sessão,
+  *Corrigido no #133, integrado em `df73b65`:* `EstadoVazio` a 320 e 1440 px,
+  fora do status, sem rolagem horizontal ou violações de axe na mesma prova.
+- [x] **V4. Telas de administração nunca vistas com conteúdo.** As fixtures cobrem sessão,
   pacientes, avisos e concessões de equipe; o resto responde lista vazia. Integrações,
   Configuração, Plano de cuidado, Ficha de plantão, Papéis declarados, Estado emocional,
   Quem vê o financeiro, Auditoria, Solicitações e Regras de atendimento foram vistas
   **só em estado vazio ou de erro**. `revogacao-vinculo` nunca renderizou.
   Não é defeito conhecido — é cobertura ausente, e precisa de fixtures antes da entrega.
+  *Feito:* as fixtures cobrem essas telas com conteúdo (comparador de estilo, 10r), e a
+  revogação de vínculo renderiza (10s, `cadastro-acessos-primitivas.pw.ts`).
 - [x] **V5. A CSP real nunca foi exercitada em tela montada.** A conferência rodou no
   servidor de desenvolvimento, que relaxa `style-src`. Falta uma passagem sobre o build de
   produção, com a diretiva fechada.
