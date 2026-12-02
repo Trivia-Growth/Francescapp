@@ -29,7 +29,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ## Próximo passo
 
 - Encaminhar o HEAD do #155 selado e com CI verde. Os 16 caminhos continuam na Netlify até aprovação do corte e cumprimento das dependências de 4.4.
-- A publicação de `auth` e o corte de `GET /api/sessao` dependem de autorização, do login em preview (E9) e da prova de assinatura real.
+- O dono autorizou o corte de `GET /api/sessao` em 02/12/2026, ciente de que previews perderão a leitura de sessão. Para este lote, a paridade na pilha local (S.2) e a conferência do login Google em produção substituem a prova de login em preview. O corte ainda depende do merge do PR e da prova da assinatura real, com reversão imediata se a validação falhar.
 
 ## Bloqueadores
 
@@ -48,7 +48,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Pendente de confirmação do solicitante
 
-- Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
+- Conferir assinatura real, login Google e latência após o deploy do corte de `GET /api/sessao`.
 
 ## Lote 3 — plano e coordenação
 
