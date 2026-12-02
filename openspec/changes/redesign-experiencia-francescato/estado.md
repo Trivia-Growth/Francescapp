@@ -10,6 +10,10 @@
 
 Entrega documental solicitada. `pnpm exec openspec validate redesign-experiencia-francescato --strict` passou. Foram rastreados 15 requisitos, 41 cenários únicos e 16 tarefas abertas. Os 41 cenários aparecem na lista de tarefas. Os 13 arquivos originais foram identificados em `referencias-visuais.md` e abertos no gabarito em Chromium. A ampliação para o tamanho nativo e a recuperação de um arquivo ausente por SHA-256 funcionaram em cópia isolada. Playwright Chromium abriu sete vistas em 320, 390, 768, 1024 e 1440 px. Em 35 combinações, nenhuma rolagem horizontal do documento, erro de JavaScript ou requisição externa. A 1440 px, Configuração e Equipe compartilharam os eixos x=286 e x=1382. Após a revisão de legibilidade, a Home abre diretamente com a saudação. O menor texto visível medido nas 35 vistas foi de 11 px. O detector Impeccable passou sem alertas obrigatórios ou novas exceções. As capturas documentam o protótipo local e o inventário documenta os contratos observados na base.
 
+## Prévia para aprovação
+
+A [Home isolada](../../../docs/auditoria-visual-2026-12/home.html) reproduz R8 com dados fictícios de cuidado. A 1672 × 941, banner, painéis e destaques começam em y=76, 406 e 811 (R8: 75, 404 e 810). Chromium verificou seis larguras entre 320 e 1672 px, quatro atalhos, filtro por pessoa, estado vazio, menu móvel e detalhe local. O marfim do gabarito tem exceção Impeccable restrita à Home. A próxima tela aguarda aprovação do solicitante.
+
 ## Próximo passo
 
 Usar o [gabarito original](../../../docs/auditoria-visual-2026-12/gabarito-visual.html) como alvo de aceite. Após o pedido de implementação, iniciar 1.1 e 1.2 em [tasks.md](tasks.md). A primeira demonstração liga a casca à Carteira, abre um caso e retorna à lista. A frente de Administração pode começar após a base comum da primeira fatia.
