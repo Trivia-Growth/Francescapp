@@ -27,6 +27,7 @@ afterEach(() => {
   desmontarCampos?.();
   desmontarCampos = undefined;
   sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -41,6 +42,7 @@ async function abrir(
   } = {},
 ) {
   const { capacidades = COMPLETAS, equipe = () => respostaEquipe() } = opcoes;
+  window.history.replaceState(null, '', '#carteira');
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   const sessao = {
     session_id: '20000000-0000-4000-8000-000000000001',
@@ -124,9 +126,10 @@ const invalidos = () =>
 describe('orientação ao Administrador', () => {
   it('a lista vazia e o painel dizem que todos os campos são exigidos, sem prometer opcionais', async () => {
     await abrir();
-    await vi.waitFor(() => expect(el('list-empty').hidden).toBe(false));
-    expect(el('empty-description').textContent).toBe(
-      'Cadastre o primeiro paciente informando todos os campos exigidos.',
+    await vi.waitFor(() =>
+      expect(el('lista-view').textContent).toContain(
+        'Cadastre o primeiro paciente informando todos os campos exigidos.',
+      ),
     );
     expect(el('cadastro').textContent).toContain('Todos os campos são obrigatórios');
     expect(el('cadastro').textContent).not.toContain('opcional');

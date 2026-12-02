@@ -1,11 +1,95 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const sessionId = '20000000-0000-4000-8000-000000000001';
 const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
+
+it('invalida o sinal retido da Carteira após confirmação da revisão de objetivo', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  sessionStorage.setItem('modo-acesso', 'tecnica');
+  sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-tecnica', sessionId);
+  const objetivoId = '10000000-0000-4000-8000-000000000002';
+  const objetivo = {
+    objetivo_id: objetivoId,
+    versao: 1,
+    visibilidade: 'interna',
+    ator_usuario_id: id,
+    data: '2026-12-01T12:00:00Z',
+    objetivo: {
+      descricao: 'Objetivo fictício',
+      area: 'Cuidado',
+      responsavel: 'Equipe',
+      situacaoInicial: 'Inicial',
+      observacaoProgresso: 'Observação',
+      dataRevisao: '2026-12-01',
+      estado: 'proposto',
+    },
+  };
+  const pagina = (motivo: string) =>
+    envelope({
+      itens: [
+        {
+          id,
+          nome: 'Pessoa fictícia',
+          nome_preferencia: null,
+          versao: 1,
+          sinal: { estado: 'atencao_operacional', motivos: [motivo] },
+        },
+      ],
+      proximo_cursor: null,
+    });
+  let revisou = false;
+  let responderLista: ((resposta: Response) => void) | undefined;
+  vi.stubGlobal('fetch', async (url: URL | string, init: RequestInit) => {
+    const caminho = new URL(url, location.origin).pathname;
+    if (caminho === '/api/sessao')
+      return envelope({
+        session_id: sessionId,
+        usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
+        capacidades: [],
+      });
+    if (caminho === '/api/pacientes')
+      return revisou
+        ? new Promise<Response>((resolver) => {
+            responderLista = resolver;
+          })
+        : pagina('Sinal antigo do Plano');
+    if (caminho === `/api/pacientes/${id}/plano/${objetivoId}` && init.method === 'PATCH') {
+      expect(JSON.parse(String(init.body)).versao_esperada).toBe(1);
+      revisou = true;
+      return envelope({ ...objetivo, versao: 2 });
+    }
+    if (caminho === `/api/pacientes/${id}/plano`)
+      return envelope({ itens: [{ ...objetivo, versao: revisou ? 2 : 1 }], proximo_cursor: null });
+    if (caminho === '/api/admin/campo-extra-plano') return envelope([]);
+    if (caminho === '/api/plano/reserva/consultar')
+      return envelope({ epoca: 1, reserva: null, resultado_pendente: null });
+    return new Response(null, { status: 503 });
+  });
+  await montarCascaParaTeste('#carteira');
+  const lista = document.getElementById('lista-view');
+  const painel = document.getElementById('ficha-view');
+  if (!lista || !painel) throw new Error('Casca indisponível');
+  await vi.waitFor(() => expect(lista.textContent).toContain('Sinal antigo do Plano'));
+  within(lista).getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' }).click();
+  document.getElementById('ficha-aba-plano')?.click();
+  await vi.waitFor(() => within(painel).getByRole('button', { name: 'Revisar objetivo' }).click());
+  const motivo = within(painel).getByLabelText('Motivo da revisão') as HTMLTextAreaElement;
+  motivo.value = 'Revisão fictícia';
+  motivo.form?.requestSubmit();
+  await vi.waitFor(() => expect(revisou).toBe(true));
+  await vi.waitFor(() => expect(within(painel).queryByLabelText('Motivo da revisão')).toBeNull());
+  document.getElementById('ficha-voltar')?.click();
+  await vi.waitFor(() => expect(responderLista).toBeDefined());
+  expect(lista.textContent).not.toContain('Sinal antigo do Plano');
+  responderLista?.(pagina('Sinal atualizado do Plano'));
+  await vi.waitFor(() => expect(lista.textContent).toContain('Sinal atualizado do Plano'));
+});
 
 afterEach(() => {
   Reflect.deleteProperty(document, 'hidden');
@@ -38,7 +122,7 @@ it('abre plano do paciente pela rota HTTP e trata dispatcher inativo sem simular
     if (caminho === `/api/pacientes/${id}/plano`) return new Response(null, { status: 404 });
     throw new Error('Rota inesperada');
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await vi.waitFor(() => expect(document.querySelector('button[data-paciente-id]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('button[data-paciente-id]')?.click();
   document.getElementById('ficha-aba-plano')?.click();
@@ -77,6 +161,15 @@ it('encerra acesso e limpa plano quando permissão é revogada após retorno à 
         proximo_cursor: null,
       });
     if (caminho === '/api/admin/campo-extra-plano') return envelope([]);
+    if (caminho === `/api/pacientes/${id}/pendencias`)
+      return envelope({
+        paciente_id: id,
+        estado: 'em_dia',
+        acordo: null,
+        ultima_atualizacao_em: null,
+        pendencias: [],
+        perfil_escrita_acordo: false,
+      });
     if (caminho === `/api/pacientes/${id}/plano`) {
       if (!voltouParaAba) {
         consultouVisao = true;
@@ -88,7 +181,7 @@ it('encerra acesso e limpa plano quando permissão é revogada após retorno à 
     }
     throw new Error('Rota inesperada');
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await vi.waitFor(() => expect(document.querySelector('button[data-paciente-id]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('button[data-paciente-id]')?.click();
   // As duas ilhas podem consultar o mesmo endpoint. Deixe a Visão iniciar antes de sair.
@@ -176,7 +269,7 @@ it('recusa de uma área não fecha o caso: a pessoa troca de aba e segue', async
       );
     return envelope({ itens: [], proximo_cursor: null });
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await vi.waitFor(() => expect(document.querySelector('button[data-paciente-id]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('button[data-paciente-id]')?.click();
   document.getElementById('ficha-aba-plano')?.click();

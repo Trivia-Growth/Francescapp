@@ -29,13 +29,13 @@ function LinhaCaso({
           type="button"
           className="francescato-caso-pessoa"
           data-paciente-id={paciente.id}
-          aria-label={`Abrir ficha de ${nome}`}
           onClick={() => aoAbrir(paciente)}
         >
           <span className="francescato-icone" aria-hidden="true">
             {iniciais(nome)}
           </span>
           <span>
+            <span className="sr-only">Abrir ficha de </span>
             <strong>{nome}</strong>
             {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
           </span>

@@ -55,7 +55,7 @@ it.each([true, false])(
       }
       throw new Error('Rota inesperada');
     });
-    await montarCascaParaTeste();
+    await montarCascaParaTeste('#carteira');
     const el = <T extends HTMLElement>(nome: string) => document.getElementById(nome) as T;
     await vi.waitFor(() => expect(el<HTMLFieldSetElement>('login-fields').disabled).toBe(false));
     el<HTMLInputElement>('email').value = 'tecnica@example.test';
@@ -74,7 +74,7 @@ it.each([true, false])(
       await vi.waitFor(() => expect(el('patients-view').hidden).toBe(false));
       expect(listas).toBe(1);
       expect(document.title).toBe('FFCMApp | Pacientes');
-      expect(document.activeElement).toBe(el('titulo-casca'));
+      expect(document.activeElement).toBe(document.querySelector('[data-titulo-carteira]'));
     } else {
       await vi.waitFor(() => expect(el('login-view').hidden).toBe(false));
       expect(el('patients-view').hidden).toBe(true);

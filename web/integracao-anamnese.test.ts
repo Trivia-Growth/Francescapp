@@ -51,7 +51,7 @@ it.each([404, 401])('abre paciente real e trata falha %s sem sucesso simulado', 
     if (url.pathname === `/api/pacientes/${id}/anamnese`) return new Response(null, { status });
     throw new Error('Rota inesperada');
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await vi.waitFor(() => expect(document.querySelector(abrirFicha)).not.toBeNull());
   document.querySelector<HTMLButtonElement>(abrirFicha)?.click();
   expect(document.activeElement?.id).toBe('ficha-title');
@@ -100,7 +100,7 @@ it('protege edição não salva ao trocar de seção, fechar, sair ou recarregar
     if (url.pathname === `/api/pacientes/${id}/anamnese`) return envelope(null);
     throw new Error('Rota inesperada');
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await abrirAnamnese();
   await vi.waitFor(() =>
     expect(document.querySelector('[data-secao="anamnese"] form')).not.toBeNull(),
@@ -154,7 +154,7 @@ it.each([true, false])('exibe histórico apenas quando disponibilidade é %s', a
     if (url.pathname === `/api/pacientes/${id}/anamnese`) return envelope(null);
     throw new Error('Rota inesperada');
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await abrirAnamnese();
   await vi.waitFor(() =>
     expect(document.querySelector('[data-secao="anamnese"] form')).not.toBeNull(),
@@ -162,4 +162,150 @@ it.each([true, false])('exibe histórico apenas quando disponibilidade é %s', a
   expect(
     document.querySelector('[data-secao="anamnese"]')?.textContent?.includes('Consultar histórico'),
   ).toBe(disponivel);
+});
+
+it('revalida vínculo fora do recorte, preserva o rascunho e o retira na recusa do caso', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  sessionStorage.setItem('modo-acesso', 'tecnica');
+  sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-tecnica', sessionId);
+  let revogado = false;
+  let saiuDoRecorte = false;
+  let consultasVinculo = 0;
+  let consultasDaLista = 0;
+  vi.stubGlobal('fetch', async (url: URL) => {
+    if (url.pathname === '/api/sessao')
+      return envelope({
+        session_id: sessionId,
+        usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
+        capacidades: [],
+      });
+    if (url.pathname === '/api/pacientes') {
+      consultasDaLista++;
+      return envelope({
+        itens: saiuDoRecorte
+          ? []
+          : [{ id, nome: 'Pessoa fictícia', nome_preferencia: null, versao: 1 }],
+        proximo_cursor: null,
+      });
+    }
+    if (url.pathname === `/api/pacientes/${id}/anamnese`) return envelope(null);
+    if (url.pathname === `/api/pacientes/${id}/pendencias`) {
+      consultasVinculo++;
+      if (revogado) return new Response(null, { status: 403 });
+      return envelope({
+        paciente_id: id,
+        estado: 'em_dia',
+        acordo: null,
+        ultima_atualizacao_em: null,
+        pendencias: [],
+        perfil_escrita_acordo: false,
+      });
+    }
+    return new Response(null, { status: 503 });
+  });
+  const abrirAba = () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  try {
+    await montarCascaParaTeste('#carteira');
+    await vi.waitFor(() => expect(document.querySelector(abrirFicha)).not.toBeNull());
+    const filtro = document.querySelector<HTMLSelectElement>('#filtro-carteira-pendencia');
+    if (!filtro) throw new Error('Filtro indisponível');
+    filtro.value = 'abertas';
+    filtro.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(consultasDaLista).toBe(2));
+    await abrirAnamnese();
+    const campo = () => document.querySelector<HTMLInputElement>('[data-secao="anamnese"] input');
+    await vi.waitFor(() => expect(campo()).not.toBeNull());
+    const rascunho = campo();
+    if (!rascunho) throw new Error('Rascunho indisponível');
+    rascunho.value = 'Rascunho fictício';
+    rascunho.dispatchEvent(new Event('input', { bubbles: true }));
+    saiuDoRecorte = true;
+    const antes = consultasVinculo;
+    abrirAba();
+    expect(document.getElementById('patients-view')?.hidden).toBe(true);
+    await vi.waitFor(() => expect(document.getElementById('patients-view')?.hidden).toBe(false));
+    expect(consultasVinculo).toBeGreaterThan(antes);
+    expect(consultasDaLista).toBe(2);
+    expect(campo()).toBe(rascunho);
+    expect(campo()?.value).toBe('Rascunho fictício');
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    revogado = true;
+    abrirAba();
+    await vi.waitFor(() => expect(campo()).toBeNull());
+    expect(document.getElementById('login-view')?.hidden).toBe(true);
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  } finally {
+    Reflect.deleteProperty(document, 'hidden');
+  }
+});
+
+it('invalida a página retida quando o servidor confirma gravação da Anamnese', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  sessionStorage.setItem('modo-acesso', 'tecnica');
+  sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-tecnica', sessionId);
+  let gravou = false;
+  let responderLista: ((r: Response) => void) | undefined;
+  const pagina = (motivo: string) =>
+    envelope({
+      itens: [
+        {
+          id,
+          nome: 'Pessoa fictícia',
+          nome_preferencia: null,
+          versao: 1,
+          sinal: { estado: 'atencao_operacional', motivos: [motivo] },
+        },
+      ],
+      proximo_cursor: null,
+    });
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    if (url.pathname === '/api/sessao')
+      return envelope({
+        session_id: sessionId,
+        usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
+        capacidades: [],
+      });
+    if (url.pathname === '/api/pacientes')
+      return gravou
+        ? new Promise<Response>((resolver) => {
+            responderLista = resolver;
+          })
+        : pagina('Sinal anterior');
+    if (url.pathname === `/api/pacientes/${id}/anamnese` && init.method === 'PATCH') {
+      gravou = true;
+      const { secoes } = JSON.parse(String(init.body));
+      return envelope({ versao: 1, secoes });
+    }
+    if (url.pathname === `/api/pacientes/${id}/anamnese`) return envelope(null);
+    return new Response(null, { status: 503 });
+  });
+  await montarCascaParaTeste('#carteira');
+  const lista = document.getElementById('lista-view');
+  await vi.waitFor(() => expect(lista?.textContent).toContain('Sinal anterior'));
+  await abrirAnamnese();
+  const form = () => document.querySelector<HTMLFormElement>('[data-secao="anamnese"] form');
+  await vi.waitFor(() => expect(form()).not.toBeNull());
+  const [secao, campo] = form()?.querySelectorAll('input') ?? [];
+  if (!secao || !campo) throw new Error('Campos indisponíveis');
+  secao.value = 'Seção fictícia';
+  campo.value = 'Campo fictício';
+  [...(form()?.querySelectorAll('button') ?? [])]
+    .find(({ textContent }) => textContent === 'Adicionar campo')
+    ?.click();
+  form()?.requestSubmit();
+  await vi.waitFor(() =>
+    expect(document.getElementById('ficha-painel')?.textContent).toContain('Anamnese salva'),
+  );
+  document.getElementById('ficha-voltar')?.click();
+  await vi.waitFor(() => expect(responderLista).toBeDefined());
+  expect(lista?.textContent).not.toContain('Sinal anterior');
+  responderLista?.(pagina('Sinal atualizado'));
+  await vi.waitFor(() => expect(lista?.textContent).toContain('Sinal atualizado'));
 });

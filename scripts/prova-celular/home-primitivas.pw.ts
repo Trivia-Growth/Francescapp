@@ -106,19 +106,19 @@ test('Seu dia usa a lista do Sistema e cabe a 320 px com nomes e motivos complet
   await preparar(page, 'profissional');
   await page.goto(`${origem}/#home`);
   const home = page.locator('#home-view');
-  await expect(home.getByRole('heading', { name: '2 casos precisam de você' })).toBeVisible();
-  const lista = home.getByRole('list', { name: 'Casos que precisam de atenção' });
+  await expect(home.getByRole('heading', { name: 'Casos que precisam de atenção' })).toBeVisible();
+  const lista = home.locator('.francescato-home-fila').getByRole('list');
   await expect(lista.getByRole('link')).toHaveCount(2);
   await expect(lista.getByRole('link', { name: /NomeFicticioSemEspacos/ })).toContainText(
     'NomeFicticioSemEspacos'.repeat(5),
   );
-  await expect(home.getByText(avisoSinalOperacional, { exact: true })).toBeVisible();
-  await expect(home.getByRole('list', { name: 'Casos sem periodicidade acordada' })).toContainText(
-    'Cacá',
-  );
-  const carteira = home.getByRole('link', { name: 'Ver a lista completa' });
-  await expect(carteira).toHaveCSS('border-radius', '999px');
-  await expect(carteira).toHaveCSS('min-height', '46px');
+  await expect(
+    home.locator('.francescato-home-fila').getByText(avisoSinalOperacional, { exact: true }),
+  ).toBeVisible();
+  await expect(home.getByRole('region', { name: 'Esperando combinar' })).toContainText('Cacá');
+  const carteira = home.getByRole('link', { name: /^Abrir casos/ });
+  await expect(carteira).toBeVisible();
+  expect((await carteira.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
   const medidas = await home.evaluate((no) => ({
     largura: no.clientWidth,
@@ -141,29 +141,30 @@ test('Seu dia usa a lista do Sistema e cabe a 320 px com nomes e motivos complet
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(primeiro).toBeFocused();
-  await expect(primeiro).toHaveCSS('outline-width', '2px');
+  await expect(primeiro).toHaveCSS('outline-width', '3px');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/pendencias$`));
   await expect(page.locator('#ficha-title')).toBeVisible();
   await page.goBack();
   await expect(carteira).toBeVisible();
   await carteira.click();
-  await expect(page.locator('#patients-title')).toBeVisible();
+  await expect(page.locator('[data-titulo-carteira]')).toBeVisible();
 });
 
 test('a leitura que falha mantém a outra e pode ser refeita', async ({ page }) => {
   await preparar(page, 'profissional', true);
   await page.goto(`${origem}/#home`);
   const home = page.locator('#home-view');
-  await expect(home.getByRole('alert')).toContainText('Esta leitura não foi carregada.');
+  await expect(home.getByRole('alert')).toContainText('A fila de pendências está indisponível.');
   await expect(home.getByRole('heading', { name: 'Esperando combinar' })).toBeVisible();
-  await expect(home.getByText(/Você acompanha mais de 5 pessoas/)).toBeVisible();
+  await expect(home.locator('dl').getByText('Página da consulta sem filtros')).toBeVisible();
+  await expect(home.locator('dl').getByText('5', { exact: true })).toBeVisible();
   const tentar = home.getByRole('button', { name: 'Tentar novamente' });
-  await expect(tentar).toHaveCSS('border-radius', '999px');
+  await expect(tentar).toBeVisible();
   const axe = await conferirAxe(page, 'Seu dia do profissional — erro a 320 px');
   expect(axe.toleradas).toEqual([]);
   await tentar.click();
-  await expect(home.getByRole('heading', { name: '2 casos precisam de você' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Casos que precisam de atenção' })).toBeVisible();
   await expect(home.getByRole('alert')).toHaveCount(0);
 });
 
@@ -181,15 +182,13 @@ for (const largura of [390, 1440]) {
     await preparar(page, 'profissional');
     await page.goto(`${origem}/#home`);
     const titulo = page.locator('#home-saudacao');
-    await expect(titulo).toContainText('2 casos precisam de');
+    await expect(titulo).toHaveText('Seu dia');
     const texto = (await titulo.textContent()) ?? '';
     expect(texto, 'texto do título em NFC').toBe(texto.normalize('NFC'));
-    expect(texto).toBe('2 casos precisam de você');
+    expect(texto).toBe('Seu dia');
 
-    const titulos = page.locator(
-      '#titulo-casca, #home-saudacao, [data-bloco="Precisa de você agora"] > :is(h2, h3)',
-    );
-    await expect(titulos).toHaveCount(3);
+    const titulos = page.locator('#home-saudacao, #home-fila');
+    await expect(titulos).toHaveCount(2);
     const resultados = await titulos.evaluateAll(async (nos) => {
       await document.fonts.ready;
       const escala = 3;
@@ -269,14 +268,14 @@ test('título da casca mantém o foco e mostra contorno após navegação por te
   await page.goto(`${origem}/#home`);
   const titulo = page.locator('#titulo-casca');
   await expect(titulo).toBeFocused();
-  await expect(titulo).toHaveCSS('outline-style', 'none');
 
   const carteira = page.getByRole('link', { name: 'Pessoas acompanhadas', exact: true });
   await carteira.press('Enter');
-  await expect(titulo).toHaveText('Pessoas acompanhadas');
-  await expect(titulo).toBeFocused();
-  await expect(titulo).toHaveCSS('outline-style', 'solid');
-  await expect(titulo).toHaveCSS('outline-width', '2px');
+  const tituloCarteira = page.locator('[data-titulo-carteira]');
+  await expect(tituloCarteira).toHaveText('Casos');
+  await expect(tituloCarteira).toBeFocused();
+  await expect(tituloCarteira).toHaveCSS('outline-style', 'solid');
+  await expect(tituloCarteira).toHaveCSS('outline-width', '3px');
 
   await page.getByRole('link', { name: 'Seu dia', exact: true }).click();
   await expect(titulo).toHaveText('Seu dia');

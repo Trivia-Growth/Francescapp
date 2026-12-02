@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 
@@ -71,6 +72,15 @@ function preparar(
     if (caminho.endsWith('/execucao-turno/catalogo')) return envelope([]);
     if (caminho.endsWith('/execucao-turno/consentimento')) return envelope(null);
     if (caminho.endsWith('/anamnese')) return envelope(null);
+    if (caminho.endsWith('/pendencias'))
+      return envelope({
+        paciente_id: caminho.split('/')[3],
+        estado: 'em_dia',
+        acordo: null,
+        ultima_atualizacao_em: null,
+        pendencias: [],
+        perfil_escrita_acordo: false,
+      });
     return new Response(null, { status: 404 });
   });
   return caminhos;
@@ -84,10 +94,12 @@ it('abre a ficha pela lista, atualiza o fragmento e volta com foco na linha', as
   preparar('profissional', []);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
-  expect(document.querySelector(linha(A))?.textContent).toContain('HS');
+  expect(document.querySelector(linha(A))?.textContent).toContain('L');
   expect(document.querySelector(linha(A))?.textContent).toContain('Helena Souza');
-  expect(document.querySelector(linha(A))?.textContent).toContain('Preferência: Lena');
-  expect(document.querySelector(linha(B))?.textContent).toContain('Preferência não informada');
+  expect(document.querySelector(linha(A))?.textContent).toContain('Lena');
+  expect(within(el('lista-view')).getByRole('button', { name: 'Abrir ficha de Bruno Costa' })).toBe(
+    document.querySelector(linha(B)),
+  );
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
   expect(el('ficha-view').hidden).toBe(false);
   expect(el('lista-view').hidden).toBe(true);
@@ -371,20 +383,17 @@ it('não consulta nem mostra situação e responsável para o Profissional', asy
 });
 
 it('mostra a situação de cada pessoa na lista do Administrador, inclusive "a completar"', async () => {
-  preparar('administrador', ['administrar_cadastro'], () => undefined, [
+  preparar('administrador', ['consultar_carteira_integral'], () => undefined, [
     { ...pacientes[0], situacao: 'ativo' },
     { ...pacientes[1], situacao: null },
   ]);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
-  const comSituacao = document.querySelector<HTMLElement>(linha(A));
-  expect(comSituacao?.querySelector('[data-situacao]')?.textContent).toBe('Situação: Ativo');
+  const comSituacao = document.querySelector<HTMLElement>(linha(A))?.closest('tr');
+  expect(comSituacao?.lastElementChild?.textContent).toMatch(/Situação\s*Ativo$/);
   expect(comSituacao?.textContent).toContain('Helena Souza');
-  const aCompletar = document.querySelector<HTMLElement>(linha(B));
-  expect(aCompletar?.querySelector('[data-situacao]')?.textContent).toBe('Situação a completar');
-  expect(aCompletar?.querySelector<HTMLElement>('[data-situacao]')?.dataset.situacao).toBe(
-    'completar',
-  );
+  const aCompletar = document.querySelector<HTMLElement>(linha(B))?.closest('tr');
+  expect(aCompletar?.lastElementChild?.textContent).toMatch(/Situação\s*A completar$/);
   expect(aCompletar?.textContent).toContain('Bruno Costa');
 });
 
@@ -392,8 +401,8 @@ it('não mostra situação na lista quando o servidor não devolve o campo', asy
   preparar('profissional', []);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
-  expect(document.querySelector('#patients-body [data-situacao]')).toBeNull();
+  expect(document.querySelector('#lista-view [data-situacao]')).toBeNull();
   expect(document.querySelector(linha(A))?.textContent).toContain('Helena Souza');
   // O rótulo "Situação" do formulário de cadastro novo não conta: só a lista de pacientes.
-  expect(document.getElementById('patients-body')?.textContent).not.toContain('Situação');
+  expect(document.querySelector('#lista-view tbody')?.textContent).not.toContain('Situação');
 });

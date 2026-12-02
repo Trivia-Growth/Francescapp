@@ -75,6 +75,10 @@ it('saída dentro da janela de adoção descarta as leituras antecipadas da cont
   elemento<HTMLInputElement>('email').value = 'tecnica@example.test';
   elemento<HTMLInputElement>('password').value = 'senha-ficticia';
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  await vi.waitFor(() => expect(elemento('home-view').hidden).toBe(false));
+  expect(disponibilidades).toEqual([sessaoProfissional]);
+  window.history.pushState(null, '', '#carteira');
+  window.dispatchEvent(new PopStateEvent('popstate'));
   // O Administrador consulta a própria disponibilidade, com a própria sessão.
   await vi.waitFor(() =>
     expect(disponibilidades).toEqual([sessaoProfissional, sessaoAdministrador]),

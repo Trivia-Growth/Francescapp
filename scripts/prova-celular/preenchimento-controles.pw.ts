@@ -156,7 +156,13 @@ test('Encaminhamentos mostram a etapa do registro em edição', async ({ page })
 
 test('Gestão do Turno restaura o familiar ao continuar editando o fundamento', async ({ page }) => {
   await page.goto(`${origem}/#carteira`);
-  await page.locator('#patients-body').getByRole('button', { name: caso.nome }).click();
+  await page
+    .locator('#lista-view')
+    .getByRole('button', {
+      name: `Abrir ficha de ${caso.nome_preferencia ?? caso.nome}`,
+      exact: false,
+    })
+    .click();
   await page.getByText('Mais seções', { exact: true }).click();
   await page.getByText('Execução e relatórios', { exact: true }).click();
   await expect(page.getByText(/Catálogo consultado/)).toBeVisible();

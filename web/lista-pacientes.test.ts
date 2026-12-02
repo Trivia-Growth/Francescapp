@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { fireEvent, within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 
@@ -35,10 +36,12 @@ async function abrirLista(listar: () => Response | Promise<Response>) {
     if (caminho === '/api/pacientes') return listar();
     return new Response(null, { status: 404 });
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
 }
-const el = (nome: string) => document.getElementById(nome) as HTMLElement;
-const linhas = () => [...document.querySelectorAll('#patients-body li')];
+const lista = () => within(document.getElementById('lista-view') as HTMLElement);
+const linhas = () => lista().queryAllByRole('button', { name: /^Abrir ficha de / });
+const estado = () => document.querySelector('.francescato-casos-resultados output')?.textContent;
+const vazio = () => lista().queryByText('Nenhuma pessoa nesta página.');
 
 it('lista os pacientes persistidos com iniciais, nome e preferência', async () => {
   await abrirLista(() =>
@@ -48,61 +51,69 @@ it('lista os pacientes persistidos com iniciais, nome e preferência', async () 
     }),
   );
   await vi.waitFor(() => expect(linhas()).toHaveLength(2));
-  expect(linhas()[0]?.textContent).toContain('ÂS');
-  expect(linhas()[0]?.textContent).toContain('Preferência: Gela');
-  expect(el('list-status').textContent).toBe('2 pacientes nesta página.');
-  expect(el('list-empty').hidden).toBe(true);
-  expect(el('busca').hidden).toBe(false);
+  const preferencia = lista().getByRole('button', { name: /^Abrir ficha de Gela/ });
+  expect(preferencia.querySelector('[aria-hidden="true"]')?.textContent).toBe('G');
+  expect(preferencia.textContent).toContain('Ângela Souza');
+  expect(lista().getByRole('button', { name: 'Abrir ficha de Bruno Costa' }).textContent).toContain(
+    'BC',
+  );
+  expect(estado()).toBe('2 pessoas nesta página.');
+  expect(vazio()).toBeNull();
 });
 
 it('informa lista realmente vazia sem inventar pacientes', async () => {
   await abrirLista(() => envelope({ itens: [], proximo_cursor: null }));
-  await vi.waitFor(() => expect(el('list-empty').hidden).toBe(false));
-  expect(el('list-empty').textContent).toContain('Nenhum paciente nesta lista');
+  await vi.waitFor(() => expect(vazio()).not.toBeNull());
   expect(linhas()).toHaveLength(0);
-  expect(el('patients-body').hidden).toBe(true);
-  expect(el('busca').hidden).toBe(true);
+  expect(lista().queryByRole('table')).toBeNull();
 });
 
 it('em falha da consulta não mostra nomes nem dados de exemplo e oferece nova tentativa', async () => {
-  await abrirLista(() => new Response(null, { status: 503 }));
-  await vi.waitFor(() => expect(el('list-status').textContent).toContain('Atualizar lista'));
-  expect(el('list-status').dataset.tone).toBe('error');
+  let consultas = 0;
+  await abrirLista(() =>
+    ++consultas === 1
+      ? new Response(null, { status: 503 })
+      : envelope({ itens: [pessoa(1, 'Pessoa confirmada')], proximo_cursor: null }),
+  );
+  await vi.waitFor(() =>
+    expect(lista().getByRole('alert').textContent).toContain(
+      'Não foi possível consultar os casos.',
+    ),
+  );
   expect(linhas()).toHaveLength(0);
-  expect(el('list-empty').hidden).toBe(true);
-  expect(el('busca').hidden).toBe(true);
-  expect(el('reload-patients').hasAttribute('aria-disabled')).toBe(false);
+  expect(vazio()).toBeNull();
+  lista().getByRole('button', { name: 'Tentar novamente' }).click();
+  await vi.waitFor(() => expect(linhas()[0]?.textContent).toContain('Pessoa confirmada'));
+  expect(consultas).toBe(2);
 });
 
 it('limita a busca aos pacientes carregados e não declara que não existem outros', async () => {
-  await abrirLista(() =>
+  const listar = vi.fn(() =>
     envelope({
       itens: [pessoa(1, 'Ângela Souza', 'Gela'), pessoa(2, 'Bruno Costa')],
       proximo_cursor: 'cursor-ficticio',
     }),
   );
+  await abrirLista(listar);
   await vi.waitFor(() => expect(linhas()).toHaveLength(2));
-  expect(el('busca-aviso').textContent).toContain('os pacientes desta página');
-  const campo = el('busca-pacientes') as HTMLInputElement;
-  campo.value = 'angela';
-  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(lista().getByText('Busca restrita à página.')).toBeDefined();
+  const campo = lista().getByRole('searchbox');
+  fireEvent.change(campo, { target: { value: 'angela' } });
   expect(linhas()).toHaveLength(1);
   expect(linhas()[0]?.textContent).toContain('Ângela Souza');
-  expect(el('list-status').textContent).toBe('1 de 2 pacientes desta página correspondem à busca.');
-  campo.value = 'gela';
-  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(estado()).toBe('1 de 2 nesta página correspondem à busca.');
+  fireEvent.change(campo, { target: { value: 'gela' } });
   expect(linhas()).toHaveLength(1);
-  campo.value = 'zzz';
-  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  fireEvent.change(campo, { target: { value: 'zzz' } });
   expect(linhas()).toHaveLength(0);
-  expect(el('busca-vazia').hidden).toBe(false);
-  // Não afirma que o paciente não existe: aponta as outras páginas.
-  expect(el('busca-vazia').textContent).toContain(
-    'Avance para as próximas páginas para continuar procurando',
-  );
-  expect(el('list-empty').hidden).toBe(true);
-  campo.value = '';
-  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(lista().getByText('Nenhuma correspondência nesta página.')).toBeDefined();
+  expect(
+    lista().getByText('Avance para as próximas páginas para continuar procurando.'),
+  ).toBeDefined();
+  expect(lista().getByRole('button', { name: 'Próxima' }).hasAttribute('disabled')).toBe(false);
+  expect(vazio()).toBeNull();
+  fireEvent.change(campo, { target: { value: '' } });
   expect(linhas()).toHaveLength(2);
-  expect(el('busca-vazia').hidden).toBe(true);
+  expect(lista().queryByText('Nenhuma correspondência nesta página.')).toBeNull();
+  expect(listar).toHaveBeenCalledOnce();
 });

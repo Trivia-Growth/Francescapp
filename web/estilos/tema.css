@@ -11,6 +11,7 @@
    Por isso `index.html` liga ESTE arquivo, e não mais `styles.css`. */
 @import "../styles.css" layer(legado);
 @import "./casca.css" layer(components);
+@import "./francescato-telas.css";
 @import "tailwindcss/theme.css" layer(legado);
 @import "tailwindcss/utilities.css" layer(utilities);
 /* A demonstração local tem folha própria (`web/demonstracao.css`): suas utilitárias

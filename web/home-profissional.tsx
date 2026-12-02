@@ -14,7 +14,6 @@ import { avisoSinalOperacional } from '../packages/contracts/src/pendencia.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { hashFicha } from './ficha-paciente.js';
-import './estilos/francescato-telas.css';
 
 export type PaginaCarteira = {
   itens: PacienteLista[];

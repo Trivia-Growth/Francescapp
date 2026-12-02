@@ -80,7 +80,7 @@ it('mantém ficha, rascunho e gaveta quando descarte é cancelado', async () => 
     throw new Error('Rota inesperada');
   });
   await montarCascaParaTeste();
-  const seletor = 'button[data-paciente-id]';
+  const seletor = '#home-view a[data-paciente-id]';
   await vi.waitFor(() => expect(document.querySelector(seletor)).not.toBeNull());
   await vi.waitFor(() => expect(document.getElementById('home-view')?.hidden).toBe(false));
   window.history.pushState(null, '', `#paciente/${id}/dados`);

@@ -10,8 +10,8 @@ import {
 import { Botao } from '../componentes/ui/botao.js';
 import { type AoFiltrar, BarraFiltrosCarteira } from '../filtros-carteira.js';
 import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
+import { LimiteErroPainel } from '../limite-erro-painel.js';
 import { TabelaCasos } from '../linhas-carteira.js';
-import '../estilos/francescato-telas.css';
 
 export { ROTULO_BUSCA };
 
@@ -48,6 +48,7 @@ export function restaurarFocoCarteira(
   raiz: HTMLElement,
   pacienteId: string,
   origem?: 'pendencias',
+  opcoes?: FocusOptions,
 ): boolean {
   const pendencias =
     origem === 'pendencias'
@@ -62,7 +63,7 @@ export function restaurarFocoCarteira(
     );
   const retorno = raiz.querySelector<HTMLElement>('[data-retorno-carteira]');
   if (retorno) retorno.textContent = linha ? '' : 'O caso não está mais nesta lista.';
-  if (linha) linha.focus();
+  if (linha) linha.focus(opcoes);
   else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus();
   return linha !== undefined;
 }
@@ -89,6 +90,7 @@ export function TelaListaPacientes({
   aoCadastrar,
 }: PropsListaPacientes) {
   const [buscaLocal, definirBuscaLocal] = useState('');
+  const [tentativaFiltros, definirTentativaFiltros] = useState(0);
   const texto = busca ?? buscaLocal;
   const aoEditarBusca = (valor: string) => {
     if (busca === undefined) definirBuscaLocal(valor);
@@ -129,14 +131,19 @@ export function TelaListaPacientes({
         <div className="francescato-casos-principal">
           <div className="francescato-painel francescato-casos-controles">
             <BuscaPacientesLocal aoBuscar={aoEditarBusca} valor={texto} apresentacao="carteira" />
-            <BarraFiltrosCarteira
-              administrador={administrador}
-              {...(responsaveis ? { responsaveis } : {})}
-              {...(filtros ? { inicial: filtros } : {})}
-              {...(aoSolicitarResponsaveis ? { aoSolicitarResponsaveis } : {})}
-              aoFiltrar={aoFiltrar}
-              apresentacao="editorial"
-            />
+            <LimiteErroPainel
+              key={tentativaFiltros}
+              aoTentarNovamente={() => definirTentativaFiltros((valor) => valor + 1)}
+            >
+              <BarraFiltrosCarteira
+                administrador={administrador}
+                {...(responsaveis ? { responsaveis } : {})}
+                {...(filtros ? { inicial: filtros } : {})}
+                {...(aoSolicitarResponsaveis ? { aoSolicitarResponsaveis } : {})}
+                aoFiltrar={aoFiltrar}
+                apresentacao="editorial"
+              />
+            </LimiteErroPainel>
           </div>
           <div className="francescato-painel francescato-casos-resultados">
             <output className="francescato-escopo">
@@ -171,6 +178,12 @@ export function TelaListaPacientes({
                     ? 'Nenhuma correspondência nesta página.'
                     : 'Nenhuma pessoa nesta página.'}
                 </p>
+                {!buscaAtiva && aoCadastrar && !paginacao?.aoAnterior && !paginacao?.aoProxima ? (
+                  <p>Cadastre o primeiro paciente informando todos os campos exigidos.</p>
+                ) : null}
+                {buscaAtiva && paginacao?.aoProxima ? (
+                  <p>Avance para as próximas páginas para continuar procurando.</p>
+                ) : null}
                 {buscaAtiva ? (
                   <Botao peso="secundario" marca="limpar-busca" aoAtivar={() => aoEditarBusca('')}>
                     Limpar busca

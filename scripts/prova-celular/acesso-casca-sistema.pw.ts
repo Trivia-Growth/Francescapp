@@ -22,7 +22,7 @@ for (const largura of [320, 390, 1440]) {
     await expect(page.locator('#login-view')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Entrar com Google da organização' })).toHaveCSS(
       'border-top-left-radius',
-      '999px',
+      '10px',
     );
     const medida = await page.evaluate(() => ({
       conteudo: document.documentElement.scrollWidth,

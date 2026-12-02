@@ -121,14 +121,23 @@ it(
     abandonado.responder(pagina('Resposta abandonada'));
 
     ponteiro(atalho, 'pointerdown', 'touch');
-    const adotado = await pedir(3);
+    const toqueCancelado = await pedir(3);
+    ponteiro(atalho, 'pointercancel', 'touch');
+    await vi.waitFor(() => expect(toqueCancelado.sinal.aborted).toBe(true));
+    toqueCancelado.responder(pagina('Resposta de toque cancelado'));
+
+    ponteiro(atalho, 'pointerdown', 'touch');
+    const adotado = await pedir(4);
     expect(adotado.url.searchParams.has('filtro_pendencia')).toBe(false);
+    ponteiro(atalho, 'pointerout', 'touch');
+    await Promise.resolve();
+    expect(adotado.sinal.aborted).toBe(false);
     atalho.click();
     await vi.waitFor(() => expect(elemento('lista-view').hidden).toBe(false));
     expect(adotado.sinal.aborted).toBe(false);
     adotado.responder(pagina('Pessoa navegável'));
     await vi.waitFor(() => expect(linha()?.textContent).toContain('Pessoa navegável'));
-    expect(pedidos).toHaveLength(4);
+    expect(pedidos).toHaveLength(5);
     expect(conexoesAgenda).toBe(1);
     await vi.waitFor(() => expect(responderAgenda).toBeDefined());
     expect(linha()?.disabled).toBe(false);
@@ -141,10 +150,10 @@ it(
     const filtro = elemento<HTMLSelectElement>('filtro-carteira-pendencia');
     filtro.value = 'abertas';
     filtro.dispatchEvent(new Event('change'));
-    const recorteAntigo = await pedir(4);
+    const recorteAntigo = await pedir(5);
     filtro.value = 'nenhuma';
     filtro.dispatchEvent(new Event('change'));
-    const recorteAtual = await pedir(5);
+    const recorteAtual = await pedir(6);
     await vi.waitFor(() => expect(recorteAntigo.sinal.aborted).toBe(true));
     expect(recorteAtual.url.searchParams.get('filtro_pendencia')).toBe('nenhuma');
     recorteAtual.responder(pagina('Pessoa do recorte'));
@@ -157,7 +166,7 @@ it(
     linha()?.click();
     await vi.waitFor(() => expect(elemento('ficha-voltar')).toBeDefined());
     elemento('ficha-voltar').click();
-    const retorno = await pedir(6);
+    const retorno = await pedir(7);
     expect(retorno.url.searchParams.get('filtro_pendencia')).toBe('nenhuma');
     expect(busca().value).toBe('recorte');
     expect(document.activeElement).toBe(linha());

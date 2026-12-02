@@ -62,7 +62,7 @@ it('descarta a visão do caso ao trocar profissional durante revalidação', asy
       ]);
     throw new Error('Rota inesperada');
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await vi.waitFor(() => expect(document.querySelector('button[data-paciente-id]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('button[data-paciente-id]')?.click();
   await vi.waitFor(() =>

@@ -10,11 +10,13 @@ afterEach(() => {
   desmontarCampos?.();
   desmontarCampos = undefined;
   sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.resetModules();
 });
 
 it('não oferece edição enquanto as rotas de paciente não estão disponíveis', async () => {
+  window.history.replaceState(null, '', '#carteira');
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
@@ -52,6 +54,7 @@ it.each([
 ])(
   'oferece edição somente com disponibilidade e autorização: $perfil',
   async ({ perfil, capacidades, visivel }) => {
+    window.history.replaceState(null, '', '#carteira');
     document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
     sessionStorage.setItem('modo-acesso', 'tecnica');
     sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');

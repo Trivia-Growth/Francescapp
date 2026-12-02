@@ -262,6 +262,7 @@ test('Agenda lista compromissos e preserva a recusa de uma realização', async 
   await preparar(page, 'profissional');
   await page.goto(`${origem}/#carteira`);
   const agenda = page.locator('#agenda-individual');
+  if (!antes) await page.getByRole('button', { name: 'Ver agenda' }).click();
   await expect(agenda.getByText('Consulta fictícia', { exact: true })).toBeVisible();
   await expect(agenda.getByText('Vínculo não disponível', { exact: true })).toBeVisible();
   await conferirPainel(page, '#agenda-individual', 'agenda');

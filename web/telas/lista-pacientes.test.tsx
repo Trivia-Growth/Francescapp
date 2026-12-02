@@ -66,7 +66,7 @@ it('mostra a projeção administrativa mesmo sem filtros administrativos e abre 
   expect(linhas[1]?.textContent).toContain('A completar');
   expect(container.querySelector('select[name="responsavel"]')).toBeNull();
   expect(container.querySelector('select[name="situacao"]')).toBeNull();
-  fireEvent.click(within(tabela).getByRole('button', { name: 'Abrir ficha de Aninha Fictícia' }));
+  fireEvent.click(within(tabela).getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ }));
   expect(props.aoAbrir).toHaveBeenCalledWith(ANA);
 });
 
@@ -106,7 +106,7 @@ it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados s
       },
     ],
   });
-  const pessoa = screen.getByRole('button', { name: 'Abrir ficha de Aninha Fictícia' });
+  const pessoa = screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ });
   const motivo = screen.getByRole('link', { name: /^Abrir pendências de Aninha Fictícia/ });
   expect(motivo.getAttribute('href')).toBe(`#paciente/${ANA.id}/pendencias`);
   expect(within(motivo).getByText('Revisão atrasada.')).toBeTruthy();
@@ -181,7 +181,7 @@ it('restaura busca, filtro, página e foco com contexto autorizado e anuncia uma
 it('agenda elegível passa de espera a resultados ordenados e mantém a lista acionável em falha', () => {
   const aoAbrir = vi.fn();
   const { atualizar } = montar({ agenda: { leitura: { estado: 'carregando' }, aoAbrir } });
-  const pessoa = screen.getByRole('button', { name: 'Abrir ficha de Aninha Fictícia' });
+  const pessoa = screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ });
   expect(screen.getByText('Carregando compromissos…')).toBeTruthy();
 
   atualizar({
@@ -209,7 +209,7 @@ it('agenda elegível passa de espera a resultados ordenados e mantém a lista ac
 
   atualizar({ agenda: { leitura: { estado: 'erro' } } });
   expect(within(agenda).getByRole('alert').textContent).toContain('A agenda está indisponível.');
-  expect(screen.getByRole('button', { name: 'Abrir ficha de Aninha Fictícia' })).toBe(pessoa);
+  expect(screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ })).toBe(pessoa);
 });
 
 it('um registro que não pode ser apresentado degrada sozinho', () => {

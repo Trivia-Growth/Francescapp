@@ -40,6 +40,7 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
+import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
 import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
 
 export class FalhaApi extends Error {
@@ -121,6 +122,7 @@ const rotas = {
     saida: z.object({ disponivel: z.boolean() }).strict(),
   },
   disponibilidadeSubstituicao: substituicaoCaseManagerHttp.disponibilidade,
+  consultarPendenciasDoCaso: pendenciaHttp.consultar,
   conexaoAgenda: {
     metodo: 'GET',
     caminho: '/api/agenda/google/conexao',
@@ -870,6 +872,10 @@ export class ClienteFFCM {
 
   consultarPaciente(pacienteId: string, sinal?: AbortSignal): Promise<Dados<'consultarPaciente'>> {
     return this.#enviar('consultarPaciente', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarPendenciasDoCaso(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarPendenciasDoCaso', {}, { protegido: true, pacienteId, sinal });
   }
 
   atualizarPaciente(
