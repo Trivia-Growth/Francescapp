@@ -130,7 +130,7 @@ case "$modo" in
       $1=="ANON_KEY"{gsub(/"/,"",$2); print "export FFCM_SUPABASE_ANON_KEY=" $2}
       $1=="JWT_SECRET"{gsub(/"/,"",$2); print "export FFCM_PROVA_JWT_SECRET=" $2}'
     [ -f "$trabalho/assinatura" ] || (umask 077; head -c 36 /dev/urandom | base64 | tr '+/' '-_' > "$trabalho/assinatura")
-    echo "export FFCM_PROXY_ASSINATURA=$(cat "$trabalho/assinatura")"
+    echo "export FFCM_PROXY_ASSINATURA_MESTRA=$(cat "$trabalho/assinatura")"
     echo "export FFCM_SUPABASE_URL=http://127.0.0.1:55421"
     echo "export FFCM_APP_ORIGIN=http://localhost:5173"
     echo "export FFCM_PROVA_EDGE_BASE=http://127.0.0.1:$porta_edge"

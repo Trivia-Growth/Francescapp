@@ -13,12 +13,15 @@
  * Casos e fixture de cada lote ficam em `scripts/paridade-edge/<lote>.{ts,sql}`, um arquivo por
  * frente; a pilha local sobe com `scripts/local/pilha-edge-local.sh`.
  * Ambiente: FFCM_SUPABASE_URL, FFCM_SUPABASE_ANON_KEY, FFCM_APP_ORIGIN, FFCM_AUTH_ATIVADO (lado
- * Node), FFCM_PROVA_EDGE_BASE (origem do Deno), FFCM_PROXY_ASSINATURA (o mesmo do Deno) e
+ * Node), FFCM_PROVA_EDGE_BASE (origem do Deno), FFCM_PROXY_ASSINATURA_MESTRA (mestre local) e
  * FFCM_PROVA_JWT_SECRET (segredo JWT da pilha LOCAL, nunca o de um projeto remoto). */
 
 import { createHmac, randomUUID } from 'node:crypto';
 import { createServerClient } from '@supabase/ssr';
 
+import { tabelaEncaminhamentoApi } from '../netlify/functions/_shared/encaminhamento-api.ts';
+import { derivarSegredoDaRegra } from '../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { casarCaminho } from '../supabase/functions/_shared/edge/caminho-edge.ts';
 import { type Caso, type Lote, pessoa, sessao } from './paridade-edge/tipos.ts';
 
 const [arquivoLote = '', fase = 'vigente'] = process.argv.slice(2);
@@ -42,9 +45,10 @@ if (!lote || !casos) {
 const supabaseUrl = exigir('FFCM_SUPABASE_URL');
 const anon = exigir('FFCM_SUPABASE_ANON_KEY');
 const edgeBase = exigir('FFCM_PROVA_EDGE_BASE');
-const assinatura = exigir('FFCM_PROXY_ASSINATURA');
+const assinaturaMestra = exigir('FFCM_PROXY_ASSINATURA_MESTRA');
 const segredoJwt = exigir('FFCM_PROVA_JWT_SECRET');
-for (const local of [supabaseUrl, edgeBase])
+const origem = new URL(exigir('FFCM_APP_ORIGIN')).origin;
+for (const local of [supabaseUrl, edgeBase, origem])
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(local)) {
     console.error('A prova só roda contra a pilha local.');
     process.exit(2);
@@ -136,26 +140,37 @@ const { default: antiga } = (await import(
 )) as {
   default: (request: Request) => Promise<Response>;
 };
-const assinaturaNetlify = () =>
-  jws(
-    { iss: 'netlify', exp: Math.floor(Date.now() / 1000) + 60, deploy_context: 'production' },
-    assinatura,
-  );
+const padroes = tabelaEncaminhamentoApi
+  .filter((rota) => rota.funcao === lote.funcao)
+  .map((rota) => rota.padrao);
 
 const falhas: unknown[] = [];
 for (const caso of casos) {
   const cabecalhos = await cabecalhosDoCaso(caso);
   const metodo = caso.metodo ?? 'GET';
+  const urlLegada = new URL(`${origem}${caso.caminho}`);
   const velha = await antiga(
-    new Request(`http://localhost:5173${caso.caminho}`, {
+    new Request(urlLegada, {
       method: metodo,
       headers: cabecalhos,
       ...(caso.corpo === undefined ? {} : { body: caso.corpo }),
     }),
   );
+  const regra = casarCaminho(padroes, urlLegada.pathname);
+  const cabecalhosEdge = new Headers(cabecalhos);
+  if (regra !== null) {
+    const chave = await derivarSegredoDaRegra(assinaturaMestra, lote.funcao, regra.padrao);
+    const carga = {
+      iss: 'netlify',
+      exp: Math.floor(Date.now() / 1000) + 60,
+      deploy_context: 'production',
+      site_url: origem,
+    };
+    cabecalhosEdge.set('x-nf-sign', jws(carga, chave));
+  }
   const nova = await fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, {
     method: metodo,
-    headers: { ...cabecalhos, 'x-nf-sign': assinaturaNetlify() },
+    headers: cabecalhosEdge,
     ...(caso.corpo === undefined ? {} : { body: caso.corpo }),
   });
   const [corpoVelho, corpoNovo] = [normalizar(await velha.text()), normalizar(await nova.text())];
