@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   BookOpen,
   ClipboardList,
+  Ellipsis,
   FileText,
   HeartHandshake,
   House,
@@ -201,7 +202,7 @@ export function NavegacaoCasca({
   const barraMovel = useRef<HTMLElement>(null);
   const primeiroControle = useRef<HTMLButtonElement>(null);
   const conta = useRef<HTMLDetailsElement>(null);
-  const devolverFoco = useRef(true);
+  const focoAoFechar = useRef<HTMLButtonElement | null>(null);
   const transferirFoco = useRef(false);
   const assinarJanela = useCallback(
     (notificar: () => void) => {
@@ -248,7 +249,7 @@ export function NavegacaoCasca({
     comando,
     () => ({
       fechar() {
-        devolverFoco.current = false;
+        focoAoFechar.current = null;
         definirAberta(false);
         if (conta.current) conta.current.open = false;
       },
@@ -265,6 +266,11 @@ export function NavegacaoCasca({
     } catch {
       // A preferência muda nesta janela mesmo sem armazenamento.
     }
+  }
+
+  function abrirGaveta(evento: MouseEvent<HTMLButtonElement>) {
+    focoAoFechar.current = evento.currentTarget;
+    definirAberta(true);
   }
 
   function seguir(evento: MouseEvent<HTMLAnchorElement>, hash: string) {
@@ -325,6 +331,9 @@ export function NavegacaoCasca({
     ? contextuais.filter(({ id }) => id === 'diario' || id === 'documentos')
     : [];
   const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
+  const maisAtivo =
+    !principais.some(({ ativo }) => ativo) &&
+    [...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo);
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   const tituloNoConteudo = !familia && (destino === 'home' || (destino === 'carteira' && !caso));
 
@@ -347,13 +356,7 @@ export function NavegacaoCasca({
   );
 
   return (
-    <Dialog.Root
-      open={gavetaVisivel}
-      onOpenChange={(proxima) => {
-        devolverFoco.current = true;
-        definirAberta(proxima);
-      }}
-    >
+    <Dialog.Root open={gavetaVisivel} onOpenChange={definirAberta}>
       {createPortal(
         <header
           className="casca-topbar"
@@ -370,24 +373,19 @@ export function NavegacaoCasca({
           </h1>
           {estreita ? (
             <>
-              <Dialog.Trigger asChild>
-                <button
-                  type="button"
-                  id="toggle-sidebar"
-                  ref={menu}
-                  className="casca-menu casca-menu-movel"
-                  aria-label="Mais"
-                  data-ativo={
-                    (!principais.some(({ ativo }) => ativo) &&
-                      [...gestao, ...utilidades, ...outrosContextuais].some(
-                        ({ ativo }) => ativo,
-                      )) ||
-                    undefined
-                  }
-                >
-                  <Menu aria-hidden="true" size={22} strokeWidth={1.5} />
-                </button>
-              </Dialog.Trigger>
+              <button
+                type="button"
+                id="toggle-sidebar"
+                ref={menu}
+                className="casca-menu casca-menu-movel"
+                aria-label="Abrir menu"
+                aria-haspopup="dialog"
+                aria-controls="patients-sidebar"
+                aria-expanded={gavetaVisivel}
+                onClick={abrirGaveta}
+              >
+                <Menu aria-hidden="true" size={22} strokeWidth={1.5} />
+              </button>
               <span className="casca-identidade-movel">
                 <Marca />
               </span>
@@ -445,6 +443,18 @@ export function NavegacaoCasca({
             >
               {links(principais)}
               {links(frequentesFamilia)}
+              <button
+                type="button"
+                className="casca-destino"
+                aria-haspopup="dialog"
+                aria-controls="patients-sidebar"
+                aria-expanded={gavetaVisivel}
+                data-ativo={maisAtivo || undefined}
+                onClick={abrirGaveta}
+              >
+                <Ellipsis aria-hidden="true" size={20} strokeWidth={1.5} />
+                <span className="casca-rotulo">Mais</span>
+              </button>
             </nav>,
             barra,
           )}
@@ -463,7 +473,8 @@ export function NavegacaoCasca({
               }}
               onCloseAutoFocus={(evento) => {
                 evento.preventDefault();
-                if (devolverFoco.current) menu.current?.focus();
+                focoAoFechar.current?.focus();
+                focoAoFechar.current = null;
               }}
             >
               <div className="casca-cabecalho-gaveta">

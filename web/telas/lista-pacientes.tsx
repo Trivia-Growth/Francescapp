@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ChevronLeft, ChevronRight, ClipboardList, Plus } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
+import { avisoSinalOperacional } from '../../packages/contracts/src/pendencia.js';
 import type { ResponsavelOpcao } from '../acompanhamento-caso.js';
 import {
   BuscaPacientesLocal,
@@ -8,6 +9,8 @@ import {
   ROTULO_BUSCA,
 } from '../busca-pacientes-local.js';
 import { Botao } from '../componentes/ui/botao.js';
+import { BarreiraDaLinha, mensagemFalhaLinha } from '../componentes/ui/barreira-da-linha.js';
+import { hashFicha, iniciais } from '../ficha-paciente.js';
 import { type AoFiltrar, BarraFiltrosCarteira } from '../filtros-carteira.js';
 import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
 import { LimiteErroPainel } from '../limite-erro-painel.js';
@@ -49,6 +52,10 @@ export type PropsListaPacientes = {
   aoCadastrar?: () => void;
 };
 
+// A raiz continua montada durante a Ficha. Guarda só qual dos dois atalhos de
+// Pendências originou o percurso, usando o retorno autorizado já resolvido pela casca.
+const retornoDoApoio = new WeakSet<HTMLElement>();
+
 /** Chamar depois de exibir novamente a lista autorizada. Se o item não estiver mais
  *  na página, foca o título e anuncia a alteração sem repetir o nome da pessoa. */
 export function restaurarFocoCarteira(
@@ -57,6 +64,13 @@ export function restaurarFocoCarteira(
   origem?: 'pendencias',
   opcoes?: FocusOptions,
 ): boolean {
+  const voltarAoApoio = retornoDoApoio.delete(raiz);
+  const apoio =
+    origem === 'pendencias' && voltarAoApoio
+      ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-apoio-pendencias]')).find(
+          (elemento) => elemento.dataset.apoioPendencias === pacienteId,
+        )
+      : undefined;
   const pendencias =
     origem === 'pendencias'
       ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-pendencias-paciente-id]')).find(
@@ -64,6 +78,7 @@ export function restaurarFocoCarteira(
         )
       : undefined;
   const linha =
+    apoio ??
     pendencias ??
     Array.from(raiz.querySelectorAll<HTMLElement>('[data-paciente-id]')).find(
       (elemento) => elemento.dataset.pacienteId === pacienteId,
@@ -73,6 +88,44 @@ export function restaurarFocoCarteira(
   if (linha) linha.focus(opcoes);
   else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus();
   return linha !== undefined;
+}
+
+function AtalhoPendencias({
+  paciente,
+  aoAbrir,
+}: {
+  paciente: PacienteLista;
+  aoAbrir: (paciente: PacienteLista) => void;
+}) {
+  const nome = paciente.nome_preferencia || paciente.nome;
+  return (
+    <a
+      href={hashFicha(paciente.id, 'pendencias')}
+      data-apoio-pendencias={paciente.id}
+      onClick={(evento) => {
+        if (
+          evento.button !== 0 ||
+          evento.ctrlKey ||
+          evento.metaKey ||
+          evento.shiftKey ||
+          evento.altKey
+        )
+          return;
+        evento.preventDefault();
+        aoAbrir(paciente);
+      }}
+    >
+      <span className="francescato-avatar" aria-hidden="true">
+        {iniciais(nome)}
+      </span>
+      <span>
+        <span className="sr-only">Abrir pendências de </span>
+        <strong>{nome}</strong>
+        <small>{paciente.sinal?.motivos.join(' · ')}</small>
+      </span>
+      <ChevronRight size={16} aria-hidden="true" />
+    </a>
+  );
 }
 
 export function TelaListaPacientes({
@@ -98,6 +151,7 @@ export function TelaListaPacientes({
   resumoCarteira,
   aoCadastrar,
 }: PropsListaPacientes) {
+  const tela = useRef<HTMLElement>(null);
   const [buscaLocal, definirBuscaLocal] = useState('');
   const [tentativaFiltros, definirTentativaFiltros] = useState(0);
   const texto = busca ?? buscaLocal;
@@ -106,8 +160,10 @@ export function TelaListaPacientes({
     aoBuscar?.(valor);
   };
   const idTitulo = useId();
+  const idAtencao = useId();
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
   const nivelPainel = nivelTitulo === 1 ? 2 : 3;
+  const TituloPainel = nivelTitulo === 1 ? 'h2' : 'h3';
   const resumo = aoVoltarDoSeletor ? undefined : resumoCarteira;
   const dados =
     resumo?.estado === 'pronto' && resumo.dados.distribuicao_por_situacao !== null
@@ -125,9 +181,21 @@ export function TelaListaPacientes({
   const mensagem = buscaAtiva
     ? `${visiveis.length} de ${pacientes.length} nesta página correspondem à busca.`
     : `${pacientes.length} ${pacientes.length === 1 ? 'pessoa' : 'pessoas'} nesta página.`;
+  const casosComAtencao =
+    !aoVoltarDoSeletor && aoAbrirPendencias
+      ? visiveis.filter(({ sinal }) => sinal?.estado === 'atencao_operacional').slice(0, 3)
+      : [];
+  const abrirPendencias = (paciente: PacienteLista, peloApoio = false) => {
+    const raiz = tela.current?.parentElement;
+    if (raiz) {
+      if (peloApoio) retornoDoApoio.add(raiz);
+      else retornoDoApoio.delete(raiz);
+    }
+    aoAbrirPendencias?.(paciente);
+  };
 
   return (
-    <section className="francescato-tela francescato-casos" aria-labelledby={idTitulo}>
+    <section ref={tela} className="francescato-tela francescato-casos" aria-labelledby={idTitulo}>
       <header className="francescato-casos-cabecalho">
         <div>
           <Titulo id={idTitulo} tabIndex={-1} data-titulo-carteira="">
@@ -189,7 +257,7 @@ export function TelaListaPacientes({
                 aoAbrir={aoAbrir}
                 {...(aoVoltarDoSeletor ? { acaoPessoa: 'Consultar documentos de' } : {})}
                 {...(responsaveis ? { responsaveis } : {})}
-                {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
+                {...(aoAbrirPendencias ? { aoAbrirPendencias: abrirPendencias } : {})}
                 {...(aoFalharLinha ? { aoFalharLinha } : {})}
               />
             ) : !carregando && !erro ? (
@@ -234,10 +302,35 @@ export function TelaListaPacientes({
           </div>
         </div>
         {resumo ? <PainelResumoCarteira leitura={resumo} nivelTitulo={nivelPainel} /> : null}
-        {agenda || dados ? (
+        {agenda || dados || casosComAtencao.length ? (
           <div className="francescato-casos-apoio">
             {agenda ? <PainelAgendaEditorial {...agenda} nivelTitulo={nivelPainel} /> : null}
             {dados ? <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} /> : null}
+            {casosComAtencao.length ? (
+              <section className="francescato-painel" aria-labelledby={idAtencao}>
+                <header className="francescato-painel-cabecalho">
+                  <TituloPainel id={idAtencao}>
+                    <ClipboardList size={22} aria-hidden="true" /> Casos que exigem atenção
+                  </TituloPainel>
+                </header>
+                <p className="francescato-escopo">Até 3 casos do recorte desta página.</p>
+                <ul className="francescato-fila">
+                  {casosComAtencao.map((paciente) => (
+                    <li key={paciente.id}>
+                      <BarreiraDaLinha aoFalhar={aoFalharLinha} fallback={mensagemFalhaLinha}>
+                        <AtalhoPendencias
+                          paciente={paciente}
+                          aoAbrir={(item) => abrirPendencias(item, true)}
+                        />
+                      </BarreiraDaLinha>
+                    </li>
+                  ))}
+                </ul>
+                <p className="francescato-escopo francescato-atencao-aviso">
+                  {avisoSinalOperacional}
+                </p>
+              </section>
+            ) : null}
           </div>
         ) : null}
       </div>

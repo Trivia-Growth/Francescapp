@@ -312,6 +312,14 @@
   text-decoration: none;
 }
 
+.francescato-casos-apoio .francescato-fila li:last-child {
+  border-block-end: 1px solid var(--francescato-divisor);
+}
+
+.francescato-casos-apoio .francescato-atencao-aviso {
+  margin-block-start: 8px;
+}
+
 .francescato-fila a:is(:hover, :active),
 .francescato-caso-pessoa:is(:hover, :active),
 .francescato-caso-pendencias:is(:hover, :active) {
@@ -955,14 +963,32 @@
   }
 }
 
-@container francescato (max-width: 620px) {
-  .francescato-filtros:not([open]) .francescato-filtros-recorte {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
+@media (max-width: 1023px) {
+  .francescato-casos-controles:has(.francescato-filtros:not([open]) .francescato-filtros-recorte) {
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 40%);
   }
 
+  .francescato-filtros:not([open]) .francescato-filtros-gatilho:has(.francescato-filtros-recorte) {
+    gap: 3px 6px;
+    padding-inline: 8px;
+  }
+
+  .francescato-filtros:not([open])
+    .francescato-filtros-gatilho:has(.francescato-filtros-recorte)
+    > svg:last-child {
+    margin-inline-start: auto;
+  }
+
+  .francescato-filtros:not([open]) .francescato-filtros-recorte {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+    white-space: normal;
+    line-height: 1.3;
+  }
+}
+
+@container francescato (max-width: 620px) {
   .francescato-casos-tabela thead {
     position: absolute;
     width: 1px;

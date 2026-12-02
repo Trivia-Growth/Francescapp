@@ -1,5 +1,5 @@
 import { CalendarDays, ClipboardList, Folder, Layers3, RotateCw } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type { ResumoCarteira } from '../packages/contracts/src/cadastro.js';
 import { rotulosSituacao } from './acompanhamento-caso.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -77,6 +77,7 @@ export function PainelResumoCarteira({
   destaques?: boolean;
 }) {
   const id = useId();
+  const titulo = useRef<HTMLHeadingElement>(null);
   const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
   return (
     <section
@@ -84,7 +85,9 @@ export function PainelResumoCarteira({
       aria-labelledby={id}
     >
       <header>
-        <Titulo id={id}>{destaques ? 'Destaques' : 'Carteira autorizada'}</Titulo>
+        <Titulo id={id} ref={titulo} tabIndex={-1}>
+          {destaques ? 'Destaques' : 'Carteira autorizada'}
+        </Titulo>
         {destaques ? <p>Carteira autorizada</p> : null}
       </header>
       {leitura.estado === 'pronto' ? <Indicadores dados={leitura.dados} /> : null}
@@ -96,7 +99,13 @@ export function PainelResumoCarteira({
       {leitura.estado === 'erro' ? (
         <div className="francescato-painel francescato-resumo-estado">
           <p role="alert">Não foi possível consultar os indicadores da carteira.</p>
-          <Botao peso="secundario" aoAtivar={leitura.aoTentarNovamente}>
+          <Botao
+            peso="secundario"
+            aoAtivar={(evento) => {
+              if (evento.currentTarget === document.activeElement) titulo.current?.focus();
+              leitura.aoTentarNovamente();
+            }}
+          >
             Tentar novamente
           </Botao>
         </div>

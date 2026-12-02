@@ -432,12 +432,8 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     padding: var(--spacing-sistema-2);
   }
   .casca-menu-movel:hover,
-  .casca-menu-movel:active,
-  .casca-menu-movel[data-ativo] {
+  .casca-menu-movel:active {
     background: var(--color-francescato-oliva-hover);
-  }
-  .casca-menu-movel[data-ativo] {
-    color: var(--color-francescato-ouro);
   }
   .casca-identidade-movel {
     display: block;
@@ -513,6 +509,9 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     padding: var(--spacing-sistema-1);
     font-size: 0.75rem;
     text-align: center;
+  }
+  .casca-barra-movel button.casca-destino {
+    cursor: pointer;
   }
   .casca-barra-movel .casca-destino[aria-current="page"] .casca-rotulo {
     text-decoration: underline;

@@ -176,15 +176,24 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   await page.goto('/web/index.html?agenda=conectada#administracao/configuracao');
   const admin = page.getByRole('heading', { name: 'Administração', level: 1 });
   const carteira = page.getByRole('heading', { name: 'Casos', exact: true });
-  const menu = page.getByRole('button', { name: 'Mais', exact: true });
+  const menu = page.getByRole('navigation', { name: 'Área de trabalho' }).getByRole('button', {
+    name: 'Mais',
+    exact: true,
+  });
+  const atalho = page.getByRole('button', { name: 'Abrir menu', exact: true });
+  const gaveta = page.getByRole('dialog', { name: 'Mais' });
   await expect(admin).toBeVisible();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.click();
+  await expect(gaveta).toHaveAttribute('id', 'patients-sidebar');
+  await expect(page.locator('#patients-sidebar')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Fechar menu' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
-  await menu.click();
+  await atalho.click();
+  await expect(gaveta).toBeVisible();
   await page.mouse.click(385, 420);
-  await expect(menu).toBeFocused();
+  await expect(atalho).toBeFocused();
   await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
   await expect(carteira).toBeFocused();
   await expect(page).toHaveURL(/\?agenda=conectada#carteira$/);
@@ -195,6 +204,11 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   await expect(carteira).toBeVisible();
   await expect(carteira).toBeFocused();
   await expect(page).toHaveURL(/\?agenda=conectada#carteira$/);
+  await menu.press('Enter');
+  await gaveta.getByRole('link', { name: 'Como funciona' }).click();
+  await expect(gaveta).toHaveCount(0);
+  await expect(page.locator('#titulo-casca')).toBeFocused();
+  await expect(page).toHaveURL(/#regras$/);
 });
 
 test('link direto de Administração não monta área nem consulta recursos para Família', async ({
@@ -270,6 +284,11 @@ test('sair limpa os filtros mesmo com os responsáveis em consulta', async ({ pa
     await filtros.getByLabel('Revisão').selectOption('vencida');
     await filtragem;
     await expect(filtros.locator('summary')).toContainText('Filtros (1)');
+    await filtros.locator('summary').press('Enter');
+    await expect(filtros).not.toHaveAttribute('open', '');
+    const recorte = filtros.locator('summary').getByText('Revisão vencida', { exact: true });
+    await expect(recorte).toBeVisible();
+    await expect(recorte).toHaveCSS('clip-path', 'none');
     await page.getByRole('button', { name: 'Mais', exact: true }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
     await expect(page.locator('#login-title')).toBeVisible();
@@ -380,6 +399,13 @@ test('volta da ficha devolve foco à linha da Carteira', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/pendencias$`));
   await page.locator('#ficha-voltar').click({ timeout: 5000 });
   await expect(pendencias).toBeFocused();
+
+  const apoio = page.locator(`[data-apoio-pendencias="${PACIENTE_IDS[0]}"]`);
+  await expect(apoio).toHaveAttribute('href', `#paciente/${PACIENTE_IDS[0]}/pendencias`);
+  await apoio.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/pendencias$`));
+  await page.locator('#ficha-voltar').click();
+  await expect(apoio).toBeFocused();
 });
 
 test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page }) => {
@@ -403,7 +429,7 @@ test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page })
   await link.focus();
   await expect(rotulo).toBeVisible();
   await page.setViewportSize({ width: 1023, height: 900 });
-  const menu = page.getByRole('button', { name: 'Mais', exact: true });
+  const menu = page.getByRole('button', { name: 'Abrir menu', exact: true });
   await expect(menu).toBeFocused();
   await menu.click();
   await expect(page.getByRole('button', { name: 'Fechar menu' })).toBeFocused();

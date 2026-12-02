@@ -107,11 +107,12 @@ it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados s
     ],
   });
   const pessoa = screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ });
-  const motivo = screen.getByRole('link', { name: /^Abrir pendências de Aninha Fictícia/ });
+  const tabela = within(screen.getByRole('table'));
+  const motivo = tabela.getByRole('link', { name: /^Abrir pendências de Aninha Fictícia/ });
   expect(motivo.getAttribute('href')).toBe(`#paciente/${ANA.id}/pendencias`);
   expect(within(motivo).getByText('Revisão atrasada.')).toBeTruthy();
   expect(screen.getByText('Registros em dia.')).toBeTruthy();
-  expect(screen.getAllByRole('link')).toEqual([motivo]);
+  expect(tabela.getAllByRole('link')).toEqual([motivo]);
   pessoa.focus();
   await usuario.tab();
   expect(document.activeElement).toBe(motivo);
@@ -126,6 +127,44 @@ it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados s
   expect(screen.queryByRole('link')).toBeNull();
   expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
   expect(document.activeElement).toBe(pessoa);
+});
+
+it('mostra até três casos de atenção do recorte local e restaura cada atalho de Pendências', async () => {
+  const aoAbrirPendencias = vi.fn();
+  const { container } = montar({
+    aoAbrirPendencias,
+    pacientes: [
+      ANA,
+      ...['Carla', 'Denise', 'Elisa'].map((nome) => ({
+        ...ANA,
+        id: nome,
+        nome,
+        nome_preferencia: null,
+      })),
+      BRUNO,
+    ],
+  });
+  const apoio = within(screen.getByRole('region', { name: 'Casos que exigem atenção' }));
+  expect(apoio.getByText('Até 3 casos do recorte desta página.')).toBeTruthy();
+  expect(apoio.getAllByRole('link')).toHaveLength(3);
+  expect(apoio.queryByText('Elisa')).toBeNull();
+  expect(apoio.queryByText(/Bruno/)).toBeNull();
+  const atalho = apoio.getByRole('link', { name: /Abrir pendências de Aninha/ });
+  const motivoTabela = within(screen.getByRole('table')).getByRole('link', {
+    name: /Abrir pendências de Aninha/,
+  });
+  expect(atalho.getAttribute('href')).toBe(motivoTabela.getAttribute('href'));
+  expect(within(atalho).getByText('Revisão atrasada.')).toBeTruthy();
+  fireEvent.click(atalho);
+  expect(aoAbrirPendencias).toHaveBeenCalledExactlyOnceWith(ANA);
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(document.activeElement).toBe(atalho);
+  fireEvent.click(motivoTabela);
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(document.activeElement).toBe(motivoTabela);
+
+  await userEvent.setup().type(screen.getByRole('searchbox'), 'Elisa');
+  expect(apoio.getAllByRole('link')).toEqual([apoio.getByRole('link', { name: /Elisa/ })]);
 });
 
 it('busca na página por nome preferido e informa que outras páginas ficam fora do resultado', async () => {
@@ -299,4 +338,38 @@ it('mantém a lista operável durante a espera e repete somente a fonte do resum
   expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBe(pessoa);
   expect(props.aoFiltrar).not.toHaveBeenCalled();
+});
+
+it('preserva o foco no título após repetir o resumo, inclusive se falhar de novo', async () => {
+  const usuario = userEvent.setup();
+  const aoTentarNovamente = vi.fn();
+  const erro = { estado: 'erro', aoTentarNovamente } as const;
+  const carregando = { estado: 'carregando' } as const;
+  const pronto = { estado: 'pronto', dados: DADOS_CARTEIRA } as const;
+  const { atualizar } = montar({ resumoCarteira: erro });
+  const titulo = screen.getByRole('heading', { name: 'Carteira autorizada' });
+  const tentar = () => screen.getByRole('button', { name: 'Tentar novamente' });
+
+  tentar().focus();
+  await usuario.keyboard('{Enter}');
+  atualizar({ resumoCarteira: carregando });
+  expect(document.activeElement).toBe(titulo);
+  atualizar({ resumoCarteira: erro });
+  expect(document.activeElement).toBe(titulo);
+  await usuario.tab();
+  expect(document.activeElement).toBe(tentar());
+  await usuario.keyboard('{Enter}');
+  atualizar({ resumoCarteira: carregando });
+  atualizar({ resumoCarteira: pronto });
+  expect(document.activeElement).toBe(titulo);
+
+  atualizar({ resumoCarteira: erro });
+  tentar().focus();
+  await usuario.keyboard('{Enter}');
+  atualizar({ resumoCarteira: carregando });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  pessoa.focus();
+  atualizar({ resumoCarteira: pronto });
+  expect(document.activeElement).toBe(pessoa);
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(3);
 });

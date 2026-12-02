@@ -78,6 +78,25 @@ it('mantém a busca da Carteira fora da casca mesmo quando chega um texto em des
   expect(within(screen.getByRole('banner')).queryByRole('searchbox')).toBeNull();
 });
 
+it('oferece Mais na barra e o atalho no topo para a mesma gaveta', () => {
+  montar({ destino: 'administracao' });
+  const topo = within(screen.getByRole('banner')).getByRole('button', { name: 'Abrir menu' });
+  const mais = within(screen.getByRole('navigation', { name: 'Área de trabalho' })).getByRole(
+    'button',
+    { name: 'Mais' },
+  );
+  expect(mais.hasAttribute('data-ativo')).toBe(true);
+  expect(mais.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(mais.getAttribute('aria-expanded')).toBe('false');
+  expect(mais.getAttribute('aria-controls')).toBe(topo.getAttribute('aria-controls'));
+  fireEvent.click(mais);
+  const gaveta = screen.getByRole('dialog', { name: 'Mais' });
+  expect(gaveta.id).toBe(mais.getAttribute('aria-controls'));
+  expect(mais.getAttribute('aria-expanded')).toBe('true');
+  expect(topo.getAttribute('aria-expanded')).toBe('true');
+  expect(document.querySelectorAll('#patients-sidebar')).toHaveLength(1);
+});
+
 it('distingue ausência, vínculo único confirmado e escolha, inclusive com uma página parcial', () => {
   expect(resolverEntradaFamiliar({ itens: [], proximo_cursor: null })).toBe('sem-vinculo');
   expect(resolverEntradaFamiliar({ itens: [{ id }], proximo_cursor: null })).toEqual({ id });
@@ -118,7 +137,7 @@ it('só apresenta atalhos familiares liberados para o caso validado e retira os 
   fireEvent.click(diario);
   expect(aoNavegar).toHaveBeenCalledWith(`#paciente/${outroId}/diario`);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mais' }));
+  fireEvent.click(barra.getByRole('button', { name: 'Mais' }));
   const mais = within(screen.getByRole('dialog', { name: 'Mais' }));
   expect(mais.getByRole('link', { name: 'Plano de cuidado' }).getAttribute('href')).toBe(
     `#paciente/${outroId}/plano`,
