@@ -1,5 +1,6 @@
--- Executado ao fim do harness de acessos gerenciados. Auth e Vault fictícios,
--- com as RPCs, RLS, grants, vínculos, versões e auditoria reais do banco local.
+-- Reutiliza a fixture de acessos gerenciados. Auth e Vault fictícios, com as
+-- RPCs, RLS, grants, vínculos, versões e auditoria reais do banco local.
+\ir acessos_gerenciados_local.sql
 \ir ../migrations/20261202100000_leituras_carteira_redesign.sql
 
 begin;
