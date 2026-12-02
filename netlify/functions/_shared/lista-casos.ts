@@ -50,6 +50,8 @@ const metadadosCasoSchema = z.strictObject({
     .nullable(),
   ultimo_contato: itemListaCasosSchema.shape.ultimo_contato.unwrap(),
   agenda_eventos: z.array(z.string().min(1).max(1024)).max(50),
+  agenda_requer_consulta: z.boolean(),
+  agenda_indisponivel: z.boolean(),
   objetivos: z.array(registroCifrado).max(400),
   tarefas: z.array(registroCifrado).max(400),
 });
@@ -68,7 +70,17 @@ const etapasSchema = z.strictObject({
     .max(20),
 });
 const agendaSchema = z.object({
-  dados: z.array(z.object({ id: z.string().min(1).max(1024), inicio: z.string() })).max(1000),
+  dados: z
+    .array(
+      z.object({
+        id: z
+          .string()
+          .max(1024)
+          .regex(/^[A-Za-z0-9_-]+$/),
+        inicio: z.string(),
+      }),
+    )
+    .max(1000),
 });
 const diaCivil = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/Sao_Paulo',
@@ -155,10 +167,10 @@ async function lerAgendaSemBloquear(
   ler: NonNullable<Parameters<typeof consultarListaCasos>[1]['lerAgenda']>,
   agora: Date,
   signal: AbortSignal,
-): Promise<Map<string, string>> {
+): Promise<Map<string, string> | null> {
   const sinal = AbortSignal.any([signal, AbortSignal.timeout(2000)]);
   const fim = new Date(agora.getTime() + 30 * 24 * 60 * 60 * 1000);
-  if (sinal.aborted) return new Map();
+  if (sinal.aborted) return null;
   let cancelar!: () => void;
   try {
     const resultado = await Promise.race([
@@ -169,24 +181,24 @@ async function lerAgendaSemBloquear(
       }),
     ]);
     const agenda = agendaSchema.safeParse(resultado);
+    if (!agenda.success || sinal.aborted) return null;
     const compromissos = new Map<string, string>();
-    if (agenda.success && !sinal.aborted)
-      for (const evento of agenda.data.dados) {
-        // Datas de dia inteiro são datas civis, enquanto instantes têm fuso explícito.
-        const diaInteiro = z.iso.date().safeParse(evento.inicio);
-        if (diaInteiro.success) {
-          if (diaInteiro.data >= diaCivil.format(agora) && diaInteiro.data <= diaCivil.format(fim))
-            compromissos.set(evento.id, diaInteiro.data);
-          continue;
-        }
-        const instante = z.iso.datetime({ offset: true }).safeParse(evento.inicio);
-        if (
-          instante.success &&
-          Date.parse(instante.data) >= agora.getTime() &&
-          Date.parse(instante.data) <= fim.getTime()
-        )
-          compromissos.set(evento.id, diaCivil.format(new Date(instante.data)));
+    for (const evento of agenda.data.dados) {
+      // Datas de dia inteiro são datas civis, enquanto instantes têm fuso explícito.
+      const diaInteiro = z.iso.date().safeParse(evento.inicio);
+      if (diaInteiro.success) {
+        if (diaInteiro.data >= diaCivil.format(agora) && diaInteiro.data <= diaCivil.format(fim))
+          compromissos.set(evento.id, diaInteiro.data);
+        continue;
       }
+      const instante = z.iso.datetime({ offset: true }).safeParse(evento.inicio);
+      if (
+        instante.success &&
+        Date.parse(instante.data) >= agora.getTime() &&
+        Date.parse(instante.data) <= fim.getTime()
+      )
+        compromissos.set(evento.id, diaCivil.format(new Date(instante.data)));
+    }
     return compromissos;
   } finally {
     if (cancelar) sinal.removeEventListener('abort', cancelar);
@@ -299,11 +311,16 @@ export async function consultarListaCasos(
   const pararSeCancelado = () => {
     if (request.signal.aborted) throw new FalhaLista('servico_indisponivel');
   };
-  const enriquecer = async (pacientes: string[], detalhar: boolean) => {
+  const enriquecer = async (pacientes: string[], detalhar: boolean, eventosFuturos?: string[]) => {
     pararSeCancelado();
     if (pacientes.length === 0) return new Map<string, MetadadosCaso>();
     const req = crypto.randomUUID();
-    const entrada = { pacientes, detalhar, request_id: req };
+    const entrada = {
+      pacientes,
+      detalhar,
+      ...(eventosFuturos === undefined ? {} : { eventos_futuros: eventosFuturos }),
+      request_id: req,
+    };
     const prova = resultadoAtestacaoSchema.parse(
       await cofre.atestador.atestarEntrada(
         {
@@ -430,11 +447,11 @@ export async function consultarListaCasos(
     const hoje = diaCivil.format(agora);
     const agenda =
       portas.lerAgenda &&
-      [...detalhes.values()].some(({ agenda_eventos }) => agenda_eventos.length > 0)
+      [...detalhes.values()].some(({ agenda_requer_consulta }) => agenda_requer_consulta)
         ? await lerAgendaSemBloquear(portas.lerAgenda, agora, request.signal)
-        : new Map<string, string>();
-    // Revalida vínculo do caso e da agenda após a janela de rede.
-    if (agenda.size > 0) detalhes = await enriquecer(ids, true);
+        : null;
+    // Intersecta só eventos futuros e revalida os vínculos após a janela de rede.
+    if (agenda?.size) detalhes = await enriquecer(ids, true, [...agenda.keys()]);
     const itens: ItemListaCasos[] = [];
     for (const item of selecionados) {
       pararSeCancelado();
@@ -446,12 +463,14 @@ export async function consultarListaCasos(
       const acao = await projetarAcao(caso, hoje, cofre.cifra, request.signal);
       const compromisso = caso.agenda_eventos
         .flatMap((id) => {
-          const data = agenda.get(id);
+          const data = agenda?.get(id);
           return data === undefined ? [] : [data];
         })
         .sort()[0];
       if (compromisso !== undefined && (!acao.proxima_acao || compromisso < acao.proxima_acao.data))
         acao.proxima_acao = { tipo: 'compromisso', data: compromisso };
+      const agendaIndisponivel =
+        caso.agenda_indisponivel || (caso.agenda_requer_consulta && agenda === null);
       itens.push({
         ...item,
         codigo: caso.codigo,
@@ -460,6 +479,9 @@ export async function consultarListaCasos(
           : {}),
         ultimo_contato: caso.ultimo_contato,
         ...acao,
+        ...(agendaIndisponivel
+          ? ({ proxima_acao: null, proxima_acao_estado: 'indisponivel' } as const)
+          : {}),
       });
     }
     if (portas.lerEtapas && itens.some((item) => item.codigo !== undefined)) {

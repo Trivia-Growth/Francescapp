@@ -26,6 +26,7 @@ export const itemListaCasosSchema = pacienteListaSchema.extend({
     })
     .nullable()
     .optional(),
+  proxima_acao_estado: z.literal('indisponivel').optional(),
   ultimo_contato: z
     .strictObject({
       tipo: z.enum(['diario', 'turno', 'compromisso']),

@@ -1,6 +1,7 @@
 -- VIS-036. Somente projeção e código estável. Nenhum texto clínico passa ao cliente.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '30s';
 
 -- O vínculo pertence ao owner da Agenda. RLS preserva o acesso desse dono e
 -- restringe o novo leitor. Restaurar a membership temporária antes de continuar.
@@ -50,8 +51,20 @@ begin
   end if;
 end $$;
 
-alter table cadastro.paciente
-  add column codigo_caso bigint generated always as identity unique;
+-- Embaralha só a atribuição inicial. A sequência atende os cadastros seguintes.
+alter table cadastro.paciente add column codigo_caso bigint;
+with sorteio as materialized (
+  select id, row_number() over (order by random(), id) as codigo
+  from cadastro.paciente
+)
+update cadastro.paciente p set codigo_caso = s.codigo
+from sorteio s where s.id = p.id;
+alter table cadastro.paciente alter column codigo_caso set not null;
+alter table cadastro.paciente alter column codigo_caso add generated always as identity;
+alter table cadastro.paciente add constraint paciente_codigo_caso_uq unique (codigo_caso);
+select setval(pg_get_serial_sequence('cadastro.paciente', 'codigo_caso'),
+  greatest(coalesce(max(codigo_caso), 0), 1), count(*) > 0)
+from cadastro.paciente;
 grant select (codigo_caso) on cadastro.paciente to ffcmapp_carteira_owner;
 
 grant select (id, paciente_id) on cadastro.objetivo_cuidado, cadastro.tarefa_cuidado,
@@ -115,6 +128,24 @@ create policy casos_auth_nao_admitido on auditoria.evento for insert to ffcmapp_
   and resultado = 'negado' and not exists (select 1 from public.usuario u where u.id = (select auth_privado.uid()))
 );
 
+-- Consumo atômico e temporário do atestado. O registro não guarda os IDs consultados.
+create table operacao.lista_casos_atestado (
+  request_id uuid primary key,
+  expira_em timestamptz not null
+);
+create index lista_casos_atestado_expiracao_idx on operacao.lista_casos_atestado (expira_em);
+alter table operacao.lista_casos_atestado enable row level security;
+revoke all on operacao.lista_casos_atestado from public, anon, authenticated, service_role;
+grant usage on schema operacao to ffcmapp_carteira_owner;
+grant insert (request_id, expira_em), select (expira_em), delete
+  on operacao.lista_casos_atestado to ffcmapp_carteira_owner;
+create policy casos_atestado_inserir on operacao.lista_casos_atestado for insert to ffcmapp_carteira_owner
+  with check (expira_em > clock_timestamp() and expira_em <= clock_timestamp() + interval '30 seconds');
+create policy casos_atestado_vencido_leitura on operacao.lista_casos_atestado for select to ffcmapp_carteira_owner
+  using (expira_em <= clock_timestamp());
+create policy casos_atestado_vencido_excluir on operacao.lista_casos_atestado for delete to ffcmapp_carteira_owner
+  using (expira_em <= clock_timestamp());
+
 select set_config('ffcmapp.casos_migrador', current_user, true),
   set_config('ffcmapp.casos_set', pg_has_role(current_user, 'ffcmapp_carteira_owner', 'SET')::text, true),
   set_config('ffcmapp.casos_create', has_schema_privilege('ffcmapp_carteira_owner', 'api', 'CREATE')::text, true);
@@ -144,6 +175,7 @@ declare
   inicio timestamptz;
   fim timestamptz;
   ids uuid[];
+  eventos_futuros text[];
   perfil text;
   clinico boolean;
   detalhar boolean;
@@ -153,7 +185,7 @@ begin
   if jsonb_typeof(e->'pacientes') is distinct from 'array'
       or jsonb_typeof(e->'detalhar') is distinct from 'boolean'
       or jsonb_typeof(a) is distinct from 'object'
-      or e - array['pacientes','detalhar','request_id','atestado'] <> '{}'::jsonb then
+      or e - array['pacientes','detalhar','eventos_futuros','request_id','atestado'] <> '{}'::jsonb then
     raise insufficient_privilege;
   end if;
   detalhar := (e->>'detalhar')::boolean;
@@ -164,6 +196,20 @@ begin
     from jsonb_array_elements_text(e->'pacientes') with ordinality as j(id, ordem);
   if cardinality(ids) <> (select count(distinct id) from unnest(ids) as t(id)) then
     raise insufficient_privilege;
+  end if;
+  if e ? 'eventos_futuros' then
+    if not detalhar or jsonb_typeof(e->'eventos_futuros') is distinct from 'array' then
+      raise insufficient_privilege;
+    end if;
+    if jsonb_array_length(e->'eventos_futuros') > 1000 then
+      raise insufficient_privilege;
+    end if;
+    select coalesce(array_agg(v), '{}'::text[]) into eventos_futuros
+      from jsonb_array_elements_text(e->'eventos_futuros') as dados(v);
+    if exists (select 1 from unnest(eventos_futuros) as dados(v)
+      where v is null or length(v) > 1024 or v !~ '^[A-Za-z0-9_-]+$') then
+      raise insufficient_privilege;
+    end if;
   end if;
   sessao := (a->>'session_id')::uuid;
   req := (e->>'request_id')::uuid;
@@ -180,6 +226,13 @@ begin
         p_transporte->>'entrada_canonica', p_transporte->>'dados_canonicos', e-'atestado', a-'mac', a->>'mac'
       ) is distinct from true then
     raise insufficient_privilege;
+  end if;
+
+  delete from operacao.lista_casos_atestado where expira_em <= clock_timestamp();
+  insert into operacao.lista_casos_atestado(request_id, expira_em)
+    values (req, fim) on conflict do nothing;
+  if not found then
+    return identidade.negar_leitura_carteira(req, acao, 'carteira', null, 'sem_permissao');
   end if;
 
   perfil := identidade.perfil_leitura_carteira(sessao, req);
@@ -230,11 +283,17 @@ begin
       order by x.versao desc limit 1
     ) r on true
     where detalhar and clinico and v.usuario_id = ator
+  ), agenda_futura as materialized (
+    select paciente_id, evento_id from vinculos_agenda
+    where situacao is null and evento_id = any(eventos_futuros)
+  ), agenda_limite as (
+    select count(*) > 50 as excedido from (select 1 from agenda_futura limit 51) limite
   ), agenda_por_caso as (
-    select paciente_id, jsonb_agg(evento_id order by evento_id) as ids
-    from (select paciente_id, evento_id from vinculos_agenda where situacao is null limit 51) v
-    group by paciente_id
-    having (select count(*) from (select 1 from vinculos_agenda where situacao is null limit 51) limite) <= 50
+    select paciente_id,
+      case when not (select excedido from agenda_limite)
+        then jsonb_agg(evento_id order by evento_id) end as ids,
+      (select excedido from agenda_limite) as indisponivel
+    from agenda_futura group by paciente_id
   ), contatos as (
     select c.id as paciente_id, 'diario'::text as tipo, max(d.criado_em) as em
     from casos c join cadastro.diario_registro d on d.paciente_id = c.id
@@ -272,6 +331,10 @@ begin
         when ce.id is not null then jsonb_build_object('id', ce.id, 'campo', 'email', 'conteudo', ce.email_cifrado) end,
       'ultimo_contato', case when r.em is not null then jsonb_build_object('tipo', r.tipo, 'em', r.em) end,
       'agenda_eventos', coalesce(ag.ids, '[]'::jsonb),
+      'agenda_requer_consulta', eventos_futuros is null and exists (
+        select 1 from vinculos_agenda v where v.paciente_id = c.id and v.situacao is null
+      ),
+      'agenda_indisponivel', coalesce(ag.indisponivel, false),
       'objetivos', coalesce(o.dados, '[]'::jsonb),
       'tarefas', coalesce(t.dados, '[]'::jsonb)
     ) order by c.ordem), '[]'::jsonb) end
@@ -322,6 +385,80 @@ begin
   end if;
   if current_setting('ffcmapp.casos_set') = 'false' then
     execute format('revoke ffcmapp_carteira_owner from %I granted by %I', current_user, current_user);
+  end if;
+end $$;
+-- Aborta a migration se o caminho direto escapar do alcance concedido ao owner.
+do $$
+declare
+  fonte record;
+  papel text;
+  coluna text;
+  dono constant text := 'ffcmapp_carteira_owner';
+begin
+  if exists(select 1 from pg_roles where rolname = dono and (rolsuper or rolbypassrls or rolcanlogin)) then
+    raise exception 'PAPEL_CARTEIRA_AMPLIADO';
+  end if;
+  for fonte in select * from (values
+    ('cadastro.paciente'::regclass, array['codigo_caso']),
+    ('cadastro.objetivo_cuidado'::regclass, array['id','paciente_id']),
+    ('cadastro.objetivo_cuidado_versao'::regclass, array['id','objetivo_id','versao','conteudo_cifrado']),
+    ('cadastro.tarefa_cuidado'::regclass, array['id','paciente_id']),
+    ('cadastro.tarefa_cuidado_versao'::regclass, array['id','tarefa_id','versao','conteudo_cifrado']),
+    ('cadastro.diario_registro'::regclass, array['id','paciente_id','criado_em']),
+    ('cadastro.diario_registro_versao'::regclass, array['diario_registro_id','versao','estado']),
+    ('cadastro.turno'::regclass, array['paciente_id','profissional_usuario_id','encerrado_em']),
+    ('cadastro.acompanhamento_caso'::regclass, array['paciente_id','versao','responsavel_usuario_id']),
+    ('identidade.acesso_gerenciado'::regclass, array['operacao_id','usuario_id','estado','funcao','nome_cifrado']),
+    ('identidade.concessao_equipe'::regclass, array['id','usuario_id','subject_google','estado','metodo','email_cifrado']),
+    ('identidade.agenda_google_credencial'::regclass, array['usuario_id','subject_google']),
+    ('identidade.agenda_google_vinculo_paciente'::regclass, array['usuario_id','subject_google','evento_id','paciente_id','retirado_em']),
+    ('cadastro.realizacao_compromisso'::regclass, array['usuario_id','subject_google','evento_id','versao','situacao','registrado_em']),
+    ('operacao.lista_casos_atestado'::regclass, array['expira_em'])
+  ) as fontes(tabela, colunas) loop
+    if not (select c.relrowsecurity and c.relowner <> dono::regrole from pg_class c where c.oid = fonte.tabela) then
+      raise exception 'RLS_FONTE_LISTA_CASOS_INDEVIDA: %', fonte.tabela;
+    end if;
+    foreach coluna in array fonte.colunas loop
+      if not has_column_privilege(dono, fonte.tabela, coluna, 'SELECT') then
+        raise exception 'COLUNA_LISTA_CASOS_INACESSIVEL: %.%', fonte.tabela, coluna;
+      end if;
+    end loop;
+    if fonte.tabela not in ('cadastro.paciente'::regclass, 'cadastro.acompanhamento_caso'::regclass,
+      'identidade.concessao_equipe'::regclass) then
+      if exists (select 1 from pg_attribute a where a.attrelid = fonte.tabela and a.attnum > 0
+        and not a.attisdropped and a.attname <> all(fonte.colunas)
+        and has_column_privilege(dono, fonte.tabela, a.attnum, 'SELECT')) then
+        raise exception 'LEITURA_ALEM_DAS_COLUNAS_LISTA_CASOS: %', fonte.tabela;
+      end if;
+      if fonte.tabela <> 'operacao.lista_casos_atestado'::regclass and (
+        has_any_column_privilege(dono, fonte.tabela, 'INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(dono, fonte.tabela, 'DELETE,TRUNCATE,TRIGGER')) then
+        raise exception 'ESCRITA_EM_FONTE_LISTA_CASOS: %', fonte.tabela;
+      end if;
+    end if;
+    foreach papel in array array['anon','authenticated','service_role'] loop
+      if has_any_column_privilege(papel, fonte.tabela, 'SELECT,INSERT,UPDATE,REFERENCES')
+         or has_table_privilege(papel, fonte.tabela, 'DELETE,TRUNCATE,TRIGGER') then
+        raise exception 'ACESSO_DIRETO_LISTA_CASOS: % %', papel, fonte.tabela;
+      end if;
+    end loop;
+  end loop;
+  if not has_function_privilege('authenticated', 'api.enriquecer_lista_casos(jsonb)', 'EXECUTE') then
+    raise exception 'RPC_LISTA_CASOS_INACESSIVEL';
+  end if;
+  foreach papel in array array['anon','service_role'] loop
+    if has_function_privilege(papel, 'api.enriquecer_lista_casos(jsonb)', 'EXECUTE') then
+      raise exception 'RPC_LISTA_CASOS_ACESSO_EXCEDENTE: %', papel;
+    end if;
+  end loop;
+  if has_column_privilege(dono, 'cadastro.paciente', 'codigo_caso', 'UPDATE')
+    or has_column_privilege(dono, 'identidade.agenda_google_credencial', 'geracao', 'SELECT')
+    or has_column_privilege(dono, 'cadastro.realizacao_compromisso', 'observacao_cifrada', 'SELECT')
+    or has_column_privilege(dono, 'cadastro.diario_registro_versao', 'conteudo_cifrado', 'SELECT')
+    or not has_column_privilege(dono, 'operacao.lista_casos_atestado', 'request_id', 'INSERT')
+    or not has_table_privilege(dono, 'operacao.lista_casos_atestado', 'DELETE')
+    or has_any_column_privilege(dono, 'operacao.lista_casos_atestado', 'UPDATE') then
+    raise exception 'ALCANCE_LISTA_CASOS_INDEVIDO';
   end if;
 end $$;
 commit;

@@ -8,8 +8,8 @@ import { consultarListaCasos } from './lista-casos.ts';
 
 const id = (numero: number) => `10000000-0000-4000-8000-${String(numero).padStart(12, '0')}`;
 const identidade = { usuario_id: id(5000), session_id: id(6000), perfil: 'administrador' };
-const pedido = (dados: unknown) =>
-  new Request(`https://app.example${caminhoListaCasos}`, {
+const pedido = (dados: unknown, query = '') =>
+  new Request(`https://app.example${caminhoListaCasos}${query}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -79,6 +79,8 @@ async function cenario(nomes: string[]) {
         responsavel: null,
         ultimo_contato: null,
         agenda_eventos: [],
+        agenda_requer_consulta: false,
+        agenda_indisponivel: false,
         objetivos: [],
         tarefas: [],
       })),
@@ -149,6 +151,8 @@ it('recusa cursor de outra sessão e conserva a projeção sem campos ricos para
     responsavel: null,
     ultimo_contato: null,
     agenda_eventos: [],
+    agenda_requer_consulta: false,
+    agenda_indisponivel: false,
     objetivos: [],
     tarefas: [],
   };
@@ -222,7 +226,9 @@ it('deriva prazo do objetivo e aceita apenas o compromisso da agenda com víncul
         codigo: 'CASO-0001',
         responsavel: null,
         ultimo_contato: null,
-        agenda_eventos: ['vinculado'],
+        agenda_eventos: p_transporte.entrada.eventos_futuros ? ['vinculado'] : [],
+        agenda_requer_consulta: !p_transporte.entrada.eventos_futuros,
+        agenda_indisponivel: false,
         objetivos: [{ id: id(101), raiz: id(100), versao: 1, conteudo: objetivo }],
         tarefas: [],
       },
@@ -232,6 +238,7 @@ it('deriva prazo do objetivo e aceita apenas o compromisso da agenda com víncul
     dados: [
       { id: 'vinculado', inicio: hoje },
       { id: 'sem_vinculo', inicio: new Date().toISOString().slice(0, 10) },
+      { id: 'vinculo_passado', inicio: '2020-01-01T12:00:00Z' },
     ],
   }));
   const resposta = await consultarListaCasos(pedido({}), { ...portas, lerAgenda });
@@ -245,4 +252,91 @@ it('deriva prazo do objetivo e aceita apenas o compromisso da agenda com víncul
   expect(dados.itens[0]).not.toHaveProperty('objetivos');
   expect(lerAgenda).toHaveBeenCalledOnce();
   expect(portas.enriquecer).toHaveBeenCalledTimes(2);
+  expect(portas.enriquecer.mock.calls[1]?.[0].p_transporte.entrada.eventos_futuros).not.toContain(
+    'vinculo_passado',
+  );
+});
+
+it.each([{ responsavel: id(1) }, { situacao: 'ativo' }])(
+  'recusa filtro administrativo %j para profissional antes de ler a Carteira',
+  async (filtros) => {
+    const portas = await cenario(['Pessoa']);
+    const resposta = await consultarListaCasos(pedido({ filtros }), {
+      ...portas,
+      identidade: { ...identidade, perfil: 'profissional' },
+    });
+    expect(resposta.status).toBe(403);
+    expect(portas.executarPagina).not.toHaveBeenCalled();
+    expect(portas.enriquecer).not.toHaveBeenCalled();
+  },
+);
+
+it('recusa query string antes de ler a Carteira', async () => {
+  const portas = await cenario(['Pessoa']);
+  const resposta = await consultarListaCasos(pedido({}, '?busca=invalida'), portas);
+  expect(resposta.status).toBe(422);
+  expect(portas.executarPagina).not.toHaveBeenCalled();
+});
+
+it('indica próxima ação indisponível quando a agenda autorizada excede o teto', async () => {
+  const portas = await cenario(['Pessoa']);
+  portas.enriquecer.mockImplementation(async ({ p_transporte: { entrada } }) => ({
+    request_id: entrada.request_id,
+    dados: [
+      {
+        id: id(1),
+        codigo: 'CASO-0001',
+        responsavel: null,
+        ultimo_contato: null,
+        agenda_eventos: [],
+        agenda_requer_consulta: !entrada.eventos_futuros,
+        agenda_indisponivel: Boolean(entrada.eventos_futuros),
+        objetivos: [],
+        tarefas: [],
+      },
+    ],
+  }));
+  const inicio = new Date(Date.now() + 86_400_000).toISOString();
+  const lerAgenda = async () => ({
+    dados: Array.from({ length: 51 }, (_, i) => ({ id: `futuro_${i}`, inicio })),
+  });
+  const resposta = await consultarListaCasos(pedido({}), { ...portas, lerAgenda });
+  expect(resposta.status).toBe(200);
+  expect((await resposta.json()).dados.itens[0]).toMatchObject({
+    proxima_acao: null,
+    proxima_acao_estado: 'indisponivel',
+  });
+});
+
+it('busca e projeta o responsável autorizado para administrador', async () => {
+  const portas = await cenario(['Pessoa que não corresponde à busca']);
+  const idResponsavel = id(30);
+  const conteudo = await portas.cofre.cifra.cifrar('Ágata Souza', {
+    tabela: 'identidade.acesso_gerenciado',
+    registro_id: idResponsavel,
+    campo: 'nome',
+    formato: 1,
+  });
+  portas.enriquecer.mockImplementation(async ({ p_transporte: { entrada } }) => ({
+    request_id: entrada.request_id,
+    dados: [
+      {
+        id: id(1),
+        codigo: 'CASO-0001',
+        responsavel: { id: idResponsavel, campo: 'nome', conteudo },
+        ultimo_contato: null,
+        agenda_eventos: [],
+        agenda_requer_consulta: false,
+        agenda_indisponivel: false,
+        objetivos: [],
+        tarefas: [],
+      },
+    ],
+  }));
+  const resposta = await consultarListaCasos(pedido({ busca: 'agata' }), portas);
+  expect(resposta.status).toBe(200);
+  expect((await resposta.json()).dados.itens[0]).toMatchObject({
+    id: id(1),
+    responsavel_nome: 'Ágata Souza',
+  });
 });

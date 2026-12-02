@@ -30,12 +30,12 @@ Ativos principais são nomes, associação profissional ao caso, existência e d
 
 | Ameaça | Caminho | Controle e evidência | Prioridade |
 |---|---|---|---|
-| TM-001 | Conta autenticada envia IDs ou atestado adulterado à RPC | Digest com verificação de operação, ator e sessão em `api.enriquecer_lista_casos`, ACL e lock de vínculo. Prova SQL cobre alteração e lote misto. | Alta, pois o caminho é diretamente invocável e o agregado confirma atividade clínica |
+| TM-001 | Conta autenticada envia IDs ou atestado adulterado à RPC | Digest com verificação de operação, ator e sessão em `api.enriquecer_lista_casos`, ACL, consumo atômico do request ID em registro com validade curta e lock de vínculo. Prova SQL cobre alteração, expiração, repetição auditada e lote misto. | Alta, pois o caminho é diretamente invocável e o agregado confirma atividade clínica |
 | TM-002 | Reuso do cursor após revogação ou com sessão de outro usuário | Cursor cifrado vinculado a usuário/sessão, recorte no SQL da Carteira, revalidação no enriquecimento e antes da publicação. Provas SQL e de rota. | Alta, pois a lista segue navegável após revogação |
 | TM-003 | Agregado revela tarefa exclusiva, rascunho ou calendário alheio | Policies de origem e grants de coluna, tarefa com perfil profissional, diário somente publicado, turno próprio, e agenda pessoal com vínculo e versão vigente do registro. | Alta, pois a simples existência de um registro pode ser informação sigilosa |
 | TM-004 | Dados sensíveis persistem em logs HTTP ou auditoria | Termo no corpo, sem trânsito no RPC. Envelopes apenas na composição, resposta sem cache e sem referência, eventos de auditoria sem conteúdo pesquisado. | Alta, dado o impacto da divulgação de nomes |
 | TM-005 | Busca seletiva ou volume de envelopes satura servidor | Até dez lotes de 50, teto de corpo, prazo da rota, teto de envelopes e janela de agenda adicional. Consulta no limite falha sem fabricar ausência. | Média, pois a rota autenticada permite trabalho proporcional ao recorte autorizado |
-| TM-006 | Código global revela lacunas de numeração | Código só em linha autorizada, URL e decisões usam UUID. Lacunas visíveis no próprio conjunto são risco residual registrado no DEFAULT. | Baixa, pois o código isolado não confirma existência nem atividade de outro caso |
+| TM-006 | Código global revela lacunas de numeração | Código só em linha autorizada, com o lote existente embaralhado. URL e decisões usam UUID. Lacunas visíveis no próprio conjunto são risco residual registrado no DEFAULT. | Baixa, pois o código isolado não confirma existência nem atividade de outro caso |
 
 Uma exposição entre pacientes ou de material de cifra é crítica. Uma ampliação de audiência de metadados ou trilha permitida indevida é alta. Trabalho excessivo autenticado com teto é risco médio. Inferência de lacuna no conjunto do próprio ator é baixa.
 
