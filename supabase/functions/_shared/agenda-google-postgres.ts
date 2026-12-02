@@ -1,9 +1,9 @@
-import type { Pool, PoolClient } from 'pg';
+import type { ClienteCofrePostgres, ConexaoCofrePostgres } from './cofre-vault-postgres.ts';
 
 /** Canal privado. O transporte deve conter atestado emitido após validar JWT,
  * sessão e prova OAuth; o banco valida assinatura, operação e digest do valor.
  * Exige papel executor, TLS e política de logs comprovados antes da ativação. */
-export function criarExecutorAgendaPostgres(pool: Pool) {
+export function criarExecutorAgendaPostgres(pool: ConexaoCofrePostgres) {
   const prazo = pool.options?.connectionTimeoutMillis;
   const consulta = pool.options?.query_timeout;
   if (
@@ -16,7 +16,7 @@ export function criarExecutorAgendaPostgres(pool: Pool) {
   )
     throw new Error('Conexão indisponível.');
   return async (transporte: Record<string, unknown>, valor: string | null): Promise<unknown> => {
-    let cliente: PoolClient | undefined;
+    let cliente: ClienteCofrePostgres | undefined;
     let destruir = true;
     try {
       cliente = await pool.connect();
@@ -34,7 +34,7 @@ export function criarExecutorAgendaPostgres(pool: Pool) {
     } catch {
       throw new Error('Conexão indisponível.');
     } finally {
-      cliente?.release(destruir);
+      await cliente?.release(destruir);
     }
   };
 }

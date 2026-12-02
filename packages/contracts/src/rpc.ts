@@ -404,7 +404,17 @@ export const metadadosAadFinanceiroSchema = z.union([
 ]);
 export type MetadadosAadFinanceiro = z.infer<typeof metadadosAadFinanceiroSchema>;
 
+const metadadosAadEtapaCasoSchema = z
+  .object({
+    tabela: z.literal('cadastro.etapa_caso_transicao'),
+    registro_id: uuidSchema,
+    campo: z.literal('motivo'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 export const metadadosAadSchema = z.union([
+  metadadosAadEtapaCasoSchema,
   metadadosAadFinanceiroValorSchema,
   metadadosAadFinanceiroDespesaSchema,
   metadadosAadRealizacaoCompromissoSchema,
