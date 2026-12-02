@@ -47,9 +47,28 @@ async function testarIntegracao({
   vinculo,
   respostaDe,
   resumo,
+  sql,
+  literal,
 }) {
   const listaRica = '/api/pacientes/casos';
   const distribuir = '/api/carteira/distribuicao-etapas';
+
+  const auditarRecorte = process.env.FFCM_PROVA_RECORTE_AUDITORIA === '1';
+  let permitidasComRecorte = 0;
+  let recusasSemRecorte = 0;
+  function conferirEvento(requestId, status) {
+    const linha = sql(
+      `select jsonb_build_object('resultado', e.resultado, 'quantidade', r.quantidade, 'hash_corresponde', r.hash_ids = (select sha256(convert_to(coalesce(string_agg(id::text, ',' order by id), ''), 'UTF8')) from cadastro.paciente)) from auditoria.evento e left join auditoria.etapas_recorte_leitura r on r.evento_id = e.id where e.acao = 'api.etapas.distribuicao' and e.request_id = ${literal(requestId)};`,
+    );
+    const evento = JSON.parse(linha);
+    if (status === 200) {
+      assert.deepEqual(evento, { resultado: 'permitido', quantidade: 28, hash_corresponde: true });
+      permitidasComRecorte += 1;
+    } else {
+      assert.deepEqual(evento, { resultado: 'negado', quantidade: null, hash_corresponde: null });
+      recusasSemRecorte += 1;
+    }
+  }
 
   async function pedir(caminho, cabecalhos, status, consulta) {
     const post = consulta !== undefined;
@@ -62,7 +81,7 @@ async function testarIntegracao({
       redirect: 'error',
     });
     assert.equal(resposta.status, status);
-    const { dados, erro } = await resposta.json();
+    const { dados, erro, request_id: requestId } = await resposta.json();
     if (status !== 200) {
       assert.equal(
         erro?.codigo,
@@ -70,6 +89,8 @@ async function testarIntegracao({
       );
       assert.equal(dados, undefined);
     }
+    if (auditarRecorte && caminho === distribuir && [200, 403].includes(status))
+      conferirEvento(requestId, status);
     return dados;
   }
 
@@ -295,6 +316,13 @@ async function testarIntegracao({
           '/api/sessao',
         ]),
     );
+    if (auditarRecorte) {
+      assert.equal(permitidasComRecorte, 3);
+      assert.equal(recusasSemRecorte, 2);
+      emitir(
+        'SQL conectado | três distribuições permitidas têm quantidade 28 e digest do conjunto; duas recusas sem recorte',
+      );
+    }
     emitir(`Chromium ${navegador.version()}`);
   } finally {
     await navegador.close();
@@ -308,7 +336,7 @@ const recortes = [
   ],
   [
     "    if (modo === 'http') await provarHttp();\n    else await provarChromium();",
-    `${testarIntegracao.toString()}\n    await testarIntegracao({ assert, chromium, expect, fase, emitir, origem, loginHttp, http, abrir, provarFamilia, caso, autorizados, revogar, linha, total, vinculo, respostaDe, resumo });`,
+    `${testarIntegracao.toString()}\n    await testarIntegracao({ assert, chromium, expect, fase, emitir, origem, loginHttp, http, abrir, provarFamilia, caso, autorizados, revogar, linha, total, vinculo, respostaDe, resumo, sql, literal });`,
   ],
 ];
 const gancho = registerHooks({

@@ -26,8 +26,19 @@ import {
 
 const [build, saida, recorte] = process.argv.slice(2);
 assert.ok(
-  build && saida && (!recorte || ['--so-lista', '--modulo-404', '--painel'].includes(recorte)),
-  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista|--modulo-404|--painel]',
+  build &&
+    saida &&
+    (!recorte ||
+      [
+        '--so-lista',
+        '--modulo-404',
+        '--painel',
+        '--r4',
+        '--catalogo',
+        '--catalogo-historico',
+        '--catalogo-off',
+      ].includes(recorte)),
+  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista|--modulo-404|--painel|--r4|--catalogo|--catalogo-historico|--catalogo-off]',
 );
 const somenteLista = recorte === '--so-lista';
 mkdirSync(saida, { recursive: true });
@@ -155,7 +166,7 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
         path: join(saida, `${nome}-${largura}.jpg`),
         quality: 85,
       });
-    await roteiro({
+    const marcos = await roteiro({
       cenario,
       pagina,
       area,
@@ -181,7 +192,7 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
       }
     });
     assert.ok(trustedTypes, 'Trusted Types precisa bloquear atribuição direta no build.');
-    return { pedidos, trustedTypes, ...(scriptsFrios ? { scriptsFrios } : {}) };
+    return { pedidos, trustedTypes, marcos, ...(scriptsFrios ? { scriptsFrios } : {}) };
   } finally {
     distribuicao?.resolve();
     await contexto.close();
@@ -265,7 +276,15 @@ async function pesquisa({ pagina, area, linhas, pedidos, consultas, foto, marcar
   assert.deepEqual(rotasRicas(pedidos.slice(antesDaFicha)), []);
 }
 
-async function resumoEtapas({ area, linhas, distribuicao, pedidos, foto, marcarScriptsFrios }) {
+async function resumoEtapas({
+  area,
+  pagina,
+  linhas,
+  distribuicao,
+  pedidos,
+  foto,
+  marcarScriptsFrios,
+}) {
   const painel = area.getByRole('region', { name: /Distribuição por etapa/i });
   await expect(linhas).toHaveCount(20);
   await expect(
@@ -295,6 +314,21 @@ async function resumoEtapas({ area, linhas, distribuicao, pedidos, foto, marcarS
     [[rotaDistribuicao, 200]],
   );
   marcarScriptsFrios();
+  let layout;
+  if (recorte === '--r4') {
+    await pagina.evaluate(() => window.scrollTo(0, 0));
+    const principal = await area.locator('.francescato-casos-principal').boundingBox();
+    const apoio = await area.locator('.francescato-casos-apoio').boundingBox();
+    const distrib = await painel.boundingBox();
+    assert.ok(principal && apoio && distrib);
+    assert.ok(apoio.x >= principal.x + principal.width - 1, 'Apoio precisa ficar à direita.');
+    assert.ok(
+      distrib.y < 900 && distrib.y + distrib.height > 0,
+      'O painel deve aparecer na primeira dobra.',
+    );
+    layout = { principal, apoio, distribuicao: distrib };
+    await foto('administrador-r4');
+  }
   await foto('distribuicao-pronta', painel);
   const quantidade = rotasRicas(pedidos).filter(
     ({ caminho }) => caminho === rotaDistribuicao,
@@ -307,6 +341,7 @@ async function resumoEtapas({ area, linhas, distribuicao, pedidos, foto, marcarS
     quantidade,
   );
   assert.ok(!pedidos.some(({ caminho }) => porCaso(caminho)));
+  return layout;
 }
 
 async function fallback404({ area, linhas, pedidos }) {
@@ -388,6 +423,28 @@ async function outrasRotas({ pagina, area, linhas, ir, pedidos }) {
   assert.deepEqual(rotasRicas(pedidos), []);
 }
 
+async function medirCatalogo({ area, pagina, linhas, pedidos }, { inicial, modoRico }) {
+  await expect(linhas).toHaveCount(modoRico ? 20 : 5);
+  await pagina.waitForLoadState('networkidle');
+  const catalogo = (pedido) => pedido.caminho === '/api/admin/concessoes-equipe';
+  const resumo = (pedidos) => ({
+    get: pedidos.filter(({ metodo }) => metodo === 'GET').length,
+    post: pedidos.filter(({ metodo }) => metodo === 'POST').length,
+    catalogo: pedidos.filter(catalogo).length,
+  });
+  const entrada = resumo(pedidos);
+  assert.equal(entrada.catalogo, inicial);
+  assert.equal(entrada.post, modoRico ? 1 : 0);
+  const inicio = pedidos.length;
+  await area.locator('summary:visible').click();
+  const responsavel = area.getByLabel('Responsável', { exact: true });
+  await expect(responsavel.locator('option').filter({ hasText: /Ana Ficticia/ })).toHaveCount(1);
+  await pagina.waitForLoadState('networkidle');
+  const abrirFiltro = resumo(pedidos.slice(inicio));
+  assert.deepEqual(abrirFiltro, { get: 1 - inicial, post: 0, catalogo: 1 - inicial });
+  return { entrada, abrirFiltro };
+}
+
 async function modulo404({ area, linhas, pedidos, foto }) {
   await expect(area.getByRole('alert')).toHaveText('Não foi possível abrir Casos.');
   await expect(linhas).toHaveCount(0);
@@ -453,10 +510,40 @@ try {
         (ctx) => recusaLista(ctx, status),
       ]);
   }
-  for (const [nome, cenario, largura, roteiro, entrada] of jornadas) {
+  const casosCatalogo = [
+    [
+      'catálogo com projeção completa',
+      { perfil: 'administrador', catalogoCompleto: true },
+      1440,
+      (ctx) =>
+        medirCatalogo(ctx, { inicial: recorte === '--catalogo-historico' ? 1 : 0, modoRico: true }),
+    ],
+    [
+      'catálogo com nome ausente',
+      { perfil: 'administrador' },
+      1440,
+      (ctx) => medirCatalogo(ctx, { inicial: 1, modoRico: true }),
+    ],
+  ];
+  const selecionadas =
+    recorte === '--catalogo-off'
+      ? [
+          [
+            'catálogo OFF',
+            { perfil: 'administrador' },
+            1440,
+            (ctx) => medirCatalogo(ctx, { inicial: 1, modoRico: false }),
+          ],
+        ]
+      : recorte === '--catalogo-historico'
+        ? casosCatalogo.slice(0, 1)
+        : recorte === '--catalogo'
+          ? casosCatalogo
+          : jornadas;
+  for (const [nome, cenario, largura, roteiro, entrada] of selecionadas) {
     if (somenteLista && nome === 'distribuição') continue;
     if (recorte === '--modulo-404' && nome !== 'módulo 404') continue;
-    if (recorte === '--painel' && nome !== 'distribuição') continue;
+    if (['--painel', '--r4'].includes(recorte) && nome !== 'distribuição') continue;
     try {
       resultados.push({
         nome,
