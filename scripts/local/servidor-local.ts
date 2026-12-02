@@ -20,7 +20,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
-import { cabecalhoAssinaturaProxy } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import {
+  cabecalhoAssinaturaProxy,
+  derivarSegredoDaRegra,
+  variavelAssinaturaProxy,
+} from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 
 type Handler = (request: Request) => Promise<Response> | Response;
@@ -37,7 +41,8 @@ const raiz = fileURLToPath(new URL('../..', import.meta.url));
 const porta = Number(process.env.FFCM_SERVIDOR_LOCAL_PORTA ?? 55427);
 const origem = `http://localhost:${porta}`;
 const edgeBase = process.env.FFCM_PROVA_EDGE_BASE ?? 'http://127.0.0.1:55426';
-const segredoProxy = process.env.FFCM_PROXY_ASSINATURA;
+// Chave mestra local: o segredo de cada regra é derivado dela, como a CDN assina por regra.
+const segredoProxy = process.env[variavelAssinaturaProxy];
 
 if (process.env.FFCM_APP_ORIGIN !== origem) {
   throw new Error(`FFCM_APP_ORIGIN precisa ser ${origem} (a origem servida aqui).`);
@@ -60,7 +65,7 @@ for (const padrao of forcados) {
 }
 const rotasEdge = tabelaEncaminhamentoApi
   .filter((rota) => rota.destino === 'edge' || forcados.has(rota.padrao))
-  .map((rota) => ({ ...rota, padrao: casador(rota.padrao) }));
+  .map((rota) => ({ ...rota, casa: casador(rota.padrao) }));
 
 const rotasNetlify: RotaNetlify[] = [];
 for (const nome of readdirSync(`${raiz}/netlify/functions`)) {
@@ -105,14 +110,17 @@ async function responder(res: ServerResponse, resposta: Response): Promise<void>
 /** Atende `/api/*` como a Netlify: rewrite assinado para a Edge ou a função que declara o caminho. */
 export async function atenderApi(request: Request): Promise<Response> {
   const { pathname, search } = new URL(request.url);
-  const edge = rotasEdge.find((rota) => rota.padrao.test(pathname));
+  const edge = rotasEdge.find((rota) => rota.casa.test(pathname));
   if (edge) {
     if (!segredoProxy)
-      throw new Error('FFCM_PROXY_ASSINATURA ausente: rode com o ambiente da pilha.');
+      throw new Error(`${variavelAssinaturaProxy} ausente: rode com o ambiente da pilha.`);
     const headers = new Headers(request.headers);
     headers.set(
       cabecalhoAssinaturaProxy,
-      await assinarComoNetlify({ site_url: origem }, { segredo: segredoProxy }),
+      await assinarComoNetlify(
+        { site_url: origem },
+        { segredo: await derivarSegredoDaRegra(segredoProxy, edge.funcao, edge.padrao) },
+      ),
     );
     headers.set('x-region', 'sa-east-1');
     return fetch(`${edgeBase}/${edge.funcao}${pathname}${search}`, {
