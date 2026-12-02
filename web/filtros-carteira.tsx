@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { FiltrosCarteira } from '../packages/contracts/src/cadastro.js';
@@ -79,13 +79,15 @@ export type PropsFiltrosCarteira = {
   responsaveis?: readonly ResponsavelOpcao[];
   inicial?: FiltrosCarteira;
   aoFiltrar: AoFiltrar;
+  apresentacao?: 'editorial';
+  aoSolicitarResponsaveis?: () => void;
 };
 
 /** Barra de filtros. Não consulta nada: entrega o recorte escolhido a quem carrega a
  *  carteira, para que a paginação continue sendo de uma camada só.
  *
  *  Os `<select>` continuam NÃO CONTROLADOS, e quem escuta é um ouvinte nativo de `change`
- *  instalado sobre o nó — não `onChange` do React. A razão é de contrato, não de gosto:
+ *  em captura no formulário — não `onChange` do React. A razão é de contrato, não de gosto:
  *  a tela da carteira e os testes de comportamento disparam `new Event('change')` direto
  *  no controle, e um evento desses não sobe até a raiz onde o React delega. Trocar o
  *  modelo de evento mudaria comportamento observável, que é o que VIS-018 proíbe numa
@@ -95,14 +97,16 @@ export function BarraFiltrosCarteira({
   responsaveis,
   inicial,
   aoFiltrar,
+  apresentacao,
+  aoSolicitarResponsaveis,
 }: PropsFiltrosCarteira) {
   const formulario = useRef<HTMLFormElement>(null);
   const avisar = useRef(aoFiltrar);
   avisar.current = aoFiltrar;
   const campos = recortes(administrador, responsaveis);
-  const [ativos, definirAtivos] = useState(
-    () => campos.filter(({ nome }) => inicial?.[nome]).length,
-  );
+  const [escolhidos, definirEscolhidos] = useState<FiltrosCarteira>(() => inicial ?? {});
+  const editorial = apresentacao === 'editorial';
+  const ativos = campos.filter(({ nome }) => escolhidos[nome]);
 
   const selecoes = useCallback(
     (): HTMLSelectElement[] => [...(formulario.current?.querySelectorAll('select') ?? [])],
@@ -113,11 +117,12 @@ export function BarraFiltrosCarteira({
     // `flushSync` porque o recorte chega por evento nativo ou por clique e o resumo do
     // painel é lido na mesma volta: sem ele, quem acabou de escolher um filtro ainda lê a
     // contagem anterior, e o painel passa a discordar dos controles.
-    const escolhidos = atuais.filter((campo) => campo.value !== '');
-    flushSync(() => definirAtivos(escolhidos.length));
-    avisar.current(
-      Object.fromEntries(escolhidos.map((campo) => [campo.name, campo.value])) as FiltrosCarteira,
-    );
+    const preenchidos = atuais.filter((campo) => campo.value !== '');
+    const filtros = Object.fromEntries(
+      preenchidos.map((campo) => [campo.name, campo.value]),
+    ) as FiltrosCarteira;
+    flushSync(() => definirEscolhidos(filtros));
+    avisar.current(filtros);
   }, [selecoes]);
   const limpar = useCallback(() => {
     for (const campo of selecoes()) campo.value = '';
@@ -125,35 +130,75 @@ export function BarraFiltrosCarteira({
   }, [aplicar, selecoes]);
 
   useEffect(() => {
-    const atuais = selecoes();
-    for (const campo of atuais) campo.addEventListener('change', aplicar);
-    return () => {
-      for (const campo of atuais) campo.removeEventListener('change', aplicar);
-    };
-  }, [aplicar, selecoes]);
+    const form = formulario.current;
+    // Captura eventos nativos de campos atuais e de campos que cheguem com a audiência.
+    form?.addEventListener('change', aplicar, true);
+    return () => form?.removeEventListener('change', aplicar, true);
+  }, [aplicar]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reaplica o valor se o catálogo trocar as opções.
+  useEffect(() => {
+    if (!inicial) return;
+    for (const campo of selecoes())
+      campo.value = inicial[campo.name as keyof FiltrosCarteira] ?? '';
+    definirEscolhidos(inicial);
+  }, [inicial, responsaveis, selecoes]);
 
   return (
-    <details className="group min-w-0">
+    <details
+      className={editorial ? 'group francescato-filtros' : 'group min-w-0'}
+      onToggle={(evento) => {
+        if (administrador && evento.currentTarget.open) aoSolicitarResponsaveis?.();
+      }}
+    >
       <summary
-        className={classesBotao({
-          className: 'list-none wrap-anywhere [&::-webkit-details-marker]:hidden',
-        })}
+        className={
+          editorial
+            ? 'francescato-filtros-gatilho'
+            : classesBotao({
+                className: 'list-none wrap-anywhere [&::-webkit-details-marker]:hidden',
+              })
+        }
       >
-        {ativos
-          ? `Filtrar pessoas (${ativos} ${ativos === 1 ? 'filtro ativo' : 'filtros ativos'})`
-          : 'Filtrar pessoas'}
+        {editorial ? <SlidersHorizontal size={18} aria-hidden="true" /> : null}
+        {editorial
+          ? ativos.length
+            ? `Filtros (${ativos.length})`
+            : 'Filtros'
+          : ativos.length
+            ? `Filtrar pessoas (${ativos.length} ${ativos.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
+            : 'Filtrar pessoas'}
+        {editorial && ativos.length ? (
+          <span className="francescato-filtros-recorte">
+            {ativos
+              .map(
+                ({ nome, opcoes }) =>
+                  opcoes.find(([valor]) => valor === escolhidos[nome])?.[1] ??
+                  'Responsável selecionado',
+              )
+              .join(' · ')}
+          </span>
+        ) : null}
         <ChevronDown aria-hidden="true" size={16} className="shrink-0 group-open:rotate-180" />
       </summary>
       <form
         ref={formulario}
         noValidate
-        className="mt-sistema-2 grid min-w-0 items-end gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lg:grid-cols-2"
+        className={
+          editorial
+            ? 'francescato-filtros-form'
+            : 'mt-sistema-2 grid min-w-0 items-end gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lg:grid-cols-2'
+        }
         onSubmit={(evento) => {
           evento.preventDefault();
           aplicar();
         }}
       >
-        <h2 className="m-0 font-sans text-controle font-semibold lg:col-span-2">
+        <h2
+          className={
+            editorial ? 'sr-only' : 'm-0 font-sans text-controle font-semibold lg:col-span-2'
+          }
+        >
           Filtrar carteira
         </h2>
         {campos.map((campo) => (
@@ -166,6 +211,11 @@ export function BarraFiltrosCarteira({
             classeEnvelope="mb-0"
           >
             <option value="">{campo.vazio}</option>
+            {campo.nome === 'responsavel' &&
+            escolhidos.responsavel &&
+            !campo.opcoes.some(([opcao]) => opcao === escolhidos.responsavel) ? (
+              <option value={escolhidos.responsavel}>Responsável selecionado</option>
+            ) : null}
             {campo.opcoes.map(([valorOpcao, legenda]) => (
               <option key={valorOpcao} value={valorOpcao}>
                 {legenda}

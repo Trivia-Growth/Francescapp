@@ -1,0 +1,614 @@
+/* Superfícies de R8 (Home) e R4 (Casos), no recorte de dados da fatia 1. */
+.francescato-tela {
+  --francescato-tinta: #202217;
+  --francescato-texto-suave: #514f45;
+  --francescato-oliva: #242b1a;
+  --francescato-oliva-claro: #41472b;
+  --francescato-creme: #fff9e9;
+  --francescato-dourado: #dfb96e;
+  --francescato-dourado-escuro: #69511d;
+  --francescato-areia: #f1eadf;
+  --francescato-papel: linear-gradient(118deg, #faf7f2, #f6f1ea 83%, #f3eee7);
+  --francescato-sombra: 0 3px 10px #4f42201a, 0 1px 4px #4f422012;
+  --francescato-escuro: linear-gradient(
+    108deg,
+    var(--francescato-oliva-claro),
+    var(--francescato-oliva) 78%,
+    #202715
+  );
+  --francescato-foco: #93752e;
+  --francescato-borda-campo: #8b8270;
+  --francescato-raio: clamp(12px, 1.1vw, 19px);
+  --francescato-espaco: clamp(12px, 1.1vw, 20px);
+  --francescato-recuo: clamp(12px, 1.5vw, 26px);
+
+  display: grid;
+  min-width: 0;
+  gap: var(--francescato-espaco);
+  color: var(--francescato-tinta);
+  overflow-wrap: anywhere;
+  container: francescato / inline-size;
+}
+
+.francescato-tela :is(h1, h2, h3, p, ul, dl, dd) {
+  margin: 0;
+}
+
+.francescato-tela :is(a, button, input, select, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--francescato-foco);
+  outline-offset: 3px;
+}
+
+.francescato-hero {
+  display: grid;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(170px, 12.1vw, 230px);
+  overflow: hidden;
+  border-radius: var(--francescato-raio);
+  color: var(--francescato-creme);
+  background: var(--francescato-escuro);
+}
+
+.francescato-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(60%, clamp(438px, 31.2vw, 595px));
+  /* Foto da poltrona aprovada da prévia Home (docs/auditoria-visual-2026-12/home-media). */
+  background: url("../assets/poltrona.webp") right bottom / auto 145% no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 46%);
+  z-index: -1;
+}
+
+.francescato-hero > div {
+  padding: 20px max(18px, 3.2%);
+  max-width: 63%;
+}
+
+.francescato-hero :is(h1, h2),
+.francescato-casos-cabecalho :is(h1, h2) {
+  font-family: var(--font-serifada, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(2rem, 3vw, 3.625rem);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+}
+
+.francescato-hero em {
+  color: var(--francescato-dourado);
+  font-style: normal;
+}
+
+.francescato-hero p {
+  margin-top: 8px;
+  max-width: 38ch;
+  font-size: clamp(1rem, 1.15vw, 1.25rem);
+  line-height: 1.4;
+}
+
+.francescato-atalhos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  gap: var(--francescato-espaco);
+}
+
+.francescato-atalho,
+.francescato-painel {
+  min-width: 0;
+  border-radius: var(--francescato-raio);
+  background: var(--francescato-papel);
+  box-shadow: var(--francescato-sombra);
+}
+
+.francescato-atalho {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: clamp(66px, 5.4vw, 94px);
+  padding: 10px var(--francescato-recuo);
+  border: 0;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.francescato-atalho:is(:hover, :active) {
+  background: var(--francescato-areia);
+  color: var(--francescato-oliva);
+}
+
+.francescato-atalho-principal,
+.francescato-destaques > header {
+  background: var(--francescato-escuro);
+  color: var(--francescato-creme);
+}
+
+.francescato-atalho strong,
+.francescato-atalho small,
+.francescato-caso-pessoa strong,
+.francescato-caso-pessoa small,
+.francescato-fila small {
+  display: block;
+}
+
+.francescato-atalho small,
+.francescato-caso-pessoa small,
+.francescato-fila small,
+.francescato-escopo,
+.francescato-busca small {
+  font-size: 0.875rem;
+  color: var(--francescato-texto-suave);
+}
+
+.francescato-atalho-principal:not(:hover, :active) small {
+  color: var(--francescato-creme);
+}
+
+.francescato-icone {
+  display: inline-grid;
+  place-items: center;
+  width: clamp(36px, 3.3vw, 52px);
+  height: clamp(36px, 3.3vw, 52px);
+  border-radius: 12px;
+  background: var(--francescato-areia);
+  color: var(--francescato-dourado-escuro);
+}
+
+.francescato-home-trabalho,
+.francescato-casos-grade,
+.francescato-casos-principal,
+.francescato-destaques {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: var(--francescato-espaco);
+}
+
+.francescato-painel {
+  padding: var(--francescato-recuo);
+}
+
+.francescato-painel-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 16px;
+  margin-bottom: 8px;
+}
+
+.francescato-painel-cabecalho :is(h2, h3),
+.francescato-destaques :is(h2, h3) {
+  font-family: var(--font-serifada, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(1.375rem, 1.55vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.francescato-painel-cabecalho :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.francescato-tela svg {
+  flex: none;
+}
+
+.francescato-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--francescato-dourado-escuro);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.francescato-link:is(:hover, :active) {
+  text-decoration: underline;
+}
+
+.francescato-fila,
+.francescato-compromissos {
+  padding: 0;
+  list-style: none;
+}
+
+.francescato-fila a,
+.francescato-compromissos li {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px;
+  border-radius: 10px;
+}
+
+.francescato-fila a {
+  grid-template-columns: minmax(0, 1fr) auto;
+  color: inherit;
+  text-decoration: none;
+}
+
+.francescato-fila a:is(:hover, :active),
+.francescato-caso-pessoa:is(:hover, :active) {
+  background: var(--francescato-areia);
+}
+
+.francescato-compromissos li {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.francescato-compromissos time {
+  display: grid;
+  min-width: 5.75rem;
+  place-items: center;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: var(--francescato-areia);
+  color: var(--francescato-dourado-escuro);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.francescato-destaques {
+  grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.francescato-destaques > header {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  padding: var(--francescato-recuo);
+  border-radius: var(--francescato-raio);
+}
+
+.francescato-indicadores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--francescato-espaco);
+}
+
+.francescato-indicadores dt {
+  font-weight: 700;
+}
+
+.francescato-indicadores dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--francescato-texto-suave);
+}
+
+.francescato-indicadores dd > strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--francescato-oliva);
+}
+
+.francescato-estado {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-block: 8px;
+}
+
+.francescato-casos-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 16px;
+  row-gap: 8px;
+  padding: 4px 0;
+}
+
+.francescato-casos-cabecalho :is(h1, h2) {
+  color: var(--francescato-oliva);
+}
+
+.francescato-casos-controles {
+  display: grid;
+  grid-template-columns: minmax(155px, 1fr) minmax(0, auto);
+  align-items: start;
+  gap: 8px 12px;
+}
+
+.francescato-busca {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.francescato-busca-campo {
+  display: flex;
+  flex-wrap: nowrap;
+  min-height: 46px;
+  align-items: center;
+  margin: 0;
+  padding-inline: 12px;
+  gap: 8px;
+  border: 1px solid var(--francescato-borda-campo);
+  border-radius: 10px;
+  background: var(--francescato-papel);
+  color: var(--francescato-dourado-escuro);
+}
+
+.francescato-busca-campo input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--francescato-tinta);
+  font-size: 1rem;
+}
+
+.francescato-busca-campo input::placeholder {
+  color: var(--francescato-texto-suave);
+}
+
+.francescato-busca-campo:focus-within {
+  outline: 3px solid var(--francescato-foco);
+  outline-offset: 3px;
+}
+
+.francescato-busca-campo input:focus-visible {
+  outline: none;
+}
+
+.francescato-filtros {
+  display: block;
+  min-width: 0;
+}
+
+.francescato-filtros[open] {
+  grid-column: 1 / -1;
+}
+
+.francescato-filtros-gatilho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--francescato-borda-campo);
+  border-radius: 10px;
+  color: var(--francescato-oliva);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.francescato-filtros-gatilho::-webkit-details-marker {
+  display: none;
+}
+
+.francescato-filtros-gatilho:hover,
+.francescato-filtros[open] > summary {
+  background: var(--francescato-areia);
+}
+
+.francescato-filtros-recorte {
+  color: var(--francescato-texto-suave);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.francescato-filtros-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.francescato-filtros-form button {
+  justify-self: start;
+}
+
+.francescato-casos-tabela {
+  width: 100%;
+  margin-top: 4px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.francescato-casos-tabela th,
+.francescato-casos-tabela td {
+  padding: 6px 8px;
+  text-align: start;
+}
+
+.francescato-casos-tabela th {
+  font-size: 0.875rem;
+  color: var(--francescato-texto-suave);
+}
+
+.francescato-casos-tabela th:first-child {
+  width: 42%;
+}
+
+.francescato-casos-tabela td:first-child {
+  padding-left: 0;
+}
+
+.francescato-caso-pessoa {
+  display: grid;
+  width: 100%;
+  min-height: 46px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 10px;
+  padding: 5px 8px;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.francescato-caso-pessoa .francescato-icone {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+
+.francescato-caso-motivo {
+  color: var(--francescato-texto-suave);
+}
+
+.francescato-coluna-movel {
+  display: none;
+}
+
+.francescato-casos-paginacao {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@container francescato (min-width: 780px) {
+  .francescato-casos-cabecalho {
+    position: relative;
+    isolation: isolate;
+    min-height: clamp(108px, 8.2vw, 143px);
+  }
+
+  .francescato-casos-cabecalho::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 auto;
+    width: 54%;
+    /* Paisagem aprovada da prévia Casos (docs/auditoria-visual-2026-12/casos-media). */
+    background: url("../assets/casos-sao-paulo.webp") right center / contain no-repeat;
+  }
+
+  .francescato-home-trabalho[data-tem-agenda] {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: stretch;
+  }
+
+  .francescato-home-trabalho > .francescato-agenda {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .francescato-home-trabalho[data-tem-agenda] > .francescato-home-fila {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .francescato-casos-grade[data-tem-agenda] {
+    grid-template-columns: minmax(0, 2.5fr) minmax(235px, 1fr);
+  }
+
+  .francescato-casos-controles:has(.francescato-filtros[open]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container francescato (max-width: 520px) {
+  .francescato-casos-cabecalho p {
+    display: none;
+  }
+
+  .francescato-hero {
+    min-height: 130px;
+  }
+
+  .francescato-hero > div {
+    max-width: 80%;
+  }
+
+  .francescato-hero::before {
+    width: 54%;
+    background-size: auto 116%;
+    opacity: 0.52;
+  }
+
+  .francescato-atalhos {
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  }
+
+  .francescato-atalho {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .francescato-atalho-seta {
+    display: none;
+  }
+
+  .francescato-destaques {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .francescato-casos-controles {
+    padding: 10px;
+    grid-template-columns: minmax(120px, 1fr) minmax(0, auto);
+  }
+
+  .francescato-casos-controles:has(.francescato-filtros-recorte) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .francescato-casos-tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .francescato-casos-tabela,
+  .francescato-casos-tabela :is(tbody, tr, td) {
+    display: block;
+  }
+
+  .francescato-casos-tabela tr + tr {
+    margin-top: 8px;
+  }
+
+  .francescato-casos-tabela td {
+    padding: 4px 8px;
+  }
+
+  .francescato-casos-tabela td:first-child {
+    padding: 0;
+  }
+
+  .francescato-coluna-movel {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+}
+
+@container francescato (max-width: 320px) {
+  .francescato-casos-controles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

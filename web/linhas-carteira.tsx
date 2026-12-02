@@ -1,10 +1,97 @@
 import { ChevronRight } from 'lucide-react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import { rotulosSituacao } from './acompanhamento-caso.js';
+import { BarreiraDaLinha, mensagemFalhaLinha } from './componentes/ui/barreira-da-linha.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { ListaRotulada } from './componentes/ui/tabela.js';
 import { iniciais } from './ficha-paciente.js';
 import { SinalCarteira } from './filtros-carteira.js';
+
+function LinhaCaso({
+  paciente,
+  aoAbrir,
+  administrador,
+}: {
+  paciente: PacienteLista;
+  aoAbrir: (paciente: PacienteLista) => void;
+  administrador: boolean;
+}) {
+  const nome = paciente.nome_preferencia || paciente.nome;
+  return (
+    <>
+      <td>
+        <button
+          type="button"
+          className="francescato-caso-pessoa"
+          data-paciente-id={paciente.id}
+          aria-label={`Abrir ficha de ${nome}`}
+          onClick={() => aoAbrir(paciente)}
+        >
+          <span className="francescato-icone" aria-hidden="true">
+            {iniciais(nome)}
+          </span>
+          <span>
+            <strong>{nome}</strong>
+            {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
+            {administrador && paciente.situacao !== undefined ? (
+              <small>
+                Situação:{' '}
+                {paciente.situacao === null ? 'A completar' : rotulosSituacao[paciente.situacao]}
+              </small>
+            ) : null}
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      </td>
+      <td className="francescato-caso-motivo">
+        <span className="francescato-coluna-movel" aria-hidden="true">
+          Motivo de atenção
+        </span>
+        {paciente.sinal ? <SinalCarteira sinal={paciente.sinal} /> : 'Motivo indisponível'}
+      </td>
+    </>
+  );
+}
+
+export function TabelaCasos({
+  pacientes,
+  carregando,
+  aoAbrir,
+  aoFalharLinha,
+  administrador,
+}: {
+  pacientes: readonly PacienteLista[];
+  carregando: boolean;
+  administrador: boolean;
+  aoAbrir: (paciente: PacienteLista) => void;
+  aoFalharLinha?: (erro: unknown) => void;
+}) {
+  return (
+    // biome-ignore format: mantém a supressão no atributo de papel.
+    // biome-ignore lint/a11y/noRedundantRoles: mantém a semântica quando o CSS empilha as células.
+    // biome-ignore lint/a11y/useSemanticElements: mantém a semântica quando o CSS empilha as células.
+    <table role="table" aria-label="Pessoas em acompanhamento" aria-busy={carregando || undefined} className="francescato-casos-tabela">
+      <thead>
+        <tr>
+          <th scope="col">Pessoa acompanhada</th>
+          <th scope="col">Motivo de atenção</th>
+        </tr>
+      </thead>
+      <tbody>
+        {pacientes.map((paciente) => (
+          <tr key={paciente.id}>
+            <BarreiraDaLinha
+              aoFalhar={aoFalharLinha}
+              fallback={<td colSpan={2}>{mensagemFalhaLinha}</td>}
+            >
+              <LinhaCaso paciente={paciente} administrador={administrador} aoAbrir={aoAbrir} />
+            </BarreiraDaLinha>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 export function LinhasCarteira({
   pacientes,
