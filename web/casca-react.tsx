@@ -278,7 +278,6 @@ export function iniciarCasca(
     perfil: '',
     pessoa: '',
     area: '',
-    busca: null,
     avisos: null,
   };
   const atualizar = () => {
@@ -333,6 +332,9 @@ export function iniciarCasca(
     },
     fecharGaveta() {
       flushSync(() => comando.current?.fechar());
+    },
+    origemDaGaveta() {
+      return comando.current?.origem() ?? null;
     },
     encerrar() {
       if (encerrada) return;

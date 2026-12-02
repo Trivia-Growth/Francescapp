@@ -1,0 +1,1748 @@
+{
+  "sha": "ebbc8e77eda7c1b31f404101728aeeda2db2c4ea",
+  "chromium": "159.0.8154.6",
+  "node": "v22.23.5",
+  "fixture": "francescato-fixture.mjs",
+  "atraso": 300,
+  "modo": "--integrado",
+  "amostras": [
+    {
+      "perfil": "profissional",
+      "width": 1440,
+      "tela": {
+        "viewport": [1440, 900],
+        "excessoHorizontal": 0,
+        "pagina": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1180.640625,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": false
+        },
+        "header": {
+          "x": 236,
+          "y": 0,
+          "width": 1204,
+          "height": 68,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "busca": {
+          "x": 267.671875,
+          "y": 8.5,
+          "width": 464,
+          "height": 44,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(253, 251, 247)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "identidadeDesktop": null,
+        "menuMobile": null,
+        "marcaMobile": null,
+        "avisos": {
+          "x": 1244.953125,
+          "y": 12,
+          "width": 111.375,
+          "height": 44,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "conta": {
+          "x": 1364.328125,
+          "y": 12,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "lateral": {
+          "x": 0,
+          "y": 0,
+          "width": 236,
+          "height": 900,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "barraMobile": null,
+        "hero": {
+          "x": 267.671875,
+          "y": 68,
+          "width": 1140.65625,
+          "height": 194.390625,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "titulo": {
+          "x": 310.859375,
+          "y": 108.609375,
+          "width": 620.828125,
+          "height": 43.671875,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"Cormorant Garamond\", Georgia, serif",
+          "tamanhoFonte": "42px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "painel": {
+          "x": 736.453125,
+          "y": 388.140625,
+          "width": 671.875,
+          "height": 304.5625,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(253, 251, 247)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "primeiroAtalho": {
+          "x": 267.671875,
+          "y": 283.265625,
+          "width": 366.296875,
+          "height": 84,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "acao": {
+          "x": 761.453125,
+          "y": 534.671875,
+          "width": 621.875,
+          "height": 75.4375,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "fontes": ["Cormorant Garamond", "DM Sans"],
+        "links": [
+          {
+            "rotulo": "Seu dia",
+            "hash": "#home",
+            "ativo": true,
+            "estilo": {
+              "x": 16,
+              "y": 140,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgb(125, 102, 52)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Pessoas acompanhadas",
+            "hash": "#carteira",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 188,
+              "width": 204,
+              "height": 51,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Consultar documentos",
+            "hash": "#carteira/documentos",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 243,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Abrir agenda",
+            "hash": null,
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 291,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Administração",
+            "hash": "#administracao/financeiro",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 364,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Como funciona",
+            "hash": "#regras",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 437,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          }
+        ]
+      },
+      "chegadaApi": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/sessao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/financeiro/audiencia",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes/resumo",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/conexao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/avisos",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/compromissos",
+          "status": 200
+        }
+      ],
+      "busca": {
+        "disponivel": true,
+        "tab": 1,
+        "etapas": [
+          {
+            "etapa": "abrir-teclado",
+            "pedidos": []
+          },
+          {
+            "etapa": "digitar-com-resultado",
+            "pedidos": []
+          },
+          {
+            "etapa": "buscar-area-administrativa",
+            "pedidos": []
+          },
+          {
+            "etapa": "digitar-sem-resultado",
+            "pedidos": []
+          },
+          {
+            "etapa": "fechar-escape",
+            "pedidos": []
+          },
+          {
+            "etapa": "reabrir-e-filtrar",
+            "pedidos": []
+          }
+        ],
+        "navegacao": [
+          {
+            "metodo": "GET",
+            "caminho": "/api/pacientes",
+            "status": 200
+          },
+          {
+            "metodo": "GET",
+            "caminho": "/api/pacientes/resumo",
+            "status": 200
+          },
+          {
+            "metodo": "GET",
+            "caminho": "/assets/casos-sao-paulo-uKIgd_rH.webp",
+            "status": 200
+          }
+        ]
+      },
+      "mais": null,
+      "destinoAtivo": [
+        {
+          "rotulo": "Pessoas acompanhadas",
+          "hash": "#carteira"
+        }
+      ],
+      "negativa": {
+        "hash": "#administracao/configuracao",
+        "areaAberta": "#administracao/financeiro",
+        "rede": [
+          {
+            "metodo": "GET",
+            "caminho": "/assets/financeiro-DuHYtXr8.js",
+            "status": 200
+          },
+          {
+            "metodo": "GET",
+            "caminho": "/assets/loader-circle-BsrhXqjj.js",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "perfil": "familia",
+      "width": 1440,
+      "tela": {
+        "viewport": [1440, 900],
+        "excessoHorizontal": 0,
+        "pagina": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "header": {
+          "x": 236,
+          "y": 0,
+          "width": 1204,
+          "height": 88.796875,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "busca": null,
+        "identidadeDesktop": null,
+        "menuMobile": null,
+        "marcaMobile": null,
+        "avisos": null,
+        "conta": {
+          "x": 1364.328125,
+          "y": 8,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "lateral": {
+          "x": 0,
+          "y": 0,
+          "width": 236,
+          "height": 900,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "barraMobile": null,
+        "hero": null,
+        "titulo": null,
+        "painel": null,
+        "primeiroAtalho": null,
+        "acao": null,
+        "fontes": ["Cormorant Garamond", "DM Sans"],
+        "links": [
+          {
+            "rotulo": "Meu acompanhamento",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/dados",
+            "ativo": true,
+            "estilo": {
+              "x": 16,
+              "y": 140,
+              "width": 204,
+              "height": 51,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgb(125, 102, 52)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Diário",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/diario",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 220,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Documentos",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/documentos",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 268,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Plano de cuidado",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/plano",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 316,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Orientações",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/orientacoes",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 364,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Relatórios do cuidado",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/relatorios-turno",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 412,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Como funciona",
+            "hash": "#regras",
+            "ativo": false,
+            "estilo": {
+              "x": 16,
+              "y": 485,
+              "width": 204,
+              "height": 44,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "14px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          }
+        ]
+      },
+      "chegadaApi": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/sessao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/pacientes/:id",
+          "status": 200
+        }
+      ],
+      "busca": {
+        "disponivel": false
+      },
+      "mais": null,
+      "negativa": {
+        "hash": "#carteira",
+        "areaAberta": null,
+        "rede": []
+      }
+    },
+    {
+      "perfil": "profissional",
+      "width": 390,
+      "tela": {
+        "viewport": [390, 844],
+        "excessoHorizontal": 0,
+        "pagina": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1755.703125,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": false,
+          "naDobra": false
+        },
+        "header": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 64,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "busca": {
+          "x": 278,
+          "y": 10,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "identidadeDesktop": null,
+        "menuMobile": {
+          "x": 16,
+          "y": 10,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "marcaMobile": {
+          "x": 132.59375,
+          "y": 13.265625,
+          "width": 124.796875,
+          "height": 37.46875,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"Cormorant Garamond\", Georgia, serif",
+          "tamanhoFonte": "24px",
+          "centroLivre": false,
+          "naDobra": true
+        },
+        "avisos": {
+          "x": 330,
+          "y": 10,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "conta": null,
+        "lateral": null,
+        "barraMobile": {
+          "x": 0,
+          "y": 773,
+          "width": 390,
+          "height": 71,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(253, 251, 247)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215) rgb(37, 39, 31) rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "hero": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 152,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "titulo": {
+          "x": 32,
+          "y": 98.609375,
+          "width": 254.390625,
+          "height": 33.265625,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"Cormorant Garamond\", Georgia, serif",
+          "tamanhoFonte": "32px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "painel": {
+          "x": 16,
+          "y": 395.484375,
+          "width": 358,
+          "height": 350.875,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(253, 251, 247)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "primeiroAtalho": {
+          "x": 16,
+          "y": 236,
+          "width": 175,
+          "height": 75.484375,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "acao": {
+          "x": 33,
+          "y": 577.484375,
+          "width": 324,
+          "height": 75.4375,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "fontes": ["Cormorant Garamond", "DM Sans"],
+        "links": [
+          {
+            "rotulo": "Seu dia",
+            "hash": "#home",
+            "ativo": true,
+            "estilo": {
+              "x": 8,
+              "y": 778,
+              "width": 122,
+              "height": 62,
+              "cor": "rgb(37, 39, 31)",
+              "fundo": "rgb(241, 231, 214)",
+              "imagemDeFundo": false,
+              "borda": "rgb(37, 39, 31)",
+              "contorno": "rgb(37, 39, 31)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Pessoas acompanhadas",
+            "hash": "#carteira",
+            "ativo": false,
+            "estilo": {
+              "x": 134,
+              "y": 778,
+              "width": 122,
+              "height": 62,
+              "cor": "rgb(37, 39, 31)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(37, 39, 31)",
+              "contorno": "rgb(37, 39, 31)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          }
+        ]
+      },
+      "chegadaApi": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/sessao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/financeiro/audiencia",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes/resumo",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/conexao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/avisos",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/compromissos",
+          "status": 200
+        }
+      ],
+      "busca": {
+        "disponivel": true,
+        "tab": 1,
+        "etapas": [
+          {
+            "etapa": "abrir-teclado",
+            "pedidos": []
+          },
+          {
+            "etapa": "digitar-com-resultado",
+            "pedidos": []
+          },
+          {
+            "etapa": "buscar-area-administrativa",
+            "pedidos": []
+          },
+          {
+            "etapa": "digitar-sem-resultado",
+            "pedidos": []
+          },
+          {
+            "etapa": "fechar-escape",
+            "pedidos": []
+          },
+          {
+            "etapa": "abrir-toque",
+            "pedidos": []
+          },
+          {
+            "etapa": "fechar-toque",
+            "pedidos": []
+          },
+          {
+            "etapa": "reabrir-e-filtrar",
+            "pedidos": []
+          }
+        ],
+        "navegacao": [
+          {
+            "metodo": "GET",
+            "caminho": "/api/pacientes",
+            "status": 200
+          },
+          {
+            "metodo": "GET",
+            "caminho": "/api/pacientes/resumo",
+            "status": 200
+          }
+        ]
+      },
+      "mais": {
+        "width": 122,
+        "height": 62,
+        "destinos": ["Consultar documentos", "Abrir agenda", "Administração", "Como funciona"]
+      },
+      "destinoAtivo": [
+        {
+          "rotulo": "Pessoas acompanhadas",
+          "hash": "#carteira"
+        }
+      ],
+      "negativa": {
+        "hash": "#administracao/configuracao",
+        "areaAberta": "#administracao/financeiro",
+        "rede": [
+          {
+            "metodo": "GET",
+            "caminho": "/assets/financeiro-DuHYtXr8.js",
+            "status": 200
+          },
+          {
+            "metodo": "GET",
+            "caminho": "/assets/loader-circle-BsrhXqjj.js",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "perfil": "familia",
+      "width": 390,
+      "tela": {
+        "viewport": [390, 844],
+        "excessoHorizontal": 0,
+        "pagina": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 921.796875,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": false
+        },
+        "header": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 147.203125,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "busca": null,
+        "identidadeDesktop": null,
+        "menuMobile": {
+          "x": 16,
+          "y": 8.25,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "marcaMobile": {
+          "x": 120.90625,
+          "y": 8,
+          "width": 148.1875,
+          "height": 44.5,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"Cormorant Garamond\", Georgia, serif",
+          "tamanhoFonte": "24px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "avisos": null,
+        "conta": null,
+        "lateral": null,
+        "barraMobile": {
+          "x": 0,
+          "y": 773,
+          "width": 390,
+          "height": 71,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215) rgb(253, 251, 247) rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "hero": null,
+        "titulo": null,
+        "painel": null,
+        "primeiroAtalho": null,
+        "acao": null,
+        "fontes": ["Cormorant Garamond", "DM Sans"],
+        "links": [
+          {
+            "rotulo": "Meu acompanhamento",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/dados",
+            "ativo": true,
+            "estilo": {
+              "x": 8,
+              "y": 778,
+              "width": 136.5,
+              "height": 62,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgb(125, 102, 52)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Diário",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/diario",
+            "ativo": false,
+            "estilo": {
+              "x": 148.5,
+              "y": 778,
+              "width": 64.5,
+              "height": 62,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Documentos",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/documentos",
+            "ativo": false,
+            "estilo": {
+              "x": 217,
+              "y": 778,
+              "width": 103.5,
+              "height": 62,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          }
+        ]
+      },
+      "chegadaApi": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/sessao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/pacientes/:id",
+          "status": 200
+        }
+      ],
+      "busca": {
+        "disponivel": false
+      },
+      "mais": {
+        "width": 57.5,
+        "height": 62,
+        "destinos": ["Plano de cuidado", "Orientações", "Relatórios do cuidado", "Como funciona"]
+      },
+      "negativa": {
+        "hash": "#carteira",
+        "areaAberta": null,
+        "rede": []
+      }
+    },
+    {
+      "perfil": "profissional",
+      "width": 320,
+      "tela": {
+        "viewport": [320, 740],
+        "excessoHorizontal": 0,
+        "pagina": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 1953.46875,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": false,
+          "naDobra": false
+        },
+        "header": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 64,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "busca": {
+          "x": 208,
+          "y": 10,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "identidadeDesktop": null,
+        "menuMobile": {
+          "x": 16,
+          "y": 10,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "marcaMobile": {
+          "x": 108.796875,
+          "y": 16.625,
+          "width": 102.390625,
+          "height": 30.734375,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"Cormorant Garamond\", Georgia, serif",
+          "tamanhoFonte": "24px",
+          "centroLivre": false,
+          "naDobra": true
+        },
+        "avisos": {
+          "x": 260,
+          "y": 10,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "conta": null,
+        "lateral": null,
+        "barraMobile": {
+          "x": 0,
+          "y": 669,
+          "width": 320,
+          "height": 71,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(253, 251, 247)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215) rgb(37, 39, 31) rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "hero": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 185.78125,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "titulo": {
+          "x": 32,
+          "y": 88,
+          "width": 198.390625,
+          "height": 66.53125,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"Cormorant Garamond\", Georgia, serif",
+          "tamanhoFonte": "32px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "painel": {
+          "x": 16,
+          "y": 462.9375,
+          "width": 288,
+          "height": 413.1875,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(253, 251, 247)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": false,
+          "naDobra": false
+        },
+        "primeiroAtalho": {
+          "x": 16,
+          "y": 269.78125,
+          "width": 140,
+          "height": 109.15625,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "acao": {
+          "x": 33,
+          "y": 707.25,
+          "width": 254,
+          "height": 75.4375,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": false,
+          "naDobra": false
+        },
+        "fontes": ["Cormorant Garamond", "DM Sans"],
+        "links": [
+          {
+            "rotulo": "Seu dia",
+            "hash": "#home",
+            "ativo": true,
+            "estilo": {
+              "x": 8,
+              "y": 674,
+              "width": 98.65625,
+              "height": 62,
+              "cor": "rgb(37, 39, 31)",
+              "fundo": "rgb(241, 231, 214)",
+              "imagemDeFundo": false,
+              "borda": "rgb(37, 39, 31)",
+              "contorno": "rgb(37, 39, 31)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Pessoas acompanhadas",
+            "hash": "#carteira",
+            "ativo": false,
+            "estilo": {
+              "x": 110.65625,
+              "y": 674,
+              "width": 98.671875,
+              "height": 62,
+              "cor": "rgb(37, 39, 31)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(37, 39, 31)",
+              "contorno": "rgb(37, 39, 31)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          }
+        ]
+      },
+      "chegadaApi": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/sessao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/financeiro/audiencia",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes/resumo",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/conexao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/avisos",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/compromissos",
+          "status": 200
+        }
+      ],
+      "busca": {
+        "disponivel": true,
+        "tab": 1,
+        "etapas": [
+          {
+            "etapa": "abrir-teclado",
+            "pedidos": []
+          },
+          {
+            "etapa": "digitar-com-resultado",
+            "pedidos": []
+          },
+          {
+            "etapa": "buscar-area-administrativa",
+            "pedidos": []
+          },
+          {
+            "etapa": "digitar-sem-resultado",
+            "pedidos": []
+          },
+          {
+            "etapa": "fechar-escape",
+            "pedidos": []
+          },
+          {
+            "etapa": "abrir-toque",
+            "pedidos": []
+          },
+          {
+            "etapa": "fechar-toque",
+            "pedidos": []
+          },
+          {
+            "etapa": "reabrir-e-filtrar",
+            "pedidos": []
+          }
+        ],
+        "navegacao": [
+          {
+            "metodo": "GET",
+            "caminho": "/api/pacientes",
+            "status": 200
+          },
+          {
+            "metodo": "GET",
+            "caminho": "/api/pacientes/resumo",
+            "status": 200
+          }
+        ]
+      },
+      "mais": {
+        "width": 98.671875,
+        "height": 62,
+        "destinos": ["Consultar documentos", "Abrir agenda", "Administração", "Como funciona"]
+      },
+      "destinoAtivo": [
+        {
+          "rotulo": "Pessoas acompanhadas",
+          "hash": "#carteira"
+        }
+      ],
+      "negativa": {
+        "hash": "#administracao/configuracao",
+        "areaAberta": "#administracao/financeiro",
+        "rede": [
+          {
+            "metodo": "GET",
+            "caminho": "/assets/financeiro-DuHYtXr8.js",
+            "status": 200
+          },
+          {
+            "metodo": "GET",
+            "caminho": "/assets/loader-circle-BsrhXqjj.js",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "perfil": "familia",
+      "width": 320,
+      "tela": {
+        "viewport": [320, 740],
+        "excessoHorizontal": 0,
+        "pagina": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 993.296875,
+          "cor": "rgb(37, 39, 31)",
+          "fundo": "rgb(250, 247, 242)",
+          "imagemDeFundo": false,
+          "borda": "rgb(37, 39, 31)",
+          "contorno": "rgb(37, 39, 31)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": false
+        },
+        "header": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 146.703125,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "busca": null,
+        "identidadeDesktop": null,
+        "menuMobile": {
+          "x": 16,
+          "y": 8,
+          "width": 44,
+          "height": 44,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "14px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "marcaMobile": {
+          "x": 98,
+          "y": 11.375,
+          "width": 124,
+          "height": 37.234375,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgba(0, 0, 0, 0)",
+          "imagemDeFundo": false,
+          "borda": "rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"Cormorant Garamond\", Georgia, serif",
+          "tamanhoFonte": "24px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "avisos": null,
+        "conta": null,
+        "lateral": null,
+        "barraMobile": {
+          "x": 0,
+          "y": 669,
+          "width": 320,
+          "height": 71,
+          "cor": "rgb(253, 251, 247)",
+          "fundo": "rgb(37, 45, 28)",
+          "imagemDeFundo": false,
+          "borda": "rgb(231, 225, 215) rgb(253, 251, 247) rgb(253, 251, 247)",
+          "contorno": "rgb(253, 251, 247)",
+          "fonte": "\"DM Sans\", Arial, sans-serif",
+          "tamanhoFonte": "15px",
+          "centroLivre": true,
+          "naDobra": true
+        },
+        "hero": null,
+        "titulo": null,
+        "painel": null,
+        "primeiroAtalho": null,
+        "acao": null,
+        "fontes": ["Cormorant Garamond", "DM Sans"],
+        "links": [
+          {
+            "rotulo": "Meu acompanhamento",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/dados",
+            "ativo": true,
+            "estilo": {
+              "x": 8,
+              "y": 674,
+              "width": 117.65625,
+              "height": 62,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgb(125, 102, 52)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Diário",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/diario",
+            "ativo": false,
+            "estilo": {
+              "x": 129.65625,
+              "y": 674,
+              "width": 45.671875,
+              "height": 62,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          },
+          {
+            "rotulo": "Documentos",
+            "hash": "#paciente/00000011-0000-4000-8000-000000000001/documentos",
+            "ativo": false,
+            "estilo": {
+              "x": 179.328125,
+              "y": 674,
+              "width": 84.671875,
+              "height": 62,
+              "cor": "rgb(253, 251, 247)",
+              "fundo": "rgba(0, 0, 0, 0)",
+              "imagemDeFundo": false,
+              "borda": "rgb(253, 251, 247)",
+              "contorno": "rgb(253, 251, 247)",
+              "fonte": "\"DM Sans\", Arial, sans-serif",
+              "tamanhoFonte": "12px",
+              "centroLivre": true,
+              "naDobra": true
+            }
+          }
+        ]
+      },
+      "chegadaApi": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/sessao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/familiar/pacientes/:id",
+          "status": 200
+        }
+      ],
+      "busca": {
+        "disponivel": false
+      },
+      "mais": {
+        "width": 44,
+        "height": 62,
+        "destinos": ["Plano de cuidado", "Orientações", "Relatórios do cuidado", "Como funciona"]
+      },
+      "negativa": {
+        "hash": "#carteira",
+        "areaAberta": null,
+        "rede": []
+      }
+    }
+  ]
+}

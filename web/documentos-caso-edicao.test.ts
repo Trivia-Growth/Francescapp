@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, within } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TelaDocumentosCaso } from './documentos-caso.tsx';
 import { criarServicoDocumentosHttp, type ServicoDocumentos } from './servico-documentos-http.ts';
 import { FalhaApi } from './api.ts';
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.ts';
 
 type Propriedades = ComponentProps<typeof TelaDocumentosCaso>;
@@ -202,4 +203,251 @@ it('upload acima de4MiB é recusado na interface antes do serviço', async () =>
   expect(raiz.textContent).toContain('até 4 MiB');
   expect(gravar).not.toHaveBeenCalled();
   desmontar();
+});
+
+function dadosDoAnexo(raiz: HTMLElement) {
+  const arquivo = exigir(raiz.querySelector<HTMLInputElement>('#documento-arquivo'));
+  const categoria = exigir(raiz.querySelector<HTMLSelectElement>('#documento-categoria'));
+  const audiencia = exigir(raiz.querySelector<HTMLSelectElement>('#documento-audiencia'));
+  const origem = exigir(raiz.querySelector<HTMLInputElement>('#documento-origem'));
+  const data = exigir(raiz.querySelector<HTMLInputElement>('#documento-data'));
+  const form = exigir(arquivo.form);
+  return { arquivo, categoria, audiencia, origem, data, form };
+}
+
+function conteudoDoArquivo(arquivo: File): Promise<string> {
+  return new Promise((resolver, rejeitar) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolver(String(leitor.result));
+    leitor.onerror = () => rejeitar(leitor.error);
+    leitor.readAsText(arquivo);
+  });
+}
+
+it('reconcilia um anexo salvo com resposta perdida usando o mesmo multipart', async () => {
+  sessionStorage.setItem('modo-acesso', 'interno');
+  sessionStorage.setItem('fluxo-interno', 'a'.repeat(22));
+  const salvos = new Map<string, { comando: string; documento: DocumentoCaso }>();
+  const recebidos: { chave: string; comando: string }[] = [];
+  const resposta = (documentos: DocumentoCaso[]) =>
+    Response.json({ dados: { documentos }, request_id: atual.registro_id });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, req: RequestInit) => {
+      if (req.method === 'GET') return resposta([atual]);
+      const corpo = req.body as FormData;
+      const chave = exigir(new Headers(req.headers).get('x-chave-idempotencia'));
+      const arquivo = corpo.get('arquivo') as File;
+      const metadado = JSON.parse(String(corpo.get('metadado')));
+      const documentoId = String(corpo.get('documento_id'));
+      const comando = JSON.stringify({
+        documentoId,
+        versao: corpo.get('versao_esperada'),
+        metadado,
+        conteudo: corpo.get('conteudo'),
+        arquivo: {
+          nome: arquivo.name,
+          tipo: arquivo.type,
+          texto: await conteudoDoArquivo(arquivo),
+        },
+      });
+      recebidos.push({ chave, comando });
+      const anterior = salvos.get(chave);
+      if (anterior) {
+        if (anterior.comando !== comando)
+          return Response.json(
+            criarErroPublicoSemCampos('conflito_idempotencia', atual.registro_id),
+            { status: 409 },
+          );
+        return resposta([atual, anterior.documento]);
+      }
+      salvos.set(chave, {
+        comando,
+        documento: {
+          ...atual,
+          ...metadado,
+          documento_id: documentoId,
+          nome_visivel: arquivo.name,
+          versao: 1,
+        },
+      });
+      throw new Error('Resposta perdida depois do commit fictício');
+    }),
+  );
+  const servico = criarServicoDocumentosHttp(() => ({
+    usuario_id: atual.documento_id,
+    session_id: atual.registro_id,
+  }));
+  const raiz = document.createElement('div');
+  const desmontar = montarDocumentosCaso(
+    raiz,
+    paciente,
+    servico,
+    () => ['Laudo', 'Receita'],
+    vi.fn(),
+    vi.fn(),
+    false,
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain(atual.nome_visivel));
+  const campos = dadosDoAnexo(raiz);
+  fireEvent.change(campos.arquivo, {
+    target: {
+      files: [new File(['bytes da intenção'], 'relatorio.pdf', { type: 'application/pdf' })],
+    },
+  });
+  fireEvent.change(campos.categoria, { target: { value: 'Laudo' } });
+  fireEvent.change(campos.audiencia, { target: { value: 'equipe' } });
+  fireEvent.change(campos.origem, { target: { value: ' Origem do anexo ' } });
+  fireEvent.change(campos.data, { target: { value: '2026-11-27' } });
+  fireEvent.submit(campos.form);
+  fireEvent.submit(campos.form);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('O envio pode ter sido concluído.'));
+  expect(recebidos).toHaveLength(1);
+  expect(within(campos.form).getByRole('button', { name: 'Repetir o mesmo envio' })).toBeTruthy();
+  expect(
+    [campos.arquivo, campos.categoria, campos.audiencia, campos.origem, campos.data].every(
+      (campo) => campo.disabled,
+    ),
+  ).toBe(true);
+
+  // Mudar valores no DOM (mesmo fora dos controles nativos) jamais altera a intenção capturada.
+  fireEvent.change(campos.arquivo, {
+    target: { files: [new File(['outros bytes'], 'outro.pdf', { type: 'application/pdf' })] },
+  });
+  campos.categoria.value = 'Receita';
+  campos.audiencia.value = 'equipe_e_familia';
+  campos.origem.value = 'Outra origem';
+  campos.data.value = '2026-11-28';
+  fireEvent.submit(campos.form);
+
+  await vi.waitFor(() => expect(recebidos).toHaveLength(2));
+  expect(recebidos[1]).toEqual(recebidos[0]);
+  expect(recebidos[0]?.comando).toContain('bytes da intenção');
+  expect(recebidos[0]?.comando).toContain('"data_documento":"2026-11-27"');
+  expect(recebidos[0]?.comando).toContain('"origem":"Origem do anexo"');
+  expect(salvos.size).toBe(1);
+  await vi.waitFor(() => expect(within(raiz).getAllByText('relatorio.pdf')).toHaveLength(1));
+  desmontar();
+});
+
+it('destrava uma recusa confirmada e gera outra chave e ID depois de descartar uma tentativa', async () => {
+  const gravar = vi
+    .fn<ServicoDocumentos['gravar']>()
+    .mockRejectedValueOnce(new FalhaApi('entrada_invalida', 422))
+    .mockRejectedValueOnce(new FalhaApi('pendencia_externa', 503))
+    .mockResolvedValueOnce([atual]);
+  const { raiz, desmontar } = await montar(gravar);
+  const { arquivo, categoria, audiencia, origem, form } = dadosDoAnexo(raiz);
+  function preencher(nome: string) {
+    fireEvent.change(arquivo, { target: { files: [new File([nome], nome)] } });
+    fireEvent.change(categoria, { target: { value: 'Laudo' } });
+    fireEvent.change(audiencia, { target: { value: 'equipe' } });
+  }
+  preencher('primeiro.pdf');
+  fireEvent.submit(form);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Dados inválidos.'));
+  expect(arquivo.disabled || categoria.disabled || audiencia.disabled || origem.disabled).toBe(
+    false,
+  );
+  expect(within(form).queryByRole('button', { name: 'Descartar tentativa' })).toBeNull();
+
+  fireEvent.change(origem, { target: { value: 'Origem corrigida' } });
+  fireEvent.submit(form);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('O envio pode ter sido concluído.'));
+  const [primeira, corrigida] = gravar.mock.calls.map(([, entrada]) => entrada);
+  expect(corrigida.chave_idempotencia).not.toBe(primeira.chave_idempotencia);
+  expect(corrigida.metadado.origem).toBe('Origem corrigida');
+
+  fireEvent.click(within(form).getByRole('button', { name: 'Descartar tentativa' }));
+  expect(categoria.disabled || audiencia.disabled || arquivo.disabled).toBe(false);
+  expect(categoria.value).toBe('');
+  expect(audiencia.value).toBe('');
+  expect(origem.value).toBe('');
+  expect(raiz.textContent).toContain('O documento ainda pode ter sido anexado.');
+
+  preencher('nova-intencao.pdf');
+  fireEvent.submit(form);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Documento anexado.'));
+  const nova = exigir(gravar.mock.calls[2])[1];
+  expect(nova.chave_idempotencia).not.toBe(corrigida.chave_idempotencia);
+  expect(nova.documento_id).not.toBe(corrigida.documento_id);
+  expect(nova.arquivo?.name).toBe('nova-intencao.pdf');
+  desmontar();
+});
+
+it('negativa do envio remove a seção, inclusive a tentativa e seus comandos', async () => {
+  const erro = new FalhaApi('sem_permissao', 403);
+  const gravar = vi.fn<ServicoDocumentos['gravar']>().mockRejectedValue(erro);
+  const { raiz, acessoPerdido, desmontar } = await montar(gravar);
+  const { arquivo, categoria, audiencia, form } = dadosDoAnexo(raiz);
+  fireEvent.change(arquivo, { target: { files: [new File(['fictício'], 'anexo.pdf')] } });
+  fireEvent.change(categoria, { target: { value: 'Laudo' } });
+  fireEvent.change(audiencia, { target: { value: 'equipe' } });
+  fireEvent.submit(form);
+
+  await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledWith(erro));
+  expect(raiz.childElementCount).toBe(0);
+  expect(gravar).toHaveBeenCalledTimes(1);
+  desmontar();
+});
+
+it('publica leitura e download antes do catálogo, abrindo a escrita quando ele termina', async () => {
+  let resolver!: () => void;
+  const categoriasProntas = new Promise<void>((resolve) => {
+    resolver = resolve;
+  });
+  const consultar = vi.fn(async () => [atual]);
+  const gravar = vi.fn<ServicoDocumentos['gravar']>();
+  const obterCategorias = vi.fn(() => ['Receita']);
+  const { container, unmount } = render(
+    createElement(TelaDocumentosCaso, {
+      pacienteId: paciente,
+      servico: { consultar, gravar, baixar: vi.fn() },
+      obterCategorias,
+      categoriasProntas,
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      ehFamilia: false,
+    }),
+  );
+
+  expect(consultar).toHaveBeenCalledWith(paciente);
+  await within(container).findByText(atual.nome_visivel);
+  expect(
+    within(container).getByRole('button', { name: `Baixar ${atual.nome_visivel}` }),
+  ).toBeTruthy();
+  expect(container.querySelector('form')).toBeNull();
+  expect(obterCategorias).not.toHaveBeenCalled();
+
+  await act(async () => resolver());
+  expect([...dadosDoAnexo(container).categoria.options].map(({ value }) => value)).toEqual([
+    '',
+    'Receita',
+  ]);
+  expect(container.querySelector('details form')).not.toBeNull();
+  expect(consultar).toHaveBeenCalledTimes(1);
+  expect(gravar).not.toHaveBeenCalled();
+  unmount();
+});
+
+it('processa a negativa de leitura antes de o catálogo terminar', async () => {
+  const erro = new FalhaApi('sem_permissao', 403);
+  const acessoPerdido = vi.fn();
+  const obterCategorias = vi.fn(() => ['Laudo']);
+  const { container, unmount } = render(
+    createElement(TelaDocumentosCaso, {
+      pacienteId: paciente,
+      servico: { consultar: vi.fn().mockRejectedValue(erro), gravar: vi.fn() },
+      obterCategorias,
+      categoriasProntas: new Promise<void>(() => {}),
+      acessoPerdido,
+      alteracaoPendente: vi.fn(),
+      ehFamilia: false,
+    }),
+  );
+
+  await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledWith(erro));
+  expect(container.childElementCount).toBe(0);
+  expect(obterCategorias).not.toHaveBeenCalled();
+  unmount();
 });

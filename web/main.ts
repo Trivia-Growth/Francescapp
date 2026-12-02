@@ -88,6 +88,14 @@ import type { FiltrosCarteira, ResumoCarteira } from '../packages/contracts/src/
 import { criarCatalogoResponsaveis, type ResponsavelOpcao } from './acompanhamento-caso.js';
 import { type CatalogoResponsaveis, criarEquipePorSessao } from './catalogo-equipe.js';
 import type { PropsResumoCarteira } from './resumo-carteira.js';
+import {
+  type AtalhoCaso,
+  atalhoDaRota,
+  atalhosCaso,
+  atalhosDoPerfil,
+  rotaSeletor,
+  ROTA_PENDENCIAS,
+} from './atalhos-caso.js';
 
 function elemento<T extends HTMLElement>(id: string): T {
   const encontrado = document.getElementById(id);
@@ -553,33 +561,31 @@ function confirmarSaidaDaSecao(mensagem: string): Promise<boolean> {
 // responde, a tela monta sem sugestão de área em vez de esperar. A consulta só sai quando
 // alguém abre o diário: na tela de acesso não há sessão nem motivo para pedi-la.
 let areasDiario: readonly string[] = [];
-let areasDiarioPedidas = false;
-function pedirAreasDoDiario(): void {
-  if (areasDiarioPedidas) return;
-  areasDiarioPedidas = true;
-  void consultarDisponibilidadeDiario()
+let pedidoAreasDiario: Promise<void> | undefined;
+function pedirAreasDoDiario(): Promise<void> {
+  pedidoAreasDiario ??= consultarDisponibilidadeDiario()
     .then(({ areas }) => {
       areasDiario = areas;
     })
     .catch(() => {
       areasDiario = [];
     });
+  return pedidoAreasDiario;
 }
 
 // Mesmo desenho para as categorias de documento (FR-029): configuradas pela equipe, pedidas
 // só quando alguém abre a aba.
 let categoriasDocumento: readonly string[] = [];
-let categoriasDocumentoPedidas = false;
-function pedirCategoriasDeDocumento(): void {
-  if (categoriasDocumentoPedidas) return;
-  categoriasDocumentoPedidas = true;
-  void consultarDisponibilidadeDocumentos()
+let pedidoCategoriasDocumento: Promise<void> | undefined;
+function pedirCategoriasDeDocumento(): Promise<void> {
+  pedidoCategoriasDocumento ??= consultarDisponibilidadeDocumentos()
     .then(({ categorias }) => {
       categoriasDocumento = categorias;
     })
     .catch(() => {
       categoriasDocumento = [];
     });
+  return pedidoCategoriasDocumento;
 }
 
 let ficha: Ficha | null = null;
@@ -602,19 +608,30 @@ let leituraFicha: AbortController | null = null;
 let sondagensCadastro: AbortController | null = null;
 let navegacaoDoCaso: NonNullable<EstadoNavegacao['caso']> | null = null;
 let entradaFamiliar: NonNullable<EstadoNavegacao['entradaFamiliar']> | null = null;
-const ROTA_SELETOR_DOCUMENTOS = '#carteira/documentos';
 type PosicaoPagina = { x: number; y: number };
 type RetornoCarteira = {
   id: string;
   posicao?: PosicaoPagina;
   origem?: OrigemFocoCarteira;
   topoAtalho?: number;
-  destino?: typeof ROTA_SELETOR_DOCUMENTOS;
+  destino?: ReturnType<typeof rotaSeletor> | typeof ROTA_PENDENCIAS;
 };
-let posicaoAntesDoSeletorDocumentos: PosicaoPagina | null = null;
+let retornoDoSeletor: {
+  hash: string;
+  foco: Element | null;
+  focoId?: string;
+  posicao: PosicaoPagina;
+  carteira?: {
+    filtros: FiltrosCarteira;
+    cursores: (string | undefined)[];
+    pagina: number;
+    proximoCursor: string | null;
+    busca: string;
+  };
+} | null = null;
 let retornoCarteira: RetornoCarteira | null = null;
 let retornoHome: (RetornoCarteira & { hash: string }) | null = null;
-let observarRetornoHome: MutationObserver | null = null;
+let cancelarRetornoHome: (() => void) | null = null;
 let focoAposCarregarCarteira: { retorno: RetornoCarteira; foco: Element | null } | null = null;
 let ajusteRetornoDoApoio: {
   atalho: HTMLElement;
@@ -671,27 +688,7 @@ function voltarParaLista(destinoExplicito?: string): void {
     retornoHome = null;
     trocarRota('#home');
     mostrarHome();
-    const restaurar = () => {
-      const link = Array.from(
-        homeView.querySelectorAll<HTMLAnchorElement>('a[data-paciente-id]'),
-      ).find((item) => item.getAttribute('href') === retorno.hash);
-      if (!link) return false;
-      observarRetornoHome?.disconnect();
-      observarRetornoHome = null;
-      link.focus({ preventScroll: true });
-      if (retorno.posicao && (scrollX !== retorno.posicao.x || scrollY !== retorno.posicao.y))
-        window.scrollTo(retorno.posicao.x, retorno.posicao.y);
-      return true;
-    };
-    if (!restaurar()) {
-      const titulo = homeView.querySelector<HTMLElement>('#home-saudacao');
-      titulo?.focus();
-      observarRetornoHome = new MutationObserver(() => {
-        if (document.activeElement === titulo) restaurar();
-        else observarRetornoHome?.disconnect();
-      });
-      observarRetornoHome.observe(homeView, { childList: true, subtree: true });
-    }
+    restaurarLinkDaHome(retorno);
     return;
   }
   retornoHome = null;
@@ -713,6 +710,65 @@ function topoDoAtalhoNaPagina(atalho: HTMLElement): number {
   for (let no: Element | null = atalho; no instanceof HTMLElement; no = no.offsetParent)
     topo += no.offsetTop;
   return topo;
+}
+
+function restaurarLinkDaHome({
+  hash,
+  posicao,
+  topoAtalho,
+}: RetornoCarteira & { hash: string }): void {
+  const titulo = homeView.querySelector<HTMLElement>('#home-saudacao');
+  titulo?.focus({ preventScroll: true });
+  const controle = new AbortController();
+  let quadro = 0;
+  let focado: HTMLElement | null = titulo;
+  const restaurar = () => {
+    if (
+      document.activeElement !== focado &&
+      !(focado && !focado.isConnected && document.activeElement === document.body)
+    ) {
+      cancelar();
+      return;
+    }
+    const link = Array.from(
+      homeView.querySelectorAll<HTMLAnchorElement>('a[data-paciente-id]'),
+    ).find((item) => item.getAttribute('href') === hash);
+    if (link) {
+      focado = link;
+      link.focus({ preventScroll: true });
+      if (posicao) {
+        const top =
+          topoAtalho === undefined
+            ? posicao.y
+            : topoDoAtalhoNaPagina(link) - (topoAtalho - posicao.y);
+        window.scrollTo({ left: posicao.x, top, behavior: 'instant' });
+      }
+    }
+    if (!auxiliaresCarteiraEmVoo() && !homeView.querySelector('[data-carregando-casos]'))
+      cancelar();
+  };
+  const agendar = () => {
+    cancelAnimationFrame(quadro);
+    quadro = requestAnimationFrame(restaurar);
+  };
+  const observador = new MutationObserver(agendar);
+  const cancelar = () => {
+    controle.abort();
+    observador.disconnect();
+    cancelAnimationFrame(quadro);
+    cancelarRetornoHome = null;
+  };
+  cancelarRetornoHome = cancelar;
+  observador.observe(homeView, {
+    attributes: true,
+    attributeFilter: ['data-carregando-casos'],
+    childList: true,
+    subtree: true,
+  });
+  const opcoes = { signal: controle.signal, capture: true, passive: true };
+  for (const evento of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'resize'])
+    window.addEventListener(evento, cancelar, opcoes);
+  agendar();
 }
 
 function cancelarAjusteRetornoDoApoio(): void {
@@ -1176,7 +1232,9 @@ function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
   acessoPerdido: (erro: unknown) => boolean,
+  atalhoInicial?: AtalhoCaso,
 ): SecaoFicha[] {
+  let intencaoInicial = atalhoInicial;
   const acessoPerdidoDocumentos = (erro: unknown) => {
     if (sessao?.session_id === atual.session_id && sessao.usuario.id === atual.usuario.id)
       acessoPerdido(erro);
@@ -1651,15 +1709,19 @@ function secoesDaFicha(
     id: 'documentos',
     rotulo: 'Documentos',
     compor: async (pendente) => {
+      const focarEnvio = intencaoInicial === 'anexar-documento';
+      if (focarEnvio) intencaoInicial = undefined;
+      const categoriasProntas = pedirCategoriasDeDocumento();
       const { TelaDocumentosCaso } = await import('./documentos-caso.js');
-      pedirCategoriasDeDocumento();
       return createElement(TelaDocumentosCaso, {
         pacienteId: paciente.id,
         servico: criarServicoDocumentosHttp(identidadeAtual),
         obterCategorias: () => categoriasDocumento,
+        categoriasProntas,
         acessoPerdido: acessoPerdidoDocumentos,
         alteracaoPendente: pendente,
         ehFamilia: false,
+        focarEnvio,
       });
     },
   });
@@ -1668,7 +1730,10 @@ function secoesDaFicha(
     rotulo: 'Diário',
     descarte: descarteDiario,
     compor: async (pendente) => {
-      pedirAreasDoDiario();
+      const focarEvolucao = intencaoInicial === 'registrar-evolucao';
+      const confirmarLeituraAntesDoEditor = focarEvolucao || intencaoInicial === 'diario';
+      if (confirmarLeituraAntesDoEditor) intencaoInicial = undefined;
+      const areasProntas = pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
       // Conversão, áudio e a tela chegam juntos, não um módulo depois do outro.
@@ -1690,13 +1755,20 @@ function secoesDaFicha(
         // relê. Gravar esquece o guardado, para a volta não exibir a lista sem o registro novo.
         servico: {
           consultar: (id) => lerGuardado(['diario', id], () => servicoDiario.consultar(id)),
-          salvar: async (id, entrada) => {
-            const salvo = await servicoDiario.salvar(id, entrada);
+          salvar: async (id, entrada, chaveIdempotencia) => {
+            const salvo = await servicoDiario.salvar(id, entrada, chaveIdempotencia);
             esquecerGuardado(['diario', id]);
             return salvo;
           },
         },
-        retidos: lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
+        ...(confirmarLeituraAntesDoEditor
+          ? {}
+          : {
+              retidos:
+                lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
+            }),
+        focarEvolucao,
+        ...(focarEvolucao ? { areasProntas } : {}),
         obterAreas: () => areasDiario,
         acessoPerdido,
         alteracaoPendente: pendente,
@@ -1744,7 +1816,12 @@ function destinosPrimarios(secoes: SecaoFicha[]): string[] {
   return primarios;
 }
 
-function abrirFicha(paciente: PacienteFicha, secao: string | undefined, empilhar: boolean): void {
+function abrirFicha(
+  paciente: PacienteFicha,
+  secao: string | undefined,
+  empilhar: boolean,
+  atalhoInicial?: AtalhoCaso,
+): void {
   encerrarResumoCarteira();
   const atual = sessao;
   if (!atual) return;
@@ -1759,11 +1836,14 @@ function abrirFicha(paciente: PacienteFicha, secao: string | undefined, empilhar
   listaView.hidden = true;
   fecharCarteiraEditorial();
   fichaView.hidden = false;
-  casca.atualizarNavegacao({ pessoa: paciente.nome, busca: null });
+  casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
-  const secoesAtual = secoesDaFicha(paciente, atual, (erro) =>
-    abertura === consultaFicha ? acessoPerdido(erro) : true,
+  const secoesAtual = secoesDaFicha(
+    paciente,
+    atual,
+    (erro) => (abertura === consultaFicha ? acessoPerdido(erro) : true),
+    atalhoInicial,
   );
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
@@ -1774,7 +1854,8 @@ function abrirFicha(paciente: PacienteFicha, secao: string | undefined, empilhar
     tipo: 'ficha',
     destino: fichaView,
     chave: paciente.id,
-    aoTentarNovamente: () => abrirFicha(paciente, ficha?.secaoAtual() || secao, false),
+    aoTentarNovamente: () =>
+      abrirFicha(paciente, ficha?.secaoAtual() || secao, false, atalhoInicial),
     tela: createElement(TelaFicha, {
       comando,
       paciente,
@@ -1783,9 +1864,13 @@ function abrirFicha(paciente: PacienteFicha, secao: string | undefined, empilhar
       nivelTitulo: 2,
       confirmar: confirmarSaidaDaSecao,
       aoSelecionar: (escolhida) => {
-        navegacaoDoCaso = { id: paciente.id, secoes, secao: escolhida };
-        casca.atualizarNavegacao({ caso: navegacaoDoCaso });
+        navegacaoDoCaso = {
+          id: paciente.id,
+          secoes: navegacaoDoCaso?.secoes ?? secoes,
+          secao: escolhida,
+        };
         registrarRota(paciente.id, escolhida, primeira);
+        casca.atualizarNavegacao({ caso: navegacaoDoCaso, rota: window.location.hash });
         primeira = false;
       },
       aoVoltar: voltarParaLista,
@@ -1793,7 +1878,8 @@ function abrirFicha(paciente: PacienteFicha, secao: string | undefined, empilhar
   });
   ficha = comando.current;
   if (inicial) void ficha?.selecionar(inicial, { confirmar: false });
-  ficha?.focarTitulo();
+  // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
+  if (!document.activeElement?.closest('#casca-barra .casca-busca')) ficha?.focarTitulo();
 }
 
 type Sessao = ReturnType<typeof sessaoNativaSchema.parse>;
@@ -1941,6 +2027,7 @@ let leituraAgenda: AbortController | null = null;
 let dataAgendaAtual: string | null = null;
 let agendaEditorial: PropsPainelAgenda | undefined;
 let agendaConfiguravel = false;
+let agendaEscritaNegada = false;
 let agendaDetalhada: AbortController | null = null;
 const diaDeSaoPaulo = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
@@ -1948,8 +2035,10 @@ function fecharAgenda(): void {
   leituraAgenda?.abort();
   leituraAgenda = null;
   dataAgendaAtual = null;
+  if (acaoAgenda()) casca.atualizarNavegacao({ agenda: undefined });
   agendaEditorial = undefined;
   agendaConfiguravel = false;
+  agendaEscritaNegada = false;
   fecharAgendaDetalhada();
 }
 
@@ -1962,8 +2051,23 @@ function fecharAgendaDetalhada(): void {
   }
 }
 
+function temDestinoParaAgenda(): boolean {
+  if (patientsView.hidden) return false;
+  const { tipo } = lerRota();
+  return tipo === 'home'
+    ? !homeView.hidden
+    : tipo === 'carteira' && !listaView.hidden && !seletorEmUso();
+}
+
+function acaoAgenda(): EstadoNavegacao['agenda'] {
+  if (agendaConfiguravel) return 'configurar';
+  if (agendaEditorial?.aoAbrir) return 'abrir';
+  return undefined;
+}
+
 function publicarAgenda(agenda?: PropsPainelAgenda): void {
   agendaEditorial = agenda;
+  casca.atualizarNavegacao({ agenda: temDestinoParaAgenda() ? acaoAgenda() : undefined });
   desenharHomeEditorial();
   desenharCarteiraEditorial();
 }
@@ -1978,7 +2082,7 @@ function invalidarProjecaoAgenda(configuravel: boolean): void {
 function atualizarAgenda(conexaoConfirmada?: 'conectado'): void {
   const atual = sessao;
   if (
-    patientsView.hidden ||
+    !temDestinoParaAgenda() ||
     atual?.usuario.perfil !== 'profissional' ||
     modoDeAcessoAtual() !== 'google'
   ) {
@@ -2019,7 +2123,7 @@ function atualizarAgenda(conexaoConfirmada?: 'conectado'): void {
       if (!signal.aborted)
         publicarAgenda({
           leitura: { estado: 'pronta', periodo: 'Hoje, horário de São Paulo', compromissos: dados },
-          aoAbrir: abrirAgendaDetalhada,
+          aoAbrir: () => abrirAgendaDetalhada(),
         });
     } catch (erro) {
       if (signal.aborted) return;
@@ -2042,20 +2146,24 @@ function atualizarAgenda(conexaoConfirmada?: 'conectado'): void {
   })();
 }
 
-function abrirAgendaDetalhada(): void {
+function abrirAgendaDetalhada(criarCompromisso = false): void {
+  const destino = elemento('agenda-individual');
   const atual = sessao;
   if (
-    patientsView.hidden ||
+    !temDestinoParaAgenda() ||
     atual?.usuario.perfil !== 'profissional' ||
     modoDeAcessoAtual() !== 'google' ||
-    (!agendaConfiguravel && !agendaEditorial?.aoAbrir) ||
-    agendaDetalhada
+    !acaoAgenda() ||
+    (criarCompromisso && (acaoAgenda() !== 'abrir' || agendaEscritaNegada))
   )
     return;
+  if (agendaDetalhada) {
+    destino.focus();
+    return;
+  }
   if (destinoCasca !== 'carteira') irPara('#carteira');
   const controle = new AbortController();
   agendaDetalhada = controle;
-  const destino = elemento('agenda-individual');
   destino.hidden = false;
   void import('./agenda-individual.js').then(
     ({ AgendaIndividual }) => {
@@ -2065,6 +2173,13 @@ function abrirAgendaDetalhada(): void {
           key: `${atual.usuario.id}|${atual.session_id}`,
           sessaoId: atual.session_id,
           usuarioId: atual.usuario.id,
+          abrirCriacao: criarCompromisso,
+          sinal: controle.signal,
+          aoNegarEscrita: () => {
+            if (controle.signal.aborted) return;
+            agendaEscritaNegada = true;
+            desenharHomeEditorial();
+          },
           listarPacientes: (cursor) => lerCarteira({ cursor }, controle.signal),
           aoAlterarConexao: (estado) => {
             if (controle.signal.aborted) return;
@@ -2090,7 +2205,12 @@ function abrirAgendaDetalhada(): void {
 
 window.addEventListener('storage', (evento) => {
   const atual = sessao;
-  if (atual?.usuario.perfil !== 'profissional' || modoDeAcessoAtual() !== 'google') return;
+  if (
+    !temDestinoParaAgenda() ||
+    atual?.usuario.perfil !== 'profissional' ||
+    modoDeAcessoAtual() !== 'google'
+  )
+    return;
   if (evento.key === chaveDesconexaoAgenda(atual.usuario.id)) {
     const { pedido } = lerPedidoDesconexao(atual.usuario.id);
     fecharAgendaDetalhada();
@@ -2109,7 +2229,7 @@ function limparContextoCarteira(): void {
   cancelarLeituraDaLista();
   retornoCarteira = null;
   retornoHome = null;
-  posicaoAntesDoSeletorDocumentos = null;
+  retornoDoSeletor = null;
   entradaFamiliar = null;
   casca.atualizarNavegacao({ entradaFamiliar: null });
   responsaveisCarteira = undefined;
@@ -2345,6 +2465,13 @@ function acessoPerdido(erro: unknown): boolean {
           modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, blocoDaVisao);
       }
       ficha.limparSecao();
+      if (navegacaoDoCaso?.secoes.includes(secao)) {
+        navegacaoDoCaso = {
+          ...navegacaoDoCaso,
+          secoes: navegacaoDoCaso.secoes.filter((id) => id !== secao),
+        };
+        casca.atualizarNavegacao({ caso: navegacaoDoCaso });
+      }
       aviso(
         'workspace-feedback',
         'Esta área não está liberada para o seu acesso. Sua sessão continua ativa, e as demais áreas deste caso seguem disponíveis.',
@@ -2361,6 +2488,7 @@ function acessoPerdido(erro: unknown): boolean {
       invalidarLeiturasCarteira();
       limparContextoCarteira();
       fecharHome();
+      fecharGavetaLateral();
     }
     aviso(
       'workspace-feedback',
@@ -2413,6 +2541,11 @@ function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
 }
 
 function trocarFiltroCarteira(escolhidos: FiltrosCarteira): void {
+  if (window.location.hash === ROTA_PENDENCIAS && escolhidos.pendencia !== 'abertas') {
+    trocarRota('#carteira');
+    rotaListaMostrada = window.location.hash;
+    marcarNavegacao('carteira');
+  }
   filtrosCarteira = escolhidos;
   cursores = [undefined];
   pagina = 0;
@@ -2455,9 +2588,10 @@ const audienciaFinanceira = criarAudienciaFinanceira(
   () => {
     const atual = sessao;
     if (!atual) return;
-    casca.atualizarNavegacao({ administracao: areasDisponiveis(atual).length > 0 });
+    const areas = areasDisponiveis(atual);
+    casca.atualizarNavegacao(navegacaoAdministrativa(areas));
     // Audiência revogada com o Financeiro já aberto: o painel e os dados saem da tela.
-    descartarAreaNaoPermitida(areasDisponiveis(atual));
+    descartarAreaNaoPermitida(areas);
   },
 );
 
@@ -2651,6 +2785,15 @@ function areasDisponiveis(atual: Sessao): AreaAdministracao[] {
   return areasAdministracao.filter((area) => area.disponivel(atual));
 }
 
+function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
+  const entrada = areas.find(({ id }) => id === 'configuracao') ?? areas[0];
+  return {
+    administracao: Boolean(entrada),
+    entradaAdministracao: entrada ? `#administracao/${entrada.id}` : undefined,
+    equipe: areas.some(({ id }) => id === 'equipe'),
+  };
+}
+
 let painelAdministracao: { area: string; desmontar: () => void } | null = null;
 let vistaReact: 'regras' | null = null;
 
@@ -2717,8 +2860,7 @@ function encerrarResumoCarteira(): void {
 
 function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): void {
   const emHome = destinoCasca === 'home' && homeEditorial && !homeView.hidden;
-  const emCasos =
-    destinoCasca === 'carteira' && !listaView.hidden && !escolhendoCasoParaDocumentos();
+  const emCasos = destinoCasca === 'carteira' && !listaView.hidden && !seletorEmUso();
   if (
     !usaCarteiraEditorial() ||
     patientsView.hidden ||
@@ -2826,8 +2968,7 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
 }
 
 function fecharHome(): void {
-  observarRetornoHome?.disconnect();
-  observarRetornoHome = null;
+  cancelarRetornoHome?.();
   cancelarIntencaoCarteira();
   leituraHome?.abort();
   leituraHome = null;
@@ -2840,8 +2981,15 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
+  // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
+  // autorizada e da confirmação de que a conta pode iniciar uma operação.
+  const agendaAcoes =
+    agendaEditorial?.aoAbrir && !agendaEscritaNegada
+      ? { aoAgendarCompromisso: () => abrirAgendaDetalhada(true) }
+      : {};
   const tela = createElement(TelaHomeProfissional, {
     ...homeEditorial,
+    ...agendaAcoes,
     ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
     ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
   });
@@ -2900,29 +3048,81 @@ function solicitarResponsaveisCarteira(): void {
 
 function abrirCadastroEditorial(): void {
   if (patientsView.hidden || registration.hidden) return;
-  if (destinoCasca !== 'carteira') irPara('#carteira');
+  if (destinoCasca !== 'carteira' || listaView.hidden || seletorEmUso()) irPara('#carteira');
   newPatientLink.click();
 }
 
-function escolhendoCasoParaDocumentos(): boolean {
-  return usaCarteiraEditorial() && window.location.hash === ROTA_SELETOR_DOCUMENTOS;
+function seletorEmUso(): AtalhoCaso | undefined {
+  const atalho = atalhoDaRota(window.location.hash);
+  if (atalho && sessao && atalhosDoPerfil(sessao.usuario.perfil).includes(atalho)) return atalho;
 }
 
-function voltarDoSeletorDocumentos(): void {
-  const posicao = posicaoAntesDoSeletorDocumentos;
-  posicaoAntesDoSeletorDocumentos = null;
-  trocarRota('#home');
-  mostrarHome();
-  homeView
-    .querySelector<HTMLElement>('#home-atalho-documentos')
-    ?.focus({ preventScroll: Boolean(posicao) });
-  if (posicao) window.scrollTo(posicao.x, posicao.y);
+function abrirSeletor(atalho: AtalhoCaso, foco = document.activeElement): void {
+  if (!sessao || patientsView.hidden || !atalhosDoPerfil(sessao.usuario.perfil).includes(atalho))
+    return;
+  const destino = rotaSeletor(atalho);
+  if (window.location.hash === destino) {
+    focarTituloCasca();
+    return;
+  }
+  if (!seletorEmUso()) {
+    const focoId = destinoCasca === 'home' ? `home-atalho-${atalhosCaso[atalho].foco}` : undefined;
+    retornoDoSeletor = {
+      hash: window.location.hash || '#home',
+      foco,
+      ...(focoId ? { focoId } : {}),
+      posicao: { x: window.scrollX, y: window.scrollY },
+      ...(destinoCasca === 'carteira' && !listaView.hidden
+        ? {
+            carteira: {
+              filtros: filtrosCarteira,
+              cursores: [...cursores],
+              pagina,
+              proximoCursor,
+              busca: buscaTexto,
+            },
+          }
+        : {}),
+    };
+  }
+  irPara(destino);
+}
+
+function voltarDoSeletor(): void {
+  const retorno = retornoDoSeletor;
+  retornoDoSeletor = null;
+  trocarRota(retorno?.hash ?? '#home');
+  if (retorno?.carteira) {
+    fecharFicha();
+    fecharCarteiraEditorial();
+    filtrosCarteira = retorno.carteira.filtros;
+    cursores = retorno.carteira.cursores;
+    pagina = retorno.carteira.pagina;
+    proximoCursor = retorno.carteira.proximoCursor;
+    buscaTexto = buscaCampo.value = retorno.carteira.busca;
+    mostrarCarteira(true);
+    aviso('workspace-feedback', '');
+  } else navegarPelaRota();
+  const origem = retorno?.foco;
+  const alvo =
+    origem instanceof HTMLElement && origem !== document.body && origem.isConnected
+      ? origem
+      : retorno?.focoId
+        ? document.getElementById(retorno.focoId)
+        : null;
+  alvo?.focus({ preventScroll: true });
+  if (!alvo || document.activeElement !== alvo) focarDestinoDaCasca();
+  if (retorno) window.scrollTo(retorno.posicao.x, retorno.posicao.y);
+}
+
+function abrirPendenciasDaCarteira(): void {
+  irPara(ROTA_PENDENCIAS);
 }
 
 function desenharCarteiraEditorial(): void {
   if (!usaCarteiraEditorial() || listaView.hidden || patientsView.hidden) return;
   const administrador = filtrosAdministrativos();
-  const selecionando = escolhendoCasoParaDocumentos();
+  const selecionando = seletorEmUso();
   const tela = createElement(
     Fragment,
     null,
@@ -2937,10 +3137,18 @@ function desenharCarteiraEditorial(): void {
       ...(administrador ? { aoSolicitarResponsaveis: solicitarResponsaveisCarteira } : {}),
       filtros: filtrosCarteira,
       aoFiltrar: trocarFiltroCarteira,
-      aoAbrir: (paciente) =>
-        abrirPacienteDaCarteira(paciente, selecionando ? 'documentos' : undefined),
+      aoAbrir: (paciente) => abrirPacienteDaCarteira(paciente),
       ...(selecionando
-        ? { aoVoltarDoSeletor: voltarDoSeletorDocumentos }
+        ? {
+            seletor: {
+              acao: atalhosCaso[selecionando].acao,
+              rotuloVoltar:
+                lerRota(retornoDoSeletor?.hash ?? '#home').tipo === 'home'
+                  ? 'Voltar ao Seu dia'
+                  : 'Voltar à tela anterior',
+              aoVoltar: voltarDoSeletor,
+            },
+          }
         : {
             aoAbrirPendencias: (paciente: PacienteLista, atalhoDoApoio?: HTMLAnchorElement) =>
               abrirPacienteDaCarteira(paciente, 'pendencias', atalhoDoApoio),
@@ -2963,7 +3171,7 @@ function desenharCarteiraEditorial(): void {
           {
             type: 'button',
             className: classesBotao({ peso: 'secundario' }),
-            onClick: abrirAgendaDetalhada,
+            onClick: () => abrirAgendaDetalhada(),
           },
           'Configurar agenda',
         )
@@ -2974,24 +3182,33 @@ function desenharCarteiraEditorial(): void {
 }
 
 let destinoCasca: DestinoCasca = 'home';
+let rotaListaMostrada = '';
 
-function marcarNavegacao(destino: DestinoCasca, area = ''): void {
+function marcarNavegacao(destino: DestinoCasca, area = '', areaAdministrativa?: string): void {
   destinoCasca = destino;
-  casca.atualizarNavegacao({
-    destino,
-    area,
-    busca:
-      destino === 'carteira' &&
-      !usaCarteiraEditorial() &&
-      !fichaPaciente &&
-      pacientesDaPagina.length > 0
-        ? buscaTexto
-        : null,
-  });
+  casca.atualizarNavegacao({ destino, area, areaAdministrativa, rota: window.location.hash });
 }
 
 function mostrarCarteira(retornoFicha = false): void {
+  const selecionando = seletorEmUso();
+  if (
+    (atalhoDaRota(window.location.hash) && !selecionando) ||
+    (window.location.hash === ROTA_PENDENCIAS && !usaCarteiraEditorial())
+  )
+    trocarRota('#carteira');
+  const hash = window.location.hash;
   const novaEntrada = listaView.hidden || destinoCasca !== 'carteira';
+  const aplicarPendencias =
+    hash === ROTA_PENDENCIAS && !retornoFicha && (novaEntrada || hash !== rotaListaMostrada);
+  rotaListaMostrada = hash;
+  if (aplicarPendencias) {
+    fecharCarteiraEditorial();
+    filtrosCarteira = { pendencia: 'abertas' };
+    buscaTexto = buscaCampo.value = '';
+    cursores = [undefined];
+    pagina = 0;
+    proximoCursor = null;
+  }
   fecharAdministracao();
   fecharRegras();
   listaView.hidden = false;
@@ -2999,9 +3216,8 @@ function mostrarCarteira(retornoFicha = false): void {
   if (newPatientLink.parentElement) newPatientLink.parentElement.hidden = usaCarteiraEditorial();
   marcarNavegacao('carteira');
   // Inicia o consumidor real antes de desmontar a Home e liberar o pedido em voo.
-  if (novaEntrada || retornoFicha) void carregarPacientes(true);
+  if (novaEntrada || retornoFicha || aplicarPendencias) void carregarPacientes(true);
   fecharHome();
-  const selecionando = escolhendoCasoParaDocumentos();
   if (selecionando || !usaCarteiraEditorial()) encerrarResumoCarteira();
   else if (novaEntrada || !resumoCarteira) atualizarResumoCarteira(false);
   if (selecionando) fecharAgenda();
@@ -3027,6 +3243,20 @@ function mostrarHome(): void {
   homeView.hidden = false;
   marcarNavegacao('home');
   if (homeEditorial) return;
+  const atalhos = atalhosDoPerfil(sessao.usuario.perfil);
+  const comandos = {
+    aoVerPendencias: abrirPendenciasDaCarteira,
+    aoAbrirComoFunciona: () => irPara('#regras'),
+    aoAbrirDocumentos: () => abrirSeletor('documentos'),
+    aoAnexarDocumento: () => abrirSeletor('anexar-documento'),
+    aoAbrirDiario: () => abrirSeletor('diario'),
+    aoRegistrarEvolucao: () => abrirSeletor('registrar-evolucao'),
+    aoAbrirRedeCuidado: () => abrirSeletor('rede'),
+    ...(atalhos.includes('meu-turno') ? { aoAbrirTurno: () => abrirSeletor('meu-turno') } : {}),
+    ...(atalhos.includes('execucao-cuidado')
+      ? { aoAbrirRelatorios: () => abrirSeletor('execucao-cuidado') }
+      : {}),
+  };
   const controle = new AbortController();
   leituraHome = controle;
   homeEditorial = {
@@ -3046,10 +3276,7 @@ function mostrarHome(): void {
       if (leituraHome === controle) acessoPerdido(erro);
     },
     nivelTitulo: 2,
-    aoAbrirDocumentos: () => {
-      posicaoAntesDoSeletorDocumentos = { x: window.scrollX, y: window.scrollY };
-      irPara(ROTA_SELETOR_DOCUMENTOS);
-    },
+    ...comandos,
     ...(!registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
   };
   atualizarResumoCarteira(false);
@@ -3081,7 +3308,7 @@ function mostrarAdministracao(areaId: string): void {
   fecharCarteiraEditorial();
   const vista = elemento('administracao-view');
   vista.hidden = false;
-  marcarNavegacao('administracao', area.rotulo);
+  marcarNavegacao('administracao', area.rotulo, area.id);
   // A faixa de abas só é reconstruída quando o conjunto autorizado muda. Reconstruí-la a
   // cada troca descartava os elementos sob o cursor e o foco, e a faixa inteira piscava
   // junto com o painel: trocar de aba parecia recarregar a página.
@@ -3179,9 +3406,9 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string): void {
+function irPara(hash: string, focarTituloFicha = false): void {
   gravarRota(hash, 'push');
-  navegarPelaRota();
+  navegarPelaRota(focarTituloFicha);
   focarDestinoDaCasca();
 }
 
@@ -3197,12 +3424,16 @@ function focarTituloCasca(): void {
 }
 
 function focarDestinoDaCasca(): void {
-  if (!fichaView.hidden || (!listaView.hidden && listaView.contains(document.activeElement)))
+  if (
+    !fichaView.hidden ||
+    (!listaView.hidden && listaView.contains(document.activeElement)) ||
+    (!homeView.hidden && homeView.contains(document.activeElement))
+  )
     return;
   focarTituloCasca();
 }
 
-function navegarPelaRota(): void {
+function navegarPelaRota(focarTituloFicha = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -3226,30 +3457,35 @@ function navegarPelaRota(): void {
       else if (ficha.secaoAtual() !== rota.ficha.secao) {
         const aberta = ficha;
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
-          if (!selecionada && ficha === aberta)
-            registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+          if (ficha !== aberta) return;
+          if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+          if (selecionada && focarTituloFicha && aberta.secaoAtual() === rota.ficha.secao)
+            aberta.focarTitulo();
         });
       }
       return;
     case 'administracao':
-      posicaoAntesDoSeletorDocumentos = null;
+      retornoDoSeletor = null;
       mostrarAdministracao(rota.area);
       return;
     case 'regras':
-      posicaoAntesDoSeletorDocumentos = null;
+      retornoDoSeletor = null;
       mostrarRegras();
       return;
     case 'home':
       if (ficha && retornoHome) voltarParaLista();
-      else if (posicaoAntesDoSeletorDocumentos) voltarDoSeletorDocumentos();
+      else if (retornoDoSeletor && lerRota(retornoDoSeletor.hash).tipo === 'home')
+        voltarDoSeletor();
       else mostrarHome();
       return;
     case 'carteira': {
-      const destino = escolhendoCasoParaDocumentos() ? ROTA_SELETOR_DOCUMENTOS : '#carteira';
-      if (destino === '#carteira') {
-        posicaoAntesDoSeletorDocumentos = null;
-        if (window.location.hash === ROTA_SELETOR_DOCUMENTOS) trocarRota(destino);
-      }
+      const seletor = seletorEmUso();
+      const destino = seletor
+        ? rotaSeletor(seletor)
+        : window.location.hash === ROTA_PENDENCIAS && usaCarteiraEditorial()
+          ? ROTA_PENDENCIAS
+          : '#carteira';
+      if (!seletor) retornoDoSeletor = null;
       if (ficha && fichaPaciente) voltarParaLista(destino);
       else mostrarCarteira();
     }
@@ -3340,12 +3576,13 @@ function aplicarSessao(atual: Sessao): void {
     mostrarCarteira();
   }
   const areasPermitidas = areasDisponiveis(atual);
-  const temAdministracao = areasPermitidas.length > 0;
   casca.atualizarNavegacao({
     home: temHome,
-    administracao: temAdministracao,
+    ...navegacaoAdministrativa(areasPermitidas),
     familia: !temHome,
-    equipe: areasPermitidas.some(({ id }) => id === 'equipe'),
+    cadastro: podeCadastrar,
+    atalhosCaso: atalhosDoPerfil(atual.usuario.perfil),
+    revisaoAcesso: revisao,
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]
       : perfis[atual.usuario.perfil],
@@ -3472,11 +3709,17 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
 
 function abrirPacienteDaCarteira(
   paciente: PacienteLista,
-  secao?: 'pendencias' | 'documentos',
+  secao?: 'pendencias',
   atalhoDoApoio?: HTMLAnchorElement,
 ): void {
   if (!sessao || patientsView.hidden || listaView.hidden || !pacientesDaPagina.includes(paciente))
     return;
+  const atalho = seletorEmUso();
+  const destino = atalho
+    ? rotaSeletor(atalho)
+    : window.location.hash === ROTA_PENDENCIAS
+      ? ROTA_PENDENCIAS
+      : undefined;
   retornoHome = null;
   retornoCarteira = {
     id: paciente.id,
@@ -3486,8 +3729,12 @@ function abrirPacienteDaCarteira(
       : secao === 'pendencias'
         ? { origem: secao }
         : {}),
-    ...(escolhendoCasoParaDocumentos() ? { destino: ROTA_SELETOR_DOCUMENTOS } : {}),
+    ...(destino ? { destino } : {}),
   };
+  if (atalho) {
+    irPara(hashFicha(paciente.id, atalhosCaso[atalho].secao));
+    return;
+  }
   abrirFicha(
     {
       id: paciente.id,
@@ -3523,8 +3770,6 @@ function renderizarLista(): void {
   listaPacientes.hidden = itens.length === 0;
   elemento('busca').hidden = pacientesDaPagina.length === 0;
   buscaVazia.hidden = !(pacientesDaPagina.length > 0 && itens.length === 0);
-  if (destinoCasca === 'carteira' && !fichaPaciente)
-    casca.atualizarNavegacao({ busca: pacientesDaPagina.length > 0 ? buscaTexto : null });
 }
 
 async function abrirFichaPelaRota(): Promise<void> {
@@ -3547,6 +3792,16 @@ async function abrirFichaPelaRota(): Promise<void> {
     destinoCasca === 'carteira' &&
     !listaView.hidden &&
     pacientesDaPagina.find((item) => item.id === rota.id);
+  const seletor =
+    daLista && retornoCarteira?.id === rota.id
+      ? atalhoDaRota(retornoCarteira.destino ?? '')
+      : undefined;
+  const atalho =
+    seletor &&
+    atalhosCaso[seletor].secao === rota.secao &&
+    atalhosDoPerfil(atualSessao.usuario.perfil).includes(seletor)
+      ? seletor
+      : undefined;
   leituraFicha?.abort();
   const controle = new AbortController();
   leituraFicha = controle;
@@ -3567,7 +3822,12 @@ async function abrirFichaPelaRota(): Promise<void> {
     const primeira = emMemoria ? undefined : lerCarteira({}, signal);
     fecharHome();
     listaView.hidden = true;
-    if (!emMemoria) aviso('workspace-feedback', 'Confirmando acesso à ficha…');
+    if (!emMemoria || atalho) {
+      casca.atualizarNavegacao({ rota: fragmento });
+      aviso('workspace-feedback', 'Confirmando acesso à ficha…');
+    }
+    if (atalho) await api.confirmarVinculoPaciente(rota.id, signal);
+    if (!atual()) return;
     // Só o Administrador e a Família têm rota para consultar um paciente fora da página
     // carregada; negar a Profissional não pode ser confundido com perda de acesso.
     const perfil = atualSessao.usuario.perfil;
@@ -3602,14 +3862,20 @@ async function abrirFichaPelaRota(): Promise<void> {
       { id: paciente.id, nome: paciente.nome, nome_preferencia: paciente.nome_preferencia },
       rota.secao,
       false,
+      atalho,
     );
   } catch (erro) {
     if (!atual()) return;
     const negada = semPermissao(erro);
+    const retorno = atalho ? rotaSeletor(atalho) : '#carteira';
+    const origem = retornoDoSeletor;
+    retornoCarteira = null;
     if (negada) descartarVinculoDaFicha(rota.id);
     else if (acessoPerdido(erro)) return;
-    trocarRota('#carteira');
+    if (atalho) retornoDoSeletor = origem;
+    trocarRota(retorno);
     mostrarCarteira(negada);
+    if (atalho) focarTituloCasca();
     aviso(
       'workspace-feedback',
       `${mensagemFalha(erro)} Escolha o paciente na lista para abrir a ficha.`,
@@ -4241,6 +4507,18 @@ function buscarNaCarteira(texto: string): void {
     );
 }
 buscaCampo.addEventListener('input', () => buscarNaCarteira(buscaCampo.value));
+
+function seguirHistoricoComFoco(): void {
+  fecharGavetaLateral();
+  const hash = window.location.hash || '#home';
+  if (retornoDoSeletor?.hash === hash && atalhoDaRota(rotaListaMostrada)) {
+    voltarDoSeletor();
+    return;
+  }
+  navegarPelaRota();
+  focarDestinoDaCasca();
+}
+
 function aoHistorico(): void {
   if (!sessao) return;
   const rota = lerRota();
@@ -4259,29 +4537,55 @@ function aoHistorico(): void {
         registrarRota(pacienteId, secao, true);
         return;
       }
-      fecharGavetaLateral();
-      navegarPelaRota();
-      focarDestinoDaCasca();
+      seguirHistoricoComFoco();
     })();
     return;
   }
-  fecharGavetaLateral();
-  navegarPelaRota();
-  focarDestinoDaCasca();
+  seguirHistoricoComFoco();
 }
-function seguirDestino(destino: string): void {
+function executarNaCasca(acao: () => void): void {
   const pendencia = pendenciaFicha();
   if (!pendencia) {
     fecharGavetaLateral();
-    irPara(destino);
+    acao();
     return;
   }
   const fichaAtual = ficha;
+  const versao = revisao;
+  const rota = window.location.hash;
   void (async () => {
-    if (!(await confirmarSaidaDaSecao(pendencia.mensagem)) || ficha !== fichaAtual) return;
+    if (
+      !(await confirmarSaidaDaSecao(pendencia.mensagem)) ||
+      ficha !== fichaAtual ||
+      versao !== revisao ||
+      rota !== window.location.hash ||
+      patientsView.hidden
+    )
+      return;
     fecharGavetaLateral();
-    irPara(destino);
+    acao();
   })();
+}
+
+function focarAbaDaFicha(secao: string): void {
+  const aba = document.getElementById(`ficha-aba-${secao}`);
+  aba?.focus();
+  if (document.activeElement !== aba) elemento('ficha-painel').focus();
+}
+
+function seguirDestino(destino: string): void {
+  const secao = ficha?.secaoAtual();
+  if (secao && fichaPaciente && destino === hashFicha(fichaPaciente.id, secao)) {
+    fecharGavetaLateral();
+    focarAbaDaFicha(secao);
+    return;
+  }
+  const origem = casca.origemDaGaveta() ?? document.activeElement;
+  executarNaCasca(() => {
+    const atalho = atalhoDaRota(destino);
+    if (atalho) abrirSeletor(atalho, origem);
+    else irPara(destino, true);
+  });
 }
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
 elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
@@ -4346,6 +4650,7 @@ homeView.addEventListener('click', (evento) => {
     retornoHome = {
       id: rota.id,
       hash: link.hash,
+      topoAtalho: topoDoAtalhoNaPagina(link),
       posicao: { x: window.scrollX, y: window.scrollY },
     };
 });
@@ -4443,7 +4748,8 @@ const casca = iniciarCasca(
     lateral: elemento('casca-lateral'),
     aoNavegar: seguirDestino,
     aoSair: () => void sair(),
-    aoBuscar: buscarNaCarteira,
+    aoCadastrar: () => executarNaCasca(abrirCadastroEditorial),
+    aoAbrirAgenda: () => executarNaCasca(abrirAgendaDetalhada),
   },
   {
     raiz: listaPacientes,
