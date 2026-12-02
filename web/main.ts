@@ -154,6 +154,46 @@ function anteciparAbertura(): void {
   }
 }
 
+/* F4 do diagnóstico de 01/12/2026: o CÓDIGO da seção começa a descer no gesto (ponteiro
+ * sobre a linha da carteira ou a aba da ficha, toque, foco), antes do clique terminar. Só
+ * módulos: nenhuma leitura de dado sai antes de a pessoa abrir a tela (decisão de
+ * 01/12/2026 — pré-carregar leitura criaria acesso registrado que ninguém fez). */
+const modulosDaSecao: Record<string, () => Promise<unknown>> = {
+  visao: () => import('./visao-caso.js'),
+  diario: () => import('./diario.js'),
+  plano: () => import('./plano-cuidado.js'),
+  pendencias: () => import('./pendencias-caso.js'),
+  'linha-tempo': () => import('./linha-tempo.js'),
+  anamnese: () => import('./anamnese.js'),
+  saude: () => import('./saude.js'),
+  documentos: () => import('./documentos-caso.js'),
+  orientacoes: () => import('./orientacoes.js'),
+  dados: () => import('./secao-dados-familiar.js'),
+};
+
+function precarregarSecao(secao: string): void {
+  void modulosDaSecao[secao]?.().catch(() => undefined);
+}
+
+function aoIntencaoDeAbrir(evento: Event): void {
+  const atual = sessao;
+  if (!atual || !(evento.target instanceof Element)) return;
+  // Passar o dedo por cima não é intenção; o ponteiro do mouse sobre a linha é.
+  if (evento.type === 'pointerover' && (evento as { pointerType?: string }).pointerType !== 'mouse')
+    return;
+  const alvo = evento.target;
+  const aba = alvo.closest('[id^="ficha-aba-"]');
+  const link = alvo.closest<HTMLAnchorElement>('a[href^="#paciente/"]');
+  const rota = link ? lerRotaFicha(link.getAttribute('href') ?? '') : null;
+  if (aba) precarregarSecao(aba.id.slice('ficha-aba-'.length));
+  else if (rota) precarregarSecao(rota.secao ?? 'visao');
+  // A linha da carteira abre a seção inicial da ficha: Visão para a equipe, Dados para a família.
+  else if (alvo.closest('[data-paciente-id]'))
+    precarregarSecao(atual.usuario.perfil === 'familia' ? 'dados' : 'visao');
+}
+for (const tipo of ['pointerover', 'pointerdown', 'focusin'])
+  document.addEventListener(tipo, aoIntencaoDeAbrir, { capture: true, passive: true });
+
 async function lerGuardado<D>(
   recurso: readonly string[],
   consultar: () => Promise<D>,
@@ -174,6 +214,34 @@ async function lerGuardado<D>(
     leitura.descartar();
     throw erro;
   }
+}
+
+/** Pendências com o guardado da aba (F5): tratar ou acordar periodicidade esquece o que foi
+ *  lido, para a volta não mostrar o estado anterior à gravação. */
+function servicoPendenciasGuardado(): ReturnType<typeof criarServicoPendenciasHttp> {
+  const servico = criarServicoPendenciasHttp(identidadeAtual);
+  return {
+    ...servico,
+    tratar: async (pacienteId, tratativa) => {
+      const atualizado = await servico.tratar(pacienteId, tratativa);
+      esquecerGuardado(['pendencias', pacienteId]);
+      return atualizado;
+    },
+    acordar: async (pacienteId, acordo) => {
+      const atualizado = await servico.acordar(pacienteId, acordo);
+      esquecerGuardado(['pendencias', pacienteId]);
+      return atualizado;
+    },
+  };
+}
+
+/** Esquece o que a sessão guardou deste recurso (depois de uma gravação que o altera). */
+function esquecerGuardado(recurso: readonly string[]): void {
+  const identidade = api.identidadeAtual();
+  if (!identidade || !modConsultas) return;
+  modConsultas
+    .leituraPorSessao(identidade, recurso, () => Promise.reject(new Error('sem consulta')))
+    .leitura.descartar();
 }
 
 function lidoGuardado<D>(recurso: readonly string[]): D | undefined {
@@ -1242,7 +1310,8 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
       compor: async () =>
         createElement((await import('./pendencias-caso.js')).TelaPendenciasCaso, {
           pacienteId: paciente.id,
-          servico: criarServicoPendenciasHttp(identidadeAtual),
+          servico: servicoPendenciasGuardado(),
+          guardadas: { ler: lerGuardado, lido: lidoGuardado },
           acessoPerdido,
           listarResponsaveis: catalogoResponsaveis,
           // Decisão 0.5: a pendência do plantão aparece ao lado das derivadas, com origem visível.
@@ -1346,19 +1415,32 @@ function secoesDaFicha(paciente: PacienteFicha, atual: Sessao): SecaoFicha[] {
       pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
-      const conversao =
-        atual.usuario.perfil === 'profissional' && usaContaDaEquipe
-          ? await carregarConversao()
-          : null;
+      // Conversão, áudio e a tela chegam juntos, não um módulo depois do outro.
+      const [conversao, transcricao, { TelaDiario }] = await Promise.all([
+        atual.usuario.perfil === 'profissional' && usaContaDaEquipe ? carregarConversao() : null,
+        usaContaDaEquipe ? import('./transcricao-audio.js') : null,
+        import('./diario.js'),
+      ]);
       const converterEmTarefa: ConversaoEmTarefa | undefined = conversao
         ? (origem, alteracao, concluido, comando) =>
             comporConversaoDaFicha(conversao, paciente.id, origem, alteracao, concluido, comando)
         : undefined;
-      const transcricao = usaContaDaEquipe ? await import('./transcricao-audio.js') : null;
-      return createElement((await import('./diario.js')).TelaDiario, {
+      const servicoDiario = criarServicoDiarioHttp(identidadeAtual);
+      const recursoDiario = ['diario', paciente.id];
+      return createElement(TelaDiario, {
         pacienteId: paciente.id,
         usuarioId: atual.usuario.id,
-        servico: criarServicoDiarioHttp(identidadeAtual),
+        // F5 (01/12/2026): a volta ao Diário mostra o que a sessão já leu, recuado, enquanto
+        // relê. Gravar esquece o guardado, para a volta não exibir a lista sem o registro novo.
+        servico: {
+          consultar: (id) => lerGuardado(['diario', id], () => servicoDiario.consultar(id)),
+          salvar: async (id, entrada) => {
+            const salvo = await servicoDiario.salvar(id, entrada);
+            esquecerGuardado(['diario', id]);
+            return salvo;
+          },
+        },
+        retidos: lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
         obterAreas: () => areasDiario,
         acessoPerdido,
         alteracaoPendente: pendente,
@@ -1972,9 +2054,13 @@ const areasAdministracao: AreaAdministracao[] = [
           import('./configuracao-sistema.js'),
           import('./servico-configuracao-sistema-http.js'),
         ]);
+      const servico = criarServicoConfiguracaoSistemaHttp(identidadeAtual);
+      const recurso = ['admin', 'configuracao'];
+      // F5 (01/12/2026): a volta mostra o que já foi lido, recuado, enquanto relê.
       return createElement(TelaConfiguracaoSistema, {
-        servico: criarServicoConfiguracaoSistemaHttp(identidadeAtual),
+        servico: { ...servico, listar: () => lerGuardado(recurso, () => servico.listar()) },
         nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
+        retidos: lidoGuardado<Awaited<ReturnType<typeof servico.listar>>>(recurso),
       });
     },
   },
