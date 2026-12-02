@@ -780,13 +780,14 @@ export function AgendaIndividual({
         {status}
       </p>
       <div hidden={!conectado} className="grid min-w-0 gap-4">
-        {conectado && operacoesLiberadas ? (
+        {conectado ? (
           <OperacoesAgenda
             cabecalhos={cabecalhos}
             atualizar={() => void carregar()}
             usuarioId={usuarioId}
             registrar={registrarOperacoes}
             abrirCriacao={abrirCriacao ?? false}
+            edicaoHabilitada={operacoesLiberadas}
             aoNegarEscrita={() => {
               definirEscritaNegada(true);
               aoNegarEscrita?.();

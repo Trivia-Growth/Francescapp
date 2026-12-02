@@ -333,6 +333,9 @@ export function iniciarCasca(
     fecharGaveta() {
       flushSync(() => comando.current?.fechar());
     },
+    origemDaGaveta() {
+      return comando.current?.origem() ?? null;
+    },
     encerrar() {
       if (encerrada) return;
       encerrada = true;

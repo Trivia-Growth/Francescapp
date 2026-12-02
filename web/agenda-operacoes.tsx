@@ -92,6 +92,7 @@ type PropsOperacoesAgenda = {
   usuarioId: string;
   registrar: (punho: PunhoOperacoes) => void;
   abrirCriacao?: boolean;
+  edicaoHabilitada?: boolean;
   aoNegarEscrita?: () => void;
 };
 
@@ -113,6 +114,7 @@ export function OperacoesAgenda({
   usuarioId,
   registrar,
   abrirCriacao = false,
+  edicaoHabilitada = true,
   aoNegarEscrita,
 }: PropsOperacoesAgenda) {
   const marcador = `ffcm-agenda-operacao-incerta:${usuarioId}`;
@@ -204,7 +206,7 @@ export function OperacoesAgenda({
 
   const exibir = useCallback(
     (novaAcao: Acao, item?: Evento) => {
-      if (incertoRef.current || ocupado) return;
+      if (!edicaoHabilitada || incertoRef.current || ocupado) return;
       definirResultado('');
       definirAcao(novaAcao);
       eventoRef.current = item;
@@ -224,7 +226,7 @@ export function OperacoesAgenda({
       }
       definirFormAberto(true);
     },
-    [ocupado],
+    [edicaoHabilitada, ocupado],
   );
 
   useLayoutEffect(() => {
@@ -235,10 +237,10 @@ export function OperacoesAgenda({
   }, [registrar, exibir]);
 
   useLayoutEffect(() => {
-    if (!intencaoInicial.current || incerto || ocupado) return;
+    if (!intencaoInicial.current || !edicaoHabilitada || incerto || ocupado) return;
     intencaoInicial.current = false;
     exibir('criar');
-  }, [exibir, incerto, ocupado]);
+  }, [edicaoHabilitada, exibir, incerto, ocupado]);
 
   useLayoutEffect(() => {
     if (!formAberto) return;
@@ -384,7 +386,7 @@ export function OperacoesAgenda({
 
   return (
     <>
-      {!escritaNegada ? (
+      {edicaoHabilitada && !escritaNegada ? (
         <Botao
           className="justify-self-start"
           peso="principal"
@@ -412,7 +414,7 @@ export function OperacoesAgenda({
         </Botao>
       )}
       <form
-        hidden={!formAberto}
+        hidden={!formAberto || !edicaoHabilitada}
         className="grid min-w-0 max-w-texto gap-sistema-4 border-t border-sistema-divisor pt-sistema-4"
         onSubmit={(evento) => {
           evento.preventDefault();

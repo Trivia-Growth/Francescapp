@@ -388,6 +388,7 @@ export function TelaHomeProfissional({
   const [pendencias, definirPendencias] = useState(() => leituraGuardada(servico, ABERTAS));
   const [pagina, definirPagina] = useState(() => leituraGuardada(servico));
   const [descartada, definirDescartada] = useState(false);
+  const [carregando, definirCarregando] = useState({ pendencias: true, pagina: true });
   const tituloFila = useRef<HTMLHeadingElement>(null);
   const geracao = useRef({ pendencias: 0, pagina: 0 });
   const vigente = useRef({ servico, acessoPerdido });
@@ -397,6 +398,7 @@ export function TelaHomeProfissional({
     const numero = ++geracao.current[fonte];
     const definir = fonte === 'pendencias' ? definirPendencias : definirPagina;
     if (!reter) definir(null);
+    definirCarregando((atual) => (atual[fonte] ? atual : { ...atual, [fonte]: true }));
     try {
       const value = await vigente.current.servico.listar(
         fonte === 'pendencias' ? ABERTAS : undefined,
@@ -412,6 +414,9 @@ export function TelaHomeProfissional({
       } else {
         definir({ status: 'rejected', reason });
       }
+    } finally {
+      if (numero === geracao.current[fonte])
+        definirCarregando((atual) => ({ ...atual, [fonte]: false }));
     }
   }, []);
 
@@ -442,7 +447,11 @@ export function TelaHomeProfissional({
       : [];
 
   return (
-    <section className="francescato-tela francescato-home" aria-labelledby="home-saudacao">
+    <section
+      className="francescato-tela francescato-home"
+      aria-labelledby="home-saudacao"
+      data-carregando-casos={carregando.pendencias || carregando.pagina ? '' : undefined}
+    >
       <header className="francescato-hero">
         <div>
           <Titulo id="home-saudacao" tabIndex={-1}>
@@ -647,7 +656,7 @@ export function TelaHomeProfissional({
               <Atalho
                 icone={<CalendarDays size={23} aria-hidden="true" />}
                 id="home-atalho-agendar-compromisso"
-                titulo="Agendar compromisso"
+                titulo="Verificar disponibilidade para agendar"
                 aoAbrir={aoAgendarCompromisso}
               />
             ) : null}

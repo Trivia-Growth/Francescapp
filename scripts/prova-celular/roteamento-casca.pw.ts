@@ -533,7 +533,12 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
 }) => {
   await prepararSessao(page, 'tecnica');
   const leituras: string[] = [];
-  await page.route('**/api/**', (rota) => {
+  let adiarResumo = false;
+  let liberarResumo = () => {};
+  const resumoAtrasado = new Promise<void>((resolver) => {
+    liberarResumo = resolver;
+  });
+  await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
     // O resumo da Home é agregado. Só as consultas a um UUID identificam um caso.
     if (/^\/api\/pacientes\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.pathname))
@@ -552,6 +557,11 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
           proximo_cursor: null,
         }),
       });
+    if (adiarResumo && url.pathname === '/api/pacientes/resumo') {
+      await resumoAtrasado;
+      const resumo = obterResposta(url, 'GET', { perfil: 'administrador' });
+      return rota.fulfill({ status: resumo?.status ?? 404, json: resumo?.corpo ?? {} });
+    }
     const fixture = responder(url.href);
     return fixture
       ? rota.fulfill({ json: fixture })
@@ -572,6 +582,26 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   await expect(page.locator('#ficha-title')).toBeVisible();
   await page.goBack();
   await expect(link).toBeFocused();
+  const recente = page.locator(`#home-view a[href="#paciente/${PACIENTE_IDS[0]}/visao"]`);
+  await recente.scrollIntoViewIfNeeded();
+  const topoRecentes = await recente.evaluate((alvo) => alvo.getBoundingClientRect().top);
+  await recente.press('Enter');
+  await expect(page.locator('#ficha-title')).toBeVisible();
+  adiarResumo = true;
+  const pedidoResumo = page.waitForRequest('**/api/pacientes/resumo');
+  await page.goBack();
+  await pedidoResumo;
+  await expect(recente).toBeFocused();
+  liberarResumo();
+  await expect(page.locator('#home-view').getByText('Casos ativos', { exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      recente.evaluate(
+        (alvo, topo) => Math.abs(alvo.getBoundingClientRect().top - topo),
+        topoRecentes,
+      ),
+    )
+    .toBeLessThan(2);
 });
 
 test('link direto mostra espera neutra até confirmar a pessoa fora da primeira página', async ({
@@ -664,15 +694,27 @@ test('busca abre o editor de evolução após escolher e confirmar o caso, com r
   const caso = PACIENTE_IDS[1];
   const chamadas: string[] = [];
   const chaves: (string | undefined)[] = [];
-  await page.route('**/api/**', (rota) => {
+  let negarDiario = true;
+  let liberarCatalogo = () => {};
+  const catalogo = new Promise<void>((resolver) => {
+    liberarCatalogo = resolver;
+  });
+  await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
     if (PACIENTE_IDS.some((id) => url.pathname.startsWith(`/api/pacientes/${id}`)))
       chamadas.push(url.pathname);
     if (url.pathname === `/api/pacientes/${caso}/vinculo`)
       return rota.fulfill({ json: envelope({ paciente_id: caso }) });
-    if (url.pathname === '/api/diario/disponibilidade')
+    if (url.pathname === '/api/diario/disponibilidade') {
+      await catalogo;
       return rota.fulfill({ json: envelope({ disponivel: true, areas: [] }) });
+    }
     if (url.pathname === `/api/pacientes/${caso}/diario`) {
+      if (negarDiario)
+        return rota.fulfill({
+          status: 403,
+          json: criarErroPublico('sem_permissao', PACIENTE_IDS[0]),
+        });
       if (rota.request().method() === 'GET') return rota.fulfill({ json: envelope([]) });
       chaves.push(rota.request().headers()['x-chave-idempotencia']);
       return rota.fulfill({
@@ -692,6 +734,20 @@ test('busca abre o editor de evolução após escolher e confirmar o caso, com r
   expect(chamadas).toEqual([]);
   await linha.click();
   const painel = page.locator('#ficha-painel');
+  await expect(page.locator('#workspace-feedback')).toContainText('Esta área não está liberada');
+  await expect(
+    painel.getByRole('heading', { name: 'Registrar evolução profissional' }),
+  ).toHaveCount(0);
+  await page.locator('#ficha-voltar').click();
+  await expect(linha).toBeFocused();
+  negarDiario = false;
+  chamadas.length = 0;
+  await linha.click();
+  await expect(painel.getByText('Nenhum registro no diário deste paciente ainda.')).toBeVisible();
+  await expect(
+    painel.getByRole('heading', { name: 'Registrar evolução profissional' }),
+  ).toHaveCount(0);
+  liberarCatalogo();
   await expect(
     painel.getByRole('heading', { name: 'Registrar evolução profissional' }),
   ).toBeVisible();
@@ -731,6 +787,10 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
     liberar = resolver;
   });
   let resposta: 'atrasada' | 'negada' | 'sem-audiencia' | 'permitida' = 'atrasada';
+  let liberarCategorias = () => {};
+  const aguardarCategorias = new Promise<void>((resolver) => {
+    liberarCategorias = resolver;
+  });
   await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
     if (url.pathname.startsWith(caminho)) chamadas.push(url.pathname);
@@ -767,10 +827,12 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
       }
       return rota.fulfill({ json: envelope({ documentos: [] }) });
     }
-    if (url.pathname === '/api/documentos/disponibilidade')
+    if (url.pathname === '/api/documentos/disponibilidade') {
+      await aguardarCategorias;
       return rota.fulfill({
         json: envelope({ disponivel: true, categorias: ['Relatório fictício'] }),
       });
+    }
     const fixture = responder(url.href);
     return rota.fulfill({ status: fixture ? 200 : 404, json: fixture ?? {} });
   });
@@ -800,6 +862,9 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
 
   resposta = 'permitida';
   await linha.click();
+  await expect(page.getByText('Nenhum documento anexado a este caso ainda.')).toBeVisible();
+  await expect(page.getByLabel('Arquivo', { exact: true })).toHaveCount(0);
+  liberarCategorias();
   await expect(page.getByRole('heading', { name: 'Anexar documento' })).toBeVisible();
   await expect(page.getByLabel('Arquivo', { exact: true })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Anexar', exact: true })).toBeEnabled();
@@ -813,8 +878,7 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
   const anexar = page.getByRole('button', { name: 'Anexar', exact: true });
   await anexar.click();
   await expect(page.locator('#ficha-painel')).toContainText('O envio pode ter sido concluído.');
-  await expect(anexar).toBeEnabled();
-  await anexar.click();
+  await page.getByRole('button', { name: 'Repetir o mesmo envio' }).click();
   await expect.poll(() => envios.length).toBe(2);
   expect(envios[0]?.id).toMatch(/^[0-9a-f-]{36}$/);
   expect(envios[0]?.chave).toMatch(/^[0-9a-f-]{36}$/);
@@ -846,18 +910,66 @@ test('o atalho Ver pendências abre a carteira com o filtro do servidor', async 
   await expect(page).toHaveURL(/#carteira\/pendencias$/);
 });
 
+test('voltar do seletor restaura cursor, busca, pendências e o foco no gatilho do menu', async ({
+  page,
+}) => {
+  await prepararSessao(page, 'tecnica');
+  await page.route('**/api/**', (rota) => {
+    const pedido = rota.request();
+    const fixture = obterResposta(new URL(pedido.url()), pedido.method(), {
+      perfil: 'administrador',
+      extra: 'retorno-paginado',
+    });
+    return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
+  });
+  await page.goto('/web/index.html#carteira/pendencias');
+  const casos = page.locator('#lista-view');
+  const busca = casos.getByRole('searchbox');
+  const paginacao = casos.getByRole('navigation', { name: 'Páginas dos casos' });
+  const filtros = casos.locator('summary.francescato-filtros-gatilho');
+  const menu = page.getByRole('button', { name: 'Mais', exact: true });
+  await casos.getByRole('button', { name: 'Próxima' }).click();
+  await expect(paginacao.getByText('Página 2', { exact: true })).toBeVisible();
+  await busca.fill('Gela');
+  for (const historico of [false, true]) {
+    await menu.click();
+    await page
+      .getByRole('dialog', { name: 'Mais' })
+      .getByRole('link', { name: 'Consultar documentos' })
+      .click();
+    await expect(
+      casos.getByRole('heading', { name: 'Escolher caso para consultar documentos' }),
+    ).toBeFocused();
+    await busca.fill('outro termo');
+    await filtros.click();
+    await casos.getByRole('button', { name: 'Limpar filtros' }).click();
+    if (historico) await page.goBack();
+    else await casos.getByRole('button', { name: 'Voltar à tela anterior' }).click();
+    await expect(page).toHaveURL(/#carteira\/pendencias$/);
+    await expect(busca).toHaveValue('Gela');
+    await expect(paginacao.getByText('Página 2', { exact: true })).toBeVisible();
+    await expect(filtros).toContainText('Com pendência em aberto');
+    await expect(menu).toBeFocused();
+  }
+});
+
 for (const negarEscrita of [false, true]) {
-  test(`Agendar compromisso na Home ${negarEscrita ? 'aguarda recusa do serviço' : 'abre o editor após confirmar a conexão e grava pela operação existente'}`, async ({
+  test(`Verificar disponibilidade para agendar na Home ${negarEscrita ? 'aguarda recusa do serviço' : 'abre o editor após confirmar a conexão e grava pela operação existente'}`, async ({
     page,
   }) => {
     await prepararSessao(page, 'google');
     let consultasEscrita = 0;
+    let liberarEscrita = () => {};
+    const aguardarEscrita = new Promise<void>((resolver) => {
+      liberarEscrita = resolver;
+    });
     const operacoes: unknown[] = [];
-    await page.route('**/api/**', (rota) => {
+    await page.route('**/api/**', async (rota) => {
       const pedido = rota.request();
       const url = new URL(pedido.url());
       if (url.pathname === '/api/agenda/google/pendencia') {
         consultasEscrita++;
+        await aguardarEscrita;
         if (negarEscrita) return rota.fulfill({ status: 403, json: { codigo: 'sem_permissao' } });
       }
       if (url.pathname === '/api/agenda/google/operacoes') {
@@ -868,13 +980,22 @@ for (const negarEscrita of [false, true]) {
       return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
     });
     await page.goto('/web/index.html');
-    const agendar = page.getByRole('button', { name: 'Agendar compromisso' });
+    const agendar = page.getByRole('button', { name: 'Verificar disponibilidade para agendar' });
     await expect(agendar).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Agendar compromisso', exact: true }),
+    ).toHaveCount(0);
     expect(consultasEscrita).toBe(0);
     await agendar.click();
     const agenda = page.locator('#agenda-individual');
     await expect(agenda.getByRole('heading', { name: 'Minha agenda' })).toBeVisible();
     await expect.poll(() => consultasEscrita).toBe(1);
+    try {
+      await expect(agenda.getByLabel('Início', { exact: true })).toBeHidden();
+      expect(operacoes).toEqual([]);
+    } finally {
+      liberarEscrita();
+    }
     if (negarEscrita) {
       await expect(agenda).toContainText('O acesso para alterar a agenda não está disponível.');
       await expect(agenda.getByRole('button', { name: 'Novo compromisso' })).toHaveCount(0);
@@ -900,6 +1021,39 @@ for (const negarEscrita of [false, true]) {
     }
   });
 }
+
+test('reconcilia operação da Agenda quando a lista de 30 dias está indisponível', async ({
+  page,
+}) => {
+  await prepararSessao(page, 'google');
+  let pendente = true;
+  await page.route('**/api/**', (rota) => {
+    const pedido = rota.request();
+    const url = new URL(pedido.url());
+    if (url.pathname === caminhoAgenda) {
+      const duracao =
+        Date.parse(url.searchParams.get('fim') ?? '') -
+        Date.parse(url.searchParams.get('inicio') ?? '');
+      if (duracao > 86_400_000) return rota.fulfill({ status: 503, json: {} });
+    }
+    if (url.pathname === '/api/agenda/google/pendencia')
+      return rota.fulfill({ json: { estado: pendente ? 'pendente' : 'nenhuma' } });
+    if (url.pathname === '/api/agenda/google/reconciliar') {
+      pendente = false;
+      return rota.fulfill({ json: { estado: 'confirmado' } });
+    }
+    const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+    return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
+  });
+  await page.goto('/web/index.html');
+  await page.getByRole('button', { name: 'Verificar disponibilidade para agendar' }).click();
+  const agenda = page.locator('#agenda-individual');
+  await expect(agenda).toContainText('Não foi possível consultar a agenda');
+  await expect(agenda.getByRole('button', { name: 'Novo compromisso' })).toHaveCount(0);
+  await agenda.getByRole('button', { name: 'Verificar situação no Google' }).click();
+  await expect(agenda).toContainText('Operação confirmada no Google Calendar.');
+  await expect(agenda.getByLabel('Início', { exact: true })).toBeHidden();
+});
 
 for (const negarCatalogo of [false, true]) {
   test(`Carteira entrega os nomes separadamente dos casos (catálogo ${negarCatalogo ? 'negado' : 'autorizado'})`, async ({

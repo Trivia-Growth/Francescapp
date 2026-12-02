@@ -98,7 +98,10 @@ it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete s
   responderSessao?.(respostaDaJornada('/api/sessao'));
   const home = within(document.getElementById('home-view') as HTMLElement);
   const casos = within(document.getElementById('lista-view') as HTMLElement);
-  await vi.waitFor(() => expect(home.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined());
+  await vi.waitFor(() => {
+    const fila = within(home.getByRole('region', { name: 'Casos que precisam de atenção' }));
+    expect(fila.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined();
+  });
   expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined();
   expect(responderResumo).toHaveLength(1);
 
@@ -225,16 +228,19 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
   expect(home.getByText('3')).toBeDefined();
   expect(responderResumo).toHaveLength(2);
   responderResumo[1]?.(new Response(null, { status: 503 }));
-  const destaques = within(home.getByRole('region', { name: 'Destaques' }));
-  await vi.waitFor(() => expect(destaques.getByRole('alert')).toBeDefined());
+  await vi.waitFor(() =>
+    expect(home.getByRole('alert').textContent).toBe(
+      'Não foi possível consultar os indicadores da carteira.',
+    ),
+  );
 
   await vi.advanceTimersByTimeAsync(15_000);
   expect(responderResumo).toHaveLength(2);
-  destaques.getByRole('button', { name: 'Tentar novamente' }).click();
+  home.getByRole('button', { name: 'Tentar novamente' }).click();
   await vi.waitFor(() => expect(responderResumo).toHaveLength(3));
   responderResumo[2]?.(envelope(resumo));
   await vi.waitFor(() => expect(home.getByText('3')).toBeDefined());
-  expect(destaques.queryByRole('alert')).toBeNull();
+  expect(home.queryByRole('alert')).toBeNull();
 });
 
 it('reconcilia a semana sem Date e cancela a próxima verificação ao sair do painel', async () => {
@@ -362,13 +368,16 @@ it('cancela a revalidação em voo na virada e bloqueia o retorno da semana ante
   expect(pedidos[1]?.sinal.aborted).toBe(true);
   expect(home.queryByText('3')).toBeNull();
   pedidos[2]?.responder(resumoComData(resumo, '2026-12-07T02:59:59Z'));
-  const destaques = within(home.getByRole('region', { name: 'Destaques' }));
-  await vi.waitFor(() => expect(destaques.getByRole('alert')).toBeDefined());
+  await vi.waitFor(() =>
+    expect(home.getByRole('alert').textContent).toBe(
+      'Não foi possível consultar os indicadores da carteira.',
+    ),
+  );
   expect(home.queryByText('3')).toBeNull();
   await vi.advanceTimersByTimeAsync(1_000);
   expect(pedidos).toHaveLength(3);
 
-  destaques.getByRole('button', { name: 'Tentar novamente' }).click();
+  home.getByRole('button', { name: 'Tentar novamente' }).click();
   await vi.waitFor(() => expect(pedidos).toHaveLength(4));
   pedidos[3]?.responder(resumoComData(resumoDaSemanaSeguinte, '2026-12-07T03:00:01Z'));
   await vi.waitFor(() => expect(home.getByText('0')).toBeDefined());

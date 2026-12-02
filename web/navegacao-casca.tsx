@@ -129,7 +129,7 @@ export type EstadoNavegacao = {
   caso?: { id: string; secoes: readonly string[]; secao: string } | null;
   equipe?: boolean;
 };
-export type ComandoGaveta = { fechar(): void };
+export type ComandoGaveta = { fechar(): void; origem(): HTMLButtonElement | null };
 
 const CHAVE_RECOLHIDA = 'navegacao-recolhida';
 function preferenciaRecolhida(): boolean {
@@ -472,6 +472,7 @@ export function NavegacaoCasca({
   useImperativeHandle(
     comando,
     () => ({
+      origem: () => focoAoFechar.current,
       fechar() {
         focoAoFechar.current = null;
         definirAberta(false);

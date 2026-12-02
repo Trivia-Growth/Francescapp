@@ -616,10 +616,22 @@ type RetornoCarteira = {
   topoAtalho?: number;
   destino?: ReturnType<typeof rotaSeletor> | typeof ROTA_PENDENCIAS;
 };
-let retornoDoSeletor: { hash: string; focoId?: string; posicao: PosicaoPagina } | null = null;
+let retornoDoSeletor: {
+  hash: string;
+  foco: Element | null;
+  focoId?: string;
+  posicao: PosicaoPagina;
+  carteira?: {
+    filtros: FiltrosCarteira;
+    cursores: (string | undefined)[];
+    pagina: number;
+    proximoCursor: string | null;
+    busca: string;
+  };
+} | null = null;
 let retornoCarteira: RetornoCarteira | null = null;
 let retornoHome: (RetornoCarteira & { hash: string }) | null = null;
-let observarRetornoHome: MutationObserver | null = null;
+let cancelarRetornoHome: (() => void) | null = null;
 let focoAposCarregarCarteira: { retorno: RetornoCarteira; foco: Element | null } | null = null;
 let ajusteRetornoDoApoio: {
   atalho: HTMLElement;
@@ -676,27 +688,7 @@ function voltarParaLista(destinoExplicito?: string): void {
     retornoHome = null;
     trocarRota('#home');
     mostrarHome();
-    const restaurar = () => {
-      const link = Array.from(
-        homeView.querySelectorAll<HTMLAnchorElement>('a[data-paciente-id]'),
-      ).find((item) => item.getAttribute('href') === retorno.hash);
-      if (!link) return false;
-      observarRetornoHome?.disconnect();
-      observarRetornoHome = null;
-      link.focus({ preventScroll: true });
-      if (retorno.posicao && (scrollX !== retorno.posicao.x || scrollY !== retorno.posicao.y))
-        window.scrollTo(retorno.posicao.x, retorno.posicao.y);
-      return true;
-    };
-    if (!restaurar()) {
-      const titulo = homeView.querySelector<HTMLElement>('#home-saudacao');
-      titulo?.focus();
-      observarRetornoHome = new MutationObserver(() => {
-        if (document.activeElement === titulo) restaurar();
-        else observarRetornoHome?.disconnect();
-      });
-      observarRetornoHome.observe(homeView, { childList: true, subtree: true });
-    }
+    restaurarLinkDaHome(retorno);
     return;
   }
   retornoHome = null;
@@ -718,6 +710,65 @@ function topoDoAtalhoNaPagina(atalho: HTMLElement): number {
   for (let no: Element | null = atalho; no instanceof HTMLElement; no = no.offsetParent)
     topo += no.offsetTop;
   return topo;
+}
+
+function restaurarLinkDaHome({
+  hash,
+  posicao,
+  topoAtalho,
+}: RetornoCarteira & { hash: string }): void {
+  const titulo = homeView.querySelector<HTMLElement>('#home-saudacao');
+  titulo?.focus({ preventScroll: true });
+  const controle = new AbortController();
+  let quadro = 0;
+  let focado: HTMLElement | null = titulo;
+  const restaurar = () => {
+    if (
+      document.activeElement !== focado &&
+      !(focado && !focado.isConnected && document.activeElement === document.body)
+    ) {
+      cancelar();
+      return;
+    }
+    const link = Array.from(
+      homeView.querySelectorAll<HTMLAnchorElement>('a[data-paciente-id]'),
+    ).find((item) => item.getAttribute('href') === hash);
+    if (link) {
+      focado = link;
+      link.focus({ preventScroll: true });
+      if (posicao) {
+        const top =
+          topoAtalho === undefined
+            ? posicao.y
+            : topoDoAtalhoNaPagina(link) - (topoAtalho - posicao.y);
+        window.scrollTo({ left: posicao.x, top, behavior: 'instant' });
+      }
+    }
+    if (!auxiliaresCarteiraEmVoo() && !homeView.querySelector('[data-carregando-casos]'))
+      cancelar();
+  };
+  const agendar = () => {
+    cancelAnimationFrame(quadro);
+    quadro = requestAnimationFrame(restaurar);
+  };
+  const observador = new MutationObserver(agendar);
+  const cancelar = () => {
+    controle.abort();
+    observador.disconnect();
+    cancelAnimationFrame(quadro);
+    cancelarRetornoHome = null;
+  };
+  cancelarRetornoHome = cancelar;
+  observador.observe(homeView, {
+    attributes: true,
+    attributeFilter: ['data-carregando-casos'],
+    childList: true,
+    subtree: true,
+  });
+  const opcoes = { signal: controle.signal, capture: true, passive: true };
+  for (const evento of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'resize'])
+    window.addEventListener(evento, cancelar, opcoes);
+  agendar();
 }
 
 function cancelarAjusteRetornoDoApoio(): void {
@@ -1661,14 +1712,12 @@ function secoesDaFicha(
       const focarEnvio = intencaoInicial === 'anexar-documento';
       if (focarEnvio) intencaoInicial = undefined;
       const categoriasProntas = pedirCategoriasDeDocumento();
-      const [{ TelaDocumentosCaso }] = await Promise.all([
-        import('./documentos-caso.js'),
-        focarEnvio ? categoriasProntas : undefined,
-      ]);
+      const { TelaDocumentosCaso } = await import('./documentos-caso.js');
       return createElement(TelaDocumentosCaso, {
         pacienteId: paciente.id,
         servico: criarServicoDocumentosHttp(identidadeAtual),
         obterCategorias: () => categoriasDocumento,
+        categoriasProntas,
         acessoPerdido: acessoPerdidoDocumentos,
         alteracaoPendente: pendente,
         ehFamilia: false,
@@ -1692,7 +1741,6 @@ function secoesDaFicha(
         atual.usuario.perfil === 'profissional' && usaContaDaEquipe ? carregarConversao() : null,
         usaContaDaEquipe ? import('./transcricao-audio.js') : null,
         import('./diario.js'),
-        focarEvolucao ? areasProntas : undefined,
       ]);
       const converterEmTarefa: ConversaoEmTarefa | undefined = conversao
         ? (origem, alteracao, concluido, comando) =>
@@ -1720,6 +1768,7 @@ function secoesDaFicha(
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
         focarEvolucao,
+        areasProntas,
         obterAreas: () => areasDiario,
         acessoPerdido,
         alteracaoPendente: pendente,
@@ -2918,8 +2967,7 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
 }
 
 function fecharHome(): void {
-  observarRetornoHome?.disconnect();
-  observarRetornoHome = null;
+  cancelarRetornoHome?.();
   cancelarIntencaoCarteira();
   leituraHome?.abort();
   leituraHome = null;
@@ -2932,8 +2980,8 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  // Conexão Google confirmada pede calendar.events no OAuth. A abertura do editor
-  // ainda depende da conexão vigente e da conferência das operações pendentes.
+  // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
+  // autorizada e da confirmação de que a conta pode iniciar uma operação.
   const agendaAcoes =
     agendaEditorial?.aoAbrir && !agendaEscritaNegada
       ? { aoAgendarCompromisso: () => abrirAgendaDetalhada(true) }
@@ -3008,7 +3056,7 @@ function seletorEmUso(): AtalhoCaso | undefined {
   if (atalho && sessao && atalhosDoPerfil(sessao.usuario.perfil).includes(atalho)) return atalho;
 }
 
-function abrirSeletor(atalho: AtalhoCaso): void {
+function abrirSeletor(atalho: AtalhoCaso, foco = document.activeElement): void {
   if (!sessao || patientsView.hidden || !atalhosDoPerfil(sessao.usuario.perfil).includes(atalho))
     return;
   const destino = rotaSeletor(atalho);
@@ -3020,8 +3068,20 @@ function abrirSeletor(atalho: AtalhoCaso): void {
     const focoId = destinoCasca === 'home' ? `home-atalho-${atalhosCaso[atalho].foco}` : undefined;
     retornoDoSeletor = {
       hash: window.location.hash || '#home',
+      foco,
       ...(focoId ? { focoId } : {}),
       posicao: { x: window.scrollX, y: window.scrollY },
+      ...(destinoCasca === 'carteira' && !listaView.hidden
+        ? {
+            carteira: {
+              filtros: filtrosCarteira,
+              cursores: [...cursores],
+              pagina,
+              proximoCursor,
+              busca: buscaTexto,
+            },
+          }
+        : {}),
     };
   }
   irPara(destino);
@@ -3031,10 +3091,26 @@ function voltarDoSeletor(): void {
   const retorno = retornoDoSeletor;
   retornoDoSeletor = null;
   trocarRota(retorno?.hash ?? '#home');
-  navegarPelaRota();
-  const alvo = retorno?.focoId && document.getElementById(retorno.focoId);
-  if (alvo) alvo.focus({ preventScroll: true });
-  else focarDestinoDaCasca();
+  if (retorno?.carteira) {
+    fecharFicha();
+    fecharCarteiraEditorial();
+    filtrosCarteira = retorno.carteira.filtros;
+    cursores = retorno.carteira.cursores;
+    pagina = retorno.carteira.pagina;
+    proximoCursor = retorno.carteira.proximoCursor;
+    buscaTexto = buscaCampo.value = retorno.carteira.busca;
+    mostrarCarteira(true);
+    aviso('workspace-feedback', '');
+  } else navegarPelaRota();
+  const origem = retorno?.foco;
+  const alvo =
+    origem instanceof HTMLElement && origem !== document.body && origem.isConnected
+      ? origem
+      : retorno?.focoId
+        ? document.getElementById(retorno.focoId)
+        : null;
+  alvo?.focus({ preventScroll: true });
+  if (!alvo || document.activeElement !== alvo) focarDestinoDaCasca();
   if (retorno) window.scrollTo(retorno.posicao.x, retorno.posicao.y);
 }
 
@@ -3120,9 +3196,11 @@ function mostrarCarteira(retornoFicha = false): void {
   )
     trocarRota('#carteira');
   const hash = window.location.hash;
-  const novaEntrada = listaView.hidden || destinoCasca !== 'carteira' || hash !== rotaListaMostrada;
+  const novaEntrada = listaView.hidden || destinoCasca !== 'carteira';
+  const aplicarPendencias =
+    hash === ROTA_PENDENCIAS && !retornoFicha && (novaEntrada || hash !== rotaListaMostrada);
   rotaListaMostrada = hash;
-  if (hash === ROTA_PENDENCIAS && novaEntrada && !retornoFicha) {
+  if (aplicarPendencias) {
     fecharCarteiraEditorial();
     filtrosCarteira = { pendencia: 'abertas' };
     buscaTexto = buscaCampo.value = '';
@@ -3137,7 +3215,7 @@ function mostrarCarteira(retornoFicha = false): void {
   if (newPatientLink.parentElement) newPatientLink.parentElement.hidden = usaCarteiraEditorial();
   marcarNavegacao('carteira');
   // Inicia o consumidor real antes de desmontar a Home e liberar o pedido em voo.
-  if (novaEntrada || retornoFicha) void carregarPacientes(true);
+  if (novaEntrada || retornoFicha || aplicarPendencias) void carregarPacientes(true);
   fecharHome();
   if (selecionando || !usaCarteiraEditorial()) encerrarResumoCarteira();
   else if (novaEntrada || !resumoCarteira) atualizarResumoCarteira(false);
@@ -4425,6 +4503,18 @@ function buscarNaCarteira(texto: string): void {
     );
 }
 buscaCampo.addEventListener('input', () => buscarNaCarteira(buscaCampo.value));
+
+function seguirHistoricoComFoco(): void {
+  fecharGavetaLateral();
+  const hash = window.location.hash || '#home';
+  if (retornoDoSeletor?.hash === hash && atalhoDaRota(rotaListaMostrada)) {
+    voltarDoSeletor();
+    return;
+  }
+  navegarPelaRota();
+  focarDestinoDaCasca();
+}
+
 function aoHistorico(): void {
   if (!sessao) return;
   const rota = lerRota();
@@ -4443,15 +4533,11 @@ function aoHistorico(): void {
         registrarRota(pacienteId, secao, true);
         return;
       }
-      fecharGavetaLateral();
-      navegarPelaRota();
-      focarDestinoDaCasca();
+      seguirHistoricoComFoco();
     })();
     return;
   }
-  fecharGavetaLateral();
-  navegarPelaRota();
-  focarDestinoDaCasca();
+  seguirHistoricoComFoco();
 }
 function executarNaCasca(acao: () => void): void {
   const pendencia = pendenciaFicha();
@@ -4490,9 +4576,10 @@ function seguirDestino(destino: string): void {
     focarAbaDaFicha(secao);
     return;
   }
+  const origem = casca.origemDaGaveta() ?? document.activeElement;
   executarNaCasca(() => {
     const atalho = atalhoDaRota(destino);
-    if (atalho) abrirSeletor(atalho);
+    if (atalho) abrirSeletor(atalho, origem);
     else irPara(destino, true);
   });
 }
@@ -4559,6 +4646,7 @@ homeView.addEventListener('click', (evento) => {
     retornoHome = {
       id: rota.id,
       hash: link.hash,
+      topoAtalho: topoDoAtalhoNaPagina(link),
       posicao: { x: window.scrollX, y: window.scrollY },
     };
 });

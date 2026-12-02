@@ -225,7 +225,7 @@ it('liga comandos de criação separadamente da consulta e só oferece os destin
   await casos().findByText('Nenhuma pessoa disponível na carteira.');
 
   const acoes = [
-    [/Agendar compromisso/, agendar],
+    [/Verificar disponibilidade para agendar/, agendar],
     [/Registrar evolução/, registrar],
     [/Anexar documento/, anexar],
     [/Consultar documentos/, documentos],

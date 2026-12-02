@@ -947,6 +947,7 @@ export function TelaDiario({
   ehFamilia,
   retidos,
   focarEvolucao = false,
+  areasProntas,
 }: {
   pacienteId: string;
   usuarioId: string;
@@ -962,6 +963,7 @@ export function TelaDiario({
    *  lista aparece recuada pelo Esqueleto enquanto a releitura não chega. */
   retidos?: readonly RegistroDiario[];
   focarEvolucao?: boolean;
+  areasProntas?: Promise<void>;
 }) {
   const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
@@ -990,13 +992,32 @@ export function TelaDiario({
   const [chaveEditor, definirChaveEditor] = useState(0);
   const [editorFamiliar, definirEditorFamiliar] = useState<EditorFamiliar>({ tipo: 'novo' });
   const [audioConfirmado, definirAudioConfirmado] = useState<AudioDoDiario | null>(null);
+  const [areasCarregadas, definirAreasCarregadas] = useState(!areasProntas);
+
+  useEffect(() => {
+    if (!areasProntas) return;
+    let ativa = true;
+    void areasProntas.then(() => {
+      if (ativa) definirAreasCarregadas(true);
+    });
+    return () => {
+      ativa = false;
+    };
+  }, [areasProntas]);
 
   useLayoutEffect(() => {
-    if (ehFamilia || estadoLeituras !== 'pronto' || relendo || !focoInicialEvolucao.current) return;
+    if (
+      ehFamilia ||
+      estadoLeituras !== 'pronto' ||
+      relendo ||
+      !areasCarregadas ||
+      !focoInicialEvolucao.current
+    )
+      return;
     focoInicialEvolucao.current = false;
     if (document.activeElement === document.body || document.activeElement?.id === 'ficha-title')
       envelopeEditorRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
-  }, [ehFamilia, estadoLeituras, relendo]);
+  }, [ehFamilia, estadoLeituras, relendo, areasCarregadas]);
 
   useEffect(() => {
     if (ehFamilia || !audio) return;
@@ -1216,7 +1237,7 @@ export function TelaDiario({
               descartarAcesso={descartarAcesso}
             />
           )
-        ) : (
+        ) : areasCarregadas ? (
           <FormularioEvolucao
             key={chaveEditorTexto}
             obterAreas={obterAreas}
@@ -1226,6 +1247,8 @@ export function TelaDiario({
             onAlterar={registrarPendencia}
             descartarAcesso={descartarAcesso}
           />
+        ) : (
+          <output>Preparando o formulário de evolução…</output>
         )}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
