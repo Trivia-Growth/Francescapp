@@ -1,6 +1,6 @@
 {
   "resumo": {
-    "paginas": 120,
+    "paginas": 123,
     "violacoes": 0,
     "toleradas": 0
   },
@@ -52,6 +52,16 @@
     },
     {
       "rotulo": "Acesso sem rede · 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acessos vazio · 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acessos vazio · 320 px",
       "violacoes": [],
       "toleradas": []
     },
@@ -402,6 +412,11 @@
     },
     {
       "rotulo": "Encaminhamentos em edição a 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Equipe · 1440 px",
       "violacoes": [],
       "toleradas": []
     },
