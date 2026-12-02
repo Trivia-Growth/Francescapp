@@ -4,7 +4,6 @@ export const config = {
   path: [
     '/api/pacientes',
     '/api/pacientes/resumo',
-    '/api/pacientes/casos',
     '/api/pacientes/:paciente_id/vinculo',
     '/api/familiar/pacientes',
     '/api/familiar/pacientes/*',
@@ -12,6 +11,7 @@ export const config = {
     '/api/cadastro/barreira/reservar',
     '/api/cadastro/barreira/encerrar',
     '/api/cadastro/barreira/reconhecer',
+    '/api/pacientes/casos',
   ],
 };
 

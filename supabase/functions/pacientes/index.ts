@@ -10,13 +10,13 @@ export const nome = 'pacientes';
 export const caminhos = [
   '/api/pacientes',
   '/api/pacientes/resumo',
-  '/api/pacientes/casos',
   '/api/pacientes/:paciente_id/vinculo',
   '/api/familiar/pacientes',
   '/api/cadastro/barreira',
   '/api/cadastro/barreira/reservar',
   '/api/cadastro/barreira/encerrar',
   '/api/cadastro/barreira/reconhecer',
+  '/api/pacientes/casos',
 ] as const;
 
 const fonte = lerAmbienteDoIsolate();
