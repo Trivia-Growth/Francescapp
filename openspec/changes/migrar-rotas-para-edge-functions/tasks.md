@@ -241,10 +241,26 @@ Depende de 4.4. `plano`, `aprovador-plano`, `aprovar-objetivo`, `campo-extra-pla
 
 Depende de 5.4. `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `vinculos-profissionais`, `concessoes-equipe`, `convites-familiares`, `cancelar-convite-familiar`, `consulta-convite-familiar`.
 
-- [ ] 6.1 Migrar as nove rotas. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 6.2 Provar idempotência e reserva onde existem, incluindo repetição de requisição e resposta perdida, sem duplicar lançamento. Evidência: testes de idempotência contra a plataforma nova.
-- [ ] 6.3 Reexecutar a matriz de concessão e revogação, provando efeito imediato da revogação. Evidência: testes positivos e negativos, SQL direto incluído (D5).
+- [x] 6.1 Migrar as nove rotas. Evidência: testes existentes sem alteração de expectativa.
+  - **Código (PR #139).** O corpo de cada rota saiu, literal, do arquivo Netlify para `netlify/functions/_shared/rota-<nome>.ts` (`criarRota<Nome>(ambiente, configurar)`); a função Netlify monta com `process.env` e o pool TLS, a Edge Function (`supabase/functions/<nome>/index.ts`) com a fotografia do isolate e `configurarDependenciasEdge` (Supavisor em transação, D8), atrás de `criarFuncaoEdge`. Sem cópia (D3). Tipo comum `DependenciasNativas` (conexão genérica do cofre) nas entradas do lote.
+  - 20 de 21 caminhos na tabela em `netlify`. `/api/familiar/pacientes/*` fica fora até `casarCaminho` e o gerador aceitarem `*` (infra).
+  - Testes existentes do domínio, sem alteração: 21 arquivos, 111 testes passaram (`vitest run` nos testes de pacientes, edição, contato, acesso, concessões de equipe, idempotência, `encaminhamento-api`, `rotas-literais` e `supabase/functions/_shared/edge`); `typecheck`, `typecheck:deno` e `lint` limpos.
+  - Contra a plataforma nova: ver 6.4.
+- [x] 6.2 Provar idempotência e reserva onde existem, incluindo repetição de requisição e resposta perdida, sem duplicar lançamento. Evidência: testes de idempotência contra a plataforma nova.
+  - **02/12/2026, pilha do repositório com Supavisor (D8), `scripts/paridade-edge/lote4.sh`, semente `b56d8e3b`: 0 falhas, 64 verificações.** Duas direções, chaves e reservas distintas:
+    - *Netlify primeiro* (paridade): cada comando vai à Netlify e, idêntico, à Edge — resposta perdida na plataforma antiga e repetição na nova. Cadastro de paciente, contato, concessão e revogação de acesso e **criação de concessão de equipe**: corpo idêntico (mesmos ids) e o banco com exatamente um efeito cada. Mesma chave com corpo diferente → `409` nos dois lados.
+    - *Edge primeiro* (`lote4-escritas-edge.ts`): reserva e escrita nascem na Edge, são repetidas na própria Edge e depois na Netlify (volta por reversão de linha) — mesmo resultado nas três, um efeito no banco: cadastro, contato, concessão, revogação e concessão de equipe (`pendente`). Profissional não cria concessão de equipe na Edge (`403`).
+  - Fixture do lote (`lote4.sql`): lote de teste fictício (criar paciente exige `operacao.configuracao_lote_teste`), pessoa 9 profissional exclusiva e referência de idempotência de equipe fictícia no Vault.
+- [x] 6.3 Reexecutar a matriz de concessão e revogação, provando efeito imediato da revogação. Evidência: testes positivos e negativos, SQL direto incluído (D5).
+  - **Matriz na plataforma nova (mesma execução de 6.2):** sem cookie, JWT de outro emissor, sem concessão de equipe, sessão encerrada no banco, usuário inativo, `x-sessao` de outra pessoa, outro perfil (profissional não reserva cadastro, não concede, não lista nem cria equipe, não lê vínculos), paciente inexistente com a mesma negativa do sem acesso (sem vazar existência), id malformado, sem chave de idempotência, sem reserva (`409`), interruptores desligados (`503`). Status, corpo e cabeçalhos idênticos aos da Netlify.
+  - **Revogação imediata, nas duas plataformas e nas duas direções:** a carteira da pessoa 9 não tem o paciente (`0 0` Netlify/Edge), passa a ter com o acesso (`1 1`) e deixa de ter na primeira leitura após a revogação (`0 0`) — para a concessão feita pela Netlify e para a feita pela Edge. A leitura de edição é só de administrador (`403` ao profissional com ou sem acesso).
+  - **Acesso direto à Edge Function** sem `x-nf-sign` e com assinatura de outro segredo: `404` em sete das nove funções (as outras duas usam a mesma borda).
+  - **SQL direto:** 15 suítes do domínio por `scripts/local/verificar-banco.sh`, 15/15 ok (01/12/2026; o banco não muda com a migração).
 - [ ] 6.4 Encaminhar os 21 caminhos e verificar paridade. Evidência: comparação registrada.
+  - **Paridade provada na pilha local (02/12/2026, 0 falhas); encaminhamento NÃO trocado.** Publicar as nove funções e cortar os 20 caminhos dependem de revisão independente e do ok do dono. `/api/familiar/pacientes/*` depende da infra.
+  - Medição local fria/quente (01/12/2026, pedido sem sessão): Netlify em processo novo, import + 1ª chamada 506–570 ms, quente 1–2 ms; Edge em Deno novo, subida 275–315 ms, 1ª chamada 101–128 ms, quente 1,6–6,1 ms. A medição na plataforma publicada depende de publicar.
+  - Reversão por linha: a mesma linha da tabela (`destino: 'netlify'` + caminho de volta ao `config.path`), travada por `encaminhamento-api.test.ts`; as escritas Edge-primeiro repetidas na Netlify mostram que a volta preserva o resultado.
+  - Achado para a fixture comum: concessões de equipe criadas por prova quebram `sessao.sql` (deriva sessões de todas as concessões); `lote4.sh` as apaga antes da fixture e ao sair.
 
 ## 7. Lote 5 — conteúdo clínico, 8 rotas e 16 caminhos
 

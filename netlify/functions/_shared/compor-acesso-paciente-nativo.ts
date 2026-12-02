@@ -6,7 +6,7 @@ import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.t
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
-import type { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { executarRpcAcessoPaciente } from './acesso-paciente-rpc.ts';
@@ -23,7 +23,7 @@ export async function comporAcessoPacienteNativo(
     corpo: unknown;
     cabecalhos: unknown;
   },
-  dependencias: ReturnType<typeof configurarDependenciasNativas>,
+  dependencias: DependenciasNativas,
 ) {
   const controle = new AbortController();
   const cancelar = () => controle.abort();

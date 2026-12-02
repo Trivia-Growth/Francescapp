@@ -10,7 +10,7 @@ import {
   revogarAcessoReservadoHttpSchema,
 } from '../../../packages/contracts/src/barreira-acesso-servidor.ts';
 import { comporAcessoPacienteNativo } from './compor-acesso-paciente-nativo.ts';
-import type { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 
 export const cabecalhosAcessoPaciente = {
@@ -23,9 +23,7 @@ export const cabecalhosAcessoPaciente = {
 export type PadroesAcessoPaciente = { acessoAtivo: boolean; barreiraAtiva: boolean };
 
 /** Entrada interna do acesso ao paciente; não registra rota nem concede privilégios. */
-export function criarEntradaAcessoPacienteNativa(
-  dependencias: ReturnType<typeof configurarDependenciasNativas>,
-) {
+export function criarEntradaAcessoPacienteNativa(dependencias: DependenciasNativas) {
   const erro = (codigo: CodigoErro, id: string = crypto.randomUUID()) =>
     Response.json(criarErroPublicoSemCampos(codigo, id), {
       status: statusErroHttp[codigo],

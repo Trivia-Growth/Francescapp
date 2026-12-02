@@ -55,3 +55,10 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - 5.1 a 5.3 concluídas. As 11 suítes SQL afetadas passaram. Na pilha descartável com assinatura por regra, `scripts/paridade-edge/plano-rodar.sh` saiu com 0 sob `ffcm-pilha`. Foram 220 comparações HTTP, nove recusas sem assinatura, 20 reversões do gerador e a prova SQL de sessão familiar e grants.
 - As oito sequências gravaram primeiro no Edge. Seis rotas passaram na repetição idempotente e no conflito de chave. Orientação e encaminhamento passaram na criação, na revisão e no conflito de versão. A falta de idempotência na criação dessas duas entidades está registrada no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos).
 - A revisão independente de `86a9c5a` deu PASS e a prova acima cobre o achado de escrita. 5.4 segue aberta para publicação e corte com autorização explícita, após os gates do PR.
+
+## Lote 4 — paciente, vínculos e concessões (PR #139, base `main`)
+
+- **Onde está:** 6.1–6.3 concluídas e 6.4 com paridade provada na pilha do repositório com Supavisor (D8); nada publicado, nada cortado. Aguarda revisão independente e ok do dono.
+- **Evidência:** `scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh sh scripts/paridade-edge/lote4.sh` — 0 falhas, 64 verificações (semente `b56d8e3b`), Netlify-primeiro e Edge-primeiro, incluindo concessão de equipe; SQL direto 15/15.
+- **Bloqueadores:** `/api/familiar/pacientes/*` (infra, `*`); a pilha desta prova foi subida por cópia fora do repo por causa da trava aninhada do `subir`, já corrigida na main (#153).
+

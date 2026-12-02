@@ -9,7 +9,7 @@ import {
   comporCriacaoConcessaoEquipe,
   comporListagemConcessoesEquipe,
 } from './compor-concessoes-equipe-nativo.ts';
-import type { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import type { configurarIdempotenciaConcessao } from './configurar-idempotencia-concessao.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
@@ -40,9 +40,7 @@ export type PadroesConcessoesEquipe = {
 };
 
 /** Entrada interna das concessões de equipe; não registra rota nem concede privilégios. */
-export function criarEntradaConcessoesEquipeNativa(
-  dependencias: ReturnType<typeof configurarDependenciasNativas>,
-) {
+export function criarEntradaConcessoesEquipeNativa(dependencias: DependenciasNativas) {
   return {
     async atender(request: Request, padroes: PadroesConcessoesEquipe): Promise<Response> {
       const requestId = crypto.randomUUID();
@@ -135,7 +133,7 @@ async function criar(
   requestId: string,
   erro: (codigo: Codigo) => Response,
   signal: AbortSignal,
-  dependencias: ReturnType<typeof configurarDependenciasNativas>,
+  dependencias: DependenciasNativas,
   padroes: PadroesConcessoesEquipe,
 ): Promise<Response> {
   try {
