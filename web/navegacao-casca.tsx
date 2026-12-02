@@ -1,10 +1,17 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   BookOpen,
-  ChevronLeft,
+  ClipboardList,
+  Ellipsis,
+  FileText,
+  HeartHandshake,
   House,
+  type LucideIcon,
   LogOut,
-  Menu,
+  MessageSquareText,
+  NotebookPen,
+  PanelLeftClose,
+  PanelLeftOpen,
   Shield,
   UserRound,
   UsersRound,
@@ -22,23 +29,46 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
+import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
+import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
 
-const logo = new URL('./assets/ffcm-logo-branco.jpg', import.meta.url).href;
-const destinos = [
-  { id: 'home', hash: '#home', rotulo: 'Seu dia', Icone: House },
-  { id: 'carteira', hash: '#carteira', rotulo: 'Pessoas acompanhadas', Icone: UsersRound },
-  {
+const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
+const destinos = {
+  home: { id: 'home', hash: '#home', rotulo: 'Seu dia', Icone: House },
+  carteira: {
+    id: 'carteira',
+    hash: '#carteira',
+    rotulo: 'Pessoas acompanhadas',
+    Icone: UsersRound,
+  },
+  administracao: {
     id: 'administracao',
     hash: '#administracao/configuracao',
     rotulo: 'Administração',
     Icone: Shield,
   },
-  { id: 'regras', hash: '#regras', rotulo: 'Como funciona', Icone: BookOpen },
+  regras: { id: 'regras', hash: '#regras', rotulo: 'Como funciona', Icone: BookOpen },
+} as const;
+const secoesContextuais = [
+  { id: 'diario', rotulo: 'Diário', Icone: NotebookPen },
+  { id: 'documentos', rotulo: 'Documentos', Icone: FileText },
+  { id: 'plano', rotulo: 'Plano de cuidado', Icone: HeartHandshake },
+  { id: 'orientacoes', rotulo: 'Orientações', Icone: MessageSquareText },
+  { id: 'relatorios-turno', rotulo: 'Relatórios do cuidado', Icone: ClipboardList },
+  { id: 'meu-turno', rotulo: 'Meu turno', Icone: ClipboardList },
 ] as const;
 
-export type DestinoCasca = (typeof destinos)[number]['id'];
+type LinkCasca = {
+  id: string;
+  hash: string;
+  rotulo: string;
+  Icone: LucideIcon;
+  ativo?: boolean;
+};
+
+export type DestinoCasca = keyof typeof destinos;
+export type EntradaFamiliar = 'sem-vinculo' | 'escolher' | { id: string };
 export type EstadoNavegacao = {
   visivel: boolean;
   destino: DestinoCasca;
@@ -49,6 +79,12 @@ export type EstadoNavegacao = {
   area: string;
   busca: string | null;
   avisos: { identidade: string; revisao: number; servico: ServicoAvisos } | null;
+  familia?: boolean;
+  /** Só da primeira página familiar confirmada, com o cursor original. */
+  entradaFamiliar?: EntradaFamiliar | null;
+  /** Só depois de validar o caso. As seções vêm do mesmo mapa que monta a Ficha. */
+  caso?: { id: string; secoes: readonly string[]; secao: string } | null;
+  equipe?: boolean;
 };
 export type ComandoGaveta = { fechar(): void };
 
@@ -61,16 +97,83 @@ function preferenciaRecolhida(): boolean {
   }
 }
 
-const janelaEstreita = () => window.innerWidth < 1024;
+const janelaEstreita = () =>
+  window.matchMedia?.('(max-width: 1023px)').matches ?? window.innerWidth < 1024;
+
+export function navegacaoFamiliar(estado: EstadoNavegacao): boolean {
+  return estado.familia ?? (estado.perfil === 'Família' || estado.perfil === 'Familiar');
+}
+
+function destinoDaFicha(id: string, secao: string): string | undefined {
+  const hash = hashFicha(id, secao);
+  return lerRotaFicha(hash) ? hash : undefined;
+}
 
 function Marca() {
+  const [falhou, definirFalhou] = useState(false);
+  return falhou ? (
+    <span className="casca-marca-texto">Francescato</span>
+  ) : (
+    <img
+      className="casca-assinatura"
+      src={assinatura}
+      width={1280}
+      height={1280}
+      alt="Francescato Family Case Management"
+      onError={() => definirFalhou(true)}
+    />
+  );
+}
+
+function Destino({
+  link,
+  seguir,
+  trilho = false,
+}: {
+  link: LinkCasca;
+  seguir: (evento: MouseEvent<HTMLAnchorElement>, hash: string) => void;
+  trilho?: boolean;
+}) {
+  const [legendaDispensada, definirLegendaDispensada] = useState(false);
+  const [sobPonteiro, definirSobPonteiro] = useState(false);
+  useEffect(() => {
+    if (!trilho || !sobPonteiro) return;
+    const dispensar = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape') definirLegendaDispensada(true);
+    };
+    document.addEventListener('keydown', dispensar);
+    return () => document.removeEventListener('keydown', dispensar);
+  }, [trilho, sobPonteiro]);
+  const { id, hash, rotulo, Icone, ativo } = link;
   return (
-    <div className="casca-marca">
-      <img src={logo} width={44} height={44} alt="" />
-      <span>
-        FFCMApp <small>Francescato</small>
-      </span>
-    </div>
+    <a
+      id={`nav-${id}`}
+      href={hash}
+      aria-current={ativo ? 'page' : undefined}
+      aria-label={rotulo}
+      className="casca-destino"
+      onClick={(evento) => seguir(evento, hash)}
+      onBlur={() => definirLegendaDispensada(false)}
+      onPointerEnter={() => {
+        if (!trilho) return;
+        definirSobPonteiro(true);
+        definirLegendaDispensada(false);
+      }}
+      onPointerLeave={() => {
+        if (trilho) definirSobPonteiro(false);
+      }}
+      onKeyDown={(evento) => {
+        if (trilho && evento.key === 'Escape') definirLegendaDispensada(true);
+      }}
+    >
+      <Icone aria-hidden="true" size={20} />
+      <span className="casca-rotulo">{rotulo}</span>
+      {trilho && !legendaDispensada ? (
+        <span className="casca-rotulo-trilho" aria-hidden="true">
+          {rotulo}
+        </span>
+      ) : null}
+    </a>
   );
 }
 
@@ -93,10 +196,10 @@ export function NavegacaoCasca({
 }) {
   const [recolhida, definirRecolhida] = useState(preferenciaRecolhida);
   const [aberta, definirAberta] = useState(false);
-  const [focoPorTeclado, definirFocoPorTeclado] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const recolher = useRef<HTMLButtonElement>(null);
   const gaveta = useRef<HTMLDivElement>(null);
+  const barraMovel = useRef<HTMLElement>(null);
   const primeiroControle = useRef<HTMLButtonElement>(null);
   const conta = useRef<HTMLDetailsElement>(null);
   const devolverFoco = useRef(true);
@@ -111,7 +214,8 @@ export function NavegacaoCasca({
           transferirFoco.current =
             lateral.contains(ativo) ||
             Boolean(gaveta.current?.contains(ativo)) ||
-            ativo === menu.current;
+            Boolean(barraMovel.current?.contains(ativo)) ||
+            Boolean(conta.current?.contains(ativo));
           eraEstreita = agoraEstreita;
         }
         notificar();
@@ -123,11 +227,6 @@ export function NavegacaoCasca({
   );
   const estreita = useSyncExternalStore(assinarJanela, janelaEstreita);
   const gavetaVisivel = estado.visivel && estreita && aberta;
-  const avisos = estado.avisos ? (
-    <div className="relative" id="avisos" key={estado.avisos.identidade}>
-      <TelaAvisos servico={estado.avisos.servico} revisao={estado.avisos.revisao} />
-    </div>
-  ) : null;
   useTravaRolagem(gavetaVisivel);
 
   useLayoutEffect(() => {
@@ -136,26 +235,14 @@ export function NavegacaoCasca({
     (estreita ? menu.current : recolher.current)?.focus();
   }, [estreita]);
 
-  useEffect(() => {
-    document.body.classList.toggle('casca-recolhida', recolhida && !estreita);
+  useLayoutEffect(() => {
+    document.body.classList.toggle('casca-recolhida', recolhida && !estreita && estado.visivel);
     return () => document.body.classList.remove('casca-recolhida');
-  }, [recolhida, estreita]);
+  }, [recolhida, estreita, estado.visivel]);
 
   useEffect(() => {
     if (!estreita || !estado.visivel) definirAberta(false);
   }, [estreita, estado.visivel]);
-
-  useEffect(() => {
-    // :focus-visible também pode casar no foco programático antes de qualquer interação.
-    const porTecla = () => definirFocoPorTeclado(true);
-    const porPonteiro = () => definirFocoPorTeclado(false);
-    document.addEventListener('keydown', porTecla, true);
-    document.addEventListener('pointerdown', porPonteiro, true);
-    return () => {
-      document.removeEventListener('keydown', porTecla, true);
-      document.removeEventListener('pointerdown', porPonteiro, true);
-    };
-  }, []);
 
   useImperativeHandle(
     comando,
@@ -187,42 +274,75 @@ export function NavegacaoCasca({
     aoNavegar(hash);
   }
 
-  function lista(movel: boolean) {
-    return (
-      <nav aria-label="Área de trabalho" className="casca-destinos">
-        {destinos.map(({ id, hash, rotulo, Icone }) => (
-          <div
-            key={id}
-            hidden={
-              (id === 'home' && !estado.home) || (id === 'administracao' && !estado.administracao)
-            }
-          >
-            {movel && id === 'regras' ? avisos : null}
-            <a
-              id={`nav-${id}`}
-              href={hash}
-              aria-current={estado.destino === id ? 'page' : undefined}
-              aria-label={rotulo}
-              className="casca-destino"
-              onClick={(evento) => seguir(evento, hash)}
-            >
-              <Icone aria-hidden="true" size={20} />
-              <span>{rotulo}</span>
-              {movel ? null : (
-                <span className="casca-rotulo-trilho" aria-hidden="true">
-                  {rotulo}
-                </span>
-              )}
-            </a>
-          </div>
-        ))}
-      </nav>
-    );
-  }
-
   if (!estado.visivel) return null;
-  const titulo = destinos.find(({ id }) => id === estado.destino)?.rotulo;
+
+  const familia = navegacaoFamiliar(estado);
+  const destino =
+    familia && (estado.destino === 'home' || estado.destino === 'administracao')
+      ? 'carteira'
+      : estado.destino;
+  const caso = estado.destino === 'carteira' && estado.pessoa ? estado.caso : null;
+  const vinculoUnico =
+    familia && estado.entradaFamiliar && typeof estado.entradaFamiliar === 'object'
+      ? estado.entradaFamiliar.id
+      : undefined;
+  const idAcompanhamento = caso?.id ?? vinculoUnico;
+  const acompanhamento =
+    familia && idAcompanhamento ? destinoDaFicha(idAcompanhamento, 'dados') : undefined;
+
+  const contextuais = caso
+    ? secoesContextuais.flatMap(({ id, rotulo, Icone }) => {
+        if (!caso.secoes.includes(id) || (familia && id === 'meu-turno')) return [];
+        const hash = destinoDaFicha(caso.id, id);
+        return hash ? [{ id, rotulo, Icone, hash, ativo: caso.secao === id }] : [];
+      })
+    : [];
+  const principais: LinkCasca[] = [
+    ...(!familia && estado.home ? [{ ...destinos.home, ativo: estado.destino === 'home' }] : []),
+    {
+      ...destinos.carteira,
+      ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
+      hash: acompanhamento ?? destinos.carteira.hash,
+      ativo: destino === 'carteira' && (!familia || !contextuais.some((link) => link.ativo)),
+    },
+  ];
+  const gestao: LinkCasca[] =
+    !familia && estado.administracao
+      ? [
+          ...(estado.equipe
+            ? [{ id: 'equipe', rotulo: 'Equipe', hash: '#administracao/equipe', Icone: UsersRound }]
+            : []),
+          { ...destinos.administracao, ativo: estado.destino === 'administracao' },
+        ]
+      : [];
+  const utilidades: LinkCasca[] = [
+    { ...destinos.regras, ativo: estado.destino === 'regras' },
+    ...(familia && caso && !vinculoUnico
+      ? [{ id: 'escolher', rotulo: 'Escolher pessoa', hash: '#carteira', Icone: UsersRound }]
+      : []),
+  ];
+  const frequentesFamilia = familia
+    ? contextuais.filter(({ id }) => id === 'diario' || id === 'documentos')
+    : [];
+  const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
+  const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   const caminho = estado.pessoa || estado.area;
+  const trilho = recolhida && !estreita;
+  const links = (grupo: readonly LinkCasca[]) =>
+    grupo.map((link) => <Destino key={link.id} link={link} seguir={seguir} trilho={trilho} />);
+  const lista = (rotulo: string, grupo: readonly LinkCasca[]) => (
+    <ul className="casca-grupo" aria-label={rotulo}>
+      {links(grupo).map((link) => (
+        <li key={link.key}>{link}</li>
+      ))}
+    </ul>
+  );
+
+  const sair = (
+    <button type="button" id="logout" className="casca-menu" onClick={aoSair}>
+      <LogOut aria-hidden="true" size={18} /> Sair
+    </button>
+  );
 
   return (
     <Dialog.Root
@@ -234,47 +354,50 @@ export function NavegacaoCasca({
     >
       {createPortal(
         <header className="casca-topbar">
-          {estreita ? (
-            <Dialog.Trigger asChild>
-              <button type="button" id="toggle-sidebar" ref={menu} className="casca-menu">
-                <Menu aria-hidden="true" size={20} /> Menu
-              </button>
-            </Dialog.Trigger>
-          ) : null}
-          <h1 id="titulo-casca" tabIndex={-1} data-foco-teclado={focoPorTeclado || undefined}>
+          <h1 id="titulo-casca" tabIndex={-1}>
             {titulo}
           </h1>
           <div id="session-actions" className="casca-acoes">
-            {!estreita && estado.busca !== null ? (
+            {estreita ? <span className="casca-identidade-movel">Francescato</span> : null}
+            {!estreita && !familia && estado.busca !== null ? (
               <input
                 className="casca-busca"
                 type="search"
-                aria-label="Buscar pessoas acompanhadas por nome"
-                placeholder="Buscar por nome"
+                aria-label="Buscar pessoas acompanhadas por nome nesta página"
+                placeholder="Buscar por nome nesta página"
                 value={estado.busca}
+                maxLength={200}
                 onChange={(evento) => aoBuscar(evento.currentTarget.value)}
               />
             ) : null}
-            {estreita ? null : avisos}
-            <details
-              className="casca-conta"
-              ref={conta}
-              onKeyDown={(evento) => {
-                if (evento.key !== 'Escape' || !evento.currentTarget.open) return;
-                evento.currentTarget.open = false;
-                evento.currentTarget.querySelector('summary')?.focus();
-              }}
-            >
-              <summary aria-label="Conta" title="Conta">
-                <UserRound aria-hidden="true" size={20} />
-              </summary>
-              <div className="casca-conta-painel">
-                <span id="session-role">{estado.perfil}</span>
-                <button type="button" id="logout" className="casca-menu" onClick={aoSair}>
-                  <LogOut aria-hidden="true" size={18} /> Sair
-                </button>
+            {!familia && estado.avisos ? (
+              <div
+                className="relative [&_#avisos-painel]:right-0 [&_#avisos-painel]:left-auto [&_#avisos-painel]:text-francescato-tinta"
+                id="avisos"
+                key={estado.avisos.identidade}
+              >
+                <TelaAvisos servico={estado.avisos.servico} revisao={estado.avisos.revisao} />
               </div>
-            </details>
+            ) : null}
+            {estreita ? null : (
+              <details
+                className="casca-conta"
+                ref={conta}
+                onKeyDown={(evento) => {
+                  if (evento.key !== 'Escape' || !evento.currentTarget.open) return;
+                  evento.currentTarget.open = false;
+                  evento.currentTarget.querySelector('summary')?.focus();
+                }}
+              >
+                <summary aria-label="Conta" title="Conta">
+                  <UserRound aria-hidden="true" size={20} />
+                </summary>
+                <div className="casca-conta-painel">
+                  <span id="session-role">{estado.perfil}</span>
+                  {sair}
+                </div>
+              </details>
+            )}
           </div>
           <nav className="casca-contexto" aria-label="Caminho atual" hidden={!caminho}>
             <span id="crumb-paciente" hidden={!estado.pessoa}>
@@ -286,68 +409,109 @@ export function NavegacaoCasca({
         barra,
       )}
       {estreita ? (
-        <Dialog.Portal>
-          <Dialog.Overlay
-            id="sidebar-backdrop"
-            className="casca-fundo-gaveta"
-            onPointerDown={() => {
-              devolverFoco.current = true;
-              definirAberta(false);
-            }}
-          />
-          <Dialog.Content
-            id="patients-sidebar"
-            ref={gaveta}
-            className="casca-lateral casca-gaveta"
-            aria-describedby={undefined}
-            onOpenAutoFocus={(evento) => {
-              evento.preventDefault();
-              primeiroControle.current?.focus();
-            }}
-            onCloseAutoFocus={(evento) => {
-              evento.preventDefault();
-              if (devolverFoco.current) menu.current?.focus();
-            }}
-          >
-            <div className="casca-moldura-marca">
-              <Dialog.Title className="sr-only">Menu</Dialog.Title>
-              <Marca />
-              <Dialog.Close asChild>
+        <>
+          {createPortal(
+            <nav
+              ref={barraMovel}
+              className="casca-barra-movel"
+              data-familia={familia || undefined}
+              aria-label="Área de trabalho"
+            >
+              {links(principais)}
+              {links(frequentesFamilia)}
+              <Dialog.Trigger asChild>
                 <button
                   type="button"
-                  id="close-sidebar"
-                  className="casca-menu"
-                  ref={primeiroControle}
-                  aria-label="Fechar menu"
+                  id="toggle-sidebar"
+                  ref={menu}
+                  className="casca-destino"
+                  data-ativo={
+                    (!principais.some(({ ativo }) => ativo) &&
+                      [...gestao, ...utilidades, ...outrosContextuais].some(
+                        ({ ativo }) => ativo,
+                      )) ||
+                    undefined
+                  }
                 >
-                  <X aria-hidden="true" size={22} />
+                  <Ellipsis aria-hidden="true" size={20} />{' '}
+                  <span className="casca-rotulo">Mais</span>
                 </button>
-              </Dialog.Close>
-            </div>
-            {lista(true)}
-          </Dialog.Content>
-        </Dialog.Portal>
+              </Dialog.Trigger>
+            </nav>,
+            barra,
+          )}
+          <Dialog.Portal>
+            <Dialog.Overlay id="sidebar-backdrop" className="casca-fundo-gaveta" />
+            <Dialog.Content
+              id="patients-sidebar"
+              ref={gaveta}
+              className="casca-gaveta"
+              aria-describedby={undefined}
+              onOpenAutoFocus={(evento) => {
+                evento.preventDefault();
+                primeiroControle.current?.focus();
+              }}
+              onCloseAutoFocus={(evento) => {
+                evento.preventDefault();
+                if (devolverFoco.current) menu.current?.focus();
+              }}
+            >
+              <div className="casca-cabecalho-gaveta">
+                <Dialog.Title>Mais</Dialog.Title>
+                <Dialog.Close asChild>
+                  <button
+                    type="button"
+                    id="close-sidebar"
+                    className="casca-menu"
+                    ref={primeiroControle}
+                    aria-label="Fechar menu"
+                  >
+                    <X aria-hidden="true" size={22} />
+                  </button>
+                </Dialog.Close>
+              </div>
+              <nav aria-label="Outros destinos" className="casca-destinos">
+                {links(outrosContextuais)}
+                {links(gestao)}
+                {links(utilidades)}
+              </nav>
+              <div className="casca-conta-movel">
+                <span>Conta</span>
+                <span id="session-role">{estado.perfil}</span>
+                {sair}
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </>
       ) : (
         createPortal(
           <aside id="patients-sidebar" aria-label="Área de trabalho" className="casca-lateral">
             <div className="casca-moldura-marca">
+              <button
+                type="button"
+                id="collapse-sidebar"
+                ref={recolher}
+                className="casca-recolher casca-menu"
+                aria-controls="patients-sidebar"
+                aria-expanded={!recolhida}
+                aria-label={recolhida ? 'Expandir navegação' : 'Compactar navegação'}
+                title={recolhida ? 'Expandir navegação' : 'Compactar navegação'}
+                onClick={alternarLateral}
+              >
+                {recolhida ? (
+                  <PanelLeftOpen aria-hidden="true" size={20} />
+                ) : (
+                  <PanelLeftClose aria-hidden="true" size={20} />
+                )}
+              </button>
               <Marca />
             </div>
-            {lista(false)}
-            <button
-              type="button"
-              id="collapse-sidebar"
-              ref={recolher}
-              className="casca-recolher casca-menu"
-              aria-controls="patients-sidebar"
-              aria-expanded={!recolhida}
-              aria-label={recolhida ? 'Expandir navegação' : 'Recolher navegação'}
-              title={recolhida ? 'Expandir navegação' : 'Recolher navegação'}
-              onClick={alternarLateral}
-            >
-              <ChevronLeft aria-hidden="true" size={18} />
-              <span aria-hidden="true">{recolhida ? 'Expandir' : 'Recolher'}</span>
-            </button>
+            <nav aria-label="Navegação principal" className="casca-destinos">
+              {lista('Acompanhamento', principais)}
+              {contextuais.length ? lista('Neste caso', contextuais) : null}
+              {gestao.length ? lista('Gestão', gestao) : null}
+              {lista('Utilidades', utilidades)}
+            </nav>
           </aside>,
           lateral,
         )

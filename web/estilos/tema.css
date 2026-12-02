@@ -23,6 +23,25 @@
  * utilitárias em uso. Os valores novos entram nas telas quando elas optarem por
  * essas utilitárias. "static" também expõe os tokens para CSS escrito à mão. */
 @theme static {
+  --color-francescato-marfim: #f3eee7;
+  --color-francescato-papel: #faf7f2;
+  --color-francescato-tinta: #202217;
+  --color-francescato-claro: #fff9e9;
+  --color-francescato-oliva: #242b1a;
+  --color-francescato-oliva-extremo: #2e3321;
+  --color-francescato-oliva-hover: #41472b;
+  --color-francescato-oliva-pressionado: #4b5031;
+  --color-francescato-ouro: #dfb96e;
+  --color-francescato-dourado: #7d6634;
+  --color-francescato-dourado-fundo: #67582d;
+  --color-francescato-dourado-hover: #755f30;
+  --color-francescato-dourado-pressionado: #6c552a;
+  --color-francescato-areia: #e9dfcb;
+  --color-francescato-areia-pressionada: #decea9;
+  --color-francescato-foco: #6e5525;
+  --shadow-francescato-superficie: 0 3px 10px rgb(79 66 32 / 10%), 0 1px 4px rgb(79 66 32 / 7%);
+  --shadow-francescato-navegacao: 0 -3px 10px rgb(79 66 32 / 12%);
+
   --color-sistema-fundo: #f4f5f3;
   --color-sistema-superficie: #ffffff;
   --color-sistema-texto: #273123;
@@ -108,6 +127,19 @@
   --text-meta: 0.875rem;
   --text-meta--line-height: 1.25rem;
   --text-meta--font-weight: 500;
+}
+
+:root {
+  --gradiente-francescato-oliva: linear-gradient(
+    135deg,
+    var(--color-francescato-oliva-extremo),
+    var(--color-francescato-oliva) 55%
+  );
+  --gradiente-francescato-selecao: linear-gradient(
+    104deg,
+    var(--color-francescato-dourado),
+    var(--color-francescato-dourado-fundo)
+  );
 }
 
 /* Apelidos em uso. Fundo geral, raios e espaçamentos legados conservam os

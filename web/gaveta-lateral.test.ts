@@ -42,6 +42,8 @@ it('monta a gaveta modal somente enquanto o menu está aberto', async () => {
   await vi.waitFor(() => expect(document.getElementById('close-sidebar')).not.toBeNull());
   expect(document.getElementById('patients-sidebar')?.getAttribute('role')).toBe('dialog');
   expect(document.getElementById('nav-home')?.getAttribute('href')).toBe('#home');
+  expect(document.getElementById('patients-sidebar')?.querySelector('#nav-home')).toBeNull();
+  expect(document.getElementById('patients-sidebar')?.querySelector('#nav-regras')).not.toBeNull();
   expect(document.activeElement?.id).toBe('close-sidebar');
   expect(document.getElementById('sidebar-backdrop')).not.toBeNull();
 
@@ -96,11 +98,10 @@ it('mantém ficha, rascunho e gaveta quando descarte é cancelado', async () => 
   campo.dispatchEvent(new Event('input', { bubbles: true }));
   const rota = window.location.hash;
   document.getElementById('toggle-sidebar')?.click();
-  await vi.waitFor(() =>
-    expect(document.getElementById('nav-carteira')?.getAttribute('aria-current')).toBe('page'),
-  );
+  await vi.waitFor(() => expect(document.getElementById('nav-regras')).not.toBeNull());
+  expect(document.getElementById('nav-carteira')?.getAttribute('aria-current')).toBe('page');
   expect(document.getElementById('nav-home')?.hasAttribute('aria-current')).toBe(false);
-  document.getElementById('nav-home')?.click();
+  document.getElementById('nav-regras')?.click();
   await aguardarConfirmacao();
   expect(confirmacoes.chamadas).toHaveLength(1);
   expect(confirmacoes.chamadas[0]).toContain('Sair e descartar o que ainda não foi confirmado?');
@@ -141,7 +142,6 @@ it('lembra a navegação recolhida na carga seguinte', async () => {
   recolher.click();
   await vi.waitFor(() => expect(document.body.classList.contains('casca-recolhida')).toBe(false));
   expect(recolher.getAttribute('aria-expanded')).toBe('true');
-  expect(recolher.textContent).toBe('Recolher');
-  expect(recolher.getAttribute('aria-label')).toBe('Recolher navegação');
+  expect(recolher.getAttribute('aria-label')).toBe('Compactar navegação');
   expect(localStorage.getItem('navegacao-recolhida')).toBeNull();
 });

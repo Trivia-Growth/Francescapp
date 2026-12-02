@@ -97,6 +97,33 @@ it('impede o oliva institucional de virar cor de texto', () => {
   ).toBeNull();
 });
 
+it('mantém contraste na casca oliva e marfim, incluindo as extremidades dos gradientes', () => {
+  const cor = (papel: string) => token(`color-francescato-${papel}`, blocoSistema);
+  const fundosEscuros = [
+    'oliva',
+    'oliva-extremo',
+    'oliva-hover',
+    'oliva-pressionado',
+    'dourado',
+    'dourado-fundo',
+    'dourado-hover',
+    'dourado-pressionado',
+  ];
+  for (const fundo of fundosEscuros) {
+    expect(
+      contraste(cor('claro'), cor(fundo)),
+      `Texto e foco sobre ${fundo}`,
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const fundo of ['oliva', 'oliva-extremo', 'oliva-hover', 'oliva-pressionado']) {
+    expect(contraste(cor('ouro'), cor(fundo)), `Ícone sobre ${fundo}`).toBeGreaterThanOrEqual(3);
+  }
+  for (const fundo of ['marfim', 'papel', 'areia', 'areia-pressionada']) {
+    expect(contraste(cor('tinta'), cor(fundo)), `Texto sobre ${fundo}`).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(cor('foco'), cor(fundo)), `Foco sobre ${fundo}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
 it('mantém toda cor nascendo no :root, e não solta no meio das regras', () => {
   /* O defeito original. Enquanto um literal puder aparecer dentro de uma regra, o mesmo
      papel volta a ser reescrito por extenso em cada tela, e as cópias divergem. */
