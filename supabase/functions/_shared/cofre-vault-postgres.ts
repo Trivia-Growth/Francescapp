@@ -1,9 +1,19 @@
 import type { Pool, PoolClient } from 'pg';
 import { ErroCofreIndisponivel, type ExecutorCofreInterno } from './cofre-vault.ts';
 
+export type ClienteCofrePostgres = Pick<PoolClient, 'query'> & {
+  release(descartar?: boolean): void | Promise<void>;
+};
+
+/** Contrato consumido pelo cofre e pela configuração: consulta e encerra uma conexão. */
+export type ConexaoCofrePostgres = {
+  readonly options: Pick<Pool['options'], 'connectionTimeoutMillis' | 'query_timeout'>;
+  connect(): Promise<ClienteCofrePostgres>;
+};
+
 /** Adapter não conectado. O pool deve usar identidade restrita e TLS verificado;
  * sua configuração e a cadeia de papéis exigem revisão S-02 antes de uso. */
-export function criarExecutorCofrePostgres(pool: Pool): ExecutorCofreInterno {
+export function criarExecutorCofrePostgres(pool: ConexaoCofrePostgres): ExecutorCofreInterno {
   const prazo = pool.options?.connectionTimeoutMillis;
   const prazoConsulta = pool.options?.query_timeout;
   if (
@@ -18,7 +28,7 @@ export function criarExecutorCofrePostgres(pool: Pool): ExecutorCofreInterno {
   }
   return {
     async executar(nome, argumentos) {
-      let cliente: PoolClient | undefined;
+      let cliente: ClienteCofrePostgres | undefined;
       let destruir = true;
       try {
         if (
@@ -43,7 +53,7 @@ export function criarExecutorCofrePostgres(pool: Pool): ExecutorCofreInterno {
       } catch {
         throw new ErroCofreIndisponivel();
       } finally {
-        cliente?.release(destruir);
+        await cliente?.release(destruir);
       }
     },
   };

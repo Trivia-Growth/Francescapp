@@ -1,6 +1,6 @@
 # Estado — migrar-rotas-para-edge-functions
 
-**Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-sessao` · **Por:** Codex (worker da coordenação)
+**Atualizado em:** 01/12/2026 · **Branch:** `codex/edge-d8` · **Por:** Codex (worker da coordenação)
 
 ## Onde está
 
@@ -15,9 +15,17 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - S.2 — paridade local do #138, sob `ffcm-pilha` e guarda anti-produção, em Node 22 e Deno na porta 18538. Status, corpo e cabeçalhos coincidiram em 13 casos vigentes, dois após revogação no Auth e um com o interruptor desligado. A chamada direta sem assinatura devolveu 404.
 
+
+- 1.3 (D8) — `GET /api/regras-atendimento` passa em cinco casos de paridade HTTP pela pilha fictícia com Supavisor transaction `:55425` e em um caso adicional com papel Vault retirado (503). Chamada direta sem assinatura: 404. Prova SQL confirmou papel restrito, `SET LOCAL ROLE` e retorno ao login após o commit. Não restou conexão cliente Deno ociosa.
+- A composição Edge seleciona uma conexão `pg.Client` por transação. A composição Netlify continua criando o seu `pg.Pool`. O cofre passou a verificar cancelamento diretamente antes de consultar para aceitar a conexão imutável do adaptador.
+
+- Revisão do #142: o cliente Supavisor agora contém o evento de erro e fecha uma conexão quebrada sem enviar rollback. O teste com fechamento simulado do socket falhou antes da correção e passou depois dela. A suíte isolada de 23 testes passou e inclui as guardas da conexão Edge sem rede. `pnpm run verificar:rapido` também passou.
+- O roteiro `scripts/paridade-edge/regras-atendimento-d8.sh` prepara a prova da borda e da revogação temporária do papel do cofre. A fixture usa timestamps fixados na mesma instrução para garantir que a sessão de teste seja admitida antes de ser encerrada.
+
 ## Próximo passo
 
-- Conferir os gates de ativação e CI do #134 e do #138.
+- Reverificar de forma independente a correção do #142 e aplicar a composição Edge nos lotes 2–5. Reexecutar a paridade e a matriz de cada lote via `:55425`.
+- Aguardar a revisão do #134 e conferir os gates do #138.
 - A publicação de `auth` e o corte de `GET /api/sessao` exigem autorização explícita da coordenação. O commit de corte está guardado em uma branch local.
 
 ## Bloqueadores

@@ -21,9 +21,9 @@ select replace(id::text,'10000000-','30000000-')::uuid,
  'hmac-ficticio-'||id, perfil, 'google_workspace','vinculada', id, 'google-'||id,
  '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'::jsonb, now()-interval '1 day', now()
 from public.usuario;
-insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo,encerrada_em)
-select replace(c.usuario_id::text,'10000000-','20000000-')::uuid, c.usuario_id, c.id, c.versao, 'google_workspace',
- case when c.usuario_id='10000000-0000-4000-8000-000000000004' then clock_timestamp() end
+insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo,admitida_em,encerrada_em)
+select replace(c.usuario_id::text,'10000000-','20000000-')::uuid, c.usuario_id, c.id, c.versao, 'google_workspace', statement_timestamp() - interval '1 second',
+ case when c.usuario_id='10000000-0000-4000-8000-000000000004' then statement_timestamp() end
 from identidade.concessao_equipe c;
 
 update auth.users set confirmation_token='', recovery_token='', email_change_token_new='', email_change='', email_change_token_current='', phone_change='', phone_change_token='', reauthentication_token=''
