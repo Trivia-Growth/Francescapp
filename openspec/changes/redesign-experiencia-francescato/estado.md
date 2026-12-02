@@ -4,6 +4,10 @@
 
 Lucas reabriu o aceite de Home e navegação no SHA `efcf365`. Os originais definem o conteúdo de cada painel e o destino de cada ação, além da composição. O recorte autorizado é HN.3–HN.4, com inventário de todas as telas e implementação da Home e da navegação. A apresentação anterior abaixo registra a versão que recebeu esse feedback. Casos, Detalhe, Portal e Turno continuarão em entregas separadas. Qualquer capacidade ausente vai para o backlog do dono.
 
+A matriz de conteúdos e ações cobre as 13 pranchas e tem [backlog próprio para priorização](inventario-de-informacoes.md#backlog-c-para-lucas-priorizar). O build `6049926` integra os blocos da Home e a escolha de caso para os editores. A revisão encontrou perda de contexto no retorno à carteira filtrada, oferta de agendamento antes da confirmação de escrita e conflito ao reenviar evolução já gravada após perda da resposta. A revisão de interface e a matriz em Chromium seguem sobre fixtures locais.
+
+A coordenação abriu a frente de servidor **item 26** para corrigir a repetição do POST do Diário. O aceite da escrita aguarda a correção na main e sua prova em ambiente local: gravar uma evolução fictícia, perder a resposta, repetir a mesma intenção com a mesma chave e recuperar o mesmo identificador com uma única gravação. A prova da chave enviada pela interface e a prova de gravação no servidor têm alcances distintos.
+
 ## Home e navegação após a publicação da fatia 1
 
 A main incorporou o #150 em `6743aee9`, o #149 foi fechado e a coordenação confirmou a publicação. A próxima entrega abrange HN.1 e HN.2 do [plano por tela](https://github.com/Trivia-Growth/Francescapp/pull/150#issuecomment-7345059955). A coordenação reservou a casca e as ligações de navegação a um executor Sol e o roteiro de navegador, medições e comparativos a outro. O alcance proposto da busca é o conjunto de destinos já permitidos. O aceite visual e desse alcance ocorre no PR desta tela.
