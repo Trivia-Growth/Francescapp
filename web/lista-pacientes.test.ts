@@ -75,15 +75,27 @@ it('em falha da consulta não mostra nomes nem dados de exemplo e oferece nova t
       ? new Response(null, { status: 503 })
       : envelope({ itens: [pessoa(1, 'Pessoa confirmada')], proximo_cursor: null }),
   );
-  await vi.waitFor(() =>
-    expect(lista().getByRole('alert').textContent).toContain(
-      'Não foi possível consultar os casos.',
-    ),
-  );
+  const casos = () => within(lista().getByRole('region', { name: 'Casos' }));
+  const alertaDaLista = () =>
+    casos()
+      .queryAllByRole('alert')
+      .find((alerta) => alerta.textContent?.startsWith('Não foi possível consultar os casos.'));
+  const blocoDeErro = await vi.waitFor(() => {
+    const alerta = alertaDaLista();
+    if (!alerta?.parentElement) throw new Error('Alerta de falha da lista ausente.');
+    return alerta.parentElement;
+  });
   expect(linhas()).toHaveLength(0);
   expect(vazio()).toBeNull();
-  lista().getByRole('button', { name: 'Tentar novamente' }).click();
-  await vi.waitFor(() => expect(linhas()[0]?.textContent).toContain('Pessoa confirmada'));
+  within(blocoDeErro).getByRole('button', { name: 'Tentar novamente' }).click();
+  await vi.waitFor(() =>
+    expect(casos().getByRole('button', { name: 'Abrir ficha de Pessoa confirmada' })).toBeDefined(),
+  );
+  expect(alertaDaLista()).toBeUndefined();
+  const indicadores = within(casos().getByRole('region', { name: 'Carteira autorizada' }));
+  expect(indicadores.getByRole('alert').textContent).toContain(
+    'Não foi possível consultar os indicadores da carteira.',
+  );
   expect(consultas).toBe(2);
 });
 
