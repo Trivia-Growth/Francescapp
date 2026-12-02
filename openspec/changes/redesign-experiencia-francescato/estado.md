@@ -1,5 +1,13 @@
 # Estado — redesign-experiencia-francescato
 
+## Retomada da fatia 1
+
+O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) contém o percurso Home → Casos → Ficha → mesma lista e o modo manual em loopback. Os revisores examinaram o diff de implementação desde 278ea19 pelos eixos padrões e specs. A revisão final de f0418e7..bce767d confirmou a solução dos três achados remanescentes de revalidação administrativa, 503 transitório e agenda fora do seletor. Os testes focais sobre esses ajustes passaram. O fechamento aguarda o gate do HEAD e o diagnóstico das amostras de publicação acima de 100 ms.
+
+- [Roteiro manual, capturas, medições e limites](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/integrada-final/README.md).
+- [Negativas e revogação no servidor e no banco locais](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/autorizacao/README.md).
+- Tarefa 1.6 adiada por decisão da coordenação. A confirmação do vínculo em 1.5 usa a Carteira ou a própria seção em uso. Se for inconclusiva, a espera permite nova tentativa com o rascunho oculto. Nenhuma outra fatia iniciada.
+
 ## Entrega de planejamento
 
 Branch de specs `codex/specs-redesign-francescato`, criada diretamente de `origin/main` em `904498ba45aff3cdde73c0c97c81c4552dee71ef`. Esta versão consolida o estudo do [draft #143](https://github.com/Trivia-Growth/Francescapp/pull/143), preserva os IDs VIS-019 a VIS-033 e acrescenta VIS-034 e VIS-035. O executor usa a presente branch como fonte única para as specs do redesign até sua integração à main.
@@ -12,7 +20,7 @@ O solicitante aprovou a composição da [Home](../../../docs/auditoria-visual-20
 - Matrizes e cenários revisados contra contratos de cadastro, tarefas, agenda, encaminhamentos e sinais. A antecipação do destino deve respeitar a autorização e aproveitar pedidos em voo. A leitura agregada proposta ainda precisa de implementação e prova no servidor e no banco.
 - Conferência documental desta entrega: `openspec validate redesign-experiencia-francescato --strict` passou. OpenSpec indica planejamento completo. Foram verificados 17 requisitos, 48 cenários únicos com menção nas 18 tarefas abertas, todos os destinos Markdown locais e 13 referências por SHA-256. Os tempos históricos e os ensaios de protótipo não comprovam desempenho, conexão ou permissões da futura interface.
 
-## Retomada
+## Passagem original do planejamento
 
 Executar **somente a fatia 1** pelo [prompt do executor](prompt-de-execucao.md) e [tasks.md](tasks.md). Demonstrar Home, Casos, abertura da ficha existente e retorno à lista, com comparativo visual, medição fria/quente, falha auxiliar e negativa de acesso. Atualizar este estado a cada tarefa concluída.
 
