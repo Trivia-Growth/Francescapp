@@ -227,7 +227,9 @@ function Casca({
       typeof navegacao.estado.entradaFamiliar === 'string'
         ? createPortal(
             navegacao.estado.entradaFamiliar === 'escolher' ? (
-              <p>Escolha quem você acompanha para abrir o caso.</p>
+              <p data-escolha-familiar>
+                Escolha quem você acompanha para ver o que a equipe compartilhou.
+              </p>
             ) : (
               <p>Se você esperava ver um acompanhamento, procure a equipe pelo canal que já usa.</p>
             ),

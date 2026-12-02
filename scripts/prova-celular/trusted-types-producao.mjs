@@ -107,6 +107,31 @@ try {
     await interno.locator('#interno-feedback').filter({ hasText: /\S/ }).waitFor();
     await acesso.contexto.close();
 
+    // A gaveta exercita o bloqueio de rolagem sob a CSP real ao montar o fundo.
+    const movel = await abrir('tecnica');
+    await movel.pagina.setViewportSize({ width: 390, height: 844 });
+    await visitar(movel.pagina, '/#carteira');
+    const menu = movel.pagina.getByRole('button', { name: 'Mais', exact: true });
+    await menu.press('Enter');
+    await movel.pagina.waitForFunction(() => document.activeElement?.id === 'close-sidebar');
+    assert.equal(
+      await movel.pagina.evaluate(() => getComputedStyle(document.body).overflow),
+      'hidden',
+    );
+    await movel.pagina.keyboard.press('Shift+Tab');
+    assert.ok(
+      await movel.pagina.evaluate(() =>
+        document.getElementById('patients-sidebar')?.contains(document.activeElement),
+      ),
+    );
+    await movel.pagina.keyboard.press('Escape');
+    await movel.pagina.waitForFunction(() => document.activeElement?.id === 'toggle-sidebar');
+    await movel.pagina.waitForFunction(() => getComputedStyle(document.body).overflow !== 'hidden');
+    await menu.click();
+    await movel.pagina.locator('#sidebar-backdrop').click({ position: { x: 12, y: 90 } });
+    await movel.pagina.waitForFunction(() => document.activeElement?.id === 'toggle-sidebar');
+    await movel.contexto.close();
+
     // Área de trabalho: Início, Carteira, Regras, cada seção da ficha e cada área.
     const trabalho = await abrir('tecnica');
     const { pagina } = trabalho;

@@ -2,12 +2,12 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   BookOpen,
   ClipboardList,
-  Ellipsis,
   FileText,
   HeartHandshake,
   House,
   type LucideIcon,
   LogOut,
+  Menu,
   MessageSquareText,
   NotebookPen,
   PanelLeftClose,
@@ -211,6 +211,7 @@ export function NavegacaoCasca({
         if (agoraEstreita !== eraEstreita) {
           const ativo = document.activeElement;
           transferirFoco.current =
+            ativo === menu.current ||
             lateral.contains(ativo) ||
             Boolean(gaveta.current?.contains(ativo)) ||
             Boolean(barraMovel.current?.contains(ativo)) ||
@@ -326,7 +327,7 @@ export function NavegacaoCasca({
   const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   const tituloNoConteudo = !familia && (destino === 'home' || (destino === 'carteira' && !caso));
-  const topoEditorialMovel = estreita && tituloNoConteudo;
+
   const caminho = estado.pessoa || estado.area;
   const trilho = recolhida && !estreita;
   const links = (grupo: readonly LinkCasca[]) =>
@@ -367,17 +368,34 @@ export function NavegacaoCasca({
           >
             {titulo}
           </h1>
-          {topoEditorialMovel ? (
-            <span className="casca-identidade-movel">
-              <Marca />
-            </span>
-          ) : null}
-          <div id="session-actions" className="casca-acoes">
-            {estreita && !topoEditorialMovel ? (
+          {estreita ? (
+            <>
+              <Dialog.Trigger asChild>
+                <button
+                  type="button"
+                  id="toggle-sidebar"
+                  ref={menu}
+                  className="casca-menu casca-menu-movel"
+                  aria-label="Mais"
+                  data-ativo={
+                    (!principais.some(({ ativo }) => ativo) &&
+                      [...gestao, ...utilidades, ...outrosContextuais].some(
+                        ({ ativo }) => ativo,
+                      )) ||
+                    undefined
+                  }
+                >
+                  <Menu aria-hidden="true" size={22} strokeWidth={1.5} />
+                </button>
+              </Dialog.Trigger>
               <span className="casca-identidade-movel">
                 <Marca />
               </span>
-            ) : null}
+            </>
+          ) : tituloNoConteudo ? (
+            <span className="casca-identidade-desktop">Francescato</span>
+          ) : null}
+          <div id="session-actions" className="casca-acoes">
             {!familia && estado.avisos ? (
               <div
                 className="relative [&_#avisos-painel]:right-0 [&_#avisos-painel]:left-auto [&_#avisos-painel]:text-francescato-tinta"
@@ -427,29 +445,13 @@ export function NavegacaoCasca({
             >
               {links(principais)}
               {links(frequentesFamilia)}
-              <Dialog.Trigger asChild>
-                <button
-                  type="button"
-                  id="toggle-sidebar"
-                  ref={menu}
-                  className="casca-destino"
-                  data-ativo={
-                    (!principais.some(({ ativo }) => ativo) &&
-                      [...gestao, ...utilidades, ...outrosContextuais].some(
-                        ({ ativo }) => ativo,
-                      )) ||
-                    undefined
-                  }
-                >
-                  <Ellipsis aria-hidden="true" size={20} strokeWidth={1.5} />{' '}
-                  <span className="casca-rotulo">Mais</span>
-                </button>
-              </Dialog.Trigger>
             </nav>,
             barra,
           )}
           <Dialog.Portal>
-            <Dialog.Overlay id="sidebar-backdrop" className="casca-fundo-gaveta" />
+            {/* O Overlay do Radix injeta uma folha bloqueada pela CSP. O fundo é
+                apenas visual; useTravaRolagem e o Content modal cuidam da interação. */}
+            <div id="sidebar-backdrop" className="casca-fundo-gaveta" aria-hidden="true" />
             <Dialog.Content
               id="patients-sidebar"
               ref={gaveta}

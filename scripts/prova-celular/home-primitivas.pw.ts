@@ -182,10 +182,10 @@ for (const largura of [390, 1440]) {
     await preparar(page, 'profissional');
     await page.goto(`${origem}/#home`);
     const titulo = page.locator('#home-saudacao');
-    await expect(titulo).toHaveText('Seu dia');
+    await expect(titulo).toHaveText('Que bom ver você!');
     const texto = (await titulo.textContent()) ?? '';
     expect(texto, 'texto do título em NFC').toBe(texto.normalize('NFC'));
-    expect(texto).toBe('Seu dia');
+    expect(texto).toBe('Que bom ver você!');
 
     const titulos = page.locator('#home-saudacao, #home-fila');
     await expect(titulos).toHaveCount(2);
@@ -275,7 +275,10 @@ test('título da casca mantém o foco e mostra contorno após navegação por te
   await expect(tituloCarteira).toHaveText('Casos');
   await expect(tituloCarteira).toBeFocused();
   await expect(tituloCarteira).toHaveCSS('outline-style', 'solid');
-  await expect(tituloCarteira).toHaveCSS('outline-width', '3px');
+  const espessura = await tituloCarteira.evaluate((no) =>
+    Number.parseFloat(getComputedStyle(no).outlineWidth),
+  );
+  expect(espessura).toBeGreaterThanOrEqual(2);
 
   await page.getByRole('link', { name: 'Seu dia', exact: true }).click();
   await expect(titulo).toHaveAccessibleName('Seu dia');

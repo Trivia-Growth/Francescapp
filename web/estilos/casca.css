@@ -40,6 +40,20 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   margin-block-start: var(--spacing-sistema-3);
   color: var(--color-sistema-texto-secundario);
 }
+#lista-view:has([data-escolha-familiar]) > div:has(> div > #scope-description) {
+  display: none !important;
+}
+#lista-view:has([data-escolha-familiar]) #workspace > section {
+  display: flex;
+  flex-direction: column;
+}
+#lista-view:has([data-escolha-familiar]) #casca-orientacao-familiar {
+  order: -1;
+}
+#casca-orientacao-familiar [data-escolha-familiar] {
+  margin: 0 0 var(--spacing-sistema-4);
+  font-size: var(--text-corpo);
+}
 #patients-view {
   max-width: 1700px;
   padding: 0 var(--recuo-casca) var(--spacing-sistema-7);
@@ -58,6 +72,13 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   gap: 0 var(--spacing-sistema-3);
   background: var(--color-sistema-fundo);
   color: var(--color-sistema-texto);
+}
+.casca-identidade-desktop {
+  justify-self: start;
+  border-inline-start: var(--espessura-foco) solid var(--color-francescato-ouro);
+  padding-inline-start: var(--spacing-sistema-3);
+  color: var(--color-francescato-oliva);
+  font: 600 var(--text-pagina-barra) / 1.1 var(--font-display);
 }
 .casca-topbar h1 {
   justify-self: start;
@@ -336,6 +357,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   position: fixed;
   inset: 0;
   z-index: 20;
+  pointer-events: auto;
   background: var(--color-sistema-sobreposicao);
 }
 .casca-gaveta {
@@ -391,6 +413,8 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     padding-block-start: var(--spacing-sistema-3);
   }
   .casca-topbar {
+    grid-template-columns: minmax(var(--controle-md), 1fr) auto minmax(var(--controle-md), 1fr);
+    row-gap: var(--spacing-sistema-2);
     min-height: var(--altura-barra-movel);
     padding-block-start: max(var(--spacing-sistema-2), env(safe-area-inset-top));
     background: var(--color-francescato-oliva);
@@ -402,23 +426,57 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   .casca-topbar:focus-visible {
     box-shadow: inset 0 -2px var(--color-francescato-ouro);
   }
+  .casca-menu-movel {
+    grid-area: 1 / 1;
+    justify-self: start;
+    padding: var(--spacing-sistema-2);
+  }
+  .casca-menu-movel:hover,
+  .casca-menu-movel:active,
+  .casca-menu-movel[data-ativo] {
+    background: var(--color-francescato-oliva-hover);
+  }
+  .casca-menu-movel[data-ativo] {
+    color: var(--color-francescato-ouro);
+  }
   .casca-identidade-movel {
     display: block;
-    font: 600 1.0625rem / 1.2 var(--font-display);
+    grid-area: 1 / 2;
+    font: 600 var(--text-pagina-barra) / 1.2 var(--font-display);
   }
   .casca-identidade-movel .casca-assinatura {
-    width: clamp(100px, 32vw, 136px);
+    width: clamp(124px, 38vw, 162px);
   }
-  .casca-topbar > .casca-identidade-movel {
-    justify-self: center;
-    grid-area: 1 / 1 / 2 / -1;
-    pointer-events: none;
+  .casca-acoes {
+    grid-column: 3;
   }
-  .casca-topbar h1 {
+  .casca-topbar h1:not(.sr-only) {
+    grid-column: 1 / -1;
     min-width: 0;
+    padding-block: var(--spacing-sistema-2);
     font-size: var(--text-pagina-barra);
   }
-  .casca-topbar #avisos-sino:focus-visible {
+  .casca-topbar #avisos-sino {
+    justify-content: center;
+    padding: var(--spacing-sistema-2);
+  }
+  .casca-topbar #avisos-sino > span:first-of-type {
+    @apply sr-only;
+  }
+  .casca-topbar #avisos-sino svg {
+    inline-size: 22px;
+    block-size: 22px;
+    stroke-width: 1.5;
+  }
+  .casca-topbar #avisos-indicador {
+    position: absolute;
+    inset: 0 0 auto auto;
+    min-width: var(--spacing-sistema-4);
+    padding: 0 var(--spacing-sistema-1);
+    font-size: 0.6875rem;
+    line-height: var(--spacing-sistema-4);
+  }
+  .casca-topbar :is(.casca-menu-movel, #avisos-sino):focus-visible {
     outline-color: var(--color-francescato-claro);
   }
   .casca-contexto {
@@ -459,11 +517,6 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   .casca-barra-movel .casca-destino[aria-current="page"] .casca-rotulo {
     text-decoration: underline;
     text-underline-offset: .2em;
-  }
-}
-@media (max-width: 360px) {
-  .casca-topbar > .casca-identidade-movel {
-    justify-self: start;
   }
 }
 @media (max-width: 1023px) and (pointer: coarse) {

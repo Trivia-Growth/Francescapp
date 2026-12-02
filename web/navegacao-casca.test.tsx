@@ -118,7 +118,7 @@ it('só apresenta atalhos familiares liberados para o caso validado e retira os 
   fireEvent.click(diario);
   expect(aoNavegar).toHaveBeenCalledWith(`#paciente/${outroId}/diario`);
 
-  fireEvent.click(barra.getByRole('button', { name: 'Mais' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mais' }));
   const mais = within(screen.getByRole('dialog', { name: 'Mais' }));
   expect(mais.getByRole('link', { name: 'Plano de cuidado' }).getAttribute('href')).toBe(
     `#paciente/${outroId}/plano`,
