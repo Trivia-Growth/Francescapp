@@ -1,22 +1,22 @@
 # Estado — migrar-rotas-para-edge-functions
 
-**Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-lote2` · **Por:** Claude (worker da coordenação)
+**Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-lote2` · **Por:** Codex (worker da coordenação)
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. 2.1 redesenhada — encaminhamento por rewrite assinado no `netlify.toml`, sem função no meio — e implementada com testes locais; falta a prova no deploy preview. 2.5 executada no projeto de produção `ndbzhtraromokxjjmoav`. Nenhum caminho de produção encaminhado para Edge Function.
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. 2.1 implementada e provada no deploy preview do #134 com rewrite assinado no `netlify.toml`. O commit temporário foi revertido. 2.5 parcialmente executada no projeto de produção `ndbzhtraromokxjjmoav`. Nenhum caminho de produção encaminhado para Edge Function.
 
 ## Última tarefa concluída
 
 - `tasks.md` 0.1 levantada por decisão do dono (01/12/2026).
-- 2.1 (parcial) — `pnpm exec vitest run supabase/functions/_shared/edge netlify/functions/_shared/encaminhamento-api.test.ts`: 26 passed; `pnpm run verificar:rapido` e `pnpm run typecheck:deno` limpos.
+- 2.1 — prova histórica em `tasks.md`: preview com rewrite em `sa-east-1`, paridade sem sessão e reversão por caminho. Ativação do #134 passa pelo selo do HEAD e pela CI do repositório; os checks do site ativo são de `ffcmapp`.
 - 2.5 (parcial) — 34 `FFCM_*` copiadas da Netlify `production` para os segredos do Supabase; `FFCM_PROXY_ASSINATURA` criado nos dois lados e rotacionado após eco em log (valor vazado nunca publicado).
 - Lote 1 republicado em `ndbzhtraromokxjjmoav` com `verify_jwt=false` + assinatura: chamada direta sem `x-nf-sign`, e com JWS `alg: none` forjado, responde `404 nao_encontrado`.
 
 ## Próximo passo
 
-- 2.1: prova no deploy preview (commit temporário roteando `/api/regras-atendimento`, revertido antes de sair de draft): rewrite vence a função?, assinatura, região, cabeçalhos, recusa sem sessão (401), e efeito de `config.path` vazio.
-- Lote da sessão: `/api/sessao` (GET) numa Edge Function `auth` que declara só esse caminho. Avisar a coordenação antes do corte.
+- Ativar e conferir CI do #134.
+- Lote da sessão (#138): validar `GET /api/sessao` na pilha local com conta fictícia e conferir o selo/CI. O corte em produção exige autorização explícita da coordenação.
 
 ## Bloqueadores
 
@@ -32,4 +32,4 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Pendente de confirmação do solicitante
 
-- Nenhuma.
+- Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
