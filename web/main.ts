@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 import {
   createElement,
   createRef,
@@ -13,7 +15,16 @@ import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
-import { ClienteFFCM, exigeNovoAcesso, FalhaApi, mensagemFalha, semPermissao } from './api.js';
+import {
+  ClienteFFCM,
+  type ConsultaListaCasos,
+  exigeNovoAcesso,
+  FalhaApi,
+  mensagemFalha,
+  prepararListaCasos,
+  resultadoIncerto,
+  semPermissao,
+} from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
 import { criarCicloCadastro } from './ciclo-cadastro.js';
@@ -71,11 +82,7 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
-import {
-  type OrigemFocoCarteira,
-  restaurarFocoCarteira,
-  TelaListaPacientes,
-} from './telas/lista-pacientes.js';
+import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
 import { criarServicoSegredosIntegracoesHttp } from './servico-segredos-integracoes-http.js';
@@ -183,14 +190,22 @@ function aoIntencaoCarteira(evento: Event): void {
     return;
   }
   if (!atalho || destinoCasca !== 'home' || !leituraHome || patientsView.hidden) return;
-  if (intencaoCarteira?.atalho === atalho) return;
   if (evento.type === 'pointerover' && (evento as PointerEvent).pointerType !== 'mouse') return;
+  prepararTelaCarteira();
+  if (podeUsarListaRica()) {
+    prepararListaCasos();
+    return;
+  }
+  if (intencaoCarteira?.atalho === atalho) return;
+  // A entrada preserva o recorte da Carteira. Só antecipe a página padrão se for
+  // a mesma que o clique vai consumir.
+  if (cursores[pagina] || Object.values(filtrosCarteira).some(Boolean)) return;
   cancelarIntencaoCarteira();
   const conexao = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conexao?.saveData) return;
   const controle = new AbortController();
   const preparar = () => {
-    if (controle.signal.aborted || lidoGuardado(recursoCarteira())) return;
+    if (controle.signal.aborted || paginaRetidaDaCarteira({})) return;
     void lerCarteira({}, controle.signal).catch((erro: unknown) => {
       if (!controle.signal.aborted && exigeNovoAcesso(erro)) acessoPerdido(erro);
     });
@@ -218,6 +233,7 @@ async function lerGuardado<D>(
   consultar: (sinal: AbortSignal) => Promise<D>,
   gcTime = RETENCAO_LEITURA_MS,
   sinal?: AbortSignal,
+  reterEmFalhaTransitoria = false,
 ): Promise<D> {
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
@@ -235,9 +251,14 @@ async function lerGuardado<D>(
   try {
     return await ler(sinal);
   } catch (erro) {
-    // O guardado não sobrevive a uma falha: recusa de acesso ou erro, a volta relê.
-    // Cancelamento preserva o cache anterior e nunca descarta a leitura do novo consumidor.
-    if (!sinal?.aborted && erro instanceof FalhaApi) leitura.descartar();
+    // Falha transitória da página preserva somente a última resposta autorizada
+    // da mesma chave. Cancelamento não descarta a leitura do novo consumidor.
+    if (
+      !sinal?.aborted &&
+      erro instanceof FalhaApi &&
+      (!reterEmFalhaTransitoria || exigeNovoAcesso(erro) || !resultadoIncerto(erro))
+    )
+      leitura.descartar();
     throw erro;
   }
 }
@@ -275,14 +296,14 @@ function esquecerGuardado(recurso: readonly string[]): void {
     .leitura.descartar();
 }
 
-function lidoGuardado<D>(recurso: readonly string[]): D | undefined {
+function lidoGuardado<D>(recurso: readonly string[], idadeMaximaMs?: number): D | undefined {
   const identidade = api.identidadeAtual();
   if (!identidade || !modConsultas) return undefined;
   return modConsultas
     .leituraPorSessao<D>(identidade, chaveDoRecurso(recurso), () =>
       Promise.reject(new Error('sem consulta')),
     )
-    .leitura.retida();
+    .leitura.retida(idadeMaximaMs);
 }
 
 function chaveDoRecurso(recurso: readonly string[]): readonly string[] {
@@ -290,11 +311,20 @@ function chaveDoRecurso(recurso: readonly string[]): readonly string[] {
 }
 
 /** A lista de pessoas e "Seu dia" compartilham leituras com a mesma projeção e página. */
+function chaveFiltrosCarteira(filtros?: FiltrosCarteira): string {
+  return JSON.stringify(
+    Object.entries(filtros ?? {})
+      .filter(([, valor]) => valor !== undefined && valor !== '')
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+}
+
 function recursoCarteira(filtros?: FiltrosCarteira, cursor?: string): string[] {
-  const recorte = Object.entries(filtros ?? {})
-    .filter(([, valor]) => valor !== undefined && valor !== '')
-    .sort(([a], [b]) => a.localeCompare(b));
-  return ['carteira', JSON.stringify(recorte), cursor ?? ''];
+  return ['carteira', chaveFiltrosCarteira(filtros), cursor ?? ''];
+}
+
+function recursoListaCasos({ filtros, busca, cursor }: ConsultaListaCasos): string[] {
+  return ['carteira', 'rica', chaveFiltrosCarteira(filtros), busca ?? '', cursor ?? ''];
 }
 
 type PaginaDaCarteira = Awaited<ReturnType<ClienteFFCM['listarPacientes']>>;
@@ -306,8 +336,17 @@ function lerCarteira({ filtros, cursor }: RecorteCarteira, sinal: AbortSignal) {
     (sinalConsulta) => api.listarPacientes(cursor, filtros, sinalConsulta),
     RETENCAO_LEITURA_MS,
     sinal,
+    true,
   );
 }
+
+function paginaRetidaDaCarteira({
+  filtros,
+  cursor,
+}: RecorteCarteira): PaginaDaCarteira | undefined {
+  return lidoGuardado(recursoCarteira(filtros, cursor), RETENCAO_LEITURA_MS);
+}
+
 const urlInicial = new URL(window.location.href);
 let retornoInvalido = false;
 const retornosFluxo = urlInicial.searchParams.getAll('fluxo');
@@ -621,22 +660,16 @@ let retornoDoSeletor: {
   foco: Element | null;
   focoId?: string;
   posicao: PosicaoPagina;
-  carteira?: {
-    filtros: FiltrosCarteira;
-    cursores: (string | undefined)[];
-    pagina: number;
-    proximoCursor: string | null;
-    busca: string;
-  };
+  carteira?: { modo: ModoCarteira; contexto: ContextoCarteira };
 } | null = null;
 let retornoCarteira: RetornoCarteira | null = null;
 let retornoHome: (RetornoCarteira & { hash: string }) | null = null;
 let cancelarRetornoHome: (() => void) | null = null;
 let focoAposCarregarCarteira: { retorno: RetornoCarteira; foco: Element | null } | null = null;
-let ajusteRetornoDoApoio: {
-  atalho: HTMLElement;
-  x: number;
-  topoNaTela: number;
+let ajusteRetornoCarteira: {
+  alvo: HTMLElement;
+  posicao: PosicaoPagina;
+  topoNaTela: number | undefined;
   cancelar: AbortController;
 } | null = null;
 
@@ -700,7 +733,7 @@ function voltarParaLista(destinoExplicito?: string): void {
   aviso('workspace-feedback', '');
   if (retorno && focarLinhaDaCarteira(retorno)) return;
   focarTituloCasca();
-  if (retorno && listLoading.hidden === false)
+  if (retorno && (!listLoading.hidden || (usaCarteiraEditorial() && !moduloCarteira)))
     focoAposCarregarCarteira = { retorno, foco: document.activeElement };
 }
 
@@ -771,52 +804,60 @@ function restaurarLinkDaHome({
   agendar();
 }
 
-function cancelarAjusteRetornoDoApoio(): void {
-  ajusteRetornoDoApoio?.cancelar.abort();
-  ajusteRetornoDoApoio = null;
+function cancelarAjusteRetornoCarteira(): void {
+  ajusteRetornoCarteira?.cancelar.abort();
+  ajusteRetornoCarteira = null;
 }
 
 function auxiliaresCarteiraEmVoo(): boolean {
   return Boolean(resumoCarteira?.emVoo || agendaEditorial?.leitura.estado === 'carregando');
 }
 
-function concluirAjusteRetornoDoApoio(): void {
-  const ajuste = ajusteRetornoDoApoio;
-  if (!ajuste || auxiliaresCarteiraEmVoo()) return;
-  cancelarAjusteRetornoDoApoio();
-  if (document.activeElement !== ajuste.atalho) return;
-  const y = topoDoAtalhoNaPagina(ajuste.atalho) - ajuste.topoNaTela;
-  window.scrollTo({ left: ajuste.x, top: y, behavior: 'instant' });
+function concluirAjusteRetornoCarteira(): void {
+  const ajuste = ajusteRetornoCarteira;
+  if (!ajuste || atualizandoCarteira || auxiliaresCarteiraEmVoo()) return;
+  cancelarAjusteRetornoCarteira();
+  if (document.activeElement !== ajuste.alvo) return;
+  if (ajuste.topoNaTela !== undefined)
+    window.scrollTo({
+      left: ajuste.posicao.x,
+      top: topoDoAtalhoNaPagina(ajuste.alvo) - ajuste.topoNaTela,
+      behavior: 'instant',
+    });
+  else if (window.scrollX !== ajuste.posicao.x || window.scrollY !== ajuste.posicao.y)
+    window.scrollTo(ajuste.posicao.x, ajuste.posicao.y);
 }
 
 function focarLinhaDaCarteira({ id, posicao, origem, topoAtalho }: RetornoCarteira): boolean {
   if (sessao?.usuario.perfil !== 'familia') {
-    if (carregandoCarteira) return false;
-    const alvo = restaurarFocoCarteira(raizCasos, id, origem, {
+    if (carregandoCarteira || !moduloCarteira) return false;
+    const alvo = moduloCarteira.restaurarFocoCarteira(raizCasos, id, origem, {
       preventScroll: Boolean(posicao),
     });
     if (!alvo || !posicao) return Boolean(alvo);
-    if (topoAtalho === undefined || !alvo.hasAttribute('data-apoio-pendencias')) {
-      if (window.scrollX !== posicao.x || window.scrollY !== posicao.y)
-        window.scrollTo(posicao.x, posicao.y);
-      return true;
-    }
+    const topoNaTela =
+      topoAtalho !== undefined && alvo.hasAttribute('data-apoio-pendencias')
+        ? topoAtalho - posicao.y
+        : undefined;
+    if (topoNaTela !== undefined)
+      window.scrollTo({
+        left: posicao.x,
+        top: topoDoAtalhoNaPagina(alvo) - topoNaTela,
+        behavior: 'instant',
+      });
+    else if (window.scrollX !== posicao.x || window.scrollY !== posicao.y)
+      window.scrollTo(posicao.x, posicao.y);
 
-    // A Agenda em espera pode encolher o documento e limitar a rolagem disponível.
-    // Reaplique o deslocamento do próprio atalho uma vez, após o último desenho auxiliar.
-    const topoNaTela = topoAtalho - posicao.y;
-    window.scrollTo({
-      left: posicao.x,
-      top: topoDoAtalhoNaPagina(alvo) - topoNaTela,
-      behavior: 'instant',
-    });
-    if (auxiliaresCarteiraEmVoo()) {
-      cancelarAjusteRetornoDoApoio();
+    // Durante a espera, o documento pode ter altura insuficiente para a rolagem
+    // original. Complete a restauração quando as regiões assentarem, sem mover
+    // quem já interagiu ou mudou o foco.
+    if (atualizandoCarteira || auxiliaresCarteiraEmVoo()) {
+      cancelarAjusteRetornoCarteira();
       const cancelar = new AbortController();
-      ajusteRetornoDoApoio = { atalho: alvo, x: posicao.x, topoNaTela, cancelar };
+      ajusteRetornoCarteira = { alvo, posicao, topoNaTela, cancelar };
       const opcoes = { signal: cancelar.signal, capture: true, passive: true };
       for (const evento of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin', 'resize'])
-        window.addEventListener(evento, cancelarAjusteRetornoDoApoio, opcoes);
+        window.addEventListener(evento, cancelarAjusteRetornoCarteira, opcoes);
     }
     return true;
   }
@@ -1898,12 +1939,29 @@ let pagina = 0;
 let proximoCursor: string | null = null;
 /** FR-026: recorte pedido ao servidor. Mudar o recorte invalida o cursor, porque ele
  * aponta para uma posição da lista anterior — por isso a paginação sempre volta ao começo. */
-let filtrosCarteira: FiltrosCarteira = {};
+type FiltrosListaCasos = NonNullable<ConsultaListaCasos['filtros']>;
+type ModoCarteira = 'basica' | 'rica';
+type ContextoCarteira = {
+  filtros: FiltrosListaCasos;
+  cursores: (string | undefined)[];
+  pagina: number;
+  proximoCursor: string | null;
+  busca: string;
+  buscaAplicada: string;
+};
+
+const listaRicaHabilitada = import.meta.env.VITE_FFCM_LISTA_CASOS_RICA === 'true';
+let listaRicaIndisponivel = false;
+let modoCarteira: ModoCarteira = 'basica';
+let contextosCarteira: Partial<Record<ModoCarteira, ContextoCarteira | undefined>> = {};
+let buscaAplicada = '';
+let filtrosCarteira: FiltrosListaCasos = {};
 let responsaveisCarteira: readonly ResponsavelOpcao[] | undefined;
 let pedidoResponsaveisCarteira: Promise<ResponsavelOpcao[]> | null = null;
 let catalogoCarteiraRecusado = false;
-let erroCarteira: string | undefined;
+let erroCarteira: { mensagem: string; paginaConfirmada: boolean } | undefined;
 let carregandoCarteira = false;
+let atualizandoCarteira = false;
 let homeEditorial: PropsHomeProfissional | null = null;
 type PedidoCadastro = { entrada: CriarPaciente; chave: string };
 let cadastroPendente: PedidoCadastro | null = null;
@@ -2223,9 +2281,11 @@ function cancelarLeituraDaLista(): void {
   focoAposCarregarCarteira = null;
   leituraLista?.abort();
   leituraLista = null;
+  atualizandoCarteira = false;
 }
 
-function limparContextoCarteira(): void {
+function limparContextoCarteira(erro?: string): void {
+  fecharDistribuicaoEtapas();
   cancelarLeituraDaLista();
   retornoCarteira = null;
   retornoHome = null;
@@ -2235,12 +2295,14 @@ function limparContextoCarteira(): void {
   responsaveisCarteira = undefined;
   pedidoResponsaveisCarteira = null;
   catalogoCarteiraRecusado = false;
-  erroCarteira = undefined;
+  erroCarteira = erro ? { mensagem: erro, paginaConfirmada: false } : undefined;
   carregandoCarteira = false;
   casca.atualizarLista([]);
   listaPacientes.hidden = true;
   pacientesDaPagina = [];
   buscaTexto = '';
+  buscaAplicada = '';
+  contextosCarteira = {};
   buscaCampo.value = '';
   elemento('busca').hidden = true;
   buscaVazia.hidden = true;
@@ -2259,6 +2321,7 @@ function limparContextoCarteira(): void {
 }
 
 function invalidarLeiturasCarteira(): void {
+  fecharDistribuicaoEtapas();
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
@@ -2342,6 +2405,8 @@ function apagarPacientes(): void {
   // O catálogo da equipe e os nomes são esquecidos pela própria API (`aoEsquecerSessao`):
   // são da sessão, e a mesma sessão revalidando não repete a consulta da equipe.
   filtrosCarteira = {};
+  listaRicaIndisponivel = false;
+  modoCarteira = 'basica';
   elemento('filtros-carteira').hidden = true;
   fecharAdministracao();
   fecharRegras();
@@ -2540,16 +2605,28 @@ function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
 }
 
-function trocarFiltroCarteira(escolhidos: FiltrosCarteira): void {
+function reiniciarPaginacaoCarteira(): void {
+  cursores = [undefined];
+  pagina = 0;
+  proximoCursor = null;
+}
+
+function trocarFiltroCarteira(escolhidos: FiltrosListaCasos): void {
   if (window.location.hash === ROTA_PENDENCIAS && escolhidos.pendencia !== 'abertas') {
     trocarRota('#carteira');
     rotaListaMostrada = window.location.hash;
     marcarNavegacao('carteira');
   }
   filtrosCarteira = escolhidos;
-  cursores = [undefined];
-  pagina = 0;
-  proximoCursor = null;
+  reiniciarPaginacaoCarteira();
+  void carregarPacientes();
+}
+
+function aplicarBuscaCarteira(texto: string): void {
+  if (!listaRicaEmUso()) return;
+  buscaTexto = texto;
+  buscaAplicada = texto.trim();
+  reiniciarPaginacaoCarteira();
   void carregarPacientes();
 }
 
@@ -3001,7 +3078,8 @@ function usaCarteiraEditorial(): boolean {
 }
 
 function fecharCarteiraEditorial(): void {
-  cancelarAjusteRetornoDoApoio();
+  if (modoCarteira !== 'rica' || !listaRicaEmUso()) fecharDistribuicaoEtapas();
+  cancelarAjusteRetornoCarteira();
   if (raizCasos.childElementCount) flushSync(() => arvoreCasos.render(null));
 }
 
@@ -3074,13 +3152,7 @@ function abrirSeletor(atalho: AtalhoCaso, foco = document.activeElement): void {
       posicao: { x: window.scrollX, y: window.scrollY },
       ...(destinoCasca === 'carteira' && !listaView.hidden
         ? {
-            carteira: {
-              filtros: filtrosCarteira,
-              cursores: [...cursores],
-              pagina,
-              proximoCursor,
-              busca: buscaTexto,
-            },
+            carteira: { modo: modoCarteira, contexto: capturarContextoCarteira() },
           }
         : {}),
     };
@@ -3095,11 +3167,9 @@ function voltarDoSeletor(): void {
   if (retorno?.carteira) {
     fecharFicha();
     fecharCarteiraEditorial();
-    filtrosCarteira = retorno.carteira.filtros;
-    cursores = retorno.carteira.cursores;
-    pagina = retorno.carteira.pagina;
-    proximoCursor = retorno.carteira.proximoCursor;
-    buscaTexto = buscaCampo.value = retorno.carteira.busca;
+    const { modo, contexto } = retorno.carteira;
+    if (modoCarteira === modo) restaurarContextoCarteira(contexto);
+    else contextosCarteira[modo] = contexto;
     mostrarCarteira(true);
     aviso('workspace-feedback', '');
   } else navegarPelaRota();
@@ -3119,17 +3189,238 @@ function abrirPendenciasDaCarteira(): void {
   irPara(ROTA_PENDENCIAS);
 }
 
+function podeUsarListaRica(): boolean {
+  return listaRicaHabilitada && !listaRicaIndisponivel && usaCarteiraEditorial();
+}
+
+function listaRicaEmUso(): boolean {
+  return (
+    podeUsarListaRica() &&
+    !seletorEmUso() &&
+    !ficha &&
+    !listaView.hidden &&
+    !patientsView.hidden &&
+    lerRota().tipo === 'carteira'
+  );
+}
+
+function capturarContextoCarteira(): ContextoCarteira {
+  return {
+    filtros: filtrosCarteira,
+    cursores,
+    pagina,
+    proximoCursor,
+    busca: buscaTexto,
+    buscaAplicada,
+  };
+}
+
+function restaurarContextoCarteira(contexto?: ContextoCarteira): void {
+  filtrosCarteira = contexto?.filtros ?? {};
+  cursores = contexto?.cursores ?? [undefined];
+  pagina = contexto?.pagina ?? 0;
+  proximoCursor = contexto?.proximoCursor ?? null;
+  buscaTexto = buscaCampo.value = contexto?.busca ?? '';
+  buscaAplicada = contexto?.buscaAplicada ?? '';
+}
+
+function mudarModoCarteira(modo: ModoCarteira): boolean {
+  if (modo === modoCarteira) return false;
+  contextosCarteira[modoCarteira] = capturarContextoCarteira();
+  modoCarteira = modo;
+  restaurarContextoCarteira(contextosCarteira[modo]);
+  pacientesDaPagina = [];
+  fecharCarteiraEditorial();
+  return true;
+}
+
+const recursoDistribuicaoEtapas = ['carteira', 'rica', 'distribuicao-etapas'] as const;
+type DadosDistribuicaoEtapas = Awaited<ReturnType<ClienteFFCM['consultarDistribuicaoEtapas']>>;
+type EstadoDistribuicaoEtapas =
+  | { estado: 'carregando' }
+  | { estado: 'pronta'; dados: DadosDistribuicaoEtapas; atualizando?: boolean }
+  | { estado: 'indisponivel' | 'negada' }
+  | { estado: 'erro'; aoTentarNovamente: () => void };
+type PedidoDistribuicaoEtapas = { controle: AbortController; leitura: EstadoDistribuicaoEtapas };
+let distribuicaoEtapas: PedidoDistribuicaoEtapas | null = null;
+
+function fecharDistribuicaoEtapas(): void {
+  distribuicaoEtapas?.controle.abort();
+  distribuicaoEtapas = null;
+}
+
+/** A autorização da página rica libera a montagem do painel. O agregado tem
+ * recorte próprio e sobrevive a mudanças de busca, filtro e cursor da tabela. */
+function iniciarDistribuicaoEtapas(redesenhar: boolean): void {
+  if (
+    distribuicaoEtapas ||
+    modoCarteira !== 'rica' ||
+    !listaRicaEmUso() ||
+    sessao?.usuario.perfil !== 'administrador' ||
+    !sessao.capacidades.includes('consultar_carteira_integral')
+  )
+    return;
+  const retida = lidoGuardado<DadosDistribuicaoEtapas>(
+    recursoDistribuicaoEtapas,
+    RETENCAO_LEITURA_MS,
+  );
+  const pedido: PedidoDistribuicaoEtapas = {
+    controle: new AbortController(),
+    leitura: retida
+      ? { estado: 'pronta', dados: retida, atualizando: true }
+      : { estado: 'carregando' },
+  };
+  distribuicaoEtapas = pedido;
+  if (redesenhar) desenharCarteiraEditorial();
+  void lerGuardado(
+    recursoDistribuicaoEtapas,
+    (sinal) => api.consultarDistribuicaoEtapas(sinal),
+    RETENCAO_LEITURA_MS,
+    pedido.controle.signal,
+  ).then(
+    (dados) => {
+      if (distribuicaoEtapas !== pedido) return;
+      pedido.leitura = { estado: 'pronta', dados };
+      desenharCarteiraEditorial();
+    },
+    (erro: unknown) => {
+      if (distribuicaoEtapas !== pedido) return;
+      if (semPermissao(erro)) pedido.leitura = { estado: 'negada' };
+      else if (acessoPerdido(erro)) return;
+      else if (erro instanceof FalhaApi && erro.status === 404)
+        pedido.leitura = { estado: 'indisponivel' };
+      else
+        pedido.leitura = {
+          estado: 'erro',
+          aoTentarNovamente: () => {
+            if (distribuicaoEtapas !== pedido) return;
+            fecharDistribuicaoEtapas();
+            iniciarDistribuicaoEtapas(true);
+          },
+        };
+      desenharCarteiraEditorial();
+    },
+  );
+}
+
+let moduloCarteira: typeof import('./telas/lista-pacientes.js') | undefined;
+let pedidoModuloCarteira: Promise<void> | undefined;
+let erroModuloCarteira = false;
+
+function prepararTelaCarteira(): void {
+  if (moduloCarteira || pedidoModuloCarteira) return;
+  erroModuloCarteira = false;
+  pedidoModuloCarteira = import('./telas/lista-pacientes.js').then(
+    (modulo) => {
+      pedidoModuloCarteira = undefined;
+      moduloCarteira = modulo;
+      if (!carteiraEditorialVisivel()) return;
+      const focoAnterior = document.activeElement;
+      desenharCarteiraEditorial();
+      if (
+        focoAnterior instanceof HTMLElement &&
+        !focoAnterior.isConnected &&
+        document.activeElement === document.body
+      ) {
+        focarTituloCasca();
+        if (focoAposCarregarCarteira?.foco === focoAnterior)
+          focoAposCarregarCarteira.foco = document.activeElement;
+      }
+      restaurarFocoAposCarregarCarteira();
+    },
+    () => {
+      pedidoModuloCarteira = undefined;
+      erroModuloCarteira = true;
+      desenharCarteiraEditorial();
+    },
+  );
+}
+
+function carteiraEditorialVisivel(): boolean {
+  return (
+    usaCarteiraEditorial() &&
+    !listaView.hidden &&
+    !patientsView.hidden &&
+    lerRota().tipo === 'carteira'
+  );
+}
+
+function desenharEsperaDaCarteira(): void {
+  if (!erroModuloCarteira) prepararTelaCarteira();
+  if (
+    raizCasos.querySelector('[data-espera-carteira]')?.getAttribute('data-erro') ===
+    String(erroModuloCarteira)
+  )
+    return;
+  flushSync(() =>
+    arvoreCasos.render(
+      createElement(
+        'section',
+        {
+          className: 'francescato-tela',
+          'aria-labelledby': 'titulo-espera-carteira',
+          'data-espera-carteira': '',
+          'data-erro': String(erroModuloCarteira),
+        },
+        createElement(
+          'h2',
+          { id: 'titulo-espera-carteira', tabIndex: -1, 'data-titulo-carteira': '' },
+          seletorEmUso() ? 'Escolher caso' : 'Casos',
+        ),
+        createElement(
+          'p',
+          { role: erroModuloCarteira ? 'alert' : 'status' },
+          erroModuloCarteira ? 'Não foi possível abrir Casos.' : 'Preparando a lista de casos…',
+        ),
+        erroModuloCarteira
+          ? createElement(
+              'button',
+              {
+                type: 'button',
+                className: classesBotao({ peso: 'secundario' }),
+                // O navegador pode guardar a falha de importação até a próxima abertura.
+                onClick: () => window.location.reload(),
+              },
+              'Tentar novamente',
+            )
+          : null,
+      ),
+    ),
+  );
+}
+
 function desenharCarteiraEditorial(): void {
-  if (!usaCarteiraEditorial() || listaView.hidden || patientsView.hidden) return;
+  if (!carteiraEditorialVisivel()) return;
+  if (!moduloCarteira) {
+    desenharEsperaDaCarteira();
+    return;
+  }
+  const { TelaListaPacientes } = moduloCarteira;
   const administrador = filtrosAdministrativos();
   const selecionando = seletorEmUso();
+  const atualizacoes = {
+    atualizando: atualizandoCarteira,
+    paginaConfirmada: atualizandoCarteira || (erroCarteira?.paginaConfirmada ?? false),
+    atualizandoResumo: Boolean(!selecionando && resumoCarteira?.emVoo && resumoCarteira.leitura),
+  };
   const tela = createElement(
     Fragment,
     null,
     createElement(TelaListaPacientes, {
+      ...atualizacoes,
+      ...(modoCarteira === 'rica' && listaRicaEmUso()
+        ? {
+            casosRicos: pacientesDaPagina,
+            buscaAplicada,
+            aoAplicarBusca: aplicarBuscaCarteira,
+            filtrosRicos: filtrosCarteira,
+            aoFiltrarRicos: trocarFiltroCarteira,
+            ...(distribuicaoEtapas ? { distribuicaoEtapas: distribuicaoEtapas.leitura } : {}),
+          }
+        : {}),
       pacientes: pacientesDaPagina,
       carregando: carregandoCarteira,
-      ...(erroCarteira ? { erro: erroCarteira } : {}),
+      ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
       aoTentarNovamente: () => void carregarPacientes(),
       administrador,
       projecaoAdministrativa: sessao?.capacidades.includes('consultar_carteira_integral') ?? false,
@@ -3178,7 +3469,7 @@ function desenharCarteiraEditorial(): void {
       : null,
   );
   flushSync(() => arvoreCasos.render(tela));
-  concluirAjusteRetornoDoApoio();
+  concluirAjusteRetornoCarteira();
 }
 
 let destinoCasca: DestinoCasca = 'home';
@@ -3201,22 +3492,22 @@ function mostrarCarteira(retornoFicha = false): void {
   const aplicarPendencias =
     hash === ROTA_PENDENCIAS && !retornoFicha && (novaEntrada || hash !== rotaListaMostrada);
   rotaListaMostrada = hash;
+  fecharAdministracao();
+  fecharRegras();
+  listaView.hidden = false;
+  const mudouModo = mudarModoCarteira(listaRicaEmUso() ? 'rica' : 'basica');
   if (aplicarPendencias) {
     fecharCarteiraEditorial();
     filtrosCarteira = { pendencia: 'abertas' };
     buscaTexto = buscaCampo.value = '';
-    cursores = [undefined];
-    pagina = 0;
-    proximoCursor = null;
+    buscaAplicada = '';
+    reiniciarPaginacaoCarteira();
   }
-  fecharAdministracao();
-  fecharRegras();
-  listaView.hidden = false;
   elemento('workspace').hidden = usaCarteiraEditorial();
   if (newPatientLink.parentElement) newPatientLink.parentElement.hidden = usaCarteiraEditorial();
   marcarNavegacao('carteira');
   // Inicia o consumidor real antes de desmontar a Home e liberar o pedido em voo.
-  if (novaEntrada || retornoFicha || aplicarPendencias) void carregarPacientes(true);
+  if (novaEntrada || retornoFicha || aplicarPendencias || mudouModo) void carregarPacientes();
   fecharHome();
   if (selecionando || !usaCarteiraEditorial()) encerrarResumoCarteira();
   else if (novaEntrada || !resumoCarteira) atualizarResumoCarteira(false);
@@ -3270,7 +3561,7 @@ function mostrarHome(): void {
         }
       },
       retida: (filtros) =>
-        controle.signal.aborted ? undefined : lidoGuardado(recursoCarteira(filtros)),
+        controle.signal.aborted ? undefined : paginaRetidaDaCarteira({ filtros }),
     },
     acessoPerdido: (erro) => {
       if (leituraHome === controle) acessoPerdido(erro);
@@ -3781,13 +4072,8 @@ async function abrirFichaPelaRota(): Promise<void> {
   if (home && retornoHome?.hash !== fragmento) retornoHome = null;
   const fila = { pendencia: 'abertas' } as const;
   const daFila =
-    home &&
-    lidoGuardado<PaginaDaCarteira>(recursoCarteira(fila))?.itens.find(
-      (item) => item.id === rota.id,
-    );
-  const daHome =
-    home &&
-    lidoGuardado<PaginaDaCarteira>(recursoCarteira())?.itens.find((item) => item.id === rota.id);
+    home && paginaRetidaDaCarteira({ filtros: fila })?.itens.find((item) => item.id === rota.id);
+  const daHome = home && paginaRetidaDaCarteira({})?.itens.find((item) => item.id === rota.id);
   const daLista =
     destinoCasca === 'carteira' &&
     !listaView.hidden &&
@@ -3888,15 +4174,38 @@ function recorteAtualCarteira(): RecorteCarteira {
   return { filtros: filtrosCarteira, cursor: cursores[pagina] };
 }
 
-function publicarPaginaCarteira(resultado: PaginaDaCarteira): void {
+function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['listarCasos']>>): void {
+  const foco = document.activeElement;
+  const pacienteFocado =
+    foco instanceof HTMLElement && raizCasos.contains(foco)
+      ? (foco.dataset.pacienteId ??
+        foco.dataset.pendenciasPacienteId ??
+        foco.dataset.apoioPendencias)
+      : undefined;
   pacientesDaPagina = resultado.itens;
   carregandoCarteira = false;
   erroCarteira = undefined;
   proximoCursor = resultado.proximo_cursor;
   renderizarLista();
+  // Um atalho pode sumir mesmo quando o caso permanece. Recupere somente o
+  // foco perdido no render, sem reativar o ajuste de rolagem do retorno.
+  if (
+    pacienteFocado &&
+    !foco?.isConnected &&
+    document.activeElement === document.body &&
+    carteiraEditorialVisivel()
+  ) {
+    cancelarAjusteRetornoCarteira();
+    moduloCarteira?.restaurarFocoCarteira(raizCasos, pacienteFocado, undefined, {
+      preventScroll: true,
+    });
+  }
   if (
     sessao?.capacidades.includes('consultar_carteira_integral') &&
-    resultado.itens.some(({ responsavel_usuario_id }) => responsavel_usuario_id)
+    resultado.itens.some(
+      ({ responsavel_usuario_id, responsavel_nome }) =>
+        responsavel_usuario_id && (modoCarteira === 'basica' || responsavel_nome === undefined),
+    )
   )
     solicitarResponsaveisCarteira();
   if (sessao?.usuario.perfil === 'familia' && pagina === 0) {
@@ -3934,13 +4243,18 @@ function publicarPaginaCarteira(resultado: PaginaDaCarteira): void {
   previousButton.disabled = semAnterior;
   nextButton.disabled = semProximo;
   pagination.hidden = ocultarPaginacao;
+  restaurarFocoAposCarregarCarteira();
+}
+
+function restaurarFocoAposCarregarCarteira(): void {
+  if (usaCarteiraEditorial() && (!moduloCarteira || carregandoCarteira)) return;
   const restaurar = focoAposCarregarCarteira;
   focoAposCarregarCarteira = null;
   if (restaurar && restaurar.foco === document.activeElement)
     focarLinhaDaCarteira(restaurar.retorno);
 }
 
-async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
+async function carregarPacientes(): Promise<boolean> {
   if (!sessao || listaView.hidden || patientsView.hidden) return false;
   cancelarLeituraDaLista();
   const controle = new AbortController();
@@ -3949,27 +4263,48 @@ async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
   const numeroConsulta = consulta;
   const atual = () => versao === revisao && numeroConsulta === consulta && !controle.signal.aborted;
   const recorte = recorteAtualCarteira();
-  const retida = mostrarRetida
-    ? lidoGuardado<PaginaDaCarteira>(recursoCarteira(recorte.filtros, recorte.cursor))
-    : undefined;
-  if (retida) publicarPaginaCarteira(retida);
-  else {
-    carregandoCarteira = true;
-    erroCarteira = undefined;
-    pacientesDaPagina = [];
-    renderizarLista();
-    listEmpty.hidden = true;
-    aviso('list-status', 'Consultando pacientes…');
-  }
+  const rica = modoCarteira === 'rica' && listaRicaEmUso();
+  const entrada: ConsultaListaCasos = {
+    ...(recorte.filtros ? { filtros: recorte.filtros } : {}),
+    ...(recorte.cursor ? { cursor: recorte.cursor } : {}),
+    ...(buscaAplicada ? { busca: buscaAplicada } : {}),
+  };
+  const recurso = rica
+    ? recursoListaCasos(entrada)
+    : recursoCarteira(recorte.filtros, recorte.cursor);
+  const lerRetida = () => lidoGuardado<PaginaDaCarteira>(recurso, RETENCAO_LEITURA_MS);
+  const retida = lerRetida();
+  atualizandoCarteira = Boolean(retida);
   listLoading.hidden = Boolean(retida);
   reloadButton.setAttribute('aria-disabled', 'true');
   previousButton.setAttribute('aria-disabled', 'true');
   nextButton.setAttribute('aria-disabled', 'true');
   listaPacientes.setAttribute('aria-busy', 'true');
   try {
+    const pedido = rica
+      ? lerGuardado(
+          recurso,
+          (sinal) => api.listarCasos(entrada, sinal),
+          RETENCAO_LEITURA_MS,
+          controle.signal,
+          true,
+        )
+      : lerCarteira(recorte, controle.signal);
+    if (retida) publicarPaginaCarteira(retida);
+    else {
+      carregandoCarteira = true;
+      erroCarteira = undefined;
+      pacientesDaPagina = [];
+      proximoCursor = null;
+      renderizarLista();
+      listEmpty.hidden = true;
+      aviso('list-status', 'Consultando pacientes…');
+    }
     sondarCadastro();
-    const resultado = await lerCarteira(recorte, controle.signal);
+    const resultado = await pedido;
     if (!atual()) return false;
+    atualizandoCarteira = false;
+    if (rica) iniciarDistribuicaoEtapas(false);
     publicarPaginaCarteira(resultado);
     if (!resumoCarteira) atualizarResumoCarteira();
     if (
@@ -3984,21 +4319,56 @@ async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
     return true;
   } catch (erro) {
     if (!atual()) return false;
+    if (rica && erro instanceof FalhaApi && erro.status === 404 && !exigeNovoAcesso(erro)) {
+      const foco = document.activeElement;
+      const focoNaCarteira = raizCasos.contains(foco);
+      listaRicaIndisponivel = true;
+      const identidade = api.identidadeAtual();
+      if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira', 'rica');
+      mudarModoCarteira('basica');
+      contextosCarteira.rica = undefined;
+      reiniciarPaginacaoCarteira();
+      if (window.location.hash === ROTA_PENDENCIAS) filtrosCarteira = { pendencia: 'abertas' };
+      const basica = carregarPacientes();
+      // Recupere o foco no primeiro quadro do modo básico. A resposta do GET
+      // pode chegar depois de a pessoa mudar o foco ou sair da Carteira.
+      if (
+        focoNaCarteira &&
+        !foco?.isConnected &&
+        document.activeElement === document.body &&
+        carteiraEditorialVisivel()
+      ) {
+        if (foco?.id === 'busca-carteira')
+          raizCasos
+            .querySelector<HTMLInputElement>('#busca-carteira')
+            ?.focus({ preventScroll: true });
+        if (document.activeElement === document.body) focarTituloCasca();
+      }
+      return basica;
+    }
     focoAposCarregarCarteira = null;
     carregandoCarteira = false;
-    erroCarteira = mensagemFalha(erro);
-    pacientesDaPagina = [];
-    renderizarLista();
-    listEmpty.hidden = true;
+    atualizandoCarteira = false;
+    const mensagem = mensagemFalha(erro);
     if (semPermissao(erro)) {
       invalidarLeiturasCarteira();
-      limparContextoCarteira();
-      aviso('list-status', mensagemFalha(erro), 'error');
-      erroCarteira = mensagemFalha(erro);
-      desenharCarteiraEditorial();
+      limparContextoCarteira(mensagem);
+      aviso('list-status', mensagem, 'error');
       return false;
     }
     if (!acessoPerdido(erro)) {
+      // A busca, o cursor e as linhas permanecem no recorte confirmado durante
+      // a falha local. Uma página sem confirmação continua sem declarar vazio.
+      const paginaConfirmada = Boolean(retida && resultadoIncerto(erro) && lerRetida());
+      erroCarteira = { mensagem, paginaConfirmada };
+      if (paginaConfirmada) {
+        renderizarLista();
+        aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
+        return false;
+      }
+      pacientesDaPagina = [];
+      proximoCursor = null;
+      listEmpty.hidden = true;
       if (pagina > 0 && erro instanceof FalhaApi && erro.status === 422) {
         if (pagination.contains(document.activeElement)) {
           reloadButton.focus();
@@ -4027,11 +4397,8 @@ async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
         }
         pagination.hidden = true;
       }
-      aviso(
-        'list-status',
-        `${mensagemFalha(erro)} Use “Atualizar lista” para tentar novamente.`,
-        'error',
-      );
+      renderizarLista();
+      aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
     }
     return false;
   } finally {
@@ -4312,7 +4679,10 @@ async function revalidarAcesso(): Promise<void> {
       atual = await api.consultarSessao();
     } catch (erro) {
       if (versao !== revisao || document.hidden) return;
-      if (ficha && !exigeNovoAcesso(erro)) {
+      const { tipo } = lerRota();
+      const emCarteira =
+        tipo === 'carteira' || (tipo === 'home' && sessao.usuario.perfil === 'familia');
+      if (!exigeNovoAcesso(erro) && (ficha || (emCarteira && resultadoIncerto(erro)))) {
         aguardarRevalidacao('Não foi possível confirmar a sessão.', false);
         return;
       }
@@ -4495,6 +4865,7 @@ function buscarNaCarteira(texto: string): void {
   buscaTexto = texto;
   buscaCampo.value = texto;
   renderizarLista();
+  if (modoCarteira === 'rica' && listaRicaEmUso()) return;
   if (buscaTexto.trim())
     aviso(
       'list-status',
@@ -4688,6 +5059,9 @@ async function restaurarSessao(): Promise<void> {
     if (rota.tipo === 'ficha') {
       const secao = rota.ficha.secao ?? 'visao';
       if (secao === 'visao' || secao === 'diario') precarregarSecao(secao);
+    } else if (rota.tipo === 'carteira' && modoDeAcessoAtual() !== 'familiar') {
+      prepararTelaCarteira();
+      if (listaRicaHabilitada && !atalhoDaRota(window.location.hash)) prepararListaCasos();
     }
     const atual = await confirmando;
     if (versao !== revisao) return;

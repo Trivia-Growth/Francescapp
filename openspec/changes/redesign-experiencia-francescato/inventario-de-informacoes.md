@@ -151,7 +151,15 @@ As linhas B indicam o que já se pode ligar e a parcela que falta. O plano por t
 
 ## Backlog C para Lucas priorizar
 
-As decisões abaixo abrangem as capacidades ainda ausentes nas referências. A ordem é uma proposta para discussão. Cada item exige uma definição de negócio antes de virar uma tarefa de implementação.
+As classificações das pranchas registram as fontes disponíveis quando a Home foi aprovada. Em 02/12, Lucas delegou a ordenação das lacunas. Três frentes de servidor preparam os contratos a seguir. Uma fonte passa a contar como disponível na tela depois da integração e da prova da audiência correspondente.
+
+| Ordem | Tela e entrega priorizada | Condição para consumo |
+|---|---|---|
+| 1 | Casos · lista rica, busca na carteira autorizada e dados operacionais por pessoa | A própria página fornece os campos e o cursor. O modo atual conserva busca na página quando o recurso rico está desligado. A tabela distingue último registro visível de contato clínico e informa a fonte e a data da próxima ação. |
+| 2 | Casos e Detalhe · etapa de case management e andamento | Casos recebe a etapa por linha e, para a administração elegível, distribuição integral com casos sem etapa. A Ficha carrega o estágio e a proporção factual de objetivos atingidos em blocos independentes. Histórico e alteração seguem a alçada e a ação escolhida. |
+| 3 | Portal da família · atualizações, marca de novidade, resumo e equipe publicada | Os dados pertencem ao vínculo familiar escolhido. A abertura lista publicações autorizadas. Marcar como vistas é ação explícita do próprio familiar. O resumo do plano usa a versão familiar quando o bloco é exibido e a equipe depende da projeção publicada. |
+
+Reuniões, comunicação bidirecional e novas capacidades de turnos/valores ficam para depois da entrega. Os fluxos existentes de agenda e turno permanecem conforme o inventário. Os demais exemplos das pranchas continuam sujeitos a decisão de domínio.
 
 | Tema | O que falta | Proposta e decisão necessária |
 |---|---|---|

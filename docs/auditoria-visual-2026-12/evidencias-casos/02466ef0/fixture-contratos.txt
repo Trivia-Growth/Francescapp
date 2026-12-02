@@ -1,0 +1,1 @@
+Fixtures validadas pelos dois schemas oficiais do checkout 576fd7e.
