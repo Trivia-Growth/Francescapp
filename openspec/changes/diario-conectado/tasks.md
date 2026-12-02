@@ -44,6 +44,13 @@
   devolveram `conflito_idempotencia` e a sessão revogada recebeu `sem_permissao`.
   A correção vale para criações gravadas com o digest novo. Criações já gravadas com o UUID
   sorteado no digest anterior continuam consultáveis no Diário, com conflito ao reenviar a chave.
+  **Revisão (v2):** o digest também cobre audiência, atenção, retorno, origem e referências.
+  O reenvio de uma revisão decifra a versão original e confere todos os campos. Um conflito
+  com o digest v2 permite consultar o recibo pelo digest anterior, com novo atestado e somente
+  se o banco confirmar a repetição. A prova PostgreSQL cobre reenvio v2 e legado, recusa ao
+  mudar qualquer um dos seis campos no v2 e recusa ao mudar a atenção no legado. O job
+  `verificar-banco` da CI inclui o script que chama `diario-postgres-local.test.ts` e reprova
+  testes de banco pulados.
 - [x] 2.8 Auditoria obrigatória e identidade Auth sem perfil. Evidência (blocos 8 e 9): a
   identidade sem perfil é negada, auditada em `ator_auth_id` e **não** vira usuário; com a
   auditoria falhando por trigger, nada é persistido (nem `operacao.requisicao`, nem o registro).
