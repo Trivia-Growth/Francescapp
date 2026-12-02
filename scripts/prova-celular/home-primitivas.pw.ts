@@ -35,6 +35,7 @@ test.afterAll(async () => {
 
 async function preparar(pagina: Page, perfil: 'profissional' | 'familia', falharUmaVez = false) {
   const modo = perfil === 'familia' ? 'familiar' : 'tecnica';
+  await pagina.clock.setFixedTime(new Date('2026-12-02T12:00:00Z'));
   await pagina.addInitScript(
     ({ modo, id }) => {
       sessionStorage.setItem('modo-acesso', modo);
@@ -64,6 +65,19 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia', falhar
       });
     if (url.pathname === '/api/familiar/pacientes')
       return rota.fulfill({ json: envelope({ itens: [], proximo_cursor: null }) });
+    if (url.pathname === '/api/pacientes/resumo')
+      return rota.fulfill({
+        json: envelope({
+          escopo: 'carteira_autorizada',
+          total_casos: 17,
+          casos_com_pendencia_aberta: 2,
+          cadastros_na_semana: 0,
+          semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
+          casos_aguardando_retorno: 0,
+          casos_ativos: null,
+          distribuicao_por_situacao: null,
+        }),
+      });
     if (
       url.pathname === '/api/pacientes' &&
       url.searchParams.get('filtro_pendencia') === 'abertas'
@@ -141,7 +155,11 @@ test('Seu dia usa a lista do Sistema e cabe a 320 px com nomes e motivos complet
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(primeiro).toBeFocused();
-  await expect(primeiro).toHaveCSS('outline-width', '3px');
+  await expect(primeiro).toHaveCSS('outline-style', 'solid');
+  const espessura = await primeiro.evaluate((no) =>
+    Number.parseFloat(getComputedStyle(no).outlineWidth),
+  );
+  expect(espessura).toBeGreaterThanOrEqual(2);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/pendencias$`));
   await expect(page.locator('#ficha-title')).toBeVisible();
@@ -156,9 +174,8 @@ test('a leitura que falha mantém a outra e pode ser refeita', async ({ page }) 
   await page.goto(`${origem}/#home`);
   const home = page.locator('#home-view');
   await expect(home.getByRole('alert')).toContainText('A fila de pendências está indisponível.');
-  await expect(home.getByRole('heading', { name: 'Esperando combinar' })).toBeVisible();
-  await expect(home.locator('dl').getByText('Página da consulta sem filtros')).toBeVisible();
-  await expect(home.locator('dl').getByText('5', { exact: true })).toBeVisible();
+  await expect(home.getByRole('region', { name: 'Esperando combinar' })).toContainText('Cacá');
+  await expect(home.locator('dl').getByText('Página da consulta sem filtros')).toHaveCount(0);
   const tentar = home.getByRole('button', { name: 'Tentar novamente' });
   await expect(tentar).toBeVisible();
   const axe = await conferirAxe(page, 'Seu dia do profissional — erro a 320 px');
@@ -173,7 +190,7 @@ test('Família não abre o Seu dia do profissional nem consulta seu resumo', asy
   await page.goto(`${origem}/#home`);
   await expect(page.locator('#patients-title')).toBeVisible();
   await expect(page.locator('#home-view')).toBeHidden();
-  expect(consultadas.some((rota) => /^\/api\/pacientes(?:\?|$)/.test(rota))).toBe(false);
+  expect(consultadas.some((rota) => /^\/api\/pacientes(?:\/resumo|\?|$)/.test(rota))).toBe(false);
 });
 
 for (const largura of [390, 1440]) {

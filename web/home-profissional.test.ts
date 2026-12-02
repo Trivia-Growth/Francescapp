@@ -34,17 +34,17 @@ const servico =
     filtros?.pendencia === 'abertas' ? pendencias() : pessoas();
 
 it('torna a fila acionável enquanto o resumo e a agenda continuam carregando', async () => {
-  let liberarResumo!: (pagina: PaginaCarteira) => void;
-  const resumo = new Promise<PaginaCarteira>((resolver) => {
-    liberarResumo = resolver;
-  });
   const listar = vi.fn(
     servico(
       async () => pagina([caso], 'cursor-ficticio'),
-      () => resumo,
+      () => new Promise<PaginaCarteira>(() => {}),
     ),
   );
-  montar(listar, { agenda: { leitura: { estado: 'carregando' } }, nome: 'Aline Fictícia' });
+  montar(listar, {
+    agenda: { leitura: { estado: 'carregando' } },
+    nome: 'Aline Fictícia',
+    resumoCarteira: { estado: 'carregando' },
+  });
 
   expect(screen.getByRole('heading', { name: 'Olá, Aline Fictícia!' })).toBeTruthy();
   const link = await screen.findByRole('link', { name: /Lia/ });
@@ -53,12 +53,8 @@ it('torna a fila acionável enquanto o resumo e a agenda continuam carregando', 
   expect(screen.getByText(avisoSinalOperacional)).toBeTruthy();
   expect(screen.getByText('Primeira página da fila de pendências abertas.')).toBeTruthy();
   expect(screen.getByText('Carregando compromissos…')).toBeTruthy();
-  expect(screen.getByText('Carregando…')).toBeTruthy();
+  expect(screen.getByText('Carregando indicadores da carteira…')).toBeTruthy();
   expect(listar.mock.calls).toEqual([[{ pendencia: 'abertas' }], [undefined]]);
-
-  await act(async () => liberarResumo(pagina([caso], 'outro-cursor-ficticio')));
-  const indicador = screen.getByText('Página da consulta sem filtros').parentElement;
-  expect(indicador?.querySelector('strong')?.textContent).toBe('1');
 });
 
 it('confirma zero de pendências sem deduzir agenda nem descartar a fila sem periodicidade', async () => {
@@ -77,15 +73,14 @@ it('confirma zero de pendências sem deduzir agenda nem descartar a fila sem per
   expect(
     await screen.findByText('Nenhum caso com pendência aberta na página consultada.'),
   ).toBeTruthy();
-  const indicador = screen.getByText('Página da consulta de pendências abertas').parentElement;
-  expect(indicador?.querySelector('strong')?.textContent).toBe('0');
+  expect(screen.queryByRole('region', { name: 'Destaques' })).toBeNull();
   const bloco = await screen.findByRole('region', { name: 'Esperando combinar' });
   expect(within(bloco).getByText('Periodicidade ainda não acordada.')).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
   expect(screen.queryByRole('button', { name: /Novo caso|Abrir agenda/ })).toBeNull();
 });
 
-it('repete apenas o resumo que falhou e preserva a ação da fila', async () => {
+it('repete apenas a página que alimenta Esperando combinar se ela falhar', async () => {
   const pessoas = vi
     .fn()
     .mockRejectedValueOnce(new Error('rede'))
@@ -123,7 +118,7 @@ it('retira a fila publicada se a segunda leitura negar acesso', async () => {
   expect(container.childElementCount).toBe(0);
 });
 
-it('reutiliza a fila autorizada mesmo quando não há resumo retido', () => {
+it('reutiliza a fila autorizada antes da página sem filtros', () => {
   const listar = vi.fn(() => new Promise<PaginaCarteira>(() => {}));
   montar(listar, {
     servico: {
@@ -133,8 +128,34 @@ it('reutiliza a fila autorizada mesmo quando não há resumo retido', () => {
   });
 
   expect(screen.getByRole('link', { name: /Lia/ })).toBeTruthy();
-  expect(screen.getByText('Carregando…')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Destaques' })).toBeNull();
   expect(listar).toHaveBeenCalledTimes(2);
+});
+
+it('usa os destaques agregados no lugar das contagens das páginas', async () => {
+  montar(async () => pagina([caso]), {
+    resumoCarteira: {
+      estado: 'pronto',
+      dados: {
+        escopo: 'carteira_autorizada',
+        total_casos: 32,
+        casos_ativos: null,
+        casos_com_pendencia_aberta: 9,
+        cadastros_na_semana: 0,
+        semana: { inicio: '2026-12-28', fim_exclusivo: '2027-01-04', fuso: 'America/Sao_Paulo' },
+        casos_aguardando_retorno: null,
+        distribuicao_por_situacao: null,
+      },
+    },
+  });
+  expect(await screen.findByRole('link', { name: /Lia/ })).toBeTruthy();
+  const destaques = within(screen.getByRole('region', { name: 'Destaques' }));
+  expect(destaques.getByText('Carteira autorizada')).toBeTruthy();
+  const contagem = (rotulo: string) => destaques.getByText(rotulo).nextElementSibling?.textContent;
+  expect(contagem('Total de casos na carteira')).toBe('32');
+  expect(contagem('Casos com pendência aberta')).toBe('9');
+  expect(contagem('Cadastros na semana')).toMatch(/^0.*28.*dez.*2026.*3.*jan.*2027/);
+  expect(destaques.queryByText(/aguardando retorno/)).toBeNull();
 });
 
 it('ignora uma negativa recebida depois da desmontagem', async () => {

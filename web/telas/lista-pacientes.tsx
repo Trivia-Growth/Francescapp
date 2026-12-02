@@ -12,6 +12,11 @@ import { type AoFiltrar, BarraFiltrosCarteira } from '../filtros-carteira.js';
 import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
 import { LimiteErroPainel } from '../limite-erro-painel.js';
 import { TabelaCasos } from '../linhas-carteira.js';
+import {
+  DistribuicaoCarteira,
+  PainelResumoCarteira,
+  type PropsResumoCarteira,
+} from '../resumo-carteira.js';
 
 export { ROTULO_BUSCA };
 
@@ -40,6 +45,7 @@ export type PropsListaPacientes = {
   paginacao?: { pagina: number; aoAnterior?: () => void; aoProxima?: () => void };
   /** A audiência da agenda é verificada separadamente da leitura dos casos. */
   agenda?: PropsPainelAgenda;
+  resumoCarteira?: PropsResumoCarteira;
   aoCadastrar?: () => void;
 };
 
@@ -89,6 +95,7 @@ export function TelaListaPacientes({
   aoBuscar,
   paginacao,
   agenda,
+  resumoCarteira,
   aoCadastrar,
 }: PropsListaPacientes) {
   const [buscaLocal, definirBuscaLocal] = useState('');
@@ -100,6 +107,12 @@ export function TelaListaPacientes({
   };
   const idTitulo = useId();
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
+  const nivelPainel = nivelTitulo === 1 ? 2 : 3;
+  const resumo = aoVoltarDoSeletor ? undefined : resumoCarteira;
+  const dados =
+    resumo?.estado === 'pronto' && resumo.dados.distribuicao_por_situacao !== null
+      ? resumo.dados
+      : undefined;
   const buscaAtiva = texto.trim() !== '';
   const visiveis = buscaAtiva
     ? pacientes.filter((paciente) =>
@@ -134,7 +147,7 @@ export function TelaListaPacientes({
         ) : null}
       </header>
       <output className="sr-only" data-retorno-carteira="" />
-      <div className="francescato-casos-grade" data-tem-agenda={agenda ? '' : undefined}>
+      <div className="francescato-casos-grade">
         <div className="francescato-casos-principal">
           <div className="francescato-painel francescato-casos-controles">
             <BuscaPacientesLocal aoBuscar={aoEditarBusca} valor={texto} apresentacao="carteira" />
@@ -220,8 +233,12 @@ export function TelaListaPacientes({
             ) : null}
           </div>
         </div>
-        {agenda ? (
-          <PainelAgendaEditorial {...agenda} nivelTitulo={nivelTitulo === 1 ? 2 : 3} />
+        {resumo ? <PainelResumoCarteira leitura={resumo} nivelTitulo={nivelPainel} /> : null}
+        {agenda || dados ? (
+          <div className="francescato-casos-apoio">
+            {agenda ? <PainelAgendaEditorial {...agenda} nivelTitulo={nivelPainel} /> : null}
+            {dados ? <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} /> : null}
+          </div>
         ) : null}
       </div>
     </section>

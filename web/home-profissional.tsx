@@ -14,6 +14,7 @@ import { avisoSinalOperacional } from '../packages/contracts/src/pendencia.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
+import { PainelResumoCarteira, type PropsResumoCarteira } from './resumo-carteira.js';
 
 export type PaginaCarteira = {
   itens: PacienteLista[];
@@ -219,6 +220,7 @@ export type PropsHomeProfissional = {
   /** Nome já confirmado da conta atual. */
   nome?: string;
   agenda?: PropsPainelAgenda;
+  resumoCarteira?: PropsResumoCarteira;
   /** A integração só fornece comandos liberados e resolve o contexto da pessoa. */
   aoCadastrar?: () => void;
   aoAbrirTurno?: () => void;
@@ -231,6 +233,7 @@ export function TelaHomeProfissional({
   nivelTitulo = 1,
   nome,
   agenda,
+  resumoCarteira,
   aoCadastrar,
   aoAbrirTurno,
   aoAbrirDocumentos,
@@ -379,44 +382,14 @@ export function TelaHomeProfissional({
           <PainelAgendaEditorial {...agenda} nivelTitulo={nivelTitulo === 1 ? 2 : 3} />
         ) : null}
       </div>
-      <section className="francescato-destaques" aria-labelledby="home-destaques">
-        <header>
-          <Subtitulo id="home-destaques">Destaques</Subtitulo>
-          <p>Recortes consultados</p>
-        </header>
-        <dl className="francescato-indicadores francescato-painel">
-          <div>
-            <dt>Casos com pendências abertas</dt>
-            <dd>
-              {pendencias?.status === 'fulfilled' ? (
-                <strong>{pendencias.value.itens.length}</strong>
-              ) : (
-                <span>{pendencias ? 'Indisponível' : 'Carregando…'}</span>
-              )}
-              <small>Página da consulta de pendências abertas</small>
-            </dd>
-          </div>
-          <div>
-            <dt>Pessoas acompanhadas</dt>
-            <dd>
-              {pagina?.status === 'fulfilled' ? (
-                <strong>{pagina.value.itens.length}</strong>
-              ) : (
-                <span>{pagina ? 'Indisponível' : 'Carregando…'}</span>
-              )}
-              <small>Página da consulta sem filtros</small>
-              {pagina?.status === 'rejected' ? (
-                <FalhaDeLeitura
-                  titulo="Falha ao consultar pessoas."
-                  texto={mensagemFalha(pagina.reason)}
-                  repetir={() => void carregar('pagina')}
-                />
-              ) : null}
-            </dd>
-          </div>
-        </dl>
-      </section>
-      {semAcordo.length ? (
+      {resumoCarteira ? (
+        <PainelResumoCarteira
+          leitura={resumoCarteira}
+          nivelTitulo={nivelTitulo === 1 ? 2 : 3}
+          destaques
+        />
+      ) : null}
+      {semAcordo.length > 0 || pagina?.status === 'rejected' ? (
         <section
           className="francescato-painel"
           aria-labelledby="home-sem-acordo"
@@ -425,10 +398,20 @@ export function TelaHomeProfissional({
           <header className="francescato-painel-cabecalho">
             <Subtitulo id="home-sem-acordo">Esperando combinar</Subtitulo>
           </header>
-          <p className="francescato-escopo">
-            Casos sem periodicidade acordada encontrados na página da consulta sem filtros.
-          </p>
-          <Fila pacientes={semAcordo} />
+          {pagina?.status === 'rejected' ? (
+            <FalhaDeLeitura
+              titulo="Não foi possível consultar os casos sem periodicidade acordada."
+              texto={mensagemFalha(pagina.reason)}
+              repetir={() => void carregar('pagina')}
+            />
+          ) : (
+            <>
+              <p className="francescato-escopo">
+                Casos sem periodicidade acordada encontrados na página da consulta sem filtros.
+              </p>
+              <Fila pacientes={semAcordo} />
+            </>
+          )}
         </section>
       ) : null}
     </section>

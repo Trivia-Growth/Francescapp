@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { PacienteLista } from '../../packages/contracts/src/cadastro.js';
+import type { PacienteLista, ResumoCarteira } from '../../packages/contracts/src/cadastro.js';
 import {
   restaurarFocoCarteira,
   TelaListaPacientes,
@@ -247,4 +247,56 @@ it('carregamento local não substitui a lista e falha sem dados oferece nova ten
   expect(screen.getByRole('alert').textContent).toContain('A consulta não respondeu a tempo.');
   fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(aoTentarNovamente).toHaveBeenCalled();
+});
+
+const DADOS_CARTEIRA: ResumoCarteira = {
+  escopo: 'carteira_autorizada',
+  total_casos: 28,
+  casos_ativos: 0,
+  casos_com_pendencia_aberta: 9,
+  cadastros_na_semana: 4,
+  semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
+  casos_aguardando_retorno: 6,
+  distribuicao_por_situacao: [
+    { situacao: 'pausado', quantidade: 25 },
+    { situacao: 'a_completar', quantidade: 3 },
+    { situacao: 'ativo', quantidade: 0 },
+  ],
+};
+
+it('mantém indicadores e distribuição da carteira quando muda a busca, o filtro ou a página', async () => {
+  const { atualizar } = montar({ resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA } });
+  const indicadores = within(screen.getByRole('region', { name: 'Carteira autorizada' }));
+  expect(indicadores.getByText('Casos ativos').nextElementSibling?.textContent).toBe('0');
+  expect(
+    indicadores.getByText('Casos aguardando retorno de encaminhamento').nextElementSibling
+      ?.textContent,
+  ).toBe('6');
+  expect(indicadores.getByText(/30.*nov.*6.*dez.*2026/)).toBeTruthy();
+  expect(indicadores.queryByText('Total de casos na carteira')).toBeNull();
+  const distribuicao = within(screen.getByRole('region', { name: 'Distribuição por situação' }));
+  expect(distribuicao.getByText('28')).toBeTruthy();
+  expect(distribuicao.getByText('A completar').nextElementSibling?.textContent).toBe('3');
+  expect(distribuicao.getByText('Ativo').nextElementSibling?.textContent).toBe('0');
+
+  atualizar({ pacientes: [BRUNO], filtros: { revisao: 'proxima' }, paginacao: { pagina: 2 } });
+  await userEvent.setup().type(screen.getByRole('searchbox'), 'Nome inexistente');
+  expect(screen.getByText('0 de 1 nesta página correspondem à busca.')).toBeTruthy();
+  expect(indicadores.getByText('9')).toBeTruthy();
+  expect(distribuicao.getByText('28')).toBeTruthy();
+});
+
+it('mantém a lista operável durante a espera e repete somente a fonte do resumo', () => {
+  const aoTentarNovamente = vi.fn();
+  const { atualizar, props } = montar({ resumoCarteira: { estado: 'carregando' } });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  expect(screen.getByText('Carregando indicadores da carteira…')).toBeTruthy();
+  fireEvent.click(pessoa);
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+
+  atualizar({ resumoCarteira: { estado: 'erro', aoTentarNovamente } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBe(pessoa);
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
 });
