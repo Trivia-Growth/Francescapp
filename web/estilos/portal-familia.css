@@ -1,0 +1,218 @@
+.portal-familia {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+}
+
+.portal-familia-acolhimento {
+  color: var(--color-sistema-superficie);
+  background: radial-gradient(ellipse at 94% 6%, rgb(180 154 97 / 28%), transparent 55%),
+    linear-gradient(109deg, var(--color-francescato-oliva-extremo), var(--color-sistema-acao));
+  border-radius: var(--radius-card);
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.portal-familia-acolhimento h2 {
+  margin: 0;
+  font: 600 clamp(1.8rem, 4vw, 2.75rem) / 1.02 var(--font-display);
+}
+
+.portal-familia-acolhimento em {
+  color: var(--color-francescato-ouro);
+  font-style: normal;
+}
+
+.portal-familia-acolhimento p {
+  margin: var(--espaco-2) 0 0;
+  max-width: 46ch;
+  color: inherit;
+}
+
+.portal-familia-acolhimento::after {
+  display: block;
+  width: 3rem;
+  height: 0.15rem;
+  margin-top: var(--espaco-3);
+  border-radius: 1rem;
+  background: var(--color-francescato-ouro);
+  content: "";
+}
+
+.portal-familia-atalhos,
+.portal-familia-regioes {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+}
+
+.portal-familia-atalhos {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.portal-familia-atalhos > a,
+.portal-familia-cartao {
+  color: var(--color-sistema-texto);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--sombra-cartao);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-familia-atalhos > a {
+  display: grid;
+  align-content: start;
+  gap: var(--espaco-2);
+  padding: clamp(0.6rem, 1.4vw, 1rem);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.portal-familia-atalhos > a:first-child {
+  color: var(--color-sistema-superficie);
+  background: var(--color-sistema-acao);
+}
+
+.portal-familia-atalhos > a:hover,
+.portal-familia-lista a:hover,
+.portal-familia-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.portal-familia-atalhos > a:focus-visible,
+.portal-familia-lista a:focus-visible,
+.portal-familia-link:focus-visible {
+  outline: 2px solid var(--color-francescato-foco);
+  outline-offset: 2px;
+}
+
+.portal-familia-seta-atalho {
+  justify-self: end;
+}
+
+.portal-familia-regioes {
+  align-items: start;
+}
+
+.portal-familia-cartao {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+.portal-familia-cartao h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0;
+  font: 700 1.35rem / 1.12 var(--font-display);
+}
+
+.portal-familia-cartao h2 svg {
+  flex-shrink: 0;
+  color: var(--color-francescato-dourado);
+}
+
+.portal-familia-cartao p {
+  margin: 0;
+  color: var(--color-sistema-texto-secundario);
+}
+
+.portal-familia-esqueleto[data-forma="vazio"] {
+  min-height: 5rem;
+}
+
+.portal-familia-lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-familia-lista li + li {
+  border-top: 1px solid var(--color-sistema-divisor);
+}
+
+.portal-familia-lista a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-2);
+  min-height: 3rem;
+  padding: var(--espaco-2) 0;
+  color: var(--color-sistema-texto);
+  font-size: 0.875rem;
+  font-weight: 630;
+  text-decoration: none;
+}
+
+.portal-familia-lista a svg {
+  color: var(--color-francescato-dourado);
+}
+
+.portal-familia-lista a time {
+  grid-column: 2;
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.79rem;
+  font-weight: 400;
+}
+
+.portal-familia-lista a small {
+  grid-column: 3;
+  grid-row: 1;
+  padding: 0.12rem 0.45rem;
+  border-radius: 1rem;
+  color: var(--color-sistema-acao);
+  background: var(--color-sistema-hoje);
+}
+
+.portal-familia-objetivos li {
+  display: grid;
+  gap: var(--espaco-1);
+  padding: var(--espaco-2) 0;
+}
+
+.portal-familia-meta {
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.875rem;
+}
+
+.portal-familia-link {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-weight: 650;
+  color: var(--color-sistema-acao);
+}
+
+@media (max-width: 36rem) {
+  .portal-familia-atalhos {
+    gap: var(--espaco-1);
+  }
+
+  .portal-familia-atalhos > a {
+    min-height: 4.5rem;
+    font-size: 0.75rem;
+  }
+
+  .portal-familia-seta-atalho {
+    display: none;
+  }
+}
+
+@media (min-width: 58rem) {
+  .portal-familia-regioes {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+
+  .portal-familia-equipe {
+    grid-column: 2;
+  }
+}
