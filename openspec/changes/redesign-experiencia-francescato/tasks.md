@@ -23,9 +23,11 @@ O [inventário de informações](inventario-de-informacoes.md) orienta as passag
 
 - [ ] 1.7 Integrar a antecipação da navegação Home/Casos ao reuso já existente, após 1.3 a 1.6. **VIS-035, SC-VIS-035-A/B/C/D.** Medir entradas frias, quentes, pré-carga abandonada, chave alterada e revogação. Conservar a fila ou primeira linha disponível enquanto o resumo ou agenda aguarda. Registrar sequência e quantidade de chamadas e medidas comparáveis em estado.md. Usar o [contrato de consumo e desempenho](consumo-e-desempenho.md) para orçamento e condições de validade.
 
+  **Resultado de 1.7 para aprovação.** A publicação após a resposta, o clique com leitura em voo e o retorno passaram na matriz. Com 300 ms por chamada, a entrada fria ficou em 924–990 ms para confirmar o perfil antes das consultas de equipe. A referência é 720–725 ms. A tarefa permanece aberta para o dono decidir sobre esse desvio. [Tempos e chamadas](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/revisao-visual/README.md).
+
 **Demonstração.** Abrir a plataforma como Profissional, ver a fila pronta com resumo atrasado, abrir um caso da Carteira e voltar ao mesmo item. Em Familiar com zero vínculos, conferir ajuda e ausência de destinos da equipe.
 
-- [ ] 1.8 Aplicar a direção visual revisada em 02/12 ao sistema compartilhado e às composições de Home e Casos. Validar fontes locais efetivamente carregadas, contraste, teclado e primeira dobra; registrar a iteração no navegador e comparações lado a lado com R8, R4, R9/R13 e os originais familiares. Apresentar os ajustes no draft para aprovação visual do solicitante.
+- [x] 1.8 Aplicar a direção visual revisada em 02/12 ao sistema compartilhado e às composições de Home e Casos. Validar fontes locais efetivamente carregadas, contraste, teclado e primeira dobra; registrar a iteração no navegador e comparações lado a lado com R8, R4, R9/R13 e os originais familiares. Apresentar os ajustes no draft para aprovação visual do solicitante.
 
 ## 2. Abrir a Ficha e concluir a tarefa permitida
 

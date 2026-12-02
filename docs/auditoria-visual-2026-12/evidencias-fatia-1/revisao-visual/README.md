@@ -10,13 +10,17 @@ Cada par usa colunas da mesma largura. Os recortes de telefone usam 390 px e os 
 | --- | --- | --- |
 | Seu dia, Profissional | [R9 × Home](2631bd1/paineis/home-390.jpg) | [R8 × Home](2631bd1/paineis/home-1440.jpg) |
 | Casos, Profissional no celular e Administrador no desktop | [R13 × Casos](2631bd1/paineis/casos-390.jpg) | [R4 × Casos e distribuição](2631bd1/paineis/casos-1440.jpg) |
-| Meu acompanhamento, Família | [R6 × Ficha](2631bd1/paineis/familia-390.jpg) | [R7 × Ficha](2631bd1/paineis/familia-1440.jpg) |
+| Meu acompanhamento, Família | [R6 × Ficha com barra corrigida](barra-familiar/r6-familia-390.jpg) | [R7 × Ficha](2631bd1/paineis/familia-1440.jpg) |
 | Retorno à página 2, Profissional | [R9 × Retorno](2631bd1/paineis/retorno-390.jpg) | [R4 × Retorno](2631bd1/paineis/retorno-1440.jpg) |
 
 - **Home.** Em R8 e na aplicação, o banner dá peso à saudação e os atalhos ficam antes dos compromissos e casos. A foto aprovada da poltrona acompanha a saudação. A casca mantém a assinatura oficial branca e a paleta oliva e marfim. A variante profissional móvel mostra a fila antes da Agenda, enquanto R9 prioriza os compromissos. [Detalhe de escala nativa](2631bd1/paineis/detalhe-home.jpg)
 - **Casos.** O desktop administrativo aproxima o título com filete, a faixa de São Paulo, os indicadores e a coluna de apoio de R4. Na amostra técnica, a distribuição aparece e a Agenda individual fica ausente conforme o acesso. As iniciais substituem retratos e um nome fictício longo ocupa várias linhas. A 390 px, a barra exibe Mais e o recorte ativo cabe abaixo do rótulo Filtros. [Detalhe de escala nativa](2631bd1/paineis/detalhe-casos.jpg) · [Recorte ativo](2631bd1/capturas/recorte-ativo-390.jpg)
 - **Família.** A entrada confirma o vínculo antes de exibir nome e dados. A ficha tem ação **Ver plano**, sem comando de criação de objetivo, marca central no celular e navegação inferior com Mais. Na foto de 390 px, o rótulo “Meu acompanhamento” ocupa três linhas e parte a palavra “acompanhamento”. O ajuste desse rótulo tem uma frente própria. A foto de acolhimento, compromissos e último registro dos gabaritos R6 e R7 pertencem ao portal de uma fatia posterior. [Ficha familiar](2631bd1/paineis/familia-390.jpg) · [Gaveta com teclado](2631bd1/capturas/gaveta-familia-390.jpg)
 - **Retorno.** O painel mantém a posição real de volta à página 2. A lista e o painel de atenção conservam a identidade do caso e o recorte, com o foco devolvido ao acionador de origem. [Atalho de atenção antes de abrir](2631bd1/capturas/atencao-antes-390.jpg) · [Atalho após a volta](2631bd1/capturas/atencao-depois-390.jpg)
+
+### Revisão da barra inferior familiar
+
+Na [captura inicial da matriz](2631bd1/paineis/familia-390.jpg), “acompanhamento” quebrou no meio da palavra com quatro destinos. O refino CSS em `456b1a8` sobre `5a8a616` distribuiu o espaço conforme o rótulo. No Chromium, “Meu acompanhamento” usou duas linhas naturais a 320 e 390 px. Os quatro ícones ficaram alinhados e os alvos mediram ao menos 44 px. Com texto a 200%, a barra passou a duas fileiras e a página manteve a largura de 320 px. O menor contraste de texto medido foi 5,32:1 e o contorno de teclado mediu 3 px. [Comparação com R6](barra-familiar/r6-familia-390.jpg) · [320 px](barra-familiar/familia-com-vinculo-320.jpg) · [Texto a 200%](barra-familiar/familia-texto-200-320.jpg) · [Foco](barra-familiar/familia-foco-390.jpg).
 
 ## Tempos frios e quentes
 
