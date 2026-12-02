@@ -22,7 +22,7 @@ context: |
   Agenda inicial permite consultar, criar, alterar e cancelar, confirmando na origem. Séries/conflitos e integração ainda exigem detalhamento.
   Áudio original será apagado após revisão humana confirmada; exclusão pendente/falha deve aparecer. Modelo, política do processador e áudios abandonados ainda pendentes.
   Logos e paleta de referência recebidos em 15/10/2026; consultar docs/projeto/identidade-visual.md e DESIGN.md.
-  Fontes e componentes continuam provisórios; imagens não ratificam o design completo do mockup.
+  Para o redesign Francescato, DESIGN.md e openspec/changes/redesign-experiencia-francescato/design.md orientam a composição das telas. Fontes definitivas e novos materiais de marca seguem pendentes do marketing. As referências visuais orientam apresentação; funcionalidades e permissões dependem de seus contratos.
   Não inferir decisões materiais. Consultar pendências em docs/projeto/fundacao.md.
   As specs migradas descrevem requisitos de referência, não implementação ou prioridade nova.
   docs/legacy/spec-kit é histórico somente de leitura, não um segundo fluxo ativo.

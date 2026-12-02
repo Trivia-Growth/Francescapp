@@ -1,6 +1,6 @@
 # Francescapp · Inspeção de UX do frontend
 
-> **Registro da inspeção da main em `bea442a`.** A [proposta de redesign Francescato](../../openspec/changes/redesign-experiencia-francescato/design.md) incorpora os percursos e as medições desta auditoria. As imagens de composição deste relatório registram a primeira proposta. Para a próxima implementação, use a [prancha revisada](prancha-redesign.html) e a [sequência de tarefas do redesign](../../openspec/changes/redesign-experiencia-francescato/tasks.md), inclusive para a navegação móvel por audiência.
+> **Registro da inspeção da main em `bea442a`.** A [proposta de redesign Francescato](../../openspec/changes/redesign-experiencia-francescato/design.md) incorpora os percursos e as medições desta auditoria. As imagens de composição deste relatório registram a primeira proposta. Para a próxima implementação, use a [gabarito original](gabarito-visual.html) e a [sequência de tarefas do redesign](../../openspec/changes/redesign-experiencia-francescato/tasks.md), inclusive para a navegação móvel por audiência.
 
 **1 de dezembro de 2026 · `bea442a` (`HEAD = origin/main`)**
 

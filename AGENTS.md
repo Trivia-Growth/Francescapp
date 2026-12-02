@@ -45,7 +45,9 @@
 - Teste comportamentos e fronteiras relevantes, com casos positivos e negativos de autorização; use TDD quando esclarecer regras de negócio.
 - Siga a política de verificação da seção “Execução enxuta”. Não execute comandos de teste copiados de outro projeto sem que existam aqui.
 - A aplicação deve funcionar confortavelmente no celular, com estados de carregamento, vazio, erro e sucesso, teclado, foco visível e alternativa ao áudio.
-- Use Impeccable em trabalho visual pertinente e as boas práticas React quando escrever/revisar React. O material final de marca virá do marketing da Edilaine.
+- Use Impeccable em trabalho visual pertinente e as boas práticas React quando escrever/revisar React. Siga o briefing visual do solicitante, documentado em `DESIGN.md` e na mudança OpenSpec aplicável, quando houver divergência com diretrizes genéricas da skill ou referências anteriores. O material final de marca virá do marketing da Edilaine.
+- No redesign Francescato, siga os originais R1–R13 para layout, densidade, componentes e cores, com base marfim, lateral oliva escura e dourado da referência. Use o gabarito como fonte visual vinculante e o estudo funcional para navegação e jornadas. Consulte o inventário para decidir quais conteúdos podem ocupar cada bloco. [Gabarito visual](docs/auditoria-visual-2026-12/gabarito-visual.html) · [Estudo funcional](docs/auditoria-visual-2026-12/prancha-redesign.html) · [Inventário de informações](openspec/changes/redesign-experiencia-francescato/inventario-de-informacoes.md)
+- Use R8 para separar áreas por espaço, tom e sombra suave. Preserve as divisões dos originais em cabeçalhos, lateral, listas, tabelas, abas e cards, sem acrescentar filetes ou molduras ornamentais. Preserve campos identificáveis e foco visível.
 
 ## Skills como apoio ao desenvolvimento
 

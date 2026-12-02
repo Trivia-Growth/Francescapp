@@ -32,11 +32,13 @@ Histórico contínuo por paciente, preservado em pausas e retomadas, sem ampliar
 
 ## Brand Commitments
 
-Identidade Francescato. Em 15/10/2026 o solicitante forneceu logos e paleta de referência; originais, cores extraídas e limites em [identidade-visual.md](docs/projeto/identidade-visual.md). As imagens orientam a marca, sem definir fontes ou componentes finais. A marca Trívia é da proposta comercial, não da aplicação. O mockup continua referência provisória de interface, não design final ratificado.
+Identidade Francescato. As referências R1–R13 definem o layout e as cores do redesign, com base marfim, lateral oliva escura e dourado conforme os originais. R8 orienta a separação por espaço, tom e sombra suave. O gabarito vincula as escolhas visuais. O estudo funcional demonstra navegação e jornadas. [Gabarito visual](docs/auditoria-visual-2026-12/gabarito-visual.html) · [Estudo funcional](docs/auditoria-visual-2026-12/prancha-redesign.html) · [DESIGN.md](DESIGN.md)
+
+O logo atual permanece em uso. O marketing da Edilaine é responsável pelos materiais finais de marca, incluindo vetor e fontes oficiais. Os originais, cores extraídas e limites de uso estão no [registro de identidade visual](docs/projeto/identidade-visual.md). A marca Trívia pertence à proposta comercial.
 
 ## Evidence on Hand
 
-Projeto aprovado, proposta e mockup existentes, requisitos e cinco esclarecimentos de 10/10/2026 preservados na migração de 14/10/2026. Não inventar regras clínicas, compromissos de entrega ou afirmações comerciais.
+Projeto aprovado, proposta e mockup históricos, requisitos e cinco esclarecimentos de 10/10/2026 preservados na migração de 14/10/2026. Os blocos de informação inspirados nas R1–R13 têm origem e condições de uso rastreadas no inventário. Para dados, ações e permissões de cada audiência, usar os requisitos e decisões do OpenSpec. [Inventário de informações](openspec/changes/redesign-experiencia-francescato/inventario-de-informacoes.md)
 
 ## Accessibility & Inclusion
 

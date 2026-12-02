@@ -1,8 +1,9 @@
 ---
 name: FFCMApp
-description: Coordenação serena do cuidado — precisão editorial, superfície plana, oliva como área e nunca como palavra.
+description: Redesign de cuidado familiar Francescato fiel aos originais R1–R13, inclusive nas cores.
+# Base implementada antes do redesign. O alvo visual está no corpo deste documento.
 colors:
-  # Tokens do Sistema (`docs/auditoria-visual-2026-11/SISTEMA-DE-DESIGN.md` §2), declarados em
+  # Valores de referência da base implementada, declarados em
   # `@theme static` de `web/estilos/tema.css` como `--color-sistema-*`.
   fundo: "#f4f5f3"
   superficie: "#ffffff"
@@ -107,6 +108,11 @@ components:
     textColor: "{colors.acao}"
     rounded: "{rounded.pilula}"
     height: "{controls.alvo-toque}"
+  botao-perigo:
+    backgroundColor: "{colors.erro}"
+    textColor: "{colors.superficie}"
+    rounded: "{rounded.pilula}"
+    height: "{controls.alvo-toque}"
   campo:
     backgroundColor: "{colors.superficie}"
     textColor: "{colors.texto}"
@@ -135,208 +141,81 @@ components:
     borderBottom: "3px solid {colors.marca}"
 ---
 
-# Design System: FFCMApp
+# Design System — FFCMApp
 
 ## Overview
 
-**Norte criativo: "Coordenação serena do cuidado"**
+O redesign da Francescato deve tornar claro quem está em acompanhamento, o que pede atenção e qual ação cabe naquele contexto. A composição segue os originais R1–R13, com base marfim, lateral em oliva escuro e dourado tal como aparecem nas referências.
 
-A Francescato acompanha famílias durante tratamento de saúde mental, com clientela de alto
-padrão. A tela precisa ser **precisa e calma**, não densa e operacional: quem a usa está
-lidando com o pior momento de uma família, e a interface não pode acrescentar ruído a isso.
+O gabarito dos originais R1–R13 vincula as escolhas visuais. Reproduzir as cores, a hierarquia, a densidade, o ritmo e as relações entre menus, cabeçalhos, botões, imagens e blocos de informação na referência correspondente. Aplicar essas composições aos dados, ações e permissões da aplicação. Consultar o estudo funcional para percursos e interações. [Gabarito visual](docs/auditoria-visual-2026-12/gabarito-visual.html) · [Estudo funcional](docs/auditoria-visual-2026-12/prancha-redesign.html) · [Design da mudança](openspec/changes/redesign-experiencia-francescato/design.md) · [Inventário de informações](openspec/changes/redesign-experiencia-francescato/inventario-de-informacoes.md)
 
-Daí as três escolhas que governam todo o resto. Serifa editorial nos títulos, para o produto
-ter voz e não parecer um painel administrativo. Superfície plana por padrão, porque cada
-caixa a mais é uma decisão a mais pedida ao olho. E oliva como área, nunca como palavra —
-decisão de contraste, explicada abaixo, não de gosto.
+O logo atual conserva arte, fundo e proporções. Cormorant Garamond e Raleway são as fontes locais provisórias. Manual, vetores, símbolo isolado, ícones finais e tipografia oficial seguem com o marketing da Edilaine. [Materiais de marca](docs/projeto/identidade-visual.md)
 
-Este documento descreve **o que está implementado**, conferido por
-`web/contrato-visual.test.ts`. O que ainda é provisório está marcado como pendência, no fim.
+### Base implementada e alvo
 
-**Características:**
+| Aspecto | Base da branch | Alvo do redesign |
+| --- | --- | --- |
+| Cor | Fundo esverdeado claro, superfícies brancas e oliva nas ações e seleções | Cores dos originais, com base marfim e oliva escuro e dourado conforme a referência |
+| Navegação | Lateral branca com recolhimento no rodapé e gaveta abaixo de 1024 px | Lateral fixa em oliva escuro com controle no alto, trilho no tablet e barra inferior por audiência no celular |
+| Composição | Componentes planos, divisores e painéis brancos com sombras neutras | Hierarquia, densidade, imagens e blocos das R1–R13. R8 orienta a separação por espaço, tom e sombra suave |
+| Configuração, Ficha e Equipe | Formulário estreito e deslocado, informações repetidas no cabeçalho e ações de equipe soltas | Grade alinhada, cabeçalho único e ações agrupadas junto à conta ou à coleção |
 
-- Fundo `#F4F5F3` com superfícies brancas; oliva pontual em área, filete e marcação.
-- Cormorant Garamond nos títulos; Raleway em corpo, controles e metadados.
-- Hierarquia por tamanho, peso e espaço — nunca por caixa dentro de caixa.
-- Uma navegação por vez: lateral completa ou trilho de ícones.
-- Alvo de toque de 46px; campo de 16px no celular.
+O frontmatter registra os valores técnicos da base. Comparar a implementação com o gabarito e atualizar o frontmatter após a inspeção renderizada. [Tokens atuais](web/estilos/tema.css) · [Casca atual](web/estilos/casca.css)
 
 ## Colors
 
-**Estado real (01/12/2026, fim da reforma visual).** Os valores das telas vêm dos tokens do
-Sistema (`docs/auditoria-visual-2026-11/SISTEMA-DE-DESIGN.md` §2), declarados em
-`@theme static` de `web/estilos/tema.css` e usados por utilitárias (`bg-sistema-*`,
-`text-sistema-*`, `rounded-pilula` etc.). O `:root` de `web/styles.css` ainda guarda os
-tokens antigos (`--primary`, `--ink`, `--line`…), que `tema.css` reexpõe como apelidos;
-`web/styles.css` não tem mais nenhum seletor de classe. **Nenhuma cor literal existe fora
-das declarações de token** — `web/contrato-visual.test.ts` reprova se uma aparecer.
+- **Marfim.** Base da área de trabalho, conforme a referência de cada vista.
+- **Oliva escuro e dourado.** Usar as cores onde aparecem nos originais. Em R8, `#242b1a` é uma amostra do oliva da lateral e `#67582d` uma amostra do dourado. Conferir os pares de cor com cada superfície do gabarito. [Gabarito visual](docs/auditoria-visual-2026-12/gabarito-visual.html)
+- **Texto e estados.** Usar papéis semânticos e conferir o contraste nas combinações de texto, ícones, foco e seleção em superfícies claras e escuras. Erro, aviso e sucesso permanecem legíveis por texto e ícone.
 
-Isso não é zelo abstrato. Antes de 25/11/2026 havia 25 cores literais na folha e só 12
-declaradas: o sistema de aviso inteiro estava escrito por extenso em dois lugares, e
-existiam **dois vermelhos** para a mesma ideia de erro. A terceira cópia teria divergido.
-
-### Marca
-
-- **`primary` `#475436`** conduz ação e é a cor da marca em palavra.
-- **`brand-olive` `#839352`** é o oliva institucional. Mede **3,35:1 sobre branco** — reprova
-  no mínimo de 4,5:1 para texto. Serve como área, filete e marcação; **nunca como texto**.
-  A regra não vale para o logotipo, que é isento de contraste mínimo.
-- **`primary-suave`, `primary-filete`, `primary-texto-suave`** são a marca em fundo, linha e
-  texto tonal.
-
-### Estado
-
-- **`error` `#903a30`** com `error-superficie`. **Um vermelho só**, decidido em 25/11/2026:
-  havia um segundo, `#b42318`, escondido como valor de reserva de um token nunca declarado.
-  O `#b42318` é 2 pontos mais claro, mas tem 76,5% de saturação contra 50% — o que pesa no
-  olho é a saturação, não a clareza. Ficou o tijolo lavado, que ainda contrasta melhor:
-  7,41:1 contra 6,57:1 sobre branco. `alerta` e `perigo` são apelidos, não cores novas.
-- **`aviso` `#b4801f`** com filete, superfície e dois tons de texto.
-- **`areia`** para etiqueta de contexto.
-
-Não existe cor de sucesso. O produto nunca teve um verde distinto do verde da marca, e
-inventar um contraria a instrução de preservar as cores. Sucesso se expressa por texto e
-ícone — que VIS-014 exige de qualquer forma, porque cor nunca pode ser o único sinal.
-
-**The Oliva é área Rule.** Oliva pinta superfície, filete e marcação. Palavra em tom de
-marca usa `primary`, que mede 8,11:1. O teste de contrato trava os dois lados: mede o
-contraste de 23 pares texto/fundo e reprova `color: var(--brand-olive)` em qualquer regra.
+Declarar cores por papel em tokens compartilhados. Conferir texto, foco, contornos e estados interativos no contrato visual. [Contrato atual](web/contrato-visual.test.ts)
 
 ## Typography
 
-**Títulos:** Cormorant Garamond, peso 500 a 600, com Georgia de reserva.
-**Corpo, controles e metadados:** Raleway, com Arial de reserva.
-
-A serifa é o que separa este produto de um painel genérico. O acento destacado do `ê` em
-Cormorant Garamond é desenho do tipo, não defeito de arquivo — conferido em 25/11/2026,
-`U+00EA` composto e a fonte carregando no peso 500.
-
-Escala do Sistema, em `tema.css` (`text-pagina`, `text-secao`, `text-item`, `text-corpo`,
-`text-controle`, `text-meta`):
-
-| Papel | Tamanho / linha | Peso |
-| --- | --- | --- |
-| Título de tela | 2rem / 2,25rem; 2,5rem no desktop | 600, serifa |
-| Título de seção | 1,25rem / 1,75rem | 700 |
-| Item de lista | 1,125rem / 1,5rem | 700 |
-| Corpo | 1rem / 1,5rem | 400 |
-| Controle (rótulo, botão) | 1rem / 1,5rem | 600 |
-| Metadado | 0,875rem / 1,25rem | 500 |
-
-**The Dado operacional não é editorial Rule.** Nome, estado e número nunca usam a serifa:
-são **procurados**, não lidos. A serifa pertence ao que se lê em prosa.
+Cormorant Garamond dá voz ao acolhimento e aos títulos principais. Raleway serve corpo, navegação, controles, identificação operacional e metadados. Usar contraste de escala e peso para ler a página em ordem. Em listas e tabelas, alinhar nomes, estados, números e ações de modo a facilitar comparação. Preservar campos de 16 px no celular.
 
 ## Layout
 
-Ritmo de 4px, oito degraus. Dentro de um controle 1–3; entre campos de um grupo 4; entre
-grupos 5; entre blocos 6; entre seções 7; primeira dobra 8.
-
-Controles têm **46px** de altura mínima, o alvo de toque; o botão compacto da barra desktop
-tem altura visual de 36px com área acionável de 46px. Campo no celular usa 16px de fonte — abaixo disso o iOS
-dá zoom ao focar, e a tela salta.
-
-Lateral de **240px** no desktop (`--largura-casca` em `web/estilos/casca.css`), recolhida a
-**80px** de trilho. Abaixo de 1024px a lateral cede lugar a gaveta com fundo escurecido,
-fechável por `Esc`.
-
-**The Navegação única Rule.** Lateral completa **ou** trilho, nunca as duas. A preferência
-persiste em `localStorage`. Recolher e expandir mantêm o foco no controle.
+- **Desktop.** Lateral fixa em oliva escuro original, com marca no alto e controle de expansão e recolhimento junto dela. Área principal em um eixo comum para título, barra de ferramentas e conteúdo. A largura útil deve permitir leitura, comparação e edição sem deslocar a composição para uma coluna estreita.
+- **Tablet.** Trilho lateral compacto. Os destinos mantêm nome acessível e mostram o rótulo no foco. Ajustar a grade à largura restante e empilhar blocos quando a leitura pedir.
+- **Celular.** Barra inferior conforme a referência móvel, com os destinos primários da audiência efetivamente habilitados. Destinos secundários e contexto local continuam alcançáveis. Considerar área segura, teclado e rolagem até o último controle.
+- **Em toda largura.** Uma navegação global dominante, título local claro e alvo de toque de 46 px. A ficha mantém o destino global da Carteira ativo. Se a pessoa abrir a ficha por link direto, a seção correspondente e a identidade do caso continuam localizáveis.
 
 ## Elevation & Depth
 
-Superfície estática é branco, filete de 1px e espaço. O degrau de fundo basta para separar.
+Seguir R8 para organizar regiões por espaço, tom e sombra suave. Preservar apenas divisões presentes no original correspondente. Filetes decorativos e molduras adicionais ficam fora de cabeçalhos, navegação lateral, listas, tabelas, abas e cards. Painéis usam a própria superfície e o espaçamento ao redor para demarcar o assunto. [Gabarito visual](docs/auditoria-visual-2026-12/gabarito-visual.html)
 
-Sombra é reservada ao que flutua de verdade, em três degraus: `control` em controle e campo,
-`menu` em menu e popover, `modal` em diálogo.
+## Shapes
 
-**The Superfície plana Rule.** Painel repousa em filete e espaço. Sem gradiente, sem
-glassmorphism, sem cartão decorativo, sem borda dupla entre regiões vizinhas. Uma superfície
-por assunto.
+Unificar raios e espaçamento conforme as referências. Reservar contornos para a identificação dos campos e controles que precisem deles. Preservar foco visível. Em menus e abas, reproduzir o destaque da seleção e expor o estado por semântica. Agrupar ações relacionadas com o registro a que se aplicam e conservar a posição da ação principal na ordem visual e de foco.
 
 ## Components
 
-Camada compartilhada em `web/componentes/ui/`. Mudar o botão num lugar muda em todos.
+### Acolhimento, Carteira, Família e Turno
 
-### Botão
+Adotar das referências as cores e o enquadramento de imagens, a posição do título e das ações, a densidade e a hierarquia dos blocos. No acolhimento fotográfico, conferir a leitura sobre a composição. Carteira prioriza encontrar e abrir pessoas. Família apresenta leitura e ações permitidas com texto direto. Turno evidencia a situação e a próxima ação disponível. O inventário registra a origem de cada bloco inspirado e a condição de dado, acesso ou decisão para usá-lo. [Inventário de informações](openspec/changes/redesign-experiencia-francescato/inventario-de-informacoes.md)
 
-Três pesos e só três: a ação do assunto, a alternativa, o comando discreto, mais `perigo`
-para a ação destrutiva explícita. Pílula, altura de 46px pelo alvo de toque, "Salvando…"
-enquanto envia. `aria-disabled` anuncia e **bloqueia a ação**, mantendo o foco.
+### Configuração
 
-### Campo, área de texto e seleção
+Alinhar introdução, seções, campos e ações ao eixo da área principal. Distribuir campos relacionados pela largura útil, com duas colunas quando houver espaço e uma quando necessário. Acompanhar cada grupo com sua ação de salvamento ou estado quando o fluxo existente assim exigir.
 
-Mesma moldura: rótulo, marca opcional, dica e erro num lugar só. O campo de uma linha é
-pílula; a área de texto tem raio 10px, começa em 120px e cresce na vertical. O nome acessível inclui a
-marca — "Nome completo obrigatório" — porque a marca mora dentro do rótulo.
+### Ficha
 
-### Diálogo
+Um cabeçalho identifica a pessoa e dá contexto às seções. A seção ativa tem sua própria navegação e indica o trabalho atual. Ações ficam no painel a que pertencem. Uma ação de criação abre a operação indicada quando liberada. Uma ação de leitura anuncia a leitura. Evitar repetir nome, situação, títulos e atalhos em blocos consecutivos.
 
-Centralizado. Teto de altura em `min(640px, calc(100dvh - 64px))`, cabeçalho e rodapé
-fixos, corpo rolável com sinal de continuidade pintado por gradiente — pintura, não
-animação, logo imune a `prefers-reduced-motion`. Abaixo de 768px vira folha colada embaixo,
-com rodapé invertido, botões largos e `env(safe-area-inset-bottom)`.
+### Equipe
 
-Clique fora **não fecha**: o conteúdo costuma ser formulário, e fechar por engano perde
-trabalho.
+Uma área de trabalho reúne título, ferramentas e lista. Cada conta apresenta identidade, dados disponíveis e ações alinhadas, com ordenação visual comparável entre registros. No celular, o agrupamento de cada conta preserva a associação das ações. As ações existentes mantêm seus rótulos, pré-condições e retorno de foco.
 
-**The Ação sempre à vista Rule.** Diálogo mais alto que a janela rola no corpo e mantém as
-ações alcançáveis. Rodapé que sai da tela é defeito, não densidade.
+### Estados, abas e diálogos
 
-### Lista de registros
-
-Registro comparável é **linha acionável** sob cabeçalho, com colunas alinhadas entre linhas.
-Nunca coleção de cartões decorativos. Falha num registro degrada aquele registro; os demais
-continuam legíveis.
-
-### Abas
-
-Ghost compactas, sem cartão em volta. Selecionada com traço de 3px em oliva e peso 700.
-Setas, Home e End no teclado; só a ativa entra na tabulação. Trocar de aba **não remonta a
-página**.
-
-### Estados
-
-Quatro, sempre explícitos. Carga preserva a moldura e indica a região — não troca a tela por
-uma frase. Vazio fica dentro do painel, com frase e próximo passo. Erro traz causa e
-recuperação. E **zero confirmado `0` é distinto de indisponível**: confundir os dois faz a
-coordenadora agir sobre um dado que não existe.
-
-### Movimento
-
-Três durações: `estado` 120ms, `troca` 180ms, `contexto` 240ms. Duas curvas. Nada fora disto
-anima. `prefers-reduced-motion` é governado por um bloco único no fim de `web/styles.css` —
-não escrever outro.
+Carga preserva o espaço da região e indica onde o conteúdo vai aparecer. Vazio explica a situação e indica o próximo passo disponível. Erro oferece recuperação. Zero confirmado e informação indisponível têm apresentações distintas. Abas preservam navegação por teclado e contexto. Diálogos mantêm ações alcançáveis quando o corpo rola, foco previsível e adaptação ao espaço disponível. Movimento respeita `prefers-reduced-motion`.
 
 ## Do's and Don'ts
 
-### Do
-
-- **Do** declarar toda cor no `:root` e consumir pelo papel, não pelo valor.
-- **Do** usar a serifa no que se lê em prosa e Raleway no que se procura.
-- **Do** manter a hierarquia por tamanho, peso e espaço.
-- **Do** mostrar lateral completa ou trilho, um por vez.
-- **Do** manter o alvo de toque em 46px e o campo do celular em 16px.
-- **Do** apresentar registro comparável como linha, com degradação por registro.
-- **Do** distinguir zero confirmado de indisponível.
-
-### Don't
-
-- **Don't** usar `brand-olive` como cor de texto — 3,35:1 reprova.
-- **Don't** escrever cor literal dentro de uma regra; o teste de contrato reprova.
-- **Don't** aplicar a serifa a nome, estado ou número.
-- **Don't** trocar a tela inteira por "Carregando…", nem remontar a página ao trocar de aba.
-- **Don't** empilhar caixa dentro de caixa, nem duplicar filete entre regiões vizinhas.
-- **Don't** inventar cor de estado que a marca não entregou.
-- **Don't** aplicar a identidade Trivia da proposta comercial ou a identidade HED. O HED
-  orienta processo, não marca.
-
-## Pendências de identidade
-
-Materiais em [docs/projeto/identidade-visual.md](docs/projeto/identidade-visual.md);
-originais em [assets/brand/francescato](assets/brand/francescato/).
-
-1. **Sem cor de sucesso.** Aguarda o marketing da Edilaine.
-2. **Fontes provisórias.** Cormorant Garamond e Raleway vêm do mock, sob OFL. Não foram
-   identificadas nas imagens da marca nem confirmadas como tipografia oficial.
-3. **Marca oficial.** Recebida em 25/11/2026 como imagem; falta o vetor para gerar o
-   conjunto completo, o símbolo isolado para o trilho de 80px e os ícones de 180/192/512px.
+- Reusar fundamentos e componentes que atendam ao layout definido pelas R1–R13.
+- Usar ilustração para acolhimento, cards para agrupar conteúdo acionável e elevação para indicar camadas.
+- Separar áreas por espaço, tom e sombra suave. Usar painéis sem moldura e manter campos e foco identificáveis.
+- Conferir foco, contraste, zoom, alvos de toque, estados e destinos por audiência.
+- Retirar da composição o recolhimento lateral no rodapé, o formulário de Configuração estreito e deslocado, o cabeçalho repetido da Ficha e a apresentação de Equipe com linhas e botões soltos.
+- Usar os dados, ações e permissões já definidos no produto. Recursos jurídicos, dados médicos e outras capacidades que aparecem nas referências ficam fora do recorte.
