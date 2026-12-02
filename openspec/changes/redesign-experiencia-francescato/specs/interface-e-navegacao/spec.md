@@ -55,6 +55,11 @@ No modo amplo, a lateral segue a composição de R2/R4/R7. Marca no topo, ícone
 - **WHEN** a pessoa abre Mais, fecha sem navegar, escolhe um destino, gira a tela ou usa zoom de 200%
 - **THEN** a gaveta modal contém foco e bloqueia o fundo, Esc ou fechamento devolve foco ao acionador, navegar foca o título e mudar de modo libera rolagem e sobreposição. Alvos e rótulos permanecem acionáveis e a barra respeita área segura e teclado virtual, mantendo o conteúdo e os controles de conclusão alcançáveis. Rotas diretas, novas guias e Voltar preservam autorização e confirmação de descarte.
 
+#### Scenario: SC-VIS-020-E — Buscar destinos pelo cabeçalho
+
+- **WHEN** alguém abre a busca do cabeçalho e digita parte do nome de um destino
+- **THEN** consegue reconhecer o alcance da busca, navegar entre os destinos permitidos naquele perfil e contexto e escolher um deles por toque ou teclado. Abrir, digitar e fechar consomem zero leituras da API. Uma consulta sem correspondência tem estado vazio legível. Ao fechar sem navegar, o foco volta ao controle de origem. Ao mudar o acesso, a interface descarta as opções que perderam a elegibilidade.
+
 ### Requirement: VIS-021 — Localizar e retomar o trabalho da carteira
 
 O produto SHALL apresentar Seu dia e Pessoas acompanhadas com entradas acionáveis pelo motivo e pela pessoa, busca e filtros com escopo explícito e retorno à posição de origem durante a sessão autorizada.

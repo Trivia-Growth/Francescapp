@@ -29,6 +29,13 @@ O [inventário de informações](inventario-de-informacoes.md) orienta as passag
 
 - [x] 1.8 Aplicar a direção visual revisada em 02/12 ao sistema compartilhado e às composições de Home e Casos. Validar fontes locais efetivamente carregadas, contraste, teclado e primeira dobra; registrar a iteração no navegador e comparações lado a lado com R8, R4, R9/R13 e os originais familiares. Apresentar os ajustes no draft para aprovação visual do solicitante.
 
+## Home e navegação da equipe · primeira entrega após o aceite da fatia 1
+
+Esta entrega segue o [plano por tela](https://github.com/Trivia-Growth/Francescapp/pull/150#issuecomment-7345059955). A tabela de Pessoas e os resumos adicionais são a entrega seguinte. As referências desta Home são R8 no desktop e R9 no celular.
+
+- [ ] HN.1 Alinhar o cabeçalho ao conteúdo da Home e promover destinos existentes da equipe na lateral. Conservar os predicados do perfil, o contexto confirmado, a indicação de área e Mais no celular. Incluir a busca local de destinos no cabeçalho com alcance legível, operação por toque e teclado e retorno de foco. **VIS-019, SC-VIS-020-A/B/C/D/E.**
+- [ ] HN.2 Demonstrar a Home profissional e o acesso familiar com fixtures, comparar a implementação com os originais lado a lado em 390 e 1440 px e conferir 320 px, primeira ação e foco. Medir as chamadas ao usar a busca e a entrada fria na mesma condição de 300 ms por chamada da fatia 1. Registrar chamadas, retorno, desvios e roteiro de teste no PR draft. Apresentar ao dono para aceite.
+
 ## 2. Abrir a Ficha e concluir a tarefa permitida
 
 - [ ] 2.1 Reproduzir o cabeçalho único e a organização da Ficha de R5, segundo os recortes móveis de R9/R13 e com Meu turno em contexto autorizado, títulos e ações de leitura ou escrita correspondentes ao destino. **SC-VIS-020-D, SC-VIS-022-A/B/C/E, SC-VIS-028-A.** Após 1.5. Arquivos `web/ficha.tsx`, `web/main.ts`, `web/casca-react.tsx` e controles de sobreposição existentes. Aceite com passagem por link direto, hashes e nova guia, teclas e Voltar, tentativa de sair com rascunho, troca rápida de caso e ausência de flash do nome anterior. Provar alvo autorizado e rota de outro caso negada. Usar o contrato atual de resolução de caso, com moldura neutra enquanto o vínculo é conferido.

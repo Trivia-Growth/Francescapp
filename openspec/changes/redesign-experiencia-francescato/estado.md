@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Home e navegação após a publicação da fatia 1
+
+A main incorporou o #150 em `6743aee9`, o #149 foi fechado e a coordenação confirmou a publicação. A próxima entrega abrange HN.1 e HN.2 do [plano por tela](https://github.com/Trivia-Growth/Francescapp/pull/150#issuecomment-7345059955). A coordenação reservou a casca e as ligações de navegação a um executor Sol e o roteiro de navegador, medições e comparativos a outro. O alcance proposto da busca é o conjunto de destinos já permitidos. O aceite visual e desse alcance ocorre no PR desta tela.
+
 ## Aceite da fatia 1 em 02/12
 
 Lucas aprovou a direção visual e aceitou a entrada fria próxima de 950 ms para esta entrega. A coordenação confirmou a aplicação em produção da migration `20261202170000` e o merge do #162 em `9fd68ed4`. O #150 passou a apontar para a main, com os commits de especificação do #149 incluídos. O resultado da verificação e o SHA selado de integração constam no [PR #150](https://github.com/Trivia-Growth/Francescapp/pull/150). A coordenação fará o merge e fechará o #149. O passo seguinte é apresentar o plano por tela com os ajustes de cabeçalho, navegação lateral, busca e tabela de pessoas, além da otimização da entrada fria. Cada nova fatia visual depende do aceite do dono.
