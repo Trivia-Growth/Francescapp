@@ -84,8 +84,8 @@ begin
     or jsonb_array_length(resposta#>'{dados,0,objetivos}') is distinct from 1
     or jsonb_array_length(resposta#>'{dados,0,tarefas}') is distinct from 0
     or (resposta#>>'{dados,0,ultimo_contato,em}')::timestamptz is distinct from contato_em
-    or resposta#>>'{dados,1,ultimo_contato,tipo}' is distinct from 'compromisso'
-    or resposta#>'{dados,1,agenda_eventos}' is distinct from '["fixture_agendado"]'::jsonb
+    or resposta#>'{dados,1,ultimo_contato}' is distinct from 'null'::jsonb
+    or resposta#>'{dados,1,agenda_eventos}' is distinct from '[]'::jsonb
     or (select count(*) from auditoria.evento where request_id = req and acao = 'api.enriquecer_lista_casos' and resultado = 'permitido') <> 1 then
     raise exception 'PROJECAO_ADMIN_OU_AUDITORIA_INVALIDA: %', resposta;
   end if;
@@ -104,6 +104,23 @@ begin
     end if;
     insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
       values (gen_random_uuid(), caso_a, conta.usuario_id, admin, envelope);
+    if conta.funcao = 'profissional' and conta.metodo = 'google_workspace' then
+      select subject_google into strict sujeito from identidade.concessao_equipe
+        where usuario_id = conta.usuario_id and estado = 'vinculada';
+      insert into identidade.agenda_google_credencial values (conta.usuario_id, sujeito, 1);
+      insert into identidade.agenda_google_vinculo_paciente(usuario_id, subject_google, evento_id, paciente_id)
+        values (conta.usuario_id, sujeito, 'fixture_realizado', caso_a),
+          (conta.usuario_id, sujeito, 'fixture_agendado', caso_a);
+      evento_auditoria := gen_random_uuid();
+      insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
+        values (evento_auditoria, conta.usuario_id, 'api.registrar_realizacao_compromisso',
+          'agenda_realizacao', 'permitido', gen_random_uuid());
+      insert into cadastro.realizacao_compromisso(id, usuario_id, subject_google, evento_id, versao,
+        situacao, autor_usuario_id, registrado_em, auditoria_id)
+        values (gen_random_uuid(), conta.usuario_id, sujeito, 'fixture_realizado', 1, 'realizado',
+          conta.usuario_id, contato_em + interval '1 hour', evento_auditoria);
+    end if;
+
     req := gen_random_uuid();
     begin
       assinada := public.acessos_assinar_fixture(jsonb_build_object(
@@ -123,6 +140,19 @@ begin
       or resposta#>'{dados,0,responsavel}' is distinct from 'null'::jsonb
       or jsonb_array_length(resposta#>'{dados,0,tarefas}') is distinct from 1 then
       raise exception 'PROFISSIONAL_VINCULADO_SEM_PROJECAO: %', resposta;
+    end if;
+
+    if conta.funcao = 'profissional' and conta.metodo = 'google_workspace' then
+      if resposta#>>'{dados,0,ultimo_contato,tipo}' is distinct from 'compromisso'
+        or resposta#>'{dados,0,agenda_eventos}' is distinct from '["fixture_agendado"]'::jsonb
+        then raise exception 'AGENDA_VINCULADA_SEM_PROJECAO: %', resposta; end if;
+      delete from identidade.agenda_google_credencial where usuario_id = conta.usuario_id;
+      set local role authenticated;
+      resposta := api.enriquecer_lista_casos(assinada);
+      reset role;
+      if resposta#>>'{dados,0,ultimo_contato,tipo}' is distinct from 'diario'
+        or resposta#>'{dados,0,agenda_eventos}' is distinct from '[]'::jsonb
+        then raise exception 'AGENDA_DESCONECTADA_AINDA_PROJETADA: %', resposta; end if;
     end if;
 
     req := gen_random_uuid();

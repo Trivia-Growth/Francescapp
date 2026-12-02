@@ -21,14 +21,22 @@ end $$;
 set local role ffcmapp_agenda_google_owner;
 grant select (usuario_id, subject_google, evento_id, paciente_id, retirado_em)
   on identidade.agenda_google_vinculo_paciente to ffcmapp_carteira_owner;
+grant select (usuario_id, subject_google)
+  on identidade.agenda_google_credencial to ffcmapp_carteira_owner;
+alter table identidade.agenda_google_credencial enable row level security;
+create policy casos_credencial_agenda on identidade.agenda_google_credencial for select to ffcmapp_carteira_owner using (
+  usuario_id = (select auth_privado.uid())
+);
 alter table identidade.agenda_google_vinculo_paciente enable row level security;
 create policy casos_vinculo_agenda on identidade.agenda_google_vinculo_paciente for select to ffcmapp_carteira_owner using (
   usuario_id = (select auth_privado.uid())
   and (select identidade.contexto_acesso_vigente(false)->>'metodo') = 'google_workspace'
+  and (select identidade.contexto_acesso_vigente(false)->>'perfil') = 'profissional'
   and retirado_em is null
   and exists (select 1 from cadastro.paciente p where p.id = paciente_id)
   and exists (
     select 1 from identidade.concessao_equipe c
+    join identidade.agenda_google_credencial g on (g.usuario_id, g.subject_google) = (c.usuario_id, c.subject_google)
     where c.usuario_id = agenda_google_vinculo_paciente.usuario_id
       and c.subject_google = agenda_google_vinculo_paciente.subject_google
       and c.estado = 'vinculada' and c.metodo = 'google_workspace'
