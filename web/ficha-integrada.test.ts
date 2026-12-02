@@ -248,7 +248,7 @@ it.each([
       primarias,
     );
     expect(
-      [...document.querySelectorAll('#ficha-mais-secoes button[aria-current]')]
+      [...document.querySelectorAll('#ficha-mais-secoes button[id][aria-current]')]
         .map((aba) => aba.textContent)
         .sort(),
     ).toEqual([...secundarias].sort());

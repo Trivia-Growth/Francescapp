@@ -405,7 +405,7 @@ test('Voltar fecha a confirmação de revogação junto com a seção', async ({
   await page.goto('/web/index.html#carteira');
   const linha = page.locator(`[data-paciente-id="${PACIENTE_IDS[0]}"]`);
   await linha.click();
-  await page.getByText('Mais seções', { exact: true }).click();
+  await page.locator('#ficha-mais-secoes > summary').click();
   await page.getByRole('button', { name: 'Equipe com acesso', exact: true }).click();
   await expect(page).toHaveURL(/\/equipe$/);
   await page

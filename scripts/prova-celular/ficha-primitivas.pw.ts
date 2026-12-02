@@ -81,6 +81,8 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia') {
     if (url.pathname === `${detalhe}/plano`)
       return rota.fulfill({ json: envelope({ itens: [], proximo_cursor: null }) });
     if (url.pathname === `${detalhe}/tarefas`) return rota.fulfill({ json: envelope([]) });
+    if (url.pathname === `${detalhe}/documentos`)
+      return rota.fulfill({ json: envelope({ documentos: [] }) });
     if (url.pathname === `${detalhe}/anamnese`) return rota.fulfill({ json: envelope(null) });
     const resposta = responder(url.href);
     return resposta
@@ -160,6 +162,48 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await voltar.press('Enter');
   await expect(linha).toBeFocused();
 });
+
+for (const largura of [320, 390]) {
+  test(`índice mostra a seção atual e abre Documentos por teclado a ${largura} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    const consultas = await preparar(page, 'profissional');
+    await page.goto(`${origem}/#carteira`);
+    const linha = page.locator(`[data-paciente-id="${caso}"]`);
+    await linha.click();
+
+    const ficha = page.locator('#ficha-view');
+    const indice = ficha.locator('#ficha-mais-secoes');
+    const resumo = indice.locator('summary');
+    await expect(resumo).toHaveAccessibleName('Seções · Visão do caso');
+    await expect(ficha.locator('#ficha-painel [aria-busy="true"]')).toHaveCount(0);
+    const antes = consultas.length;
+    await resumo.press('Enter');
+
+    const grupo = indice.getByRole('group', { name: 'Documentos' });
+    const documentos = grupo.getByRole('button', { name: 'Documentos', exact: true });
+    await expect(documentos).toBeVisible();
+    await expect(indice.getByRole('button', { name: 'Visão do caso' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(indice.getByRole('button', { name: 'Equipe com acesso' })).toHaveCount(0);
+    expect(consultas.slice(antes)).toEqual([]);
+
+    await documentos.press('Enter');
+    await expect(page).toHaveURL(/\/documentos$/);
+    await expect(resumo).toHaveAccessibleName('Seções · Documentos');
+    await expect(resumo).toBeFocused();
+    await expect(indice).not.toHaveAttribute('open');
+    await expect(ficha.getByRole('tabpanel')).toHaveAccessibleName('Documentos');
+
+    await resumo.press('Enter');
+    await expect(documentos).toHaveAttribute('aria-current', 'true');
+    await ficha.getByRole('button', { name: 'Voltar aos casos' }).press('Enter');
+    await expect(linha).toBeFocused();
+  });
+}
 
 test('link direto do Cadastro não expõe a seção nem consulta o cadastro para Família', async ({
   page,

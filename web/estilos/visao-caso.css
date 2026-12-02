@@ -105,3 +105,41 @@
 .visao-caso-etapa:empty {
   display: none;
 }
+
+@container (min-width: 64rem) {
+  .visao-caso-contexto {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .visao-caso-contexto > .visao-caso-regiao {
+    flex: 1 1 16rem;
+  }
+
+  .visao-caso-etapa {
+    flex: 2 1 28rem;
+  }
+
+  /* Etapa e Andamento são entregues juntos pelo painel, com controles próprios. */
+  .visao-caso-etapa > div:not([hidden]) > .grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--espaco-3);
+  }
+
+  .visao-caso-etapa > div:not([hidden]) > .grid > :is(p, section:nth-of-type(n + 3)) {
+    grid-column: 1 / -1;
+  }
+
+  .visao-caso-etapa > div:not([hidden]) > .grid:has(form) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .visao-caso-linha-tempo li > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--espaco-2);
+    padding-block-end: var(--espaco-2);
+  }
+}

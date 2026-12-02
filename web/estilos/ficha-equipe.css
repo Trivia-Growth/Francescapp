@@ -163,3 +163,35 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
     padding-block-start: var(--espaco-3);
   }
 }
+
+.ficha-equipe-indice summary {
+  max-inline-size: 100%;
+  justify-content: start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.ficha-equipe-indice-amplo {
+  display: none;
+}
+
+@container (min-width: 48rem) {
+  .ficha-equipe-indice .ficha-equipe-indice-estreito,
+  .ficha-equipe-indice.ficha-equipe-indice-estreito {
+    display: none;
+  }
+
+  .ficha-equipe-indice-amplo {
+    display: inline;
+  }
+}
+
+@container (min-width: 64rem) {
+  .ficha-equipe-acoes-amplas {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--espaco-2);
+    max-inline-size: 37rem;
+  }
+}
