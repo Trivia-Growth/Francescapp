@@ -12,7 +12,7 @@ import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.ts';
  *    todas as seções da ficha e todas as áreas da Administração, e exige zero `securitypolicyviolation` e zero erro de página.
  *    Até 01/12/2026, o Zod sondava `new Function("")` a cada `z.object()` e gerava a violação
  *    "This document requires 'TrustedScript' assignment" (ver `web/zod-configurado.ts`).
- * 3. A validação dos contratos continua: uma carteira inválida é recusada na tela. */
+ * 3. A validação dos contratos continua: Casos recusa a resposta inválida e permite tentar de novo. */
 
 const servidor = await preview({ root: 'web', preview: { host: '127.0.0.1', port: 0 } });
 try {
@@ -110,8 +110,12 @@ try {
     // Área de trabalho: Início, Carteira, Regras, cada seção da ficha e cada área.
     const trabalho = await abrir('tecnica');
     const { pagina } = trabalho;
+    const casos = pagina.getByRole('region', { name: 'Casos', exact: true });
+    const pessoa = casos
+      .getByRole('button', { name: /^Abrir ficha de / })
+      .filter({ hasText: pacientes.itens[0].nome });
     await visitar(pagina, '/#carteira');
-    await pagina.getByText(pacientes.itens[0].nome, { exact: true }).first().waitFor();
+    await pessoa.waitFor();
     await visitar(pagina, `/#paciente/${pacientes.itens[0].id}/visao`);
     const secoes = await pagina
       .locator('[id^="ficha-aba-"]')
@@ -132,8 +136,16 @@ try {
     // A validação dos contratos segue de pé no modo sem `eval`.
     pacienteInvalido = true;
     await visitar(pagina, '/#carteira');
-    await pagina.getByText(/Use “Atualizar lista” para tentar novamente/).waitFor();
+    const erroDeCasos = casos
+      .getByRole('alert')
+      .filter({ hasText: 'Não foi possível consultar os casos.' });
+    await erroDeCasos.waitFor();
     assert.equal(await pagina.getByText(pacientes.itens[0].nome, { exact: true }).count(), 0);
+    pacienteInvalido = false;
+    await casos.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
+    await pessoa.waitFor();
+    await erroDeCasos.waitFor({ state: 'hidden' });
+    await pagina.waitForLoadState('networkidle');
     await trabalho.contexto.close();
 
     const daSonda = (v) => v.amostra.includes('sem política');
@@ -145,7 +157,7 @@ try {
     );
     assert.deepEqual(erros, [], 'nenhum erro de página');
     process.stdout.write(
-      `CSP de produção: Trusted Types em vigor, ${secoes.length} seções da ficha e ${areas.length} áreas sem violação, carteira inválida recusada.\n`,
+      `CSP de produção: Trusted Types em vigor, ${secoes.length} seções da ficha e ${areas.length} áreas sem violação, carteira inválida recusada e recuperada após nova tentativa.\n`,
     );
   } finally {
     await navegador.close();
