@@ -1531,9 +1531,15 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
             undefined,
             signal,
           );
+          const publicados = pagina.itens.filter(({ visibilidade }) => visibilidade === 'publica');
           return {
-            ...pagina,
-            itens: pagina.itens.filter(({ visibilidade }) => visibilidade === 'publica'),
+            itens: publicados.slice(0, 3).map(({ objetivo_id, objetivo }) => ({
+              id: objetivo_id,
+              descricao: objetivo.descricao,
+              estado: objetivo.estado,
+              dataRevisao: objetivo.dataRevisao,
+            })),
+            mais: publicados.length > 3 || pagina.proximo_cursor !== null,
           };
         },
         RETENCAO_LEITURA_MS,
@@ -1610,8 +1616,10 @@ function secoesDaFicha(
         id: 'dados',
         rotulo: 'Dados do paciente',
         compor: async () => {
-          const { PortalFamilia } = await import('./portal-familia.js');
-          const { TelaDadosFamiliar } = await import('./secao-dados-familiar.js');
+          const [{ PortalFamilia }, { TelaDadosFamiliar }] = await Promise.all([
+            import('./portal-familia.js'),
+            import('./secao-dados-familiar.js'),
+          ]);
           return createElement(PortalFamilia, {
             pacienteId: paciente.id,
             acesso: portal,

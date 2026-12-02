@@ -9,12 +9,12 @@ import {
   Users,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { Objetivo } from '../packages/contracts/src/plano-cuidado.js';
 import type { FeedPortalFamilia } from '../packages/contracts/src/portal-familia.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { hashFicha } from './ficha-paciente.js';
-import type { ObjetivoAtual, Pagina } from './plano-cuidado.js';
 import './estilos/portal-familia.css';
 
 type Publicacao = FeedPortalFamilia['itens'][number];
@@ -40,9 +40,14 @@ const chaveItem = ({ tipo, id }: Publicacao) => `${tipo}:${id}`;
 
 type Regiao<T> = { fase: 'lendo' | 'erro' | 'negada' } | { fase: 'pronta'; dados: T };
 
+type ObjetivosPortalFamilia = {
+  itens: ({ id: string } & Pick<Objetivo, 'descricao' | 'estado' | 'dataRevisao'>)[];
+  mais: boolean;
+};
+
 export type AcessoPortalFamilia = {
   consultarFeed: (sinal: AbortSignal, cursor?: string) => Promise<FeedPortalFamilia>;
-  consultarPlano: (sinal: AbortSignal) => Promise<Pagina<ObjetivoAtual>>;
+  consultarPlano: (sinal: AbortSignal) => Promise<ObjetivosPortalFamilia>;
   marcarVisto: (corte: string, sinal: AbortSignal) => Promise<unknown>;
   aoPerderAcesso: (erro: unknown) => void;
   confirmarEscopo: (erro: unknown, sinal: AbortSignal) => Promise<void>;
@@ -91,7 +96,7 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
   const [feed, definirFeed] = useState<Regiao<FeedPortalFamilia> | { fase: 'legado' }>({
     fase: 'lendo',
   });
-  const [plano, definirPlano] = useState<Regiao<Pagina<ObjetivoAtual>>>({ fase: 'lendo' });
+  const [plano, definirPlano] = useState<Regiao<ObjetivosPortalFamilia>>({ fase: 'lendo' });
   const [escopoIncerto, definirEscopoIncerto] = useState(false);
   const [relerFeed, definirRelerFeed] = useState(0);
   const [relerPlano, definirRelerPlano] = useState(0);
@@ -426,17 +431,15 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
             {objetivos?.length === 0 ? <p>Nenhum objetivo publicado para a família.</p> : null}
             {objetivos?.length ? (
               <ul className="portal-familia-lista portal-familia-objetivos">
-                {objetivos.slice(0, 3).map(({ objetivo_id, objetivo }) => (
-                  <li key={objetivo_id}>
-                    <strong>{objetivo.descricao}</strong>
-                    <span className="portal-familia-meta">{objetivo.estado}</span>
-                    {objetivo.dataRevisao ? (
+                {objetivos.map(({ id, descricao, estado, dataRevisao }) => (
+                  <li key={id}>
+                    <strong>{descricao}</strong>
+                    <span className="portal-familia-meta">{estado}</span>
+                    {dataRevisao ? (
                       <span className="portal-familia-meta">
-                        {objetivo.dataRevisao >= hoje
-                          ? 'Próxima revisão em '
-                          : 'Revisão informada para '}
-                        <time dateTime={objetivo.dataRevisao}>
-                          {diaRevisao.format(new Date(objetivo.dataRevisao))}
+                        {dataRevisao >= hoje ? 'Próxima revisão em ' : 'Revisão informada para '}
+                        <time dateTime={dataRevisao}>
+                          {diaRevisao.format(new Date(dataRevisao))}
                         </time>
                       </span>
                     ) : null}
@@ -447,9 +450,7 @@ export function PortalFamilia({ pacienteId, acesso, legado }: Props) {
           </Esqueleto>
           {plano.fase === 'pronta' ? (
             <LinkPortal pacienteId={pacienteId} secao="plano" className="portal-familia-link">
-              {plano.dados.itens.length > 3 || plano.dados.proximo_cursor
-                ? 'Ver mais objetivos no Plano'
-                : 'Ver Plano de cuidado'}
+              {plano.dados.mais ? 'Ver mais objetivos no Plano' : 'Ver Plano de cuidado'}
               <ArrowRight size={16} aria-hidden="true" />
             </LinkPortal>
           ) : null}
