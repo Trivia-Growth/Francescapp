@@ -83,8 +83,8 @@ jobs:
       - name: Ensaio sobre o esquema de produção
         run: pnpm run verificar:base-producao
       # TLS do cofre e persistência/revogação falam TCP com clusters no loopback e precisam do
-      # PostgreSQL nativo; a VM de desenvolvimento não tem, então a prova é desta etapa (sempre,
-      # não só quando o diff toca esses caminhos: custa segundos). A do TLS roda também sob Deno.
+      # PostgreSQL nativo; a VM de desenvolvimento não tem, então a prova é desta etapa, sempre
+      # (medido em 02/12/2026: ~50 s a do TLS, ~2 s a de persistência). A do TLS roda também sob Deno.
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.5
