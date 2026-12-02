@@ -222,6 +222,7 @@ function Bloco<T>({
   aoPerderAcesso,
   confirmarRecusaIsolada,
   confirmarVinculoFonte,
+  aoRecusarFonte,
   guardadas,
 }: {
   id: string;
@@ -234,6 +235,7 @@ function Bloco<T>({
   aoPerderAcesso: (erro: unknown) => void;
   confirmarRecusaIsolada?: () => Promise<boolean>;
   confirmarVinculoFonte?: (sinal: AbortSignal) => Promise<unknown>;
+  aoRecusarFonte?: () => void;
   guardadas?: LeiturasGuardadas;
 }) {
   const [tentativa, definirTentativa] = useState(0);
@@ -256,6 +258,8 @@ function Bloco<T>({
   confirmarAgora.current = confirmarRecusaIsolada;
   const confirmarVinculo = useRef(confirmarVinculoFonte);
   confirmarVinculo.current = confirmarVinculoFonte;
+  const recusarFonte = useRef(aoRecusarFonte);
+  recusarFonte.current = aoRecusarFonte;
 
   // `tentativa` é o GATILHO de recarga do bloco (o botão "Tentar novamente" a incrementa) e
   // distingue a primeira leitura, que mantém o guardado à vista, das novas tentativas.
@@ -300,7 +304,10 @@ function Bloco<T>({
               flushSync(() => definirEstado({ fase: 'erro', erro: falha }));
               return;
             }
-            if (!controle.signal.aborted) flushSync(() => definirEstado({ fase: 'erro', erro }));
+            if (!controle.signal.aborted) {
+              flushSync(() => definirEstado({ fase: 'erro', erro }));
+              recusarFonte.current?.();
+            }
             return;
           }
           if (exigeNovoAcesso(erro)) {
@@ -388,6 +395,7 @@ export function TelaVisaoCaso({
   guardadas,
   etapaEAndamento,
   confirmarVinculoFonte,
+  aoRecusarDocumentos,
   acoesEquipe,
   aoAbrirDestino,
 }: {
@@ -397,6 +405,7 @@ export function TelaVisaoCaso({
   guardadas?: LeiturasGuardadas;
   etapaEAndamento?: ReactNode;
   confirmarVinculoFonte?: (sinal: AbortSignal) => Promise<unknown>;
+  aoRecusarDocumentos?: () => void;
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
 }) {
@@ -711,6 +720,7 @@ export function TelaVisaoCaso({
                 <Bloco
                   {...comum}
                   id="documentos"
+                  aoRecusarFonte={aoRecusarDocumentos}
                   titulo="Documentos recentes"
                   origem={{ secao: 'documentos', rotulo: 'Documentos', acao: 'Ver documentos' }}
                   consultar={(sinal) => documentos.consultar(paciente.id, sinal)}
