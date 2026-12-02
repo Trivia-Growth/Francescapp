@@ -1,6 +1,7 @@
 import { criarRotaEdicaoPaciente } from './_shared/rota-edicao-paciente.ts';
 
 export const config = {
+  excludedPath: '/api/pacientes/resumo',
   path: [
     '/api/pacientes/:paciente_id',
     '/api/pacientes/edicao/disponibilidade',
