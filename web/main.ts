@@ -1564,11 +1564,9 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
         RETENCAO_LEITURA_MS,
         sinal,
       ),
-    marcarVisto: async (corte, sinal) => {
-      const marca = await api.marcarPortalFamilia(pacienteId, corte, sinal);
-      esquecerGuardado([...escopo, 'feed', '']);
-      return marca;
-    },
+    // Cada montagem relê o feed. Não remova a mesma chave aqui: isso cancelaria
+    // um GET explícito de atualização que já pode estar em andamento.
+    marcarVisto: (corte, sinal) => api.marcarPortalFamilia(pacienteId, corte, sinal),
     aoDesativar: descartarPortal,
     aoPerderAcesso: perdeuAcesso,
     aoNegarPlano: () => {

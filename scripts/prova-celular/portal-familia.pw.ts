@@ -419,3 +419,77 @@ test('recusa durante o retry recolhe o conteúdo e entrega foco à lista de vín
   await expect(page.getByText(marina.nome, { exact: true })).toBeVisible();
   await expect(page.getByText(gabriel.nome, { exact: true })).toHaveCount(0);
 });
+
+test('200 tardio da marca A deixa Novo no documento posterior do corte B', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('Servidor local necessário.');
+  const { estado, segurar } = await instalarPortal(page.context(), baseURL);
+  estado.cursorInvalido = true;
+  await page.goto('/web/index.html');
+  const feed = page.getByRole('region', { name: 'Atualizações do caso' });
+  await feed.getByRole('button', { name: 'Mostrar mais atualizações' }).click();
+  const atualizar = feed.getByRole('button', { name: 'Atualizar lista' });
+  await expect(atualizar).toBeVisible();
+  const liberarMarca = segurar(portalGabriel, 'POST');
+  try {
+    await feed.getByRole('button', { name: 'Marcar como visto', exact: true }).click();
+    await expect.poll(() => estado.posts.length).toBe(1);
+    expect(estado.posts[0].data).toBe(corte);
+    estado.corteAtual = corteNovo;
+    estado.cursorInvalido = false;
+    // O item é posterior por 1 microssegundo, embora a precisão de Date seja em ms.
+    estado.publicacoesAdicionais.push({
+      tipo: 'documento',
+      id: '00000071-0000-4000-8000-000000000006',
+      publicado_em: '2026-12-02T21:00:00.000001Z',
+    });
+    await atualizar.press('Enter');
+    const documentoNovo = feed.getByRole('link', { name: /^Documento disponível/ }).first();
+    await expect(documentoNovo).toContainText('Novo');
+    await expect(feed.getByRole('button', { name: 'Marcando como visto…' })).toBeVisible();
+    liberarMarca();
+    await expect(
+      feed.getByRole('button', { name: 'Marcar como visto', exact: true }),
+    ).toBeEnabled();
+    await expect(documentoNovo).toContainText('Novo');
+    await expect(feed.getByText('Novo', { exact: true })).toHaveCount(1);
+    await feed.getByRole('button', { name: 'Mostrar mais atualizações' }).click();
+    await expect(
+      feed.getByRole('button', { name: 'Todas as atualizações exibidas' }),
+    ).toBeVisible();
+    await expect(documentoNovo).toContainText('Novo');
+    expect(estado.posts).toHaveLength(1);
+    expect(
+      estado.pedidos.filter(
+        ({ pathname, metodo }) => pathname === portalGabriel && metodo === 'GET',
+      ),
+    ).toHaveLength(4);
+  } finally {
+    liberarMarca();
+  }
+});
+
+test('confirmação antiga da marca não grava nem muda a outra pessoa selecionada', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('Servidor local necessário.');
+  const { estado, segurar } = await instalarPortal(page.context(), baseURL, { pessoas });
+  await page.goto('/web/index.html');
+  await page.getByText(gabriel.nome, { exact: true }).click();
+  const liberar = segurar(portalGabriel, 'POST');
+  try {
+    await page.getByRole('button', { name: 'Marcar como visto', exact: true }).click();
+    await expect.poll(() => estado.posts.length).toBe(1);
+    await page.getByRole('button', { name: 'Voltar para a lista' }).click();
+    await page.getByText(marina.nome, { exact: true }).click();
+    await expect(page.getByText('Nenhuma atualização compartilhada por enquanto.')).toBeVisible();
+  } finally {
+    liberar();
+  }
+  await expect(page.locator('#ficha-title')).toHaveText(marina.nome);
+  await expect(page.getByRole('button', { name: /marcadas|marcar como visto/ })).toHaveCount(0);
+  expect(estado.posts.map(({ pathname }) => pathname)).toEqual([portalGabriel]);
+});

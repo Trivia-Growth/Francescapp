@@ -39,6 +39,23 @@ const diaRevisao = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZo
 const hojeCivil = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: zona });
 const chaveItem = ({ tipo, id }: Publicacao) => `${tipo}:${id}`;
 
+function compararInstantes(a: string, b: string): number {
+  const diferencaMs = Date.parse(a) - Date.parse(b);
+  if (diferencaMs !== 0) return diferencaMs;
+  // A projeção pode vir com microssegundos e offsets distintos.
+  const fracao = (valor: string) => valor.match(/\.(\d+)/)?.[1].replace(/0+$/, '') ?? '';
+  const primeira = fracao(a);
+  const segunda = fracao(b);
+  return primeira === segunda ? 0 : primeira < segunda ? -1 : 1;
+}
+
+function aplicarVisto(itens: Publicacao[], corte: string | undefined): Publicacao[] {
+  if (!corte) return itens;
+  return itens.map((item) =>
+    item.novo && compararInstantes(item.publicado_em, corte) <= 0 ? { ...item, novo: false } : item,
+  );
+}
+
 type Regiao<T> = { fase: 'lendo' | 'erro' | 'negada' } | { fase: 'pronta'; dados: T };
 
 type ObjetivosPortalFamilia = {
@@ -49,7 +66,7 @@ type ObjetivosPortalFamilia = {
 export type AcessoPortalFamilia = {
   consultarFeed: (sinal: AbortSignal, cursor?: string) => Promise<FeedPortalFamilia>;
   consultarPlano: (sinal: AbortSignal) => Promise<ObjetivosPortalFamilia>;
-  marcarVisto: (corte: string, sinal: AbortSignal) => Promise<unknown>;
+  marcarVisto: (corte: string, sinal: AbortSignal) => Promise<{ visto_ate: string }>;
   aoPerderAcesso: (erro: unknown) => void;
   confirmarEscopo: (erro: unknown, sinal: AbortSignal) => Promise<void>;
   aoDesativar: () => void;
@@ -130,6 +147,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
   const planoPermitido = secoes.includes('plano');
   const paginacao = useRef<AbortController | null>(null);
   const marcacao = useRef<AbortController | null>(null);
+  const vistoConfirmado = useRef<string | undefined>(undefined);
   const planoAtivo = useRef<AbortController | null>(null);
   const motivoDeReconfirmacao = useRef<{ erro: unknown } | undefined>(undefined);
 
@@ -168,7 +186,11 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
     definirPagina(undefined);
     void acesso.consultarFeed(signal).then(
       (dados) => {
-        if (!signal.aborted) definirFeed({ fase: 'pronta', dados });
+        if (!signal.aborted)
+          definirFeed({
+            fase: 'pronta',
+            dados: { ...dados, itens: aplicarVisto(dados.itens, vistoConfirmado.current) },
+          });
       },
       (erro: unknown) => {
         if (signal.aborted) return;
@@ -244,7 +266,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
         return;
       }
       definirFeed((atual) => {
-        if (atual.fase !== 'pronta') return atual;
+        if (atual.fase !== 'pronta' || atual.dados.corte !== anterior.corte) return atual;
         const chaves = new Set(atual.dados.itens.map(chaveItem));
         return {
           fase: 'pronta',
@@ -252,7 +274,10 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
             ...atual.dados,
             itens: [
               ...atual.dados.itens,
-              ...dados.itens.filter((item) => !chaves.has(chaveItem(item))),
+              ...aplicarVisto(
+                dados.itens.filter((item) => !chaves.has(chaveItem(item))),
+                vistoConfirmado.current,
+              ),
             ],
             proximo_cursor: dados.proximo_cursor,
           },
@@ -278,26 +303,21 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
     marcacao.current = controle;
     definirMarca('lendo');
     try {
-      await acesso.marcarVisto(corte, controle.signal);
+      const marcaConfirmada = await acesso.marcarVisto(corte, controle.signal);
       if (controle.signal.aborted) return;
       acesso.marca.corte = undefined;
-      if (corte !== feed.dados.corte) {
-        // Uma intenção conservada alcança somente o corte original. O feed atual refaz
-        // a projeção de "novo" no servidor quando o corte mudou durante a remontagem.
-        definirRelerFeed((valor) => valor + 1);
-      } else {
-        definirFeed((atual) =>
-          atual.fase === 'pronta'
-            ? {
-                fase: 'pronta',
-                dados: {
-                  ...atual.dados,
-                  itens: atual.dados.itens.map((item) => ({ ...item, novo: false })),
-                },
-              }
-            : atual,
-        );
-      }
+      const visto = marcaConfirmada.visto_ate;
+      vistoConfirmado.current = visto;
+      // O GET que está na tela pode ter outro corte. A confirmação só alcança
+      // publicações até a marca devolvida pelo servidor, inclusive nas próximas páginas.
+      definirFeed((atual) =>
+        atual.fase === 'pronta'
+          ? {
+              fase: 'pronta',
+              dados: { ...atual.dados, itens: aplicarVisto(atual.dados.itens, visto) },
+            }
+          : atual,
+      );
       definirMarca('pronta');
     } catch (erro) {
       if (controle.signal.aborted) return;

@@ -75,6 +75,8 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
     revogado: '',
     perderMarca: false,
     corteAtual: corte,
+    cursorInvalido: false,
+    publicacoesAdicionais: [],
     visto: new Map(),
     posts: [],
     registros: [],
@@ -156,9 +158,10 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
       } else {
         const cursor = url.searchParams.get('cursor');
         const segunda = cursor === cursorOpaco;
-        const itens = selecionada.id === pessoas[0].id ? publicacoes : [];
+        const itens =
+          selecionada.id === pessoas[0].id ? [...estado.publicacoesAdicionais, ...publicacoes] : [];
         resposta =
-          cursor && !segunda
+          cursor && (!segunda || estado.cursorInvalido)
             ? erro('entrada_invalida')
             : sucesso({
                 paciente_id: selecionada.id,
@@ -222,7 +225,8 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
       } else resposta = estado.diarioNegado ? erro('sem_permissao') : sucesso(estado.registros);
     } else resposta = erro('nao_encontrado');
 
-    await estado.controles.get(pathname)?.promise;
+    await (estado.controles.get(`${metodo}:${pathname}`) ?? estado.controles.get(pathname))
+      ?.promise;
     // O navegador pode ter cancelado a requisição ao sair. A fixture ainda permite
     // que a tentativa seja liberada tarde para testar a guarda de publicação.
     try {
@@ -233,11 +237,12 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
     }
   });
 
-  const segurar = (caminho) => {
+  const segurar = (caminho, metodo) => {
+    const chave = metodo ? `${metodo}:${caminho}` : caminho;
     const controle = Promise.withResolvers();
-    estado.controles.set(caminho, controle);
+    estado.controles.set(chave, controle);
     return () => {
-      estado.controles.delete(caminho);
+      estado.controles.delete(chave);
       controle.resolve();
     };
   };
