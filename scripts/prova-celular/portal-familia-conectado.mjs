@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
+const adaptador = new URL('./portal-familia-adaptador-local.mjs', import.meta.url).href;
 const laboratorio = new URL(
   '../../docs/auditoria-visual-2026-12/evidencias-fatia-1/autorizacao-integrada/prova-conectada.mjs',
   import.meta.url,
@@ -65,39 +66,46 @@ async function semearPortal({ semente, cifra, usuario, caso, literal, envelope }
         values (gen_random_uuid(),${diario},1,'publicado',${literal(audiencia)},${resposta},${envelope},${autor},${instante});`,
     );
   }
-  for (const visibilidade of ['publica', 'interna']) {
+  for (const versoes of [['publica'], ['publica', 'interna']]) {
     const objetivoId = crypto.randomUUID();
-    const registroId = crypto.randomUUID();
-    const conteudo = {
-      objetivo: {
-        descricao:
-          visibilidade === 'publica'
-            ? 'Organizar uma rotina de leitura'
-            : 'Objetivo interno de prova',
-        area: 'Rotina',
-        responsavel: 'Equipe fictícia',
-        situacaoInicial: 'Em avaliação',
-        observacaoProgresso: 'Progresso fictício',
-        dataRevisao: '2026-12-09',
-        estado: 'em andamento',
-      },
-      ator_usuario_id: usuario(1),
-      data: '2026-12-01T12:00:00.000Z',
-    };
-    const cifrado = await cifra.cifrar(JSON.stringify(conteudo), {
-      tabela: 'cadastro.objetivo_cuidado_versao',
-      paciente_id: caso(1),
-      objetivo_id: objetivoId,
-      registro_id: registroId,
-      versao: 1,
-      campo: 'conteudo',
-      formato: 1,
-    });
     semente.push(
       `insert into cadastro.objetivo_cuidado(id,paciente_id) values (${literal(objetivoId)},${paciente});`,
-      `insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade)
-        values (${literal(registroId)},${literal(objetivoId)},1,${literal(JSON.stringify(cifrado))}::jsonb,${admin},${literal(visibilidade)});`,
     );
+    for (const [indice, visibilidade] of versoes.entries()) {
+      const versao = indice + 1;
+      const registroId = crypto.randomUUID();
+      const conteudo = {
+        objetivo: {
+          descricao:
+            versoes.length === 1
+              ? 'Organizar uma rotina de leitura'
+              : visibilidade === 'publica'
+                ? 'Objetivo público de versão anterior'
+                : 'Objetivo interno de prova',
+          area: 'Rotina',
+          responsavel: 'Equipe fictícia',
+          situacaoInicial: 'Em avaliação',
+          observacaoProgresso: 'Progresso fictício',
+          dataRevisao: '2026-12-09',
+          estado: 'em andamento',
+        },
+        ator_usuario_id: usuario(1),
+        data: '2026-12-01T12:00:00.000Z',
+      };
+      const cifrado = await cifra.cifrar(JSON.stringify(conteudo), {
+        tabela: 'cadastro.objetivo_cuidado_versao',
+        paciente_id: caso(1),
+        objetivo_id: objetivoId,
+        registro_id: registroId,
+        versao,
+        campo: 'conteudo',
+        formato: 1,
+      });
+      semente.push(
+        `insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,versao_esperada,conteudo_cifrado,criado_por_usuario_id,visibilidade)
+          values (${literal(registroId)},${literal(objetivoId)},${versao},${indice || 'null'},${literal(JSON.stringify(cifrado))}::jsonb,${admin},${literal(visibilidade)});`,
+      );
+    }
   }
   return ids;
 }
@@ -297,6 +305,7 @@ async function provarPortalNoChromium({
   emitir,
   origem,
   abrir,
+  loginHttp,
   caso,
   usuario,
   sql,
@@ -326,7 +335,49 @@ async function provarPortalNoChromium({
       `update identidade.configuracao_sistema set valor=${literal(String(valor))}::jsonb where chave='ffcm.portal_familia.ativo' returning valor;`,
     );
   const marcaTotal = () => Number(sql('select count(*) from cadastro.portal_familia_visto;'));
+  const auditoriasMarca = () =>
+    Number(
+      sql(
+        "select count(*) from auditoria.evento where acao='api.marcar_portal_familia_visto' and resultado='permitido';",
+      ),
+    );
   const diarioAntes = sql('select count(*) from cadastro.diario_consulta;');
+  const planoDedicado = process.env.FFCM_PROVA_PORTAL_PLANO_DEDICADO === '1';
+  const dedicadoHttp = planoDedicado ? await loginHttp(7) : undefined;
+  const pedirPlano = async (cabecalhos, n, status) => {
+    const resposta = await fetch(`${origem}${plano(n)}?limite=20`, {
+      headers: cabecalhos,
+      redirect: 'error',
+    });
+    assert.equal(resposta.status, status);
+    const { dados, erro } = await resposta.json();
+    if (status === 401 || status === 403) {
+      assert.equal(erro?.codigo, status === 401 ? 'nao_autenticado' : 'sem_permissao');
+      assert.equal(dados, undefined);
+    }
+    return dados;
+  };
+  if (planoDedicado) {
+    await fase(
+      'HTTP | servidor #184 lê a versão pública no mesmo vínculo em ambas as audiências e nega outro caso',
+      async () => {
+        const gerenciadoHttp = await loginHttp(6);
+        const fichaDedicada = await pedirPlano(dedicadoHttp, 1, 200);
+        const fichaGerenciada = await pedirPlano(gerenciadoHttp, 1, 200);
+        assert.deepEqual(
+          fichaDedicada.itens.map(({ objetivo, visibilidade, versao }) => [
+            objetivo.descricao,
+            visibilidade,
+            versao,
+          ]),
+          [['Organizar uma rotina de leitura', 'publica', 1]],
+        );
+        assert.deepEqual(fichaGerenciada.itens, fichaDedicada.itens);
+        await pedirPlano(dedicadoHttp, 2, 403);
+        await pedirPlano(await loginHttp(5), 1, 403);
+      },
+    );
+  }
   const navegador = await chromium.launch();
   try {
     assert.equal(definirFlag(true), 'true');
@@ -385,7 +436,13 @@ async function provarPortalNoChromium({
       async () => {
         const pedidos = [];
         const fontes = [];
-        const { pagina, contexto, erros } = await abrir(navegador, 7, pedidos, (pagina) =>
+        const comandos = [];
+        const { pagina, contexto, erros } = await abrir(navegador, 7, pedidos, (pagina) => {
+          pagina.on('request', (pedido) => {
+            const url = new URL(pedido.url());
+            if (url.pathname === caminho(1) && pedido.method() === 'POST')
+              comandos.push(url.searchParams.has('corte'));
+          });
           pagina.on('response', (resposta) => {
             const url = new URL(resposta.url());
             if ([plano(1), '/api/familiar/sessao', `${base}/${caso(1)}`].includes(url.pathname))
@@ -393,8 +450,8 @@ async function provarPortalNoChromium({
                 rota: url.pathname.replace(/[a-f\d-]{36}/gi, ':id'),
                 status: resposta.status(),
               });
-          }),
-        );
+          });
+        });
         const envios = [];
         try {
           await expect(titulo(pagina)).toHaveText('Caso Fictício 1');
@@ -425,17 +482,21 @@ async function provarPortalNoChromium({
           }
           await expect(marcar(pagina)).toBeVisible({ timeout: 15_000 });
           assert.equal(marcaTotal(), 0);
-          await pagina.route(`**${caminho(1)}?*`, async (rota) => {
-            const req = rota.request();
-            if (req.method() !== 'POST') return rota.continue();
-            envios.push(new URL(req.url()).searchParams.get('corte'));
-            const resposta = await rota.fetch();
-            if (envios.length === 1) {
-              assert.equal(resposta.status(), 200);
-              return rota.abort('failed');
-            }
-            await rota.fulfill({ response: resposta });
-          });
+          assert.equal(comandos.length, 0);
+          await pagina.route(
+            (url) => url.pathname === caminho(1) && url.searchParams.has('corte'),
+            async (rota) => {
+              const req = rota.request();
+              if (req.method() !== 'POST') return rota.continue();
+              envios.push(new URL(req.url()).searchParams.get('corte'));
+              const resposta = await rota.fetch();
+              if (envios.length === 1) {
+                assert.equal(resposta.status(), 200);
+                return rota.abort('failed');
+              }
+              await rota.fulfill({ response: resposta });
+            },
+          );
           const novaPagina = pagina.waitForResponse((r) => {
             const url = new URL(r.url());
             return url.pathname === caminho(1) && url.searchParams.has('cursor');
@@ -464,6 +525,9 @@ async function provarPortalNoChromium({
           assert.equal(envios[0], envios[1]);
           assert.equal(Date.parse(envios[0]), Date.parse(segunda.corte));
           assert.equal(marcaTotal(), 1);
+          assert.equal(auditoriasMarca(), 1);
+          assert.deepEqual(comandos, [true, true]);
+          await expect(pagina.getByRole('button', { name: 'Atualizações marcadas' })).toBeVisible();
           assert.deepEqual(erros, []);
           verificarSemEquipe(pedidos);
         } catch (erro) {
@@ -500,6 +564,7 @@ async function provarPortalNoChromium({
           await marcar(pagina).click();
           assert.equal((await marca).status(), 200);
           assert.equal(marcaTotal(), 2);
+          assert.equal(auditoriasMarca(), 2);
           const revogado =
             sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(), versao=versao+1,
           revogado_por_usuario_id=${literal(usuario(1))}, motivo_revogacao_cifrado=${envelope}
@@ -512,7 +577,9 @@ async function provarPortalNoChromium({
           await pagina.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
           assert.equal((await sessao).status(), 200);
           assert.equal((await negado).status(), 403);
-          await expect(titulo(pagina)).not.toHaveText('Caso Fictício 1');
+          await expect(pagina.locator('#ficha-view')).toBeHidden();
+          await expect(pagina.getByText('Caso Fictício 1', { exact: true })).toHaveCount(0);
+          await expect(pagina.getByText('Caso Fictício 2', { exact: true }).first()).toBeVisible();
           assert.deepEqual(erros, []);
           verificarSemEquipe(pedidos);
         } finally {
@@ -551,7 +618,48 @@ async function provarPortalNoChromium({
         }
       },
     );
+    if (planoDedicado) {
+      const confirmarSessao = async (status) => {
+        const resposta = await fetch(`${origem}/api/familiar/sessao`, { headers: dedicadoHttp });
+        assert.equal(resposta.status, status);
+        const { dados, erro } = await resposta.json();
+        if (status === 200) assert.equal(dados.session_id, dedicadoHttp['x-sessao']);
+        else {
+          assert.equal(erro?.codigo, 'nao_autenticado');
+          assert.equal(dados, undefined);
+        }
+      };
+      const revogarDedicado = (n) => {
+        const alterados =
+          sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(), versao=versao+1,
+          revogado_por_usuario_id=${literal(usuario(1))}, motivo_revogacao_cifrado=${envelope}
+          where paciente_id=${literal(caso(n))} and usuario_id=${literal(usuario(7))} and revogada_em is null returning 1;`);
+        assert.equal(alterados, '1');
+      };
+      await fase(
+        'HTTP | família dedicada com vínculo remanescente: mesma sessão 200, Plano revogado 403',
+        async () => {
+          const concedidos = sql(`insert into cadastro.acesso_paciente
+          (id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+          values(gen_random_uuid(),${literal(caso(2))},${literal(usuario(7))},${literal(usuario(1))},${envelope}) returning 1;`);
+          assert.equal(concedidos, '1');
+          revogarDedicado(1);
+          await confirmarSessao(200);
+          await pedirPlano(dedicadoHttp, 1, 403);
+          await pedirPlano(dedicadoHttp, 2, 200);
+        },
+      );
+      await fase(
+        'HTTP | família dedicada após revogar o último vínculo: sessão e Plano 401 sem dados',
+        async () => {
+          revogarDedicado(2);
+          await confirmarSessao(401);
+          await pedirPlano(dedicadoHttp, 1, 401);
+        },
+      );
+    }
     assert.equal(sql('select count(*) from cadastro.diario_consulta;'), diarioAntes);
+    emitir('SQL | Diário auditado sem novas consultas durante a rodada Chromium');
     emitir(`Chromium ${navegador.version()}`);
   } finally {
     await navegador.close();
@@ -559,6 +667,10 @@ async function provarPortalNoChromium({
 }
 
 const adaptacoes = [
+  [
+    "['--experimental-transform-types', 'scripts/local/servidor-local.ts']",
+    `['--experimental-transform-types', '--import', ${JSON.stringify(adaptador)}, 'scripts/local/servidor-local.ts']`,
+  ],
   [
     'async function abrir(navegador, n, pedidos = []) {',
     'async function abrir(navegador, n, pedidos = [], monitorar) {',
@@ -583,7 +695,7 @@ const adaptacoes = [
     "    if (modo === 'http') await provarHttp();\n    else await provarChromium();",
     `${provarPortal.toString()}\n${provarPortalNoChromium.toString()}\n
 if (process.env.FFCM_PROVA_PORTAL_BROWSER === '1')
-  await provarPortalNoChromium({ assert, chromium, expect, fase, emitir, origem, abrir, caso, usuario, sql, literal, envelope });
+  await provarPortalNoChromium({ assert, chromium, expect, fase, emitir, origem, abrir, loginHttp, caso, usuario, sql, literal, envelope });
 else
   await provarPortal({ assert, fase, emitir, origem, loginHttp, caso, usuario, sql, literal, envelope, ids: idsPortal });`,
   ],

@@ -169,6 +169,17 @@ async function executar(largura, perfil, atraso, roteiro, extra) {
     assert.ok(!pedidos.some(({ caminho }) => caminho === rotaDiario()));
     assert.deepEqual(await pagina.evaluate(() => globalThis.portalViolacoes), []);
     assert.deepEqual(falhas, []);
+    if (modo === 'smoke') {
+      const bloqueouHtml = await pagina.evaluate(() => {
+        try {
+          document.createElement('div').innerHTML = '<b>sonda de Portal</b>';
+          return false;
+        } catch (erro) {
+          return erro instanceof TypeError;
+        }
+      });
+      assert.ok(bloqueouHtml, 'Trusted Types precisa recusar atribuição de HTML.');
+    }
     return marco;
   } finally {
     fonteRetida.resolve();
@@ -232,6 +243,7 @@ async function medir({ pagina, ficha, pedidos, scripts }) {
   await expect(titulo).toHaveText(nome);
   await expect(tabPlano).toBeEnabled();
   await pagina.waitForFunction(() => globalThis.portalMarcas.plano);
+  if (portalAtivo) await pagina.waitForFunction(() => globalThis.portalMarcas.publicacao);
   const marcasVolta = await pagina.evaluate(() => ({ ...globalThis.portalMarcas }));
   await pagina.waitForLoadState('networkidle');
   const relativas = (marcas, base) =>
@@ -365,6 +377,7 @@ try {
     node: process.version,
     amostras,
     escolhas,
+    ...(modo === 'smoke' ? { estados } : {}),
     d8,
   };
   writeFileSync(join(saida, 'medidas.json'), `${JSON.stringify(dados, null, 2)}\n`);

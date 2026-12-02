@@ -2,6 +2,8 @@
 
 Linha de base do frontend `a8cf62dba4df623cd2861257800279a219f2003b` e laboratório de servidor `d6b41199430147e7367d3247e405a151a038d0c5`, em 02/12/2026. Node 22.23.5, Chromium 159.0.8154.6, guarda/travas do repositório e temporários em disco. Nenhum atendimento ou ambiente externo participa da prova. [Tarefas e critérios](../../../openspec/changes/redesign-experiencia-francescato/tasks.md#backlog-c--4-portal-da-família) · [Inventário familiar R6/R7](../../../openspec/changes/redesign-experiencia-francescato/inventario-de-informacoes.md#portal-da-família) · [ADR do feed e da marca](../../../openspec/changes/redesign-experiencia-francescato/adr-portal-da-familia.md)
 
+[Rodada final do #182 com servidor #184, consumo e demonstração](final.md)
+
 ## Linha de base
 
 Build com `VITE_FFCM_LISTA_CASOS_RICA=false`. Seis contextos novos na sessão familiar dedicada fictícia, três por largura. A fixture aplicou 300 ms a cada resposta de API, incluindo a sessão. A entrada parte de Início com um vínculo autorizado. A primeira ação observada é a aba do Plano. Depois de abrir o Plano e ver seu objetivo publicado, a volta usa a aba da seção inicial. Os tempos abaixo são mediana em ms (mín–máx).
