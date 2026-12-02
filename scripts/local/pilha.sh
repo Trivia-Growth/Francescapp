@@ -84,6 +84,21 @@ case "$modo" in
       docker exec -i supabase_db_ffcmapp psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
         <"$complemento" >/dev/null
     done
+    # Contraprova da agenda: sem SELECT (id) em vault.secrets (como a referência de produção
+    # tinha antes de 20261202150100); o grant volta no fim do e2e.
+    if [ "${FFCM_E2E_AGENDA_SEM_SELECT_ID:-}" = 1 ]; then
+      # Revoga de cada concedente (referência como supabase_admin, migration como postgres): o
+      # PostgreSQL só aceita revogar a concessão feita pelo próprio usuário corrente.
+      for concedente in $(docker exec supabase_db_ffcmapp psql -X -At -U supabase_admin -d postgres -c \
+        "select distinct grantor from information_schema.column_privileges where table_schema = 'vault' and table_name = 'secrets' and column_name = 'id' and grantee = 'ffcmapp_agenda_vault_owner' and privilege_type = 'SELECT'"); do
+        docker exec supabase_db_ffcmapp psql -X -q -U "$concedente" -d postgres -v ON_ERROR_STOP=1 \
+          -c 'revoke select (id) on vault.secrets from ffcmapp_agenda_vault_owner' >/dev/null
+      done
+      [ "$(docker exec supabase_db_ffcmapp psql -X -At -U supabase_admin -d postgres -c \
+        "select has_column_privilege('ffcmapp_agenda_vault_owner', 'vault.secrets', 'id', 'SELECT')")" = f ] ||
+        { echo "pilha: contraprova sem efeito (select (id) segue concedido)." >&2; exit 1; }
+      restaurar_grant='docker exec supabase_db_ffcmapp psql -X -q -U postgres -d postgres -c "grant select (id) on vault.secrets to ffcmapp_agenda_vault_owner" >/dev/null'
+    fi
     # Identidade Google que o stub devolve: a da pessoa 2 da fixture da sessão (profissional).
     export FFCM_STUB_GOOGLE_SUB="${FFCM_STUB_GOOGLE_SUB:-google-10000000-0000-4000-8000-000000000002}"
     [ -f "$raiz/web/dist/index.html" ] || (cd "$raiz" && pnpm run -s build:web)
@@ -91,7 +106,7 @@ case "$modo" in
     log=$(mktemp)
     "$0" servir "$funcao" "$@" >"$log" 2>&1 &
     servidor=$!
-    trap 'kill "$servidor" 2>/dev/null || :; rm -f -- "$log"' EXIT
+    trap 'kill "$servidor" 2>/dev/null || :; rm -f -- "$log"; eval "${restaurar_grant:-:}"' EXIT
     for _ in $(seq 1 60); do
       grep -q 'servidor-local:' "$log" && break
       kill -0 "$servidor" 2>/dev/null || { cat "$log"; exit 1; }
