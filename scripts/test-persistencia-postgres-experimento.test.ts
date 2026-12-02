@@ -90,6 +90,7 @@ describe('persistência experimental de renovação', () => {
       user: 'ffcm_vault_runtime',
       ssl: false,
       connectionTimeoutMillis: 2000,
+      query_timeout: 2000,
       max: 1,
     });
     try {
@@ -399,9 +400,10 @@ describe('persistência experimental de renovação', () => {
       );
       const lerContato = async () =>
         (
-          await admin.query('select valor_cifrado from cadastro.contato_paciente where id=$1::uuid', [
-            contatoId,
-          ])
+          await admin.query(
+            'select valor_cifrado from cadastro.contato_paciente where id=$1::uuid',
+            [contatoId],
+          )
         ).rows[0].valor_cifrado;
       const contatoAtualizado = await lerContato();
       expect(contatoAtualizado.key_id).toBe('v2');
@@ -411,12 +413,14 @@ describe('persistência experimental de renovação', () => {
       await admin.query('savepoint falha_sql');
       const candidato = await rotacionada.cifrar(nome, aad);
       await admin.query('update cadastro.paciente set nome_cifrado=$1::jsonb where id=$2::uuid', [
-        JSON.stringify(candidato), paciente,
+        JSON.stringify(candidato),
+        paciente,
       ]);
       await expect(
-        admin.query('update cadastro.contato_paciente set valor_cifrado=$1::jsonb where id=$2::uuid', [
-          JSON.stringify({ formato: 1 }), contatoId,
-        ]),
+        admin.query(
+          'update cadastro.contato_paciente set valor_cifrado=$1::jsonb where id=$2::uuid',
+          [JSON.stringify({ formato: 1 }), contatoId],
+        ),
       ).rejects.toThrow();
       await admin.query('rollback to savepoint falha_sql');
       expect(await ler()).toEqual(atualizado);
