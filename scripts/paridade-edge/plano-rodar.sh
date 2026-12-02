@@ -33,13 +33,15 @@ porta=${FFCM_EDGE_PORTA:-55428}
 export FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$porta"
 node --experimental-strip-types scripts/paridade-edge/plano-dados.ts > "$resultados/dados.sql"
 sql < "$resultados/dados.sql"
+sql < scripts/paridade-edge/plano-autorizacao.sql >/dev/null
+printf 'ok     sessão familiar e grants diretos no banco local\n'
 
 servir() {
   funcao_servida=$1
   shift
   encerrar_servidor
   log="$resultados/$funcao_servida.log"
-  env "$@" "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
+  env "$@" "${DENO:-$HOME/.deno/bin/deno}" run --frozen --allow-net --allow-env --allow-read \
     --config supabase/functions/deno.json scripts/paridade-edge/plano-servir.ts \
     "$funcao_servida" "$porta" > "$log" 2>&1 9>&- &
   servidor=$!
