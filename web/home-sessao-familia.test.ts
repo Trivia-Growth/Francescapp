@@ -26,8 +26,10 @@ it('preserva rascunho familiar após validar vínculo e descarta após revogaç�
   let bloquear = false;
   let revogado = false;
   let consultasDiario = 0;
+  const caminhos: string[] = [];
   vi.stubGlobal('fetch', async (entrada: URL | string) => {
     const url = typeof entrada === 'string' ? new URL(entrada, window.location.origin) : entrada;
+    caminhos.push(url.pathname);
     if (url.pathname === '/api/familiar/sessao')
       return envelope({
         session_id: sessionId,
@@ -104,6 +106,8 @@ it('preserva rascunho familiar após validar vínculo e descarta após revogaç�
   expect(texto.isConnected).toBe(false);
   expect(document.getElementById('patients-body')?.textContent).not.toContain('Paciente Vinculado');
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  expect(caminhos).not.toContain('/api/pacientes/resumo');
+  expect(caminhos).not.toContain(`/api/pacientes/${idA}/vinculo`);
   Reflect.deleteProperty(document, 'hidden');
   Reflect.deleteProperty(document, 'visibilityState');
 });

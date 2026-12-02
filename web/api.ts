@@ -80,6 +80,8 @@ const rotas = {
   },
   sairFamiliar: { ...contratosRotas.sairSessao, caminho: '/api/familiar/sessao/sair' },
   listarPacientes: contratosRotas.listarPacientes,
+  consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
+  confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   listarConcessoes: contratosRotas.listarConcessoes,
   criarConcessao: {
     ...contratosRotas.criarConcessao,
@@ -354,6 +356,8 @@ export class ClienteFFCM {
   #vinculosPaciente = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
+
+  constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {}
 
   limpar(): void {
     this.#sessionId = null;
@@ -801,6 +805,21 @@ export class ClienteFFCM {
     );
   }
 
+  consultarResumoCarteira(sinal: AbortSignal) {
+    return this.#enviar('consultarResumoCarteira', {}, { protegido: true, sinal });
+  }
+
+  async confirmarVinculoPaciente(pacienteId: string, sinal: AbortSignal) {
+    const vinculo = await this.#enviar(
+      'confirmarVinculoPaciente',
+      {},
+      { protegido: true, pacienteId, sinal },
+    );
+    if (vinculo.paciente_id.toLowerCase() !== pacienteId.toLowerCase())
+      throw new FalhaApi('servico_indisponivel');
+    return vinculo;
+  }
+
   listarVinculosProfissionais(pacienteId: string, cursor?: string) {
     return this.#enviar('listarVinculosProfissionais', cursor ? { cursor } : {}, {
       protegido: true,
@@ -913,26 +932,29 @@ export class ClienteFFCM {
     );
   }
 
-  criarAcessoPaciente(
+  async criarAcessoPaciente(
     pacienteId: string,
     entrada: { acesso_id: string; usuario_id: string; motivo: string },
     chave: string,
     reserva: { reserva_id: string; geracao_reserva: number },
   ) {
-    return this.#enviar(
+    const acesso = await this.#enviar(
       'criarAcessoPaciente',
       { entrada, ...reserva },
       { protegido: true, pacienteId, chave },
     );
+    if (acesso.id.toLowerCase() === entrada.acesso_id.toLowerCase())
+      this.aoConfirmarMudancaDeAcesso?.(pacienteId);
+    return acesso;
   }
-  revogarAcessoPaciente(
+  async revogarAcessoPaciente(
     pacienteId: string,
     acessoId: string,
     entrada: { versao_esperada: number; motivo: string },
     chave: string,
     reserva: { reserva_id: string; geracao_reserva: number },
   ) {
-    return this.#enviar(
+    const acesso = await this.#enviar(
       'revogarAcessoPaciente',
       { entrada, ...reserva },
       {
@@ -942,6 +964,9 @@ export class ClienteFFCM {
         chave,
       },
     );
+    if (acesso.id.toLowerCase() === acessoId.toLowerCase())
+      this.aoConfirmarMudancaDeAcesso?.(pacienteId);
+    return acesso;
   }
   consultarBarreiraTarefa() {
     return this.#enviar('consultarBarreiraTarefa', {}, { protegido: true });
@@ -965,8 +990,11 @@ export class ClienteFFCM {
   reconhecerBarreiraTarefa(entrada: { comando_id: string }) {
     return this.#enviar('reconhecerBarreiraTarefa', entrada, { protegido: true });
   }
-  consultarBarreiraAcesso() {
-    return this.#enviar('consultarBarreiraAcesso', {}, { protegido: true });
+  async consultarBarreiraAcesso() {
+    const resposta = await this.#enviar('consultarBarreiraAcesso', {}, { protegido: true });
+    const recibo = resposta.resultado_pendente;
+    if (recibo?.resultado === 'confirmada') this.aoConfirmarMudancaDeAcesso?.(recibo.paciente_id);
+    return resposta;
   }
   reservarBarreiraAcesso(
     entrada:

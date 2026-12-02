@@ -13,13 +13,15 @@ afterEach(() => {
   vi.resetModules();
 });
 
-it('abre tarefas somente leitura e revalida pela própria seção fora da página', async () => {
+it('abre tarefas somente leitura e reconfirma vínculo e audiência sem consultar a página', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-tecnica', sessao);
   let foraDaPagina = false;
   let leiturasNaRevalidacao = 0;
+  let pedidosDaListaNaRevalidacao = 0;
+  let vinculos = 0;
   const laterais: string[] = [];
   vi.stubGlobal('fetch', async (url: URL | string) => {
     const caminho = new URL(url, location.origin).pathname;
@@ -29,13 +31,19 @@ it('abre tarefas somente leitura e revalida pela própria seção fora da págin
         usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
         capacidades: [],
       });
-    if (caminho === '/api/pacientes')
+    if (caminho === '/api/pacientes') {
+      if (foraDaPagina) pedidosDaListaNaRevalidacao++;
       return envelope({
         itens: foraDaPagina
           ? []
           : [{ id, nome: 'Paciente fictício', nome_preferencia: null, versao: 1 }],
         proximo_cursor: foraDaPagina ? 'outra-pagina' : null,
       });
+    }
+    if (caminho === `/api/pacientes/${id}/vinculo`) {
+      vinculos++;
+      return envelope({ paciente_id: id });
+    }
     if (caminho === `/api/pacientes/${id}/tarefas`) {
       if (foraDaPagina) leiturasNaRevalidacao++;
       return envelope([
@@ -73,6 +81,8 @@ it('abre tarefas somente leitura e revalida pela própria seção fora da págin
   expect(pacientes?.hidden).toBe(true);
   await vi.waitFor(() => expect(pacientes?.hidden).toBe(false));
   expect(leiturasNaRevalidacao).toBe(1);
+  expect(vinculos).toBe(1);
+  expect(pedidosDaListaNaRevalidacao).toBe(0);
   expect(laterais).toEqual([]);
   expect(raiz?.textContent).toContain('Ligar para família');
 });

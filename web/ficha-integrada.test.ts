@@ -317,11 +317,14 @@ it('mostra à família só os dados do paciente vinculado', async () => {
 });
 
 it('remove a visão do caso do DOM com a aba oculta e a recarrega ao voltar', async () => {
-  preparar('profissional', []);
+  const caminhos = preparar('profissional', [], (caminho) =>
+    caminho === `/api/pacientes/${A}/vinculo` ? envelope({ paciente_id: A }) : undefined,
+  );
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
   await vi.waitFor(() => expect(painel()).toContain('Tarefa de Helena'));
+  const antesDeRevalidar = caminhos.length;
   Object.defineProperty(document, 'hidden', { configurable: true, value: true });
   document.dispatchEvent(new Event('visibilitychange'));
   expect(painel()).toBe('');
@@ -330,6 +333,8 @@ it('remove a visão do caso do DOM com a aba oculta e a recarrega ao voltar', as
   document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() => expect(painel()).toContain('Tarefa de Helena'));
   expect(el('patients-view').hidden).toBe(false);
+  expect(caminhos.slice(antesDeRevalidar)).toContain(`/api/pacientes/${A}/vinculo`);
+  expect(caminhos.slice(antesDeRevalidar)).not.toContain('/api/pacientes');
   Reflect.deleteProperty(document, 'hidden');
 });
 

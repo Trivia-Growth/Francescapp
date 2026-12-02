@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { within } from '@testing-library/dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { criarErroPublico } from '../packages/contracts/src/comum.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
@@ -9,7 +9,9 @@ const id = '10000000-0000-4000-8000-000000000001';
 const sessionId = '20000000-0000-4000-8000-000000000001';
 const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
 
-it('invalida o sinal retido da Carteira após confirmação da revisão de objetivo', async () => {
+it('invalida a página e o resumo retidos da Carteira após confirmação da revisão de objetivo', async () => {
+  vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+  onTestFinished(() => vi.useRealTimers());
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
@@ -45,6 +47,18 @@ it('invalida o sinal retido da Carteira após confirmação da revisão de objet
       proximo_cursor: null,
     });
   let revisou = false;
+  const resumo = (total: number) =>
+    envelope({
+      escopo: 'carteira_autorizada',
+      total_casos: total,
+      casos_com_pendencia_aberta: 0,
+      cadastros_na_semana: 0,
+      semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
+      casos_aguardando_retorno: null,
+      casos_ativos: null,
+      distribuicao_por_situacao: null,
+    });
+  let responderResumo: ((resposta: Response) => void) | undefined;
   let responderLista: ((resposta: Response) => void) | undefined;
   vi.stubGlobal('fetch', async (url: URL | string, init: RequestInit) => {
     const caminho = new URL(url, location.origin).pathname;
@@ -54,6 +68,12 @@ it('invalida o sinal retido da Carteira após confirmação da revisão de objet
         usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
         capacidades: [],
       });
+    if (caminho === '/api/pacientes/resumo')
+      return revisou
+        ? new Promise<Response>((resolver) => {
+            responderResumo = resolver;
+          })
+        : resumo(42);
     if (caminho === '/api/pacientes')
       return revisou
         ? new Promise<Response>((resolver) => {
@@ -77,6 +97,7 @@ it('invalida o sinal retido da Carteira após confirmação da revisão de objet
   const painel = document.getElementById('ficha-view');
   if (!lista || !painel) throw new Error('Casca indisponível');
   await vi.waitFor(() => expect(lista.textContent).toContain('Sinal antigo do Plano'));
+  await vi.waitFor(() => expect(within(lista).getByText('42')).toBeDefined());
   within(lista).getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' }).click();
   document.getElementById('ficha-aba-plano')?.click();
   await vi.waitFor(() => within(painel).getByRole('button', { name: 'Revisar objetivo' }).click());
@@ -88,6 +109,10 @@ it('invalida o sinal retido da Carteira após confirmação da revisão de objet
   document.getElementById('ficha-voltar')?.click();
   await vi.waitFor(() => expect(responderLista).toBeDefined());
   expect(lista.textContent).not.toContain('Sinal antigo do Plano');
+  await vi.waitFor(() => expect(responderResumo).toBeDefined());
+  expect(within(lista).queryByText('42')).toBeNull();
+  responderResumo?.(resumo(43));
+  await vi.waitFor(() => expect(within(lista).getByText('43')).toBeDefined());
   responderLista?.(pagina('Sinal atualizado do Plano'));
   await vi.waitFor(() => expect(lista.textContent).toContain('Sinal atualizado do Plano'));
 });
@@ -171,6 +196,7 @@ it('encerra acesso e limpa plano quando permissão é revogada após retorno à 
         pendencias: [],
         perfil_escrita_acordo: false,
       });
+    if (caminho === `/api/pacientes/${id}/vinculo`) return envelope({ paciente_id: id });
     if (caminho === `/api/pacientes/${id}/plano`) {
       if (!voltouParaAba) {
         consultouVisao = true;
@@ -295,7 +321,18 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-tecnica', sessionId);
-  let casoNaPagina = true;
+  let faseVinculo: 'prazo' | 'confirmado' | 'sessao_perdida' = 'confirmado';
+  let consultasDaLista = 0;
+  let consultasVinculo = 0;
+  let ultimoPrazo: AbortController | undefined;
+  let prazoDoVinculo: AbortController | undefined;
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const simularPrazos = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    if (faseVinculo !== 'prazo') return timeout(ms);
+    ultimoPrazo = new AbortController();
+    return ultimoPrazo.signal;
+  });
+  onTestFinished(() => simularPrazos.mockRestore());
   let statusPlano = 200;
   const laterais: string[] = [];
   let etapaDeRevalidacao = false;
@@ -316,7 +353,7 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
       estado: 'proposto',
     },
   };
-  vi.stubGlobal('fetch', async (url: URL | string) => {
+  vi.stubGlobal('fetch', async (url: URL | string, init: RequestInit) => {
     const caminho = new URL(url, location.origin).pathname;
     if (caminho === '/api/sessao')
       return envelope({
@@ -324,13 +361,26 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
         usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
         capacidades: [],
       });
-    if (caminho === '/api/pacientes')
+    if (caminho === '/api/pacientes') {
+      consultasDaLista++;
       return envelope({
-        itens: casoNaPagina
-          ? [{ id, nome: 'Pessoa fictícia', nome_preferencia: null, versao: 1 }]
-          : [],
-        proximo_cursor: casoNaPagina ? null : 'outra-pagina',
+        itens: [{ id, nome: 'Pessoa fictícia', nome_preferencia: null, versao: 1 }],
+        proximo_cursor: null,
       });
+    }
+    if (caminho === `/api/pacientes/${id}/vinculo`) {
+      consultasVinculo++;
+      if (faseVinculo === 'prazo') {
+        prazoDoVinculo = ultimoPrazo;
+        return new Promise<Response>((_, rejeitar) => {
+          const sinal = init.signal;
+          sinal?.addEventListener('abort', () => rejeitar(sinal.reason), { once: true });
+        });
+      }
+      if (faseVinculo === 'sessao_perdida')
+        return Response.json(criarErroPublico('nao_autenticado', id), { status: 401 });
+      return envelope({ paciente_id: id });
+    }
     if (caminho === `/api/pacientes/${id}/plano`) {
       leiturasPlano++;
       return statusPlano === 200
@@ -370,14 +420,19 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
 
   const antes = leiturasPlano;
   etapaDeRevalidacao = true;
-  casoNaPagina = false;
+  const listasAntes = consultasDaLista;
+  faseVinculo = 'prazo';
   aba(true);
   aba(false);
+  await vi.waitFor(() => expect(prazoDoVinculo).toBeDefined());
+  expect(pacientes.hidden).toBe(true);
+  expect(leiturasPlano).toBe(antes);
+  prazoDoVinculo?.abort(new DOMException('Prazo excedido', 'TimeoutError'));
   await vi.waitFor(() => expect(mensagem()).toContain('acesso ao caso'));
   expect(pacientes.hidden).toBe(true);
   expect(leiturasPlano).toBe(antes);
 
-  casoNaPagina = true;
+  faseVinculo = 'confirmado';
   statusPlano = 503;
   tentar();
   await vi.waitFor(() => expect(mensagem()).toContain('acesso ao plano'));
@@ -392,7 +447,7 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
   expect(rascunho.value).toBe('Motivo em rascunho');
   expect(laterais).toEqual([]);
 
-  statusPlano = 401;
+  faseVinculo = 'sessao_perdida';
   aba(true);
   aba(false);
   await vi.waitFor(() => expect(document.getElementById('login-view')?.hidden).toBe(false));
@@ -402,4 +457,6 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
     'O rascunho do plano foi descartado.',
   );
   expect(laterais).toEqual([]);
+  expect(consultasDaLista).toBe(listasAntes);
+  expect(consultasVinculo).toBe(4);
 });
