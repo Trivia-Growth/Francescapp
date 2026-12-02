@@ -35,7 +35,7 @@ export async function consultarLeiturasCarteira(
   if (!caminho || request.method !== 'GET') return erro('nao_encontrado');
   if (url.search || url.hash) return erro('entrada_invalida');
   const sessao = uuidSchema.safeParse(request.headers.get('x-sessao'));
-  if (!sessao.success) return erro('nao_autenticado');
+  if (!sessao.success) return erro('entrada_invalida');
   const caso =
     caminho.padrao === vinculo.caminho
       ? uuidSchema.safeParse(caminho.parametros.paciente_id)
@@ -64,18 +64,14 @@ export async function consultarLeiturasCarteira(
     : await api.rpc(rpcResumo.nome, rpcResumo.entrada.parse(args));
   if (request.signal.aborted) return erro('servico_indisponivel');
   if (contexto.cookiesAlterados) return erro('nao_autenticado');
-  if (resultado.error) {
-    const { code, message } = resultado.error;
-    if (resultado.status === 401 || (code === '28000' && message === 'NAO_AUTENTICADO'))
-      return erro('nao_autenticado');
-    if (code === '42501' && message === 'SEM_PERMISSAO') return erro('sem_permissao');
-    return erro('servico_indisponivel');
-  }
+  if (resultado.error)
+    return erro(resultado.status === 401 ? 'nao_autenticado' : 'servico_indisponivel');
   const dados = pacienteId
     ? rpcVinculo.saida.safeParse(resultado.data)
     : rpcResumo.saida.safeParse(resultado.data);
   if (!dados.success) return erro('servico_indisponivel');
   if (dados.data === null) return erro('sem_permissao');
+  if ('erro' in dados.data) return erro(dados.data.erro.codigo);
   if ('paciente_id' in dados.data && dados.data.paciente_id !== pacienteId)
     return erro('servico_indisponivel');
   return Response.json({ dados: dados.data, request_id: requestId }, { headers });

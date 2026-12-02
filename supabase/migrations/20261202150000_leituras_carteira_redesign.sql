@@ -1,6 +1,12 @@
 -- VIS-034 e SC-VIS-026-C. O dono da Carteira reutiliza suas policies de paciente,
 -- situação e vínculo. A única leitura adicional é de metadados de encaminhamento.
+-- Para reverter após commit, remova as duas RPCs e os helpers em identidade
+-- em uma transação. Remova as três policies abaixo e revogue os SELECTs de
+-- colunas. Como dono da função de sessão, revogue o novo EXECUTE de
+-- api.consultar_sessao_nativa(uuid) concedido ao dono da Carteira.
+-- Preserve os eventos de auditoria já gravados.
 begin;
+set local lock_timeout = '5s';
 
 grant select (id, paciente_id) on cadastro.encaminhamento to ffcmapp_carteira_owner;
 grant select (encaminhamento_id, versao, etapa) on cadastro.encaminhamento_versao to ffcmapp_carteira_owner;
@@ -13,16 +19,51 @@ create policy carteira_encaminhamento_versao on cadastro.encaminhamento_versao
   for select to ffcmapp_carteira_owner using (
     exists (select 1 from cadastro.encaminhamento e where e.id = encaminhamento_id)
   );
+create policy leituras_carteira_auth_nao_admitido on auditoria.evento
+  for insert to ffcmapp_carteira_owner with check (
+    ator_usuario_id is null and operador_restrito is null
+    and ator_auth_id = (select auth_privado.uid()) and resultado = 'negado'
+    and (
+      (acao = 'api.consultar_resumo_carteira' and tipo_objeto = 'carteira' and objeto_id is null)
+      or (acao = 'api.confirmar_vinculo_paciente' and tipo_objeto = 'paciente')
+    )
+    and not exists (select 1 from public.usuario u where u.id = (select auth_privado.uid()))
+  );
 
-grant ffcmapp_auth_nativo_owner to current_user with inherit false, set true;
+-- Roles já acessíveis por SET e privilégios de schema existentes são preservados.
+select set_config('ffcmapp.leituras_carteira_migrador', current_user, true);
+select set_config('ffcmapp.leituras_carteira_create_api',
+  has_schema_privilege('ffcmapp_carteira_owner', 'api', 'CREATE')::text, true);
+select set_config('ffcmapp.leituras_carteira_create_identidade',
+  has_schema_privilege('ffcmapp_carteira_owner', 'identidade', 'CREATE')::text, true);
+do $$
+declare
+  papel text;
+  migrador oid := current_user::regrole;
+  concedidos text[] := '{}';
+begin
+  foreach papel in array array['ffcmapp_auth_nativo_owner', 'ffcmapp_carteira_owner'] loop
+    if pg_has_role(current_user, papel, 'SET') then continue; end if;
+    if exists (select 1 from pg_auth_members m
+      where m.roleid = papel::regrole and m.member = migrador and m.grantor = migrador) then
+      raise exception 'MEMBERSHIP_%_EXISTENTE_SEM_SET', upper(papel);
+    end if;
+    execute format('grant %I to %I with inherit false, set true granted by %I',
+      papel, current_user, current_user);
+    concedidos := array_append(concedidos, papel);
+  end loop;
+  perform set_config('ffcmapp.leituras_carteira_owners_temporarios', concedidos::text, true);
+  if current_setting('ffcmapp.leituras_carteira_create_api') = 'false' then
+    grant create on schema api to ffcmapp_carteira_owner;
+  end if;
+  if current_setting('ffcmapp.leituras_carteira_create_identidade') = 'false' then
+    grant create on schema identidade to ffcmapp_carteira_owner;
+  end if;
+end $$;
+
 set local role ffcmapp_auth_nativo_owner;
 grant execute on function api.consultar_sessao_nativa(uuid) to ffcmapp_carteira_owner;
-reset role;
-revoke ffcmapp_auth_nativo_owner from current_user;
-
-grant ffcmapp_carteira_owner to current_user with inherit false, set true;
-grant usage, create on schema api to ffcmapp_carteira_owner;
-grant create on schema identidade to ffcmapp_carteira_owner;
+select set_config('role', current_setting('ffcmapp.leituras_carteira_migrador'), true);
 
 set local role ffcmapp_carteira_owner;
 
@@ -48,6 +89,31 @@ $$;
 revoke all on function identidade.perfil_leitura_carteira(uuid, uuid)
   from public, anon, authenticated, service_role;
 
+-- Retornar a recusa mantém o evento na mesma transação do RPC. O handler
+-- traduz o código para HTTP sem publicar metadados internos da auditoria.
+create function identidade.negar_leitura_carteira(
+  p_request_id uuid, p_acao text, p_tipo_objeto text, p_objeto_id uuid, p_codigo text
+)
+returns jsonb language plpgsql security invoker set search_path = '' as $$
+declare
+  ator uuid := auth_privado.uid();
+begin
+  if ator is not null and p_request_id is not null then
+    if exists (select 1 from public.usuario u where u.id = ator) then
+      insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+      values (gen_random_uuid(), ator, p_acao, p_tipo_objeto, p_objeto_id, 'negado', p_request_id);
+    else
+      insert into auditoria.evento(id, ator_auth_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+      values (gen_random_uuid(), ator, p_acao, p_tipo_objeto, p_objeto_id, 'negado', p_request_id);
+    end if;
+    if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
+  end if;
+  return jsonb_build_object('erro', jsonb_build_object('codigo', p_codigo));
+end;
+$$;
+revoke all on function identidade.negar_leitura_carteira(uuid, text, text, uuid, text)
+  from public, anon, authenticated, service_role;
+
 create function api.consultar_resumo_carteira(p_sessao_id uuid, p_request_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' set row_security = on as $$
 declare
@@ -60,21 +126,25 @@ declare
   fim date := inicio + 7;
   resposta jsonb;
 begin
-  if perfil is null then raise exception using errcode = '28000', message = 'NAO_AUTENTICADO'; end if;
-  if perfil not in ('administrador','profissional') then
-    raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
+  if perfil is null or perfil not in ('administrador','profissional') then
+    return identidade.negar_leitura_carteira(p_request_id, 'api.consultar_resumo_carteira', 'carteira', null,
+      case when perfil is null then 'nao_autenticado' else 'sem_permissao' end);
   end if;
   -- A sessão técnica pode ler a Carteira. Encaminhamentos requerem o contexto
   -- vigente Google Workspace ou interno gerenciado, como na leitura da seção.
   retornos_disponiveis := (identidade.contexto_acesso_vigente(false)->>'perfil' = perfil) is true;
 
-  with casos as materialized (
+  -- O recorte profissional trava apenas suas linhas vigentes, como na lista.
+  with vinculos as materialized (
+    select x.paciente_id
+    from cadastro.acesso_paciente x
+    where not admin and x.usuario_id = ator and x.revogada_em is null
+    order by x.paciente_id
+    for share of x
+  ), casos as materialized (
     select p.id, p.criado_em
     from cadastro.paciente p
-    where admin or exists (
-      select 1 from cadastro.acesso_paciente x
-      where x.paciente_id = p.id and x.usuario_id = ator and x.revogada_em is null
-    )
+    where admin or exists (select 1 from vinculos x where x.paciente_id = p.id)
   ), situacoes as (
     select coalesce(v.situacao, 'a_completar') as situacao, count(*) as quantidade
     from casos c
@@ -121,7 +191,7 @@ begin
 
   if not exists (select 1 from auth_privado.sessoes() s
     where s.id = p_sessao_id and s.user_id = ator and (s.not_after is null or s.not_after > clock_timestamp())) then
-    raise exception using errcode = '28000', message = 'NAO_AUTENTICADO';
+    return identidade.negar_leitura_carteira(p_request_id, 'api.consultar_resumo_carteira', 'carteira', null, 'nao_autenticado');
   end if;
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
   values (gen_random_uuid(), ator, 'api.consultar_resumo_carteira', 'carteira', 'permitido', p_request_id);
@@ -137,9 +207,9 @@ declare
   perfil text := identidade.perfil_leitura_carteira(p_sessao_id, p_request_id);
   permitido boolean;
 begin
-  if perfil is null then raise exception using errcode = '28000', message = 'NAO_AUTENTICADO'; end if;
-  if perfil not in ('administrador','profissional') then
-    raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
+  if perfil is null or perfil not in ('administrador','profissional') then
+    return identidade.negar_leitura_carteira(p_request_id, 'api.confirmar_vinculo_paciente', 'paciente', p_paciente_id,
+      case when perfil is null then 'nao_autenticado' else 'sem_permissao' end);
   end if;
 
   -- O lock do vínculo serializa a prova com a revogação. A consulta de paciente
@@ -156,7 +226,7 @@ begin
 
   if not exists (select 1 from auth_privado.sessoes() s
     where s.id = p_sessao_id and s.user_id = ator and (s.not_after is null or s.not_after > clock_timestamp())) then
-    raise exception using errcode = '28000', message = 'NAO_AUTENTICADO';
+    return identidade.negar_leitura_carteira(p_request_id, 'api.confirmar_vinculo_paciente', 'paciente', p_paciente_id, 'nao_autenticado');
   end if;
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
   values (gen_random_uuid(), ator, 'api.confirmar_vinculo_paciente', 'paciente', p_paciente_id,
@@ -169,11 +239,25 @@ $$;
 
 revoke all on function api.consultar_resumo_carteira(uuid, uuid),
   api.confirmar_vinculo_paciente(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+-- PostgREST autenticado pode executar diretamente, como na Carteira. As RPCs
+-- vinculam o SID ao JWT e aplicam sessão, perfil, RLS e auditoria no banco.
 grant execute on function api.consultar_resumo_carteira(uuid, uuid),
   api.confirmar_vinculo_paciente(uuid, uuid, uuid) to authenticated;
 
-reset role;
-revoke create on schema api, identidade from ffcmapp_carteira_owner;
-revoke ffcmapp_carteira_owner from current_user;
+select set_config('role', current_setting('ffcmapp.leituras_carteira_migrador'), true);
+do $$
+declare
+  papel text;
+begin
+  if current_setting('ffcmapp.leituras_carteira_create_api') = 'false' then
+    revoke create on schema api from ffcmapp_carteira_owner;
+  end if;
+  if current_setting('ffcmapp.leituras_carteira_create_identidade') = 'false' then
+    revoke create on schema identidade from ffcmapp_carteira_owner;
+  end if;
+  foreach papel in array current_setting('ffcmapp.leituras_carteira_owners_temporarios')::text[] loop
+    execute format('revoke %I from %I granted by %I', papel, current_user, current_user);
+  end loop;
+end $$;
 
 commit;

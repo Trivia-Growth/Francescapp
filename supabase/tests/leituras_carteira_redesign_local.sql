@@ -1,7 +1,19 @@
 -- Reutiliza a fixture de acessos gerenciados. Auth e Vault fictícios, com as
 -- RPCs, RLS, grants, vínculos, versões e auditoria reais do banco local.
 \ir acessos_gerenciados_local.sql
+grant ffcmapp_auth_nativo_owner, ffcmapp_carteira_owner to current_user
+  with inherit false, set true granted by current_user;
+create temp table leituras_carteira_membros_antes as
+select * from pg_auth_members
+where member = current_user::regrole
+  and roleid in ('ffcmapp_auth_nativo_owner'::regrole, 'ffcmapp_carteira_owner'::regrole);
 \ir ../migrations/20261202150000_leituras_carteira_redesign.sql
+do $$ begin
+  if exists (select * from leituras_carteira_membros_antes
+    except select * from pg_auth_members) then
+    raise exception 'MEMBERSHIP_PREEXISTENTE_ALTERADA';
+  end if;
+end $$;
 
 begin;
 set local time zone 'Asia/Tokyo';
@@ -15,6 +27,11 @@ declare
   tecnico uuid := gen_random_uuid();
   sessao_tecnica uuid := gen_random_uuid();
   concessao_tecnica uuid := gen_random_uuid();
+  auth_sem_perfil uuid := gen_random_uuid();
+  sessao_sem_perfil uuid := gen_random_uuid();
+  caso_inexistente uuid := gen_random_uuid();
+  recusa_sessao constant jsonb := '{"erro":{"codigo":"nao_autenticado"}}';
+  recusa_familia constant jsonb := '{"erro":{"codigo":"sem_permissao"}}';
   inicio date := date_trunc('week', now() at time zone 'America/Sao_Paulo')::date;
   limite_inicial timestamptz := inicio::timestamp at time zone 'America/Sao_Paulo';
   limite_final timestamptz := (inicio + 7)::timestamp at time zone 'America/Sao_Paulo';
@@ -95,6 +112,8 @@ begin
   pagina := api.listar_pacientes(transporte);
   resumo := api.consultar_resumo_carteira(sessao_admin, gen_random_uuid());
   resposta := api.confirmar_vinculo_paciente(sessao_admin, gen_random_uuid(), caso_b);
+  if api.confirmar_vinculo_paciente(sessao_admin, gen_random_uuid(), caso_inexistente) is not null
+    then raise exception 'ADMIN_CONFIRMOU_CASO_INEXISTENTE'; end if;
   reset role;
   if jsonb_array_length(pagina#>'{dados,itens}') is distinct from 1
     or pagina#>>'{dados,proximo_cursor}' is null
@@ -132,15 +151,15 @@ begin
     end if;
     set local role authenticated;
     if conta.funcao = 'familia' then
-      begin
-        perform api.consultar_resumo_carteira(sessao, gen_random_uuid());
-        raise exception 'FAMILIA_LEU_RESUMO';
-      exception when insufficient_privilege then if sqlerrm <> 'SEM_PERMISSAO' then raise; end if; end;
-      begin
-        perform api.confirmar_vinculo_paciente(sessao, gen_random_uuid(), caso_a);
-        raise exception 'FAMILIA_USOU_PROVA_DE_EQUIPE';
-      exception when insufficient_privilege then if sqlerrm <> 'SEM_PERMISSAO' then raise; end if; end;
+      req := gen_random_uuid();
+      if api.consultar_resumo_carteira(sessao, req) is distinct from recusa_familia
+        or api.confirmar_vinculo_paciente(sessao, req, caso_a) is distinct from recusa_familia
+        then raise exception 'FAMILIA_ACESSOU_CARTEIRA_DE_EQUIPE'; end if;
       reset role;
+      if (select count(distinct acao) from auditoria.evento
+        where request_id = req and resultado = 'negado' and ator_usuario_id = conta.usuario_id
+          and acao in ('api.consultar_resumo_carteira', 'api.confirmar_vinculo_paciente')) <> 2
+        then raise exception 'RECUSA_FAMILIA_SEM_AUDITORIA'; end if;
       continue;
     end if;
     resumo := api.consultar_resumo_carteira(sessao, gen_random_uuid());
@@ -163,7 +182,7 @@ begin
     resposta := api.confirmar_vinculo_paciente(sessao, req, caso_a);
     if resposta is distinct from jsonb_build_object('paciente_id', caso_a)
       or api.confirmar_vinculo_paciente(sessao, gen_random_uuid(), caso_b) is not null
-      or api.confirmar_vinculo_paciente(sessao, gen_random_uuid(), gen_random_uuid()) is not null
+      or api.confirmar_vinculo_paciente(sessao, gen_random_uuid(), caso_inexistente) is not null
     then raise exception 'PROVA_DE_VINCULO_INCORRETA'; end if;
     reset role;
     if (select array_agg(acao order by acao) from auditoria.evento where request_id = req)
@@ -182,10 +201,8 @@ begin
     reset role;
     update auth.sessions set not_after=clock_timestamp()-interval '1 second' where id=sessao;
     set local role authenticated;
-    begin
-      perform api.confirmar_vinculo_paciente(sessao, gen_random_uuid(), caso_a);
-      raise exception 'SESSAO_EXPIRADA_ACEITA';
-    exception when invalid_authorization_specification then null; end;
+    if api.confirmar_vinculo_paciente(sessao, gen_random_uuid(), caso_a) is distinct from recusa_sessao
+      then raise exception 'SESSAO_EXPIRADA_ACEITA'; end if;
     reset role;
   end loop;
 
@@ -209,11 +226,41 @@ begin
     or api.confirmar_vinculo_paciente(sessao_tecnica, gen_random_uuid(), caso_a)
       is distinct from jsonb_build_object('paciente_id',caso_a)
     then raise exception 'SESSAO_TECNICA_OU_FONTE_INDISPONIVEL: %', resumo; end if;
-  begin
-    perform api.consultar_resumo_carteira(sessao_admin, gen_random_uuid());
-    raise exception 'X_SESSAO_ALHEIO_ACEITO';
-  exception when invalid_authorization_specification then null; end;
+  if api.consultar_resumo_carteira(sessao_admin, gen_random_uuid()) is distinct from recusa_sessao
+    then raise exception 'X_SESSAO_ALHEIO_ACEITO'; end if;
   reset role;
+
+  update public.usuario set ativo = false where id = tecnico;
+  set local role authenticated;
+  if api.consultar_resumo_carteira(sessao_tecnica, gen_random_uuid()) is distinct from recusa_sessao
+    or api.confirmar_vinculo_paciente(sessao_tecnica, gen_random_uuid(), caso_a) is distinct from recusa_sessao
+    then raise exception 'USUARIO_DESATIVADO_ACESSOU_CARTEIRA'; end if;
+  reset role;
+  update public.usuario set ativo = true where id = tecnico;
+  update identidade.concessao_equipe
+    set estado = 'revogada', revogada_em = clock_timestamp(), revogada_por_usuario_id = admin,
+      motivo_revogacao_cifrado = envelope
+    where id = concessao_tecnica;
+  set local role authenticated;
+  if api.consultar_resumo_carteira(sessao_tecnica, gen_random_uuid()) is distinct from recusa_sessao
+    or api.confirmar_vinculo_paciente(sessao_tecnica, gen_random_uuid(), caso_a) is distinct from recusa_sessao
+    then raise exception 'CONCESSAO_REVOGADA_ACESSOU_CARTEIRA'; end if;
+  reset role;
+
+  insert into auth.users(id,email) values (auth_sem_perfil, 'sem-perfil-resumo@example.test');
+  insert into auth.sessions values (sessao_sem_perfil, auth_sem_perfil, null);
+  perform public.acessos_claims_fixture(auth_sem_perfil, sessao_sem_perfil, 'oauth');
+  req := gen_random_uuid();
+  set local role authenticated;
+  if api.consultar_resumo_carteira(sessao_sem_perfil, req) is distinct from recusa_sessao
+    or api.confirmar_vinculo_paciente(sessao_sem_perfil, req, caso_a) is distinct from recusa_sessao
+    then raise exception 'AUTH_SEM_PERFIL_ACESSOU_CARTEIRA'; end if;
+  reset role;
+  if (select count(distinct acao) from auditoria.evento
+    where request_id = req and resultado = 'negado' and ator_auth_id = auth_sem_perfil
+      and ator_usuario_id is null
+      and acao in ('api.consultar_resumo_carteira', 'api.confirmar_vinculo_paciente')) <> 2
+    then raise exception 'RECUSA_AUTH_SEM_PERFIL_SEM_AUDITORIA'; end if;
 
   foreach papel in array array['anon','service_role'] loop
     if has_function_privilege(papel,'api.consultar_resumo_carteira(uuid,uuid)','execute')
@@ -221,6 +268,7 @@ begin
       then raise exception 'ACESSO_DIRETO_PRIVILEGIADO: %', papel; end if;
   end loop;
   if has_function_privilege('authenticated','identidade.perfil_leitura_carteira(uuid,uuid)','execute')
+    or has_function_privilege('authenticated','identidade.negar_leitura_carteira(uuid,text,text,uuid,text)','execute')
     or has_column_privilege('authenticated','cadastro.paciente','id','select')
     or has_column_privilege('ffcmapp_carteira_owner','cadastro.encaminhamento_versao','conteudo_cifrado','select')
     then raise exception 'ESCOPO_DE_GRANTS_AMPLIADO'; end if;

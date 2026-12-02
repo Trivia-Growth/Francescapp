@@ -268,7 +268,7 @@ describe('leituras mínimas da Carteira pela composição compartilhada', () => 
   function simularTransporte(respostaRpc: Response) {
     const rede = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       if (new URL(String(input)).pathname === '/auth/v1/user') return Response.json(usuario);
-      return respostaRpc;
+      return respostaRpc.clone();
     });
     vi.stubGlobal('fetch', rede);
     return rede;
@@ -305,8 +305,10 @@ describe('leituras mínimas da Carteira pela composição compartilhada', () => 
 
   it.each([
     [caminhoVinculo, null, 200, 403, 'sem_permissao'],
-    [caminhoResumo, { code: '42501', message: 'SEM_PERMISSAO' }, 403, 403, 'sem_permissao'],
-    [caminhoVinculo, { code: '28000', message: 'NAO_AUTENTICADO' }, 401, 401, 'nao_autenticado'],
+    [caminhoResumo, { erro: { codigo: 'sem_permissao' } }, 200, 403, 'sem_permissao'],
+    [caminhoResumo, { erro: { codigo: 'nao_autenticado' } }, 200, 401, 'nao_autenticado'],
+    [caminhoVinculo, { erro: { codigo: 'nao_autenticado' } }, 200, 401, 'nao_autenticado'],
+    [caminhoVinculo, { code: 'PGRST301', message: 'JWT inválido' }, 401, 401, 'nao_autenticado'],
     [caminhoVinculo, { code: '42501', message: 'falha interna' }, 403, 503, 'servico_indisponivel'],
     [
       caminhoVinculo,
@@ -328,11 +330,27 @@ describe('leituras mínimas da Carteira pela composição compartilhada', () => 
     },
   );
 
+  it('responde igualmente ao pedir um caso alheio ou um caso inexistente', async () => {
+    const inexistente = '55555555-5555-4555-8555-555555555555';
+    const rede = simularTransporte(Response.json(null));
+    const alheio = await pedir(caminhoVinculo);
+    const ausente = await pedir(`/api/pacientes/${inexistente}/vinculo`);
+    expect(alheio.status).toBe(403);
+    expect(ausente.status).toBe(alheio.status);
+    expect([...ausente.headers]).toEqual([...alheio.headers]);
+    const { request_id: idAlheio, ...corpoAlheio } = await alheio.json();
+    const { request_id: idAusente, ...corpoAusente } = await ausente.json();
+    expect(corpoAusente).toEqual(corpoAlheio);
+    expect(idAusente).not.toBe(idAlheio);
+    expect(JSON.parse(String(rede.mock.calls[1]?.[1]?.body)).p_paciente_id).toBe(pacienteId);
+    expect(JSON.parse(String(rede.mock.calls[3]?.[1]?.body)).p_paciente_id).toBe(inexistente);
+  });
+
   it('recusa seletor extra, UUID inválido e sessão ausente antes da rede', async () => {
     const rede = simularTransporte(Response.json(null));
     expect((await pedir(`${caminhoResumo}?cursor=outra-pagina`)).status).toBe(422);
     expect((await pedir('/api/pacientes/invalido/vinculo')).status).toBe(422);
-    expect((await pedir(caminhoVinculo, '')).status).toBe(401);
+    expect((await pedir(caminhoVinculo, '')).status).toBe(422);
     expect(rede).not.toHaveBeenCalled();
   });
 });

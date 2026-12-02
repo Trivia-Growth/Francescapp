@@ -1234,18 +1234,21 @@ const contextoLeiturasCarteiraRpcSchema = z.strictObject({
   p_sessao_id: uuidSchema,
   p_request_id: uuidSchema,
 });
+const recusaLeiturasCarteiraRpcSchema = z.strictObject({
+  erro: z.strictObject({ codigo: z.enum(['nao_autenticado', 'sem_permissao']) }),
+});
 
 /** RPCs com argumentos nomeados do PostgREST e identidade do JWT da sessão. */
 export const assinaturasLeiturasCarteiraRpc = {
   consultarResumoCarteira: {
     nome: 'consultar_resumo_carteira',
     entrada: contextoLeiturasCarteiraRpcSchema,
-    saida: resumoCarteiraSchema,
+    saida: z.union([resumoCarteiraSchema, recusaLeiturasCarteiraRpcSchema]),
   },
   confirmarVinculoPaciente: {
     nome: 'confirmar_vinculo_paciente',
     entrada: contextoLeiturasCarteiraRpcSchema.extend({ p_paciente_id: uuidSchema }),
-    saida: vinculoPacienteSchema.nullable(),
+    saida: z.union([vinculoPacienteSchema.nullable(), recusaLeiturasCarteiraRpcSchema]),
   },
 } as const;
 
