@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   assinaturasRpc,
+  assinaturasLeiturasCarteiraRpc,
   contratosRotas,
   contratosRpc,
   criarTransporteRpcAtestadaSchema,
@@ -507,7 +508,8 @@ describe('interfaces internas consumidas por banco, sessão e handlers', () => {
     // Registro de dívida, não lista de isentas: cada rota aqui deixa de ser conferida
     // pelos testes de entrada/saída interna abaixo. Acrescentar uma rota a esta lista é
     // decisão consciente; a intenção é que ela encolha, nunca que cresça por descuido.
-    const rotasSemRpc = Object.keys(contratosRotas).filter((rota) => !(rota in assinaturasRpc));
+    const rotasComRpc = { ...assinaturasRpc, ...assinaturasLeiturasCarteiraRpc };
+    const rotasSemRpc = Object.keys(contratosRotas).filter((rota) => !(rota in rotasComRpc));
     expect(rotasSemRpc).toEqual([
       'desafioTecnico',
       'consultarOperacoesCadastro',
@@ -528,7 +530,7 @@ describe('interfaces internas consumidas por banco, sessão e handlers', () => {
       'consultarDiario',
       'salvarRegistroDiario',
     ]);
-    expect(Object.keys(assinaturasRpc).every((rota) => rota in contratosRotas)).toBe(true);
+    expect(Object.keys(rotasComRpc).every((rota) => rota in contratosRotas)).toBe(true);
     expect(contratosRpc.admitirSessao.contexto).toBe('somente-servidor');
   });
 
