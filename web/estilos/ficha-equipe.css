@@ -153,3 +153,13 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
     text-align: left;
   }
 }
+
+@container (max-width: 30rem) {
+  .ficha-equipe-identidade {
+    padding-block: var(--espaco-3);
+  }
+
+  #ficha-painel {
+    padding-block-start: var(--espaco-3);
+  }
+}
