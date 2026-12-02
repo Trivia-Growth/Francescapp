@@ -1262,6 +1262,7 @@ function secoesDaFicha(
       {
         id: 'plano',
         rotulo: 'Plano de cuidado',
+        rotuloAtalho: 'Ver plano',
         compor: async (pendente) =>
           // Família só lê (banco filtra por `visibilidade='publica'`, migration
           // `20261124110000`); por isso não entra em `planoAberto` nem no mecanismo de
@@ -2712,7 +2713,6 @@ function semanaCivilDaCarteira() {
   fim.setUTCDate(inicio.getUTCDate() + 7);
   return {
     inicio: inicio.toISOString().slice(0, 10),
-    fim: fim.toISOString().slice(0, 10),
     ateProximaSemana: fim.getTime() - Date.parse(`${civil}Z`) - agora.getUTCMilliseconds(),
   };
 }
@@ -2744,7 +2744,7 @@ function atualizarResumoCarteira(redesenhar = true): void {
     (!emHome && !emCasos)
   )
     return;
-  const { inicio, fim, ateProximaSemana } = semanaCivilDaCarteira();
+  const { inicio, ateProximaSemana } = semanaCivilDaCarteira();
   if (resumoCarteira?.semana === inicio && resumoCarteira.emVoo) return;
   encerrarResumoCarteira();
   const recurso = ['carteira', 'resumo', inicio];
@@ -2776,9 +2776,12 @@ function atualizarResumoCarteira(redesenhar = true): void {
     recurso,
     async (sinal) => {
       const dados = await api.consultarResumoCarteira(sinal);
+      // O servidor determina o período dos indicadores. O relógio local só agenda a releitura.
+      const segunda = new Date(dados.semana.inicio);
+      segunda.setUTCDate(segunda.getUTCDate() + 7);
       if (
-        dados.semana.inicio !== inicio ||
-        dados.semana.fim_exclusivo !== fim ||
+        segunda.getUTCDay() !== 1 ||
+        segunda.toISOString().slice(0, 10) !== dados.semana.fim_exclusivo ||
         (!administrador &&
           (dados.casos_ativos !== null || dados.distribuicao_por_situacao !== null))
       )

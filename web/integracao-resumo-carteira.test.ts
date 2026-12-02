@@ -60,7 +60,8 @@ afterEach(() => {
 
 it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete só o agregado', async () => {
   preparar();
-  vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+  // A semana dos indicadores vem do servidor mesmo com a data do aparelho adiantada.
+  vi.setSystemTime(new Date('2026-12-09T15:00:00Z'));
   const responderResumo: ((resposta: Response) => void)[] = [];
   const leiturasPaciente: string[] = [];
   const sinaisResumo: AbortSignal[] = [];
