@@ -18,24 +18,18 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { tabelaEncaminhamentoApi } from '../netlify/functions/_shared/encaminhamento-api.ts';
 import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
-import { derivarSegredoDaRegra } from '../supabase/functions/_shared/edge/assinatura-proxy.ts';
-import { casarCaminho } from '../supabase/functions/_shared/edge/caminho-edge.ts';
-import {
-  cookiesDaSessao,
-  jws,
-  jwtDaPessoa as jwtDaPessoaLocal,
-  nomeCookieSessao,
-} from './paridade-edge/sessao-ficticia.ts';
-import { type Caso, type Lote, pessoa, sessao } from './paridade-edge/tipos.ts';
+import { assinarCaminhoLocal } from './paridade-edge/assinatura-local.ts';
+import { criarSessaoFicticia, nomeCookieSessao } from './paridade-edge/sessao-ficticia.ts';
+import type { Caso, ChamarCaso, Lote } from './paridade-edge/tipos.ts';
 
 const [arquivoLote = '', fase = 'vigente'] = process.argv.slice(2);
 const nomeLote = arquivoLote.replace(/^.*\//, '').replace(/\.ts$/, '');
 const lote = arquivoLote
   ? ((await import(new URL(arquivoLote, `file://${process.cwd()}/`).href)) as { lote?: Lote }).lote
   : undefined;
-const casos = lote?.casos[fase];
+const casos = lote && Object.hasOwn(lote.casos, fase) ? lote.casos[fase] : undefined;
+const prova = lote?.provas && Object.hasOwn(lote.provas, fase) ? lote.provas[fase] : undefined;
 const exigir = (nome: string) => {
   const valor = process.env[nome];
   if (!valor) {
@@ -44,7 +38,7 @@ const exigir = (nome: string) => {
   }
   return valor;
 };
-if (!lote || !casos) {
+if (!lote || (!casos && !prova)) {
   console.error('Uso: <scripts/paridade-edge/<lote>.ts> <fase>; lote ou fase desconhecidos.');
   process.exit(2);
 }
@@ -60,26 +54,26 @@ for (const local of [supabaseUrl, edgeBase, origem])
     process.exit(2);
   }
 
-const jwtDaPessoa = (
+async function cookieDe(
   n: number,
   opcoes: { segredo?: string; exp?: number; metodoAuth?: Caso['metodoAuth'] } = {},
-) => jwtDaPessoaLocal(supabaseUrl, segredoJwt, n, opcoes);
-async function cookieDe(token: string): Promise<string> {
-  const gravados = await cookiesDaSessao(supabaseUrl, anon, token);
-  return [...gravados].map(([nome, valor]) => `${nome}=${valor}`).join('; ');
+): Promise<string> {
+  const { cabecalhoCookie } = await criarSessaoFicticia(
+    { supabaseUrl, anon, segredoJwt },
+    n,
+    opcoes,
+  );
+  return cabecalhoCookie;
 }
 
 async function cabecalhosDoCaso(caso: Caso): Promise<Record<string, string>> {
   const cabecalhos: Record<string, string> = { ...caso.cabecalhos };
   const p = caso.pessoa;
-  if (typeof p === 'number')
-    cabecalhos.cookie = await cookieDe(jwtDaPessoa(p, { metodoAuth: caso.metodoAuth }));
+  if (typeof p === 'number') cabecalhos.cookie = await cookieDe(p, { metodoAuth: caso.metodoAuth });
   else if (p === 'jwt_forjado')
-    cabecalhos.cookie = await cookieDe(
-      jwtDaPessoa(1, { segredo: 'segredo-ficticio-de-outro-emissor-32c' }),
-    );
+    cabecalhos.cookie = await cookieDe(1, { segredo: 'segredo-ficticio-de-outro-emissor-32c' });
   else if (p === 'jwt_expirado')
-    cabecalhos.cookie = await cookieDe(jwtDaPessoa(1, { exp: Math.floor(Date.now() / 1000) - 60 }));
+    cabecalhos.cookie = await cookieDe(1, { exp: Math.floor(Date.now() / 1000) - 60 });
   else if (p === 'cookie_torto') cabecalhos.cookie = `${nomeCookieSessao(supabaseUrl)}=base64-%%%`;
   return cabecalhos;
 }
@@ -93,52 +87,6 @@ const cabecalhosDaRota = [
 const normalizar = (corpo: string) =>
   corpo.replace(/"request_id":"[0-9a-f-]{36}"/g, '"request_id":"X"');
 
-const { default: antiga } = (await import(
-  new URL(lote.modulo, `file://${process.cwd()}/`).href
-)) as {
-  default: (request: Request) => Promise<Response>;
-};
-const padroes = tabelaEncaminhamentoApi
-  .filter((rota) => rota.funcao === lote.funcao)
-  .map((rota) => rota.padrao);
-const funcao = lote.funcao;
-
-async function preparar(caso: Caso) {
-  const cabecalhos = await cabecalhosDoCaso(caso);
-  const metodo = caso.metodo ?? 'GET';
-  const urlLegada = new URL(`${origem}${caso.caminho}`);
-  const regra = casarCaminho(padroes, urlLegada.pathname);
-  return {
-    caso,
-    netlify: () =>
-      antiga(
-        new Request(urlLegada, {
-          method: metodo,
-          headers: cabecalhos,
-          body: caso.corpoNetlify ?? caso.corpo,
-        }),
-      ),
-    edge: async () => {
-      const cabecalhosEdge = new Headers(cabecalhos);
-      if (regra !== null) {
-        const chave = await derivarSegredoDaRegra(assinaturaMestra, funcao, regra.padrao);
-        const carga = {
-          iss: 'netlify',
-          exp: Math.floor(Date.now() / 1000) + 60,
-          deploy_context: 'production',
-          site_url: origem,
-        };
-        cabecalhosEdge.set('x-nf-sign', jws(carga, chave));
-      }
-      return fetch(`${edgeBase}/${funcao}${caso.caminho}`, {
-        method: metodo,
-        headers: cabecalhosEdge,
-        body: caso.corpo,
-      });
-    },
-  };
-}
-
 function estadoDaResposta(corpo: string): unknown {
   try {
     return (JSON.parse(corpo) as { dados?: { estado?: unknown } } | null)?.dados?.estado;
@@ -147,20 +95,36 @@ function estadoDaResposta(corpo: string): unknown {
   }
 }
 
-const preparados = [];
-for (const caso of casos) preparados.push(await preparar(caso));
-const respostasEdge: Response[] = [];
-// Completa a sequência de escrita do Edge antes de iniciar a da Netlify. Na mesma barreira,
-// tentar a segunda reserva antes de encerrar e reconhecer a primeira daria bloqueio legítimo.
-if (casos.some((caso) => caso.corpoNetlify !== undefined)) {
-  for (const preparado of preparados) respostasEdge.push(await preparado.edge());
-}
+const { default: antiga } = (await import(
+  new URL(lote.modulo, `file://${process.cwd()}/`).href
+)) as {
+  default: (request: Request) => Promise<Response>;
+};
+const chamar: ChamarCaso = async (caso, plataforma) => {
+  const cabecalhos = new Headers(await cabecalhosDoCaso(caso));
+  const url = new URL(`${origem}${caso.caminho}`);
+  const corpo = plataforma === 'node' ? (caso.corpoNetlify ?? caso.corpo) : caso.corpo;
+  const opcoes = {
+    method: caso.metodo ?? 'GET',
+    headers: cabecalhos,
+    ...(corpo === undefined ? {} : { body: corpo }),
+  };
+  if (plataforma === 'node') return antiga(new Request(url, opcoes));
+  const assinatura = await assinarCaminhoLocal(lote.funcao, url, assinaturaMestra);
+  if (assinatura) cabecalhos.set('x-nf-sign', assinatura);
+  return fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, opcoes);
+};
 
 const falhas: unknown[] = [];
-for (const [indice, preparado] of preparados.entries()) {
-  const { caso } = preparado;
-  const velha = await preparado.netlify();
-  const nova = respostasEdge[indice] ?? (await preparado.edge());
+const comparacoes = casos ?? [];
+const respostasEdge: Response[] = [];
+// A primeira sequência precisa liberar a barreira antes da reserva com outra chave.
+if (comparacoes.some((caso) => caso.corpoNetlify !== undefined)) {
+  for (const caso of comparacoes) respostasEdge.push(await chamar(caso, 'edge'));
+}
+for (const [indice, caso] of comparacoes.entries()) {
+  const velha = await chamar(caso, 'node');
+  const nova = respostasEdge[indice] ?? (await chamar(caso, 'edge'));
   const [corpoVelho, corpoNovo] = [normalizar(await velha.text()), normalizar(await nova.text())];
   const divergencias: string[] = [];
   if (velha.status !== caso.esperado || nova.status !== caso.esperado)
@@ -191,9 +155,18 @@ for (const [indice, preparado] of preparados.entries()) {
     });
 }
 
+let quantidade = casos?.length ?? 0;
+if (prova) {
+  try {
+    quantidade += await prova(chamar);
+  } catch (erro) {
+    falhas.push(erro instanceof Error ? erro.message : String(erro));
+  }
+}
+
 console.log(
   JSON.stringify(
-    { lote: nomeLote, fase, casos: casos.length, falhas, execucao: randomUUID() },
+    { lote: nomeLote, fase, casos: quantidade, falhas, execucao: randomUUID() },
     null,
     1,
   ),

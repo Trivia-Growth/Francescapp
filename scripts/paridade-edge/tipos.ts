@@ -23,10 +23,14 @@ export type Caso = Readonly<{
   estadoEsperado?: string;
 }>;
 
+export type Plataforma = 'edge' | 'node';
+export type ChamarCaso = (caso: Caso, plataforma: Plataforma) => Promise<Response>;
+
 export type Lote = Readonly<{
   funcao: string;
   modulo: string;
   casos: Readonly<Record<string, readonly Caso[]>>;
+  provas?: Readonly<Record<string, (chamar: ChamarCaso) => Promise<number>>>;
 }>;
 
 export const pessoa = (n: number) => `10000000-0000-4000-8000-00000000000${n}`;
