@@ -163,10 +163,9 @@ export const lote: Lote = {
         esperado: 409,
       },
     ],
-    // A carteira do administrador inclui pacientes de fixtures de outros lotes, gravados com cifra
-    // fictícia: falha fechada nos dois lados. A prova positiva de leitura é a da pessoa 9.
+    // Pilha subida com a fixture do lote: a carteira do administrador lista e decifra.
     conferencia: [
-      { nome: 'carteira do administrador falha fechada', ...carteira(1), esperado: 503 },
+      { nome: 'carteira do administrador', ...carteira(1), esperado: 200 },
       { nome: 'carteira da pessoa 9 antes da concessão', ...carteira(9), esperado: 200 },
     ],
     concedido: [{ nome: 'carteira da pessoa 9 com o acesso', ...carteira(9), esperado: 200 }],

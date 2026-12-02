@@ -45,3 +45,10 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ## Pendente de confirmação do solicitante
 
 - Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
+
+## Lote 4 — paciente, vínculos e concessões (PR #139, base `main`)
+
+- **Onde está:** 6.1–6.3 concluídas e 6.4 com paridade provada na pilha do repositório com Supavisor (D8); nada publicado, nada cortado. Aguarda revisão independente e ok do dono.
+- **Evidência:** `scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh sh scripts/paridade-edge/lote4.sh` — 0 falhas, 64 verificações (semente `b56d8e3b`), Netlify-primeiro e Edge-primeiro, incluindo concessão de equipe; SQL direto 15/15.
+- **Bloqueadores:** `/api/familiar/pacientes/*` (infra, `*`); `pilha.sh subir` trava na trava aninhada (shift-left corrige) — a pilha foi subida por cópia fora do repo.
+

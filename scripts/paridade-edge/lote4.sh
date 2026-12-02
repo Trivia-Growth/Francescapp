@@ -27,6 +27,17 @@ log=${LOTE4_LOG:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-lote4}
 mkdir -p "$log"
 sql() { docker exec -i supabase_db_ffcmapp psql -X -q -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
 
+# Concessões de equipe criadas pelo lote 4 (pendentes, sem usuário) contaminariam a fixture comum,
+# que deriva sessões de todas as concessões: sair antes de carregá-la e ao terminar.
+limpar_equipe() {
+  sql >/dev/null <<'SQL'
+set session_replication_role = replica;
+delete from identidade.concessao_equipe where id in (
+  select concessao_resultado_id from operacao.reserva_concessao_equipe
+  where ator_usuario_id::text like '10000000-%' and concessao_resultado_id is not null);
+SQL
+}
+limpar_equipe
 $pilha fixture sessao >/dev/null
 sql < scripts/paridade-edge/lote4.sql >/dev/null
 
@@ -44,7 +55,7 @@ parar() {
   [ -z "$dono" ] || kill $dono 2>/dev/null || :
   while [ -n "$(ss -Hltn "sport = :$porta")" ]; do sleep 0.2; done
 }
-trap parar EXIT INT TERM
+trap 'parar; limpar_equipe' EXIT INT TERM
 
 # servir <funcao> <ligado|desligado>: Deno da pilha na porta própria, pelo Supavisor (D8).
 servir() {
