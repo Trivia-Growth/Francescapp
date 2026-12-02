@@ -1344,15 +1344,45 @@ function secoesDaFicha(
     {
       id: 'visao',
       rotulo: 'Visão do caso',
-      compor: async () => {
+      descarte:
+        'Sair da Visão? Se uma mudança de etapa ficou sem confirmação, confira a etapa e o histórico ao voltar.',
+      compor: async (alteracaoPendente) => {
         sondarCadastro();
         // A Visão do Administrador decide o bloco de situação pela sondagem da edição: espera
         // por ela (não pela lista), junto com o módulo.
-        const [{ TelaVisaoCaso }, edicaoDisponivel] = await Promise.all([
+        const [{ TelaVisaoCaso }, edicaoDisponivel, { EtapaEAndamento }] = await Promise.all([
           import('./visao-caso.js'),
           administraCadastro ? edicaoPronta : false,
+          import('./etapa-e-andamento.js'),
         ]);
-        return createElement(TelaVisaoCaso, {
+        const id = paciente.id;
+        const recursoEtapa = ['visao', id, 'etapa-atual', assinaturaSessao(atual)];
+        const recursoAndamento = ['visao', id, 'andamento', assinaturaSessao(atual)];
+        const consultarEtapa = (sinal: AbortSignal) => api.consultarEtapaDaEquipe(id, sinal);
+        const consultarAndamento = (sinal: AbortSignal) => api.consultarAndamentoDoCaso(id, sinal);
+        const etapaEAndamento = createElement(EtapaEAndamento, {
+          fontes: {
+            etapa: {
+              ler: (sinal) => lerGuardado(recursoEtapa, consultarEtapa, undefined, sinal),
+              lido: () => lidoGuardado<Awaited<ReturnType<typeof consultarEtapa>>>(recursoEtapa),
+            },
+            andamento: {
+              ler: (sinal) => lerGuardado(recursoAndamento, consultarAndamento, undefined, sinal),
+              lido: () =>
+                lidoGuardado<Awaited<ReturnType<typeof consultarAndamento>>>(recursoAndamento),
+            },
+            historico: (sinal, antes) => api.consultarHistoricoDaEtapa(id, antes, sinal),
+            registrar: async (entrada, chave, sinal) => {
+              await api.registrarEtapa(id, entrada, chave, sinal);
+            },
+            invalidarEtapa: () => esquecerGuardado(recursoEtapa),
+            confirmarVinculo: (sinal) => api.confirmarVinculoPaciente(id, sinal),
+          },
+          acessoPerdido,
+          alteracaoPendente,
+        });
+        const visao = {
+          etapaEAndamento,
           paciente,
           guardadas: { ler: lerGuardado, lido: lidoGuardado },
           fontes: {
@@ -1391,7 +1421,8 @@ function secoesDaFicha(
             pendencias: criarServicoPendenciasHttp(identidadeAtual),
           },
           acessoPerdido,
-        });
+        } satisfies Parameters<typeof TelaVisaoCaso>[0] & { etapaEAndamento: ReactElement };
+        return createElement(TelaVisaoCaso, visao);
       },
     },
     {
