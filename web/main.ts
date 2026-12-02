@@ -667,6 +667,7 @@ let retornoHome: (RetornoCarteira & { hash: string }) | null = null;
 let cancelarRetornoHome: (() => void) | null = null;
 let focoAposCarregarCarteira: { retorno: RetornoCarteira; foco: Element | null } | null = null;
 let ajusteRetornoCarteira: {
+  id: string;
   alvo: HTMLElement;
   posicao: PosicaoPagina;
   topoNaTela: number | undefined;
@@ -854,7 +855,7 @@ function focarLinhaDaCarteira({ id, posicao, origem, topoAtalho }: RetornoCartei
     if (atualizandoCarteira || auxiliaresCarteiraEmVoo()) {
       cancelarAjusteRetornoCarteira();
       const cancelar = new AbortController();
-      ajusteRetornoCarteira = { alvo, posicao, topoNaTela, cancelar };
+      ajusteRetornoCarteira = { id, alvo, posicao, topoNaTela, cancelar };
       const opcoes = { signal: cancelar.signal, capture: true, passive: true };
       for (const evento of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin', 'resize'])
         window.addEventListener(evento, cancelarAjusteRetornoCarteira, opcoes);
@@ -4174,15 +4175,31 @@ function recorteAtualCarteira(): RecorteCarteira {
   return { filtros: filtrosCarteira, cursor: cursores[pagina] };
 }
 
-function publicarPaginaCarteira(resultado: PaginaDaCarteira): void {
+function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['listarCasos']>>): void {
+  const ajuste = ajusteRetornoCarteira;
+  const retirada =
+    ajuste &&
+    document.activeElement === ajuste.alvo &&
+    !resultado.itens.some(({ id }) => id === ajuste.id);
   pacientesDaPagina = resultado.itens;
   carregandoCarteira = false;
   erroCarteira = undefined;
   proximoCursor = resultado.proximo_cursor;
   renderizarLista();
+  // Se a releitura removeu a linha focada no retorno, o navegador pode devolver
+  // o foco ao corpo. Só nesse caso o título assume o foco, sem alterar a rolagem.
+  if (retirada && document.activeElement === document.body) {
+    cancelarAjusteRetornoCarteira();
+    moduloCarteira?.restaurarFocoCarteira(raizCasos, ajuste.id, undefined, {
+      preventScroll: true,
+    });
+  }
   if (
     sessao?.capacidades.includes('consultar_carteira_integral') &&
-    resultado.itens.some(({ responsavel_usuario_id }) => responsavel_usuario_id)
+    resultado.itens.some(
+      ({ responsavel_usuario_id, responsavel_nome }) =>
+        responsavel_usuario_id && (modoCarteira === 'basica' || responsavel_nome === undefined),
+    )
   )
     solicitarResponsaveisCarteira();
   if (sessao?.usuario.perfil === 'familia' && pagina === 0) {

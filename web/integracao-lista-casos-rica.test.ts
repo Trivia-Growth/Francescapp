@@ -27,13 +27,17 @@ type PropsRicas = PropsListaPacientes & {
 
 // Exercita a montagem real, observando o contrato com o componente para que a
 // prova do consumidor também rode sobre a base visual compatível.
-const interfaceLista = vi.hoisted(() => ({ atual: undefined as PropsRicas | undefined }));
+const interfaceLista = vi.hoisted(() => ({
+  atual: undefined as PropsRicas | undefined,
+  distribuicoesProntas: 0,
+}));
 vi.mock('./telas/lista-pacientes.js', async (importOriginal) => {
   const telas = await importOriginal<typeof import('./telas/lista-pacientes.js')>();
   return {
     ...telas,
     TelaListaPacientes: (props: PropsRicas) => {
       interfaceLista.atual = props;
+      if (props.distribuicaoEtapas?.estado === 'pronta') interfaceLista.distribuicoesProntas++;
       return createElement(telas.TelaListaPacientes, props);
     },
   };
@@ -44,6 +48,7 @@ const sessionId = '20000000-0000-4000-8000-000000000001';
 const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
 const rotaRica = '/api/pacientes/casos';
 const rotaBasica = '/api/pacientes';
+const rotaEquipe = '/api/admin/concessoes-equipe';
 const rotaEtapas = caminhosEtapasCaso.distribuicao;
 const distribuicao = {
   total: 11,
@@ -69,11 +74,13 @@ async function montar({
   rota = '#carteira',
   perfil = 'profissional',
   integral = false,
+  catalogo = false,
 }: {
   flag?: boolean;
   rota?: string;
   perfil?: 'profissional' | 'familia' | 'administrador';
   integral?: boolean;
+  catalogo?: boolean;
 } = {}) {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   vi.stubEnv('VITE_FFCM_LISTA_CASOS_RICA', flag ? 'true' : '');
@@ -94,12 +101,19 @@ async function montar({
         envelope({
           session_id: sessionId,
           usuario: { id, perfil, ativo: true, versao: 1 },
-          capacidades: integral ? ['consultar_carteira_integral'] : [],
+          capacidades: [
+            ...(integral ? ['consultar_carteira_integral'] : []),
+            ...(catalogo ? ['administrar_concessoes'] : []),
+          ],
         }),
       );
     if (url.pathname === `/api/pacientes/${id}/vinculo`)
       return Promise.resolve(envelope({ paciente_id: id }));
-    if ([rotaBasica, rotaRica, rotaEtapas, '/api/familiar/pacientes'].includes(url.pathname))
+    if (
+      [rotaBasica, rotaRica, rotaEtapas, rotaEquipe, '/api/familiar/pacientes'].includes(
+        url.pathname,
+      )
+    )
       return new Promise<Response>((responder) => pedidos.push({ url, init, responder }));
     return Promise.resolve(new Response(null, { status: 503 }));
   });
@@ -137,6 +151,7 @@ function corpo(pedido: Pedido): ConsultaListaCasos {
 
 afterEach(() => {
   interfaceLista.atual = undefined;
+  interfaceLista.distribuicoesProntas = 0;
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -346,6 +361,21 @@ it.each([401, 403, 404])(
       );
       expect(props().casosRicos?.[0]?.nome).toBe('Pessoa autorizada');
       expect(leitura.de(rotaBasica)).toHaveLength(0);
+
+      const renderizacoesProntas = interfaceLista.distribuicoesProntas;
+      irPara('#regras');
+      irPara('#carteira');
+      (await leitura.pedido(rotaRica, 3)).responder(paginaRica('Pessoa autorizada'));
+      const terceira = await leitura.pedido(rotaEtapas, 3);
+      expect(interfaceLista.distribuicoesProntas).toBe(renderizacoesProntas);
+      expect(props().distribuicaoEtapas).toEqual({ estado: 'carregando' });
+      const painel = within(document.getElementById('lista-view') as HTMLElement).getByRole(
+        'region',
+        { name: 'Distribuição por etapa' },
+      );
+      expect(painel.textContent).not.toMatch(/11\s+casos no total/);
+      terceira.responder(envelope(distribuicao));
+      await vi.waitFor(() => expect(painel.textContent).toMatch(/11\s+casos no total/));
     }
   },
 );
@@ -375,4 +405,82 @@ it('cancela a distribuição ao abrir um seletor e ignora a resposta abandonada'
   expect(props().distribuicaoEtapas).toEqual({ estado: 'carregando' });
   atual.responder(envelope(distribuicao));
   await vi.waitFor(() => expect(props().distribuicaoEtapas?.estado).toBe('pronta'));
+});
+
+it.each([
+  { flag: false, focoExterno: false },
+  { flag: true, focoExterno: false },
+  { flag: true, focoExterno: true },
+])('trata a linha retirada na releitura (%j)', async ({ flag, focoExterno }) => {
+  const leitura = await montar({ flag });
+  const rota = flag ? rotaRica : rotaBasica;
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  (await leitura.pedido(rota)).responder(
+    envelope({ itens: [pessoa('Pessoa da primeira página')], proximo_cursor: 'cursor-inicial' }),
+  );
+  await vi.waitFor(() => expect(props().paginacao?.aoProxima).toBeDefined());
+  const filtro = { pendencia: 'abertas' } as const;
+  (flag ? props().aoFiltrarRicos : props().aoFiltrar)?.(filtro);
+  (await leitura.pedido(rota, 2)).responder(
+    envelope({ itens: [pessoa('Pessoa da primeira página')], proximo_cursor: 'cursor-filtrado' }),
+  );
+  await vi.waitFor(() => expect(props().paginacao?.aoProxima).toBeDefined());
+  props().paginacao?.aoProxima?.();
+  (await leitura.pedido(rota, 3)).responder(paginaBasica('Pessoa retirada'));
+  const linha = await casos.findByRole('button', { name: /Abrir ficha de Pessoa retirada/ });
+  const rolar = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.spyOn(window, 'scrollY', 'get').mockReturnValueOnce(413).mockReturnValue(0);
+  linha.click();
+  irPara('#carteira/pendencias');
+  const releitura = await leitura.pedido(rota, 4);
+  expect(document.activeElement).toBe(casos.getByRole('button', { name: /Pessoa retirada/ }));
+  expect(rolar).toHaveBeenCalledWith(0, 413);
+  if (flag) expect(corpo(releitura)).toMatchObject({ cursor: 'cursor-filtrado', filtros: filtro });
+  else {
+    expect(releitura.url.searchParams.get('cursor')).toBe('cursor-filtrado');
+    expect(releitura.url.searchParams.get('filtro_pendencia')).toBe('abertas');
+  }
+  const busca = casos.getByRole('searchbox');
+  if (focoExterno) busca.focus();
+  const chamadasAnteriores = rolar.mock.calls.length;
+  releitura.responder(envelope({ itens: [], proximo_cursor: null }));
+  await vi.waitFor(() =>
+    expect(casos.queryByRole('button', { name: /Pessoa retirada/ })).toBeNull(),
+  );
+  const aviso = document.querySelector('[data-retorno-carteira]');
+  expect(document.activeElement).toBe(
+    focoExterno ? busca : casos.getByRole('heading', { name: 'Casos', exact: true }),
+  );
+  expect(aviso?.textContent).toBe(focoExterno ? '' : 'O caso não está mais nesta lista.');
+  expect(props().paginacao?.pagina).toBe(2);
+  expect(props().filtros).toEqual(filtro);
+  expect(rolar.mock.calls).toHaveLength(chamadasAnteriores);
+});
+
+it.each([
+  { flag: true, nome: 'Responsável fictício', consultaAoExibir: false },
+  { flag: true, nome: null, consultaAoExibir: false },
+  { flag: true, nome: undefined, consultaAoExibir: true },
+  { flag: false, nome: undefined, consultaAoExibir: true },
+])('consulta a equipe sob demanda do consumidor (%j)', async ({ flag, nome, consultaAoExibir }) => {
+  const leitura = await montar({ flag, perfil: 'administrador', integral: true, catalogo: true });
+  (await leitura.pedido(flag ? rotaRica : rotaBasica)).responder(
+    envelope({
+      itens: [
+        {
+          ...pessoa('Pessoa fictícia'),
+          responsavel_usuario_id: id,
+          ...(nome === undefined ? {} : { responsavel_nome: nome }),
+        },
+      ],
+      proximo_cursor: null,
+    }),
+  );
+  await vi.waitFor(() => expect(props().pacientes).toHaveLength(1));
+  expect(leitura.de(rotaEquipe)).toHaveLength(consultaAoExibir ? 1 : 0);
+  const filtros = document.querySelector<HTMLDetailsElement>('.francescato-filtros');
+  if (!filtros) throw new Error('Filtros da Carteira ausentes.');
+  filtros.open = true;
+  await leitura.pedido(rotaEquipe);
+  expect(leitura.de(rotaEquipe)).toHaveLength(1);
 });

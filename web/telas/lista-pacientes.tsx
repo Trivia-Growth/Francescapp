@@ -116,7 +116,7 @@ export function restaurarFocoCarteira(
   const retorno = raiz.querySelector<HTMLElement>('[data-retorno-carteira]');
   if (retorno) retorno.textContent = linha ? '' : 'O caso não está mais nesta lista.';
   if (linha) linha.focus(opcoes);
-  else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus();
+  else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus(opcoes);
   return linha;
 }
 
