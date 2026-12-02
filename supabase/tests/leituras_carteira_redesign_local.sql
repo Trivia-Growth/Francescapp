@@ -7,7 +7,7 @@ create temp table leituras_carteira_membros_antes as
 select * from pg_auth_members
 where member = current_user::regrole
   and roleid in ('ffcmapp_auth_nativo_owner'::regrole, 'ffcmapp_carteira_owner'::regrole);
-\ir ../migrations/20261202150000_leituras_carteira_redesign.sql
+\ir ../migrations/20261202170000_leituras_carteira_redesign.sql
 do $$ begin
   if exists (select * from leituras_carteira_membros_antes
     except select * from pg_auth_members) then
