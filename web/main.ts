@@ -1878,7 +1878,8 @@ function abrirFicha(
   });
   ficha = comando.current;
   if (inicial) void ficha?.selecionar(inicial, { confirmar: false });
-  ficha?.focarTitulo();
+  // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
+  if (!document.activeElement?.closest('#casca-barra .casca-busca')) ficha?.focarTitulo();
 }
 
 type Sessao = ReturnType<typeof sessaoNativaSchema.parse>;
@@ -3821,7 +3822,10 @@ async function abrirFichaPelaRota(): Promise<void> {
     const primeira = emMemoria ? undefined : lerCarteira({}, signal);
     fecharHome();
     listaView.hidden = true;
-    if (!emMemoria || atalho) aviso('workspace-feedback', 'Confirmando acesso à ficha…');
+    if (!emMemoria || atalho) {
+      casca.atualizarNavegacao({ rota: fragmento });
+      aviso('workspace-feedback', 'Confirmando acesso à ficha…');
+    }
     if (atalho) await api.confirmarVinculoPaciente(rota.id, signal);
     if (!atual()) return;
     // Só o Administrador e a Família têm rota para consultar um paciente fora da página

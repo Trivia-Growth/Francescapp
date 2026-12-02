@@ -193,7 +193,17 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   await expect(menu).toBeFocused();
   await atalho.click();
   await expect(gaveta).toBeVisible();
-  await page.mouse.click(385, 420);
+  const fundo = page.locator('#sidebar-backdrop');
+  const caixa = await gaveta.boundingBox();
+  if (!caixa) throw new Error('Não foi possível medir a gaveta.');
+  const ponto = { x: caixa.x + caixa.width / 2, y: caixa.y / 2 };
+  await expect
+    .poll(() =>
+      fundo.evaluate((elemento, { x, y }) => document.elementFromPoint(x, y) === elemento, ponto),
+    )
+    .toBe(true);
+  await page.mouse.click(ponto.x, ponto.y);
+  await expect(gaveta).toHaveCount(0);
   await expect(atalho).toBeFocused();
   await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
   await expect(carteira).toBeFocused();
@@ -1197,12 +1207,17 @@ for (const manterBusca of [true, false]) {
   }) => {
     await prepararSessao(page, 'tecnica');
     const id = PACIENTE_IDS[0];
+    let liberarCarteira = () => {};
+    const carteiraPendente = new Promise<void>((resolver) => {
+      liberarCarteira = resolver;
+    });
     let liberar = () => {};
     const espera = new Promise<void>((resolver) => {
       liberar = resolver;
     });
     await page.route('**/api/**', async (rota) => {
       const url = new URL(rota.request().url());
+      if (url.pathname === '/api/pacientes') await carteiraPendente;
       if (url.pathname === `/api/pacientes/${id}/diario`) {
         await espera;
         return rota.fulfill({ status: 403, json: criarErroPublico('sem_permissao', id) });
@@ -1212,12 +1227,21 @@ for (const manterBusca of [true, false]) {
     });
     try {
       await page.goto(`/web/index.html#paciente/${id}/diario`);
+      await expect(page.locator('#workspace-feedback')).toContainText('Confirmando acesso à ficha');
       const busca = page.getByRole('search', { name: 'Destinos' });
       await busca.getByRole('button', { name: 'Buscar destinos' }).press('Enter');
       const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
       await campo.fill('Diário');
+      const resultado = busca.getByRole('link', { name: 'Diário', exact: true });
+      await expect(resultado).toHaveCount(0);
+      const pedidoDiario = page.waitForRequest(`**/api/pacientes/${id}/diario`);
+      liberarCarteira();
+      await pedidoDiario;
+      await expect(page.locator('#ficha-title')).toBeVisible();
+      await expect(campo).toBeFocused();
+      await expect(campo).toHaveValue('Diário');
+      await expect(resultado).toHaveAttribute('href', `#paciente/${id}/diario`);
       await campo.press('Tab');
-      const resultado = busca.getByRole('link', { name: 'Diário' });
       await expect(resultado).toBeFocused();
       const voltar = page.locator('#ficha-voltar');
       if (!manterBusca) await voltar.focus();
@@ -1233,6 +1257,7 @@ for (const manterBusca of [true, false]) {
         await expect(voltar).toBeFocused();
       }
     } finally {
+      liberarCarteira();
       liberar();
     }
   });

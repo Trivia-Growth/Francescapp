@@ -624,17 +624,16 @@ export function NavegacaoCasca({
 
   const caminho = estado.pessoa || estado.area;
   const buscaveis = [...principais, ...operacao, ...contextuais, ...gestao, ...utilidades];
+  // Na Ficha, o fragmento já identifica a navegação. Os destinos vêm do caso confirmado.
+  const rotaFicha = lerRotaFicha(estado.rota ?? '');
   const contextoBusca = JSON.stringify([
     estreita,
     revisaoBusca,
     estado.revisaoAcesso,
     estado.rota,
-    estado.destino,
     estado.perfil,
-    estado.areaAdministrativa,
     estado.entradaAdministracao,
-    caso?.id,
-    caso?.secao,
+    ...(rotaFicha ? [] : [estado.destino, estado.areaAdministrativa, caso?.id, caso?.secao]),
   ]);
   const busca = familia ? null : (
     <BuscaDestinos
