@@ -436,10 +436,13 @@ it('cancela a distribuição ao abrir um seletor e ignora a resposta abandonada'
 });
 
 it.each([
-  { flag: false, focoExterno: false },
-  { flag: true, focoExterno: false },
-  { flag: true, focoExterno: true },
-])('trata a linha retirada na releitura (%j)', async ({ flag, focoExterno }) => {
+  { flag: false, interacao: 'nenhuma' },
+  { flag: true, interacao: 'nenhuma' },
+  { flag: true, interacao: 'foco externo' },
+  { flag: false, interacao: 'rolagem manual' },
+  { flag: true, interacao: 'rolagem manual' },
+  { flag: true, interacao: 'navegação' },
+])('trata a linha retirada na releitura (%j)', async ({ flag, interacao }) => {
   const leitura = await montar({ flag });
   const rota = flag ? rotaRica : rotaBasica;
   const casos = within(document.getElementById('lista-view') as HTMLElement);
@@ -457,7 +460,7 @@ it.each([
   (await leitura.pedido(rota, 3)).responder(paginaBasica('Pessoa retirada'));
   const linha = await casos.findByRole('button', { name: /Abrir ficha de Pessoa retirada/ });
   const rolar = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  vi.spyOn(window, 'scrollY', 'get').mockReturnValueOnce(413).mockReturnValue(0);
+  const posicao = vi.spyOn(window, 'scrollY', 'get').mockReturnValueOnce(413).mockReturnValue(0);
   linha.click();
   irPara('#carteira/pendencias');
   const releitura = await leitura.pedido(rota, 4);
@@ -469,21 +472,90 @@ it.each([
     expect(releitura.url.searchParams.get('filtro_pendencia')).toBe('abertas');
   }
   const busca = casos.getByRole('searchbox');
+  if (interacao === 'navegação') {
+    irPara('#regras');
+    const foco = document.activeElement;
+    const chamadasAnteriores = rolar.mock.calls.length;
+    await vi.waitFor(() => expect(releitura.init.signal?.aborted).toBe(true));
+    releitura.responder(envelope({ itens: [], proximo_cursor: null }));
+    expect(window.location.hash).toBe('#regras');
+    expect(document.activeElement).toBe(foco);
+    expect(rolar.mock.calls).toHaveLength(chamadasAnteriores);
+    return;
+  }
+  const focoExterno = interacao === 'foco externo';
   if (focoExterno) busca.focus();
+  if (interacao === 'rolagem manual') {
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: -34 }));
+    posicao.mockReturnValue(379);
+    expect(document.activeElement).toBe(casos.getByRole('button', { name: /Pessoa retirada/ }));
+  }
+  const titulo = casos.getByRole('heading', { name: 'Casos', exact: true });
+  const focarTitulo = vi.spyOn(titulo, 'focus');
   const chamadasAnteriores = rolar.mock.calls.length;
   releitura.responder(envelope({ itens: [], proximo_cursor: null }));
   await vi.waitFor(() =>
     expect(casos.queryByRole('button', { name: /Pessoa retirada/ })).toBeNull(),
   );
   const aviso = document.querySelector('[data-retorno-carteira]');
-  expect(document.activeElement).toBe(
-    focoExterno ? busca : casos.getByRole('heading', { name: 'Casos', exact: true }),
-  );
+  expect(document.activeElement).toBe(focoExterno ? busca : titulo);
+  if (focoExterno) expect(focarTitulo).not.toHaveBeenCalled();
+  else expect(focarTitulo).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
   expect(aviso?.textContent).toBe(focoExterno ? '' : 'O caso não está mais nesta lista.');
   expect(props().paginacao?.pagina).toBe(2);
   expect(props().filtros).toEqual(filtro);
   expect(rolar.mock.calls).toHaveLength(chamadasAnteriores);
+  if (interacao === 'rolagem manual') expect(window.scrollY).toBe(379);
 });
+
+it.each([false, true])(
+  'foca a linha quando apenas o atalho de Pendências some (rica=%s)',
+  async (flag) => {
+    const leitura = await montar({ flag });
+    const rota = flag ? rotaRica : rotaBasica;
+    const casos = within(document.getElementById('lista-view') as HTMLElement);
+    const nome = 'Pessoa com pendências';
+    const pessoaComPendencias = {
+      ...pessoa(nome),
+      sinal: { estado: 'atencao_operacional', motivos: ['Revisão atrasada.'] },
+    };
+    (await leitura.pedido(rota)).responder(
+      envelope({ itens: [pessoaComPendencias], proximo_cursor: null }),
+    );
+    const localizarPendencias = () =>
+      casos
+        .queryAllByRole('link', { name: /Abrir pendências de Pessoa com pendências/i })
+        .find((alvo) => alvo.hasAttribute('data-pendencias-paciente-id'));
+    const atalho = await vi.waitFor(() => {
+      const alvo = localizarPendencias();
+      if (!alvo) throw new Error('Atalho de Pendências ausente na linha.');
+      return alvo;
+    });
+    const rolar = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    atalho.click();
+    expect(window.location.hash).toMatch(/#paciente\/.+\/pendencias$/);
+    irPara('#carteira');
+    const releitura = await leitura.pedido(rota, 2);
+    expect(document.activeElement).toBe(localizarPendencias());
+    const linha = casos.getByRole('button', { name: /Abrir ficha de Pessoa com pendências/ });
+    const focarLinha = vi.spyOn(linha, 'focus');
+    const chamadasAnteriores = rolar.mock.calls.length;
+    releitura.responder(
+      envelope({
+        itens: [
+          { ...pessoaComPendencias, sinal: { estado: 'em_dia', motivos: ['Revisão em dia.'] } },
+        ],
+        proximo_cursor: null,
+      }),
+    );
+    await vi.waitFor(() => expect(localizarPendencias()).toBeUndefined());
+    expect(props().pacientes[0]?.id).toBe(id);
+    expect(document.activeElement).toBe(linha);
+    expect(focarLinha).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+    expect(document.querySelector('[data-retorno-carteira]')?.textContent).toBe('');
+    expect(rolar.mock.calls).toHaveLength(chamadasAnteriores);
+  },
+);
 
 it.each([
   { flag: true, nome: 'Responsável fictício', consultaAoExibir: false },

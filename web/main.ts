@@ -667,7 +667,6 @@ let retornoHome: (RetornoCarteira & { hash: string }) | null = null;
 let cancelarRetornoHome: (() => void) | null = null;
 let focoAposCarregarCarteira: { retorno: RetornoCarteira; foco: Element | null } | null = null;
 let ajusteRetornoCarteira: {
-  id: string;
   alvo: HTMLElement;
   posicao: PosicaoPagina;
   topoNaTela: number | undefined;
@@ -855,7 +854,7 @@ function focarLinhaDaCarteira({ id, posicao, origem, topoAtalho }: RetornoCartei
     if (atualizandoCarteira || auxiliaresCarteiraEmVoo()) {
       cancelarAjusteRetornoCarteira();
       const cancelar = new AbortController();
-      ajusteRetornoCarteira = { id, alvo, posicao, topoNaTela, cancelar };
+      ajusteRetornoCarteira = { alvo, posicao, topoNaTela, cancelar };
       const opcoes = { signal: cancelar.signal, capture: true, passive: true };
       for (const evento of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin', 'resize'])
         window.addEventListener(evento, cancelarAjusteRetornoCarteira, opcoes);
@@ -4176,21 +4175,28 @@ function recorteAtualCarteira(): RecorteCarteira {
 }
 
 function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['listarCasos']>>): void {
-  const ajuste = ajusteRetornoCarteira;
-  const retirada =
-    ajuste &&
-    document.activeElement === ajuste.alvo &&
-    !resultado.itens.some(({ id }) => id === ajuste.id);
+  const foco = document.activeElement;
+  const pacienteFocado =
+    foco instanceof HTMLElement && raizCasos.contains(foco)
+      ? (foco.dataset.pacienteId ??
+        foco.dataset.pendenciasPacienteId ??
+        foco.dataset.apoioPendencias)
+      : undefined;
   pacientesDaPagina = resultado.itens;
   carregandoCarteira = false;
   erroCarteira = undefined;
   proximoCursor = resultado.proximo_cursor;
   renderizarLista();
-  // Se a releitura removeu a linha focada no retorno, o navegador pode devolver
-  // o foco ao corpo. Só nesse caso o título assume o foco, sem alterar a rolagem.
-  if (retirada && document.activeElement === document.body) {
+  // Um atalho pode sumir mesmo quando o caso permanece. Recupere somente o
+  // foco perdido no render, sem reativar o ajuste de rolagem do retorno.
+  if (
+    pacienteFocado &&
+    !foco?.isConnected &&
+    document.activeElement === document.body &&
+    carteiraEditorialVisivel()
+  ) {
     cancelarAjusteRetornoCarteira();
-    moduloCarteira?.restaurarFocoCarteira(raizCasos, ajuste.id, undefined, {
+    moduloCarteira?.restaurarFocoCarteira(raizCasos, pacienteFocado, undefined, {
       preventScroll: true,
     });
   }
