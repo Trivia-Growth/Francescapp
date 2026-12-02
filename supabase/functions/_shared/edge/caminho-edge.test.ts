@@ -2,6 +2,11 @@ import { expect, it } from 'vitest';
 import { criarEntradaConfiguracaoSistemaNativa } from '../../../../netlify/functions/_shared/entrada-configuracao-sistema-nativa.ts';
 import { casarCaminho, extrairCaminhoApi, reconstruirRequisicao } from './caminho-edge.ts';
 import { criarFuncaoEdge } from './funcao-edge.ts';
+import {
+  fonteComSegredoProxy,
+  origemFicticia,
+  pedidoAssinado,
+} from './assinatura-proxy.teste-apoio.ts';
 
 function listarCabecalhos(cabecalhos: Headers): string[] {
   const lista: string[] = [];
@@ -108,11 +113,14 @@ it('responde a caminho desconhecido exatamente o que a plataforma antiga respond
         throw new Error('caminho desconhecido não pode alcançar a composição');
       },
     },
-    {},
+    fonteComSegredoProxy,
   );
+  // Pedido assinado como o rewrite da Netlify assina: é o único que chega à composição.
   const nova = await funcao(
-    new Request(
+    await pedidoAssinado(
       'https://exemplo.invalid/functions/v1/configuracao-sistema/api/admin/caminho-inexistente',
+      'configuracao-sistema',
+      '/api/admin/configuracao-sistema',
     ),
   );
   expect(nova.status).toBe(velha.status);
@@ -138,13 +146,43 @@ it('entrega caminho e parâmetros à composição quando o caminho é conhecido'
         return Promise.resolve(new Response(null, { status: 204 }));
       },
     },
-    {},
+    fonteComSegredoProxy,
   );
   const resposta = await funcao(
-    new Request(
+    await pedidoAssinado(
       `https://exemplo.invalid/functions/v1/plano/api/pacientes/${paciente}/plano/${objetivo}`,
+      'plano',
+      '/api/pacientes/:paciente_id/plano/:objetivo_id',
     ),
   );
   expect(resposta.status).toBe(204);
   expect(vistos).toEqual([{ paciente_id: paciente, objetivo_id: objetivo }]);
+});
+
+it('a composição enxerga a origem pública do site, não a do projeto Supabase', async () => {
+  let origemVista = '';
+  const definicao = {
+    nome: 'auth',
+    caminhos: ['/api/sessao'],
+    atender: (pedido: Request) => {
+      origemVista = new URL(pedido.url).origin;
+      return Promise.resolve(new Response(null, { status: 204 }));
+    },
+  };
+  const url = 'https://ref-ficticio.supabase.co/functions/v1/auth/api/sessao';
+  const resposta = await criarFuncaoEdge(
+    definicao,
+    fonteComSegredoProxy,
+  )(await pedidoAssinado(url, 'auth', '/api/sessao'));
+  expect(resposta.status).toBe(204);
+  expect(origemVista).toBe(origemFicticia);
+  // Sem origem configurada (ou com caminho, ou http fora de localhost), falha fechada.
+  for (const FFCM_APP_ORIGIN of [
+    undefined,
+    'https://site-ficticio.netlify.app/x',
+    'http://site.example',
+  ]) {
+    const semOrigem = criarFuncaoEdge(definicao, { ...fonteComSegredoProxy, FFCM_APP_ORIGIN });
+    expect((await semOrigem(await pedidoAssinado(url, 'auth', '/api/sessao'))).status).toBe(503);
+  }
 });

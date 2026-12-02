@@ -1,12 +1,14 @@
 import type { FonteDeConfiguracao } from '../configuracao.ts';
 import { lerAmbienteDoIsolate } from './ambiente-isolate.ts';
+import { cabecalhoAssinaturaProxy, conferirAssinaturaProxy } from './assinatura-proxy.ts';
 import { casarCaminho, extrairCaminhoApi, reconstruirRequisicao } from './caminho-edge.ts';
 import { respostaDeErroEdge } from './erro-edge.ts';
 
 /** Borda comum de uma Edge Function de domínio (D7: uma função por domínio).
  *
- * Faz só o que a plataforma deixou de fazer por configuração: reconstruir o caminho
- * `/api/*` a partir do sufixo, recusar caminho desconhecido e traduzir falha. A composição
+ * Casa o caminho `/api/*` do sufixo, confere a assinatura da regra da Netlify e reconstrói
+ * a requisição na origem pública. Caminhos desconhecidos e assinaturas inválidas recebem
+ * o mesmo erro público. A composição
  * continua inteira em `netlify/functions/_shared` e `packages/`; nenhuma regra de negócio
  * entra aqui (D3). */
 
@@ -37,8 +39,24 @@ export function criarFuncaoEdge(
     if (caminho === null) return respostaDeErroEdge('nao_encontrado');
     const casado = casarCaminho(definicao.caminhos, caminho);
     if (casado === null) return respostaDeErroEdge('nao_encontrado');
-    const pedido = reconstruirRequisicao(request, definicao.nome, url.origin);
+    // O pedido chega com a origem do projeto Supabase, mas a composição enxerga o que a Netlify
+    // enxergava: a origem pública do site. Rotas de identidade conferem `request.url` contra
+    // `FFCM_APP_ORIGIN` e recusariam a origem `supabase.co` (achado da paridade de 01/12/2026).
+    // A origem vem da configuração, nunca de cabeçalho do cliente; ausente ou torta, falha fechada.
+    // Mesmo código que a rota Netlify devolve quando a configuração falta (`servico_indisponivel`).
+    const origem = origemPublica(fonte);
+    if (origem === null) return respostaDeErroEdge('servico_indisponivel');
+    // O casamento do padrão seleciona a chave da regra. Composição só após a verificação.
+    const assinatura = await conferirAssinaturaProxy(request, fonte, {
+      funcao: definicao.nome,
+      padrao: casado.padrao,
+      origem,
+    });
+    if (assinatura === 'sem_segredo') return respostaDeErroEdge('servico_indisponivel');
+    if (assinatura === 'invalida') return respostaDeErroEdge('nao_encontrado');
+    const pedido = reconstruirRequisicao(request, definicao.nome, origem);
     if (pedido === null) return respostaDeErroEdge('nao_encontrado');
+    pedido.headers.delete(cabecalhoAssinaturaProxy);
     try {
       return await definicao.atender(pedido, {
         fonte,
@@ -51,4 +69,18 @@ export function criarFuncaoEdge(
       return respostaDeErroEdge('servico_indisponivel');
     }
   };
+}
+
+/** `FFCM_APP_ORIGIN` como origem (https, ou http só em localhost), ou `null`. Aceita o mesmo
+ * que `carregarConfiguracaoAuthNativo`: barra final sim; caminho, consulta e credencial não. */
+function origemPublica(fonte: FonteDeConfiguracao): string | null {
+  try {
+    const url = new URL(fonte.FFCM_APP_ORIGIN ?? '');
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return null;
+    if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
 }

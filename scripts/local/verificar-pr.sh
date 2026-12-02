@@ -6,7 +6,8 @@
 #   2. Playwright: os .pw.ts alterados, ou todos quando muda web/, a prova de celular ou a
 #      configuração do Vite/Playwright, numa porta livre (outro worktree pode estar na 5174);
 #   3. typecheck do Deno quando muda supabase/functions (Edge Functions) ou código compartilhado;
-#   4. provas SQL afetadas (scripts/local/verificar-banco.sh), cada uma no próprio cluster.
+#   4. provas SQL afetadas (scripts/local/verificar-banco.sh), cada uma no próprio cluster;
+#   5. provas afetadas de TLS e persistência, com PostgreSQL nativo no PATH.
 # Vitest e Playwright rodam sob a trava ffcm-testes; o banco, sob ffcm-banco. Tudo passa pela
 # guarda anti-produção. Se tudo passar, grava o selo do HEAD em $(git rev-parse --git-path
 # ffcm-selo), que scripts/pr-pronto.sh exige antes de `gh pr ready`.
@@ -40,9 +41,14 @@ etapa() {
 }
 
 echo "verificar:pr: Vitest dos arquivos afetados."
+# Estas duas provas em scripts/ exigem clusters descartáveis próprios. Seus drivers
+# (test-tls-cofre.mjs e test-saida-prova-experimento.mjs) preparam as fixtures antes de
+# chamar o Vitest; a coleta geral disparada por package.json não tem essas fixtures.
 # shellcheck disable=SC2086
 etapa vitest "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
-  pnpm exec vitest related --run --passWithNoTests $alterados
+  pnpm exec vitest related --run --passWithNoTests \
+  --exclude scripts/test-tls-cofre.test.ts \
+  --exclude scripts/test-persistencia-postgres-experimento.test.ts $alterados
 
 FFCM_PROVA_CELULAR_PORTA=$(node -e "const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
 export FFCM_PROVA_CELULAR_PORTA
@@ -71,6 +77,19 @@ if printf '%s\n' $alterados | grep -qE '^(supabase/functions/|netlify/functions/
 fi
 
 etapa banco "$local_dir/verificar-banco.sh"
+
+# TLS fala TCP com os clusters no loopback. Os drivers precisam dos binários nativos, pois o
+# PostgreSQL em contêiner de `pg.sh` roda sem rede. Os dois usam portas fixas sob ffcm-banco.
+if printf '%s\n' "$alterados" | grep -qE '(^scripts/(local/verificar-pr\.sh|test-tls-cofre[.-])|/(cofre-vault|pool-cofre|configurar-cofre-experimental)|^supabase/tests/fundacao_tls_cofre_fixture\.sql$)'; then
+  echo "verificar:pr: fixture TLS do cofre."
+  etapa tls-cofre "$local_dir/com-trava.sh" banco "$local_dir/guarda-local.sh" \
+    node --test scripts/test-tls-cofre.mjs
+fi
+if printf '%s\n' "$alterados" | grep -qE '(^scripts/(local/verificar-pr\.sh|test-(saida-prova-experimento|persistencia-postgres-experimento)\.)|/persistencia-postgres-experimento\.ts$|^supabase/tests/fundacao_(saida_(prova|concorrente)|renovacao_prova_integrada|autorizacao_renovacao)_experimento\.sql$|^supabase/tests/fundacao_adapter_renovacao_fixture\.sql$)'; then
+  echo "verificar:pr: fixture de persistência e revogação."
+  etapa persistencia "$local_dir/com-trava.sh" banco "$local_dir/guarda-local.sh" \
+    node --test scripts/test-saida-prova-experimento.mjs
+fi
 
 if [ -n "$falhas" ]; then
   echo "verificar:pr: FALHOU em:$falhas. Selo não gravado." >&2

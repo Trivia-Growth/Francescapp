@@ -57,3 +57,47 @@ enabled = true
 
 [analytics]
 enabled = false
+
+# Edge Functions de domínio (migrar-rotas-para-edge-functions, 2.1). `verify_jwt = false`
+# porque quem chama é o rewrite assinado da Netlify, sem JWT do Supabase: a função confere o
+# `x-nf-sign` antes de qualquer coisa (`_shared/edge/assinatura-proxy.ts`) e recusa chamada
+# direta. Exigir a chave anônima não fecharia nada — ela é pública por construção (design E8).
+# ── Piloto (lote 1) ──
+[functions.configuracao-sistema]
+verify_jwt = false
+
+[functions.regras-atendimento]
+verify_jwt = false
+
+[functions.auditoria]
+verify_jwt = false
+
+[functions.preautorizacoes-familiares]
+verify_jwt = false
+
+[functions.solicitacoes-titular]
+verify_jwt = false
+
+# Uma seção por frente: acrescentar só no fim da própria seção (frentes paralelas).
+# ── Sessão (3b) ──
+
+
+# ── Lote 2 — barreiras ──
+
+
+# ── Lote 3 — plano e coordenação ──
+
+
+# ── Lote 4 — paciente, vínculos e concessões ──
+
+
+# ── Lote 5 — conteúdo clínico ──
+
+
+# ── Lote 6 — integrações externas ──
+
+
+# ── Lote 7 — identidade: entrada e saída (último) ──
+
+
+# ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ──
