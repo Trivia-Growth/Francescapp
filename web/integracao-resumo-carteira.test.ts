@@ -163,6 +163,66 @@ it('agenda a nova semana pelo relógio local compatível quando a resposta vem s
   expect(casos.queryByText('3')).toBeNull();
 });
 
+it('reconcilia a semana sem Date e cancela a próxima verificação ao sair do painel', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-21T15:00:00Z'));
+  const pedidos: string[] = [];
+  let dados = resumo;
+  vi.stubGlobal('fetch', async (url: URL) => {
+    pedidos.push(url.pathname);
+    return url.pathname === caminhoResumo ? envelope(dados) : respostaDaJornada(url.pathname);
+  });
+
+  await montarCascaParaTeste('#carteira');
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
+  await vi.waitFor(() =>
+    expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined(),
+  );
+  const pedidosIniciais = [...pedidos];
+
+  await vi.advanceTimersByTimeAsync(299_000);
+  expect(pedidos).toEqual(pedidosIniciais);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(pedidos).toEqual([...pedidosIniciais, caminhoResumo]);
+  expect(casos.getByText('3')).toBeDefined();
+
+  dados = resumoDaSemanaSeguinte;
+  await vi.advanceTimersByTimeAsync(300_000);
+  await vi.waitFor(() => expect(casos.getByText('0')).toBeDefined());
+  expect(pedidos).toEqual([...pedidosIniciais, caminhoResumo, caminhoResumo]);
+  expect(casos.queryByText('3')).toBeNull();
+
+  irPara('#carteira/documentos');
+  expect(casos.queryByRole('region', { name: 'Carteira autorizada' })).toBeNull();
+  await vi.advanceTimersByTimeAsync(300_000);
+  expect(pedidos).toEqual([...pedidosIniciais, caminhoResumo, caminhoResumo]);
+});
+
+it('interrompe a reconciliação automática sem Date após uma falha', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-21T15:00:00Z'));
+  let leituras = 0;
+  vi.stubGlobal('fetch', async (url: URL) => {
+    if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
+    leituras++;
+    return leituras === 1 ? envelope(resumo) : new Response(null, { status: 503 });
+  });
+
+  await montarCascaParaTeste('#carteira');
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
+  await vi.advanceTimersByTimeAsync(300_000);
+  const painel = within(casos.getByRole('region', { name: 'Carteira autorizada' }));
+  await vi.waitFor(() => expect(painel.getByRole('alert')).toBeDefined());
+
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(leituras).toBe(2);
+  expect(painel.getByRole('button', { name: 'Tentar novamente' })).toBeDefined();
+});
+
 it('renova o período pela segunda-feira do servidor com o relógio do aparelho defasado', async () => {
   preparar();
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
@@ -194,7 +254,7 @@ it('renova o período pela segunda-feira do servidor com o relógio do aparelho 
   expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined();
   responderResumo[1]?.(resumoComData(resumoDaSemanaSeguinte, '2026-12-07T03:00:00Z'));
   await vi.waitFor(() => expect(casos.getByText('0')).toBeDefined());
-  await vi.advanceTimersByTimeAsync(10_000);
+  await vi.advanceTimersByTimeAsync(300_000);
   expect(pedidos).toEqual([...antesDaVirada, caminhoResumo]);
 });
 

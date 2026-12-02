@@ -2636,12 +2636,18 @@ function meiaNoiteDaCarteira(data: string): number {
 }
 
 const recursoResumoCarteira = ['carteira', 'resumo'] as const;
-type LeituraResumoCarteira = { dados: ResumoCarteira; venceEm: number | null };
+const INTERVALO_RECONCILIACAO_RESUMO_MS = 5 * 60_000;
+type LeituraResumoCarteira = {
+  dados: ResumoCarteira;
+  venceEm: number | null;
+  reconciliarSemData: boolean;
+};
 
 let resumoCarteira: {
   controle: AbortController;
   prazo: number | undefined;
   emVoo: boolean;
+  leitura: LeituraResumoCarteira | undefined;
   props: PropsResumoCarteira;
 } | null = null;
 
@@ -2665,8 +2671,9 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
   )
     return;
   if (resumoCarteira?.emVoo && !renovarApartir) return;
+  const anterior =
+    resumoCarteira?.leitura ?? lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
   encerrarResumoCarteira();
-  const anterior = lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
   const venceu = anterior?.venceEm != null && anterior.venceEm <= performance.now();
   const semanaMinima =
     renovarApartir ??
@@ -2679,6 +2686,7 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     controle,
     prazo: undefined,
     emVoo: true,
+    leitura: retido,
     props: retido ? { estado: 'pronto', dados: retido.dados } : { estado: 'carregando' },
   };
   resumoCarteira = pedido;
@@ -2686,17 +2694,21 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     if (destinoCasca === 'home') desenharHomeEditorial();
     else desenharCarteiraEditorial();
   };
-  const agendarVirada = ({ dados, venceEm }: LeituraResumoCarteira) => {
+  const agendarProximaLeitura = ({ dados, venceEm, reconciliarSemData }: LeituraResumoCarteira) => {
     clearTimeout(pedido.prazo);
-    if (venceEm === null) return;
-    pedido.prazo = window.setTimeout(
-      () => {
-        if (resumoCarteira === pedido) atualizarResumoCarteira(true, dados.semana.fim_exclusivo);
-      },
-      Math.max(0, Math.ceil(venceEm - performance.now())),
-    );
+    if (venceEm === null && !reconciliarSemData) return;
+    // A reconciliação aceita a semana ainda vigente. Só uma virada conhecida
+    // permite exigir o início da próxima semana e retirar a projeção anterior.
+    const proximaSemana = venceEm === null ? undefined : dados.semana.fim_exclusivo;
+    const espera =
+      venceEm === null
+        ? INTERVALO_RECONCILIACAO_RESUMO_MS
+        : Math.max(0, Math.ceil(venceEm - performance.now()));
+    pedido.prazo = window.setTimeout(() => {
+      if (resumoCarteira === pedido) atualizarResumoCarteira(true, proximaSemana);
+    }, espera);
   };
-  if (retido) agendarVirada(retido);
+  if (retido?.venceEm != null) agendarProximaLeitura(retido);
   if (redesenhar) publicar();
   void lerGuardado(
     recursoResumoCarteira,
@@ -2723,7 +2735,7 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
         hora.utc >= inicio && hora.utc < fim ? hora.recebidaEm + (fim - hora.utc) : null;
       if (venceEm !== null && venceEm <= performance.now())
         throw new FalhaApi('servico_indisponivel');
-      return { dados, venceEm };
+      return { dados, venceEm, reconciliarSemData: !horaHttp && venceEm === null };
     },
     RETENCAO_LEITURA_MS,
     controle.signal,
@@ -2731,7 +2743,8 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     (leitura) => {
       if (resumoCarteira !== pedido) return;
       pedido.emVoo = false;
-      agendarVirada(leitura);
+      pedido.leitura = leitura;
+      agendarProximaLeitura(leitura);
       pedido.props = { estado: 'pronto', dados: leitura.dados };
       publicar();
     },
@@ -2743,6 +2756,7 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
         return;
       }
       clearTimeout(pedido.prazo);
+      pedido.leitura = undefined;
       pedido.props = {
         estado: 'erro',
         aoTentarNovamente: () => {
