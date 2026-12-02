@@ -63,7 +63,9 @@ export async function processarLeituraAgenda(
     const credencial = await portas.lerCredencial();
     if (!credencial) return erro(503);
     const token = await renovarAcessoAgenda(portas.oauth, credencial.refresh);
+    request.signal.throwIfAborted();
     const resultado = await consultarAgendaGoogleIndividual({
+      sinal: request.signal,
       habilitada: true,
       token,
       inicio,

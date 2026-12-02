@@ -1,0 +1,248 @@
+import { expect, it, vi } from 'vitest';
+import { criarCursorCarteira } from '../../../packages/cadastro/src/cursor-carteira.ts';
+import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
+import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
+import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
+import { criarRotaPacientes } from './rota-pacientes.ts';
+import { consultarListaCasos } from './lista-casos.ts';
+
+const id = (numero: number) => `10000000-0000-4000-8000-${String(numero).padStart(12, '0')}`;
+const identidade = { usuario_id: id(5000), session_id: id(6000), perfil: 'administrador' };
+const pedido = (dados: unknown) =>
+  new Request(`https://app.example${caminhoListaCasos}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'https://app.example',
+      'x-sessao': identidade.session_id,
+    },
+    body: JSON.stringify(dados),
+  });
+
+async function cenario(nomes: string[]) {
+  const chave = new Uint8Array(32).fill(7);
+  const cifra = criarCifraAutenticada({
+    keyIdAtiva: 'fixture',
+    chavesDeCifra: { fixture: chave },
+    chaveHmac: new Uint8Array(32).fill(8),
+  });
+  const cofre = {
+    cifra,
+    atestador: criarAtestadorOperacao({ keyId: 'fixture', chave: new Uint8Array(32).fill(9) }),
+    cursor: await criarCursorCarteira(chave),
+    chavesIdempotencia: {},
+  };
+  const casos = await Promise.all(
+    nomes.map(async (nome, i) => {
+      const paciente_id = id(i + 1);
+      return {
+        paciente_id,
+        nome: await cifra.cifrar(nome, {
+          tabela: 'cadastro.paciente',
+          registro_id: paciente_id,
+          campo: 'nome',
+          formato: 1,
+        }),
+        nome_preferencia: null,
+        versao: 1,
+        situacao: 'ativo',
+        responsavel_usuario_id: null,
+        sinal: {
+          estado: i === 51 ? 'atencao_operacional' : 'em_dia',
+          motivos: ['Motivo fictício'],
+        },
+      };
+    }),
+  );
+  const executarPagina = vi.fn<Parameters<typeof consultarListaCasos>[1]['executarPagina']>(
+    async ({ p_entrada: { entrada } }) => {
+      const inicio = entrada.cursor
+        ? casos.findIndex(({ paciente_id }) => paciente_id === entrada.cursor) + 1
+        : 0;
+      const itens = casos.slice(inicio, inicio + entrada.limite);
+      return {
+        ok: true,
+        dados: {
+          itens,
+          proximo_cursor: inicio + itens.length < casos.length ? itens.at(-1)?.paciente_id : null,
+        },
+        request_id: entrada.request_id,
+      };
+    },
+  );
+  const enriquecer = vi.fn<Parameters<typeof consultarListaCasos>[1]['enriquecer']>(
+    async ({ p_transporte: { entrada } }) => ({
+      request_id: entrada.request_id,
+      dados: (entrada.pacientes as string[]).map((paciente) => ({
+        id: paciente,
+        codigo: `CASO-${paciente.slice(-4)}`,
+        responsavel: null,
+        ultimo_contato: null,
+        agenda_eventos: [],
+        objetivos: [],
+        tarefas: [],
+      })),
+    }),
+  );
+  return {
+    identidade,
+    revalidar: vi.fn<Parameters<typeof consultarListaCasos>[1]['revalidar']>(
+      async () => identidade,
+    ),
+    cofre,
+    executarPagina,
+    enriquecer,
+    metadados: (requestId: string) => ({
+      request_id: requestId,
+      key_id: 'fixture',
+      emitido_em: new Date().toISOString(),
+      expira_em: new Date(Date.now() + 30_000).toISOString(),
+    }),
+  };
+}
+
+it('busca além do primeiro lote, preserva o cursor e mantém o termo fora das RPCs', async () => {
+  const portas = await cenario([
+    ...Array.from({ length: 50 }, (_, i) => `Pessoa ${i}`),
+    'Ágata Um',
+    'Agata Dois',
+  ]);
+  const primeira = await consultarListaCasos(pedido({ busca: 'AGATA', limite: 1 }), portas);
+  expect(primeira.status).toBe(200);
+  expect(primeira.headers.get('Cache-Control')).toBe('private, no-store');
+  const resposta = await primeira.json();
+  expect(resposta.dados.itens).toMatchObject([
+    { id: id(51), codigo: 'CASO-0051', proxima_acao: null },
+  ]);
+  expect(resposta.dados.proximo_cursor).toBeTypeOf('string');
+  expect(portas.executarPagina).toHaveBeenCalledTimes(2);
+  expect(portas.enriquecer).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(portas.executarPagina.mock.calls)).not.toContain('AGATA');
+  expect(JSON.stringify(portas.enriquecer.mock.calls)).not.toContain('AGATA');
+
+  const segunda = await consultarListaCasos(
+    pedido({ busca: 'AGATA', limite: 1, cursor: resposta.dados.proximo_cursor }),
+    portas,
+  );
+  expect((await segunda.json()).dados).toMatchObject({
+    itens: [{ id: id(52), codigo: 'CASO-0052' }],
+    proximo_cursor: null,
+  });
+});
+
+it('aplica o motivo antes do corte e falha fechado se perder o vínculo durante o enriquecimento', async () => {
+  const portas = await cenario(Array.from({ length: 52 }, (_, i) => `Pessoa ${i}`));
+  const consulta = { limite: 1, filtros: { motivo: 'atencao_operacional' } };
+  const resposta = await consultarListaCasos(pedido(consulta), portas);
+  expect((await resposta.json()).dados.itens).toMatchObject([{ id: id(52) }]);
+  portas.enriquecer.mockResolvedValueOnce({ erro: { codigo: 'sem_permissao' } });
+  const negada = await consultarListaCasos(pedido(consulta), portas);
+  expect(negada.status).toBe(403);
+  expect(await negada.json()).not.toHaveProperty('dados');
+});
+
+it('recusa cursor de outra sessão e conserva a projeção sem campos ricos para a conta técnica', async () => {
+  const portas = await cenario(['Pessoa']);
+  const codigoTecnico = {
+    id: id(1),
+    codigo: null,
+    responsavel: null,
+    ultimo_contato: null,
+    agenda_eventos: [],
+    objetivos: [],
+    tarefas: [],
+  };
+  portas.enriquecer.mockImplementationOnce(async ({ p_transporte }) => ({
+    request_id: p_transporte.entrada.request_id,
+    dados: [codigoTecnico],
+  }));
+  const pagina = await consultarListaCasos(pedido({}), portas);
+  const { dados } = await pagina.json();
+  expect(dados.itens[0]).not.toHaveProperty('codigo');
+  expect(dados.itens[0]).not.toHaveProperty('ultimo_contato');
+  const outro = await portas.cofre.cursor.emitir(id(1), {
+    usuarioId: identidade.usuario_id,
+    sessaoId: id(9000),
+  });
+  const invalida = await consultarListaCasos(pedido({ cursor: outro }), portas);
+  expect(invalida.status).toBe(422);
+});
+
+it('distingue busca que excede o teto de um resultado vazio', async () => {
+  const portas = await cenario(Array.from({ length: 501 }, (_, i) => `Pessoa ${i}`));
+  const resposta = await consultarListaCasos(pedido({ busca: 'Ágata' }), portas);
+  expect(resposta.status).toBe(429);
+  expect(await resposta.json()).toMatchObject({
+    erro: { codigo: 'limite_excedido', mensagem: 'Refine a busca para consultar menos casos.' },
+  });
+  expect(portas.executarPagina).toHaveBeenCalledTimes(10);
+});
+
+it('mantém a rota fechada com a flag desligada antes de abrir conexão', async () => {
+  const configurar = vi.fn(() => {
+    throw new Error();
+  });
+  expect((await criarRotaPacientes({}, configurar)(pedido({}))).status).toBe(404);
+  expect(configurar).not.toHaveBeenCalled();
+});
+
+it('deriva prazo do objetivo e aceita apenas o compromisso da agenda com vínculo vigente', async () => {
+  const portas = await cenario(['Pessoa']);
+  const data = '2099-09-10';
+  const hoje = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const objetivo = await portas.cofre.cifra.cifrar(
+    JSON.stringify({
+      objetivo: {
+        descricao: 'Objetivo fictício',
+        area: 'Área fictícia',
+        responsavel: 'Equipe',
+        situacaoInicial: 'Registrada',
+        observacaoProgresso: 'Em acompanhamento',
+        dataRevisao: data,
+        estado: 'em andamento',
+      },
+      ator_usuario_id: identidade.usuario_id,
+      data: new Date().toISOString(),
+    }),
+    {
+      tabela: 'cadastro.objetivo_cuidado_versao',
+      paciente_id: id(1),
+      objetivo_id: id(100),
+      registro_id: id(101),
+      versao: 1,
+      campo: 'conteudo',
+      formato: 1,
+    },
+  );
+  portas.enriquecer.mockImplementation(async ({ p_transporte }) => ({
+    request_id: p_transporte.entrada.request_id,
+    dados: [
+      {
+        id: id(1),
+        codigo: 'CASO-0001',
+        responsavel: null,
+        ultimo_contato: null,
+        agenda_eventos: ['vinculado'],
+        objetivos: [{ id: id(101), raiz: id(100), versao: 1, conteudo: objetivo }],
+        tarefas: [],
+      },
+    ],
+  }));
+  const lerAgenda = vi.fn(async () => ({
+    dados: [
+      { id: 'vinculado', inicio: hoje },
+      { id: 'sem_vinculo', inicio: new Date().toISOString().slice(0, 10) },
+    ],
+  }));
+  const resposta = await consultarListaCasos(pedido({}), { ...portas, lerAgenda });
+  expect(resposta.status).toBe(200);
+  const { dados } = await resposta.json();
+  expect(dados.itens[0]).toMatchObject({
+    prazo: data,
+    proxima_acao: { tipo: 'compromisso', data: hoje },
+  });
+  expect(dados.itens[0]).not.toHaveProperty('agenda_eventos');
+  expect(dados.itens[0]).not.toHaveProperty('objetivos');
+  expect(lerAgenda).toHaveBeenCalledOnce();
+  expect(portas.enriquecer).toHaveBeenCalledTimes(2);
+});

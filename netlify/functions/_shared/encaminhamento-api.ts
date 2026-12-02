@@ -198,6 +198,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // suportam `*` — a infra acrescenta e então a linha entra aqui.
   { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/pacientes/:paciente_id/vinculo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'netlify' },

@@ -1,3 +1,4 @@
+import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
@@ -21,6 +22,8 @@ export function criarRotaPacientes(
   });
   return async function pacientes(request: Request): Promise<Response> {
     const caminho = new URL(request.url).pathname;
+    if (caminho === caminhoListaCasos && ambiente.FFCM_LISTA_CASOS_RICA !== 'true')
+      return entrada.atender(request);
     const familiar = caminho === '/api/familiar/pacientes';
     const pacienteFamiliar = /^\/api\/familiar\/pacientes\/[^/]+$/.test(caminho);
     // Os dois caminhos da família continuam governados pela variável de ambiente, e não pela

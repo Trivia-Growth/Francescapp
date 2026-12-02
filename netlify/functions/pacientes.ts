@@ -4,6 +4,7 @@ export const config = {
   path: [
     '/api/pacientes',
     '/api/pacientes/resumo',
+    '/api/pacientes/casos',
     '/api/pacientes/:paciente_id/vinculo',
     '/api/familiar/pacientes',
     '/api/familiar/pacientes/*',
