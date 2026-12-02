@@ -41,6 +41,10 @@ import {
 } from '../packages/contracts/src/identidade.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import {
+  caminhosEtapasCaso,
+  distribuicaoEtapasCasoSchema,
+} from '../packages/contracts/src/etapas-caso.js';
+import {
   caminhoListaCasos,
   consultaListaCasosSchema,
   paginaListaCasosSchema,
@@ -92,6 +96,12 @@ const rotas = {
     saida: paginaListaCasosSchema,
   },
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
+  consultarDistribuicaoEtapas: {
+    metodo: 'GET',
+    caminho: caminhosEtapasCaso.distribuicao,
+    entrada: z.strictObject({}),
+    saida: distribuicaoEtapasCasoSchema,
+  },
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   listarConcessoes: contratosRotas.listarConcessoes,
   criarConcessao: {
@@ -821,6 +831,10 @@ export class ClienteFFCM {
 
   listarCasos(entrada: ConsultaListaCasos, sinal: AbortSignal) {
     return this.#enviar('listarCasos', entrada, { protegido: true, sinal });
+  }
+
+  consultarDistribuicaoEtapas(sinal: AbortSignal) {
+    return this.#enviar('consultarDistribuicaoEtapas', {}, { protegido: true, sinal });
   }
 
   async consultarResumoCarteira(sinal: AbortSignal) {

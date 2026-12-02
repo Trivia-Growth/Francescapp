@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { within } from '@testing-library/dom';
 import { createElement } from 'react';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  caminhosEtapasCaso,
+  type distribuicaoEtapasCasoSchema,
+  etapaCasoSchema,
+} from '../packages/contracts/src/etapas-caso.js';
 import type { ItemListaCasos } from '../packages/contracts/src/lista-casos.js';
 import type { ConsultaListaCasos } from './api.js';
 import type { PropsListaPacientes } from './telas/lista-pacientes.js';
@@ -10,6 +15,11 @@ import { montarCascaParaTeste } from './teste-casca.js';
 
 type PropsRicas = PropsListaPacientes & {
   casosRicos?: readonly ItemListaCasos[];
+  distribuicaoEtapas?:
+    | { estado: 'carregando' | 'indisponivel' | 'negada' }
+    | { estado: 'pronta'; dados: ReturnType<typeof distribuicaoEtapasCasoSchema.parse> }
+    | { estado: 'erro'; aoTentarNovamente: () => void };
+
   buscaAplicada?: string;
   aoAplicarBusca?: (texto: string) => void;
   aoFiltrarRicos?: (filtros: NonNullable<ConsultaListaCasos['filtros']>) => void;
@@ -34,6 +44,12 @@ const sessionId = '20000000-0000-4000-8000-000000000001';
 const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
 const rotaRica = '/api/pacientes/casos';
 const rotaBasica = '/api/pacientes';
+const rotaEtapas = caminhosEtapasCaso.distribuicao;
+const distribuicao = {
+  total: 11,
+  sem_etapa: 1,
+  etapas: etapaCasoSchema.options.map((etapa) => ({ etapa, quantidade: 2 })),
+};
 const pessoa = (nome: string) => ({ id, nome, nome_preferencia: null, versao: 1 });
 const paginaRica = (nome: string, cursor: string | null = null) =>
   envelope({
@@ -52,7 +68,13 @@ async function montar({
   flag = true,
   rota = '#carteira',
   perfil = 'profissional',
-}: { flag?: boolean; rota?: string; perfil?: 'profissional' | 'familia' } = {}) {
+  integral = false,
+}: {
+  flag?: boolean;
+  rota?: string;
+  perfil?: 'profissional' | 'familia' | 'administrador';
+  integral?: boolean;
+} = {}) {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   vi.stubEnv('VITE_FFCM_LISTA_CASOS_RICA', flag ? 'true' : '');
   const modo = perfil === 'familia' ? 'familiar' : 'tecnica';
@@ -72,12 +94,12 @@ async function montar({
         envelope({
           session_id: sessionId,
           usuario: { id, perfil, ativo: true, versao: 1 },
-          capacidades: [],
+          capacidades: integral ? ['consultar_carteira_integral'] : [],
         }),
       );
     if (url.pathname === `/api/pacientes/${id}/vinculo`)
       return Promise.resolve(envelope({ paciente_id: id }));
-    if ([rotaBasica, rotaRica, '/api/familiar/pacientes'].includes(url.pathname))
+    if ([rotaBasica, rotaRica, rotaEtapas, '/api/familiar/pacientes'].includes(url.pathname))
       return new Promise<Response>((responder) => pedidos.push({ url, init, responder }));
     return Promise.resolve(new Response(null, { status: 503 }));
   });
@@ -145,6 +167,7 @@ it('consulta só na Carteira aberta e separa rascunho, termo aplicado, filtro op
   expect(props().busca).toBe('  Pessoa de prova  ');
   expect(props().buscaAplicada).toBe('');
   expect(leitura.de(rotaRica)).toHaveLength(2);
+  expect(leitura.de(rotaEtapas)).toHaveLength(0);
   props().aoAplicarBusca?.('  Pessoa de prova  ');
   const busca = await leitura.pedido(rotaRica, 3);
   expect(antiga.init.signal?.aborted).toBe(true);
@@ -226,6 +249,7 @@ it('usa a carteira familiar mesmo quando o opt-in está ligado', async () => {
   (await leitura.pedido('/api/familiar/pacientes')).responder(paginaBasica('Pessoa da família'));
   expect(leitura.de(rotaBasica)).toHaveLength(0);
   expect(leitura.de(rotaRica)).toHaveLength(0);
+  expect(leitura.de(rotaEtapas)).toHaveLength(0);
 });
 
 it.each([401, 403, 404, 503])('classifica HTTP %i na checagem da lista rica', async (status) => {
@@ -262,4 +286,93 @@ it.each([401, 403, 404, 503])('classifica HTTP %i na checagem da lista rica', as
     }
   }
   expect(leitura.de(rotaBasica)).toHaveLength(0);
+});
+
+it('consulta uma distribuição integral independente da tabela e repete somente o agregado', async () => {
+  const leitura = await montar({ perfil: 'administrador', integral: true, rota: '#home' });
+  await leitura.pedido(rotaBasica, 2);
+  expect(leitura.de(rotaEtapas)).toHaveLength(0);
+  irPara('#carteira');
+  const pagina = await leitura.pedido(rotaRica);
+  expect(leitura.de(rotaEtapas)).toHaveLength(0);
+  pagina.responder(paginaRica('Pessoa da carteira', 'cursor'));
+  const painel = await leitura.pedido(rotaEtapas);
+  expect(painel.init.method).toBe('GET');
+  expect(painel.url.search).toBe('');
+  expect(painel.init.body).toBeUndefined();
+  expect(props().distribuicaoEtapas?.estado).toBe('carregando');
+  expect(props().casosRicos?.[0]?.nome).toBe('Pessoa da carteira');
+
+  props().paginacao?.aoProxima?.();
+  (await leitura.pedido(rotaRica, 2)).responder(paginaRica('Pessoa da segunda página'));
+  await vi.waitFor(() => expect(props().casosRicos?.[0]?.nome).toBe('Pessoa da segunda página'));
+  expect(leitura.de(rotaEtapas)).toHaveLength(1);
+  expect(painel.init.signal?.aborted).toBe(false);
+  painel.responder(new Response(null, { status: 503 }));
+  const erro = await vi.waitFor(() => {
+    const leitura = props().distribuicaoEtapas;
+    if (leitura?.estado !== 'erro') throw new Error('Retry ausente para o painel.');
+    return leitura;
+  });
+  expect(props().pacientes[0]?.nome).toBe('Pessoa da segunda página');
+  erro.aoTentarNovamente();
+  (await leitura.pedido(rotaEtapas, 2)).responder(envelope(distribuicao));
+  await vi.waitFor(() =>
+    expect(props().distribuicaoEtapas).toEqual({ estado: 'pronta', dados: distribuicao }),
+  );
+  expect(leitura.de(rotaRica)).toHaveLength(2);
+});
+
+it.each([401, 403, 404])(
+  'descarta o painel em memória quando a releitura retorna %i',
+  async (status) => {
+    const leitura = await montar({ perfil: 'administrador', integral: true });
+    (await leitura.pedido(rotaRica)).responder(paginaRica('Pessoa autorizada'));
+    (await leitura.pedido(rotaEtapas)).responder(envelope(distribuicao));
+    await vi.waitFor(() => expect(props().distribuicaoEtapas?.estado).toBe('pronta'));
+    irPara('#regras');
+    irPara('#carteira');
+    (await leitura.pedido(rotaRica, 2)).responder(paginaRica('Pessoa autorizada'));
+    const releitura = await leitura.pedido(rotaEtapas, 2);
+    expect(props().distribuicaoEtapas?.estado).toBe('pronta');
+    releitura.responder(new Response(null, { status }));
+    if (status === 401) {
+      await vi.waitFor(() => expect(document.getElementById('login-view')?.hidden).toBe(false));
+    } else {
+      await vi.waitFor(() =>
+        expect(props().distribuicaoEtapas).toEqual({
+          estado: status === 403 ? 'negada' : 'indisponivel',
+        }),
+      );
+      expect(props().casosRicos?.[0]?.nome).toBe('Pessoa autorizada');
+      expect(leitura.de(rotaBasica)).toHaveLength(0);
+    }
+  },
+);
+
+it('não consulta o painel se a lista rica estiver fechada no servidor', async () => {
+  const leitura = await montar({ perfil: 'administrador', integral: true });
+  (await leitura.pedido(rotaRica)).responder(new Response(null, { status: 404 }));
+  (await leitura.pedido(rotaBasica)).responder(paginaBasica('Pessoa autorizada'));
+  await vi.waitFor(() => expect(props().pacientes[0]?.nome).toBe('Pessoa autorizada'));
+  expect(props().distribuicaoEtapas).toBeUndefined();
+  expect(leitura.de(rotaEtapas)).toHaveLength(0);
+});
+
+it('cancela a distribuição ao abrir um seletor e ignora a resposta abandonada', async () => {
+  const leitura = await montar({ perfil: 'administrador', integral: true });
+  (await leitura.pedido(rotaRica)).responder(paginaRica('Pessoa autorizada'));
+  const anterior = await leitura.pedido(rotaEtapas);
+  irPara('#carteira/documentos');
+  (await leitura.pedido(rotaBasica)).responder(paginaBasica('Pessoa do seletor'));
+  await vi.waitFor(() => expect(anterior.init.signal?.aborted).toBe(true));
+  anterior.responder(envelope(distribuicao));
+  expect(props().distribuicaoEtapas).toBeUndefined();
+
+  irPara('#carteira');
+  (await leitura.pedido(rotaRica, 2)).responder(paginaRica('Pessoa autorizada'));
+  const atual = await leitura.pedido(rotaEtapas, 2);
+  expect(props().distribuicaoEtapas).toEqual({ estado: 'carregando' });
+  atual.responder(envelope(distribuicao));
+  await vi.waitFor(() => expect(props().distribuicaoEtapas?.estado).toBe('pronta'));
 });

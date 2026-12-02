@@ -2283,6 +2283,7 @@ function cancelarLeituraDaLista(): void {
 }
 
 function limparContextoCarteira(erro?: string): void {
+  fecharDistribuicaoEtapas();
   cancelarLeituraDaLista();
   retornoCarteira = null;
   retornoHome = null;
@@ -2318,6 +2319,7 @@ function limparContextoCarteira(erro?: string): void {
 }
 
 function invalidarLeiturasCarteira(): void {
+  fecharDistribuicaoEtapas();
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
@@ -3074,6 +3076,7 @@ function usaCarteiraEditorial(): boolean {
 }
 
 function fecharCarteiraEditorial(): void {
+  if (modoCarteira !== 'rica' || !listaRicaEmUso()) fecharDistribuicaoEtapas();
   cancelarAjusteRetornoCarteira();
   if (raizCasos.childElementCount) flushSync(() => arvoreCasos.render(null));
 }
@@ -3229,6 +3232,75 @@ function mudarModoCarteira(modo: ModoCarteira): boolean {
   return true;
 }
 
+const recursoDistribuicaoEtapas = ['carteira', 'rica', 'distribuicao-etapas'] as const;
+type DadosDistribuicaoEtapas = Awaited<ReturnType<ClienteFFCM['consultarDistribuicaoEtapas']>>;
+type EstadoDistribuicaoEtapas =
+  | { estado: 'carregando' }
+  | { estado: 'pronta'; dados: DadosDistribuicaoEtapas; atualizando?: boolean }
+  | { estado: 'indisponivel' | 'negada' }
+  | { estado: 'erro'; aoTentarNovamente: () => void };
+type PedidoDistribuicaoEtapas = { controle: AbortController; leitura: EstadoDistribuicaoEtapas };
+let distribuicaoEtapas: PedidoDistribuicaoEtapas | null = null;
+
+function fecharDistribuicaoEtapas(): void {
+  distribuicaoEtapas?.controle.abort();
+  distribuicaoEtapas = null;
+}
+
+/** A autorização da página rica libera a montagem do painel. O agregado tem
+ * recorte próprio e sobrevive a mudanças de busca, filtro e cursor da tabela. */
+function iniciarDistribuicaoEtapas(redesenhar: boolean): void {
+  if (
+    distribuicaoEtapas ||
+    modoCarteira !== 'rica' ||
+    !listaRicaEmUso() ||
+    sessao?.usuario.perfil !== 'administrador' ||
+    !sessao.capacidades.includes('consultar_carteira_integral')
+  )
+    return;
+  const retida = lidoGuardado<DadosDistribuicaoEtapas>(
+    recursoDistribuicaoEtapas,
+    RETENCAO_LEITURA_MS,
+  );
+  const pedido: PedidoDistribuicaoEtapas = {
+    controle: new AbortController(),
+    leitura: retida
+      ? { estado: 'pronta', dados: retida, atualizando: true }
+      : { estado: 'carregando' },
+  };
+  distribuicaoEtapas = pedido;
+  if (redesenhar) desenharCarteiraEditorial();
+  void lerGuardado(
+    recursoDistribuicaoEtapas,
+    (sinal) => api.consultarDistribuicaoEtapas(sinal),
+    RETENCAO_LEITURA_MS,
+    pedido.controle.signal,
+  ).then(
+    (dados) => {
+      if (distribuicaoEtapas !== pedido) return;
+      pedido.leitura = { estado: 'pronta', dados };
+      desenharCarteiraEditorial();
+    },
+    (erro: unknown) => {
+      if (distribuicaoEtapas !== pedido) return;
+      if (semPermissao(erro)) pedido.leitura = { estado: 'negada' };
+      else if (acessoPerdido(erro)) return;
+      else if (erro instanceof FalhaApi && erro.status === 404)
+        pedido.leitura = { estado: 'indisponivel' };
+      else
+        pedido.leitura = {
+          estado: 'erro',
+          aoTentarNovamente: () => {
+            if (distribuicaoEtapas !== pedido) return;
+            fecharDistribuicaoEtapas();
+            iniciarDistribuicaoEtapas(true);
+          },
+        };
+      desenharCarteiraEditorial();
+    },
+  );
+}
+
 function desenharCarteiraEditorial(): void {
   if (!usaCarteiraEditorial() || listaView.hidden || patientsView.hidden) return;
   const administrador = filtrosAdministrativos();
@@ -3250,6 +3322,7 @@ function desenharCarteiraEditorial(): void {
             aoAplicarBusca: aplicarBuscaCarteira,
             filtrosRicos: filtrosCarteira,
             aoFiltrarRicos: trocarFiltroCarteira,
+            ...(distribuicaoEtapas ? { distribuicaoEtapas: distribuicaoEtapas.leitura } : {}),
           }
         : {}),
       pacientes: pacientesDaPagina,
@@ -4110,6 +4183,7 @@ async function carregarPacientes(): Promise<boolean> {
     const resultado = await pedido;
     if (!atual()) return false;
     atualizandoCarteira = false;
+    if (rica) iniciarDistribuicaoEtapas(false);
     publicarPaginaCarteira(resultado);
     if (!resumoCarteira) atualizarResumoCarteira();
     if (
