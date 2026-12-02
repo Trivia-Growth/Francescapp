@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import pg from 'pg';
+import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
 import { operarEncaminhamentoNativo } from './encaminhamento-nativo.ts';
@@ -64,6 +65,7 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
           autorizar: autorizado,
           revalidar: autorizado,
           cifra,
+          idempotencia: criarIdempotenciaNativa(cifra),
           atestador: criarAtestadorOperacao({
             keyId: 'teste',
             chave: new Uint8Array(32).fill(0x42),
@@ -97,19 +99,51 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       );
       expect(vazio).toMatchObject({ ok: true, dados: [] });
 
-      const criado = await operarEncaminhamentoNativo(
-        prof.request,
-        {
-          operacao: 'gravar',
-          paciente_id,
-          versao_esperada: 0,
-          etapa: 'sugerido',
-          destino: 'Neuropediatria do hospital de referência',
-          motivo: 'Avaliar episódios de ausência relatados na escola',
-          responsavel: 'Profissional de referência do caso',
+      const criacao = {
+        operacao: 'gravar',
+        paciente_id,
+        versao_esperada: 0,
+        etapa: 'sugerido',
+        destino: 'Neuropediatria do hospital de referência',
+        motivo: 'Avaliar episódios de ausência relatados na escola',
+        responsavel: 'Profissional de referência do caso',
+      } as const;
+      // Simula a perda depois do commit, no retorno da RPC, antes de responder ao cliente.
+      let dadosConfirmados: unknown;
+      const perda = await operarEncaminhamentoNativo(prof.request, criacao, {
+        ...prof.portas,
+        executar: async (...args) => {
+          dadosConfirmados = await prof.portas.executar(...args);
+          throw new Error('Resposta perdida depois do commit.');
         },
+      });
+      expect(dadosConfirmados).toMatchObject({ ok: true });
+      expect(perda).toMatchObject({ ok: false, erro: { codigo: 'pendencia_externa' } });
+      const criado = await operarEncaminhamentoNativo(prof.request, criacao, prof.portas);
+      const repetida = await operarEncaminhamentoNativo(prof.request, criacao, prof.portas);
+      expect(criado).toMatchObject({ ok: true });
+      if (!criado.ok || !criado.dados || Array.isArray(criado.dados)) throw new Error();
+      expect(dadosConfirmados).toMatchObject({
+        dados: { encaminhamento_id: criado.dados.encaminhamento_id, versao: 1 },
+      });
+      expect(repetida).toMatchObject({ ok: true, dados: criado.dados });
+
+      const conflitoIdempotencia = await operarEncaminhamentoNativo(
+        prof.request,
+        { ...criacao, motivo: 'Motivo fictício diferente' },
         prof.portas,
       );
+      expect(conflitoIdempotencia).toMatchObject({
+        ok: false,
+        erro: { codigo: 'conflito_idempotencia' },
+      });
+
+      const lista = await operarEncaminhamentoNativo(
+        prof.request,
+        { operacao: 'ler', paciente_id },
+        prof.portas,
+      );
+      expect(lista).toMatchObject({ ok: true, dados: [criado.dados] });
       // Texto decifrado de volta prova que a cifra e o AAD fecham ponta a ponta.
       expect(criado).toMatchObject({
         ok: true,
@@ -119,8 +153,7 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
           destino: 'Neuropediatria do hospital de referência',
         },
       });
-      const encaminhamento_id =
-        criado.ok && !Array.isArray(criado.dados) ? criado.dados?.encaminhamento_id : undefined;
+      const { encaminhamento_id } = criado.dados;
       expect(encaminhamento_id).toMatch(/^[0-9a-f-]{36}$/);
 
       const revisado = await operarEncaminhamentoNativo(
@@ -174,6 +207,13 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
         dados: [{ encaminhamento_id, versao: 2, etapa: 'retorno_pendente' }],
       });
 
+      const repetidaAposRevisao = await operarEncaminhamentoNativo(
+        prof.request,
+        criacao,
+        prof.portas,
+      );
+      expect(repetidaAposRevisao).toMatchObject({ ok: true, dados: criado.dados });
+
       // Sessão encerrada perde o acesso mesmo com atestado válido.
       const conexao = await pool.connect();
       try {
@@ -184,11 +224,7 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       } finally {
         conexao.release();
       }
-      const negado = await operarEncaminhamentoNativo(
-        prof.request,
-        { operacao: 'ler', paciente_id },
-        prof.portas,
-      );
+      const negado = await operarEncaminhamentoNativo(prof.request, criacao, prof.portas);
       expect(negado).toMatchObject({ ok: false, erro: { codigo: 'sem_permissao' } });
     } finally {
       await pool.end();
