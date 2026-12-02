@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaAprovadorPlanoNativa } from '../../../netlify/functions/_shared/entrada-aprovador-plano-nativa.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -11,7 +11,7 @@ export const nome = 'aprovador-plano';
 export const caminhos = ['/api/admin/aprovador-plano'] as const;
 
 let entrada: ReturnType<typeof criarEntradaAprovadorPlanoNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -19,7 +19,7 @@ export const atender = criarFuncaoEdge({
   async atender(request, { fonte }) {
     // Administrador-only; autorização real fica no banco. Desativado por padrão.
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaAprovadorPlanoNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');

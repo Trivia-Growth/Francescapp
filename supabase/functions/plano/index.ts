@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaPlanoNativa } from '../../../netlify/functions/_shared/entrada-plano-nativa.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -19,7 +19,7 @@ export const caminhos = [
 ] as const;
 
 let entrada: ReturnType<typeof criarEntradaPlanoNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -27,7 +27,7 @@ export const atender = criarFuncaoEdge({
   async atender(request, { fonte }) {
     // Autorização real fica no banco (sessão, concessão e atestado).
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaPlanoNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');

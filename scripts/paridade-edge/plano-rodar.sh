@@ -1,8 +1,9 @@
 #!/bin/sh
-# Paridade do lote 3 (plano e coordenação) na pilha local: fixture plano.sql, cofre com TLS,
-# as nove funções servidas uma por vez, fases vigente → revogada → desligada. Mostra só as
+# Paridade do lote 3 em pilha descartável com FFCM_PILHA_SUPAVISOR=1 e fixture plano.sql.
+# Node usa PostgreSQL com TLS, Deno usa Supavisor em modo transação.
+# As nove funções são servidas uma por vez nas fases vigente, revogada e desligada. Mostra só as
 # falhas; sai com 1 se alguma fase falhar. Rodar sob a trava da pilha:
-#   scripts/local/com-trava.sh pilha scripts/paridade-edge/plano-rodar.sh
+#   scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh scripts/paridade-edge/plano-rodar.sh
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
@@ -11,6 +12,10 @@ funcoes=${FFCM_LOTE3_FUNCOES:-"plano aprovador-plano aprovar-objetivo campo-extr
 ligados="FFCM_PLANO_ATIVADO=true FFCM_APROVADOR_PLANO_ATIVO=true FFCM_APROVAR_OBJETIVO_PLANO_ATIVO=true FFCM_CAMPO_EXTRA_PLANO_ATIVO=true FFCM_PLANO_CRISE_ATIVO=true FFCM_ORIENTACOES_ATIVADO=true FFCM_ENCAMINHAMENTOS_ATIVADO=true FFCM_TAREFAS_ATIVADAS=true FFCM_TAREFAS_ESCRITA_ATIVADA=true FFCM_BARREIRA_TAREFA_ATIVADA=true"
 desligados=$(echo "$ligados" | sed 's/=true/=false/g')
 sql() { docker exec -i supabase_db_ffcmapp psql -X -q -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
+if [ "$(docker inspect --format '{{.State.Running}}' supabase_pooler_ffcmapp 2>/dev/null)" != true ]; then
+  echo 'A pilha descartável do Francescapp deve estar de pé com o Supavisor em :55425.' >&2
+  exit 1
+fi
 falhou=0
 resultados=$(mktemp -d)
 servidor=
@@ -29,7 +34,27 @@ node --experimental-strip-types scripts/paridade-edge/plano-prova-borda.ts
 "$pilha" fixture plano
 "$pilha" cofre
 eval "$("$pilha" ambiente)"
-porta=${FFCM_EDGE_PORTA:-55428}
+
+# O esquema de referência é restaurado após o PostgREST iniciar.
+tentativas=0
+until curl -fs --max-time 2 -o /dev/null -H "apikey: $FFCM_SUPABASE_ANON_KEY" \
+  "$FFCM_SUPABASE_URL/rest/v1/"; do
+  if [ "$tentativas" -ge 75 ]; then
+    echo 'PostgREST local ainda não carregou o esquema api.' >&2
+    exit 1
+  fi
+  tentativas=$((tentativas + 1))
+  sleep 1
+done
+porta=${FFCM_EDGE_PORTA:-55426}
+case "$porta" in
+  5542[6-9]|5543[0-9]) ;;
+  *) echo 'Escolha uma porta local do Francescapp entre 55426 e 55439.' >&2; exit 64 ;;
+esac
+if [ -n "$(ss -H -ltn "sport = :$porta")" ]; then
+  echo "A porta local $porta já está ocupada." >&2
+  exit 1
+fi
 export FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$porta"
 node --experimental-strip-types scripts/paridade-edge/plano-dados.ts > "$resultados/dados.sql"
 sql < "$resultados/dados.sql"
@@ -41,7 +66,8 @@ servir() {
   shift
   encerrar_servidor
   log="$resultados/$funcao_servida.log"
-  env "$@" "${DENO:-$HOME/.deno/bin/deno}" run --frozen --allow-net --allow-env --allow-read \
+  env FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
+    FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= "$@" "${DENO:-$HOME/.deno/bin/deno}" run --frozen --allow-net --allow-env --allow-read \
     --config supabase/functions/deno.json scripts/paridade-edge/plano-servir.ts \
     "$funcao_servida" "$porta" > "$log" 2>&1 9>&- &
   servidor=$!

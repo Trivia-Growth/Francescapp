@@ -1,5 +1,5 @@
 import { servicoAtivo } from '../../../netlify/functions/_shared/configuracao-servidor.ts';
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaTarefaCuidadoNativa } from '../../../netlify/functions/_shared/entrada-tarefa-cuidado-nativa.ts';
 import { consultarDisponibilidadeTarefaCuidado } from '../../../netlify/functions/_shared/tarefa-cuidado-disponibilidade.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
@@ -16,14 +16,14 @@ export const caminhos = [
 ] as const;
 
 let entrada: ReturnType<typeof criarEntradaTarefaCuidadoNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
   caminhos,
   async atender(request, { fonte }) {
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaTarefaCuidadoNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');
