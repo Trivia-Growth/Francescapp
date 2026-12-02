@@ -43,7 +43,7 @@ function compararInstantes(a: string, b: string): number {
   const diferencaMs = Date.parse(a) - Date.parse(b);
   if (diferencaMs !== 0) return diferencaMs;
   // A projeção pode vir com microssegundos e offsets distintos.
-  const fracao = (valor: string) => valor.match(/\.(\d+)/)?.[1].replace(/0+$/, '') ?? '';
+  const fracao = (valor: string) => valor.match(/\.(\d+)/)?.[1]?.replace(/0+$/, '') ?? '';
   const primeira = fracao(a);
   const segunda = fracao(b);
   return primeira === segunda ? 0 : primeira < segunda ? -1 : 1;
