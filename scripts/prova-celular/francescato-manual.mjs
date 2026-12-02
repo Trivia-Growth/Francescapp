@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { preview } from 'vite';
 import { criarErroPublicoSemCampos, statusErroHttp } from '../../packages/contracts/src/erros.ts';
 import { id } from '../../web/fixtures/comum.ts';
@@ -147,4 +148,18 @@ const origem = `http://127.0.0.1:${endereco.port}`;
 console.log(`Sessão fictícia (${perfil}, ${extra}): ${origem}${entrada}`);
 const secao = perfil === 'familia' ? 'dados' : 'visao';
 console.log(`Caso sem vínculo na mesma aba: ${origem}/#paciente/${casoNegado}/${secao}`);
-console.log('Ctrl+C encerra a demonstração.');
+if (perfil === 'profissional')
+  console.log('Digite revogar-vinculo para retirar o primeiro caso da página 2 da amostra.');
+console.log('Digite expirar-sessao para simular 401. Ctrl+C encerra a demonstração.');
+
+createInterface({ input: process.stdin, terminal: false }).on('line', (linha) => {
+  const comando = linha.trim();
+  if (comando === 'revogar-vinculo' && perfil === 'profissional') {
+    cenario.vinculoRevogado = true;
+    console.log('Vínculo fictício retirado. Volte à aba da ficha para revalidar.');
+  }
+  if (comando === 'expirar-sessao') {
+    cenario.sessaoRevogada = true;
+    console.log('Sessão fictícia expirada. Volte à aba da aplicação para revalidar.');
+  }
+});

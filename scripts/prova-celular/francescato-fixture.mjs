@@ -291,6 +291,12 @@ export function obterResposta(url, metodo, cenario) {
     return { status: 200, corpo: { estado: 'nenhuma' } };
   if (caminho === caminhoAgenda) {
     if (cenario.extra === 'agenda-falha') return erro('servico_indisponivel');
+    const inicio = Date.parse(url.searchParams.get('inicio') ?? '');
+    const fim = Date.parse(url.searchParams.get('fim') ?? '');
+    if (!Number.isFinite(inicio) || !Number.isFinite(fim) || fim <= inicio)
+      return erro('entrada_invalida');
+    const hora = 3_600_000;
+    const inicioConsulta = Math.min(inicio + 10 * hora, Math.max(inicio, fim - hora));
     return {
       status: 200,
       corpo: {
@@ -298,8 +304,8 @@ export function obterResposta(url, metodo, cenario) {
           {
             id: 'evt-1',
             titulo: compromisso,
-            inicio: '2026-12-01T10:00:00Z',
-            fim: '2026-12-01T11:00:00Z',
+            inicio: new Date(inicioConsulta).toISOString(),
+            fim: new Date(Math.min(inicioConsulta + hora, fim)).toISOString(),
             etag: 'etag-1',
           },
         ],
