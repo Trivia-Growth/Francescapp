@@ -89,9 +89,12 @@ begin
     execute format('select count(*) from operacao.%I where ator_usuario_id = $1', 'reserva_' || caso.sufixo)
       into escritos using ator;
     if escritos <> 2 then raise exception 'Reservas inesperadas em %', caso.sufixo; end if;
+    execute format('select count(*) from operacao.%I where ator_usuario_id = $1', 'recibo_barreira_' || caso.sufixo)
+      into escritos using ator;
+    if escritos <> 2 then raise exception 'Recibos inesperados em %', caso.sufixo; end if;
   end loop;
 
-  -- Cada comando autorizado foi executado uma vez por plataforma na matriz HTTP.
+  -- Cada comando autorizado foi executado duas vezes por plataforma na matriz HTTP.
   for reconhecida in select unnest(array[
     'api.reservar_concessao_acesso_profissional', 'api.encerrar_concessao_acesso_profissional',
     'api.reconhecer_barreira_concessao_acesso_profissional',
@@ -101,7 +104,7 @@ begin
     'api.reconhecer_barreira_concessao_equipe',
     'api.reservar_tarefa_cuidado', 'api.encerrar_tarefa_cuidado', 'api.reconhecer_barreira_tarefa_cuidado'
   ]) loop
-    if (select count(distinct request_id) from auditoria.evento where acao = reconhecida and resultado = 'permitido') <> 2 then
+    if (select count(distinct request_id) from auditoria.evento where acao = reconhecida and resultado = 'permitido') <> 4 then
       raise exception 'Execução HTTP autorizada sem trilha nos dois lados em %', reconhecida;
     end if;
   end loop;
