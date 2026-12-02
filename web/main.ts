@@ -21,6 +21,7 @@ import {
   exigeNovoAcesso,
   FalhaApi,
   mensagemFalha,
+  prepararListaCasos,
   resultadoIncerto,
   semPermissao,
 } from './api.js';
@@ -193,11 +194,15 @@ function aoIntencaoCarteira(evento: Event): void {
     return;
   }
   if (!atalho || destinoCasca !== 'home' || !leituraHome || patientsView.hidden) return;
-  if (intencaoCarteira?.atalho === atalho || podeUsarListaRica()) return;
+  if (evento.type === 'pointerover' && (evento as PointerEvent).pointerType !== 'mouse') return;
+  if (podeUsarListaRica()) {
+    prepararListaCasos();
+    return;
+  }
+  if (intencaoCarteira?.atalho === atalho) return;
   // A entrada preserva o recorte da Carteira. Só antecipe a página padrão se for
   // a mesma que o clique vai consumir.
   if (cursores[pagina] || Object.values(filtrosCarteira).some(Boolean)) return;
-  if (evento.type === 'pointerover' && (evento as PointerEvent).pointerType !== 'mouse') return;
   cancelarIntencaoCarteira();
   const conexao = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conexao?.saveData) return;
@@ -4921,6 +4926,13 @@ async function restaurarSessao(): Promise<void> {
     if (rota.tipo === 'ficha') {
       const secao = rota.ficha.secao ?? 'visao';
       if (secao === 'visao' || secao === 'diario') precarregarSecao(secao);
+    } else if (
+      listaRicaHabilitada &&
+      rota.tipo === 'carteira' &&
+      !atalhoDaRota(window.location.hash) &&
+      modoDeAcessoAtual() !== 'familiar'
+    ) {
+      prepararListaCasos();
     }
     const atual = await confirmando;
     if (versao !== revisao) return;

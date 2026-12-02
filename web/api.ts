@@ -40,15 +40,7 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
-import {
-  caminhosEtapasCaso,
-  distribuicaoEtapasCasoSchema,
-} from '../packages/contracts/src/etapas-caso.js';
-import {
-  caminhoListaCasos,
-  consultaListaCasosSchema,
-  paginaListaCasosSchema,
-} from '../packages/contracts/src/lista-casos.js';
+import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
 import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
 
@@ -89,19 +81,7 @@ const rotas = {
   },
   sairFamiliar: { ...contratosRotas.sairSessao, caminho: '/api/familiar/sessao/sair' },
   listarPacientes: contratosRotas.listarPacientes,
-  listarCasos: {
-    metodo: 'POST',
-    caminho: caminhoListaCasos,
-    entrada: consultaListaCasosSchema,
-    saida: paginaListaCasosSchema,
-  },
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
-  consultarDistribuicaoEtapas: {
-    metodo: 'GET',
-    caminho: caminhosEtapasCaso.distribuicao,
-    entrada: z.strictObject({}),
-    saida: distribuicaoEtapasCasoSchema,
-  },
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   listarConcessoes: contratosRotas.listarConcessoes,
   criarConcessao: {
@@ -269,10 +249,43 @@ const rotas = {
     saida: contratosBarreiraHttp.reconhecer.saida.shape.dados,
   },
 } as const;
+async function contratoListaCasos() {
+  const { caminhoListaCasos, consultaListaCasosSchema, paginaListaCasosSchema } = await import(
+    '../packages/contracts/src/lista-casos.js'
+  );
+  return {
+    metodo: 'POST' as const,
+    caminho: caminhoListaCasos,
+    entrada: consultaListaCasosSchema,
+    saida: paginaListaCasosSchema,
+  };
+}
+
+async function contratoDistribuicaoEtapas() {
+  const { caminhosEtapasCaso, distribuicaoEtapasCasoSchema } = await import(
+    '../packages/contracts/src/etapas-caso.js'
+  );
+  return {
+    metodo: 'GET' as const,
+    caminho: caminhosEtapasCaso.distribuicao,
+    entrada: z.strictObject({}),
+    saida: distribuicaoEtapasCasoSchema,
+  };
+}
+
+/** Prepara apenas a validação do destino. Cada leitura continua a exigir a sessão confirmada. */
+export function prepararListaCasos(): void {
+  void contratoListaCasos().catch(() => undefined);
+}
+
 export type ConsultaListaCasos = z.input<typeof consultaListaCasosSchema>;
 
-type Rota = keyof typeof rotas;
-type Dados<R extends Rota> = ReturnType<(typeof rotas)[R]['saida']['parse']>;
+type Rotas = typeof rotas & {
+  listarCasos: Awaited<ReturnType<typeof contratoListaCasos>>;
+  consultarDistribuicaoEtapas: Awaited<ReturnType<typeof contratoDistribuicaoEtapas>>;
+};
+type Rota = keyof Rotas;
+type Dados<R extends Rota> = ReturnType<Rotas[R]['saida']['parse']>;
 
 /** Formato do id de sessão guardado na aba; outro formato não é endereçado. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -449,7 +462,16 @@ export class ClienteFFCM {
       aoReceberDataHttp?: (data: string | null) => void;
     } = {},
   ): Promise<Dados<R>> {
-    const contrato = rotas[rota];
+    const revisao = this.#revisao;
+    const sessaoConfirmada = this.#sessionId;
+    const contrato =
+      rota === 'listarCasos'
+        ? await contratoListaCasos()
+        : rota === 'consultarDistribuicaoEtapas'
+          ? await contratoDistribuicaoEtapas()
+          : rotas[rota as keyof typeof rotas];
+    opcoes.sinal?.throwIfAborted();
+    if (revisao !== this.#revisao) throw new FalhaApi('nao_autenticado', 401);
     // A busca de Casos envia o termo no corpo. Ela continua sujeita às
     // garantias de uma leitura confirmada, sem aceitar sessão presumida.
     const mutacaoProtegida =
@@ -461,12 +483,11 @@ export class ClienteFFCM {
     };
     const validada = contrato.entrada.safeParse(entrada);
     if (!validada.success) throw new FalhaApi('entrada_invalida', 422);
-    const revisao = this.#revisao;
     // Só GET protegido pode sair com o id presumido, e só dentro de `anteciparLeitura`.
     const antecipada =
-      opcoes.protegido && contrato.metodo === 'GET' && !this.#sessionId ? this.#presumida : null;
+      opcoes.protegido && contrato.metodo === 'GET' && !sessaoConfirmada ? this.#presumida : null;
     const confirmacao = antecipada ? this.#confirmacao : null;
-    const sessionId = this.#sessionId ?? antecipada;
+    const sessionId = sessaoConfirmada ?? antecipada;
     const conferirGeracao = () => {
       if (revisao !== this.#revisao || (opcoes.protegido && sessionId !== this.#sessionId)) {
         if (mutacaoProtegida) throw new FalhaApi('servico_indisponivel');
