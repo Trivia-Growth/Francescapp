@@ -17,3 +17,9 @@ O solicitante aprovou a composição da [Home](../../../docs/auditoria-visual-20
 Executar **somente a fatia 1** pelo [prompt do executor](prompt-de-execucao.md) e [tasks.md](tasks.md). Demonstrar Home, Casos, abertura da ficha existente e retorno à lista, com comparativo visual, medição fria/quente, falha auxiliar e negativa de acesso. Atualizar este estado a cada tarefa concluída.
 
 Produto e implementação ainda precisam validar as telas seguintes em suas próprias fatias. Permanecem condicionais as fontes por audiência, os materiais finais de marketing e qualquer ampliação de contrato fora da leitura agregada descrita. O teste em aparelho e a validação operacional em ambiente autorizado pertencem à implementação.
+
+## Fatia 1 em implementação
+
+Base das specs e do build medido em e58d260. O ensaio de 1.1 registrou 70 execuções locais com transporte fictício e oito capturas. Com agenda lenta a lista profissional ficou disponível antes da agenda. O resumo da Home e as sondagens administrativas seguraram a primeira ação por cerca de 1,01 s. O retorno quente conservou busca, foco e rolagem em 18 amostras, com zero chamadas HTTP. [Matriz, comandos e limites](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/base/README.md).
+
+Próximo passo após confirmação do #146 na main: integrar a base aprovada e iniciar casca, Home e Casos. Rótulos, implementação integrada, comparação posterior e provas de autorização e revogação seguem pendentes.
