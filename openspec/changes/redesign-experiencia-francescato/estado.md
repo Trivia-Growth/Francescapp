@@ -2,7 +2,7 @@
 
 ## Ajustes solicitados em 02/12
 
-O draft #150 incorporou a desativação do Impeccable do #163 e a main até `9ce3f70` por merge normal. Em 02/12 a coordenação confirmou a revisão independente do #162 em `d781cef` e autorizou seu consumo na fatia 1. O build integrado em `d7ba4ee` consulta o servidor revisado para o resumo da Home/Casos e a revalidação do vínculo da equipe. A revisão dos componentes, a matriz de navegador e o gate do conjunto estão em andamento. A migration `20261202170000` e o merge aguardam autorização do dono. [Backend, perfis, revogação, provas locais e revisão](https://github.com/Trivia-Growth/Francescapp/pull/162).
+O draft #150 incorporou a desativação do Impeccable do #163 e a main até `f62fd71` por merges normais. Em 02/12 a coordenação confirmou a revisão independente do #162 em `d781cef` e autorizou seu consumo na fatia 1. O build integrado em `d7ba4ee` consulta o servidor revisado para o resumo da Home/Casos e a revalidação do vínculo da equipe. A revisão dos componentes, a matriz de navegador e o gate do conjunto estão em andamento. A migration `20261202170000` e o merge aguardam autorização do dono. [Backend, perfis, revogação, provas locais e revisão](https://github.com/Trivia-Growth/Francescapp/pull/162).
 
 A tarefa 1.8 já tem a casca e os painéis refinados em Chromium. Com dados fictícios no build anterior à integração das rotas novas, em 390 px a assinatura ficou centrada em x=195, a primeira linha de Casos em y=269 e a primeira ação da fila em y=568. A prova de produção da gaveta registrou zero violações inesperadas de CSP, confirmou contenção e retorno de foco e exercitou 19 seções e 13 áreas. A aprovação visual vai usar as capturas e medidas com os novos indicadores já integrados.
 
@@ -13,6 +13,12 @@ A revisão de especificação de `2ada47c...d7ba4ee` identificou a falta de Mais
 No laboratório conectado em `d7ba4ee`, o Chromium acessou a Ficha da equipe e a mesma sessão permaneceu válida após revogar o caso. A Ficha saiu da tela, o total caiu de 27 para 26 e a consulta direta de vínculo retornou 403. A Família de acesso dedicado consultou somente rotas familiares. Na recarga de uma sessão familiar gerenciada, o navegador iniciou duas leituras de equipe antes de confirmar o perfil e a asserção de zero chamadas falhou. A correção e a repetição da prova seguem pendentes. [Prova conectada](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/autorizacao-integrada/README.md).
 
 A matriz preliminar no mesmo SHA registrou 78 contextos e 154 fases. As 33 interações e seis jornadas manuais passaram. O processo da matriz saiu com 143 após gravar a última medição. O roteiro de aprovação será repetido no build corrigido. [Amostras e comparação com a base](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/revisao-visual/d7ba4ee/README.md).
+
+A restauração em `57d681e` passou a esperar a confirmação do perfil da sessão antes dos GETs da rota. Passaram 47 Vitest focais, incluindo famílias em acesso dedicado, interno e Google nas três rotas. A repetição do laboratório conectado foi solicitada no build `d686d0e`.
+
+Em `53ef2b3`, a barra inferior de equipe e Família recuperou Mais, o recorte da busca ficou visível a 390 px, a Carteira passou a mostrar os motivos de atenção presentes na página e o foco da repetição do resumo passou ao título do painel. Na volta por esse novo atalho sob agenda lenta, o foco foi restaurado, mas o scroll da amostra profissional diferiu em 106 px. A correção e a amostra de retorno estão em andamento.
+
+A revisão de Padrões identificou retenção de conteúdo de seção recusada e quatro reconfirmações sem cancelamento do transporte. Em `ba9e2e6`, 19 testes focais passaram com cancelamento, descarte da consulta da seção e de sua projeção na Visão após 403, retorno com GET retido e resposta tardia. A semana do servidor com relógio de aparelho adiantado segue em revisão.
 
 ## Evidência da primeira apresentação
 
