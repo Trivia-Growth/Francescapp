@@ -1,5 +1,6 @@
 -- FR-018/019. Reserva e criação compartilham a transação; a repetição devolve a versão original.
 begin;
+set local lock_timeout = '5s';
 grant select, insert on operacao.requisicao to ffcmapp_orientacao_owner, ffcmapp_encaminhamento_owner;
 create policy orientacao_idempotencia_select on operacao.requisicao for select to ffcmapp_orientacao_owner
  using (ator_usuario_id = (select auth_privado.uid()) and operacao = 'api.gravar_orientacao');
@@ -11,7 +12,7 @@ create policy encaminhamento_idempotencia_insert on operacao.requisicao for inse
  with check (ator_usuario_id = (select auth_privado.uid()) and operacao = 'api.gravar_encaminhamento');
 
 -- Altera só os trechos de gravação e preserva a autorização e a leitura versionada já instaladas.
-create function pg_temp.aplicar_idempotencia_criacao(alvo regprocedure, dominio text) returns void
+create function pg_temp.aplicar_idempotencia_criacao(alvo regprocedure, dominio text, hashes jsonb) returns void
 language plpgsql as $migracao$
 declare
  migrador text := current_user;
@@ -19,16 +20,24 @@ declare
  tinha_set boolean := pg_has_role(migrador, dono, 'SET');
  tinha_create boolean := has_schema_privilege(dono, 'api', 'CREATE');
  definicao text := pg_get_functiondef(alvo);
- fonte text;
+ antes record;
+ depois record;
+ hash_novo text;
  fonte_nova text;
  ancora text;
  novo text;
 begin
- select prosrc into strict fonte from pg_proc
-  where oid = alvo and proowner = dono::regrole and prosecdef
-    and proconfig @> array['search_path=""','row_security=on'];
+ select p.prosrc,p.proowner,p.proacl,p.proconfig,p.prosecdef,p.proargtypes,p.prorettype,
+        r.rolsuper,r.rolbypassrls,r.rolcanlogin
+  into antes from pg_proc p join pg_roles r on r.oid=p.proowner where p.oid=alvo;
+ hash_novo := hashes ->> md5(antes.prosrc);
+ if not found or hash_novo is null or antes.proowner <> dono::regrole or not antes.prosecdef
+  or antes.rolsuper or antes.rolbypassrls or antes.rolcanlogin
+  or (antes.proconfig @> array['search_path=""','row_security=on']) is distinct from true then
+  raise exception 'IDEMPOTENCIA_CRIACAO_FONTE_DIVERGENTE: %', alvo;
+ end if;
 
- fonte_nova := fonte;
+ fonte_nova := antes.prosrc;
  for ancora, novo in
   select * from (values
    (E'begin\n if jsonb_typeof(p_transporte)', E' anterior operacao.requisicao; repeticao boolean:=false;\nbegin\n if jsonb_typeof(p_transporte)'),
@@ -83,7 +92,10 @@ begin
   fonte_nova := replace(fonte_nova, ancora, novo);
  end loop;
 
- if length(definicao) - length(replace(definicao, fonte, '')) <> length(fonte) then
+ if md5(fonte_nova) is distinct from hash_novo then
+  raise exception 'IDEMPOTENCIA_CRIACAO_FONTE_NOVA_DIVERGENTE: %', alvo;
+ end if;
+ if length(definicao) - length(replace(definicao, antes.prosrc, '')) <> length(antes.prosrc) then
   raise exception 'IDEMPOTENCIA_CRIACAO_DEFINICAO_DIVERGENTE: %', alvo;
  end if;
  if not tinha_set then
@@ -94,12 +106,32 @@ begin
  end if;
  if not tinha_create then execute format('grant create on schema api to %I', dono); end if;
  perform set_config('role', dono, true);
- execute replace(definicao, fonte, fonte_nova);
+ execute replace(definicao, antes.prosrc, fonte_nova);
  perform set_config('role', migrador, true);
  if not tinha_create then execute format('revoke create on schema api from %I', dono); end if;
  if not tinha_set then execute format('revoke %I from %I granted by %I', dono, migrador, migrador); end if;
+
+ select prosrc,proowner,proacl,proconfig,prosecdef,proargtypes,prorettype into strict depois
+  from pg_proc where oid=alvo;
+ if md5(depois.prosrc) is distinct from hash_novo
+  or depois.proowner is distinct from antes.proowner
+  or depois.proacl is distinct from antes.proacl
+  or depois.proconfig is distinct from antes.proconfig
+  or depois.prosecdef is distinct from antes.prosecdef
+  or depois.proargtypes is distinct from antes.proargtypes
+  or depois.prorettype is distinct from antes.prorettype then
+  raise exception 'IDEMPOTENCIA_CRIACAO_CONTRATO_ALTERADO: %', alvo;
+ end if;
 end $migracao$;
 
-select pg_temp.aplicar_idempotencia_criacao('api.orientacao_operacao_privada(jsonb)', 'orientacao');
-select pg_temp.aplicar_idempotencia_criacao('api.encaminhamento_operacao_privada(jsonb)', 'encaminhamento');
+-- Em cada par de fontes, a primeira é a de produção e a segunda é a das suítes locais,
+-- que carregam as migrations de 20261124140000 e 20261117110000, respectivamente.
+select pg_temp.aplicar_idempotencia_criacao('api.orientacao_operacao_privada(jsonb)', 'orientacao', '{
+ "b6b01407ddfcfb2a90288f9930ba3063": "a01beb2af6b18764edc03bc5a10fc6c6",
+ "ffcad53bdca1ded4158d3cdceb802597": "3e579ac9eda19d52c933712b071f6f97"
+}'::jsonb);
+select pg_temp.aplicar_idempotencia_criacao('api.encaminhamento_operacao_privada(jsonb)', 'encaminhamento', '{
+ "8587623e87d1b4e3a9e18cc47f1c2632": "b9d90f095ffb2bc892ed9e7557dc274d",
+ "b2d37b503bf1d0600fb492ec4c56c595": "6dbc2cfc7d5f0832ba00a81a67e2fc4d"
+}'::jsonb);
 commit;
