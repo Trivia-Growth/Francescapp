@@ -70,12 +70,17 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
     }
     if (url.pathname !== '/api/agenda/google/callback' || request.method !== 'GET')
       return indisponivel();
+    const emissores = url.searchParams.getAll('iss');
+    const dominios = url.searchParams.getAll('hd');
     if (
       [...url.searchParams.keys()].some(
-        (chave) => !['state', 'code', 'scope', 'authuser', 'prompt'].includes(chave),
+        (chave) => !['state', 'iss', 'code', 'scope', 'authuser', 'hd', 'prompt'].includes(chave),
       ) ||
       url.searchParams.getAll('state').length !== 1 ||
-      url.searchParams.getAll('code').length !== 1
+      url.searchParams.getAll('code').length !== 1 ||
+      emissores.length > 1 ||
+      (emissores[0] !== undefined && emissores[0] !== 'https://accounts.google.com') ||
+      dominios.length > 1
     )
       return indisponivel();
     const state = url.searchParams.get('state');
@@ -86,11 +91,15 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
       usuarioId: identidade.usuarioId,
       sessaoId: identidade.sessaoId,
     });
+    const validacao = portas.validacao(desafio.nonce);
+    // A troca também exige este domínio na claim hd do ID token assinado.
+    if (dominios[0] !== undefined && dominios[0] !== validacao.dominioWorkspace)
+      return indisponivel();
     const tokens = await trocarCodigoAgenda(
       portas.oauth,
       codigo,
       desafio.verificador,
-      portas.validacao(desafio.nonce),
+      validacao,
       identidade.subjectGoogle,
     );
     const atual = await portas.autorizar(pedidoAutorizado);
