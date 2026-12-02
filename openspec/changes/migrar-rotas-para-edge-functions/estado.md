@@ -45,3 +45,10 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ## Pendente de confirmação do solicitante
 
 - Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
+
+## Lote 3 — plano e coordenação
+
+- PR #140, branch `claude/edge-lote3`, base `main` com D8 em `b260d0a`. As nove Edge Functions migradas têm 20 caminhos na tabela, todos com destino `netlify`.
+- 5.1 a 5.3 concluídas. As 11 suítes SQL afetadas passaram. Na pilha descartável com assinatura por regra, `scripts/paridade-edge/plano-rodar.sh` saiu com 0 sob `ffcm-pilha`. Foram 220 comparações HTTP, nove recusas sem assinatura, 20 reversões do gerador e a prova SQL de sessão familiar e grants.
+- As oito sequências gravaram primeiro no Edge. Seis rotas passaram na repetição idempotente e no conflito de chave. Orientação e encaminhamento passaram na criação, na revisão e no conflito de versão. A falta de idempotência na criação dessas duas entidades está registrada no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos).
+- A revisão independente de `86a9c5a` deu PASS e a prova acima cobre o achado de escrita. 5.4 segue aberta para publicação e corte com autorização explícita, após os gates do PR.
