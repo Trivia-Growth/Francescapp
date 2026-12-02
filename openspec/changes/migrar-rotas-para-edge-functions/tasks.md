@@ -250,6 +250,8 @@ A primeira leitura após iniciar cada processo e a mediana das cinco seguintes f
 
 O draft conserva todos os destinos em Netlify. A reversão de configuração é ensaiada em `scripts/paridade-edge/clinico-roteamento.test.ts`. Medição, paridade e reversão pela CDN dependem de uma etapa de corte autorizada. A revisão independente foi solicitada sobre `git diff 87ccded...b736ddc`.
 
+O Vitest focado passou 78 testes em 14 arquivos, incluindo a reversão das 17 linhas. As oito suítes SQL de vínculo em anamnese, histórico, diário, saúde, contexto/rede, linha do tempo, pendências e documentos/família passaram em 37 s com `scripts/local/verificar-banco.sh`, um contêiner descartável sem rede, `FFCM_BANCO_PARALELO=1` e `TMPDIR` privado em `/var/tmp`, sob a trava da VM. Essa repetição recuperou as falhas de infraestrutura dos ensaios em `ffcm-pg` e `/tmp`. A suíte SQL de histórico confirma a ACL fechada e, portanto, preserva a pendência da leitura HTTP autorizada.
+
 ## 8. Lote 6 — integrações externas, 3 rotas e 18 caminhos
 
 Depende de 7.4. `agenda-google` (13 caminhos), `transcricao`, `exportacoes`.
