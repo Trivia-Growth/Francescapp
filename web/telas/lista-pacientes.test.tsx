@@ -509,10 +509,22 @@ const ANA_RICA: ItemListaCasos = {
 
 it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecidas', () => {
   montar({
-    casosRicos: [ANA_RICA, { ...BRUNO, proxima_acao: null, prazo: null, etapa: null }],
+    casosRicos: [
+      ANA_RICA,
+      { ...BRUNO, proxima_acao: null, prazo: null, etapa: null },
+      {
+        ...ANA,
+        id: '33333333-3333-4333-8333-333333333333',
+        nome_preferencia: null,
+        nome: 'Pessoa com consulta inconclusiva',
+        proxima_acao: null,
+        proxima_acao_estado: 'indisponivel',
+        etapa: 'planejamento',
+      },
+    ],
   });
   const tabela = within(screen.getByRole('table'));
-  const [ana, bruno] = tabela.getAllByRole('row').slice(1);
+  const [ana, bruno, inconclusiva] = tabela.getAllByRole('row').slice(1);
   expect(ana?.textContent).toContain('CASO-0001');
   expect(ana?.textContent).toContain('Carla Fictícia');
   expect(ana?.textContent).toContain('Coordenação');
@@ -523,7 +535,24 @@ it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecida
   expect(bruno?.textContent).toContain('Sem revisão marcada');
   expect(bruno?.textContent).toContain('Sem etapa definida');
   expect(bruno?.textContent).toContain('Último registroIndisponível');
+  expect(inconclusiva?.textContent).toContain('Próxima açãoNão foi possível confirmar');
+  expect(inconclusiva?.textContent).toContain('Planejamento');
+  expect(inconclusiva?.textContent).not.toContain('Sem ação prevista');
   expect(tabela.queryByRole('columnheader', { name: /contato|progresso/i })).toBeNull();
+});
+
+it('mostra o estado inconclusivo sozinho na lista rica e recolhe a coluna no modo compatível', () => {
+  const { atualizar } = montar({
+    pacientes: [ANA],
+    casosRicos: [{ ...ANA, proxima_acao_estado: 'indisponivel' }],
+    projecaoAdministrativa: false,
+  });
+  expect(screen.getByRole('columnheader', { name: 'Próxima ação' })).toBeTruthy();
+  expect(screen.getByText('Não foi possível confirmar')).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  atualizar({ casosRicos: undefined } as Partial<PropsListaPacientes>);
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Próxima ação' })).toBeNull();
 });
 
 it('omite colunas sem projeção e retira dados ricos ao voltar ao modo compatível', () => {

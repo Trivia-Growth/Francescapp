@@ -41,6 +41,13 @@ type ColunaOperacional = {
   mostrar: (caso: ItemListaCasos) => ReactNode;
 };
 
+function temProjecaoOperacional(caso: ItemListaCasos, campo: ColunaOperacional['campo']): boolean {
+  return (
+    caso[campo] !== undefined ||
+    (campo === 'proxima_acao' && caso.proxima_acao_estado === 'indisponivel')
+  );
+}
+
 const colunasOperacionais: readonly ColunaOperacional[] = [
   {
     campo: 'etapa',
@@ -50,15 +57,17 @@ const colunasOperacionais: readonly ColunaOperacional[] = [
   {
     campo: 'proxima_acao',
     rotulo: 'Próxima ação',
-    mostrar: ({ proxima_acao: acao }) =>
-      acao ? (
+    mostrar: ({ proxima_acao: acao, proxima_acao_estado: estado }) => {
+      if (estado === 'indisponivel') return 'Não foi possível confirmar';
+      return acao ? (
         <span className="francescato-caso-datado">
           {rotulosAcao[acao.tipo]}
           <time dateTime={acao.data}>{dataCivil.format(new Date(acao.data))}</time>
         </span>
       ) : (
         'Sem ação prevista'
-      ),
+      );
+    },
   },
   {
     campo: 'ultimo_contato',
@@ -229,7 +238,7 @@ function LinhaCaso({
               }
             : {})}
         >
-          {paciente[campo] === undefined ? <span>Indisponível</span> : mostrar(paciente)}
+          {temProjecaoOperacional(paciente, campo) ? mostrar(paciente) : <span>Indisponível</span>}
         </DadoCaso>
       ))}
       {mostrarSituacao && !situacaoAgrupada ? (
@@ -264,7 +273,9 @@ export function TabelaCasos({
     responsaveis?.map(({ usuario_id, rotulo }) => [usuario_id, rotulo]),
   );
   const projetadas = modoRico
-    ? colunasOperacionais.filter(({ campo }) => pacientes.some((caso) => caso[campo] !== undefined))
+    ? colunasOperacionais.filter(({ campo }) =>
+        pacientes.some((caso) => temProjecaoOperacional(caso, campo)),
+      )
     : [];
   const mostrarResponsavel =
     administrador &&

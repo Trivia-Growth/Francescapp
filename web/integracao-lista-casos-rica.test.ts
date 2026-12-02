@@ -160,6 +160,39 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+it('publica a ação inconclusiva com a página autorizada e mantém o cursor sem outra leitura', async () => {
+  const leitura = await montar();
+  (await leitura.pedido(rotaRica)).responder(
+    envelope({
+      itens: [
+        {
+          ...pessoa('Pessoa fictícia'),
+          codigo: 'CASO-0123',
+          proxima_acao: null,
+          proxima_acao_estado: 'indisponivel',
+          etapa: 'monitoramento',
+        },
+      ],
+      proximo_cursor: 'cursor-ficticio',
+    }),
+  );
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(casos.getByText('Não foi possível confirmar')).toBeDefined());
+  expect(casos.getByText('Monitoramento')).toBeDefined();
+  expect(casos.getByRole('button', { name: /Abrir ficha de Pessoa fictícia/ })).toBeDefined();
+  expect(casos.getByRole('button', { name: 'Próxima' }).getAttribute('aria-disabled')).toBe(
+    'false',
+  );
+  expect(props().erro).toBeUndefined();
+  expect(
+    leitura.trafego
+      .filter(
+        (caminho) => caminho.startsWith('/api/pacientes') || caminho.startsWith('/api/agenda'),
+      )
+      .sort(),
+  ).toEqual([rotaRica, '/api/pacientes/resumo'].sort());
+});
+
 it('consulta só na Carteira aberta e separa rascunho, termo aplicado, filtro operacional e cursor', async () => {
   const leitura = await montar({ rota: '#home' });
   await leitura.pedido(rotaBasica, 2);
