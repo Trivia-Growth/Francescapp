@@ -16,6 +16,10 @@
 - **V2 e V3:** integrados no #133 (`df73b65`). Equipe ocupa mais de 1.000 px a 1440 px
   e o e-mail cabe em uma linha. Acessos usa `EstadoVazio`, com prova a 320 e 1440 px.
   O roteiro Chromium, as contraprovas e as capturas estão em `estado/v2-v3.md`.
+- **Verificação sobre a main `bea442a1`:** OpenSpec validou nove specs, com aviso existente
+  em VIS-018. O roteiro de Administração e casca passou em 13 cenários Chromium, inclusive
+  o link direto recusado para Família. O relatório axe acumulado passou de 120 cenas locais
+  para 123, com zero violações e zero exceções, após incluir as três cenas do #133.
 - **Pendências com dono, sem bloquear o arquivamento:**
   - **A2, cor de sucesso:** marketing da Edilaine. O provisório é `--color-sistema-sucesso`
     igual à cor de ação, sempre com texto e ícone.

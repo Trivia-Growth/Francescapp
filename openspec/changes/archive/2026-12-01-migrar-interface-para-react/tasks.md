@@ -261,8 +261,7 @@ Maior volume, menor risco visual. Duas frentes, arquivos exclusivos.
     JSON de saída não mudou. Verificado: 13 testes, lint e typecheck limpos.
   - [x] **Leva 2, itens 2-7, entregues** (`-arquivos`, `-gestao`, `-relatorios`,
     `-localizacao-coordenacao`, `turno-execucao.ts`, `ficha-plantao.ts`). A camada
-    imperativa de `turno-execucao-campos.tsx` permanece — 5 consumidores a migrar antes
-    de poder sair.
+    imperativa de `turno-execucao-campos.tsx` ainda tinha cinco consumidores antes desta leva.
     *Feito:* `turno-execucao-{arquivos,gestao,relatorios,localizacao-coordenacao}`,
     `turno-execucao` e `ficha-plantao` estão em `.tsx`, e as fábricas imperativas
     (`elementoTurno`, `campoTurno`, `botaoTurno`) saíram de `turno-execucao-campos.tsx`.
@@ -401,6 +400,8 @@ autorização onde a tela tiver autorização própria.
   *Evidência:* `pnpm run verificar:ativacao` completo; `openspec validate` verde.
   *Feito:* D8 medido e trazido para dentro do limite (+20,0 KiB, #131); `DESIGN.md` no estado
   real (#129); specs sincronizadas e mudança arquivada no PR de fechamento.
+  *Limite do ensaio local de banco:* o runner não executou as provas de conexão Deno,
+  Supavisor e Regras na stack local (scripts de integração fora do diff do #137).
 
 ---
 
