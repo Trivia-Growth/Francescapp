@@ -262,7 +262,12 @@ Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diari
 - Escritas pela Edge primeiro (P3) e depois pelo Node (P4), com chaves distintas, em anamnese, saúde, contexto, rede e diário. Os dois lados devolveram a mesma sequência:
   - Rotas versionadas: criação, repetição idêntica, 409 `conflito_idempotencia` e 409 `conflito_versao`.
   - Diário: a repetição da criação devolve 409 `conflito_idempotencia` sem duplicar, nos dois runtimes. É pendência registrada no roteiro de especificações. A retificação repete com idempotência completa e recusa versão vencida.
-  - Pendências e documentos ficaram só na matriz de leitura e entrada. A entrega de bytes do Drive não foi exercitada.
+  - Documentos: criar exige o arquivo (multipart, com upload ao Drive, integração externa fora da pilha). A prova só mostra que os dois runtimes recusam igual a criação JSON sem arquivo (422). A entrega de bytes do Drive não foi exercitada.
+  - Pendências ficam fora da prova de escrita até a correção do PR próprio entrar. `PUT /pendencias/acordo` e `POST /pendencias/tratativa` devolvem 422 sempre, nos dois runtimes, porque o código compartilhado valida o comando com `operacao` e `paciente_id` contra o schema estrito.
+- Revisão independente de `88e1d40`: PASS. Os baixos foram tratados em seguida:
+  - Contexto e rede de cuidado passaram a montar a rota em `netlify/functions/_shared/rota-documento-paciente.ts`, compartilhado pela Netlify e pela Edge, no padrão do lote 4, em vez de copiar gates e `corpoSchema`.
+  - `clinico.sh` espera o PostgREST carregar o esquema `api` antes da primeira chamada.
+  - Repetição na pilha: saída 0, 35 etapas e 225 casos.
 - O histórico de anamnese fica desligado (interruptor e EXECUTE revogado), fora do escopo deste lote, com entrega própria em `openspec/changes/anamnese-gradual-dominio`. Os dois runtimes devolvem 503 igual com o interruptor desligado. Os seis casos com interruptor forçado do ensaio de 01/12 saíram da matriz.
 
 Primeira leitura e mediana das cinco seguintes, em ms, pelo processo local, sem CDN e sem inicialização completa do isolate. No Deno, as leituras passaram pelo Supavisor.

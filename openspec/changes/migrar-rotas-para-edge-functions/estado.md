@@ -57,5 +57,9 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - PR #141, branch `claude/edge-lote5`, base `main` (merge de 02/12 sem force-push). Depende do #154 (`claude/vinculo-conteudo-clinico`): o profissional sem vínculo lia diário, saúde, contexto e rede, também em produção. A correção é uma migration com policy RESTRICTIVE e a revisão adversarial deu PASS. A aplicação em produção espera o dono.
 - 7.1 a 7.3 concluídas com D8. As oito funções usam `configurarDependenciasEdge`. `clinico.sh` saiu com 0 na pilha com Supavisor: 223 casos, oito recusas 404 sem assinatura, cifra/AAD, audiência e escritas Edge-primeiro com repetição e conflito. Detalhes na seção 7 de `tasks.md`.
-- Pendências registradas: a criação do diário não repete com idempotência (roteiro de especificações). O histórico de anamnese fica fora do lote, com entrega própria.
+- Revisão independente de `88e1d40`: PASS. Os baixos foram tratados: rota compartilhada de contexto e rede, e documentos na prova de escrita (recusa igual sem arquivo). Repetição na pilha: 35 etapas, 225 casos.
+- Pendências registradas:
+  - A criação do diário não repete com idempotência (roteiro de especificações).
+  - O acordo e a tratativa de pendências devolvem 422 sempre, nos dois runtimes. Há PR próprio de correção; as escritas entram na prova depois dele.
+  - O histórico de anamnese fica fora do lote, com entrega própria.
 - Próximo passo: após o merge do #154, mesclar a `main` e seguir a revisão independente do #141. O corte (7.4) exige autorização, prova publicada pela CDN e medição do isolate.

@@ -92,6 +92,13 @@ sem_pendentes
 "$pilha" fixture clinico >/dev/null
 eval "$("$pilha" ambiente)"
 trap limpar EXIT
+# O esquema de referência é restaurado depois que o PostgREST inicia; sem esperar o cache do
+# esquema `api`, as primeiras chamadas caem em 503 (como no lote 3).
+tentativas=0
+until curl -fs --max-time 2 -o /dev/null -H "apikey: $FFCM_SUPABASE_ANON_KEY" "$FFCM_SUPABASE_URL/rest/v1/"; do
+  if [ "$tentativas" -ge 75 ]; then echo 'PostgREST local ainda não carregou o esquema api.' >&2; exit 1; fi
+  tentativas=$((tentativas + 1)); sleep 1
+done
 falhou=0
 rodar() { # rótulo, comando...
   rotulo=$1; shift
@@ -131,7 +138,7 @@ for funcao in $funcoes; do
           ;;
       esac
       case "$funcao" in
-        anamnese|diario|saude|contexto-cuidado|rede-cuidado)
+        anamnese|diario|saude|contexto-cuidado|rede-cuidado|documentos)
           # shellcheck disable=SC2086
           rodar "$funcao escritas" env $vars node --experimental-strip-types --no-warnings \
             scripts/prova-paridade-edge-local.ts scripts/paridade-edge/clinico-escritas.ts "$funcao"

@@ -7,7 +7,7 @@
  * e instantes normalizados.
  *
  * Uso: node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
- *        scripts/paridade-edge/clinico-escritas.ts <anamnese|diario|saude|contexto-cuidado|rede-cuidado> */
+ *        scripts/paridade-edge/clinico-escritas.ts <anamnese|diario|saude|contexto-cuidado|rede-cuidado|documentos> */
 
 import assert from 'node:assert/strict';
 import { paciente } from './clinico-casos.ts';
@@ -15,15 +15,43 @@ import { type ChamarCaso, type Lote, type Plataforma, sessao } from './tipos.ts'
 
 type Corpo = Record<string, unknown>;
 type Escrita = Readonly<{
-  metodo: 'PATCH' | 'POST';
+  metodo: 'PATCH' | 'POST' | 'PUT';
   recurso: string;
-  corpo: (marca: string) => Corpo;
+  corpo: (marca: string, plataforma: Plataforma) => Corpo;
   /** Rotas versionadas aceitam `versao_esperada` vencida só como conflito. */
   versionada: boolean;
+  /** Quem escreve: U2 (profissional com vínculo) por padrão. */
+  ator?: number;
+  /** Escrita que a pilha não consegue concluir: prova só a recusa igual, com este status. */
+  somenteRecusa?: number;
+  /** Onde a resposta traz a versão gravada (padrão `dados.versao`). */
+  versao?: (dados: Record<string, unknown>) => unknown;
 }>;
 
 const data = '2026-12-01';
 const escritas: Record<string, Escrita> = {
+  documentos: {
+    metodo: 'POST',
+    recurso: 'documentos',
+    versionada: true,
+    // Criar exige o arquivo (multipart → upload ao Drive, integração externa fora da pilha). Aqui
+    // só se prova que os dois runtimes recusam igual a criação JSON sem arquivo.
+    somenteRecusa: 422,
+    corpo: (marca, plataforma) => ({
+      documento_id: `70000000-0000-4000-8000-00000000000${plataforma === 'edge' ? 3 : 4}`,
+      versao_esperada: 0,
+      metadado: {
+        categoria: 'Exame fictício',
+        audiencia: 'equipe',
+        estado: 'disponivel',
+        data_documento: data,
+      },
+      conteudo: {
+        nome_visivel: `Documento fictício ${marca}`,
+        drive_file_id: `drive-ficticio-${marca}`,
+      },
+    }),
+  },
   anamnese: {
     metodo: 'PATCH',
     recurso: 'anamnese',
@@ -103,7 +131,6 @@ const escritas: Record<string, Escrita> = {
 };
 
 const funcao = process.argv[3] ?? '';
-const ator = 2;
 const normalizar = (texto: string) =>
   texto
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'UUID')
@@ -123,9 +150,9 @@ async function pedir(
       nome: `${plataforma} ${escrita.metodo} ${caminho}`,
       caminho,
       metodo: escrita.metodo,
-      pessoa: ator,
+      pessoa: escrita.ator ?? 2,
       cabecalhos: {
-        'x-sessao': sessao(ator),
+        'x-sessao': sessao(escrita.ator ?? 2),
         origin: 'http://localhost:5173',
         'content-type': 'application/json',
         'x-chave-idempotencia': chave,
@@ -136,7 +163,10 @@ async function pedir(
     plataforma,
   );
   const texto = await resposta.text();
-  const json = JSON.parse(texto) as { dados?: { versao?: number }; erro?: { codigo?: string } };
+  const json = JSON.parse(texto) as {
+    dados?: { versao?: number } & Record<string, unknown>;
+    erro?: { codigo?: string };
+  };
   assert.equal(
     resposta.status,
     esperado,
@@ -152,20 +182,32 @@ async function pedir(
 
 async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Escrita) {
   const chave = `paridade_l5_${funcao}_${plataforma}`;
-  const corpo = escrita.corpo('a');
+  const corpo = escrita.corpo('a', plataforma);
+  if (escrita.somenteRecusa) {
+    const recusa = await pedir(chamar, plataforma, escrita, corpo, chave, escrita.somenteRecusa);
+    return [`${recusa.status} ${recusa.normalizado}`];
+  }
   const gravada = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
-  assert.equal(gravada.json.dados?.versao, 1, `${plataforma} não criou a versão 1`);
+  const versao = escrita.versao ?? ((dados) => dados.versao);
+  assert.equal(versao(gravada.json.dados ?? {}), 1, `${plataforma} não criou a versão 1`);
   const passos = [gravada];
   if (escrita.versionada) {
     const repetida = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
     assert.equal(repetida.normalizado, gravada.normalizado, `${plataforma} repetiu a gravação`);
-    const conflito = await pedir(chamar, plataforma, escrita, escrita.corpo('b'), chave, 409);
+    const conflito = await pedir(
+      chamar,
+      plataforma,
+      escrita,
+      escrita.corpo('b', plataforma),
+      chave,
+      409,
+    );
     assert.equal(conflito.json.erro?.codigo, 'conflito_idempotencia');
     const vencida = await pedir(
       chamar,
       plataforma,
       escrita,
-      escrita.corpo('c'),
+      escrita.corpo('c', plataforma),
       `${chave}_versao`,
       409,
     );
@@ -183,7 +225,7 @@ async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Es
     assert(id, `${plataforma} não devolveu o diario_registro_id`);
     // Publicado só muda por retificação com justificativa (regra do banco).
     const retificar = (marca: string) => ({
-      ...escrita.corpo(marca),
+      ...escrita.corpo(marca, plataforma),
       diario_registro_id: id,
       versao_esperada: 1,
       estado: 'retificado',
