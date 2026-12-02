@@ -13,25 +13,39 @@ afterEach(() => {
   vi.resetModules();
 });
 
-it('abre tarefas da carteira em modo somente leitura', async () => {
+it('abre tarefas somente leitura e reconfirma vínculo e audiência sem consultar a página', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-tecnica', sessao);
+  let foraDaPagina = false;
+  let leiturasNaRevalidacao = 0;
+  let pedidosDaListaNaRevalidacao = 0;
+  let vinculos = 0;
+  const laterais: string[] = [];
   vi.stubGlobal('fetch', async (url: URL | string) => {
-    const caminho = typeof url === 'string' ? url : url.pathname;
+    const caminho = new URL(url, location.origin).pathname;
     if (caminho === '/api/sessao')
       return envelope({
         session_id: sessao,
         usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
         capacidades: [],
       });
-    if (caminho === '/api/pacientes')
+    if (caminho === '/api/pacientes') {
+      if (foraDaPagina) pedidosDaListaNaRevalidacao++;
       return envelope({
-        itens: [{ id, nome: 'Paciente fictício', nome_preferencia: null, versao: 1 }],
-        proximo_cursor: null,
+        itens: foraDaPagina
+          ? []
+          : [{ id, nome: 'Paciente fictício', nome_preferencia: null, versao: 1 }],
+        proximo_cursor: foraDaPagina ? 'outra-pagina' : null,
       });
-    if (caminho === `/api/pacientes/${id}/tarefas`)
+    }
+    if (caminho === `/api/pacientes/${id}/vinculo`) {
+      vinculos++;
+      return envelope({ paciente_id: id });
+    }
+    if (caminho === `/api/pacientes/${id}/tarefas`) {
+      if (foraDaPagina) leiturasNaRevalidacao++;
       return envelope([
         {
           tarefa_id: id,
@@ -47,9 +61,11 @@ it('abre tarefas da carteira em modo somente leitura', async () => {
           },
         },
       ]);
+    }
+    if (foraDaPagina && caminho.startsWith(`/api/pacientes/${id}/`)) laterais.push(caminho);
     throw new Error('Rota inesperada');
   });
-  await montarCascaParaTeste();
+  await montarCascaParaTeste('#carteira');
   await vi.waitFor(() => expect(document.querySelector('button[data-paciente-id]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('button[data-paciente-id]')?.click();
   document.getElementById('ficha-aba-tarefas')?.click();
@@ -58,4 +74,15 @@ it('abre tarefas da carteira em modo somente leitura', async () => {
   expect(raiz?.textContent).toContain('Criação e edição ainda indisponíveis');
   expect(raiz?.querySelector('form')).toBeNull();
   expect(raiz?.querySelectorAll('select')).toHaveLength(2);
+
+  foraDaPagina = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  const pacientes = document.getElementById('patients-view');
+  expect(pacientes?.hidden).toBe(true);
+  await vi.waitFor(() => expect(pacientes?.hidden).toBe(false));
+  expect(leiturasNaRevalidacao).toBe(1);
+  expect(vinculos).toBe(1);
+  expect(pedidosDaListaNaRevalidacao).toBe(0);
+  expect(laterais).toEqual([]);
+  expect(raiz?.textContent).toContain('Ligar para família');
 });

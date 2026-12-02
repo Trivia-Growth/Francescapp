@@ -2,7 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { criarErroPublico } from '../../packages/contracts/src/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { envelope } from '../../web/fixtures/comum.js';
-import { PACIENTE_IDS, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import {
+  concessoesEquipe,
+  PACIENTE_IDS,
+  pacientes,
+  sessaoAdministrador,
+} from '../../web/fixtures/sessao.js';
+import { caminhoAgenda, compromisso, obterResposta } from './francescato-fixture.mjs';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -41,12 +47,12 @@ test('a entrada interna limpa a senha e mantém a área privada oculta após rec
   await expect(page.locator('#administracao-view')).toBeHidden();
 });
 
-async function prepararSessao(pagina: Page, modo: 'tecnica' | 'familiar') {
+async function prepararSessao(pagina: Page, modo: 'tecnica' | 'google' | 'familiar') {
   await pagina.addInitScript(
     ({ modo, id }) => {
       sessionStorage.setItem('modo-acesso', modo);
       sessionStorage.setItem(
-        `fluxo-${modo === 'tecnica' ? 'tecnico' : 'familiar'}`,
+        `fluxo-${modo === 'tecnica' ? 'tecnico' : modo}`,
         'AAAAAAAAAAAAAAAAAAAAAA',
       );
       sessionStorage.setItem(`sessao-${modo}`, id);
@@ -62,7 +68,8 @@ test('entrada interna continua funcionando após falha de renderização na nave
   await page.route('**/web/navegacao-casca.tsx', (rota) =>
     rota.fulfill({
       contentType: 'application/javascript',
-      body: `export function NavegacaoCasca({ estado }) {
+      body: `export function navegacaoFamiliar() { return false; }
+      export function NavegacaoCasca({ estado }) {
         if (!estado.visivel) return null;
         if (!window.navegacaoRecuperada) {
           window.navegacaoFalhou = true;
@@ -145,7 +152,7 @@ test('Cadastro recupera os campos dentro do diálogo e restaura o aviso sobre a 
   });
 
   await page.goto('/web/index.html#carteira');
-  await page.locator('#new-patient-link').click();
+  await page.getByRole('button', { name: 'Novo caso' }).click();
   const dialogo = page.locator('#cadastro-dialogo');
   const tentar = dialogo.getByRole('button', { name: 'Tentar novamente' });
   await expect(tentar).toBeVisible();
@@ -169,17 +176,25 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   });
   await page.goto('/web/index.html?agenda=conectada#administracao/configuracao');
   const admin = page.getByRole('heading', { name: 'Administração', level: 1 });
-  const carteira = page.getByRole('heading', { name: 'Pessoas acompanhadas', level: 1 });
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const carteira = page.getByRole('heading', { name: 'Casos', exact: true });
+  const menu = page.getByRole('navigation', { name: 'Área de trabalho' }).getByRole('button', {
+    name: 'Mais',
+    exact: true,
+  });
+  const atalho = page.getByRole('button', { name: 'Abrir menu', exact: true });
+  const gaveta = page.getByRole('dialog', { name: 'Mais' });
   await expect(admin).toBeVisible();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.click();
+  await expect(gaveta).toHaveAttribute('id', 'patients-sidebar');
+  await expect(page.locator('#patients-sidebar')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Fechar menu' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
-  await menu.click();
+  await atalho.click();
+  await expect(gaveta).toBeVisible();
   await page.mouse.click(385, 420);
-  await expect(menu).toBeFocused();
-  await menu.click();
+  await expect(atalho).toBeFocused();
   await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
   await expect(carteira).toBeFocused();
   await expect(page).toHaveURL(/\?agenda=conectada#carteira$/);
@@ -190,6 +205,11 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   await expect(carteira).toBeVisible();
   await expect(carteira).toBeFocused();
   await expect(page).toHaveURL(/\?agenda=conectada#carteira$/);
+  await menu.press('Enter');
+  await gaveta.getByRole('link', { name: 'Como funciona' }).click();
+  await expect(gaveta).toHaveCount(0);
+  await expect(page.locator('#titulo-casca')).toBeFocused();
+  await expect(page).toHaveURL(/#regras$/);
 });
 
 test('link direto de Administração não monta área nem consulta recursos para Família', async ({
@@ -217,7 +237,7 @@ test('link direto de Administração não monta área nem consulta recursos para
   await expect(page).toHaveURL(/#carteira$/);
   await expect(page.locator('#administracao-view')).toBeHidden();
   await expect(page.locator('#filtros-carteira')).toBeEmpty();
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Administração' })).toHaveCount(0);
   expect(recursosAdministrativos).toEqual([]);
 });
@@ -248,12 +268,12 @@ test('sair limpa os filtros mesmo com os responsáveis em consulta', async ({ pa
       ? rota.fulfill({ json: fixture })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
-  await page.goto('/web/index.html#carteira');
-  const filtros = page.locator('#filtros-carteira');
+  const filtros = page.locator('.francescato-filtros');
   const consultaEquipe = page.waitForRequest(
     (pedido) => new URL(pedido.url()).pathname === caminhoEquipe,
   );
   try {
+    await page.goto('/web/index.html#carteira');
     await filtros.locator('summary').click();
     await consultaEquipe;
     const filtragem = page.waitForRequest((pedido) => {
@@ -264,15 +284,20 @@ test('sair limpa os filtros mesmo com os responsáveis em consulta', async ({ pa
     });
     await filtros.getByLabel('Revisão').selectOption('vencida');
     await filtragem;
-    await expect(filtros.locator('summary')).toHaveText('Filtrar pessoas (1 filtro ativo)');
-    await page.locator('summary[aria-label="Conta"]').click();
+    await expect(filtros.locator('summary')).toContainText('Filtros (1)');
+    await filtros.locator('summary').press('Enter');
+    await expect(filtros).not.toHaveAttribute('open', '');
+    const recorte = filtros.locator('summary').getByText('Revisão vencida', { exact: true });
+    await expect(recorte).toBeVisible();
+    await expect(recorte).toHaveCSS('clip-path', 'none');
+    await page.getByRole('button', { name: 'Mais', exact: true }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
     await expect(page.locator('#login-title')).toBeVisible();
   } finally {
     liberarEquipe();
   }
   await expect(filtros).toBeHidden();
-  await expect(filtros).toBeEmpty();
+  await expect(filtros).toHaveCount(0);
 });
 
 test('falha dos filtros preserva a Carteira e a navegação', async ({ page }) => {
@@ -295,9 +320,11 @@ test('falha dos filtros preserva a Carteira e a navegação', async ({ page }) =
   });
   await page.goto('/web/index.html#carteira');
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'filtrosFalharam'))).toBe(true);
-  await expect(page.locator('#patients-body button').first()).toBeVisible();
-  await expect(page.locator('#filtros-carteira')).toContainText('Tente abrir a área de novo.');
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.locator('#lista-view button[data-paciente-id]').first()).toBeVisible();
+  await expect(page.locator('.francescato-casos-controles')).toContainText(
+    'Tente abrir a área de novo.',
+  );
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Fechar menu' })).toBeFocused();
 });
 
@@ -315,14 +342,14 @@ test('receber responsáveis mantém os filtros abertos e com foco', async ({ pag
       ? rota.fulfill({ json: fixture })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
-  await page.goto('/web/index.html#carteira');
-  const filtros = page.locator('#filtros-carteira');
-  const painel = filtros.locator('details');
+  const filtros = page.locator('.francescato-filtros');
+  const painel = filtros;
   const revisao = filtros.getByLabel('Revisão', { exact: true });
   const consultaEquipe = page.waitForRequest(
     (pedido) => new URL(pedido.url()).pathname === caminhoEquipe,
   );
   try {
+    await page.goto('/web/index.html#carteira');
     await painel.locator('summary').click();
     await consultaEquipe;
     await revisao.selectOption('vencida');
@@ -364,10 +391,110 @@ test('volta da ficha devolve foco à linha da Carteira', async ({ page }) => {
   await expect(linha).toBeFocused();
   await page.goForward();
   await expect(page.locator('#ficha-title')).toBeVisible();
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
   await expect(linha).toBeFocused();
+
+  const pendencias = page.locator(`[data-pendencias-paciente-id="${PACIENTE_IDS[0]}"]`);
+  await expect(pendencias).toBeVisible();
+  await pendencias.click({ timeout: 5000 });
+  await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/pendencias$`));
+  await page.locator('#ficha-voltar').click({ timeout: 5000 });
+  await expect(pendencias).toBeFocused();
+
+  const apoio = page.locator(`[data-apoio-pendencias="${PACIENTE_IDS[0]}"]`);
+  await expect(apoio).toHaveAttribute('href', `#paciente/${PACIENTE_IDS[0]}/pendencias`);
+  await apoio.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/pendencias$`));
+  await page.locator('#ficha-voltar').click();
+  await expect(apoio).toBeFocused();
 });
+
+for (const moverRolagem of [false, true]) {
+  test(`volta pelo painel de atenção ${moverRolagem ? 'respeita a rolagem posterior' : 'conserva o recorte e a posição após a Agenda lenta'}`, async ({
+    page,
+  }) => {
+    await prepararSessao(page, 'google');
+    let consultasAgenda = 0;
+    let liberarAgenda = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberarAgenda = resolver;
+    });
+    await page.route('**/api/**', async (rota) => {
+      const pedido = rota.request();
+      const url = new URL(pedido.url());
+      if (url.pathname === caminhoAgenda && ++consultasAgenda > 1) await espera;
+      const fixture = obterResposta(url, pedido.method(), {
+        perfil: 'profissional',
+        extra: 'normal',
+      });
+      return rota.fulfill(
+        fixture ? { status: fixture.status, json: fixture.corpo } : { status: 404, json: {} },
+      );
+    });
+
+    const carteira = page.locator('.francescato-casos');
+    const agenda = carteira.getByRole('region', { name: 'Próximos compromissos' });
+    const filtros = carteira.locator('.francescato-filtros');
+    const busca = carteira.getByRole('searchbox');
+    const atalho = carteira
+      .getByRole('region', { name: 'Casos que exigem atenção' })
+      .getByRole('link', { name: /Abrir pendências/ });
+    const posicao = () =>
+      atalho.evaluate((el) => ({
+        y: el.getBoundingClientRect().top,
+        rolagem: window.scrollY,
+        altura: document.documentElement.scrollHeight,
+      }));
+
+    try {
+      await page.goto('/web/index.html#carteira');
+      await expect(agenda.getByText(compromisso)).toBeVisible();
+      await filtros.locator('summary').press('Enter');
+      await filtros.getByLabel('Pendências', { exact: true }).selectOption('abertas');
+      await expect(carteira.getByText('2 pessoas nesta página.')).toBeVisible();
+      await filtros.locator('summary').press('Enter');
+      await carteira.getByRole('button', { name: 'Próxima' }).click();
+      await expect(carteira.getByText('Página 2')).toBeVisible();
+      await busca.fill('Prova 7');
+      await expect(atalho).toHaveCount(1);
+      await atalho.focus();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const antes = await posicao();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/pendencias$/);
+      await page.locator('#ficha-voltar').click();
+      await expect(agenda.getByText('Carregando compromissos…')).toBeVisible();
+      await expect(atalho).toBeFocused();
+      if (moverRolagem) {
+        await page.mouse.move(50, 300);
+        await page.mouse.wheel(0, -10_000);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      }
+      liberarAgenda();
+      await expect(agenda.getByText(compromisso)).toBeVisible();
+      await expect(busca).toHaveValue('Prova 7');
+      await expect(carteira.getByText('Página 2')).toBeVisible();
+      await expect(filtros.locator('summary')).toContainText('Com pendência em aberto');
+      await expect(atalho).toBeFocused();
+      if (moverRolagem) {
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolver) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolver())),
+            ),
+        );
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+        return;
+      }
+      await expect.poll(async () => Math.abs((await posicao()).y - antes.y)).toBeLessThanOrEqual(1);
+      const depois = await posicao();
+      if (Math.abs(depois.altura - antes.altura) <= 1)
+        expect(Math.abs(depois.rolagem - antes.rolagem)).toBeLessThanOrEqual(1);
+    } finally {
+      liberarAgenda();
+    }
+  });
+}
 
 test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -379,9 +506,9 @@ test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto('/web/index.html#carteira');
-  const titulo = page.getByRole('heading', { name: 'Pessoas acompanhadas', level: 1 });
+  const titulo = page.getByRole('heading', { name: 'Casos', exact: true });
   await expect(titulo).toBeFocused();
-  await page.getByRole('button', { name: 'Recolher navegação' }).click();
+  await page.getByRole('button', { name: 'Compactar navegação' }).click();
   const link = page.getByRole('link', { name: 'Pessoas acompanhadas' });
   const rotulo = link.locator('.casca-rotulo-trilho');
   await link.hover();
@@ -390,7 +517,7 @@ test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page })
   await link.focus();
   await expect(rotulo).toBeVisible();
   await page.setViewportSize({ width: 1023, height: 900 });
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const menu = page.getByRole('button', { name: 'Abrir menu', exact: true });
   await expect(menu).toBeFocused();
   await menu.click();
   await expect(page.getByRole('button', { name: 'Fechar menu' })).toBeFocused();
@@ -398,26 +525,69 @@ test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page })
   await expect(page.getByRole('button', { name: 'Expandir navegação' })).toBeFocused();
 });
 
-test('link de Seu dia mantém uma vista enquanto a ficha carrega', async ({ page }) => {
+test('fila de Seu dia abre o caso sem nova identificação e volta à mesma ação', async ({
+  page,
+}) => {
   await prepararSessao(page, 'tecnica');
-  let carteiraJaConsultada = false;
-  let liberarFicha = () => {};
+  const leituras: string[] = [];
+  await page.route('**/api/**', (rota) => {
+    const url = new URL(rota.request().url());
+    // O resumo da Home é agregado. Só as consultas a um UUID identificam um caso.
+    if (/^\/api\/pacientes\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.pathname))
+      leituras.push(url.pathname);
+    if (url.pathname === '/api/pacientes')
+      return rota.fulfill({
+        json: envelope({
+          itens: [
+            {
+              id: PACIENTE_IDS[0],
+              nome: 'Pessoa fictícia da fila',
+              nome_preferencia: null,
+              versao: 1,
+            },
+          ],
+          proximo_cursor: null,
+        }),
+      });
+    const fixture = responder(url.href);
+    return fixture
+      ? rota.fulfill({ json: fixture })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  await page.goto('/web/index.html#home');
+  const link = page.locator(`#home-view a[data-paciente-id="${PACIENTE_IDS[0]}"]`).first();
+  await link.focus();
+  const posicao = await page.evaluate(() => scrollY);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#ficha-title')).toBeVisible();
+  await expect(page.locator('#home-view')).toBeHidden();
+  expect(leituras).toEqual([]);
+  await page.locator('#ficha-voltar').click();
+  await expect(link).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(posicao);
+});
+
+test('link direto mostra espera neutra até confirmar a pessoa fora da primeira página', async ({
+  page,
+}) => {
+  await prepararSessao(page, 'tecnica');
+  const id = PACIENTE_IDS[0];
+  const caso = `/api/pacientes/${id}`;
+  let liberar = () => {};
   const espera = new Promise<void>((resolver) => {
-    liberarFicha = resolver;
+    liberar = resolver;
   });
   await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
-    if (url.pathname === '/api/pacientes' && !carteiraJaConsultada) {
-      carteiraJaConsultada = true;
+    if (url.pathname === '/api/pacientes')
       return rota.fulfill({ json: envelope({ itens: [], proximo_cursor: null }) });
-    }
-    if (url.pathname === `/api/pacientes/${PACIENTE_IDS[0]}`) {
+    if (url.pathname === caso) {
       await espera;
       return rota.fulfill({
         json: envelope({
-          id: PACIENTE_IDS[0],
-          nome: 'Ângela Souza Ficcional',
-          nome_preferencia: 'Gela',
+          id,
+          nome: 'Pessoa confirmada no link direto',
+          nome_preferencia: null,
           versao: 3,
           data_nascimento: null,
           contatos: [],
@@ -430,18 +600,161 @@ test('link de Seu dia mantém uma vista enquanto a ficha carrega', async ({ page
       ? rota.fulfill({ json: fixture })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
-  await page.goto('/web/index.html#home');
-  const link = page.locator(`#home-view a[href^="#paciente/${PACIENTE_IDS[0]}/"]`);
-  const pedidoFicha = page.waitForRequest(
-    (pedido) => new URL(pedido.url()).pathname === `/api/pacientes/${PACIENTE_IDS[0]}`,
-  );
+  const consultando = page.waitForRequest((pedido) => new URL(pedido.url()).pathname === caso);
   try {
-    await link.first().click();
-    await pedidoFicha;
-    await expect(page.locator('#home-view')).toBeVisible();
+    await page.goto(`/web/index.html#paciente/${id}/pendencias`);
+    await consultando;
+    await expect(page.getByText('Confirmando acesso à ficha…')).toBeVisible();
+    await expect(page.locator('#ficha-view')).toBeHidden();
     await expect(page.locator('#lista-view')).toBeHidden();
   } finally {
-    liberarFicha();
+    liberar();
   }
-  await expect(page.locator('#ficha-title')).toBeVisible();
+  await expect(page.locator('#ficha-title')).toHaveText('Pessoa confirmada no link direto');
+  await expect(page.getByText('Confirmando acesso à ficha…')).toHaveCount(0);
+});
+
+test('Documentos de Seu dia abre a Ficha do caso escolhido e retoma o seletor', async ({
+  page,
+}) => {
+  await prepararSessao(page, 'tecnica');
+  const pedidos: string[] = [];
+  await page.route('**/api/**', (rota) => {
+    const caminho = new URL(rota.request().url()).pathname;
+    if (PACIENTE_IDS.some((id) => caminho.startsWith(`/api/pacientes/${id}`)))
+      pedidos.push(caminho);
+    const fixture = responder(rota.request().url());
+    return fixture
+      ? rota.fulfill({ json: fixture })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  await page.goto('/web/index.html#home');
+  const atalho = page.getByRole('button', { name: /Consultar documentos/ });
+  await atalho.click();
+  await expect(
+    page.getByRole('heading', { name: 'Escolher caso para consultar documentos' }),
+  ).toBeFocused();
+  const linha = page.getByRole('button', { name: /Consultar documentos de Bruno/ });
+  await expect(linha).toBeVisible();
+  expect(pedidos).toEqual([]);
+  await linha.click();
+  await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[1]}/documentos$`));
+  await expect(page.locator('#ficha-title')).toContainText('Bruno');
+  await page.locator('#ficha-voltar').click();
+  await expect(page).toHaveURL(/#carteira\/documentos$/);
+  await expect(linha).toBeFocused();
+  await page.getByRole('button', { name: 'Voltar ao Seu dia' }).click();
+  await expect(atalho).toBeFocused();
+});
+
+for (const negarCatalogo of [false, true]) {
+  test(`Carteira entrega os nomes separadamente dos casos (catálogo ${negarCatalogo ? 'negado' : 'autorizado'})`, async ({
+    page,
+  }) => {
+    await prepararSessao(page, 'tecnica');
+    let consultasCatalogo = 0;
+    let liberar = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    await page.route('**/api/**', async (rota) => {
+      const url = new URL(rota.request().url());
+      if (url.pathname === '/api/admin/concessoes-equipe') {
+        consultasCatalogo++;
+        await espera;
+        return negarCatalogo
+          ? rota.fulfill({ status: 403, json: criarErroPublico('sem_permissao', PACIENTE_IDS[0]) })
+          : rota.fulfill({ json: envelope(concessoesEquipe) });
+      }
+      if (url.pathname === '/api/pacientes') {
+        return rota.fulfill({
+          json: envelope(
+            url.searchParams.has('cursor')
+              ? { itens: [pacientes.itens[0]], proximo_cursor: null }
+              : { itens: [pacientes.itens[1]], proximo_cursor: 'segunda-pagina' },
+          ),
+        });
+      }
+      const fixture = responder(url.href);
+      return fixture
+        ? rota.fulfill({ json: fixture })
+        : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+    });
+
+    try {
+      await page.goto('/web/index.html#carteira');
+      await expect(page.getByRole('cell', { name: 'Sem responsável indicado' })).toBeVisible();
+      expect(consultasCatalogo).toBe(0);
+      const consulta = page.waitForRequest('**/api/admin/concessoes-equipe?*');
+      await page.getByRole('button', { name: 'Próxima' }).click();
+      await consulta;
+      await expect(page.getByRole('button', { name: /Abrir ficha de Gela/ })).toBeEnabled();
+      await expect(page.getByText('Nome indisponível')).toBeVisible();
+    } finally {
+      liberar();
+    }
+    if (negarCatalogo) {
+      await expect(page.getByText('Nome indisponível')).toBeVisible();
+      await page.getByRole('button', { name: 'Anterior' }).click();
+      await page.getByRole('button', { name: 'Próxima' }).click();
+      await expect(page.getByText('Nome indisponível')).toBeVisible();
+      await expect(page.getByText(/Ana Ficticia/)).toHaveCount(0);
+    } else await expect(page.getByRole('cell', { name: /Ana Ficticia/ })).toBeVisible();
+    expect(consultasCatalogo).toBe(1);
+  });
+}
+
+test('seletor de Documentos não consulta Agenda ao entrar nem ao voltar da Ficha', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  });
+  const agenda: string[] = [];
+  page.on('request', (pedido) => {
+    const caminho = new URL(pedido.url()).pathname;
+    if (caminho.startsWith('/api/agenda/')) agenda.push(caminho);
+  });
+  await page.route('**/api/**', (rota) => {
+    const url = new URL(rota.request().url());
+    if (url.pathname === '/api/sessao')
+      return rota.fulfill({
+        json: envelope({
+          ...sessaoAdministrador,
+          capacidades: [],
+          usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+        }),
+      });
+    if (url.pathname.startsWith('/api/agenda/')) {
+      if (url.pathname === '/api/agenda/google/conexao')
+        return rota.fulfill({
+          json: {
+            estado: 'conectado',
+            versao: '1',
+            operacao_id: PACIENTE_IDS[0],
+            autorizacao: 'comprovante-ficticio',
+          },
+        });
+      return rota.fulfill({ json: { dados: [] } });
+    }
+    const fixture = responder(url.href);
+    return fixture
+      ? rota.fulfill({ json: fixture })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  await page.goto('/web/index.html#carteira/documentos');
+  const linha = page.getByRole('button', { name: /Consultar documentos de Bruno/ });
+  await expect(linha).toBeVisible();
+  expect(agenda).toEqual([]);
+  await linha.click();
+  await expect(page.locator('#ficha-title')).toContainText('Bruno');
+  await page.locator('#ficha-voltar').click();
+  await expect(linha).toBeFocused();
+  expect(agenda).toEqual([]);
+
+  const consultaLegitima = page.waitForRequest('**/api/agenda/google/compromissos**');
+  await page.getByRole('button', { name: 'Voltar ao Seu dia' }).click();
+  await consultaLegitima;
+  expect(agenda).toEqual(['/api/agenda/google/conexao', '/api/agenda/google/compromissos']);
 });

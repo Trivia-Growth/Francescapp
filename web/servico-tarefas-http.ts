@@ -28,6 +28,7 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
       versao_esperada?: number;
     },
     disponibilidade = false,
+    sinalExterno?: AbortSignal,
   ) {
     const paciente = uuidSchema.safeParse(pacienteId);
     if (!paciente.success) throw new FalhaApi('entrada_invalida', 422);
@@ -75,7 +76,8 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
     )
       throw new FalhaApi('nao_autenticado', 401);
     try {
-      const sinal = AbortSignal.timeout(20_000);
+      const prazo = AbortSignal.timeout(20_000);
+      const sinal = sinalExterno ? AbortSignal.any([sinalExterno, prazo]) : prazo;
       const caminho = disponibilidade
         ? disponibilidadeTarefaCuidadoHttp.caminho.replace(
             ':paciente_id',
@@ -171,8 +173,8 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
         throw new FalhaApi('servico_indisponivel');
       return resultado;
     },
-    async consultarTarefas(pacienteId: string) {
-      const resultado = await solicitar(pacienteId);
+    async consultarTarefas(pacienteId: string, sinal?: AbortSignal) {
+      const resultado = await solicitar(pacienteId, undefined, false, sinal);
       if (!Array.isArray(resultado)) throw new FalhaApi('servico_indisponivel');
       return resultado;
     },

@@ -40,6 +40,8 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
+import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
+import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
 
 export class FalhaApi extends Error {
   constructor(
@@ -78,6 +80,8 @@ const rotas = {
   },
   sairFamiliar: { ...contratosRotas.sairSessao, caminho: '/api/familiar/sessao/sair' },
   listarPacientes: contratosRotas.listarPacientes,
+  consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
+  confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   listarConcessoes: contratosRotas.listarConcessoes,
   criarConcessao: {
     ...contratosRotas.criarConcessao,
@@ -118,6 +122,30 @@ const rotas = {
     caminho: '/api/pacientes/edicao/disponibilidade',
     entrada: z.object({}).strict(),
     saida: z.object({ disponivel: z.boolean() }).strict(),
+  },
+  disponibilidadeSubstituicao: substituicaoCaseManagerHttp.disponibilidade,
+  consultarPendenciasDoCaso: pendenciaHttp.consultar,
+  conexaoAgenda: {
+    metodo: 'GET',
+    caminho: '/api/agenda/google/conexao',
+    entrada: z.object({}).strict(),
+    saida: z.object({ estado: z.enum(['conectado', 'desconectado']) }),
+  },
+  compromissosAgenda: {
+    metodo: 'GET',
+    caminho: '/api/agenda/google/compromissos',
+    entrada: z
+      .object({ inicio: z.iso.datetime({ offset: true }), fim: z.iso.datetime({ offset: true }) })
+      .strict(),
+    saida: z.object({
+      dados: z.array(
+        z.object({
+          id: z.string().min(1),
+          titulo: z.string(),
+          inicio: z.union([z.iso.date(), z.iso.datetime({ offset: true })]),
+        }),
+      ),
+    }),
   },
   listarVinculosProfissionais: {
     metodo: 'GET',
@@ -329,6 +357,8 @@ export class ClienteFFCM {
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
 
+  constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {}
+
   limpar(): void {
     this.#sessionId = null;
     this.#usuarioId = null;
@@ -391,6 +421,9 @@ export class ClienteFFCM {
       pacienteId?: string;
       acessoId?: string;
       fluxoEntrada?: string;
+      sinal?: AbortSignal | undefined;
+      respostaDireta?: boolean;
+      aoReceberDataHttp?: (data: string | null) => void;
     } = {},
   ): Promise<Dados<R>> {
     const contrato = rotas[rota];
@@ -502,7 +535,9 @@ export class ClienteFFCM {
     }
     let resposta: Response;
     let envelope: unknown;
-    const sinal = AbortSignal.timeout(20_000);
+    const prazo = AbortSignal.timeout(20_000);
+    const sinal = opcoes.sinal ? AbortSignal.any([prazo, opcoes.sinal]) : prazo;
+    opcoes.sinal?.throwIfAborted();
     try {
       resposta = await fetch(url, {
         method: contrato.metodo,
@@ -515,17 +550,20 @@ export class ClienteFFCM {
         signal: sinal,
       });
     } catch {
+      opcoes.sinal?.throwIfAborted();
       throw new FalhaApi('servico_indisponivel');
     }
     // A resposta antecipada espera a sessão: sem confirmação do MESMO id, `conferirGeracao`
     // recusa abaixo, porque `#sessionId` continua vazio ou é outro.
     if (confirmacao) await confirmacao;
     try {
+      opcoes.sinal?.throwIfAborted();
       conferirGeracao();
     } catch (erro) {
       if (resposta.body) void resposta.body.cancel().catch(() => undefined);
       throw erro;
     }
+    if (resposta.ok) opcoes.aoReceberDataHttp?.(resposta.headers.get('date'));
     // 202 confirma apenas aceitação, não conclusão da mutação.
     if (opcoes.protegido && contrato.metodo !== 'GET' && resposta.status === 202) {
       if (resposta.body) void resposta.body.cancel().catch(() => undefined);
@@ -538,10 +576,12 @@ export class ClienteFFCM {
     try {
       envelope = await lerJsonLimitado(resposta, sinal);
     } catch {
+      opcoes.sinal?.throwIfAborted();
       conferirGeracao();
       throw falhaRespostaInvalida(resposta.ok ? 0 : resposta.status);
     }
     // Resposta atrasada não pode restaurar uma sessão ou tela já descartada.
+    opcoes.sinal?.throwIfAborted();
     conferirGeracao();
     if (!resposta.ok) {
       const falha = erroRespostaSchema.safeParse(envelope);
@@ -553,6 +593,11 @@ export class ClienteFFCM {
       )
         throw falhaRespostaInvalida(resposta.status);
       throw new FalhaApi(falha.data.erro.codigo, resposta.status);
+    }
+    if (opcoes.respostaDireta) {
+      const resultado = contrato.saida.safeParse(envelope);
+      if (!resultado.success) throw new FalhaApi('servico_indisponivel');
+      return resultado.data as Dados<R>;
     }
     const resultado = sucessoRespostaSchema(contrato.saida).safeParse(envelope);
     if (!resultado.success) throw new FalhaApi('servico_indisponivel');
@@ -743,7 +788,11 @@ export class ClienteFFCM {
     return atual;
   }
 
-  listarPacientes(cursor?: string, filtros?: FiltrosCarteira): Promise<Dados<'listarPacientes'>> {
+  listarPacientes(
+    cursor?: string,
+    filtros?: FiltrosCarteira,
+    sinal?: AbortSignal,
+  ): Promise<Dados<'listarPacientes'>> {
     let familiar: boolean;
     try {
       familiar = sessionStorage.getItem('modo-acesso') === 'familiar' || this.#familiaConta;
@@ -754,8 +803,36 @@ export class ClienteFFCM {
     return this.#enviar(
       familiar ? 'listarPacientesFamiliar' : 'listarPacientes',
       { limite: 25, ...(cursor ? { cursor } : {}), ...recorte },
-      { protegido: true },
+      { protegido: true, sinal },
     );
+  }
+
+  async consultarResumoCarteira(sinal: AbortSignal) {
+    let horaHttp: { utc: number; recebidaEm: number } | undefined;
+    const dados = await this.#enviar(
+      'consultarResumoCarteira',
+      {},
+      {
+        protegido: true,
+        sinal,
+        aoReceberDataHttp: (data) => {
+          const utc = Date.parse(data ?? '');
+          if (Number.isFinite(utc)) horaHttp = { utc, recebidaEm: performance.now() };
+        },
+      },
+    );
+    return { dados, horaHttp };
+  }
+
+  async confirmarVinculoPaciente(pacienteId: string, sinal: AbortSignal) {
+    const vinculo = await this.#enviar(
+      'confirmarVinculoPaciente',
+      {},
+      { protegido: true, pacienteId, sinal },
+    );
+    if (vinculo.paciente_id.toLowerCase() !== pacienteId.toLowerCase())
+      throw new FalhaApi('servico_indisponivel');
+    return vinculo;
   }
 
   listarVinculosProfissionais(pacienteId: string, cursor?: string) {
@@ -765,8 +842,24 @@ export class ClienteFFCM {
     });
   }
 
-  disponibilidadeEdicao() {
-    return this.#enviar('disponibilidadeEdicao', {}, { protegido: true });
+  disponibilidadeEdicao(sinal?: AbortSignal) {
+    return this.#enviar('disponibilidadeEdicao', {}, { protegido: true, sinal });
+  }
+
+  disponibilidadeSubstituicao(sinal?: AbortSignal) {
+    return this.#enviar('disponibilidadeSubstituicao', {}, { protegido: true, sinal });
+  }
+
+  conexaoAgenda(sinal: AbortSignal) {
+    return this.#enviar('conexaoAgenda', {}, { protegido: true, respostaDireta: true, sinal });
+  }
+
+  compromissosAgenda(inicio: string, fim: string, sinal: AbortSignal) {
+    return this.#enviar(
+      'compromissosAgenda',
+      { inicio, fim },
+      { protegido: true, respostaDireta: true, sinal },
+    );
   }
 
   listarProfissionais(cursor?: string): Promise<Dados<'listarConcessoes'>> {
@@ -804,12 +897,19 @@ export class ClienteFFCM {
     return this.#enviar('reconhecerBarreiraEquipe', entrada, { protegido: true });
   }
 
-  consultarPacienteFamiliar(pacienteId: string): Promise<Dados<'consultarPacienteFamiliar'>> {
-    return this.#enviar('consultarPacienteFamiliar', {}, { protegido: true, pacienteId });
+  consultarPacienteFamiliar(
+    pacienteId: string,
+    sinal?: AbortSignal,
+  ): Promise<Dados<'consultarPacienteFamiliar'>> {
+    return this.#enviar('consultarPacienteFamiliar', {}, { protegido: true, pacienteId, sinal });
   }
 
-  consultarPaciente(pacienteId: string): Promise<Dados<'consultarPaciente'>> {
-    return this.#enviar('consultarPaciente', {}, { protegido: true, pacienteId });
+  consultarPaciente(pacienteId: string, sinal?: AbortSignal): Promise<Dados<'consultarPaciente'>> {
+    return this.#enviar('consultarPaciente', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarPendenciasDoCaso(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarPendenciasDoCaso', {}, { protegido: true, pacienteId, sinal });
   }
 
   atualizarPaciente(
@@ -847,26 +947,29 @@ export class ClienteFFCM {
     );
   }
 
-  criarAcessoPaciente(
+  async criarAcessoPaciente(
     pacienteId: string,
     entrada: { acesso_id: string; usuario_id: string; motivo: string },
     chave: string,
     reserva: { reserva_id: string; geracao_reserva: number },
   ) {
-    return this.#enviar(
+    const acesso = await this.#enviar(
       'criarAcessoPaciente',
       { entrada, ...reserva },
       { protegido: true, pacienteId, chave },
     );
+    if (acesso.id.toLowerCase() === entrada.acesso_id.toLowerCase())
+      this.aoConfirmarMudancaDeAcesso?.(pacienteId);
+    return acesso;
   }
-  revogarAcessoPaciente(
+  async revogarAcessoPaciente(
     pacienteId: string,
     acessoId: string,
     entrada: { versao_esperada: number; motivo: string },
     chave: string,
     reserva: { reserva_id: string; geracao_reserva: number },
   ) {
-    return this.#enviar(
+    const acesso = await this.#enviar(
       'revogarAcessoPaciente',
       { entrada, ...reserva },
       {
@@ -876,6 +979,9 @@ export class ClienteFFCM {
         chave,
       },
     );
+    if (acesso.id.toLowerCase() === acessoId.toLowerCase())
+      this.aoConfirmarMudancaDeAcesso?.(pacienteId);
+    return acesso;
   }
   consultarBarreiraTarefa() {
     return this.#enviar('consultarBarreiraTarefa', {}, { protegido: true });
@@ -899,8 +1005,11 @@ export class ClienteFFCM {
   reconhecerBarreiraTarefa(entrada: { comando_id: string }) {
     return this.#enviar('reconhecerBarreiraTarefa', entrada, { protegido: true });
   }
-  consultarBarreiraAcesso() {
-    return this.#enviar('consultarBarreiraAcesso', {}, { protegido: true });
+  async consultarBarreiraAcesso() {
+    const resposta = await this.#enviar('consultarBarreiraAcesso', {}, { protegido: true });
+    const recibo = resposta.resultado_pendente;
+    if (recibo?.resultado === 'confirmada') this.aoConfirmarMudancaDeAcesso?.(recibo.paciente_id);
+    return resposta;
   }
   reservarBarreiraAcesso(
     entrada:
@@ -931,8 +1040,8 @@ export class ClienteFFCM {
     return this.#enviar('disponibilidadeHistoricoAnamnese', {}, { protegido: true });
   }
 
-  consultarAnamnese(pacienteId: string): Promise<Dados<'consultarAnamnese'>> {
-    return this.#enviar('consultarAnamnese', {}, { protegido: true, pacienteId });
+  consultarAnamnese(pacienteId: string, sinal?: AbortSignal): Promise<Dados<'consultarAnamnese'>> {
+    return this.#enviar('consultarAnamnese', {}, { protegido: true, pacienteId, sinal });
   }
 
   consultarHistoricoAnamnese(pacienteId: string, antesVersao?: number) {

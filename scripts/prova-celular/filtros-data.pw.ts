@@ -106,7 +106,6 @@ test('Auditoria envia o limite inicial digitado e retira o filtro ao apagar', as
     ),
   ).toBe(true);
 
-  // No iOS, campos com menos de 16px provocam zoom ao receber foco.
   for (const seletor of [
     '[data-aprimorada=selecao]:has(> #auditoria-caso) > [role=combobox]',
     '#auditoria-acao',
@@ -116,8 +115,17 @@ test('Auditoria envia o limite inicial digitado e retira o filtro ao apagar', as
   ]) {
     const campo = page.locator(seletor);
     await expect(campo).toBeVisible();
-    await expect(campo).toHaveCSS('font-size', '16px');
+    await expect(campo).toHaveCSS('font-size', '15px');
   }
+
+  // Os campos editáveis preservam 16px em dispositivos de toque para evitar zoom no iOS.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+  for (const seletor of ['#auditoria-acao', '#auditoria-de-texto', '#auditoria-ate-texto'])
+    await expect(page.locator(seletor)).toHaveCSS('font-size', '16px');
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await cdp.detach();
 
   // A seleção e a data podem ser usadas juntas na mesma consulta.
   await page.getByRole('combobox', { name: /^Resultado/ }).click();
@@ -258,7 +266,7 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
 
   try {
     await page.goto(`${origem}/#carteira`);
-    await page.getByRole('link', { name: 'Novo paciente' }).click();
+    await page.getByRole('button', { name: 'Novo caso' }).click();
     const dialogo = page.locator('#cadastro-dialogo');
     await expect(dialogo).toBeVisible();
     await dialogo.getByRole('button', { name: 'Conferir e liberar' }).click();
@@ -345,7 +353,7 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
 test('Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto(`${origem}/#carteira`);
-  const abrir = page.getByRole('link', { name: 'Novo paciente' });
+  const abrir = page.getByRole('button', { name: 'Novo caso' });
   await abrir.click();
 
   const dialogo = page.getByRole('dialog', { name: 'Novo paciente' });
@@ -353,13 +361,15 @@ test('Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px', asy
   await dialogo.getByRole('button', { name: 'Conferir e liberar' }).click();
   const cadastrar = dialogo.getByRole('button', { name: 'Cadastrar paciente' });
   await expect(cadastrar).toBeEnabled();
-  for (const controle of [
-    cadastrar,
-    dialogo.locator('#patient-name'),
-    dialogo.locator('#add-contact'),
-  ]) {
-    await expect(controle).toHaveCSS('border-radius', '999px');
-    await expect(controle).toHaveCSS('min-height', '46px');
+  for (const [controle, raio] of [
+    [cadastrar, '9px'],
+    [dialogo.locator('#patient-name'), '10px'],
+    [dialogo.locator('#add-contact'), '9px'],
+  ] as const) {
+    await expect(controle).toHaveCSS('border-radius', raio);
+    expect(
+      await controle.evaluate((no) => no.getBoundingClientRect().height),
+    ).toBeGreaterThanOrEqual(44);
   }
 
   await expect(

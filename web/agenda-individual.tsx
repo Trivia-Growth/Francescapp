@@ -15,6 +15,11 @@ import {
   RealizacaoAgenda,
   type PunhoRealizacao,
 } from './realizacao-compromisso.js';
+import {
+  chaveDesconexaoAgenda,
+  lerPedidoDesconexao,
+  type PedidoDesconexao,
+} from './agenda-desconexao-local.js';
 import { criarServicoRealizacaoCompromissoHttp } from './servico-realizacao-compromisso-http.js';
 import type { RealizacaoCompromisso } from '../packages/contracts/src/realizacao-compromisso.ts';
 
@@ -49,8 +54,6 @@ type EstadoVinculoItem =
   | { fase: 'retirado' }
   | { fase: 'retirada-erro'; info: InfoVinculo };
 
-type PedidoDesconexao = { operacao_id: string; versao: string };
-
 function instanteFim(fim: string): string | null {
   // O Google devolve `fim` como instante ou como data (evento de dia inteiro, fim
   // exclusivo). A derivação de "realização não confirmada" só precisa saber se já
@@ -78,35 +81,6 @@ function formatarHorario(item: Compromisso): string {
   return `${horarioSaoPaulo.format(new Date(item.inicio))} – ${horarioSaoPaulo.format(new Date(item.fim))} · Horário de São Paulo`;
 }
 
-function lerPedidoDesconexao(usuarioId: string): {
-  pedido: PedidoDesconexao | null;
-  armazenamentoDisponivel: boolean;
-} {
-  const marcador = `ffcm-agenda-desconexao-incerta:${usuarioId}`;
-  try {
-    const salvo = localStorage.getItem(marcador);
-    if (!salvo) return { pedido: null, armazenamentoDisponivel: true };
-    const valor: unknown = JSON.parse(salvo);
-    if (
-      !valor ||
-      typeof valor !== 'object' ||
-      !('operacao_id' in valor) ||
-      typeof valor.operacao_id !== 'string' ||
-      !/^[0-9a-f-]{36}$/i.test(valor.operacao_id) ||
-      !('versao' in valor) ||
-      typeof valor.versao !== 'string' ||
-      !/^\d{1,20}$/.test(valor.versao)
-    )
-      throw new Error();
-    return {
-      pedido: { operacao_id: valor.operacao_id, versao: valor.versao },
-      armazenamentoDisponivel: true,
-    };
-  } catch {
-    return { pedido: null, armazenamentoDisponivel: false };
-  }
-}
-
 function lerRetornoConsentimento(): boolean {
   const retornos = new URL(window.location.href).searchParams.getAll('agenda');
   return retornos.length === 1 && retornos[0] === 'autorizar-novamente';
@@ -116,10 +90,16 @@ type PropsAgendaIndividual = {
   sessaoId: string;
   usuarioId: string;
   listarPacientes: (cursor?: string) => Promise<PaginaPacientes>;
+  aoAlterarConexao?: (estado: 'conectado' | 'desconectado' | 'incerto' | 'negado') => void;
 };
 
-export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: PropsAgendaIndividual) {
-  const marcadorDesconexao = `ffcm-agenda-desconexao-incerta:${usuarioId}`;
+export function AgendaIndividual({
+  sessaoId,
+  usuarioId,
+  listarPacientes,
+  aoAlterarConexao,
+}: PropsAgendaIndividual) {
+  const marcadorDesconexao = chaveDesconexaoAgenda(usuarioId);
   const [{ pedido: pedidoInicial, armazenamentoDisponivel }] = useState(() =>
     lerPedidoDesconexao(usuarioId),
   );
@@ -189,6 +169,8 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         referrerPolicy: 'no-referrer',
         signal: AbortSignal.timeout(20000),
       });
+      if ((resposta.status === 401 || resposta.status === 403) && versao === consultaRef.current)
+        aoAlterarConexao?.('negado');
       if (!resposta.ok) throw new Error();
       const corpo: unknown = await resposta.json();
       if (
@@ -301,7 +283,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         definirLista({ fase: 'erro' });
       }
     }
-  }, [cabecalhos, servicoRealizacao]);
+  }, [cabecalhos, servicoRealizacao, aoAlterarConexao]);
 
   const aplicarConexao = useCallback(
     (
@@ -328,6 +310,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         referrerPolicy: 'no-referrer',
         signal: AbortSignal.timeout(20000),
       });
+      if (resposta.status === 401 || resposta.status === 403) aoAlterarConexao?.('negado');
       if (!resposta.ok) throw new Error();
       const dados: unknown = await resposta.json();
       if (
@@ -347,6 +330,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         dados.autorizacao.length > 8192
       )
         throw new Error();
+      aoAlterarConexao?.(dados.estado);
       aplicarConexao(dados.estado, dados.versao, dados.operacao_id, dados.autorizacao);
       if (dados.estado === 'desconectado')
         definirStatus('Agenda desconectada. Autorize a conexão para consultá-la.');
@@ -355,7 +339,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         'Não foi possível verificar a conexão. Recarregue a página para tentar novamente.',
       );
     }
-  }, [cabecalhos, aplicarConexao]);
+  }, [cabecalhos, aplicarConexao, aoAlterarConexao]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: roda uma única vez, na montagem — mesmo gatilho do bloco final do construtor imperativo. `armazenamentoDisponivel`/`pedidoInicial` vêm do `useState` inicial e não mudam depois; `verificarConexao` muda de identidade por causa de `cabecalhos`, e repeti-la recriaria uma segunda consulta que a versão imperativa nunca teve.
   useEffect(() => {
@@ -594,6 +578,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
       definirStatus('Não foi possível preparar a desconexão com segurança.');
       return;
     }
+    aoAlterarConexao?.('incerto');
     pedidoDesconexaoRef.current = pedido;
     definirPedidoDesconexao(pedido);
     consultaRef.current += 1;

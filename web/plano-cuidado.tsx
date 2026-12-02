@@ -89,7 +89,11 @@ export type ServicoPlanoCuidado = {
     objetivoId: string,
     cursor?: string,
   ): Promise<Pagina<VersaoHistoricoObjetivo>>;
-  consultarObjetivos(pacienteId: string, cursor?: string): Promise<Pagina<ObjetivoAtual>>;
+  consultarObjetivos(
+    pacienteId: string,
+    cursor?: string,
+    sinal?: AbortSignal,
+  ): Promise<Pagina<ObjetivoAtual>>;
   ciclo: ReturnType<typeof criarCicloPlano>;
   revisarObjetivo(
     pacienteId: string,

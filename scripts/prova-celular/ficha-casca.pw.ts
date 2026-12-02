@@ -138,7 +138,7 @@ for (const secao of ['anamnese', 'diario', 'documentos']) {
     await expect(painel.locator('[data-secao]')).toHaveCount(1);
     await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');
     await expect(page.locator('#ficha-aba-plano')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mais', exact: true })).toBeVisible();
     expect(leiturasDaSecao).toBe(0);
   });
 }
@@ -167,7 +167,7 @@ test('primeira renderização da ficha pode ser recuperada pelo mesmo link', asy
   });
   await page.goto(`/web/index.html#paciente/${PACIENTE_IDS[0]}/visao`);
   await expect(page.getByText('Tente abrir a área de novo.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mais', exact: true })).toBeVisible();
   await page.evaluate(() => Reflect.set(window, 'fichaRecuperada', true));
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(page.getByText('Ficha fictícia recuperada')).toBeVisible();

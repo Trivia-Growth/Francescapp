@@ -1,4 +1,4 @@
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, type QueryKey, QueryObserver } from '@tanstack/react-query';
 import { aoEsquecerSessao } from './api.ts';
 
 /** O cache de LEITURAS da aplicação (decisão 2 do plano visual de 27/11/2026: TanStack
@@ -65,7 +65,7 @@ export function chaveDaSessao(identidade: IdentidadeConsulta, ...recurso: string
 export function leituraPorSessao<D>(
   identidade: IdentidadeConsulta,
   recurso: readonly string[],
-  consultar: () => Promise<D>,
+  consultar: (sinal: AbortSignal) => Promise<D>,
   /** Quanto a entrada sobrevive depois da última leitura. Equipe e Plano de cuidado
    *  usam 60 s (decisão da fatia 9b); `0` não guarda nada além da consulta em voo. */
   gcTime?: number,
@@ -76,18 +76,56 @@ export function leituraPorSessao<D>(
   // identidade, ao descartar o que era seu, não pode apagar o cache da identidade atual.
   const queryKey = chaveDaSessao(identidade, ...recurso);
   return {
-    consultar: () =>
-      clienteConsultas.fetchQuery({
-        queryKey: chaveDaSessao(identidade, ...recurso),
-        queryFn: consultar,
-        staleTime: 0,
-        ...(gcTime === undefined ? {} : { gcTime }),
-      }),
+    consultar: async (sinal?: AbortSignal) => {
+      sinal?.throwIfAborted();
+      const chave = chaveDaSessao(identidade, ...recurso);
+      const politica = { staleTime: 0, ...(gcTime === undefined ? {} : { gcTime }) };
+      // A Carteira, a Home e a intenção podem consumir a mesma promessa. O TanStack
+      // cancela o transporte só quando sai o último observador.
+      const liberar = sinal
+        ? new QueryObserver(clienteConsultas, {
+            queryKey: chave,
+            enabled: false,
+            ...politica,
+          }).subscribe(() => {})
+        : undefined;
+      const abandonar = () => {
+        // Dá à navegação do mesmo gesto a oportunidade de assumir a leitura em voo.
+        if (liberar) queueMicrotask(liberar);
+      };
+      sinal?.addEventListener('abort', abandonar, { once: true });
+      try {
+        const dado = await clienteConsultas.fetchQuery({
+          queryKey: chave,
+          queryFn: ({ signal }) => consultar(signal),
+          ...politica,
+        });
+        sinal?.throwIfAborted();
+        return dado;
+      } finally {
+        sinal?.removeEventListener('abort', abandonar);
+        liberar?.();
+      }
+    },
     leitura: {
       retida: () => clienteConsultas.getQueryData<D>(queryKey),
       descartar: () => clienteConsultas.removeQueries({ queryKey, exact: true }),
     },
   };
+}
+
+export function descartarGrupoDeLeituras(
+  identidade: IdentidadeConsulta,
+  ...recurso: string[]
+): void {
+  clienteConsultas.removeQueries({ queryKey: chaveDaSessao(identidade, ...recurso) });
+}
+
+export function descartarLeiturasDoCaso(identidade: IdentidadeConsulta, id: string): void {
+  clienteConsultas.removeQueries({
+    queryKey: chaveDaSessao(identidade),
+    predicate: ({ queryKey }) => queryKey.slice(3).includes(id),
+  });
 }
 
 /** A chave da primeira página da Equipe (`concessao-equipe.tsx`), descartada por

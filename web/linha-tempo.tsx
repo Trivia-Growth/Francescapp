@@ -48,7 +48,11 @@ import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
 
 export type ServicoLinhaTempo = {
-  consultar(pacienteId: string, filtros?: FiltrosLinhaTempo): Promise<LinhaTempo>;
+  consultar(
+    pacienteId: string,
+    filtros?: FiltrosLinhaTempo,
+    sinal?: AbortSignal,
+  ): Promise<LinhaTempo>;
 };
 
 const ROTULOS_FONTE: Record<ItemLinhaTempo['fonte'], string> = {

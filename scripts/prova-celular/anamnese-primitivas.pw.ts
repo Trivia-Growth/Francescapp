@@ -128,10 +128,12 @@ test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', as
   expect(alinhamento.inicio, 'título dentro do recuo superior do cartão').toBeGreaterThanOrEqual(
     alinhamento.recuo,
   );
-  await expect(painel.getByRole('textbox', { name: 'Fonte' })).toHaveCSS('border-radius', '999px');
+  await expect(painel.getByRole('textbox', { name: 'Fonte' })).toHaveCSS('border-radius', '10px');
   await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
   const salvar = painel.getByRole('button', { name: 'Salvar anamnese', exact: true });
-  await expect(salvar).toHaveCSS('min-height', '46px');
+  expect(await salvar.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
+    44,
+  );
 
   const leitura = page.waitForRequest(
     (req) => new URL(req.url()).pathname === `${anamnese}/historico`,

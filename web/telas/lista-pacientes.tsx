@@ -1,87 +1,127 @@
-import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, ClipboardList, Plus } from 'lucide-react';
+import { useId, useState } from 'react';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
-import { rotulosSituacao, type ResponsavelOpcao } from '../acompanhamento-caso.js';
-import { correspondeBuscaPacienteLocal } from '../busca-pacientes-local.js';
+import { avisoSinalOperacional } from '../../packages/contracts/src/pendencia.js';
+import type { ResponsavelOpcao } from '../acompanhamento-caso.js';
+import {
+  BuscaPacientesLocal,
+  correspondeBuscaPacienteLocal,
+  ROTULO_BUSCA,
+} from '../busca-pacientes-local.js';
 import { Botao } from '../componentes/ui/botao.js';
-import { EnvelopeCampo, classeControle, descritores } from '../componentes/ui/campo.js';
-import { EstadoErro } from '../componentes/ui/estado-erro.js';
-import { EstadoVazio } from '../componentes/ui/estado-vazio.js';
-import { juntar } from '../componentes/ui/juntar.js';
-import { type Coluna, Lista } from '../componentes/ui/lista.js';
-import { MarcaEstado } from '../componentes/ui/marca-estado.js';
-import { Superficie } from '../componentes/ui/superficie.js';
-import { type AoFiltrar, BarraFiltrosCarteira, SinalCarteira } from '../filtros-carteira.js';
-import { IndicadoresCarteiraLocal } from '../indicadores-carteira-local.js';
+import { BarreiraDaLinha, mensagemFalhaLinha } from '../componentes/ui/barreira-da-linha.js';
+import { hashFicha, iniciais } from '../ficha-paciente.js';
+import { type AoFiltrar, BarraFiltrosCarteira } from '../filtros-carteira.js';
+import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
+import { LimiteErroPainel } from '../limite-erro-painel.js';
+import { TabelaCasos } from '../linhas-carteira.js';
+import {
+  DistribuicaoCarteira,
+  PainelResumoCarteira,
+  type PropsResumoCarteira,
+} from '../resumo-carteira.js';
 
-/* A carteira como LISTA (VIS-016), que é a queixa literal do solicitante em 24/11/2026:
- * *"não existe visão de lista de pacientes, lista de profissionais"*.
- *
- * O que muda em relação ao que existe: as mesmas colunas em todas as linhas, sob um
- * cabeçalho que diz o que cada uma é. Antes cada pessoa era um bloco que empilhava nome,
- * preferência, situação e sinal em alturas diferentes conforme o que estivesse
- * preenchido, e comparar duas pessoas exigia reler as duas inteiras.
- *
- * A coluna de situação só existe para quem o servidor autoriza a lê-la — ela simplesmente
- * não vem no registro para os demais perfis. Esconder coluna é conveniência de leitura; a
- * recusa continua no banco. */
-
-export const ROTULO_BUSCA = 'Buscar paciente por nome ou nome preferido';
-
-function rotuloSituacao(paciente: PacienteLista): string | null {
-  if (paciente.situacao === undefined) return null;
-  return paciente.situacao === null
-    ? 'Situação a completar'
-    : `Situação: ${rotulosSituacao[paciente.situacao]}`;
-}
-
-function colunasDa(pacientes: readonly PacienteLista[]): ReadonlyArray<Coluna<PacienteLista>> {
-  const temSituacao = pacientes.some((paciente) => paciente.situacao !== undefined);
-  const temSinal = pacientes.some((paciente) => paciente.sinal !== undefined);
-  const colunas: Coluna<PacienteLista>[] = [{ titulo: 'Nome', celula: (p) => p.nome }];
-  if (temSituacao)
-    colunas.push({
-      titulo: 'Situação do caso',
-      celula: (p) =>
-        p.situacao === undefined ? null : (
-          <MarcaEstado tom={p.situacao === null ? 'contorno' : 'padrao'}>
-            {p.situacao === null ? 'A completar' : rotulosSituacao[p.situacao]}
-          </MarcaEstado>
-        ),
-    });
-  colunas.push({
-    titulo: 'Nome preferido',
-    secundaria: true,
-    // Vazio aqui é ausência de dado, não um nome em branco: a frase diz isso por extenso
-    // em vez de deixar a célula muda (VIS-014).
-    celula: (p) => p.nome_preferencia ?? 'Preferência não informada',
-  });
-  if (temSinal)
-    colunas.push({
-      // FR-028: sinal OPERACIONAL, com motivo visível. Nunca uma classificação clínica —
-      // o aviso viaja junto do selo, inclusive para quem ouve a tela.
-      titulo: 'Sinal operacional',
-      secundaria: true,
-      celula: (p) => (p.sinal ? <SinalCarteira sinal={p.sinal} /> : null),
-    });
-  return colunas;
-}
+export { ROTULO_BUSCA };
+export type OrigemFocoCarteira = 'pendencias' | 'atencao';
 
 export type PropsListaPacientes = {
+  /** Página já autorizada, antes da busca local. */
   pacientes: readonly PacienteLista[];
-  /** Consulta em curso: a moldura permanece e só a lista indica carga (VIS-014). */
   carregando?: boolean;
-  /** Falha da consulta, em linguagem de quem usa. */
   erro?: string;
   aoTentarNovamente?: () => void;
-  /** Quem vê o recorte por responsável e situação; a recusa real continua no servidor. */
   administrador: boolean;
+  /** Projeção da lista administrativa, independente das capacidades para filtrar. */
+  projecaoAdministrativa?: boolean;
   responsaveis?: readonly ResponsavelOpcao[];
+  aoSolicitarResponsaveis?: () => void;
   filtros?: FiltrosCarteira;
   aoFiltrar: AoFiltrar;
   aoAbrir: (paciente: PacienteLista) => void;
-  /** Uma linha que não pôde ser apresentada degrada sozinha; isto só registra o caso. */
+  aoAbrirPendencias?: (paciente: PacienteLista, atalhoDoApoio?: HTMLAnchorElement) => void;
+  aoVoltarDoSeletor?: () => void;
   aoFalharLinha?: (erro: unknown) => void;
+  nivelTitulo?: 1 | 2;
+  /** Quando controlada, a coordenação preserva a busca no contexto de retorno autorizado. */
+  busca?: string;
+  aoBuscar?: (texto: string) => void;
+  /** Número apresentado à pessoa, começando em 1. Cursores ficam com o chamador. */
+  paginacao?: { pagina: number; aoAnterior?: () => void; aoProxima?: () => void };
+  /** A audiência da agenda é verificada separadamente da leitura dos casos. */
+  agenda?: PropsPainelAgenda;
+  resumoCarteira?: PropsResumoCarteira;
+  aoCadastrar?: () => void;
 };
+
+/** Chamar depois de exibir novamente a lista autorizada. Se o item não estiver mais
+ *  na página, foca o título e anuncia a alteração sem repetir o nome da pessoa. */
+export function restaurarFocoCarteira(
+  raiz: HTMLElement,
+  pacienteId: string,
+  origem?: OrigemFocoCarteira,
+  opcoes?: FocusOptions,
+): HTMLElement | undefined {
+  const apoio =
+    origem === 'atencao'
+      ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-apoio-pendencias]')).find(
+          (elemento) => elemento.dataset.apoioPendencias === pacienteId,
+        )
+      : undefined;
+  const pendencias = origem
+    ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-pendencias-paciente-id]')).find(
+        (elemento) => elemento.dataset.pendenciasPacienteId === pacienteId,
+      )
+    : undefined;
+  const linha =
+    apoio ??
+    pendencias ??
+    Array.from(raiz.querySelectorAll<HTMLElement>('[data-paciente-id]')).find(
+      (elemento) => elemento.dataset.pacienteId === pacienteId,
+    );
+  const retorno = raiz.querySelector<HTMLElement>('[data-retorno-carteira]');
+  if (retorno) retorno.textContent = linha ? '' : 'O caso não está mais nesta lista.';
+  if (linha) linha.focus(opcoes);
+  else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus();
+  return linha;
+}
+
+function AtalhoPendencias({
+  paciente,
+  aoAbrir,
+}: {
+  paciente: PacienteLista;
+  aoAbrir: (paciente: PacienteLista, atalho: HTMLAnchorElement) => void;
+}) {
+  const nome = paciente.nome_preferencia || paciente.nome;
+  return (
+    <a
+      href={hashFicha(paciente.id, 'pendencias')}
+      data-apoio-pendencias={paciente.id}
+      onClick={(evento) => {
+        if (
+          evento.button !== 0 ||
+          evento.ctrlKey ||
+          evento.metaKey ||
+          evento.shiftKey ||
+          evento.altKey
+        )
+          return;
+        evento.preventDefault();
+        aoAbrir(paciente, evento.currentTarget);
+      }}
+    >
+      <span className="francescato-avatar" aria-hidden="true">
+        {iniciais(nome)}
+      </span>
+      <span>
+        <span className="sr-only">Abrir pendências de </span>
+        <strong>{nome}</strong>
+        <small>{paciente.sinal?.motivos.join(' · ')}</small>
+      </span>
+      <ChevronRight size={16} aria-hidden="true" />
+    </a>
+  );
+}
 
 export function TelaListaPacientes({
   pacientes,
@@ -89,112 +129,193 @@ export function TelaListaPacientes({
   erro,
   aoTentarNovamente,
   administrador,
+  projecaoAdministrativa = administrador,
   responsaveis,
+  aoSolicitarResponsaveis,
   filtros,
   aoFiltrar,
   aoAbrir,
+  aoAbrirPendencias,
+  aoVoltarDoSeletor,
   aoFalharLinha,
+  nivelTitulo = 1,
+  busca,
+  aoBuscar,
+  paginacao,
+  agenda,
+  resumoCarteira,
+  aoCadastrar,
 }: PropsListaPacientes) {
-  const [busca, definirBusca] = useState('');
-  const visiveis = useMemo(
-    () =>
-      busca.trim() === ''
-        ? pacientes
-        : pacientes.filter((paciente) =>
-            correspondeBuscaPacienteLocal(
-              {
-                name: paciente.nome,
-                ...(paciente.nome_preferencia ? { preferredName: paciente.nome_preferencia } : {}),
-              },
-              busca,
-            ),
-          ),
-    [pacientes, busca],
-  );
-  const colunas = useMemo(() => colunasDa(pacientes), [pacientes]);
-
+  const [buscaLocal, definirBuscaLocal] = useState('');
+  const [tentativaFiltros, definirTentativaFiltros] = useState(0);
+  const texto = busca ?? buscaLocal;
+  const aoEditarBusca = (valor: string) => {
+    if (busca === undefined) definirBuscaLocal(valor);
+    aoBuscar?.(valor);
+  };
+  const idTitulo = useId();
+  const idAtencao = useId();
+  const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
+  const nivelPainel = nivelTitulo === 1 ? 2 : 3;
+  const TituloPainel = nivelTitulo === 1 ? 'h2' : 'h3';
+  const resumo = aoVoltarDoSeletor ? undefined : resumoCarteira;
+  const dados =
+    resumo?.estado === 'pronto' && resumo.dados.distribuicao_por_situacao !== null
+      ? resumo.dados
+      : undefined;
+  const buscaAtiva = texto.trim() !== '';
+  const visiveis = buscaAtiva
+    ? pacientes.filter((paciente) =>
+        correspondeBuscaPacienteLocal(
+          { name: paciente.nome, preferredName: paciente.nome_preferencia ?? undefined },
+          texto,
+        ),
+      )
+    : pacientes;
+  const mensagem = buscaAtiva
+    ? `${visiveis.length} de ${pacientes.length} nesta página correspondem à busca.`
+    : `${pacientes.length} ${pacientes.length === 1 ? 'pessoa' : 'pessoas'} nesta página.`;
+  const casosComAtencao =
+    !aoVoltarDoSeletor && aoAbrirPendencias
+      ? visiveis.filter(({ sinal }) => sinal?.estado === 'atencao_operacional').slice(0, 3)
+      : [];
   return (
-    <Superficie
-      titulo="Pessoas em acompanhamento"
-      descricao="A busca por nome vale dentro desta página; os filtros recortam a carteira inteira."
-    >
-      <div className="grid gap-4">
-        <BarraFiltrosCarteira
-          administrador={administrador}
-          {...(responsaveis ? { responsaveis } : {})}
-          {...(filtros ? { inicial: filtros } : {})}
-          aoFiltrar={aoFiltrar}
-        />
-        {pacientes.length > 0 ? (
-          <>
-            <EnvelopeCampo id="busca-carteira" rotulo={ROTULO_BUSCA} className="mb-0">
-              <input
-                id="busca-carteira"
-                type="search"
-                value={busca}
-                onChange={(evento) => definirBusca(evento.target.value)}
-                aria-describedby={descritores('busca-carteira')}
-                className={juntar(classeControle)}
-              />
-            </EnvelopeCampo>
-            <IndicadoresCarteiraLocal
-              pacientes={pacientes.map((paciente) => ({
-                ...(paciente.situacao ? { situacao: paciente.situacao } : {}),
-              }))}
-            />
-          </>
+    <section className="francescato-tela francescato-casos" aria-labelledby={idTitulo}>
+      <header className="francescato-casos-cabecalho">
+        <div>
+          <Titulo id={idTitulo} tabIndex={-1} data-titulo-carteira="">
+            {aoVoltarDoSeletor ? 'Escolher caso para consultar documentos' : 'Casos'}
+          </Titulo>
+          {aoVoltarDoSeletor ? null : <p>Consulte e acompanhe os casos da sua carteira.</p>}
+        </div>
+        {aoVoltarDoSeletor ? (
+          <Botao peso="secundario" aoAtivar={aoVoltarDoSeletor}>
+            Voltar ao Seu dia
+          </Botao>
         ) : null}
-        {erro === undefined ? null : (
-          <EstadoErro
-            titulo="Não foi possível consultar a carteira"
-            texto={erro}
-            acao={
-              aoTentarNovamente ? (
-                <Botao peso="secundario" marca="tentar-carteira" aoAtivar={aoTentarNovamente}>
-                  Tentar novamente
+        {aoCadastrar ? (
+          <Botao peso="principal" aoAtivar={aoCadastrar}>
+            <Plus size={18} aria-hidden="true" /> Novo caso
+          </Botao>
+        ) : null}
+      </header>
+      <output className="sr-only" data-retorno-carteira="" />
+      <div className="francescato-casos-grade">
+        <div className="francescato-casos-principal">
+          <div className="francescato-painel francescato-casos-controles">
+            <BuscaPacientesLocal aoBuscar={aoEditarBusca} valor={texto} apresentacao="carteira" />
+            <LimiteErroPainel
+              key={tentativaFiltros}
+              aoTentarNovamente={() => definirTentativaFiltros((valor) => valor + 1)}
+            >
+              <BarraFiltrosCarteira
+                administrador={administrador}
+                {...(responsaveis ? { responsaveis } : {})}
+                {...(filtros ? { inicial: filtros } : {})}
+                {...(aoSolicitarResponsaveis ? { aoSolicitarResponsaveis } : {})}
+                aoFiltrar={aoFiltrar}
+                apresentacao="editorial"
+              />
+            </LimiteErroPainel>
+          </div>
+          <div className="francescato-painel francescato-casos-resultados">
+            <output className="francescato-escopo">
+              {carregando ? 'Carregando pessoas…' : erro && !pacientes.length ? '' : mensagem}
+            </output>
+            {erro ? (
+              <div className="francescato-estado">
+                <p role="alert">
+                  <strong>Não foi possível consultar os casos.</strong> {erro}
+                </p>
+                {aoTentarNovamente ? (
+                  <Botao peso="secundario" marca="tentar-carteira" aoAtivar={aoTentarNovamente}>
+                    Tentar novamente
+                  </Botao>
+                ) : null}
+              </div>
+            ) : null}
+            {visiveis.length ? (
+              <TabelaCasos
+                pacientes={visiveis}
+                carregando={carregando}
+                administrador={projecaoAdministrativa}
+                aoAbrir={aoAbrir}
+                {...(aoVoltarDoSeletor ? { acaoPessoa: 'Consultar documentos de' } : {})}
+                {...(responsaveis ? { responsaveis } : {})}
+                {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
+                {...(aoFalharLinha ? { aoFalharLinha } : {})}
+              />
+            ) : !carregando && !erro ? (
+              <div className="francescato-estado">
+                <p>
+                  {buscaAtiva
+                    ? 'Nenhuma correspondência nesta página.'
+                    : 'Nenhuma pessoa nesta página.'}
+                </p>
+                {!buscaAtiva && aoCadastrar && !paginacao?.aoAnterior && !paginacao?.aoProxima ? (
+                  <p>Cadastre o primeiro paciente informando todos os campos exigidos.</p>
+                ) : null}
+                {buscaAtiva && paginacao?.aoProxima ? (
+                  <p>Avance para as próximas páginas para continuar procurando.</p>
+                ) : null}
+                {buscaAtiva ? (
+                  <Botao peso="secundario" marca="limpar-busca" aoAtivar={() => aoEditarBusca('')}>
+                    Limpar busca
+                  </Botao>
+                ) : null}
+              </div>
+            ) : null}
+            {paginacao && (paginacao.aoAnterior || paginacao.aoProxima) ? (
+              <nav className="francescato-casos-paginacao" aria-label="Páginas dos casos">
+                <Botao
+                  peso="secundario"
+                  disabled={carregando || !paginacao.aoAnterior}
+                  onClick={paginacao.aoAnterior}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" /> Anterior
                 </Botao>
-              ) : undefined
-            }
-          />
-        )}
-        {visiveis.length === 0 && !carregando && erro === undefined ? (
-          <EstadoVazio
-            titulo={
-              pacientes.length === 0 ? 'Nenhuma pessoa nesta página' : 'Nenhuma correspondência'
-            }
-            texto={
-              pacientes.length === 0
-                ? 'Nenhuma pessoa foi disponibilizada para seu acesso nesta consulta. Confira os filtros ou avance de página.'
-                : 'Nenhuma pessoa desta página corresponde ao que você digitou. Limpe a busca para ver todas.'
-            }
-            {...(pacientes.length === 0
-              ? {}
-              : {
-                  acao: (
-                    <Botao peso="secundario" marca="limpar-busca" aoAtivar={() => definirBusca('')}>
-                      Limpar busca
-                    </Botao>
-                  ),
-                })}
-          />
-        ) : (
-          <Lista
-            itens={visiveis}
-            colunas={colunas}
-            chave={(paciente) => paciente.id}
-            rotulo="Pessoas em acompanhamento"
-            carregando={carregando}
-            aoAbrir={aoAbrir}
-            rotuloDaLinha={(paciente) => {
-              const situacao = rotuloSituacao(paciente);
-              return situacao
-                ? `Abrir ficha de ${paciente.nome}. ${situacao}.`
-                : `Abrir ficha de ${paciente.nome}`;
-            }}
-            {...(aoFalharLinha ? { aoFalharLinha } : {})}
-          />
-        )}
+                <span>Página {paginacao.pagina}</span>
+                <Botao
+                  peso="secundario"
+                  disabled={carregando || !paginacao.aoProxima}
+                  onClick={paginacao.aoProxima}
+                >
+                  Próxima <ChevronRight size={16} aria-hidden="true" />
+                </Botao>
+              </nav>
+            ) : null}
+          </div>
+        </div>
+        {resumo ? <PainelResumoCarteira leitura={resumo} nivelTitulo={nivelPainel} /> : null}
+        {agenda || dados || casosComAtencao.length ? (
+          <div className="francescato-casos-apoio">
+            {agenda ? <PainelAgendaEditorial {...agenda} nivelTitulo={nivelPainel} /> : null}
+            {dados ? <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} /> : null}
+            {aoAbrirPendencias && casosComAtencao.length ? (
+              <section className="francescato-painel" aria-labelledby={idAtencao}>
+                <header className="francescato-painel-cabecalho">
+                  <TituloPainel id={idAtencao}>
+                    <ClipboardList size={22} aria-hidden="true" /> Casos que exigem atenção
+                  </TituloPainel>
+                </header>
+                <p className="francescato-escopo">Até 3 casos do recorte desta página.</p>
+                <ul className="francescato-fila">
+                  {casosComAtencao.map((paciente) => (
+                    <li key={paciente.id}>
+                      <BarreiraDaLinha aoFalhar={aoFalharLinha} fallback={mensagemFalhaLinha}>
+                        <AtalhoPendencias paciente={paciente} aoAbrir={aoAbrirPendencias} />
+                      </BarreiraDaLinha>
+                    </li>
+                  ))}
+                </ul>
+                <p className="francescato-escopo francescato-atencao-aviso">
+                  {avisoSinalOperacional}
+                </p>
+              </section>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-    </Superficie>
+    </section>
   );
 }

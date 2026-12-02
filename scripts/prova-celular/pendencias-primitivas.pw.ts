@@ -150,7 +150,7 @@ test('Visão e Pendências conservam o motivo integral e a data confirmada pelo 
   );
 
   const botao = painel.getByRole('button', { name: 'Salvar periodicidade' });
-  await expect(botao).toHaveCSS('border-radius', '999px');
+  await expect(botao).toHaveCSS('border-radius', '9px');
   await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
   expect((await conferirAxe(page, 'Pendências e acordo — 320 px')).toleradas).toEqual([]);
   const data = painel.getByRole('textbox', { name: 'Próxima revisão', exact: true });

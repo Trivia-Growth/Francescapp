@@ -12,6 +12,7 @@ export type PacienteFicha = {
 export type SecaoFicha = {
   id: string;
   rotulo: string;
+  rotuloAtalho?: string;
   /** Seção carregada sob demanda e renderizada no painel React da ficha. */
   compor?: (pendente: (pendente: boolean) => void) => Promise<ReactElement>;
   /** Aviso de descarte quando a seção tem alteração não confirmada. */

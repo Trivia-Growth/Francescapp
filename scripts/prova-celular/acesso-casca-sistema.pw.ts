@@ -20,16 +20,22 @@ for (const largura of [320, 390, 1440]) {
     await page.setViewportSize({ width: largura, height: 900 });
     await page.goto('/web/index.html');
     await expect(page.locator('#login-view')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Entrar com Google da organização' })).toHaveCSS(
-      'border-top-left-radius',
-      '999px',
-    );
+    const entrada = page.getByRole('button', { name: 'Entrar com Google da organização' });
+    await expect(entrada).toHaveCSS('border-top-left-radius', '9px');
+    expect(
+      await entrada.evaluate((no) => no.getBoundingClientRect().height),
+    ).toBeGreaterThanOrEqual(44);
     const medida = await page.evaluate(() => ({
       conteudo: document.documentElement.scrollWidth,
       janela: document.documentElement.clientWidth,
     }));
     expect(medida.conteudo, 'sem rolagem horizontal').toBe(medida.janela);
     expect((await conferirAxe(page, `Acesso · ${largura} px`)).toleradas).toEqual([]);
+    await page.keyboard.press('Tab');
+    await entrada.focus();
+    await expect(entrada).toBeFocused();
+    await expect(entrada).toHaveCSS('outline-style', 'solid');
+    expect(await entrada.evaluate((no) => no.matches(':focus-visible'))).toBe(true);
   });
 }
 

@@ -1,20 +1,22 @@
+@import "./fundamentos.css";
+
 @font-face {
   font-family: "Cormorant Garamond";
   src: url("./assets/cormorant-garamond-latin.woff2") format("woff2");
-  font-weight: 400 600;
+  font-weight: 400 700;
   font-display: swap;
 }
 @font-face {
-  font-family: Raleway;
-  src: url("./assets/raleway-latin.woff2") format("woff2");
+  font-family: "DM Sans";
+  src: url("./assets/dm-sans-latin.woff2") format("woff2");
   font-weight: 400 700;
   font-display: swap;
 }
 :root {
   color-scheme: light;
-  font-family: Raleway, Arial, sans-serif;
-  color: #263024;
-  background: #fbfcf8;
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--wash);
 }
 * {
   box-sizing: border-box;
@@ -24,35 +26,44 @@
 }
 body {
   margin: 0;
+  font-size: var(--texto-2);
 }
 header {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 1.2rem clamp(1rem, 5vw, 3rem);
-  background: white;
-  border-bottom: 1px solid #dfe5d4;
-  color: #475436;
-  font: 600 1.6rem / 1 "Cormorant Garamond", Georgia, serif;
+  gap: var(--espaco-4);
+  padding: max(.5rem, env(safe-area-inset-top)) max(5%, calc((100% - 1056px) / 2)) .5rem;
+  background: var(--primary);
+  color: var(--white);
+  font: 600 1.6rem / 1 var(--font-display);
 }
 main {
-  max-width: 36rem;
-  margin: clamp(2rem, 9vh, 5rem) auto;
-  padding: 0 1.25rem;
+  width: min(calc(100% - 2rem), 35rem);
+  margin: clamp(1.5rem, 8vh, 5rem) auto;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--white);
+  box-shadow: var(--sombra-cartao);
 }
 header img {
   display: block;
-  width: 64px;
-  height: 64px;
-  object-fit: contain;
+  width: 124px;
+  height: auto;
+  aspect-ratio: 3.33;
+  object-fit: cover;
+  object-position: center 45.3%;
+  filter: grayscale(1) brightness(0.75) contrast(6);
+  mix-blend-mode: screen;
 }
 h1,
 h2 {
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: var(--font-display);
   font-weight: 600;
 }
 h1 {
-  font-size: clamp(1.8rem, 5vw, 2.4rem);
+  margin-block: 0 1rem;
+  font-size: clamp(2rem, 5vw, 2.25rem);
   line-height: 1.15;
 }
 p {
@@ -68,13 +79,14 @@ label {
 }
 input {
   width: 100%;
-  min-height: 2.75rem;
+  min-height: var(--controle-md);
   margin-bottom: 0.8rem;
-  border: 1px solid #aebca8;
-  border-radius: 8px;
-  padding: 0.6rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-field);
+  padding: var(--espaco-2) var(--espaco-3);
   font: inherit;
-  background: white;
+  font-size: 1rem;
+  background: var(--white);
   color: inherit;
 }
 input[type="checkbox"] {
@@ -83,26 +95,36 @@ input[type="checkbox"] {
   margin: 0 0.4rem 0 0;
   vertical-align: middle;
 }
-button {
-  min-height: 2.75rem;
+button,
+.voltar {
+  min-height: var(--controle-md);
   border: 0;
-  border-radius: 8px;
-  padding: 0.7rem 1rem;
-  font: inherit;
-  font-weight: 700;
-  color: white;
-  background: #475436;
+  border-radius: var(--radius-control);
+  padding: var(--espaco-2) var(--espaco-4);
+  font: 600 0.875rem / 1.4 var(--font-body);
+  color: var(--white);
+  background: var(--primary);
   cursor: pointer;
+  transition: background-color var(--mov-estado) ease-out;
 }
 button:disabled {
   opacity: 0.55;
   cursor: wait;
 }
-a {
-  color: #475436;
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  margin-block-start: .5rem;
+  text-decoration: none;
+}
+:is(button, .voltar):hover {
+  background: var(--primary-hover);
+}
+:is(button, .voltar):active {
+  background: var(--primary-pressionado);
 }
 :focus-visible {
-  outline: 3px solid #6d855e;
+  outline: 3px solid var(--foco);
   outline-offset: 3px;
 }
 
@@ -133,6 +155,10 @@ a {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  button,
+  .voltar {
+    transition: none;
+  }
   .loading-indicator {
     animation: none;
   }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 
@@ -15,65 +16,77 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-/* F1 do diagnóstico de carregamento (01/12/2026). Na recarga com o id da sessão guardado na
- * aba (aqui, o do Google), "Seu dia" pede as duas listas junto com `/api/sessao`, e não
- * depois dela, e a tela adota essas leituras em vez de repeti-las. Arquivo de um teste só: o
- * `main.js` registra ouvintes em `document` que `vi.resetModules()` não remove. */
-it('recarga de "Seu dia" lê a carteira junto com a sessão e não repete a leitura', async () => {
+it('restaura Seu dia após confirmar o perfil e compartilha lista e resumo em voo com Casos', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  window.history.replaceState(null, '', '#home');
   sessionStorage.setItem('modo-acesso', 'google');
   sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-google', sessionId);
-  const linha: string[] = [];
-  let confirmar: () => void = () => {};
-  const sessaoPendente = new Promise<void>((resolver) => {
-    confirmar = resolver;
-  });
+  const sessao = '/api/sessao';
+  const lista = '/api/pacientes?limite=25';
+  const fila = `${lista}&filtro_pendencia=abertas`;
+  const resumo = '/api/pacientes/resumo';
+  const agenda = '/api/agenda/google/conexao';
+  const compromissos = '/api/agenda/google/compromissos';
+  const pedidos: string[] = [];
+  const leiturasDaHome = () =>
+    pedidos
+      .filter((pedido) => pedido.startsWith('/api/pacientes') || pedido.startsWith('/api/agenda/'))
+      .sort();
+  const responder = new Map<string, (resposta: Response) => void>();
+
   vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
-    const pedido = `${url.pathname}${url.search}`;
-    linha.push(pedido);
-    if (url.pathname === '/api/sessao') {
-      await sessaoPendente;
-      return envelope({
-        session_id: sessionId,
-        usuario: { id: usuarioId, perfil: 'profissional', ativo: true, versao: 1 },
-        capacidades: [],
-      });
-    }
-    expect(new Headers(init.headers).get('x-sessao')).toBe(sessionId);
-    if (url.pathname === '/api/pacientes')
-      return envelope({
-        itens: [
-          {
-            id: casoId,
-            nome: 'Caso Fictício da Recarga',
-            nome_preferencia: null,
-            versao: 1,
-            sinal: { estado: 'atencao_operacional', motivos: ['Motivo fictício.'] },
-          },
-        ],
-        proximo_cursor: null,
-      });
-    return new Response(null, { status: 404 });
+    const pedido = url.pathname === compromissos ? compromissos : `${url.pathname}${url.search}`;
+    pedidos.push(pedido);
+    if (pedido !== sessao) expect(new Headers(init.headers).get('x-sessao')).toBe(sessionId);
+    if (pedido === '/api/avisos' || pedido === '/api/financeiro/audiencia')
+      return new Response(null, { status: 503 });
+    return new Promise<Response>((resolver) => responder.set(pedido, resolver));
   });
+
   await montarCascaParaTeste();
-  // Antes de a sessão responder, as duas listas de "Seu dia" já saíram.
-  await vi.waitFor(() =>
-    expect(linha).toEqual(
-      expect.arrayContaining([
-        '/api/sessao',
-        '/api/pacientes?limite=25',
-        '/api/pacientes?limite=25&filtro_pendencia=abertas',
-      ]),
-    ),
+  await vi.waitFor(() => expect(responder.has(sessao)).toBe(true));
+  expect(pedidos).toEqual([sessao]);
+  expect(document.getElementById('patients-view')?.hidden).toBe(true);
+  responder.get(sessao)?.(
+    envelope({
+      session_id: sessionId,
+      usuario: { id: usuarioId, perfil: 'profissional', ativo: true, versao: 1 },
+      capacidades: [],
+    }),
   );
-  const home = document.getElementById('home-view');
-  expect(home?.textContent ?? '').not.toContain('Caso Fictício da Recarga');
-  confirmar();
-  await vi.waitFor(() => expect(home?.textContent).toContain('Caso Fictício da Recarga'));
-  await new Promise((resolver) => setTimeout(resolver, 50));
-  expect(linha.filter((pedido) => pedido === '/api/pacientes?limite=25')).toHaveLength(1);
-  expect(
-    linha.filter((pedido) => pedido === '/api/pacientes?limite=25&filtro_pendencia=abertas'),
-  ).toHaveLength(1);
+  await vi.waitFor(() => expect(leiturasDaHome()).toEqual([lista, fila, resumo, agenda].sort()));
+  responder.get(agenda)?.(Response.json({ estado: 'conectado' }));
+  await vi.waitFor(() => expect(responder.has(compromissos)).toBe(true));
+
+  const pagina = envelope({
+    itens: [
+      {
+        id: casoId,
+        nome: 'Caso Fictício da Recarga',
+        nome_preferencia: null,
+        versao: 1,
+        sinal: { estado: 'atencao_operacional', motivos: ['Motivo fictício.'] },
+      },
+    ],
+    proximo_cursor: null,
+  });
+  const home = within(document.getElementById('home-view') as HTMLElement);
+  responder.get(fila)?.(pagina.clone());
+  await vi.waitFor(() =>
+    expect(home.getByRole('link', { name: /Caso Fictício da Recarga/ })).toBeDefined(),
+  );
+  home.getByRole('link', { name: /Abrir casos/ }).click();
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(document.getElementById('lista-view')?.hidden).toBe(false));
+  responder.get(lista)?.(pagina);
+  await vi.waitFor(() =>
+    expect(
+      casos.getByRole('button', { name: /Abrir ficha de Caso Fictício da Recarga/ }),
+    ).toBeDefined(),
+  );
+  expect(leiturasDaHome()).toEqual([lista, fila, resumo, agenda, compromissos].sort());
+
+  responder.get(resumo)?.(new Response(null, { status: 503 }));
+  responder.get(compromissos)?.(new Response(null, { status: 503 }));
 });

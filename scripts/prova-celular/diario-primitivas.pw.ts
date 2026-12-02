@@ -129,7 +129,7 @@ test('Diário exibe prosa inteira a 320 px e publica a data e a audiência visí
     0,
   );
   const publicar = diario.getByRole('button', { name: 'Publicar', exact: true });
-  await expect(publicar).toHaveCSS('border-radius', '999px');
+  await expect(publicar).toHaveCSS('border-radius', '9px');
   expect((await conferirAxe(page, 'Diário profissional a 320 px')).toleradas).toEqual([]);
 
   await diario.getByRole('textbox', { name: 'Área (obrigatória)' }).fill('Cuidado');
@@ -160,7 +160,7 @@ test('Diário da Família mantém rótulos dos campos e não oferece comandos da
   await expect(diario.getByRole('heading', { name: 'Registrar no diário' })).toBeVisible();
   await conferirAlinhamentoDaData(diario.locator('[data-aprimorada=data]:visible'));
   const categoria = diario.getByRole('textbox', { name: 'Categoria (opcional)' });
-  await expect(categoria).toHaveCSS('border-radius', '999px');
+  await expect(categoria).toHaveCSS('border-radius', '10px');
   await expect(
     diario.getByRole('checkbox', { name: 'Gostaria de um retorno da coordenação' }),
   ).toBeVisible();

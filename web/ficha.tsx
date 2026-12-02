@@ -286,7 +286,7 @@ export function TelaFicha({
             <div className="col-span-full flex min-w-0 flex-wrap gap-sistema-2 lateral:col-span-1">
               {atalhos.map((secao) => (
                 <Botao key={secao.id} peso="secundario" aoAtivar={() => void selecionar(secao.id)}>
-                  {rotulosAtalhos[secao.id]}
+                  {secao.rotuloAtalho ?? rotulosAtalhos[secao.id]}
                 </Botao>
               ))}
             </div>

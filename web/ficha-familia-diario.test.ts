@@ -52,6 +52,12 @@ it('família abre o Diário na própria ficha (6 seções, sem "Mais seções")'
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(consultasDiario).toBe(1));
 
+  const botoes = [...document.querySelectorAll('#ficha-view button')].map(
+    (botao) => botao.textContent,
+  );
+  expect(botoes).toContain('Ver plano');
+  expect(botoes).not.toContain('Novo objetivo');
+
   const abas = document.querySelectorAll('[role="tab"]');
   expect([...abas].map((aba) => aba.textContent)).toEqual([
     'Dados do paciente',
