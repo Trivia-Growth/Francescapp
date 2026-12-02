@@ -2,7 +2,9 @@
 
 ## Portal da família · backlog C prioridade 4
 
-Recorte do servidor iniciado em 687fe7a. A coordenação confirmou o [DEFAULT de audiência e privacidade](adr-portal-da-familia.md). O redesign consome o feed somente após a seleção do vínculo e consulta objetivos públicos em bloco independente. Equipe, fotos e Agenda permanecem conforme o ADR. Próximo passo: implementar e provar C4.1 em ambiente descartável.
+C4.1 implementada sobre 687fe7a no [PR #178](https://github.com/Trivia-Growth/Francescapp/pull/178), com migration `20261202204000` e flag desligada por padrão. O ADR registra os [DEFAULTs de audiência e privacidade](adr-portal-da-familia.md). O contrato é `packages/contracts/src/portal-familia.ts`. O redesign consulta o feed após escolher um vínculo e carrega o resumo a partir dos objetivos públicos do Plano.
+
+`pnpm run verificar:banco scripts/testar-portal-familia-local.sh` passou em banco descartável. A prova de autorização exercitou as políticas e a RPC com Auth fictício: sessão familiar legada e gerenciada, 20+3 itens em páginas, ocultação por fonte/audiência, devolutiva privada, marcas independentes por familiar/caso, recusa de equipe, acesso direto, revogação na mesma sessão e nenhum registro de consulta no Diário. A migration também foi ensaiada sobre o esquema versionado. O transporte do portal passou na suíte `compor-pacientes-nativo.test.ts` com respostas fictícias. C4.2 e C4.3 aguardam integração visual e revisão independente. Aplicação remota e merge cabem à coordenação.
 
 ## Revisão de conteúdo e ações · PR #170
 

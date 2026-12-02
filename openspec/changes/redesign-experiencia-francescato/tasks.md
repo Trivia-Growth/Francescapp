@@ -84,7 +84,7 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 ## Backlog C · 4. Portal da família
 
-- [ ] C4.1 Implementar o feed e a marca individual por vínculo com os [DEFAULTs reversíveis do ADR](adr-portal-da-familia.md). Provar audiência por fonte, ausência de efeitos no Diário, isolamento entre familiares, negação dos demais perfis, flag e revogação.
+- [x] C4.1 Implementar o feed e a marca individual por vínculo com os [DEFAULTs reversíveis do ADR](adr-portal-da-familia.md). Provar audiência por fonte, ausência de efeitos no Diário, isolamento entre familiares, negação dos demais perfis, flag e revogação.
 - [ ] C4.2 Integrar no redesign o feed e o relatório de objetivos publicados em carregamentos independentes. Respeitar 0/1/vários vínculos, estados vazio/erro e exibição de equipe vazia. Medir a primeira ação e provar as jornadas móvel e desktop.
 - [ ] C4.3 Registrar revisão independente do servidor e do consumidor antes do merge. Fotos, publicação voluntária de nome/função da equipe e agenda compartilhada continuam no backlog.
 

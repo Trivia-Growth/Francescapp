@@ -6,6 +6,7 @@ export const config = {
     '/api/pacientes/resumo',
     '/api/pacientes/:paciente_id/vinculo',
     '/api/familiar/pacientes',
+    '/api/familiar/pacientes/:paciente_id/portal',
     '/api/familiar/pacientes/*',
     '/api/cadastro/barreira',
     '/api/cadastro/barreira/reservar',
