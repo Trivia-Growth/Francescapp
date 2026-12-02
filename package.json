@@ -31,6 +31,8 @@
     "validar:configuracao": "node scripts/validar-configuracao-local.mjs",
     "test:local": "node --test scripts/local/test-trava-guarda.mjs scripts/local/test-selecionar-banco.mjs scripts/local/test-pr-pronto.mjs",
     "verificar:banco": "scripts/local/verificar-banco.sh",
+    "pilha": "scripts/local/pilha.sh",
+    "e2e:conectado": "scripts/local/pilha.sh e2e",
     "verificar:pr": "scripts/local/verificar-pr.sh",
     "verificar:base-producao": "scripts/local/base-producao.sh",
     "comparar:esquema-producao": "scripts/local/comparar-esquema-producao.sh",
@@ -44,7 +46,7 @@
     "prepare": "lefthook install",
     "verificar:rapido": "lefthook run pre-push --force",
     "verificar:ativacao": "pnpm run verificar:fundacao",
-    "lint": "biome check packages/contracts packages/cadastro supabase/functions/_shared supabase/functions/*/index.ts netlify/functions web scripts/validar-configuracao-local.mjs scripts/local scripts/verificar-migrations.mjs scripts/test-verificar-migrations.mjs scripts/verificar-ambiente.mjs scripts/test-verificar-ambiente.mjs scripts/prova-celular scripts/prova-celular-vite.config.mjs playwright.config.ts",
+    "lint": "biome check packages/contracts packages/cadastro supabase/functions/_shared supabase/functions/*/index.ts netlify/functions web scripts/validar-configuracao-local.mjs scripts/local scripts/verificar-migrations.mjs scripts/test-verificar-migrations.mjs scripts/verificar-ambiente.mjs scripts/test-verificar-ambiente.mjs scripts/prova-celular scripts/prova-celular-vite.config.mjs playwright.config.ts playwright.e2e-conectado.config.ts scripts/e2e-conectado",
     "verificar:fundacao": "pnpm run lint && pnpm run typecheck && pnpm run typecheck:deno && pnpm run test:contratos && pnpm run test:cadastro && pnpm run test:funcoes && pnpm run test:proxy && pnpm run test:web && pnpm run build:web && node --experimental-strip-types scripts/prova-celular/trusted-types-producao.mjs && pnpm run validar:configuracao && pnpm run test:local && pnpm run test:migrations && pnpm run verificar:migrations && pnpm run test:ambiente && pnpm run verificar:ambiente && pnpm run verificar:celular"
   },
   "devDependencies": {

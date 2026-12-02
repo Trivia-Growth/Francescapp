@@ -13,13 +13,21 @@
  * Casos e fixture de cada lote ficam em `scripts/paridade-edge/<lote>.{ts,sql}`, um arquivo por
  * frente; a pilha local sobe com `scripts/local/pilha-edge-local.sh`.
  * Ambiente: FFCM_SUPABASE_URL, FFCM_SUPABASE_ANON_KEY, FFCM_APP_ORIGIN, FFCM_AUTH_ATIVADO (lado
- * Node), FFCM_PROVA_EDGE_BASE (origem do Deno), FFCM_PROXY_ASSINATURA (o mesmo do Deno) e
+ * Node), FFCM_PROVA_EDGE_BASE (origem do Deno), FFCM_PROXY_ASSINATURA_MESTRA (mestre local) e
  * FFCM_PROVA_JWT_SECRET (segredo JWT da pilha LOCAL, nunca o de um projeto remoto). */
 
-import { createHmac, randomUUID } from 'node:crypto';
-import { createServerClient } from '@supabase/ssr';
+import { randomUUID } from 'node:crypto';
 
+import { tabelaEncaminhamentoApi } from '../netlify/functions/_shared/encaminhamento-api.ts';
 import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
+import { derivarSegredoDaRegra } from '../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { casarCaminho } from '../supabase/functions/_shared/edge/caminho-edge.ts';
+import {
+  cookiesDaSessao,
+  jws,
+  jwtDaPessoa as jwtDaPessoaLocal,
+  nomeCookieSessao,
+} from './paridade-edge/sessao-ficticia.ts';
 import { type Caso, type Lote, pessoa, sessao } from './paridade-edge/tipos.ts';
 
 const [arquivoLote = '', fase = 'vigente'] = process.argv.slice(2);
@@ -43,67 +51,21 @@ if (!lote || !casos) {
 const supabaseUrl = exigir('FFCM_SUPABASE_URL');
 const anon = exigir('FFCM_SUPABASE_ANON_KEY');
 const edgeBase = exigir('FFCM_PROVA_EDGE_BASE');
-const assinatura = exigir('FFCM_PROXY_ASSINATURA');
+const assinaturaMestra = exigir('FFCM_PROXY_ASSINATURA_MESTRA');
 const segredoJwt = exigir('FFCM_PROVA_JWT_SECRET');
-for (const local of [supabaseUrl, edgeBase])
+const origem = new URL(exigir('FFCM_APP_ORIGIN')).origin;
+for (const local of [supabaseUrl, edgeBase, origem])
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(local)) {
     console.error('A prova só roda contra a pilha local.');
     process.exit(2);
   }
 
-const b64 = (valor: Buffer | string) => Buffer.from(valor).toString('base64url');
-function jws(carga: Record<string, unknown>, segredo: string): string {
-  const corpo = `${b64(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${b64(JSON.stringify(carga))}`;
-  return `${corpo}.${b64(createHmac('sha256', segredo).update(corpo).digest())}`;
-}
-
-function jwtDaPessoa(
+const jwtDaPessoa = (
   n: number,
   opcoes: { segredo?: string; exp?: number; metodoAuth?: Caso['metodoAuth'] } = {},
-): string {
-  const agora = Math.floor(Date.now() / 1000);
-  return jws(
-    {
-      aud: 'authenticated',
-      role: 'authenticated',
-      iss: `${supabaseUrl}/auth/v1`,
-      sub: pessoa(n),
-      session_id: sessao(n),
-      email: `pessoa-ficticia-${n}@example.test`,
-      aal: 'aal1',
-      amr: [{ method: opcoes.metodoAuth ?? 'oauth', timestamp: agora - 60 }],
-      iat: agora - 60,
-      exp: opcoes.exp ?? agora + 600,
-    },
-    opcoes.segredo ?? segredoJwt,
-  );
-}
-
-/** Cookie no formato que o próprio `@supabase/ssr` grava: o SDK escreve, ninguém imita. */
+) => jwtDaPessoaLocal(supabaseUrl, segredoJwt, n, opcoes);
 async function cookieDe(token: string): Promise<string> {
-  const gravados = new Map<string, string>();
-  const cliente = createServerClient(supabaseUrl, anon, {
-    cookies: {
-      getAll: () => [],
-      setAll: (cookies) => {
-        for (const { name, value } of cookies) gravados.set(name, value);
-      },
-    },
-  });
-  // `setSession` valida o token no Auth antes de gravar; para o JWT negativo, grava direto.
-  const { error } = await cliente.auth.setSession({ access_token: token, refresh_token: 'x' });
-  if (error || gravados.size === 0) {
-    const nomeCookie = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
-    const sessaoCrua = {
-      access_token: token,
-      refresh_token: 'x',
-      token_type: 'bearer',
-      expires_in: 600,
-      expires_at: Math.floor(Date.now() / 1000) + 600,
-      user: { id: pessoa(1) },
-    };
-    gravados.set(nomeCookie, `base64-${b64(JSON.stringify(sessaoCrua))}`);
-  }
+  const gravados = await cookiesDaSessao(supabaseUrl, anon, token);
   return [...gravados].map(([nome, valor]) => `${nome}=${valor}`).join('; ');
 }
 
@@ -118,8 +80,7 @@ async function cabecalhosDoCaso(caso: Caso): Promise<Record<string, string>> {
     );
   else if (p === 'jwt_expirado')
     cabecalhos.cookie = await cookieDe(jwtDaPessoa(1, { exp: Math.floor(Date.now() / 1000) - 60 }));
-  else if (p === 'cookie_torto')
-    cabecalhos.cookie = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token=base64-%%%`;
+  else if (p === 'cookie_torto') cabecalhos.cookie = `${nomeCookieSessao(supabaseUrl)}=base64-%%%`;
   return cabecalhos;
 }
 
@@ -137,28 +98,69 @@ const { default: antiga } = (await import(
 )) as {
   default: (request: Request) => Promise<Response>;
 };
-const assinaturaNetlify = () =>
-  jws(
-    { iss: 'netlify', exp: Math.floor(Date.now() / 1000) + 60, deploy_context: 'production' },
-    assinatura,
-  );
+const padroes = tabelaEncaminhamentoApi
+  .filter((rota) => rota.funcao === lote.funcao)
+  .map((rota) => rota.padrao);
+const funcao = lote.funcao;
 
-const falhas: unknown[] = [];
-for (const caso of casos) {
+async function preparar(caso: Caso) {
   const cabecalhos = await cabecalhosDoCaso(caso);
   const metodo = caso.metodo ?? 'GET';
-  const velha = await antiga(
-    new Request(`http://localhost:5173${caso.caminho}`, {
-      method: metodo,
-      headers: cabecalhos,
-      ...(caso.corpo === undefined ? {} : { body: caso.corpo }),
-    }),
-  );
-  const nova = await fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, {
-    method: metodo,
-    headers: { ...cabecalhos, 'x-nf-sign': assinaturaNetlify() },
-    ...(caso.corpo === undefined ? {} : { body: caso.corpo }),
-  });
+  const urlLegada = new URL(`${origem}${caso.caminho}`);
+  const regra = casarCaminho(padroes, urlLegada.pathname);
+  return {
+    caso,
+    netlify: () =>
+      antiga(
+        new Request(urlLegada, {
+          method: metodo,
+          headers: cabecalhos,
+          body: caso.corpoNetlify ?? caso.corpo,
+        }),
+      ),
+    edge: async () => {
+      const cabecalhosEdge = new Headers(cabecalhos);
+      if (regra !== null) {
+        const chave = await derivarSegredoDaRegra(assinaturaMestra, funcao, regra.padrao);
+        const carga = {
+          iss: 'netlify',
+          exp: Math.floor(Date.now() / 1000) + 60,
+          deploy_context: 'production',
+          site_url: origem,
+        };
+        cabecalhosEdge.set('x-nf-sign', jws(carga, chave));
+      }
+      return fetch(`${edgeBase}/${funcao}${caso.caminho}`, {
+        method: metodo,
+        headers: cabecalhosEdge,
+        body: caso.corpo,
+      });
+    },
+  };
+}
+
+function estadoDaResposta(corpo: string): unknown {
+  try {
+    return (JSON.parse(corpo) as { dados?: { estado?: unknown } } | null)?.dados?.estado;
+  } catch {
+    return undefined;
+  }
+}
+
+const preparados = [];
+for (const caso of casos) preparados.push(await preparar(caso));
+const respostasEdge: Response[] = [];
+// Completa a sequência de escrita do Edge antes de iniciar a da Netlify. Na mesma barreira,
+// tentar a segunda reserva antes de encerrar e reconhecer a primeira daria bloqueio legítimo.
+if (casos.some((caso) => caso.corpoNetlify !== undefined)) {
+  for (const preparado of preparados) respostasEdge.push(await preparado.edge());
+}
+
+const falhas: unknown[] = [];
+for (const [indice, preparado] of preparados.entries()) {
+  const { caso } = preparado;
+  const velha = await preparado.netlify();
+  const nova = respostasEdge[indice] ?? (await preparado.edge());
   const [corpoVelho, corpoNovo] = [normalizar(await velha.text()), normalizar(await nova.text())];
   const divergencias: string[] = [];
   if (velha.status !== caso.esperado || nova.status !== caso.esperado)
@@ -167,6 +169,13 @@ for (const caso of casos) {
   if (caso.erroEsperado !== undefined) {
     const erro = JSON.stringify(criarErroPublicoSemCampos(caso.erroEsperado, 'X'));
     if (corpoVelho !== erro || corpoNovo !== erro) divergencias.push('envelope do erro esperado');
+  }
+  if (
+    caso.estadoEsperado !== undefined &&
+    (estadoDaResposta(corpoNovo) !== caso.estadoEsperado ||
+      estadoDaResposta(corpoVelho) !== caso.estadoEsperado)
+  ) {
+    divergencias.push(`estado esperado ${caso.estadoEsperado}`);
   }
   for (const nome of cabecalhosDaRota)
     if (velha.headers.get(nome) !== nova.headers.get(nome)) divergencias.push(`cabeçalho ${nome}`);

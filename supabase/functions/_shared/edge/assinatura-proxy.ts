@@ -5,28 +5,47 @@ import type { FonteDeConfiguracao } from '../configuracao.ts';
  * O encaminhamento de `/api/*` é uma regra `[[redirects]]` com `signed`, na camada de CDN —
  * nenhuma função no meio. A Netlify acrescenta a cada requisição proxiada o cabeçalho
  * `x-nf-sign`, um JWS HS256 assinado com o segredo nomeado na regra. A Edge Function confere
- * esse JWS antes de qualquer outra coisa: quem chama `https://<ref>.supabase.co/functions/v1/*`
- * direto, mesmo com a chave anônima pública, não alcança a composição.
+ * esse JWS antes de chamar a composição: uma requisição direta ao Supabase precisa da
+ * assinatura da regra, mesmo com a chave anônima pública.
  *
  * Isto não é autorização. A barreira continua sendo sessão, concessão e atestado no banco; a
  * assinatura só devolve aos controles de origem (CSRF, `Origin`) a garantia de que a
  * requisição veio pela mesma origem do site. */
 
-export const variavelAssinaturaProxy = 'FFCM_PROXY_ASSINATURA';
-/** Contextos de publicação da Netlify aceitos, separados por vírgula. Padrão: só `production`.
- * O mesmo segredo assina em todo contexto da Netlify; sem esta checagem, um deploy preview ou
- * uma branch com regra própria alcançaria a função de produção (revisão independente de
- * 01/12/2026). Ampliar é decisão de prova, temporária e registrada. */
-export const variavelContextosProxy = 'FFCM_PROXY_CONTEXTOS';
+export const variavelAssinaturaProxy = 'FFCM_PROXY_ASSINATURA_MESTRA';
 export const cabecalhoAssinaturaProxy = 'x-nf-sign';
 
 /** Tolerância de relógio entre a borda da Netlify e o isolate. */
 const toleranciaSegundos = 30;
+const vidaMaximaSegundos = 600;
 /** Segredo curto demais não protege nada; recusar evita configuração fraca silenciosa. */
 const tamanhoMinimoSegredo = 32;
 const limiteCabecalho = 4_096;
 
 export type ResultadoAssinatura = 'valida' | 'invalida' | 'sem_segredo';
+
+const codificador = new TextEncoder();
+const hmac = { name: 'HMAC', hash: 'SHA-256' } as const;
+
+/** O `signed` da Netlify não inclui caminho no JWS. Cada regra usa uma chave própria,
+ * derivada do segredo mestre que fica exclusivamente no projeto Supabase. */
+export async function derivarSegredoDaRegra(
+  mestre: string,
+  funcao: string,
+  padrao: string,
+): Promise<string> {
+  const chave = await crypto.subtle.importKey('raw', codificador.encode(mestre), hmac, false, [
+    'sign',
+  ]);
+  const bytes = new Uint8Array(
+    await crypto.subtle.sign(
+      'HMAC',
+      chave,
+      codificador.encode(`ffcm-proxy:v1:${funcao}:${padrao}`),
+    ),
+  );
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 function decodificarBase64Url(texto: string): Uint8Array<ArrayBuffer> | null {
   if (!/^[A-Za-z0-9_-]*$/.test(texto)) return null;
@@ -56,10 +75,11 @@ function lerJson(parte: string): Record<string, unknown> | null {
 export async function conferirAssinaturaProxy(
   request: Request,
   fonte: FonteDeConfiguracao,
+  regra: Readonly<{ funcao: string; padrao: string; origem: string }>,
   agora: number = Date.now(),
 ): Promise<ResultadoAssinatura> {
-  const segredo = fonte[variavelAssinaturaProxy];
-  if (!segredo || segredo.length < tamanhoMinimoSegredo) return 'sem_segredo';
+  const mestre = fonte[variavelAssinaturaProxy];
+  if (!mestre || mestre.length < tamanhoMinimoSegredo) return 'sem_segredo';
   const token = request.headers.get(cabecalhoAssinaturaProxy);
   if (!token || token.length > limiteCabecalho) return 'invalida';
   const partes = token.split('.');
@@ -70,32 +90,30 @@ export async function conferirAssinaturaProxy(
   const cabecalho = lerJson(cabecalhoJws);
   if (cabecalho?.alg !== 'HS256') return 'invalida';
   const carga = lerJson(cargaJws);
-  if (carga === null || carga.iss !== 'netlify') return 'invalida';
-  if (typeof carga.exp !== 'number' || carga.exp + toleranciaSegundos < agora / 1000)
-    return 'invalida';
-  const contextos = (fonte[variavelContextosProxy] ?? 'production')
-    .split(',')
-    .map((contexto) => contexto.trim())
-    .filter(Boolean);
-  if (typeof carga.deploy_context !== 'string' || !contextos.includes(carga.deploy_context))
+  if (carga?.iss !== 'netlify' || carga.deploy_context !== 'production') return 'invalida';
+  if (carga.site_url !== regra.origem && carga.site_url !== `${regra.origem}/`) return 'invalida';
+  const agoraSegundos = agora / 1000;
+  if (
+    typeof carga.exp !== 'number' ||
+    !Number.isSafeInteger(carga.exp) ||
+    carga.exp < agoraSegundos - toleranciaSegundos ||
+    carga.exp > agoraSegundos + vidaMaximaSegundos + toleranciaSegundos
+  )
     return 'invalida';
 
   const assinatura = decodificarBase64Url(assinaturaJws);
   if (assinatura === null) return 'invalida';
   try {
-    const chave = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(segredo),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['verify'],
-    );
+    const segredo = await derivarSegredoDaRegra(mestre, regra.funcao, regra.padrao);
+    const chave = await crypto.subtle.importKey('raw', codificador.encode(segredo), hmac, false, [
+      'verify',
+    ]);
     // `verify` compara em tempo constante; não comparar os bytes à mão.
     const confere = await crypto.subtle.verify(
       'HMAC',
       chave,
       assinatura,
-      new TextEncoder().encode(`${cabecalhoJws}.${cargaJws}`),
+      codificador.encode(`${cabecalhoJws}.${cargaJws}`),
     );
     return confere ? 'valida' : 'invalida';
   } catch {

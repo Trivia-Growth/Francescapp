@@ -20,7 +20,7 @@
  * Function confere para fechar a porta direta do projeto (design E8), e `x-region`, que fixa
  * a execução em `sa-east-1`, na região do banco. */
 
-import { variavelAssinaturaProxy } from '../../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { createHash } from 'node:crypto';
 
 export type DestinoDeCaminho = 'netlify' | 'edge';
 
@@ -53,6 +53,12 @@ export const cabecalhosApiDeclarados: Readonly<Record<string, string>> = Object.
 const padraoValido = /^\/api(?:\/(?:[a-z0-9][a-z0-9-]*|:[a-z][a-z0-9_]*))+$/;
 const funcaoValida = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
+/** Nome público da variável Runtime exclusiva de production para esta regra. */
+export function variavelAssinaturaDaRegra({ funcao, padrao }: RotaEncaminhada): string {
+  const id = createHash('sha256').update(`${funcao}:${padrao}`).digest('hex').slice(0, 24);
+  return `NETLIFY_ASSINATURA_ROTA_${id.toUpperCase()}`;
+}
+
 /** Uma regra de rewrite. `:parametro` é placeholder nos dois lados, como a Netlify documenta;
  * a Edge Function reconstrói o caminho `/api/*` a partir do sufixo (`caminho-edge.ts`). */
 export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProducao): string {
@@ -67,7 +73,7 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
     `  to = "${origem.origin}/functions/v1/${rota.funcao}${rota.padrao}"`,
     '  status = 200',
     '  force = true',
-    `  signed = "${variavelAssinaturaProxy}"`,
+    `  signed = "${variavelAssinaturaDaRegra(rota)}"`,
     `  headers = { x-region = "${regiaoEdge}" }`,
   ].join('\n');
 }

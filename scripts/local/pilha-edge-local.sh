@@ -2,7 +2,7 @@
 # Uso: scripts/local/pilha-edge-local.sh subir <lote>   pilha + esquema de produção + fixture do lote
 #      scripts/local/pilha-edge-local.sh fixture <lote> recarrega só a fixture (zera a anterior)
 #      scripts/local/pilha-edge-local.sh cofre          TLS + cofre fictício na pilha de pé (subir já faz)
-#      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 8000)
+#      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 55426)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
 #      scripts/local/pilha-edge-local.sh parar
 # FFCM_PILHA_SUPAVISOR=1 inclui o pooler em modo transação na porta 55425.
@@ -18,7 +18,8 @@ local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
 trabalho=${FFCM_PILHA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha-edge}
 banco=supabase_db_ffcmapp
-porta_edge=${FFCM_EDGE_PORTA:-8000}
+# Faixa do Francescapp (554xx); nunca a 8000, que outros projetos da VM usam.
+porta_edge=${FFCM_EDGE_PORTA:-55426}
 case "$porta_edge" in *[!0-9]*) echo 'pilha-edge: porta inválida.' >&2; exit 64 ;; esac
 modo=${1:?modo: subir|fixture|servir|ambiente|parar}
 shift
@@ -133,7 +134,7 @@ case "$modo" in
       $1=="ANON_KEY"{gsub(/"/,"",$2); print "export FFCM_SUPABASE_ANON_KEY=" $2}
       $1=="JWT_SECRET"{gsub(/"/,"",$2); print "export FFCM_PROVA_JWT_SECRET=" $2}'
     [ -f "$trabalho/assinatura" ] || (umask 077; head -c 36 /dev/urandom | base64 | tr '+/' '-_' > "$trabalho/assinatura")
-    echo "export FFCM_PROXY_ASSINATURA=$(cat "$trabalho/assinatura")"
+    echo "export FFCM_PROXY_ASSINATURA_MESTRA=$(cat "$trabalho/assinatura")"
     echo "export FFCM_SUPABASE_URL=http://127.0.0.1:55421"
     echo "export FFCM_APP_ORIGIN=http://localhost:5173"
     echo "export FFCM_PROVA_EDGE_BASE=http://127.0.0.1:$porta_edge"

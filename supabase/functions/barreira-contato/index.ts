@@ -44,4 +44,7 @@ export const atender = criarFuncaoEdge({
   },
 });
 
-Deno.serve(atender);
+// A pilha de paridade pode usar uma porta própria no loopback.
+const portaLocal = Deno.args[0] === '--porta-local' ? Deno.args[1] : undefined;
+if (portaLocal === undefined) Deno.serve(atender);
+else Deno.serve({ hostname: '127.0.0.1', port: Number(portaLocal) }, atender);

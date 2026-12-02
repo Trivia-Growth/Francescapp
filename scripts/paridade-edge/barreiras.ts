@@ -19,10 +19,12 @@ const caminho = `/api/${recurso}/barreira`;
 const outroPerfil = autorizado === 1 ? 2 : 1;
 const reservaId = `71000000-0000-4000-8000-00000000000${ordem}`;
 const comandoId = `81000000-0000-4000-8000-00000000000${ordem}`;
+const reservaNetlify = `72000000-0000-4000-8000-00000000000${ordem}`;
+const comandoNetlify = `82000000-0000-4000-8000-00000000000${ordem}`;
 const cabecalhos = (pessoa: number) => ({ 'x-sessao': sessao(pessoa) });
-const corpoReserva = (pacienteId: string) => ({
-  epoca: 1,
-  reserva_id: reservaId,
+const corpoReserva = (pacienteId: string, epoca: number, id: string) => ({
+  epoca,
+  reserva_id: id,
   ...(recurso === 'equipe' ? {} : { paciente_id: pacienteId }),
   ...(recurso === 'acessos' ? { acao: 'conceder' } : {}),
   ...(recurso === 'tarefas' ? { tarefa_id: tarefaId, versao_esperada: 0 } : {}),
@@ -41,7 +43,7 @@ function comando(
     pessoa: autorizado,
     cabecalhos: {
       ...cabecalhos(autorizado),
-      origin: 'http://localhost:5173',
+      origin: process.env.FFCM_APP_ORIGIN ?? 'http://localhost:55427',
       'content-type': 'application/json',
     },
     corpo: JSON.stringify(corpo),
@@ -49,11 +51,21 @@ function comando(
   };
 }
 
-const negarReserva = (nome: string, pacienteId: string): Caso => ({
-  ...comando(nome, 'reservar', corpoReserva(pacienteId), 403),
+const negarReserva = (nome: string, pacienteId: string, epoca = 1): Caso => ({
+  ...comando(
+    nome,
+    'reservar',
+    corpoReserva(pacienteId, epoca, '73000000-0000-4000-8000-000000000004'),
+    403,
+  ),
   erroEsperado: 'sem_permissao',
 });
-const reservar = comando('reservar', 'reservar', corpoReserva(pacienteVinculado), 200);
+const reservar = comando(
+  'reservar',
+  'reservar',
+  corpoReserva(pacienteVinculado, 1, reservaId),
+  200,
+);
 
 export const lote: Lote = {
   funcao,
@@ -102,15 +114,33 @@ export const lote: Lote = {
             negarReserva('paciente inexistente', pacienteInexistente),
           ]
         : []),
-      reservar,
-      comando(
-        'encerrar',
-        'encerrar',
-        { epoca: 1, reserva_id: reservaId, comando_id: comandoId },
-        200,
-      ),
-      comando('reconhecer', 'reconhecer', { comando_id: comandoId }, 200),
       { nome: 'método sem contrato', caminho, metodo: 'POST', esperado: 404 },
+    ],
+    escrita: [
+      {
+        ...reservar,
+        corpoNetlify: JSON.stringify(corpoReserva(pacienteVinculado, 2, reservaNetlify)),
+        estadoEsperado: 'aberta',
+      },
+      {
+        ...comando(
+          'encerrar',
+          'encerrar',
+          { epoca: 1, reserva_id: reservaId, comando_id: comandoId },
+          200,
+        ),
+        corpoNetlify: JSON.stringify({
+          epoca: 2,
+          reserva_id: reservaNetlify,
+          comando_id: comandoNetlify,
+        }),
+        estadoEsperado: 'cancelada',
+      },
+      {
+        ...comando('reconhecer', 'reconhecer', { comando_id: comandoId }, 200),
+        corpoNetlify: JSON.stringify({ comando_id: comandoNetlify }),
+        estadoEsperado: 'reconhecido',
+      },
     ],
     revogada: [
       {
@@ -123,7 +153,7 @@ export const lote: Lote = {
     ],
     sem_acesso:
       recurso === 'tarefas'
-        ? [negarReserva('paciente com vínculo revogado', pacienteVinculado)]
+        ? [negarReserva('paciente com vínculo revogado', pacienteVinculado, 3)]
         : [],
   },
 };
