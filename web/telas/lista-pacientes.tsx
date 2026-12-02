@@ -22,11 +22,14 @@ export type PropsListaPacientes = {
   erro?: string;
   aoTentarNovamente?: () => void;
   administrador: boolean;
+  /** Projeção da lista administrativa, independente das capacidades para filtrar. */
+  projecaoAdministrativa?: boolean;
   responsaveis?: readonly ResponsavelOpcao[];
   aoSolicitarResponsaveis?: () => void;
   filtros?: FiltrosCarteira;
   aoFiltrar: AoFiltrar;
   aoAbrir: (paciente: PacienteLista) => void;
+  aoAbrirPendencias?: (paciente: PacienteLista) => void;
   aoFalharLinha?: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
   /** Quando controlada, a coordenação preserva a busca no contexto de retorno autorizado. */
@@ -41,10 +44,22 @@ export type PropsListaPacientes = {
 
 /** Chamar depois de exibir novamente a lista autorizada. Se o item não estiver mais
  *  na página, foca o título e anuncia a alteração sem repetir o nome da pessoa. */
-export function restaurarFocoCarteira(raiz: HTMLElement, pacienteId: string): boolean {
-  const linha = Array.from(raiz.querySelectorAll<HTMLElement>('[data-paciente-id]')).find(
-    (elemento) => elemento.dataset.pacienteId === pacienteId,
-  );
+export function restaurarFocoCarteira(
+  raiz: HTMLElement,
+  pacienteId: string,
+  origem?: 'pendencias',
+): boolean {
+  const pendencias =
+    origem === 'pendencias'
+      ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-pendencias-paciente-id]')).find(
+          (elemento) => elemento.dataset.pendenciasPacienteId === pacienteId,
+        )
+      : undefined;
+  const linha =
+    pendencias ??
+    Array.from(raiz.querySelectorAll<HTMLElement>('[data-paciente-id]')).find(
+      (elemento) => elemento.dataset.pacienteId === pacienteId,
+    );
   const retorno = raiz.querySelector<HTMLElement>('[data-retorno-carteira]');
   if (retorno) retorno.textContent = linha ? '' : 'O caso não está mais nesta lista.';
   if (linha) linha.focus();
@@ -58,11 +73,13 @@ export function TelaListaPacientes({
   erro,
   aoTentarNovamente,
   administrador,
+  projecaoAdministrativa = administrador,
   responsaveis,
   aoSolicitarResponsaveis,
   filtros,
   aoFiltrar,
   aoAbrir,
+  aoAbrirPendencias,
   aoFalharLinha,
   nivelTitulo = 1,
   busca,
@@ -141,8 +158,10 @@ export function TelaListaPacientes({
               <TabelaCasos
                 pacientes={visiveis}
                 carregando={carregando}
-                administrador={administrador}
+                administrador={projecaoAdministrativa}
                 aoAbrir={aoAbrir}
+                {...(responsaveis ? { responsaveis } : {})}
+                {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
                 {...(aoFalharLinha ? { aoFalharLinha } : {})}
               />
             ) : !carregando && !erro ? (

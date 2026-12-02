@@ -184,7 +184,6 @@ export function NavegacaoCasca({
   comando,
   aoNavegar,
   aoSair,
-  aoBuscar,
 }: {
   barra: HTMLElement;
   lateral: HTMLElement;
@@ -326,6 +325,7 @@ export function NavegacaoCasca({
     : [];
   const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
+  const topoEditorialMovel = estreita && !familia && (destino === 'home' || destino === 'carteira');
   const caminho = estado.pessoa || estado.area;
   const trilho = recolhida && !estreita;
   const links = (grupo: readonly LinkCasca[]) =>
@@ -353,22 +353,23 @@ export function NavegacaoCasca({
       }}
     >
       {createPortal(
-        <header className="casca-topbar">
-          <h1 id="titulo-casca" tabIndex={-1}>
+        <header
+          className="casca-topbar"
+          id={topoEditorialMovel ? 'titulo-casca' : undefined}
+          tabIndex={topoEditorialMovel ? -1 : undefined}
+          aria-labelledby={topoEditorialMovel ? 'casca-rota-atual' : undefined}
+        >
+          <h1
+            id={topoEditorialMovel ? 'casca-rota-atual' : 'titulo-casca'}
+            className={topoEditorialMovel ? 'sr-only' : undefined}
+            tabIndex={topoEditorialMovel ? undefined : -1}
+          >
             {titulo}
           </h1>
+          {topoEditorialMovel ? <span className="casca-identidade-movel">Francescato</span> : null}
           <div id="session-actions" className="casca-acoes">
-            {estreita ? <span className="casca-identidade-movel">Francescato</span> : null}
-            {!estreita && !familia && estado.busca !== null ? (
-              <input
-                className="casca-busca"
-                type="search"
-                aria-label="Buscar pessoas acompanhadas por nome nesta página"
-                placeholder="Buscar por nome nesta página"
-                value={estado.busca}
-                maxLength={200}
-                onChange={(evento) => aoBuscar(evento.currentTarget.value)}
-              />
+            {estreita && !topoEditorialMovel ? (
+              <span className="casca-identidade-movel">Francescato</span>
             ) : null}
             {!familia && estado.avisos ? (
               <div

@@ -51,6 +51,27 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390) {
   };
 }
 
+it('mantém a marca visível e o destino focável no cabeçalho editorial em 390 px', () => {
+  const { atualizar } = montar({ destino: 'home' }, 390);
+  const topo = screen.getByRole('banner', { name: 'Seu dia' });
+  expect(within(topo).getByRole('heading', { name: 'Seu dia' }).className).toBe('sr-only');
+  expect(within(topo).getByText('Francescato')).toBeTruthy();
+  expect(topo.id).toBe('titulo-casca');
+  topo.focus();
+  expect(document.activeElement).toBe(topo);
+
+  atualizar({ destino: 'carteira' });
+  expect(screen.getByRole('banner', { name: 'Pessoas acompanhadas' })).toBe(topo);
+  expect(within(topo).getByRole('heading', { name: 'Pessoas acompanhadas' }).className).toBe(
+    'sr-only',
+  );
+});
+
+it('mantém a busca da Carteira fora da casca mesmo quando chega um texto em desktop', () => {
+  montar({ busca: 'Nome fictício' }, 1440);
+  expect(within(screen.getByRole('banner')).queryByRole('searchbox')).toBeNull();
+});
+
 it('distingue ausência, vínculo único confirmado e escolha, inclusive com uma página parcial', () => {
   expect(resolverEntradaFamiliar({ itens: [], proximo_cursor: null })).toBe('sem-vinculo');
   expect(resolverEntradaFamiliar({ itens: [{ id }], proximo_cursor: null })).toEqual({ id });

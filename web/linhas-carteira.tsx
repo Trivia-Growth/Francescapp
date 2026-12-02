@@ -1,22 +1,27 @@
 import { ChevronRight } from 'lucide-react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
-import { rotulosSituacao } from './acompanhamento-caso.js';
+import { type ResponsavelOpcao, rotulosSituacao } from './acompanhamento-caso.js';
 import { BarreiraDaLinha, mensagemFalhaLinha } from './componentes/ui/barreira-da-linha.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { ListaRotulada } from './componentes/ui/tabela.js';
-import { iniciais } from './ficha-paciente.js';
+import { hashFicha, iniciais } from './ficha-paciente.js';
 import { SinalCarteira } from './filtros-carteira.js';
 
 function LinhaCaso({
   paciente,
   aoAbrir,
   administrador,
+  nomesResponsaveis,
+  aoAbrirPendencias,
 }: {
   paciente: PacienteLista;
   aoAbrir: (paciente: PacienteLista) => void;
   administrador: boolean;
+  nomesResponsaveis: ReadonlyMap<string, string>;
+  aoAbrirPendencias?: (paciente: PacienteLista) => void;
 }) {
   const nome = paciente.nome_preferencia || paciente.nome;
+  const { sinal, situacao, responsavel_usuario_id: responsavel } = paciente;
   return (
     <>
       <td>
@@ -33,12 +38,6 @@ function LinhaCaso({
           <span>
             <strong>{nome}</strong>
             {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
-            {administrador && paciente.situacao !== undefined ? (
-              <small>
-                Situação:{' '}
-                {paciente.situacao === null ? 'A completar' : rotulosSituacao[paciente.situacao]}
-              </small>
-            ) : null}
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </button>
@@ -47,8 +46,56 @@ function LinhaCaso({
         <span className="francescato-coluna-movel" aria-hidden="true">
           Motivo de atenção
         </span>
-        {paciente.sinal ? <SinalCarteira sinal={paciente.sinal} /> : 'Motivo indisponível'}
+        {sinal?.estado === 'atencao_operacional' && aoAbrirPendencias ? (
+          <a
+            className="francescato-caso-pendencias"
+            href={hashFicha(paciente.id, 'pendencias')}
+            data-pendencias-paciente-id={paciente.id}
+            onClick={(evento) => {
+              if (
+                evento.button !== 0 ||
+                evento.ctrlKey ||
+                evento.metaKey ||
+                evento.shiftKey ||
+                evento.altKey
+              )
+                return;
+              evento.preventDefault();
+              aoAbrirPendencias(paciente);
+            }}
+          >
+            <span className="sr-only">Abrir pendências de {nome}. </span>
+            <SinalCarteira sinal={sinal} />
+            <ChevronRight size={18} aria-hidden="true" />
+          </a>
+        ) : sinal ? (
+          <SinalCarteira sinal={sinal} />
+        ) : (
+          'Motivo indisponível'
+        )}
       </td>
+      {administrador ? (
+        <>
+          <td className="francescato-caso-dado">
+            <span className="francescato-coluna-movel" aria-hidden="true">
+              Responsável
+            </span>
+            {responsavel === null
+              ? 'Sem responsável indicado'
+              : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')}
+          </td>
+          <td className="francescato-caso-dado">
+            <span className="francescato-coluna-movel" aria-hidden="true">
+              Situação
+            </span>
+            {situacao === null
+              ? 'A completar'
+              : situacao === undefined
+                ? 'Situação indisponível'
+                : rotulosSituacao[situacao]}
+          </td>
+        </>
+      ) : null}
     </>
   );
 }
@@ -59,22 +106,31 @@ export function TabelaCasos({
   aoAbrir,
   aoFalharLinha,
   administrador,
+  responsaveis,
+  aoAbrirPendencias,
 }: {
   pacientes: readonly PacienteLista[];
   carregando: boolean;
   administrador: boolean;
   aoAbrir: (paciente: PacienteLista) => void;
   aoFalharLinha?: (erro: unknown) => void;
+  responsaveis?: readonly ResponsavelOpcao[];
+  aoAbrirPendencias?: (paciente: PacienteLista) => void;
 }) {
+  const nomesResponsaveis = new Map(
+    responsaveis?.map(({ usuario_id, rotulo }) => [usuario_id, rotulo]),
+  );
   return (
     // biome-ignore format: mantém a supressão no atributo de papel.
     // biome-ignore lint/a11y/noRedundantRoles: mantém a semântica quando o CSS empilha as células.
     // biome-ignore lint/a11y/useSemanticElements: mantém a semântica quando o CSS empilha as células.
-    <table role="table" aria-label="Pessoas em acompanhamento" aria-busy={carregando || undefined} className="francescato-casos-tabela">
+    <table role="table" aria-label="Pessoas em acompanhamento" aria-busy={carregando || undefined} className="francescato-casos-tabela" data-projecao-administrativa={administrador || undefined}>
       <thead>
         <tr>
           <th scope="col">Pessoa acompanhada</th>
           <th scope="col">Motivo de atenção</th>
+          {administrador ? <th scope="col">Responsável</th> : null}
+          {administrador ? <th scope="col">Situação</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -82,9 +138,15 @@ export function TabelaCasos({
           <tr key={paciente.id}>
             <BarreiraDaLinha
               aoFalhar={aoFalharLinha}
-              fallback={<td colSpan={2}>{mensagemFalhaLinha}</td>}
+              fallback={<td colSpan={administrador ? 4 : 2}>{mensagemFalhaLinha}</td>}
             >
-              <LinhaCaso paciente={paciente} administrador={administrador} aoAbrir={aoAbrir} />
+              <LinhaCaso
+                paciente={paciente}
+                administrador={administrador}
+                nomesResponsaveis={nomesResponsaveis}
+                aoAbrir={aoAbrir}
+                {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
+              />
             </BarreiraDaLinha>
           </tr>
         ))}

@@ -11,17 +11,20 @@ import {
 
 afterEach(cleanup);
 
+const ID_RESPONSAVEL = '33333333-3333-4333-8333-333333333333';
 const ANA: PacienteLista = {
   id: '11111111-1111-4111-8111-111111111111',
   nome: 'Ana Fictícia Moreira',
   nome_preferencia: 'Aninha Fictícia',
   situacao: 'ativo',
+  responsavel_usuario_id: ID_RESPONSAVEL,
   sinal: { estado: 'atencao_operacional', motivos: ['Revisão atrasada.'] },
 };
 const BRUNO: PacienteLista = {
   id: '22222222-2222-4222-8222-222222222222',
   nome: 'Bruno Fictício Salles',
   situacao: null,
+  responsavel_usuario_id: null,
 };
 
 function montar(extra: Partial<PropsListaPacientes> = {}) {
@@ -41,30 +44,88 @@ function montar(extra: Partial<PropsListaPacientes> = {}) {
   };
 }
 
-it('alinha pessoas e motivos e abre a ficha com a identidade retornada', () => {
-  const { props } = montar();
+it('mostra a projeção administrativa mesmo sem filtros administrativos e abre a pessoa', () => {
+  const { props, container } = montar({
+    administrador: false,
+    projecaoAdministrativa: true,
+    responsaveis: [{ usuario_id: ID_RESPONSAVEL, rotulo: 'Carla Fictícia', ativo: false }],
+  });
   const tabela = screen.getByRole('table', { name: 'Pessoas em acompanhamento' });
   expect(
     within(tabela)
       .getAllByRole('columnheader')
       .map((celula) => celula.textContent),
-  ).toEqual(['Pessoa acompanhada', 'Motivo de atenção']);
+  ).toEqual(['Pessoa acompanhada', 'Motivo de atenção', 'Responsável', 'Situação']);
   const linhas = within(tabela).getAllByRole('row').slice(1);
-  expect(linhas.map((linha) => within(linha).getAllByRole('cell').length)).toEqual([2, 2]);
+  expect(linhas.map((linha) => within(linha).getAllByRole('cell').length)).toEqual([4, 4]);
   expect(linhas[0]?.textContent).toContain('Revisão atrasada.');
+  expect(linhas[0]?.textContent).toContain('Carla Fictícia');
+  expect(linhas[0]?.textContent).toContain('Ativo');
   expect(linhas[1]?.textContent).toContain('Motivo indisponível');
-  expect(linhas[1]?.textContent).toContain('Situação: A completar');
+  expect(linhas[1]?.textContent).toContain('Sem responsável indicado');
+  expect(linhas[1]?.textContent).toContain('A completar');
+  expect(container.querySelector('select[name="responsavel"]')).toBeNull();
+  expect(container.querySelector('select[name="situacao"]')).toBeNull();
   fireEvent.click(within(tabela).getByRole('button', { name: 'Abrir ficha de Aninha Fictícia' }));
   expect(props.aoAbrir).toHaveBeenCalledWith(ANA);
 });
 
 it('mantém contexto e comandos restritos fora da composição sem audiência confirmada', () => {
-  const { container } = montar({ administrador: false });
-  expect(screen.queryByText('Situação: Ativo')).toBeNull();
+  const { container } = montar({
+    administrador: false,
+    projecaoAdministrativa: false,
+    responsaveis: [{ usuario_id: ID_RESPONSAVEL, rotulo: 'Carla Fictícia', ativo: true }],
+  });
+  expect(screen.queryByRole('columnheader', { name: 'Situação' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  expect(screen.queryByText('Carla Fictícia')).toBeNull();
   expect(container.querySelector('select[name="responsavel"]')).toBeNull();
   expect(container.querySelector('select[name="situacao"]')).toBeNull();
   expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Novo caso' })).toBeNull();
+});
+
+it('distingue responsável sem nome no catálogo de ausência confirmada de atribuição', () => {
+  montar({ administrador: false, projecaoAdministrativa: true });
+  expect(screen.getByText('Nome indisponível')).toBeTruthy();
+  expect(screen.getByText('Sem responsável indicado')).toBeTruthy();
+  expect(screen.queryByText(ID_RESPONSAVEL)).toBeNull();
+});
+
+it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados sem ação como texto', async () => {
+  const usuario = userEvent.setup();
+  const aoAbrirPendencias = vi.fn();
+  const { atualizar, container, props } = montar({
+    administrador: false,
+    aoAbrirPendencias,
+    pacientes: [
+      ANA,
+      {
+        ...BRUNO,
+        sinal: { estado: 'em_dia', motivos: ['Registros em dia.'] },
+      },
+    ],
+  });
+  const pessoa = screen.getByRole('button', { name: 'Abrir ficha de Aninha Fictícia' });
+  const motivo = screen.getByRole('link', { name: /^Abrir pendências de Aninha Fictícia/ });
+  expect(motivo.getAttribute('href')).toBe(`#paciente/${ANA.id}/pendencias`);
+  expect(within(motivo).getByText('Revisão atrasada.')).toBeTruthy();
+  expect(screen.getByText('Registros em dia.')).toBeTruthy();
+  expect(screen.getAllByRole('link')).toEqual([motivo]);
+  pessoa.focus();
+  await usuario.tab();
+  expect(document.activeElement).toBe(motivo);
+  await usuario.keyboard('{Enter}');
+  expect(aoAbrirPendencias).toHaveBeenCalledExactlyOnceWith(ANA);
+  expect(props.aoAbrir).not.toHaveBeenCalled();
+  pessoa.focus();
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(document.activeElement).toBe(motivo);
+
+  atualizar({ pacientes: [{ ...ANA, sinal: undefined }, BRUNO] });
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(document.activeElement).toBe(pessoa);
 });
 
 it('busca na página por nome preferido e informa que outras páginas ficam fora do resultado', async () => {
