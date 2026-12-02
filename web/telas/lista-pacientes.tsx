@@ -1,6 +1,9 @@
-import { ChevronLeft, ChevronRight, ClipboardList, Plus } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ChevronLeft, ChevronRight, ClipboardList, Layers3, Plus } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import type { output } from 'zod';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
+import type { distribuicaoEtapasCasoSchema } from '../../packages/contracts/src/etapas-caso.js';
+import type { ItemListaCasos } from '../../packages/contracts/src/lista-casos.js';
 import { avisoSinalOperacional } from '../../packages/contracts/src/pendencia.js';
 import type { ResponsavelOpcao } from '../acompanhamento-caso.js';
 import {
@@ -10,11 +13,16 @@ import {
 } from '../busca-pacientes-local.js';
 import { Botao } from '../componentes/ui/botao.js';
 import { BarreiraDaLinha, mensagemFalhaLinha } from '../componentes/ui/barreira-da-linha.js';
+import { Esqueleto } from '../componentes/ui/esqueleto.js';
 import { hashFicha, iniciais } from '../ficha-paciente.js';
-import { type AoFiltrar, BarraFiltrosCarteira } from '../filtros-carteira.js';
+import {
+  type AoFiltrar,
+  BarraFiltrosCarteira,
+  type FiltrosListaCasos,
+} from '../filtros-carteira.js';
 import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
 import { LimiteErroPainel } from '../limite-erro-painel.js';
-import { TabelaCasos } from '../linhas-carteira.js';
+import { rotulosEtapa, TabelaCasos } from '../linhas-carteira.js';
 import {
   DistribuicaoCarteira,
   PainelResumoCarteira,
@@ -24,10 +32,33 @@ import {
 export { ROTULO_BUSCA };
 export type OrigemFocoCarteira = 'pendencias' | 'atencao';
 
+type LeituraDistribuicaoEtapas =
+  | { estado: 'carregando' }
+  | {
+      estado: 'pronta';
+      dados: output<typeof distribuicaoEtapasCasoSchema>;
+      atualizando?: boolean;
+    }
+  | { estado: 'erro'; aoTentarNovamente: () => void };
+
+export type PropsDistribuicaoEtapas =
+  | LeituraDistribuicaoEtapas
+  | { estado: 'indisponivel' | 'negada' };
+
 export type PropsListaPacientes = {
   /** Página já autorizada, antes da busca local. */
   pacientes: readonly PacienteLista[];
+  /** Página rica autorizada. Um vetor vazio seleciona o modo também antes da primeira resposta. */
+  casosRicos?: readonly ItemListaCasos[];
+  buscaAplicada?: string;
+  aoAplicarBusca?: (texto: string) => void;
+  filtrosRicos?: FiltrosListaCasos;
+  aoFiltrarRicos?: (filtros: FiltrosListaCasos) => void;
   carregando?: boolean;
+  /** Releitura em curso com a página vigente do mesmo acesso e recorte, inclusive vazia. */
+  atualizando?: boolean;
+  /** Página que continua vigente para o mesmo recorte e acesso após uma falha transitória. */
+  paginaConfirmada?: boolean;
   erro?: string;
   aoTentarNovamente?: () => void;
   administrador: boolean;
@@ -50,6 +81,10 @@ export type PropsListaPacientes = {
   /** A audiência da agenda é verificada separadamente da leitura dos casos. */
   agenda?: PropsPainelAgenda;
   resumoCarteira?: PropsResumoCarteira;
+  /** Painel de etapas fornecido pelo consumidor após confirmar a audiência e a leitura. */
+  distribuicaoEtapas?: PropsDistribuicaoEtapas;
+  /** Releitura com resumo pronto e ainda vigente. */
+  atualizandoResumo?: boolean;
   aoCadastrar?: () => void;
 };
 
@@ -81,7 +116,7 @@ export function restaurarFocoCarteira(
   const retorno = raiz.querySelector<HTMLElement>('[data-retorno-carteira]');
   if (retorno) retorno.textContent = linha ? '' : 'O caso não está mais nesta lista.';
   if (linha) linha.focus(opcoes);
-  else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus();
+  else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus(opcoes);
   return linha;
 }
 
@@ -123,9 +158,130 @@ function AtalhoPendencias({
   );
 }
 
+function BuscaIntegralCarteira({
+  texto,
+  aoEditar,
+  aoAplicar,
+}: {
+  texto: string;
+  aoEditar: (texto: string) => void;
+  aoAplicar: (texto: string) => void;
+}) {
+  const idEscopo = useId();
+  return (
+    <form
+      aria-label="Busca na carteira"
+      className="francescato-busca francescato-casos-busca-integral"
+      onSubmit={(evento) => {
+        evento.preventDefault();
+        aoAplicar(texto.trim());
+      }}
+    >
+      <label className="francescato-busca-campo">
+        <span className="sr-only">Buscar por nome ou código do caso</span>
+        <input
+          id="busca-carteira"
+          type="search"
+          autoComplete="off"
+          maxLength={120}
+          aria-describedby={idEscopo}
+          placeholder="Nome ou código"
+          value={texto}
+          onChange={(evento) => aoEditar(evento.currentTarget.value)}
+        />
+      </label>
+      <Botao tipo="submit" peso="secundario">
+        Buscar
+      </Botao>
+      <small id={idEscopo}>Busca em toda a carteira autorizada.</small>
+    </form>
+  );
+}
+
+const numeroEtapas = new Intl.NumberFormat('pt-BR');
+
+function PainelDistribuicaoEtapas({
+  leitura,
+  nivelTitulo,
+}: {
+  leitura: LeituraDistribuicaoEtapas;
+  nivelTitulo: 2 | 3;
+}) {
+  const idTitulo = useId();
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
+  const dados = leitura.estado === 'pronta' ? leitura.dados : undefined;
+  const atualizando = leitura.estado === 'pronta' && Boolean(leitura.atualizando);
+  return (
+    <section className="francescato-painel francescato-etapas-carteira" aria-labelledby={idTitulo}>
+      <header className="francescato-painel-cabecalho">
+        <Titulo id={idTitulo} ref={titulo} tabIndex={-1}>
+          <Layers3 size={22} aria-hidden="true" /> Distribuição por etapa
+        </Titulo>
+      </header>
+      <p className="francescato-escopo">Carteira autorizada</p>
+      {leitura.estado === 'carregando' || atualizando ? (
+        <output className="sr-only">
+          {atualizando
+            ? 'Atualizando a distribuição por etapa…'
+            : 'Carregando a distribuição por etapa…'}
+        </output>
+      ) : null}
+      {leitura.estado === 'erro' ? (
+        <div className="francescato-estado">
+          <p role="alert">Não foi possível consultar a distribuição por etapa.</p>
+          <Botao
+            peso="secundario"
+            aoAtivar={(evento) => {
+              if (evento.currentTarget === document.activeElement) titulo.current?.focus();
+              leitura.aoTentarNovamente();
+            }}
+          >
+            Tentar novamente
+          </Botao>
+        </div>
+      ) : (
+        <Esqueleto ocupado={leitura.estado === 'carregando' || atualizando}>
+          {dados ? (
+            <>
+              <p className="francescato-etapas-total">
+                <strong>{numeroEtapas.format(dados.total)}</strong>{' '}
+                {dados.total === 1 ? 'caso no total' : 'casos no total'}
+              </p>
+              {dados.total > 0 ? (
+                <dl className="francescato-etapas-legenda">
+                  {[
+                    ...dados.etapas,
+                    { etapa: 'sem_etapa', quantidade: dados.sem_etapa } as const,
+                  ].map(({ etapa, quantidade }) => (
+                    <div key={etapa}>
+                      <dt>{etapa === 'sem_etapa' ? 'Sem etapa' : rotulosEtapa[etapa]}</dt>
+                      <dd>{numeroEtapas.format(quantidade)}</dd>
+                      <meter min={0} max={dados.total} value={quantidade} aria-hidden="true" />
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="francescato-escopo">Nenhum caso na carteira autorizada.</p>
+              )}
+            </>
+          ) : null}
+        </Esqueleto>
+      )}
+    </section>
+  );
+}
+
 export function TelaListaPacientes({
   pacientes,
+  casosRicos,
+  buscaAplicada,
+  aoAplicarBusca,
+  filtrosRicos,
+  aoFiltrarRicos,
   carregando = false,
+  atualizando = false,
+  paginaConfirmada = false,
   erro,
   aoTentarNovamente,
   administrador,
@@ -144,46 +300,87 @@ export function TelaListaPacientes({
   paginacao,
   agenda,
   resumoCarteira,
+  distribuicaoEtapas,
+  atualizandoResumo = false,
   aoCadastrar,
 }: PropsListaPacientes) {
   const [buscaLocal, definirBuscaLocal] = useState('');
   const [tentativaFiltros, definirTentativaFiltros] = useState(0);
+  const itensRicos = seletor ? undefined : casosRicos;
+  const modoRico = itensRicos !== undefined;
+  const itens = itensRicos ?? pacientes;
+  const recorte = modoRico ? filtrosRicos : filtros;
+  const filtrar = modoRico ? aoFiltrarRicos : aoFiltrar;
   const texto = busca ?? buscaLocal;
   const aoEditarBusca = (valor: string) => {
     if (busca === undefined) definirBuscaLocal(valor);
     aoBuscar?.(valor);
   };
+  const limparBusca = () => {
+    aoEditarBusca('');
+    if (modoRico) aoAplicarBusca?.('');
+  };
+  const controleBusca = modoRico ? (
+    aoAplicarBusca ? (
+      <BuscaIntegralCarteira texto={texto} aoEditar={aoEditarBusca} aoAplicar={aoAplicarBusca} />
+    ) : null
+  ) : (
+    <BuscaPacientesLocal aoBuscar={aoEditarBusca} valor={texto} apresentacao="carteira" />
+  );
   const idTitulo = useId();
+  const tituloCarteira = useRef<HTMLHeadingElement>(null);
   const idAtencao = useId();
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
   const nivelPainel = nivelTitulo === 1 ? 2 : 3;
   const TituloPainel = nivelTitulo === 1 ? 'h2' : 'h3';
   const resumo = seletor ? undefined : resumoCarteira;
+  const etapasDisponiveis =
+    modoRico &&
+    projecaoAdministrativa &&
+    (distribuicaoEtapas?.estado === 'carregando' ||
+      distribuicaoEtapas?.estado === 'pronta' ||
+      distribuicaoEtapas?.estado === 'erro')
+      ? distribuicaoEtapas
+      : undefined;
   const dados =
     resumo?.estado === 'pronto' && resumo.dados.distribuicao_por_situacao !== null
       ? resumo.dados
       : undefined;
-  const buscaAtiva = texto.trim() !== '';
-  const visiveis = buscaAtiva
-    ? pacientes.filter((paciente) =>
-        correspondeBuscaPacienteLocal(
-          { name: paciente.nome, preferredName: paciente.nome_preferencia ?? undefined },
-          texto,
-        ),
-      )
-    : pacientes;
-  const mensagem = buscaAtiva
-    ? `${visiveis.length} de ${pacientes.length} nesta página correspondem à busca.`
-    : `${pacientes.length} ${pacientes.length === 1 ? 'pessoa' : 'pessoas'} nesta página.`;
+  const listaOcupada = !erro && (carregando || atualizando);
+  const paginaDisponivel =
+    paginaConfirmada || (!erro && (!carregando || atualizando || itens.length > 0));
+  const atencaoElegivel = !seletor && Boolean(aoAbrirPendencias) && (!erro || paginaDisponivel);
+  const temFiltro = Object.values(recorte ?? {}).some(Boolean);
+  const termoAplicado = modoRico ? (buscaAplicada ?? '') : texto.trim();
+  const buscaAtiva = termoAplicado !== '';
+  const visiveis =
+    !modoRico && buscaAtiva
+      ? itens.filter((paciente) =>
+          correspondeBuscaPacienteLocal(
+            { name: paciente.nome, preferredName: paciente.nome_preferencia ?? undefined },
+            texto,
+          ),
+        )
+      : itens;
+  const contagem = `${itens.length} ${itens.length === 1 ? 'pessoa' : 'pessoas'} nesta página`;
+  const mensagem = !buscaAtiva
+    ? `${contagem}.`
+    : modoRico
+      ? `${contagem} para “${termoAplicado}”.`
+      : `${visiveis.length} de ${itens.length} nesta página correspondem à busca.`;
   const casosComAtencao =
-    !seletor && aoAbrirPendencias
+    atencaoElegivel && paginaDisponivel
       ? visiveis.filter(({ sinal }) => sinal?.estado === 'atencao_operacional').slice(0, 3)
       : [];
   return (
-    <section className="francescato-tela francescato-casos" aria-labelledby={idTitulo}>
+    <section
+      className="francescato-tela francescato-casos"
+      data-modo-rico={modoRico || undefined}
+      aria-labelledby={idTitulo}
+    >
       <header className="francescato-casos-cabecalho">
         <div>
-          <Titulo id={idTitulo} tabIndex={-1} data-titulo-carteira="">
+          <Titulo id={idTitulo} ref={tituloCarteira} tabIndex={-1} data-titulo-carteira="">
             {seletor ? `Escolher caso para ${seletor.acao}` : 'Casos'}
           </Titulo>
           {seletor ? null : <p>Consulte e acompanhe os casos da sua carteira.</p>}
@@ -193,7 +390,7 @@ export function TelaListaPacientes({
             {seletor.rotuloVoltar}
           </Botao>
         ) : null}
-        {aoCadastrar ? (
+        {!seletor && aoCadastrar ? (
           <Botao peso="principal" aoAtivar={aoCadastrar}>
             <Plus size={18} aria-hidden="true" /> Novo caso
           </Botao>
@@ -203,24 +400,37 @@ export function TelaListaPacientes({
       <div className="francescato-casos-grade">
         <div className="francescato-casos-principal">
           <div className="francescato-painel francescato-casos-controles">
-            <BuscaPacientesLocal aoBuscar={aoEditarBusca} valor={texto} apresentacao="carteira" />
             <LimiteErroPainel
               key={tentativaFiltros}
               aoTentarNovamente={() => definirTentativaFiltros((valor) => valor + 1)}
             >
-              <BarraFiltrosCarteira
-                administrador={administrador}
-                {...(responsaveis ? { responsaveis } : {})}
-                {...(filtros ? { inicial: filtros } : {})}
-                {...(aoSolicitarResponsaveis ? { aoSolicitarResponsaveis } : {})}
-                aoFiltrar={aoFiltrar}
-                apresentacao="editorial"
-              />
+              {filtrar ? (
+                <BarraFiltrosCarteira
+                  key={modoRico ? 'rico' : 'compativel'}
+                  administrador={administrador}
+                  {...(responsaveis ? { responsaveis } : {})}
+                  {...(recorte ? { inicial: recorte } : {})}
+                  {...(aoSolicitarResponsaveis ? { aoSolicitarResponsaveis } : {})}
+                  aoFiltrar={filtrar}
+                  modoRico={modoRico}
+                  apresentacao="editorial"
+                  mostrarRapidos={!seletor}
+                  busca={controleBusca}
+                />
+              ) : (
+                controleBusca
+              )}
             </LimiteErroPainel>
           </div>
           <div className="francescato-painel francescato-casos-resultados">
             <output className="francescato-escopo">
-              {carregando ? 'Carregando pessoas…' : erro && !pacientes.length ? '' : mensagem}
+              {listaOcupada
+                ? paginaDisponivel
+                  ? `Atualizando casos… ${mensagem}`
+                  : 'Carregando pessoas…'
+                : paginaDisponivel
+                  ? mensagem
+                  : ''}
             </output>
             {erro ? (
               <div className="francescato-estado">
@@ -228,52 +438,74 @@ export function TelaListaPacientes({
                   <strong>Não foi possível consultar os casos.</strong> {erro}
                 </p>
                 {aoTentarNovamente ? (
-                  <Botao peso="secundario" marca="tentar-carteira" aoAtivar={aoTentarNovamente}>
+                  <Botao
+                    peso="secundario"
+                    marca="tentar-carteira"
+                    aoAtivar={(evento) => {
+                      if (evento.currentTarget === document.activeElement)
+                        tituloCarteira.current?.focus();
+                      aoTentarNovamente();
+                    }}
+                  >
                     Tentar novamente
                   </Botao>
                 ) : null}
               </div>
             ) : null}
-            {visiveis.length ? (
-              <TabelaCasos
-                pacientes={visiveis}
-                carregando={carregando}
-                administrador={projecaoAdministrativa}
-                aoAbrir={aoAbrir}
-                {...(seletor
-                  ? {
-                      acaoPessoa: `${seletor.acao.charAt(0).toUpperCase()}${seletor.acao.slice(1)} de`,
-                    }
-                  : {})}
-                {...(responsaveis ? { responsaveis } : {})}
-                {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
-                {...(aoFalharLinha ? { aoFalharLinha } : {})}
-              />
-            ) : !carregando && !erro ? (
-              <div className="francescato-estado">
-                <p>
-                  {buscaAtiva
-                    ? 'Nenhuma correspondência nesta página.'
-                    : 'Nenhuma pessoa nesta página.'}
-                </p>
-                {!buscaAtiva && aoCadastrar && !paginacao?.aoAnterior && !paginacao?.aoProxima ? (
-                  <p>Cadastre o primeiro paciente informando todos os campos exigidos.</p>
+            {!erro || paginaDisponivel ? (
+              <Esqueleto ocupado={listaOcupada} className="francescato-casos-leitura">
+                {paginaDisponivel && visiveis.length ? (
+                  <TabelaCasos
+                    pacientes={visiveis}
+                    carregando={listaOcupada}
+                    administrador={projecaoAdministrativa}
+                    modoRico={modoRico}
+                    aoAbrir={aoAbrir}
+                    {...(seletor
+                      ? {
+                          acaoPessoa: `${seletor.acao.charAt(0).toUpperCase()}${seletor.acao.slice(1)} de`,
+                        }
+                      : {})}
+                    {...(responsaveis ? { responsaveis } : {})}
+                    {...(!seletor && aoAbrirPendencias ? { aoAbrirPendencias } : {})}
+                    {...(aoFalharLinha ? { aoFalharLinha } : {})}
+                  />
+                ) : paginaDisponivel ? (
+                  <div className="francescato-estado">
+                    <p>
+                      {buscaAtiva
+                        ? modoRico
+                          ? 'Nenhuma pessoa nesta página para a busca aplicada.'
+                          : 'Nenhuma correspondência nesta página.'
+                        : temFiltro
+                          ? 'Nenhuma pessoa nesta página com os filtros aplicados.'
+                          : 'Nenhuma pessoa nesta página.'}
+                    </p>
+                    {!seletor &&
+                    !buscaAtiva &&
+                    !temFiltro &&
+                    aoCadastrar &&
+                    !paginacao?.aoAnterior &&
+                    !paginacao?.aoProxima ? (
+                      <p>Cadastre o primeiro paciente informando todos os campos exigidos.</p>
+                    ) : null}
+                    {!modoRico && buscaAtiva && paginacao?.aoProxima ? (
+                      <p>Avance para as próximas páginas para continuar procurando.</p>
+                    ) : null}
+                    {buscaAtiva && (!modoRico || aoAplicarBusca) ? (
+                      <Botao peso="secundario" marca="limpar-busca" aoAtivar={limparBusca}>
+                        Limpar busca
+                      </Botao>
+                    ) : null}
+                  </div>
                 ) : null}
-                {buscaAtiva && paginacao?.aoProxima ? (
-                  <p>Avance para as próximas páginas para continuar procurando.</p>
-                ) : null}
-                {buscaAtiva ? (
-                  <Botao peso="secundario" marca="limpar-busca" aoAtivar={() => aoEditarBusca('')}>
-                    Limpar busca
-                  </Botao>
-                ) : null}
-              </div>
+              </Esqueleto>
             ) : null}
             {paginacao && (paginacao.aoAnterior || paginacao.aoProxima) ? (
               <nav className="francescato-casos-paginacao" aria-label="Páginas dos casos">
                 <Botao
                   peso="secundario"
-                  disabled={carregando || !paginacao.aoAnterior}
+                  aria-disabled={listaOcupada || !paginacao.aoAnterior}
                   onClick={paginacao.aoAnterior}
                 >
                   <ChevronLeft size={16} aria-hidden="true" /> Anterior
@@ -281,7 +513,7 @@ export function TelaListaPacientes({
                 <span>Página {paginacao.pagina}</span>
                 <Botao
                   peso="secundario"
-                  disabled={carregando || !paginacao.aoProxima}
+                  aria-disabled={listaOcupada || !paginacao.aoProxima}
                   onClick={paginacao.aoProxima}
                 >
                   Próxima <ChevronRight size={16} aria-hidden="true" />
@@ -290,31 +522,74 @@ export function TelaListaPacientes({
             ) : null}
           </div>
         </div>
-        {resumo ? <PainelResumoCarteira leitura={resumo} nivelTitulo={nivelPainel} /> : null}
-        {agenda || dados || casosComAtencao.length ? (
+        {resumo ? (
+          <div className="francescato-casos-indicadores">
+            {atualizandoResumo && resumo.estado === 'pronto' ? (
+              <output className="sr-only">Atualizando indicadores da carteira…</output>
+            ) : null}
+            <Esqueleto ocupado={atualizandoResumo && resumo.estado === 'pronto'}>
+              <PainelResumoCarteira leitura={resumo} nivelTitulo={nivelPainel} />
+            </Esqueleto>
+            {resumo.estado === 'carregando' ? (
+              <Esqueleto ocupado aria-hidden="true" className="francescato-casos-espera" />
+            ) : null}
+          </div>
+        ) : null}
+        {!seletor && (agenda || dados || etapasDisponiveis || atencaoElegivel) ? (
           <div className="francescato-casos-apoio">
-            {agenda ? <PainelAgendaEditorial {...agenda} nivelTitulo={nivelPainel} /> : null}
-            {dados ? <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} /> : null}
-            {aoAbrirPendencias && casosComAtencao.length ? (
+            {agenda ? (
+              <div>
+                <PainelAgendaEditorial
+                  {...(agenda.aoAbrir ? { limite: 3 } : {})}
+                  {...agenda}
+                  nivelTitulo={nivelPainel}
+                />
+                {agenda.leitura.estado === 'carregando' ? (
+                  <Esqueleto ocupado aria-hidden="true" className="francescato-casos-espera" />
+                ) : null}
+              </div>
+            ) : null}
+            {etapasDisponiveis ? (
+              <PainelDistribuicaoEtapas leitura={etapasDisponiveis} nivelTitulo={nivelPainel} />
+            ) : null}
+            {dados ? (
+              <Esqueleto ocupado={atualizandoResumo}>
+                <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} />
+              </Esqueleto>
+            ) : null}
+            {atencaoElegivel && aoAbrirPendencias ? (
               <section className="francescato-painel" aria-labelledby={idAtencao}>
                 <header className="francescato-painel-cabecalho">
                   <TituloPainel id={idAtencao}>
                     <ClipboardList size={22} aria-hidden="true" /> Casos que exigem atenção
                   </TituloPainel>
                 </header>
-                <p className="francescato-escopo">Até 3 casos do recorte desta página.</p>
-                <ul className="francescato-fila">
-                  {casosComAtencao.map((paciente) => (
-                    <li key={paciente.id}>
-                      <BarreiraDaLinha aoFalhar={aoFalharLinha} fallback={mensagemFalhaLinha}>
-                        <AtalhoPendencias paciente={paciente} aoAbrir={aoAbrirPendencias} />
-                      </BarreiraDaLinha>
-                    </li>
-                  ))}
-                </ul>
-                <p className="francescato-escopo francescato-atencao-aviso">
-                  {avisoSinalOperacional}
-                </p>
+                {!paginaDisponivel ? (
+                  <output className="sr-only">Carregando casos que exigem atenção…</output>
+                ) : null}
+                <Esqueleto ocupado={listaOcupada}>
+                  {casosComAtencao.length ? (
+                    <>
+                      <p className="francescato-escopo">Até 3 casos do recorte desta página.</p>
+                      <ul className="francescato-fila">
+                        {casosComAtencao.map((paciente) => (
+                          <li key={paciente.id}>
+                            <BarreiraDaLinha aoFalhar={aoFalharLinha} fallback={mensagemFalhaLinha}>
+                              <AtalhoPendencias paciente={paciente} aoAbrir={aoAbrirPendencias} />
+                            </BarreiraDaLinha>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="francescato-escopo francescato-atencao-aviso">
+                        {avisoSinalOperacional}
+                      </p>
+                    </>
+                  ) : paginaDisponivel ? (
+                    <p className="francescato-escopo">
+                      Nenhum caso com sinal de atenção neste recorte.
+                    </p>
+                  ) : null}
+                </Esqueleto>
               </section>
             ) : null}
           </div>

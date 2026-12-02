@@ -52,6 +52,15 @@ Lucas pediu que cada tela reproduza também as informações e os fluxos das ref
 
 Cada linha terá seu próprio PR e aceite visual e funcional de Lucas. A implementação da Home não antecipa as telas seguintes.
 
+## Casos · tabela e filtros da equipe
+
+- [x] CA.1 Compor a tabela e os filtros de R4 com as fontes A/B do inventário. Separar estado do sinal e motivos, conservar o atalho de Pendências e apresentar responsável e situação conforme a projeção administrativa. Sincronizar os atalhos de filtro com os filtros aplicados. Distinguir a busca na página dos filtros do servidor. Conferir a primeira linha e os comandos em 390 e 320 px.
+- [x] CA.2 Na entrada fria, apresentar espera por região. Na atualização, conservar a página confirmada da mesma sessão, audiência, filtros e cursor, inclusive quando vazia. Reutilizar a leitura em voo e recuperar a página após falha transitória. Provar o descarte na revogação e na mudança de audiência. Medir o efeito na primeira linha e na volta da Ficha com as fontes auxiliares lentas. **VIS-034, VIS-035.**
+- [x] CA.3 Comparar R4 e os recortes móveis R9/R13 lado a lado com o build integrado. Registrar os pedidos, D8, tempos frios e de retorno e o roteiro de teste para Lucas. Submeter Casos a aceite específico. Conferir o modo compatível com a flag da lista rica fechada.
+- [x] CA.4 Integrar a página rica de Casos quando o contrato tipado de servidor estiver testável. Pesquisar a carteira autorizada por ação explícita, compor filtros e cursor no servidor e apresentar cada campo conforme fonte, audiência e disponibilidade. Usar a etapa projetada na linha e a distribuição administrativa elegível conforme a frente de etapas avançar. Medir o custo das duas modalidades e conferir troca de filtro, recusa, revogação e retorno. [Ordem de integração das três frentes](inventario-de-informacoes.md#backlog-c-para-lucas-priorizar).
+
+Na entrega de Detalhe (2.1–2.2), integrar etapa, histórico e andamento conforme a alçada. Na entrega do Portal (2.3), integrar feed, marca explícita de vistas, resumo e equipe publicada conforme o vínculo escolhido. Cada tela mantém seu aceite. Reuniões, comunicação bidirecional e novas capacidades de turnos/valores ficam para depois.
+
 ## 2. Abrir a Ficha e concluir a tarefa permitida
 
 **Recorte do [draft #181 do Detalhe da equipe](https://github.com/Trivia-Growth/Francescapp/pull/181), base `b09ea210` (#179).** Em 2.1, organizar voltas, identidade, ações e índice de seções da equipe a partir de R5 e dos recortes de R9/R13. Preservar a montagem familiar e as guardas de navegação. Em 2.2, usar uma coluna principal de histórico e Plano e uma coluna de apoio de pendências, rede/documentos e demais fontes vigentes. Em largura estreita, começar por contexto operacional e ação do caso. Cada região publica a própria leitura e tem recuperação local. A integração em `main.ts`, transporte e painel de Etapas corre em frente coordenada. O aceite usa o inventário A/B, comparativos com a mesma fixture a 390 e 1440/1586 px, prova a 320 px, teclado, rascunho, reentrada e controles de leitura/escrita. Registrar ausências de contrato ou audiência e manter o PR em draft.

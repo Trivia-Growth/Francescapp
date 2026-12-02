@@ -1,5 +1,7 @@
 import { ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
+import type { ItemListaCasos } from '../packages/contracts/src/lista-casos.js';
 import { type ResponsavelOpcao, rotulosSituacao } from './acompanhamento-caso.js';
 import { BarreiraDaLinha, mensagemFalhaLinha } from './componentes/ui/barreira-da-linha.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
@@ -7,23 +9,155 @@ import { ListaRotulada } from './componentes/ui/tabela.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { SinalCarteira } from './filtros-carteira.js';
 
+const dataCivil = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
+const dataRegistro = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+
+export const rotulosEtapa = {
+  diagnostico: 'Diagnóstico',
+  planejamento: 'Planejamento',
+  implementacao: 'Implementação',
+  coordenacao: 'Coordenação',
+  monitoramento: 'Monitoramento',
+} satisfies Record<NonNullable<ItemListaCasos['etapa']>, string>;
+
+const rotulosAcao = {
+  tarefa: 'Tarefa',
+  revisao_objetivo: 'Revisão de objetivo',
+  compromisso: 'Compromisso',
+} satisfies Record<NonNullable<ItemListaCasos['proxima_acao']>['tipo'], string>;
+
+const rotulosRegistro = {
+  diario: 'Diário',
+  turno: 'Turno',
+  compromisso: 'Compromisso',
+} satisfies Record<NonNullable<ItemListaCasos['ultimo_contato']>['tipo'], string>;
+
+type ColunaOperacional = {
+  campo: 'etapa' | 'proxima_acao' | 'ultimo_contato' | 'prazo';
+  rotulo: string;
+  mostrar: (caso: ItemListaCasos) => ReactNode;
+};
+
+function temProjecaoOperacional(caso: ItemListaCasos, campo: ColunaOperacional['campo']): boolean {
+  return (
+    caso[campo] !== undefined ||
+    (campo === 'proxima_acao' && caso.proxima_acao_estado === 'indisponivel')
+  );
+}
+
+const colunasOperacionais: readonly ColunaOperacional[] = [
+  {
+    campo: 'etapa',
+    rotulo: 'Etapa',
+    mostrar: ({ etapa }) => (etapa ? rotulosEtapa[etapa] : 'Sem etapa definida'),
+  },
+  {
+    campo: 'proxima_acao',
+    rotulo: 'Próxima ação',
+    mostrar: ({ proxima_acao: acao, proxima_acao_estado: estado }) => {
+      if (estado === 'indisponivel') return 'Não foi possível confirmar';
+      return acao ? (
+        <span className="francescato-caso-datado">
+          {rotulosAcao[acao.tipo]}
+          <time dateTime={acao.data}>{dataCivil.format(new Date(acao.data))}</time>
+        </span>
+      ) : (
+        'Sem ação prevista'
+      );
+    },
+  },
+  {
+    campo: 'ultimo_contato',
+    rotulo: 'Último registro',
+    mostrar: ({ ultimo_contato: registro }) =>
+      registro ? (
+        <span className="francescato-caso-datado">
+          {rotulosRegistro[registro.tipo]}
+          <time dateTime={registro.em}>{dataRegistro.format(new Date(registro.em))}</time>
+        </span>
+      ) : (
+        'Sem registro elegível'
+      ),
+  },
+  {
+    campo: 'prazo',
+    rotulo: 'Próxima revisão',
+    mostrar: ({ prazo }) =>
+      prazo ? (
+        <time dateTime={prazo}>{dataCivil.format(new Date(prazo))}</time>
+      ) : (
+        'Sem revisão marcada'
+      ),
+  },
+];
+
+function DadoCaso({
+  rotulo,
+  children,
+  secundario,
+}: {
+  rotulo: string;
+  children: ReactNode;
+  secundario?: { rotulo: string; valor: ReactNode };
+}) {
+  return (
+    <td className="francescato-caso-dado">
+      <span className="francescato-coluna-movel" aria-hidden="true">
+        {rotulo}
+      </span>
+      {children}
+      {secundario ? (
+        <div className="francescato-caso-secundario">
+          <strong>{secundario.rotulo}</strong>
+          <div>{secundario.valor}</div>
+        </div>
+      ) : null}
+    </td>
+  );
+}
+
 function LinhaCaso({
   paciente,
   aoAbrir,
-  administrador,
+  modoRico,
+  mostrarResponsavel,
+  mostrarSituacao,
+  revisaoAgrupada,
+  colunas,
   nomesResponsaveis,
   aoAbrirPendencias,
   acaoPessoa = 'Abrir ficha de',
 }: {
-  paciente: PacienteLista;
+  paciente: ItemListaCasos;
   aoAbrir: (paciente: PacienteLista) => void;
-  administrador: boolean;
+  modoRico: boolean;
+  mostrarResponsavel: boolean;
+  mostrarSituacao: boolean;
+  revisaoAgrupada: ColunaOperacional | undefined;
+  colunas: readonly ColunaOperacional[];
   nomesResponsaveis: ReadonlyMap<string, string>;
   aoAbrirPendencias?: (paciente: PacienteLista) => void;
   acaoPessoa?: string;
 }) {
   const nome = paciente.nome_preferencia || paciente.nome;
   const { sinal, situacao, responsavel_usuario_id: responsavel } = paciente;
+  const nomeProjetado = modoRico ? paciente.responsavel_nome : undefined;
+  const situacaoAgrupada = modoRico && mostrarResponsavel && mostrarSituacao;
+  const seloSituacao = mostrarSituacao ? (
+    <MarcaEstado
+      className="francescato-caso-situacao"
+      tom={situacao === 'ativo' ? 'padrao' : 'suave'}
+    >
+      {situacao === null
+        ? 'A completar'
+        : situacao === undefined
+          ? 'Situação indisponível'
+          : rotulosSituacao[situacao]}
+    </MarcaEstado>
+  ) : null;
   return (
     <>
       <td>
@@ -39,6 +173,7 @@ function LinhaCaso({
           <span>
             <span className="sr-only">{acaoPessoa} </span>
             <strong>{nome}</strong>
+            {modoRico && paciente.codigo ? <small>{paciente.codigo}</small> : null}
             {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
           </span>
           <ChevronRight size={18} aria-hidden="true" />
@@ -73,32 +208,41 @@ function LinhaCaso({
           'Motivo indisponível'
         )}
       </td>
-      {administrador ? (
-        <>
-          <td className="francescato-caso-dado">
-            <span className="francescato-coluna-movel" aria-hidden="true">
-              Responsável
-            </span>
-            {responsavel === null
-              ? 'Sem responsável indicado'
-              : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')}
-          </td>
-          <td className="francescato-caso-dado">
-            <span className="francescato-coluna-movel" aria-hidden="true">
-              Situação
-            </span>
-            <MarcaEstado
-              className="francescato-caso-situacao"
-              tom={situacao === 'ativo' ? 'padrao' : 'suave'}
-            >
-              {situacao === null
-                ? 'A completar'
-                : situacao === undefined
-                  ? 'Situação indisponível'
-                  : rotulosSituacao[situacao]}
-            </MarcaEstado>
-          </td>
-        </>
+      {mostrarResponsavel ? (
+        <DadoCaso
+          rotulo="Responsável"
+          {...(situacaoAgrupada ? { secundario: { rotulo: 'Situação', valor: seloSituacao } } : {})}
+        >
+          <span>
+            {nomeProjetado !== undefined
+              ? (nomeProjetado ?? 'Sem responsável indicado')
+              : responsavel === null
+                ? 'Sem responsável indicado'
+                : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')}
+          </span>
+        </DadoCaso>
+      ) : null}
+      {colunas.map(({ campo, rotulo, mostrar }) => (
+        <DadoCaso
+          key={campo}
+          rotulo={rotulo}
+          {...(campo === 'proxima_acao' && revisaoAgrupada
+            ? {
+                secundario: {
+                  rotulo: revisaoAgrupada.rotulo,
+                  valor:
+                    paciente.prazo === undefined
+                      ? 'Indisponível'
+                      : revisaoAgrupada.mostrar(paciente),
+                },
+              }
+            : {})}
+        >
+          {temProjecaoOperacional(paciente, campo) ? mostrar(paciente) : <span>Indisponível</span>}
+        </DadoCaso>
+      ))}
+      {mostrarSituacao && !situacaoAgrupada ? (
+        <DadoCaso rotulo="Situação">{seloSituacao}</DadoCaso>
       ) : null}
     </>
   );
@@ -110,13 +254,15 @@ export function TabelaCasos({
   aoAbrir,
   aoFalharLinha,
   administrador,
+  modoRico = false,
   responsaveis,
   aoAbrirPendencias,
   acaoPessoa,
 }: {
-  pacientes: readonly PacienteLista[];
+  pacientes: readonly ItemListaCasos[];
   carregando: boolean;
   administrador: boolean;
+  modoRico?: boolean;
   aoAbrir: (paciente: PacienteLista) => void;
   aoFalharLinha?: (erro: unknown) => void;
   responsaveis?: readonly ResponsavelOpcao[];
@@ -126,17 +272,48 @@ export function TabelaCasos({
   const nomesResponsaveis = new Map(
     responsaveis?.map(({ usuario_id, rotulo }) => [usuario_id, rotulo]),
   );
+  const projetadas = modoRico
+    ? colunasOperacionais.filter(({ campo }) =>
+        pacientes.some((caso) => temProjecaoOperacional(caso, campo)),
+      )
+    : [];
+  const mostrarResponsavel =
+    administrador &&
+    (!modoRico ||
+      pacientes.some(
+        (caso) => caso.responsavel_nome !== undefined || caso.responsavel_usuario_id !== undefined,
+      ));
+  const mostrarSituacao =
+    administrador && (!modoRico || pacientes.some((caso) => caso.situacao !== undefined));
+  const revisaoAgrupada = projetadas.some(({ campo }) => campo === 'proxima_acao')
+    ? projetadas.find(({ campo }) => campo === 'prazo')
+    : undefined;
+  const colunas = revisaoAgrupada
+    ? projetadas.filter((coluna) => coluna !== revisaoAgrupada)
+    : projetadas;
+  const situacaoSeparada = mostrarSituacao && (!modoRico || !mostrarResponsavel);
+  const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(situacaoSeparada);
+  // O papel explícito preserva a semântica quando o CSS empilha as células.
+  const semantica = { role: 'table' } as const;
   return (
-    // biome-ignore format: mantém a supressão no atributo de papel.
-    // biome-ignore lint/a11y/noRedundantRoles: mantém a semântica quando o CSS empilha as células.
-    // biome-ignore lint/a11y/useSemanticElements: mantém a semântica quando o CSS empilha as células.
-    <table role="table" aria-label="Pessoas em acompanhamento" aria-busy={carregando || undefined} className="francescato-casos-tabela" data-projecao-administrativa={administrador || undefined}>
+    <table
+      {...semantica}
+      aria-label="Pessoas em acompanhamento"
+      aria-busy={carregando || undefined}
+      className="francescato-casos-tabela"
+      data-projecao-administrativa={administrador || undefined}
+    >
       <thead>
         <tr>
           <th scope="col">Pessoa acompanhada</th>
           <th scope="col">Motivo de atenção</th>
-          {administrador ? <th scope="col">Responsável</th> : null}
-          {administrador ? <th scope="col">Situação</th> : null}
+          {mostrarResponsavel ? <th scope="col">Responsável</th> : null}
+          {colunas.map(({ campo, rotulo }) => (
+            <th key={campo} scope="col" data-campo={campo}>
+              {rotulo}
+            </th>
+          ))}
+          {situacaoSeparada ? <th scope="col">Situação</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -144,11 +321,15 @@ export function TabelaCasos({
           <tr key={paciente.id}>
             <BarreiraDaLinha
               aoFalhar={aoFalharLinha}
-              fallback={<td colSpan={administrador ? 4 : 2}>{mensagemFalhaLinha}</td>}
+              fallback={<td colSpan={totalColunas}>{mensagemFalhaLinha}</td>}
             >
               <LinhaCaso
                 paciente={paciente}
-                administrador={administrador}
+                modoRico={modoRico}
+                mostrarResponsavel={mostrarResponsavel}
+                mostrarSituacao={mostrarSituacao}
+                revisaoAgrupada={revisaoAgrupada}
+                colunas={colunas}
                 nomesResponsaveis={nomesResponsaveis}
                 aoAbrir={aoAbrir}
                 {...(acaoPessoa ? { acaoPessoa } : {})}

@@ -1,0 +1,7 @@
+verificar:banco: 2 suíte(s), 2 por vez.
+verificar:banco: 2/2 ok, 0 falha(s) esperada(s), em 25s.
+INVENTARIO_DE_PRODUCAO_OK
+psql:/repo/supabase/tests/agenda_google_referencias_producao.sql:44: NOTICE:  AGENDA_REFERENCIAS_VAULT_OK
+psql:/repo/supabase/tests/agenda_vault_select_id_producao.sql:16: NOTICE:  AGENDA_VAULT_SELECT_ID_OK
+psql:/repo/supabase/tests/vault_descricao_producao.sql:49: NOTICE:  VAULT_DESCRICAO_OK
+psql:/repo/supabase/tests/vault_grants_producao.sql:17: NOTICE:  VAULT_GRANTS_OK

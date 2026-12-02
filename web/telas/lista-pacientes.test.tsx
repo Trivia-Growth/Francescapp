@@ -3,9 +3,11 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { PacienteLista, ResumoCarteira } from '../../packages/contracts/src/cadastro.js';
+import type { ItemListaCasos } from '../../packages/contracts/src/lista-casos.js';
 import {
   restaurarFocoCarteira,
   TelaListaPacientes,
+  type PropsDistribuicaoEtapas,
   type PropsListaPacientes,
 } from './lista-pacientes.js';
 
@@ -372,4 +374,347 @@ it('preserva o foco no título após repetir o resumo, inclusive se falhar de no
   atualizar({ resumoCarteira: pronto });
   expect(document.activeElement).toBe(pessoa);
   expect(aoTentarNovamente).toHaveBeenCalledTimes(3);
+});
+
+it('combina filtros rápidos com os refinamentos e espelha o recorte restaurado', async () => {
+  const usuario = userEvent.setup();
+  const { atualizar, props } = montar({ filtros: { situacao: 'ativo', revisao: 'proxima' } });
+  const rapidos = within(screen.getByRole('group', { name: 'Filtros rápidos' }));
+  const pendencias = rapidos.getByRole('button', { name: 'Pendências abertas' });
+  const ativos = rapidos.getByRole('button', { name: 'Ativos' });
+  const todos = rapidos.getByRole('button', { name: 'Todos' });
+
+  expect(ativos.getAttribute('aria-pressed')).toBe('true');
+  expect(todos.getAttribute('aria-pressed')).toBe('false');
+  await usuario.click(pendencias);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({
+    situacao: 'ativo',
+    revisao: 'proxima',
+    pendencia: 'abertas',
+  });
+  expect(pendencias.getAttribute('aria-pressed')).toBe('true');
+  await usuario.click(ativos);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({ revisao: 'proxima', pendencia: 'abertas' });
+
+  atualizar({ filtros: { revisao: 'vencida' } });
+  expect(pendencias.getAttribute('aria-pressed')).toBe('false');
+  expect(
+    rapidos.getByRole('button', { name: 'Revisão vencida' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+  await usuario.click(todos);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({});
+  expect(todos.getAttribute('aria-pressed')).toBe('true');
+  await usuario.click(todos);
+  expect(props.aoFiltrar).toHaveBeenCalledTimes(3);
+});
+
+it('preserva a seleção da Home e mantém resultados de apoio fora do seletor', () => {
+  const aoVoltar = vi.fn();
+  const { props } = montar({
+    seletor: { acao: 'registrar evolução', rotuloVoltar: 'Voltar ao Seu dia', aoVoltar },
+    administrador: false,
+    agenda: { leitura: { estado: 'carregando' } },
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+    aoAbrirPendencias: vi.fn(),
+    aoCadastrar: vi.fn(),
+  });
+  expect(screen.queryByRole('group', { name: 'Filtros rápidos' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Carteira autorizada' })).toBeNull();
+  expect(screen.queryByRole('link', { name: /Abrir pendências/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Novo caso' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Registrar evolução de Aninha/ }));
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Seu dia' }));
+  expect(aoVoltar).toHaveBeenCalledTimes(1);
+});
+
+it('distingue espera sem resposta, vazio vigente em atualização e erro da lista', () => {
+  const { atualizar, container } = montar({
+    pacientes: [],
+    carregando: true,
+    filtros: { revisao: 'proxima' },
+  });
+  const regiao = () => container.querySelector('.francescato-casos-leitura');
+  expect(regiao()?.getAttribute('data-forma')).toBe('vazio');
+  expect(screen.queryByText(/Nenhuma pessoa/)).toBeNull();
+
+  atualizar({ carregando: false, atualizando: true });
+  expect(regiao()?.getAttribute('data-forma')).toBe('recuo');
+  expect(screen.getByText('Nenhuma pessoa nesta página com os filtros aplicados.')).toBeTruthy();
+  expect(screen.getByText(/Atualizando casos/)).toBeTruthy();
+
+  atualizar({ carregando: false, erro: 'A consulta falhou.', pacientes: [ANA] });
+  expect(screen.getByRole('alert').textContent).toContain('A consulta falhou.');
+  expect(screen.queryByRole('button', { name: /Aninha/ })).toBeNull();
+  expect(regiao()).toBeNull();
+});
+
+it('preserva linha, detalhe e indicação de página durante a releitura vigente', () => {
+  const aoAnterior = vi.fn();
+  const { atualizar } = montar({
+    paginacao: { pagina: 2, aoAnterior },
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+  });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  pessoa.focus();
+  atualizar({ atualizando: true, atualizandoResumo: true });
+  expect(document.activeElement).toBe(pessoa);
+  expect(pessoa.closest('[data-forma]')?.getAttribute('data-forma')).toBe('recuo');
+  expect(screen.getByText('Página 2')).toBeTruthy();
+  expect(screen.getByText(/Atualizando indicadores/)).toBeTruthy();
+  expect(screen.getByText('28')).toBeTruthy();
+  const anterior = screen.getByRole('button', { name: 'Anterior' });
+  expect(anterior.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(anterior);
+  expect(aoAnterior).not.toHaveBeenCalled();
+
+  atualizar({ atualizando: false });
+  fireEvent.click(anterior);
+  expect(aoAnterior).toHaveBeenCalledExactlyOnceWith(expect.anything());
+});
+
+it('mantém a página vigente e os atalhos após falha transitória até a nova tentativa', () => {
+  const aoTentarNovamente = vi.fn();
+  const aoAbrirPendencias = vi.fn();
+  const { atualizar, props } = montar({ aoAbrirPendencias, aoTentarNovamente });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  const emFalha = { paginaConfirmada: true, erro: 'A consulta falhou.' };
+
+  atualizar(emFalha);
+  expect(screen.getByRole('alert').textContent).toContain('A consulta falhou.');
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBe(pessoa);
+  fireEvent.click(pessoa);
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+  const apoio = screen.getByRole('region', { name: 'Casos que exigem atenção' });
+  fireEvent.click(within(apoio).getByRole('link', { name: /Abrir pendências de Aninha/ }));
+  expect(aoAbrirPendencias).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+
+  atualizar({ ...emFalha, pacientes: [] });
+  expect(screen.getByText('Nenhuma pessoa nesta página.')).toBeTruthy();
+  expect(screen.getByRole('alert')).toBeTruthy();
+});
+
+const ANA_RICA: ItemListaCasos = {
+  ...ANA,
+  codigo: 'CASO-0001',
+  responsavel_nome: 'Carla Fictícia',
+  etapa: 'coordenacao',
+  proxima_acao: { tipo: 'revisao_objetivo', data: '2026-12-04' },
+  ultimo_contato: { tipo: 'turno', em: '2026-12-02T01:30:00Z' },
+  prazo: '2026-12-08',
+};
+
+it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecidas', () => {
+  montar({
+    casosRicos: [
+      ANA_RICA,
+      { ...BRUNO, proxima_acao: null, prazo: null, etapa: null },
+      {
+        ...ANA,
+        id: '33333333-3333-4333-8333-333333333333',
+        nome_preferencia: null,
+        nome: 'Pessoa com consulta inconclusiva',
+        proxima_acao: null,
+        proxima_acao_estado: 'indisponivel',
+        etapa: 'planejamento',
+      },
+    ],
+  });
+  const tabela = within(screen.getByRole('table'));
+  const [ana, bruno, inconclusiva] = tabela.getAllByRole('row').slice(1);
+  expect(ana?.textContent).toContain('CASO-0001');
+  expect(ana?.textContent).toContain('Carla Fictícia');
+  expect(ana?.textContent).toContain('Coordenação');
+  expect(ana?.textContent).toContain('Revisão de objetivo04/12/2026');
+  expect(ana?.textContent).toContain('Turno01/12/2026');
+  expect(ana?.textContent).toContain('08/12/2026');
+  expect(bruno?.textContent).toContain('Sem ação prevista');
+  expect(bruno?.textContent).toContain('Sem revisão marcada');
+  expect(bruno?.textContent).toContain('Sem etapa definida');
+  expect(bruno?.textContent).toContain('Último registroIndisponível');
+  expect(inconclusiva?.textContent).toContain('Próxima açãoNão foi possível confirmar');
+  expect(inconclusiva?.textContent).toContain('Planejamento');
+  expect(inconclusiva?.textContent).not.toContain('Sem ação prevista');
+  expect(tabela.queryByRole('columnheader', { name: /contato|progresso/i })).toBeNull();
+});
+
+it('mostra o estado inconclusivo sozinho na lista rica e recolhe a coluna no modo compatível', () => {
+  const { atualizar } = montar({
+    pacientes: [ANA],
+    casosRicos: [{ ...ANA, proxima_acao_estado: 'indisponivel' }],
+    projecaoAdministrativa: false,
+  });
+  expect(screen.getByRole('columnheader', { name: 'Próxima ação' })).toBeTruthy();
+  expect(screen.getByText('Não foi possível confirmar')).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  atualizar({ casosRicos: undefined } as Partial<PropsListaPacientes>);
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Próxima ação' })).toBeNull();
+});
+
+it('omite colunas sem projeção e retira dados ricos ao voltar ao modo compatível', () => {
+  const { atualizar } = montar({
+    administrador: false,
+    projecaoAdministrativa: false,
+    casosRicos: [{ ...ANA, codigo: 'CASO-0001', responsavel_nome: 'Carla Fictícia' }],
+  });
+  expect(screen.getByText('CASO-0001')).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Situação' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Etapa' })).toBeNull();
+  expect(screen.queryByText('Carla Fictícia')).toBeNull();
+  atualizar({ casosRicos: undefined } as Partial<PropsListaPacientes>);
+  expect(screen.queryByText('CASO-0001')).toBeNull();
+  expect(screen.getByText('Busca restrita à página.')).toBeTruthy();
+});
+
+it('separa digitação e termo aplicado e entrega a busca integral por Enter e botão', async () => {
+  const usuario = userEvent.setup();
+  const aoAplicarBusca = vi.fn();
+  const { atualizar, props } = montar({
+    casosRicos: [ANA_RICA],
+    buscaAplicada: 'termo anterior',
+    aoAplicarBusca,
+  });
+  const busca = screen.getByRole('searchbox', { name: 'Buscar por nome ou código do caso' });
+  await usuario.type(busca, '  CASO-0001  ');
+  expect(aoAplicarBusca).not.toHaveBeenCalled();
+  expect(screen.getByText('1 pessoa nesta página para “termo anterior”.')).toBeTruthy();
+  expect(screen.getByText('Aninha Fictícia')).toBeTruthy();
+  await usuario.keyboard('{Enter}');
+  expect(aoAplicarBusca).toHaveBeenLastCalledWith('CASO-0001');
+  await usuario.click(screen.getByRole('button', { name: 'Buscar', exact: true }));
+  expect(aoAplicarBusca).toHaveBeenCalledTimes(2);
+
+  atualizar({ casosRicos: [], buscaAplicada: 'CASO-0001' });
+  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
+  expect(aoAplicarBusca).toHaveBeenLastCalledWith('');
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+});
+
+it('delimita a página vazia de uma busca rica que já retornou pessoas', async () => {
+  const usuario = userEvent.setup();
+  const aoAnterior = vi.fn();
+  const aoProxima = vi.fn();
+  const aoAplicarBusca = vi.fn();
+  const { atualizar } = montar({
+    casosRicos: [ANA_RICA],
+    busca: 'Ana',
+    buscaAplicada: 'Ana',
+    aoAplicarBusca,
+    paginacao: { pagina: 1, aoProxima },
+  });
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Próxima' }));
+  expect(aoProxima).toHaveBeenCalledOnce();
+
+  atualizar({ casosRicos: [], paginacao: { pagina: 2, aoAnterior } });
+  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
+  expect(screen.getByText('Página 2')).toBeTruthy();
+  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Ana');
+  expect(aoAplicarBusca).not.toHaveBeenCalled();
+  await usuario.click(screen.getByRole('button', { name: 'Anterior' }));
+  expect(aoAnterior).toHaveBeenCalledOnce();
+});
+
+it('envia motivo como estado do sinal junto do recorte rico e conserva a etapa na tabela', () => {
+  const aoFiltrarRicos = vi.fn();
+  const { container, props } = montar({
+    casosRicos: [ANA_RICA],
+    filtrosRicos: { pendencia: 'abertas' },
+    aoFiltrarRicos,
+  });
+  const motivo = container.querySelector('select[name="motivo"]') as HTMLSelectElement;
+  motivo.value = 'informacao_insuficiente';
+  fireEvent(motivo, new Event('change'));
+  expect(aoFiltrarRicos).toHaveBeenCalledExactlyOnceWith({
+    pendencia: 'abertas',
+    motivo: 'informacao_insuficiente',
+  });
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+  expect(container.querySelector('select[name="etapa"]')).toBeNull();
+  expect(screen.getByRole('columnheader', { name: 'Etapa' })).toBeTruthy();
+});
+
+const ETAPAS_PRONTAS = {
+  estado: 'pronta',
+  dados: {
+    total: 14,
+    sem_etapa: 2,
+    etapas: [
+      { etapa: 'diagnostico', quantidade: 0 },
+      { etapa: 'planejamento', quantidade: 3 },
+      { etapa: 'implementacao', quantidade: 5 },
+      { etapa: 'coordenacao', quantidade: 0 },
+      { etapa: 'monitoramento', quantidade: 4 },
+    ],
+  },
+} satisfies PropsDistribuicaoEtapas;
+
+it('exibe a distribuição por etapa da carteira integral com situação em outro painel', () => {
+  const { atualizar } = montar({
+    casosRicos: [ANA_RICA],
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+    distribuicaoEtapas: ETAPAS_PRONTAS,
+  });
+  const painel = within(screen.getByRole('region', { name: 'Distribuição por etapa' }));
+  expect(painel.getByText('14')).toBeTruthy();
+  expect(painel.getAllByRole('term').map((termo) => termo.textContent)).toEqual([
+    'Diagnóstico',
+    'Planejamento',
+    'Implementação',
+    'Coordenação',
+    'Monitoramento',
+    'Sem etapa',
+  ]);
+  expect(painel.getByText('Sem etapa').nextElementSibling?.textContent).toBe('2');
+  expect(screen.getByRole('region', { name: 'Distribuição por situação' })).toBeTruthy();
+
+  atualizar({
+    filtrosRicos: { motivo: 'atencao_operacional' },
+    buscaAplicada: 'CASO-0001',
+    casosRicos: [],
+  });
+  expect(painel.getByText('14')).toBeTruthy();
+  atualizar({ distribuicaoEtapas: { estado: 'negada' } });
+  expect(screen.queryByRole('region', { name: 'Distribuição por etapa' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Distribuição por situação' })).toBeTruthy();
+  atualizar({ projecaoAdministrativa: false });
+  expect(screen.queryByRole('region', { name: 'Distribuição por etapa' })).toBeNull();
+});
+
+it('oferece nova tentativa de etapas, devolve o foco ao título e anuncia vazio confirmado', async () => {
+  const usuario = userEvent.setup();
+  const aoTentarNovamente = vi.fn();
+  const { atualizar, props } = montar({
+    casosRicos: [ANA_RICA],
+    distribuicaoEtapas: { estado: 'erro', aoTentarNovamente },
+  });
+  const painel = within(screen.getByRole('region', { name: 'Distribuição por etapa' }));
+  const titulo = painel.getByRole('heading');
+  const tentar = painel.getByRole('button', { name: 'Tentar novamente' });
+  tentar.focus();
+  await usuario.keyboard('{Enter}');
+  expect(document.activeElement).toBe(titulo);
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+  atualizar({ distribuicaoEtapas: { estado: 'carregando' } });
+  expect(painel.getByText('Carregando a distribuição por etapa…')).toBeTruthy();
+  expect(painel.queryByText('Nenhum caso na carteira autorizada.')).toBeNull();
+  atualizar({
+    distribuicaoEtapas: {
+      estado: 'pronta',
+      dados: {
+        total: 0,
+        sem_etapa: 0,
+        etapas: ETAPAS_PRONTAS.dados.etapas.map((item) => ({ ...item, quantidade: 0 })),
+      },
+    },
+  });
+  expect(document.activeElement).toBe(titulo);
+  expect(painel.getByText('Nenhum caso na carteira autorizada.')).toBeTruthy();
 });
