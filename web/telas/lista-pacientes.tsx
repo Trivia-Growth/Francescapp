@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, ClipboardList, Plus } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
 import { avisoSinalOperacional } from '../../packages/contracts/src/pendencia.js';
 import type { ResponsavelOpcao } from '../acompanhamento-caso.js';
@@ -22,6 +22,7 @@ import {
 } from '../resumo-carteira.js';
 
 export { ROTULO_BUSCA };
+export type OrigemFocoCarteira = 'pendencias' | 'atencao';
 
 export type PropsListaPacientes = {
   /** Página já autorizada, antes da busca local. */
@@ -37,7 +38,7 @@ export type PropsListaPacientes = {
   filtros?: FiltrosCarteira;
   aoFiltrar: AoFiltrar;
   aoAbrir: (paciente: PacienteLista) => void;
-  aoAbrirPendencias?: (paciente: PacienteLista) => void;
+  aoAbrirPendencias?: (paciente: PacienteLista, atalhoDoApoio?: HTMLAnchorElement) => void;
   aoVoltarDoSeletor?: () => void;
   aoFalharLinha?: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
@@ -52,31 +53,25 @@ export type PropsListaPacientes = {
   aoCadastrar?: () => void;
 };
 
-// A raiz continua montada durante a Ficha. Guarda só qual dos dois atalhos de
-// Pendências originou o percurso, usando o retorno autorizado já resolvido pela casca.
-const retornoDoApoio = new WeakSet<HTMLElement>();
-
 /** Chamar depois de exibir novamente a lista autorizada. Se o item não estiver mais
  *  na página, foca o título e anuncia a alteração sem repetir o nome da pessoa. */
 export function restaurarFocoCarteira(
   raiz: HTMLElement,
   pacienteId: string,
-  origem?: 'pendencias',
+  origem?: OrigemFocoCarteira,
   opcoes?: FocusOptions,
-): boolean {
-  const voltarAoApoio = retornoDoApoio.delete(raiz);
+): HTMLElement | undefined {
   const apoio =
-    origem === 'pendencias' && voltarAoApoio
+    origem === 'atencao'
       ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-apoio-pendencias]')).find(
           (elemento) => elemento.dataset.apoioPendencias === pacienteId,
         )
       : undefined;
-  const pendencias =
-    origem === 'pendencias'
-      ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-pendencias-paciente-id]')).find(
-          (elemento) => elemento.dataset.pendenciasPacienteId === pacienteId,
-        )
-      : undefined;
+  const pendencias = origem
+    ? Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-pendencias-paciente-id]')).find(
+        (elemento) => elemento.dataset.pendenciasPacienteId === pacienteId,
+      )
+    : undefined;
   const linha =
     apoio ??
     pendencias ??
@@ -87,7 +82,7 @@ export function restaurarFocoCarteira(
   if (retorno) retorno.textContent = linha ? '' : 'O caso não está mais nesta lista.';
   if (linha) linha.focus(opcoes);
   else raiz.querySelector<HTMLElement>('[data-titulo-carteira]')?.focus();
-  return linha !== undefined;
+  return linha;
 }
 
 function AtalhoPendencias({
@@ -95,7 +90,7 @@ function AtalhoPendencias({
   aoAbrir,
 }: {
   paciente: PacienteLista;
-  aoAbrir: (paciente: PacienteLista) => void;
+  aoAbrir: (paciente: PacienteLista, atalho: HTMLAnchorElement) => void;
 }) {
   const nome = paciente.nome_preferencia || paciente.nome;
   return (
@@ -112,7 +107,7 @@ function AtalhoPendencias({
         )
           return;
         evento.preventDefault();
-        aoAbrir(paciente);
+        aoAbrir(paciente, evento.currentTarget);
       }}
     >
       <span className="francescato-avatar" aria-hidden="true">
@@ -151,7 +146,6 @@ export function TelaListaPacientes({
   resumoCarteira,
   aoCadastrar,
 }: PropsListaPacientes) {
-  const tela = useRef<HTMLElement>(null);
   const [buscaLocal, definirBuscaLocal] = useState('');
   const [tentativaFiltros, definirTentativaFiltros] = useState(0);
   const texto = busca ?? buscaLocal;
@@ -185,17 +179,8 @@ export function TelaListaPacientes({
     !aoVoltarDoSeletor && aoAbrirPendencias
       ? visiveis.filter(({ sinal }) => sinal?.estado === 'atencao_operacional').slice(0, 3)
       : [];
-  const abrirPendencias = (paciente: PacienteLista, peloApoio = false) => {
-    const raiz = tela.current?.parentElement;
-    if (raiz) {
-      if (peloApoio) retornoDoApoio.add(raiz);
-      else retornoDoApoio.delete(raiz);
-    }
-    aoAbrirPendencias?.(paciente);
-  };
-
   return (
-    <section ref={tela} className="francescato-tela francescato-casos" aria-labelledby={idTitulo}>
+    <section className="francescato-tela francescato-casos" aria-labelledby={idTitulo}>
       <header className="francescato-casos-cabecalho">
         <div>
           <Titulo id={idTitulo} tabIndex={-1} data-titulo-carteira="">
@@ -257,7 +242,7 @@ export function TelaListaPacientes({
                 aoAbrir={aoAbrir}
                 {...(aoVoltarDoSeletor ? { acaoPessoa: 'Consultar documentos de' } : {})}
                 {...(responsaveis ? { responsaveis } : {})}
-                {...(aoAbrirPendencias ? { aoAbrirPendencias: abrirPendencias } : {})}
+                {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
                 {...(aoFalharLinha ? { aoFalharLinha } : {})}
               />
             ) : !carregando && !erro ? (
@@ -306,7 +291,7 @@ export function TelaListaPacientes({
           <div className="francescato-casos-apoio">
             {agenda ? <PainelAgendaEditorial {...agenda} nivelTitulo={nivelPainel} /> : null}
             {dados ? <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} /> : null}
-            {casosComAtencao.length ? (
+            {aoAbrirPendencias && casosComAtencao.length ? (
               <section className="francescato-painel" aria-labelledby={idAtencao}>
                 <header className="francescato-painel-cabecalho">
                   <TituloPainel id={idAtencao}>
@@ -318,10 +303,7 @@ export function TelaListaPacientes({
                   {casosComAtencao.map((paciente) => (
                     <li key={paciente.id}>
                       <BarreiraDaLinha aoFalhar={aoFalharLinha} fallback={mensagemFalhaLinha}>
-                        <AtalhoPendencias
-                          paciente={paciente}
-                          aoAbrir={(item) => abrirPendencias(item, true)}
-                        />
+                        <AtalhoPendencias paciente={paciente} aoAbrir={aoAbrirPendencias} />
                       </BarreiraDaLinha>
                     </li>
                   ))}

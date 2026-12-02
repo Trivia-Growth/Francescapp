@@ -120,12 +120,12 @@ it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados s
   expect(aoAbrirPendencias).toHaveBeenCalledExactlyOnceWith(ANA);
   expect(props.aoAbrir).not.toHaveBeenCalled();
   pessoa.focus();
-  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(motivo);
   expect(document.activeElement).toBe(motivo);
 
   atualizar({ pacientes: [{ ...ANA, sinal: undefined }, BRUNO] });
   expect(screen.queryByRole('link')).toBeNull();
-  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(pessoa);
   expect(document.activeElement).toBe(pessoa);
 });
 
@@ -156,11 +156,11 @@ it('mostra até três casos de atenção do recorte local e restaura cada atalho
   expect(atalho.getAttribute('href')).toBe(motivoTabela.getAttribute('href'));
   expect(within(atalho).getByText('Revisão atrasada.')).toBeTruthy();
   fireEvent.click(atalho);
-  expect(aoAbrirPendencias).toHaveBeenCalledExactlyOnceWith(ANA);
-  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(aoAbrirPendencias).toHaveBeenCalledExactlyOnceWith(ANA, atalho);
+  expect(restaurarFocoCarteira(container, ANA.id, 'atencao')).toBe(atalho);
   expect(document.activeElement).toBe(atalho);
   fireEvent.click(motivoTabela);
-  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(true);
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(motivoTabela);
   expect(document.activeElement).toBe(motivoTabela);
 
   await userEvent.setup().type(screen.getByRole('searchbox'), 'Elisa');
@@ -206,13 +206,13 @@ it('restaura busca, filtro, página e foco com contexto autorizado e anuncia uma
   expect(screen.getByText('Página 2')).toBeTruthy();
   expect(screen.getByRole('searchbox')).toHaveProperty('value', 'aninha');
   expect(container.querySelector('summary')?.textContent).toContain('Revisão próxima');
-  expect(restaurarFocoCarteira(container, ANA.id)).toBe(true);
+  expect(restaurarFocoCarteira(container, ANA.id)).toBeTruthy();
   expect(document.activeElement).toBe(
     screen.getByRole('button', { name: /Abrir ficha de Aninha/ }),
   );
 
   atualizar({ pacientes: [BRUNO] });
-  expect(restaurarFocoCarteira(container, ANA.id)).toBe(false);
+  expect(restaurarFocoCarteira(container, ANA.id)).toBeUndefined();
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Casos' }));
   expect(screen.getByText('O caso não está mais nesta lista.')).toBeTruthy();
 });

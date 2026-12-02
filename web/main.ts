@@ -71,7 +71,11 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
-import { restaurarFocoCarteira, TelaListaPacientes } from './telas/lista-pacientes.js';
+import {
+  type OrigemFocoCarteira,
+  restaurarFocoCarteira,
+  TelaListaPacientes,
+} from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
 import { criarServicoSegredosIntegracoesHttp } from './servico-segredos-integracoes-http.js';
@@ -603,7 +607,8 @@ type PosicaoPagina = { x: number; y: number };
 type RetornoCarteira = {
   id: string;
   posicao?: PosicaoPagina;
-  origem?: 'pendencias';
+  origem?: OrigemFocoCarteira;
+  topoAtalho?: number;
   destino?: typeof ROTA_SELETOR_DOCUMENTOS;
 };
 let posicaoAntesDoSeletorDocumentos: PosicaoPagina | null = null;
@@ -611,6 +616,12 @@ let retornoCarteira: RetornoCarteira | null = null;
 let retornoHome: (RetornoCarteira & { hash: string }) | null = null;
 let observarRetornoHome: MutationObserver | null = null;
 let focoAposCarregarCarteira: { retorno: RetornoCarteira; foco: Element | null } | null = null;
+let ajusteRetornoDoApoio: {
+  atalho: HTMLElement;
+  x: number;
+  topoNaTela: number;
+  cancelar: AbortController;
+} | null = null;
 
 function identidadeAtual(): { usuario_id: string; session_id: string } | null {
   return sessao ? { usuario_id: sessao.usuario.id, session_id: sessao.session_id } : null;
@@ -696,15 +707,62 @@ function voltarParaLista(destinoExplicito?: string): void {
     focoAposCarregarCarteira = { retorno, foco: document.activeElement };
 }
 
-function focarLinhaDaCarteira({ id, posicao, origem }: RetornoCarteira): boolean {
+/** Altura de layout sem a translação de entrada aplicada à lista. */
+function topoDoAtalhoNaPagina(atalho: HTMLElement): number {
+  let topo = 0;
+  for (let no: Element | null = atalho; no instanceof HTMLElement; no = no.offsetParent)
+    topo += no.offsetTop;
+  return topo;
+}
+
+function cancelarAjusteRetornoDoApoio(): void {
+  ajusteRetornoDoApoio?.cancelar.abort();
+  ajusteRetornoDoApoio = null;
+}
+
+function auxiliaresCarteiraEmVoo(): boolean {
+  return Boolean(resumoCarteira?.emVoo || agendaEditorial?.leitura.estado === 'carregando');
+}
+
+function concluirAjusteRetornoDoApoio(): void {
+  const ajuste = ajusteRetornoDoApoio;
+  if (!ajuste || auxiliaresCarteiraEmVoo()) return;
+  cancelarAjusteRetornoDoApoio();
+  if (document.activeElement !== ajuste.atalho) return;
+  const y = topoDoAtalhoNaPagina(ajuste.atalho) - ajuste.topoNaTela;
+  window.scrollTo({ left: ajuste.x, top: y, behavior: 'instant' });
+}
+
+function focarLinhaDaCarteira({ id, posicao, origem, topoAtalho }: RetornoCarteira): boolean {
   if (sessao?.usuario.perfil !== 'familia') {
     if (carregandoCarteira) return false;
-    const encontrou = restaurarFocoCarteira(raizCasos, id, origem, {
+    const alvo = restaurarFocoCarteira(raizCasos, id, origem, {
       preventScroll: Boolean(posicao),
     });
-    if (encontrou && posicao && (window.scrollX !== posicao.x || window.scrollY !== posicao.y))
-      window.scrollTo(posicao.x, posicao.y);
-    return encontrou;
+    if (!alvo || !posicao) return Boolean(alvo);
+    if (topoAtalho === undefined || !alvo.hasAttribute('data-apoio-pendencias')) {
+      if (window.scrollX !== posicao.x || window.scrollY !== posicao.y)
+        window.scrollTo(posicao.x, posicao.y);
+      return true;
+    }
+
+    // A Agenda em espera pode encolher o documento e limitar a rolagem disponível.
+    // Reaplique o deslocamento do próprio atalho uma vez, após o último desenho auxiliar.
+    const topoNaTela = topoAtalho - posicao.y;
+    window.scrollTo({
+      left: posicao.x,
+      top: topoDoAtalhoNaPagina(alvo) - topoNaTela,
+      behavior: 'instant',
+    });
+    if (auxiliaresCarteiraEmVoo()) {
+      cancelarAjusteRetornoDoApoio();
+      const cancelar = new AbortController();
+      ajusteRetornoDoApoio = { atalho: alvo, x: posicao.x, topoNaTela, cancelar };
+      const opcoes = { signal: cancelar.signal, capture: true, passive: true };
+      for (const evento of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin', 'resize'])
+        window.addEventListener(evento, cancelarAjusteRetornoDoApoio, opcoes);
+    }
+    return true;
   }
   const linha = listaPacientes.querySelector<HTMLElement>(`[data-paciente-id="${id}"]`);
   if (!linha) return false;
@@ -2796,6 +2854,7 @@ function usaCarteiraEditorial(): boolean {
 }
 
 function fecharCarteiraEditorial(): void {
+  cancelarAjusteRetornoDoApoio();
   if (raizCasos.childElementCount) flushSync(() => arvoreCasos.render(null));
 }
 
@@ -2884,8 +2943,8 @@ function desenharCarteiraEditorial(): void {
       ...(selecionando
         ? { aoVoltarDoSeletor: voltarDoSeletorDocumentos }
         : {
-            aoAbrirPendencias: (paciente: PacienteLista) =>
-              abrirPacienteDaCarteira(paciente, 'pendencias'),
+            aoAbrirPendencias: (paciente: PacienteLista, atalhoDoApoio?: HTMLAnchorElement) =>
+              abrirPacienteDaCarteira(paciente, 'pendencias', atalhoDoApoio),
           }),
       busca: buscaTexto,
       aoBuscar: buscarNaCarteira,
@@ -2912,6 +2971,7 @@ function desenharCarteiraEditorial(): void {
       : null,
   );
   flushSync(() => arvoreCasos.render(tela));
+  concluirAjusteRetornoDoApoio();
 }
 
 let destinoCasca: DestinoCasca = 'home';
@@ -3414,6 +3474,7 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
 function abrirPacienteDaCarteira(
   paciente: PacienteLista,
   secao?: 'pendencias' | 'documentos',
+  atalhoDoApoio?: HTMLAnchorElement,
 ): void {
   if (!sessao || patientsView.hidden || listaView.hidden || !pacientesDaPagina.includes(paciente))
     return;
@@ -3421,7 +3482,11 @@ function abrirPacienteDaCarteira(
   retornoCarteira = {
     id: paciente.id,
     posicao: { x: window.scrollX, y: window.scrollY },
-    ...(secao === 'pendencias' ? { origem: secao } : {}),
+    ...(atalhoDoApoio
+      ? { origem: 'atencao', topoAtalho: topoDoAtalhoNaPagina(atalhoDoApoio) }
+      : secao === 'pendencias'
+        ? { origem: secao }
+        : {}),
     ...(escolhendoCasoParaDocumentos() ? { destino: ROTA_SELETOR_DOCUMENTOS } : {}),
   };
   abrirFicha(

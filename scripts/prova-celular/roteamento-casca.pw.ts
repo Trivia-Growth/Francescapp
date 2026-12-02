@@ -8,6 +8,7 @@ import {
   pacientes,
   sessaoAdministrador,
 } from '../../web/fixtures/sessao.js';
+import { caminhoAgenda, compromisso, obterResposta } from './francescato-fixture.mjs';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -46,12 +47,12 @@ test('a entrada interna limpa a senha e mantém a área privada oculta após rec
   await expect(page.locator('#administracao-view')).toBeHidden();
 });
 
-async function prepararSessao(pagina: Page, modo: 'tecnica' | 'familiar') {
+async function prepararSessao(pagina: Page, modo: 'tecnica' | 'google' | 'familiar') {
   await pagina.addInitScript(
     ({ modo, id }) => {
       sessionStorage.setItem('modo-acesso', modo);
       sessionStorage.setItem(
-        `fluxo-${modo === 'tecnica' ? 'tecnico' : 'familiar'}`,
+        `fluxo-${modo === 'tecnica' ? 'tecnico' : modo}`,
         'AAAAAAAAAAAAAAAAAAAAAA',
       );
       sessionStorage.setItem(`sessao-${modo}`, id);
@@ -407,6 +408,93 @@ test('volta da ficha devolve foco à linha da Carteira', async ({ page }) => {
   await page.locator('#ficha-voltar').click();
   await expect(apoio).toBeFocused();
 });
+
+for (const moverRolagem of [false, true]) {
+  test(`volta pelo painel de atenção ${moverRolagem ? 'respeita a rolagem posterior' : 'conserva o recorte e a posição após a Agenda lenta'}`, async ({
+    page,
+  }) => {
+    await prepararSessao(page, 'google');
+    let consultasAgenda = 0;
+    let liberarAgenda = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberarAgenda = resolver;
+    });
+    await page.route('**/api/**', async (rota) => {
+      const pedido = rota.request();
+      const url = new URL(pedido.url());
+      if (url.pathname === caminhoAgenda && ++consultasAgenda > 1) await espera;
+      const fixture = obterResposta(url, pedido.method(), {
+        perfil: 'profissional',
+        extra: 'normal',
+      });
+      return rota.fulfill(
+        fixture ? { status: fixture.status, json: fixture.corpo } : { status: 404, json: {} },
+      );
+    });
+
+    const carteira = page.locator('.francescato-casos');
+    const agenda = carteira.getByRole('region', { name: 'Próximos compromissos' });
+    const filtros = carteira.locator('.francescato-filtros');
+    const busca = carteira.getByRole('searchbox');
+    const atalho = carteira
+      .getByRole('region', { name: 'Casos que exigem atenção' })
+      .getByRole('link', { name: /Abrir pendências/ });
+    const posicao = () =>
+      atalho.evaluate((el) => ({
+        y: el.getBoundingClientRect().top,
+        rolagem: window.scrollY,
+        altura: document.documentElement.scrollHeight,
+      }));
+
+    try {
+      await page.goto('/web/index.html#carteira');
+      await expect(agenda.getByText(compromisso)).toBeVisible();
+      await filtros.locator('summary').press('Enter');
+      await filtros.getByLabel('Pendências', { exact: true }).selectOption('abertas');
+      await expect(carteira.getByText('2 pessoas nesta página.')).toBeVisible();
+      await filtros.locator('summary').press('Enter');
+      await carteira.getByRole('button', { name: 'Próxima' }).click();
+      await expect(carteira.getByText('Página 2')).toBeVisible();
+      await busca.fill('Prova 7');
+      await expect(atalho).toHaveCount(1);
+      await atalho.focus();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const antes = await posicao();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/pendencias$/);
+      await page.locator('#ficha-voltar').click();
+      await expect(agenda.getByText('Carregando compromissos…')).toBeVisible();
+      await expect(atalho).toBeFocused();
+      if (moverRolagem) {
+        await page.mouse.move(50, 300);
+        await page.mouse.wheel(0, -10_000);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      }
+      liberarAgenda();
+      await expect(agenda.getByText(compromisso)).toBeVisible();
+      await expect(busca).toHaveValue('Prova 7');
+      await expect(carteira.getByText('Página 2')).toBeVisible();
+      await expect(filtros.locator('summary')).toContainText('Com pendência em aberto');
+      await expect(atalho).toBeFocused();
+      if (moverRolagem) {
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolver) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolver())),
+            ),
+        );
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+        return;
+      }
+      await expect.poll(async () => Math.abs((await posicao()).y - antes.y)).toBeLessThanOrEqual(1);
+      const depois = await posicao();
+      if (Math.abs(depois.altura - antes.altura) <= 1)
+        expect(Math.abs(depois.rolagem - antes.rolagem)).toBeLessThanOrEqual(1);
+    } finally {
+      liberarAgenda();
+    }
+  });
+}
 
 test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
