@@ -31,6 +31,7 @@
     "validar:configuracao": "node scripts/validar-configuracao-local.mjs",
     "test:local": "node --test scripts/local/test-trava-guarda.mjs scripts/local/test-selecionar-banco.mjs scripts/local/test-pr-pronto.mjs",
     "verificar:banco": "scripts/local/verificar-banco.sh",
+    "pilha": "scripts/local/pilha.sh",
     "verificar:pr": "scripts/local/verificar-pr.sh",
     "verificar:base-producao": "scripts/local/base-producao.sh",
     "comparar:esquema-producao": "scripts/local/comparar-esquema-producao.sh",

@@ -29,7 +29,7 @@ test('guarda deixa passar ambiente local e zera a conexão herdada do shell', ()
     ['sh', '-c', 'printf "%s|%s" "${PGHOST-vazio}" "${PGUSER-vazio}"'],
     {
       FFCM_SUPABASE_URL: 'http://127.0.0.1:55421',
-      FFCM_VAULT_DB_HOST: 'localhost',
+      FFCM_VAULT_DB_HOST: 'db.localhost',
       PGHOST: '/tmp/ffcm-pg',
       PGUSER: 'cadeia_fixture',
       DATABASE_URL: 'postgresql://postgres@[::1]:5432/postgres',
@@ -48,6 +48,10 @@ test('contraprova: URL do projeto de produção no ambiente é recusada sem expo
 });
 
 test('host remoto do cofre e pooler citado em qualquer variável são recusados', () => {
+  assert.equal(
+    rodar(guarda, ['true'], { FFCM_VAULT_DB_HOST: 'db.localhost.exemplo.com' }).status,
+    77,
+  );
   assert.equal(
     rodar(guarda, ['true'], { FFCM_VAULT_DB_HOST: 'aws-1-sa-east-1.pooler.supabase.com' }).status,
     77,
