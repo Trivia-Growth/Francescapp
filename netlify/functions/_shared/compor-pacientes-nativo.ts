@@ -17,6 +17,7 @@ import { executarBarreiraNativa } from './executor-barreira-nativo.ts';
 import { executarCarteiraNativa } from './executor-carteira-nativo.ts';
 import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { consultarLeiturasCarteira } from './leituras-carteira.ts';
 
 type OperacaoBarreira = Parameters<typeof processarBarreiraNativa>[1];
 
@@ -33,7 +34,13 @@ export function metadadosAtestadoNativo(keyId: string, requestId: string, agora:
  * Pool e referências do Vault são dependências server-only. */
 export async function comporPacientesNativo(
   request: Request,
-  rota: 'cadastro' | 'carteira' | 'carteira-familiar' | 'paciente-familiar' | OperacaoBarreira,
+  rota:
+    | 'cadastro'
+    | 'carteira'
+    | 'carteira-familiar'
+    | 'paciente-familiar'
+    | 'leituras-carteira'
+    | OperacaoBarreira,
   dependencias: {
     fonte: FonteDeConfiguracao;
     pool: ConexaoCofrePostgres;
@@ -73,6 +80,8 @@ export async function comporPacientesNativo(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
+    if (rota === 'leituras-carteira')
+      return await noPrazo(() => consultarLeiturasCarteira(pedidoContexto, contexto));
     const autorizar = async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'entrada_invalida' as const };

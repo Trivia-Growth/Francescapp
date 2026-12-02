@@ -439,3 +439,4 @@ do $$ declare op uuid:=gen_random_uuid();r jsonb;begin
 end $$;
 -- Limite explícito: concorrência do Auth, e-mail real, OAuth real e gates legados
 -- após as migrations novas continuam NÃO EXECUTADOS. Este harness não os certifica.
+\ir leituras_carteira_redesign_local.sql

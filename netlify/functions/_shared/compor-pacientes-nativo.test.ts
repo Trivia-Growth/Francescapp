@@ -228,3 +228,111 @@ describe('composição nativa de pacientes', () => {
     ).toHaveLength(1);
   });
 });
+
+describe('leituras mínimas da Carteira pela composição compartilhada', () => {
+  const sessao = '33333333-3333-4333-8333-333333333333';
+  const pacienteId = '44444444-4444-4444-8444-444444444444';
+  const usuario = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated' };
+  const caminhoResumo = '/api/pacientes/resumo';
+  const caminhoVinculo = `/api/pacientes/${pacienteId}/vinculo`;
+  const resumo = {
+    escopo: 'carteira_autorizada',
+    total_casos: 0,
+    casos_com_pendencia_aberta: 0,
+    cadastros_na_semana: 0,
+    semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
+    casos_aguardando_retorno: 0,
+    casos_ativos: null,
+    distribuicao_por_situacao: null,
+  };
+
+  function pedir(caminho: string, sid: string = sessao) {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const claims = { sub: usuario.id, session_id: sessao, exp };
+    const token = `${btoa('{"alg":"HS256"}')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.ZmFrZQ`;
+    const dados = {
+      access_token: token,
+      refresh_token: 'ficticio',
+      expires_in: 3600,
+      expires_at: exp,
+      user: usuario,
+    };
+    const cookie = `sb-projeto-ficticio-auth-token=base64-${Buffer.from(JSON.stringify(dados)).toString('base64url')}`;
+    return comporPacientesNativo(
+      new Request(`${fonte.FFCM_APP_ORIGIN}${caminho}`, { headers: { cookie, 'x-sessao': sid } }),
+      'leituras-carteira',
+      dependencias,
+    );
+  }
+
+  function simularTransporte(respostaRpc: Response) {
+    const rede = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      if (new URL(String(input)).pathname === '/auth/v1/user') return Response.json(usuario);
+      return respostaRpc;
+    });
+    vi.stubGlobal('fetch', rede);
+    return rede;
+  }
+
+  it.each([
+    [caminhoResumo, 'consultar_resumo_carteira', resumo, {}],
+    [
+      caminhoVinculo,
+      'confirmar_vinculo_paciente',
+      { paciente_id: pacienteId },
+      { p_paciente_id: pacienteId },
+    ],
+  ])(
+    'entrega %s em um RPC, com a sessão autenticada, sem ler seção ou cofre',
+    async (caminho, rpc, dados, extras) => {
+      const rede = simularTransporte(Response.json(dados));
+      const resposta = await pedir(caminho);
+      const corpo = await resposta.json();
+      expect(resposta.status).toBe(200);
+      expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+      expect(corpo.dados).toEqual(dados);
+      expect(rede).toHaveBeenCalledTimes(2);
+      const chamada = rede.mock.calls[1];
+      expect(new URL(String(chamada?.[0])).pathname).toBe(`/rest/v1/rpc/${rpc}`);
+      expect(new Headers(chamada?.[1]?.headers).get('content-profile')).toBe('api');
+      expect(JSON.parse(String(chamada?.[1]?.body))).toEqual({
+        p_request_id: corpo.request_id,
+        p_sessao_id: sessao,
+        ...extras,
+      });
+    },
+  );
+
+  it.each([
+    [caminhoVinculo, null, 200, 403, 'sem_permissao'],
+    [caminhoResumo, { code: '42501', message: 'SEM_PERMISSAO' }, 403, 403, 'sem_permissao'],
+    [caminhoVinculo, { code: '28000', message: 'NAO_AUTENTICADO' }, 401, 401, 'nao_autenticado'],
+    [caminhoVinculo, { code: '42501', message: 'falha interna' }, 403, 503, 'servico_indisponivel'],
+    [
+      caminhoVinculo,
+      { paciente_id: '55555555-5555-4555-8555-555555555555' },
+      200,
+      503,
+      'servico_indisponivel',
+    ],
+    [caminhoResumo, { ...resumo, itens: [] }, 200, 503, 'servico_indisponivel'],
+  ])(
+    'traduz %s sem publicar dados indevidos',
+    async (caminho, dados, statusRpc, status, codigo) => {
+      simularTransporte(Response.json(dados, { status: statusRpc }));
+      const resposta = await pedir(caminho);
+      expect(resposta.status).toBe(status);
+      const corpo = await resposta.json();
+      expect(corpo.erro.codigo).toBe(codigo);
+      expect(corpo).not.toHaveProperty('dados');
+    },
+  );
+
+  it('recusa seletor extra, UUID inválido e sessão ausente antes da rede', async () => {
+    const rede = simularTransporte(Response.json(null));
+    expect((await pedir(`${caminhoResumo}?cursor=outra-pagina`)).status).toBe(422);
+    expect((await pedir('/api/pacientes/invalido/vinculo')).status).toBe(422);
+    expect((await pedir(caminhoVinculo, '')).status).toBe(401);
+    expect(rede).not.toHaveBeenCalled();
+  });
+});
