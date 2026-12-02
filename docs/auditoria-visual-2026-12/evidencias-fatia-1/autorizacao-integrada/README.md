@@ -1,5 +1,16 @@
 # Autorização da fatia 1 com Chromium e backend local
 
+## Repetição conectada em `2631bd1`
+
+A prova reutilizou o runner e o laboratório isolado no build de `2631bd19eab1cc3e1643ce200224d33f1b025732`. A sessão de equipe passou pelo rewrite assinado para Auth em Deno local. Os demais handlers rodaram na composição Netlify em processo.
+
+- **HTTP, 2026-12-02 11:07:44 UTC, código 0.** A sessão permaneceu em 200 com o mesmo cookie após a revogação. O resumo caiu de 27 para 26 e a consulta de vínculo retornou 403 sem dados. A carteira familiar e as negativas de lista, resumo e vínculo de equipe passaram. A Edge local sem assinatura devolveu 404.
+- **Chromium 159.0.8154.6, 2026-12-02 11:12:18 UTC, código 0.** Após a revogação, o navegador apresentou o mesmo cookie, recebeu a mesma sessão em 200, ocultou a ficha e exibiu o aviso neutro. O total caiu de 27 para 26 e a consulta direta ao vínculo retornou 403 sem dados. As duas entradas familiares exibiram apenas os casos vinculados no login e na recarga, com zero tentativas de consultar rotas de equipe, inclusive chamadas canceladas. A execução aguardou a trava `playwright` compartilhada com a medição. A pilha e os processos locais foram encerrados ao fim.
+
+As duas suítes SQL da rodada de `d686d0e` continuam sendo a evidência de banco. O diff de `netlify/`, `supabase/`, `packages/contracts/` e `scripts/local/` entre os dois SHAs é vazio, assim como o diff dos dois roteiros SQL selecionados. Nesta repetição, a pilha aplicou as sete migrations para servir HTTP e Chromium, com `20261202160000` antes de `20261202170000`.
+
+O ajuste posterior de fallback do resumo na virada semanal sem cabeçalho `Date`, em `5a8a616`, chegou depois do build local. Os resultados conectados desta seção descrevem `2631bd1`. A medição de relógio e retorno de navegação tem roteiro próprio.
+
 ## Revalidação em `d686d0e`
 
 A rodada de 02/12 executou o build de `d686d0eafa712c9998a000dadb8f09a6b9691f53` com a confirmação de perfil na recarga e o descarte de leituras recusadas. A base incorpora `f62fd71` da main, que encaminha a leitura de sessão à Edge Function. Os handlers de Carteira continuam no servidor revisado do #162, em `d781cef`.
@@ -36,7 +47,7 @@ O esquema vem do snapshot versionado sem dados. Os nomes, endereços `example.te
 
 ## Reprodução
 
-Use um checkout separado de `d686d0e` com esta pasta de evidência, a versão de pnpm do lockfile, Chromium do Playwright, Deno com as dependências da função de sessão em cache e as imagens Supabase em cache. A execução registrada usou Node 24.22.3 e pnpm 9.15.9, com o aviso de versão do Node esperado pelo projeto. Execute da raiz do checkout. O diretório temporário fica em disco (ext4 no ensaio), com acesso privado.
+Use um checkout separado do SHA da rodada com esta pasta de evidência, a versão de pnpm do lockfile, Chromium do Playwright, Deno com as dependências da função de sessão em cache e as imagens Supabase em cache. A execução registrada usou Node 24.22.3 e pnpm 9.15.9, com o aviso de versão do Node esperado pelo projeto. Execute da raiz do checkout. O diretório temporário fica em disco (ext4 no ensaio), com acesso privado.
 
 ```bash
 umask 077
