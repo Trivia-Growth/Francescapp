@@ -52,7 +52,9 @@ etapa vitest "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
 
 FFCM_PROVA_CELULAR_PORTA=$(node -e "const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
 export FFCM_PROVA_CELULAR_PORTA
-pw=$(printf '%s\n' $alterados | grep '\.pw\.ts$' || :)
+# Só cenários da prova de celular (dublês de API). Os de scripts/e2e-conectado dependem da pilha
+# Supabase compartilhada e rodam por `pnpm run e2e:conectado`, com o dono da pilha.
+pw=$(printf '%s\n' $alterados | grep '^scripts/prova-celular/.*\.pw\.ts$' || :)
 if printf '%s\n' $alterados | grep -qE '^(web/|scripts/prova-celular|playwright\.config\.ts|scripts/prova-celular-vite)'; then
   pw=todos
 fi
