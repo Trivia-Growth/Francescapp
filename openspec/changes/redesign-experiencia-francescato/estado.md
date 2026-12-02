@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Meu turno · 2.4
+
+Implementação paralela autorizada a partir de `a8cf62db` do #181, com o aceite de 2.1 ainda pendente. A branch `codex/redesign-meu-turno` parte desse ponto e mantém a Ficha como entrada. A entrega compara R11 e R13 com o percurso local do Profissional vinculado, incluindo ausência confirmada, erro temporário, ações por alçada e reconciliação explícita de respostas incertas.
+
 ## Detalhe do caso da equipe · 2.1–2.2
 
 O [draft #181](https://github.com/Trivia-Growth/Francescapp/pull/181) reúne a Ficha e a Visão da equipe, iniciadas em `b09ea210` (#179). A main `d6b41199` (#180) foi integrada para corrigir a importação duplicada herdada. Código da prova integrado em `8adcbe9a`. Worktree `/home/lucas/worktrees/redesign-detalhe-caso`.
