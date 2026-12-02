@@ -1,6 +1,10 @@
 # Estado — redesign-experiencia-francescato
 
-## Apresentação da fatia 1 ajustada em 02/12
+## Aceite da fatia 1 em 02/12
+
+Lucas aprovou a direção visual e aceitou a entrada fria próxima de 950 ms para esta entrega. A coordenação confirmou a aplicação em produção da migration `20261202170000` e o merge do #162 em `9fd68ed4`. O #150 passou a apontar para a main, com os commits de especificação do #149 incluídos. O resultado da verificação e o SHA selado de integração constam no [PR #150](https://github.com/Trivia-Growth/Francescapp/pull/150). A coordenação fará o merge e fechará o #149. O passo seguinte é apresentar o plano por tela com os ajustes de cabeçalho, navegação lateral, busca e tabela de pessoas, além da otimização da entrada fria. Cada nova fatia visual depende do aceite do dono.
+
+## Histórico da apresentação da fatia 1 ajustada em 02/12
 
 O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) contempla Home → Casos → Ficha → mesma lista. A main com o #163 desativou o Impeccable, e a branch incorporou a main até `f62fd71` por merge normal. O servidor do [#162](https://github.com/Trivia-Growth/Francescapp/pull/162) foi integrado em `d781cef` após revisão independente. A apresentação aguarda a decisão de Lucas sobre fidelidade visual e latência fria. As próximas telas e a aplicação remota da migration `20261202170000` aguardam autorização.
 
