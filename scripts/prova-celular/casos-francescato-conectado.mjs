@@ -54,6 +54,7 @@ async function testarIntegracao({
   const distribuir = '/api/carteira/distribuicao-etapas';
 
   const auditarRecorte = process.env.FFCM_PROVA_RECORTE_AUDITORIA === '1';
+  const provarFlagRpc = process.env.FFCM_PROVA_FLAG_RPC_ETAPAS === '1';
   let permitidasComRecorte = 0;
   let recusasSemRecorte = 0;
   function conferirEvento(requestId, status) {
@@ -85,7 +86,12 @@ async function testarIntegracao({
     if (status !== 200) {
       assert.equal(
         erro?.codigo,
-        { 401: 'nao_autenticado', 403: 'sem_permissao', 422: 'entrada_invalida' }[status],
+        {
+          401: 'nao_autenticado',
+          403: 'sem_permissao',
+          404: 'nao_encontrado',
+          422: 'entrada_invalida',
+        }[status],
       );
       assert.equal(dados, undefined);
     }
@@ -159,6 +165,39 @@ async function testarIntegracao({
       conferirDist(await pedir(distribuir, adminHttp, 200));
     },
   );
+
+  if (provarFlagRpc) {
+    await fase(
+      'HTTP + SQL | flag real de Etapas fecha distribuição em 404 e omite só etapa na lista',
+      async () => {
+        const filtrarCasoAtivo = { busca: 'Caso Ficticio 1', filtros: { situacao: 'ativo' } };
+        const totalAuditoriaEtapas = () =>
+          sql("select count(*) from auditoria.evento where acao like 'api.etapas.%';");
+        const definirFlag = (valor) =>
+          sql(
+            `update identidade.configuracao_sistema set valor = ${literal(String(valor))}::jsonb where chave = 'ffcm.etapas_caso.ativo' returning valor;`,
+          );
+        const totalAntes = totalAuditoriaEtapas();
+        try {
+          assert.equal(definirFlag(false), 'false');
+          await pedir(distribuir, adminHttp, 404);
+          const paginaFechada = await pedir(listaRica, adminHttp, 200, filtrarCasoAtivo);
+          assert.equal(paginaFechada.itens.length, 1);
+          const [item] = paginaFechada.itens;
+          assert.equal(item.id, caso(1));
+          assert.equal(item.situacao, 'ativo');
+          assert.ok(!Object.hasOwn(item, 'etapa'));
+          assert.equal(item.proxima_acao, null);
+          assert.ok(!Object.hasOwn(item, 'proxima_acao_estado'));
+          assert.equal(totalAuditoriaEtapas(), totalAntes);
+        } finally {
+          assert.equal(definirFlag(true), 'true');
+        }
+        const paginaAberta = await pedir(listaRica, adminHttp, 200, filtrarCasoAtivo);
+        assert.equal(paginaAberta.itens[0].etapa, 'diagnostico');
+      },
+    );
+  }
 
   await fase('HTTP | família: 403 na lista rica e na distribuição com sessão válida', async () => {
     assert.equal((await http('/api/familiar/pacientes', familiaHttp, 200)).itens.length, 2);

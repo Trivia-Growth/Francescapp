@@ -54,8 +54,11 @@ const resultado = medir(inicial);
 const porViewport = {};
 for (const largura of [390, 1440]) {
   const scripts = rica
-    ? rica.find((jornada) => jornada.nome === 'busca e filtros' && jornada.largura === largura)
-        ?.scriptsFrios
+    ? rica.find(
+        (jornada) =>
+          ['busca e filtros', 'próxima ação indisponível'].includes(jornada.nome) &&
+          jornada.largura === largura,
+      )?.scriptsFrios
     : scriptsDaMatriz(largura);
   porViewport[largura] = adicionais(scripts);
 }

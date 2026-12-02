@@ -34,13 +34,14 @@ assert.ok(
         '--modulo-404',
         '--painel',
         '--r4',
+        '--acao-indisponivel',
         '--foco-on',
         '--foco-off',
         '--catalogo',
         '--catalogo-historico',
         '--catalogo-off',
       ].includes(recorte)),
-  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista|--modulo-404|--painel|--r4|--foco-on|--foco-off|--catalogo|--catalogo-historico|--catalogo-off]',
+  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista|--modulo-404|--painel|--r4|--acao-indisponivel|--foco-on|--foco-off|--catalogo|--catalogo-historico|--catalogo-off]',
 );
 const somenteLista = recorte === '--so-lista';
 mkdirSync(saida, { recursive: true });
@@ -297,6 +298,23 @@ async function pesquisa({ pagina, area, linhas, pedidos, consultas, foto, marcar
   await campo.press('Enter');
   await expect(area.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeVisible();
   await expect(linhas).toHaveCount(0);
+}
+
+async function acaoIndisponivel({ pagina, area, linhas, foto, marcarScriptsFrios }) {
+  await expect(linhas).toHaveCount(20);
+  const tabela = area.getByRole('table', { name: 'Pessoas em acompanhamento' });
+  const celulas = tabela.locator('tbody td').filter({
+    has: pagina.locator('.francescato-coluna-movel').filter({ hasText: /^Próxima ação$/ }),
+  });
+  await expect(celulas).toHaveCount(20);
+  await expect(celulas.nth(0).locator('.francescato-caso-datado time')).toHaveCount(1);
+  await expect(celulas.nth(1)).toContainText('Sem ação prevista');
+  await expect(celulas.nth(2)).toContainText('Indisponível');
+  await expect(celulas.nth(3)).toContainText('Não foi possível confirmar');
+  await expect(celulas.nth(3)).not.toContainText('Sem ação prevista');
+  await expect(celulas.nth(3).locator('.francescato-caso-datado time')).toHaveCount(0);
+  marcarScriptsFrios();
+  await foto('acao-indisponivel', tabela.locator('tbody tr').nth(3));
 }
 
 async function focoSemAtalho({ cenario, pagina, area, linhas, pedidos, foto, releitura }) {
@@ -596,6 +614,12 @@ try {
     largura,
     resumoEtapas,
   ]);
+  const acoesIndisponiveis = [390, 1440].map((largura) => [
+    'próxima ação indisponível',
+    { perfil: 'profissional', acaoIndisponivel: true },
+    largura,
+    acaoIndisponivel,
+  ]);
   const selecionadas =
     recorte === '--catalogo-off'
       ? [
@@ -625,7 +649,9 @@ try {
                     focoSemAtalho,
                   ],
                 ]
-              : jornadas;
+              : recorte === '--acao-indisponivel'
+                ? [...acoesIndisponiveis, jornadas.find(([nome]) => nome === 'distribuição')]
+                : jornadas;
   for (const [nome, cenario, largura, roteiro, entrada] of selecionadas) {
     if (somenteLista && nome === 'distribuição') continue;
     if (recorte === '--modulo-404' && nome !== 'módulo 404') continue;

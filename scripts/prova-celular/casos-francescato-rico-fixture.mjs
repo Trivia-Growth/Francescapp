@@ -66,7 +66,7 @@ export async function criarFixtureRica({ somenteLista = false } = {}) {
     contratoEtapas?.etapaCasoSchema.options ??
     itemListaCasosSchema.shape.etapa.unwrap().unwrap().options;
 
-  function enriquecer(pessoa, administrador, catalogoCompleto) {
+  function enriquecer(pessoa, administrador, catalogoCompleto, acaoIndisponivel) {
     const indice = posicoes.get(pessoa.id);
     const etapa = indice === 1 ? null : etapas[indice % etapas.length];
     return {
@@ -84,6 +84,9 @@ export async function criarFixtureRica({ somenteLista = false } = {}) {
         : indice === 1
           ? { proxima_acao: null, ultimo_contato: null, prazo: null }
           : {}),
+      ...(acaoIndisponivel && indice === 3
+        ? { proxima_acao: null, proxima_acao_estado: 'indisponivel' }
+        : {}),
       ...(administrador && pessoa.responsavel_usuario_id === id(12, 1)
         ? { responsavel_nome: 'Ana Ficticia · Profissional' }
         : administrador && (pessoa.responsavel_usuario_id === null || catalogoCompleto)
@@ -101,7 +104,9 @@ export async function criarFixtureRica({ somenteLista = false } = {}) {
     const pessoas = lerPessoas(cenario, filtros.pendencia);
     const termo = busca ? normalizar(busca) : undefined;
     const filtrados = pessoas
-      .map((pessoa) => enriquecer(pessoa, administrador, cenario.catalogoCompleto))
+      .map((pessoa) =>
+        enriquecer(pessoa, administrador, cenario.catalogoCompleto, cenario.acaoIndisponivel),
+      )
       .filter((pessoa) => {
         const revisao = pessoa.id === caso.id ? 'vencida' : 'sem_data';
         return (
