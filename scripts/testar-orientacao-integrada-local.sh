@@ -23,5 +23,9 @@ psql -X -h "$temporario" -p 55443 -U cadeia_fixture -d ffcm_cadeia_local -v ON_E
 psql -X -h "$temporario" -p 55443 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/migrations/20261111160000_admissao_familiar_privada.sql"
 psql -X -h "$temporario" -p 55443 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/migrations/20261124130000_orientacao_visibilidade.sql"
 psql -X -h "$temporario" -p 55443 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/migrations/20261124140000_orientacao_familia_privada.sql"
+# A migration instala as duas operações juntas, com donos e policies independentes.
+psql -X -h "$temporario" -p 55443 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/migrations/20261117100000_encaminhamento_versoes_privadas.sql"
+psql -X -h "$temporario" -p 55443 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/migrations/20261117110000_encaminhamento_operacoes_privadas.sql"
+psql -X -h "$temporario" -p 55443 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/migrations/20261202130000_idempotencia_criacao_orientacao_encaminhamento.sql"
 cd "$projeto"
 FFCM_PG_SOCKET="$temporario" pnpm exec vitest run netlify/functions/_shared/orientacao-postgres-local.test.ts --reporter=minimal --silent=passed-only
