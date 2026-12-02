@@ -1,10 +1,11 @@
--- Backlog C 2–3. A flag nasce fechada também para chamadas diretas a PostgREST.
+-- Backlog C 2–3. Na primeira instalação, a flag nasce fechada também em PostgREST.
 begin;
 set local lock_timeout = '5s';
 
 insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, descricao, exposicao)
 values (gen_random_uuid(), 'ffcm.etapas_caso.ativo', 'false', 'booleano', 'Etapas do Case Management',
-  'Disponibiliza a etapa atual, o histórico e os indicadores de andamento e distribuição.', 'servidor');
+  'Disponibiliza a etapa atual, o histórico e os indicadores de andamento e distribuição.', 'servidor')
+on conflict (chave) do nothing;
 
 create table cadastro.etapa_caso_transicao (
   id uuid primary key,
@@ -34,6 +35,15 @@ create table cadastro.etapa_caso_transicao (
 );
 alter table cadastro.etapa_caso_transicao enable row level security;
 revoke all on cadastro.etapa_caso_transicao from public, anon, authenticated, service_role;
+
+-- Prova do conjunto observado por uma leitura agregada sem persistir a lista de IDs.
+create table auditoria.etapas_recorte_leitura (
+  evento_id uuid primary key references auditoria.evento (id),
+  quantidade bigint not null check (quantidade >= 0),
+  hash_ids bytea not null check (octet_length(hash_ids) = 32)
+);
+alter table auditoria.etapas_recorte_leitura enable row level security;
+revoke all on auditoria.etapas_recorte_leitura from public, anon, authenticated, service_role;
 
 create role ffcmapp_etapas_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_etapas_owner to current_user with inherit false, set true;
@@ -88,6 +98,7 @@ grant select (chave, valor), update (valor) on identidade.configuracao_sistema t
 grant select, insert on cadastro.etapa_caso_transicao to ffcmapp_etapas_owner;
 grant insert (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
   on auditoria.evento to ffcmapp_etapas_owner;
+grant insert on auditoria.etapas_recorte_leitura to ffcmapp_etapas_owner;
 
 create policy etapas_usuario on public.usuario for select to ffcmapp_etapas_owner
   using (id = (select auth_privado.uid()));
@@ -123,11 +134,15 @@ create policy etapas_auditoria on auditoria.evento for insert to ffcmapp_etapas_
   with check (ator_usuario_id = (select auth_privado.uid()) and operador_restrito is null and ator_auth_id is null
     and acao in ('api.etapas.consultar', 'api.etapas.historico', 'api.etapas.registrar',
                  'api.etapas.lote', 'api.etapas.distribuicao', 'api.etapas.andamento'));
+create policy etapas_recorte_auditoria on auditoria.etapas_recorte_leitura
+  for insert to ffcmapp_etapas_owner with check (true);
 
 set local role ffcmapp_etapas_owner;
 
 create function api.etapas_caso(p_sessao_id uuid, p_request_id uuid, p_operacao text, p_entrada jsonb)
-returns jsonb language plpgsql security definer set search_path = '' set row_security = on as $$
+-- O prazo local à função vale também fora da transação da migration e é restaurado na saída.
+returns jsonb language plpgsql security definer set search_path = '' set row_security = on
+set lock_timeout = '5s' as $$
 declare
   etapas constant text[] := array['diagnostico','planejamento','implementacao','coordenacao','monitoramento'];
   ator uuid := auth_privado.uid();
@@ -143,6 +158,8 @@ declare
   resposta jsonb;
   recusa text;
   audit_id uuid := gen_random_uuid();
+  quantidade_lida bigint;
+  hash_ids_lidos bytea;
   entrada jsonb := p_entrada;
   atestado jsonb;
   expira timestamptz;
@@ -279,7 +296,9 @@ begin
         )
         select jsonb_build_object('itens', coalesce(jsonb_agg(
           jsonb_build_object('paciente_id', p.id, 'etapa', t.etapa) order by p.id
-        ), '[]'::jsonb)) into resposta
+        ), '[]'::jsonb)),
+          count(*), sha256(convert_to(coalesce(string_agg(p.id::text, ',' order by p.id), ''), 'UTF8'))
+        into resposta, quantidade_lida, hash_ids_lidos
         from unnest(pacientes) solicitado(id) join cadastro.paciente p on p.id = solicitado.id
         left join lateral (
           select e.etapa from cadastro.etapa_caso_transicao e where e.paciente_id = p.id
@@ -287,21 +306,29 @@ begin
         ) t on true
         where perfil = 'administrador' or exists (select 1 from vinculos v where v.paciente_id = p.id);
       when 'distribuicao' then
-        with contagens as (
-          select t.etapa, count(*) as quantidade
+        with casos as materialized (
+          select p.id, t.etapa
           from cadastro.paciente p left join lateral (
             select e.etapa from cadastro.etapa_caso_transicao e where e.paciente_id = p.id
             order by e.versao desc limit 1
-          ) t on true group by t.etapa
+          ) t on true
+        ), contagens as (
+          select etapa, count(*) as quantidade from casos group by etapa
+        ), recorte as (
+          select count(*) as quantidade,
+            sha256(convert_to(coalesce(string_agg(id::text, ',' order by id), ''), 'UTF8')) as hash_ids
+          from casos
         )
         select jsonb_build_object(
-          'total', (select coalesce(sum(quantidade), 0) from contagens),
+          'total', r.quantidade,
           'sem_etapa', (select coalesce(sum(quantidade), 0) from contagens where etapa is null),
           'etapas', jsonb_agg(jsonb_build_object('etapa', grupo.etapa, 'quantidade', coalesce(c.quantidade, 0))
                             order by grupo.ordem)
-        ) into resposta
+        ), r.quantidade, r.hash_ids into resposta, quantidade_lida, hash_ids_lidos
         from unnest(etapas) with ordinality as grupo(etapa, ordem)
-        left join contagens c on c.etapa = grupo.etapa;
+        left join contagens c on c.etapa = grupo.etapa
+        cross join recorte r
+        group by r.quantidade, r.hash_ids;
       when 'historico' then
         with pagina as (
           select id, versao, etapa, etapa_anterior, motivo_cifrado, ator_usuario_id, criada_em
@@ -356,6 +383,11 @@ begin
     values (audit_id, ator, acao, case when paciente is null then 'carteira' else 'paciente' end,
       case when recusa is null then paciente end, case when recusa is null then 'permitido' else 'negado' end, p_request_id);
     if not found then raise exception 'AUDITORIA_NAO_INSERIDA'; end if;
+    if recusa is null and p_operacao in ('lote', 'distribuicao') then
+      insert into auditoria.etapas_recorte_leitura(evento_id, quantidade, hash_ids)
+      values (audit_id, quantidade_lida, hash_ids_lidos);
+      if not found then raise exception 'RECORTE_AUDITORIA_NAO_INSERIDO'; end if;
+    end if;
     if recusa is null and p_operacao = 'registrar' and resposta is null then
       insert into cadastro.etapa_caso_transicao
         (id, paciente_id, versao, etapa_anterior, etapa, motivo_cifrado, ator_usuario_id, chave_idempotencia, digest_entrada, auditoria_id)
