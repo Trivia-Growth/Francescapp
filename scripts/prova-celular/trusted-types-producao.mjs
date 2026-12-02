@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
 import { responder } from '../../web/fixtures/despachante.ts';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.ts';
@@ -125,11 +125,11 @@ try {
       ),
     );
     await movel.pagina.keyboard.press('Escape');
-    await movel.pagina.waitForFunction(() => document.activeElement?.id === 'toggle-sidebar');
+    await expect(menu).toBeFocused();
     await movel.pagina.waitForFunction(() => getComputedStyle(document.body).overflow !== 'hidden');
     await menu.click();
     await movel.pagina.locator('#sidebar-backdrop').click({ position: { x: 12, y: 90 } });
-    await movel.pagina.waitForFunction(() => document.activeElement?.id === 'toggle-sidebar');
+    await expect(menu).toBeFocused();
     await movel.contexto.close();
 
     // Área de trabalho: Início, Carteira, Regras, cada seção da ficha e cada área.
@@ -167,7 +167,10 @@ try {
     await erroDeCasos.waitFor();
     assert.equal(await pagina.getByText(pacientes.itens[0].nome, { exact: true }).count(), 0);
     pacienteInvalido = false;
-    await casos.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
+    await casos
+      .getByRole('button', { name: 'Tentar novamente', exact: true })
+      .and(casos.locator('[data-acao="tentar-carteira"]'))
+      .click();
     await pessoa.waitFor();
     await erroDeCasos.waitFor({ state: 'hidden' });
     await pagina.waitForLoadState('networkidle');
