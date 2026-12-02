@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaConfiguracaoSistemaNativa } from '../../../netlify/functions/_shared/entrada-configuracao-sistema-nativa.ts';
 import { interruptorDeAmbiente } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -27,7 +27,7 @@ export const atender = criarFuncaoEdge({
     if (!interruptorDeAmbiente(fonte, 'FFCM_CONFIGURACAO_SISTEMA_ATIVO'))
       return respostaDeErroEdge('servico_indisponivel');
     try {
-      entrada ??= criarEntradaConfiguracaoSistemaNativa(configurarDependenciasNativas(fonte));
+      entrada ??= criarEntradaConfiguracaoSistemaNativa(configurarDependenciasEdge(fonte));
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');
     }

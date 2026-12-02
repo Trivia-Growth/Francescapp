@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaRegrasAtendimentoNativa } from '../../../netlify/functions/_shared/entrada-regras-atendimento-nativa.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -10,7 +10,7 @@ export const nome = 'regras-atendimento';
 export const caminhos = ['/api/regras-atendimento'] as const;
 
 let entrada: ReturnType<typeof criarEntradaRegrasAtendimentoNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -19,7 +19,7 @@ export const atender = criarFuncaoEdge({
     // Desligada por padrão: ativação exige a prova integrada de que só sessão válida lê e de que
     // nenhuma chave de 'servidor' ou 'administracao' escapa por este caminho (FR-041).
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaRegrasAtendimentoNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');
