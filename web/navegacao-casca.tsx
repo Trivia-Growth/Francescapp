@@ -166,7 +166,7 @@ function Destino({
         if (trilho && evento.key === 'Escape') definirLegendaDispensada(true);
       }}
     >
-      <Icone aria-hidden="true" size={20} />
+      <Icone aria-hidden="true" size={20} strokeWidth={1.5} />
       <span className="casca-rotulo">{rotulo}</span>
       {trilho && !legendaDispensada ? (
         <span className="casca-rotulo-trilho" aria-hidden="true">
@@ -325,7 +325,8 @@ export function NavegacaoCasca({
     : [];
   const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
-  const topoEditorialMovel = estreita && !familia && (destino === 'home' || destino === 'carteira');
+  const tituloNoConteudo = !familia && (destino === 'home' || (destino === 'carteira' && !caso));
+  const topoEditorialMovel = estreita && tituloNoConteudo;
   const caminho = estado.pessoa || estado.area;
   const trilho = recolhida && !estreita;
   const links = (grupo: readonly LinkCasca[]) =>
@@ -355,21 +356,27 @@ export function NavegacaoCasca({
       {createPortal(
         <header
           className="casca-topbar"
-          id={topoEditorialMovel ? 'titulo-casca' : undefined}
-          tabIndex={topoEditorialMovel ? -1 : undefined}
-          aria-labelledby={topoEditorialMovel ? 'casca-rota-atual' : undefined}
+          id={tituloNoConteudo ? 'titulo-casca' : undefined}
+          tabIndex={tituloNoConteudo ? -1 : undefined}
+          aria-labelledby={tituloNoConteudo ? 'casca-rota-atual' : undefined}
         >
           <h1
-            id={topoEditorialMovel ? 'casca-rota-atual' : 'titulo-casca'}
-            className={topoEditorialMovel ? 'sr-only' : undefined}
-            tabIndex={topoEditorialMovel ? undefined : -1}
+            id={tituloNoConteudo ? 'casca-rota-atual' : 'titulo-casca'}
+            className={tituloNoConteudo ? 'sr-only' : undefined}
+            tabIndex={tituloNoConteudo ? undefined : -1}
           >
             {titulo}
           </h1>
-          {topoEditorialMovel ? <span className="casca-identidade-movel">Francescato</span> : null}
+          {topoEditorialMovel ? (
+            <span className="casca-identidade-movel">
+              <Marca />
+            </span>
+          ) : null}
           <div id="session-actions" className="casca-acoes">
             {estreita && !topoEditorialMovel ? (
-              <span className="casca-identidade-movel">Francescato</span>
+              <span className="casca-identidade-movel">
+                <Marca />
+              </span>
             ) : null}
             {!familia && estado.avisos ? (
               <div
@@ -391,7 +398,7 @@ export function NavegacaoCasca({
                 }}
               >
                 <summary aria-label="Conta" title="Conta">
-                  <UserRound aria-hidden="true" size={20} />
+                  <UserRound aria-hidden="true" size={20} strokeWidth={1.5} />
                 </summary>
                 <div className="casca-conta-painel">
                   <span id="session-role">{estado.perfil}</span>
@@ -434,7 +441,7 @@ export function NavegacaoCasca({
                     undefined
                   }
                 >
-                  <Ellipsis aria-hidden="true" size={20} />{' '}
+                  <Ellipsis aria-hidden="true" size={20} strokeWidth={1.5} />{' '}
                   <span className="casca-rotulo">Mais</span>
                 </button>
               </Dialog.Trigger>
@@ -500,9 +507,9 @@ export function NavegacaoCasca({
                 onClick={alternarLateral}
               >
                 {recolhida ? (
-                  <PanelLeftOpen aria-hidden="true" size={20} />
+                  <PanelLeftOpen aria-hidden="true" size={20} strokeWidth={1.5} />
                 ) : (
-                  <PanelLeftClose aria-hidden="true" size={20} />
+                  <PanelLeftClose aria-hidden="true" size={20} strokeWidth={1.5} />
                 )}
               </button>
               <Marca />

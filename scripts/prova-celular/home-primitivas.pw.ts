@@ -278,7 +278,8 @@ test('título da casca mantém o foco e mostra contorno após navegação por te
   await expect(tituloCarteira).toHaveCSS('outline-width', '3px');
 
   await page.getByRole('link', { name: 'Seu dia', exact: true }).click();
-  await expect(titulo).toHaveText('Seu dia');
+  await expect(titulo).toHaveAccessibleName('Seu dia');
+  await expect(titulo.getByRole('heading', { name: 'Seu dia' })).toHaveClass('sr-only');
   await expect(titulo).toBeFocused();
   await expect(titulo).toHaveCSS('outline-style', 'none');
 });

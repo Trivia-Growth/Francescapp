@@ -1,0 +1,52 @@
+/* Mesmo alicerce do aplicativo e das páginas públicas de convite. */
+:root {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-body: "DM Sans", Arial, sans-serif;
+
+  /* Metadados, corpo, títulos de item, seção, página e saudação. */
+  --texto-1: 0.8125rem;
+  --texto-2: 0.9375rem;
+  --texto-3: 1.125rem;
+  --texto-4: 1.5rem;
+  --texto-5: 2rem;
+  --texto-6: 2.5rem;
+
+  --wash: #faf7f2;
+  --white: #fdfbf7;
+  --soft: #f5f0e7;
+  --panel: #eee7db;
+  --ink: #25271f;
+  --muted: #68665d;
+  --primary: #252d1c;
+  --primary-hover: #454d32;
+  --primary-pressionado: #343d28;
+  --brand-olive: #829053;
+  --ouro-fosco: #b49a61;
+  --line: #e7e1d7;
+  --field-line: #908372;
+  --foco: #6e5525;
+
+  --controle-md: 44px;
+  --largura-sidebar: 236px;
+  --altura-barra: 68px;
+  --altura-barra-movel: 64px;
+  --radius-field: 10px;
+  --radius-control: 9px;
+  --radius-card: 14px;
+  --radius-panel: 16px;
+  --sombra-cartao: 0 2px 8px rgb(45 39 25 / 6%);
+  --sombra-menu: 0 12px 28px rgb(45 39 25 / 16%);
+  --sombra-modal: 0 18px 48px rgb(45 39 25 / 20%);
+
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-5: 24px;
+  --espaco-6: 32px;
+  --espaco-7: 48px;
+  --espaco-8: 72px;
+  --mov-estado: 160ms;
+  --mov-troca: 180ms;
+  --mov-contexto: 240ms;
+}

@@ -1,30 +1,22 @@
+@import "./fundamentos.css";
+
 @font-face {
   font-family: "Cormorant Garamond";
   src: url("./assets/cormorant-garamond-latin.woff2") format("woff2");
-  font-weight: 400 600;
+  font-weight: 400 700;
   font-display: swap;
 }
 @font-face {
-  font-family: Raleway;
-  src: url("./assets/raleway-latin.woff2") format("woff2");
+  font-family: "DM Sans";
+  src: url("./assets/dm-sans-latin.woff2") format("woff2");
   font-weight: 400 700;
   font-display: swap;
 }
 :root {
   color-scheme: light;
-  --marfim: #f3eee7;
-  --papel: #faf7f2;
-  --tinta: #202217;
-  --oliva: #242b1a;
-  --oliva-extremo: #2e3321;
-  --oliva-hover: #41472b;
-  --oliva-pressionado: #4b5031;
-  --claro: #fff9e9;
-  --foco: #6e5525;
-  --contorno: #737e67;
-  font-family: Raleway, Arial, sans-serif;
-  color: var(--tinta);
-  background: var(--marfim);
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--wash);
 }
 * {
   box-sizing: border-box;
@@ -34,39 +26,44 @@
 }
 body {
   margin: 0;
+  font-size: var(--texto-2);
 }
 header {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--espaco-4);
   padding: max(.5rem, env(safe-area-inset-top)) max(5%, calc((100% - 1056px) / 2)) .5rem;
-  background: linear-gradient(135deg, var(--oliva-extremo), var(--oliva) 55%);
-  color: var(--claro);
-  font: 600 1.6rem / 1 "Cormorant Garamond", Georgia, serif;
+  background: var(--primary);
+  color: var(--white);
+  font: 600 1.6rem / 1 var(--font-display);
 }
 main {
   width: min(calc(100% - 2rem), 35rem);
   margin: clamp(1.5rem, 8vh, 5rem) auto;
   padding: clamp(1.25rem, 4vw, 2.5rem);
-  border-radius: 16px;
-  background: var(--papel);
-  box-shadow: 0 3px 10px rgb(79 66 32 / 10%), 0 1px 4px rgb(79 66 32 / 7%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--white);
+  box-shadow: var(--sombra-cartao);
 }
 header img {
   display: block;
-  width: 86px;
+  width: 124px;
   height: auto;
-  border-radius: 10px;
-  object-fit: contain;
+  aspect-ratio: 3.33;
+  object-fit: cover;
+  object-position: center 45.3%;
+  filter: grayscale(1) brightness(0.75) contrast(6);
+  mix-blend-mode: screen;
 }
 h1,
 h2 {
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: var(--font-display);
   font-weight: 600;
 }
 h1 {
   margin-block: 0 1rem;
-  font-size: clamp(2rem, 5vw, 3rem);
+  font-size: clamp(2rem, 5vw, 2.25rem);
   line-height: 1.15;
 }
 p {
@@ -82,13 +79,14 @@ label {
 }
 input {
   width: 100%;
-  min-height: 2.875rem;
+  min-height: var(--controle-md);
   margin-bottom: 0.8rem;
-  border: 1px solid var(--contorno);
-  border-radius: 8px;
-  padding: 0.6rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-field);
+  padding: var(--espaco-2) var(--espaco-3);
   font: inherit;
-  background: var(--papel);
+  font-size: 1rem;
+  background: var(--white);
   color: inherit;
 }
 input[type="checkbox"] {
@@ -99,15 +97,15 @@ input[type="checkbox"] {
 }
 button,
 .voltar {
-  min-height: 2.875rem;
+  min-height: var(--controle-md);
   border: 0;
-  border-radius: 8px;
-  padding: 0.7rem 1rem;
-  font: inherit;
-  font-weight: 700;
-  color: var(--claro);
-  background: var(--oliva);
+  border-radius: var(--radius-control);
+  padding: var(--espaco-2) var(--espaco-4);
+  font: 600 0.875rem / 1.4 var(--font-body);
+  color: var(--white);
+  background: var(--primary);
   cursor: pointer;
+  transition: background-color var(--mov-estado) ease-out;
 }
 button:disabled {
   opacity: 0.55;
@@ -120,10 +118,10 @@ button:disabled {
   text-decoration: none;
 }
 :is(button, .voltar):hover {
-  background: var(--oliva-hover);
+  background: var(--primary-hover);
 }
 :is(button, .voltar):active {
-  background: var(--oliva-pressionado);
+  background: var(--primary-pressionado);
 }
 :focus-visible {
   outline: 3px solid var(--foco);
@@ -157,6 +155,10 @@ button:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  button,
+  .voltar {
+    transition: none;
+  }
   .loading-indicator {
     animation: none;
   }

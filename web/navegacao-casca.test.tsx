@@ -51,21 +51,27 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390) {
   };
 }
 
-it('mantém a marca visível e o destino focável no cabeçalho editorial em 390 px', () => {
-  const { atualizar } = montar({ destino: 'home' }, 390);
-  const topo = screen.getByRole('banner', { name: 'Seu dia' });
-  expect(within(topo).getByRole('heading', { name: 'Seu dia' }).className).toBe('sr-only');
-  expect(within(topo).getByText('Francescato')).toBeTruthy();
-  expect(topo.id).toBe('titulo-casca');
-  topo.focus();
-  expect(document.activeElement).toBe(topo);
+it.each([390, 1440])(
+  'mantém a marca e o destino focável do cabeçalho editorial a %s px',
+  (largura) => {
+    const { atualizar } = montar({ destino: 'home' }, largura);
+    const topo = screen.getByRole('banner', { name: 'Seu dia' });
+    expect(within(topo).getByRole('heading', { name: 'Seu dia' }).className).toBe('sr-only');
+    const marca = (largura === 390 ? within(topo) : screen).getByRole('img', {
+      name: 'Francescato Family Case Management',
+    });
+    expect(marca.getAttribute('src')).toBe('/convite-familiar/assets/francescato-assinatura.jpg');
+    expect(topo.id).toBe('titulo-casca');
+    topo.focus();
+    expect(document.activeElement).toBe(topo);
 
-  atualizar({ destino: 'carteira' });
-  expect(screen.getByRole('banner', { name: 'Pessoas acompanhadas' })).toBe(topo);
-  expect(within(topo).getByRole('heading', { name: 'Pessoas acompanhadas' }).className).toBe(
-    'sr-only',
-  );
-});
+    atualizar({ destino: 'carteira' });
+    expect(screen.getByRole('banner', { name: 'Pessoas acompanhadas' })).toBe(topo);
+    expect(within(topo).getByRole('heading', { name: 'Pessoas acompanhadas' }).className).toBe(
+      'sr-only',
+    );
+  },
+);
 
 it('mantém a busca da Carteira fora da casca mesmo quando chega um texto em desktop', () => {
   montar({ busca: 'Nome fictício' }, 1440);
