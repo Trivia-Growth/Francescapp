@@ -658,10 +658,10 @@ let retornoCarteira: RetornoCarteira | null = null;
 let retornoHome: (RetornoCarteira & { hash: string }) | null = null;
 let cancelarRetornoHome: (() => void) | null = null;
 let focoAposCarregarCarteira: { retorno: RetornoCarteira; foco: Element | null } | null = null;
-let ajusteRetornoDoApoio: {
-  atalho: HTMLElement;
-  x: number;
-  topoNaTela: number;
+let ajusteRetornoCarteira: {
+  alvo: HTMLElement;
+  posicao: PosicaoPagina;
+  topoNaTela: number | undefined;
   cancelar: AbortController;
 } | null = null;
 
@@ -796,22 +796,28 @@ function restaurarLinkDaHome({
   agendar();
 }
 
-function cancelarAjusteRetornoDoApoio(): void {
-  ajusteRetornoDoApoio?.cancelar.abort();
-  ajusteRetornoDoApoio = null;
+function cancelarAjusteRetornoCarteira(): void {
+  ajusteRetornoCarteira?.cancelar.abort();
+  ajusteRetornoCarteira = null;
 }
 
 function auxiliaresCarteiraEmVoo(): boolean {
   return Boolean(resumoCarteira?.emVoo || agendaEditorial?.leitura.estado === 'carregando');
 }
 
-function concluirAjusteRetornoDoApoio(): void {
-  const ajuste = ajusteRetornoDoApoio;
-  if (!ajuste || auxiliaresCarteiraEmVoo()) return;
-  cancelarAjusteRetornoDoApoio();
-  if (document.activeElement !== ajuste.atalho) return;
-  const y = topoDoAtalhoNaPagina(ajuste.atalho) - ajuste.topoNaTela;
-  window.scrollTo({ left: ajuste.x, top: y, behavior: 'instant' });
+function concluirAjusteRetornoCarteira(): void {
+  const ajuste = ajusteRetornoCarteira;
+  if (!ajuste || atualizandoCarteira || auxiliaresCarteiraEmVoo()) return;
+  cancelarAjusteRetornoCarteira();
+  if (document.activeElement !== ajuste.alvo) return;
+  if (ajuste.topoNaTela !== undefined)
+    window.scrollTo({
+      left: ajuste.posicao.x,
+      top: topoDoAtalhoNaPagina(ajuste.alvo) - ajuste.topoNaTela,
+      behavior: 'instant',
+    });
+  else if (window.scrollX !== ajuste.posicao.x || window.scrollY !== ajuste.posicao.y)
+    window.scrollTo(ajuste.posicao.x, ajuste.posicao.y);
 }
 
 function focarLinhaDaCarteira({ id, posicao, origem, topoAtalho }: RetornoCarteira): boolean {
@@ -821,27 +827,29 @@ function focarLinhaDaCarteira({ id, posicao, origem, topoAtalho }: RetornoCartei
       preventScroll: Boolean(posicao),
     });
     if (!alvo || !posicao) return Boolean(alvo);
-    if (topoAtalho === undefined || !alvo.hasAttribute('data-apoio-pendencias')) {
-      if (window.scrollX !== posicao.x || window.scrollY !== posicao.y)
-        window.scrollTo(posicao.x, posicao.y);
-      return true;
-    }
+    const topoNaTela =
+      topoAtalho !== undefined && alvo.hasAttribute('data-apoio-pendencias')
+        ? topoAtalho - posicao.y
+        : undefined;
+    if (topoNaTela !== undefined)
+      window.scrollTo({
+        left: posicao.x,
+        top: topoDoAtalhoNaPagina(alvo) - topoNaTela,
+        behavior: 'instant',
+      });
+    else if (window.scrollX !== posicao.x || window.scrollY !== posicao.y)
+      window.scrollTo(posicao.x, posicao.y);
 
-    // A Agenda em espera pode encolher o documento e limitar a rolagem disponível.
-    // Reaplique o deslocamento do próprio atalho uma vez, após o último desenho auxiliar.
-    const topoNaTela = topoAtalho - posicao.y;
-    window.scrollTo({
-      left: posicao.x,
-      top: topoDoAtalhoNaPagina(alvo) - topoNaTela,
-      behavior: 'instant',
-    });
-    if (auxiliaresCarteiraEmVoo()) {
-      cancelarAjusteRetornoDoApoio();
+    // Durante a espera, o documento pode ter altura insuficiente para a rolagem
+    // original. Complete a restauração quando as regiões assentarem, sem mover
+    // quem já interagiu ou mudou o foco.
+    if (atualizandoCarteira || auxiliaresCarteiraEmVoo()) {
+      cancelarAjusteRetornoCarteira();
       const cancelar = new AbortController();
-      ajusteRetornoDoApoio = { atalho: alvo, x: posicao.x, topoNaTela, cancelar };
+      ajusteRetornoCarteira = { alvo, posicao, topoNaTela, cancelar };
       const opcoes = { signal: cancelar.signal, capture: true, passive: true };
       for (const evento of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin', 'resize'])
-        window.addEventListener(evento, cancelarAjusteRetornoDoApoio, opcoes);
+        window.addEventListener(evento, cancelarAjusteRetornoCarteira, opcoes);
     }
     return true;
   }
@@ -3028,7 +3036,7 @@ function usaCarteiraEditorial(): boolean {
 }
 
 function fecharCarteiraEditorial(): void {
-  cancelarAjusteRetornoDoApoio();
+  cancelarAjusteRetornoCarteira();
   if (raizCasos.childElementCount) flushSync(() => arvoreCasos.render(null));
 }
 
@@ -3211,7 +3219,7 @@ function desenharCarteiraEditorial(): void {
       : null,
   );
   flushSync(() => arvoreCasos.render(tela));
-  concluirAjusteRetornoDoApoio();
+  concluirAjusteRetornoCarteira();
 }
 
 let destinoCasca: DestinoCasca = 'home';
