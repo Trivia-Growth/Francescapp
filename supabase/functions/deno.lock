@@ -146,6 +146,7 @@
   "workspace": {
     "dependencies": [
       "npm:@supabase/ssr@0.12.7",
+      "npm:@supabase/supabase-js@2.118.0",
       "npm:jose@6.2.12",
       "npm:pg@8.16.3",
       "npm:zod@4.6.7"
