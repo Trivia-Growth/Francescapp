@@ -163,6 +163,80 @@ it('agenda a nova semana pelo relógio local compatível quando a resposta vem s
   expect(casos.queryByText('3')).toBeNull();
 });
 
+it('reconsulta na segunda do aparelho e aceita o domingo do servidor sem Date', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-07T02:59:55Z'));
+  const domingoNoServidor = Date.parse('2026-12-07T02:57:55Z');
+  const viradaNoServidor = Date.parse('2026-12-07T03:00:00Z');
+  const pedidos: string[] = [];
+  vi.stubGlobal('fetch', async (url: URL) => {
+    pedidos.push(url.pathname);
+    if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
+    const segundaNoServidor = domingoNoServidor + performance.now() >= viradaNoServidor;
+    return envelope(segundaNoServidor ? resumoDaSemanaSeguinte : resumo);
+  });
+
+  await montarCascaParaTeste('#carteira');
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
+  await vi.waitFor(() =>
+    expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined(),
+  );
+  const pedidosAntesDaVirada = [...pedidos];
+
+  await vi.advanceTimersByTimeAsync(Date.parse('2026-12-07T03:00:00Z') - Date.now());
+  expect(pedidos).toEqual([...pedidosAntesDaVirada, caminhoResumo]);
+  expect(casos.getByText('3')).toBeDefined();
+  expect(casos.queryByRole('alert')).toBeNull();
+
+  await vi.advanceTimersByTimeAsync(299_000);
+  expect(pedidos).toEqual([...pedidosAntesDaVirada, caminhoResumo]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await vi.waitFor(() => expect(casos.getByText('0')).toBeDefined());
+  expect(casos.queryByText('3')).toBeNull();
+  expect(pedidos).toEqual([...pedidosAntesDaVirada, caminhoResumo, caminhoResumo]);
+});
+
+it('reabre com a semana em cache após a estimativa e aceita o mesmo período no retry após 503', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-07T02:59:55Z'));
+  const responderResumo: ((resposta: Response) => void)[] = [];
+  vi.stubGlobal('fetch', async (url: URL) => {
+    if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
+    return new Promise<Response>((resolver) => responderResumo.push(resolver));
+  });
+
+  await montarCascaParaTeste('#carteira');
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() => expect(responderResumo).toHaveLength(1));
+  responderResumo[0]?.(envelope(resumo));
+  await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
+  irPara('#carteira/documentos');
+  await vi.advanceTimersByTimeAsync(6_000);
+  expect(responderResumo).toHaveLength(1);
+
+  irPara('#carteira');
+  await vi.waitFor(() => expect(responderResumo).toHaveLength(2));
+  expect(casos.getByText('3')).toBeDefined();
+  irPara('#home');
+  const home = within(document.getElementById('home-view') as HTMLElement);
+  expect(home.getByText('3')).toBeDefined();
+  expect(responderResumo).toHaveLength(2);
+  responderResumo[1]?.(new Response(null, { status: 503 }));
+  const destaques = within(home.getByRole('region', { name: 'Destaques' }));
+  await vi.waitFor(() => expect(destaques.getByRole('alert')).toBeDefined());
+
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(responderResumo).toHaveLength(2);
+  destaques.getByRole('button', { name: 'Tentar novamente' }).click();
+  await vi.waitFor(() => expect(responderResumo).toHaveLength(3));
+  responderResumo[2]?.(envelope(resumo));
+  await vi.waitFor(() => expect(home.getByText('3')).toBeDefined());
+  expect(destaques.queryByRole('alert')).toBeNull();
+});
+
 it('reconcilia a semana sem Date e cancela a próxima verificação ao sair do painel', async () => {
   preparar();
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });

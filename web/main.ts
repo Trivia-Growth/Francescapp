@@ -2697,8 +2697,7 @@ const recursoResumoCarteira = ['carteira', 'resumo'] as const;
 const INTERVALO_RECONCILIACAO_RESUMO_MS = 5 * 60_000;
 type LeituraResumoCarteira = {
   dados: ResumoCarteira;
-  venceEm: number | null;
-  reconciliarSemData: boolean;
+  renovacao: { tipo: 'servidor' | 'estimativa'; em: number } | { tipo: 'reconciliacao' } | null;
 };
 
 let resumoCarteira: {
@@ -2732,7 +2731,8 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
   const anterior =
     resumoCarteira?.leitura ?? lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
   encerrarResumoCarteira();
-  const venceu = anterior?.venceEm != null && anterior.venceEm <= performance.now();
+  const venceu =
+    anterior?.renovacao?.tipo === 'servidor' && anterior.renovacao.em <= performance.now();
   const semanaMinima =
     renovarApartir ??
     (venceu ? anterior.dados.semana.fim_exclusivo : anterior?.dados.semana.inicio);
@@ -2752,21 +2752,20 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     if (destinoCasca === 'home') desenharHomeEditorial();
     else desenharCarteiraEditorial();
   };
-  const agendarProximaLeitura = ({ dados, venceEm, reconciliarSemData }: LeituraResumoCarteira) => {
+  const agendarProximaLeitura = ({ dados, renovacao }: LeituraResumoCarteira) => {
     clearTimeout(pedido.prazo);
-    if (venceEm === null && !reconciliarSemData) return;
-    // A reconciliação aceita a semana ainda vigente. Só uma virada conhecida
-    // permite exigir o início da próxima semana e retirar a projeção anterior.
-    const proximaSemana = venceEm === null ? undefined : dados.semana.fim_exclusivo;
+    if (!renovacao) return;
+    // Só o prazo do servidor pode exigir a próxima semana e retirar a leitura anterior.
+    const proximaSemana = renovacao.tipo === 'servidor' ? dados.semana.fim_exclusivo : undefined;
     const espera =
-      venceEm === null
+      renovacao.tipo === 'reconciliacao'
         ? INTERVALO_RECONCILIACAO_RESUMO_MS
-        : Math.max(0, Math.ceil(venceEm - performance.now()));
+        : Math.max(0, Math.ceil(renovacao.em - performance.now()));
     pedido.prazo = window.setTimeout(() => {
       if (resumoCarteira === pedido) atualizarResumoCarteira(true, proximaSemana);
     }, espera);
   };
-  if (retido?.venceEm != null) agendarProximaLeitura(retido);
+  if (retido?.renovacao?.tipo === 'servidor') agendarProximaLeitura(retido);
   if (redesenhar) publicar();
   void lerGuardado(
     recursoResumoCarteira,
@@ -2787,13 +2786,13 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
       const fim = meiaNoiteDaCarteira(dados.semana.fim_exclusivo);
       const hora = horaHttp ?? { utc: Date.now(), recebidaEm: performance.now() };
       if (horaHttp && hora.utc >= fim) throw new FalhaApi('servico_indisponivel');
-      // Sem Date, o relógio local agenda somente quando coincide com o intervalo recebido.
       // O prazo usa tempo decorrido, inclusive se o aparelho mudar de hora após a leitura.
-      const venceEm =
+      const prazo =
         hora.utc >= inicio && hora.utc < fim ? hora.recebidaEm + (fim - hora.utc) : null;
-      if (venceEm !== null && venceEm <= performance.now())
-        throw new FalhaApi('servico_indisponivel');
-      return { dados, venceEm, reconciliarSemData: !horaHttp && venceEm === null };
+      if (prazo !== null && prazo > performance.now())
+        return { dados, renovacao: { tipo: horaHttp ? 'servidor' : 'estimativa', em: prazo } };
+      if (horaHttp && prazo !== null) throw new FalhaApi('servico_indisponivel');
+      return { dados, renovacao: horaHttp ? null : { tipo: 'reconciliacao' } };
     },
     RETENCAO_LEITURA_MS,
     controle.signal,
