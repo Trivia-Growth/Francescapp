@@ -4,6 +4,8 @@
 -- scripts/local/pilha-edge-local.sh.
 -- Fontes: ajustes e complementos da criação do projeto (grants em extensions, vault, auth e storage).
 grant DELETE on table vault.secrets to ffcmapp_agenda_vault_owner;
+-- SELECT (id): o DELETE com WHERE precisa ler a coluna (20261125050000, 20261202150100).
+grant SELECT (id) on table vault.secrets to ffcmapp_agenda_vault_owner;
 grant execute on function extensions.digest(bytea,text) to ffcmapp_agenda_google_owner;
 grant execute on function extensions.digest(bytea,text) to ffcmapp_agenda_vault_owner;
 grant execute on function extensions.digest(bytea,text) to ffcmapp_atestado_verificador_owner;
