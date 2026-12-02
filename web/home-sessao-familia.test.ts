@@ -36,7 +36,9 @@ it('preserva rascunho familiar após validar vínculo e descarta após revogaç�
       });
     if (url.pathname === '/api/familiar/pacientes')
       return envelope({
-        itens: [{ id: idA, nome: 'Paciente Vinculado', nome_preferencia: null, versao: 1 }],
+        itens: revogado
+          ? []
+          : [{ id: idA, nome: 'Paciente Vinculado', nome_preferencia: null, versao: 1 }],
         proximo_cursor: null,
       });
     if (url.pathname === `/api/familiar/pacientes/${idA}`) {
@@ -96,7 +98,12 @@ it('preserva rascunho familiar após validar vínculo e descarta após revogaç�
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
-  expect(document.getElementById('patients-view')?.hidden).toBe(true);
+  await vi.waitFor(() => expect(window.location.hash).toBe('#carteira'));
+  await vi.waitFor(() => expect(document.getElementById('patients-view')?.hidden).toBe(false));
+  expect(document.getElementById('login-view')?.hidden).toBe(true);
+  expect(texto.isConnected).toBe(false);
+  expect(document.getElementById('patients-body')?.textContent).not.toContain('Paciente Vinculado');
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   Reflect.deleteProperty(document, 'hidden');
   Reflect.deleteProperty(document, 'visibilityState');
 });
