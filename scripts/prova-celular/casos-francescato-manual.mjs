@@ -5,6 +5,15 @@ import { registerHooks } from 'node:module';
 const modulo = new URL('./francescato-manual.mjs', import.meta.url).href;
 const recortes = [
   [
+    '  const comando = linha.trim();',
+    "  const comando = linha.trim();\n  if (comando === 'falhar-carteira' && perfil !== 'familia') {\n    cenario.falharProximaLista = true;\n    console.log('A próxima leitura fictícia da Carteira responderá 503.');\n  }",
+  ],
+  [
+    "console.log('Digite expirar-sessao",
+    "if (perfil !== 'familia') console.log('Digite falhar-carteira para responder 503 à próxima leitura da lista.');\nconsole.log('Digite expirar-sessao",
+  ],
+
+  [
     "import { aceitaPedidoDeConteudo, obterRespostaConteudo } from './home-conteudo-fixture.mjs';",
     "import { aceitaPedidoDeConteudo, obterRespostaConteudoCasos as obterRespostaConteudo } from './casos-francescato-fixture.mjs';",
   ],

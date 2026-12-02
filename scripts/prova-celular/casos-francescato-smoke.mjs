@@ -21,8 +21,11 @@ import {
   transporteFixtureValido,
 } from './francescato-fixture.mjs';
 
-const [build, saida] = process.argv.slice(2);
-assert.ok(build && saida, 'Uso: casos-francescato-smoke.mjs BUILD SAIDA');
+const [build, saida, recorte] = process.argv.slice(2);
+assert.ok(
+  build && saida && (!recorte || recorte === '--320'),
+  'Uso: casos-francescato-smoke.mjs BUILD SAIDA [--320]',
+);
 mkdirSync(saida, { recursive: true });
 const servidor = await preview({
   root: resolve('web'),
@@ -53,12 +56,12 @@ async function executar(navegador, perfil, largura, roteiro, rota = '#carteira')
   const pedidos = [];
   const erros = [];
   const cenario = { perfil };
-  let falharLista = false;
+  let falhaDaLista;
   const reter = (caminho) => {
     const portao = Promise.withResolvers();
     esperas.set(caminho, portao);
     return () => {
-      esperas.delete(caminho);
+      if (esperas.get(caminho) === portao) esperas.delete(caminho);
       portao.resolve();
     };
   };
@@ -68,6 +71,11 @@ async function executar(navegador, perfil, largura, roteiro, rota = '#carteira')
     await contexto.addCookies([{ ...cookieFixture, url: origem, httpOnly: true }]);
     const pagina = await contexto.newPage();
     pagina.on('pageerror', ({ name }) => erros.push(name));
+    const trilha = new WeakMap();
+    pagina.on('requestfailed', (pedido) => {
+      const registro = trilha.get(pedido);
+      if (registro) registro.cancelado = pedido.failure()?.errorText === 'net::ERR_ABORTED';
+    });
     await pagina.addInitScript(
       ({ modo, chaveFluxo, sessao, fluxo }) => {
         sessionStorage.setItem('modo-acesso', modo);
@@ -96,17 +104,18 @@ async function executar(navegador, perfil, largura, roteiro, rota = '#carteira')
         status: null,
       };
       pedidos.push(registro);
+      trilha.set(pedido, registro);
       const transporteValido =
         !exigeTransporteFixture(caminho) ||
         transporteFixtureValido(caminho, await pedido.allHeaders(), perfil);
       const resposta = transporteValido ? obterRespostaCasos(url, metodo, cenario) : undefined;
-      const falhar = falharLista && caminho === caminhoLista;
-      if (falhar) falharLista = false;
+      const falha = caminho === caminhoLista ? falhaDaLista : undefined;
+      if (falha) falhaDaLista = undefined;
       const portao = esperas.get(caminho);
       if (portao) await portao.promise;
-      registro.status = falhar ? 503 : (resposta?.status ?? 404);
-      const corpo = falhar
-        ? criarErroPublicoSemCampos('servico_indisponivel', id(99, 1))
+      registro.status = falha?.status ?? resposta?.status ?? 404;
+      const corpo = falha
+        ? criarErroPublicoSemCampos(falha.codigo, id(99, 1))
         : (resposta?.corpo ?? { codigo: 'sem_fixture' });
       try {
         await rota.fulfill({ status: registro.status, json: corpo });
@@ -124,8 +133,14 @@ async function executar(navegador, perfil, largura, roteiro, rota = '#carteira')
       pedidos,
       reter,
       abrir,
-      falharProximaLista: () => {
-        falharLista = true;
+      falharProximaLista: (status = 503) => {
+        const codigo = {
+          401: 'nao_autenticado',
+          403: 'sem_permissao',
+          503: 'servico_indisponivel',
+        }[status];
+        assert.ok(codigo);
+        falhaDaLista = { status, codigo };
       },
     });
     assert.deepEqual(erros, [], 'Erros de página');
@@ -157,6 +172,20 @@ async function profissional({ pagina, area, linhas, pedidos, reter, abrir }, lar
   await foto(pagina, 'linha-antes-de-apoio', largura);
   const antes = pedidos.length;
   const busca = area.getByRole('searchbox');
+  const larguraDoPlaceholder = await busca.evaluate((no) => {
+    const estilo = getComputedStyle(no);
+    const texto = getComputedStyle(no, '::placeholder');
+    const medida = document.createElement('canvas').getContext('2d');
+    medida.font = `${texto.fontSize} ${texto.fontFamily}`;
+    return {
+      disponivel:
+        no.clientWidth -
+        Number.parseFloat(estilo.paddingLeft) -
+        Number.parseFloat(estilo.paddingRight),
+      texto: medida.measureText(no.placeholder).width,
+      fonte: texto.fontSize,
+    };
+  });
   await busca.fill('Gela');
   await expect(linhas).toHaveCount(1);
   await busca.clear();
@@ -171,6 +200,8 @@ async function profissional({ pagina, area, linhas, pedidos, reter, abrir }, lar
   const filtroRevisao = area.getByLabel('Revisão', { exact: true });
   await filtroRevisao.selectOption('vencida');
   await expect(linhas).toHaveCount(1);
+  const atalhoRevisao = area.getByRole('button', { name: 'Revisão vencida', exact: true });
+  await expect(atalhoRevisao).toHaveAttribute('aria-pressed', 'true');
   const pedidosLista = pedidos.filter(({ caminho }) => caminho === caminhoLista);
   assert.deepEqual(
     pedidosLista.map(({ filtros, cursor }) => ({ filtros, cursor })),
@@ -178,6 +209,11 @@ async function profissional({ pagina, area, linhas, pedidos, reter, abrir }, lar
       { filtros: {}, cursor: false },
       { filtros: { filtro_revisao: 'vencida' }, cursor: false },
     ],
+  );
+  assert.equal(
+    pedidos.filter(({ porCaso }) => porCaso).length,
+    0,
+    'Nem busca nem filtro pré-carregam a ficha',
   );
   await candidato.press('Enter');
   await expect(pagina.getByText(objetivo, { exact: false }).first()).toBeVisible();
@@ -194,9 +230,21 @@ async function profissional({ pagina, area, linhas, pedidos, reter, abrir }, lar
   await expect(candidato.and(pagina.locator(':focus-visible'))).toBeVisible();
   await expect(area.getByLabel('Revisão', { exact: true })).toHaveValue('vencida');
   await foto(pagina, 'foco-apos-ficha', largura);
+  await atalhoRevisao.click();
+  await expect(filtroRevisao).toHaveValue('');
+  await expect(area.getByRole('button', { name: 'Todos', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(linhas).toHaveCount(5);
   const excesso = await pagina.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(excesso <= 0, 'A página cabe no viewport');
-  return { excessoHorizontal: excesso, focoRestaurado: true, buscaLocalGETs: 0 };
+  return {
+    excessoHorizontal: excesso,
+    focoRestaurado: true,
+    buscaLocalGETs: 0,
+    larguraDoPlaceholder,
+  };
 }
 
 async function administrador({ pagina, area, linhas, pedidos, reter, abrir }, largura) {
@@ -232,26 +280,176 @@ async function administrador({ pagina, area, linhas, pedidos, reter, abrir }, la
   return { linhaAntesDoCatalogo: true, nomeDoCatalogo: true, filtrosCombinados: true };
 }
 
+const semPessoas = (area) => area.getByText(/^Nenhuma pessoa nesta página/);
+const erroDaLista = (area) => area.locator('.francescato-casos-resultados [role="alert"]');
+const tentarLista = (area) => area.locator('[data-acao="tentar-carteira"]');
+const atualizando = (area) => area.getByText(/^Atualizando casos/);
+const leiturasLista = (pedidos) => pedidos.filter(({ caminho }) => caminho === caminhoLista);
+
+async function voltarPelasRegras(pagina, area) {
+  await pagina.evaluate(() => {
+    location.hash = '#regras';
+  });
+  await expect(area).toBeHidden();
+  await pagina.evaluate(() => {
+    location.hash = '#carteira';
+  });
+  await expect(area).toBeVisible();
+}
+
 async function recuperacao({ pagina, area, linhas, pedidos, reter, abrir, falharProximaLista }) {
   await abrir();
-  await expect(linhas.first()).toBeVisible();
+  await expect(linhas).toHaveCount(5);
   await linhas.first().click();
   await expect(pagina.getByText(objetivo, { exact: false }).first()).toBeVisible();
-  const inicio = pedidos.length;
+  const inicio = leiturasLista(pedidos).length;
   falharProximaLista();
   const liberar = reter(caminhoLista);
   await pagina.locator('#ficha-voltar').click();
-  await expect(linhas.first()).toBeVisible();
-  const leuDuranteRetorno = pedidos.slice(inicio).some(({ caminho }) => caminho === caminhoLista);
+  await expect(atualizando(area)).toBeVisible();
+  await expect(linhas).toHaveCount(5);
+  await expect(linhas.first()).toBeFocused();
+  await expect.poll(() => leiturasLista(pedidos).length).toBe(inicio + 1);
+  await foto(pagina, 'retorno-atualizando', 390);
   liberar();
-  if (!leuDuranteRetorno) return { leuDuranteRetorno, linhasRetidas: true };
-  const novaTentativa = area.getByRole('button', { name: 'Tentar novamente' }).first();
-  await expect(novaTentativa).toBeVisible();
-  const linhasRetidasNoErro = await linhas.count();
-  await novaTentativa.click();
-  await expect(linhas.first()).toBeVisible();
-  await expect(novaTentativa).toBeHidden();
-  return { leuDuranteRetorno, linhasRetidas: true, linhasRetidasNoErro, recuperou: true };
+  await expect(erroDaLista(area)).toBeVisible();
+  await expect(linhas).toHaveCount(5);
+  await foto(pagina, 'retorno-com-503', 390);
+  await tentarLista(area).click();
+  await expect(erroDaLista(area)).toBeHidden();
+  await expect(atualizando(area)).toBeHidden();
+  await expect(linhas).toHaveCount(5);
+  assert.deepEqual(
+    leiturasLista(pedidos)
+      .slice(inicio)
+      .map(({ status }) => status),
+    [503, 200],
+  );
+  return { linhasEmReleitura: 5, linhasDepoisDo503: 5, recuperou: true };
+}
+
+async function recuperacaoVazia({
+  pagina,
+  area,
+  linhas,
+  pedidos,
+  reter,
+  abrir,
+  falharProximaLista,
+}) {
+  await abrir();
+  await expect(linhas).toHaveCount(5);
+  await area.locator('summary').press('Enter');
+  await area.getByLabel('Situação do caso').selectOption('ativo');
+  await expect(linhas).toHaveCount(1);
+  await area
+    .getByLabel('Responsável', { exact: true })
+    .selectOption({ label: 'Sem responsável indicado' });
+  await expect(semPessoas(area)).toBeVisible();
+  const inicio = leiturasLista(pedidos).length;
+  falharProximaLista();
+  const liberar = reter(caminhoLista);
+  await voltarPelasRegras(pagina, area);
+  await expect(atualizando(area)).toBeVisible();
+  await expect(semPessoas(area)).toBeVisible();
+  await expect(linhas).toHaveCount(0);
+  liberar();
+  await expect(erroDaLista(area)).toBeVisible();
+  await expect(semPessoas(area)).toBeVisible();
+  await foto(pagina, 'vazio-confirmado-com-503', 390);
+  await tentarLista(area).click();
+  await expect(erroDaLista(area)).toBeHidden();
+  await expect(atualizando(area)).toBeHidden();
+  await expect(semPessoas(area)).toBeVisible();
+  const esperado = { filtro_situacao: 'ativo', filtro_responsavel: 'nenhum' };
+  assert.deepEqual(
+    leiturasLista(pedidos)
+      .slice(inicio)
+      .map(({ filtros, cursor, status }) => ({ filtros, cursor, status })),
+    [
+      { filtros: esperado, cursor: false, status: 503 },
+      { filtros: esperado, cursor: false, status: 200 },
+    ],
+  );
+  return { vazioEmReleitura: true, vazioDepoisDo503: true, recuperou: true };
+}
+
+async function negativaCarteira(
+  { pagina, area, linhas, pedidos, reter, abrir, falharProximaLista },
+  status,
+) {
+  await abrir();
+  await expect(linhas).toHaveCount(5);
+  await area.getByRole('searchbox').fill('Gela');
+  await expect(linhas).toHaveCount(1);
+  const inicio = leiturasLista(pedidos).length;
+  falharProximaLista(status);
+  const liberar = reter(caminhoLista);
+  await voltarPelasRegras(pagina, area);
+  await expect(atualizando(area)).toBeVisible();
+  await expect(linhas).toHaveCount(1);
+  liberar();
+  if (status === 401) {
+    await expect(pagina.locator('#login-view')).toBeVisible();
+    await expect(area).toBeHidden();
+  } else {
+    await expect(erroDaLista(area)).toBeVisible();
+    await expect(area.getByRole('searchbox')).toHaveValue('');
+  }
+  await expect(linhas).toHaveCount(0);
+  await expect(semPessoas(area)).toBeHidden();
+  assert.equal(leiturasLista(pedidos)[inicio].status, status);
+  if (status === 403) {
+    const liberarNova = reter(caminhoLista);
+    await tentarLista(area).click();
+    await expect(area.getByText('Carregando pessoas…')).toBeVisible();
+    await expect(linhas).toHaveCount(0);
+    liberarNova();
+    await expect(linhas).toHaveCount(5);
+  }
+  return { status, paginaRetidaRemovida: true, vazioIndevido: false };
+}
+
+async function trocaDeFiltros({ area, linhas, pedidos, reter, abrir }) {
+  await abrir();
+  await expect(linhas).toHaveCount(5);
+  await area.locator('summary').press('Enter');
+  const pendencia = area.getByLabel('Pendências', { exact: true });
+  const liberarCursor = reter(caminhoLista);
+  await area.getByRole('button', { name: 'Próxima', exact: true }).click();
+  await expect.poll(() => leiturasLista(pedidos).length).toBe(2);
+  const liberarAbertas = reter(caminhoLista);
+  await pendencia.selectOption('abertas');
+  await expect.poll(() => leiturasLista(pedidos).length).toBe(3);
+  const liberarNenhuma = reter(caminhoLista);
+  await pendencia.selectOption('nenhuma');
+  await expect.poll(() => leiturasLista(pedidos).length).toBe(4);
+  await expect
+    .poll(() =>
+      leiturasLista(pedidos)
+        .slice(1, 3)
+        .map(({ cancelado }) => cancelado),
+    )
+    .toEqual([true, true]);
+  await expect(linhas).toHaveCount(0);
+  await expect(semPessoas(area)).toBeHidden();
+  liberarCursor();
+  liberarAbertas();
+  await expect(linhas).toHaveCount(0);
+  liberarNenhuma();
+  await expect(linhas).toHaveCount(3);
+  await expect(linhas.first()).toContainText('Bruno');
+  assert.deepEqual(
+    leiturasLista(pedidos)
+      .slice(1)
+      .map(({ filtros, cursor }) => ({ filtros, cursor })),
+    [
+      { filtros: {}, cursor: true },
+      { filtros: { filtro_pendencia: 'abertas' }, cursor: false },
+      { filtros: { filtro_pendencia: 'nenhuma' }, cursor: false },
+    ],
+  );
+  return { cancelamentos: 2, misturaDeLinhas: false, filtroVigente: 'nenhuma' };
 }
 
 async function familia({ pagina, pedidos, abrir }) {
@@ -272,7 +470,7 @@ async function familia({ pagina, pedidos, abrir }) {
 const navegador = await chromium.launch();
 try {
   const resultados = [];
-  for (const [perfil, largura, nome, roteiro, rota] of [
+  const jornadas = [
     ...[320, 390, 1440].map((largura) => [
       'profissional',
       largura,
@@ -286,8 +484,18 @@ try {
       (ctx) => administrador(ctx, largura),
     ]),
     ['profissional', 390, 'recuperação', recuperacao],
+    ['administrador', 390, 'recuperação vazia', recuperacaoVazia],
+    ...[401, 403].map((status) => [
+      'profissional',
+      390,
+      `descarte ${status}`,
+      (ctx) => negativaCarteira(ctx, status),
+    ]),
+    ['profissional', 390, 'troca de filtros', trocaDeFiltros],
     ['familia', 390, 'família', familia, `#paciente/${casoNegado}/dados`],
-  ]) {
+  ];
+  for (const [perfil, largura, nome, roteiro, rota] of jornadas) {
+    if (recorte && largura !== 320) continue;
     try {
       resultados.push({ nome, ...(await executar(navegador, perfil, largura, roteiro, rota)) });
       console.log(`${nome} ${largura}: completo`);

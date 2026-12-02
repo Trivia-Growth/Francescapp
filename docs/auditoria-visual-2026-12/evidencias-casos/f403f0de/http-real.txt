@@ -1,0 +1,5 @@
+Edge Auth local | consulta direta sem assinatura: 404
+HTTP | login do Profissional 200, cookie e sessão reais
+HTTP | filtro e página não limitam o total autorizado: 27
+HTTP | mesmo cookie: sessão 200, resumo 26 e vínculo revogado 403 neutro
+HTTP | Família: carteira familiar 200, lista, resumo e vínculo da equipe 403
