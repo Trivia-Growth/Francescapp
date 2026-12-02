@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { assinarCaminhoLocal } from './assinatura-local.ts';
 import type { Lote } from './tipos.ts';
 
 const funcao = process.argv[2];
 assert.match(funcao ?? '', /^[a-z-]+$/);
 const base = process.env.FFCM_PROVA_EDGE_BASE;
-const assinatura = process.env.FFCM_PROXY_ASSINATURA;
+const assinatura = process.env.FFCM_PROXY_ASSINATURA_MESTRA;
+const origem = process.env.FFCM_APP_ORIGIN;
 assert.ok(base && /^http:\/\/127\.0\.0\.1:\d+$/.test(base));
 assert.ok(assinatura);
+assert.match(origem ?? '', /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
 
 const { lote }: { lote: Lote } = await import(`./plano-${funcao}.ts`);
 const { default: antiga } = await import(`../../netlify/functions/${lote.funcao}.ts`);
@@ -17,16 +19,9 @@ const caso =
 assert.ok(caso);
 const metodo = caso.metodo ?? 'GET';
 const caminho = caso.caminho;
-const codificar = (valor: unknown) => Buffer.from(JSON.stringify(valor)).toString('base64url');
-const mensagem = [
-  codificar({ alg: 'HS256', typ: 'JWT' }),
-  codificar({
-    iss: 'netlify',
-    exp: Math.floor(Date.now() / 1000) + 60,
-    deploy_context: 'production',
-  }),
-].join('.');
-const token = `${mensagem}.${createHmac('sha256', assinatura).update(mensagem).digest('base64url')}`;
+const url = new URL(`${origem}${caminho}`);
+const token = await assinarCaminhoLocal(lote.funcao, url, assinatura);
+assert.ok(token);
 
 async function medir(requisitar: () => Promise<Response>) {
   const inicio = performance.now();
@@ -38,9 +33,7 @@ async function medir(requisitar: () => Promise<Response>) {
 const anterior = [];
 const nova = [];
 for (let i = 0; i < 5; i++) {
-  anterior.push(
-    await medir(() => antiga(new Request(`http://localhost:5173${caminho}`, { method: metodo }))),
-  );
+  anterior.push(await medir(() => antiga(new Request(url, { method: metodo }))));
   nova.push(
     await medir(() =>
       fetch(`${base}/${funcao}${caminho}`, {
@@ -51,4 +44,7 @@ for (let i = 0; i < 5; i++) {
   );
   assert.equal(nova[i]?.status, anterior[i]?.status, 'Status divergiu na medição local.');
 }
-console.log(JSON.stringify({ funcao, node: anterior, deno: nova }));
+// Os clientes da rota mantêm conexões ociosas. A amostra termina após gravar a saída.
+process.stdout.write(`${JSON.stringify({ funcao, node: anterior, deno: nova })}\n`, () =>
+  process.exit(0),
+);

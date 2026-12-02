@@ -6,10 +6,33 @@ begin;
 set local session_replication_role = replica;
 delete from identidade.acesso_gerenciado where usuario_id in ('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000007');
 delete from cadastro.objetivo_cuidado_aprovacao where registro_id::text like '61000000-0000-4000-8000-00000000003%';
-delete from cadastro.objetivo_cuidado_versao where id::text like '61000000-0000-4000-8000-00000000003%';
+delete from cadastro.objetivo_cuidado_versao where objetivo_id::text like '60000000-0000-4000-8000-00000000003%';
 delete from cadastro.objetivo_cuidado where id::text like '60000000-0000-4000-8000-00000000003%';
-delete from cadastro.orientacao_versao where id::text like '63000000-0000-4000-8000-00000000003%';
-delete from cadastro.orientacao where id::text like '62000000-0000-4000-8000-00000000003%';
+-- Limpa as escritas geradas pelos dois runtimes, limitadas aos pacientes e atores da fixture.
+create temporary table pacientes_paridade (id uuid primary key) on commit drop;
+insert into pacientes_paridade values
+ ('40000000-0000-4000-8000-000000000031'),('40000000-0000-4000-8000-000000000032');
+delete from cadastro.orientacao_versao where orientacao_id in
+ (select o.id from cadastro.orientacao o join pacientes_paridade p on p.id=o.paciente_id);
+delete from cadastro.orientacao where paciente_id in (select id from pacientes_paridade);
+delete from cadastro.encaminhamento_versao where encaminhamento_id in
+ (select e.id from cadastro.encaminhamento e join pacientes_paridade p on p.id=e.paciente_id);
+delete from cadastro.encaminhamento where paciente_id in (select id from pacientes_paridade);
+delete from cadastro.plano_crise_aprovacao where paciente_id in (select id from pacientes_paridade);
+delete from cadastro.plano_crise_versao where paciente_id in (select id from pacientes_paridade);
+delete from cadastro.tarefa_cuidado_versao where tarefa_id in
+ (select t.id from cadastro.tarefa_cuidado t join pacientes_paridade p on p.id=t.paciente_id);
+delete from cadastro.tarefa_cuidado where paciente_id in (select id from pacientes_paridade);
+delete from identidade.aprovador_plano_cuidado where usuario_id in
+ ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000004');
+delete from cadastro.campo_extra_plano_catalogo where id in
+ ('64000000-0000-4000-8000-000000000031','64000000-0000-4000-8000-000000000032');
+delete from operacao.requisicao where ator_usuario_id in
+ ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002')
+ and starts_with(chave_idempotencia,'paridade_l3_');
+delete from operacao.recibo_barreira_tarefa_cuidado where ator_usuario_id='10000000-0000-4000-8000-000000000002';
+delete from operacao.barreira_tarefa_cuidado where ator_usuario_id='10000000-0000-4000-8000-000000000002';
+delete from operacao.reserva_tarefa_cuidado where ator_usuario_id='10000000-0000-4000-8000-000000000002';
 set local session_replication_role = origin;
 insert into identidade.configuracao_auth_nativo (dominio_workspace, google_unico_oauth_confirmado)
 values ('example.test', true) on conflict do nothing;

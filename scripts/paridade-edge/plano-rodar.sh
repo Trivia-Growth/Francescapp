@@ -1,8 +1,8 @@
 #!/bin/sh
 # Paridade do lote 3 em pilha descartável com FFCM_PILHA_SUPAVISOR=1 e fixture plano.sql.
 # Node usa PostgreSQL com TLS, Deno usa Supavisor em modo transação.
-# As nove funções são servidas uma por vez nas fases vigente, revogada e desligada. Mostra só as
-# falhas; sai com 1 se alguma fase falhar. Rodar sob a trava da pilha:
+# Serve as funções uma por vez, com autorização vigente, revogada, escrita e interruptores
+# desligados. Sai com 1 se alguma fase falhar. Rodar sob a trava da pilha:
 #   scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh scripts/paridade-edge/plano-rodar.sh
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -17,8 +17,14 @@ if [ "$(docker inspect --format '{{.State.Running}}' supabase_pooler_ffcmapp 2>/
   exit 1
 fi
 falhou=0
-resultados=$(mktemp -d)
+resultados=$(mktemp -d "$HOME/.cache/ffcm-plano.XXXXXXXX")
+export TMPDIR="$resultados"
 servidor=
+fixture_carregada=0
+chaves_flags="'ffcm.plano.ativo','ffcm.plano.aprovador_ativo','ffcm.plano.aprovacao_objetivo_ativa',
+ 'ffcm.campo_extra_plano.ativo','ffcm.plano_crise.ativo','ffcm.orientacoes.ativo',
+ 'ffcm.encaminhamentos.ativo','ffcm.tarefas.ativas','ffcm.tarefas.escrita_ativa','ffcm.tarefas.barreira_ativa'"
+
 encerrar_servidor() {
   if [ -n "$servidor" ]; then
     kill "$servidor" 2>/dev/null || :
@@ -26,12 +32,40 @@ encerrar_servidor() {
     servidor=
   fi
 }
-trap 'encerrar_servidor; rm -r -- "$resultados"' EXIT
+restaurar_fixture() {
+  "$pilha" fixture plano >/dev/null || return
+  if [ -s "$resultados/dados.sql" ]; then
+    sql < "$resultados/dados.sql" || return
+  fi
+}
+limpar() {
+  saida=$?
+  encerrar_servidor
+  if [ "$fixture_carregada" -eq 1 ]; then
+    restaurar_fixture || saida=1
+  fi
+  if [ -f "$resultados/flags.sql" ]; then
+    {
+      cat <<SQL
+begin;
+set local session_replication_role = replica;
+delete from identidade.configuracao_sistema
+  where chave in ($chaves_flags) and rotulo = 'Fixture local de paridade lote 3';
+SQL
+      cat "$resultados/flags.sql"
+      printf 'commit;\n'
+    } | sql || saida=1
+  fi
+  rm -r -- "$resultados"
+  exit "$saida"
+}
+trap limpar EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
 node --experimental-strip-types scripts/paridade-edge/plano-prova-borda.ts
-"$pilha" fixture plano
+fixture_carregada=1
+restaurar_fixture
 "$pilha" cofre
 eval "$("$pilha" ambiente)"
 
@@ -56,8 +90,24 @@ if [ -n "$(ss -H -ltn "sport = :$porta")" ]; then
   exit 1
 fi
 export FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$porta"
-node --experimental-strip-types scripts/paridade-edge/plano-dados.ts > "$resultados/dados.sql"
+node --experimental-strip-types scripts/paridade-edge/plano-dados.ts > "$resultados/dados-pendentes.sql"
+mv -- "$resultados/dados-pendentes.sql" "$resultados/dados.sql"
 sql < "$resultados/dados.sql"
+sql -c "select format('update identidade.configuracao_sistema set valor=%L::jsonb where chave=%L;', valor, chave)
+ from identidade.configuracao_sistema where chave in ($chaves_flags);" > "$resultados/flags-pendentes.sql"
+mv -- "$resultados/flags-pendentes.sql" "$resultados/flags.sql"
+configurar_flags() {
+  sql <<SQL
+begin;
+set local session_replication_role = replica;
+insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo)
+select gen_random_uuid(), chave, '$1'::jsonb, 'booleano', 'Fixture local de paridade lote 3'
+from unnest(array[$chaves_flags]) as flags(chave)
+on conflict (chave) do update set valor = excluded.valor;
+commit;
+SQL
+}
+configurar_flags true
 sql < scripts/paridade-edge/plano-autorizacao.sql >/dev/null
 printf 'ok     sessão familiar e grants diretos no banco local\n'
 
@@ -116,7 +166,21 @@ sql -c "update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
   where id in ('50000000-0000-4000-8000-000000000036','50000000-0000-4000-8000-000000000032')" >/dev/null
 # shellcheck disable=SC2086
 fase revogada "$ligados" $funcoes
+encerrar_servidor
+restaurar_fixture
+for funcao in $funcoes; do
+  case "$funcao" in aprovar-objetivo) continue ;; esac
+  # shellcheck disable=SC2086
+  servir "$funcao" $ligados
+  # shellcheck disable=SC2086
+  if env $ligados node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+    scripts/paridade-edge/plano-escritas.ts "$funcao" > "$resultados/$funcao-escritas.json"; then
+    printf 'ok     %-24s escritas  %s casos\n' "$funcao" "$(grep -o '"casos": [0-9]*' "$resultados/$funcao-escritas.json" | grep -o '[0-9]*')"
+  else
+    falhou=1; printf 'FALHOU %-24s escritas\n' "$funcao"; cat "$resultados/$funcao-escritas.json"
+  fi
+done
+configurar_flags false
 # shellcheck disable=SC2086
 fase desligada "$desligados" $funcoes
-"$pilha" fixture plano >/dev/null
 exit "$falhou"

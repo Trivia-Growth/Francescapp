@@ -44,6 +44,7 @@ import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { CampoData } from './componentes/ui/campo-data.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
@@ -932,6 +933,7 @@ export function TelaDiario({
   converterEmTarefa,
   audio,
   ehFamilia,
+  retidos,
 }: {
   pacienteId: string;
   usuarioId: string;
@@ -942,7 +944,12 @@ export function TelaDiario({
   converterEmTarefa?: ConversaoEmTarefa;
   audio?: AudioDoDiario;
   ehFamilia: boolean;
+  /** O que esta sessão já leu deste diário (até 60 s, `lerGuardado` em `main.ts`). Só para a
+   *  equipe: a família esvazia o diário ao esconder a aba, de propósito, e nunca recebe. A
+   *  lista aparece recuada pelo Esqueleto enquanto a releitura não chega. */
+  retidos?: readonly RegistroDiario[];
 }) {
+  const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
   const geracaoRef = useRef(0);
   const salvosDuranteConsultaRef = useRef<Map<string, RegistroDiario> | undefined>(undefined);
@@ -953,13 +960,17 @@ export function TelaDiario({
   const envelopeEditorRef = useRef<HTMLDivElement>(null);
   const primeiraTrocaFamiliarRef = useRef(true);
   // Uma reconsulta em segundo plano mantém a lista e os editores abertos.
-  const jaCarregouRef = useRef(false);
+  const jaCarregouRef = useRef(guardados !== undefined);
 
   const [descartado, definirDescartado] = useState(false);
-  const [estadoLeituras, definirEstadoLeituras] = useState<EstadoLeituras>('carregando');
+  const [estadoLeituras, definirEstadoLeituras] = useState<EstadoLeituras>(
+    guardados ? 'pronto' : 'carregando',
+  );
   const [erroInicial, definirErroInicial] = useState<unknown>(undefined);
-  const [avisoLeituras, definirAvisoLeituras] = useState('Carregando o diário…');
-  const [registros, definirRegistros] = useState<readonly RegistroDiario[]>([]);
+  const [avisoLeituras, definirAvisoLeituras] = useState(guardados ? '' : 'Carregando o diário…');
+  const [registros, definirRegistros] = useState<readonly RegistroDiario[]>(guardados ?? []);
+  // O guardado está à vista e a primeira releitura ainda não voltou.
+  const [relendo, definirRelendo] = useState(guardados !== undefined);
   const [mensagemTopo, definirMensagemTopo] = useState<string | undefined>(undefined);
   const [chaveEditor, definirChaveEditor] = useState(0);
   const [editorFamiliar, definirEditorFamiliar] = useState<EditorFamiliar>({ tipo: 'novo' });
@@ -1059,11 +1070,13 @@ export function TelaDiario({
         ]);
         definirEstadoLeituras('pronto');
         definirAvisoLeituras('');
+        definirRelendo(false);
       });
     } catch (erro) {
       if (!ativaRef.current || geracao !== geracaoRef.current || descartarAcesso(erro)) return;
       salvosDuranteConsultaRef.current = undefined;
       flushSync(() => {
+        definirRelendo(false);
         definirEstadoLeituras('erro');
         definirErroInicial(erro);
         definirAvisoLeituras(ehFamilia ? mensagemFalha(erro) : '');
@@ -1194,7 +1207,7 @@ export function TelaDiario({
       <p className="m-0" role="status">
         {avisoLeituras}
       </p>
-      <div aria-busy={carregandoLeituras}>
+      <Esqueleto ocupado={relendo} aria-busy={carregandoLeituras || relendo}>
         {ehFamilia && document.visibilityState === 'hidden' ? null : (
           <>
             {estadoLeituras === 'pronto' && registros.length === 0 ? (
@@ -1244,7 +1257,7 @@ export function TelaDiario({
             ) : null}
           </>
         )}
-      </div>
+      </Esqueleto>
     </div>
   );
 }

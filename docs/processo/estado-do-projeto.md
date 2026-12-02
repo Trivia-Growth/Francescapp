@@ -1,6 +1,6 @@
 # Estado do projeto
 
-**Atualizado:** 17/11/2026 · **Passagem:** integração dos PRs #16 e #17 na main.
+**Atualizado:** 01/12/2026 · **Passagem:** merge do PR #137 (`2f7904f2`), que conclui e arquiva `migrar-interface-para-react`.
 
 Este registro resume as fatias verificadas nesta integração. Requisitos e decisões de domínio continuam em OpenSpec; demais frentes devem ser retomadas pelo estado da respectiva change, sem presumir conclusão pelo merge.
 
@@ -10,6 +10,12 @@ Este registro resume as fatias verificadas nesta integração. Requisitos e deci
 |---|---|---|
 | Experiência mínima do mock e adições familiares do PR #16 | Código integrado à main em `afa9cf8a131cb991bc497e82d244b5e4bda194f5`; não arquivada | Revisão independente padrões/spec sem achado residual; verificação local e CI passaram. Cinco migrations autorizadas aplicadas, 191 versões remotas e equivalência dos arquivos/funções conferidas. Aceite conectado completo posterior à próxima onda de ajustes, por decisão do solicitante. [Estado](../../openspec/changes/experiencia-minima-do-mock/estado.md). |
 | Refino visual do mock — PR #17 | Código integrado à main em `d5de49b9f479865e758794875f85e04d548977d9`; não arquivada | Sidebar recolhível/móvel, consistência e loading integrados às correções do #16; revisão independente e CI passaram. Verificação local integrada: 418 testes web, build/typecheck/lint/Deno e demais testes passaram; 30 testes skipped explicitados no estado. Conferência visual local usou API fictícia. Caderno conectado e aceite visual integral seguem pendentes. [Estado](../../openspec/changes/redesenhar-interface-ffcmapp/estado.md). |
+
+## Mudanças concluídas e arquivadas
+
+| Mudança | Merge | Evidência e pendências |
+|---|---|---|
+| `migrar-interface-para-react` | PR #137, squash `2f7904f2` na main (01/12/2026); arquivada em `openspec/changes/archive/2026-12-01-migrar-interface-para-react/` | Tarefas fechadas com evidência e specs sincronizadas (VIS-012 em diante em `interface-e-navegacao`). Pendências fora da mudança, sem bloquear: A2 cor de sucesso (marketing da Edilaine), A7 ordem das migrations sem superusuário (Plataforma/Supabase, #126), aba "Plano de crise" só para habilitados (dono proposto Plano de crise, a confirmar), textos `ffcm.regras.*` (conteúdo da Edilaine). [Estado](../../openspec/changes/archive/2026-12-01-migrar-interface-para-react/estado.md). |
 
 ## Decisões e limites vigentes
 
