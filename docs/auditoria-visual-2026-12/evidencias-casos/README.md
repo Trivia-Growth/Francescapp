@@ -34,6 +34,17 @@ O marcador genérico da matriz reconhece a primeira ação visível. No cenário
 
 A repetição conectada, independente do transporte simulado, passou com login interno real da pilha local. O resumo permaneceu 27 ao filtrar a lista para zero e passou a 26 após revogar o vínculo, preservando cookie e sessão. A Ficha saiu e o GET direto de vínculo devolveu 403 sem dados. Família dedicada e gerenciada usaram suas projeções. A conta familiar recebeu 403 ao chamar diretamente lista, resumo e vínculo da equipe. As três suítes SQL da base cobrem a mesma árvore de servidor e banco desse integrado. [HTTP real](f403f0de/http-real.txt) · [Chromium conectado](f403f0de/chromium-conectado.txt) · [SQL no #170](687fe7ae/sql.txt)
 
+### Repetição focal após a correção de rolagem
+
+O build integrado `4674bfbdf4a39d12badc106408162c8b2674e105` repetiu o mesmo roteiro em Chromium 159.0.8154.6 com 300 ms por resposta. Busca, filtro, página 2 e foco voltaram corretamente nas duas larguras. A prova preservou a tolerância de 1 px e passou com código 0.
+
+| Largura | Topo da pessoa na janela em `f403f0de` | Topo em `4674bfbd` | Volta até a primeira ação no build corrigido |
+| ---: | ---: | ---: | ---: |
+| 390 × 844 | 407,0 → 429,0 px | 407,0 → 407,0 px | 77,9 ms e 4 GETs |
+| 1440 × 900 | 647,9 → 647,9 px | 647,9 → 647,9 px | 74,8 ms e 4 GETs |
+
+O histórico da falha e as medidas da matriz A/B acima permanecem atribuídos a `f403f0de`. A repetição corrigida se limita a duas jornadas paginadas com fixture. [Dados e pedidos](4674bfbd/retorno-paginado.jsonl) · [Captura a 390](4674bfbd/retorno-paginado-390.jpg) · [Captura a 1440](4674bfbd/retorno-paginado-1440.jpg) · [Ambiente](4674bfbd/ambiente.json)
+
 ## Linha de base #170
 
 O build de produção local parte de `687fe7aee0683322d90387bff432466bba2e65ca`. Chromium 159.0.8154.6 e Node 22.23.5, navegador limpo por amostra, Service Worker desligado e fixture HTTP de mesma origem. A rota `#carteira` partiu de sessão profissional restaurada. O atraso é aplicado por chamada à API. Os tempos vão da navegação ou clique ao primeiro quadro com controle de abrir uma pessoa habilitado, inclusive quando abaixo da dobra. A trilha também registra geometria, resposta da lista, FCP, deslocamento e bytes. [Ambiente](687fe7ae/ambiente.json) · [18 amostras e requisições](687fe7ae/medicoes.jsonl) · [Contrato de consumo](../../../openspec/changes/redesign-experiencia-francescato/consumo-e-desempenho.md)
