@@ -20,7 +20,7 @@
  * Function confere para fechar a porta direta do projeto (design E8), e `x-region`, que fixa
  * a execução em `sa-east-1`, na região do banco. */
 
-import { variavelAssinaturaProxy } from '../../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { createHash } from 'node:crypto';
 
 export type DestinoDeCaminho = 'netlify' | 'edge';
 
@@ -53,6 +53,12 @@ export const cabecalhosApiDeclarados: Readonly<Record<string, string>> = Object.
 const padraoValido = /^\/api(?:\/(?:[a-z0-9][a-z0-9-]*|:[a-z][a-z0-9_]*))+$/;
 const funcaoValida = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
+/** Nome público da variável Runtime exclusiva de production para esta regra. */
+export function variavelAssinaturaDaRegra({ funcao, padrao }: RotaEncaminhada): string {
+  const id = createHash('sha256').update(`${funcao}:${padrao}`).digest('hex').slice(0, 24);
+  return `NETLIFY_ASSINATURA_ROTA_${id.toUpperCase()}`;
+}
+
 /** Uma regra de rewrite. `:parametro` é placeholder nos dois lados, como a Netlify documenta;
  * a Edge Function reconstrói o caminho `/api/*` a partir do sufixo (`caminho-edge.ts`). */
 export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProducao): string {
@@ -67,7 +73,7 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
     `  to = "${origem.origin}/functions/v1/${rota.funcao}${rota.padrao}"`,
     '  status = 200',
     '  force = true',
-    `  signed = "${variavelAssinaturaProxy}"`,
+    `  signed = "${variavelAssinaturaDaRegra(rota)}"`,
     `  headers = { x-region = "${regiaoEdge}" }`,
   ].join('\n');
 }
@@ -130,6 +136,46 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
 
   // ── Lote 3 — plano e coordenação ────────────────────────────────────────────────────────────
+  { padrao: '/api/pacientes/:paciente_id/plano', funcao: 'plano', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/plano/:objetivo_id', funcao: 'plano', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/plano/:objetivo_id/historico',
+    funcao: 'plano',
+    destino: 'netlify',
+  },
+  { padrao: '/api/plano/reserva/consultar', funcao: 'plano', destino: 'netlify' },
+  { padrao: '/api/plano/reserva', funcao: 'plano', destino: 'netlify' },
+  { padrao: '/api/plano/reserva/encerrar', funcao: 'plano', destino: 'netlify' },
+  { padrao: '/api/plano/reserva/reconhecer', funcao: 'plano', destino: 'netlify' },
+  { padrao: '/api/admin/aprovador-plano', funcao: 'aprovador-plano', destino: 'netlify' },
+  { padrao: '/api/plano/aprovar-objetivo', funcao: 'aprovar-objetivo', destino: 'netlify' },
+  { padrao: '/api/admin/campo-extra-plano', funcao: 'campo-extra-plano', destino: 'netlify' },
+  {
+    padrao: '/api/admin/habilitacao-plano-crise',
+    funcao: 'habilitacao-plano-crise',
+    destino: 'netlify',
+  },
+  { padrao: '/api/pacientes/:paciente_id/plano-crise', funcao: 'plano-crise', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/plano-crise/aprovacao',
+    funcao: 'plano-crise',
+    destino: 'netlify',
+  },
+  { padrao: '/api/plano-crise/disponibilidade', funcao: 'plano-crise', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/orientacoes', funcao: 'orientacao', destino: 'netlify' },
+  { padrao: '/api/orientacoes/disponibilidade', funcao: 'orientacao', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/encaminhamentos',
+    funcao: 'encaminhamento',
+    destino: 'netlify',
+  },
+  { padrao: '/api/encaminhamentos/disponibilidade', funcao: 'encaminhamento', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/tarefas', funcao: 'tarefas-cuidado', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/tarefas/disponibilidade',
+    funcao: 'tarefas-cuidado',
+    destino: 'netlify',
+  },
 
   // ── Lote 4 — paciente, vínculos e concessões ────────────────────────────────────────────────
 

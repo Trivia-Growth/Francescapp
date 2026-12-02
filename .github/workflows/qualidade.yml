@@ -41,3 +41,54 @@ jobs:
       # primeira execução depois de a prova de celular entrar na cadeia.
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm run verificar:ativacao
+
+  # Provas de banco: as mesmas que rodam no servidor (`pnpm run verificar:banco`), aqui só
+  # confirmadas. PostgreSQL 17 nativo com pg_cron (o runner tem Docker com root, onde os atalhos
+  # de scripts/local/bin, feitos para o Docker rootless da VM, não servem). Roda as suítes
+  # afetadas pelo diff, todas as que executam os Vitest *-postgres-local (que na
+  # verificar-ativacao se pulam por falta de socket) e o ensaio sobre o esquema real de
+  # produção (supabase/referencia/producao).
+  banco:
+    name: verificar-banco
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          LEFTHOOK: '0'
+      - name: PostgreSQL 17 nativo com pg_cron
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-17 postgresql-17-cron >/dev/null
+          sudo systemctl stop postgresql || true
+          echo /usr/lib/postgresql/17/bin >>"$GITHUB_PATH"
+      - name: Suítes afetadas e Vitest postgres-local
+        env:
+          FFCM_BANCO_SEM_PULO: '1'
+          FFCM_PG_NATIVO: '1'
+        run: |
+          suites=$( { node scripts/local/selecionar-banco.mjs; grep -l 'postgres-local' scripts/testar-*.sh; } | sort -u)
+          scripts/local/verificar-banco.sh $suites
+      - name: Ensaio sobre o esquema de produção
+        run: pnpm run verificar:base-producao
+      # TLS do cofre e persistência/revogação falam TCP com clusters no loopback e precisam do
+      # PostgreSQL nativo; a VM de desenvolvimento não tem, então a prova é desta etapa, sempre
+      # (medido em 02/12/2026: ~50 s a do TLS, ~2 s a de persistência). A do TLS roda também sob Deno.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.5
+      - name: Provas nativas (TLS do cofre, persistência e revogação)
+        run: |
+          node --test scripts/test-tls-cofre.mjs
+          node --test scripts/test-saida-prova-experimento.mjs

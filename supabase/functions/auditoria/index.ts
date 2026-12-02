@@ -1,4 +1,4 @@
-import { configurarDependenciasNativas } from '../../../netlify/functions/_shared/configurar-dependencias-nativas.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarEntradaConsultaAuditoriaNativa } from '../../../netlify/functions/_shared/entrada-consulta-auditoria-nativa.ts';
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -10,7 +10,7 @@ export const nome = 'auditoria';
 export const caminhos = ['/api/admin/auditoria'] as const;
 
 let entrada: ReturnType<typeof criarEntradaConsultaAuditoriaNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
+let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export const atender = criarFuncaoEdge({
   nome,
@@ -19,7 +19,7 @@ export const atender = criarFuncaoEdge({
     // Desligada por padrão: ativação exige a prova integrada de autorização administrador-only e de
     // que nenhuma coluna de conteúdo sai na resposta (FR-039). Variável ausente = serviço indisponível.
     try {
-      dependencias ??= configurarDependenciasNativas(fonte);
+      dependencias ??= configurarDependenciasEdge(fonte);
       entrada ??= criarEntradaConsultaAuditoriaNativa(dependencias);
     } catch {
       return respostaDeErroEdge('configuracao_indisponivel');

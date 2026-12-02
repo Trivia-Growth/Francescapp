@@ -17,11 +17,20 @@ case "$recurso" in
 esac
 command -v flock >/dev/null 2>&1 || { echo "com-trava: flock indisponível" >&2; exit 69; }
 trava="${XDG_RUNTIME_DIR:-/tmp}/ffcm-$recurso.lock"
-# O descritor 9 fica aberto no comando executado: a trava dura até ele terminar.
-exec 9>>"$trava"
-if ! flock -w "${FFCM_TRAVA_ESPERA:-900}" 9; then
-  echo "com-trava: OCUPADO: outro worker usa ffcm-$recurso ($trava)" >&2
-  exit 75
+# Reentrância: um descendente de quem já detém a trava (ex.: pilha.sh subir chamando
+# pilha-edge-local.sh, que também a pede) segue sem travar de novo. Sem isto ele abria outro
+# descritor do mesmo arquivo e esperava o próprio pai até estourar o prazo. O marcador vai pelo
+# ambiente, que só os descendentes herdam: outro worker continua bloqueado.
+marcador="FFCM_TRAVA_DETIDA_$(printf '%s' "$recurso" | tr 'a-z-' 'A-Z_')"
+eval "detida=\${$marcador:-}"
+if [ "$detida" != 1 ]; then
+  # O descritor 9 fica aberto no comando executado: a trava dura até ele terminar.
+  exec 9>>"$trava"
+  if ! flock -w "${FFCM_TRAVA_ESPERA:-900}" 9; then
+    echo "com-trava: OCUPADO: outro worker usa ffcm-$recurso ($trava)" >&2
+    exit 75
+  fi
+  eval "$marcador=1; export $marcador"
 fi
 if command -v ionice >/dev/null 2>&1; then
   exec nice -n 10 ionice -c3 "$@"

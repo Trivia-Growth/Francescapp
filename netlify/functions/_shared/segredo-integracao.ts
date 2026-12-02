@@ -1,4 +1,7 @@
-import type { Pool, PoolClient } from 'pg';
+import type {
+  ClienteCofrePostgres,
+  ConexaoCofrePostgres,
+} from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 
 /** Leitura de segredo de integração externa guardado no Supabase Vault (FR-010: a chave do
  * provedor de transcrição).
@@ -20,11 +23,14 @@ export class ErroSegredoIndisponivel extends Error {
 
 const referenciaValida = /^ffcmapp\.integracao\.[a-z0-9][a-z0-9_-]{0,63}$/;
 
-export async function lerSegredoIntegracao(pool: Pool, referencia: string): Promise<string> {
+export async function lerSegredoIntegracao(
+  pool: ConexaoCofrePostgres,
+  referencia: string,
+): Promise<string> {
   if (typeof referencia !== 'string' || !referenciaValida.test(referencia)) {
     throw new ErroSegredoIndisponivel();
   }
-  let cliente: PoolClient | undefined;
+  let cliente: ClienteCofrePostgres | undefined;
   let destruir = true;
   try {
     cliente = await pool.connect();
@@ -52,6 +58,6 @@ export async function lerSegredoIntegracao(pool: Pool, referencia: string): Prom
   } catch {
     throw new ErroSegredoIndisponivel();
   } finally {
-    cliente?.release(destruir);
+    await cliente?.release(destruir);
   }
 }

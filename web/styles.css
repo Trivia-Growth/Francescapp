@@ -37,7 +37,7 @@
   --error: #903a30;
 
   /* Papéis semânticos promovidos em 25/11/2026 (tarefa 0.1 de
-     `openspec/changes/migrar-interface-para-react`). Antes desta data havia 25 cores
+     `openspec/changes/archive/2026-12-01-migrar-interface-para-react`). Antes desta data havia 25 cores
      literais na folha e só 12 declaradas aqui: as outras 13 estavam soltas no meio das
      regras, e o mesmo papel — aviso, por exemplo — era reescrito por extenso em cada
      lugar que precisava dele. NENHUM VALOR MUDOU: cada token abaixo recebe exatamente o

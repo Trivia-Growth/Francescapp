@@ -4,7 +4,7 @@
 # Trava anti-produção dos runners locais (banco, E2E, functions). Recusa com 77 (EX_NOPERM),
 # sem rodar nada, quando o ambiente ou o comando apontam para fora da máquina:
 #   - FFCM_SUPABASE_URL, FFCM_VAULT_DB_HOST, PGHOST, SUPABASE_DB_URL ou DATABASE_URL com host
-#     que não seja localhost, 127.0.0.1, ::1 ou caminho de socket;
+#     que não seja localhost, *.localhost, 127.0.0.1, ::1 ou caminho de socket;
 #   - qualquer variável cujo valor cite um host do Supabase (*.supabase.co / *.supabase.com);
 #   - argumentos que operam o projeto remoto (--linked, --remote, --project-ref, --db-url,
 #     db push, link, functions deploy, secrets, netlify deploy/env:set).
@@ -33,7 +33,8 @@ host_local() {
     \[::1\]* | ::1) return 0 ;;
   esac
   host=${host%%:*}
-  case "$host" in localhost | 127.0.0.1) return 0 ;; esac
+  # *.localhost é loopback por definição (RFC 6761); o cofre fictício usa db.localhost pelo TLS.
+  case "$host" in localhost | *.localhost | 127.0.0.1) return 0 ;; esac
   return 1
 }
 

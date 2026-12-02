@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { TAMANHO_MAXIMO_COMPROVANTE_BYTES } from '../../../packages/contracts/src/financeiro.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
@@ -55,7 +55,7 @@ export async function comporFinanceiroNativo(
   comando: ComandoFinanceiro,
   dependencias: {
     fonte: FonteDeConfiguracao;
-    pool: Pool;
+    pool: ConexaoCofrePostgres;
     referencias: ReferenciasCifraCofre;
     keyIdAtestado: string;
   },

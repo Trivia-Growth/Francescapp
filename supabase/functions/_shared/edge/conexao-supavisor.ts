@@ -1,4 +1,5 @@
 import pg from 'pg';
+import type { ClienteCofrePostgres, ConexaoCofrePostgres } from '../cofre-vault-postgres.ts';
 import { ErroConfiguracaoIndisponivel } from '../configuracao.ts';
 
 /** Conexão do isolate ao PostgreSQL pelo Supavisor em **transaction mode** (D8).
@@ -78,35 +79,60 @@ export type ConsultaAutorizada = Readonly<{
   tempoLimite?: string;
 }>;
 
-export type ConexaoSupavisor = Readonly<{
-  executarAutorizado<Linha extends pg.QueryResultRow>(
-    entrada: ConsultaAutorizada,
-  ): Promise<Linha[]>;
-}>;
+export type ConexaoSupavisor = ConexaoCofrePostgres &
+  Readonly<{
+    executarAutorizado<Linha extends pg.QueryResultRow>(
+      entrada: ConsultaAutorizada,
+    ): Promise<Linha[]>;
+  }>;
 
 /** Apenas construção local: não abre conexão nem comprova privilégios da identidade. */
 export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): ConexaoSupavisor {
   conferir(configuracao);
   const { host, porta, banco, usuario, senha, certificadoCa } = configuracao;
 
+  const options = { connectionTimeoutMillis: 5_000, query_timeout: 15_000 };
+
+  async function connect(): Promise<ClienteCofrePostgres> {
+    const cliente = new pg.Client({
+      host,
+      port: porta,
+      database: banco,
+      user: usuario,
+      password: senha,
+      ssl: certificadoCa ? { ca: certificadoCa, rejectUnauthorized: true } : false,
+      ...options,
+    });
+    let quebrado = false;
+    cliente.on('error', () => {
+      quebrado = true;
+    });
+    try {
+      await cliente.connect();
+    } catch (erro) {
+      await cliente.end().catch(() => undefined);
+      throw erro;
+    }
+    return {
+      query: cliente.query.bind(cliente),
+      async release(descartar) {
+        if (descartar && !quebrado) await cliente.query('ROLLBACK').catch(() => undefined);
+        await cliente.end().catch(() => undefined);
+      },
+    };
+  }
+
   return Object.freeze({
+    options: Object.freeze(options),
+    connect,
     async executarAutorizado<Linha extends pg.QueryResultRow>(
       entrada: ConsultaAutorizada,
     ): Promise<Linha[]> {
       const tempoLimite = entrada.tempoLimite ?? '3s';
       if (!papelValido.test(entrada.papel) || !tempoLimiteValido.test(tempoLimite))
         throw new ErroConfiguracaoIndisponivel();
-      const cliente = new pg.Client({
-        host,
-        port: porta,
-        database: banco,
-        user: usuario,
-        password: senha,
-        ssl: certificadoCa ? { ca: certificadoCa, rejectUnauthorized: true } : false,
-        connectionTimeoutMillis: 5_000,
-        query_timeout: 15_000,
-      });
-      await cliente.connect();
+      const cliente = await connect();
+      let descartar = true;
       try {
         await cliente.query('BEGIN');
         await cliente.query(`SET LOCAL statement_timeout = '${tempoLimite}'`);
@@ -116,10 +142,11 @@ export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): Cone
           entrada.parametros ? [...entrada.parametros] : undefined,
         );
         await cliente.query('COMMIT');
+        descartar = false;
         return resultado.rows;
       } finally {
         // Sem pool: a conexão física volta ao Supavisor a cada invocação.
-        await cliente.end().catch(() => undefined);
+        await cliente.release(descartar);
       }
     },
   });
