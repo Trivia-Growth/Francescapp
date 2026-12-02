@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Detalhe do caso da equipe · 2.1–2.2
+
+Planejamento iniciado na base `b09ea210` (#179), branch `codex/redesign-detalhe-caso`. A composição da Ficha e da Visão fica nesta frente. A montagem em `main.ts`, as leituras adicionais e as Etapas entram pela frente complementar. A primeira prova será abrir um caso fictício da equipe, ver seu contexto e chegar à origem de um bloco autorizado. Próximos passos: fechar contratos de apresentação, implementar, comparar em Chromium e registrar lacunas de fonte/ações. Provas e revisão independente pendentes. Ativação fora deste recorte.
+
 ## Portal da família · backlog C prioridade 4
 
 C4.1 implementada sobre 687fe7a no [PR #178](https://github.com/Trivia-Growth/Francescapp/pull/178), com migration `20261202204000` e flag desligada por padrão. O ADR registra os [DEFAULTs de audiência e privacidade](adr-portal-da-familia.md). O contrato é `packages/contracts/src/portal-familia.ts`. O redesign consulta o feed após escolher um vínculo e carrega o resumo a partir dos objetivos públicos do Plano.
