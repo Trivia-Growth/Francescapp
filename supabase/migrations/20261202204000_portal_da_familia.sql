@@ -1,5 +1,5 @@
 -- Rollback operacional: desligar ffcm.portal_familia.ativo. Para remoção completa,
--- revogar EXECUTE, remover a função e a tabela, apagar a chave e remover o papel e suas
+-- revogar EXECUTE, remover as funções e a tabela, apagar a flag e remover o papel e suas
 -- policies/grants. Preservar a auditoria já registrada.
 begin;
 set local lock_timeout = '5s';
@@ -9,6 +9,8 @@ grant ffcmapp_portal_familia_owner to current_user with inherit false, set true 
 grant usage on schema api, auth_privado, auditoria, bloqueios_auth, cadastro, identidade, public
   to ffcmapp_portal_familia_owner;
 grant create on schema api to ffcmapp_portal_familia_owner;
+grant usage on schema extensions to ffcmapp_atestado_vault_owner;
+grant execute on function extensions.hmac(bytea,bytea,text) to ffcmapp_atestado_vault_owner;
 grant execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.sessoes(),
   bloqueios_auth.travar(uuid,uuid) to ffcmapp_portal_familia_owner;
 
@@ -17,8 +19,9 @@ declare
   migrador text := current_user;
   papel text;
   temporario boolean;
+  tinha_create boolean;
 begin
-  foreach papel in array array['ffcmapp_acessos_owner', 'ffcmapp_sessao_familiar_owner'] loop
+  foreach papel in array array['ffcmapp_acessos_owner', 'ffcmapp_sessao_familiar_owner', 'ffcmapp_atestado_vault_owner'] loop
     temporario := not pg_has_role(migrador, papel, 'SET');
     if temporario then
       if exists (select 1 from pg_auth_members m where m.roleid = papel::regrole
@@ -27,14 +30,38 @@ begin
       end if;
       execute format('grant %I to %I with inherit false, set true granted by %I', papel, migrador, migrador);
     end if;
+    tinha_create := has_schema_privilege(papel, 'identidade', 'CREATE');
+    if papel = 'ffcmapp_atestado_vault_owner' and not tinha_create then
+      grant create on schema identidade to ffcmapp_atestado_vault_owner;
+    end if;
     perform set_config('role', papel, true);
     if papel = 'ffcmapp_acessos_owner' then
       grant execute on function identidade.contexto_acesso_vigente(boolean),
         identidade.cadastro_gerenciado_proprio(boolean) to ffcmapp_portal_familia_owner;
-    else
+    elsif papel = 'ffcmapp_sessao_familiar_owner' then
       grant execute on function api.consultar_sessao_familiar_nativa(uuid) to ffcmapp_portal_familia_owner;
+    else
+      -- Reutiliza a referência de atestado ativa, com domínio próprio. Só a assinatura sai do cofre.
+      execute $ddl$
+        create function identidade.assinar_cursor_portal_familia(p_dados jsonb)
+        returns text language sql security definer set search_path = '' as $corpo$
+          select encode(extensions.hmac(
+            convert_to('ffcmapp:portal-familia:cursor:v1:' || p_dados::text, 'UTF8'),
+            identidade.ler_chave_atestado_vault((
+              select r.referencia from identidade.referencias_atestado_vault r
+              where r.ativa order by r.referencia limit 1
+            )), 'sha256'), 'hex')
+        $corpo$
+      $ddl$;
+      revoke all on function identidade.assinar_cursor_portal_familia(jsonb)
+        from public, anon, authenticated, service_role;
+      grant execute on function identidade.assinar_cursor_portal_familia(jsonb)
+        to ffcmapp_portal_familia_owner;
     end if;
     perform set_config('role', migrador, true);
+    if papel = 'ffcmapp_atestado_vault_owner' and not tinha_create then
+      revoke create on schema identidade from ffcmapp_atestado_vault_owner;
+    end if;
     if temporario then
       execute format('revoke %I from %I granted by %I', papel, migrador, migrador);
     end if;
@@ -108,11 +135,16 @@ create policy portal_familia_diario_versao on cadastro.diario_registro_versao fo
   to ffcmapp_portal_familia_owner
   using (exists (select 1 from cadastro.diario_registro r where r.id = diario_registro_id));
 
-grant insert (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+grant insert (id, ator_usuario_id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id)
   on auditoria.evento to ffcmapp_portal_familia_owner;
 create policy portal_familia_auditoria on auditoria.evento for insert to ffcmapp_portal_familia_owner
-  with check (ator_usuario_id = (select auth_privado.uid()) and tipo_objeto = 'paciente'
-    and acao in ('api.consultar_portal_familia', 'api.marcar_portal_familia_visto'));
+  with check (tipo_objeto = 'paciente'
+    and acao in ('api.consultar_portal_familia', 'api.marcar_portal_familia_visto')
+    and (
+      (ator_usuario_id = (select auth_privado.uid()) and operador_restrito is null)
+      or (ator_usuario_id is null and operador_restrito = 'sistema.auth_nativo' and resultado = 'negado'
+        and not exists (select 1 from public.usuario u where u.id = (select auth_privado.uid())))
+    ));
 
 select set_config('ffcmapp.portal_familia_migrador', current_user, true);
 set local role ffcmapp_portal_familia_owner;
@@ -120,7 +152,8 @@ set local role ffcmapp_portal_familia_owner;
 create function api.portal_familia(
   p_sessao_id uuid, p_request_id uuid, p_paciente_id uuid,
   p_marcar boolean default false, p_corte timestamptz default null,
-  p_cursor_instante timestamptz default null, p_cursor_tipo text default null, p_cursor_id uuid default null
+  p_cursor_instante timestamptz default null, p_cursor_tipo text default null, p_cursor_id uuid default null,
+  p_cursor_mac text default null
 )
 returns jsonb language plpgsql security definer set search_path = '' set row_security = on
 set timezone = 'UTC' as $$
@@ -132,16 +165,19 @@ declare
   erro text;
   corte timestamptz := coalesce(p_corte, clock_timestamp());
   visto timestamptz;
+  gravou boolean := false;
+  ator_auditado uuid;
   resposta jsonb;
   fontes text[];
   acao text := case when p_marcar then 'api.marcar_portal_familia_visto' else 'api.consultar_portal_familia' end;
 begin
   if p_request_id is null or p_paciente_id is null or p_marcar is null
     or (p_corte is not null and (not isfinite(p_corte) or p_corte > clock_timestamp()))
-    or (p_cursor_instante is null and (p_cursor_id is not null or p_cursor_tipo is not null))
+    or (p_cursor_instante is null and (p_cursor_id is not null or p_cursor_tipo is not null or p_cursor_mac is not null))
     or (p_cursor_instante is not null and (
       p_marcar or p_corte is null or not isfinite(p_cursor_instante) or p_cursor_instante > p_corte
       or p_cursor_id is null or p_cursor_tipo is null or p_cursor_tipo not in ('orientacao', 'diario', 'documento')
+      or p_cursor_mac is null or p_cursor_mac !~ '^[0-9a-f]{64}$'
     ))
     or (p_marcar and p_corte is null) or (not p_marcar and p_corte is not null and p_cursor_instante is null) then
     return jsonb_build_object('erro', jsonb_build_object('codigo', 'entrada_invalida'));
@@ -178,11 +214,23 @@ begin
     end if;
   end autorizar;
 
+  if erro is null and p_cursor_instante is not null
+    and p_cursor_mac is distinct from identidade.assinar_cursor_portal_familia(
+      jsonb_build_array(vinculo, corte, p_cursor_instante, p_cursor_tipo, p_cursor_id)
+    ) then
+    erro := 'entrada_invalida';
+  end if;
+
   if erro is null and p_marcar then
     insert into cadastro.portal_familia_visto as marca (acesso_paciente_id, visto_ate)
       values (vinculo, corte)
-      on conflict (acesso_paciente_id) do update set visto_ate = greatest(marca.visto_ate, excluded.visto_ate)
+      on conflict (acesso_paciente_id) do update set visto_ate = excluded.visto_ate
+        where marca.visto_ate < excluded.visto_ate
       returning visto_ate into visto;
+    gravou := found;
+    if not gravou then
+      select m.visto_ate into strict visto from cadastro.portal_familia_visto m where m.acesso_paciente_id = vinculo;
+    end if;
     resposta := jsonb_build_object('paciente_id', p_paciente_id, 'visto_ate', visto);
   elsif erro is null then
     select m.visto_ate into visto from cadastro.portal_familia_visto m where m.acesso_paciente_id = vinculo;
@@ -201,7 +249,7 @@ begin
         where 'ffcm.documentos.ativo' = any(fontes) and x.paciente_id = p_paciente_id
         order by x.documento_id, x.versao desc
       ) v
-      where v.audiencia = 'equipe_e_familia' and v.estado <> 'removido'
+      where v.audiencia = 'equipe_e_familia' and v.estado = 'disponivel'
       union all
       select 'diario', r.id, v.criado_em
       from cadastro.diario_registro r
@@ -229,7 +277,9 @@ begin
       'itens', coalesce(jsonb_agg(jsonb_build_object(
         'tipo', tipo, 'id', id, 'publicado_em', publicado_em, 'novo', visto is null or publicado_em > visto
       ) order by posicao) filter (where posicao <= 20), '[]'::jsonb),
-      'proximo_cursor', (select jsonb_build_object('corte', corte, 'instante', publicado_em, 'tipo', tipo, 'id', id)
+      'proximo_cursor', (select jsonb_build_object(
+        'corte', corte, 'instante', publicado_em, 'tipo', tipo, 'id', id,
+        'mac', identidade.assinar_cursor_portal_familia(jsonb_build_array(vinculo, corte, publicado_em, tipo, id)))
         from pagina where posicao = 20 and exists (select 1 from pagina where posicao = 21)),
       'corte', corte,
       'equipe', '[]'::jsonb
@@ -242,11 +292,12 @@ begin
     erro := 'nao_autenticado';
   end if;
 
-  -- A trilha segue FR-039 para acesso ao conteúdo agregado. A marca permitida
-  -- é preferência privada, sem expor seu horário como recibo a outro perfil.
-  if (not p_marcar or erro is not null) and exists (select 1 from public.usuario u where u.id = ator) then
-    insert into auditoria.evento (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
-      values (gen_random_uuid(), ator, acao, 'paciente', case when erro is null then p_paciente_id end,
+  -- FR-039: auditoria e marca são atômicas. Repetições sem mudança não geram nova gravação.
+  if not p_marcar or gravou or erro is not null then
+    select u.id into ator_auditado from public.usuario u where u.id = ator;
+    insert into auditoria.evento (id, ator_usuario_id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id)
+      values (gen_random_uuid(), ator_auditado, case when ator_auditado is null then 'sistema.auth_nativo' end,
+        acao, 'paciente', case when erro is null then p_paciente_id end,
         case when erro is null then 'permitido' else 'negado' end, p_request_id);
     if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
   end if;
@@ -254,9 +305,9 @@ begin
   return resposta;
 end $$;
 
-revoke all on function api.portal_familia(uuid,uuid,uuid,boolean,timestamptz,timestamptz,text,uuid)
+revoke all on function api.portal_familia(uuid,uuid,uuid,boolean,timestamptz,timestamptz,text,uuid,text)
   from public, anon, authenticated, service_role;
-grant execute on function api.portal_familia(uuid,uuid,uuid,boolean,timestamptz,timestamptz,text,uuid) to authenticated;
+grant execute on function api.portal_familia(uuid,uuid,uuid,boolean,timestamptz,timestamptz,text,uuid,text) to authenticated;
 select set_config('role', current_setting('ffcmapp.portal_familia_migrador'), true);
 revoke create on schema api from ffcmapp_portal_familia_owner;
 revoke ffcmapp_portal_familia_owner from current_user granted by current_user;

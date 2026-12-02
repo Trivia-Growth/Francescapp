@@ -13,6 +13,8 @@ declare
   familiar_b uuid;
   sessao_a uuid := gen_random_uuid();
   sessao_b uuid := gen_random_uuid();
+  ator_sem_cadastro uuid := gen_random_uuid();
+  sessao_sem_cadastro uuid := gen_random_uuid();
   conta record;
   sid uuid;
   req uuid := gen_random_uuid();
@@ -21,6 +23,7 @@ declare
   documento uuid := gen_random_uuid();
   removido uuid := gen_random_uuid();
   documento_interno uuid := gen_random_uuid();
+  documento_indisponivel uuid := gen_random_uuid();
   relato uuid := gen_random_uuid();
   devolutiva uuid := gen_random_uuid();
   diario_publico uuid := gen_random_uuid();
@@ -36,14 +39,16 @@ declare
   ids uuid[];
   papel text;
   total_consultas bigint := (select count(*) from cadastro.diario_consulta);
-  assinatura constant text := 'api.portal_familia(uuid,uuid,uuid,boolean,timestamptz,timestamptz,text,uuid)';
+  assinatura constant text := 'api.portal_familia(uuid,uuid,uuid,boolean,timestamptz,timestamptz,text,uuid,text)';
 begin
   foreach papel in array array['anon', 'service_role'] loop
     if has_function_privilege(papel, assinatura, 'execute') then
       raise exception 'EXECUTE_INDEVIDO_%', papel;
     end if;
   end loop;
-  if has_table_privilege('authenticated', 'cadastro.portal_familia_visto', 'select')
+  if has_function_privilege('authenticated', 'identidade.assinar_cursor_portal_familia(jsonb)', 'execute')
+    or has_function_privilege('ffcmapp_portal_familia_owner', 'identidade.ler_chave_atestado_vault(text)', 'execute')
+    or has_table_privilege('authenticated', 'cadastro.portal_familia_visto', 'select')
     or has_table_privilege('authenticated', 'cadastro.portal_familia_visto', 'insert')
     or has_column_privilege('ffcmapp_portal_familia_owner', 'cadastro.diario_registro_versao', 'conteudo_cifrado', 'select')
     or has_column_privilege('ffcmapp_portal_familia_owner', 'cadastro.documento_caso_versao', 'conteudo_cifrado', 'select')
@@ -86,14 +91,17 @@ begin
       (gen_random_uuid(), outros_casos, 1, null, 'vigente', 'publica', admin, envelope, instante);
 
   insert into cadastro.documento_caso (id, paciente_id, criado_por_usuario_id) values
-    (documento, caso_a, admin), (removido, caso_a, admin), (documento_interno, caso_a, admin);
+    (documento, caso_a, admin), (removido, caso_a, admin), (documento_interno, caso_a, admin),
+    (documento_indisponivel, caso_a, admin);
   insert into cadastro.documento_caso_versao (
     id, documento_id, paciente_id, versao, versao_esperada, categoria, audiencia, estado, conteudo_cifrado, criado_por_usuario_id, criado_em
   ) values
     (gen_random_uuid(), documento, caso_a, 1, null, 'Portal fixture', 'equipe_e_familia', 'disponivel', envelope, admin, instante),
     (gen_random_uuid(), removido, caso_a, 1, null, 'Portal fixture', 'equipe_e_familia', 'disponivel', envelope, admin, instante),
     (gen_random_uuid(), removido, caso_a, 2, 1, 'Portal fixture', 'equipe_e_familia', 'removido', envelope, admin, instante),
-    (gen_random_uuid(), documento_interno, caso_a, 1, null, 'Portal fixture', 'equipe', 'disponivel', envelope, admin, instante);
+    (gen_random_uuid(), documento_interno, caso_a, 1, null, 'Portal fixture', 'equipe', 'disponivel', envelope, admin, instante),
+    (gen_random_uuid(), documento_indisponivel, caso_a, 1, null, 'Portal fixture', 'equipe_e_familia', 'disponivel', envelope, admin, instante),
+    (gen_random_uuid(), documento_indisponivel, caso_a, 2, 1, 'Portal fixture', 'equipe_e_familia', 'indisponivel', envelope, admin, instante);
 
   insert into cadastro.diario_registro (id, paciente_id, tipo, autor_usuario_id) values
     (relato, caso_a, 'relato_familiar', familiar_a),
@@ -116,7 +124,12 @@ begin
   corte := (primeira->>'corte')::timestamptz;
   seguinte := api.portal_familia(sessao_a, gen_random_uuid(), caso_a, false, corte,
     (primeira#>>'{proximo_cursor,instante}')::timestamptz, primeira#>>'{proximo_cursor,tipo}',
-    (primeira#>>'{proximo_cursor,id}')::uuid);
+    (primeira#>>'{proximo_cursor,id}')::uuid, primeira#>>'{proximo_cursor,mac}');
+  resposta := api.portal_familia(sessao_a, gen_random_uuid(), caso_a, false, corte - interval '1 second',
+    (primeira#>>'{proximo_cursor,instante}')::timestamptz, primeira#>>'{proximo_cursor,tipo}',
+    (primeira#>>'{proximo_cursor,id}')::uuid, primeira#>>'{proximo_cursor,mac}');
+  if resposta#>>'{erro,codigo}' is distinct from 'entrada_invalida' or resposta ? 'itens'
+  then raise exception 'CURSOR_ADULTERADO_ACEITO'; end if;
   reset role;
   if jsonb_array_length(primeira->'itens') is distinct from 20
     or jsonb_array_length(seguinte->'itens') is distinct from 3
@@ -127,7 +140,7 @@ begin
   select array_agg(distinct (i->>'id')::uuid) into ids
     from jsonb_array_elements((primeira->'itens') || (seguinte->'itens')) i;
   if cardinality(ids) <> 23 or not ids @> array[documento, devolutiva, diario_publico]
-    or ids && array[ocultada, removido, documento_interno, relato, rascunho, interno, outros_casos]
+    or ids && array[ocultada, removido, documento_interno, documento_indisponivel, relato, rascunho, interno, outros_casos]
     or exists (select 1 from jsonb_array_elements(primeira->'itens') i
       where i->>'novo' is distinct from 'true' or i - array['tipo','id','publicado_em','novo'] <> '{}'::jsonb)
   then raise exception 'AUDIENCIA_OU_METADADOS'; end if;
@@ -152,7 +165,11 @@ begin
     or api.portal_familia(sessao_a, gen_random_uuid(), caso_b)#>>'{erro,codigo}' is distinct from 'sem_permissao'
   then raise exception 'MARCA_OU_ESCOPO_INCORRETO'; end if;
   reset role;
-  if exists (select 1 from auditoria.evento where request_id = req) then raise exception 'RECIBO_DE_LEITURA_EXPOSTO'; end if;
+  if not exists (select 1 from auditoria.evento where request_id = req and paciente_id = caso_a
+    and ator_usuario_id = familiar_a and acao = 'api.marcar_portal_familia_visto' and resultado = 'permitido')
+    or (select count(*) from auditoria.evento where ator_usuario_id = familiar_a
+      and acao = 'api.marcar_portal_familia_visto' and resultado = 'permitido') <> 1
+  then raise exception 'MARCA_SEM_AUDITORIA_OU_REPLAY_AUDITADO_COMO_ESCRITA'; end if;
 
   perform public.acessos_claims_fixture(familiar_b, sessao_b, 'password');
   -- Prova também a policy do dono, independente da projeção do RPC.
@@ -166,6 +183,21 @@ begin
     or exists (select 1 from jsonb_array_elements(resposta->'itens') i where i->>'id' = devolutiva::text)
   then raise exception 'SEGUNDO_FAMILIAR_HERDOU_MARCA_OU_DEVOLUTIVA'; end if;
   reset role;
+
+  -- A falha da trilha no caminho gerenciado deve desfazer o avanço da marca.
+  perform set_config('fixture.acessos_suprimir', 'sim', true);
+  set local role authenticated;
+  begin
+    perform api.portal_familia(sessao_b, gen_random_uuid(), caso_a, true, corte);
+    raise exception 'MARCA_CONFIRMADA_SEM_AUDITORIA';
+  exception when no_data_found then
+    if sqlerrm <> 'AUDITORIA_NAO_INSERIDA' then raise; end if;
+  end;
+  reset role;
+  perform set_config('fixture.acessos_suprimir', 'nao', true);
+  if exists (select 1 from cadastro.portal_familia_visto m join cadastro.acesso_paciente a
+    on a.id = m.acesso_paciente_id where a.usuario_id = familiar_b)
+  then raise exception 'MARCA_PERSISTIU_SEM_AUDITORIA'; end if;
 
   update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.documentos.ativo';
   set local role authenticated;
@@ -197,6 +229,39 @@ begin
 
   insert into cadastro.acesso_paciente (id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
     values (gen_random_uuid(), caso_b, familiar_a, admin, envelope);
+  perform public.acessos_claims_fixture(familiar_a, sessao_a, 'password');
+  set local role authenticated;
+  resposta := api.portal_familia(sessao_a, gen_random_uuid(), caso_b, false, corte,
+    (primeira#>>'{proximo_cursor,instante}')::timestamptz, primeira#>>'{proximo_cursor,tipo}',
+    (primeira#>>'{proximo_cursor,id}')::uuid, primeira#>>'{proximo_cursor,mac}');
+  if resposta#>>'{erro,codigo}' is distinct from 'entrada_invalida' or resposta ? 'itens'
+  then raise exception 'CURSOR_DE_OUTRO_CASO_ACEITO'; end if;
+  reset role;
+
+  update public.usuario set ativo = false where id = familiar_a;
+  req := gen_random_uuid();
+  set local role authenticated;
+  if api.portal_familia(sessao_a, req, caso_a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or api.portal_familia(sessao_a, gen_random_uuid(), caso_a, true, corte)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'USUARIO_INATIVO_ACEITO'; end if;
+  reset role;
+  if not exists (select 1 from auditoria.evento where request_id = req and ator_usuario_id = familiar_a
+    and operador_restrito is null and resultado = 'negado' and objeto_id is null)
+  then raise exception 'USUARIO_INATIVO_SEM_AUDITORIA'; end if;
+  update public.usuario set ativo = true where id = familiar_a;
+
+  insert into auth.users (id, email) values (ator_sem_cadastro, 'sem-cadastro-portal@example.test');
+  insert into auth.sessions values (sessao_sem_cadastro, ator_sem_cadastro, null);
+  perform public.acessos_claims_fixture(ator_sem_cadastro, sessao_sem_cadastro, 'password');
+  req := gen_random_uuid();
+  set local role authenticated;
+  if api.portal_familia(sessao_sem_cadastro, req, caso_a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'USUARIO_SEM_CADASTRO_ACEITO'; end if;
+  reset role;
+  if not exists (select 1 from auditoria.evento where request_id = req and ator_usuario_id is null
+    and operador_restrito = 'sistema.auth_nativo' and resultado = 'negado' and objeto_id is null)
+  then raise exception 'USUARIO_SEM_CADASTRO_SEM_OPERADOR_RESTRITO'; end if;
+
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,
     motivo_revogacao_cifrado = envelope where usuario_id = familiar_a and paciente_id = caso_a and revogada_em is null;
   perform public.acessos_claims_fixture(familiar_a, sessao_a, 'password');

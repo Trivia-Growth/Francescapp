@@ -66,6 +66,7 @@ export async function atenderPortalFamilia(
     p_cursor_instante: cursor?.instante ?? null,
     p_cursor_tipo: cursor?.tipo ?? null,
     p_cursor_id: cursor?.id ?? null,
+    p_cursor_mac: cursor?.mac ?? null,
   });
   if (request.signal.aborted) return erro('servico_indisponivel');
   if (contexto.cookiesAlterados) return erro('nao_autenticado');

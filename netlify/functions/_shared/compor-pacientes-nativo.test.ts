@@ -373,6 +373,7 @@ describe('transporte do portal da família', () => {
     instante: '2026-12-01T15:00:00+00:00',
     tipo: 'diario',
     id: '55555555-5555-4555-8555-555555555555',
+    mac: 'a'.repeat(64),
   };
 
   function pedido(metodo: 'GET' | 'POST', query = '', origem = fonte.FFCM_APP_ORIGIN) {
@@ -442,9 +443,38 @@ describe('transporte do portal da família', () => {
         p_marcar: false,
         p_cursor_instante: cursor.instante,
         p_cursor_id: cursor.id,
+        p_cursor_mac: cursor.mac,
       }),
       expect.objectContaining({ p_corte: corte, p_marcar: true, p_cursor_instante: null }),
     ]);
+  });
+
+  it('recusa x-sessao ausente antes de consultar Auth ou RPC', async () => {
+    const rede = vi.fn();
+    vi.stubGlobal('fetch', rede);
+    const semSid = pedido('GET');
+    semSid.headers.delete('x-sessao');
+    const resposta = await comporPacientesNativo(semSid, 'portal-familia', dependencias);
+    expect(resposta.status).toBe(422);
+    expect(rede).not.toHaveBeenCalled();
+  });
+
+  it('preserva a recusa da RPC quando x-sessao diverge da sessão da credencial', async () => {
+    const divergente = '66666666-6666-4666-8666-666666666666';
+    const req = pedido('GET');
+    req.headers.set('x-sessao', divergente);
+    const rede = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const caminho = new URL(String(input)).pathname;
+      if (caminho === '/auth/v1/user') return Response.json(usuario);
+      expect(caminho).toBe('/rest/v1/rpc/portal_familia');
+      expect(JSON.parse(String(init?.body))).toMatchObject({ p_sessao_id: divergente });
+      return Response.json({ erro: { codigo: 'nao_autenticado' } });
+    });
+    vi.stubGlobal('fetch', rede);
+    const resposta = await comporPacientesNativo(req, 'portal-familia', dependencias);
+    expect(resposta.status).toBe(401);
+    expect(await resposta.json()).toMatchObject({ erro: { codigo: 'nao_autenticado' } });
+    expect(rede).toHaveBeenCalledTimes(2);
   });
 
   it.each([

@@ -11,6 +11,7 @@ export const cursorPortalFamiliaSchema = z
     instante: instantePortalFamiliaSchema,
     tipo,
     id: uuidSchema,
+    mac: z.string().regex(/^[0-9a-f]{64}$/),
   })
   .strict();
 
