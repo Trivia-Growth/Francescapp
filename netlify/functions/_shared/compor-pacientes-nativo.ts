@@ -18,7 +18,6 @@ import { executarCarteiraNativa } from './executor-carteira-nativo.ts';
 import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { comporAgendaGoogle } from './compor-agenda-google.ts';
-import { servicoAtivo } from './configuracao-servidor.ts';
 import { consultarListaCasos } from './lista-casos.ts';
 import { consultarLeiturasCarteira } from './leituras-carteira.ts';
 
@@ -244,8 +243,7 @@ export async function comporPacientesNativo(
           },
           async lerEtapas(pacientes, requestId) {
             verificarCancelamento();
-            if (!(await servicoAtivo(dependencias.pool, 'ffcm.etapas_caso.ativo', false)))
-              return null;
+            // A própria RPC de Etapas verifica a sua flag de catálogo.
             const resultado = await contexto.cliente
               .schema('api')
               .rpc('etapas_caso', {
