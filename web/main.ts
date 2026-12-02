@@ -13,7 +13,14 @@ import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
-import { ClienteFFCM, exigeNovoAcesso, FalhaApi, mensagemFalha, semPermissao } from './api.js';
+import {
+  ClienteFFCM,
+  exigeNovoAcesso,
+  FalhaApi,
+  mensagemFalha,
+  resultadoIncerto,
+  semPermissao,
+} from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
 import { criarCicloCadastro } from './ciclo-cadastro.js';
@@ -184,13 +191,16 @@ function aoIntencaoCarteira(evento: Event): void {
   }
   if (!atalho || destinoCasca !== 'home' || !leituraHome || patientsView.hidden) return;
   if (intencaoCarteira?.atalho === atalho) return;
+  // A entrada preserva o recorte da Carteira. Só antecipe a página padrão se for
+  // a mesma que o clique vai consumir.
+  if (cursores[pagina] || Object.values(filtrosCarteira).some(Boolean)) return;
   if (evento.type === 'pointerover' && (evento as PointerEvent).pointerType !== 'mouse') return;
   cancelarIntencaoCarteira();
   const conexao = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conexao?.saveData) return;
   const controle = new AbortController();
   const preparar = () => {
-    if (controle.signal.aborted || lidoGuardado(recursoCarteira())) return;
+    if (controle.signal.aborted || paginaRetidaDaCarteira({})) return;
     void lerCarteira({}, controle.signal).catch((erro: unknown) => {
       if (!controle.signal.aborted && exigeNovoAcesso(erro)) acessoPerdido(erro);
     });
@@ -218,6 +228,7 @@ async function lerGuardado<D>(
   consultar: (sinal: AbortSignal) => Promise<D>,
   gcTime = RETENCAO_LEITURA_MS,
   sinal?: AbortSignal,
+  reterEmFalhaTransitoria = false,
 ): Promise<D> {
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
@@ -235,9 +246,14 @@ async function lerGuardado<D>(
   try {
     return await ler(sinal);
   } catch (erro) {
-    // O guardado não sobrevive a uma falha: recusa de acesso ou erro, a volta relê.
-    // Cancelamento preserva o cache anterior e nunca descarta a leitura do novo consumidor.
-    if (!sinal?.aborted && erro instanceof FalhaApi) leitura.descartar();
+    // Falha transitória da página preserva somente a última resposta autorizada
+    // da mesma chave. Cancelamento não descarta a leitura do novo consumidor.
+    if (
+      !sinal?.aborted &&
+      erro instanceof FalhaApi &&
+      (!reterEmFalhaTransitoria || exigeNovoAcesso(erro) || !resultadoIncerto(erro))
+    )
+      leitura.descartar();
     throw erro;
   }
 }
@@ -275,14 +291,14 @@ function esquecerGuardado(recurso: readonly string[]): void {
     .leitura.descartar();
 }
 
-function lidoGuardado<D>(recurso: readonly string[]): D | undefined {
+function lidoGuardado<D>(recurso: readonly string[], idadeMaximaMs?: number): D | undefined {
   const identidade = api.identidadeAtual();
   if (!identidade || !modConsultas) return undefined;
   return modConsultas
     .leituraPorSessao<D>(identidade, chaveDoRecurso(recurso), () =>
       Promise.reject(new Error('sem consulta')),
     )
-    .leitura.retida();
+    .leitura.retida(idadeMaximaMs);
 }
 
 function chaveDoRecurso(recurso: readonly string[]): readonly string[] {
@@ -306,8 +322,17 @@ function lerCarteira({ filtros, cursor }: RecorteCarteira, sinal: AbortSignal) {
     (sinalConsulta) => api.listarPacientes(cursor, filtros, sinalConsulta),
     RETENCAO_LEITURA_MS,
     sinal,
+    true,
   );
 }
+
+function paginaRetidaDaCarteira({
+  filtros,
+  cursor,
+}: RecorteCarteira): PaginaDaCarteira | undefined {
+  return lidoGuardado(recursoCarteira(filtros, cursor), RETENCAO_LEITURA_MS);
+}
+
 const urlInicial = new URL(window.location.href);
 let retornoInvalido = false;
 const retornosFluxo = urlInicial.searchParams.getAll('fluxo');
@@ -1902,8 +1927,9 @@ let filtrosCarteira: FiltrosCarteira = {};
 let responsaveisCarteira: readonly ResponsavelOpcao[] | undefined;
 let pedidoResponsaveisCarteira: Promise<ResponsavelOpcao[]> | null = null;
 let catalogoCarteiraRecusado = false;
-let erroCarteira: string | undefined;
+let erroCarteira: { mensagem: string; paginaConfirmada: boolean } | undefined;
 let carregandoCarteira = false;
+let atualizandoCarteira = false;
 let homeEditorial: PropsHomeProfissional | null = null;
 type PedidoCadastro = { entrada: CriarPaciente; chave: string };
 let cadastroPendente: PedidoCadastro | null = null;
@@ -2223,9 +2249,10 @@ function cancelarLeituraDaLista(): void {
   focoAposCarregarCarteira = null;
   leituraLista?.abort();
   leituraLista = null;
+  atualizandoCarteira = false;
 }
 
-function limparContextoCarteira(): void {
+function limparContextoCarteira(erro?: string): void {
   cancelarLeituraDaLista();
   retornoCarteira = null;
   retornoHome = null;
@@ -2235,7 +2262,7 @@ function limparContextoCarteira(): void {
   responsaveisCarteira = undefined;
   pedidoResponsaveisCarteira = null;
   catalogoCarteiraRecusado = false;
-  erroCarteira = undefined;
+  erroCarteira = erro ? { mensagem: erro, paginaConfirmada: false } : undefined;
   carregandoCarteira = false;
   casca.atualizarLista([]);
   listaPacientes.hidden = true;
@@ -3123,13 +3150,19 @@ function desenharCarteiraEditorial(): void {
   if (!usaCarteiraEditorial() || listaView.hidden || patientsView.hidden) return;
   const administrador = filtrosAdministrativos();
   const selecionando = seletorEmUso();
+  const atualizacoes = {
+    atualizando: atualizandoCarteira,
+    paginaConfirmada: atualizandoCarteira || (erroCarteira?.paginaConfirmada ?? false),
+    atualizandoResumo: Boolean(!selecionando && resumoCarteira?.emVoo && resumoCarteira.leitura),
+  };
   const tela = createElement(
     Fragment,
     null,
     createElement(TelaListaPacientes, {
+      ...atualizacoes,
       pacientes: pacientesDaPagina,
       carregando: carregandoCarteira,
-      ...(erroCarteira ? { erro: erroCarteira } : {}),
+      ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
       aoTentarNovamente: () => void carregarPacientes(),
       administrador,
       projecaoAdministrativa: sessao?.capacidades.includes('consultar_carteira_integral') ?? false,
@@ -3216,7 +3249,7 @@ function mostrarCarteira(retornoFicha = false): void {
   if (newPatientLink.parentElement) newPatientLink.parentElement.hidden = usaCarteiraEditorial();
   marcarNavegacao('carteira');
   // Inicia o consumidor real antes de desmontar a Home e liberar o pedido em voo.
-  if (novaEntrada || retornoFicha || aplicarPendencias) void carregarPacientes(true);
+  if (novaEntrada || retornoFicha || aplicarPendencias) void carregarPacientes();
   fecharHome();
   if (selecionando || !usaCarteiraEditorial()) encerrarResumoCarteira();
   else if (novaEntrada || !resumoCarteira) atualizarResumoCarteira(false);
@@ -3270,7 +3303,7 @@ function mostrarHome(): void {
         }
       },
       retida: (filtros) =>
-        controle.signal.aborted ? undefined : lidoGuardado(recursoCarteira(filtros)),
+        controle.signal.aborted ? undefined : paginaRetidaDaCarteira({ filtros }),
     },
     acessoPerdido: (erro) => {
       if (leituraHome === controle) acessoPerdido(erro);
@@ -3781,13 +3814,8 @@ async function abrirFichaPelaRota(): Promise<void> {
   if (home && retornoHome?.hash !== fragmento) retornoHome = null;
   const fila = { pendencia: 'abertas' } as const;
   const daFila =
-    home &&
-    lidoGuardado<PaginaDaCarteira>(recursoCarteira(fila))?.itens.find(
-      (item) => item.id === rota.id,
-    );
-  const daHome =
-    home &&
-    lidoGuardado<PaginaDaCarteira>(recursoCarteira())?.itens.find((item) => item.id === rota.id);
+    home && paginaRetidaDaCarteira({ filtros: fila })?.itens.find((item) => item.id === rota.id);
+  const daHome = home && paginaRetidaDaCarteira({})?.itens.find((item) => item.id === rota.id);
   const daLista =
     destinoCasca === 'carteira' &&
     !listaView.hidden &&
@@ -3940,7 +3968,7 @@ function publicarPaginaCarteira(resultado: PaginaDaCarteira): void {
     focarLinhaDaCarteira(restaurar.retorno);
 }
 
-async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
+async function carregarPacientes(): Promise<boolean> {
   if (!sessao || listaView.hidden || patientsView.hidden) return false;
   cancelarLeituraDaLista();
   const controle = new AbortController();
@@ -3949,27 +3977,29 @@ async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
   const numeroConsulta = consulta;
   const atual = () => versao === revisao && numeroConsulta === consulta && !controle.signal.aborted;
   const recorte = recorteAtualCarteira();
-  const retida = mostrarRetida
-    ? lidoGuardado<PaginaDaCarteira>(recursoCarteira(recorte.filtros, recorte.cursor))
-    : undefined;
-  if (retida) publicarPaginaCarteira(retida);
-  else {
-    carregandoCarteira = true;
-    erroCarteira = undefined;
-    pacientesDaPagina = [];
-    renderizarLista();
-    listEmpty.hidden = true;
-    aviso('list-status', 'Consultando pacientes…');
-  }
+  const retida = paginaRetidaDaCarteira(recorte);
+  atualizandoCarteira = Boolean(retida);
   listLoading.hidden = Boolean(retida);
   reloadButton.setAttribute('aria-disabled', 'true');
   previousButton.setAttribute('aria-disabled', 'true');
   nextButton.setAttribute('aria-disabled', 'true');
   listaPacientes.setAttribute('aria-busy', 'true');
   try {
+    const pedido = lerCarteira(recorte, controle.signal);
+    if (retida) publicarPaginaCarteira(retida);
+    else {
+      carregandoCarteira = true;
+      erroCarteira = undefined;
+      pacientesDaPagina = [];
+      proximoCursor = null;
+      renderizarLista();
+      listEmpty.hidden = true;
+      aviso('list-status', 'Consultando pacientes…');
+    }
     sondarCadastro();
-    const resultado = await lerCarteira(recorte, controle.signal);
+    const resultado = await pedido;
     if (!atual()) return false;
+    atualizandoCarteira = false;
     publicarPaginaCarteira(resultado);
     if (!resumoCarteira) atualizarResumoCarteira();
     if (
@@ -3986,19 +4016,29 @@ async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
     if (!atual()) return false;
     focoAposCarregarCarteira = null;
     carregandoCarteira = false;
-    erroCarteira = mensagemFalha(erro);
-    pacientesDaPagina = [];
-    renderizarLista();
-    listEmpty.hidden = true;
+    atualizandoCarteira = false;
+    const mensagem = mensagemFalha(erro);
     if (semPermissao(erro)) {
       invalidarLeiturasCarteira();
-      limparContextoCarteira();
-      aviso('list-status', mensagemFalha(erro), 'error');
-      erroCarteira = mensagemFalha(erro);
-      desenharCarteiraEditorial();
+      limparContextoCarteira(mensagem);
+      aviso('list-status', mensagem, 'error');
       return false;
     }
     if (!acessoPerdido(erro)) {
+      // A busca, o cursor e as linhas permanecem no recorte confirmado durante
+      // a falha local. Uma página sem confirmação continua sem declarar vazio.
+      const paginaConfirmada = Boolean(
+        retida && resultadoIncerto(erro) && paginaRetidaDaCarteira(recorte),
+      );
+      erroCarteira = { mensagem, paginaConfirmada };
+      if (paginaConfirmada) {
+        renderizarLista();
+        aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
+        return false;
+      }
+      pacientesDaPagina = [];
+      proximoCursor = null;
+      listEmpty.hidden = true;
       if (pagina > 0 && erro instanceof FalhaApi && erro.status === 422) {
         if (pagination.contains(document.activeElement)) {
           reloadButton.focus();
@@ -4027,11 +4067,8 @@ async function carregarPacientes(mostrarRetida = false): Promise<boolean> {
         }
         pagination.hidden = true;
       }
-      aviso(
-        'list-status',
-        `${mensagemFalha(erro)} Use “Atualizar lista” para tentar novamente.`,
-        'error',
-      );
+      renderizarLista();
+      aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
     }
     return false;
   } finally {
@@ -4312,7 +4349,10 @@ async function revalidarAcesso(): Promise<void> {
       atual = await api.consultarSessao();
     } catch (erro) {
       if (versao !== revisao || document.hidden) return;
-      if (ficha && !exigeNovoAcesso(erro)) {
+      const { tipo } = lerRota();
+      const emCarteira =
+        tipo === 'carteira' || (tipo === 'home' && sessao.usuario.perfil === 'familia');
+      if (!exigeNovoAcesso(erro) && (ficha || (emCarteira && resultadoIncerto(erro)))) {
         aguardarRevalidacao('Não foi possível confirmar a sessão.', false);
         return;
       }
