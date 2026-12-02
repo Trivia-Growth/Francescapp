@@ -1,6 +1,6 @@
-# Prova final do redesign integrado
+# Prova do redesign integrado em f0418e7
 
-Build `ad6440a074ef740141b31431f338bd03773b436c` em worktree própria. A execução repete a [linha de base pós-#146](../base-407d641/README.md) e a [primeira integração](../integrada/README.md) com o roteiro existente. O checkout preserva o código e as fixtures de `ad6440a`. Node 22.23.5, Chromium 159.0.8154.6, Vite preview em loopback, API fictícia interceptada, Service Worker bloqueado e arquivos temporários em disco. Foram usadas as travas `ffcm-build-web` e `ffcm-playwright`. As partidas frias usam novo contexto. A matriz usa três amostras a 0, 300 e 1.200 ms por chamada em 390 × 844 e 1440 × 900.
+Build `f0418e7c818e80e7a98069ea168043d217485d50`. A série usa as mesmas fixtures e o mesmo tratamento de sessão da [linha de base pós-#146](../base-407d641/README.md) (`278ea19`) e da rodada `ad6440a`. Os dados da rodada `ad6440a` continuam no histórico deste diretório, no commit de evidências `f3330e2`. Node 22.23.5, Chromium 159.0.8154.6 e Vite preview em loopback. A carga inicial de um minuto foi 13,9 na VM, frente a 16,9 em `ad6440a` e 14,4 na base. A API fictícia roda por interceptação na matriz. Cada partida fria usa novo contexto, com cache HTTP desativado e Service Worker bloqueado.
 
 ```sh
 mkdir -p tmp
@@ -16,42 +16,75 @@ scripts/local/com-trava.sh playwright scripts/local/guarda-local.sh \
   "$prova/build" "$prova/interacoes" --interacoes
 ```
 
-## Capturas após os ajustes
+## Tempos frios, quentes e retorno
 
-| Tela | 390 × 844 | 1440 × 900 | O que foi conferido |
+Faixas em ms desde navegação ou acionamento, com três amostras por combinação. As duplas da Ficha marcam Voltar e primeiro objetivo.
+
+| Largura | Atraso por API | Pintura fria | Fila fria | Lista fria | Ficha direta | Home → Casos | Ficha pela lista | Retorno quente |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 390 | 0 | 76–236 | 339–499 | 349–398 | 347–429 / 364–462 | 60–70 | 62–79 / 95–144 | 45–62 |
+| 390 | 300 | 84–156 | 656–667 | 630–837 | 647–749 / 963–1.065 | 62–77 | 61–91 / 395–425 | 45–63 |
+| 390 | 1.200 | 80–220 | 1.670–1.708 | 1.566–1.648 | 1.586–1.787 / 2.819–3.070 | 58–92 | 59–76 / 1.295–1.310 | 45–61 |
+| 1440 | 0 | 104–136 | 397–500 | 370–421 | 393–426 / 427–476 | 58–73 | 53–61 / 94–136 | 40–61 |
+| 1440 | 300 | 104–168 | 648–706 | 652–768 | 695–720 / 1.012–1.053 | 43–58 | 42–90 / 392–424 | 30–56 |
+| 1440 | 1.200 | 84–136 | 1.549–1.588 | 1.548–1.606 | 1.548–1.579 / 2.764–2.796 | 44–60 | 45–46 / 1.278–1.279 | 29–43 |
+
+| Observação, 390 / 1440 px quando aplicável | Base `278ea19` | `ad6440a` | `f0418e7` |
 | --- | --- | --- | --- |
-| Home | [Celular](home-390.jpg) | [Desktop](home-1440.jpg) | O topo móvel mostra a marca textual e Avisos em uma linha, com Seu dia no hero. A poltrona, os atalhos e a fila permanecem na primeira dobra. Em desktop, a marca fica na lateral e a agenda ao lado da fila. |
-| Casos | [Celular](casos-390.jpg) | [Desktop](casos-1440.jpg) | A quebra de “Pessoas acompanhadas” no topo móvel desapareceu. Em ambos os tamanhos a busca da página fica junto dos filtros. A busca duplicada da casca desktop saiu. Pessoa e motivo operacional têm ações distintas nas linhas elegíveis. |
-| Ficha | [Celular](ficha-390.jpg) | [Desktop](ficha-1440.jpg) | No telefone a identidade cabe abaixo do topo sem a quebra anterior. Voltar está na primeira dobra. A composição da Visão existente continua a ser o destino da jornada. |
-| Retorno | [Celular](retorno-390.jpg) | [Desktop](retorno-1440.jpg) | A busca anterior e a pessoa correspondente estão presentes no retorno à carteira. |
+| Primeira linha fria em 390 px | y=430–785, centro livre em 3/9 | y=279–281, centro livre em 9/9 | y=279–281, centro livre em 9/9 |
+| Fila da Home com resumo lento | 1.590 / 1.612 ms | 689 / 648 ms | 725 / 642 ms |
+| Linha em Casos com agenda lenta | 628 / 691 ms | 662 / 677 ms | 842 / 637 ms |
+| Lista fria com 300 ms por API | 641–651 / 644–675 ms | 680–883 / 625–645 ms | 630–837 / 652–768 ms |
+| Retorno quente com 300 ms por API | 44–45 / 26–28 ms | 39–93 / 29–54 ms | 45–63 / 30–56 ms |
 
-As capturas de Home e Casos foram comparadas com as [prévias aprovadas de Home](../../home.html) e [Casos](../../casos.html), com as mesmas escalas da rodada anterior. A Ficha continua no escopo da jornada existente. Alertas, conta e destinos têm a elegibilidade da fixture de equipe.
+A fila saiu antes do resumo lento, que respondeu aos **1.619 / 1.560 ms**, e a primeira linha saiu antes da agenda lenta, que respondeu aos **2.427 / 2.213 ms**. Com as duas sondagens administrativas lentas, a linha apareceu aos **770 / 645 ms**, antes das últimas sondagens aos **2.059 / 1.902 ms**. Com sessão lenta, os recortes de Carteira chegaram primeiro e a fila aguardou a confirmação. O 503 do resumo permitiu uma recuperação com exatamente um GET geral.
 
-## Antes e depois
+### Amostras acima da meta de publicação
 
-| Observação | Base `278ea19` | Primeira integração `ac98941` | Build final `ad6440a` |
-| --- | --- | --- | --- |
-| Primeira linha fria em 390 px | y=430–785 px, centro livre em 3/9 | y=292–320 px | **y=279–281 px**, com centro livre em 9/9 amostras |
-| Fila da Home com resumo lento, 390 / 1440 px | 1.590 / 1.612 ms | 629 / 648 ms | **689 / 648 ms**, antes do resumo aos **1.609 / 1.576 ms** |
-| Primeira linha com agenda lenta, 390 / 1440 px | 628 / 691 ms | 639 / 631 ms | **662 / 677 ms**, antes da agenda aos **2.253 / 2.238 ms** |
-| Casos frios com 300 ms por API, 390 / 1440 px | 641–651 / 644–675 ms | 635–728 / 626–653 ms | **680–883 / 625–645 ms** |
-| GETs gerais no roteiro com pré-leitura abandonada, 390 / 1440 px | — | 4 / 3 | **3 / 3** |
+Em Casos frios de **Profissional** na matriz normal, **2/9 em 390 px e 2/9 em 1440 px** excederam 100 ms, tanto a partir dos cabeçalhos como do fim do transporte da Carteira. Os intervalos a partir dos cabeçalhos foram **63,1–139,2 ms** e **68,1–104,1 ms**. Em `ad6440a`, a contagem a partir dos cabeçalhos foi 2/9 e 1/9. Em `278ea19`, foi 0/9 e 2/9.
 
-No ensaio de resumo lento, a resposta do recorte de abertas saiu aos 611 / 576 ms. As ações da Home ficaram visíveis com centro livre 78 / 72 ms depois. A primeira linha também ficou acionável com sondagens administrativas lentas, aos 747 / 751 ms, ante as últimas sondagens aos 2.033 / 2.047 ms. Com sessão lenta, os dois recortes responderam antecipadamente e a fila esperou a confirmação. Com 503 no resumo, repetir consulta fez somente o GET geral.
+| Largura | Atraso / amostra | Fim da sessão | Carteira, cabeçalhos / fim | Linha | Após fim da Carteira | Agenda, cabeçalhos |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 390 | 300 / 3 | 698,5 | 697,5 / 698,5 | 836,7 | 138,2 | 1.411,8 |
+| 390 | 1.200 / 1 | 1.462,2 | 1.463,0 / 1.463,7 | 1.566,1 | 102,4 | 3.944,8 |
+| 1440 | 0 / 1 | 314,3 | 317,8 / 318,6 | 421,2 | 102,6 | 412,2 |
+| 1440 | 1.200 / 1 | 1.504,5 | 1.502,2 / 1.503,7 | 1.606,3 | 102,6 | 3.970,9 |
 
-Na matriz normal, a publicação fria de Casos ocorreu 45–119 ms após a resposta em 390 px. Algumas amostras ultrapassaram 100 ms. Os tempos frios móveis oscilaram entre rodadas na VM compartilhada. Em todos os cenários principais, o documento ficou sem excesso horizontal nos dois tamanhos.
+Todos os marcos da tabela estão em ms desde a abertura. Houve zero sondagens nas quatro amostras. Na prova seletiva de agenda lenta em 390 px, o fim da Carteira foi 719,2 ms, o fim da sessão foi 718,2 ms e a linha apareceu aos 842,4 ms. A agenda respondeu aos 2.427,4 ms. Na Home com resumo lento em 390 px, o fim de abertas foi 621,6 ms e a fila apareceu aos 724,9 ms. As sondagens lentas de Administrador ficaram abaixo de 100 ms do fim da Carteira até a linha em ambas as larguras. Os registros do Chromium medem cabeçalhos, fim do transporte e primeiro quadro acionável. A hora exata da validação interna do cliente não foi instrumentada.
 
-O consumo da jornada de equipe permaneceu em 7 / 6 / 9 pedidos de API nas entradas frias de Home / Casos / Ficha. A ida quente a Casos fez um GET, abrir a Ficha pela linha fez quatro leituras da seção, e voltar fez um GET da página e duas leituras da agenda. A [trilha da matriz](medicoes.jsonl) registra valores, sequência, cancelamento, erros, bytes de API e assets por amostra. [Ambiente](ambiente.json)
+## Consumo e interações
 
-## Interações no build final
+| Entrada | API em `278ea19` | API em `ad6440a` e `f0418e7` |
+| --- | ---: | ---: |
+| Home fria | 9–10 | 7 |
+| Casos frios | 8–9 | 6 |
+| Ficha direta fria | 13–14 | 9 |
+| Home → Casos | 0 | 1 |
+| Ficha pela linha | 4 | 4 |
+| Retorno quente | 0 | 3 |
 
-- **Abandono, foco e toque.** O 503 inicial deixa a página geral sem cache. O foco no atalho dispara um GET e sair do foco o cancela. O próximo toque em 390 px e o próximo clique em 1440 px fazem um único GET de sucesso. A sequência em ambos os casos é 503 → cancelado → 200. O `pointerout` natural do toque ainda precede `focusin` e `click`, com a leitura reaproveitada.
-- **Navegação com pedido em voo.** Home → Casos aproveita o GET geral pendente nos dois tamanhos. A trilha móvel registra ponteiro do tipo `touch` e nenhum hover de mouse. Na prova da agenda lenta, a linha abriu a Ficha com o GET de compromissos pendente. A saída da lista cancelou o transporte da agenda.
-- **Volta à página correta.** O percurso abriu uma pessoa na página 2 com filtro de pendências abertas e busca por “Ângela”. Ao voltar, manteve 21 resultados, filtro, cursor, busca e foco. A rolagem voltou a **3.135 px** no celular e **1.028 px** no desktop, com diferença de **0 px** nos dois. As voltas simples da matriz também preservaram o contexto. Após 61 s na Home, Casos iniciou um GET geral e publicou a primeira linha aos 327 / 328 ms. [Retorno paginado móvel](retorno-paginado-390.jpg) · [Retorno paginado desktop](retorno-paginado-1440.jpg)
-- **Descarte após revogação.** A revalidação disparada pelo evento de retorno à aba recebeu 401. O GET anterior foi cancelado, os dados protegidos saíram da interface e a tela de acesso ficou visível. O link direto a outro caso voltou a Casos após o 403 da fixture, com a mensagem de recusa e a Ficha oculta. [Revogação móvel](revogacao-390.jpg) · [Revogação desktop](revogacao-1440.jpg) · [403 móvel](acesso-negado-390.jpg) · [403 desktop](acesso-negado-1440.jpg)
-- **Reflow no equivalente a 200% de zoom.** A 720 × 450 CSS px a largura do documento foi 720 px. [Captura](casos-zoom-equivalente-720.jpg)
+A Home mantém dois recortes de Carteira e um GET de compromissos para a agenda elegível. A Ficha pela linha usa a identidade da Carteira e faz quatro leituras da Visão. A volta revalida a página, a conexão da agenda e os compromissos. Após 61 s na Home, uma releitura geral liberou a linha em **328 / 325 ms**. A [trilha da matriz](medicoes.jsonl) guarda todas as amostras, estados, sequências e bytes. [Ambiente da matriz](ambiente.json)
 
-O build, a matriz de **74 contextos, 148 fases e 254 verificações de transporte** e as **13 execuções de interação** terminaram com código 0. O roteiro e as asserções de `ad6440a` foram preservados. Uma tentativa preliminar de interações foi interrompida por SIGTERM após sete execuções e substituída pela rodada completa. As trilhas finais não apresentam erros de execução, tráfego externo, pedidos sem fixture ou divergências de transporte. [Trilha de interações](interacoes.jsonl) · [Ambiente das interações](ambiente-interacoes.json)
+- **Abandono e toque.** A sequência continua **503 → cancelado → 200** nas duas larguras. Sair do foco cancela a intenção abandonada. O toque seguinte usa um único GET de sucesso. Home → Casos em voo usa um único GET geral, com ponteiro do tipo `touch` em 390 px.
+- **Agenda retida.** A linha abriu a Ficha antes da resposta de compromissos, e a saída de Casos cancelou o pedido pendente.
+- **Retorno.** As 18 voltas normais conservaram busca, página, foco e rolagem. A volta paginada preservou filtro, página 2, busca, 21 resultados e o foco na pessoa, com **0 px** de diferença após rolar a 3.135 / 1.028 px. [Celular](retorno-paginado-390.jpg) · [Desktop](retorno-paginado-1440.jpg)
+- **Revogação e negativa.** O 401 da revalidação retirou Home e lista e cancelou o GET anterior. O 403 direto deixou a Ficha oculta e trouxe Casos com a mensagem de recusa. [Revogação móvel](revogacao-390.jpg) · [Revogação desktop](revogacao-1440.jpg) · [403 móvel](acesso-negado-390.jpg) · [403 desktop](acesso-negado-1440.jpg)
+- **Documentos.** O botão Consultar documentos abriu o seletor e focou seu título. Houve um GET da Carteira e zero consultas por pessoa até escolher Bruno. A abertura chamou apenas a disponibilidade de Documentos e o GET de Documentos daquele caso. Voltar recuperou foco no botão da pessoa no seletor. Voltar ao Seu dia recuperou foco no atalho. Os dois retornos fizeram três GETs de Carteira e dois de agenda ao todo. O ensaio do navegador acrescentou uma única resposta HTTP de fixture para Documentos, com `documentos: []`. [Sequência em 390 e 1440](documentos.json)
+
+O build, a matriz de **74 contextos e 148 fases** com **254 verificações de transporte**, as **13 execuções de interação** e a prova focal de Documentos passaram. Os seletores e as asserções do runner foram preservados. [Trilha de interações](interacoes.jsonl) · [Ambiente das interações](ambiente-interacoes.json)
+
+## Capturas
+
+| Tela | 390 × 844 | 1440 × 900 |
+| --- | --- | --- |
+| Home | [Celular](home-390.jpg) | [Desktop](home-1440.jpg) |
+| Casos | [Celular](casos-390.jpg) | [Desktop](casos-1440.jpg) |
+| Ficha | [Celular](ficha-390.jpg) | [Desktop](ficha-1440.jpg) |
+| Retorno | [Celular](retorno-390.jpg) | [Desktop](retorno-1440.jpg) |
+| Seletor de caso para Documentos | [Celular](seletor-documentos-390.jpg) | [Desktop](seletor-documentos-1440.jpg) |
+| Ficha em Documentos | [Celular](ficha-documentos-390.jpg) | [Desktop](ficha-documentos-1440.jpg) |
+
+O cabeçalho móvel permanece sem a quebra de “Pessoas acompanhadas” e a busca fica junto dos filtros. A Home conserva a poltrona, a marca e a fila. O novo atalho Documentos abre uma segunda fileira de atalhos no celular e mantém o primeiro item da fila na primeira dobra. Houve zero excesso horizontal na matriz e no equivalente a 200% de zoom em 720 × 450 CSS px. [Prévia Home](../../home.html) · [Prévia Casos](../../casos.html) · [Reflow a 720 px](casos-zoom-equivalente-720.jpg)
 
 A prova usa dados fictícios para observar a interface e o transporte. A confirmação de autorização no servidor e no banco está na [evidência local separada](../autorizacao/README.md).
 
@@ -85,3 +118,5 @@ O runner da matriz injeta as respostas dentro do próprio Chromium. Para Lucas c
 A entrada prepara a sessão e o cookie fictícios pelo mesmo endereço local. A interface usa as permissões fictícias do perfil. A API do modo manual responde somente às leituras da fixture.
 
 **Evidência específica.** Compilei o build sobre `aa60eff` e testei os endereços impressos com Chromium 159.0.8154.6 em modo headless neste host sem DISPLAY. O modo manual iniciou ambas as sessões e respondeu diretamente às requisições do navegador por HTTP. A jornada Home → Casos → Ficha → Voltar preservou a busca nos dois perfis. A negativa por carteira do Profissional e o 403 do Administrador mantiveram a Ficha oculta. Uma chamada à API sem a sessão fictícia retornou 401, e uma tentativa de escrita contra a fixture retornou 404. A navegação observada registrou zero requisições a outra origem e zero erros de execução na página. O modo automatizado `--rapida` também passou em 390 e 1440 px.
+
+**Smoke em `f0418e7`.** O build abriu pelo endereço HTTP do modo manual. Os dois perfis concluíram Home → Casos → Ficha → Voltar, com busca preservada e suas negativas. A API retornou 401 sem sessão e 404 para escrita. O Chromium headless registrou zero requisições externas e zero erros de execução. [Traço do smoke](manual.json)

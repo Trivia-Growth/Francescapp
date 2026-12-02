@@ -1,9 +1,9 @@
 {
-  "sha": "ad6440a074ef740141b31431f338bd03773b436c",
+  "sha": "f0418e7c818e80e7a98069ea168043d217485d50",
   "node": "v22.23.5",
   "plataforma": "linux x64",
   "cpuDisponiveis": 16,
-  "cargaInicial1m": 16.9,
+  "cargaInicial1m": 13.9,
   "chromium": "159.0.8154.6",
   "transporte": "Vite preview em 127.0.0.1, API same-origin interceptada (fixture)",
   "sessaoFixture": "ID restaurado em Google e técnica, cookie sintético e cabeçalhos conferidos",
