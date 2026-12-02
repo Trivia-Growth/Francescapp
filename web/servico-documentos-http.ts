@@ -17,7 +17,7 @@ type Identidade = { usuario_id: string; session_id: string };
 
 export type ServicoDocumentos = {
   baixar?(paciente: string, documento: string): Promise<Blob>;
-  consultar(paciente: string): Promise<DocumentoCaso[]>;
+  consultar(paciente: string, sinal?: AbortSignal): Promise<DocumentoCaso[]>;
   gravar(
     paciente: string,
     entrada: {
@@ -43,6 +43,7 @@ export function criarServicoDocumentosHttp(
     paciente: string,
     corpo?: { json: unknown } | { formulario: FormData },
     chaveIdempotencia?: string,
+    sinal?: AbortSignal,
   ) => {
     const rota = documentoCasoHttp[nome];
     const atual = identidadeAtual();
@@ -97,7 +98,9 @@ export function criarServicoDocumentosHttp(
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(60_000),
+        signal: sinal
+          ? AbortSignal.any([sinal, AbortSignal.timeout(60_000)])
+          : AbortSignal.timeout(60_000),
       });
       if (rota.metodo !== 'GET' && resposta.status === 202) throw new Error();
       if (!resposta.headers.get('content-type')?.includes('application/json')) throw new Error();
@@ -189,7 +192,8 @@ export function criarServicoDocumentosHttp(
         throw new FalhaApi('servico_indisponivel');
       }
     },
-    consultar: async (paciente) => (await enviar('consultar', paciente)).documentos,
+    consultar: async (paciente, sinal) =>
+      (await enviar('consultar', paciente, undefined, undefined, sinal)).documentos,
     gravar: async (paciente, entrada) => {
       const base = {
         documento_id: entrada.documento_id,

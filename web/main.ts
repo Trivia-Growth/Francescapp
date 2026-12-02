@@ -2243,6 +2243,15 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   elemento('login-title').focus();
 }
 
+// A Visão guarda projeções sob chaves próprias, mas usa a audiência da fonte.
+const blocosDaVisaoPorSecao = new Map([
+  ['anamnese', 'anamnese'],
+  ['cadastro', 'situacao'],
+  ['pendencias', 'pendencias'],
+  ['plano', 'objetivos'],
+  ['tarefas', 'tarefas'],
+]);
+
 /**
  * Decide o que fazer quando uma leitura é recusada. Devolve `true` quando tratou — e quem
  * chamou já limpou o conteúdo antes de chegar aqui, que é o comportamento a preservar.
@@ -2265,11 +2274,18 @@ function acessoPerdido(erro: unknown): boolean {
        conseguia alcançar "Equipe com acesso" do mesmo caso — a ficha fechava antes.
        A recusa quase sempre é da ÁREA, não do caso. `visao` é a exceção, porque é a
        leitura do caso em si: negá-la é negar o caso, e aí a ficha fecha mesmo. Para as
-       demais, `limparSecao()` apaga o conteúdo carregado E invalida as respostas
-       pendentes daquela seção, que é a garantia que importa; a moldura da ficha fica, e a
-       pessoa troca de aba. */
+       demais, removemos as consultas em memória e em voo da seção e da sua projeção na
+       Visão. `limparSecao()` descarta o conteúdo montado e invalida sua geração. */
     const secao = ficha?.secaoAtual();
     if (ficha && secao !== undefined && secao !== 'visao') {
+      const identidade = api.identidadeAtual();
+      const caso = fichaPaciente;
+      if (identidade && caso && modConsultas) {
+        modConsultas.descartarGrupoDeLeituras(identidade, secao, caso.id);
+        const blocoDaVisao = blocosDaVisaoPorSecao.get(secao);
+        if (blocoDaVisao)
+          modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, blocoDaVisao);
+      }
       ficha.limparSecao();
       aviso(
         'workspace-feedback',
@@ -3895,10 +3911,13 @@ async function confirmarAudienciaDaSecao(
       await api.consultarAnamnese(id, sinal);
       return;
     case 'documentos':
-      await criarServicoDocumentosHttp(identidadeAtual).consultar(id);
+      await criarServicoDocumentosHttp(identidadeAtual).consultar(id, sinal);
       return;
     case 'linha-tempo':
-      if ((await criarServicoLinhaTempoHttp(identidadeAtual).consultar(id)).paciente_id !== id)
+      if (
+        (await criarServicoLinhaTempoHttp(identidadeAtual).consultar(id, undefined, sinal))
+          .paciente_id !== id
+      )
         throw new FalhaApi('servico_indisponivel');
       return;
     case 'pendencias':
@@ -3906,12 +3925,16 @@ async function confirmarAudienciaDaSecao(
         throw new FalhaApi('servico_indisponivel');
       return;
     case 'plano':
-      await (planoAberto?.servico ?? criarServicoPlanoHttp(identidadeAtual)).consultarObjetivos(id);
+      await (planoAberto?.servico ?? criarServicoPlanoHttp(identidadeAtual)).consultarObjetivos(
+        id,
+        undefined,
+        sinal,
+      );
       return;
     case 'tarefas': {
       const { criarServicoTarefasHttp } = await import('./servico-tarefas-http.js');
       sinal.throwIfAborted();
-      await criarServicoTarefasHttp(identidadeAtual).consultarTarefas(id);
+      await criarServicoTarefasHttp(identidadeAtual).consultarTarefas(id, sinal);
     }
   }
 }
@@ -3990,8 +4013,14 @@ async function revalidarAcesso(): Promise<void> {
       if (ficha === fichaRevalidada) {
         if (!vigente()) return;
         if (!familiar && !fichaRevalidada.secaoVazia()) {
+          // Abandonar o ciclo libera o próximo retorno mesmo se a resposta antiga chegar tarde.
+          let aoAbortar!: () => void;
+          const abandono = new Promise<void>((resolver) => {
+            aoAbortar = () => resolver();
+            signal.addEventListener('abort', aoAbortar, { once: true });
+          });
           try {
-            await confirmarAudienciaDaSecao(secao, id, signal);
+            await Promise.race([confirmarAudienciaDaSecao(secao, id, signal), abandono]);
           } catch (erro) {
             if (!vigente()) return;
             if (semPermissao(erro)) {
@@ -4006,6 +4035,8 @@ async function revalidarAcesso(): Promise<void> {
               );
               return;
             }
+          } finally {
+            signal.removeEventListener('abort', aoAbortar);
           }
           if (!vigente()) return;
         }
