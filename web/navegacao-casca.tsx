@@ -37,11 +37,16 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  type AtalhoCaso,
+  atalhoDaRota,
+  atalhosCaso,
+  rotaSeletor,
+  ROTA_PENDENCIAS,
+} from './atalhos-caso.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
-
-export const ROTA_SELETOR_DOCUMENTOS = '#carteira/documentos';
 
 const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
 const destinos = {
@@ -70,7 +75,20 @@ const secoesContextuais = [
   { id: 'orientacoes', rotulo: 'Orientações', Icone: MessageSquareText },
   { id: 'relatorios-turno', rotulo: 'Relatórios do cuidado', Icone: ClipboardList },
   { id: 'meu-turno', rotulo: 'Meu turno', Icone: ClipboardList },
+  { id: 'execucao-cuidado', rotulo: 'Execução e relatórios', Icone: ClipboardList },
+  { id: 'rede', rotulo: 'Rede de cuidado', Icone: UsersRound },
 ] as const;
+
+const iconesDosSeletores = {
+  documentos: FileText,
+  'anexar-documento': FileText,
+  diario: NotebookPen,
+  'registrar-evolucao': NotebookPen,
+  'meu-turno': ClipboardList,
+  tarefas: ClipboardCheck,
+  rede: UsersRound,
+  'execucao-cuidado': ClipboardList,
+} satisfies Record<AtalhoCaso, LucideIcon>;
 
 type LinkCasca = {
   id: string;
@@ -101,6 +119,7 @@ export type EstadoNavegacao = {
   areaAdministrativa?: string;
   entradaAdministracao?: string;
   cadastro?: boolean;
+  atalhosCaso?: readonly AtalhoCaso[];
   agenda?: 'abrir' | 'configurar';
   avisos: { identidade: string; revisao: number; servico: ServicoAvisos } | null;
   familia?: boolean;
@@ -503,6 +522,8 @@ export function NavegacaoCasca({
   const idAcompanhamento = caso?.id ?? vinculoUnico;
   const acompanhamento =
     familia && idAcompanhamento ? destinoDaFicha(idAcompanhamento, 'dados') : undefined;
+  const seletor = atalhoDaRota(estado.rota ?? '');
+  const emPendencias = estado.rota === ROTA_PENDENCIAS;
 
   const contextuais = caso
     ? secoesContextuais.flatMap(({ id, rotulo, Icone }) => {
@@ -521,21 +542,28 @@ export function NavegacaoCasca({
       hash: acompanhamento ?? destinos.carteira.hash,
       ativo:
         destino === 'carteira' &&
-        (caso || estado.rota !== ROTA_SELETOR_DOCUMENTOS) &&
+        (caso || (!seletor && !emPendencias)) &&
         (!familia || !contextuais.some((link) => link.ativo)),
     },
   ];
   const operacao: LinkCasca[] = !familia
     ? [
-        ...(!caso
+        ...(!caso && estado.home
           ? [
               {
-                id: 'consultar-documentos',
-                hash: ROTA_SELETOR_DOCUMENTOS,
-                rotulo: 'Consultar documentos',
-                Icone: FileText,
-                ativo: estado.rota === ROTA_SELETOR_DOCUMENTOS,
+                id: 'ver-pendencias',
+                hash: ROTA_PENDENCIAS,
+                rotulo: 'Ver pendências',
+                Icone: Bell,
+                ativo: emPendencias,
               },
+              ...(estado.atalhosCaso ?? []).map((id) => ({
+                id,
+                hash: rotaSeletor(id),
+                rotulo: atalhosCaso[id].rotulo,
+                Icone: iconesDosSeletores[id],
+                ativo: id === seletor,
+              })),
             ]
           : []),
         ...(estado.agenda

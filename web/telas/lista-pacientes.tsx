@@ -39,7 +39,7 @@ export type PropsListaPacientes = {
   aoFiltrar: AoFiltrar;
   aoAbrir: (paciente: PacienteLista) => void;
   aoAbrirPendencias?: (paciente: PacienteLista, atalhoDoApoio?: HTMLAnchorElement) => void;
-  aoVoltarDoSeletor?: () => void;
+  seletor?: { acao: string; rotuloVoltar: string; aoVoltar: () => void };
   aoFalharLinha?: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
   /** Quando controlada, a coordenação preserva a busca no contexto de retorno autorizado. */
@@ -136,7 +136,7 @@ export function TelaListaPacientes({
   aoFiltrar,
   aoAbrir,
   aoAbrirPendencias,
-  aoVoltarDoSeletor,
+  seletor,
   aoFalharLinha,
   nivelTitulo = 1,
   busca,
@@ -158,7 +158,7 @@ export function TelaListaPacientes({
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
   const nivelPainel = nivelTitulo === 1 ? 2 : 3;
   const TituloPainel = nivelTitulo === 1 ? 'h2' : 'h3';
-  const resumo = aoVoltarDoSeletor ? undefined : resumoCarteira;
+  const resumo = seletor ? undefined : resumoCarteira;
   const dados =
     resumo?.estado === 'pronto' && resumo.dados.distribuicao_por_situacao !== null
       ? resumo.dados
@@ -176,7 +176,7 @@ export function TelaListaPacientes({
     ? `${visiveis.length} de ${pacientes.length} nesta página correspondem à busca.`
     : `${pacientes.length} ${pacientes.length === 1 ? 'pessoa' : 'pessoas'} nesta página.`;
   const casosComAtencao =
-    !aoVoltarDoSeletor && aoAbrirPendencias
+    !seletor && aoAbrirPendencias
       ? visiveis.filter(({ sinal }) => sinal?.estado === 'atencao_operacional').slice(0, 3)
       : [];
   return (
@@ -184,13 +184,13 @@ export function TelaListaPacientes({
       <header className="francescato-casos-cabecalho">
         <div>
           <Titulo id={idTitulo} tabIndex={-1} data-titulo-carteira="">
-            {aoVoltarDoSeletor ? 'Escolher caso para consultar documentos' : 'Casos'}
+            {seletor ? `Escolher caso para ${seletor.acao}` : 'Casos'}
           </Titulo>
-          {aoVoltarDoSeletor ? null : <p>Consulte e acompanhe os casos da sua carteira.</p>}
+          {seletor ? null : <p>Consulte e acompanhe os casos da sua carteira.</p>}
         </div>
-        {aoVoltarDoSeletor ? (
-          <Botao peso="secundario" aoAtivar={aoVoltarDoSeletor}>
-            Voltar ao Seu dia
+        {seletor ? (
+          <Botao peso="secundario" aoAtivar={seletor.aoVoltar}>
+            {seletor.rotuloVoltar}
           </Botao>
         ) : null}
         {aoCadastrar ? (
@@ -240,7 +240,11 @@ export function TelaListaPacientes({
                 carregando={carregando}
                 administrador={projecaoAdministrativa}
                 aoAbrir={aoAbrir}
-                {...(aoVoltarDoSeletor ? { acaoPessoa: 'Consultar documentos de' } : {})}
+                {...(seletor
+                  ? {
+                      acaoPessoa: `${seletor.acao.charAt(0).toUpperCase()}${seletor.acao.slice(1)} de`,
+                    }
+                  : {})}
                 {...(responsaveis ? { responsaveis } : {})}
                 {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
                 {...(aoFalharLinha ? { aoFalharLinha } : {})}

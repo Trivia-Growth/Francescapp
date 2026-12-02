@@ -101,6 +101,7 @@ function FormularioEnvio({
   const [aviso, definirAviso] = useState('');
   const arquivoRef = useRef<HTMLInputElement>(null);
   const categoriaRef = useRef<HTMLSelectElement>(null);
+  const intencaoEnvio = useRef<{ documento_id: string; chave_idempotencia: string } | null>(null);
   const categorias = obterCategorias();
 
   const marcarPendente = () => {
@@ -133,8 +134,12 @@ function FormularioEnvio({
     definirEnviando(true);
     definirAviso('Enviando…');
     try {
-      const documentos = await servico.gravar(pacienteId, {
+      intencaoEnvio.current ??= {
         documento_id: crypto.randomUUID(),
+        chave_idempotencia: crypto.randomUUID(),
+      };
+      const documentos = await servico.gravar(pacienteId, {
+        ...intencaoEnvio.current,
         versao_esperada: 0,
         metadado: {
           categoria: categoria.value,
@@ -613,6 +618,7 @@ export function TelaDocumentosCaso({
   acessoPerdido,
   alteracaoPendente,
   ehFamilia,
+  focarEnvio = false,
 }: {
   pacienteId: string;
   servico: ServicoDocumentos;
@@ -620,12 +626,15 @@ export function TelaDocumentosCaso({
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
   ehFamilia: boolean;
+  focarEnvio?: boolean;
 }) {
   const [fase, definirFase] = useState<'carregando' | 'pronta' | 'erro'>('carregando');
   const [erroCarregamento, definirErroCarregamento] = useState<unknown>(null);
   const [documentos, definirDocumentos] = useState<DocumentoCaso[]>([]);
   const [geracao, definirGeracao] = useState(0);
   const [descartada, definirDescartada] = useState(false);
+  const envelopeRef = useRef<HTMLElement>(null);
+  const focoInicialEnvio = useRef(focarEnvio);
   const [downloads, definirDownloads] = useState<ReadonlyMap<string, EstadoDownload>>(new Map());
   const ativos = useRef(new Set<string>());
   const urlsBaixadas = useRef(new Set<string>());
@@ -636,6 +645,13 @@ export function TelaDocumentosCaso({
   alteracaoPendenteRef.current = alteracaoPendente;
   const servicoRef = useRef(servico);
   servicoRef.current = servico;
+
+  useLayoutEffect(() => {
+    if (ehFamilia || fase !== 'pronta' || !focoInicialEnvio.current) return;
+    focoInicialEnvio.current = false;
+    if (document.activeElement === document.body || document.activeElement?.id === 'ficha-title')
+      envelopeRef.current?.querySelector<HTMLInputElement>('#documento-arquivo')?.focus();
+  }, [ehFamilia, fase]);
 
   const descartarAcesso = useCallback((erro: unknown): boolean => {
     if (!exigeNovoAcesso(erro)) return false;
@@ -756,7 +772,7 @@ export function TelaDocumentosCaso({
     );
 
   return (
-    <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
+    <section ref={envelopeRef} className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
       {!ehFamilia ? (
         <FormularioEnvio
           key={`envio-${geracao}`}

@@ -90,6 +90,9 @@ type PropsAgendaIndividual = {
   sessaoId: string;
   usuarioId: string;
   listarPacientes: (cursor?: string) => Promise<PaginaPacientes>;
+  abrirCriacao?: boolean;
+  sinal?: AbortSignal;
+  aoNegarEscrita?: () => void;
   aoAlterarConexao?: (estado: 'conectado' | 'desconectado' | 'incerto' | 'negado') => void;
 };
 
@@ -97,6 +100,9 @@ export function AgendaIndividual({
   sessaoId,
   usuarioId,
   listarPacientes,
+  abrirCriacao,
+  sinal,
+  aoNegarEscrita,
   aoAlterarConexao,
 }: PropsAgendaIndividual) {
   const marcadorDesconexao = chaveDesconexaoAgenda(usuarioId);
@@ -111,6 +117,8 @@ export function AgendaIndividual({
   );
   const [status, definirStatus] = useState('');
   const [lista, definirLista] = useState<FaseLista>({ fase: 'ociosa' });
+  const [operacoesLiberadas, definirOperacoesLiberadas] = useState(false);
+  const [escritaNegada, definirEscritaNegada] = useState(false);
   const [vinculoPorId, definirVinculoPorId] = useState<ReadonlyMap<string, EstadoVinculoItem>>(
     new Map(),
   );
@@ -167,10 +175,15 @@ export function AgendaIndividual({
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20000),
+        signal: sinal
+          ? AbortSignal.any([sinal, AbortSignal.timeout(20000)])
+          : AbortSignal.timeout(20000),
       });
-      if ((resposta.status === 401 || resposta.status === 403) && versao === consultaRef.current)
+      if (sinal?.aborted || versao !== consultaRef.current) return;
+      if (resposta.status === 401 || resposta.status === 403) {
+        definirOperacoesLiberadas(false);
         aoAlterarConexao?.('negado');
+      }
       if (!resposta.ok) throw new Error();
       const corpo: unknown = await resposta.json();
       if (
@@ -195,6 +208,7 @@ export function AgendaIndividual({
         throw new Error();
       if (versao !== consultaRef.current) return;
       const itens = corpo.dados as Compromisso[];
+      definirOperacoesLiberadas(true);
       definirLista({ fase: 'pronto', itens });
       definirVinculoPorId(new Map(itens.map((item) => [item.id, { fase: 'consultando' }])));
       definirRealizacaoFasePorId(new Map(itens.map((item) => [item.id, 'consultando'])));
@@ -283,7 +297,7 @@ export function AgendaIndividual({
         definirLista({ fase: 'erro' });
       }
     }
-  }, [cabecalhos, servicoRealizacao, aoAlterarConexao]);
+  }, [cabecalhos, servicoRealizacao, aoAlterarConexao, sinal]);
 
   const aplicarConexao = useCallback(
     (
@@ -296,6 +310,7 @@ export function AgendaIndividual({
       conexaoRef.current = proxima;
       definirConexao(proxima);
       if (estado === 'conectado') void carregar();
+      else definirOperacoesLiberadas(false);
     },
     [carregar],
   );
@@ -308,8 +323,11 @@ export function AgendaIndividual({
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20000),
+        signal: sinal
+          ? AbortSignal.any([sinal, AbortSignal.timeout(20000)])
+          : AbortSignal.timeout(20000),
       });
+      if (sinal?.aborted) return;
       if (resposta.status === 401 || resposta.status === 403) aoAlterarConexao?.('negado');
       if (!resposta.ok) throw new Error();
       const dados: unknown = await resposta.json();
@@ -330,6 +348,7 @@ export function AgendaIndividual({
         dados.autorizacao.length > 8192
       )
         throw new Error();
+      if (sinal?.aborted) return;
       aoAlterarConexao?.(dados.estado);
       aplicarConexao(dados.estado, dados.versao, dados.operacao_id, dados.autorizacao);
       if (dados.estado === 'desconectado')
@@ -339,7 +358,7 @@ export function AgendaIndividual({
         'Não foi possível verificar a conexão. Recarregue a página para tentar novamente.',
       );
     }
-  }, [cabecalhos, aplicarConexao, aoAlterarConexao]);
+  }, [cabecalhos, aplicarConexao, aoAlterarConexao, sinal]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: roda uma única vez, na montagem — mesmo gatilho do bloco final do construtor imperativo. `armazenamentoDisponivel`/`pedidoInicial` vêm do `useState` inicial e não mudam depois; `verificarConexao` muda de identidade por causa de `cabecalhos`, e repeti-la recriaria uma segunda consulta que a versão imperativa nunca teve.
   useEffect(() => {
@@ -761,12 +780,19 @@ export function AgendaIndividual({
         {status}
       </p>
       <div hidden={!conectado} className="grid min-w-0 gap-4">
-        <OperacoesAgenda
-          cabecalhos={cabecalhos}
-          atualizar={() => void carregar()}
-          usuarioId={usuarioId}
-          registrar={registrarOperacoes}
-        />
+        {conectado && operacoesLiberadas ? (
+          <OperacoesAgenda
+            cabecalhos={cabecalhos}
+            atualizar={() => void carregar()}
+            usuarioId={usuarioId}
+            registrar={registrarOperacoes}
+            abrirCriacao={abrirCriacao ?? false}
+            aoNegarEscrita={() => {
+              definirEscritaNegada(true);
+              aoNegarEscrita?.();
+            }}
+          />
+        ) : null}
         <VinculoAgenda
           cabecalhos={cabecalhos}
           listar={listarPacientes}
@@ -854,7 +880,7 @@ export function AgendaIndividual({
                   >
                     Registrar realização
                   </Botao>
-                  {item.etag ? (
+                  {item.etag && operacoesLiberadas && !escritaNegada ? (
                     <>
                       {!/^\d{4}-\d{2}-\d{2}$/.test(item.inicio) ? (
                         <Botao

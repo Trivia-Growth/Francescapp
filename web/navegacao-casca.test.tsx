@@ -34,6 +34,7 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390) {
         pessoa: '',
         area: '',
         avisos: null,
+        atalhosCaso: ['documentos'],
         ...estado,
         ...mudanca,
       }}
@@ -96,6 +97,27 @@ it('a busca do cabeçalho filtra destinos autorizados e ignora nomes de pessoas'
   atualizar({ caso: null, pessoa: '' });
   expect(busca.queryByRole('link', { name: 'Diário' })).toBeNull();
   expect((busca.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+});
+
+it('oferece seletores em busca e menu só para os destinos liberados', () => {
+  const { atualizar, aoNavegar } = montar(
+    { atalhosCaso: ['documentos', 'anexar-documento', 'meu-turno', 'registrar-evolucao'] },
+    1440,
+  );
+  const nav = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
+  expect(nav.getByRole('link', { name: 'Registrar evolução' }).getAttribute('href')).toBe(
+    '#carteira/registrar-evolucao',
+  );
+  expect(nav.queryByRole('link', { name: 'Execução e relatórios' })).toBeNull();
+  const busca = within(screen.getByRole('banner'));
+  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+  fireEvent.change(campo, { target: { value: 'anexar' } });
+  fireEvent.click(busca.getByRole('link', { name: 'Anexar documento' }));
+  expect(aoNavegar).toHaveBeenCalledWith('#carteira/anexar-documento');
+  atualizar({ familia: true });
+  expect(nav.queryByRole('link', { name: 'Registrar evolução' })).toBeNull();
+  expect(nav.queryByRole('link', { name: 'Meu turno' })).toBeNull();
+  expect(busca.queryByRole('searchbox', { name: 'Buscar destinos' })).toBeNull();
 });
 
 it('recalcula a entrada administrativa com o perfil e mantém um único destino lateral ativo', () => {
