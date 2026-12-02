@@ -2,8 +2,7 @@
    continuam podendo sobrescrever o que precisarem, e o que é compartilhado fica
    num arquivo só em vez de repetido em 246 arquivos de tela. */
 
-/* Fontes provisórias do mock (OFL), reduzidas a latim. Trocar os arquivos e
-   as duas variáveis --font-* basta para adotar as fontes definitivas da marca. */
+/* Fontes locais da direção editorial aprovada, com o subconjunto latino. */
 @font-face {
   font-family: "Cormorant Garamond";
   src: url("./assets/fonts/cormorant-garamond-latin.woff2") format("woff2");

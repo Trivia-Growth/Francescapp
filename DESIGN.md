@@ -234,7 +234,7 @@ A moldura reúne rótulo persistente, marca de obrigatoriedade quando aplicável
 Campo de linha única usa altura mínima de 44 px e raio de 10 px. A área de texto compartilha
 o raio, com mínimo de 120 px e expansão vertical. A marca no rótulo compõe o nome acessível.
 A dica e o erro são associados ao controle, e a borda de erro acompanha a mensagem.
-Em dispositivos com ponteiro impreciso, a regra de 16 px cobre os campos com `text-corpo`.
+No toque, o campo, a seleção nativa e a busca da seleção usam o mesmo token de corpo com tamanho de 16 px.
 
 A regra de utilitárias em `tema.css` resolve o raio de `rounded-pilula` nos botões, links
 e campos de linha única. A pílula de 999 px continua disponível para marcas de estado.

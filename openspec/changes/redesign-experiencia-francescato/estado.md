@@ -2,15 +2,16 @@
 
 ## Ajustes solicitados em 02/12
 
-O PR #163 desativou o Impeccable na main. A branch publicada do #150 incorporou dba659d por merge normal. A tarefa 1.8 está em execução com arquivos separados de tema/casca e Home/Casos. A próxima aprovação visual exige comparação lateral com os originais e prova no navegador. O contrato de resumo e vínculo, no draft #162, aguarda revisão independente de autorização antes de consumo pela interface.
+O draft #150 incorporou a desativação do Impeccable do #163 e a main até `9ce3f70` por merge normal. Em 02/12 a coordenação confirmou a revisão independente do #162 em `d781cef` e autorizou seu consumo na fatia 1. A branch incorpora o servidor revisado. Integração da interface, novas medições e gate do conjunto estão em andamento. A migration `20261202170000` e o merge aguardam autorização do dono. [Backend, perfis, revogação, provas locais e revisão](https://github.com/Trivia-Growth/Francescapp/pull/162).
 
-## Retomada da fatia 1
+A tarefa 1.8 já tem a casca e os painéis refinados em Chromium. Com dados fictícios no build anterior à integração das rotas novas, em 390 px a assinatura ficou centrada em x=195, a primeira linha de Casos em y=269 e a primeira ação da fila em y=568. A prova de produção da gaveta registrou zero violações inesperadas de CSP, confirmou contenção e retorno de foco e exercitou 19 seções e 13 áreas. A aprovação visual vai usar as capturas e medidas com os novos indicadores já integrados.
 
-O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) contém o percurso Home → Casos → Ficha → mesma lista e o modo manual em loopback. Os revisores examinaram o diff de implementação desde 278ea19 pelos eixos padrões e specs. A revisão final de f0418e7..bce767d confirmou a solução dos três achados remanescentes de revalidação administrativa, 503 transitório e agenda fora do seletor. Os testes focais sobre esses ajustes passaram. As tarefas 1.1–1.5 têm implementação e evidências locais registradas abaixo. O fechamento aguarda o gate do HEAD e o aceite visual e funcional do solicitante. A tarefa 1.7 mantém registrado o desvio residual de tempo de publicação.
+## Evidência da primeira apresentação
 
-- [Roteiro manual, capturas, medições e limites](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/integrada-final/README.md).
+O [draft #150](https://github.com/Trivia-Growth/Francescapp/pull/150) entregou o percurso Home → Casos → Ficha → mesma lista em `6d431fb`. O gate daquele SHA aprovou 807 Vitest e 168 Playwright, com quatro cenários opcionais pulados. O desvio residual de publicação da tarefa 1.7 segue sob medição. O aceite visual foi reaberto pelo dono.
+
+- [Roteiro manual, capturas, medições e limites da primeira apresentação](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/integrada-final/README.md).
 - [Negativas e revogação no servidor e no banco locais](../../../docs/auditoria-visual-2026-12/evidencias-fatia-1/autorizacao/README.md).
-- Tarefa 1.6 adiada por decisão da coordenação. A confirmação do vínculo em 1.5 usa a Carteira ou a própria seção em uso. Se for inconclusiva, a espera permite nova tentativa com o rascunho oculto. Nenhuma outra fatia iniciada.
 
 ## Entrega de planejamento
 
