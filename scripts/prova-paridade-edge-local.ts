@@ -56,7 +56,10 @@ function jws(carga: Record<string, unknown>, segredo: string): string {
   return `${corpo}.${b64(createHmac('sha256', segredo).update(corpo).digest())}`;
 }
 
-function jwtDaPessoa(n: number, opcoes: { segredo?: string; exp?: number } = {}): string {
+function jwtDaPessoa(
+  n: number,
+  opcoes: { segredo?: string; exp?: number; metodoAuth?: Caso['metodoAuth'] } = {},
+): string {
   const agora = Math.floor(Date.now() / 1000);
   return jws(
     {
@@ -67,7 +70,7 @@ function jwtDaPessoa(n: number, opcoes: { segredo?: string; exp?: number } = {})
       session_id: sessao(n),
       email: `pessoa-ficticia-${n}@example.test`,
       aal: 'aal1',
-      amr: [{ method: 'oauth', timestamp: agora - 60 }],
+      amr: [{ method: opcoes.metodoAuth ?? 'oauth', timestamp: agora - 60 }],
       iat: agora - 60,
       exp: opcoes.exp ?? agora + 600,
     },
@@ -106,7 +109,8 @@ async function cookieDe(token: string): Promise<string> {
 async function cabecalhosDoCaso(caso: Caso): Promise<Record<string, string>> {
   const cabecalhos: Record<string, string> = { ...caso.cabecalhos };
   const p = caso.pessoa;
-  if (typeof p === 'number') cabecalhos.cookie = await cookieDe(jwtDaPessoa(p));
+  if (typeof p === 'number')
+    cabecalhos.cookie = await cookieDe(jwtDaPessoa(p, { metodoAuth: caso.metodoAuth }));
   else if (p === 'jwt_forjado')
     cabecalhos.cookie = await cookieDe(
       jwtDaPessoa(1, { segredo: 'segredo-ficticio-de-outro-emissor-32c' }),

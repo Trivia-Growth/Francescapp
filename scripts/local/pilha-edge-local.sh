@@ -2,7 +2,7 @@
 # Uso: scripts/local/pilha-edge-local.sh subir <lote>   pilha + esquema de produção + fixture do lote
 #      scripts/local/pilha-edge-local.sh fixture <lote> recarrega só a fixture (zera a anterior)
 #      scripts/local/pilha-edge-local.sh cofre          TLS + cofre fictício na pilha de pé (subir já faz)
-#      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno :8000
+#      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 8000)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
 #      scripts/local/pilha-edge-local.sh parar
 #
@@ -17,6 +17,8 @@ local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
 trabalho=${FFCM_PILHA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha-edge}
 banco=supabase_db_ffcmapp
+porta_edge=${FFCM_EDGE_PORTA:-8000}
+case "$porta_edge" in *[!0-9]*) echo 'pilha-edge: porta inválida.' >&2; exit 64 ;; esac
 modo=${1:?modo: subir|fixture|servir|ambiente|parar}
 shift
 
@@ -131,7 +133,7 @@ case "$modo" in
     echo "export FFCM_PROXY_ASSINATURA=$(cat "$trabalho/assinatura")"
     echo "export FFCM_SUPABASE_URL=http://127.0.0.1:55421"
     echo "export FFCM_APP_ORIGIN=http://localhost:5173"
-    echo "export FFCM_PROVA_EDGE_BASE=http://127.0.0.1:8000"
+    echo "export FFCM_PROVA_EDGE_BASE=http://127.0.0.1:$porta_edge"
     if [ -f "$trabalho/tls/ca.crt" ]; then
       echo "export FFCM_VAULT_DB_HOST=db.localhost FFCM_VAULT_DB_PORT=55422 FFCM_VAULT_DB_NAME=postgres"
       echo "export FFCM_VAULT_DB_USER=ffcmapp_vault_login FFCM_VAULT_DB_PASSWORD=$(cat "$trabalho/tls/senha-cofre")"
@@ -143,17 +145,17 @@ case "$modo" in
     ;;
   servir)
     funcao=${1:?funcao}; shift
-    pid=$(ss -ltnp 2>/dev/null | grep ':8000 ' | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
+    pid=$(ss -Hltpn "sport = :$porta_edge" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
     [ -z "$pid" ] || { kill "$pid"; sleep 1; }
     eval "$("$0" ambiente)"
     # Deno CLI, não o Edge Runtime: os dois lados precisam do mesmo FFCM_SUPABASE_URL, porque o
     # nome do cookie do Supabase deriva do host. O runtime publicado é provado no deploy preview.
     cd "$raiz" && env "$@" nohup "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
-      --config supabase/functions/deno.json "supabase/functions/$funcao/index.ts" > "$trabalho/deno-$funcao.log" 2>&1 &
-    sleep 6; tail -1 "$trabalho/deno-$funcao.log"
+      --config supabase/functions/deno.json "supabase/functions/$funcao/index.ts" --porta-local "$porta_edge" > "$trabalho/deno-$funcao-$porta_edge.log" 2>&1 9>&- &
+    sleep 6; tail -1 "$trabalho/deno-$funcao-$porta_edge.log"
     ;;
   parar)
-    pid=$(ss -ltnp 2>/dev/null | grep ':8000 ' | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
+    pid=$(ss -Hltpn "sport = :$porta_edge" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
     [ -z "$pid" ] || kill "$pid"
     (cd "$trabalho" && supabase stop --no-backup) >/dev/null 2>&1 || :
     echo "pilha-edge: parada."

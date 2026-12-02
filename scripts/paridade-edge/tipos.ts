@@ -5,6 +5,7 @@ export type Caso = Readonly<{
   caminho: string;
   metodo?: string;
   pessoa?: number | 'jwt_forjado' | 'jwt_expirado' | 'cookie_torto';
+  metodoAuth?: 'oauth' | 'password';
   cabecalhos?: Readonly<Record<string, string>>;
   /** Corpo enviado igual aos dois lados (JSON já serializado, por exemplo). */
   corpo?: string;
