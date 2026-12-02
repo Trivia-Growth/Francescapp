@@ -154,6 +154,14 @@ test('Encaminhamentos mostram a etapa do registro em edição', async ({ page })
   expect(await lerValorVisivel(page, 'encaminhamento-estado', 'realizado')).toBe('realizado');
 });
 
+async function execucaoNoIndiceDaFicha(page: Page) {
+  const indice = page.locator('#ficha-mais-secoes');
+  const resumo = indice.locator('summary');
+  await expect(resumo).toHaveAccessibleName('Seções · Visão do caso');
+  await resumo.click();
+  return indice.getByRole('button', { name: 'Execução e relatórios', exact: true });
+}
+
 test('Gestão do Turno restaura o familiar ao continuar editando o fundamento', async ({ page }) => {
   await page.goto(`${origem}/#carteira`);
   await page
@@ -163,8 +171,8 @@ test('Gestão do Turno restaura o familiar ao continuar editando o fundamento', 
       exact: false,
     })
     .click();
-  await page.getByText('Mais seções', { exact: true }).click();
-  await page.getByText('Execução e relatórios', { exact: true }).click();
+  const execucao = await execucaoNoIndiceDaFicha(page);
+  await execucao.click();
   await expect(page.getByText(/Catálogo consultado/)).toBeVisible();
   await page.getByText('Fundamento familiar, medicação e catálogo', { exact: true }).click();
   await expect(page.getByText('Permissões e configuração consultadas.')).toBeVisible();
@@ -219,12 +227,14 @@ test('Execução aguarda a abertura da seção e cancela a reconciliação ao sa
     await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'visao');
     expect(reconciliacoes).toBe(0);
 
+    const execucao = await execucaoNoIndiceDaFicha(page);
+    expect(reconciliacoes).toBe(0);
     const pedido = page.waitForRequest(
       (requisicao) => new URL(requisicao.url()).pathname === caminho,
     );
-    await page.getByText('Mais seções', { exact: true }).click();
-    await page.getByText('Execução e relatórios', { exact: true }).click();
+    await execucao.click();
     await pedido;
+    await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'execucao-cuidado');
     const canceladaNaTroca = await page
       .getByRole('tab', { name: 'Visão do caso' })
       .evaluate((aba) => {

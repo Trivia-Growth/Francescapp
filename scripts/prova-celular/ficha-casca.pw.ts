@@ -149,15 +149,24 @@ test('primeira renderização da ficha pode ser recuperada pelo mesmo link', asy
     sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
     sessionStorage.setItem('sessao-tecnica', id);
   }, sessaoAdministrador.session_id);
-  await page.route('**/web/ficha.tsx', (rota) =>
-    rota.fulfill({
-      contentType: 'application/javascript',
-      body: `export const secaoInicialDaFicha = () => undefined;
-        export function TelaFicha() {
-          if (!window.fichaRecuperada) throw new Error('Falha fictícia ao desenhar a ficha');
-          return 'Ficha fictícia recuperada';
-        }`,
-    }),
+  await page.route(
+    (url) => url.pathname === '/web/ficha.tsx' && !url.searchParams.has('prova-ficha-original'),
+    (rota) => {
+      const original = new URL(rota.request().url());
+      original.searchParams.set('prova-ficha-original', '1');
+      // A seleção real publica a audiência que libera a montagem de TelaFicha.
+      return rota.fulfill({
+        contentType: 'application/javascript',
+        body: `export { secaoInicialDaFicha } from ${JSON.stringify(original.href)};
+          export function TelaFicha() {
+            if (!window.fichaRecuperada) {
+              window.falhaDeRenderizacaoDaFicha = true;
+              throw new Error('Falha fictícia ao desenhar a ficha');
+            }
+            return 'Ficha fictícia recuperada';
+          }`,
+      });
+    },
   );
   await page.route('**/api/**', (rota) => {
     const fixture = responder(rota.request().url());
@@ -165,12 +174,19 @@ test('primeira renderização da ficha pode ser recuperada pelo mesmo link', asy
       ? rota.fulfill({ json: fixture })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
-  await page.goto(`/web/index.html#paciente/${PACIENTE_IDS[0]}/visao`);
-  await expect(page.getByText('Tente abrir a área de novo.')).toBeVisible();
+  const fragmento = `#paciente/${PACIENTE_IDS[0]}/visao`;
+  await page.goto(`/web/index.html${fragmento}`);
+  const aviso = page.locator('#ficha-view').getByRole('alert');
+  await expect(aviso).toBeVisible();
+  await expect(aviso).toContainText('Tente abrir a área de novo.');
+  expect(await page.evaluate(() => Reflect.get(window, 'falhaDeRenderizacaoDaFicha'))).toBe(true);
+  await expect(page).toHaveURL((url) => url.hash === fragmento);
   await expect(page.getByRole('button', { name: 'Mais', exact: true })).toBeVisible();
   await page.evaluate(() => Reflect.set(window, 'fichaRecuperada', true));
-  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await aviso.getByRole('button', { name: 'Tentar novamente' }).click();
   await expect(page.getByText('Ficha fictícia recuperada')).toBeVisible();
+  await expect(page).toHaveURL((url) => url.hash === fragmento);
+  expect(await page.evaluate(() => Reflect.get(window, 'falhaDeRenderizacaoDaFicha'))).toBe(true);
 });
 
 for (const permiteCadastro of [true, false]) {
