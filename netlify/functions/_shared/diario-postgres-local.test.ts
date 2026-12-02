@@ -112,6 +112,75 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
         expect(conflito).toMatchObject({ ok: false, erro: { codigo: 'conflito_idempotencia' } });
       }
 
+      const revisao = {
+        ...evolucao,
+        diario_registro_id: repetida.dados.diario_registro_id,
+        versao_esperada: 1,
+        estado: 'retificado',
+        justificativa: 'Retificação fictícia',
+      } as const;
+      const pedidoRevisao = new Request(request, {
+        headers: {
+          'x-sessao': session_id,
+          'x-chave-idempotencia': 'diario_revisao_ficticia',
+        },
+      });
+      const revisada = await operarDiarioNativo(pedidoRevisao, revisao, portas);
+      expect(revisada).toMatchObject({ ok: true, dados: { versao: 2 } });
+      if (!revisada.ok) throw new Error();
+      expect(await operarDiarioNativo(pedidoRevisao, revisao, portas)).toMatchObject({
+        ok: true,
+        dados: revisada.dados,
+      });
+      for (const alteracao of [
+        { audiencia: 'equipe_e_familia' },
+        { atencao: true },
+        { retorno_solicitado: true },
+        { origem_conteudo: 'audio_transcrito' },
+        { responde_registro_id: crypto.randomUUID() },
+        { tarefa_id: crypto.randomUUID() },
+      ]) {
+        const conflito = await operarDiarioNativo(
+          pedidoRevisao,
+          { ...revisao, ...alteracao },
+          portas,
+        );
+        expect(conflito).toMatchObject({ ok: false, erro: { codigo: 'conflito_idempotencia' } });
+      }
+
+      const revisaoLegada = { ...revisao, versao_esperada: 2 };
+      const pedidoLegado = new Request(request, {
+        headers: {
+          'x-sessao': session_id,
+          'x-chave-idempotencia': 'diario_revisao_com_digest_legado',
+        },
+      });
+      const gravadaAntes = await operarDiarioNativo(pedidoLegado, revisaoLegada, {
+        ...portas,
+        idempotencia: {
+          calcularDigestIdempotencia: () =>
+            portas.idempotencia.calcularDigestIdempotencia(
+              portas.atestador.canonicalizar({
+                paciente_id,
+                diario_registro_id: revisaoLegada.diario_registro_id,
+                versao_esperada: revisaoLegada.versao_esperada,
+                estado: revisaoLegada.estado,
+                conteudo: revisaoLegada.conteudo,
+                justificativa: revisaoLegada.justificativa,
+              }),
+            ),
+        },
+      });
+      expect(gravadaAntes).toMatchObject({ ok: true, dados: { versao: 3 } });
+      if (!gravadaAntes.ok) throw new Error();
+      expect(await operarDiarioNativo(pedidoLegado, revisaoLegada, portas)).toMatchObject({
+        ok: true,
+        dados: gravadaAntes.dados,
+      });
+      expect(
+        await operarDiarioNativo(pedidoLegado, { ...revisaoLegada, atencao: true }, portas),
+      ).toMatchObject({ ok: false, erro: { codigo: 'conflito_idempotencia' } });
+
       await pool.query(
         `update identidade.sessao
          set revogada_em = clock_timestamp(), revogada_por_usuario_id = $2,

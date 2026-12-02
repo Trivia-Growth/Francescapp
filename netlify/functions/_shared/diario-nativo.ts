@@ -83,7 +83,7 @@ export async function operarDiarioNativo(
   comando: Comando,
   portas: PortasDiarioNativo,
 ) {
-  const requestId = crypto.randomUUID();
+  let requestId = crypto.randomUUID();
   const erro = (
     codigo:
       | 'entrada_invalida'
@@ -147,39 +147,65 @@ export async function operarDiarioNativo(
         portas,
       );
     }
-    const metadados = dadosAtestadoSchema.omit({ digest_entrada: true }).parse({
-      ...portas.metadados(requestId),
-      ...identidade,
-      operacao: comando.operacao === 'gravar' ? 'api.gravar_diario' : 'api.ler_diario',
-    });
-    if (metadados.request_id !== requestId) throw new Error();
-    const prova = resultadoAtestacaoSchema.parse(
-      await portas.atestador.atestarEntrada(metadados, entrada),
-    );
-    const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
-    if (
-      portas.atestador.canonicalizar(entrada) !== prova.entradaCanonica ||
-      portas.atestador.canonicalizar(dados) !== prova.dadosCanonicos ||
-      Object.entries(metadados).some(
-        ([chave, valor]) => dados[chave as keyof typeof dados] !== valor,
-      ) ||
-      Object.entries(dados).some(
-        ([chave, valor]) => prova.atestado[chave as keyof typeof dados] !== valor,
+    const executarAtestada = async (entrada: Record<string, unknown>) => {
+      const metadados = dadosAtestadoSchema.omit({ digest_entrada: true }).parse({
+        ...portas.metadados(requestId),
+        ...identidade,
+        operacao: comando.operacao === 'gravar' ? 'api.gravar_diario' : 'api.ler_diario',
+      });
+      if (metadados.request_id !== requestId) throw new Error();
+      const prova = resultadoAtestacaoSchema.parse(
+        await portas.atestador.atestarEntrada(metadados, entrada),
+      );
+      const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
+      if (
+        portas.atestador.canonicalizar(entrada) !== prova.entradaCanonica ||
+        portas.atestador.canonicalizar(dados) !== prova.dadosCanonicos ||
+        Object.entries(metadados).some(
+          ([chave, valor]) => dados[chave as keyof typeof dados] !== valor,
+        ) ||
+        Object.entries(dados).some(
+          ([chave, valor]) => prova.atestado[chave as keyof typeof dados] !== valor,
+        )
       )
-    )
-      throw new Error();
-    if (request.signal.aborted) throw new Error();
-    iniciada = comando.operacao === 'gravar';
-    const resposta = respostaDiarioPrivadaSchema.parse(
-      await portas.executar(request, {
-        p_transporte: {
-          entrada: { ...entrada, atestado: prova.atestado },
-          entrada_canonica: prova.entradaCanonica,
-          dados_canonicos: prova.dadosCanonicos,
-        },
-      }),
-    );
-    if (request.signal.aborted || resposta.request_id !== requestId) throw new Error();
+        throw new Error();
+      if (request.signal.aborted) throw new Error();
+      iniciada = comando.operacao === 'gravar';
+      const resposta = respostaDiarioPrivadaSchema.parse(
+        await portas.executar(request, {
+          p_transporte: {
+            entrada: { ...entrada, atestado: prova.atestado },
+            entrada_canonica: prova.entradaCanonica,
+            dados_canonicos: prova.dadosCanonicos,
+          },
+        }),
+      );
+      if (request.signal.aborted || resposta.request_id !== requestId) throw new Error();
+      return resposta;
+    };
+    let resposta = await executarAtestada(entrada);
+    let usaDigestLegado = false;
+    if (
+      !resposta.ok &&
+      resposta.erro.codigo === 'conflito_idempotencia' &&
+      salvar &&
+      salvar.versao_esperada > 0 &&
+      diarioId
+    ) {
+      // O conflito prova que a chave já está no ledger do Diário, que só admite inserção.
+      // O digest legado permite recuperar a versão original para conferir a intenção completa.
+      requestId = crypto.randomUUID();
+      usaDigestLegado = true;
+      resposta = await executarAtestada({
+        ...entrada,
+        request_id: requestId,
+        digest_idempotencia: await calcularDigestDiario(
+          intencaoRevisaoLegadaDiario(pacienteId, diarioId, salvar),
+          portas,
+        ),
+      });
+      if (resposta.ok && !resposta.repeticao) throw new Error();
+    }
     if (!resposta.ok)
       return erro(
         resposta.erro.codigo === 'conflito'
@@ -233,17 +259,19 @@ export async function operarDiarioNativo(
             );
       // No replay de criação, o AAD usa os IDs originais devolvidos pelo banco.
       if (
-        repetiuCriacao &&
+        resposta.repeticao &&
         salvar &&
         portas.atestador.canonicalizar(
-          intencaoCriacaoDiario(pacienteId, {
+          camposIntencaoDiario({
             ...registro,
             conteudo: esperado.data,
             justificativa,
           }),
-        ) !== portas.atestador.canonicalizar(intencaoCriacaoDiario(pacienteId, salvar))
-      )
+        ) !== portas.atestador.canonicalizar(camposIntencaoDiario(salvar))
+      ) {
+        if (usaDigestLegado) return erro('conflito_idempotencia');
         throw new Error();
+      }
       resultado.push(
         registroDiarioSchema.parse({
           diario_registro_id: registro.diario_registro_id,
@@ -283,7 +311,7 @@ export async function operarDiarioNativo(
   }
 }
 
-type CamposCriacaoDiario = Omit<
+type CamposIntencaoDiario = Omit<
   SalvarRegistroDiario,
   'diario_registro_id' | 'versao_esperada' | 'responde_registro_id' | 'tarefa_id'
 > & {
@@ -291,11 +319,8 @@ type CamposCriacaoDiario = Omit<
   tarefa_id?: string | null;
 };
 
-function intencaoCriacaoDiario(pacienteId: string, salvar: CamposCriacaoDiario) {
+function camposIntencaoDiario(salvar: CamposIntencaoDiario) {
   return {
-    operacao: 'api.gravar_diario',
-    paciente_id: pacienteId,
-    versao_esperada: 0,
     tipo: salvar.tipo,
     estado: salvar.estado,
     audiencia: salvar.audiencia,
@@ -307,6 +332,32 @@ function intencaoCriacaoDiario(pacienteId: string, salvar: CamposCriacaoDiario) 
     conteudo: salvar.conteudo,
     justificativa: salvar.justificativa ?? null,
   };
+}
+
+function intencaoRevisaoLegadaDiario(
+  pacienteId: string,
+  diarioId: string,
+  salvar: SalvarRegistroDiario,
+) {
+  return {
+    paciente_id: pacienteId,
+    diario_registro_id: diarioId,
+    versao_esperada: salvar.versao_esperada,
+    estado: salvar.estado,
+    conteudo: salvar.conteudo,
+    justificativa: salvar.justificativa ?? null,
+  };
+}
+
+async function calcularDigestDiario(
+  intencao: Record<string, unknown>,
+  portas: Pick<PortasDiarioNativo, 'idempotencia' | 'atestador'>,
+) {
+  const digest = await portas.idempotencia.calcularDigestIdempotencia(
+    portas.atestador.canonicalizar(intencao),
+  );
+  if (!/^[A-Za-z0-9_-]{43}$/.test(digest)) throw new Error();
+  return digest;
 }
 
 type EntradaPreparacaoDiario = {
@@ -335,22 +386,16 @@ async function prepararEntradaGravacaoDiarioNativa(
     campo,
     formato: 1,
   });
-  const digest = await portas.idempotencia.calcularDigestIdempotencia(
-    portas.atestador.canonicalizar(
-      salvar.versao_esperada === 0
-        ? intencaoCriacaoDiario(pacienteId, salvar)
-        : {
-            // Preserva os digests de revisões já gravadas.
-            paciente_id: pacienteId,
-            diario_registro_id: diarioId,
-            versao_esperada: salvar.versao_esperada,
-            estado: salvar.estado,
-            conteudo: salvar.conteudo,
-            justificativa: salvar.justificativa ?? null,
-          },
-    ),
+  const digest = await calcularDigestDiario(
+    {
+      operacao: 'api.gravar_diario',
+      paciente_id: pacienteId,
+      versao_esperada: salvar.versao_esperada,
+      ...(salvar.versao_esperada > 0 ? { formato_digest: 2, diario_registro_id: diarioId } : {}),
+      ...camposIntencaoDiario(salvar),
+    },
+    portas,
   );
-  if (!/^[A-Za-z0-9_-]{43}$/.test(digest)) throw new Error();
   const aadConteudo = aad('conteudo');
   Object.assign(entrada, {
     diario_registro_id: diarioId,
