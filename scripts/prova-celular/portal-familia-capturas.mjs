@@ -4,9 +4,10 @@ import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
-import { instalarPortal, pessoas, tituloObjetivo } from './portal-familia-fixture.mjs';
+import { instalarPortal, pessoas, tituloObjetivo } from './portal-familia-fixture-ui.mjs';
 
-const [build, pasta, sha] = process.argv.slice(2);
+const [build, pasta, sha, modoComparativo] = process.argv.slice(2);
+const antes = modoComparativo === 'antes';
 assert.ok(build && pasta && /^[a-f\d]{40}$/.test(sha), 'Informe build, saída local e SHA.');
 mkdirSync(pasta, { recursive: true });
 const servidor = await preview({
@@ -53,7 +54,9 @@ try {
       pagina.on('pageerror', (erro) => falhas.push(erro.name));
       await pagina.goto(origem);
       const corpo = pagina.locator('[data-portal-familia]');
-      const acao = corpo.getByRole('link', { name: 'Relatar no Diário', exact: true });
+      const acao = pagina
+        .locator('#ficha-view')
+        .getByRole('link', { name: 'Relatar no Diário', exact: true });
       const item = corpo.getByRole('link', { name: /Orientação compartilhada/ });
       await expect(acao).toBeVisible();
       carregar = false;
@@ -63,6 +66,23 @@ try {
       const acaoNoViewport = await acao.boundingBox();
       const itemNoViewport = await item.boundingBox();
       const identidade = await pagina.locator('#ficha-title').boundingBox();
+      const acolhimento = await pagina.locator('.portal-familia-acolhimento').boundingBox();
+      const indice = await pagina.getByRole('tablist', { name: 'Seções da ficha' }).boundingBox();
+      const ordemDom = await pagina.evaluate(() => {
+        const hero = document.querySelector('.portal-familia-acolhimento');
+        const nome = document.querySelector('#ficha-title');
+        return Boolean(
+          hero && nome && hero.compareDocumentPosition(nome) & Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      });
+      if (!antes) {
+        assert.ok(ordemDom, 'O acolhimento deve preceder a identidade no DOM.');
+        assert.ok(acolhimento && identidade && acolhimento.y < identidade.y);
+        if (width === 1440) {
+          assert.ok(acaoNoViewport && identidade && acaoNoViewport.x > identidade.x);
+          assert.ok(acaoNoViewport && identidade && Math.abs(acaoNoViewport.y - identidade.y) < 48);
+        }
+      }
       const limiteDobra = await pagina.evaluate(
         () =>
           document.querySelector('.casca-barra-movel')?.getBoundingClientRect().top ?? innerHeight,
@@ -100,7 +120,7 @@ try {
       assert.ok(layout.fontes.some((nome) => nome.includes('Cormorant')));
       assert.ok(layout.fontes.some((nome) => nome.includes('DM Sans')));
       if (width === 390 || width === 1440) {
-        await corpo.screenshot({
+        await pagina.locator('#ficha-view').screenshot({
           path: join(pasta, `regioes-${width}.png`),
           animations: 'disabled',
         });
@@ -135,7 +155,15 @@ try {
         height,
         modo,
         ...layout,
-        posicao: { acao: acaoNoViewport, primeiroItem: itemNoViewport, identidade, limiteDobra },
+        posicao: {
+          acolhimento,
+          indice,
+          ordemDom,
+          acao: acaoNoViewport,
+          primeiroItem: itemNoViewport,
+          identidade,
+          limiteDobra,
+        },
         pedidosIniciais,
         bytesGzipAtePrimeiraAcao: gzip(inicial),
         bytesGzipCarregadosIncluindoDiario: gzip(scripts),

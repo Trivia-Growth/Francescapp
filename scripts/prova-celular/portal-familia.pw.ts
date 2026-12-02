@@ -12,7 +12,7 @@ import {
   sessoes,
   tituloObjetivo,
   vinculos,
-} from './portal-familia-fixture.mjs';
+} from './portal-familia-fixture-ui.mjs';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -273,5 +273,149 @@ test('a expiração confirmada remove o conteúdo e a entrada exige nova sessão
   await page.getByRole('tab', { name: 'Dados do paciente' }).click();
   await expect(page.locator('#ficha-view')).toBeHidden();
   await expect(page.getByText(tituloObjetivo)).toHaveCount(0);
+  await expect(page.getByText(gabriel.nome, { exact: true })).toHaveCount(0);
+});
+
+test('Documento recusado conserva apenas o metadado e o destino reaparece em outro vínculo', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('Servidor local necessário.');
+  const { estado } = await instalarPortal(page.context(), baseURL, { pessoas });
+  estado.documentoNegado = true;
+  await page.goto('/web/index.html');
+  await page.getByText(gabriel.nome, { exact: true }).click();
+  await page.getByRole('link', { name: /^Documento disponível/ }).press('Enter');
+  await expect(page.locator('#workspace-feedback')).toContainText('Esta área não está liberada');
+  await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+  const portal = page.locator('[data-portal-familia]');
+  await expect(portal.getByText('Documento compartilhado', { exact: true })).toBeVisible();
+  await expect(page.locator('#ficha-view').getByRole('link', { name: /Documento/ })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Documentos', exact: true })).toHaveCount(0);
+  await expect(page.getByText(documento.nome_visivel)).toHaveCount(0);
+  const orientacao = portal.getByRole('link', { name: /^Orientação compartilhada/ });
+  await orientacao.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/orientacoes$/);
+  const pedidosGabriel = estado.pedidos.filter(({ pathname }) => pathname.includes(gabriel.id));
+  expect(pedidosGabriel.filter(({ pathname }) => pathname === documentosGabriel)).toHaveLength(1);
+  expect(
+    pedidosGabriel.some(
+      ({ pathname }) =>
+        pathname.endsWith('/diario') ||
+        pathname.endsWith('/arquivo') ||
+        pathname.includes('/relatorio'),
+    ),
+  ).toBe(false);
+  await page.getByRole('button', { name: 'Voltar para a lista' }).click();
+  estado.documentoNegado = false;
+  await page.getByText(marina.nome, { exact: true }).click();
+  const documentos = page
+    .getByRole('navigation', { name: 'Ações do acompanhamento' })
+    .getByRole('link', { name: 'Documentos', exact: true });
+  await documentos.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/${marina.id}/documentos$`));
+  await expect(page.getByText(documento.nome_visivel)).toBeVisible();
+});
+
+test('foco de retry do feed sobrevive a espera e erro, e respeita a saída do contexto', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('Servidor local necessário.');
+  const { estado, segurar } = await instalarPortal(page.context(), baseURL, { pessoas });
+  estado.feedFalha = true;
+  await page.goto('/web/index.html');
+  await page.getByText(gabriel.nome, { exact: true }).click();
+  const regiao = page.getByRole('region', { name: 'Atualizações do caso' });
+  const tentar = regiao.getByRole('button', { name: 'Tentar atualizações novamente' });
+  const titulo = regiao.getByRole('heading', { name: 'Atualizações do caso' });
+  const liberarErro = segurar(portalGabriel);
+  try {
+    await tentar.focus();
+    await page.keyboard.press('Enter');
+    await expect(titulo).toBeFocused();
+    await expect(regiao.locator('[aria-busy=true]')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(() => estado.pedidos.filter(({ pathname }) => pathname === portalGabriel).length)
+      .toBe(2);
+  } finally {
+    liberarErro();
+  }
+  await expect(tentar).toBeVisible();
+  await expect(titulo).toBeFocused();
+  estado.feedFalha = false;
+  const liberarSucesso = segurar(portalGabriel);
+  const voltar = page.getByRole('button', { name: 'Voltar para a lista' });
+  try {
+    await tentar.focus();
+    await page.keyboard.press('Enter');
+    await expect(titulo).toBeFocused();
+    await expect(regiao.locator('[aria-busy=true]')).toBeVisible();
+    await voltar.focus();
+  } finally {
+    liberarSucesso();
+  }
+  await expect(regiao.getByRole('link', { name: /Orientação compartilhada/ })).toBeVisible();
+  await expect(voltar).toBeFocused();
+});
+
+test('negações do Plano e do Diário removem também a prévia e as ações correspondentes', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('Servidor local necessário.');
+  const { estado } = await instalarPortal(page.context(), baseURL);
+  await page.goto('/web/index.html');
+  const painel = page.locator('#ficha-view');
+  const dados = painel.getByRole('tab', { name: 'Dados do paciente' });
+  await expect(painel.getByText(tituloObjetivo)).toBeVisible();
+  estado.planoFalha = 'sem_permissao';
+  await painel.getByRole('link', { name: 'Ver Plano de cuidado' }).press('Enter');
+  await expect(page.locator('#workspace-feedback')).toContainText('Esta área não está liberada');
+  await dados.click();
+  await expect(painel.getByText('Objetivos indisponíveis para este acesso.')).toBeVisible();
+  await expect(painel.getByText(tituloObjetivo)).toHaveCount(0);
+  await expect(painel.getByRole('link', { name: /Ver Plano/ })).toHaveCount(0);
+  await expect(painel.getByRole('tab', { name: 'Plano de cuidado' })).toHaveCount(0);
+
+  estado.diarioNegado = true;
+  await painel.getByRole('link', { name: 'Relatar no Diário' }).press('Enter');
+  await expect(page.locator('#workspace-feedback')).toContainText('Esta área não está liberada');
+  await dados.click();
+  const feed = painel.getByRole('region', { name: 'Atualizações do caso' });
+  await expect(feed.getByText('Registro compartilhado no Diário', { exact: true })).toBeVisible();
+  await expect(painel.getByRole('link', { name: /Diário/ })).toHaveCount(0);
+  await expect(painel.getByRole('tab', { name: 'Diário' })).toHaveCount(0);
+  expect(estado.pedidos.filter(({ pathname }) => pathname === planoGabriel)).toHaveLength(2);
+  expect(estado.pedidos.filter(({ pathname }) => pathname === diarioGabriel)).toHaveLength(1);
+});
+
+test('recusa durante o retry recolhe o conteúdo e entrega foco à lista de vínculos', async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('Servidor local necessário.');
+  const { estado, segurar } = await instalarPortal(page.context(), baseURL, { pessoas });
+  estado.feedFalha = true;
+  await page.goto('/web/index.html');
+  await page.getByText(gabriel.nome, { exact: true }).click();
+  const regiao = page.getByRole('region', { name: 'Atualizações do caso' });
+  const tentar = regiao.getByRole('button', { name: 'Tentar atualizações novamente' });
+  await expect(tentar).toBeVisible();
+  estado.revogado = gabriel.id;
+  const liberar = segurar(portalGabriel);
+  try {
+    await tentar.focus();
+    await page.keyboard.press('Enter');
+    await expect(regiao.getByRole('heading')).toBeFocused();
+    await expect(regiao.locator('[aria-busy=true]')).toBeVisible();
+  } finally {
+    liberar();
+  }
+  await expect(page.locator('#ficha-view')).toBeHidden();
+  await expect(page.locator('#titulo-casca')).toBeFocused();
+  await expect(page.getByText(marina.nome, { exact: true })).toBeVisible();
   await expect(page.getByText(gabriel.nome, { exact: true })).toHaveCount(0);
 });

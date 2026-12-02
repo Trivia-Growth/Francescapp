@@ -70,6 +70,7 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
     planoFalha: undefined,
     injetarObjetivoInterno: false,
     documentoNegado: false,
+    diarioNegado: false,
     sessaoExpirou: false,
     revogado: '',
     perderMarca: false,
@@ -89,7 +90,7 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
       globalThis.marcasPortal = marcas;
       const observar = () => {
         const agora = performance.now();
-        const acao = document.querySelector('[data-portal-familia] nav a');
+        const acao = document.querySelector('#ficha-view .portal-familia-atalhos a');
         const painel = document.querySelector('#ficha-title');
         if (painel?.getClientRects().length) marcas.identidade ??= agora;
         if (acao?.getClientRects().length) marcas.primeiraAcao ??= agora;
@@ -218,7 +219,7 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
         };
         estado.registros.splice(0, estado.registros.length, registro);
         resposta = sucesso(registro);
-      } else resposta = sucesso(estado.registros);
+      } else resposta = estado.diarioNegado ? erro('sem_permissao') : sucesso(estado.registros);
     } else resposta = erro('nao_encontrado');
 
     await estado.controles.get(pathname)?.promise;
