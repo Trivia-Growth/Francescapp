@@ -1,0 +1,103 @@
+#!/bin/sh
+# Uso: scripts/local/pilha.sh subir <lote>      pilha + esquema de produção + fixture (pnpm run pilha subir <lote>)
+#      scripts/local/pilha.sh resetar <lote>    volta a fixture ao estado inicial, < 1 s
+#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem (:55427)
+#      scripts/local/pilha.sh provar <lote>     paridade Netlify × Edge do lote
+#      scripts/local/pilha.sh e2e <lote> <funcao> [VAR=valor...]  Playwright e2e-conectado (pnpm run e2e:conectado)
+#      scripts/local/pilha.sh estado            quem é o dono, desde quando, o que está de pé
+#      scripts/local/pilha.sh parar
+#
+# A pilha Supabase local é UMA por projeto na VM (project_id ffcmapp) e persistente. O trabalho
+# pesado é de scripts/local/pilha-edge-local.sh; aqui ficam o dono e a trava: quem sobe registra
+# worktree, lote e hora em $FFCM_PILHA_DONO, e outro worktree não reseta nem derruba a pilha
+# sem FFCM_PILHA_FORCAR=1 (combinado antes com o dono). As operações que mudam a pilha rodam sob
+# a trava ffcm-pilha.
+set -eu
+local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
+dono_arquivo=${FFCM_PILHA_DONO:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha.dono}
+modo=${1:?modo: subir|resetar|servir|provar|e2e|estado|parar}
+shift
+
+de_pe() { docker ps --format '{{.Names}}' | grep -qx supabase_db_ffcmapp; }
+
+exigir_dono() {
+  [ -f "$dono_arquivo" ] && de_pe || return 0
+  dono=$(sed -n 's/^worktree=//p' "$dono_arquivo")
+  [ "$dono" = "$raiz" ] || [ "${FFCM_PILHA_FORCAR:-}" = 1 ] || {
+    echo "pilha: em uso por $dono ($(sed -n 's/^desde=//p' "$dono_arquivo"), lote $(sed -n 's/^lote=//p' "$dono_arquivo"))." >&2
+    echo "pilha: combine com o dono; FFCM_PILHA_FORCAR=1 assume a pilha." >&2
+    exit 75
+  }
+}
+
+registrar() {
+  printf 'worktree=%s\nlote=%s\ndesde=%s\n' "$raiz" "$1" "$(date -Iseconds)" >"$dono_arquivo"
+}
+
+case "$modo" in
+  subir)
+    lote=${1:?lote}
+    exigir_dono
+    "$local_dir/com-trava.sh" pilha "$local_dir/guarda-local.sh" "$local_dir/pilha-edge-local.sh" subir "$lote"
+    registrar "$lote"
+    ;;
+  resetar)
+    lote=${1:?lote}
+    exigir_dono
+    "$local_dir/com-trava.sh" pilha "$local_dir/pilha-edge-local.sh" fixture "$lote"
+    ;;
+  servir)
+    # Uso: servir <funcao> [VAR=valor...]  as variáveis (interruptores fictícios) valem para o
+    # Deno e para o servidor local, como na produção valem para os dois lados.
+    funcao=${1:?funcao}
+    shift
+    exigir_dono
+    porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
+    "$local_dir/pilha-edge-local.sh" servir "$funcao" "FFCM_APP_ORIGIN=http://localhost:$porta" "$@"
+    eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
+    exec env "$@" FFCM_APP_ORIGIN="http://localhost:$porta" FFCM_INTEGRACOES_SIMULADAS=1 \
+      "$local_dir/guarda-local.sh" node --experimental-transform-types --no-warnings \
+      "$local_dir/servidor-local.ts"
+    ;;
+  provar)
+    lote=${1:?lote}
+    eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
+    exec "$local_dir/guarda-local.sh" node --experimental-transform-types --no-warnings \
+      "$raiz/scripts/prova-paridade-edge-local.ts" "$raiz/scripts/paridade-edge/$lote.ts" "${2:-vigente}"
+    ;;
+  e2e)
+    # Fixture zerada, build do web (o que a Netlify publica), servidor local em segundo plano,
+    # Playwright `e2e-conectado` sob a trava ffcm-testes, servidor derrubado no fim.
+    lote=${1:?lote}
+    funcao=${2:?funcao}
+    shift 2
+    exigir_dono
+    "$local_dir/com-trava.sh" pilha "$local_dir/pilha-edge-local.sh" fixture "$lote"
+    [ -f "$raiz/web/dist/index.html" ] || (cd "$raiz" && pnpm run -s build:web)
+    porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
+    log=$(mktemp)
+    "$0" servir "$funcao" "$@" >"$log" 2>&1 &
+    servidor=$!
+    trap 'kill "$servidor" 2>/dev/null || :; rm -f -- "$log"' EXIT
+    for _ in $(seq 1 60); do
+      grep -q 'servidor-local:' "$log" && break
+      kill -0 "$servidor" 2>/dev/null || { cat "$log"; exit 1; }
+      sleep 1
+    done
+    eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
+    cd "$raiz"
+    FFCM_SERVIDOR_LOCAL_PORTA=$porta "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
+      pnpm exec playwright test --config playwright.e2e-conectado.config.ts
+    ;;
+  estado)
+    if [ -f "$dono_arquivo" ]; then cat "$dono_arquivo"; else echo "pilha: sem dono registrado."; fi
+    docker ps --format '{{.Names}}\t{{.Status}}' | grep '_ffcmapp' || echo "pilha: nada de pé."
+    ;;
+  parar)
+    exigir_dono
+    "$local_dir/com-trava.sh" pilha "$local_dir/pilha-edge-local.sh" parar
+    rm -f -- "$dono_arquivo"
+    ;;
+  *) echo "pilha: modo inválido: $modo" >&2; exit 64 ;;
+esac

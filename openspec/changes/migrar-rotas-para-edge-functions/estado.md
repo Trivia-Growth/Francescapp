@@ -1,10 +1,10 @@
 # Estado — migrar-rotas-para-edge-functions
 
-**Atualizado em:** 01/12/2026 · **Branch:** `claude/edge-sessao` · **Por:** Codex (worker da coordenação)
+**Atualizado em:** 02/12/2026 · **Branch:** `codex/edge-barreiras` · **Por:** Codex (worker da coordenação)
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. O #138 prepara a leitura de sessão sobre essa base. A tarefa 2.5 segue parcial no projeto de produção `ndbzhtraromokxjjmoav`. Nenhum caminho de produção encaminhado para Edge Function.
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. A tarefa 2.5 segue parcial no projeto de produção `ndbzhtraromokxjjmoav`. Nenhum caminho de produção encaminhado para Edge Function.
 
 ## Última tarefa concluída
 
@@ -16,16 +16,27 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - S.2 — paridade local repetida com a base `904498b` e assinatura por regra, sob `ffcm-pilha` e guarda anti-produção, em Node 22 e Deno na porta 55428. API local na 55441 em projeto descartável e `TMPDIR` privado em disco. Status, corpo e cabeçalhos coincidiram em 13 casos vigentes, dois após revogação no Auth e um com o interruptor desligado. A chamada direta sem assinatura devolveu 404. A pilha exclusiva foi parada.
 
+- 1.3 (D8) — `GET /api/regras-atendimento` passa em cinco casos de paridade HTTP pela pilha fictícia com Supavisor transaction `:55425` e em um caso adicional com papel Vault retirado (503). Chamada direta sem assinatura: 404. Prova SQL confirmou papel restrito, `SET LOCAL ROLE` e retorno ao login após o commit. Não restou conexão cliente Deno ociosa.
+- A composição Edge seleciona uma conexão `pg.Client` por transação. A composição Netlify continua criando o seu `pg.Pool`. O cofre passou a verificar cancelamento diretamente antes de consultar para aceitar a conexão imutável do adaptador.
+
+- Revisão do #142: o cliente Supavisor agora contém o evento de erro e fecha uma conexão quebrada sem enviar rollback. O teste com fechamento simulado do socket falhou antes da correção e passou depois dela. A suíte isolada de 23 testes passou e inclui as guardas da conexão Edge sem rede. `pnpm run verificar:rapido` também passou.
+- O roteiro `scripts/paridade-edge/regras-atendimento-d8.sh` prepara a prova da borda e da revogação temporária do papel do cofre. A fixture estável da sessão veio do #147 e garante uma admissão anterior ao encerramento.
+- 4.1–4.3 — quatro entrypoints Edge e 16 destinos Netlify preparados no #144. A prova original em pilha fictícia via Supavisor registrou 51 comparações sem divergência, quatro 404 sem assinatura, negativa indistinguível para paciente alheio ou inexistente e sete provas SQL de domínio. A atualização sobre `b260d0a` incorpora o harness e a assinatura por regra da `main`.
+- A repetição no harness de `main` (`:55425` / `:55426` / `:55427`) confirmou 51 comparações sem divergência, incluindo as quatro negativas depois de revogar a sessão no Auth. As quatro sequências de escrita rodaram primeiro no Edge com chaves distintas das da Netlify. SQL direto confirmou as reservas e recibos das duas épocas, 24 eventos permitidos e as barreiras liberadas. A pilha descartável foi parada e devolvida à coordenação.
+- `verificar:ativacao` terminou com 162 cenários Playwright. `verificar:banco --todos` terminou com 146/147 suítes e a falha esperada da cadeia, mais a restauração do esquema. O #144 integra `66ccda1` e reaproveita a assinatura local do #140 no runner.
+- O #144 entrou por squash em `17db4291`, após revisão independente. O #155 registra os achados pré-corte. O roteiro versionado executou 75 comparações via Supavisor, incluindo 36 de escrita com Edge primeiro, repetição com resposta idêntica sem `request_id` e recusa quando o corpo muda. O SQL confirmou 48 eventos permitidos sem duplicar reservas ou recibos. A pilha foi devolvida livre.
+
 ## Próximo passo
 
-- Conferir selo e CI do #138 na base `main` e encaminhar o HEAD para revisão independente. O corte depende das autorizações de S.5, do gate de login em preview (E9) e da prova da assinatura real. O commit de corte anterior está guardado em uma branch local e precede o contrato novo de assinatura.
-- Após a integração do #147, usar `pnpm run pilha` e a fixture unificada nas próximas provas.
+- Encaminhar o HEAD do #155 selado e com CI verde. Os 16 caminhos continuam na Netlify até aprovação do corte e cumprimento das dependências de 4.4.
+- A publicação de `auth` e o corte de `GET /api/sessao` dependem de autorização, do login em preview (E9) e da prova de assinatura real.
 
 ## Bloqueadores
 
 - Os cortes dos lotes 1–5 exigem paridade HTTP usando o Supavisor em transaction mode sem pool no isolate (D8). A leitura de sessão usa Auth/PostgREST e não passa pelo pool do cofre.
 - Publicação de Edge Function pela CLI exige `--import-map supabase/functions/deno.json` com `--use-api`; sem isso o bundle falha em `pg`.
 - Corte de cada lote em produção depende de aviso prévio à coordenação.
+- O lote 2 depende das provas abertas de 3.2 e dos gates de 3.3–3.4, do corte da sessão e da revisão independente. O gate funcional de pré-autorização familiar segue fechado.
 - O segredo antigo do piloto ainda consta no ambiente remoto. Provisionar as novas chaves restritas a `production`, retirar a chave compartilhada e publicar os verificadores novos exigem autorização explícita. As provas históricas do piloto não demonstram o isolamento das chaves novas nem o teto de `exp`.
 
 ## Decisões vigentes nesta mudança
@@ -38,3 +49,16 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ## Pendente de confirmação do solicitante
 
 - Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
+
+## Lote 3 — plano e coordenação
+
+- PR #140, branch `claude/edge-lote3`, base `main` com D8 em `b260d0a`. As nove Edge Functions migradas têm 20 caminhos na tabela, todos com destino `netlify`.
+- 5.1 a 5.3 concluídas. As 11 suítes SQL afetadas passaram. Na pilha descartável com assinatura por regra, `scripts/paridade-edge/plano-rodar.sh` saiu com 0 sob `ffcm-pilha`. Foram 220 comparações HTTP, nove recusas sem assinatura, 20 reversões do gerador e a prova SQL de sessão familiar e grants.
+- As oito sequências gravaram primeiro no Edge. Seis rotas passaram na repetição idempotente e no conflito de chave. Orientação e encaminhamento passaram na criação, na revisão e no conflito de versão. A falta de idempotência na criação dessas duas entidades está registrada no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos).
+- A revisão independente de `86a9c5a` deu PASS e a prova acima cobre o achado de escrita. 5.4 segue aberta para publicação e corte com autorização explícita, após os gates do PR.
+
+## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
+
+- **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
+- **Próximo passo (só com autorização do dono):** repetir `lote4.sh` no SHA do corte, publicar as nove funções e trocar os 20 caminhos da tabela; `/api/familiar/pacientes/*` fica no `config.path` da Netlify.
+- **Bloqueadores:** autorização do dono; suporte a `*` na infra para o 21º caminho.

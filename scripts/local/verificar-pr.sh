@@ -52,7 +52,9 @@ etapa vitest "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
 
 FFCM_PROVA_CELULAR_PORTA=$(node -e "const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
 export FFCM_PROVA_CELULAR_PORTA
-pw=$(printf '%s\n' $alterados | grep '\.pw\.ts$' || :)
+# Só cenários da prova de celular (dublês de API). Os de scripts/e2e-conectado dependem da pilha
+# Supabase compartilhada e rodam por `pnpm run e2e:conectado`, com o dono da pilha.
+pw=$(printf '%s\n' $alterados | grep '^scripts/prova-celular/.*\.pw\.ts$' || :)
 if printf '%s\n' $alterados | grep -qE '^(web/|scripts/prova-celular|playwright\.config\.ts|scripts/prova-celular-vite)'; then
   pw=todos
 fi
@@ -78,18 +80,27 @@ fi
 
 etapa banco "$local_dir/verificar-banco.sh"
 
-# TLS fala TCP com os clusters no loopback. Os drivers precisam dos binários nativos, pois o
-# PostgreSQL em contêiner de `pg.sh` roda sem rede. Os dois usam portas fixas sob ffcm-banco.
+# TLS do cofre e persistência/revogação falam TCP com clusters no loopback: precisam do
+# PostgreSQL nativo, porque o contêiner de `pg.sh` roda sem rede. A VM não tem binários nativos;
+# a prova roda SEMPRE no job verificar-banco da CI (PostgreSQL 17 nativo), que é obrigatório
+# para o merge. Aqui ela roda só se houver binários nativos no PATH; sem eles, o selo avisa onde
+# a prova acontece em vez de reprovar por falta de ferramenta.
+provas_nativas=
 if printf '%s\n' "$alterados" | grep -qE '(^scripts/(local/verificar-pr\.sh|test-tls-cofre[.-])|/(cofre-vault|pool-cofre|configurar-cofre-experimental)|^supabase/tests/fundacao_tls_cofre_fixture\.sql$)'; then
-  echo "verificar:pr: fixture TLS do cofre."
-  etapa tls-cofre "$local_dir/com-trava.sh" banco "$local_dir/guarda-local.sh" \
-    node --test scripts/test-tls-cofre.mjs
+  provas_nativas="$provas_nativas tls-cofre:scripts/test-tls-cofre.mjs"
 fi
 if printf '%s\n' "$alterados" | grep -qE '(^scripts/(local/verificar-pr\.sh|test-(saida-prova-experimento|persistencia-postgres-experimento)\.)|/persistencia-postgres-experimento\.ts$|^supabase/tests/fundacao_(saida_(prova|concorrente)|renovacao_prova_integrada|autorizacao_renovacao)_experimento\.sql$|^supabase/tests/fundacao_adapter_renovacao_fixture\.sql$)'; then
-  echo "verificar:pr: fixture de persistência e revogação."
-  etapa persistencia "$local_dir/com-trava.sh" banco "$local_dir/guarda-local.sh" \
-    node --test scripts/test-saida-prova-experimento.mjs
+  provas_nativas="$provas_nativas persistencia:scripts/test-saida-prova-experimento.mjs"
 fi
+for prova in $provas_nativas; do
+  nome=${prova%%:*}
+  if command -v initdb >/dev/null 2>&1; then
+    echo "verificar:pr: prova nativa $nome."
+    etapa "$nome" "$local_dir/com-trava.sh" banco "$local_dir/guarda-local.sh" node --test "${prova#*:}"
+  else
+    echo "verificar:pr: prova nativa $nome sem PostgreSQL nativo aqui; roda no job verificar-banco da CI."
+  fi
+done
 
 if [ -n "$falhas" ]; then
   echo "verificar:pr: FALHOU em:$falhas. Selo não gravado." >&2

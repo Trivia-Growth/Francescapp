@@ -1,4 +1,7 @@
-import type { Pool, PoolClient } from 'pg';
+import type {
+  ClienteCofrePostgres,
+  ConexaoCofrePostgres,
+} from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { criarCursorCarteira } from '../../../packages/cadastro/src/cursor-carteira.ts';
 import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
@@ -15,13 +18,13 @@ const referenciaAtestadoValida = /^ffcmapp\.atestado\.[a-z0-9][a-z0-9_-]{0,63}$/
 
 /** O pool pertence ao chamador e exige identidade restrita, TLS verificado e prazos configurados. */
 export async function carregarCofreNativo(
-  pool: Pool,
+  pool: ConexaoCofrePostgres,
   referencias: ReferenciasCifraCofre,
   keyIdAtestado: string,
   signal?: AbortSignal,
   referenciasIdempotencia?: Readonly<Record<string, string>>,
 ) {
-  let cliente: PoolClient | undefined;
+  let cliente: ClienteCofrePostgres | undefined;
   let destruir = true;
   try {
     const verificarCancelamento = () => {
@@ -48,30 +51,6 @@ export async function carregarCofreNativo(
     const entradas = Object.entries(referenciasIdempotencia ?? {});
     if (entradas.length > 16 || entradas.some(([id]) => !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)))
       throw new Error();
-    const poolCancelavel = new Proxy(pool, {
-      get(alvo, propriedade, receptor) {
-        if (propriedade !== 'connect') return Reflect.get(alvo, propriedade, receptor);
-        return async () => {
-          verificarCancelamento();
-          const conexao = await alvo.connect();
-          if (signal?.aborted) {
-            conexao.release(true);
-            throw new Error();
-          }
-          return new Proxy(conexao, {
-            get(clienteAlvo, chave, clienteReceptor) {
-              if (chave === 'query')
-                return (...args: unknown[]) => {
-                  verificarCancelamento();
-                  return Reflect.apply(clienteAlvo.query, clienteAlvo, args);
-                };
-              const valor = Reflect.get(clienteAlvo, chave, clienteReceptor);
-              return typeof valor === 'function' ? valor.bind(clienteAlvo) : valor;
-            },
-          });
-        };
-      },
-    });
     // Menos idas e voltas, mesma transação e mesmos papéis. Antes eram 3 transações de 5
     // comandos em série — 15 idas e voltas, ~750 ms entre Ohio e Oregon, para ~5 ms de banco
     // (diagnóstico de 01/12/2026). Agora: os comandos FIXOS (BEGIN, prazo e papel) seguem
@@ -94,30 +73,35 @@ export async function carregarCofreNativo(
     )
       throw new Error();
     verificarCancelamento();
-    cliente = await poolCancelavel.connect();
+    const conexao = await pool.connect();
+    cliente = conexao;
+    const consultar = (sql: string, parametros?: string[]) => {
+      verificarCancelamento();
+      return parametros === undefined ? conexao.query(sql) : conexao.query(sql, parametros);
+    };
     // Três comandos numa mensagem só exigem o protocolo SIMPLES: é o que o `pg` usa para uma
     // consulta sem parâmetros e sem `queryMode: 'extended'`. Não acrescente parâmetros nem
     // `queryMode` aqui — no protocolo estendido o PostgreSQL recusa mais de um comando.
     // Provado contra o Supavisor em modo transação em 01/12/2026 (PR #111): papel e prazo
     // valem até o COMMIT, no mesmo backend, e voltam ao padrão depois dele.
-    await cliente.query(
+    await consultar(
       "BEGIN; SET LOCAL statement_timeout = '10s'; SET LOCAL ROLE ffcmapp_vault_executor",
     );
     const lidas = new Map<string, unknown>();
     for (const referencia of referenciasCifra) {
-      const leitura = await cliente.query(
+      const leitura = await consultar(
         'select identidade.ler_chave_cifra_vault($1::text) as chave',
         [referencia],
       );
       if (leitura.rows.length !== 1) throw new Error();
       lidas.set(referencia, leitura.rows[0]?.chave);
     }
-    await cliente.query('SET LOCAL ROLE ffcmapp_atestado_vault_executor');
-    const resultado = await cliente.query(
+    await consultar('SET LOCAL ROLE ffcmapp_atestado_vault_executor');
+    const resultado = await consultar(
       'select identidade.ler_chave_atestado_vault($1::text) as chave',
       [referenciaAtestado],
     );
-    await cliente.query('COMMIT');
+    await consultar('COMMIT');
     // Executor em memória sobre o que já foi lido: decodificação, tamanho e recusa de
     // referência fora da lista continuam nas mesmas funções de antes.
     const executor: ExecutorCofreInterno = {
@@ -161,6 +145,6 @@ export async function carregarCofreNativo(
   } catch {
     throw new ErroCofreIndisponivel();
   } finally {
-    cliente?.release(destruir);
+    await cliente?.release(destruir);
   }
 }

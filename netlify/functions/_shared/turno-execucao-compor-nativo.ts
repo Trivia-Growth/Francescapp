@@ -1,5 +1,5 @@
 import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
-import type { Pool } from 'pg';
+import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
@@ -17,7 +17,7 @@ import { lerFonteCasoAutorizada } from './turno-execucao-fontes-caso.ts';
 import { lerFontesCasoPdf } from './turno-execucao-caso-pdf.ts';
 export type DependenciasExecucaoTurno = {
   fonte: FonteDeConfiguracao;
-  pool: Pool;
+  pool: ConexaoCofrePostgres;
   referencias: ReferenciasCifraCofre;
   keyIdAtestado: string;
 };

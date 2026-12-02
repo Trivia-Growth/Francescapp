@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { z } from 'zod';
 import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
@@ -55,7 +55,7 @@ export async function comporTranscricaoNativa(
   comando: ComandoTranscricao,
   dependencias: {
     fonte: FonteDeConfiguracao;
-    pool: Pool;
+    pool: ConexaoCofrePostgres;
     referencias: ReferenciasCifraCofre;
     keyIdAtestado: string;
   },

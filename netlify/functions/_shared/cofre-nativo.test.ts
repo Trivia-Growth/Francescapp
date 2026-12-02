@@ -25,10 +25,10 @@ function criarPool() {
     return { rows: [] };
   });
   const release = vi.fn();
-  const pool = {
+  const pool = Object.freeze({
     options: { connectionTimeoutMillis: 1000, query_timeout: 1000 },
-    connect: async () => ({ query, release }),
-  } as unknown as Pool;
+    connect: async () => Object.freeze({ query, release }),
+  }) as unknown as Pool;
   return { pool, query, release };
 }
 

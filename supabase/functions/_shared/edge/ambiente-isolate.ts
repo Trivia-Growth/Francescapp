@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { ConexaoCofrePostgres } from '../cofre-vault-postgres.ts';
 import { servicoAtivo } from '../../../../netlify/functions/_shared/configuracao-servidor.ts';
 import type { FonteDeConfiguracao } from '../configuracao.ts';
 
@@ -47,7 +47,7 @@ export function interruptorDeAmbiente(fonte: FonteDeConfiguracao, nome: string):
  *
  * Não é autorização. A rota continua validando sessão, concessão e atestado no banco. */
 export function decidirServicoAtivo(
-  pool: Pool,
+  pool: ConexaoCofrePostgres,
   chave: string,
   fonte: FonteDeConfiguracao,
   nomeDaVariavel: string,

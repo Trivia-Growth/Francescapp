@@ -86,8 +86,11 @@ export async function operarPendenciaNativa(
     if (comando.operacao !== 'ler') {
       const chave = chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia'));
       if (!chave.success) return erro('entrada_invalida');
+      // O corpo é o comando sem o roteamento: os schemas são estritos e recusariam
+      // `operacao` e `paciente_id` (até 02/12/2026, todo acordo e tratativa davam 422).
+      const { operacao: _operacao, paciente_id: _paciente, ...corpoRecebido } = comando;
       if (comando.operacao === 'acordar') {
-        const corpo = salvarAcordoSchema.safeParse(comando);
+        const corpo = salvarAcordoSchema.safeParse(corpoRecebido);
         if (!corpo.success) return erro('entrada_invalida');
         corpoLogico = { ...corpo.data };
         Object.assign(entrada, {
@@ -98,7 +101,7 @@ export async function operarPendenciaNativa(
           proxima_revisao_em: corpo.data.proxima_revisao_em,
         });
       } else {
-        const corpo = tratarPendenciaSchema.safeParse(comando);
+        const corpo = tratarPendenciaSchema.safeParse(corpoRecebido);
         if (!corpo.success) return erro('entrada_invalida');
         corpoLogico = { ...corpo.data };
         Object.assign(entrada, {

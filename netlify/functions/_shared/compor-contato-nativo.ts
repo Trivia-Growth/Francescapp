@@ -4,7 +4,7 @@ import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
-import type { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 
 export async function comporContatoNativo(
   request: Request,
@@ -15,7 +15,7 @@ export async function comporContatoNativo(
     reservaId?: unknown;
     geracaoReserva?: unknown;
   },
-  dependencias: ReturnType<typeof configurarDependenciasNativas>,
+  dependencias: DependenciasNativas,
 ) {
   const controle = new AbortController();
   const cancelar = () => controle.abort();

@@ -2,11 +2,25 @@ import {
   ErroConfiguracaoIndisponivel,
   type FonteDeConfiguracao,
 } from '../../../supabase/functions/_shared/configuracao.ts';
+import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { criarPoolCofre } from '../../../supabase/functions/_shared/pool-cofre.ts';
 import { carregarConfiguracaoAuthNativo } from './auth-nativo/cliente.ts';
 
+/** Dependências com qualquer conexão do cofre: o pool da Netlify ou a conexão por operação ao
+ * Supavisor da Edge (D8). Rotas compartilhadas pelos dois runtimes recebem este tipo. */
+export type DependenciasNativas = ReturnType<
+  typeof configurarDependenciasComConexao<ConexaoCofrePostgres>
+>;
+
 /** Preparação server-only; criar pool não abre conexão nem comprova privilégios. */
 export function configurarDependenciasNativas(fonte: FonteDeConfiguracao) {
+  return configurarDependenciasComConexao(fonte, criarPoolCofre);
+}
+
+export function configurarDependenciasComConexao<Conexao extends ConexaoCofrePostgres>(
+  fonte: FonteDeConfiguracao,
+  criarConexao: (configuracao: Parameters<typeof criarPoolCofre>[0]) => Conexao,
+) {
   try {
     carregarConfiguracaoAuthNativo(fonte);
     const obter = (nome: string) => {
@@ -49,13 +63,13 @@ export function configurarDependenciasNativas(fonte: FonteDeConfiguracao) {
       throw new Error();
     const porta = obter('FFCM_VAULT_DB_PORT');
     if (!/^[1-9][0-9]{0,4}$/.test(porta)) throw new Error();
-    const pool = criarPoolCofre({
+    const pool = criarConexao({
       host: obter('FFCM_VAULT_DB_HOST'),
       porta: Number(porta),
       banco: obter('FFCM_VAULT_DB_NAME'),
       usuario: obter('FFCM_VAULT_DB_USER'),
       senha: obter('FFCM_VAULT_DB_PASSWORD'),
-      certificadoCa: obter('FFCM_VAULT_DB_CA'),
+      certificadoCa: fonte.FFCM_VAULT_DB_CA ? obter('FFCM_VAULT_DB_CA') : '',
     });
     return {
       fonte: Object.freeze({

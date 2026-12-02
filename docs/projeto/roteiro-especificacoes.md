@@ -49,6 +49,16 @@ Cada fatia deverá ter proposta, delta de requisitos, decisões técnicas, taref
 
 **Segurança é transversal desde a primeira funcionalidade**, não uma implementação adiada para a fatia 8: autorização real, proteção de segredos, auditoria aplicável, audiência, revogação e estados honestos devem acompanhar cada fatia. A última fatia valida o conjunto e a continuidade institucional.
 
+### Idempotência ao criar orientações e encaminhamentos
+
+Pendência da fatia 5 (FR-018 e FR-019) para detalhar e implementar em uma change própria.
+
+Como profissional que registra uma orientação ou um encaminhamento, quero repetir o envio após uma falha de rede sem criar dois registros.
+
+Hoje, Netlify e Edge validam `x-chave-idempotencia`, mas repetir a criação com a mesma chave pode gerar entidades distintas. A revisão de uma entidade existente usa a versão esperada e recusa uma versão desatualizada com `409 conflito_versao`.
+
+A futura change deve provar que a mesma chave com o mesmo conteúdo devolve a entidade original e que a mesma chave com conteúdo diferente retorna `409 conflito_idempotencia`, inclusive sob concorrência. A autorização vigente e a proteção por versão nas revisões devem ser preservadas.
+
 ## Contrato de cada pacote implementável
 
 1. Escopo e exclusões, IDs FR/SC e decisões confirmadas.

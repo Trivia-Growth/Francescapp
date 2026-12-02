@@ -2,9 +2,10 @@
 # Uso: scripts/local/pilha-edge-local.sh subir <lote>   pilha + esquema de produção + fixture do lote
 #      scripts/local/pilha-edge-local.sh fixture <lote> recarrega só a fixture (zera a anterior)
 #      scripts/local/pilha-edge-local.sh cofre          TLS + cofre fictício na pilha de pé (subir já faz)
-#      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 8000)
+#      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 55426)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
 #      scripts/local/pilha-edge-local.sh parar
+# FFCM_PILHA_SUPAVISOR=1 inclui o pooler em modo transação na porta 55425.
 #
 # Pilha Supabase LOCAL para provar paridade Netlify × Edge Function (migrar-rotas-para-edge-
 # functions): banco, Auth, PostgREST e Kong, com o ESQUEMA DE PRODUÇÃO de
@@ -17,7 +18,8 @@ local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
 trabalho=${FFCM_PILHA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha-edge}
 banco=supabase_db_ffcmapp
-porta_edge=${FFCM_EDGE_PORTA:-8000}
+# Faixa do Francescapp (554xx); nunca a 8000, que outros projetos da VM usam.
+porta_edge=${FFCM_EDGE_PORTA:-55426}
 case "$porta_edge" in *[!0-9]*) echo 'pilha-edge: porta inválida.' >&2; exit 64 ;; esac
 modo=${1:?modo: subir|fixture|servir|ambiente|parar}
 shift
@@ -102,8 +104,10 @@ case "$modo" in
     rm -rf "$trabalho" && mkdir -p "$trabalho/supabase/migrations"
     # Seções [functions.*] exigem os arquivos das funções; a pilha não serve funções (servir usa Deno).
     awk '/^\[functions\./{pular=1; next} /^\[/{pular=0} !pular' "$raiz/supabase/config.toml" > "$trabalho/supabase/config.toml"
+    excluidos=studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,edge-runtime
+    if [ "${FFCM_PILHA_SUPAVISOR:-}" != 1 ]; then excluidos="$excluidos,supavisor"; fi
     (cd "$trabalho" && "$local_dir/com-trava.sh" pilha supabase start --ignore-health-check \
-      -x studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,supavisor,edge-runtime) >/dev/null
+      -x "$excluidos") >/dev/null
     referencia="$raiz/supabase/referencia/producao"
     existentes=$(sql -At -c "select rolname from pg_roles")
     # Papéis citados pelo dump e ausentes da imagem, como base-producao os cria.
@@ -150,8 +154,14 @@ case "$modo" in
     eval "$("$0" ambiente)"
     # Deno CLI, não o Edge Runtime: os dois lados precisam do mesmo FFCM_SUPABASE_URL, porque o
     # nome do cookie do Supabase deriva do host. O runtime publicado é provado no deploy preview.
-    cd "$raiz" && env "$@" nohup "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
-      --config supabase/functions/deno.json "supabase/functions/$funcao/index.ts" --porta-local "$porta_edge" > "$trabalho/deno-$funcao-$porta_edge.log" 2>&1 9>&- &
+    set -- "$@" nohup "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
+      --config supabase/functions/deno.json
+    case "$funcao" in
+      barreira-acesso|barreira-contato|barreira-equipe|barreira-tarefa)
+        set -- "$@" scripts/paridade-edge/barreiras-servir.ts "$funcao" "$porta_edge" ;;
+      *) set -- "$@" "supabase/functions/$funcao/index.ts" --porta-local "$porta_edge" ;;
+    esac
+    cd "$raiz" && env "$@" > "$trabalho/deno-$funcao-$porta_edge.log" 2>&1 9>&- &
     sleep 6; tail -1 "$trabalho/deno-$funcao-$porta_edge.log"
     ;;
   parar)
