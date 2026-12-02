@@ -158,6 +158,9 @@ async function verificarBusca(pagina, rede, formato, perfil, destino) {
   };
 
   let tab;
+  // A partir do menu no celular, Tab alcança a lupa sem atravessar os links
+  // da fila, que já antecipam chunks locais ao receber foco.
+  if (touch) await pagina.locator('#toggle-sidebar').focus();
   await intervalo('abrir-teclado', async () => {
     tab = await chegarComTab(pagina, abrir);
     assert.ok(await focoVisivel(abrir), 'Acionador da busca com foco visível');
@@ -250,6 +253,8 @@ async function verificarMais(pagina, formato, perfil) {
   const gaveta = pagina.getByRole('dialog');
   await expect(gaveta).toBeVisible();
   const destinos = await gaveta.locator('.casca-destino').allTextContents();
+  // O realce nativo do toque ainda pode estar visível sobre a folha recém-aberta.
+  await esperar(350);
   await fotografar(pagina, `${perfil}-mais-${formato.width}`);
   semOverflow(await medidasDaTela(pagina, fila));
   await pagina.keyboard.press('Escape');
