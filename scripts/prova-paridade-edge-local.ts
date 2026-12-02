@@ -18,6 +18,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
 import { assinarCaminhoLocal } from './paridade-edge/assinatura-local.ts';
 import { criarSessaoFicticia, nomeCookieSessao } from './paridade-edge/sessao-ficticia.ts';
 import type { Caso, ChamarCaso, Lote } from './paridade-edge/tipos.ts';
@@ -86,6 +87,14 @@ const cabecalhosDaRota = [
 const normalizar = (corpo: string) =>
   corpo.replace(/"request_id":"[0-9a-f-]{36}"/g, '"request_id":"X"');
 
+function estadoDaResposta(corpo: string): unknown {
+  try {
+    return (JSON.parse(corpo) as { dados?: { estado?: unknown } } | null)?.dados?.estado;
+  } catch {
+    return undefined;
+  }
+}
+
 const { default: antiga } = (await import(
   new URL(lote.modulo, `file://${process.cwd()}/`).href
 )) as {
@@ -94,10 +103,11 @@ const { default: antiga } = (await import(
 const chamar: ChamarCaso = async (caso, plataforma) => {
   const cabecalhos = new Headers(await cabecalhosDoCaso(caso));
   const url = new URL(`${origem}${caso.caminho}`);
+  const corpo = plataforma === 'node' ? (caso.corpoNetlify ?? caso.corpo) : caso.corpo;
   const opcoes = {
     method: caso.metodo ?? 'GET',
     headers: cabecalhos,
-    ...(caso.corpo === undefined ? {} : { body: caso.corpo }),
+    ...(corpo === undefined ? {} : { body: corpo }),
   };
   if (plataforma === 'node') return antiga(new Request(url, opcoes));
   const assinatura = await assinarCaminhoLocal(lote.funcao, url, assinaturaMestra);
@@ -106,14 +116,31 @@ const chamar: ChamarCaso = async (caso, plataforma) => {
 };
 
 const falhas: unknown[] = [];
-for (const caso of casos ?? []) {
+const comparacoes = casos ?? [];
+const respostasEdge: Response[] = [];
+// A primeira sequência precisa liberar a barreira antes da reserva com outra chave.
+if (comparacoes.some((caso) => caso.corpoNetlify !== undefined)) {
+  for (const caso of comparacoes) respostasEdge.push(await chamar(caso, 'edge'));
+}
+for (const [indice, caso] of comparacoes.entries()) {
   const velha = await chamar(caso, 'node');
-  const nova = await chamar(caso, 'edge');
+  const nova = respostasEdge[indice] ?? (await chamar(caso, 'edge'));
   const [corpoVelho, corpoNovo] = [normalizar(await velha.text()), normalizar(await nova.text())];
   const divergencias: string[] = [];
   if (velha.status !== caso.esperado || nova.status !== caso.esperado)
     divergencias.push(`status ${velha.status}/${nova.status}, esperado ${caso.esperado}`);
   if (corpoVelho !== corpoNovo) divergencias.push('corpo');
+  if (caso.erroEsperado !== undefined) {
+    const erro = JSON.stringify(criarErroPublicoSemCampos(caso.erroEsperado, 'X'));
+    if (corpoVelho !== erro || corpoNovo !== erro) divergencias.push('envelope do erro esperado');
+  }
+  if (
+    caso.estadoEsperado !== undefined &&
+    (estadoDaResposta(corpoNovo) !== caso.estadoEsperado ||
+      estadoDaResposta(corpoVelho) !== caso.estadoEsperado)
+  ) {
+    divergencias.push(`estado esperado ${caso.estadoEsperado}`);
+  }
   for (const nome of cabecalhosDaRota)
     if (velha.headers.get(nome) !== nova.headers.get(nome)) divergencias.push(`cabeçalho ${nome}`);
   // A leitura de sessão nunca publica cookie, nos dois lados.

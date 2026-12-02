@@ -207,10 +207,18 @@ Depende de 2.1. Desvio deliberado de E2 (design E9): só a **leitura** da sessã
 
 Depende de 3.4. `barreira-acesso`, `barreira-contato`, `barreira-equipe`, `barreira-tarefa`. **É o lote de maior exigência de prova: são os próprios controles.**
 
-- [ ] 4.1 Migrar as quatro barreiras. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 4.2 Reexecutar a matriz completa de cada barreira contra as Edge Functions, incluindo acesso direto ao banco com identidade sem vínculo, outro paciente, outro perfil, ausência de concessão e revogação com efeito imediato. Evidência: testes positivos e negativos, SQL direto incluído (D5).
-- [ ] 4.3 Provar que a negação não vaza existência de recurso de outro caso, como hoje. Evidência: comparação da resposta negada entre as duas plataformas.
+- [x] 4.1 Migrar as quatro barreiras. Evidência: testes existentes sem alteração de expectativa.
+  - 01/12/2026: quatro entrypoints Deno em `supabase/functions/barreira-*/index.ts`, 16 destinos `netlify` na tabela e quatro declarações no `supabase/config.toml`. Os entrypoints usam os métodos, composições e interruptores da Netlify, com o adaptador D8. `verificar:rapido`, `typecheck:deno` e 7/7 testes da tabela passaram.
+- [x] 4.2 Reexecutar a matriz completa de cada barreira contra as Edge Functions, incluindo acesso direto ao banco com identidade sem vínculo, outro paciente, outro perfil, ausência de concessão e revogação com efeito imediato. Evidência: testes positivos e negativos, SQL direto incluído (D5).
+  - Prova original no #144: 51/51 comparações de status, corpo e cabeçalhos com Deno pelo Supavisor transaction `:55425` e Netlify/Node por PostgreSQL local com TLS. Os 16 caminhos foram exercitados e as quatro chamadas diretas sem assinatura retornaram 404. O SQL direto confirmou os quatro perfis autorizados e os quatro negados, além da ausência de `EXECUTE` para `anon` e `service_role`.
+  - Provas de banco sob `ffcm-banco`: cinco suítes existentes de acesso, equipe, contato, tarefa/RLS e migrador (5/5), mais `barreira_tarefa_cuidado_local.sql` e `contato_barreira_rpc_local.sql` (ambas exit 0).
+  - Repetição sobre `b260d0a`: 51 comparações sem divergências em duas rodadas, com assinatura por regra, Supavisor `:55425`, Deno `:55426` e origem local `:55427`. A fase `escrita` executou a sequência `reservar` → `encerrar` → `reconhecer` primeiro no Edge (época 1), depois na Netlify (época 2), com IDs de reserva e comando distintos. As 12 respostas por plataforma corresponderam aos estados `aberta`, `cancelada` e `reconhecido`. `barreiras-autorizacao.sql` confirmou as oito reservas, os oito recibos, as quatro barreiras liberadas na época 3 e os 24 eventos permitidos com IDs de requisição distintos. Depois de remover as sessões no Auth, as quatro funções responderam 401 nos dois lados, inclusive a barreira de tarefa repetida isoladamente.
+  - Verificações antes da ativação do PR: `verificar:ativacao` passou com 162 cenários Playwright. `verificar:banco --todos` em `TMPDIR` privado em disco confirmou 146/147 suítes, a falha conhecida da cadeia cronológica e a restauração do esquema. As três provas que exigem pilha ou Deno são executadas separadamente e estão registradas em D8.
+- [x] 4.3 Provar que a negação não vaza existência de recurso de outro caso, como hoje. Evidência: comparação da resposta negada entre as duas plataformas.
+  - No ensaio original, paciente existente sem vínculo, paciente inexistente e paciente com vínculo revogado produziram o mesmo `403 sem_permissao` e o mesmo envelope público com `request_id` normalizado nos dois runtimes.
+  - A repetição sobre `b260d0a` confirmou os três `403` com o mesmo envelope público, sem criar reserva adicional.
 - [ ] 4.4 Encaminhar os 16 caminhos e verificar paridade. Evidência: comparação registrada.
+  - Destinos preservados na Netlify. 3.2 ainda tem provas abertas para o lote 1. A prova inicial de 3.3 comparou 503 e 3.4 mediu partidas antes de alcançar o banco. S.5, revisão independente e autorização do corte seguem pendentes.
 
 ## 5. Lote 3 — plano e coordenação, 9 rotas e 20 caminhos
 

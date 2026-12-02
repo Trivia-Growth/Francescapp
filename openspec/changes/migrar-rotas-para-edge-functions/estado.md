@@ -1,6 +1,6 @@
 # Estado — migrar-rotas-para-edge-functions
 
-**Atualizado em:** 02/12/2026 · **Branch:** `codex/edge-d8` · **Por:** Codex (worker da coordenação)
+**Atualizado em:** 02/12/2026 · **Branch:** `codex/edge-barreiras` · **Por:** Codex (worker da coordenação)
 
 ## Onde está
 
@@ -21,11 +21,13 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - Revisão do #142: o cliente Supavisor agora contém o evento de erro e fecha uma conexão quebrada sem enviar rollback. O teste com fechamento simulado do socket falhou antes da correção e passou depois dela. A suíte isolada de 23 testes passou e inclui as guardas da conexão Edge sem rede. `pnpm run verificar:rapido` também passou.
 - O roteiro `scripts/paridade-edge/regras-atendimento-d8.sh` prepara a prova da borda e da revogação temporária do papel do cofre. A fixture estável da sessão veio do #147 e garante uma admissão anterior ao encerramento.
+- 4.1–4.3 — quatro entrypoints Edge e 16 destinos Netlify preparados no #144. A prova original em pilha fictícia via Supavisor registrou 51 comparações sem divergência, quatro 404 sem assinatura, negativa indistinguível para paciente alheio ou inexistente e sete provas SQL de domínio. A atualização sobre `b260d0a` incorpora o harness e a assinatura por regra da `main`.
+- A repetição no harness de `main` (`:55425` / `:55426` / `:55427`) confirmou 51 comparações sem divergência, incluindo as quatro negativas depois de revogar a sessão no Auth. As quatro sequências de escrita rodaram primeiro no Edge com chaves distintas das da Netlify. SQL direto confirmou as reservas e recibos das duas épocas, 24 eventos permitidos e as barreiras liberadas. A pilha descartável foi parada e devolvida à coordenação.
+- `verificar:ativacao` terminou com 162 cenários Playwright. `verificar:banco --todos` terminou com 146/147 suítes e a falha esperada da cadeia, mais a restauração do esquema. O #144 integra `66ccda1` e reaproveita a assinatura local do #140 no runner.
 
 ## Próximo passo
 
-- Integrar o #142 à base principal após o novo selo e a confirmação da CI. A revisão independente da correção em `54ff179` deu PASS.
-- Atualizar os lotes dependentes e repetir suas provas pela pilha local com Supavisor em modo transação.
+- Encaminhar o HEAD do #144 selado e com CI verde para revisão independente.
 - A publicação de `auth` e o corte de `GET /api/sessao` dependem de autorização, do login em preview (E9) e da prova de assinatura real.
 
 ## Bloqueadores
@@ -33,6 +35,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - Os cortes dos lotes 1–5 exigem paridade HTTP usando o Supavisor em transaction mode sem pool no isolate (D8). A leitura de sessão usa Auth/PostgREST e não passa pelo pool do cofre.
 - Publicação de Edge Function pela CLI exige `--import-map supabase/functions/deno.json` com `--use-api`; sem isso o bundle falha em `pg`.
 - Corte de cada lote em produção depende de aviso prévio à coordenação.
+- O lote 2 depende das provas abertas de 3.2 e dos gates de 3.3–3.4, do corte da sessão e da revisão independente. O gate funcional de pré-autorização familiar segue fechado.
 - O segredo antigo do piloto ainda consta no ambiente remoto. Provisionar as novas chaves restritas a `production`, retirar a chave compartilhada e publicar os verificadores novos exigem autorização explícita. As provas históricas do piloto não demonstram o isolamento das chaves novas nem o teto de `exp`.
 
 ## Decisões vigentes nesta mudança

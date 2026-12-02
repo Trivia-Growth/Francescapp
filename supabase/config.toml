@@ -85,6 +85,17 @@ verify_jwt = false
 
 
 # ── Lote 2 — barreiras ──
+[functions.barreira-acesso]
+verify_jwt = false
+
+[functions.barreira-contato]
+verify_jwt = false
+
+[functions.barreira-equipe]
+verify_jwt = false
+
+[functions.barreira-tarefa]
+verify_jwt = false
 
 
 # ── Lote 3 — plano e coordenação ──
