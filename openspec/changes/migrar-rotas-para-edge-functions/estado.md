@@ -36,3 +36,9 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ## Pendente de confirmação do solicitante
 
 - Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
+
+## Lote 3 — plano e coordenação
+
+- PR #140, branch `claude/edge-lote3`, base do #138 `17db0935`. Nove Edge Functions e 20 caminhos com destino `netlify` durante a preparação.
+- 5.2 e 5.3 concluídas no ensaio local. `scripts/paridade-edge/plano-rodar.sh`, sob `ffcm-pilha` e guarda local, saiu com 0. Foram 196 comparações HTTP, nove recusas de acesso direto sem assinatura, 20 reversões individuais no gerador e prova SQL direta de sessão familiar e grants. `scripts/local/verificar-banco.sh` passou nas 11 suítes do domínio selecionadas, em cluster descartável.
+- Próximo passo do PR: selo local, ativação conforme o fluxo do repositório, revisão independente e CI. Para fechar 5.1 e 5.4, integrar e provar D8 pelo Supavisor local, obter autorização explícita e executar o roteiro de produção. Todos os caminhos do lote seguem atendidos pela Netlify.
