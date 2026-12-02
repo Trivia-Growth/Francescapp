@@ -260,20 +260,29 @@ test('descarte em troca de caso, resposta tardia e revogação do vínculo', asy
   expect(estado.pedidos.filter(({ pathname }) => pathname === portalGabriel)).toHaveLength(3);
 });
 
-test('a expiração confirmada remove o conteúdo e a entrada exige nova sessão', async ({
+test('a expiração confirmada remove o conteúdo e descarta a marca em voo', async ({
   page,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('Servidor local necessário.');
-  const { estado } = await instalarPortal(page.context(), baseURL);
+  const { estado, segurar } = await instalarPortal(page.context(), baseURL);
   await page.goto(`/web/index.html${dados}`);
   await expect(page.getByText(tituloObjetivo)).toBeVisible();
-  estado.sessaoExpirou = true;
-  await page.getByRole('tab', { name: 'Plano de cuidado' }).click();
-  await page.getByRole('tab', { name: 'Dados do paciente' }).click();
-  await expect(page.locator('#ficha-view')).toBeHidden();
+  const liberarMarca = segurar(portalGabriel, 'POST');
+  try {
+    await page.getByRole('button', { name: 'Marcar como visto', exact: true }).click();
+    await expect.poll(() => estado.posts.length).toBe(1);
+    estado.sessaoExpirou = true;
+    await page.getByRole('tab', { name: 'Plano de cuidado' }).click();
+    await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+    await expect(page.locator('#ficha-view')).toBeHidden();
+  } finally {
+    liberarMarca();
+  }
   await expect(page.getByText(tituloObjetivo)).toHaveCount(0);
   await expect(page.getByText(gabriel.nome, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /marcadas|marcar como visto/ })).toHaveCount(0);
+  expect(estado.posts).toHaveLength(1);
 });
 
 test('Documento recusado conserva apenas o metadado e o destino reaparece em outro vínculo', async ({

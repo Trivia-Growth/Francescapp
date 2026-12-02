@@ -7,8 +7,26 @@ import sys
 
 from PIL import Image, ImageDraw
 
-capturas, referencias, saida = (Path(pasta) for pasta in sys.argv[1:])
+capturas, referencias, saida, *base = (Path(pasta) for pasta in sys.argv[1:])
 saida.mkdir(parents=True, exist_ok=True)
+
+def prancha_comparativa(esquerda, direita, rotulo, destino):
+    largura, altura = direita.size
+    faixa, separador = 44, 16
+    prancha = Image.new(
+        "RGB", (largura * 2 + separador, altura + faixa), "#FAF7F2"
+    )
+    desenho = ImageDraw.Draw(prancha)
+    desenho.text((12, 17), rotulo, fill="#252D1C")
+    desenho.text(
+        (largura + separador + 12, 17),
+        f"BUILD LOCAL | {largura} px | DADOS FICTICIOS",
+        fill="#252D1C",
+    )
+    prancha.paste(esquerda, (0, faixa))
+    prancha.paste(direita, (largura + separador, faixa))
+    prancha.save(destino, quality=93)
+
 
 for largura, altura, referencia, recorte in (
     (390, 844, "R6", (50, 55, 851, 1685)),
@@ -23,20 +41,17 @@ for largura, altura, referencia, recorte in (
 
     pagina = Image.open(capturas / f"portal-{largura}.png").convert("RGB")
     assert pagina.size == (largura, altura)
-    faixa, separador = 44, 16
-    prancha = Image.new(
-        "RGB", (largura * 2 + separador, altura + faixa), "#FAF7F2"
+    prancha_comparativa(
+        modelo, pagina, f"REFERENCIA {referencia} | {largura} px",
+        saida / f"comparativo-{largura}.webp",
     )
-    desenho = ImageDraw.Draw(prancha)
-    desenho.text((12, 17), f"REFERENCIA {referencia} | {largura} px", fill="#252D1C")
-    desenho.text(
-        (largura + separador + 12, 17),
-        f"BUILD LOCAL | {largura} px | DADOS FICTICIOS",
-        fill="#252D1C",
-    )
-    prancha.paste(modelo, (0, faixa))
-    prancha.paste(pagina, (largura + separador, faixa))
-    prancha.save(saida / f"comparativo-{largura}.webp", quality=93)
+    if base:
+        with Image.open(base[0] / f"portal-{largura}.png") as anterior:
+            assert anterior.size == pagina.size
+            prancha_comparativa(
+                anterior, pagina, f"ANTES DA REVISAO SPEC | {largura} px | DADOS FICTICIOS",
+                saida / f"antes-depois-{largura}.webp",
+            )
     with Image.open(capturas / f"regioes-{largura}.png") as nativo:
         nativo.save(saida / f"recorte-nativo-{largura}.webp", lossless=True)
 

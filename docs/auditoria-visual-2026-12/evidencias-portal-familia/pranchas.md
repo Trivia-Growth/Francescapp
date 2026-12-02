@@ -1,30 +1,41 @@
-# Portal da família
+# Portal da família · revisão Spec
 
-Evidência local do [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182), tarefas 2.3 e C4.2 do redesign. Build da árvore de produto `20f492df5a2da7b6464c02ce48ce651514be2056` sobre main `5c13ec41`, Node 22.23.5 e Chromium 159.0.8154.6, com API interceptada no próprio navegador. Pessoas, conteúdo, sessão, datas e arquivo são fictícios.
+Evidência local do [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182). A comparação de interface usa a base `0bfba5048435b76aec182eba42e7effd6e212111` e o produto corrigido `46fbf1787cad389f332b8589a493bdce234ef7dd`, com Node 22.23.5, Chromium 159.0.8154.6 e API interceptada no navegador. Pessoas, conteúdo, sessão, datas e arquivo são fictícios. [Linha de base legada `a8cf62db`](README.md) · [Prova conectada de `20f492df` com o servidor #184](final.md)
 
 ## Pranchas
 
-| Largura | Prancha | Captura nativa do Portal |
-| --- | --- | --- |
-| 390 × 844 | [R6 e build](comparativo-390.webp) | [Regiões em escala 1:1](recorte-nativo-390.webp) |
-| 1440 × 900 | [R7 e build](comparativo-1440.webp) | [Regiões em escala 1:1](recorte-nativo-1440.webp) |
+| Largura | Referência e build | Revisão antes/depois | Captura nativa do Portal |
+| --- | --- | --- | --- |
+| 390 × 844 | [R6 e build](comparativo-390.webp) | [Antes e depois](antes-depois-390.webp) | [Regiões em escala 1:1](recorte-nativo-390.webp) |
+| 1440 × 900 | [R7 e build](comparativo-1440.webp) | [Antes e depois](antes-depois-1440.webp) | [Regiões em escala 1:1](recorte-nativo-1440.webp) |
 
 O [original R6](../referencias/R6.png) tem 897 × 1752 px. O recorte da tela dentro da moldura do aparelho usa a caixa nativa `(50, 55, 851, 1685)`. O [original R7](../referencias/R7.png) tem 1672 × 941 px e conserva a composição inteira. Cada referência é redimensionada proporcionalmente para a mesma largura em pixels do build ao lado. O build usa viewport em escala 1:1, sem ajuste de zoom ou recorte da dobra. O recorte nativo mantém o Portal como renderizado e inclui regiões abaixo da dobra. A evidência adicional registra [320 px](portal-320.webp), [768 px](portal-768.webp) e [foco antes do Enter a 390 px](teclado-390.webp).
 
 A comparação acompanha cor, contraste, perfil de leitura e distribuição das ações a partir de R6/R7 e do feedback do dono sobre a fatia 1. A identidade vem da carteira familiar ou da confirmação do caso. O nome de preferência vem da projeção de Dados. A primeira publicação vem dos metadados do feed #178 e o Plano da página de objetivos com `visibilidade=publica`. A marca no feed é individual. A lista da equipe segue o estado vazio do contrato. Retratos, agenda, mensagens, contato direto e o resumo do último turno das referências seguem sem fonte familiar para essa composição. Relatórios do cuidado abre o destino existente por período.
 
-## Medidas da amostra
+## Resultados da revisão
 
-| Viewport | Primeira ação desde a navegação | Primeira publicação desde a navegação | Fim da primeira publicação / limite livre |
-| --- | ---: | ---: | ---: |
-| 320 × 800 | 466 ms | 480 ms | 710 / 729 px |
-| 390 × 844 | 403 ms | 419 ms | 654 / 773 px |
-| 768 × 900 | 401 ms | 426 ms | 732 / 837 px |
-| 1440 × 900 | 407 ms | 419 ms | 681 / 900 px |
+| Achado | Antes | Depois |
+| --- | --- | --- |
+| Audiência de Documentos | Após o 403, a aba sumiu. O atalho e o link continuaram ativos. Enter repetiu a leitura recusada, totalizando dois GETs de Documentos. | Aba, atalho e link deixam de existir nesse caso. O feed conserva somente o tipo, a data e a marca do metadado autorizado pelo #178. Voltar a Dados conserva o total de um GET de Documentos. Outra seção e outro vínculo autorizado permanecem operáveis. |
+| Acolhimento e identidade | Nome antes do acolhimento no DOM nas quatro larguras. A ação e a identidade estavam em fileiras diferentes no desktop. | Acolhimento precede a identidade no DOM nas quatro larguras. A 1440 px, identidade e ações dividem a mesma fileira, preservando os destinos nativos. O retorno e o índice dividem a faixa seguinte. |
+| Teclado durante o 503 | Enter em Tentar deixava foco no `BODY` enquanto a resposta ficava pendente. | Enter move o foco para o título estável Atualizações do caso. O título conserva o foco na espera e no erro. A resposta respeita o foco movido pelo usuário. Com revogação confirmada, a Ficha fecha e o foco retorna ao título da lista. A recuperação do Plano e da paginação mantém seus próprios contextos. |
+| Resposta tardia da marca | Em `11c9618d`, um POST do corte A pendente e um cursor 422 permitiam Atualizar lista. O documento de B apareceu como Novo e a confirmação tardia de A retirou esse selo indevidamente. | A confirmação usa `visto_ate` do servidor na lista que estiver vigente e conserva a página. O documento publicado 1 µs após A continua Novo em B, inclusive depois de paginar. O teste fez um único POST e quatro GETs do feed, correspondentes à abertura, cursor recusado, atualização explícita e nova página. Uma troca de caso com POST pendente conservou só o POST original. |
 
-Os valores vêm de uma navegação por tamanho em loopback sem latência artificial e com cache de contexto vazio. O roteiro verifica a identidade, o atalho e a primeira publicação acima da barra móvel, ausência de rolagem horizontal no documento, alvo de pelo menos 44 px, carregamento de DM Sans e Cormorant Garamond, foco visível e Enter que abre o Diário no caso e foca o título da Ficha. A primeira dobra abriu quatro GETs por cenário de caso único: sessão, lista de vínculos, feed e página de Plano. O GET do Diário só sai ao acionar seu destino. [Medidas brutas](medidas.json)
+Os focais cobrem também 403 de Plano e Diário. Ao voltar a Dados, o Plano recusado perde a prévia e a ação. O Diário recusado conserva o metadado publicado sem destino acionável. O teste de Documentos exercita Orientações por teclado, nenhum GET lateral de Diário, relatório ou arquivo, e abre Documentos com outro vínculo. [Observação anterior](spec-antes.json) · [Observação corrigida](spec-depois.json)
 
-D8 no build local com as mesmas dependências da base. O JavaScript de entrada foi de 176,94 kB para 177,73 kB gzip (+0,79 kB) e o chunk do Portal mediu 2,99 kB JS e 1,39 kB CSS gzip. O percurso capturado transferiu no total 245.322 bytes de JavaScript gzip até a primeira ação, incluindo os módulos comuns da casca e da Ficha. O build conserva o aviso de chunk inicial acima de 500 kB antes de gzip.
+## Medidas da composição
+
+| Viewport | Acolhimento antes/depois, topo em px | Primeira publicação antes/depois, topo em px | Fim da publicação / limite livre, depois | Primeira ação, depois |
+| --- | ---: | ---: | ---: | ---: |
+| 320 × 800 | 336 / 77 | 647 / 549 | 612 / 729 px | 488 ms |
+| 390 × 844 | 309 / 77 | 591 / 494 | 556 / 773 px | 412 ms |
+| 768 × 900 | 357 / 78 | 669 / 511 | 574 / 837 px | 455 ms |
+| 1440 × 900 | 256 / 69 | 618 / 490 | 553 / 900 px | 413 ms |
+
+Uma navegação por tamanho em loopback sem latência artificial, com contexto vazio. O roteiro verifica ordem no DOM, posição da identidade e do atalho lado a lado no desktop, publicação acima da barra inferior, largura útil sem rolagem horizontal, alvo de 44 px, DM Sans e Cormorant Garamond carregadas, foco visível e Enter no destino canônico Diário. Em caso único foram quatro GETs na primeira dobra em ambos os builds: sessão, lista de vínculos, feed e Plano. Diário só consulta quando acionado. [Medidas anteriores](medidas-antes-spec.json) · [Medidas corrigidas e orçamento](medidas.json)
+
+O asset botânico reutiliza [a arte institucional da prancha de Casos](../casos-media/botanica.webp) como fundo CSS decorativo. É a imagem original de 228 × 249 px, com 10.110 bytes, sem texto, pessoas ou dados do caso. O bundle emite um WebP com hash, carregado pela folha do Portal, com sobreposição oliva atrás do texto. O JavaScript de entrada passou de 177,73 kB para 178,02 kB gzip entre os builds da revisão. O chunk do Portal terminou em 3,44 kB JS e 1,63 kB CSS gzip. O percurso carregou 246.068 bytes de JS gzip até a primeira ação. O build mantém o aviso existente de chunk inicial superior a 500 kB antes de gzip.
 
 ## Reprodução local
 
@@ -46,4 +57,6 @@ python3 scripts/prova-celular/portal-familia-pranchas.py "$TMPDIR/capturas" \
   docs/auditoria-visual-2026-12/referencias "$TMPDIR/pranchas"
 ```
 
-Os seis cenários Chromium cobrem zero, um e vários vínculos, entrada dedicada e gerenciada, feed e Plano independentes, cursor opaco, descarte em troca e revogação, 503 por projeção, 404 com a experiência anterior, sessão expirada, marca com corte e identidade originais após perder resposta, abertura por Enter e nova guia, guard de rascunho, publicação textual, objetivos apenas de leitura e documento autorizado com download sob demanda e 403 local. Se apenas o Plano responder 401, a rota canônica de sessão e o vínculo são reconfirmados antes de continuar; se o vínculo segue válido, o feed continua disponível. Quando o feed retorna 404, o Portal cancela a leitura do Plano que ainda estiver em voo, descarta sua prévia e monta a projeção anterior de Dados do paciente. A confirmação de leitura e a auditoria de servidor e banco são do contrato #178. A prova positiva do Plano no backend corrigido segue na coordenação do #184.
+Os 12 cenários Chromium passaram no produto corrigido, incluindo replay, foco em espera e erro, recusa, troca de pessoa e sessão expirada. Para reproduzir a corrida do selo, filtre por `200 tardio`. Compare com `11c9618d` usando o mesmo teste, que fica vermelho na confirmação antiga. Para reproduzir as pranchas antes/depois, execute o capturador sobre o build de `0bfba504` com `antes` como último argumento e passe a pasta das capturas anteriores como quarto argumento do gerador.
+
+A pilha conectada anterior confirmou o Plano dedicado 401→200, o 403 de outro vínculo e um efeito/auditoria da marca repetida no mesmo corte, usando `20f492df` com o servidor #184 `76d8829c`. A revisão reproduziu o consumidor com fixtures locais. [Relatório conectado](final.md)

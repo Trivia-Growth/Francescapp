@@ -1,5 +1,7 @@
 # Portal da família · fatia 2.3
 
+A rodada visual e os focais da revisão Spec no produto `46fbf178` estão nas [pranchas R6/R7 e nos comparativos antes/depois](pranchas.md). A prova conectada de `20f492df` com o #184 permanece registrada separadamente.
+
 Linha de base do frontend `a8cf62dba4df623cd2861257800279a219f2003b` e laboratório de servidor `d6b41199430147e7367d3247e405a151a038d0c5`, em 02/12/2026. Node 22.23.5, Chromium 159.0.8154.6, guarda/travas do repositório e temporários em disco. Nenhum atendimento ou ambiente externo participa da prova. [Tarefas e critérios](../../../openspec/changes/redesign-experiencia-francescato/tasks.md#backlog-c--4-portal-da-família) · [Inventário familiar R6/R7](../../../openspec/changes/redesign-experiencia-francescato/inventario-de-informacoes.md#portal-da-família) · [ADR do feed e da marca](../../../openspec/changes/redesign-experiencia-francescato/adr-portal-da-familia.md)
 
 [Rodada final do #182 com servidor #184, consumo e demonstração](final.md)
