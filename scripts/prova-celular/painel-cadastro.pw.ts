@@ -49,7 +49,7 @@ test('abre pelo botão com o foco no título do formulário', async ({ page }) =
   await expect(dialogo).not.toHaveAttribute('open', '');
   await conferirAxe(page, 'painel-cadastro — diálogo fechado');
 
-  await page.getByRole('button', { name: 'Novo caso' }).click();
+  await page.getByRole('link', { name: 'Novo paciente' }).click();
 
   await expect(dialogo).toHaveAttribute('open', '');
   await expect(page.locator('#create-title')).toBeFocused();
@@ -60,7 +60,7 @@ test('abre pelo botão com o foco no título do formulário', async ({ page }) =
 test('Tab e Shift+Tab percorrem o diálogo inteiro e nunca saem dele', async ({ page }) => {
   const erros = vigiarErros(page);
   await abrirBancada(page);
-  await page.getByRole('button', { name: 'Novo caso' }).click();
+  await page.getByRole('link', { name: 'Novo paciente' }).click();
   await expect(page.locator('#create-title')).toBeFocused();
 
   // Mais voltas do que há controles no formulário: se houver saída, ela aparece.
@@ -80,7 +80,7 @@ test('Esc e "Fechar" fecham o diálogo', async ({ page }) => {
   const erros = vigiarErros(page);
   await abrirBancada(page);
   const dialogo = page.locator('#cadastro-dialogo');
-  const abrir = page.getByRole('button', { name: 'Novo caso' });
+  const abrir = page.getByRole('link', { name: 'Novo paciente' });
 
   await abrir.click();
   await expect(dialogo).toHaveAttribute('open', '');
