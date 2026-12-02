@@ -15,7 +15,7 @@ const dataRegistro = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 });
 
-const rotulosEtapa = {
+export const rotulosEtapa = {
   diagnostico: 'Diagnóstico',
   planejamento: 'Planejamento',
   implementacao: 'Implementação',

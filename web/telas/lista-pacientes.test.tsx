@@ -7,6 +7,7 @@ import type { ItemListaCasos } from '../../packages/contracts/src/lista-casos.js
 import {
   restaurarFocoCarteira,
   TelaListaPacientes,
+  type PropsDistribuicaoEtapas,
   type PropsListaPacientes,
 } from './lista-pacientes.js';
 
@@ -585,4 +586,83 @@ it('envia motivo como estado do sinal junto do recorte rico e conserva a etapa n
   expect(props.aoFiltrar).not.toHaveBeenCalled();
   expect(container.querySelector('select[name="etapa"]')).toBeNull();
   expect(screen.getByRole('columnheader', { name: 'Etapa' })).toBeTruthy();
+});
+
+const ETAPAS_PRONTAS = {
+  estado: 'pronta',
+  dados: {
+    total: 14,
+    sem_etapa: 2,
+    etapas: [
+      { etapa: 'diagnostico', quantidade: 0 },
+      { etapa: 'planejamento', quantidade: 3 },
+      { etapa: 'implementacao', quantidade: 5 },
+      { etapa: 'coordenacao', quantidade: 0 },
+      { etapa: 'monitoramento', quantidade: 4 },
+    ],
+  },
+} satisfies PropsDistribuicaoEtapas;
+
+it('exibe a distribuição por etapa da carteira integral com situação em outro painel', () => {
+  const { atualizar } = montar({
+    casosRicos: [ANA_RICA],
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+    distribuicaoEtapas: ETAPAS_PRONTAS,
+  });
+  const painel = within(screen.getByRole('region', { name: 'Distribuição por etapa' }));
+  expect(painel.getByText('14')).toBeTruthy();
+  expect(painel.getAllByRole('term').map((termo) => termo.textContent)).toEqual([
+    'Diagnóstico',
+    'Planejamento',
+    'Implementação',
+    'Coordenação',
+    'Monitoramento',
+    'Sem etapa',
+  ]);
+  expect(painel.getByText('Sem etapa').nextElementSibling?.textContent).toBe('2');
+  expect(screen.getByRole('region', { name: 'Distribuição por situação' })).toBeTruthy();
+
+  atualizar({
+    filtrosRicos: { motivo: 'atencao_operacional' },
+    buscaAplicada: 'CASO-0001',
+    casosRicos: [],
+  });
+  expect(painel.getByText('14')).toBeTruthy();
+  atualizar({ distribuicaoEtapas: { estado: 'negada' } });
+  expect(screen.queryByRole('region', { name: 'Distribuição por etapa' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Distribuição por situação' })).toBeTruthy();
+  atualizar({ projecaoAdministrativa: false });
+  expect(screen.queryByRole('region', { name: 'Distribuição por etapa' })).toBeNull();
+});
+
+it('oferece nova tentativa de etapas, devolve o foco ao título e anuncia vazio confirmado', async () => {
+  const usuario = userEvent.setup();
+  const aoTentarNovamente = vi.fn();
+  const { atualizar, props } = montar({
+    casosRicos: [ANA_RICA],
+    distribuicaoEtapas: { estado: 'erro', aoTentarNovamente },
+  });
+  const painel = within(screen.getByRole('region', { name: 'Distribuição por etapa' }));
+  const titulo = painel.getByRole('heading');
+  const tentar = painel.getByRole('button', { name: 'Tentar novamente' });
+  tentar.focus();
+  await usuario.keyboard('{Enter}');
+  expect(document.activeElement).toBe(titulo);
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+  atualizar({ distribuicaoEtapas: { estado: 'carregando' } });
+  expect(painel.getByText('Carregando a distribuição por etapa…')).toBeTruthy();
+  expect(painel.queryByText('Nenhum caso na carteira autorizada.')).toBeNull();
+  atualizar({
+    distribuicaoEtapas: {
+      estado: 'pronta',
+      dados: {
+        total: 0,
+        sem_etapa: 0,
+        etapas: ETAPAS_PRONTAS.dados.etapas.map((item) => ({ ...item, quantidade: 0 })),
+      },
+    },
+  });
+  expect(document.activeElement).toBe(titulo);
+  expect(painel.getByText('Nenhum caso na carteira autorizada.')).toBeTruthy();
 });

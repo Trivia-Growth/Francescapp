@@ -1,6 +1,8 @@
-import { ChevronLeft, ChevronRight, ClipboardList, Plus } from 'lucide-react';
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ClipboardList, Layers3, Plus } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import type { output } from 'zod';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
+import type { distribuicaoEtapasCasoSchema } from '../../packages/contracts/src/etapas-caso.js';
 import type { ItemListaCasos } from '../../packages/contracts/src/lista-casos.js';
 import { avisoSinalOperacional } from '../../packages/contracts/src/pendencia.js';
 import type { ResponsavelOpcao } from '../acompanhamento-caso.js';
@@ -20,7 +22,7 @@ import {
 } from '../filtros-carteira.js';
 import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
 import { LimiteErroPainel } from '../limite-erro-painel.js';
-import { TabelaCasos } from '../linhas-carteira.js';
+import { rotulosEtapa, TabelaCasos } from '../linhas-carteira.js';
 import {
   DistribuicaoCarteira,
   PainelResumoCarteira,
@@ -29,6 +31,19 @@ import {
 
 export { ROTULO_BUSCA };
 export type OrigemFocoCarteira = 'pendencias' | 'atencao';
+
+type LeituraDistribuicaoEtapas =
+  | { estado: 'carregando' }
+  | {
+      estado: 'pronta';
+      dados: output<typeof distribuicaoEtapasCasoSchema>;
+      atualizando?: boolean;
+    }
+  | { estado: 'erro'; aoTentarNovamente: () => void };
+
+export type PropsDistribuicaoEtapas =
+  | LeituraDistribuicaoEtapas
+  | { estado: 'indisponivel' | 'negada' };
 
 export type PropsListaPacientes = {
   /** Página já autorizada, antes da busca local. */
@@ -67,7 +82,7 @@ export type PropsListaPacientes = {
   agenda?: PropsPainelAgenda;
   resumoCarteira?: PropsResumoCarteira;
   /** Painel de etapas fornecido pelo consumidor após confirmar a audiência e a leitura. */
-  distribuicaoEtapas?: ReactNode;
+  distribuicaoEtapas?: PropsDistribuicaoEtapas;
   /** Releitura com resumo pronto e ainda vigente. */
   atualizandoResumo?: boolean;
   aoCadastrar?: () => void;
@@ -183,6 +198,80 @@ function BuscaIntegralCarteira({
   );
 }
 
+const numeroEtapas = new Intl.NumberFormat('pt-BR');
+
+function PainelDistribuicaoEtapas({
+  leitura,
+  nivelTitulo,
+}: {
+  leitura: LeituraDistribuicaoEtapas;
+  nivelTitulo: 2 | 3;
+}) {
+  const idTitulo = useId();
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
+  const dados = leitura.estado === 'pronta' ? leitura.dados : undefined;
+  const atualizando = leitura.estado === 'pronta' && Boolean(leitura.atualizando);
+  return (
+    <section className="francescato-painel francescato-etapas-carteira" aria-labelledby={idTitulo}>
+      <header className="francescato-painel-cabecalho">
+        <Titulo id={idTitulo} ref={titulo} tabIndex={-1}>
+          <Layers3 size={22} aria-hidden="true" /> Distribuição por etapa
+        </Titulo>
+      </header>
+      <p className="francescato-escopo">Carteira autorizada</p>
+      {leitura.estado === 'carregando' || atualizando ? (
+        <output className="sr-only">
+          {atualizando
+            ? 'Atualizando a distribuição por etapa…'
+            : 'Carregando a distribuição por etapa…'}
+        </output>
+      ) : null}
+      {leitura.estado === 'erro' ? (
+        <div className="francescato-estado">
+          <p role="alert">Não foi possível consultar a distribuição por etapa.</p>
+          <Botao
+            peso="secundario"
+            aoAtivar={(evento) => {
+              if (evento.currentTarget === document.activeElement) titulo.current?.focus();
+              leitura.aoTentarNovamente();
+            }}
+          >
+            Tentar novamente
+          </Botao>
+        </div>
+      ) : (
+        <Esqueleto ocupado={leitura.estado === 'carregando' || atualizando}>
+          {dados ? (
+            <>
+              <p className="francescato-etapas-total">
+                <strong>{numeroEtapas.format(dados.total)}</strong>{' '}
+                {dados.total === 1 ? 'caso no total' : 'casos no total'}
+              </p>
+              {dados.total > 0 ? (
+                <dl className="francescato-etapas-legenda">
+                  {[
+                    ...dados.etapas,
+                    { etapa: 'sem_etapa', quantidade: dados.sem_etapa } as const,
+                  ].map(({ etapa, quantidade }) => (
+                    <div key={etapa}>
+                      <dt>{etapa === 'sem_etapa' ? 'Sem etapa' : rotulosEtapa[etapa]}</dt>
+                      <dd>{numeroEtapas.format(quantidade)}</dd>
+                      <meter min={0} max={dados.total} value={quantidade} aria-hidden="true" />
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="francescato-escopo">Nenhum caso na carteira autorizada.</p>
+              )}
+            </>
+          ) : null}
+        </Esqueleto>
+      )}
+    </section>
+  );
+}
+
 export function TelaListaPacientes({
   pacientes,
   casosRicos,
@@ -245,7 +334,14 @@ export function TelaListaPacientes({
   const nivelPainel = nivelTitulo === 1 ? 2 : 3;
   const TituloPainel = nivelTitulo === 1 ? 'h2' : 'h3';
   const resumo = seletor ? undefined : resumoCarteira;
-  const painelEtapas = modoRico && projecaoAdministrativa ? distribuicaoEtapas : undefined;
+  const etapasDisponiveis =
+    modoRico &&
+    projecaoAdministrativa &&
+    (distribuicaoEtapas?.estado === 'carregando' ||
+      distribuicaoEtapas?.estado === 'pronta' ||
+      distribuicaoEtapas?.estado === 'erro')
+      ? distribuicaoEtapas
+      : undefined;
   const dados =
     resumo?.estado === 'pronto' && resumo.dados.distribuicao_por_situacao !== null
       ? resumo.dados
@@ -439,7 +535,7 @@ export function TelaListaPacientes({
             ) : null}
           </div>
         ) : null}
-        {!seletor && (agenda || dados || painelEtapas || atencaoElegivel) ? (
+        {!seletor && (agenda || dados || etapasDisponiveis || atencaoElegivel) ? (
           <div className="francescato-casos-apoio">
             {agenda ? (
               <div>
@@ -453,12 +549,14 @@ export function TelaListaPacientes({
                 ) : null}
               </div>
             ) : null}
+            {etapasDisponiveis ? (
+              <PainelDistribuicaoEtapas leitura={etapasDisponiveis} nivelTitulo={nivelPainel} />
+            ) : null}
             {dados ? (
               <Esqueleto ocupado={atualizandoResumo}>
                 <DistribuicaoCarteira dados={dados} nivelTitulo={nivelPainel} />
               </Esqueleto>
             ) : null}
-            {painelEtapas}
             {atencaoElegivel && aoAbrirPendencias ? (
               <section className="francescato-painel" aria-labelledby={idAtencao}>
                 <header className="francescato-painel-cabecalho">

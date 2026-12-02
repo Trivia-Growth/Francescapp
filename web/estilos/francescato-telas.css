@@ -755,6 +755,62 @@
   padding-block: 8px;
 }
 
+.francescato-etapas-carteira .francescato-etapas-total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-block: 8px 12px;
+  color: var(--francescato-texto-suave);
+  font-size: 0.875rem;
+}
+
+.francescato-etapas-total strong {
+  color: var(--color-francescato-oliva);
+  font: 700 1.75rem / 1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.francescato-etapas-legenda {
+  display: grid;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.francescato-etapas-legenda > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.francescato-etapas-legenda dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.francescato-etapas-legenda meter {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  block-size: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pilula);
+  background: var(--color-francescato-areia);
+}
+
+.francescato-etapas-legenda meter::-webkit-meter-bar {
+  border: 0;
+  background: var(--color-francescato-areia);
+}
+
+.francescato-etapas-legenda meter::-webkit-meter-optimum-value {
+  background: var(--color-francescato-dourado);
+}
+
+.francescato-etapas-legenda meter::-moz-meter-bar {
+  background: var(--color-francescato-dourado);
+}
+
 .francescato-casos-cabecalho {
   display: flex;
   flex-wrap: wrap;
