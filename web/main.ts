@@ -2164,7 +2164,9 @@ function fecharAgendaDetalhada(): void {
     agendaDetalhada.abort();
     agendaDetalhada = null;
     casca.desenharAgenda(null);
-    elemento('agenda-individual').hidden = true;
+    const destino = elemento('agenda-individual');
+    destino.hidden = true;
+    if (destino.parentElement !== listaView) listaView.insertBefore(destino, elemento('workspace'));
   }
 }
 
@@ -2285,6 +2287,8 @@ function abrirAgendaDetalhada(criarCompromisso = false, origem?: 'ficha'): void 
   const origemDoFoco = document.activeElement;
   const controle = new AbortController();
   agendaDetalhada = controle;
+  // O mesmo painel atende a Carteira e a Ficha, que mantém a lista oculta.
+  if (daFicha) fichaView.before(destino);
   destino.hidden = false;
   void import('./agenda-individual.js').then(
     ({ AgendaIndividual }) => {
@@ -2338,9 +2342,7 @@ function abrirAgendaDetalhada(criarCompromisso = false, origem?: 'ficha'): void 
       destino.focus();
     },
     () => {
-      if (agendaDetalhada !== controle) return;
-      agendaDetalhada = null;
-      destino.hidden = true;
+      if (agendaDetalhada === controle) fecharAgendaDetalhada();
     },
   );
 }
