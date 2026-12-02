@@ -18,12 +18,19 @@ import type { ServicoTurnoHttp } from './servico-turno-http.js';
 import { Formulario } from './telas/formulario.js';
 import type { DeclaracaoLocalizacao } from './turno-execucao-localizacao.js';
 
+type Revalidar = (sinal: AbortSignal) => Promise<void>;
+type AcompanharRevalidacao = (revalidar: Revalidar) => () => void;
+
 type OpcoesTurnoProprio = {
   acessoPerdido(erro?: unknown): void;
   alteracaoPendente?(valor: boolean): void;
-  acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
+  acompanharRevalidacao?: AcompanharRevalidacao;
   /** A execução do cuidado, composta abaixo do turno. */
-  renderizarExecucao?(turno: Turno | null, alteracaoPendente: (valor: boolean) => void): ReactNode;
+  renderizarExecucao?(
+    turno: Turno | null,
+    alteracaoPendente: (valor: boolean) => void,
+    acompanharRevalidacao: AcompanharRevalidacao,
+  ): ReactNode;
   localizacao?: {
     coletar(): Promise<DeclaracaoLocalizacao>;
     registrar(
@@ -143,6 +150,8 @@ export function TelaTurnoProprio({
   );
   const [execucaoAbertaPara, definirExecucaoAbertaPara] = useState<string | null>(null);
   const [passagemAbertaPara, definirPassagemAbertaPara] = useState<string | null>(null);
+  const revalidacoes = useRef(new Map<'execucao' | 'passagem', Revalidar>());
+  const contextoCarregado = useRef('sem-turno');
   const alvoExecucao = useRef<HTMLElement>(null);
   const alvoPassagem = useRef<HTMLElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -215,11 +224,18 @@ export function TelaTurnoProprio({
 
   const mostrar = useCallback(
     (turno: Turno | null) => {
+      const contexto = turno?.turno_id ?? 'sem-turno';
+      if (contextoCarregado.current !== contexto) {
+        execucaoPendenteRef.current = false;
+        passagemPendenteRef.current = false;
+        avisarPendencia();
+      }
       definirPermiteAbrir(!turno || turno.situacao === 'encerrado');
+      contextoCarregado.current = contexto;
       definirConteudo(turno ? { tipo: 'turno', turno } : { tipo: 'vazio' });
       definirConsultaFalhou(false);
     },
-    [definirPermiteAbrir],
+    [avisarPendencia, definirPermiteAbrir],
   );
 
   const registrarLocalizacaoPendente = useCallback(async () => {
@@ -283,13 +299,29 @@ export function TelaTurnoProprio({
       sinal?.throwIfAborted();
       const turno = atual ?? (await servico.consultarUltimo(pacienteId, sinal));
       sinal?.throwIfAborted();
-      mostrar(turno);
-      if (recuperado && !pendencia) marcarTentativaTurno(false);
-      definirStatus(
-        pendencia
-          ? 'Existe uma operação pendente. Recupere o resultado antes de continuar.'
-          : 'Consulta atualizada.',
-      );
+      if (
+        revalidacao &&
+        !pendencia &&
+        (turno?.turno_id ?? 'sem-turno') === contextoCarregado.current
+      ) {
+        // Só os painéis que a pessoa abriu têm consumidores em memória.
+        await Promise.all(
+          [...revalidacoes.current.values()].map((revalidar) => revalidar(sinal ?? revalidacao)),
+        );
+        sinal?.throwIfAborted();
+      }
+      const publicarLeitura = () => {
+        mostrar(turno);
+        if (recuperado && !pendencia) marcarTentativaTurno(false);
+        definirStatus(
+          pendencia
+            ? 'Existe uma operação pendente. Recupere o resultado antes de continuar.'
+            : 'Consulta atualizada.',
+        );
+      };
+      // A casca revela a Ficha assim que a revalidação retorna.
+      if (revalidacao) flushSync(publicarLeitura);
+      else publicarLeitura();
     },
     [servico, pacienteId, definirPendente, marcarTentativaTurno, mostrar],
   );
@@ -332,7 +364,8 @@ export function TelaTurnoProprio({
         const turno = await servico.consultar(pacienteId, resultado.turno_id, sinal);
         sinal?.throwIfAborted();
         if (!turno) throw new Error('Turno não confirmado');
-        await registrarLocalizacaoPendente();
+        if (localizacaoPendenteRef.current?.turnoId === turno.turno_id)
+          await registrarLocalizacaoPendente();
         // Não reconhecer antes de consultar: uma falha mantém IDs recuperáveis no servidor.
       }
       if (resultado.resultado === 'cancelada') localizacaoPendenteRef.current = null;
@@ -418,6 +451,20 @@ export function TelaTurnoProprio({
 
   const turnoVisivel = conteudo.tipo === 'turno' ? conteudo.turno : null;
   const chaveContexto = turnoVisivel?.turno_id ?? 'sem-turno';
+  const acompanharPainel = useCallback((painel: 'execucao' | 'passagem', revalidar: Revalidar) => {
+    revalidacoes.current.set(painel, revalidar);
+    return () => {
+      if (revalidacoes.current.get(painel) === revalidar) revalidacoes.current.delete(painel);
+    };
+  }, []);
+  const acompanharExecucao = useCallback(
+    (revalidar: Revalidar) => acompanharPainel('execucao', revalidar),
+    [acompanharPainel],
+  );
+  const acompanharPassagem = useCallback(
+    (revalidar: Revalidar) => acompanharPainel('passagem', revalidar),
+    [acompanharPainel],
+  );
   const execucaoAberta = chaveContexto === execucaoAbertaPara;
   const passagemAberta = chaveContexto === passagemAbertaPara;
 
@@ -550,7 +597,12 @@ export function TelaTurnoProprio({
   return (
     <section data-turno-proprio className="meu-turno" aria-labelledby="meu-turno-titulo">
       <header className="meu-turno-cabecalho">
-        <h3 id="meu-turno-titulo" ref={tituloRef} tabIndex={-1} className="m-0 text-secao">
+        <h3
+          id="meu-turno-titulo"
+          ref={tituloRef}
+          tabIndex={-1}
+          className="m-0 font-serifada text-secao"
+        >
           Meu turno
         </h3>
         <Botao
@@ -574,11 +626,7 @@ export function TelaTurnoProprio({
             </MarcaEstado>
           ) : null}
         </div>
-        <Esqueleto
-          ocupado={ocupada}
-          aria-label="Situação e horários do turno"
-          className="meu-turno-confirmado"
-        >
+        <Esqueleto ocupado={ocupada} className="meu-turno-confirmado">
           {turnoConfirmado && turnoVisivel ? <HorasDoTurno turno={turnoVisivel} /> : null}
           {turnoConfirmado && conteudo.tipo === 'vazio' ? (
             <p className="m-0 text-corpo">Você não tem turno aberto neste caso.</p>
@@ -625,7 +673,7 @@ export function TelaTurnoProprio({
               defaultChecked={false}
               className="h-5 w-5 flex-none accent-primaria"
             />
-            Confirmo que desejo abrir meu turno neste caso.
+            <span>Confirmo que desejo abrir meu turno neste caso.</span>
           </label>
           <Botao
             peso="principal"
@@ -684,7 +732,7 @@ export function TelaTurnoProprio({
         {execucaoAberta && conteudo.tipo !== 'nenhum' ? (
           <Superficie>
             <div key={turnoVisivel?.turno_id ?? 'sem-turno'}>
-              {opcoes.renderizarExecucao?.(turnoVisivel, alteracaoExecucao)}
+              {opcoes.renderizarExecucao?.(turnoVisivel, alteracaoExecucao, acompanharExecucao)}
             </div>
           </Superficie>
         ) : null}
@@ -699,7 +747,7 @@ export function TelaTurnoProprio({
       >
         {passagemAberta && turnoVisivel ? (
           <Superficie className="meu-turno-passagem">
-            <h3 id="meu-turno-passagem-titulo" className="m-0 text-secao">
+            <h3 id="meu-turno-passagem-titulo" className="m-0 font-serifada text-secao">
               Passagem de cuidado
             </h3>
             <PassagemTurnoTela
@@ -710,6 +758,7 @@ export function TelaTurnoProprio({
               opcoes={{
                 acessoPerdido: (erro) => fora((alvo) => alvo.acessoPerdido(erro)),
                 alteracaoPendente: alteracaoPassagem,
+                acompanharRevalidacao: acompanharPassagem,
                 encerrar: (registroId) => encerrarTurno(turnoVisivel, registroId),
               }}
             />

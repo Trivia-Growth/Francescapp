@@ -26,6 +26,7 @@ import { Formulario } from './telas/formulario.js';
 type OpcoesPassagem = {
   acessoPerdido(erro?: unknown): void;
   alteracaoPendente?(valor: boolean): void;
+  acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
   encerrar(registroId: string): Promise<void>;
 };
 
@@ -198,30 +199,41 @@ export function PassagemTurnoTela({
     [fora],
   );
 
-  const carregar = useCallback(async () => {
-    if (!publicacaoRef.current) capturarEditor();
-    definirStatus('Consultando passagem…');
-    const consultada = await servico.consultarPassagem(pacienteId, turno.turno_id);
-    if (publicacaoRef.current && recusaDefinitivaRef.current) consultaAposRecusaRef.current = true;
-    const pendente = publicacaoRef.current;
-    if (
-      consultada.propria &&
-      pendente &&
-      consultada.propria.versao_passagem === pendente.entrada.versao_esperada + 1 &&
-      JSON.stringify(consultada.propria.conteudo) === JSON.stringify(pendente.entrada.conteudo)
-    ) {
-      publicacaoRef.current = null;
-      rascunhoRef.current = null;
-      camposRascunhoRef.current = null;
-      novaVersaoRef.current = false;
-      fora((destino) => destino.alteracaoPendente?.(false));
-    }
-    passagemRef.current = consultada;
-    definirPassagem(consultada);
-    definirCarga((valor) => valor + 1);
-    definirTravado(false);
-    definirStatus('Passagem consultada. Ciência exige confirmação própria.');
-  }, [capturarEditor, fora, pacienteId, servico, turno.turno_id]);
+  const carregar = useCallback(
+    async (revalidacao?: AbortSignal) => {
+      if (!publicacaoRef.current) capturarEditor();
+      definirStatus('Consultando passagem…');
+      const montagem = controladorRef.current?.signal;
+      const sinal = revalidacao && montagem ? AbortSignal.any([montagem, revalidacao]) : montagem;
+      const consultada = await servico.consultarPassagem(pacienteId, turno.turno_id, sinal);
+      sinal?.throwIfAborted();
+      if (publicacaoRef.current && recusaDefinitivaRef.current)
+        consultaAposRecusaRef.current = true;
+      const pendente = publicacaoRef.current;
+      if (
+        consultada.propria &&
+        pendente &&
+        consultada.propria.versao_passagem === pendente.entrada.versao_esperada + 1 &&
+        JSON.stringify(consultada.propria.conteudo) === JSON.stringify(pendente.entrada.conteudo)
+      ) {
+        publicacaoRef.current = null;
+        rascunhoRef.current = null;
+        camposRascunhoRef.current = null;
+        novaVersaoRef.current = false;
+        fora((destino) => destino.alteracaoPendente?.(false));
+      }
+      const publicarLeitura = () => {
+        passagemRef.current = consultada;
+        definirPassagem(consultada);
+        definirCarga((valor) => valor + 1);
+        definirTravado(false);
+        definirStatus('Passagem consultada. Ciência exige confirmação própria.');
+      };
+      if (revalidacao) flushSync(publicarLeitura);
+      else publicarLeitura();
+    },
+    [capturarEditor, fora, pacienteId, servico, turno.turno_id],
+  );
 
   const executar = useCallback(
     async (acao: () => Promise<void>) => {
@@ -231,7 +243,7 @@ export function PassagemTurnoTela({
       try {
         await acao();
       } catch (erro) {
-        falhou(erro);
+        if (!controladorRef.current?.signal.aborted) falhou(erro);
       } finally {
         definirOcupada(false);
         definirPodeDescartar(
@@ -250,6 +262,22 @@ export function PassagemTurnoTela({
     void executar(carregar);
     return () => controlador?.abort();
   }, []);
+
+  const acompanharRevalidacao = opcoes.acompanharRevalidacao;
+  useEffect(
+    () =>
+      acompanharRevalidacao?.(async (sinal) => {
+        if (ocupadaRef.current) throw new FalhaApi('servico_indisponivel');
+        definirOcupada(true);
+        definirTravado(true);
+        try {
+          await carregar(sinal);
+        } finally {
+          definirOcupada(false);
+        }
+      }),
+    [acompanharRevalidacao, carregar, definirOcupada],
+  );
 
   const areaPassagem = passagem?.area_passagem ?? null;
   const mostraEditor =
@@ -392,7 +420,10 @@ export function PassagemTurnoTela({
             </h4>
             {passagem.propria ? (
               <div className="grid min-w-0 gap-2">
-                <Referencia valor={passagem.propria} nome={nome} />
+                <Referencia
+                  valor={{ ...passagem.propria, turno_encerrado_em: turno.encerrado_em }}
+                  nome={nome}
+                />
                 {passagem.recebimento ? (
                   <Linha>{`Destinatário: ${nome(passagem.recebimento.usuario_id)}.`}</Linha>
                 ) : null}
@@ -448,7 +479,7 @@ export function PassagemTurnoTela({
                 onInput={() => fora((destino) => destino.alteracaoPendente?.(true))}
                 aoEnviar={publicar}
               >
-                <div ref={editorRef} className="grid min-w-0 gap-4">
+                <div ref={editorRef} className="meu-turno-passagem-campos grid min-w-0 gap-4">
                   {areaPassagem !== null ? (
                     <CamposSintese
                       key={carga}
@@ -476,7 +507,7 @@ export function PassagemTurnoTela({
                     versão alterada automaticamente.
                   </Linha>
                 ) : null}
-                <div>
+                <div className="meu-turno-passagem-acao">
                   <Botao peso="principal" tipo="submit" disabled={versaoDivergente || travado}>
                     {pendente ? 'Repetir publicação pendente' : 'Publicar síntese de passagem'}
                   </Botao>

@@ -4,7 +4,11 @@
 
 O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) começou em `a8cf62db` do #181 e mantém a Ficha como entrada. Após aprovação do #181, integrou por merge normal a main `5c13ec41`, com árvore idêntica à da base selada. Worktree `/home/lucas/worktrees/redesign-meu-turno`.
 
-O primeiro código executável reúne situação, horários oficiais, execução e passagem e conserva a recuperação explícita da barreira. O roteiro conectado, a comparação R11/R13 e a revisão de 2.4 seguem pendentes.
+O primeiro build executável foi entregue à coordenação em `e8bcacfb` e integrado sem mudança da árvore em `6d0d6034`. A implementação local de 2.4 está concluída. A Ficha mantém o hash, o vínculo e o descarte, e Meu turno agrupa situação, horas oficiais, execução e passagem. A duração confirmada usa os instantes do servidor. Abertura, encerramento, ciência e publicação preservam seus comandos e alçadas.
+
+Node 22.23.5 com guarda e trava em disco. Passaram 52 testes em sete arquivos de Vitest e 17 em quatro arquivos no Chromium, incluindo 503, abertura e encerramento incertos, perda de vínculo, negativa de perfil, rascunho no retorno, Gestão e relatório familiar. A entrada com turno aberto fez 2 GETs próprios. A ausência confirmada fez 3. A comparação R11/R13 usa o build em 390 e 1440 px e registra 320 e 820 px sem overflow. O JS inicial subiu 0,05 KiB em gzip -9 sobre `5c13ec41`. [Capturas, consumo e roteiro](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md)
+
+Próximos passos da coordenação são a prova conectada, a revisão independente, o gate final e o aceite explícito de Lucas.
 
 ## Detalhe do caso da equipe · 2.1–2.2
 

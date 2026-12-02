@@ -250,13 +250,17 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
         throw new FalhaApi('pendencia_externa', 0, true);
       return dados;
     },
-    async consultarPassagem(pacienteId: string, turnoId: string) {
+    async consultarPassagem(pacienteId: string, turnoId: string, sinal?: AbortSignal) {
       const caminho = turnoGrupo3Http.passagem.caminho
         .replace(':paciente_id', paciente(pacienteId))
         .replace(':turno_id', paciente(turnoId));
       const { dados } = await solicitar(
         caminho,
         sucessoRespostaSchema(turnoGrupo3Http.passagem.saida),
+        undefined,
+        undefined,
+        undefined,
+        sinal,
       );
       if (
         dados.propria &&

@@ -131,11 +131,13 @@ it('desmontagem ignora resposta tardia e limpa conteúdo', async () => {
 });
 it('perda de acesso limpa seção e chama descarte da ficha', async () => {
   const { raiz, servico, acessoPerdido } = preparar();
-  servico.consultarAtual.mockRejectedValueOnce(new FalhaApi('sem_permissao', 403));
+  const erro = new FalhaApi('sem_permissao', 403);
+  servico.consultarAtual.mockRejectedValueOnce(erro);
   renderizarTurno(raiz, paciente, servico, { acessoPerdido });
   await aguardar();
   expect(raiz.textContent).toBe('');
   expect(acessoPerdido).toHaveBeenCalledOnce();
+  expect(acessoPerdido).toHaveBeenCalledWith(erro);
 });
 it('não reconhece resultado confirmado antes de consulta real bem-sucedida', async () => {
   const { raiz, servico, acessoPerdido } = preparar();
@@ -232,6 +234,10 @@ it('usa geração recebida do servidor e não repete abertura após resposta per
     expect.any(String),
   );
   expect(raiz.textContent).toContain('Recupere a operação');
+  botao(raiz, 'Atualizar turno').click();
+  await aguardar();
+  expect(raiz.textContent).toContain('Confirmação pendente');
+  expect(servico.encerrarBarreira).not.toHaveBeenCalled();
   botao(raiz, 'Abrir meu turno').click();
   await aguardar();
   expect(servico.abrir).toHaveBeenCalledTimes(1);
@@ -241,7 +247,7 @@ it('recarga recupera passagem do último turno encerrado e mantém abertura sepa
   servico.consultarUltimo.mockResolvedValue({
     ...turno,
     situacao: 'encerrado',
-    encerrado_em: '2026-11-18T13:00:00Z',
+    encerrado_em: '2026-11-18T13:17:00Z',
   });
   renderizarTurno(raiz, paciente, servico, { acessoPerdido });
   await aguardar();
@@ -249,10 +255,14 @@ it('recarga recupera passagem do último turno encerrado e mantém abertura sepa
   expect(servico.consultarUltimo).toHaveBeenCalledWith(paciente, expect.any(AbortSignal));
   expect(servico.consultarPassagem).not.toHaveBeenCalled();
   expect(raiz.textContent).toContain('Duração confirmada');
-  expect(raiz.textContent).toContain('1 h');
+  expect(raiz.textContent).toContain('1 h 17 min');
   botao(raiz, 'Ver passagem do turno').click();
   await aguardar();
-  expect(servico.consultarPassagem).toHaveBeenCalledWith(paciente, turnoId);
+  expect(servico.consultarPassagem).toHaveBeenCalledWith(
+    paciente,
+    turnoId,
+    expect.any(AbortSignal),
+  );
   expect(raiz.textContent).toContain('Encerrado');
   expect(botao(raiz, 'Abrir meu turno').hidden).toBe(false);
   expect(botao(raiz, 'Abrir meu turno').disabled).toBe(true);

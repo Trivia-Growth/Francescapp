@@ -45,6 +45,7 @@ export function criarServicoTurnoExecucaoHttp(
     entrada: Entrada<K>,
     chave?: string,
     anexoId?: string,
+    cancelamento?: AbortSignal,
   ): Promise<Saida<K> | ArquivoTurno> {
     const rota = turnoExecucaoHttp[operacao];
     const atual = conferir();
@@ -91,7 +92,10 @@ export function criarServicoTurnoExecucaoHttp(
     }
     let enviada = false;
     try {
-      const sinal = AbortSignal.any([controle.signal, AbortSignal.timeout(25_000)]);
+      const prazo = AbortSignal.timeout(25_000);
+      const sinal = AbortSignal.any(
+        cancelamento ? [controle.signal, prazo, cancelamento] : [controle.signal, prazo],
+      );
       if (sinal.aborted) throw new Error();
       enviada = mutacao;
       const resposta = await fetch(caminho, {
@@ -208,8 +212,13 @@ export function criarServicoTurnoExecucaoHttp(
       throw new FalhaApi(enviada ? 'pendencia_externa' : 'servico_indisponivel', 0, enviada);
     }
   }
-  const json = async <K extends Operacao>(operacao: K, entrada: Entrada<K>, chave?: string) => {
-    const recebido = await solicitar(operacao, entrada, chave);
+  const json = async <K extends Operacao>(
+    operacao: K,
+    entrada: Entrada<K>,
+    chave?: string,
+    cancelamento?: AbortSignal,
+  ) => {
+    const recebido = await solicitar(operacao, entrada, chave, undefined, cancelamento);
     return turnoExecucaoHttp[operacao].saida.parse(recebido) as Saida<K>;
   };
   const binario = async <K extends 'pdf' | 'baixarAnexo' | 'exportarLocalizacao'>(
@@ -242,7 +251,7 @@ export function criarServicoTurnoExecucaoHttp(
     reconhecer: (entrada: Entrada<'reconhecer'>, chave: string) =>
       json('reconhecer', entrada, chave),
     gravar: (entrada: Entrada<'gravar'>, chave: string) => json('gravar', entrada, chave),
-    catalogo: () => json('catalogo', {}),
+    catalogo: (sinal?: AbortSignal) => json('catalogo', {}, undefined, sinal),
     prescricoesVigentes: (entrada: Entrada<'prescricoesVigentes'> = {}) =>
       json('prescricoesVigentes', entrada),
     configurarCatalogo: (entrada: Entrada<'configurarCatalogo'>, chave: string) =>

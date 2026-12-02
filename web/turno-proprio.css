@@ -100,8 +100,18 @@
 .meu-turno-confirmacao {
   display: flex;
   min-height: var(--controle-md);
+  flex-wrap: nowrap;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--espaco-2);
+  margin: 0;
+}
+
+.meu-turno-confirmacao input {
+  width: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
 }
 
 .meu-turno-recuperacao {
@@ -128,6 +138,27 @@
   cursor: pointer;
 }
 
+.meu-turno-passagem-acao > button {
+  width: 100%;
+}
+
+@container (width < 37rem) {
+  .meu-turno-resumo > div {
+    gap: var(--espaco-3);
+    padding: var(--espaco-4);
+  }
+
+  .meu-turno-horas,
+  .meu-turno-abertura {
+    gap: var(--espaco-2);
+  }
+
+  .meu-turno-dado dd {
+    min-height: 2.375rem;
+    padding-block: var(--espaco-1);
+  }
+}
+
 @container (min-width: 37rem) {
   .meu-turno-horas {
     grid-template-columns: minmax(12rem, 1.5fr) repeat(3, minmax(0, 1fr));
@@ -145,5 +176,17 @@
   .meu-turno-atalhos {
     display: flex;
     flex-wrap: wrap;
+  }
+
+  .meu-turno-passagem-campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .meu-turno-passagem-campos > :has([id$="-atividade"]) {
+    grid-column: 1 / -1;
+  }
+
+  .meu-turno-passagem-acao > button {
+    width: auto;
   }
 }

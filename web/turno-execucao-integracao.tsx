@@ -87,7 +87,7 @@ export function TurnoComExecucao({
             {localizacaoAberta ? <ConsentimentoTurno controle={localizacao} /> : null}
           </details>
         ),
-        renderizarExecucao: (atual, alteracaoPendente) => (
+        renderizarExecucao: (atual, alteracaoPendente, acompanharRevalidacao) => (
           <ExecucaoTurno
             pacienteId={pacienteId}
             turno={atual}
@@ -96,6 +96,7 @@ export function TurnoComExecucao({
               ...opcoes,
               acessoPerdido: (erro) => opcoesRef.current.acessoPerdido(erro),
               alteracaoPendente,
+              acompanharRevalidacao,
             }}
           />
         ),

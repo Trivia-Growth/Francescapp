@@ -1,0 +1,501 @@
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import { createServer, preview, type PreviewServer, type ViteDevServer } from 'vite';
+import { criarErroPublicoSemCampos, statusErroHttp } from '../../packages/contracts/src/erros.js';
+import type { Turno } from '../../packages/contracts/src/turno.js';
+import type {
+  PassagemTurno,
+  PublicarPassagem,
+} from '../../packages/contracts/src/turno-passagem.js';
+import { envelope, id } from '../../web/fixtures/comum.js';
+import { responder } from '../../web/fixtures/despachante.js';
+import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { conferirAxe } from './axe.js';
+
+const caso = pacientes.itens[0];
+const usuario = sessaoAdministrador.usuario.id;
+const base = `/api/pacientes/${caso.id}`;
+const turnos = `${base}/turnos`;
+const execucao = `${base}/execucao-turno`;
+const barreira = '/api/turnos/barreira';
+const rotaTurno = `#paciente/${caso.id}/meu-turno`;
+const inicio = '2026-12-01T12:00:00Z';
+const fim = '2026-12-01T14:30:00Z';
+const textoPassagem = 'Visita de acompanhamento fictícia. Orientações e revisão da rotina.';
+const turnoAberto: Turno = {
+  paciente_id: caso.id,
+  turno_id: id(76, 1),
+  profissional_usuario_id: usuario,
+  situacao: 'aberto',
+  aberto_em: inicio,
+  encerrado_em: null,
+  versao: 1,
+  parametros: {
+    duracao_padrao_minutos: 180,
+    tolerancia_atraso_minutos: 10,
+    tratamento_nao_encerrado: 'sinalizar_pendencia',
+  },
+};
+const turnoEncerrado: Turno = {
+  ...turnoAberto,
+  situacao: 'encerrado',
+  encerrado_em: fim,
+  versao: 2,
+};
+const propriedade = (turno: Turno): NonNullable<PassagemTurno['propria']> => ({
+  turno_aberto_em: turno.aberto_em,
+  turno_encerrado_em: turno.encerrado_em,
+  turno_id: turno.turno_id,
+  registro_id: id(76, 2),
+  diario_registro_id: id(76, 3),
+  autor_usuario_id: usuario,
+  publicado_em: fim,
+  versao_passagem: 1,
+  conteudo: { area: 'Acompanhamento', data: '2026-12-01', atividade: textoPassagem },
+});
+
+let servidor: ViteDevServer | PreviewServer;
+let origem: string;
+const capturas = process.env.CAPTURAS_MEU_TURNO;
+
+test.use({
+  viewport: { width: 390, height: 844 },
+  locale: 'pt-BR',
+  timezoneId: 'America/Sao_Paulo',
+  serviceWorkers: 'block',
+  reducedMotion: 'reduce',
+});
+
+test.beforeAll(async () => {
+  const config = { root: resolve('web'), configFile: resolve('web/vite.config.ts') };
+  const endereco = { host: '127.0.0.1', port: 0 };
+  const dist = process.env.DIST_MEU_TURNO;
+  if (dist) servidor = await preview({ ...config, build: { outDir: dist }, preview: endereco });
+  else {
+    servidor = await createServer({ ...config, server: endereco });
+    await servidor.listen();
+  }
+  const local = servidor.httpServer?.address();
+  if (!local || typeof local === 'string') throw new Error('Vite sem porta local.');
+  origem = `http://127.0.0.1:${local.port}`;
+});
+
+test.afterAll(async () => {
+  if ('close' in servidor) await servidor.close();
+  else await new Promise<void>((ok) => servidor.httpServer?.close(() => ok()));
+});
+
+type Opcoes = {
+  perfil?: 'administrador' | 'profissional';
+  turno?: Turno;
+  sintesePublicada?: boolean;
+  semPassagemAnterior?: boolean;
+  perderResposta?: 'abrir' | 'encerrar';
+  falharAtual?: () => Promise<void>;
+};
+type Reserva = {
+  epoca: number;
+  reserva_id: string;
+  paciente_id: string;
+  turno_id: string;
+  versao_esperada: number;
+};
+type Pedido = { metodo: string; caminho: string; entrada: unknown; chave: string | null };
+
+async function preparar(page: Page, opcoes: Opcoes = {}) {
+  const perfil = opcoes.perfil ?? 'profissional';
+  await page.addInitScript((sessao) => {
+    sessionStorage.setItem('modo-acesso', 'tecnica');
+    sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
+    sessionStorage.setItem('sessao-tecnica', sessao);
+  }, sessaoAdministrador.session_id);
+  const pedidos: Pedido[] = [];
+  let vinculoRevogado = false;
+  let turno = opcoes.turno;
+  let propria = turno && opcoes.sintesePublicada ? propriedade(turno) : null;
+  let reserva: Reserva | null = null;
+  let recibo: (Omit<Reserva, 'epoca'> & { recibo_id: string; resultado: 'confirmada' }) | null =
+    null;
+  let ciencia = false;
+  let falharAtual = opcoes.falharAtual;
+  await page.route('**/*', async (rota) => {
+    const url = new URL(rota.request().url());
+    if (url.origin !== origem) return rota.abort();
+    const caminho = url.pathname;
+    if (!caminho.startsWith('/api/')) return rota.continue();
+    const metodo = rota.request().method();
+    const entrada = metodo === 'GET' ? null : rota.request().postDataJSON();
+    const chave = rota.request().headers()['x-chave-idempotencia'] ?? null;
+    pedidos.push({ metodo, caminho, entrada, chave });
+    const dados = (valor: unknown) => rota.fulfill({ json: envelope(valor) });
+    const falha = (codigo: 'servico_indisponivel' | 'sem_permissao') =>
+      rota.fulfill({
+        status: statusErroHttp[codigo],
+        json: criarErroPublicoSemCampos(codigo, id(76, 9)),
+      });
+    switch (caminho) {
+      case '/api/sessao':
+        return dados({
+          ...sessaoAdministrador,
+          usuario: { ...sessaoAdministrador.usuario, perfil },
+          capacidades: [],
+        });
+      case `${base}/vinculo`:
+        return vinculoRevogado ? falha('sem_permissao') : dados({ paciente_id: caso.id });
+      case base:
+        return dados({ ...caso, data_nascimento: null, contatos: [] });
+      case barreira:
+        return dados({
+          epoca: 7,
+          reserva: reserva ? { id: reserva.reserva_id, estado: 'confirmada' } : null,
+          resultado_pendente: recibo,
+        });
+      case `${barreira}/reservar`:
+        reserva = entrada;
+        return dados({ estado: 'aberta' });
+      case `${barreira}/encerrar`: {
+        if (!reserva) throw new Error('Reconciliação sem reserva na prova.');
+        const { epoca: _epoca, ...contexto } = reserva;
+        recibo = { ...contexto, recibo_id: id(76, 4), resultado: 'confirmada' };
+        reserva = null;
+        return dados({ estado: 'confirmada' });
+      }
+      case `${barreira}/reconhecer`:
+        recibo = null;
+        return dados({ estado: 'reconhecido' });
+      case `${turnos}/atual`:
+        if (falharAtual) {
+          const espera = falharAtual;
+          falharAtual = undefined;
+          await espera();
+          return falha('servico_indisponivel');
+        }
+        return dados(turno?.situacao === 'aberto' ? turno : null);
+      case `${turnos}/ultimo`:
+        return dados(turno ?? null);
+      case `${turnos}/abrir`:
+        turno = { ...turnoAberto, turno_id: entrada.turno_id };
+        return opcoes.perderResposta === 'abrir' ? rota.abort() : dados(turno);
+      case `${turnos}/encerrar`:
+        turno = { ...turnoEncerrado, turno_id: entrada.turno_id };
+        return opcoes.perderResposta === 'encerrar' ? rota.abort() : dados(turno);
+      case `${turnos}/${turno?.turno_id}`:
+        return dados(turno);
+      case `${turnos}/${turno?.turno_id}/passagem`: {
+        if (!turno) throw new Error('Passagem sem turno na prova.');
+        if (metodo === 'POST') {
+          const publicacao = entrada as PublicarPassagem;
+          propria = { ...propriedade(turno), conteudo: publicacao.conteudo };
+          return dados(propria);
+        }
+        return dados({
+          propria,
+          area_passagem: 'Acompanhamento',
+          recebimento: null,
+          identidades: [{ usuario_id: usuario, rotulo: 'Profissional fictício' }],
+          anterior: opcoes.semPassagemAnterior
+            ? null
+            : {
+                referencia: propriedade({ ...turnoEncerrado, turno_id: id(76, 5) }),
+                turno_destinatario_id: turno.turno_id,
+                ciencia: ciencia ? { usuario_id: usuario, registrada_em: fim } : null,
+              },
+        } satisfies PassagemTurno);
+      }
+      case `${turnos}/${turno?.turno_id}/passagem/ciencia`:
+        ciencia = true;
+        return dados({ usuario_id: usuario, registrada_em: fim });
+      case `${execucao}/reconciliar`:
+        return dados({ epoca: 7, resultado_pendente: null });
+      case `${execucao}/catalogo`:
+        return dados([]);
+      case `${execucao}/consentimento`:
+        return dados(null);
+    }
+    const resposta = responder(url.href);
+    return resposta
+      ? rota.fulfill({ json: resposta })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  return {
+    pedidos,
+    revogar() {
+      vinculoRevogado = true;
+    },
+  };
+}
+
+const painel = (page: Page) => page.locator('[data-turno-proprio]');
+const turnosConsultados = (pedidos: Pedido[]) =>
+  pedidos.filter(({ caminho }) => caminho.startsWith(turnos) || caminho.startsWith(barreira));
+
+async function abrirPelaCarteira(page: Page) {
+  await page.goto(`${origem}/#carteira`);
+  await page.locator(`[data-paciente-id="${caso.id}"]`).click();
+  const ficha = page.locator('#ficha-view');
+  await expect(ficha.locator('#ficha-title')).toHaveText(caso.nome);
+  await ficha.locator('#ficha-mais-secoes summary').press('Enter');
+  await ficha
+    .locator('#ficha-mais-secoes')
+    .getByRole('button', { name: 'Meu turno', exact: true })
+    .press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${rotaTurno}$`));
+}
+
+async function alternarVisibilidade(page: Page, oculto: boolean) {
+  await page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, oculto);
+}
+
+test('carteira, turno confirmado, passagem sob demanda, ciência e rascunho', async ({ page }) => {
+  const { pedidos } = await preparar(page, { turno: turnoAberto });
+  await abrirPelaCarteira(page);
+  const tela = painel(page);
+  const horarios = tela.getByText('09:00', { exact: true });
+  await expect(horarios).toBeVisible();
+  await expect(tela.getByText('Em aberto', { exact: true })).toBeVisible();
+  await expect(tela.getByText('Duração confirmada', { exact: true })).toHaveCount(0);
+  expect(turnosConsultados(pedidos).map(({ caminho }) => caminho)).toEqual([
+    barreira,
+    `${turnos}/atual`,
+  ]);
+  expect(pedidos.filter(({ caminho }) => caminho.startsWith(execucao))).toEqual([]);
+  const registrar = tela.getByRole('button', { name: 'Registrar atividade', exact: true });
+  await expect(registrar).toBeInViewport({ ratio: 1 });
+  await registrar.focus();
+  await expect(registrar).toBeFocused();
+  await registrar.press('Enter');
+  await expect(tela.getByRole('region', { name: 'Execução do cuidado' })).toBeFocused();
+  await expect(
+    tela.getByRole('button', { name: 'Registrar ocorrência', exact: true }),
+  ).toBeEnabled();
+  const prepararPassagem = tela.getByRole('button', { name: 'Passagem e encerramento' });
+  await prepararPassagem.press('Enter');
+  await expect(tela.getByRole('region', { name: 'Passagem de cuidado' })).toBeFocused();
+  const registrarCiencia = tela.getByRole('button', { name: 'Registrar minha ciência' });
+  await expect(registrarCiencia).toBeEnabled();
+  expect(pedidos.some(({ caminho }) => caminho.endsWith('/ciencia'))).toBe(false);
+  await registrarCiencia.click();
+  await expect(tela.getByText(/Ciência registrada por Profissional fictício/)).toBeVisible();
+  const atividade = tela.getByRole('textbox', { name: /Atividade \(obrigatória/ });
+  await atividade.fill(textoPassagem);
+  await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+  await expect(tela.getByText('Em aberto', { exact: true })).toBeVisible();
+  await expect(atividade).toHaveValue(textoPassagem);
+  await page.getByRole('button', { name: 'Voltar aos casos' }).click();
+  const aviso = page.getByRole('dialog');
+  await expect(aviso).toBeVisible();
+  await aviso.getByRole('button', { name: /continuar|ficar/i }).click();
+  await expect(page).toHaveURL(new RegExp(`${rotaTurno}$`));
+  await expect(atividade).toHaveValue(textoPassagem);
+  expect(
+    pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/passagem')),
+  ).toEqual([]);
+  await alternarVisibilidade(page, true);
+  await expect(atividade).toBeHidden();
+  await alternarVisibilidade(page, false);
+  await expect(atividade).toBeVisible();
+  await expect(atividade).toHaveValue(textoPassagem);
+  const data = tela.getByRole('textbox', { name: /Data do atendimento/ });
+  await data.fill('01/12/2026');
+  await tela.getByRole('button', { name: 'Publicar síntese de passagem' }).click();
+  await expect(tela.getByRole('button', { name: 'Encerrar meu turno' })).toBeDisabled();
+  expect(
+    pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/passagem')),
+  ).toHaveLength(1);
+});
+
+test('503 mantém estrutura neutra, Atualizar confirma ausência sem antecipar escrita', async ({
+  page,
+}) => {
+  let liberar!: () => void;
+  const espera = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  const { pedidos } = await preparar(page, { falharAtual: () => espera });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  try {
+    await expect(tela.locator('[data-forma=vazio]')).toBeVisible();
+    await expect(tela.getByRole('button', { name: 'Abrir meu turno' })).toHaveCount(0);
+    await expect(tela.locator('time')).toHaveCount(0);
+  } finally {
+    liberar();
+  }
+  await expect(tela.getByRole('alert')).toContainText('Turno indisponível');
+  await expect(tela.getByText('Sem turno aberto', { exact: true })).toHaveCount(0);
+  await tela.getByRole('button', { name: 'Atualizar turno' }).press('Enter');
+  await expect(tela.getByText('Sem turno aberto', { exact: true })).toBeVisible();
+  await expect(tela.getByRole('button', { name: 'Abrir meu turno' })).toBeDisabled();
+  expect(turnosConsultados(pedidos).map(({ caminho }) => caminho)).toEqual([
+    barreira,
+    `${turnos}/atual`,
+    barreira,
+    `${turnos}/atual`,
+    `${turnos}/ultimo`,
+  ]);
+  expect(pedidos.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+});
+
+for (const comando of ['abrir', 'encerrar'] as const) {
+  test(`resposta perdida ao ${comando} mantém a intenção e exige recuperação explícita`, async ({
+    page,
+  }) => {
+    const { pedidos } = await preparar(
+      page,
+      comando === 'abrir'
+        ? { perderResposta: comando }
+        : {
+            perderResposta: comando,
+            turno: turnoAberto,
+            sintesePublicada: true,
+          },
+    );
+    await page.goto(`${origem}/${rotaTurno}`);
+    const tela = painel(page);
+    if (comando === 'abrir') {
+      await tela.getByRole('checkbox', { name: /Confirmo que desejo abrir/ }).press('Space');
+      await tela.getByRole('button', { name: 'Abrir meu turno' }).press('Enter');
+    } else {
+      await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+      await tela.getByRole('checkbox', { name: /Confirmo o encerramento/ }).press('Space');
+      await tela.getByRole('button', { name: 'Encerrar meu turno' }).press('Enter');
+    }
+    const recuperar = tela.getByRole('button', { name: 'Recuperar operação pendente' });
+    await expect(recuperar).toBeFocused();
+    await expect(tela.getByText('Confirmação pendente', { exact: true })).toBeVisible();
+    await expect(tela.locator('time:visible')).toHaveCount(0);
+    const op = `${turnos}/${comando}`;
+    const fechamentoDaBarreira = `${barreira}/encerrar`;
+    await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+    await expect(recuperar).toBeEnabled();
+    await alternarVisibilidade(page, true);
+    await expect(recuperar).toBeHidden();
+    await alternarVisibilidade(page, false);
+    await expect(recuperar).toBeEnabled();
+    expect(pedidos.filter(({ caminho }) => caminho === fechamentoDaBarreira)).toHaveLength(0);
+    const enviado = pedidos.filter(({ caminho }) => caminho === op);
+    expect(enviado).toHaveLength(1);
+    expect(enviado[0].chave).toMatch(/^[0-9a-f-]{36}$/i);
+    const reserva = pedidos.find(({ caminho }) => caminho === `${barreira}/reservar`)
+      ?.entrada as Reserva;
+    expect(enviado[0].entrada).toMatchObject({
+      turno_id: reserva.turno_id,
+      reserva_id: reserva.reserva_id,
+      geracao_reserva: reserva.epoca,
+      ...(comando === 'encerrar' ? { sintese_registro_id: id(76, 2), versao_esperada: 1 } : {}),
+    });
+    await recuperar.press('Enter');
+    await expect(tela.getByText('Resultado recuperado e consulta atualizada.')).toBeVisible();
+    await expect(
+      tela.getByText(comando === 'abrir' ? 'Aberto' : 'Encerrado', { exact: true }),
+    ).toBeVisible();
+    if (comando === 'encerrar')
+      await expect(tela.getByText('2 h 30 min', { exact: true })).toBeVisible();
+    expect(pedidos.filter(({ caminho }) => caminho === op)).toEqual(enviado);
+    expect(pedidos.find(({ caminho }) => caminho === fechamentoDaBarreira)?.entrada).toMatchObject({
+      reserva_id: reserva.reserva_id,
+      epoca: reserva.epoca,
+    });
+    const consulta = pedidos.findIndex(
+      ({ caminho }) => caminho === `${turnos}/${reserva.turno_id}`,
+    );
+    expect(consulta).toBeGreaterThan(-1);
+    expect(
+      pedidos.findIndex(({ caminho }) => caminho === `${barreira}/reconhecer`),
+    ).toBeGreaterThan(consulta);
+  });
+}
+
+test('revalidar perda de vínculo retira o turno antes de mostrar a Carteira', async ({ page }) => {
+  const { pedidos, revogar } = await preparar(page, { turno: turnoAberto });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await expect(tela.getByText('09:00', { exact: true })).toBeVisible();
+  await alternarVisibilidade(page, true);
+  await expect(tela.getByText('09:00', { exact: true })).toBeHidden();
+  revogar();
+  await alternarVisibilidade(page, false);
+  await expect(page).toHaveURL(/#carteira$/);
+  await expect(tela).toHaveCount(0);
+  expect(turnosConsultados(pedidos).map(({ caminho }) => caminho)).toEqual([
+    barreira,
+    `${turnos}/atual`,
+  ]);
+});
+
+test('Administrador não abre turno próprio pelo link direto', async ({ page }) => {
+  const { pedidos } = await preparar(page, { perfil: 'administrador' });
+  await page.goto(`${origem}/${rotaTurno}`);
+  await expect(page.locator('#ficha-title')).toHaveText(caso.nome);
+  await expect(page).not.toHaveURL(new RegExp(`${rotaTurno}$`));
+  await expect(painel(page)).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Meu turno' })).toHaveCount(0);
+  expect(turnosConsultados(pedidos)).toEqual([]);
+});
+
+test('horários e ações cabem a 320, 390, 820 e 1440 px', async ({ page }) => {
+  await preparar(page, { turno: turnoEncerrado, sintesePublicada: true });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await expect(tela.getByText('2 h 30 min', { exact: true })).toBeVisible();
+  const larguras = [];
+  for (const largura of [320, 390, 820, 1440]) {
+    await page.setViewportSize({ width: largura, height: largura < 1000 ? 844 : 900 });
+    const medidas = await tela.evaluate((no) => {
+      const limites = (seletor: string) => {
+        const alvo = no.querySelector(seletor)?.getBoundingClientRect();
+        return alvo ? [alvo.x, alvo.y, alvo.width, alvo.height].map(Math.round) : null;
+      };
+      const barra = document.querySelector('.casca-barra-movel');
+      return {
+        documento: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+        turno: no.scrollWidth,
+        painel: no.clientWidth,
+        resumo: limites('.meu-turno-resumo'),
+        horarios: limites('.meu-turno-horas'),
+        acao: limites('.meu-turno-abertura button'),
+        barraMovel: barra?.getBoundingClientRect().top ?? null,
+      };
+    });
+    expect(medidas.documento).toBe(medidas.viewport);
+    expect(medidas.turno).toBe(medidas.painel);
+    larguras.push(medidas);
+    if (capturas)
+      await page.screenshot({ path: resolve(capturas, `turno-encerrado-${largura}.png`) });
+  }
+  if (capturas)
+    await writeFile(resolve(capturas, 'medidas.json'), JSON.stringify(larguras, null, 2));
+  const axe = await conferirAxe(page, 'Meu turno com horários confirmados');
+  expect(axe.toleradas).toEqual([]);
+});
+
+test('composição de turno em andamento com editor textual', async ({ page }) => {
+  await preparar(page, { turno: turnoAberto, semPassagemAnterior: true });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  const passagem = tela.getByRole('button', { name: 'Passagem e encerramento' });
+  await expect(passagem).toBeEnabled();
+  for (const largura of [390, 1440]) {
+    await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
+    if (capturas) await page.screenshot({ path: resolve(capturas, `turno-aberto-${largura}.png`) });
+  }
+  await passagem.click();
+  await tela.getByRole('textbox', { name: /Data do atendimento/ }).fill('01/12/2026');
+  await tela.getByRole('textbox', { name: /Atividade \(obrigatória/ }).fill(textoPassagem);
+  await expect(tela.getByRole('button', { name: 'Publicar síntese de passagem' })).toBeEnabled();
+  if (capturas) {
+    for (const largura of [390, 1440]) {
+      await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
+      await tela.getByRole('heading', { name: 'Minha síntese de passagem' }).evaluate((no) => {
+        no.scrollIntoView();
+        window.scrollBy(0, -84);
+      });
+      await page.screenshot({ path: resolve(capturas, `turno-passagem-${largura}.png`) });
+    }
+  }
+});
