@@ -2,7 +2,7 @@
 
 ## Meu turno · 2.4
 
-O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) usa `a8cf62db` do #181 e mantém a Ficha como entrada. A implementação paralela começou com autorização do dono, que aprovou o #181 durante a execução. Worktree `/home/lucas/worktrees/redesign-meu-turno`.
+O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) começou em `a8cf62db` do #181 e mantém a Ficha como entrada. Após aprovação do #181, integrou por merge normal a main `5c13ec41`, com árvore idêntica à da base selada. Worktree `/home/lucas/worktrees/redesign-meu-turno`.
 
 O primeiro código executável reúne situação, horários oficiais, execução e passagem e conserva a recuperação explícita da barreira. O roteiro conectado, a comparação R11/R13 e a revisão de 2.4 seguem pendentes.
 
