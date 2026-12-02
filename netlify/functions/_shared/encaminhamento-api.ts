@@ -128,6 +128,22 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/sessao', funcao: 'auth', destino: 'netlify' },
 
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
+  { padrao: '/api/acessos/barreira', funcao: 'barreira-acesso', destino: 'netlify' },
+  { padrao: '/api/acessos/barreira/reservar', funcao: 'barreira-acesso', destino: 'netlify' },
+  { padrao: '/api/acessos/barreira/encerrar', funcao: 'barreira-acesso', destino: 'netlify' },
+  { padrao: '/api/acessos/barreira/reconhecer', funcao: 'barreira-acesso', destino: 'netlify' },
+  { padrao: '/api/contatos/barreira', funcao: 'barreira-contato', destino: 'netlify' },
+  { padrao: '/api/contatos/barreira/reservar', funcao: 'barreira-contato', destino: 'netlify' },
+  { padrao: '/api/contatos/barreira/encerrar', funcao: 'barreira-contato', destino: 'netlify' },
+  { padrao: '/api/contatos/barreira/reconhecer', funcao: 'barreira-contato', destino: 'netlify' },
+  { padrao: '/api/equipe/barreira', funcao: 'barreira-equipe', destino: 'netlify' },
+  { padrao: '/api/equipe/barreira/reservar', funcao: 'barreira-equipe', destino: 'netlify' },
+  { padrao: '/api/equipe/barreira/encerrar', funcao: 'barreira-equipe', destino: 'netlify' },
+  { padrao: '/api/equipe/barreira/reconhecer', funcao: 'barreira-equipe', destino: 'netlify' },
+  { padrao: '/api/tarefas/barreira', funcao: 'barreira-tarefa', destino: 'netlify' },
+  { padrao: '/api/tarefas/barreira/reservar', funcao: 'barreira-tarefa', destino: 'netlify' },
+  { padrao: '/api/tarefas/barreira/encerrar', funcao: 'barreira-tarefa', destino: 'netlify' },
+  { padrao: '/api/tarefas/barreira/reconhecer', funcao: 'barreira-tarefa', destino: 'netlify' },
 
   // ── Lote 3 — plano e coordenação ────────────────────────────────────────────────────────────
 

@@ -19,6 +19,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { createServerClient } from '@supabase/ssr';
 
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
 import { type Caso, type Lote, pessoa, sessao } from './paridade-edge/tipos.ts';
 
 const [arquivoLote = '', fase = 'vigente'] = process.argv.slice(2);
@@ -163,6 +164,10 @@ for (const caso of casos) {
   if (velha.status !== caso.esperado || nova.status !== caso.esperado)
     divergencias.push(`status ${velha.status}/${nova.status}, esperado ${caso.esperado}`);
   if (corpoVelho !== corpoNovo) divergencias.push('corpo');
+  if (caso.erroEsperado !== undefined) {
+    const erro = JSON.stringify(criarErroPublicoSemCampos(caso.erroEsperado, 'X'));
+    if (corpoVelho !== erro || corpoNovo !== erro) divergencias.push('envelope do erro esperado');
+  }
   for (const nome of cabecalhosDaRota)
     if (velha.headers.get(nome) !== nova.headers.get(nome)) divergencias.push(`cabeçalho ${nome}`);
   // A leitura de sessão nunca publica cookie, nos dois lados.

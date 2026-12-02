@@ -198,10 +198,17 @@ Depende de 2.1. Desvio deliberado de E2 (design E9): só a **leitura** da sessã
 
 Depende de 3.4. `barreira-acesso`, `barreira-contato`, `barreira-equipe`, `barreira-tarefa`. **É o lote de maior exigência de prova: são os próprios controles.**
 
-- [ ] 4.1 Migrar as quatro barreiras. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 4.2 Reexecutar a matriz completa de cada barreira contra as Edge Functions, incluindo acesso direto ao banco com identidade sem vínculo, outro paciente, outro perfil, ausência de concessão e revogação com efeito imediato. Evidência: testes positivos e negativos, SQL direto incluído (D5).
-- [ ] 4.3 Provar que a negação não vaza existência de recurso de outro caso, como hoje. Evidência: comparação da resposta negada entre as duas plataformas.
+- [x] 4.1 Migrar as quatro barreiras. Evidência: testes existentes sem alteração de expectativa.
+  - 01/12/2026: quatro entrypoints Deno em `supabase/functions/barreira-*/index.ts`, 16 destinos `netlify` na tabela e quatro declarações no `supabase/config.toml`. Os entrypoints usam as mesmas composições, métodos e interruptores das rotas Netlify e o adaptador D8 do #142. `verificar:rapido`, `typecheck:deno` e 7/7 testes da tabela passaram.
+- [x] 4.2 Reexecutar a matriz completa de cada barreira contra as Edge Functions, incluindo acesso direto ao banco com identidade sem vínculo, outro paciente, outro perfil, ausência de concessão e revogação com efeito imediato. Evidência: testes positivos e negativos, SQL direto incluído (D5).
+  - Pilha privada em disco, psql e Deno sob `ffcm-pilha` e guarda local. Contra esquema restaurado e Vault fictício, a função Deno usou Supavisor transaction em `:55425`; Netlify sob Node 22 usou PostgreSQL local com TLS. 51/51 checks de paridade de status, corpo e cabeçalhos: 11 por acesso/contato/equipe, 13 de tarefa, um vínculo revogado e quatro sessões revogadas. Os 16 caminhos foram exercitados. As quatro chamadas diretas à Edge sem assinatura devolveram 404.
+  - `barreiras-autorizacao.sql`: as quatro RPCs em `authenticated` aceitaram o perfil autorizado com sessão e atestado fictícios e recusaram o outro perfil sem `dados`. `anon` e `service_role` sem EXECUTE. A auditoria confirmou dois eventos permitidos para cada um dos 12 comandos HTTP de reserva, encerramento e reconhecimento.
+  - Provas de banco sob `ffcm-banco` com runner privado em disco: cinco suítes existentes de acesso, equipe, contato, tarefa/RLS e migrador (5/5), mais `barreira_tarefa_cuidado_local.sql` e `contato_barreira_rpc_local.sql` (ambas exit 0).
+- [x] 4.3 Provar que a negação não vaza existência de recurso de outro caso, como hoje. Evidência: comparação da resposta negada entre as duas plataformas.
+  - Reserva de tarefa para paciente existente sem vínculo, paciente inexistente e paciente com vínculo revogado: o mesmo 403 `sem_permissao` e exatamente o envelope público, normalizado o identificador da requisição. Comparação em ambos os runtimes.
 - [ ] 4.4 Encaminhar os 16 caminhos e verificar paridade. Evidência: comparação registrada.
+
+  - Preparação em draft. 3.2 continua aberta para o lote 1. 3.3 registra paridade de 503 com os destinos Netlify, e 3.4 mediu partidas sem alcançar o banco. S.5, revisão independente das barreiras, autorização do corte e a medição real após ativação continuam pendentes.
 
 ## 5. Lote 3 — plano e coordenação, 9 rotas e 19 caminhos
 

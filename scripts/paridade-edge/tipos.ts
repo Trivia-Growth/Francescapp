@@ -1,3 +1,5 @@
+import type { CodigoErro } from '../../packages/contracts/src/erros.ts';
+
 /** Tipos e identificadores fictícios compartilhados pelos lotes de paridade. */
 
 export type Caso = Readonly<{
@@ -12,6 +14,8 @@ export type Caso = Readonly<{
   /** Status que os dois lados precisam devolver. Paridade sem expectativa esconderia dois
    * lados errados do mesmo jeito. */
   esperado: number;
+  /** Exige exatamente o envelope público deste erro, sem dados da operação. */
+  erroEsperado?: CodigoErro;
 }>;
 
 export type Lote = Readonly<{
