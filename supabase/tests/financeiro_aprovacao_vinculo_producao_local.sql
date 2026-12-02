@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261202150000_financeiro_e_aprovacao_exigem_vinculo sobre o ESQUEMA DE PRODUÇÃO restaurado.
+-- 20261202160000_financeiro_e_aprovacao_exigem_vinculo sobre o ESQUEMA DE PRODUÇÃO restaurado.
 -- Executar com:
 --   scripts/local/com-trava.sh banco scripts/local/guarda-local.sh sh scripts/testar-financeiro-aprovacao-vinculo-producao-local.sh
 -- Fase A (contraprova): no esquema vivo, o profissional habilitado no financeiro consulta,
@@ -162,8 +162,8 @@ end $$;
 -- FASE B — a migration como postgres (NOSUPERUSER), duas vezes.
 \c - postgres
 do $$ begin if (select rolsuper from pg_roles where rolname=current_user) then raise exception 'MIGRADOR_SUPERUSUARIO'; end if; end $$;
-\i /repo/supabase/migrations/20261202150000_financeiro_e_aprovacao_exigem_vinculo.sql
-\i /repo/supabase/migrations/20261202150000_financeiro_e_aprovacao_exigem_vinculo.sql
+\i /repo/supabase/migrations/20261202160000_financeiro_e_aprovacao_exigem_vinculo.sql
+\i /repo/supabase/migrations/20261202160000_financeiro_e_aprovacao_exigem_vinculo.sql
 \c - supabase_admin
 do $$
 declare adm uuid:='11000000-0000-4000-8000-00000000000a'; sadm uuid:='22000000-0000-4000-8000-00000000000a';

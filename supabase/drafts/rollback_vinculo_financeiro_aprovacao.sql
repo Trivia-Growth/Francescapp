@@ -1,4 +1,4 @@
--- RASCUNHO DE REVERSÃO de 20261202150000_financeiro_e_aprovacao_exigem_vinculo.
+-- RASCUNHO DE REVERSÃO de 20261202160000_financeiro_e_aprovacao_exigem_vinculo.
 -- Só com autorização do dono, como `postgres`, e somente diante de regressão confirmada.
 -- Reabre o que o dono decidiu fechar em 02/12/2026 (item 22): profissional habilitado no
 -- financeiro volta a alcançar despesas de caso sem vínculo (exceção D1) e o aprovador indicado

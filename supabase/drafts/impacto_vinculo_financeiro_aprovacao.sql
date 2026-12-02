@@ -1,4 +1,4 @@
--- CONSULTA SÓ DE LEITURA — impacto de 20261202150000_financeiro_e_aprovacao_exigem_vinculo.
+-- CONSULTA SÓ DE LEITURA — impacto de 20261202160000_financeiro_e_aprovacao_exigem_vinculo.
 -- NÃO foi executada em produção. Rodar só com autorização do dono, em sessão somente leitura:
 --   supabase db query --remote=<ref> --read-only -f supabase/drafts/impacto_vinculo_financeiro_aprovacao.sql
 --
