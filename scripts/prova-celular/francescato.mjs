@@ -11,18 +11,19 @@ import {
   atrasoDaResposta,
   caminhoAgenda,
   caminhoLista,
+  caminhoSessao,
   caso,
   casoNegado,
   compromisso,
+  cookieFixture,
+  fluxoFixture,
   objetivo,
   obterResposta,
   recorte,
   sondagens,
+  transporteFixtureValido,
 } from './francescato-fixture.mjs';
 
-const fluxoFixture = 'AAAAAAAAAAAAAAAAAAAAAA';
-const cookieFixture = { name: `ffcm-auth-${fluxoFixture}`, value: 'sessao-ficticia' };
-const caminhoSessao = '/api/sessao';
 const entradasComSessao = [caminhoSessao, caminhoLista, sondagens[0]];
 
 const [build, saida, modo, cenarioSelecionado] = process.argv.slice(2);
@@ -225,17 +226,7 @@ function registrarRede(pagina, origem, cenario) {
       if (!url.pathname.startsWith('/api/')) return rota.continue();
 
       if (entradasComSessao.includes(url.pathname)) {
-        const cabecalhos = await pedido.allHeaders();
-        const cookies = cabecalhos.cookie?.split(';').map((item) => item.trim()) ?? [];
-        const fluxoValido = cabecalhos['x-fluxo'] === fluxoFixture;
-        const sessaoValida =
-          url.pathname === caminhoSessao
-            ? cabecalhos['x-sessao'] === undefined
-            : cabecalhos['x-sessao'] === sessaoAdministrador.session_id;
-        const valida =
-          fluxoValido &&
-          sessaoValida &&
-          cookies.includes(`${cookieFixture.name}=${cookieFixture.value}`);
+        const valida = transporteFixtureValido(url.pathname, await pedido.allHeaders());
         pedidos.get(pedido).transporteFixtureValido = valida;
         if (!valida) {
           foraDoContrato.push(url.pathname);

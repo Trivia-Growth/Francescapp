@@ -54,3 +54,34 @@ O consumo da jornada de equipe permaneceu em 7 / 6 / 9 pedidos de API nas entrad
 O build, a matriz de **74 contextos, 148 fases e 254 verificações de transporte** e as **13 execuções de interação** terminaram com código 0. O roteiro e as asserções de `ad6440a` foram preservados. Uma tentativa preliminar de interações foi interrompida por SIGTERM após sete execuções e substituída pela rodada completa. As trilhas finais não apresentam erros de execução, tráfego externo, pedidos sem fixture ou divergências de transporte. [Trilha de interações](interacoes.jsonl) · [Ambiente das interações](ambiente-interacoes.json)
 
 A prova usa dados fictícios para observar a interface e o transporte. A confirmação de autorização no servidor e no banco está na [evidência local separada](../autorizacao/README.md).
+
+## Abrir e testar manualmente com dados fictícios
+
+O runner da matriz injeta as respostas dentro do próprio Chromium. Para Lucas clicar no mesmo build com as mesmas fixtures, o modo manual serve a API fictícia e inicia o perfil escolhido por HTTP em `127.0.0.1`. O servidor só precisa de Node e pode rodar sem interface gráfica. Abra o endereço impresso em Chrome ou Chromium no computador em que for testar.
+
+1. Na raiz do checkout desta branch, com Node 22, pnpm e as dependências do lockfile instaladas, gere o build e inicie a demonstração como **Profissional fictício**. O papel da conta vem da configuração local. Abra o endereço que começa com **Sessão fictícia (profissional)** e deixe o terminal rodando.
+
+   ```sh
+   mkdir -p tmp
+   prova=$(mktemp -d "$PWD/tmp/francescato-manual.XXXXXX")
+   export TMPDIR="$prova"
+   scripts/local/com-trava.sh build-web scripts/local/guarda-local.sh \
+     pnpm run build:web --outDir "$prova/build"
+   scripts/local/guarda-local.sh node --experimental-strip-types \
+     scripts/prova-celular/francescato-manual.mjs "$prova/build" profissional
+   ```
+
+   Se o comando rodar por SSH em outro computador, encaminhe a porta exibida pelo terminal e abra o mesmo endereço `127.0.0.1` no seu navegador. Em um segundo terminal local, substitua `PORTA` pela porta impressa e `HOST` pelo host SSH que você já usa. Mantenha a mesma porta nos dois lados.
+
+   ```sh
+   ssh -N -L 127.0.0.1:PORTA:127.0.0.1:PORTA HOST
+   ```
+
+2. Em **Seu dia**, confira a fila e o cartão de compromissos fictícios. Clique em **Abrir casos**. Em **Casos**, busque por **Ângela**. O resultado deve mostrar **Gela**, o nome preferido da pessoa fictícia.
+3. Abra a ficha de Gela pela linha. Confira que a **Visão do caso** está disponível. Clique em **Voltar para a lista**. A busca por Ângela e a linha correspondente devem reaparecer.
+4. Para a negativa como Profissional, cole na mesma aba o endereço **Negativa na mesma aba** impresso no terminal. A aplicação deve voltar a Casos com **Não foi possível reabrir a ficha**. A pessoa simulada está fora da carteira autorizada.
+5. Para repetir a negativa HTTP do roteiro, encerre com Ctrl+C e repita somente o comando que inicia o servidor, trocando `profissional` por `administrador`. Abra a nova **Sessão fictícia (administrador)** e cole **Negativa na mesma aba**. A fixture devolve 403. Casos permanece aberto, sem mostrar a Ficha, com a mensagem **Operação não permitida**. Encerre o servidor com Ctrl+C ao terminar.
+
+A entrada prepara a sessão e o cookie fictícios pelo mesmo endereço local. A interface usa as permissões fictícias do perfil. A API do modo manual responde somente às leituras da fixture.
+
+**Evidência específica.** Compilei o build sobre `aa60eff` e testei os endereços impressos com Chromium 159.0.8154.6 em modo headless neste host sem DISPLAY. O modo manual iniciou ambas as sessões e respondeu diretamente às requisições do navegador por HTTP. A jornada Home → Casos → Ficha → Voltar preservou a busca nos dois perfis. A negativa por carteira do Profissional e o 403 do Administrador mantiveram a Ficha oculta. Uma chamada à API sem a sessão fictícia retornou 401, e uma tentativa de escrita contra a fixture retornou 404. A navegação observada registrou zero requisições a outra origem e zero erros de execução na página. O modo automatizado `--rapida` também passou em 390 e 1440 px.

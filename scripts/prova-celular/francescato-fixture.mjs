@@ -7,12 +7,25 @@ export const caso = pacientes.itens[0];
 export const casoNegado = id(80, 1);
 export const objetivo = 'Organizar uma rotina de leitura';
 export const compromisso = 'Consulta fictícia';
+export const fluxoFixture = 'AAAAAAAAAAAAAAAAAAAAAA';
+export const cookieFixture = { name: `ffcm-auth-${fluxoFixture}`, value: 'sessao-ficticia' };
+export const caminhoSessao = '/api/sessao';
 export const caminhoLista = '/api/pacientes';
 export const caminhoAgenda = '/api/agenda/google/compromissos';
 export const sondagens = [
   '/api/pacientes/edicao/disponibilidade',
   '/api/pacientes/substituicao-case-manager/disponibilidade',
 ];
+
+export function transporteFixtureValido(caminho, cabecalhos) {
+  const cookies = cabecalhos.cookie?.split(';').map((item) => item.trim()) ?? [];
+  const sessao = caminho === caminhoSessao ? undefined : sessaoAdministrador.session_id;
+  return (
+    cabecalhos['x-fluxo'] === fluxoFixture &&
+    cabecalhos['x-sessao'] === sessao &&
+    cookies.includes(`${cookieFixture.name}=${cookieFixture.value}`)
+  );
+}
 
 const profissional = {
   ...sessaoAdministrador,
@@ -49,7 +62,7 @@ export function obterResposta(url, metodo, cenario) {
   ].includes(caminho);
   if (metodo !== 'GET' && !(metodo === 'POST' && leituraEmLote)) return undefined;
 
-  if (caminho === '/api/sessao') {
+  if (caminho === caminhoSessao) {
     if (cenario.sessaoRevogada) return erro('nao_autenticado');
     return sucesso(cenario.administrador ? sessaoAdministrador : profissional);
   }
