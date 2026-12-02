@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { criarErroPublico } from '../packages/contracts/src/comum.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
@@ -287,4 +288,118 @@ it('recusa de uma área não fecha o caso: a pessoa troca de aba e segue', async
   expect(outraAba).not.toBeNull();
   outraAba?.click();
   await vi.waitFor(() => expect(document.querySelector('[data-secao="visao"]')).not.toBeNull());
+});
+
+it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria área, e o limpa no 401', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  sessionStorage.setItem('modo-acesso', 'tecnica');
+  sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-tecnica', sessionId);
+  let casoNaPagina = true;
+  let statusPlano = 200;
+  const laterais: string[] = [];
+  let etapaDeRevalidacao = false;
+  let leiturasPlano = 0;
+  const objetivo = {
+    objetivo_id: id,
+    versao: 1,
+    visibilidade: 'interna',
+    ator_usuario_id: id,
+    data: '2026-12-01T12:00:00Z',
+    objetivo: {
+      descricao: 'Objetivo fictício',
+      area: 'Cuidado',
+      responsavel: 'Equipe',
+      situacaoInicial: 'Inicial',
+      observacaoProgresso: 'Observação',
+      dataRevisao: '2026-12-01',
+      estado: 'proposto',
+    },
+  };
+  vi.stubGlobal('fetch', async (url: URL | string) => {
+    const caminho = new URL(url, location.origin).pathname;
+    if (caminho === '/api/sessao')
+      return envelope({
+        session_id: sessionId,
+        usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
+        capacidades: [],
+      });
+    if (caminho === '/api/pacientes')
+      return envelope({
+        itens: casoNaPagina
+          ? [{ id, nome: 'Pessoa fictícia', nome_preferencia: null, versao: 1 }]
+          : [],
+        proximo_cursor: casoNaPagina ? null : 'outra-pagina',
+      });
+    if (caminho === `/api/pacientes/${id}/plano`) {
+      leiturasPlano++;
+      return statusPlano === 200
+        ? envelope({ itens: [objetivo], proximo_cursor: null })
+        : Response.json(
+            criarErroPublico(statusPlano === 401 ? 'nao_autenticado' : 'servico_indisponivel', id),
+            { status: statusPlano },
+          );
+    }
+    if (etapaDeRevalidacao && caminho.startsWith(`/api/pacientes/${id}/`)) laterais.push(caminho);
+    if (caminho === '/api/admin/campo-extra-plano') return envelope([]);
+    if (caminho === '/api/plano/reserva/consultar')
+      return envelope({ epoca: 1, reserva: null, resultado_pendente: null });
+    return new Response(null, { status: 503 });
+  });
+  await montarCascaParaTeste('#carteira');
+  const abrir = 'button[data-paciente-id]';
+  await vi.waitFor(() => expect(document.querySelector(abrir)).not.toBeNull());
+  document.querySelector<HTMLButtonElement>(abrir)?.click();
+  document.getElementById('ficha-aba-plano')?.click();
+  const painel = document.getElementById('ficha-view');
+  const pacientes = document.getElementById('patients-view');
+  if (!painel || !pacientes) throw new Error('Casca indisponível');
+  await vi.waitFor(() => within(painel).getByRole('button', { name: 'Revisar objetivo' }).click());
+  const rascunho = within(painel).getByLabelText('Motivo da revisão') as HTMLTextAreaElement;
+  rascunho.value = 'Motivo em rascunho';
+  rascunho.dispatchEvent(new Event('input', { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false),
+  );
+  const aba = (oculta: boolean) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: oculta });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  const mensagem = () => document.getElementById('revalidacao-status')?.textContent;
+  const tentar = () => (document.activeElement as HTMLButtonElement).click();
+
+  const antes = leiturasPlano;
+  etapaDeRevalidacao = true;
+  casoNaPagina = false;
+  aba(true);
+  aba(false);
+  await vi.waitFor(() => expect(mensagem()).toContain('acesso ao caso'));
+  expect(pacientes.hidden).toBe(true);
+  expect(leiturasPlano).toBe(antes);
+
+  casoNaPagina = true;
+  statusPlano = 503;
+  tentar();
+  await vi.waitFor(() => expect(mensagem()).toContain('acesso ao plano'));
+  expect(pacientes.hidden).toBe(true);
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+  expect(rascunho.value).toBe('Motivo em rascunho');
+
+  statusPlano = 200;
+  tentar();
+  await vi.waitFor(() => expect(pacientes.hidden).toBe(false));
+  expect(within(painel).getByLabelText('Motivo da revisão')).toBe(rascunho);
+  expect(rascunho.value).toBe('Motivo em rascunho');
+  expect(laterais).toEqual([]);
+
+  statusPlano = 401;
+  aba(true);
+  aba(false);
+  await vi.waitFor(() => expect(document.getElementById('login-view')?.hidden).toBe(false));
+  expect(rascunho.isConnected).toBe(false);
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  expect(document.getElementById('login-feedback')?.textContent).toContain(
+    'O rascunho do plano foi descartado.',
+  );
+  expect(laterais).toEqual([]);
 });

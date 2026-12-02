@@ -186,14 +186,16 @@ function Atalho({
   titulo,
   descricao,
   aoAbrir,
+  id,
 }: {
   icone: ReactNode;
   titulo: string;
   descricao: string;
   aoAbrir: () => void;
+  id?: string;
 }) {
   return (
-    <button className="francescato-atalho" type="button" onClick={aoAbrir}>
+    <button id={id} className="francescato-atalho" type="button" onClick={aoAbrir}>
       <span className="francescato-icone">{icone}</span>
       <span>
         <strong>{titulo}</strong>
@@ -327,6 +329,7 @@ export function TelaHomeProfissional({
         {aoAbrirDocumentos ? (
           <Atalho
             icone={<FileText size={23} aria-hidden="true" />}
+            id="home-atalho-documentos"
             titulo="Consultar documentos"
             descricao="Selecionar um caso"
             aoAbrir={aoAbrirDocumentos}

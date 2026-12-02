@@ -997,8 +997,8 @@ export class ClienteFFCM {
     return this.#enviar('disponibilidadeHistoricoAnamnese', {}, { protegido: true });
   }
 
-  consultarAnamnese(pacienteId: string): Promise<Dados<'consultarAnamnese'>> {
-    return this.#enviar('consultarAnamnese', {}, { protegido: true, pacienteId });
+  consultarAnamnese(pacienteId: string, sinal?: AbortSignal): Promise<Dados<'consultarAnamnese'>> {
+    return this.#enviar('consultarAnamnese', {}, { protegido: true, pacienteId, sinal });
   }
 
   consultarHistoricoAnamnese(pacienteId: string, antesVersao?: number) {

@@ -13,13 +13,16 @@ afterEach(() => {
   vi.resetModules();
 });
 
-it('abre tarefas da carteira em modo somente leitura', async () => {
+it('abre tarefas somente leitura e revalida pela própria seção fora da página', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-tecnica', sessao);
+  let foraDaPagina = false;
+  let leiturasNaRevalidacao = 0;
+  const laterais: string[] = [];
   vi.stubGlobal('fetch', async (url: URL | string) => {
-    const caminho = typeof url === 'string' ? url : url.pathname;
+    const caminho = new URL(url, location.origin).pathname;
     if (caminho === '/api/sessao')
       return envelope({
         session_id: sessao,
@@ -28,10 +31,13 @@ it('abre tarefas da carteira em modo somente leitura', async () => {
       });
     if (caminho === '/api/pacientes')
       return envelope({
-        itens: [{ id, nome: 'Paciente fictício', nome_preferencia: null, versao: 1 }],
-        proximo_cursor: null,
+        itens: foraDaPagina
+          ? []
+          : [{ id, nome: 'Paciente fictício', nome_preferencia: null, versao: 1 }],
+        proximo_cursor: foraDaPagina ? 'outra-pagina' : null,
       });
-    if (caminho === `/api/pacientes/${id}/tarefas`)
+    if (caminho === `/api/pacientes/${id}/tarefas`) {
+      if (foraDaPagina) leiturasNaRevalidacao++;
       return envelope([
         {
           tarefa_id: id,
@@ -47,6 +53,8 @@ it('abre tarefas da carteira em modo somente leitura', async () => {
           },
         },
       ]);
+    }
+    if (foraDaPagina && caminho.startsWith(`/api/pacientes/${id}/`)) laterais.push(caminho);
     throw new Error('Rota inesperada');
   });
   await montarCascaParaTeste('#carteira');
@@ -58,4 +66,13 @@ it('abre tarefas da carteira em modo somente leitura', async () => {
   expect(raiz?.textContent).toContain('Criação e edição ainda indisponíveis');
   expect(raiz?.querySelector('form')).toBeNull();
   expect(raiz?.querySelectorAll('select')).toHaveLength(2);
+
+  foraDaPagina = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  const pacientes = document.getElementById('patients-view');
+  expect(pacientes?.hidden).toBe(true);
+  await vi.waitFor(() => expect(pacientes?.hidden).toBe(false));
+  expect(leiturasNaRevalidacao).toBe(1);
+  expect(laterais).toEqual([]);
+  expect(raiz?.textContent).toContain('Ligar para família');
 });

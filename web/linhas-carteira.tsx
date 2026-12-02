@@ -13,12 +13,14 @@ function LinhaCaso({
   administrador,
   nomesResponsaveis,
   aoAbrirPendencias,
+  acaoPessoa = 'Abrir ficha de',
 }: {
   paciente: PacienteLista;
   aoAbrir: (paciente: PacienteLista) => void;
   administrador: boolean;
   nomesResponsaveis: ReadonlyMap<string, string>;
   aoAbrirPendencias?: (paciente: PacienteLista) => void;
+  acaoPessoa?: string;
 }) {
   const nome = paciente.nome_preferencia || paciente.nome;
   const { sinal, situacao, responsavel_usuario_id: responsavel } = paciente;
@@ -35,7 +37,7 @@ function LinhaCaso({
             {iniciais(nome)}
           </span>
           <span>
-            <span className="sr-only">Abrir ficha de </span>
+            <span className="sr-only">{acaoPessoa} </span>
             <strong>{nome}</strong>
             {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
           </span>
@@ -108,6 +110,7 @@ export function TabelaCasos({
   administrador,
   responsaveis,
   aoAbrirPendencias,
+  acaoPessoa,
 }: {
   pacientes: readonly PacienteLista[];
   carregando: boolean;
@@ -116,6 +119,7 @@ export function TabelaCasos({
   aoFalharLinha?: (erro: unknown) => void;
   responsaveis?: readonly ResponsavelOpcao[];
   aoAbrirPendencias?: (paciente: PacienteLista) => void;
+  acaoPessoa?: string;
 }) {
   const nomesResponsaveis = new Map(
     responsaveis?.map(({ usuario_id, rotulo }) => [usuario_id, rotulo]),
@@ -145,6 +149,7 @@ export function TabelaCasos({
                 administrador={administrador}
                 nomesResponsaveis={nomesResponsaveis}
                 aoAbrir={aoAbrir}
+                {...(acaoPessoa ? { acaoPessoa } : {})}
                 {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
               />
             </BarreiraDaLinha>

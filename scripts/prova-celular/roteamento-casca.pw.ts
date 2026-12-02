@@ -2,7 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { criarErroPublico } from '../../packages/contracts/src/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { envelope } from '../../web/fixtures/comum.js';
-import { PACIENTE_IDS, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import {
+  concessoesEquipe,
+  PACIENTE_IDS,
+  pacientes,
+  sessaoAdministrador,
+} from '../../web/fixtures/sessao.js';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -248,12 +253,12 @@ test('sair limpa os filtros mesmo com os responsáveis em consulta', async ({ pa
       ? rota.fulfill({ json: fixture })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
-  await page.goto('/web/index.html#carteira');
   const filtros = page.locator('.francescato-filtros');
   const consultaEquipe = page.waitForRequest(
     (pedido) => new URL(pedido.url()).pathname === caminhoEquipe,
   );
   try {
+    await page.goto('/web/index.html#carteira');
     await filtros.locator('summary').click();
     await consultaEquipe;
     const filtragem = page.waitForRequest((pedido) => {
@@ -317,7 +322,6 @@ test('receber responsáveis mantém os filtros abertos e com foco', async ({ pag
       ? rota.fulfill({ json: fixture })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
-  await page.goto('/web/index.html#carteira');
   const filtros = page.locator('.francescato-filtros');
   const painel = filtros;
   const revisao = filtros.getByLabel('Revisão', { exact: true });
@@ -325,6 +329,7 @@ test('receber responsáveis mantém os filtros abertos e com foco', async ({ pag
     (pedido) => new URL(pedido.url()).pathname === caminhoEquipe,
   );
   try {
+    await page.goto('/web/index.html#carteira');
     await painel.locator('summary').click();
     await consultaEquipe;
     await revisao.selectOption('vencida');
@@ -492,3 +497,93 @@ test('link direto mostra espera neutra até confirmar a pessoa fora da primeira 
   await expect(page.locator('#ficha-title')).toHaveText('Pessoa confirmada no link direto');
   await expect(page.getByText('Confirmando acesso à ficha…')).toHaveCount(0);
 });
+
+test('Documentos de Seu dia abre a Ficha do caso escolhido e retoma o seletor', async ({
+  page,
+}) => {
+  await prepararSessao(page, 'tecnica');
+  const pedidos: string[] = [];
+  await page.route('**/api/**', (rota) => {
+    const caminho = new URL(rota.request().url()).pathname;
+    if (PACIENTE_IDS.some((id) => caminho.startsWith(`/api/pacientes/${id}`)))
+      pedidos.push(caminho);
+    const fixture = responder(rota.request().url());
+    return fixture
+      ? rota.fulfill({ json: fixture })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  await page.goto('/web/index.html#home');
+  const atalho = page.getByRole('button', { name: /Consultar documentos/ });
+  await atalho.click();
+  await expect(
+    page.getByRole('heading', { name: 'Escolher caso para consultar documentos' }),
+  ).toBeFocused();
+  const linha = page.getByRole('button', { name: /Consultar documentos de Bruno/ });
+  await expect(linha).toBeVisible();
+  expect(pedidos).toEqual([]);
+  await linha.click();
+  await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[1]}/documentos$`));
+  await expect(page.locator('#ficha-title')).toContainText('Bruno');
+  await page.locator('#ficha-voltar').click();
+  await expect(page).toHaveURL(/#carteira\/documentos$/);
+  await expect(linha).toBeFocused();
+  await page.getByRole('button', { name: 'Voltar ao Seu dia' }).click();
+  await expect(atalho).toBeFocused();
+});
+
+for (const negarCatalogo of [false, true]) {
+  test(`Carteira entrega os nomes separadamente dos casos (catálogo ${negarCatalogo ? 'negado' : 'autorizado'})`, async ({
+    page,
+  }) => {
+    await prepararSessao(page, 'tecnica');
+    let consultasCatalogo = 0;
+    let liberar = () => {};
+    const espera = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    await page.route('**/api/**', async (rota) => {
+      const url = new URL(rota.request().url());
+      if (url.pathname === '/api/admin/concessoes-equipe') {
+        consultasCatalogo++;
+        await espera;
+        return negarCatalogo
+          ? rota.fulfill({ status: 403, json: criarErroPublico('sem_permissao', PACIENTE_IDS[0]) })
+          : rota.fulfill({ json: envelope(concessoesEquipe) });
+      }
+      if (url.pathname === '/api/pacientes') {
+        return rota.fulfill({
+          json: envelope(
+            url.searchParams.has('cursor')
+              ? { itens: [pacientes.itens[0]], proximo_cursor: null }
+              : { itens: [pacientes.itens[1]], proximo_cursor: 'segunda-pagina' },
+          ),
+        });
+      }
+      const fixture = responder(url.href);
+      return fixture
+        ? rota.fulfill({ json: fixture })
+        : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+    });
+
+    try {
+      await page.goto('/web/index.html#carteira');
+      await expect(page.getByRole('cell', { name: 'Sem responsável indicado' })).toBeVisible();
+      expect(consultasCatalogo).toBe(0);
+      const consulta = page.waitForRequest('**/api/admin/concessoes-equipe?*');
+      await page.getByRole('button', { name: 'Próxima' }).click();
+      await consulta;
+      await expect(page.getByRole('button', { name: /Abrir ficha de Gela/ })).toBeEnabled();
+      await expect(page.getByText('Nome indisponível')).toBeVisible();
+    } finally {
+      liberar();
+    }
+    if (negarCatalogo) {
+      await expect(page.getByText('Nome indisponível')).toBeVisible();
+      await page.getByRole('button', { name: 'Anterior' }).click();
+      await page.getByRole('button', { name: 'Próxima' }).click();
+      await expect(page.getByText('Nome indisponível')).toBeVisible();
+      await expect(page.getByText(/Ana Ficticia/)).toHaveCount(0);
+    } else await expect(page.getByRole('cell', { name: /Ana Ficticia/ })).toBeVisible();
+    expect(consultasCatalogo).toBe(1);
+  });
+}

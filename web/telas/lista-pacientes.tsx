@@ -30,6 +30,7 @@ export type PropsListaPacientes = {
   aoFiltrar: AoFiltrar;
   aoAbrir: (paciente: PacienteLista) => void;
   aoAbrirPendencias?: (paciente: PacienteLista) => void;
+  aoVoltarDoSeletor?: () => void;
   aoFalharLinha?: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
   /** Quando controlada, a coordenação preserva a busca no contexto de retorno autorizado. */
@@ -81,6 +82,7 @@ export function TelaListaPacientes({
   aoFiltrar,
   aoAbrir,
   aoAbrirPendencias,
+  aoVoltarDoSeletor,
   aoFalharLinha,
   nivelTitulo = 1,
   busca,
@@ -116,10 +118,15 @@ export function TelaListaPacientes({
       <header className="francescato-casos-cabecalho">
         <div>
           <Titulo id={idTitulo} tabIndex={-1} data-titulo-carteira="">
-            Casos
+            {aoVoltarDoSeletor ? 'Escolher caso para consultar documentos' : 'Casos'}
           </Titulo>
-          <p>Pessoas em acompanhamento</p>
+          {aoVoltarDoSeletor ? null : <p>Pessoas em acompanhamento</p>}
         </div>
+        {aoVoltarDoSeletor ? (
+          <Botao peso="secundario" aoAtivar={aoVoltarDoSeletor}>
+            Voltar ao Seu dia
+          </Botao>
+        ) : null}
         {aoCadastrar ? (
           <Botao peso="principal" aoAtivar={aoCadastrar}>
             <Plus size={18} aria-hidden="true" /> Novo caso
@@ -167,6 +174,7 @@ export function TelaListaPacientes({
                 carregando={carregando}
                 administrador={projecaoAdministrativa}
                 aoAbrir={aoAbrir}
+                {...(aoVoltarDoSeletor ? { acaoPessoa: 'Consultar documentos de' } : {})}
                 {...(responsaveis ? { responsaveis } : {})}
                 {...(aoAbrirPendencias ? { aoAbrirPendencias } : {})}
                 {...(aoFalharLinha ? { aoFalharLinha } : {})}
