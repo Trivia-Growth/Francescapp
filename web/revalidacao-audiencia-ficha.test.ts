@@ -82,6 +82,10 @@ async function abrirFicha(
         document.removeEventListener(tipo, listener, opcoes);
     });
   }
+  await abrirDaLista();
+}
+
+async function abrirDaLista(): Promise<void> {
   const abrir = await vi.waitFor(() => {
     const botao = document.querySelector<HTMLButtonElement>('button[data-paciente-id]');
     expect(botao).not.toBeNull();
@@ -105,10 +109,15 @@ const textoSecao = (secao: string) =>
   document.querySelector(`[data-secao="${secao}"]`)?.textContent ?? '';
 
 it('retira Pendências e sua cópia na Visão após 403 de audiência com vínculo válido', async () => {
-  let fase: 'autorizada' | 'revalidacao' | 'volta' = 'autorizada';
+  let fase: 'autorizada' | 'revalidacao' | 'recusada' | 'reaberta' = 'autorizada';
   const provas: string[] = [];
+  const confirmacoes: {
+    sinal: AbortSignal | null | undefined;
+    responder: (resposta: Response) => void;
+  }[] = [];
   const novasLeituras: ((resposta: Response) => void)[] = [];
-  await abrirFicha((rota) => {
+  let leiturasRecusadas = 0;
+  await abrirFicha((rota, init) => {
     if (rota === `${caso}/vinculo` && fase === 'revalidacao') {
       provas.push('vinculo 200');
       return envelope({ paciente_id: id });
@@ -116,7 +125,13 @@ it('retira Pendências e sua cópia na Visão após 403 de audiência com víncu
     if (rota !== `${caso}/pendencias`) return;
     if (fase === 'autorizada') return envelope(sinalComPendencia);
     if (fase === 'revalidacao') {
-      provas.push('pendencias 403');
+      provas.push('pendencias');
+      return new Promise<Response>((responder) => {
+        confirmacoes.push({ sinal: init.signal, responder });
+      });
+    }
+    if (fase === 'recusada') {
+      leiturasRecusadas++;
       return recusa();
     }
     return new Promise<Response>((responder) => novasLeituras.push(responder));
@@ -125,33 +140,73 @@ it('retira Pendências e sua cópia na Visão após 403 de audiência com víncu
   trocarSecao('pendencias');
   await vi.waitFor(() => expect(textoSecao('pendencias')).toContain(motivo));
 
+  const { chaveDaSessao, clienteConsultas } = await import('./consultas.js');
+  const identidade = { usuario_id: id, session_id: sessao };
+  const cacheVisao = chaveDaSessao(identidade, 'visao', id, 'pendencias');
+  const cacheSecao = chaveDaSessao(identidade, 'pendencias', id);
+  const retido = () => [
+    clienteConsultas.getQueryData(cacheVisao),
+    clienteConsultas.getQueryData(cacheSecao),
+  ];
+  expect(retido()).toEqual([
+    sinalComPendencia,
+    expect.objectContaining({ sinal: sinalComPendencia }),
+  ]);
+
   fase = 'revalidacao';
   ocultar(true);
   ocultar(false);
+  await vi.waitFor(() => expect(confirmacoes).toHaveLength(1));
+  ocultar(true);
+  expect(confirmacoes[0]?.sinal?.aborted).toBe(true);
+  ocultar(false);
+  await vi.waitFor(() => expect(confirmacoes).toHaveLength(2));
+  expect(document.getElementById('patients-view')?.hidden).toBe(true);
+  confirmacoes[1]?.responder(recusa());
   await vi.waitFor(() => expect(document.getElementById('patients-view')?.hidden).toBe(false));
-  expect(provas).toEqual(['vinculo 200', 'pendencias 403']);
+  expect(provas).toEqual(['vinculo 200', 'pendencias', 'vinculo 200', 'pendencias']);
   expect(textoSecao('pendencias')).toBe('');
+  expect(retido()).toEqual([undefined, undefined]);
+  expect(document.getElementById('ficha-title')?.textContent).toBe('Pessoa fictícia');
   expect(document.getElementById('login-view')?.hidden).toBe(true);
 
-  fase = 'volta';
+  fase = 'recusada';
   trocarSecao('visao');
+  await vi.waitFor(() =>
+    expect(textoSecao('visao')).toContain('Nenhum objetivo ativo nesta consulta.'),
+  );
+  expect(location.hash).toBe(`#paciente/${id}/visao`);
+  expect(document.getElementById('ficha-aba-pendencias')).toBeNull();
+  expect(document.querySelector('[data-bloco="pendencias"]')).toBeNull();
+  expect(leiturasRecusadas).toBe(0);
+
+  // O retorno pela Carteira abre um novo contexto da Ficha, com consulta própria de audiência.
+  document.getElementById('ficha-voltar')?.click();
+  await vi.waitFor(() => expect(document.getElementById('ficha-view')?.hidden).toBe(true));
+  fase = 'reaberta';
+  await abrirDaLista();
   await vi.waitFor(() => expect(novasLeituras).toHaveLength(1));
   expect(textoSecao('visao')).not.toContain(motivo);
-  trocarSecao('pendencias');
-  await vi.waitFor(() => expect(novasLeituras).toHaveLength(2));
-  expect(textoSecao('pendencias')).not.toContain(motivo);
-  novasLeituras[1]?.(recusa());
-  await vi.waitFor(() => expect(textoSecao('pendencias')).toBe(''));
+  expect(retido()).toEqual([undefined, undefined]);
 
-  // O segundo 403 também derruba a consulta em voo da Visão. Uma resposta
-  // tardia dessa consulta não pode voltar ao cache nem servir ao novo consumidor.
-  novasLeituras[0]?.(envelope(sinalComPendencia));
-  await new Promise((resolver) => setTimeout(resolver, 0));
-  trocarSecao('visao');
-  await vi.waitFor(() => expect(novasLeituras).toHaveLength(3));
+  const tardia = envelope(sinalComPendencia);
+  const corpo = tardia.body;
+  if (!corpo) throw new Error('Resposta fictícia sem corpo.');
+  const descartarCorpo = vi.spyOn(corpo, 'cancel');
+  confirmacoes[0]?.responder(tardia);
+  await vi.waitFor(() => expect(descartarCorpo).toHaveBeenCalledOnce());
+  expect(retido()).toEqual([undefined, undefined]);
   expect(textoSecao('visao')).not.toContain(motivo);
-  novasLeituras[2]?.(envelope(sinalSemPendencias));
-  await vi.waitFor(() => expect(textoSecao('visao')).toContain('Nenhuma pendência operacional'));
+
+  const motivoNovo = 'Pendência fictícia reconfirmada';
+  novasLeituras[0]?.(
+    envelope({
+      ...sinalComPendencia,
+      pendencias: sinalComPendencia.pendencias.map((item) => ({ ...item, motivo: motivoNovo })),
+    }),
+  );
+  await vi.waitFor(() => expect(textoSecao('visao')).toContain(motivoNovo));
+  expect(textoSecao('visao')).not.toContain(motivo);
   expect(document.getElementById('login-view')?.hidden).toBe(true);
 });
 
