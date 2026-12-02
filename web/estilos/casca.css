@@ -360,7 +360,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 .casca-barra-movel[data-familia] .casca-destino svg {
   color: var(--color-francescato-ouro);
 }
-.casca-destino:is([aria-current="page"], [data-ativo]) {
+.casca-destino:is([aria-current="page"], [aria-current="location"], [data-ativo]) {
   background: var(--color-francescato-areia);
   font-weight: 700;
 }
@@ -376,6 +376,10 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 .casca-lateral :is(.casca-destino, .casca-menu):hover,
 .casca-barra-movel[data-familia] .casca-destino:hover {
   background: var(--color-francescato-oliva-hover);
+}
+.casca-lateral .casca-destino[aria-current="location"] {
+  background: var(--color-francescato-oliva-hover);
+  box-shadow: inset 2px 0 var(--color-francescato-ouro);
 }
 .casca-lateral .casca-destino[aria-current="page"],
 .casca-barra-movel[data-familia] .casca-destino:is([aria-current="page"], [data-ativo]) {
@@ -682,7 +686,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     mix-blend-mode: normal;
     filter: none;
   }
-  .casca-destino:is([aria-current="page"], [data-ativo]) {
+  .casca-destino:is([aria-current], [data-ativo]) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

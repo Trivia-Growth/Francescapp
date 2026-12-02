@@ -77,6 +77,7 @@ type LinkCasca = {
   rotulo: string;
   Icone: LucideIcon;
   ativo?: boolean;
+  contextual?: boolean;
 } & ({ hash: string; executar?: never } | { hash?: never; executar: () => void });
 
 export type DestinoCasca = keyof typeof destinos;
@@ -163,10 +164,11 @@ function Destino({
     document.addEventListener('keydown', dispensar);
     return () => document.removeEventListener('keydown', dispensar);
   }, [trilho, sobPonteiro]);
-  const { id, hash, rotulo, Icone, ativo, executar } = link;
+  const { id, hash, rotulo, Icone, ativo, contextual, executar } = link;
+  const atual = contextual ? ('location' as const) : ('page' as const);
   const atributos = {
     id: resultado ? undefined : `nav-${id}`,
-    'aria-current': !resultado && ativo ? ('page' as const) : undefined,
+    'aria-current': !resultado && ativo ? atual : undefined,
     'aria-label': rotulo,
     className: 'casca-destino',
     onBlur: () => definirLegendaDispensada(false),
@@ -472,7 +474,9 @@ export function NavegacaoCasca({
     ? secoesContextuais.flatMap(({ id, rotulo, Icone }) => {
         if (!caso.secoes.includes(id) || (familia && id === 'meu-turno')) return [];
         const hash = destinoDaFicha(caso.id, id);
-        return hash ? [{ id, rotulo, Icone, hash, ativo: caso.secao === id }] : [];
+        return hash
+          ? [{ id, rotulo, Icone, hash, ativo: caso.secao === id, contextual: !familia }]
+          : [];
       })
     : [];
   const principais: LinkCasca[] = [
@@ -484,7 +488,7 @@ export function NavegacaoCasca({
       ativo:
         destino === 'carteira' &&
         (caso || estado.rota !== ROTA_SELETOR_DOCUMENTOS) &&
-        !contextuais.some((link) => link.ativo),
+        (!familia || !contextuais.some((link) => link.ativo)),
     },
   ];
   const operacao: LinkCasca[] = !familia

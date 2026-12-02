@@ -144,6 +144,44 @@ it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou
   expect(busca.queryByRole('button', { name: 'Buscar destinos' })).toBeNull();
 });
 
+it.each([390, 1440])(
+  'conserva Pessoas acompanhadas como área global da Ficha a %s px',
+  (largura) => {
+    const rota = `#paciente/${id}/diario`;
+    const { atualizar } = montar(
+      {
+        rota,
+        administracao: false,
+        pessoa: 'Pessoa fictícia',
+        caso: { id, secao: 'diario', secoes: ['diario'] },
+      },
+      largura,
+    );
+    const nav = screen.getByRole('navigation', {
+      name: largura === 390 ? 'Área de trabalho' : 'Navegação principal',
+    });
+    const carteira = within(nav).getByRole('link', { name: 'Pessoas acompanhadas' });
+    expect(carteira.getAttribute('aria-current')).toBe('page');
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    const mais = within(nav).queryByRole('button', { name: 'Mais' });
+    if (mais) {
+      expect(mais.hasAttribute('data-ativo')).toBe(false);
+      fireEvent.click(mais);
+    }
+    const local = mais ? screen.getByRole('dialog', { name: 'Mais' }) : nav;
+    expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
+      'location',
+    );
+    atualizar({ rota: '#carteira/documentos', pessoa: '', caso: null });
+    expect(carteira.hasAttribute('aria-current')).toBe(false);
+    expect(
+      within(local)
+        .getByRole('link', { name: 'Consultar documentos' })
+        .getAttribute('aria-current'),
+    ).toBe('page');
+  },
+);
+
 it('oferece Mais na barra e o atalho no topo para a mesma gaveta', () => {
   montar({ destino: 'administracao' });
   const topo = within(screen.getByRole('banner')).getByRole('button', { name: 'Abrir menu' });
