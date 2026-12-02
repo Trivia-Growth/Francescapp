@@ -587,3 +587,58 @@ for (const negarCatalogo of [false, true]) {
     expect(consultasCatalogo).toBe(1);
   });
 }
+
+test('seletor de Documentos não consulta Agenda ao entrar nem ao voltar da Ficha', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  });
+  const agenda: string[] = [];
+  page.on('request', (pedido) => {
+    const caminho = new URL(pedido.url()).pathname;
+    if (caminho.startsWith('/api/agenda/')) agenda.push(caminho);
+  });
+  await page.route('**/api/**', (rota) => {
+    const url = new URL(rota.request().url());
+    if (url.pathname === '/api/sessao')
+      return rota.fulfill({
+        json: envelope({
+          ...sessaoAdministrador,
+          capacidades: [],
+          usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+        }),
+      });
+    if (url.pathname.startsWith('/api/agenda/')) {
+      if (url.pathname === '/api/agenda/google/conexao')
+        return rota.fulfill({
+          json: {
+            estado: 'conectado',
+            versao: '1',
+            operacao_id: PACIENTE_IDS[0],
+            autorizacao: 'comprovante-ficticio',
+          },
+        });
+      return rota.fulfill({ json: { dados: [] } });
+    }
+    const fixture = responder(url.href);
+    return fixture
+      ? rota.fulfill({ json: fixture })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+  await page.goto('/web/index.html#carteira/documentos');
+  const linha = page.getByRole('button', { name: /Consultar documentos de Bruno/ });
+  await expect(linha).toBeVisible();
+  expect(agenda).toEqual([]);
+  await linha.click();
+  await expect(page.locator('#ficha-title')).toContainText('Bruno');
+  await page.locator('#ficha-voltar').click();
+  await expect(linha).toBeFocused();
+  expect(agenda).toEqual([]);
+
+  const consultaLegitima = page.waitForRequest('**/api/agenda/google/compromissos**');
+  await page.getByRole('button', { name: 'Voltar ao Seu dia' }).click();
+  await consultaLegitima;
+  expect(agenda).toEqual(['/api/agenda/google/conexao', '/api/agenda/google/compromissos']);
+});

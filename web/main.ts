@@ -2856,8 +2856,10 @@ function mostrarCarteira(retornoFicha = false): void {
   // Inicia o consumidor real antes de desmontar a Home e liberar o pedido em voo.
   if (novaEntrada || retornoFicha) void carregarPacientes(true);
   fecharHome();
+  const selecionando = escolhendoCasoParaDocumentos();
+  if (selecionando) fecharAgenda();
   desenharCarteiraEditorial();
-  atualizarAgenda();
+  if (!selecionando) atualizarAgenda();
 }
 
 /** Porta de entrada do profissional. Monta sobre a mesma consulta da carteira, então o
@@ -3825,8 +3827,9 @@ async function sair(): Promise<void> {
   }
 }
 
-function aguardarRevalidacao(mensagem: string): void {
+function aguardarRevalidacao(mensagem: string, podeVoltar = true): void {
   aviso('revalidacao-status', mensagem, 'error');
+  voltarDaRevalidacao.hidden = !podeVoltar;
   acoesRevalidacao.hidden = false;
   tentarRevalidacao.focus();
 }
@@ -3836,7 +3839,7 @@ async function confirmarVinculoPelaSecao(
   id: string,
   sinal: AbortSignal,
 ): Promise<boolean> {
-  // Apenas leituras cujo contrato exige vínculo vigente para o profissional.
+  // Leituras com autorização sobre o caso, quando a própria seção está em uso.
   switch (secao) {
     case 'anamnese':
       await api.consultarAnamnese(id, sinal);
@@ -3871,7 +3874,17 @@ async function revalidarAcesso(): Promise<void> {
   aviso('revalidacao-status', 'Verificando seu acesso…');
   let versao = revisao;
   try {
-    const atual = await api.consultarSessao();
+    let atual: Sessao;
+    try {
+      atual = await api.consultarSessao();
+    } catch (erro) {
+      if (versao !== revisao || document.hidden) return;
+      if (ficha && !exigeNovoAcesso(erro)) {
+        aguardarRevalidacao('Não foi possível confirmar a sessão.', false);
+        return;
+      }
+      throw erro;
+    }
     if (versao !== revisao || document.hidden) return;
     aplicarSessao(atual);
     versao = revisao;
@@ -3891,7 +3904,8 @@ async function revalidarAcesso(): Promise<void> {
         !document.hidden;
       const { signal } = controle;
       let casoConfirmado = false;
-      if (atual.usuario.perfil === 'profissional') {
+      let vinculoFamiliarNegado = false;
+      if (atual.usuario.perfil !== 'familia') {
         const daPaginaSemFiltro =
           retornoCarteira?.id === id && !Object.values(filtrosCarteira).some(Boolean);
         const cursor = daPaginaSemFiltro ? cursores[pagina] : undefined;
@@ -3920,28 +3934,21 @@ async function revalidarAcesso(): Promise<void> {
         }
       } else {
         try {
-          const paciente =
-            atual.usuario.perfil === 'familia'
-              ? await api.consultarPacienteFamiliar(id, signal)
-              : await api.consultarPaciente(id, signal);
-          casoConfirmado = paciente.id === id;
+          casoConfirmado = (await api.consultarPacienteFamiliar(id, signal)).id === id;
         } catch (erro) {
           if (!vigente()) return;
-          if (atual.usuario.perfil === 'familia') throw erro;
           if (exigeNovoAcesso(erro) && !semPermissao(erro)) {
             acessoPerdido(erro);
             return;
           }
-          if (!semPermissao(erro)) {
-            aguardarRevalidacao('Não foi possível confirmar o acesso ao caso.');
-            return;
-          }
+          vinculoFamiliarNegado =
+            erro instanceof FalhaApi && erro.codigo === 'sem_permissao' && semPermissao(erro);
         }
       }
       if (!vigente()) return;
       if (!casoConfirmado) {
-        // A ausência da página e a recusa de uma área não identificam revogação do caso.
-        if (atual.usuario.perfil === 'profissional') {
+        // Só a consulta familiar do próprio vínculo confirma a recusa do caso.
+        if (!vinculoFamiliarNegado) {
           aguardarRevalidacao('Não foi possível confirmar o acesso ao caso.');
           return;
         }
@@ -4022,7 +4029,13 @@ async function revalidarAcesso(): Promise<void> {
 tentarRevalidacao.addEventListener('click', () => void revalidarAcesso());
 voltarDaRevalidacao.addEventListener('click', async () => {
   const atual = ficha;
-  if (!atual || !(await sairDaFichaPermitido()) || ficha !== atual || acoesRevalidacao.hidden)
+  if (!atual || voltarDaRevalidacao.hidden || acoesRevalidacao.hidden) return;
+  if (
+    !(await sairDaFichaPermitido()) ||
+    ficha !== atual ||
+    voltarDaRevalidacao.hidden ||
+    acoesRevalidacao.hidden
+  )
     return;
   acoesRevalidacao.hidden = true;
   revalidacaoStatus.hidden = true;

@@ -315,29 +315,53 @@ it('invalida a página retida quando o servidor confirma gravação da Anamnese'
   await vi.waitFor(() => expect(lista?.textContent).toContain('Sinal atualizado'));
 });
 
-it('limpa a Ficha e o rascunho quando a consulta direta do caso confirma a revogação', async () => {
+it('administrador revalida sem consultar Edição desligada e mantém o caso neutro na recusa da seção', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-tecnica', sessionId);
-  let revogado = false;
+  let casoNaCarteira = true;
+  let falhaSessao = false;
+  let statusAnamnese = 200;
+  let consultasCarteira = 0;
+  let consultasAnamnese = 0;
+  let consultasEdicao = 0;
+  let sondagensEdicao = 0;
   const laterais: string[] = [];
-  vi.stubGlobal('fetch', async (url: URL) => {
-    const caminho = url.pathname;
+  vi.stubGlobal('fetch', async (entrada: URL | string) => {
+    const caminho = new URL(entrada, location.origin).pathname;
     if (caminho === '/api/sessao')
+      return falhaSessao
+        ? new Response(null, { status: 503 })
+        : envelope({
+            session_id: sessionId,
+            usuario: { id, perfil: 'administrador', ativo: true, versao: 1 },
+            capacidades: ['administrar_cadastro', 'consultar_carteira_integral'],
+          });
+    if (caminho === '/api/pacientes') {
+      consultasCarteira++;
       return envelope({
-        session_id: sessionId,
-        usuario: { id, perfil: 'administrador', ativo: true, versao: 1 },
-        capacidades: ['consultar_carteira_integral'],
+        itens: casoNaCarteira
+          ? [{ id, nome: 'Pessoa fictícia', nome_preferencia: null, versao: 1 }]
+          : [],
+        proximo_cursor: casoNaCarteira ? null : 'outra-pagina',
       });
-    if (caminho === '/api/pacientes')
-      return envelope({
-        itens: revogado ? [] : [{ id, nome: 'Pessoa fictícia', nome_preferencia: null, versao: 1 }],
-        proximo_cursor: null,
-      });
-    if (caminho === `/api/pacientes/${id}` && revogado) return new Response(null, { status: 403 });
-    if (revogado && caminho.startsWith(`/api/pacientes/${id}/`)) laterais.push(caminho);
-    if (caminho === `/api/pacientes/${id}/anamnese`) return envelope(null);
+    }
+    if (caminho === '/api/pacientes/edicao/disponibilidade') {
+      sondagensEdicao++;
+      return envelope({ disponivel: false });
+    }
+    if (caminho === `/api/pacientes/${id}`) {
+      consultasEdicao++;
+      return new Response(null, { status: 503 });
+    }
+    if (caminho === `/api/pacientes/${id}/anamnese`) {
+      consultasAnamnese++;
+      return statusAnamnese === 200
+        ? envelope(null)
+        : new Response(null, { status: statusAnamnese });
+    }
+    if (!casoNaCarteira && caminho.startsWith(`/api/pacientes/${id}/`)) laterais.push(caminho);
     return new Response(null, { status: 503 });
   });
   await montarCascaParaTeste('#carteira');
@@ -349,14 +373,52 @@ it('limpa a Ficha e o rascunho quando a consulta direta do caso confirma a revog
   rascunho.value = 'Rascunho fictício';
   rascunho.dispatchEvent(new Event('input', { bubbles: true }));
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
-  revogado = true;
+  const pagina = () => document.getElementById('patients-view');
+  const status = () => document.getElementById('revalidacao-status')?.textContent;
+  const voltar = () =>
+    document.querySelector<HTMLButtonElement>('#revalidacao-status + div button:last-child');
+  const tentar = () => {
+    expect(document.activeElement?.textContent).toBe('Tentar novamente');
+    (document.activeElement as HTMLButtonElement).click();
+  };
+
+  falhaSessao = true;
+  const antesDaSessao = consultasCarteira;
   document.dispatchEvent(new Event('visibilitychange'));
-  expect(document.getElementById('patients-view')?.hidden).toBe(true);
-  await vi.waitFor(() => expect(document.getElementById('patients-view')?.hidden).toBe(false));
-  expect(rascunho.isConnected).toBe(false);
-  expect(document.getElementById('ficha-view')?.textContent).toBe('');
+  await vi.waitFor(() => expect(status()).toContain('confirmar a sessão'));
+  expect(pagina()?.hidden).toBe(true);
   expect(document.getElementById('login-view')?.hidden).toBe(true);
-  expect(window.location.hash).toBe('#carteira');
+  expect(voltar()?.hidden).toBe(true);
+  expect(consultasCarteira).toBe(antesDaSessao);
+  expect(campo()).toBe(rascunho);
+
+  falhaSessao = false;
+  const propriaAntes = consultasAnamnese;
+  tentar();
+  await vi.waitFor(() => expect(pagina()?.hidden).toBe(false));
+  expect(consultasCarteira).toBe(antesDaSessao + 1);
+  expect(consultasAnamnese).toBe(propriaAntes);
+  expect(sondagensEdicao).toBeGreaterThan(0);
+  expect(consultasEdicao).toBe(0);
+  expect(campo()).toBe(rascunho);
+  expect(campo()?.value).toBe('Rascunho fictício');
+
+  casoNaCarteira = false;
+  statusAnamnese = 503;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => expect(status()).toContain('confirmar o acesso ao caso'));
+  expect(pagina()?.hidden).toBe(true);
+  expect(voltar()?.hidden).toBe(false);
+  expect(campo()).toBe(rascunho);
+  expect(consultasAnamnese).toBe(propriaAntes + 1);
+
+  statusAnamnese = 403;
+  tentar();
+  await vi.waitFor(() => expect(campo()).toBeNull());
+  expect(pagina()?.hidden).toBe(true);
+  expect(window.location.hash).toBe(`#paciente/${id}/anamnese`);
+  expect(document.getElementById('login-view')?.hidden).toBe(true);
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  expect(consultasEdicao).toBe(0);
   expect(laterais).toEqual([]);
 });
