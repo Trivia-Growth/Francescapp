@@ -1,6 +1,7 @@
 # Casos · prova e comparação
 
-[Rodada final ON/OFF · matrizes, CSP, D8 e comparativos](matriz-final.md) · [Roteiro do modo rico](modo-rico.md)
+[Fechamento em 720dd072 · matrizes, catálogo, CSP, D8 e comparativos](fechamento-casos.md) · [Servidor revisado](revisao-servidor.md) · [Roteiro do modo rico](modo-rico.md) · [Matriz histórica em 0ea7ea63](matriz-final.md)
+
 ## Comparação no integrado A/B
 
 O build `f403f0de260a76abe83b91dbf282bfd29f44c303` repete o protocolo do #170 com a Carteira compatível. O modo de projeção rica é uma entrega posterior. A primeira linha ficou na dobra e com o centro livre em 18 de 18 entradas. A série voltou a registrar **7 GETs frios** e **4 GETs na volta**. [Ambiente](f403f0de/ambiente.json) · [18 amostras e requisições](f403f0de/medicoes.jsonl)

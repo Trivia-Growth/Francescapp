@@ -31,8 +31,8 @@ def salvar_painel(destino, largura, colunas):
     imagem.save(destino, quality=88, optimize=True)
 
 
-def comparar(base, atual, pasta, saida, sobrepor):
-    for ref, largura, recorte, hash_esperado in REFERENCIAS:
+def comparar(base, atual, pasta, saida, sobrepor, referencias):
+    for ref, largura, recorte, hash_esperado in referencias:
         arquivo = pasta / f"{ref}.png"
         if not sha256(arquivo.read_bytes()).hexdigest().startswith(hash_esperado):
             raise ValueError(f"Origem inesperada para {arquivo.name}")
@@ -42,11 +42,14 @@ def comparar(base, atual, pasta, saida, sobrepor):
         referencia = referencia.resize(
             (largura, round(referencia.height * largura / referencia.width)), Image.Resampling.LANCZOS
         )
-        perfil = "administrador" if largura == 1440 else "profissional"
+        perfil = "administrador" if ref == "R4" else "profissional"
         colunas = [(f"{ref} · original", referencia)]
         for rodada in [base, atual] if atual else [base]:
             imagem = abrir(rodada / f"{perfil}-{largura}.jpg")
-            colunas.append((f"{rodada.name} · {perfil}", imagem))
+            nome = rodada.name
+            if nome in ("on", "off"):
+                nome = f"{rodada.parent.name} {nome.upper()}"
+            colunas.append((f"{nome} · {perfil}", imagem))
         salvar_painel(saida / f"{ref}-casos-{largura}.jpg", largura, colunas)
         if sobrepor and atual:
             produto = colunas[-1][1]
@@ -61,10 +64,12 @@ parser = ArgumentParser()
 parser.add_argument("base", type=Path)
 parser.add_argument("--atual", type=Path)
 parser.add_argument("--sobrepor", action="store_true")
+parser.add_argument("--r4-1586", action="store_true")
 parser.add_argument("--saida", type=Path, required=True)
 argumentos = parser.parse_args()
 argumentos.saida.mkdir(parents=True, exist_ok=True)
+referencias = [("R4", 1586, *REFERENCIAS[0][2:])] if argumentos.r4_1586 else REFERENCIAS
 comparar(
     argumentos.base, argumentos.atual, Path(__file__).resolve().parent.parent / "referencias",
-    argumentos.saida, argumentos.sobrepor,
+    argumentos.saida, argumentos.sobrepor, referencias,
 )

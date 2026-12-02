@@ -34,11 +34,13 @@ assert.ok(
         '--modulo-404',
         '--painel',
         '--r4',
+        '--foco-on',
+        '--foco-off',
         '--catalogo',
         '--catalogo-historico',
         '--catalogo-off',
       ].includes(recorte)),
-  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista|--modulo-404|--painel|--r4|--catalogo|--catalogo-historico|--catalogo-off]',
+  'Uso: casos-francescato-rico.mjs BUILD_ON SAIDA [--so-lista|--modulo-404|--painel|--r4|--foco-on|--foco-off|--catalogo|--catalogo-historico|--catalogo-off]',
 );
 const somenteLista = recorte === '--so-lista';
 mkdirSync(saida, { recursive: true });
@@ -60,8 +62,9 @@ const porCaso = (caminho) => /\/(?:pacientes|casos)\/:id(?:\/|$)/.test(caminho);
 const rotasRicas = (pedidos) => pedidos.filter(({ caminho }) => fixture.atende(caminho));
 
 async function executar(navegador, cenario, largura, roteiro, entrada = '#carteira') {
+  const alturas = { 320: 740, 390: 844, 1440: 900, 1586: 992 };
   const contexto = await navegador.newContext({
-    viewport: { width: largura, height: largura === 1440 ? 900 : 844 },
+    viewport: { width: largura, height: alturas[largura] },
     hasTouch: largura < 768,
     isMobile: largura < 768,
     serviceWorkers: 'block',
@@ -75,6 +78,7 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
   const erros = [];
   const transporteInvalido = [];
   const distribuicao = cenario.reterDistribuicao ? Promise.withResolvers() : undefined;
+  const releitura = cenario.focoNaReleitura ? Promise.withResolvers() : undefined;
   try {
     await contexto.addCookies([{ ...cookieFixture, url: origem, httpOnly: true }]);
     const pagina = await contexto.newPage();
@@ -146,6 +150,16 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
         ? fixture.responder(url, metodo, cenario, corpo)
         : obterRespostaConteudoCasos(url, metodo, cenario);
       if (caminho === rotaDistribuicao) await distribuicao?.promise;
+      if (
+        releitura &&
+        cenario.aguardarReleitura &&
+        [caminhoLista, rotaListaRica].includes(caminho)
+      ) {
+        await releitura.promise;
+        for (const item of resposta.corpo.dados.itens) {
+          if (item.id === caso.id) item.sinal = { estado: 'em_dia', motivos: ['Revisão em dia.'] };
+        }
+      }
       registro.status = resposta?.status ?? 404;
       try {
         await rota.fulfill({ status: registro.status, json: resposta?.corpo ?? {} });
@@ -176,6 +190,7 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
       pedidos,
       consultas,
       distribuicao,
+      releitura,
       marcarScriptsFrios: () => {
         scriptsFrios = [...scriptsDaSessao].sort();
       },
@@ -195,6 +210,7 @@ async function executar(navegador, cenario, largura, roteiro, entrada = '#cartei
     return { pedidos, trustedTypes, marcos, ...(scriptsFrios ? { scriptsFrios } : {}) };
   } finally {
     distribuicao?.resolve();
+    releitura?.resolve();
     await contexto.close();
   }
 }
@@ -274,6 +290,41 @@ async function pesquisa({ pagina, area, linhas, pedidos, consultas, foto, marcar
   await expect(pagina.locator('#ficha-view')).toBeVisible();
   await expect(pagina.getByText(objetivo, { exact: false }).first()).toBeVisible();
   assert.deepEqual(rotasRicas(pedidos.slice(antesDaFicha)), []);
+  await pagina.locator('#ficha-voltar').press('Enter');
+  await expect(linhas.first()).toBeFocused();
+  await expect(campo).toHaveValue(termoForaDaPrimeiraPagina);
+  await campo.fill('Pessoa fictícia ausente');
+  await campo.press('Enter');
+  await expect(area.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeVisible();
+  await expect(linhas).toHaveCount(0);
+}
+
+async function focoSemAtalho({ cenario, pagina, area, linhas, pedidos, foto, releitura }) {
+  const rota = cenario.modoRico ? rotaListaRica : caminhoLista;
+  await expect(linhas.first()).toBeVisible();
+  const linha = linhas.and(area.locator(`[data-paciente-id="${caso.id}"]`));
+  const atalho = area.locator(
+    `.francescato-casos tbody [data-pendencias-paciente-id="${caso.id}"]`,
+  );
+  await expect(atalho).toBeVisible();
+  const primeiroY = (await linha.boundingBox()).y;
+  await atalho.press('Enter');
+  await expect(pagina.locator('#ficha-view')).toBeVisible();
+  const anteriores = pedidos.filter(({ caminho }) => caminho === rota).length;
+  cenario.aguardarReleitura = true;
+  await pagina.locator('#ficha-voltar').press('Enter');
+  await expect(atalho).toBeFocused();
+  await expect
+    .poll(() => pedidos.filter(({ caminho }) => caminho === rota).length)
+    .toBe(anteriores + 1);
+  const rolouAntes = await pagina.evaluate(() => scrollY);
+  releitura.resolve();
+  await expect(atalho).toHaveCount(0);
+  await expect(linha).toBeFocused();
+  const rolouDepois = await pagina.evaluate(() => scrollY);
+  assert.equal(rolouDepois, rolouAntes);
+  await foto('foco-sem-atalho');
+  return { primeiroY, rolouAntes, rolouDepois, focoFinal: 'Abrir ficha' };
 }
 
 async function resumoEtapas({
@@ -322,11 +373,19 @@ async function resumoEtapas({
     const distrib = await painel.boundingBox();
     assert.ok(principal && apoio && distrib);
     assert.ok(apoio.x >= principal.x + principal.width - 1, 'Apoio precisa ficar à direita.');
+    const viewport = pagina.viewportSize();
+    const fracaoPrincipal = principal.width / (principal.width + apoio.width);
     assert.ok(
-      distrib.y < 900 && distrib.y + distrib.height > 0,
-      'O painel deve aparecer na primeira dobra.',
+      Math.abs(fracaoPrincipal - 0.71) < 0.015,
+      'A grade deve acompanhar a proporção de R4.',
     );
-    layout = { principal, apoio, distribuicao: distrib };
+    assert.ok(
+      distrib.y >= 0 && distrib.y + distrib.height <= viewport.height,
+      'O painel deve aparecer inteiro na primeira dobra.',
+    );
+    const primeira = await linhas.first().boundingBox();
+    assert.ok(primeira && primeira.y < viewport.height);
+    layout = { viewport, principal, apoio, distribuicao: distrib, fracaoPrincipal, primeira };
     await foto('administrador-r4');
   }
   await foto('distribuicao-pronta', painel);
@@ -473,7 +532,7 @@ const navegador = await chromium.launch();
 try {
   const resultados = [];
   const jornadas = [
-    ...[390, 1440].map((largura) => [
+    ...[320, 390, 1440].map((largura) => [
       'busca e filtros',
       { perfil: 'profissional' },
       largura,
@@ -484,6 +543,12 @@ try {
       { perfil: 'administrador', falharDistribuicao: true, reterDistribuicao: true },
       1440,
       resumoEtapas,
+    ],
+    [
+      'foco sem atalho',
+      { perfil: 'profissional', focoNaReleitura: true, modoRico: true },
+      390,
+      focoSemAtalho,
     ],
     ['404', { perfil: 'profissional', falharListaRica: 'nao_encontrado' }, 390, fallback404],
     ['503', { perfil: 'profissional', falharListaRica: 'servico_indisponivel' }, 390, falha503],
@@ -525,6 +590,12 @@ try {
       (ctx) => medirCatalogo(ctx, { inicial: 1, modoRico: true }),
     ],
   ];
+  const distribuicoesR4 = [1440, 1586].map((largura) => [
+    'distribuição',
+    { perfil: 'administrador', falharDistribuicao: true, reterDistribuicao: true },
+    largura,
+    resumoEtapas,
+  ]);
   const selecionadas =
     recorte === '--catalogo-off'
       ? [
@@ -539,7 +610,22 @@ try {
         ? casosCatalogo.slice(0, 1)
         : recorte === '--catalogo'
           ? casosCatalogo
-          : jornadas;
+          : recorte === '--r4'
+            ? distribuicoesR4
+            : ['--foco-on', '--foco-off'].includes(recorte)
+              ? [
+                  [
+                    'foco sem atalho',
+                    {
+                      perfil: 'profissional',
+                      focoNaReleitura: true,
+                      modoRico: recorte === '--foco-on',
+                    },
+                    390,
+                    focoSemAtalho,
+                  ],
+                ]
+              : jornadas;
   for (const [nome, cenario, largura, roteiro, entrada] of selecionadas) {
     if (somenteLista && nome === 'distribuição') continue;
     if (recorte === '--modulo-404' && nome !== 'módulo 404') continue;

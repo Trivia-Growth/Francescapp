@@ -1,0 +1,19 @@
+Frontend 720dd0724eee4a48c02d5037599194f508468c7f | ON
+Servidor fac55b6f6845544b0a68d8e8145911e6d1a755ac
+Edge Auth local | consulta direta sem assinatura: 404
+HTTP | sem sessão, lista e distribuição em 401 sem dados
+HTTP | profissional: cursor, busca autorizada, caso alheio ausente e dois 403
+HTTP | admin: etapa projetada na busca e distribuição integral 28 = 26 + 1 + 1
+HTTP | família: 403 na lista rica e na distribuição com sessão válida
+Chromium | admin: distribuição 28, filtro leva a zero linhas e total integral permanece
+Chromium | profissional: busca real após Enter fora da página 1, sem distribuição
+Chromium | revogação na aba: vínculo 403, Ficha retirada, mesmo cookie e total 26
+HTTP após revogar | busca profissional vazia e resumo 26, admin conserva total 28
+Chromium | 401 da sessão após retirar cookie oculta a área protegida
+Chromium | família dedicada: zero POST de lista rica e zero GET de distribuição
+Chromium | família gerenciada: zero POST de lista rica e zero GET de distribuição
+SQL conectado | três distribuições permitidas têm quantidade 28 e digest do conjunto; duas recusas sem recorte
+Chromium 159.0.8154.6
+Código de saída: 0
+Stopped supabase local development setup.
+ffcm-fatia1-lab

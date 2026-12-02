@@ -17,4 +17,36 @@ A suíte de etapas cobre permissões de leitura e escrita por vínculo, históri
 
 A repetição no build histórico de frontend `0ea7ea63` usou a fixture com `responsavel_nome` já presente para cada linha elegível, inclusive `null` quando sem nome. A entrada fez **9 GETs e 1 POST**, com **1 GET de catálogo**, embora a tabela já tivesse recebido a projeção. Abrir Filtros fez zero pedidos novos nessa versão, porque o catálogo já estava disponível. Essa rodada de interface simulada fornece a comparação para o próximo SHA, sem executar os handlers antigos. [Trilha histórica de catálogo](fac55b6f/catalogo-historico-0ea7ea63.json)
 
-Na rodada integrada, o mesmo roteiro deve conferir zero GETs de catálogo na entrada rica com projeção completa e um GET ao abrir o filtro. O caso com nome omitido deve manter uma leitura inicial de fallback. OFF mantém a fonte de nomes da Carteira compatível. A captura R4 e os resultados conectados aguardam o SHA final de frontend.
+No frontend congelado `720dd072`, a mesma projeção fez **8 GETs e 1 POST** na entrada, com **zero GET de catálogo**. Abrir Filtros fez um GET de catálogo. Com nome omitido em ON, a leitura inicial de fallback continuou. Em OFF, a Carteira compatível também manteve uma leitura de entrada. [Contagens e condições](fechamento-casos.md#catálogo-administrativo)
+
+## Pilha conectada com frontend 720dd072
+
+Frontend `720dd0724eee4a48c02d5037599194f508468c7f`, flag da lista rica ligada em Vite e servidor. O checkout de servidor `fac55b6f6845544b0a68d8e8145911e6d1a755ac` aplicou as 12 migrations da fatia em ordem. A execução HTTP e Chromium compartilhou a mesma pilha fictícia e encerrou com código 0. [Trilha conectada](720dd072/conectada-fac55b6f.txt) · [Ordem das migrations](720dd072/migrations-fac55b6f.txt)
+
+| Superfície | Resultado |
+| --- | --- |
+| HTTP · sessão | Com cabeçalhos válidos e cookie ausente, POST da lista e GET de distribuição retornaram 401 sem dados. A função Edge local recusou a chamada direta sem assinatura com 404. |
+| HTTP · profissional | Cursor devolveu 20 + 7 casos sem duplicação. A busca por nome sem acento encontrou caso autorizado fora da página inicial. O caso alheio retornou página vazia. GET de distribuição e filtro administrativo retornaram 403 sem dados. Nome do responsável e situação ficaram ausentes da projeção. |
+| HTTP · administrador | Busca restrita a Ativo devolveu etapa Diagnóstico no primeiro caso. A distribuição integral reconciliou 28 = 26 sem etapa + 1 Diagnóstico + 1 Monitoramento e permaneceu 28 após a revogação de vínculo de outra conta. |
+| HTTP · família gerenciada | A rota familiar retornou dois vínculos. Uso direto de cada uma das rotas ricas retornou 403 sem dados. |
+| Chromium · administrador | A lista mostrou Responsável com Situação na célula e a distribuição abriu na coluna lateral. O filtro produziu zero linhas e o painel conservou 28. |
+| Chromium · profissional | A lista trouxe 20 de 27 pessoas e zero pedidos de distribuição. Digitar manteve a página. Enter localizou o vínculo fora da primeira página por POST, com resumo 27 preservado. |
+| Chromium · revogação e sessão | A notificação de visibilidade, com Ficha aberta e cookie intacto, confirmou sessão e vínculo separadamente. O vínculo devolveu 403 e retirou a Ficha. O resumo baixou a 26 e o POST direto ficou vazio. Remover o cookie provocou 401 e ocultou a área protegida. |
+| Chromium · família dedicada e gerenciada | Cada sessão abriu sua projeção no navegador e fez zero tentativas dos dois recursos, inclusive durante recarga. |
+| SQL conectado · auditoria | O `request_id` de três GETs permitidos identificou recortes com quantidade 28 e hash igual ao conjunto de IDs da semente. Duas recusas ficaram sem registro de recorte. A trilha publicada só inclui o resultado da conferência. |
+
+O primeiro ensaio conectado parou em uma expectativa de cabeçalho autônomo de Situação. O layout congelado passou a agrupar Situação sob Responsável. O roteiro foi ajustado para conferir a presença da célula administrativa e sua ausência profissional. A rodada válida conservou as mesmas árvores de produto e dados.
+
+### Reproduzir a pilha revisada
+
+Compile o [build ON congelado](fechamento-casos.md) no checkout de frontend. Execute o comando abaixo da raiz do checkout privado de servidor `fac55b6f`, com as dependências do lockfile, Node 22 e os caminhos absolutos do build e do diretório de scripts de evidência.
+
+```sh
+umask 077
+lab=$(mktemp -d "$HOME/.cache/ffcm-fatia1.XXXXXXXX")
+env -i HOME="$HOME" PATH="$PATH" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}" \
+  SUPABASE_TELEMETRY_DISABLED=true FFCM_PROVA_RECORTE_AUDITORIA=1 \
+  scripts/local/guarda-local.sh "$roteiros/casos-francescato-conectado.sh" "$build_on" "$lab"
+```
+
+A guarda confina a pilha ao laboratório. O navegador fala com `http://localhost:56827`. Auth passa pela Edge Deno local em 56866 e pela assinatura de transporte. Handlers HTTP, Auth, Vault, PostgREST e PostgreSQL processam as respostas de Casos dessa rodada. Google, OAuth e Agenda externa ficaram fora da pilha real, com adaptadores simulados. A suíte SQL contém registros sintéticos de Agenda do Profissional Workspace e verifica conexão e vínculo vigentes, bem como a negativa para Administração. As etapas da prova de leitura foram semeadas diretamente no PostgreSQL local. [Arquitetura do laboratório e limites](pilha-conectada.md#reprodução-local)

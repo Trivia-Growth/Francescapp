@@ -184,7 +184,10 @@ async function testarIntegracao({
           const painel = area.getByRole('region', { name: /Distribuição por etapa/i });
           await expect(painel.getByText('28', { exact: true })).toBeVisible();
           await expect(
-            area.getByRole('columnheader', { name: 'Situação', exact: true }),
+            area.getByRole('columnheader', { name: 'Responsável', exact: true }),
+          ).toBeVisible();
+          await expect(
+            area.locator('tbody').getByText('Situação', { exact: true }).first(),
           ).toBeVisible();
           await expect(pagina.locator(linha)).toHaveCount(20);
           await area.locator('summary:visible').click();
@@ -221,9 +224,10 @@ async function testarIntegracao({
         await expect(pagina.locator(linha)).toHaveCount(20);
         await expect(total(pagina, 'lista-view')).toHaveText('27');
         await expect(area.getByRole('region', { name: /Distribuição por etapa/i })).toHaveCount(0);
-        await expect(area.getByRole('columnheader', { name: 'Situação', exact: true })).toHaveCount(
-          0,
-        );
+        await expect(
+          area.getByRole('columnheader', { name: 'Responsável', exact: true }),
+        ).toHaveCount(0);
+        await expect(area.locator('tbody').getByText('Situação', { exact: true })).toHaveCount(0);
         const antes = pedidos.filter((p) => p === listaRica).length;
         await busca.fill(`Caso Ficticio ${alvo}`);
         await expect(pagina.locator(linha)).toHaveCount(20);
