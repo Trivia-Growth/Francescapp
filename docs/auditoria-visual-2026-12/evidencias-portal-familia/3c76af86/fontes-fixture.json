@@ -1,0 +1,59 @@
+{
+  "sha": "3c76af8655f5e2cc286979c4637fb52d831c7cbb",
+  "modo": "smoke",
+  "chromium": "159.0.8154.6",
+  "node": "v22.23.5",
+  "amostras": [],
+  "escolhas": [],
+  "d8": {
+    "inicial": {
+      "scripts": [
+        {
+          "caminho": "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+          "bytes": 8287
+        },
+        {
+          "caminho": "assets/cadastro-mSnQI-55.js",
+          "bytes": 1980
+        },
+        {
+          "caminho": "assets/comum-DQ6iZzHy.js",
+          "bytes": 28167
+        },
+        {
+          "caminho": "assets/createLucideIcon-DPGqKOcq.js",
+          "bytes": 1557
+        },
+        {
+          "caminho": "assets/etapas-caso-DGM_LS5N.js",
+          "bytes": 882
+        },
+        {
+          "caminho": "assets/index-DeBryn5D.js",
+          "bytes": 175733
+        },
+        {
+          "caminho": "assets/iso-Dfu1mMqT.js",
+          "bytes": 144
+        },
+        {
+          "caminho": "assets/react-DfgdOnEH.js",
+          "bytes": 13759
+        },
+        {
+          "caminho": "assets/react-dom-DzaFjaE8.js",
+          "bytes": 1384
+        }
+      ],
+      "kib": 226.4580078125
+    },
+    "entrada": {
+      "scripts": [],
+      "kib": 0
+    },
+    "aposVolta": {
+      "scripts": [],
+      "kib": 0
+    }
+  }
+}

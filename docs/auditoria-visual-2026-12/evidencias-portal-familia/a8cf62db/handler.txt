@@ -1,0 +1,6 @@
+02/12/2026 · servidor d6b41199430147e7367d3247e405a151a038d0c5
+Filtro Vitest transporte do portal da família. Os 18 casos fora do filtro foram excluídos da seleção.
+ Test Files  1 passed (1)
+      Tests  6 passed | 18 skipped (24)
+   Duration  1.62s (transform 792ms, setup 45ms, import 1.30s, tests 65ms, environment 0ms)
+Código de saída: 0
