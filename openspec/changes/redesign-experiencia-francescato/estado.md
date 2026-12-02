@@ -28,6 +28,11 @@ Lucas aprovou a Home e a navegação. A CI de ativação e banco passou no #170,
 
 ## Portal da família · backlog C prioridade 4
 
+### Implementação da interface · 2.3 e C4.2
+
+Base `a8cf62db` do draft #181. O dono autorizou a execução paralela e o aceite de 2.1 segue pendente. A entrega abre **Meu acompanhamento** após a seleção de um vínculo, com o feed e a marca individual do #178 e os objetivos públicos do Plano em regiões independentes. A demonstração usa dados fictícios locais. Implementação, provas focais, comparação R7/R6 e revisão C4.3 pendentes.
+
+
 C4.1 implementada sobre 687fe7a no [PR #178](https://github.com/Trivia-Growth/Francescapp/pull/178), com migration `20261202204000` e flag desligada por padrão. O ADR registra os [DEFAULTs de audiência e privacidade](adr-portal-da-familia.md). O contrato é `packages/contracts/src/portal-familia.ts`. O redesign consulta o feed após escolher um vínculo e carrega o resumo a partir dos objetivos públicos do Plano.
 
 `pnpm run verificar:banco scripts/testar-portal-familia-local.sh` passou em banco descartável. A prova de autorização exercitou as políticas e a RPC com Auth fictício: sessão familiar legada e gerenciada, 20+3 itens em páginas, ocultação por fonte/audiência, devolutiva privada, marcas independentes por familiar/caso, recusa de equipe, acesso direto, revogação na mesma sessão e nenhum registro de consulta no Diário. A migration também foi ensaiada sobre o esquema versionado. O transporte do portal passou na suíte `compor-pacientes-nativo.test.ts` com respostas fictícias. C4.2 e C4.3 aguardam integração visual e revisão independente. Aplicação remota e merge cabem à coordenação.
