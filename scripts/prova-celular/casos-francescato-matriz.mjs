@@ -2,6 +2,14 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
+const indiceRico = process.argv.indexOf('--rico', 2);
+const modoRico = indiceRico >= 0;
+if (modoRico) process.argv.splice(indiceRico, 1);
+assert.ok(
+  !modoRico || !process.argv.includes('--interacoes'),
+  '--rico mede somente a matriz normal',
+);
+
 const modulo = new URL('./francescato.mjs', import.meta.url).href;
 const recortes = [
   [
@@ -19,7 +27,6 @@ const recortes = [
     '        const casosQuente = fria;',
   ],
   ["if (cenario.capturar) fria.fontes = await captura(pagina, 'home', formato);", ''],
-  ['const formatos = [', 'const formatos = ['],
 ];
 // Na jornada focal, mede a própria linha, além do scroll global guardado pelo roteiro.
 const geometriaDoRetorno = [
@@ -40,13 +47,52 @@ const geometriaDoRetorno = [
     ].join('\n          '),
   ],
 ];
+const leiturasRicas = [
+  [
+    "import assert from 'node:assert/strict';",
+    "import assert from 'node:assert/strict';\nimport { criarFixtureRica, rotaListaRica } from './casos-francescato-rico-fixture.mjs';\nconst fixtureRica = await criarFixtureRica();",
+  ],
+  [
+    'if (exigeTransporteFixture(url.pathname)) {',
+    'if (fixtureRica.atende(url.pathname) || exigeTransporteFixture(url.pathname)) {',
+  ],
+  [
+    'const resposta = obterResposta(url, pedido.method(), {\n        ...cenario,\n        ordemGeral: ordemDoPedido,\n      });',
+    'const resposta = fixtureRica.atende(url.pathname)\n' +
+      '        ? fixtureRica.responder(url, pedido.method(), cenario,\n' +
+      '            url.pathname === rotaListaRica ? pedido.postDataJSON() : undefined)\n' +
+      '        : obterResposta(url, pedido.method(), { ...cenario, ordemGeral: ordemDoPedido });',
+  ],
+  [
+    'const fria = await medir(`${entrada}-fria`, entrada, 0);',
+    'const fria = await medir(`${entrada}-fria`, entrada, 0);\n' +
+      '      const primeira = fria.requisicoes.filter(({ caminho }) => caminho === rotaListaRica);\n' +
+      "      assert.deepEqual(primeira.map(({ metodo, status }) => [metodo, status]), [['POST', 200]]);\n" +
+      '      assert.ok(!fria.requisicoes.some(({ caminho }) => caminho === caminhoLista));',
+  ],
+  [
+    "await busca.fill('Ângela');\n        await linhaAlvo.waitFor();",
+    "await busca.fill('Ângela Souza Ficcional');\n        await busca.press('Enter');\n" +
+      "        await pagina.locator(linha).nth(1).waitFor({ state: 'detached' });\n" +
+      '        await linhaAlvo.waitFor();',
+  ],
+  [
+    "buscaPreservada: (await busca.inputValue()) === 'Ângela',",
+    "buscaPreservada: (await busca.inputValue()) === 'Ângela Souza Ficcional',",
+  ],
+  ["modo: modo ?? 'matriz',", "modo: 'matriz-rica',"],
+];
 const gancho = registerHooks({
   load(url, contexto, carregar) {
     const resultado = carregar(url, contexto);
     if (url !== modulo) return resultado;
     const modoInteracoes = process.argv.includes('--interacoes');
     if (modoInteracoes && !process.argv.includes('retorno-paginado')) return resultado;
-    const alteracoes = modoInteracoes ? geometriaDoRetorno : recortes;
+    const alteracoes = modoInteracoes
+      ? geometriaDoRetorno
+      : modoRico
+        ? [...recortes, ...leiturasRicas]
+        : recortes;
     let fonte = Buffer.from(resultado.source).toString('utf8');
     for (const [original, alteracao] of alteracoes) {
       assert.equal(fonte.split(original).length, 2, 'O roteiro compartilhado mudou.');

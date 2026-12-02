@@ -66,8 +66,6 @@ scripts/local/com-trava.sh playwright scripts/local/guarda-local.sh \
 
 Para reproduzir só o smoke preliminar de `02466ef`, use `--rico --so-lista` na demonstração e pule o passo do painel.
 
-## Prova conectada a preparar com o servidor congelado
+## Prova conectada
 
-Árvore de laboratório `576fd7e37de3fc7525a4b471d5cf26d74fa01346`, combinação local de `9c23a18` e `52849a4`. As migrations `20261202210000` e `20261202213000` seguem a ordem de #179 e #180. A aplicação de browser usa `VITE_FFCM_LISTA_CASOS_RICA=true`. O servidor usa `FFCM_LISTA_CASOS_RICA=true`, e as etapas dependem de `ffcm.etapas_caso.ativo`.
-
-Reutilizar o [laboratório conectado de autorização](../evidencias-fatia-1/autorizacao-integrada/README.md) com loopback, chaves de fixture, trava do servidor e do Chromium e guarda local. Registrar versões dos três contratos exercitados e o estado de cada flag. Após seed sintético, conferir POST com paginação e busca fora da primeira página, sem o responsável administrativo na conta profissional, 403 familiar, recusa real do GET de distribuição para profissional, agregado administrativo integral independente da busca e revogação do caso na mesma sessão. Confirmar código, datas e nulidade contra o que o banco devolve. Agenda/Google seguem simulados quando o laboratório usa o adaptador local. Essa prova conectada e a rodada ON completa aguardam o SHA congelado com o painel.
+A [rodada conectada de Casos](pilha-conectada.md) exercitou as duas leituras no Chromium e nos handlers locais com a árvore descartável `c5b3217`. O relatório registra os limites de autorização, as fontes e os testes SQL. O D8 de `bfae2c5` é a referência anterior à divisão por rota.
