@@ -1,0 +1,19 @@
+# Estado — redesign-experiencia-francescato
+
+## Entrega de planejamento
+
+Branch de specs `codex/specs-redesign-francescato`, criada diretamente de `origin/main` em `904498ba45aff3cdde73c0c97c81c4552dee71ef`. Esta versão consolida o estudo do [draft #143](https://github.com/Trivia-Growth/Francescapp/pull/143), preserva os IDs VIS-019 a VIS-033 e acrescenta VIS-034 e VIS-035. O executor usa a presente branch como fonte única para as specs do redesign até sua integração à main.
+
+O solicitante aprovou a composição da [Home](../../../docs/auditoria-visual-2026-12/home.html), com a poltrona e a marca oficial, e a composição de [Casos](../../../docs/auditoria-visual-2026-12/casos.html) com os ajustes de conteúdo no [inventário](inventario-de-informacoes.md). Os 13 originais estão disponíveis offline no [gabarito](../../../docs/auditoria-visual-2026-12/gabarito-visual.html). As telas de estudo usam dados fictícios.
+
+## Evidência disponível
+
+- A [auditoria](../../../docs/auditoria-visual-2026-12/INSPECAO-UX-FRONTEND.md) mediu a aplicação local em `bea442a`. Sob atraso seletivo em 390 px, a Carteira aguardou cerca de 653 ms após receber a página e a Home aguardou cerca de 844 ms após receber a fila. A inspeção de código da nova base confirmou as dependências de publicação. O [contrato por rota](consumo-e-desempenho.md) pede repetição sob o transporte da base de implementação.
+- Matrizes e cenários revisados contra contratos de cadastro, tarefas, agenda, encaminhamentos e sinais. A antecipação do destino deve respeitar a autorização e aproveitar pedidos em voo. A leitura agregada proposta ainda precisa de implementação e prova no servidor e no banco.
+- Conferência documental desta entrega: `openspec validate redesign-experiencia-francescato --strict` passou. OpenSpec indica planejamento completo. Foram verificados 17 requisitos, 48 cenários únicos com menção nas 18 tarefas abertas, todos os destinos Markdown locais e 13 referências por SHA-256. Os tempos históricos e os ensaios de protótipo não comprovam desempenho, conexão ou permissões da futura interface.
+
+## Retomada
+
+Executar **somente a fatia 1** pelo [prompt do executor](prompt-de-execucao.md) e [tasks.md](tasks.md). Demonstrar Home, Casos, abertura da ficha existente e retorno à lista, com comparativo visual, medição fria/quente, falha auxiliar e negativa de acesso. Atualizar este estado a cada tarefa concluída.
+
+Produto e implementação ainda precisam validar as telas seguintes em suas próprias fatias. Permanecem condicionais as fontes por audiência, os materiais finais de marketing e qualquer ampliação de contrato fora da leitura agregada descrita. O teste em aparelho e a validação operacional em ambiente autorizado pertencem à implementação.
