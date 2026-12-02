@@ -55,6 +55,14 @@
 # pela Netlify Function que o declara em `config.path`.
 # >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão
 
+[[redirects]]
+  from = "/api/sessao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/auth/api/sessao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_9FF7CCB1923EC794F1D6AB81"
+  headers = { x-region = "sa-east-1" }
+
 # <<< encaminhamento-api
 
 # Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para
