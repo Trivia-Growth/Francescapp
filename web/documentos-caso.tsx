@@ -15,11 +15,9 @@
  * - o download continua indireto: Blob + link temporário removido logo após o clique, URL
  *   revogada em até 1s OU na desmontagem, o que vier primeiro.
  *
- * Uma gravação bem-sucedida (envio novo, edição salva ou "conferir resultado" confirmado)
- * reconstrói a lista inteira a partir da resposta do servidor — igual à versão imperativa,
- * que chamava `desenhar()` de novo e perdia qualquer edição em andamento em OUTRA linha.
- * Aqui isso vira um contador `geracao` que remonta a lista e o formulário de envio via
- * `key`, sem reimplementar a perda de rascunho à mão. */
+ * Uma gravação bem-sucedida reconstrói a lista a partir da resposta do servidor.
+ * O contador `geracao` remonta as linhas e seus editores. O formulário de anexo mantém
+ * a própria intenção até confirmar o envio, receber erro definitivo ou ser descartado. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LoaderCircle } from 'lucide-react';
@@ -39,7 +37,7 @@ import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto, semPermissa
 import { Botao } from './componentes/ui/botao.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import type { ServicoDocumentos } from './servico-documentos-http.js';
-import { Formulario } from './telas/formulario.js';
+import { Formulario, valorDe } from './telas/formulario.js';
 
 const AUDIENCIAS = [
   ['equipe', 'Só a equipe'],
@@ -97,82 +95,111 @@ function FormularioEnvio({
   descartarAcesso: (erro: unknown) => boolean;
   aoGravado: (documentos: DocumentoCaso[]) => void;
 }) {
-  const [enviando, definirEnviando] = useState(false);
+  const [faseEnvio, definirFaseEnvio] = useState<'editavel' | 'enviando' | 'incerto'>('editavel');
   const [aviso, definirAviso] = useState('');
   const arquivoRef = useRef<HTMLInputElement>(null);
-  const categoriaRef = useRef<HTMLSelectElement>(null);
-  const intencaoEnvio = useRef<{ documento_id: string; chave_idempotencia: string } | null>(null);
+  const intencaoEnvio = useRef<EntradaGravar | null>(null);
+  const focarAposDescarte = useRef(false);
   const categorias = obterCategorias();
+  const bloqueado = faseEnvio !== 'editavel';
 
-  const marcarPendente = () => {
+  useLayoutEffect(() => {
+    if (faseEnvio === 'editavel' && focarAposDescarte.current) {
+      focarAposDescarte.current = false;
+      arquivoRef.current?.focus();
+    }
+  }, [faseEnvio]);
+
+  const marcarPendente = (formulario: HTMLFormElement) => {
     alteracaoPendente(
-      arquivoRef.current?.files && arquivoRef.current.files.length > 0
-        ? true
-        : categoriaRef.current?.value !== '',
+      Boolean(
+        intencaoEnvio.current ||
+          arquivoRef.current?.files?.length ||
+          ['categoria', 'origem', 'data', 'audiencia'].some((nome) => valorDe(formulario, nome)),
+      ),
     );
   };
 
   const enviar = async (formulario: HTMLFormElement) => {
-    const arquivo = formulario.elements.namedItem('arquivo') as HTMLInputElement | null;
-    const categoria = formulario.elements.namedItem('categoria') as HTMLSelectElement | null;
-    const origem = formulario.elements.namedItem('origem') as HTMLInputElement | null;
-    const data = formulario.elements.namedItem('data') as HTMLInputElement | null;
-    const audiencia = formulario.elements.namedItem('audiencia') as HTMLSelectElement | null;
-    const escolhido = arquivo?.files?.[0];
-    if (!escolhido) {
-      definirAviso('Escolha um arquivo para anexar.');
-      return;
-    }
-    if (escolhido.size === 0 || escolhido.size > TAMANHO_MAXIMO_DOCUMENTO) {
-      definirAviso('Escolha um arquivo de até 4 MiB.');
-      return;
-    }
-    if (!categoria?.value || !audiencia?.value) {
-      definirAviso('Classifique o anexo e confirme quem pode vê-lo antes de concluir.');
-      return;
-    }
-    definirEnviando(true);
-    definirAviso('Enviando…');
-    try {
-      intencaoEnvio.current ??= {
+    if (faseEnvio === 'enviando') return;
+    if (!intencaoEnvio.current) {
+      if (categorias.length === 0) return;
+      const escolhido = arquivoRef.current?.files?.[0];
+      if (!escolhido) {
+        definirAviso('Escolha um arquivo para anexar.');
+        return;
+      }
+      if (escolhido.size === 0 || escolhido.size > TAMANHO_MAXIMO_DOCUMENTO) {
+        definirAviso('Escolha um arquivo de até 4 MiB.');
+        return;
+      }
+      const categoria = valorDe(formulario, 'categoria');
+      const audienciaEscolhida = valorDe(formulario, 'audiencia');
+      const audiencia = AUDIENCIAS.find(([valor]) => valor === audienciaEscolhida)?.[0];
+      if (!categorias.includes(categoria) || !audiencia) {
+        definirAviso('Classifique o anexo e confirme quem pode vê-lo antes de concluir.');
+        return;
+      }
+      const origem = valorDe(formulario, 'origem').trim();
+      const data = valorDe(formulario, 'data');
+      intencaoEnvio.current = {
         documento_id: crypto.randomUUID(),
         chave_idempotencia: crypto.randomUUID(),
-      };
-      const documentos = await servico.gravar(pacienteId, {
-        ...intencaoEnvio.current,
         versao_esperada: 0,
         metadado: {
-          categoria: categoria.value,
-          ...(origem?.value.trim() ? { origem: origem.value.trim() } : {}),
-          ...(data?.value ? { data_documento: data.value } : {}),
-          audiencia: audiencia.value as AudienciaDocumento,
+          categoria,
+          ...(origem ? { origem } : {}),
+          ...(data ? { data_documento: data } : {}),
+          audiencia,
           estado: 'disponivel',
         },
-        // O identificador real vem do Drive, no servidor; este valor é substituído lá.
+        // O identificador real vem do Drive, no servidor.
         conteudo: { nome_visivel: escolhido.name, drive_file_id: 'pendente' },
         arquivo: escolhido,
-      });
-      alteracaoPendente(false);
+      };
+    }
+
+    const reservado = intencaoEnvio.current;
+    definirFaseEnvio('enviando');
+    definirAviso('Enviando…');
+    alteracaoPendente(true);
+    try {
+      const documentos = await servico.gravar(pacienteId, reservado);
+      intencaoEnvio.current = null;
+      formulario.reset();
+      definirFaseEnvio('editavel');
+      definirAviso('Documento anexado.');
       aoGravado(documentos);
     } catch (erro) {
       if (descartarAcesso(erro)) return;
+      const incerto = resultadoIncerto(erro);
+      if (!incerto) intencaoEnvio.current = null;
       flushSync(() => {
-        definirEnviando(false);
+        definirFaseEnvio(incerto ? 'incerto' : 'editavel');
         definirAviso(
-          resultadoIncerto(erro)
-            ? 'O envio pode ter sido concluído. Confira a lista antes de tentar de novo.'
-            : erro instanceof FalhaApi
-              ? mensagemFalha(erro)
-              : 'Não foi possível anexar o documento. Tente novamente.',
+          incerto
+            ? 'O envio pode ter sido concluído. Repita o mesmo envio para confirmar o resultado.'
+            : mensagemFalha(erro),
         );
       });
     }
+  };
+
+  const descartarTentativa = () => {
+    if (faseEnvio !== 'incerto') return;
+    intencaoEnvio.current = null;
+    arquivoRef.current?.form?.reset();
+    alteracaoPendente(false);
+    focarAposDescarte.current = true;
+    definirFaseEnvio('editavel');
+    definirAviso('Tentativa descartada nesta tela. O documento ainda pode ter sido anexado.');
   };
 
   return (
     <Formulario
       className={`${cartaoDocumento} max-w-none`}
       aoEnviar={(formulario) => void enviar(formulario)}
+      onChange={(evento) => marcarPendente(evento.currentTarget)}
       noValidate
     >
       <h2 className="m-0 font-sans text-item">Anexar documento</h2>
@@ -185,18 +212,17 @@ function FormularioEnvio({
           required
           aria-describedby="documento-arquivo-erro"
           className={seletorArquivo}
-          onChange={marcarPendente}
+          disabled={bloqueado}
         />
       </EnvelopeCampo>
       <SelecaoAprimorada
-        ref={categoriaRef}
         id="documento-categoria"
         rotulo="Categoria"
         classeEnvelope={campoDocumento}
         name="categoria"
         required
         defaultValue=""
-        onChange={marcarPendente}
+        disabled={bloqueado}
       >
         <option value="">Escolha a categoria</option>
         {categorias.map((item) => (
@@ -211,17 +237,20 @@ function FormularioEnvio({
         rotulo="Origem (opcional)"
         classeEnvelope={campoDocumento}
         maxLength={120}
+        disabled={bloqueado}
       />
       <CampoData
         id="documento-data"
         name="data"
         rotulo="Data do documento (opcional)"
+        disabled={bloqueado}
         classeEnvelope={campoDocumento}
       />
       <SelecaoAprimorada
         id="documento-audiencia"
         name="audiencia"
         rotulo="Quem pode ver"
+        disabled={bloqueado}
         classeEnvelope={campoDocumento}
         required
         defaultValue=""
@@ -233,20 +262,25 @@ function FormularioEnvio({
           </option>
         ))}
       </SelecaoAprimorada>
-      <div>
+      <div className="flex flex-wrap gap-sistema-3">
         <Botao
           className="m-0"
           tipo="submit"
           peso="principal"
-          disabled={enviando || categorias.length === 0}
+          disabled={faseEnvio === 'enviando' || (!bloqueado && categorias.length === 0)}
         >
-          Anexar
-          {enviando ? <IndicadorAcao /> : null}
+          {faseEnvio === 'incerto' ? 'Repetir o mesmo envio' : 'Anexar'}
+          {faseEnvio === 'enviando' ? <IndicadorAcao /> : null}
         </Botao>
+        {faseEnvio === 'incerto' ? (
+          <Botao peso="secundario" aoAtivar={descartarTentativa}>
+            Descartar tentativa
+          </Botao>
+        ) : null}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` no `<p>` é o gancho que a tela já usa. */}
       <p role="status" className={textoStatus}>
-        {categorias.length === 0
+        {!bloqueado && categorias.length === 0
           ? 'Nenhuma categoria de anexo está configurada. A administração define as categorias antes do primeiro envio.'
           : aviso}
       </p>
@@ -497,6 +531,7 @@ function LinhaDocumento({
   obterCategorias,
   alteracaoPendente,
   ehFamilia,
+  podeEditar,
   estadoDownload,
   aoBaixar,
   aoAtualizarDocumentos,
@@ -508,6 +543,7 @@ function LinhaDocumento({
   obterCategorias: () => readonly string[];
   alteracaoPendente: (pendente: boolean) => void;
   ehFamilia: boolean;
+  podeEditar: boolean;
   estadoDownload?: EstadoDownload;
   aoBaixar: (documento: DocumentoCaso) => void;
   aoAtualizarDocumentos: (documentos: DocumentoCaso[]) => void;
@@ -552,7 +588,7 @@ function LinhaDocumento({
           </p>
         </div>
       ) : null}
-      {!ehFamilia ? (
+      {podeEditar ? (
         <EditorDocumentoCaso
           documento={documento}
           pacienteId={pacienteId}
@@ -589,6 +625,7 @@ function ListaDocumentos(props: {
   obterCategorias: () => readonly string[];
   alteracaoPendente: (pendente: boolean) => void;
   ehFamilia: boolean;
+  podeEditar: boolean;
   downloads: ReadonlyMap<string, EstadoDownload>;
   aoBaixar: (documento: DocumentoCaso) => void;
   aoAtualizarDocumentos: (documentos: DocumentoCaso[]) => void;
@@ -619,6 +656,7 @@ export function TelaDocumentosCaso({
   alteracaoPendente,
   ehFamilia,
   focarEnvio = false,
+  categoriasProntas,
 }: {
   pacienteId: string;
   servico: ServicoDocumentos;
@@ -627,7 +665,18 @@ export function TelaDocumentosCaso({
   alteracaoPendente: (pendente: boolean) => void;
   ehFamilia: boolean;
   focarEnvio?: boolean;
+  categoriasProntas?: Promise<void>;
 }) {
+  const [catalogo, definirCatalogo] = useState<{
+    pedido: Promise<void>;
+    estado: 'pronto' | 'erro';
+  }>();
+  const estadoCatalogo = !categoriasProntas
+    ? 'pronto'
+    : catalogo?.pedido === categoriasProntas
+      ? catalogo.estado
+      : 'carregando';
+  const podeEditar = !ehFamilia && estadoCatalogo === 'pronto';
   const [fase, definirFase] = useState<'carregando' | 'pronta' | 'erro'>('carregando');
   const [erroCarregamento, definirErroCarregamento] = useState<unknown>(null);
   const [documentos, definirDocumentos] = useState<DocumentoCaso[]>([]);
@@ -641,17 +690,43 @@ export function TelaDocumentosCaso({
   const secaoAtiva = useRef(false);
   const acessoPerdidoRef = useRef(acessoPerdido);
   acessoPerdidoRef.current = acessoPerdido;
+  const pendenciasLocais = useRef({ envio: false, edicao: false });
   const alteracaoPendenteRef = useRef(alteracaoPendente);
   alteracaoPendenteRef.current = alteracaoPendente;
   const servicoRef = useRef(servico);
   servicoRef.current = servico;
 
+  const marcarPendenciaEnvio = (pendente: boolean) => {
+    pendenciasLocais.current.envio = pendente;
+    alteracaoPendente(pendente || pendenciasLocais.current.edicao);
+  };
+  const marcarPendenciaEdicao = (pendente: boolean) => {
+    pendenciasLocais.current.edicao = pendente;
+    alteracaoPendente(pendente || pendenciasLocais.current.envio);
+  };
+
+  useEffect(() => {
+    if (ehFamilia || !categoriasProntas) return;
+    let valido = true;
+    void categoriasProntas.then(
+      () => {
+        if (valido) definirCatalogo({ pedido: categoriasProntas, estado: 'pronto' });
+      },
+      () => {
+        if (valido) definirCatalogo({ pedido: categoriasProntas, estado: 'erro' });
+      },
+    );
+    return () => {
+      valido = false;
+    };
+  }, [categoriasProntas, ehFamilia]);
+
   useLayoutEffect(() => {
-    if (ehFamilia || fase !== 'pronta' || !focoInicialEnvio.current) return;
+    if (!podeEditar || fase !== 'pronta' || !focoInicialEnvio.current) return;
     focoInicialEnvio.current = false;
     if (document.activeElement === document.body || document.activeElement?.id === 'ficha-title')
       envelopeRef.current?.querySelector<HTMLInputElement>('#documento-arquivo')?.focus();
-  }, [ehFamilia, fase]);
+  }, [podeEditar, fase]);
 
   const descartarAcesso = useCallback((erro: unknown): boolean => {
     if (!exigeNovoAcesso(erro)) return false;
@@ -773,15 +848,27 @@ export function TelaDocumentosCaso({
 
   return (
     <section ref={envelopeRef} className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
-      {!ehFamilia ? (
+      {!ehFamilia && estadoCatalogo !== 'pronto' ? (
+        <output className={textoStatus}>
+          {estadoCatalogo === 'carregando'
+            ? 'Carregando categorias de documento…'
+            : 'Não foi possível carregar as categorias de documento.'}
+        </output>
+      ) : null}
+      {podeEditar ? (
         <FormularioEnvio
-          key={`envio-${geracao}`}
+          key={pacienteId}
           pacienteId={pacienteId}
           servico={servico}
           obterCategorias={obterCategorias}
-          alteracaoPendente={alteracaoPendente}
+          alteracaoPendente={marcarPendenciaEnvio}
           descartarAcesso={descartarAcesso}
-          aoGravado={aoAtualizarDocumentos}
+          aoGravado={(novos) => {
+            // O sucesso substitui a lista e seus editores, encerrando os rascunhos de edição.
+            pendenciasLocais.current.edicao = false;
+            marcarPendenciaEnvio(false);
+            aoAtualizarDocumentos(novos);
+          }}
         />
       ) : null}
       <ListaDocumentos
@@ -790,7 +877,8 @@ export function TelaDocumentosCaso({
         pacienteId={pacienteId}
         servico={servico}
         obterCategorias={obterCategorias}
-        alteracaoPendente={alteracaoPendente}
+        alteracaoPendente={marcarPendenciaEdicao}
+        podeEditar={podeEditar}
         ehFamilia={ehFamilia}
         downloads={downloads}
         aoBaixar={(documento) => void baixarDocumento(documento)}
