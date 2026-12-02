@@ -1,6 +1,6 @@
 # Portal da família · rodada final
 
-A rodada visual e os focais da revisão Spec no produto `46fbf178` estão nas [pranchas R6/R7 e nos comparativos antes/depois](pranchas.md). A prova conectada de `20f492df` com o #184 permanece registrada separadamente.
+A rodada visual e os focais da revisão Spec no produto `6c1d393f` estão nas [pranchas R6/R7 e nos comparativos antes/depois](pranchas.md). A prova conectada de `20f492df` com o #184 permanece registrada separadamente.
 
 Rodada de 02/12/2026. Frontend `20f492df5a2da7b6464c02ce48ce651514be2056` do #182, sobre a main `5c13ec41`. A prova conectada de Plano usa o servidor `76d8829c0d7b565fe72213524d9b63289299fcad` do #184, checkout local ainda fora da main no momento da prova. A linha de base `a8cf62db` e o servidor anterior `d6b41199` têm resultados separados. Node 22.23.5, Chromium 159.0.8154.6 e dados exclusivamente fictícios. [Linha de base e provas do servidor anterior](README.md) · [R6 original](../referencias/R6.png) · [R7 original](../referencias/R7.png)
 

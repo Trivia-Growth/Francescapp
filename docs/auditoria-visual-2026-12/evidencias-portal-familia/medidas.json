@@ -1,5 +1,5 @@
 {
-  "sha": "46fbf1787cad389f332b8589a493bdce234ef7dd",
+  "sha": "6c1d393f555b4a0b26cf67afa17147b4049944fc",
   "chromium": "159.0.8154.6",
   "medidas": [
     {
@@ -10,39 +10,39 @@
       "rolagem": 320,
       "fontes": ["Cormorant Garamond", "DM Sans"],
       "tempoMs": {
-        "identidade": 453,
-        "primeiraAcao": 488,
-        "primeiroCompartilhamento": 502
+        "identidade": 423,
+        "primeiraAcao": 453,
+        "primeiroCompartilhamento": 464
       },
       "posicao": {
         "acolhimento": {
           "x": 16,
-          "y": 77.04820251464844,
+          "y": 76.73164367675781,
           "width": 288,
           "height": 131.75
         },
         "indice": {
           "x": 123,
-          "y": 446.0735778808594,
+          "y": 446.0754089355469,
           "width": 181,
           "height": 45
         },
         "ordemDom": true,
         "acao": {
           "x": 16,
-          "y": 329.2132263183594,
+          "y": 329.2125549316406,
           "width": 142,
           "height": 52.796875
         },
         "primeiroItem": {
           "x": 29,
-          "y": 549.34375,
+          "y": 548.7767333984375,
           "width": 262,
           "height": 62.703125
         },
         "identidade": {
           "x": 81,
-          "y": 229.79820251464844,
+          "y": 229.7998504638672,
           "width": 210,
           "height": 56.00001525878906
         },
@@ -66,8 +66,8 @@
           "metodo": "GET"
         }
       ],
-      "bytesGzipAtePrimeiraAcao": 246068,
-      "bytesGzipCarregadosIncluindoDiario": 254329
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
     },
     {
       "width": 390,
@@ -77,41 +77,41 @@
       "rolagem": 390,
       "fontes": ["Cormorant Garamond", "DM Sans"],
       "tempoMs": {
-        "identidade": 376,
-        "primeiraAcao": 412,
-        "primeiroCompartilhamento": 426
+        "identidade": 361,
+        "primeiraAcao": 389,
+        "primeiroCompartilhamento": 408
       },
       "posicao": {
         "acolhimento": {
           "x": 16,
-          "y": 77.46389770507812,
+          "y": 77.04720306396484,
           "width": 358,
-          "height": 131.75
+          "height": 131.75000762939453
         },
         "indice": {
           "x": 123,
-          "y": 389.9847717285156,
+          "y": 389.9847106933594,
           "width": 251,
           "height": 45
         },
         "ordemDom": true,
         "acao": {
           "x": 16,
-          "y": 301.762939453125,
+          "y": 301.7615051269531,
           "width": 86.5,
-          "height": 81.18746948242188
+          "height": 81.1875
         },
         "primeiroItem": {
           "x": 29,
-          "y": 493.7071228027344,
+          "y": 492.9369201660156,
           "width": 332,
-          "height": 62.703155517578125
+          "height": 62.703094482421875
         },
         "identidade": {
           "x": 81,
-          "y": 230.21389770507812,
+          "y": 230.2128448486328,
           "width": 280,
-          "height": 28
+          "height": 27.999984741210938
         },
         "limiteDobra": 773
       },
@@ -133,8 +133,8 @@
           "metodo": "GET"
         }
       ],
-      "bytesGzipAtePrimeiraAcao": 246068,
-      "bytesGzipCarregadosIncluindoDiario": 254329
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
     },
     {
       "width": 768,
@@ -144,41 +144,41 @@
       "rolagem": 768,
       "fontes": ["Cormorant Garamond", "DM Sans"],
       "tempoMs": {
-        "identidade": 424,
-        "primeiraAcao": 455,
-        "primeiroCompartilhamento": 467
+        "identidade": 412,
+        "primeiraAcao": 448,
+        "primeiroCompartilhamento": 470
       },
       "posicao": {
         "acolhimento": {
           "x": 16,
-          "y": 77.68861389160156,
+          "y": 77.68793487548828,
           "width": 736,
-          "height": 135.5
+          "height": 135.50000762939453
         },
         "indice": {
           "x": 123,
-          "y": 408.1885986328125,
+          "y": 407.8703308105469,
           "width": 629,
           "height": 45
         },
         "ordemDom": true,
         "acao": {
           "x": 16,
-          "y": 306.1573181152344,
+          "y": 305.60552978515625,
           "width": 175,
-          "height": 95
+          "height": 95.00003051757812
         },
         "primeiroItem": {
           "x": 29,
-          "y": 511.1441955566406,
+          "y": 511.1429443359375,
           "width": 710,
-          "height": 62.703094482421875
+          "height": 62.703125
         },
         "identidade": {
           "x": 81,
-          "y": 234.19009399414062,
+          "y": 234.1879425048828,
           "width": 658,
-          "height": 28
+          "height": 27.999984741210938
         },
         "limiteDobra": 837
       },
@@ -200,8 +200,8 @@
           "metodo": "GET"
         }
       ],
-      "bytesGzipAtePrimeiraAcao": 246068,
-      "bytesGzipCarregadosIncluindoDiario": 254329
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
     },
     {
       "width": 1440,
@@ -211,39 +211,39 @@
       "rolagem": 1440,
       "fontes": ["Cormorant Garamond", "DM Sans"],
       "tempoMs": {
-        "identidade": 373,
-        "primeiraAcao": 413,
-        "primeiroCompartilhamento": 421
+        "identidade": 362,
+        "primeiraAcao": 399,
+        "primeiroCompartilhamento": 416
       },
       "posicao": {
         "acolhimento": {
           "x": 267.671875,
-          "y": 68.72920227050781,
+          "y": 69.04683685302734,
           "width": 1140.65625,
-          "height": 168.046875
+          "height": 168.04686737060547
         },
         "indice": {
           "x": 374.671875,
-          "y": 379.53399658203125,
+          "y": 380.0937194824219,
           "width": 1033.65625,
           "height": 45
         },
         "ordemDom": true,
         "acao": {
           "x": 687.546875,
-          "y": 249.50997924804688,
+          "y": 250.0589599609375,
           "width": 171.1875,
           "height": 123
         },
         "primeiroItem": {
           "x": 288.671875,
-          "y": 490.4754943847656,
+          "y": 491.0456237792969,
           "width": 554.265625,
-          "height": 62.703094482421875
+          "height": 62.703155517578125
         },
         "identidade": {
           "x": 348.671875,
-          "y": 283.27606201171875,
+          "y": 284.00921630859375,
           "width": 305.875,
           "height": 28
         },
@@ -267,8 +267,8 @@
           "metodo": "GET"
         }
       ],
-      "bytesGzipAtePrimeiraAcao": 246068,
-      "bytesGzipCarregadosIncluindoDiario": 254329
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
     }
   ]
 }
