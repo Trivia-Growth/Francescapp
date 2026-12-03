@@ -229,7 +229,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/reconhecer', funcao: 'pacientes', destino: 'edge' },
-  { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'netlify' },
   {
     padrao: '/api/pacientes/edicao/disponibilidade',
     funcao: 'edicao-paciente',
