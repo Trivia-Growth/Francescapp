@@ -1,6 +1,6 @@
 # Meu turno · 2.4
 
-O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) compõe Meu turno sobre a Ficha aprovada. A árvore de `5c13ec41` é idêntica à de `a8cf62db`, o ponto de partida selado do #181. A revisão independente, a prova conectada e o aceite de Lucas seguem no roteiro da coordenação.
+O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) compõe Meu turno sobre a Ficha aprovada. A árvore de `5c13ec41` é idêntica à de `a8cf62db`, o ponto de partida selado do #181. A revisão independente e a prova conectada do produto estão concluídas. O aceite visual de Lucas segue pendente.
 
 ## A guarda de saída sob a CSP de produção
 
@@ -102,3 +102,7 @@ DIST_MEU_TURNO="$TMPDIR/build-turno" CAPTURAS_MEU_TURNO="$TMPDIR/capturas-turno"
 O Chromium usa as fixtures HTTP da prova. Os resultados documentam composição, foco, negação, consumo e sequência local. A validação do banco e da integração real pertence ao roteiro conectado.
 
 Na primeira composição passaram 52 testes em sete arquivos no Vitest e 17 no Chromium nos arquivos `meu-turno.pw.ts`, `agenda-tarefas-turno-sistema.pw.ts`, `preenchimento-controles.pw.ts` e `relatorios-turno-familia.pw.ts`. A prova axe da tela de horários passou sem tolerâncias.
+
+## Prova conectada e demonstração por perfil
+
+O roteiro local percorre abertura e recuperação de resposta perdida, registro de atividade, publicação da síntese, encerramento e ciência pelo profissional seguinte. A comparação registra o tempo até a primeira ação, as requisições e o JavaScript carregado em cada largura. [Resultados, limites e comandos para testar com perfis fictícios](prova-conectada.md)

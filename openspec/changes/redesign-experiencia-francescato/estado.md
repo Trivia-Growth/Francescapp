@@ -16,7 +16,10 @@ O P3 residual foi reproduzido no build `e89207d4` com o primeiro GET da passagem
 
 A guarda de saída com síntese em edição reproduziu `style-src-elem inline` no build de produção de `6f4ef154`. Em `957319fa`, o fundo nativo mantém a composição e o clique externo, e o conteúdo modal mantém foco, Tab e Escape. A abertura em Chromium passou a emitir zero violações com a mesma CSP. Passaram 17 cenários Chromium e 16 testes Vitest focais com Node 22.23.5, guarda e trava. [Antes e depois da guarda](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#a-guarda-de-saída-sob-a-csp-de-produção)
 
-Próximos passos da coordenação são a prova conectada, a revisão independente, o gate final e o aceite explícito de Lucas.
+No build `957319fa`, a jornada local HTTP, Chromium e PostgreSQL terminou com código 0. A recuperação após a perda da resposta conservou uma abertura no banco. A síntese publicada permitiu o encerramento e o profissional seguinte confirmou a ciência explicitamente. A recusa de vínculo e a perda de sessão retiraram o acesso. A guarda de saída preservou o rascunho com zero ocorrências de CSP. Na matriz com 300 ms por resposta, a primeira ação ficou disponível em 1.863 ms a 390 px e 1.880 ms a 1440 px (medianas), com três GETs por visita. O PR segue para gate local e aceite visual de Lucas. [Comparação, limites e demonstração por perfil](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/prova-conectada.md)
+
+A revisão independente reproduziu a confirmação de ciência com um único Atualizar durante a consulta em curso. O retorno cancelou a consulta ao sair, um 403 encerrou o pedido e nenhum POST foi emitido. Em Chromium a 390 e 1440 px, a comparação do diálogo entre `6f4ef154` e `957319fa` cobriu foco inicial e de retorno, Tab, Escape, ações, clique fora e rolagem por roda e toque emulado. O clique no fundo manteve o diálogo aberto, deixou o foco no corpo da página e o Tab seguinte voltou ao diálogo em ambos os builds. O smoke de produção com Trusted Types percorreu 19 seções da Ficha e 13 áreas administrativas em `957319fa` com zero violações inesperadas.
+
 
 ## Detalhe do caso da equipe · 2.1–2.2
 
