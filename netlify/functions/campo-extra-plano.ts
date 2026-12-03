@@ -3,8 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaCampoExtraPlanoNativa } from './_shared/entrada-campo-extra-plano-nativa.ts';
 
-export const config = { path: '/api/admin/campo-extra-plano' };
-
 let entrada: ReturnType<typeof criarEntradaCampoExtraPlanoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 
