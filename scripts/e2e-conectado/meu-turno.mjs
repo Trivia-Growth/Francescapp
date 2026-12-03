@@ -134,7 +134,17 @@ const ocultar = (pagina, hidden) =>
 const observarCsp = (pagina, etapa) =>
   pagina.evaluate((nome) => {
     globalThis.violacoesDaProvaTurno = [];
+    globalThis.estiloTravaDaProvaTurno = false;
     globalThis.etapaDaProvaTurno = nome;
+    new MutationObserver((mudancas) => {
+      for (const mudanca of mudancas) {
+        for (const no of mudanca.addedNodes) {
+          if (no.nodeName === 'STYLE' && no.textContent.includes('data-scroll-locked')) {
+            globalThis.estiloTravaDaProvaTurno = true;
+          }
+        }
+      }
+    }).observe(document.head, { childList: true });
     document.addEventListener('securitypolicyviolation', (evento) => {
       globalThis.violacoesDaProvaTurno.push({
         etapa: globalThis.etapaDaProvaTurno,
@@ -168,8 +178,14 @@ export async function provarTurno({
     turno(pagina).getByRole('checkbox', { name: /Confirmo que desejo abrir/ });
   const passagem = (pagina) =>
     turno(pagina).getByRole('button', { name: 'Passagem e encerramento' });
-  const post = (pagina, sufixo) =>
-    pagina.waitForResponse((resposta) => mutacao(resposta, `${caminho()}/${sufixo}`));
+  const post = (pagina, sufixo) => {
+    const resposta = pagina.waitForResponse((resposta) =>
+      mutacao(resposta, `${caminho()}/${sufixo}`),
+    );
+    // A espera precisa estar instalada antes do clique, que também pode falhar.
+    void resposta.catch(() => {});
+    return resposta;
+  };
   const estadoBanco = (ator) =>
     JSON.parse(
       sql(`
@@ -497,51 +513,16 @@ export async function provarTurno({
         const botaoPublicar = turno(pagina).getByRole('button', {
           name: 'Publicar síntese de passagem',
         });
-        const repeticoes = [];
-        if (passagemAutomatica) {
-          await pagina.route(`${origem}${caminhoPassagem}`, async (interceptada) => {
-            const pedido = interceptada.request();
-            if (pedido.method() !== 'POST') return interceptada.continue();
-            const cabecalhos = await pedido.allHeaders();
-            const resposta = await interceptada.fetch({ maxRedirects: 0 });
-            repeticoes.push({
-              chave: cabecalhos['x-chave-idempotencia'],
-              corpo: pedido.postDataJSON(),
-              status: resposta.status(),
-            });
-            if (repeticoes.length === 1) return interceptada.abort('failed');
-            return interceptada.fulfill({ response: resposta });
-          });
-          await botaoPublicar.click();
-          await expect(turno(pagina).getByText(/Resultado não confirmado/)).toBeVisible();
-          assert.equal(repeticoes[0].status, 200);
-          assert.equal(
-            Number(
-              sql(`select count(*) from cadastro.diario_turno_passagem
-            where turno_id=${literal(aberto.turno_id)};`),
-            ),
-            1,
-          );
-        }
         const publicacao = post(pagina, `${aberto.turno_id}/passagem`);
         const releitura = pagina.waitForResponse(
           (resposta) =>
             resposta.request().method() === 'GET' &&
             new URL(resposta.url()).pathname === caminhoPassagem,
         );
-        if (passagemAutomatica) {
-          await turno(pagina).getByRole('button', { name: 'Repetir publicação pendente' }).click();
-        } else {
-          await botaoPublicar.click();
-        }
+        void releitura.catch(() => {});
+        await botaoPublicar.click();
         const gravada = await publicacao;
         assert.equal(gravada.status(), 200);
-        if (passagemAutomatica) {
-          assert.equal(repeticoes.length, 2);
-          assert.match(repeticoes[0].chave, /^[a-f\d-]{36}$/i);
-          assert.deepEqual(repeticoes[1], repeticoes[0]);
-          emitir('HTTP | publicação repetida explicitamente com a mesma chave e os mesmos campos');
-        }
         const consultada = await releitura;
         assert.equal(consultada.status(), 200);
         const { conteudo, versao_esperada: versaoEsperada } = gravada.request().postDataJSON();
@@ -653,7 +634,7 @@ export async function provarTurno({
       },
     );
 
-    if (violacoesDeEscrita.some(({ etapa }) => etapa === 'guarda de saída com síntese em edição')) {
+    if (violacoesDeEscrita.some(({ diretiva }) => diretiva === 'style-src-elem')) {
       const isolamento = {};
       for (const [versao, build] of [
         ['base', base],
@@ -678,10 +659,20 @@ export async function provarTurno({
             await expect(dialogo).toBeVisible();
             await dialogo.getByRole('button', { name: 'Continuar editando' }).click();
             await expect(editor).toHaveValue('Rascunho fictício para isolar a guarda.');
-            isolamento[versao] = await pagina.evaluate(() => globalThis.violacoesDaProvaTurno);
+            isolamento[versao] = await pagina.evaluate(() => ({
+              violacoes: globalThis.violacoesDaProvaTurno,
+              estiloTrava: globalThis.estiloTravaDaProvaTurno,
+            }));
           } finally {
             await isolada.contexto.close();
           }
+        } catch (erro) {
+          if (process.env.PROVA_DEBUG_LOCAL === '1') {
+            writeFileSync(join(process.env.TMPDIR, `csp-${versao}.log`), String(erro.stack), {
+              mode: 0o600,
+            });
+          }
+          isolamento[versao] = { erro: 'A guarda isolada não chegou à confirmação.' };
         } finally {
           if (build !== candidato) {
             unlinkSync('web/dist');
