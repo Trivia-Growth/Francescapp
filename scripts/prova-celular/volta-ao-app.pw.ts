@@ -83,7 +83,8 @@ test('volta em menos de 60 s: reexibe o guardado só depois da sessão confirmad
   await entrarComoTecnica(page);
   const api = await montarApi(page, {});
   await page.goto('/web/index.html#carteira');
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+  // Primeira carga: a VM compartilhada pode estar carregada.
+  await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
   await visibilidade(page, true);
   await expect(page.locator('#patients-view')).toBeHidden();
 
@@ -137,7 +138,7 @@ test('volta depois de 60 s: o guardado foi descartado e a tela espera a releitur
   });
   await page.goto('/web/index.html#home');
   const total = page.locator('#home-view').getByText('739').first();
-  await expect(total).toBeVisible();
+  await expect(total).toBeVisible({ timeout: 15_000 });
   await visibilidade(page, true);
   // O relógio salta sem disparar timers, como num celular que congelou a aba: o descarte não
   // pode depender do coletor do cache, que roda num timer.
@@ -164,7 +165,8 @@ test('sessão expirada ao voltar: acesso, nada pintado', async ({ page }) => {
         : { json: envelope(sessaoAdministrador) },
   });
   await page.goto('/web/index.html#carteira');
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+  // Primeira carga: a VM compartilhada pode estar carregada.
+  await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
   await visibilidade(page, true);
   expirada = true;
   await visibilidade(page, false);
@@ -195,7 +197,8 @@ test('troca de conta ao voltar: a conta seguinte nunca vê o guardado da anterio
       sessaoAtual === contaB ? { json: envelope(listaB) } : { json: envelope(pacientes) },
   });
   await page.goto('/web/index.html#carteira');
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+  // Primeira carga: a VM compartilhada pode estar carregada.
+  await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
   await visibilidade(page, true);
   // Noutra aba, a pessoa saiu e entrou com outra conta: o cookie agora é da conta B.
   sessaoAtual = contaB;
@@ -237,7 +240,8 @@ test('Família: a volta não reexibe a lista guardada e não chama rota da equip
     '/api/familiar/pacientes': () => ({ json: envelope(pacientes) }),
   });
   await page.goto('/web/index.html#carteira');
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+  // Primeira carga: a VM compartilhada pode estar carregada.
+  await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
   await visibilidade(page, true);
   await expect(page.locator('#patients-view')).toBeHidden();
 
