@@ -952,6 +952,7 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
   const descricao = 'Visita fictícia de acompanhamento. Conversamos sobre a rotina de hoje.';
   await editor.getByLabel('Descrição').fill(descricao);
   if (capturas) {
+    const medidas = [];
     for (const largura of [390, 1440]) {
       await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
       const salvar = editor.getByRole('button', { name: 'Salvar registro' });
@@ -969,6 +970,13 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
         const barra = await page.locator('.casca-barra-movel').boundingBox();
         const botao = await salvar.boundingBox();
         expect(barra && botao && botao.y + botao.height <= barra.y).toBeTruthy();
+        if (!barra || !botao) throw new Error('Barra ou ação de registro ausente.');
+        medidas.push({
+          largura,
+          inicioBotao: botao.y,
+          fimBotao: botao.y + botao.height,
+          inicioBarra: barra.y,
+        });
       }
       await page.screenshot({ path: resolve(capturas, `registro-turno-viewport-${largura}.png`) });
       await page.screenshot({
@@ -976,6 +984,10 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
         path: resolve(capturas, `registro-turno-${largura}.png`),
       });
     }
+    await writeFile(
+      resolve(capturas, 'registro-turno-medidas.json'),
+      JSON.stringify(medidas, null, 2),
+    );
   }
   await opcao.focus();
   await opcao.press('Space');
@@ -1152,4 +1164,68 @@ test('registro revalida turno encerrado após 409 e impede outro PUT', async ({ 
   await editor.getByRole('button', { name: 'Descartar edição e consultar' }).click();
   await expect(editor.getByText('Não há registro de atividade neste turno.')).toBeVisible();
   expect(escritas).toBe(1);
+});
+
+test('registro revalida sem reabrir o mesmo turno por resposta atrasada', async ({ page }) => {
+  const { encerrarFora } = await preparar(page, { turno: turnoAberto, semPassagemAnterior: true });
+  const caminho = `${turnos}/${turnoAberto.turno_id}/registro`;
+  const escritaIniciada = Promise.withResolvers<void>();
+  const responder409 = Promise.withResolvers<void>();
+  const leituraIniciada = Promise.withResolvers<void>();
+  const responderAberto = Promise.withResolvers<void>();
+  let consultas = 0;
+  let escritas = 0;
+  await page.route(`**${turnos}/atual`, async (rota) => {
+    consultas += 1;
+    if (consultas !== 2) return rota.fallback();
+    leituraIniciada.resolve();
+    await responderAberto.promise;
+    return rota.fulfill({ json: envelope(turnoAberto) });
+  });
+  await page.route(`**${caminho}`, async (rota) => {
+    if (rota.request().method() === 'GET') return rota.fulfill({ json: envelope(null) });
+    escritas += 1;
+    escritaIniciada.resolve();
+    await responder409.promise;
+    return rota.fulfill({
+      status: 409,
+      json: criarErroPublicoSemCampos('conflito_versao', id(76, 9)),
+    });
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  const editor = tela.getByRole('region', { name: 'Registro de turno' });
+  const atualizar = tela.getByRole('button', { name: 'Atualizar turno' });
+  const salvar = editor.getByRole('button', { name: 'Salvar registro' });
+  try {
+    await tela.getByRole('button', { name: 'Registrar turno', exact: true }).click();
+    await editor.getByLabel('Tipo de atividade').selectOption('atendimento');
+    await editor.getByLabel('Descrição').fill('Rascunho fictício durante a corrida.');
+    await salvar.click();
+    await escritaIniciada.promise;
+    await atualizar.click();
+    await leituraIniciada.promise;
+    encerrarFora();
+    responder409.resolve();
+    await expect(editor.getByText('O turno foi encerrado.', { exact: false })).toBeVisible();
+    await expect(salvar).toHaveCount(0);
+    responderAberto.resolve();
+    await expect(atualizar).toBeEnabled();
+    await expect(tela.getByText('Encerrado', { exact: true })).toBeVisible();
+    await expect(salvar).toHaveCount(0);
+    await expect(editor.getByLabel('Descrição')).toHaveValue(
+      'Rascunho fictício durante a corrida.',
+    );
+    await editor.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+    await editor.getByRole('button', { name: 'Descartar edição e consultar' }).click();
+    await expect(editor.getByText('Não há registro de atividade neste turno.')).toBeVisible();
+    expect(escritas).toBe(1);
+    await tela.locator('#turno-proprio-confirmar').check();
+    await tela.getByRole('button', { name: 'Abrir meu turno' }).click();
+    await expect(tela.getByRole('button', { name: 'Registrar turno', exact: true })).toBeVisible();
+    expect(escritas).toBe(1);
+  } finally {
+    responder409.resolve();
+    responderAberto.resolve();
+  }
 });

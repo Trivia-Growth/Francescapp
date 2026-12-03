@@ -164,6 +164,7 @@ export function TelaTurnoProprio({
   const [passagemAbertaPara, definirPassagemAbertaPara] = useState<string | null>(null);
   const revalidacoes = useRef(new Map<'execucao' | 'passagem' | 'registro', Revalidar>());
   const contextoCarregado = useRef('sem-turno');
+  const ultimoTurnoConfirmado = useRef<Turno | null>(null);
   const [registroAbertoPara, definirRegistroAbertoPara] = useState<string | null>(null);
   const alvoRegistro = useRef<HTMLElement>(null);
   const alvoExecucao = useRef<HTMLElement>(null);
@@ -245,7 +246,16 @@ export function TelaTurnoProprio({
   }, []);
 
   const mostrar = useCallback(
-    (turno: Turno | null) => {
+    (leitura: Turno | null) => {
+      // Para o mesmo ID, uma leitura iniciada antes do fechamento pode chegar depois dele.
+      const anterior = ultimoTurnoConfirmado.current;
+      const turno =
+        anterior?.situacao === 'encerrado' &&
+        leitura?.turno_id === anterior.turno_id &&
+        leitura.situacao === 'aberto'
+          ? anterior
+          : leitura;
+      ultimoTurnoConfirmado.current = turno;
       const contexto = turno?.turno_id ?? 'sem-turno';
       if (contextoCarregado.current !== contexto) {
         definirLeituraPassagem({ estado: 'consultando' });
@@ -258,6 +268,7 @@ export function TelaTurnoProprio({
       contextoCarregado.current = contexto;
       definirConteudo(turno ? { tipo: 'turno', turno } : { tipo: 'vazio' });
       definirConsultaFalhou(false);
+      return turno;
     },
     [avisarPendencia, definirPermiteAbrir],
   );
@@ -525,8 +536,7 @@ export function TelaTurnoProprio({
       const confirmado = await servico.consultar(pacienteId, chaveContexto, sinal);
       sinal.throwIfAborted();
       if (!confirmado) throw new FalhaApi('servico_indisponivel');
-      mostrar(confirmado);
-      return confirmado.situacao;
+      return mostrar(confirmado)?.situacao ?? confirmado.situacao;
     },
     [servico, pacienteId, chaveContexto, mostrar],
   );
