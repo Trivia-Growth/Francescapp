@@ -1,9 +1,5 @@
-import {
-  assinaturasRpc,
-  limitePaginaSchema,
-  uuidSchema,
-  type AdaptadorCifra,
-} from '@ffcmapp/contratos';
+import { limitePaginaSchema, uuidSchema } from '../../contracts/src/comum.ts';
+import { assinaturasRpc, type AdaptadorCifra } from '../../contracts/src/rpc.ts';
 import { projetarPacienteBasicoExperimental } from './projetar-paciente-experimental.ts';
 
 /** Somente servidor, após RPC autorizada e auditada. Não verifica identidade,

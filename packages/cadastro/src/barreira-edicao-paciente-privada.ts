@@ -1,9 +1,9 @@
+import { uuidSchema } from '../../contracts/src/comum.ts';
 import {
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
-  uuidSchema,
   type ResultadoAtestacao,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/rpc.ts';
 
 type Comando =
   | {

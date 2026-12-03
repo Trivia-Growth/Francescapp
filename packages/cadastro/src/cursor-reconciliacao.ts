@@ -1,4 +1,4 @@
-import { uuidSchema } from '@ffcmapp/contratos';
+import { uuidSchema } from '../../contracts/src/comum.ts';
 
 type Identidade = Readonly<{ usuarioId: string; sessaoId: string }>;
 const erro = () => new Error('Cursor inválido.');

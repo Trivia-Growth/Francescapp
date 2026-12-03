@@ -90,6 +90,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       'cadastro.turno_fundamento_familiar_versao',
       'cadastro.turno_exportacao_pdf',
       'cadastro.turno_localizacao_exportacao',
+      'cadastro.turno_registro',
     ].includes(aad.tabela)
   ) {
     const valor = aad as {
@@ -110,6 +111,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
         'motivo_situacao',
         'motivo',
       ],
+      'cadastro.turno_registro': ['descricao', 'descricao_familiar'],
       'cadastro.turno_ocorrencia_versao': ['descricao', 'providencia', 'motivo'],
       'cadastro.turno_fundamento_familiar_versao': ['fundamento'],
       'cadastro.turno_exportacao_pdf': ['destinatario', 'proposito'],

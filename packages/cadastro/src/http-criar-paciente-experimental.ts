@@ -1,9 +1,6 @@
-import {
-  contratosRotas,
-  criarErroPublico,
-  statusErroHttp,
-  type CodigoErro,
-} from '@ffcmapp/contratos';
+import { criarErroPublico } from '../../contracts/src/comum.ts';
+import { statusErroHttp, type CodigoErro } from '../../contracts/src/erros.ts';
+import { contratosRotas } from '../../contracts/src/rotas.ts';
 
 type Autorizacao =
   | { estado: 'nao_autenticado' | 'sem_permissao' }

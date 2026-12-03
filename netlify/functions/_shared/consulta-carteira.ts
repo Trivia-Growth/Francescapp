@@ -1,4 +1,4 @@
-import { contratosRotas } from '../../../packages/contracts/src/index.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 
 /** FR-026: leitura dos filtros da carteira a partir da query, em um lugar só.
  *

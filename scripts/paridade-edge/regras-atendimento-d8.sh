@@ -2,6 +2,7 @@
 # Com a pilha descartável já inicializada com FFCM_PILHA_SUPAVISOR=1:
 # scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh scripts/paridade-edge/regras-atendimento-d8.sh
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 pilha=scripts/local/pilha-edge-local.sh
@@ -79,12 +80,12 @@ until grep -Fq "Listening on $FFCM_PROVA_EDGE_BASE/" "$resultados/deno.log"; do
 done
 
 provar() {
-  node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+  node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
     scripts/paridade-edge/regras-atendimento.ts "$1"
 }
 
 status=$(curl -sS --max-time 15 -o "$resultados/sem-assinatura.json" -w '%{http_code}' \
-  "$FFCM_PROVA_EDGE_BASE/regras-atendimento/api/regras-atendimento")
+  "$FFCM_PROVA_EDGE_BASE/${FFCM_PROVA_EDGE_FUNCAO:-regras-atendimento}/api/regras-atendimento")
 test "$status" = 404
 jq -e '.erro.codigo == "nao_encontrado"' "$resultados/sem-assinatura.json" >/dev/null
 provar vigente

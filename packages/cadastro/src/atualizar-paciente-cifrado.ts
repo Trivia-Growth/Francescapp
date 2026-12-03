@@ -1,10 +1,6 @@
-import {
-  atualizarPacienteSchema,
-  campoCifradoSchema,
-  uuidSchema,
-  type AdaptadorCifra,
-  type MetadadosAad,
-} from '@ffcmapp/contratos';
+import { atualizarPacienteSchema } from '../../contracts/src/cadastro.ts';
+import { campoCifradoSchema, uuidSchema } from '../../contracts/src/comum.ts';
+import type { AdaptadorCifra, MetadadosAad } from '../../contracts/src/rpc.ts';
 
 /** Retorna apenas campos parciais, não um comando RPC. A composição auditada
  * deve cifrar o motivo do mesmo corpo, após definir seu AAD. Não verifica

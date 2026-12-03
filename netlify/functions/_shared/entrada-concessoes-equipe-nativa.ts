@@ -1,10 +1,10 @@
 import { criarConcessaoEquipeReservadaSchema } from '../../../packages/contracts/src/identidade.ts';
+import { cabecalhosMutacaoSchema } from '../../../packages/contracts/src/comum.ts';
 import {
-  cabecalhosMutacaoSchema,
-  contratosRotas,
   criarErroPublicoSemCampos,
   statusErroHttp,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import {
   comporCriacaoConcessaoEquipe,
   comporListagemConcessoesEquipe,

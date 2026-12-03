@@ -19,10 +19,7 @@ import { useEffect } from 'react';
  * clássico de exfiltração por CSS em produto com conteúdo clínico; o hash da folha quebra
  * em silêncio a cada atualização da dependência, devolvendo o mesmo defeito invisível; e
  * `nonce` exigiria mover a CSP de meta estática para cabeçalho por requisição, que é
- * mudança na camada de entrega.
- *
- * Permanece uma violação de console por sessão, do `<style>` bloqueado do Radix. É ruído,
- * não defeito: a trava de verdade é a daqui. */
+ * mudança na camada de entrega. */
 export function useTravaRolagem(ativa: boolean): void {
   useEffect(() => {
     if (!ativa) return;
