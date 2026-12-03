@@ -3,18 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaPlanoNativa } from './_shared/entrada-plano-nativa.ts';
 
-export const config = {
-  path: [
-    '/api/pacientes/:paciente_id/plano',
-    '/api/pacientes/:paciente_id/plano/:objetivo_id',
-    '/api/pacientes/:paciente_id/plano/:objetivo_id/historico',
-    '/api/plano/reserva/consultar',
-    '/api/plano/reserva',
-    '/api/plano/reserva/encerrar',
-    '/api/plano/reserva/reconhecer',
-  ],
-};
-
 let entrada: ReturnType<typeof criarEntradaPlanoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

@@ -3,7 +3,10 @@ import { isAuthWeakPasswordError } from '@supabase/supabase-js';
 import { criarAdministradorAuthNativo } from './auth-nativo/admin.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { operarAcessosNativo, type ComandoAcessos } from './acessos-nativo.ts';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
@@ -16,6 +19,7 @@ export async function comporAcessosNativo(
   request: Request,
   comando: ComandoAcessos,
   fonte: FonteDeConfiguracao,
+  dependenciasConfiguradas?: DependenciasNativas,
 ): Promise<Response> {
   const controle = new AbortController();
   const cancelar = () => controle.abort();
@@ -57,8 +61,11 @@ export async function comporAcessosNativo(
           { status: 503, headers: { 'Cache-Control': 'private, no-store' } },
         );
     }
-    dependencias ??= configurarDependenciasNativas(fonte);
-    const configuradas = dependencias;
+    let configuradas = dependenciasConfiguradas;
+    if (!configuradas) {
+      dependencias ??= configurarDependenciasNativas(fonte);
+      configuradas = dependencias;
+    }
     const cofre = await carregarCofreNativo(
       configuradas.pool,
       configuradas.referencias,
