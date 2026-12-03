@@ -723,7 +723,8 @@ it.each([
   gravacao.responder(new Response(null, { status: 503 }));
   retornando = true;
   const agora = Date.now();
-  vi.spyOn(Date, 'now').mockReturnValue(agora + oculta);
+  const relogio = vi.spyOn(Date, 'now').mockReturnValue(agora + oculta);
+  onTestFinished(() => relogio.mockRestore());
   visibilidade(false);
   // A conferência roda antes de revalidar: a sessão ainda não respondeu.
   expect(document.getElementById('patients-view')?.hidden).toBe(true);
