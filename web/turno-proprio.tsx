@@ -1,21 +1,37 @@
 /** Meu turno compõe a execução e a passagem com uma chave por consulta do turno.
  * O protocolo reserva, confirma e reconhece na época devolvida pelo servidor.
  * A reconciliação precede o encerramento e a consulta precede o reconhecimento. */
+import { CalendarDays, Clock3, ListChecks, NotebookPen, Timer } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Turno } from '../packages/contracts/src/turno.js';
+import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
+import { Superficie } from './componentes/ui/superficie.js';
 import './estilos/tema.css';
-import { PassagemTurnoTela } from './passagem-turno.js';
+import './turno-proprio.css';
+import { type LeituraPassagemAnterior, PassagemTurnoTela } from './passagem-turno.js';
+import { RegistroTurnoTela } from './registro-turno.js';
 import type { ServicoTurnoHttp } from './servico-turno-http.js';
 import { Formulario } from './telas/formulario.js';
 import type { DeclaracaoLocalizacao } from './turno-execucao-localizacao.js';
 
+type Revalidar = (sinal: AbortSignal) => Promise<void>;
+type AcompanharRevalidacao = (revalidar: Revalidar) => () => void;
+
 type OpcoesTurnoProprio = {
-  acessoPerdido(): void;
+  acessoPerdido(erro?: unknown): void;
   alteracaoPendente?(valor: boolean): void;
+  acompanharRevalidacao?: AcompanharRevalidacao;
   /** A execução do cuidado, composta abaixo do turno. */
-  renderizarExecucao?(turno: Turno | null, alteracaoPendente: (valor: boolean) => void): ReactNode;
+  renderizarExecucao?(
+    turno: Turno | null,
+    alteracaoPendente: (valor: boolean) => void,
+    acompanharRevalidacao: AcompanharRevalidacao,
+  ): ReactNode;
   localizacao?: {
     coletar(): Promise<DeclaracaoLocalizacao>;
     registrar(
@@ -24,32 +40,99 @@ type OpcoesTurnoProprio = {
       dados: DeclaracaoLocalizacao,
     ): Promise<void>;
   };
+  painelLocalizacao?: ReactNode;
 };
 
-/** O que a região de conteúdo apresenta. `nenhum` é o estado em que uma falha limpou a
- *  região sem inventar vazio — vazio confirmado e indisponível não são a mesma coisa. */
+/** A última leitura confirmada deste acesso. Falha e recuperação ocultam o conteúdo
+ * montado para preservar o rascunho até que o próprio turno seja confirmado. */
 type Conteudo = { tipo: 'nenhum' } | { tipo: 'vazio' } | { tipo: 'turno'; turno: Turno };
 
-function Dado({ nome, valor }: { nome: string; valor: string }) {
+const dataDoTurno = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
+const horaDoTurno = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+function duracaoConfirmada(inicio: string, fim: string): string | null {
+  const minutos = Math.floor((Date.parse(fim) - Date.parse(inicio)) / 60_000);
+  if (!Number.isFinite(minutos) || minutos < 0) return null;
+  if (minutos === 0) return 'Menos de 1 min';
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  return horas ? `${horas} h${resto ? ` ${resto} min` : ''}` : `${resto} min`;
+}
+
+function HoraRegistrada({ instante, mesmaData }: { instante: string; mesmaData: boolean }) {
+  const marca = new Date(instante);
   return (
-    <>
-      <dt className="m-0 text-(length:--texto-1) text-texto-suave">{nome}</dt>
-      <dd className="m-0 text-corpo tabular-nums">{valor}</dd>
-    </>
+    <time dateTime={instante}>
+      {horaDoTurno.format(marca)}
+      {mesmaData ? null : <small>{dataDoTurno.format(marca)}</small>}
+    </time>
+  );
+}
+
+function Dado({
+  nome,
+  icone: Icone,
+  destaque,
+  children,
+}: {
+  nome: string;
+  icone: typeof Clock3;
+  destaque?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="meu-turno-dado" data-destaque={destaque || undefined}>
+      <dt>{nome}</dt>
+      <dd>
+        <Icone aria-hidden="true" size={17} />
+        <span>{children}</span>
+      </dd>
+    </div>
+  );
+}
+
+function HorasDoTurno({ turno }: { turno: Turno }) {
+  const { aberto_em: inicio, encerrado_em: fim } = turno;
+  const dia = dataDoTurno.format(new Date(inicio));
+  const duracao = fim ? duracaoConfirmada(inicio, fim) : null;
+  return (
+    <dl className="meu-turno-horas" aria-label="Horários registrados pelo sistema">
+      <Dado nome="Data de abertura" icone={CalendarDays}>
+        <time dateTime={inicio}>{dia}</time>
+      </Dado>
+      <Dado nome="Início" icone={Clock3}>
+        <HoraRegistrada instante={inicio} mesmaData />
+      </Dado>
+      <Dado nome="Término" icone={Clock3}>
+        {fim ? (
+          <HoraRegistrada instante={fim} mesmaData={dia === dataDoTurno.format(new Date(fim))} />
+        ) : (
+          'Em aberto'
+        )}
+      </Dado>
+      {duracao ? (
+        <Dado nome="Duração confirmada" icone={Timer} destaque>
+          {duracao}
+        </Dado>
+      ) : null}
+    </dl>
   );
 }
 
 export function TelaTurnoProprio({
   pacienteId,
+  nomeCaso,
   servico,
   opcoes,
 }: {
   pacienteId: string;
+  nomeCaso?: string;
   servico: ServicoTurnoHttp;
   opcoes: OpcoesTurnoProprio;
 }) {
   const [status, definirStatus] = useState('Consultando seu turno…');
   const [conteudo, definirConteudo] = useState<Conteudo>({ tipo: 'nenhum' });
+  const [consultaFalhou, definirConsultaFalhou] = useState(false);
   const [perdido, definirPerdido] = useState(false);
 
   /* Decisão síncrona no meio de fluxo assíncrono mora em ref e é espelhada para a
@@ -63,6 +146,32 @@ export function TelaTurnoProprio({
   const [marcado, marcarConfirmacao] = useState(false);
 
   const execucaoPendenteRef = useRef(false);
+  const registroPendenteRef = useRef(false);
+  const passagemPendenteRef = useRef(false);
+  const [editoresPendentes, definirEditoresPendentes] = useState({
+    execucao: false,
+    registro: false,
+    passagem: false,
+  });
+  const [leituraPassagem, definirLeituraPassagem] = useState<LeituraPassagemAnterior>({
+    estado: 'consultando',
+  });
+  const tentativaTurnoRef = useRef(false);
+  const resolucaoRef = useRef<{ epoca: number; reserva_id: string; comando_id: string } | null>(
+    null,
+  );
+  const [execucaoAbertaPara, definirExecucaoAbertaPara] = useState<string | null>(null);
+  const [passagemAbertaPara, definirPassagemAbertaPara] = useState<string | null>(null);
+  const revalidacoes = useRef(new Map<'execucao' | 'passagem' | 'registro', Revalidar>());
+  const contextoCarregado = useRef('sem-turno');
+  const ultimoTurnoConfirmado = useRef<Turno | null>(null);
+  const [registroAbertoPara, definirRegistroAbertoPara] = useState<string | null>(null);
+  const alvoRegistro = useRef<HTMLElement>(null);
+  const alvoExecucao = useRef<HTMLElement>(null);
+  const alvoPassagem = useRef<HTMLElement>(null);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  const recuperarRef = useRef<HTMLButtonElement>(null);
+  const origemFocoDaOperacao = useRef<Element | null>(null);
   const localizacaoPendenteRef = useRef<{
     turnoId: string;
     momento: 'abertura' | 'encerramento';
@@ -107,17 +216,61 @@ export function TelaTurnoProprio({
     marcarPendente(valor);
   }, []);
 
+  const avisarPendencia = useCallback(() => {
+    definirEditoresPendentes({
+      execucao: execucaoPendenteRef.current,
+      registro: registroPendenteRef.current,
+      passagem: passagemPendenteRef.current,
+    });
+    fora((destino) =>
+      destino.alteracaoPendente?.(
+        execucaoPendenteRef.current ||
+          passagemPendenteRef.current ||
+          registroPendenteRef.current ||
+          tentativaTurnoRef.current,
+      ),
+    );
+  }, [fora]);
+
+  const marcarTentativaTurno = useCallback(
+    (valor: boolean) => {
+      tentativaTurnoRef.current = valor;
+      avisarPendencia();
+    },
+    [avisarPendencia],
+  );
+
   const limparConfirmacao = useCallback(() => {
     if (confirmacaoRef.current) confirmacaoRef.current.checked = false;
     marcarConfirmacao(false);
   }, []);
 
   const mostrar = useCallback(
-    (turno: Turno | null) => {
+    (leitura: Turno | null) => {
+      // Para o mesmo ID, uma leitura iniciada antes do fechamento pode chegar depois dele.
+      const anterior = ultimoTurnoConfirmado.current;
+      const turno =
+        anterior?.situacao === 'encerrado' &&
+        leitura?.turno_id === anterior.turno_id &&
+        leitura.situacao === 'aberto'
+          ? anterior
+          : leitura;
+      ultimoTurnoConfirmado.current = turno;
+      const contexto = turno?.turno_id ?? 'sem-turno';
+      if (contextoCarregado.current !== contexto) {
+        definirLeituraPassagem({ estado: 'consultando' });
+        execucaoPendenteRef.current = false;
+        registroPendenteRef.current = false;
+        passagemPendenteRef.current = false;
+        avisarPendencia();
+      }
       definirPermiteAbrir(!turno || turno.situacao === 'encerrado');
+      contextoCarregado.current = contexto;
       definirConteudo(turno ? { tipo: 'turno', turno } : { tipo: 'vazio' });
+      definirConsultaFalhou(false);
+      return turno;
     },
-    [definirPermiteAbrir],
+    [avisarPendencia, definirPermiteAbrir],
   );
 
   const registrarLocalizacaoPendente = useCallback(async () => {
@@ -142,15 +295,16 @@ export function TelaTurnoProprio({
 
   const falhou = useCallback(
     (erro: unknown) => {
-      definirConteudo({ tipo: 'nenhum' });
       definirPermiteAbrir(false);
+      definirConsultaFalhou(true);
       limparConfirmacao();
       const codigo =
         erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
       if (codigo === 'nao_autenticado' || codigo === 'sem_permissao') {
         localizacaoPendenteRef.current = null;
+        definirConteudo({ tipo: 'nenhum' });
         definirPerdido(true);
-        fora((destino) => destino.acessoPerdido());
+        fora((destino) => destino.acessoPerdido(erro));
         return;
       }
       definirStatus(
@@ -164,59 +318,102 @@ export function TelaTurnoProprio({
     [definirPermiteAbrir, fora, limparConfirmacao],
   );
 
-  const carregar = useCallback(async () => {
-    const barreira = await servico.consultarBarreira();
-    definirPendente(Boolean(barreira.reserva || barreira.resultado_pendente));
-    const atual = await servico.consultarAtual(pacienteId);
-    const turno = atual ?? (await servico.consultarUltimo(pacienteId));
-    mostrar(turno);
-    definirStatus(
-      pendenteRef.current
-        ? 'Existe uma operação pendente. Recupere o resultado antes de abrir outro turno.'
-        : 'Consulta atualizada.',
-    );
-  }, [servico, pacienteId, definirPendente, mostrar]);
+  const carregar = useCallback(
+    async (revalidacao?: AbortSignal, recuperado = false, atualizarPassagem = false) => {
+      const montagem = controladorRef.current?.signal;
+      const sinal = revalidacao && montagem ? AbortSignal.any([montagem, revalidacao]) : montagem;
+      const barreira = await servico.consultarBarreira(sinal);
+      sinal?.throwIfAborted();
+      const pendencia = Boolean(
+        barreira.reserva ||
+          barreira.resultado_pendente ||
+          (tentativaTurnoRef.current && !recuperado),
+      );
+      definirPendente(pendencia);
+      const atual = await servico.consultarAtual(pacienteId, sinal);
+      sinal?.throwIfAborted();
+      const turno = atual ?? (await servico.consultarUltimo(pacienteId, sinal));
+      sinal?.throwIfAborted();
+      if (sinal && !pendencia && (turno?.turno_id ?? 'sem-turno') === contextoCarregado.current) {
+        if (revalidacao || atualizarPassagem) {
+          // A passagem publica por região. Uma demora sua não segura o estado confirmado do turno.
+          void revalidacoes.current.get('passagem')?.(sinal);
+          void revalidacoes.current.get('registro')?.(sinal);
+        }
+        if (revalidacao) {
+          await revalidacoes.current.get('execucao')?.(sinal);
+          sinal.throwIfAborted();
+        }
+      }
+      const publicarLeitura = () => {
+        mostrar(turno);
+        if (recuperado && !pendencia) marcarTentativaTurno(false);
+        definirStatus(
+          pendencia
+            ? 'Existe uma operação pendente. Recupere o resultado antes de continuar.'
+            : 'Consulta atualizada.',
+        );
+      };
+      // A casca revela a Ficha assim que a revalidação retorna.
+      if (revalidacao) flushSync(publicarLeitura);
+      else publicarLeitura();
+    },
+    [servico, pacienteId, definirPendente, marcarTentativaTurno, mostrar],
+  );
 
   const reconciliar = useCallback(async () => {
-    let barreira = await servico.consultarBarreira();
+    const sinal = controladorRef.current?.signal;
+    let barreira = await servico.consultarBarreira(sinal);
+    sinal?.throwIfAborted();
     if (barreira.reserva) {
       // Encerrar esta barreira resolve a operação; nunca encerra o turno clínico.
-      const encerramento = await servico.encerrarBarreira({
-        epoca: barreira.epoca,
-        reserva_id: barreira.reserva.id,
-        comando_id: crypto.randomUUID(),
-      });
+      if (
+        resolucaoRef.current?.epoca !== barreira.epoca ||
+        resolucaoRef.current.reserva_id !== barreira.reserva.id
+      )
+        resolucaoRef.current = {
+          epoca: barreira.epoca,
+          reserva_id: barreira.reserva.id,
+          comando_id: crypto.randomUUID(),
+        };
+      const encerramento = await servico.encerrarBarreira(resolucaoRef.current);
+      sinal?.throwIfAborted();
       if (encerramento.estado !== 'confirmada' && encerramento.estado !== 'cancelada')
         throw new Error('Barreira não reconciliada');
-      barreira = await servico.consultarBarreira();
+      barreira = await servico.consultarBarreira(sinal);
+      sinal?.throwIfAborted();
     }
     if (barreira.reserva) throw new Error('Operação ainda pendente');
+    resolucaoRef.current = null;
     const resultado = barreira.resultado_pendente;
     if (resultado) {
       if (resultado.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
         definirPendente(true);
         definirPermiteAbrir(false);
-        definirConteudo({ tipo: 'nenhum' });
         definirStatus(
           'A operação pendente pertence a outro caso. Abra a ficha de origem e recupere por lá.',
         );
         return;
       }
       if (resultado.resultado === 'confirmada') {
-        const turno = await servico.consultar(pacienteId, resultado.turno_id);
+        const turno = await servico.consultar(pacienteId, resultado.turno_id, sinal);
+        sinal?.throwIfAborted();
         if (!turno) throw new Error('Turno não confirmado');
-        await registrarLocalizacaoPendente();
+        if (localizacaoPendenteRef.current?.turnoId === turno.turno_id)
+          await registrarLocalizacaoPendente();
         // Não reconhecer antes de consultar: uma falha mantém IDs recuperáveis no servidor.
       }
       if (resultado.resultado === 'cancelada') localizacaoPendenteRef.current = null;
+      sinal?.throwIfAborted();
       const reconhecimento = await servico.reconhecer({ comando_id: resultado.recibo_id });
+      sinal?.throwIfAborted();
       if (reconhecimento.estado !== 'reconhecido') throw new Error('Resultado ainda pendente');
     }
-    await carregar();
+    await carregar(undefined, true);
     if (!pendenteRef.current)
       definirStatus(
         resultado?.resultado === 'cancelada'
-          ? 'A operação anterior foi cancelada sem abrir turno. Consulta atualizada.'
+          ? 'A tentativa anterior foi cancelada. Consulta atualizada.'
           : 'Resultado recuperado e consulta atualizada.',
       );
   }, [
@@ -236,7 +433,7 @@ export function TelaTurnoProprio({
       try {
         await acao();
       } catch (erro) {
-        falhou(erro);
+        if (!controladorRef.current?.signal.aborted) falhou(erro);
       } finally {
         definirOcupada(false);
       }
@@ -251,16 +448,108 @@ export function TelaTurnoProprio({
     return () => controlador?.abort();
   }, []);
 
+  const acompanharRevalidacao = opcoes.acompanharRevalidacao;
+  useEffect(
+    () =>
+      acompanharRevalidacao?.(async (sinal) => {
+        if (ocupadaRef.current) throw new FalhaApi('servico_indisponivel');
+        definirOcupada(true);
+        try {
+          await carregar(sinal);
+        } finally {
+          definirOcupada(false);
+        }
+      }),
+    [acompanharRevalidacao, carregar, definirOcupada],
+  );
+
+  useEffect(() => {
+    const cancelarRetorno = (evento: FocusEvent) => {
+      if (evento.target !== origemFocoDaOperacao.current && evento.target !== document.body)
+        origemFocoDaOperacao.current = null;
+    };
+    document.addEventListener('focusin', cancelarRetorno);
+    return () => document.removeEventListener('focusin', cancelarRetorno);
+  }, []);
+
+  const solicitarRetornoDeFoco = useCallback(() => {
+    origemFocoDaOperacao.current = document.activeElement ?? document.body;
+  }, []);
+
+  useEffect(() => {
+    const origem = origemFocoDaOperacao.current;
+    if (ocupada || !origem) return;
+    origemFocoDaOperacao.current = null;
+    const ativo = document.activeElement;
+    if (document.hidden || (ativo && ativo !== origem && ativo !== document.body)) return;
+    (pendente ? recuperarRef.current : tituloRef.current)?.focus();
+  }, [ocupada, pendente]);
+
   const alteracaoExecucao = useCallback(
     (valor: boolean) => {
       execucaoPendenteRef.current = valor;
-      fora((destino) => destino.alteracaoPendente?.(valor));
+      avisarPendencia();
     },
-    [fora],
+    [avisarPendencia],
+  );
+  const alteracaoPassagem = useCallback(
+    (valor: boolean) => {
+      passagemPendenteRef.current = valor;
+      avisarPendencia();
+    },
+    [avisarPendencia],
   );
 
+  const alteracaoRegistro = useCallback(
+    (valor: boolean) => {
+      registroPendenteRef.current = valor;
+      avisarPendencia();
+    },
+    [avisarPendencia],
+  );
+  const acessoPerdidoRegistro = useCallback((erro: unknown) => falhou(erro), [falhou]);
   const turnoVisivel = conteudo.tipo === 'turno' ? conteudo.turno : null;
-  const mostraExecucao = conteudo.tipo !== 'nenhum';
+  const chaveContexto = turnoVisivel?.turno_id ?? 'sem-turno';
+  const acompanharPainel = useCallback(
+    (painel: 'execucao' | 'passagem' | 'registro', revalidar: Revalidar) => {
+      revalidacoes.current.set(painel, revalidar);
+      return () => {
+        if (revalidacoes.current.get(painel) === revalidar) revalidacoes.current.delete(painel);
+      };
+    },
+    [],
+  );
+  const acompanharExecucao = useCallback(
+    (revalidar: Revalidar) => acompanharPainel('execucao', revalidar),
+    [acompanharPainel],
+  );
+  const acompanharPassagem = useCallback(
+    (revalidar: Revalidar) => acompanharPainel('passagem', revalidar),
+    [acompanharPainel],
+  );
+  const acompanharRegistro = useCallback(
+    (revalidar: Revalidar) => acompanharPainel('registro', revalidar),
+    [acompanharPainel],
+  );
+  const revalidarTurnoDoRegistro = useCallback(
+    async (sinal: AbortSignal) => {
+      const confirmado = await servico.consultar(pacienteId, chaveContexto, sinal);
+      sinal.throwIfAborted();
+      if (!confirmado) throw new FalhaApi('servico_indisponivel');
+      return mostrar(confirmado)?.situacao ?? confirmado.situacao;
+    },
+    [servico, pacienteId, chaveContexto, mostrar],
+  );
+  const execucaoAberta = chaveContexto === execucaoAbertaPara;
+  const passagemAberta = chaveContexto === passagemAbertaPara;
+  const turnoAberto = turnoVisivel?.situacao === 'aberto';
+  const pendenciaDeCiencia = turnoAberto && leituraPassagem.estado === 'pendente';
+  const passagemVisivel = passagemAberta || pendenciaDeCiencia;
+
+  function abrirPassagem() {
+    flushSync(() => definirPassagemAbertaPara(chaveContexto));
+    alvoPassagem.current?.focus();
+  }
 
   /** O encerramento é pedido pela passagem, que vive FORA desta ilha: é o segundo ponto
    *  em que o sinal ainda é necessário. A sequência é a mesma de antes — consultar a
@@ -270,86 +559,85 @@ export function TelaTurnoProprio({
     async (turno: Turno, registroId: string) => {
       const sinal = controladorRef.current?.signal;
       if (sinal?.aborted || turno.situacao !== 'aberto') return;
+      if (ocupadaRef.current || pendenteRef.current) throw new Error('Recupere operação pendente');
+      if (registroPendenteRef.current)
+        throw new Error('Salve o registro do turno antes de encerrar.');
       if (execucaoPendenteRef.current)
         throw new Error('Conclua ou recupere o registro de execução antes de encerrar.');
-      const barreira = await servico.consultarBarreira();
-      if (sinal?.aborted) return;
-      if (barreira.reserva || barreira.resultado_pendente) {
+      solicitarRetornoDeFoco();
+      definirOcupada(true);
+      definirStatus('Encerrando seu turno…');
+      try {
+        const barreira = await servico.consultarBarreira(sinal);
+        sinal?.throwIfAborted();
+        if (barreira.reserva || barreira.resultado_pendente) {
+          definirPendente(true);
+          throw new Error('Recupere operação pendente');
+        }
         definirPendente(true);
-        throw new Error('Recupere operação pendente');
-      }
-      definirPendente(true);
-      fora((destino) => destino.alteracaoPendente?.(true));
-      const reservaId = crypto.randomUUID();
-      const reserva = await servico.reservar({
-        epoca: barreira.epoca,
-        reserva_id: reservaId,
-        paciente_id: pacienteId,
-        turno_id: turno.turno_id,
-        versao_esperada: turno.versao,
-      });
-      if (sinal?.aborted) return;
-      if (reserva.estado !== 'aberta') throw new Error('Reserva não confirmada');
-      if (opcoes.localizacao)
-        localizacaoPendenteRef.current = { turnoId: turno.turno_id, momento: 'encerramento' };
-      const fechado = await servico.encerrar(
-        pacienteId,
-        {
-          turno_id: turno.turno_id,
+        marcarTentativaTurno(true);
+        const reservaId = crypto.randomUUID();
+        const reserva = await servico.reservar({
+          epoca: barreira.epoca,
           reserva_id: reservaId,
-          geracao_reserva: barreira.epoca,
+          paciente_id: pacienteId,
+          turno_id: turno.turno_id,
           versao_esperada: turno.versao,
-          sintese_registro_id: registroId,
-        },
-        crypto.randomUUID(),
-      );
-      if (sinal?.aborted) return;
-      await reconciliar();
-      if (sinal?.aborted) return;
-      if (pendenteRef.current) throw new Error('Encerramento ainda exige reconciliação');
-      await registrarLocalizacaoPendente();
-      if (sinal?.aborted) return;
-      /* `flushSync` porque quem chama é imperativo: a passagem lê a tela na linha
-         seguinte ao `await`, e uma repintura agendada chegaria tarde demais. É a mesma
-         repintura ocorre antes de devolver o controle. */
-      flushSync(() => {
-        mostrar(fechado);
+        });
+        sinal?.throwIfAborted();
+        if (reserva.estado !== 'aberta') throw new Error('Reserva não confirmada');
+        if (opcoes.localizacao)
+          localizacaoPendenteRef.current = { turnoId: turno.turno_id, momento: 'encerramento' };
+        await servico.encerrar(
+          pacienteId,
+          {
+            turno_id: turno.turno_id,
+            reserva_id: reservaId,
+            geracao_reserva: barreira.epoca,
+            versao_esperada: turno.versao,
+            sintese_registro_id: registroId,
+          },
+          crypto.randomUUID(),
+        );
+        sinal?.throwIfAborted();
+        await reconciliar();
+        sinal?.throwIfAborted();
+        if (pendenteRef.current) throw new Error('Encerramento ainda exige reconciliação');
+        await registrarLocalizacaoPendente();
+        sinal?.throwIfAborted();
         definirStatus('Turno encerrado com síntese publicada.');
-      });
-      fora((destino) => destino.alteracaoPendente?.(false));
+      } catch (erro) {
+        if (!sinal?.aborted) falhou(erro);
+        throw erro;
+      } finally {
+        definirOcupada(false);
+      }
     },
     [
       servico,
       pacienteId,
       opcoes.localizacao,
-      fora,
+      solicitarRetornoDeFoco,
+      definirOcupada,
       definirPendente,
+      marcarTentativaTurno,
       reconciliar,
       registrarLocalizacaoPendente,
-      mostrar,
+      falhou,
     ],
   );
 
-  /* Cada objeto de turno consultado ganha uma chave nova, e execução e passagem nascem de
-     novo com ele — o que os efeitos com `turnoVisivel` nas dependências faziam. */
-  const chaves = useRef(new WeakMap<Turno, number>());
-  const proximaChave = useRef(0);
-  const chaveTurno = (turno: Turno | null) => {
-    if (!turno) return 'sem-turno';
-    let chave = chaves.current.get(turno);
-    if (chave === undefined) {
-      proximaChave.current += 1;
-      chave = proximaChave.current;
-      chaves.current.set(turno, chave);
-    }
-    return `turno-${chave}`;
-  };
-
   if (perdido) return null;
 
-  const confirmacaoDesabilitada = ocupada || !permiteAbrir || pendente;
+  const turnoConfirmado = !consultaFalhou && !pendente && conteudo.tipo !== 'nenhum';
+  const confirmacaoDesabilitada =
+    ocupada ||
+    !permiteAbrir ||
+    pendente ||
+    editoresPendentes.execucao ||
+    editoresPendentes.registro ||
+    editoresPendentes.passagem;
   const escondeAbertura = !permiteAbrir || pendente;
-  const instante = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
   function enviar() {
     if (
@@ -357,11 +645,16 @@ export function TelaTurnoProprio({
       !confirmacaoRef.current?.checked ||
       !permiteAbrirRef.current ||
       pendenteRef.current ||
-      execucaoPendenteRef.current
+      execucaoPendenteRef.current ||
+      registroPendenteRef.current ||
+      passagemPendenteRef.current
     )
       return;
+    solicitarRetornoDeFoco();
     void executar('Abrindo seu turno…', async () => {
-      const barreira = await servico.consultarBarreira();
+      const sinal = controladorRef.current?.signal;
+      const barreira = await servico.consultarBarreira(sinal);
+      sinal?.throwIfAborted();
       if (barreira.reserva || barreira.resultado_pendente) {
         definirPendente(true);
         definirStatus('Existe uma operação pendente. Recupere antes de abrir outro turno.');
@@ -370,6 +663,7 @@ export function TelaTurnoProprio({
       const turnoId = crypto.randomUUID();
       const reservaId = crypto.randomUUID();
       definirPendente(true);
+      marcarTentativaTurno(true);
       limparConfirmacao();
       const reserva = await servico.reservar({
         epoca: barreira.epoca,
@@ -378,6 +672,7 @@ export function TelaTurnoProprio({
         turno_id: turnoId,
         versao_esperada: 0,
       });
+      sinal?.throwIfAborted();
       if (reserva.estado !== 'aberta') throw new Error('Reserva não confirmada');
       if (opcoes.localizacao) localizacaoPendenteRef.current = { turnoId, momento: 'abertura' };
       // Geração é a época recebida do servidor, conferida na reserva e no SQL de abertura.
@@ -386,92 +681,94 @@ export function TelaTurnoProprio({
         { turno_id: turnoId, reserva_id: reservaId, geracao_reserva: barreira.epoca },
         crypto.randomUUID(),
       );
+      sinal?.throwIfAborted();
       await reconciliar();
     });
   }
 
   return (
-    <section
-      data-turno-proprio
-      className="grid min-w-0 gap-sistema-4 wrap-anywhere"
-      aria-busy={ocupada}
-    >
-      <h3 className="m-0 wrap-anywhere text-secao">Meu turno</h3>
-      <p className="m-0 max-w-[68ch] text-(length:--texto-2) text-texto-suave">
-        Consulte ou abra seu turno neste caso. O horário de abertura é registrado pelo sistema.
-      </p>
-      <p
-        // biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que as telas e as provas já usam; `<output>` muda a semântica de formulário e o gancho que as provas procuram.
-        role="status"
-        aria-live="polite"
-        className="m-0 text-(length:--texto-1) text-texto-suave"
-      >
-        {status}
-      </p>
-      <div className="grid min-w-0 gap-4">
-        {conteudo.tipo === 'vazio' ? (
-          <p className="m-0 text-(length:--texto-2)">Você não tem turno aberto neste caso.</p>
-        ) : null}
-        {turnoVisivel ? (
-          <dl className="m-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <Dado
-              nome="Situação"
-              valor={turnoVisivel.situacao === 'aberto' ? 'Aberto' : 'Encerrado'}
-            />
-            <Dado
-              nome="Abertura registrada"
-              valor={instante.format(new Date(turnoVisivel.aberto_em))}
-            />
-            <Dado
-              nome="Duração prevista"
-              valor={`${turnoVisivel.parametros.duracao_padrao_minutos} minutos`}
-            />
-            <Dado
-              nome="Tolerância de atraso"
-              valor={`${turnoVisivel.parametros.tolerancia_atraso_minutos} minutos`}
-            />
-          </dl>
-        ) : null}
-        {mostraExecucao ? (
-          <div className="min-w-0" key={chaveTurno(turnoVisivel)}>
-            {opcoes.renderizarExecucao?.(turnoVisivel, alteracaoExecucao)}
-          </div>
-        ) : null}
-        {turnoVisivel ? (
-          <div className="min-w-0">
-            <PassagemTurnoTela
-              key={chaveTurno(turnoVisivel)}
-              pacienteId={pacienteId}
-              turno={turnoVisivel}
-              servico={servico}
-              opcoes={{
-                acessoPerdido: () => fora((alvo) => alvo.acessoPerdido()),
-                alteracaoPendente: (valor) => fora((alvo) => alvo.alteracaoPendente?.(valor)),
-                encerrar: (registroId) => encerrarTurno(turnoVisivel, registroId),
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
-      <Formulario className="grid min-w-0 gap-4" aoEnviar={() => enviar()}>
-        <div hidden={escondeAbertura} className="flex min-h-controle-md items-center gap-2">
-          <input
-            id="turno-proprio-confirmar"
-            name="confirmar"
-            type="checkbox"
-            ref={confirmacaoRef}
-            disabled={confirmacaoDesabilitada}
-            defaultChecked={false}
-            className="h-5 w-5 flex-none accent-primaria"
-          />
-          <label
-            htmlFor="turno-proprio-confirmar"
-            className="m-0 cursor-pointer text-(length:--texto-2) leading-[1.4]"
-          >
-            Confirmo que desejo abrir meu turno neste caso.
-          </label>
+    <section data-turno-proprio className="meu-turno" aria-labelledby="meu-turno-titulo">
+      <header className="meu-turno-cabecalho">
+        <h3
+          id="meu-turno-titulo"
+          ref={tituloRef}
+          tabIndex={-1}
+          className="m-0 font-serifada text-secao"
+        >
+          Meu turno
+        </h3>
+        <Botao
+          peso="discreto"
+          aria-disabled={ocupada}
+          aoAtivar={() =>
+            void executar('Consultando seu turno…', () => carregar(undefined, false, true))
+          }
+        >
+          Atualizar turno
+        </Botao>
+      </header>
+      <Superficie className="meu-turno-resumo">
+        <div className="meu-turno-estado">
+          <h4 className="m-0 text-item">
+            {turnoConfirmado && turnoVisivel?.situacao === 'encerrado'
+              ? 'Último turno'
+              : 'Turno neste caso'}
+          </h4>
+          {turnoConfirmado ? (
+            <MarcaEstado tom={turnoAberto ? 'padrao' : 'contorno'}>
+              {turnoAberto ? 'Aberto' : turnoVisivel ? 'Encerrado' : 'Sem turno aberto'}
+            </MarcaEstado>
+          ) : null}
         </div>
-        <div className="flex min-w-0 flex-wrap gap-3">
+        <Esqueleto ocupado={ocupada} className="meu-turno-confirmado">
+          {turnoConfirmado && turnoVisivel ? <HorasDoTurno turno={turnoVisivel} /> : null}
+          {turnoConfirmado && conteudo.tipo === 'vazio' ? (
+            <p className="m-0 text-corpo">Você não tem turno aberto neste caso.</p>
+          ) : null}
+        </Esqueleto>
+        {consultaFalhou && !pendente && !ocupada ? (
+          <EstadoErro titulo="Turno indisponível" texto={status} />
+        ) : null}
+        {!consultaFalhou || pendente || ocupada ? (
+          <p
+            // biome-ignore lint/a11y/useSemanticElements: status anuncia consultas e confirmações fora dos formulários.
+            role="status"
+            className={`meu-turno-status${status === 'Consulta atualizada.' ? ' sr-only' : ''}`}
+          >
+            {status}
+          </p>
+        ) : null}
+        {pendente && !ocupada ? (
+          <div className="meu-turno-recuperacao">
+            <MarcaEstado tom="contorno">Confirmação pendente</MarcaEstado>
+          </div>
+        ) : null}
+        <div className="meu-turno-recuperacao" hidden={!pendente}>
+          <Botao
+            ref={recuperarRef}
+            peso="principal"
+            aria-disabled={ocupada || !pendente}
+            aoAtivar={() => {
+              solicitarRetornoDeFoco();
+              void executar('Recuperando resultado…', reconciliar);
+            }}
+          >
+            Recuperar operação pendente
+          </Botao>
+        </div>
+        <Formulario className="meu-turno-abertura" hidden={escondeAbertura} aoEnviar={enviar}>
+          <label className="meu-turno-confirmacao" htmlFor="turno-proprio-confirmar">
+            <input
+              id="turno-proprio-confirmar"
+              name="confirmar"
+              type="checkbox"
+              ref={confirmacaoRef}
+              disabled={confirmacaoDesabilitada}
+              defaultChecked={false}
+              className="h-5 w-5 flex-none accent-primaria"
+            />
+            <span>Confirmo que desejo abrir meu turno neste caso.</span>
+          </label>
           <Botao
             peso="principal"
             tipo="submit"
@@ -480,32 +777,197 @@ export function TelaTurnoProprio({
           >
             Abrir meu turno
           </Botao>
+        </Formulario>
+        {turnoConfirmado && permiteAbrir && editoresPendentes.passagem ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Há um rascunho da passagem do turno encerrado."
+            texto="Revise a cópia local para liberar a abertura de outro turno."
+            acao={<Botao aoAtivar={abrirPassagem}>Resolver rascunho da passagem</Botao>}
+          />
+        ) : null}
+        {turnoConfirmado && permiteAbrir && editoresPendentes.registro ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Há uma edição de registro pendente."
+            texto="Resolva a edição do registro para abrir outro turno."
+            acao={<Botao aoAtivar={() => alvoRegistro.current?.focus()}>Ir ao registro</Botao>}
+          />
+        ) : null}
+        {turnoConfirmado && permiteAbrir && editoresPendentes.execucao ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Há uma edição de execução pendente."
+            texto="Resolva a edição de execução para abrir outro turno."
+          />
+        ) : null}
+      </Superficie>
+      {turnoConfirmado && turnoAberto ? (
+        leituraPassagem.estado === 'consultando' ? (
+          <output className="meu-turno-status">Consultando a passagem anterior…</output>
+        ) : leituraPassagem.estado === 'indisponivel' ? (
+          <EstadoErro
+            titulo="Passagem anterior indisponível"
+            texto="Use Atualizar turno para consultar novamente."
+          />
+        ) : leituraPassagem.estado === 'pendente' ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Passagem anterior pendente de ciência"
+            texto={`${leituraPassagem.autor} · Turno iniciado em ${leituraPassagem.inicio}.`}
+          />
+        ) : null
+      ) : null}
+      <div className="meu-turno-atalhos" hidden={!turnoConfirmado}>
+        {turnoVisivel ? (
           <Botao
-            disabled={ocupada}
+            aria-controls="meu-turno-registro"
+            aria-expanded={registroAbertoPara === chaveContexto}
+            aria-disabled={ocupada}
             aoAtivar={() => {
-              if (execucaoPendenteRef.current) {
-                definirStatus(
-                  'Conclua, cancele ou recupere a edição de execução antes de atualizar o turno.',
-                );
-                return;
-              }
-              void executar('Consultando seu turno…', carregar);
+              flushSync(() => definirRegistroAbertoPara(chaveContexto));
+              alvoRegistro.current?.focus();
             }}
           >
-            Atualizar turno
+            <NotebookPen aria-hidden="true" size={18} />
+            {turnoAberto ? 'Registrar turno' : 'Ver registro do turno'}
           </Botao>
+        ) : null}
+        {opcoes.renderizarExecucao ? (
           <Botao
-            hidden={!pendente}
-            disabled={ocupada || !pendente}
-            aoAtivar={() => void executar('Recuperando resultado…', reconciliar)}
+            peso={turnoAberto ? 'principal' : 'secundario'}
+            aria-controls="meu-turno-execucao"
+            aria-expanded={execucaoAberta}
+            aria-disabled={ocupada}
+            aoAtivar={() => {
+              flushSync(() => definirExecucaoAbertaPara(chaveContexto));
+              alvoExecucao.current?.focus();
+            }}
           >
-            Recuperar operação pendente
+            <ListChecks aria-hidden="true" size={18} />
+            {turnoAberto ? 'Registrar atividade' : 'Consultar execução'}
           </Botao>
-        </div>
-      </Formulario>
-      <p className="m-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-        Encerrar exige síntese de passagem publicada e vinculada ao turno.
-      </p>
+        ) : null}
+        {turnoVisivel ? (
+          <Botao
+            aria-controls="meu-turno-passagem"
+            aria-expanded={passagemVisivel}
+            aria-disabled={ocupada}
+            aoAtivar={abrirPassagem}
+          >
+            <NotebookPen aria-hidden="true" size={18} />
+            {turnoAberto ? 'Passagem e encerramento' : 'Ver passagem do turno'}
+          </Botao>
+        ) : null}
+        {turnoAberto ? (
+          <p className="meu-turno-nota">
+            Encerrar exige síntese de passagem publicada e vinculada ao turno.
+          </p>
+        ) : null}
+      </div>
+      <section
+        id="meu-turno-registro"
+        ref={alvoRegistro}
+        tabIndex={-1}
+        aria-label="Registro de turno"
+        hidden={!turnoConfirmado || registroAbertoPara !== chaveContexto}
+        inert={ocupada}
+      >
+        {turnoVisivel && registroAbertoPara === chaveContexto ? (
+          <RegistroTurnoTela
+            key={turnoVisivel.turno_id}
+            turnoId={turnoVisivel.turno_id}
+            pacienteId={pacienteId}
+            aberto={turnoAberto}
+            contexto={
+              <div className="meu-turno-registro-contexto">
+                {nomeCaso ? <strong>{nomeCaso}</strong> : null}
+                <p>
+                  <time dateTime={turnoVisivel.aberto_em}>
+                    {dataDoTurno.format(new Date(turnoVisivel.aberto_em))}
+                  </time>
+                  {' · '}
+                  <HoraRegistrada instante={turnoVisivel.aberto_em} mesmaData />
+                  {' – '}
+                  {turnoVisivel.encerrado_em ? (
+                    <HoraRegistrada
+                      instante={turnoVisivel.encerrado_em}
+                      mesmaData={
+                        dataDoTurno.format(new Date(turnoVisivel.aberto_em)) ===
+                        dataDoTurno.format(new Date(turnoVisivel.encerrado_em))
+                      }
+                    />
+                  ) : (
+                    'Em aberto'
+                  )}
+                </p>
+              </div>
+            }
+            acompanharRevalidacao={acompanharRegistro}
+            revalidarTurno={revalidarTurnoDoRegistro}
+            servico={servico}
+            alteracaoPendente={alteracaoRegistro}
+            acessoPerdido={acessoPerdidoRegistro}
+          />
+        ) : null}
+      </section>
+      <section
+        id="meu-turno-execucao"
+        ref={alvoExecucao}
+        tabIndex={-1}
+        aria-label="Execução do cuidado"
+        hidden={!turnoConfirmado || !execucaoAberta}
+        inert={ocupada}
+      >
+        {execucaoAberta && conteudo.tipo !== 'nenhum' ? (
+          <Superficie>
+            <div key={turnoVisivel?.turno_id ?? 'sem-turno'}>
+              {opcoes.renderizarExecucao?.(turnoVisivel, alteracaoExecucao, acompanharExecucao)}
+            </div>
+          </Superficie>
+        ) : null}
+      </section>
+      <section
+        id="meu-turno-passagem"
+        ref={alvoPassagem}
+        tabIndex={-1}
+        aria-labelledby="meu-turno-passagem-titulo"
+        hidden={!turnoConfirmado || !passagemVisivel || !turnoVisivel}
+        inert={ocupada}
+        onFocusCapture={() => {
+          if (passagemVisivel && !passagemAberta) definirPassagemAbertaPara(chaveContexto);
+        }}
+      >
+        {turnoVisivel && (passagemAberta || (turnoAberto && turnoConfirmado)) ? (
+          <Superficie className="meu-turno-passagem">
+            <h3 id="meu-turno-passagem-titulo" className="m-0 font-serifada text-secao">
+              Passagem de cuidado
+            </h3>
+            <PassagemTurnoTela
+              key={turnoVisivel.turno_id}
+              pacienteId={pacienteId}
+              turno={turnoVisivel}
+              servico={servico}
+              opcoes={{
+                acessoPerdido: (erro) => fora((alvo) => alvo.acessoPerdido(erro)),
+                alteracaoPendente: alteracaoPassagem,
+                acompanharRevalidacao: acompanharPassagem,
+                informarLeitura: definirLeituraPassagem,
+                encerrar: (registroId) => encerrarTurno(turnoVisivel, registroId),
+              }}
+            />
+          </Superficie>
+        ) : null}
+      </section>
+      {turnoConfirmado && turnoAberto && turnoVisivel ? (
+        <p className="meu-turno-nota">
+          Duração prevista de {turnoVisivel.parametros.duracao_padrao_minutos} minutos. Tolerância
+          de atraso de {turnoVisivel.parametros.tolerancia_atraso_minutos} minutos.
+        </p>
+      ) : null}
+      <div hidden={!turnoConfirmado} inert={ocupada}>
+        {opcoes.painelLocalizacao}
+      </div>
     </section>
   );
 }

@@ -24,7 +24,7 @@ export default async function atender(request: Request): Promise<Response> {
     ? respostaPlano.parse(corpo).dados.itens
     : respostaOrientacao.parse(corpo).dados;
   const visibilidades = itens.map((item) => item.visibilidade).sort();
-  const familia = request.headers.get('x-sessao') === sessao(6);
+  const familia = [6, 8, 9].some((n) => request.headers.get('x-sessao') === sessao(n));
   assert.deepEqual(visibilidades, familia ? ['publica'] : ['interna', 'publica']);
   return resposta;
 }
