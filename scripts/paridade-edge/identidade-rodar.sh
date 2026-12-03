@@ -30,9 +30,14 @@ parar_deno() {
   fi
 }
 limpar() {
+  resultado=$?
+  trap - EXIT
   parar_deno
-  if [ "$pilha_iniciada" = 1 ]; then FFCM_EDGE_PORTA=0 pnpm run -s pilha parar; fi
-  rm -rf -- "$temporario"
+  if [ "$pilha_iniciada" = 1 ] && ! FFCM_EDGE_PORTA=0 pnpm run -s pilha parar; then
+    resultado=1
+  fi
+  rm -rf -- "$temporario" || resultado=1
+  exit "$resultado"
 }
 trap limpar EXIT
 trap 'exit 130' INT
@@ -46,7 +51,7 @@ sql() {
 pilha_iniciada=1
 pnpm run -s pilha subir sessao
 # Atestado chega ao banco pelo Supavisor com o mesmo contrato das rotas protegidas.
-FFCM_EDGE_PORTA=55439 sh scripts/paridade-edge/regras-atendimento-d8.sh
+sh scripts/paridade-edge/regras-atendimento-d8.sh
 sql < scripts/paridade-edge/identidade.sql
 pilha=scripts/local/pilha-edge-local.sh
 eval "$($pilha ambiente)"
