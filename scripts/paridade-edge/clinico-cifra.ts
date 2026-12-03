@@ -301,6 +301,18 @@ conferir(
 );
 
 // 4. Negativo de AAD: o envelope de P2 copiado para a versão 1 de P1 não decifra na Edge.
+// Controle: antes da troca, P1 lê 200 nos dois lados com o mesmo ator e a mesma conexão; o 503
+// seguinte só pode vir do envelope trocado, não de sessão, permissão ou banco.
+const controleEdge = await chamar('edge', P1, 'GET');
+const controleAntiga = await chamar('antiga', P1, 'GET');
+conferir(
+  'aad_controle_p1_le_antes_da_troca',
+  controleEdge.status === 200 && controleAntiga.status === 200,
+  {
+    edge: controleEdge.status,
+    antiga: controleAntiga.status,
+  },
+);
 sql(
   `set session_replication_role = replica;
    delete from ${dominio.tabela} where paciente_id='${P1}';
@@ -314,8 +326,14 @@ conferir(
   'aad_de_outro_paciente_nao_decifra',
   trocado.status === 503 &&
     trocadoAntiga.status === 503 &&
-    !JSON.stringify(trocado.json).includes(marcaA),
-  { edge: [trocado.status, trocado.json.erro?.codigo], antiga: trocadoAntiga.status },
+    trocado.json.erro?.codigo === 'servico_indisponivel' &&
+    trocadoAntiga.json.erro?.codigo === 'servico_indisponivel' &&
+    !JSON.stringify(trocado.json).includes(marcaA) &&
+    !JSON.stringify(trocado.json).includes(marcaB),
+  {
+    edge: [trocado.status, trocado.json.erro?.codigo],
+    antiga: [trocadoAntiga.status, trocadoAntiga.json.erro?.codigo],
+  },
 );
 sql(
   `set session_replication_role = replica; delete from ${dominio.tabela} where paciente_id='${P1}';`,

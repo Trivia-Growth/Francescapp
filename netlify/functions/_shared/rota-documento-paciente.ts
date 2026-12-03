@@ -13,14 +13,16 @@ import {
   DOCUMENTO_REDE_CUIDADO,
 } from './compor-documento-paciente-nativo.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 import { criarEntradaDocumentoPacienteNativa } from './entrada-documento-paciente-nativa.ts';
 
 /** Rotas de contexto e rede de cuidado, as mesmas nos dois runtimes (migrar-rotas-para-edge-
  * functions, 7.1, D3): a função Netlify as monta com `process.env`, a Edge Function com o
  * isolate e a conexão por operação ao Supavisor (D8). */
 
-type DependenciasNativas = ReturnType<typeof configurarDependenciasNativas>;
 type Configurar = (fonte: FonteDeConfiguracao) => DependenciasNativas;
 
 const corpoContextoCuidado = salvarContextoCuidadoSchema.transform((valor) => ({

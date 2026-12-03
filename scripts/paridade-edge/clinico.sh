@@ -150,6 +150,8 @@ for funcao in $funcoes; do
             rodar "$funcao audiência" env $vars node --experimental-transform-types --no-warnings \
               scripts/paridade-edge/clinico-cifra.ts "$funcao" audiencia
             [ "$ultimo" = 1 ] || [ "$funcao" != diario ] || gravou_diario=true
+          else
+            echo 'AVISO  linha-tempo audiência não rodou: exige diario antes na mesma execução' >&2
           fi
           ;;
       esac

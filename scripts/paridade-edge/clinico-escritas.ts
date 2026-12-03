@@ -311,6 +311,7 @@ async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Es
       403,
       paciente(2),
     );
+    assert.equal(recusa.json.erro?.codigo, 'sem_permissao');
     const resolvida = await pedir(
       chamar,
       plataforma,
