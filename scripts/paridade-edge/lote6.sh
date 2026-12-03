@@ -44,6 +44,16 @@ pnpm run pilha subir plano
 sql() {
   docker exec -i supabase_db_ffcmapp psql -X -q -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"
 }
+# A referência usada por subir ainda é anterior a essas migrations já versionadas.
+# Aplica somente as que afetam a prova, no banco descartável criado acima.
+for migration in supabase/migrations/2026120215*.sql \
+  supabase/migrations/20261202160000_*.sql \
+  supabase/migrations/20261202180000_*.sql \
+  supabase/migrations/20261202190000_*.sql
+do
+  sql < "$migration" >/dev/null
+  echo "lote6: aplicada à pilha local: $(basename "$migration")"
+done
 sql < scripts/e2e-conectado/agenda.sql >/dev/null
 sql < scripts/paridade-edge/lote6-fixture.sql >/dev/null
 eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
