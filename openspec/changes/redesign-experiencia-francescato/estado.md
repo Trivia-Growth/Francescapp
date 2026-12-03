@@ -12,6 +12,8 @@ Os quatro achados sobre `67d0d8ac` foram reproduzidos e corrigidos. A entrada co
 
 O complemento de Padrões reproduziu dois gatilhos em `36c38939` e os corrigiu no frontend. A ocorrência vinculada a turno encerrado fica legível para descarte explícito e sua submissão não emite POST. A confirmação assíncrona da abertura conserva o foco escolhido fora da região. Passaram 18 cenários Chromium e 22 testes Vitest em Node 22.23.5, incluindo ciência atualizada, recuperação idempotente e negativas da Ficha. [Reprodução e validação](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#ocorrência-após-encerramento-e-foco-durante-a-abertura)
 
+O P3 residual foi reproduzido no build `e89207d4` com o primeiro GET da passagem retido. O clique em Atualizar turno agora resulta em uma única leitura fresca na mesma instância após a leitura pendente. A projeção antiga fica fora da tela, a ciência remota é exibida e a saída ou negativa descarta a atualização. Passaram 16 cenários Chromium e 10 testes Vitest em Node 22.23.5, incluindo dois GETs totais e zero POST no cenário de ciência, foco preservado, rascunho e cancelamento. [Reprodução e validação do P3](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#atualizar-turno-com-a-primeira-passagem-em-consulta)
+
 Próximos passos da coordenação são a prova conectada, a revisão independente, o gate final e o aceite explícito de Lucas.
 
 ## Detalhe do caso da equipe · 2.1–2.2

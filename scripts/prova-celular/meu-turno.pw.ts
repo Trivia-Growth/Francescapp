@@ -94,6 +94,7 @@ type Opcoes = {
   perderResposta?: 'abrir' | 'encerrar';
   falharAtual?: () => Promise<void>;
   falharPassagem?: () => Promise<void>;
+  esperarPassagem?: (numero: number) => Promise<void> | undefined;
   esperarAbertura?: () => Promise<void>;
 };
 type Reserva = {
@@ -122,6 +123,7 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
   let ciencia = false;
   let falharAtual = opcoes.falharAtual;
   let falharPassagem = opcoes.falharPassagem;
+  let consultasPassagem = 0;
   await page.route('**/*', async (rota) => {
     const url = new URL(rota.request().url());
     if (url.origin !== origem) return rota.abort();
@@ -199,7 +201,7 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
           await espera();
           return falha('servico_indisponivel');
         }
-        return dados({
+        const passagem = {
           propria,
           area_passagem: 'Acompanhamento',
           recebimento: null,
@@ -211,7 +213,9 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
                 turno_destinatario_id: turno.turno_id,
                 ciencia: ciencia ? { usuario_id: usuario, registrada_em: fim } : null,
               },
-        } satisfies PassagemTurno);
+        } satisfies PassagemTurno;
+        await opcoes.esperarPassagem?.(++consultasPassagem);
+        return dados(passagem);
       }
       case `${turnos}/${turno?.turno_id}/passagem/ciencia`:
         ciencia = true;
@@ -388,6 +392,111 @@ test('revisão Atualizar turno reflete a ciência confirmada fora da tela', asyn
   expect(
     pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/ciencia')),
   ).toEqual([]);
+});
+
+test('P3 Atualizar turno confirma a ciência com uma leitura fresca após a passagem retida', async ({
+  page,
+}) => {
+  let primeiraIniciada!: () => void;
+  let liberarPrimeira!: () => void;
+  let segundaIniciada!: () => void;
+  let liberarSegunda!: () => void;
+  const primeira = new Promise<void>((resolver) => {
+    primeiraIniciada = resolver;
+  });
+  const liberar = new Promise<void>((resolver) => {
+    liberarPrimeira = resolver;
+  });
+  const segunda = new Promise<void>((resolver) => {
+    segundaIniciada = resolver;
+  });
+  const liberarFresca = new Promise<void>((resolver) => {
+    liberarSegunda = resolver;
+  });
+  const { pedidos, confirmarCienciaFora } = await preparar(page, {
+    turno: turnoAberto,
+    esperarPassagem(numero) {
+      if (numero === 1) {
+        primeiraIniciada();
+        return liberar;
+      }
+      if (numero === 2) {
+        segundaIniciada();
+        return liberarFresca;
+      }
+    },
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  const focado = page.getByRole('button', { name: 'Voltar aos casos' });
+  const consultas = () =>
+    pedidos.filter(({ metodo, caminho }) => metodo === 'GET' && caminho.endsWith('/passagem'));
+  const pendencia = tela.getByText('Passagem anterior pendente de ciência', { exact: true });
+  try {
+    await primeira;
+    await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+    confirmarCienciaFora();
+    const atualizar = tela.getByRole('button', { name: 'Atualizar turno' });
+    await atualizar.click();
+    await expect(atualizar).toBeEnabled();
+    expect(consultas()).toHaveLength(1);
+    await focado.focus();
+    liberarPrimeira();
+    // A primeira projeção foi fotografada antes da confirmação. Enquanto a segunda
+    // estiver retida, a interface não deve voltar a oferecer a ciência antiga.
+    await expect.poll(() => consultas().length).toBe(2);
+    await segunda;
+    await expect(pendencia).toHaveCount(0);
+    await expect(tela.getByRole('button', { name: 'Registrar minha ciência' })).toHaveCount(0);
+    liberarSegunda();
+    await expect(tela.getByText(/Ciência registrada por Profissional fictício/)).toBeVisible();
+    await expect(focado).toBeFocused();
+    expect(consultas()).toHaveLength(2);
+    expect(pedidos.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+  } finally {
+    liberarPrimeira();
+    liberarSegunda();
+  }
+});
+
+test('P3 sair de Meu turno cancela a passagem e sua atualização pendente', async ({ page }) => {
+  let iniciar!: () => void;
+  let liberar!: () => void;
+  const iniciou = new Promise<void>((resolver) => {
+    iniciar = resolver;
+  });
+  const retida = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  const { pedidos } = await preparar(page, {
+    turno: turnoAberto,
+    esperarPassagem() {
+      iniciar();
+      return retida;
+    },
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  const atualizar = tela.getByRole('button', { name: 'Atualizar turno' });
+  const caminhoPassagem = `${turnos}/${turnoAberto.turno_id}/passagem`;
+  try {
+    await iniciou;
+    await atualizar.click();
+    await expect(atualizar).toBeEnabled();
+    const cancelou = page.waitForEvent(
+      'requestfailed',
+      (req) => new URL(req.url()).pathname === caminhoPassagem,
+    );
+    await page.getByRole('button', { name: 'Voltar aos casos' }).click();
+    await cancelou;
+    liberar();
+    await expect(page).toHaveURL(/#carteira$/);
+    await expect(tela).toHaveCount(0);
+    expect(pedidos.filter(({ caminho }) => caminho === caminhoPassagem)).toHaveLength(1);
+    expect(pedidos.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+  } finally {
+    liberar();
+  }
 });
 
 test('revisão encerramento externo preserva o rascunho e permite resolver antes de abrir outro turno', async ({

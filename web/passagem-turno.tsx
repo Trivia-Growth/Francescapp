@@ -159,6 +159,7 @@ export function PassagemTurnoTela({
 
   const controladorRef = useRef<AbortController | null>(null);
   controladorRef.current ??= new AbortController();
+  const atualizacaoPendente = useRef<AbortSignal | null>(null);
 
   /** Só propaga efeitos ao turno enquanto a passagem estiver aberta. */
   const fora = useCallback(
@@ -186,6 +187,7 @@ export function PassagemTurnoTela({
       const codigo =
         erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
       if (codigo === 'sem_permissao' || codigo === 'nao_autenticado') {
+        atualizacaoPendente.current = null;
         passagemRef.current = null;
         definirPassagem(null);
         definirPerdido(true);
@@ -240,6 +242,8 @@ export function PassagemTurnoTela({
         definirEditado(false);
         fora((destino) => destino.alteracaoPendente?.(false));
       }
+      // Uma atualização solicitada depois deste GET exige a projeção mais recente.
+      if (atualizacaoPendente.current?.aborted === false) return;
       const publicarLeitura = () => {
         passagemRef.current = consultada;
         definirPassagem(consultada);
@@ -273,9 +277,20 @@ export function PassagemTurnoTela({
       definirOcupada(true);
       definirTravado(true);
       try {
-        await acao();
-      } catch (erro) {
-        if (!sinal?.aborted && !controladorRef.current?.signal.aborted) falhou(erro);
+        let tarefa = acao;
+        let sinalDaTarefa = sinal;
+        for (;;) {
+          try {
+            await tarefa();
+          } catch (erro) {
+            if (!sinalDaTarefa?.aborted && !controladorRef.current?.signal.aborted) falhou(erro);
+          }
+          const proxima = atualizacaoPendente.current;
+          atualizacaoPendente.current = null;
+          if (!proxima || proxima.aborted || controladorRef.current?.signal.aborted) break;
+          sinalDaTarefa = proxima;
+          tarefa = () => carregar(proxima);
+        }
       } finally {
         definirOcupada(false);
         definirPodeDescartar(
@@ -285,19 +300,30 @@ export function PassagemTurnoTela({
         );
       }
     },
-    [definirOcupada, falhou],
+    [carregar, definirOcupada, falhou],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela. As funções são estáveis por caso, e listá-las aqui só criaria releitura a cada repintura.
   useEffect(() => {
     const controlador = controladorRef.current;
     void executar(carregar);
-    return () => controlador?.abort();
+    return () => {
+      atualizacaoPendente.current = null;
+      controlador?.abort();
+    };
   }, []);
 
   const acompanharRevalidacao = opcoes.acompanharRevalidacao;
   useEffect(
-    () => acompanharRevalidacao?.((sinal) => executar(() => carregar(sinal), sinal)),
+    () =>
+      acompanharRevalidacao?.(async (sinal) => {
+        if (sinal.aborted || controladorRef.current?.signal.aborted) return;
+        if (ocupadaRef.current) {
+          atualizacaoPendente.current = sinal;
+          return;
+        }
+        await executar(() => carregar(sinal), sinal);
+      }),
     [acompanharRevalidacao, carregar, executar],
   );
 

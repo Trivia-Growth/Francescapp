@@ -2,6 +2,12 @@
 
 O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) compõe Meu turno sobre a Ficha aprovada. A árvore de `5c13ec41` é idêntica à de `a8cf62db`, o ponto de partida selado do #181. A revisão independente, a prova conectada e o aceite de Lucas seguem no roteiro da coordenação.
 
+## Atualizar turno com a primeira passagem em consulta
+
+No build `e89207d4`, Atualizar turno deixava a consulta de passagem em um único GET quando a resposta inicial ainda estava retida. A correção guarda a atualização mais recente na instância do turno e, ao concluir a consulta em andamento, executa a leitura pedida. Com a primeira projeção retida antes da ciência remota, um clique produziu exatamente dois GETs no total, manteve a projeção anterior fora da tela e publicou a ciência da segunda resposta. O foco escolhido fora do painel foi preservado e a prova registrou zero POST.
+
+Sair de Meu turno cancela o GET e descarta a atualização pendente. Uma negativa na primeira resposta também descarta a atualização e aciona a perda de acesso existente. Passaram 16 cenários Chromium e 10 testes Vitest em Node 22.23.5 com guarda e trava locais, incluindo rascunho, ciência e negativas da Ficha. [Provas Chromium](../../../scripts/prova-celular/meu-turno.pw.ts)
+
 ## Ocorrência após encerramento e foco durante a abertura
 
 Dois testes Chromium reproduziram os achados de Padrões em `36c38939`. Uma submissão chegou ao POST de execução depois de Atualizar turno confirmar o encerramento. A resposta de abertura também retirou o foco de **Voltar aos casos** depois que a pessoa já o havia movido para lá.
