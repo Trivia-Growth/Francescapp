@@ -2864,15 +2864,50 @@ function limparContextoCarteira(erro?: string): void {
   desenharCarteiraEditorial();
 }
 
-function invalidarLeiturasCarteira(): void {
+function interromperLeiturasCarteira(): void {
   fecharDistribuicaoEtapas();
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
+}
+
+function descartarGuardadoDaCarteira(): void {
   // Uma antecipada ainda não adotada é anterior à gravação: não pode substituir a releitura.
   preleituras.clear();
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
+}
+
+function invalidarLeiturasCarteira(): void {
+  interromperLeiturasCarteira();
+  descartarGuardadoDaCarteira();
+}
+
+/* Volta ao app (item 8 do plano de otimização de 03/12/2026, aprovado pelo dono em 03/12).
+ * Ao esconder, a tela continua sumindo e as leituras em voo são interrompidas, mas o que a
+ * sessão já leu deixa de ser apagado na hora: na volta em menos de 60 s, `revalidarAcesso`
+ * confirma a sessão (e o vínculo da ficha) e só então a tela reaparece, mostrando o guardado
+ * recuado enquanto relê. Oculta por 60 s ou mais, a volta descarta como antes, antes de
+ * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`). */
+const OCULTO_MAXIMO_MS = 60_000;
+let descarteDaVolta: { desde: number; descartar: () => void } | null = null;
+
+function adiarDescarteAoOcultar(descartar: () => void): void {
+  const anterior = descarteDaVolta;
+  descarteDaVolta = {
+    desde: anterior?.desde ?? Date.now(),
+    descartar: () => {
+      anterior?.descartar();
+      descartar();
+    },
+  };
+}
+
+/** Na volta: descarta o guardado se a aba ficou oculta por tempo demais. */
+function conferirDescarteDaVolta(): void {
+  const pendente = descarteDaVolta;
+  descarteDaVolta = null;
+  if (pendente && Date.now() - pendente.desde >= OCULTO_MAXIMO_MS) pendente.descartar();
 }
 
 function atualizarCarteiraAposGravacao(pacienteId?: string): void {
@@ -5598,7 +5633,8 @@ document.addEventListener('visibilitychange', () => {
       fecharHome();
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
-      invalidarLeiturasCarteira();
+      interromperLeiturasCarteira();
+      adiarDescarteAoOcultar(descartarGuardadoDaCarteira);
       leituraFicha?.abort();
       leituraFicha = null;
       pacientesDaPagina = [];
@@ -5612,16 +5648,19 @@ document.addEventListener('visibilitychange', () => {
       // somente depois que a casca e o editor reconfirmarem o acesso.
       suspenderLeituraDaVisao(true);
       const identidade = api.identidadeAtual();
-      if (identidade && modConsultas) {
+      const pacienteId = fichaPaciente.id;
+      adiarDescarteAoOcultar(() => {
+        if (!identidade || !modConsultas) return;
         for (const blocos of blocosDaVisaoPorSecao.values()) {
           for (const bloco of blocos)
             if (bloco !== 'andamento')
-              modConsultas.descartarGrupoDeLeituras(identidade, 'visao', fichaPaciente.id, bloco);
+              modConsultas.descartarGrupoDeLeituras(identidade, 'visao', pacienteId, bloco);
         }
-      }
+      });
     } else if (secao === 'visao' || (sessao?.usuario.perfil === 'familia' && secao !== 'diario'))
       ficha.limparSecao();
   }
+  if (!document.hidden) conferirDescarteDaVolta();
   void revalidarAcesso();
 });
 homeView.addEventListener('click', (evento) => {
