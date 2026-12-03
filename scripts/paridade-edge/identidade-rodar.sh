@@ -18,7 +18,7 @@ if [ -n "$(ss -Hltn "sport = :$FFCM_EDGE_PORTA")" ]; then
   echo "identidade: porta $FFCM_EDGE_PORTA ocupada." >&2
   exit 75
 fi
-temporario=$(mktemp -d "${TMPDIR:-/tmp}/ffcm-identidade.XXXXXXXX")
+temporario=$(mktemp -d "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/francescapp-identidade.XXXXXXXX")
 export FFCM_PILHA_DIR="$temporario/pilha"
 pilha_iniciada=0
 servidor=
@@ -51,7 +51,7 @@ sql() {
 pilha_iniciada=1
 pnpm run -s pilha subir sessao
 # Atestado chega ao banco pelo Supavisor com o mesmo contrato das rotas protegidas.
-sh scripts/paridade-edge/regras-atendimento-d8.sh
+NODE_OPTIONS=--experimental-transform-types sh scripts/paridade-edge/regras-atendimento-d8.sh
 sql < scripts/paridade-edge/identidade.sql
 pilha=scripts/local/pilha-edge-local.sh
 eval "$($pilha ambiente)"
@@ -75,9 +75,10 @@ servir() {
   tail -20 "$temporario/deno.log" >&2
   exit 1
 }
+falhas=0
 provar() {
   node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
-    "scripts/paridade-edge/$1.ts" "$2"
+    "scripts/paridade-edge/$1.ts" "$2" || falhas=$((falhas + 1))
 }
 servir
 provar identidade negativas
@@ -95,3 +96,4 @@ export FFCM_AUTH_ATIVADO=false
 servir
 provar identidade desligada
 provar sessao desligada
+[ "$falhas" -eq 0 ]

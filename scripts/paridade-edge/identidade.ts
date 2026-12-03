@@ -338,8 +338,18 @@ async function google(chamar: ChamarCaso): Promise<number> {
     );
     const nativa = JSON.parse(decodificarCookieSdk(novaSessao.map(({ valor }) => valor).join('')));
     conferir(
-      nativa.expires_in === 3600 && !nativa.provider_token && !nativa.provider_refresh_token,
-      'TTL do Auth ou retenção de tokens do provedor mudou',
+      !nativa.provider_token && !nativa.provider_refresh_token,
+      'cookie reteve token do provedor',
+    );
+    const [, payload] = nativa.access_token.split('.');
+    const { iat, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    // setSession normaliza expires_in para o tempo remanescente, já descontado o callback.
+    conferir(
+      exp - iat === 3600 &&
+        nativa.expires_at === exp &&
+        nativa.expires_in > 30 &&
+        nativa.expires_in <= 3600,
+      'expiração após callback divergente',
     );
     const leitura = await chamar(
       {

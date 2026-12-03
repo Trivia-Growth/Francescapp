@@ -20,11 +20,11 @@ values ('10000000-0000-4000-8000-000000000010', 'administrador'),
        ('10000000-0000-4000-8000-000000000012', 'familia');
 
 insert into identidade.concessao_equipe
-  (id, email_cifrado, email_hmac, perfil, metodo, estado, usuario_id, motivo_cifrado, vinculada_em)
+  (id, email_cifrado, email_hmac, perfil, metodo, estado, usuario_id, motivo_cifrado, criada_em, vinculada_em)
 values ('30000000-0000-4000-8000-000000000010',
   '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}',
   'hmac-ficticio-lote7', 'administrador', 'tecnica', 'vinculada', '10000000-0000-4000-8000-000000000010',
-  '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}', now());
+  '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}', now() - interval '1 minute', now());
 
 insert into identidade.excecao_tecnica(usuario_id, concessao_id, motivo_cifrado)
 values ('10000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000010',
