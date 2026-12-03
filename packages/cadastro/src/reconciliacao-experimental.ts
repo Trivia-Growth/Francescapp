@@ -1,9 +1,9 @@
+import { uuidSchema } from '../../contracts/src/comum.ts';
 import {
   consultaReconciliacaoCadastroSchema,
   paginaReconciliacaoCadastroSchema,
-  resultadoRpcSchema,
-  uuidSchema,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/reconciliacao-cadastro.ts';
+import { resultadoRpcSchema } from '../../contracts/src/rpc.ts';
 
 type Consulta = ReturnType<typeof consultaReconciliacaoCadastroSchema.parse>;
 

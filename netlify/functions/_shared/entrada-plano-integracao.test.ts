@@ -49,7 +49,13 @@ const objetivo = {
   dataRevisao: '2026-12-01',
   estado: 'proposto',
 };
-function prepararRede() {
+function prepararRede(
+  opcoes: {
+    dedicada?: boolean;
+    perfil?: 'familia' | 'profissional' | 'administrador';
+  } = {},
+) {
+  const { dedicada = false, perfil = 'profissional' } = opcoes;
   const usuario = { id: usuarioId, aud: 'authenticated' };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: usuario.id, exp })).toString('base64url')}.ZmFrZQ`;
@@ -62,16 +68,29 @@ function prepararRede() {
     user: usuario,
   };
   const cookie = `sb-projeto-ficticio-auth-token=base64-${Buffer.from(JSON.stringify(sessao)).toString('base64url')}`;
-  const rede = vi.fn(async (input: RequestInfo | URL) => {
+  const rede = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const caminho = new URL(String(input)).pathname;
     if (caminho === '/auth/v1/user') return Response.json(usuario);
-    if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa')
+    if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa' && dedicada)
+      return Response.json(null);
+    if (
+      caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa' ||
+      caminho === '/rest/v1/rpc/consultar_sessao_familiar_nativa'
+    )
       return Response.json({
         session_id: sessaoId,
-        usuario: { id: usuario.id, perfil: 'profissional', ativo: true, versao: 1 },
+        usuario: { id: usuario.id, perfil, ativo: true, versao: 1 },
         capacidades: ['consultar_pacientes_vinculados'],
       });
-    if (caminho === '/rest/v1/rpc/plano_cuidado_privado') throw new Error('Resposta perdida');
+    if (caminho === '/rest/v1/rpc/plano_cuidado_privado') {
+      if (!dedicada) throw new Error('Resposta perdida');
+      const { p_transporte } = JSON.parse(String(init?.body));
+      return Response.json({
+        ok: true,
+        dados: { itens: [], proximo_cursor: null },
+        request_id: p_transporte.entrada.request_id,
+      });
+    }
     throw new Error('Rota inesperada');
   });
   vi.stubGlobal('fetch', rede);
@@ -133,6 +152,38 @@ it.each(['POST', 'PATCH'] as const)(
     expect(await resposta.json()).toMatchObject({ erro: { codigo: 'pendencia_externa' } });
     expect(rede.mock.calls.some(([url]) => String(url).includes('plano_cuidado_privado'))).toBe(
       true,
+    );
+  },
+);
+
+it('reconhece e revalida a sessão familiar dedicada apenas na leitura da lista', async () => {
+  const { cookie, rede } = prepararRede({ dedicada: true, perfil: 'familia' });
+  const entrada = criarEntradaPlanoNativa(dependencias);
+  const caminho = `${origem}/api/pacientes/${usuarioId}/plano`;
+  const headers = { cookie, 'x-sessao': sessaoId };
+  expect((await entrada.atender(new Request(caminho, { headers }))).status).toBe(200);
+  const consultasFamiliares = () =>
+    rede.mock.calls.filter(([url]) => String(url).endsWith('/consultar_sessao_familiar_nativa'));
+  expect(consultasFamiliares()).toHaveLength(2);
+  expect(
+    (await entrada.atender(new Request(`${caminho}/${outroId}/historico`, { headers }))).status,
+  ).toBe(401);
+  expect((await entrada.atender(pedido('POST', cookie))).status).toBe(401);
+  expect(consultasFamiliares()).toHaveLength(2);
+});
+
+it.each(['profissional', 'administrador'] as const)(
+  'recusa perfil %s retornado pela consulta de sessão familiar',
+  async (perfil) => {
+    const { cookie, rede } = prepararRede({ dedicada: true, perfil });
+    const resposta = await criarEntradaPlanoNativa(dependencias).atender(
+      new Request(`${origem}/api/pacientes/${usuarioId}/plano`, {
+        headers: { cookie, 'x-sessao': sessaoId },
+      }),
+    );
+    expect(resposta.status).toBe(401);
+    expect(rede.mock.calls.some(([url]) => String(url).endsWith('/plano_cuidado_privado'))).toBe(
+      false,
     );
   },
 );

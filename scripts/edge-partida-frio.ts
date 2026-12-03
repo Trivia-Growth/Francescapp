@@ -9,13 +9,26 @@
 
 const inicioDoModulo = performance.now();
 const nascido = new Date().toISOString();
+const isolate = crypto.randomUUID();
 let atendidas = 0;
+let emVoo = 0;
 
-Deno.serve((_requisicao: Request) => {
+/** `?espera_ms=N` (até 2 s) segura a resposta como uma ida ao banco seguraria: com pedidos
+ * paralelos, `isolate` e `em_voo` dizem se o mesmo isolate atendeu mais de um ao mesmo tempo
+ * (design E11, pergunta da concorrência). */
+Deno.serve(async (requisicao: Request) => {
   atendidas += 1;
+  const ordem = atendidas;
+  emVoo += 1;
+  const emVooNaChegada = emVoo;
+  const espera = Math.min(Number(new URL(requisicao.url).searchParams.get('espera_ms')) || 0, 2000);
+  if (espera > 0) await new Promise((resolver) => setTimeout(resolver, espera));
+  emVoo -= 1;
   return new Response(
     JSON.stringify({
-      atendidas,
+      atendidas: ordem,
+      isolate,
+      em_voo_na_chegada: emVooNaChegada,
       isolate_nascido_em: nascido,
       ms_desde_o_carregamento_do_modulo: Number((performance.now() - inicioDoModulo).toFixed(1)),
     }),

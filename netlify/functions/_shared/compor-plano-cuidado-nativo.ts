@@ -27,12 +27,14 @@ export function comporPlanoCuidadoNativo(
   comando: Comando,
   dependencias: Dependencias,
 ): Promise<Resultado> {
-  return comporOperacaoPlanoNativa(
-    request,
-    dependencias,
-    (executar) => executar(comando),
-    comando.operacao === 'gravar',
-  );
+  return comporOperacaoPlanoNativa(request, dependencias, (executar) => executar(comando), {
+    mutacao: comando.operacao === 'gravar',
+    aceitarSessaoFamiliar:
+      request.method === 'GET' &&
+      comando.operacao === 'ler' &&
+      comando.registro_id_exportacao === undefined &&
+      comando.versao_exportacao === undefined,
+  });
 }
 
 /** Reusa a mesma autorização, cofre e prazo para todas as páginas do plano. */
@@ -64,7 +66,7 @@ export function comporAndamentoPlanoNativo(
       } while (cursor);
       return { ok: true as const, dados: { andamento: total ? { concluidos, total } : null } };
     },
-    false,
+    { mutacao: false },
   );
 }
 
@@ -73,7 +75,7 @@ async function comporOperacaoPlanoNativa<T>(
   request: Request,
   dependencias: Dependencias,
   consumir: (executar: (comando: Comando) => Promise<Resultado>) => Promise<T>,
-  mutacao: boolean,
+  { mutacao, aceitarSessaoFamiliar = false }: { mutacao: boolean; aceitarSessaoFamiliar?: boolean },
 ) {
   const controle = new AbortController();
   const cancelar = () => controle.abort();
@@ -117,17 +119,30 @@ async function comporOperacaoPlanoNativa<T>(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-        p_request_id: crypto.randomUUID(),
-        p_rota: rotaDoPedido(request),
-      });
-      verificarCancelamento();
+      const consultarSessao = async (familiar: boolean) => {
+        const resultado = familiar
+          ? await contexto.cliente
+              .schema('api')
+              .rpc('consultar_sessao_familiar_nativa', { p_request_id: crypto.randomUUID() })
+          : await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+              p_request_id: crypto.randomUUID(),
+              p_rota: rotaDoPedido(request),
+            });
+        verificarCancelamento();
+        return resultado;
+      };
+      let resultado = await consultarSessao(false);
+      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
+      const usarSessaoFamiliar =
+        aceitarSessaoFamiliar && !resultado.error && resultado.data === null;
+      if (usarSessaoFamiliar) resultado = await consultarSessao(true);
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
       if (resultado.error) return { estado: 'servico_indisponivel' as const };
       const sessao = sessaoNativaSchema.safeParse(resultado.data);
       if (
         !sessao.success ||
         !sessao.data.usuario.ativo ||
+        (usarSessaoFamiliar && sessao.data.usuario.perfil !== 'familia') ||
         sessao.data.usuario.id !== usuario.data.user.id ||
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )

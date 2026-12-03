@@ -2,6 +2,7 @@
 # Lote 7: pilha descartável com Auth e PostgREST reais, por toda a prova sob ffcm-pilha.
 # Uso: sh scripts/paridade-edge/identidade-rodar.sh
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ]; then
@@ -64,7 +65,7 @@ servir() {
   FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
     FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= \
     "${DENO:-$HOME/.deno/bin/deno}" run --frozen --allow-net --allow-env --allow-read \
-    --config supabase/functions/deno.json supabase/functions/auth/index.ts \
+    --config supabase/functions/deno.json "supabase/functions/${FFCM_PROVA_EDGE_FUNCAO:-auth}/index.ts" \
     --porta-local "$FFCM_EDGE_PORTA" >"$temporario/deno.log" 2>&1 9>&- &
   servidor=$!
   for _ in $(seq 1 60); do

@@ -1,8 +1,8 @@
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
-  uuidSchema,
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/rpc.ts';
 import { projetarPacienteEdicaoExperimental } from '../../../packages/cadastro/src/projetar-paciente-experimental.ts';
 import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';

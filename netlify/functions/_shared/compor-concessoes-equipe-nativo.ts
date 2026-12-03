@@ -1,12 +1,12 @@
 import type { criarConcessaoEquipeReservadaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { prepararConcessaoEquipe } from '../../../packages/cadastro/src/preparar-concessao-equipe.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import {
   assinaturasRpc,
-  contratosRotas,
   criarTransporteRpcAtestadaSchema,
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/rpc.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { calcularCandidatosConcessao } from './idempotencia-concessao-equipe.ts';
 import type { configurarIdempotenciaConcessao } from './configurar-idempotencia-concessao.ts';

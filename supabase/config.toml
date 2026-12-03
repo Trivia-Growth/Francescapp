@@ -226,3 +226,8 @@ verify_jwt = false
 
 [functions.turnos]
 verify_jwt = false
+
+# ── Agregadora `api` (design E11): os mesmos caminhos das funções de domínio, com a mesma
+# conferência de `x-nf-sign` (chave derivada de `api` + padrão) antes de importar o domínio. ──
+[functions.api]
+verify_jwt = false

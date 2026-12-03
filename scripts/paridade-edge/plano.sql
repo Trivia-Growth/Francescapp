@@ -1,7 +1,8 @@
 -- Fixture fictícia do lote 3 (plano e coordenação), só na pilha local. Base igual à da sessão:
 -- U1 administrador e U2 profissional vigentes; U3 sem concessão; U4 sessão encerrada; U5 inativo.
 -- Pacientes P31/P32. Profissional U2 e família U6 têm acesso a P31. Família U7 tem acesso
--- somente a P32. Os conteúdos cifrados são carregados por plano-dados.ts.
+-- somente a P32. Familiares dedicados U8 e U9 têm acesso a P31, e U8 também a P32.
+-- Os conteúdos cifrados são carregados por plano-dados.ts.
 begin;
 set local session_replication_role = replica;
 delete from identidade.acesso_gerenciado where usuario_id in ('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000007');
@@ -74,15 +75,16 @@ select '00000000-0000-0000-0000-000000000000', ('10000000-0000-4000-8000-0000000
   'pessoa-ficticia-'||n||'@example.test', now(),
  jsonb_build_object('provider','email','providers',jsonb_build_array('email'),'ffcm_provisionamento_id','31000000-0000-4000-8000-00000000000'||n),
  '{}', now(), now()
-from (values (6),(7)) p(n);
+from (values (6),(7),(8),(9)) p(n);
 insert into auth.sessions (id,user_id,created_at,updated_at,aal)
 select replace(id::text,'10000000-','20000000-')::uuid, id, now(), now(), 'aal1' from auth.users
- where email in ('pessoa-ficticia-6@example.test','pessoa-ficticia-7@example.test');
-insert into public.usuario (id, perfil, ativo) values
- ('10000000-0000-4000-8000-000000000006','familia',true),('10000000-0000-4000-8000-000000000007','familia',true);
+ where email ~ '^pessoa-ficticia-[6-9]@example[.]test$';
+insert into public.usuario (id, perfil, ativo)
+select id, 'familia', true from auth.users where email ~ '^pessoa-ficticia-[6-9]@example[.]test$';
 insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo)
-select replace(id::text,'10000000-','20000000-')::uuid, id, null, null, 'interno'
-from public.usuario where id in ('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000007');
+select replace(id::text,'10000000-','20000000-')::uuid, id, null, null,
+ case when email ~ '^pessoa-ficticia-[89]@example[.]test$' then 'familia' else 'interno' end
+from auth.users where email ~ '^pessoa-ficticia-[6-9]@example[.]test$';
 
 -- Paciente e acesso sem os gatilhos de produção (lote de teste e trilha): a pilha não tem lote
 -- de teste configurado, e a prova é de transporte e autorização, não do cadastro.
@@ -101,6 +103,13 @@ insert into cadastro.acesso_paciente (id, paciente_id, usuario_id, concedido_por
   '10000000-0000-4000-8000-000000000001','{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'),
  ('50000000-0000-4000-8000-000000000037','40000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000007',
   '10000000-0000-4000-8000-000000000001','{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}');
+insert into cadastro.acesso_paciente (id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
+select ('50000000-0000-4000-8000-0000000000'||vinculo)::uuid,
+ ('40000000-0000-4000-8000-0000000000'||caso)::uuid,
+ ('10000000-0000-4000-8000-00000000000'||familiar)::uuid,
+ '10000000-0000-4000-8000-000000000001',
+ '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'
+from (values (38,31,8),(39,31,9),(35,32,8)) acesso(vinculo,caso,familiar);
 set local session_replication_role = origin;
 
 update auth.users set confirmation_token='', recovery_token='', email_change_token_new='', email_change='', email_change_token_current='', phone_change='', phone_change_token='', reauthentication_token=''

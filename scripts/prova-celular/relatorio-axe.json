@@ -1,6 +1,6 @@
 {
   "resumo": {
-    "paginas": 123,
+    "paginas": 124,
     "violacoes": 0,
     "toleradas": 0
   },
@@ -497,6 +497,11 @@
     },
     {
       "rotulo": "Linha do tempo com registros — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Meu turno com horários confirmados",
       "violacoes": [],
       "toleradas": []
     },
