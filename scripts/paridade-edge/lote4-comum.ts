@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import { derivarSegredoDaRegra } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { funcaoPublicada } from './assinatura-local.ts';
 import { casarCaminho } from '../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { cookiesDaSessao, jws, jwtDaPessoa } from './sessao-ficticia.ts';
 import { sessao } from './tipos.ts';
@@ -106,7 +107,7 @@ export async function chamarEdge(funcao: string, pedido: Pedido): Promise<Respos
   if (regra === null) throw new Error(`caminho fora da tabela: ${caminho}`);
   const chaveRegra = await derivarSegredoDaRegra(
     process.env.FFCM_PROXY_ASSINATURA_MESTRA ?? '',
-    funcao,
+    funcaoPublicada(funcao),
     regra.padrao,
   );
   const assinatura = jws(
@@ -120,7 +121,7 @@ export async function chamarEdge(funcao: string, pedido: Pedido): Promise<Respos
   );
   const init = await montar(pedido);
   return ler(
-    await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/${funcao}${pedido.caminho}`, {
+    await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/${funcaoPublicada(funcao)}${pedido.caminho}`, {
       ...init,
       headers: { ...(init.headers as Record<string, string>), 'x-nf-sign': assinatura },
     }),

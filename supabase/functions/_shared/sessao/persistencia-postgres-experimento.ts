@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import type { Pool, PoolClient } from 'pg';
-import { campoCifradoSchema } from '../../../../packages/contracts/src/index.ts';
+import { campoCifradoSchema } from '../../../../packages/contracts/src/comum.ts';
 import type { PersistenciaRenovacaoComProva } from './renovacao-prova.ts';
 
 /** Apenas fixture local: não configurar como adapter de produção. */

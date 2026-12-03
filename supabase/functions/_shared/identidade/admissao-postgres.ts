@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import type { Pool, PoolClient } from 'pg';
-import { assinaturasRpc } from '../../../../packages/contracts/src/index.ts';
+import { assinaturasRpc } from '../../../../packages/contracts/src/rpc.ts';
 import { validarJwtDeSessao, type ConfiguracaoJwtSessao } from '../sessao/nucleo.ts';
 
 /** Contrato proposto, não conectado. Função SQL, papel, canal e ausência de logs

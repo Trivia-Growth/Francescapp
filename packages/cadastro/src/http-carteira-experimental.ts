@@ -1,11 +1,7 @@
-import {
-  contratosRotas,
-  criarErroPublico,
-  statusErroHttp,
-  uuidSchema,
-  type AdaptadorCifra,
-  type CodigoErro,
-} from '@ffcmapp/contratos';
+import { criarErroPublico, uuidSchema } from '../../contracts/src/comum.ts';
+import { statusErroHttp, type CodigoErro } from '../../contracts/src/erros.ts';
+import { contratosRotas } from '../../contracts/src/rotas.ts';
+import type { AdaptadorCifra } from '../../contracts/src/rpc.ts';
 import { processarCarteiraExperimental } from './carteira-experimental.ts';
 import type { criarCursorCarteira } from './cursor-carteira.ts';
 

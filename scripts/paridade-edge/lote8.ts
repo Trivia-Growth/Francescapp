@@ -3,6 +3,7 @@ import { acessoSchema } from '../../packages/contracts/src/acessos.ts';
 import { realizacaoCompromissosSchema } from '../../packages/contracts/src/realizacao-compromisso.ts';
 import { turnoExecucaoHttp } from '../../packages/contracts/src/turno-execucao-http.ts';
 import { type Caso, type ChamarCaso, type Lote, pessoa as idPessoa, sessao } from './tipos.ts';
+import { funcaoPublicada } from './assinatura-local.ts';
 
 const um = '40000000-0000-4000-8000-000000000031';
 const dois = '40000000-0000-4000-8000-000000000032';
@@ -243,7 +244,9 @@ export const lote: Lote = {
       const padrao = caminhos[0]?.padrao;
       if (!padrao) throw new Error('Função sem caminho na tabela.');
       const caminho = padrao.replace(/:[a-z_]+/g, um);
-      const resposta = await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/${funcao}${caminho}`);
+      const resposta = await fetch(
+        `${process.env.FFCM_PROVA_EDGE_BASE}/${funcaoPublicada(funcao)}${caminho}`,
+      );
       if (resposta.status !== 404 || (await resposta.json())?.erro?.codigo !== 'nao_encontrado')
         throw new Error('Chamada direta sem assinatura não devolveu 404.');
       return 1;

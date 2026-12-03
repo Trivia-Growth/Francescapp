@@ -81,7 +81,6 @@ export function Dialogo({
   const quemAbriu = useRef<HTMLElement | null>(null);
   const focoInicial = useRef<HTMLButtonElement | null>(null);
 
-  // A trava do Radix é bloqueada pela CSP; esta funciona. Ver `trava-rolagem.ts`.
   useTravaRolagem(aberto);
 
   // Quem abriu é lido na transição para aberto, antes de o Radix mover o foco.
@@ -152,11 +151,9 @@ export function Dialogo({
       }}
     >
       <Radix.Portal>
-        {/* O fundo é também a grade que centraliza. Não vem de graça: o Radix renderiza um
-            `div` em portal, e o `margin: auto` que o navegador aplica a `dialog:modal` não
-            vale aqui (risco 3). O conteúdo é filho do fundo justamente para a grade
-            alcançá-lo. */}
-        <Radix.Overlay className={classes.fundo} data-forma={forma}>
+        {/* O fundo posiciona a folha e recebe cliques fora dela. A trava de rolagem
+            é a do sistema: o Overlay do Radix injetaria um estilo bloqueado pela CSP. */}
+        <div className={`${classes.fundo} pointer-events-auto`} data-forma={forma}>
           <Radix.Content
             asChild
             // Sem descrição, o Radix avisaria no console e apontaria para um id que não
@@ -198,7 +195,7 @@ export function Dialogo({
               rodape={rodape}
             />
           </Radix.Content>
-        </Radix.Overlay>
+        </div>
       </Radix.Portal>
     </Radix.Root>
   );

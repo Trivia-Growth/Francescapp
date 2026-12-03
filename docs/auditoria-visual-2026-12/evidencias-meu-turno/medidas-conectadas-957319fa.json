@@ -1,0 +1,162 @@
+{
+  "baseSha": "5c13ec41c5a84774a20fdf860eb61b23bbb6ac4c",
+  "candidatoSha": "957319facbad15b7c0360a8ffc0cff43d6f323ac",
+  "atrasoPorRespostaMs": 300,
+  "carteiraRica": false,
+  "amostras": {
+    "base": [
+      {
+        "largura": 390,
+        "primeiraAcaoMs": 1851,
+        "get": 4,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/execucao-turno/consentimento",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 230303,
+        "adicionalAteAcao": 51081
+      },
+      {
+        "largura": 390,
+        "primeiraAcaoMs": 1869,
+        "get": 4,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/execucao-turno/consentimento",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 230303,
+        "adicionalAteAcao": 51081
+      },
+      {
+        "largura": 390,
+        "primeiraAcaoMs": 1860,
+        "get": 4,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/execucao-turno/consentimento",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 230303,
+        "adicionalAteAcao": 51081
+      },
+      {
+        "largura": 1440,
+        "primeiraAcaoMs": 1890,
+        "get": 4,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/execucao-turno/consentimento",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 230303,
+        "adicionalAteAcao": 51081
+      },
+      {
+        "largura": 1440,
+        "primeiraAcaoMs": 1879,
+        "get": 4,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/execucao-turno/consentimento",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 230303,
+        "adicionalAteAcao": 51081
+      },
+      {
+        "largura": 1440,
+        "primeiraAcaoMs": 1892,
+        "get": 4,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/execucao-turno/consentimento",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 230303,
+        "adicionalAteAcao": 51081
+      }
+    ],
+    "candidato": [
+      {
+        "largura": 390,
+        "primeiraAcaoMs": 1878,
+        "get": 3,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 226337,
+        "adicionalAteAcao": 54087
+      },
+      {
+        "largura": 390,
+        "primeiraAcaoMs": 1863,
+        "get": 3,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 226337,
+        "adicionalAteAcao": 54087
+      },
+      {
+        "largura": 390,
+        "primeiraAcaoMs": 1854,
+        "get": 3,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 226337,
+        "adicionalAteAcao": 54087
+      },
+      {
+        "largura": 1440,
+        "primeiraAcaoMs": 1886,
+        "get": 3,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 226337,
+        "adicionalAteAcao": 54087
+      },
+      {
+        "largura": 1440,
+        "primeiraAcaoMs": 1880,
+        "get": 3,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 226337,
+        "adicionalAteAcao": 54087
+      },
+      {
+        "largura": 1440,
+        "primeiraAcaoMs": 1871,
+        "get": 3,
+        "porRota": [
+          "/api/turnos/barreira",
+          "/api/pacientes/:id/turnos/atual",
+          "/api/pacientes/:id/turnos/ultimo"
+        ],
+        "inicial": 226337,
+        "adicionalAteAcao": 54087
+      }
+    ]
+  }
+}

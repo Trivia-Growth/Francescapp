@@ -1,7 +1,7 @@
-import type { SecaoAnamnese } from '@ffcmapp/contratos';
+import type { SecaoAnamnese } from '../../contracts/src/anamnese.ts';
 
-export { validarSecoesAnamnese } from '@ffcmapp/contratos';
-export type { RespostaAnamnese, SecaoAnamnese } from '@ffcmapp/contratos';
+export { validarSecoesAnamnese } from '../../contracts/src/anamnese.ts';
+export type { RespostaAnamnese, SecaoAnamnese } from '../../contracts/src/anamnese.ts';
 
 /** Identifica somente ausência e pendência explícita; não define completude clínica. */
 export function localizarPendencias(secoes: readonly SecaoAnamnese[]) {

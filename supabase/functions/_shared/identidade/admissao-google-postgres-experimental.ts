@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import type { Pool, PoolClient } from 'pg';
-import { assinaturasRpc } from '../../../../packages/contracts/src/index.ts';
+import { assinaturasRpc } from '../../../../packages/contracts/src/rpc.ts';
 import { validarJwtDeSessao, type ConfiguracaoJwtSessao } from '../sessao/nucleo.ts';
 
 /** Fixture não conectada; função, papel e canal exigem grants e revisão S-02.
