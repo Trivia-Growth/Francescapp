@@ -39,6 +39,22 @@ Sete lotes, do menos arriscado ao mais. Cada um fecha com a matriz de autorizaç
 | 7 | 1 | 9 | `auth` | Maior risco, migra com todo o resto já provado (E2) |
 | | **39** | **104** | | |
 
+### E10 — Lote 8: rotas acrescentadas após o inventário inicial
+
+Em `5c13ec41`, os 39 nomes da tabela E3 correspondem a funções Netlify existentes. Das 51 funções Netlify na base, 28 já têm entrada Edge. As 12 abaixo ficaram fora da tabela e nenhuma tem entrada Edge na base.
+
+| Domínio | Funções |
+| --- | --- |
+| Jornada de trabalho | `turnos`, `turno-execucao`, `ficha-plantao`, `realizacao-compromisso` |
+| Cuidado e operação | `avisos`, `conversao-diario-tarefa`, `estado-emocional`, `substituicao-case-manager` |
+| Governança | `financeiro`, `acessos`, `papel-declarado`, `segredos-integracoes` |
+
+A preparação de código deste lote ocorre em paralelo aos lotes 5 a 7, mantendo a ordem de corte aprovada e a emissão de identidade por último. `anamnese`, `linha-tempo`, `pendencias` e `documentos` pertencem ao lote 5. O #183 mantém os caminhos e métodos atendidos pelas funções `turnos` e `turno-execucao`. Em `96279bb1`, o redesign acrescenta registro e último turno compartilhado, ambos atendidos pela Edge `pacientes`, e amplia os metadados de cifra para esses registros.
+
+O lote prepara 59 padrões. Para `turno-execucao`, os 16 caminhos concretos seguem `turnoExecucaoHttp` e recebem chaves distintas por padrão. O wildcard legado continua atendendo na Netlify até o corte. No mesmo commit do corte, remover tanto os padrões individuais quanto o wildcard de `config.path` e conferir a precedência e a recusa de caminhos desconhecidos na CDN.
+
+A borda autoriza a origem do rewrite e escolhe a chave por padrão. A composição compartilhada preserva sessão, atestado, perfil, vínculo e demais controles da RPC. O isolate usa o Supavisor em modo transação, inclusive no caminho de Auth Admin de `acessos`, que continua condicionado ao perfil administrador. A negativa sem vínculo deve ser provada para as operações que o exigem, inclusive financeiro e aprovador.
+
 ### E4 — Cada lote é reversível por linha de tabela até o corte final
 
 Enquanto as rotas Netlify existirem, reverter um lote é editar o encaminhamento. As funções Netlify só são removidas na tarefa final, depois da matriz completa.
