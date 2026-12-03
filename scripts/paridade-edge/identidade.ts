@@ -1,4 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { assinarCaminhoLocal } from './assinatura-local.ts';
 import { type Caso, type ChamarCaso, type Lote, type Plataforma, sessao } from './tipos.ts';
 
 const origem = process.env.FFCM_APP_ORIGIN ?? '';
@@ -6,6 +8,8 @@ const auth = process.env.FFCM_SUPABASE_URL ?? '';
 const anon = process.env.FFCM_SUPABASE_ANON_KEY ?? '';
 const plataformas: readonly Plataforma[] = ['node', 'edge'];
 const novoFluxo = () => randomBytes(16).toString('base64url');
+const atributosCookie = (idade: number) =>
+  `HttpOnly; Max-Age=${idade}; Path=/; SameSite=Lax; Secure`;
 
 function conferir(condicao: unknown, etapa: string): asserts condicao {
   if (!condicao) throw new Error(etapa);
@@ -82,7 +86,7 @@ async function ciclo(chamar: ChamarCaso, familiar: boolean): Promise<number> {
       gravados.every(
         ({ nome, atributos }) =>
           new RegExp(`^ffcm-auth-${fluxo}(\\.\\d+)?$`).test(nome) &&
-          atributos === 'HttpOnly; Max-Age=34560000; Path=/; SameSite=Lax',
+          atributos === atributosCookie(34_560_000),
       ),
       'contrato dos cookies da entrada',
     );
@@ -147,6 +151,7 @@ async function ciclo(chamar: ChamarCaso, familiar: boolean): Promise<number> {
         expires_at: Math.floor(Date.now() / 1000) - 60,
       }),
     ).toString('base64url')}`;
+    conferir(!renovadaNoAuth(cabecalhos['x-sessao']), 'fixture já estava renovada');
     const leituraExpirada = await chamar(
       {
         ...leitura,
@@ -156,6 +161,7 @@ async function ciclo(chamar: ChamarCaso, familiar: boolean): Promise<number> {
     );
     confirmarStatus(leituraExpirada, 401, 'renovação automática em rota de leitura');
     conferir(!leituraExpirada.headers.has('set-cookie'), 'consulta publicou refresh');
+    conferir(renovadaNoAuth(cabecalhos['x-sessao']), 'GoTrue não renovou a sessão');
 
     const saida = await chamar(logout, leitor);
     confirmarStatus(saida, 200, `saída ${emissor} → ${leitor}`);
@@ -174,8 +180,30 @@ async function ciclo(chamar: ChamarCaso, familiar: boolean): Promise<number> {
       body: JSON.stringify({ refresh_token: nativa.refresh_token }),
     });
     confirmarStatus(refreshRevogado, 400, 'Auth aceitou refresh revogado');
+
+    const novo = await chamar(credenciais, leitor);
+    confirmarStatus(novo, 200, 'reentrada após expiração e saída');
+    const novaSessao = (await novo.json()).dados.session_id;
+    conferir(novaSessao !== dados.session_id, 'reentrada reutilizou sessão encerrada');
+    confirmarStatus(
+      await chamar(
+        {
+          ...leitura,
+          cabecalhos: {
+            ...cabecalhos,
+            'x-sessao': novaSessao,
+            cookie: cookies(novo)
+              .map(({ par }) => par)
+              .join('; '),
+          },
+        },
+        emissor,
+      ),
+      200,
+      'leitura cruzada após reentrada',
+    );
   }
-  return 18;
+  return 22;
 }
 
 async function google(chamar: ChamarCaso): Promise<number> {
@@ -195,55 +223,182 @@ async function google(chamar: ChamarCaso): Promise<number> {
     );
     confirmarStatus(inicio, 303, `início OAuth Google em ${emissor}`);
     const localizacao = inicio.headers.get('location');
-    conferir(localizacao?.startsWith(auth), 'OAuth não aponta ao Supabase local');
+    conferir(localizacao, 'OAuth não devolveu redirect');
     const autorizar = new URL(localizacao);
+    const redirecionar = new URL(autorizar.searchParams.get('redirect_to') ?? '');
     conferir(
       autorizar.origin === auth &&
         autorizar.pathname === '/auth/v1/authorize' &&
         autorizar.searchParams.get('provider') === 'google' &&
-        autorizar.searchParams.get('redirect_to') ===
-          `${origem}/api/auth/callback?fluxo=${fluxo}` &&
+        redirecionar.href === `${origem}/api/auth/callback?fluxo=${fluxo}` &&
         autorizar.searchParams.get('code_challenge_method') === 's256',
       'redirect OAuth/PKCE divergente',
     );
-    const [verificador, ...extras] = cookies(inicio);
-    conferir(
-      verificador &&
-        extras.length === 0 &&
-        verificador.nome === `ffcm-auth-${fluxo}-code-verifier` &&
-        verificador.atributos === 'HttpOnly; Max-Age=600; Path=/; SameSite=Lax',
-      'cookie PKCE divergente',
+    const verificadores = cookies(inicio);
+    const indice = verificadores.find(
+      ({ nome }) => nome === `ffcm-auth-${fluxo}-flows-code-verifier`,
     );
-    const valor = decodeURIComponent(verificador.valor);
-    conferir(valor.startsWith('base64-'), 'codificação do verificador PKCE mudou');
-    const bruto = Buffer.from(valor.slice(7), 'base64url').toString('utf8');
+    conferir(indice, 'índice PKCE ausente');
+    const [id] = JSON.parse(decodificarCookieSdk(indice.valor)) as string[];
+    conferir(id && /^[A-Za-z0-9_-]{8,64}$/.test(id), 'identificador de fluxo do SDK inválido');
+    const nomesEsperados = [
+      `ffcm-auth-${fluxo}-code-verifier`,
+      `ffcm-auth-${fluxo}-flow-${id}-code-verifier`,
+      indice.nome,
+    ].sort();
+    conferir(
+      verificadores
+        .map(({ nome }) => nome)
+        .sort()
+        .join(';') === nomesEsperados.join(';') &&
+        verificadores.every(({ atributos }) => atributos === atributosCookie(600)),
+      'cookies PKCE divergentes',
+    );
+    const slot = verificadores.find(
+      ({ nome }) => nome === `ffcm-auth-${fluxo}-flow-${id}-code-verifier`,
+    );
+    conferir(slot, 'verificador PKCE do fluxo ausente');
+    const bruto: string = JSON.parse(decodificarCookieSdk(slot.valor));
     const desafio = createHash('sha256').update(bruto).digest('base64url');
     conferir(autorizar.searchParams.get('code_challenge') === desafio, 'PKCE não confere');
 
-    const retorno = await chamar(
-      {
-        nome: 'callback OAuth no app',
-        caminho: `/api/auth/callback?fluxo=${fluxo}&code=codigo-local-invalido`,
-        cabecalhos: { cookie: verificador.par },
-        esperado: 303,
-      },
-      leitor,
-    );
-    confirmarStatus(retorno, 303, `callback OAuth Google em ${leitor}`);
+    // Supabase pode devolver sb_flow_id; o callback também aceita o retorno legado.
+    if (leitor === 'edge') redirecionar.searchParams.set('sb_flow_id', id);
+    const outroFluxo = novoFluxo();
+    const cookie = [
+      ...verificadores.map(({ par }) => par),
+      `ffcm-auth-${outroFluxo}-code-verifier=tenta-em-paralelo`,
+    ].join('; ');
+    const voltar = (code: string) =>
+      chamar(
+        {
+          nome: 'callback OAuth no app',
+          caminho: `${redirecionar.pathname}${redirecionar.search}&code=${code}`,
+          cabecalhos: { cookie },
+          esperado: 303,
+        },
+        leitor,
+      );
+    const recusada = await voltar('codigo-local-invalido');
+    confirmarStatus(recusada, 303, 'callback com código inválido');
     conferir(
-      retorno.headers.get('location') === '/?acesso=indisponivel#',
+      recusada.headers.get('location') === '/?acesso=indisponivel#',
       'callback aceitou código inválido',
     );
-    const [limpeza, ...sobras] = cookies(retorno);
+    const removidos = cookies(recusada);
     conferir(
-      limpeza?.nome === verificador.nome &&
-        limpeza.valor === '' &&
-        sobras.length === 0 &&
-        limpeza.atributos === 'HttpOnly; Max-Age=0; Path=/; SameSite=Lax',
-      'callback não limpou só o cookie PKCE',
+      removidos
+        .map(({ nome }) => nome)
+        .sort()
+        .join(';') === nomesEsperados.join(';') &&
+        removidos.every(({ valor, atributos }) => valor === '' && atributos === atributosCookie(0)),
+      'callback não limpou apenas os cookies PKCE',
+    );
+
+    const codigo = simularAutorizacaoGoogle(desafio);
+    const aceita = await voltar(codigo);
+    confirmarStatus(aceita, 303, 'callback com troca PKCE no GoTrue local');
+    conferir(
+      aceita.headers.get('location') === `/?fluxo=${fluxo}#`,
+      'callback não admitiu a sessão',
+    );
+    const gravados = cookies(aceita);
+    const novaSessao = gravados.filter(({ nome }) =>
+      new RegExp(`^ffcm-auth-${fluxo}(\\.\\d+)?$`).test(nome),
+    );
+    conferir(
+      novaSessao.length > 0 &&
+        novaSessao.every(({ atributos }) => atributos === atributosCookie(34_560_000)),
+      'cookie de sessão emitido pelo callback divergiu',
+    );
+    const nativa = JSON.parse(decodificarCookieSdk(novaSessao.map(({ valor }) => valor).join('')));
+    conferir(
+      nativa.expires_in === 3600 && !nativa.provider_token && !nativa.provider_refresh_token,
+      'TTL do Auth ou retenção de tokens do provedor mudou',
+    );
+    const leitura = await chamar(
+      {
+        nome: 'sessão OAuth cruzada',
+        caminho: '/api/sessao',
+        cabecalhos: { cookie: novaSessao.map(({ par }) => par).join('; '), 'x-fluxo': fluxo },
+        esperado: 200,
+      },
+      emissor,
+    );
+    confirmarStatus(leitura, 200, `sessão OAuth ${leitor} → ${emissor}`);
+    conferir(
+      (await leitura.json()).dados.usuario.perfil === 'administrador',
+      'sessão OAuth admitida com perfil inesperado',
+    );
+    const repetida = await voltar(codigo);
+    confirmarStatus(repetida, 303, 'repetição do callback');
+    conferir(
+      repetida.headers.get('location') === '/?acesso=indisponivel#',
+      'código OAuth reutilizado',
     );
   }
-  return 4;
+  return 10;
+}
+
+function decodificarCookieSdk(valor: string): string {
+  const decodificado = decodeURIComponent(valor);
+  conferir(decodificado.startsWith('base64-'), 'codificação SDK mudou');
+  return Buffer.from(decodificado.slice(7), 'base64url').toString('utf8');
+}
+
+function sqlDaFixture(sql: string): string {
+  conferir(
+    process.env.FFCM_TRAVA_DETIDA_PILHA === '1' &&
+      !!process.env.FFCM_PILHA_DIR &&
+      auth === 'http://127.0.0.1:55421',
+    'fixture de identidade requer a pilha local sob trava',
+  );
+  return execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'supabase_db_ffcmapp',
+      'psql',
+      '-X',
+      '-qAt',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    {
+      stdio: ['pipe', 'pipe', 'ignore'],
+      input: sql,
+      encoding: 'utf8',
+    },
+  ).trim();
+}
+
+function renovadaNoAuth(id: string): boolean {
+  conferir(/^[0-9a-f-]{36}$/.test(id), 'sessão Auth inválida');
+  const renovada = sqlDaFixture(
+    `select refreshed_at is not null from auth.sessions where id = '${id}';`,
+  );
+  conferir(renovada === 't' || renovada === 'f', 'sessão Auth ausente');
+  return renovada === 't';
+}
+
+// O único dublê é o resultado do provedor Google. O GoTrue valida o desafio S256,
+// troca o código, emite uma sessão real e o PostgREST avalia a admissão do app.
+function simularAutorizacaoGoogle(desafio: string): string {
+  conferir(/^[A-Za-z0-9_-]{43}$/.test(desafio), 'desafio PKCE inválido');
+  const codigo = randomUUID();
+  sqlDaFixture(`insert into auth.flow_state
+    (id, user_id, auth_code, code_challenge_method, code_challenge, provider_type,
+     provider_access_token, provider_refresh_token, authentication_method,
+     created_at, updated_at, auth_code_issued_at)
+    values (gen_random_uuid(), '10000000-0000-4000-8000-000000000001', '${codigo}',
+      's256', '${desafio}', 'google', 'token-ficticio-do-provedor', 'refresh-ficticio-do-provedor',
+      'oauth', now(), now(), now());`);
+  return codigo;
 }
 
 async function borda(): Promise<number> {
@@ -254,7 +409,21 @@ async function borda(): Promise<number> {
     confirmarStatus(resposta, 404, `chamada direta ${caminho}`);
     conferir(!resposta.headers.has('set-cookie'), 'chamada direta publicou cookie');
   }
-  return caminhos.length;
+  const assinatura = await assinarCaminhoLocal(
+    'auth',
+    new URL('/api/sessao', origem),
+    process.env.FFCM_PROXY_ASSINATURA_MESTRA ?? '',
+  );
+  conferir(assinatura, 'assinatura de leitura ausente');
+  confirmarStatus(
+    await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/auth/api/auth/google`, {
+      headers: { 'x-nf-sign': assinatura },
+      redirect: 'manual',
+    }),
+    404,
+    'assinatura de uma regra aceita em outra',
+  );
+  return caminhos.length + 1;
 }
 
 export const lote: Lote = {
@@ -292,6 +461,27 @@ export const lote: Lote = {
         esperado: 403,
       },
     ],
+    parciais: [
+      {
+        nome: 'consulta com só auth global ligado',
+        caminho: '/api/sessao',
+        pessoa: 1,
+        esperado: 200,
+      },
+      ...caminhos
+        .filter(
+          (caminho) =>
+            caminho.startsWith('/api/auth/interno') ||
+            caminho.startsWith('/api/auth/familiar') ||
+            caminho === '/api/auth/tecnica' ||
+            caminho === '/api/familiar/sessao',
+        )
+        .map((caminho) => ({
+          nome: `interruptor específico desligado em ${caminho}`,
+          caminho,
+          esperado: 503,
+        })),
+    ],
     desligada: caminhos.map((caminho) => ({
       nome: `interruptor desligado em ${caminho}`,
       caminho,
@@ -303,5 +493,22 @@ export const lote: Lote = {
     familiar: (chamar) => ciclo(chamar, true),
     google,
     borda,
+    async desligada(chamar) {
+      const resposta = await chamar(
+        {
+          nome: 'saída permanece disponível com auth desligado',
+          caminho: '/api/sessao/sair',
+          metodo: 'POST',
+          pessoa: 1,
+          cabecalhos: { origin: origem, 'x-sessao': sessao(1), 'content-type': 'application/json' },
+          corpo: '{}',
+          esperado: 200,
+        },
+        'edge',
+      );
+      confirmarStatus(resposta, 200, 'saída autenticada com auth desligado');
+      conferir(!resposta.headers.has('set-cookie'), 'saída com auth desligado publicou cookie');
+      return 1;
+    },
   },
 };

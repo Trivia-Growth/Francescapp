@@ -20,8 +20,18 @@ if [ -n "$(ss -Hltn "sport = :$FFCM_EDGE_PORTA")" ]; then
 fi
 temporario=$(mktemp -d "${TMPDIR:-/tmp}/ffcm-identidade.XXXXXXXX")
 export FFCM_PILHA_DIR="$temporario/pilha"
+pilha_iniciada=0
+servidor=
+parar_deno() {
+  if [ -n "$servidor" ]; then
+    kill "$servidor" 2>/dev/null || :
+    wait "$servidor" 2>/dev/null || :
+    servidor=
+  fi
+}
 limpar() {
-  pnpm run -s pilha parar
+  parar_deno
+  if [ "$pilha_iniciada" = 1 ]; then FFCM_EDGE_PORTA=0 pnpm run -s pilha parar; fi
   rm -rf -- "$temporario"
 }
 trap limpar EXIT
@@ -32,25 +42,51 @@ sql() {
   docker exec -i supabase_db_ffcmapp psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"
 }
 
+# A trava segue detida desde a checagem de que o projeto local estava parado.
+pilha_iniciada=1
 pnpm run -s pilha subir sessao
+# Atestado chega ao banco pelo Supavisor com o mesmo contrato das rotas protegidas.
+FFCM_EDGE_PORTA=55439 sh scripts/paridade-edge/regras-atendimento-d8.sh
 sql < scripts/paridade-edge/identidade.sql
 pilha=scripts/local/pilha-edge-local.sh
+eval "$($pilha ambiente)"
+# O rewrite termina TLS na origem do app. Deno e Supabase locais recebem HTTP no loopback.
+export FFCM_APP_ORIGIN=https://localhost:5173
 export FFCM_AUTH_ATIVADO=true FFCM_AUTH_FAMILIAR_ATIVADO=true FFCM_AUTH_TECNICA_ATIVADO=true
 export FFCM_AUTH_INTERNO_ATIVADO=true FFCM_CONVITE_FAMILIAR_ATIVO=true
 servir() {
-  "$pilha" servir auth FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
-    FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA=
+  parar_deno
+  FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
+    FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= \
+    "${DENO:-$HOME/.deno/bin/deno}" run --frozen --allow-net --allow-env --allow-read \
+    --config supabase/functions/deno.json supabase/functions/auth/index.ts \
+    --porta-local "$FFCM_EDGE_PORTA" >"$temporario/deno.log" 2>&1 9>&- &
+  servidor=$!
+  for _ in $(seq 1 60); do
+    if curl -s --max-time 2 -o /dev/null "$FFCM_PROVA_EDGE_BASE/"; then return; fi
+    kill -0 "$servidor" 2>/dev/null || break
+    sleep 0.5
+  done
+  tail -20 "$temporario/deno.log" >&2
+  exit 1
+}
+provar() {
+  node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
+    "scripts/paridade-edge/$1.ts" "$2"
 }
 servir
-pnpm run -s pilha provar identidade negativas
-pnpm run -s pilha provar identidade tecnica
-pnpm run -s pilha provar identidade familiar
-pnpm run -s pilha provar identidade google
-pnpm run -s pilha provar identidade borda
-pnpm run -s pilha provar sessao vigente
+provar identidade negativas
+provar identidade tecnica
+provar identidade familiar
+provar identidade google
+provar identidade borda
+provar sessao vigente
 sql -c "delete from auth.sessions where id = '20000000-0000-4000-8000-000000000002'"
-pnpm run -s pilha provar sessao revogada
+provar sessao revogada
+export FFCM_AUTH_INTERNO_ATIVADO=false FFCM_AUTH_TECNICA_ATIVADO=false FFCM_AUTH_FAMILIAR_ATIVADO=false
+servir
+provar identidade parciais
 export FFCM_AUTH_ATIVADO=false
 servir
-pnpm run -s pilha provar identidade desligada
-pnpm run -s pilha provar sessao desligada
+provar identidade desligada
+provar sessao desligada
