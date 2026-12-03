@@ -293,9 +293,19 @@ Depende de 8.4. `auth`. Último por decisão de desenho (E2).
 - [ ] 9.3 Provar que sessão emitida pela plataforma antiga continua válida durante a transição, e vice-versa. Evidência: teste cruzado nas duas direções (design E2).
 - [ ] 9.4 Encaminhar os 9 caminhos e verificar paridade. Evidência: comparação registrada.
 
+## Lote 8 — rotas fora dos lotes de 17/11
+
+O inventário de E10 delimita as 12 funções. O código pode avançar em paralelo aos lotes 5 a 7. O corte continua sujeito a autorização.
+
+- [x] L8.1 Inventariar as funções Netlify e Edge contra E3 e conferir a compatibilidade com o #183.
+- [ ] L8.2 Migrar as 12 funções com composição compartilhada e registrar os caminhos para o corte.
+- [ ] L8.3 Provar testes existentes, paridade HTTP (D8), matriz de autorização e Deno check.
+- [ ] L8.4 Registrar a revisão independente e tratar achados antes de ativar o PR.
+- [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
+
 ## 10. Corte final
 
-Depende de 9.4.
+Depende de 9.4 e L8.5.
 
 - [ ] 10.1 Reexecutar a **matriz de autorização completa** do produto contra as Edge Functions, com todas as 104 rotas encaminhadas. Evidência: saída registrada; nenhum teste do runtime antigo conta (D5).
 - [ ] 10.2 Executar `pnpm run verificar:ativacao` uma única vez e o roteiro "Como testar" do PR. Evidência: saída registrada; gate que não executar vira bloqueio, não sucesso presumido.

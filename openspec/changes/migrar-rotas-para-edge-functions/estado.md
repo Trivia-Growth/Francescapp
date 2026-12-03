@@ -64,3 +64,10 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
 - **Próximo passo (só com autorização do dono):** repetir `lote4.sh` no SHA do corte, publicar as nove funções e trocar os 20 caminhos da tabela; `/api/familiar/pacientes/*` fica no `config.path` da Netlify.
 - **Bloqueadores:** autorização do dono; suporte a `*` na infra para o 21º caminho.
+
+
+## Lote 8 — rotas fora do inventário inicial
+
+- **Onde está:** branch `codex/edge-lote8` sobre `5c13ec41`. L8.1 concluída. A comparação de `git ls-tree` e E3 encontrou 12 nomes exclusivos da Netlify entre 51 funções Netlify, 39 nomes planejados e 28 entradas Edge.
+- **Compatibilidade:** o diff do #183 em `293721f7` preserva os endpoints e altera o cancelamento no cliente.
+- **Próximo passo:** montar as 12 entradas sobre as composições existentes e provar os contratos na pilha local. A publicação e o corte aguardam autorização.
