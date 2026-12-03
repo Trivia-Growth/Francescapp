@@ -149,21 +149,24 @@ for (const { width, height, modo } of larguras) {
       await expect(mensagens).not.toContainText(recado);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       // SC-VIS-019-A/032-A: sem faixa de abas extra, o turno e as mensagens entram na dobra.
-      await expect(page.getByRole('tablist', { name: 'Seções da ficha' })).toBeHidden();
-      const dobra =
-        width === 390
-          ? ((await page.locator('.casca-barra-movel').boundingBox())?.y ?? height)
-          : height;
-      const fimDe = async (alvo: ReturnType<typeof page.locator>) => {
-        const caixa = await alvo.boundingBox();
-        if (!caixa) throw new Error('Região ausente.');
-        return caixa.y + caixa.height;
-      };
-      const turnoPrevia = page
-        .getByRole('region', { name: 'Último turno compartilhado' })
-        .getByText(turno.descricao);
-      expect(await fimDe(turnoPrevia)).toBeLessThanOrEqual(dobra);
-      if (width === 1440) expect(await fimDe(mensagens)).toBeLessThanOrEqual(dobra);
+      // A bancada de desenvolvimento só carrega tema.css; a geometria vale no build (pasta).
+      if (pasta) {
+        await expect(page.getByRole('tablist', { name: 'Seções da ficha' })).toBeHidden();
+        const dobra =
+          width === 390
+            ? ((await page.locator('.casca-barra-movel').boundingBox())?.y ?? height)
+            : height;
+        const fimDe = async (alvo: ReturnType<typeof page.locator>) => {
+          const caixa = await alvo.boundingBox();
+          if (!caixa) throw new Error('Região ausente.');
+          return caixa.y + caixa.height;
+        };
+        const turnoPrevia = page
+          .getByRole('region', { name: 'Último turno compartilhado' })
+          .getByText(turno.descricao);
+        expect(await fimDe(turnoPrevia)).toBeLessThanOrEqual(dobra);
+        if (width === 1440) expect(await fimDe(mensagens)).toBeLessThanOrEqual(dobra);
+      }
       const atalhos = page.getByRole('navigation', { name: 'Ações do acompanhamento' });
       const agenda = atalhos.getByRole('link', { name: 'Agenda', exact: true });
       const falar = atalhos.getByRole('link', { name: 'Falar com a equipe' });
