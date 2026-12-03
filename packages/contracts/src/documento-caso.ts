@@ -86,7 +86,7 @@ export const respostaDocumentoPrivadaSchema = z.discriminatedUnion('ok', [
             metadadoDocumentoSchema
               .extend({
                 // Colunas anuláveis: `jsonb_agg` da linha devolve `null` quando o anexo não
-                // tem origem ou data (2026-12-03: um anexo sem data derrubou a listagem com
+                // tem origem ou data (2026-12-02: um anexo sem data derrubou a listagem com
                 // 503). Normaliza para ausência, a forma que o contrato público conhece.
                 origem: metadadoDocumentoSchema.shape.origem
                   .nullable()

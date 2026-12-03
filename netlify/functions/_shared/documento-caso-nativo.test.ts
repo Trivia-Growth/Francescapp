@@ -421,7 +421,7 @@ it('commit com resposta perdida e replay conserva arquivo e faz somente um uploa
   expect(remover).not.toHaveBeenCalled();
 });
 
-// Incidente de 03/12/2026: o banco devolve `null` nas colunas anuláveis (`jsonb_agg` da linha)
+// Incidente de 02/12/2026: o banco devolve `null` nas colunas anuláveis (`jsonb_agg` da linha)
 // e um anexo sem data derrubou a listagem inteira do caso com 503.
 it('lista anexo sem origem nem data, com as colunas nulas como o banco devolve', async () => {
   const { portas: p } = portas({ colunasNulas: true });

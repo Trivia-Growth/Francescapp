@@ -370,7 +370,7 @@ begin
 end $$;
 
 -- FORMA DA RELAÇÃO: anexo sem origem nem data volta com as chaves em JSON null (jsonb_agg da
--- linha). Incidente de 03/12/2026: o contrato do servidor aceitava só ausência e a listagem do
+-- linha). Incidente de 02/12/2026: o contrato do servidor aceitava só ausência e a listagem do
 -- caso inteiro caiu em 503. O servidor normaliza null para ausência; esta prova fixa a forma real.
 do $$
 #variable_conflict use_variable
