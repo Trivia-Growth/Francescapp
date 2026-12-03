@@ -72,11 +72,13 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Lote 5 — conteúdo clínico
 
-- PR #141, branch `claude/edge-lote5`, base `5c13ec41` incorporada por merge. As três correções de vínculo (#154/#160/#165) estão na base. O lote acrescenta oito Edge Functions com D8 e registra 17 caminhos ainda atendidos pela Netlify.
-- Revisões independentes de `a3e5c0eb`: PASS em Padrões e Spec. A seção 7 de `tasks.md` registra o ajuste da fixture, a atualização da prova de escrita para #159/#175/#176 e o histórico dos ensaios.
-- `clinico.sh` saiu com 0 em `ffb27f39`: 35 etapas, 267 casos, oito recusas sem assinatura e prova HTTP de vínculo, audiência e cifra/AAD com D8. As 13 migrations da base foram aplicadas na pilha descartável, que foi parada no final.
-- As 18 suítes de autorização e operação existentes passaram, com `FFCM_BANCO_SEM_PULO=1`. O ensaio reaplicou as 13 migrations da base e passou as quatro provas do esquema de referência. `verificar:ativacao` saiu com 0, incluindo Deno check. A simulação de reversão de cada caminho passou. Próximo passo: ativação do PR pelo selo e confirmação da CI.
-- O histórico de anamnese segue desativado, com entrega própria. A prova local de documentos cobre autorização da listagem e recusas; entrega de bytes do Drive, prova e reversão pela CDN e medição do isolate estão pendentes para a etapa 7.4.
+- PR #141, branch `claude/edge-lote5`. `origin/main` `4f083862` foi integrada por merge (`76375ad8`), com as regras de vínculo #154/#160/#165 na base. O lote acrescenta oito Edge Functions com D8 e nenhuma migration. Os 17 caminhos continuam com destino `netlify`.
+- Em 03/12, `clinico.sh` saiu com 0 em `76375ad8`: 35 etapas e 267 casos, com oito 404 sem assinatura. P2 sem vínculo recebeu 403 nas oito funções e nas escritas. Passaram a matriz de audiência e a cifra/AAD no isolate.
+- Também passaram 19/19 suítes SQL de autorização existentes, `verificar:rapido` e `verificar:ativacao` (Deno check e 191 cenários Playwright).
+- A revisão independente de `76375ad8` deu PASS nos dois eixos. Os achados médios foram tratados em `262ddb54` ou registrados como limitação em `tasks.md` §7. A reexecução das funções afetadas está em `tasks.md`.
+- Próximo passo: CI verde pelo selo e merge com autorização do dono. O corte (7.4) é de outro worker, após a rotação de chaves. Ele inclui publicar as oito funções, trocar os 17 destinos, fazer paridade e reversão pela CDN, medir o isolate e entregar os bytes do Drive.
+- O histórico de anamnese segue desativado, com entrega própria.
+
 ## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
 
 - **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.

@@ -275,6 +275,27 @@ Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diari
 - [x] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
 - [ ] 7.4 Encaminhar os 17 caminhos e verificar paridade. Evidência: comparação registrada.
 
+### Atualização do #141 sobre `4f083862` (03/12/2026)
+
+- `origin/main` em `4f083862` (#185 lote 8, #188 documentos) integrada por merge em `76375ad8`, sem conflito. O lote 5 continua sem migrations; a maior da base é `20261202213000`.
+- **`clinico.sh` em `76375ad8`:** saída 0 com `FFCM_PILHA_SUPAVISOR=1`, sob `ffcm-pilha` e a guarda local. As 13 migrations da base foram aplicadas. Foram 35 etapas e 267 casos sem falha: 251 do comparador e 16 das provas de audiência. Node 22 usou TLS direto e Deno, o Supavisor em modo transação (D8). As oito chamadas diretas sem assinatura receberam 404.
+  - Vínculo: o caso fictício P2, sem vínculo com o profissional U2, recebeu 403 nas oito funções. As escritas clínicas de U2 em P2 também receberam 403 `sem_permissao`.
+  - Audiência (7.3): em diário e linha do tempo, a equipe leu a evolução privada e a compartilhada, o familiar com fundamento vigente leu só a compartilhada, e os familiares com fundamento revogado ou ausente receberam 403. O profissional de outro caso é U2 em P2.
+  - Cifra/AAD (7.2): saúde e contexto leram na Edge o conteúdo gravado pela rota anterior e vice-versa. O banco guardou só o envelope, e o envelope copiado para outro paciente recebeu 503 nos dois runtimes.
+- **Autorização no banco:** `scripts/local/verificar-banco.sh` com `FFCM_BANCO_SEM_PULO=1` passou 19/19 suítes existentes, sem mudança de expectativa. Foram 16 suítes de conteúdo clínico, documentos, família e grants em paralelo, mais três provas `*-vinculo-producao` em série: conteúdo clínico, coordenação do plano e financeiro/aprovação. Em paralelo, essas três disputam o mesmo contêiner de referência e falham por infraestrutura. O esquema de referência foi restaurado e as quatro provas `*_producao.sql` passaram.
+- **Gates:** `verificar:rapido` saiu com 0. `verificar:ativacao` também saiu com 0, com Deno check congelado de `supabase/functions/*/index.ts` e 191 cenários Playwright aprovados (4 pulados).
+- **Revisão independente** de `origin/main...76375ad8`: PASS em Padrões e em Segurança/Spec, sem achado alto. Tratamento em `262ddb54`:
+  - A prova de AAD passou a ter um controle positivo: P1 lê 200 nos dois lados antes da troca. Ela também confere `servico_indisponivel` nos dois runtimes.
+  - A recusa da tratativa de pendências confere `sem_permissao`.
+  - `clinico.sh` avisa quando a audiência da linha do tempo não roda sem o diário.
+  - O tipo `DependenciasNativas` passou a ser importado, e a tabela E3 do design passou a 17 caminhos.
+  - Reexecução em `262ddb54` de `clinico.sh saude contexto-cuidado rede-cuidado pendencias`: saída 0 e 18 etapas ok. O controle de P1 leu 200 nos dois lados. O envelope trocado recebeu 503 `servico_indisponivel` nos dois runtimes em saúde e contexto, e a tratativa de U2 em P2 recebeu 403 `sem_permissao`. A pilha foi parada no final.
+- **Limitações registradas pela revisão** (não bloqueiam o merge; seguem para 7.4 ou entrega própria):
+  - Gates de entrada duplicados: seis das oito Edge Functions repetem a ordem de gates da função Netlify (padrão E4 dos lotes 1–3). Só contexto e rede usam `rota-documento-paciente.ts`. Uma correção de gate na Netlify precisa ser espelhada até o corte; depois dele, a Netlify sai do caminho.
+  - A cifra cruzada entre runtimes só é provada em saúde e contexto, além do diário pela audiência. Anamnese, rede e pendências leem o que o próprio runtime gravou, e os envelopes são gravados na mesma execução, não legados com `key_id` anterior.
+  - Em documentos, a escrita só prova a recusa 422 sem arquivo, que acontece antes da autorização. `/arquivo` não tem caso de U2 em P2. A entrega de bytes do Drive fica para 7.4.
+  - A revogação de vínculo do profissional é provada pelas suítes SQL, não por HTTP. A revogação HTTP cobre o fundamento familiar.
+
 ### Retomada do #141 sobre a `main` de 02/12/2026
 
 - Base `5c13ec41` incorporada por merge. As migrations de vínculo dos PRs #154, #160 e #165 vieram da `main`. O lote 5 não acrescenta migrations.
