@@ -45,17 +45,19 @@ it('o netlify.toml carrega exatamente o bloco gerado da tabela', () => {
   expect(() => toml.parse(atual)).not.toThrow();
 });
 
-it('reserva o caminho do resumo para pacientes quando a rota por ID também o alcança', () => {
-  const caminhoResumo = '/api/pacientes/resumo';
-  expect(pacientes.path).toContain(caminhoResumo);
-  expect(edicaoPaciente.path).toContain('/api/pacientes/:paciente_id');
-  expect(edicaoPaciente.excludedPath).toBe(caminhoResumo);
-  const indiceResumo = tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === caminhoResumo);
-  expect(tabelaEncaminhamentoApi[indiceResumo]?.funcao).toBe('pacientes');
-  expect(indiceResumo).toBeLessThan(
-    tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === '/api/pacientes/:paciente_id'),
-  );
-});
+it.each(['/api/pacientes/resumo', '/api/pacientes/casos'])(
+  'reserva %s para pacientes quando a rota por ID também o alcança',
+  (caminho) => {
+    expect(pacientes.path).toContain(caminho);
+    expect(edicaoPaciente.path).toContain('/api/pacientes/:paciente_id');
+    expect(edicaoPaciente.excludedPath).toContain(caminho);
+    const indice = tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === caminho);
+    expect(tabelaEncaminhamentoApi[indice]?.funcao).toBe('pacientes');
+    expect(indice).toBeLessThan(
+      tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === '/api/pacientes/:paciente_id'),
+    );
+  },
+);
 
 it('caminho em edge sai do config.path da função Netlify; caminho em netlify continua nele', () => {
   const funcoes = caminhosDasFuncoesNetlify();

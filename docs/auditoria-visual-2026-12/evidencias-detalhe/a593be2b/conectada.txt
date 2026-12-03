@@ -1,0 +1,18 @@
+02/12/2026 · Frontend a593be2bad47b2679e80c4b29876c2726c77b01a · Carteira ON
+Servidor d6b41199430147e7367d3247e405a151a038d0c5
+Edge Auth local | consulta direta sem assinatura: 404
+HTTP | etapa legada v0, andamento real 1/2, 401 sem sessão e flag fechada em 404
+HTTP | profissional lê sem editar, CM vinculado pode editar, outro caso e família têm limite de audiência
+HTTP + SQL | administrador grava uma transição autorizada em outro caso
+Chromium + HTTP | aba oculta e reexibida por evento de visibilidade, sessão/vínculo/Etapa 200 e nenhuma tentativa automática
+Chromium | Andamento recebeu 403 simulado, vínculo real da fonte ficou retido e editor voltou sem o andamento antigo ou histórico aberto
+SQL | uma transição ligada à auditoria original e dois eventos permitidos de solicitação conforme contrato de replay
+Chromium + HTTP + SQL | CM salva, resposta é descartada após o commit e replay preserva chave, corpo, versão e auditoria
+HTTP + SQL | nova intenção em versão antiga retorna 409 e revogar o CM retira leitura e escrita
+Chromium 159.0.8154.6
+Chromium | Carteira, Ficha do vínculo, Voltar com foco e revogação na mesma sessão
+Chromium | Ficha da família sem editor, histórico ou pedidos aos recursos internos de Etapas
+Chromium 159.0.8154.6
+Código de saída: 0
+Stopped supabase local development setup.
+ffcm-fatia1-lab

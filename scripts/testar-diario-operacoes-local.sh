@@ -14,3 +14,5 @@ pg_ctl -D "$temporario/data" -t 30 -o "-k $temporario -p 55471 -c listen_address
 iniciado=1
 createdb -h "$temporario" -p 55471 -U diario_fixture ffcm_cadeia_local
 psql -X -h "$temporario" -p 55471 -U diario_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/tests/diario_operacoes_local.sql"
+cd "$projeto"
+FFCM_PG_SOCKET="$temporario" pnpm exec vitest run netlify/functions/_shared/diario-postgres-local.test.ts --reporter=minimal --silent=passed-only

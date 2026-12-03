@@ -1,0 +1,188 @@
+[
+  {
+    "largura": 390,
+    "altura": 844,
+    "visao": {
+      "documento": 390,
+      "rolagemHorizontal": 390,
+      "ficha": 358,
+      "larguraDaFaixa": 358,
+      "larguraDasAbas": 778,
+      "resumoVisivel": 424,
+      "fimDaDescricao": 1344,
+      "focoNoResumo": true
+    },
+    "plano": {
+      "estadoBase": 769,
+      "fimUtil": 773
+    },
+    "pedidosAoAbrirIndice": 0,
+    "pedidosDeEntrada": [
+      "GET /api/sessao",
+      "GET /api/financeiro/audiencia",
+      "GET /api/avisos",
+      "GET /api/pacientes?limite=25",
+      "GET /api/casos/:caso/etapa",
+      "GET /api/casos/:caso/andamento",
+      "GET /api/pacientes/:caso/pendencias",
+      "GET /api/pacientes/:caso/linha-tempo?limite=5",
+      "GET /api/pacientes/:caso/plano?limite=20",
+      "GET /api/pacientes/:caso/rede-cuidado",
+      "GET /api/pacientes/:caso/documentos",
+      "GET /api/pacientes/:caso/tarefas",
+      "GET /api/pacientes/:caso/anamnese"
+    ],
+    "pedidosDeDestino": [
+      "GET /api/documentos/disponibilidade",
+      "GET /api/pacientes/:caso/documentos",
+      "GET /api/pacientes/:caso/plano?limite=20",
+      "GET /api/admin/campo-extra-plano"
+    ]
+  },
+  {
+    "largura": 768,
+    "altura": 992,
+    "visao": {
+      "documento": 768,
+      "rolagemHorizontal": 768,
+      "ficha": 736,
+      "larguraDaFaixa": 736,
+      "larguraDasAbas": 778,
+      "resumoVisivel": 396,
+      "fimDaDescricao": 1436,
+      "focoNoResumo": true
+    },
+    "plano": null,
+    "pedidosAoAbrirIndice": 0,
+    "pedidosDeEntrada": [
+      "GET /api/sessao",
+      "GET /api/financeiro/audiencia",
+      "GET /api/avisos",
+      "GET /api/pacientes?limite=25",
+      "GET /api/casos/:caso/etapa",
+      "GET /api/casos/:caso/andamento",
+      "GET /api/pacientes/:caso/pendencias",
+      "GET /api/pacientes/:caso/linha-tempo?limite=5",
+      "GET /api/pacientes/:caso/plano?limite=20",
+      "GET /api/pacientes/:caso/rede-cuidado",
+      "GET /api/pacientes/:caso/documentos",
+      "GET /api/pacientes/:caso/tarefas",
+      "GET /api/pacientes/:caso/anamnese"
+    ],
+    "pedidosDeDestino": [
+      "GET /api/documentos/disponibilidade",
+      "GET /api/pacientes/:caso/documentos"
+    ]
+  },
+  {
+    "largura": 820,
+    "altura": 992,
+    "visao": {
+      "documento": 820,
+      "rolagemHorizontal": 820,
+      "ficha": 788,
+      "larguraDaFaixa": 579,
+      "larguraDasAbas": 778,
+      "resumoVisivel": 380,
+      "fimDaDescricao": 1272,
+      "focoNoResumo": true
+    },
+    "plano": null,
+    "pedidosAoAbrirIndice": 0,
+    "pedidosDeEntrada": [
+      "GET /api/sessao",
+      "GET /api/financeiro/audiencia",
+      "GET /api/avisos",
+      "GET /api/pacientes?limite=25",
+      "GET /api/casos/:caso/etapa",
+      "GET /api/casos/:caso/andamento",
+      "GET /api/pacientes/:caso/pendencias",
+      "GET /api/pacientes/:caso/linha-tempo?limite=5",
+      "GET /api/pacientes/:caso/plano?limite=20",
+      "GET /api/pacientes/:caso/rede-cuidado",
+      "GET /api/pacientes/:caso/documentos",
+      "GET /api/pacientes/:caso/tarefas",
+      "GET /api/pacientes/:caso/anamnese"
+    ],
+    "pedidosDeDestino": [
+      "GET /api/documentos/disponibilidade",
+      "GET /api/pacientes/:caso/documentos",
+      "GET /api/turnos/barreira",
+      "GET /api/pacientes/:caso/execucao-turno/consentimento",
+      "GET /api/pacientes/:caso/turnos/atual",
+      "GET /api/pacientes/:caso/turnos/ultimo",
+      "POST /api/pacientes/:caso/execucao-turno/reconciliar",
+      "GET /api/pacientes/:caso/execucao-turno/catalogo"
+    ]
+  },
+  {
+    "largura": 1024,
+    "altura": 992,
+    "visao": {
+      "documento": 1024,
+      "rolagemHorizontal": 1024,
+      "ficha": 740,
+      "larguraDaFaixa": 740,
+      "larguraDasAbas": 778,
+      "resumoVisivel": 392,
+      "fimDaDescricao": 1440,
+      "focoNoResumo": true
+    },
+    "plano": null,
+    "pedidosAoAbrirIndice": 0,
+    "pedidosDeEntrada": [
+      "GET /api/sessao",
+      "GET /api/financeiro/audiencia",
+      "GET /api/avisos",
+      "GET /api/pacientes?limite=25",
+      "GET /api/casos/:caso/etapa",
+      "GET /api/casos/:caso/andamento",
+      "GET /api/pacientes/:caso/pendencias",
+      "GET /api/pacientes/:caso/linha-tempo?limite=5",
+      "GET /api/pacientes/:caso/plano?limite=20",
+      "GET /api/pacientes/:caso/rede-cuidado",
+      "GET /api/pacientes/:caso/documentos",
+      "GET /api/pacientes/:caso/tarefas",
+      "GET /api/pacientes/:caso/anamnese"
+    ],
+    "pedidosDeDestino": [
+      "GET /api/documentos/disponibilidade",
+      "GET /api/pacientes/:caso/documentos"
+    ]
+  },
+  {
+    "largura": 1440,
+    "altura": 992,
+    "visao": {
+      "documento": 1440,
+      "rolagemHorizontal": 1440,
+      "ficha": 1141,
+      "larguraDaFaixa": 932,
+      "larguraDasAbas": 932,
+      "resumoVisivel": 310,
+      "fimDaDescricao": 966,
+      "focoNoResumo": true
+    },
+    "plano": null,
+    "pedidosAoAbrirIndice": 0,
+    "pedidosDeEntrada": [
+      "GET /api/sessao",
+      "GET /api/financeiro/audiencia",
+      "GET /api/avisos",
+      "GET /api/pacientes?limite=25",
+      "GET /api/casos/:caso/etapa",
+      "GET /api/casos/:caso/andamento",
+      "GET /api/pacientes/:caso/pendencias",
+      "GET /api/pacientes/:caso/linha-tempo?limite=5",
+      "GET /api/pacientes/:caso/plano?limite=20",
+      "GET /api/pacientes/:caso/rede-cuidado",
+      "GET /api/pacientes/:caso/documentos",
+      "GET /api/pacientes/:caso/tarefas",
+      "GET /api/pacientes/:caso/anamnese"
+    ],
+    "pedidosDeDestino": [
+      "GET /api/documentos/disponibilidade",
+      "GET /api/pacientes/:caso/documentos"
+    ]
+  }
+]

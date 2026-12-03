@@ -33,15 +33,16 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390) {
         perfil: 'Profissional',
         pessoa: '',
         area: '',
-        busca: null,
         avisos: null,
+        atalhosCaso: ['documentos'],
         ...estado,
         ...mudanca,
       }}
       comando={comando}
       aoNavegar={aoNavegar}
       aoSair={() => {}}
-      aoBuscar={() => {}}
+      aoCadastrar={() => {}}
+      aoAbrirAgenda={() => {}}
     />
   );
   const vista = render(renderizar({}));
@@ -73,10 +74,135 @@ it.each([390, 1440])(
   },
 );
 
-it('mantém a busca da Carteira fora da casca mesmo quando chega um texto em desktop', () => {
-  montar({ busca: 'Nome fictício' }, 1440);
-  expect(within(screen.getByRole('banner')).queryByRole('searchbox')).toBeNull();
+it('a busca do cabeçalho filtra destinos autorizados e ignora nomes de pessoas', () => {
+  const { atualizar, aoNavegar } = montar({ administracao: false }, 1440);
+  const busca = within(screen.getByRole('banner'));
+  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' }) as HTMLInputElement;
+  fireEvent.focus(campo);
+  expect(campo.getAttribute('aria-describedby')).toBe('casca-busca-escopo');
+  expect(busca.getByText('Destinos disponíveis para seu perfil.')).toBeDefined();
+  expect(busca.getByRole('link', { name: 'Consultar documentos' })).toBeDefined();
+  expect(busca.queryByRole('link', { name: 'Administração' })).toBeNull();
+  expect(busca.queryByRole('link', { name: 'Meu turno' })).toBeNull();
+
+  atualizar({ pessoa: 'Pessoa fictícia', caso: { id, secao: 'diario', secoes: ['diario'] } });
+  const noCaso = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+  fireEvent.change(noCaso, { target: { value: 'pessoa fictícia' } });
+  expect(busca.getByRole('status').textContent).toBe('Nenhum destino encontrado.');
+  fireEvent.change(noCaso, { target: { value: 'DIARIO' } });
+  fireEvent.click(busca.getByRole('link', { name: 'Diário' }));
+  expect(aoNavegar).toHaveBeenCalledWith(`#paciente/${id}/diario`);
+
+  fireEvent.change(noCaso, { target: { value: 'diario' } });
+  atualizar({ caso: null, pessoa: '' });
+  expect(busca.queryByRole('link', { name: 'Diário' })).toBeNull();
+  expect((busca.getByRole('searchbox') as HTMLInputElement).value).toBe('');
 });
+
+it('oferece seletores em busca e menu só para os destinos liberados', () => {
+  const { atualizar, aoNavegar } = montar(
+    { atalhosCaso: ['documentos', 'anexar-documento', 'meu-turno', 'registrar-evolucao'] },
+    1440,
+  );
+  const nav = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
+  expect(nav.getByRole('link', { name: 'Registrar evolução' }).getAttribute('href')).toBe(
+    '#carteira/registrar-evolucao',
+  );
+  expect(nav.queryByRole('link', { name: 'Execução e relatórios' })).toBeNull();
+  const busca = within(screen.getByRole('banner'));
+  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+  fireEvent.change(campo, { target: { value: 'anexar' } });
+  fireEvent.click(busca.getByRole('link', { name: 'Anexar documento' }));
+  expect(aoNavegar).toHaveBeenCalledWith('#carteira/anexar-documento');
+  atualizar({ familia: true });
+  expect(nav.queryByRole('link', { name: 'Registrar evolução' })).toBeNull();
+  expect(nav.queryByRole('link', { name: 'Meu turno' })).toBeNull();
+  expect(busca.queryByRole('searchbox', { name: 'Buscar destinos' })).toBeNull();
+});
+
+it('recalcula a entrada administrativa com o perfil e mantém um único destino lateral ativo', () => {
+  const { atualizar } = montar(
+    {
+      destino: 'administracao',
+      areaAdministrativa: 'equipe',
+      entradaAdministracao: '#administracao/configuracao',
+      equipe: true,
+    },
+    1440,
+  );
+  const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+  expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Equipe');
+  expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  atualizar({
+    equipe: false,
+    areaAdministrativa: 'financeiro',
+    entradaAdministracao: '#administracao/financeiro',
+  });
+  expect(within(nav).queryByRole('link', { name: 'Equipe' })).toBeNull();
+  expect(within(nav).getByRole('link', { name: 'Administração' }).getAttribute('href')).toBe(
+    '#administracao/financeiro',
+  );
+  expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+});
+
+it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou audiência', () => {
+  const { atualizar } = montar({ destino: 'home', administracao: false });
+  const busca = within(screen.getByRole('banner'));
+  const abrir = busca.getByRole('button', { name: 'Buscar destinos' });
+  fireEvent.click(abrir);
+  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+  expect(document.activeElement).toBe(campo);
+  fireEvent.change(campo, { target: { value: 'como' } });
+  fireEvent.keyDown(campo, { key: 'Escape' });
+  expect(document.activeElement).toBe(abrir);
+  expect(busca.queryByRole('searchbox')).toBeNull();
+
+  fireEvent.click(abrir);
+  expect((busca.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+  fireEvent.change(busca.getByRole('searchbox'), { target: { value: 'como' } });
+  atualizar({ rota: '#carteira', destino: 'carteira' });
+  expect(busca.queryByRole('link', { name: 'Como funciona' })).toBeNull();
+  atualizar({ familia: true, perfil: 'Familiar' });
+  expect(busca.queryByRole('button', { name: 'Buscar destinos' })).toBeNull();
+});
+
+it.each([390, 1440])(
+  'conserva Pessoas acompanhadas como área global da Ficha a %s px',
+  (largura) => {
+    const rota = `#paciente/${id}/diario`;
+    const { atualizar } = montar(
+      {
+        rota,
+        administracao: false,
+        pessoa: 'Pessoa fictícia',
+        caso: { id, secao: 'diario', secoes: ['diario'] },
+      },
+      largura,
+    );
+    const nav = screen.getByRole('navigation', {
+      name: largura === 390 ? 'Área de trabalho' : 'Navegação principal',
+    });
+    const carteira = within(nav).getByRole('link', { name: 'Pessoas acompanhadas' });
+    expect(carteira.getAttribute('aria-current')).toBe('page');
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    const mais = within(nav).queryByRole('button', { name: 'Mais' });
+    if (mais) {
+      expect(mais.hasAttribute('data-ativo')).toBe(false);
+      fireEvent.click(mais);
+    }
+    const local = mais ? screen.getByRole('dialog', { name: 'Mais' }) : nav;
+    expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
+      'location',
+    );
+    atualizar({ rota: '#carteira/documentos', pessoa: '', caso: null });
+    expect(carteira.hasAttribute('aria-current')).toBe(false);
+    expect(
+      within(local)
+        .getByRole('link', { name: 'Consultar documentos' })
+        .getAttribute('aria-current'),
+    ).toBe('page');
+  },
+);
 
 it('oferece Mais na barra e o atalho no topo para a mesma gaveta', () => {
   montar({ destino: 'administracao' });

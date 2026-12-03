@@ -56,7 +56,11 @@ import { Formulario } from './telas/formulario.js';
 
 export type ServicoDiarioTela = {
   consultar(pacienteId: string): Promise<RegistroDiario[]>;
-  salvar(pacienteId: string, entrada: SalvarRegistroDiario): Promise<RegistroDiario>;
+  salvar(
+    pacienteId: string,
+    entrada: SalvarRegistroDiario,
+    chaveIdempotencia?: string,
+  ): Promise<RegistroDiario>;
 };
 
 /** Compõe a jornada da conversão, cuja gravação atômica é executada pelo servidor. */
@@ -176,7 +180,10 @@ function AudioOuAtalho({
   return <div className="min-w-0">{montar(confirmar)}</div>;
 }
 
-type Gravar = (entrada: SalvarRegistroDiario) => Promise<RegistroDiario>;
+type Gravar = (
+  entrada: SalvarRegistroDiario,
+  chaveIdempotencia?: string,
+) => Promise<RegistroDiario>;
 
 /** FR-008: relato da família. Audiência é sempre "equipe" — é a coordenação/equipe que
  * decide ampliar para "equipe e família" ao responder, não quem relata. Sem atenção
@@ -399,6 +406,7 @@ function FormularioEvolucao({
   const [areas] = useState(obterAreas);
   const destinatariosRef = useRef<HTMLParagraphElement>(null);
   const origemAtividadeRef = useRef<OrigemConteudoDiario>('texto');
+  const chaveDaEvolucao = useRef<string | null>(null);
 
   const audienciaForcada = responde?.tipo === 'relato_familiar';
   const audienciaInicial: AudienciaDiario = audienciaForcada ? 'equipe_e_familia' : 'equipe';
@@ -462,17 +470,21 @@ function FormularioEvolucao({
     definirEnviando(estado);
     definirAviso(estado === 'rascunho' ? 'Salvando rascunho…' : 'Publicando…');
     try {
-      await gravar({
-        versao_esperada: 0,
-        tipo: 'evolucao_profissional',
-        estado,
-        audiencia: (audienciaEl?.value ?? audienciaInicial) as AudienciaDiario,
-        atencao: atencaoEl?.checked ?? false,
-        retorno_solicitado: false,
-        origem_conteudo: origemAtividadeRef.current,
-        ...(responde ? { responde_registro_id: responde.diario_registro_id } : {}),
-        conteudo,
-      });
+      chaveDaEvolucao.current ??= crypto.randomUUID();
+      await gravar(
+        {
+          versao_esperada: 0,
+          tipo: 'evolucao_profissional',
+          estado,
+          audiencia: (audienciaEl?.value ?? audienciaInicial) as AudienciaDiario,
+          atencao: atencaoEl?.checked ?? false,
+          retorno_solicitado: false,
+          origem_conteudo: origemAtividadeRef.current,
+          ...(responde ? { responde_registro_id: responde.diario_registro_id } : {}),
+          conteudo,
+        },
+        chaveDaEvolucao.current,
+      );
       onAlterar(false);
       aoConcluir(
         estado === 'rascunho'
@@ -934,6 +946,8 @@ export function TelaDiario({
   audio,
   ehFamilia,
   retidos,
+  focarEvolucao = false,
+  areasProntas,
 }: {
   pacienteId: string;
   usuarioId: string;
@@ -948,6 +962,8 @@ export function TelaDiario({
    *  equipe: a família esvazia o diário ao esconder a aba, de propósito, e nunca recebe. A
    *  lista aparece recuada pelo Esqueleto enquanto a releitura não chega. */
   retidos?: readonly RegistroDiario[];
+  focarEvolucao?: boolean;
+  areasProntas?: Promise<void>;
 }) {
   const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
@@ -959,6 +975,7 @@ export function TelaDiario({
   const salvandoTopoFamiliarRef = useRef(false);
   const envelopeEditorRef = useRef<HTMLDivElement>(null);
   const primeiraTrocaFamiliarRef = useRef(true);
+  const focoInicialEvolucao = useRef(focarEvolucao);
   // Uma reconsulta em segundo plano mantém a lista e os editores abertos.
   const jaCarregouRef = useRef(guardados !== undefined);
 
@@ -975,6 +992,32 @@ export function TelaDiario({
   const [chaveEditor, definirChaveEditor] = useState(0);
   const [editorFamiliar, definirEditorFamiliar] = useState<EditorFamiliar>({ tipo: 'novo' });
   const [audioConfirmado, definirAudioConfirmado] = useState<AudioDoDiario | null>(null);
+  const [areasCarregadas, definirAreasCarregadas] = useState(!areasProntas);
+
+  useEffect(() => {
+    if (!areasProntas) return;
+    let ativa = true;
+    void areasProntas.then(() => {
+      if (ativa) definirAreasCarregadas(true);
+    });
+    return () => {
+      ativa = false;
+    };
+  }, [areasProntas]);
+
+  useLayoutEffect(() => {
+    if (
+      ehFamilia ||
+      estadoLeituras !== 'pronto' ||
+      relendo ||
+      !areasCarregadas ||
+      !focoInicialEvolucao.current
+    )
+      return;
+    focoInicialEvolucao.current = false;
+    if (document.activeElement === document.body || document.activeElement?.id === 'ficha-title')
+      envelopeEditorRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
+  }, [ehFamilia, estadoLeituras, relendo, areasCarregadas]);
 
   useEffect(() => {
     if (ehFamilia || !audio) return;
@@ -1006,8 +1049,11 @@ export function TelaDiario({
     return true;
   }
 
-  const gravar: Gravar = async (entrada) => {
-    const salvo = await servico.salvar(pacienteId, entrada);
+  const gravar: Gravar = async (entrada, chaveIdempotencia) => {
+    const salvo =
+      chaveIdempotencia === undefined
+        ? await servico.salvar(pacienteId, entrada)
+        : await servico.salvar(pacienteId, entrada, chaveIdempotencia);
     salvosDuranteConsultaRef.current?.set(salvo.diario_registro_id, salvo);
     definirRegistros((atuais) => [
       salvo,
@@ -1191,7 +1237,7 @@ export function TelaDiario({
               descartarAcesso={descartarAcesso}
             />
           )
-        ) : (
+        ) : areasCarregadas ? (
           <FormularioEvolucao
             key={chaveEditorTexto}
             obterAreas={obterAreas}
@@ -1201,6 +1247,8 @@ export function TelaDiario({
             onAlterar={registrarPendencia}
             descartarAcesso={descartarAcesso}
           />
+        ) : (
+          <output>Preparando o formulário de evolução…</output>
         )}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}

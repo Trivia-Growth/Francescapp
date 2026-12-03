@@ -1,0 +1,102 @@
+{
+  "referenciaKib": 179.1,
+  "inicial": {
+    "bytesGzip9": 225942,
+    "kib": 220.646484375,
+    "arquivos": [
+      {
+        "arquivo": "assets/barreira-tarefa-cuidado--2t3gVnj.js",
+        "bytesGzip9": 8258
+      },
+      {
+        "arquivo": "assets/cadastro-IizoVelY.js",
+        "bytesGzip9": 1982
+      },
+      {
+        "arquivo": "assets/comum-C8aT36w5.js",
+        "bytesGzip9": 27339
+      },
+      {
+        "arquivo": "assets/createLucideIcon-Byl9oIzU.js",
+        "bytesGzip9": 1557
+      },
+      {
+        "arquivo": "assets/index-CfGUkcL2.js",
+        "bytesGzip9": 171565
+      },
+      {
+        "arquivo": "assets/iso-CC2X49AM.js",
+        "bytesGzip9": 145
+      },
+      {
+        "arquivo": "assets/react-DeQDEGqr.js",
+        "bytesGzip9": 13711
+      },
+      {
+        "arquivo": "assets/react-dom-yfAWDe7s.js",
+        "bytesGzip9": 1385
+      }
+    ]
+  },
+  "saldoKib": 41.546484375000006,
+  "jsAdicionalObservadoEmCasosFrias": {
+    "390": {
+      "bytesGzip9": 13701,
+      "kib": 13.3798828125,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-BCMK8O8f.js",
+          "bytesGzip9": 9527
+        },
+        {
+          "arquivo": "assets/lista-casos-B244HcIa.js",
+          "bytesGzip9": 527
+        },
+        {
+          "arquivo": "assets/lista-pacientes-tfBik9l4.js",
+          "bytesGzip9": 3647
+        }
+      ]
+    },
+    "1440": {
+      "bytesGzip9": 13701,
+      "kib": 13.3798828125,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-BCMK8O8f.js",
+          "bytesGzip9": 9527
+        },
+        {
+          "arquivo": "assets/lista-casos-B244HcIa.js",
+          "bytesGzip9": 527
+        },
+        {
+          "arquivo": "assets/lista-pacientes-tfBik9l4.js",
+          "bytesGzip9": 3647
+        }
+      ]
+    }
+  },
+  "jsAdicionalComDistribuicaoAdministrativa": {
+    "bytesGzip9": 14438,
+    "kib": 14.099609375,
+    "arquivos": [
+      {
+        "arquivo": "assets/consultas-BCMK8O8f.js",
+        "bytesGzip9": 9527
+      },
+      {
+        "arquivo": "assets/etapas-caso-Couif-yB.js",
+        "bytesGzip9": 737
+      },
+      {
+        "arquivo": "assets/lista-casos-B244HcIa.js",
+        "bytesGzip9": 527
+      },
+      {
+        "arquivo": "assets/lista-pacientes-tfBik9l4.js",
+        "bytesGzip9": 3647
+      }
+    ]
+  }
+}

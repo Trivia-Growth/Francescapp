@@ -1,3 +1,4 @@
+import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -131,7 +132,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
 
   // ── Sessão (3b) ─────────────────────────────────────────────────────────────────────────────
   // Só a leitura (design E9). `/api/sessao/sair` e `/api/auth/*` ficam na Netlify até o fim.
-  { padrao: '/api/sessao', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/sessao', funcao: 'auth', destino: 'netlify' },
 
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
   { padrao: '/api/acessos/barreira', funcao: 'barreira-acesso', destino: 'netlify' },
@@ -197,9 +198,20 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // `/api/familiar/pacientes/*` (pacientes) fica fora: casarCaminho e o gerador ainda não
   // suportam `*` — a infra acrescenta e então a linha entra aqui.
   { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'netlify' },
+  ...Object.values(caminhosEtapasCaso).map((padrao) => ({
+    padrao,
+    funcao: 'pacientes',
+    destino: 'netlify' as const,
+  })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/pacientes/:paciente_id/vinculo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'netlify' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/portal',
+    funcao: 'pacientes',
+    destino: 'netlify',
+  },
   { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'netlify' },
@@ -257,5 +269,201 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
 
   // ── Lote 7 — identidade: entrada e saída (último) ───────────────────────────────────────────
 
-  // ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ────────────────────
+  // ── Lote 8 — rotas fora dos lotes de 17/11 ─────────────────────────────────────────────────
+  { padrao: '/api/acessos', funcao: 'acessos', destino: 'netlify' },
+  { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'netlify' },
+  { padrao: '/api/avisos', funcao: 'avisos', destino: 'netlify' },
+  { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'netlify' },
+  { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/diario/:origem_id/conversao-tarefa',
+    funcao: 'conversao-diario-tarefa',
+    destino: 'netlify',
+  },
+  { padrao: '/api/admin/estado-emocional', funcao: 'estado-emocional', destino: 'netlify' },
+  // Os caminhos com segmento literal de escala precedem o parâmetro :turno_id.
+  { padrao: '/api/pacientes/:paciente_id/turnos/abrir', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/encerrar', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/atual', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/ultimo', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/escala', funcao: 'turnos', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
+    funcao: 'turnos',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/passagem',
+    funcao: 'turnos',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/passagem/ciencia',
+    funcao: 'turnos',
+    destino: 'netlify',
+  },
+  { padrao: '/api/pacientes/:paciente_id/turnos/:turno_id', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/turnos/barreira', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/turnos/barreira/reservar', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/turnos/barreira/encerrar', funcao: 'turnos', destino: 'netlify' },
+  { padrao: '/api/turnos/barreira/reconhecer', funcao: 'turnos', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/ficha-plantao',
+    funcao: 'ficha-plantao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/ficha-plantao/pendencias',
+    funcao: 'ficha-plantao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/ficha-plantao/pendencias/resolucao',
+    funcao: 'ficha-plantao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao',
+    funcao: 'ficha-plantao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao/rascunho',
+    funcao: 'ficha-plantao',
+    destino: 'netlify',
+  },
+  { padrao: '/api/financeiro/disponibilidade', funcao: 'financeiro', destino: 'netlify' },
+  { padrao: '/api/financeiro/audiencia', funcao: 'financeiro', destino: 'netlify' },
+  { padrao: '/api/financeiro/concessoes', funcao: 'financeiro', destino: 'netlify' },
+  { padrao: '/api/financeiro/valores-acordados', funcao: 'financeiro', destino: 'netlify' },
+  {
+    padrao: '/api/financeiro/profissionais/:profissional_usuario_id/valores-acordados',
+    funcao: 'financeiro',
+    destino: 'netlify',
+  },
+  { padrao: '/api/financeiro/despesas', funcao: 'financeiro', destino: 'netlify' },
+  {
+    padrao: '/api/financeiro/despesas/:despesa_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/financeiro/casos/:paciente_id/despesas',
+    funcao: 'financeiro',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/financeiro/casos/:paciente_id/despesas/:despesa_id/comprovante',
+    funcao: 'financeiro',
+    destino: 'netlify',
+  },
+  { padrao: '/api/financeiro/apuracoes', funcao: 'financeiro', destino: 'netlify' },
+  { padrao: '/api/admin/papel-declarado', funcao: 'papel-declarado', destino: 'netlify' },
+  { padrao: '/api/agenda/realizacao', funcao: 'realizacao-compromisso', destino: 'netlify' },
+  {
+    padrao: '/api/agenda/realizacao/consulta',
+    funcao: 'realizacao-compromisso',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/agenda/realizacao/disponibilidade',
+    funcao: 'realizacao-compromisso',
+    destino: 'netlify',
+  },
+  { padrao: '/api/admin/segredos-integracoes', funcao: 'segredos-integracoes', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/substituicao-case-manager/disponibilidade',
+    funcao: 'substituicao-case-manager',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/substituicao-case-manager',
+    funcao: 'substituicao-case-manager',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/substituicao-case-manager/encerramento',
+    funcao: 'substituicao-case-manager',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/anexos',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/anexos/:anexo_id',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/catalogo',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/consentimento',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/familiares',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/fundamento',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/localizacao',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/localizacao/pdf',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/medicacao/concessoes',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/medicacao/prescricoes-vigentes',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/ocorrencia/converter',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/pdf',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/reconciliar',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/reconhecer',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/relatorio',
+    funcao: 'turno-execucao',
+    destino: 'netlify',
+  },
 ] as const);

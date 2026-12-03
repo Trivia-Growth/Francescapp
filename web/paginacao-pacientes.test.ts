@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 import { mensagensErro } from '../packages/contracts/src/index.js';
@@ -128,26 +130,35 @@ it.each([422, 503])('recupera navegação após falha %s na página seguinte', a
   elemento<HTMLInputElement>('email').value = 'tecnica@example.test';
   elemento<HTMLInputElement>('password').value = 'senha-ficticia';
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
-  await vi.waitFor(() => expect(cursores).toHaveLength(1));
-  await vi.waitFor(() => expect(elemento('pagination').hidden).toBe(false));
-  elemento<HTMLButtonElement>('next-page').click();
-  await vi.waitFor(() => expect(cursores).toHaveLength(2));
-  await vi.waitFor(() =>
-    expect(elemento('reload-patients').hasAttribute('aria-disabled')).toBe(false),
+  const casos = within(elemento('lista-view'));
+  (await casos.findByRole('button', { name: 'Próxima' })).click();
+  const erro = await casos.findByText('Não foi possível consultar os casos.');
+  expect(cursores).toEqual([null, 'cursor-ficticio']);
+  expect(casos.queryByText('Nenhuma pessoa nesta página.')).toBeNull();
+  const tentarNovamente = within(erro.closest('.francescato-estado') as HTMLElement).getByRole(
+    'button',
+    { name: 'Tentar novamente' },
   );
   if (status === 422) {
     expect(elemento('list-status').textContent).toContain('primeira página');
-    elemento<HTMLButtonElement>('reload-patients').click();
+    tentarNovamente.click();
   } else {
-    expect(elemento('pagination').hidden).toBe(false);
-    elemento<HTMLButtonElement>('previous-page').click();
+    const paginacao = within(casos.getByRole('navigation', { name: 'Páginas dos casos' }));
+    expect(paginacao.getByText('Página 2')).toBeDefined();
+    expect(paginacao.getByRole('button', { name: 'Próxima' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    paginacao.getByRole('button', { name: 'Anterior' }).click();
   }
   await vi.waitFor(() => expect(cursores).toEqual([null, 'cursor-ficticio', null]));
 });
 
-it('mantém recuperação acessível quando voltar à primeira página falha', async () => {
+it('conserva página vazia confirmada, cursor e recuperação acessível após 503 na volta', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  const usuario = userEvent.setup();
+  const cursores: Array<string | null> = [];
   let consultasPrimeiraPagina = 0;
+  let resolverRecuperacao!: (resposta: Response) => void;
   let autenticada = false;
   vi.stubGlobal('fetch', async (url: URL) => {
     if (url.pathname === '/api/sessao' && !autenticada) return new Response(null, { status: 401 });
@@ -157,10 +168,16 @@ it('mantém recuperação acessível quando voltar à primeira página falha', a
     }
     if (url.pathname === '/api/sessao') return envelope(sessao);
     if (url.pathname === '/api/pacientes') {
-      if (url.searchParams.has('cursor')) return envelope({ itens: [], proximo_cursor: null });
+      const cursor = url.searchParams.get('cursor');
+      cursores.push(cursor);
+      if (cursor) return envelope({ itens: [], proximo_cursor: null });
       consultasPrimeiraPagina += 1;
-      if (consultasPrimeiraPagina === 2) return new Response(null, { status: 503 });
-      return envelope({ itens: [], proximo_cursor: 'cursor-ficticio' });
+      if (consultasPrimeiraPagina === 1)
+        return envelope({ itens: [], proximo_cursor: 'cursor-ficticio' });
+      if (consultasPrimeiraPagina < 4) return new Response(null, { status: 503 });
+      return new Promise<Response>((resolver) => {
+        resolverRecuperacao = resolver;
+      });
     }
     throw new Error('Rota inesperada.');
   });
@@ -172,19 +189,59 @@ it('mantém recuperação acessível quando voltar à primeira página falha', a
   elemento<HTMLInputElement>('email').value = 'tecnica@example.test';
   elemento<HTMLInputElement>('password').value = 'senha-ficticia';
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
-  await vi.waitFor(() => expect(elemento('pagination').hidden).toBe(false));
-  elemento<HTMLButtonElement>('next-page').click();
-  await vi.waitFor(() => expect(elemento('page-number').textContent).toBe('Página 2'));
-  expect(elemento('empty-description').textContent).toBe(
-    'Nenhum paciente nesta página. Volte à página anterior para continuar a consulta.',
+
+  const casos = within(elemento('lista-view'));
+  const paginacao = () => within(casos.getByRole('navigation', { name: 'Páginas dos casos' }));
+  const anterior = () => paginacao().getByRole('button', { name: 'Anterior' });
+  const proxima = () => paginacao().getByRole('button', { name: 'Próxima' });
+  const aguardarPaginaDois = () =>
+    vi.waitFor(() => {
+      expect(paginacao().getByText('Página 2')).toBeDefined();
+      expect(anterior().getAttribute('aria-disabled')).toBe('false');
+    });
+  const voltarComFalha = async () => {
+    anterior().focus();
+    await usuario.keyboard('{Enter}');
+    const erro = await casos.findByText('Não foi possível consultar os casos.');
+    expect(paginacao().getByText('Página 1')).toBeDefined();
+    expect(casos.getByText('Nenhuma pessoa nesta página.')).toBeDefined();
+    expect(anterior().getAttribute('aria-disabled')).toBe('true');
+    expect(proxima().getAttribute('aria-disabled')).toBe('false');
+    expect(document.activeElement).toBe(anterior());
+    return within(erro.closest('.francescato-estado') as HTMLElement).getByRole('button', {
+      name: 'Tentar novamente',
+    });
+  };
+
+  (await casos.findByRole('button', { name: 'Próxima' })).click();
+  await aguardarPaginaDois();
+  await voltarComFalha();
+
+  // Usa o cursor ainda confirmado pela página vazia, antes de recuperar a releitura.
+  await usuario.tab();
+  expect(document.activeElement).toBe(proxima());
+  await usuario.keyboard('{Enter}');
+  await aguardarPaginaDois();
+  expect(cursores).toEqual([null, 'cursor-ficticio', null, 'cursor-ficticio']);
+
+  const tentarNovamente = await voltarComFalha();
+  await usuario.tab({ shift: true });
+  expect(document.activeElement).toBe(tentarNovamente);
+  await usuario.keyboard('{Enter}');
+  await vi.waitFor(() => expect(resolverRecuperacao).toBeDefined());
+  expect(document.activeElement).toBe(casos.getByRole('heading', { name: 'Casos', exact: true }));
+  expect(casos.getByText(/Atualizando casos/)).toBeDefined();
+  expect(casos.getByText('Nenhuma pessoa nesta página.')).toBeDefined();
+
+  resolverRecuperacao(
+    envelope({
+      itens: [{ id, nome: 'Pessoa recuperada', nome_preferencia: null, versao: 1 }],
+      proximo_cursor: 'cursor-atualizado',
+    }),
   );
-  const anterior = elemento<HTMLButtonElement>('previous-page');
-  anterior.focus();
-  anterior.click();
-  await vi.waitFor(() => expect(elemento('list-status').textContent).toContain('Atualizar lista'));
-  expect(elemento('pagination').hidden).toBe(true);
-  expect(document.activeElement).toBe(elemento('reload-patients'));
-  elemento<HTMLButtonElement>('reload-patients').click();
-  await vi.waitFor(() => expect(elemento('page-number').textContent).toBe('Página 1'));
-  expect(elemento('pagination').hidden).toBe(false);
+  await casos.findByRole('button', { name: 'Abrir ficha de Pessoa recuperada' });
+  expect(casos.queryByText('Não foi possível consultar os casos.')).toBeNull();
+  expect(casos.queryByText(/Atualizando casos/)).toBeNull();
+  expect(paginacao().getByText('Página 1')).toBeDefined();
+  expect(cursores).toEqual([null, 'cursor-ficticio', null, 'cursor-ficticio', null, null]);
 });

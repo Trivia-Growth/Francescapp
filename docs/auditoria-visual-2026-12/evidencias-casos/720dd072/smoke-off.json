@@ -1,0 +1,1366 @@
+{
+  "sha": "720dd0724eee4a48c02d5037599194f508468c7f",
+  "node": "v22.23.5",
+  "chromium": "159.0.8154.6",
+  "resultados": [
+    {
+      "nome": "profissional",
+      "perfil": "profissional",
+      "largura": 320,
+      "controle": {
+        "excessoHorizontal": 0,
+        "focoRestaurado": true,
+        "buscaLocalGETs": 0,
+        "larguraDoPlaceholder": {
+          "disponivel": 119,
+          "texto": 102,
+          "fonte": "13px"
+        }
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/tarefas",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "profissional",
+      "perfil": "profissional",
+      "largura": 390,
+      "controle": {
+        "excessoHorizontal": 0,
+        "focoRestaurado": true,
+        "buscaLocalGETs": 0,
+        "larguraDoPlaceholder": {
+          "disponivel": 189,
+          "texto": 102,
+          "fonte": "13px"
+        }
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/tarefas",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "profissional",
+      "perfil": "profissional",
+      "largura": 1440,
+      "controle": {
+        "excessoHorizontal": 0,
+        "focoRestaurado": true,
+        "buscaLocalGETs": 0,
+        "larguraDoPlaceholder": {
+          "disponivel": 587,
+          "texto": 125,
+          "fonte": "16px"
+        }
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/tarefas",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "administrador",
+      "perfil": "administrador",
+      "largura": 390,
+      "controle": {
+        "linhaAntesDoCatalogo": true,
+        "nomeDoCatalogo": true,
+        "filtrosCombinados": true
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_responsavel": "nenhum",
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "administrador",
+      "perfil": "administrador",
+      "largura": 1440,
+      "controle": {
+        "linhaAntesDoCatalogo": true,
+        "nomeDoCatalogo": true,
+        "filtrosCombinados": true
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_responsavel": "nenhum",
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "recuperação",
+      "perfil": "profissional",
+      "largura": 390,
+      "controle": {
+        "linhasEmReleitura": 5,
+        "linhasDepoisDo503": 5,
+        "recuperou": true
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/tarefas",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 503
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "recuperação vazia",
+      "perfil": "administrador",
+      "largura": 390,
+      "controle": {
+        "vazioEmReleitura": true,
+        "vazioDepoisDo503": true,
+        "recuperou": true
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_responsavel": "nenhum",
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/regras-atendimento",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_responsavel": "nenhum",
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 503
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_responsavel": "nenhum",
+            "filtro_situacao": "ativo"
+          },
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "descarte 401",
+      "perfil": "profissional",
+      "largura": 390,
+      "controle": {
+        "status": 401,
+        "paginaRetidaRemovida": true,
+        "vazioIndevido": false
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/regras-atendimento",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 401
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "descarte 403",
+      "perfil": "profissional",
+      "largura": 390,
+      "controle": {
+        "status": 403,
+        "paginaRetidaRemovida": true,
+        "vazioIndevido": false
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/regras-atendimento",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 403
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "troca de filtros",
+      "perfil": "profissional",
+      "largura": 390,
+      "controle": {
+        "cancelamentos": 2,
+        "misturaDeLinhas": false,
+        "filtroVigente": "nenhuma"
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": true,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_pendencia": "abertas"
+          },
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_pendencia": "nenhuma"
+          },
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "nome": "família",
+      "perfil": "familia",
+      "largura": 390,
+      "controle": {
+        "acessoAlheio": 403,
+        "consultasEquipe": 0
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/familiar/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/familiar/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/familiar/pacientes/:id",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 403
+        },
+        {
+          "caminho": "/api/familiar/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    }
+  ]
+}

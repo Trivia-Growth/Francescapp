@@ -22,6 +22,7 @@ export const config = {
     '/api/auth/familiar',
     '/api/auth/familiar/ativar',
     '/api/auth/callback',
+    '/api/sessao',
     '/api/sessao/sair',
     '/api/familiar/sessao',
     '/api/familiar/sessao/sair',
