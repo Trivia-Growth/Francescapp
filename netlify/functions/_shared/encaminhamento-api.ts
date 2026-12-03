@@ -23,12 +23,15 @@ import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.
 
 import { createHash } from 'node:crypto';
 
-export type DestinoDeCaminho = 'netlify' | 'edge';
+/** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
+ * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
+export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
   /** O mesmo padrão declarado em `config.path` da função Netlify e em `caminhos` da Edge. */
   padrao: string;
-  /** Nome da Edge Function de domínio (D7) e do arquivo `netlify/functions/<funcao>.ts`. */
+  /** Domínio: Edge Function de domínio (D7), arquivo `netlify/functions/<funcao>.ts` e, na
+   * agregadora `api` (E11), o domínio que atende o padrão. */
   funcao: string;
   destino: DestinoDeCaminho;
 }>;
@@ -54,9 +57,18 @@ export const cabecalhosApiDeclarados: Readonly<Record<string, string>> = Object.
 const padraoValido = /^\/api(?:\/(?:[a-z0-9][a-z0-9-]*|:[a-z][a-z0-9_]*))+$/;
 const funcaoValida = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
+/** A Edge Function que recebe o rewrite: a do domínio ou a agregadora `api` (E11). A chave da
+ * regra é derivada dela + padrão, logo trocar o destino troca também o segredo da regra. */
+export function funcaoPublicada(rota: RotaEncaminhada): string {
+  return rota.destino === 'api' ? 'api' : rota.funcao;
+}
+
 /** Nome público da variável Runtime exclusiva de production para esta regra. */
-export function variavelAssinaturaDaRegra({ funcao, padrao }: RotaEncaminhada): string {
-  const id = createHash('sha256').update(`${funcao}:${padrao}`).digest('hex').slice(0, 24);
+export function variavelAssinaturaDaRegra(rota: RotaEncaminhada): string {
+  const id = createHash('sha256')
+    .update(`${funcaoPublicada(rota)}:${rota.padrao}`)
+    .digest('hex')
+    .slice(0, 24);
   return `NETLIFY_ASSINATURA_ROTA_${id.toUpperCase()}`;
 }
 
@@ -71,7 +83,7 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
   return [
     '[[redirects]]',
     `  from = "${rota.padrao}"`,
-    `  to = "${origem.origin}/functions/v1/${rota.funcao}${rota.padrao}"`,
+    `  to = "${origem.origin}/functions/v1/${funcaoPublicada(rota)}${rota.padrao}"`,
     '  status = 200',
     '  force = true',
     `  signed = "${variavelAssinaturaDaRegra(rota)}"`,
@@ -79,7 +91,7 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
   ].join('\n');
 }
 
-/** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` geram regra:
+/** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` ou `api` geram regra:
  * caminho em `netlify` continua atendido pela função que o declara em `config.path`. */
 export function gerarBlocoNetlifyToml(
   tabela: readonly RotaEncaminhada[] = tabelaEncaminhamentoApi,
@@ -90,7 +102,9 @@ export function gerarBlocoNetlifyToml(
     if (vistos.has(rota.padrao)) throw new TypeError(`Padrão repetido: ${rota.padrao}`);
     vistos.add(rota.padrao);
   }
-  const regras = tabela.filter((rota) => rota.destino === 'edge').map((r) => regraNetlify(r, base));
+  const regras = tabela
+    .filter((rota) => rota.destino !== 'netlify')
+    .map((rota) => regraNetlify(rota, base));
   return [marcadorInicio, ...regras.flatMap((regra) => ['', regra]), '', marcadorFim].join('\n');
 }
 

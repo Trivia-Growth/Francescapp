@@ -28,7 +28,7 @@ it('encaminha todos os subcaminhos de execução publicados no contrato, com cha
       .map((rota) => rota.padrao)
       .sort(),
   );
-  if (rotas.some((rota) => rota.destino === 'edge'))
+  if (rotas.some((rota) => rota.destino !== 'netlify'))
     expect(config.path).not.toContain('/api/pacientes/:paciente_id/execucao-turno/*');
 });
 
