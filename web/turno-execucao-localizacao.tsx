@@ -417,8 +417,8 @@ export function ConsentimentoTurno({ controle }: { controle: ControleConsentimen
   );
 }
 
-/** O consentimento com o ciclo de vida do componente que o compõe: consulta ao montar,
- *  encerra ao desmontar. As opções valem as da primeira montagem, como antes. */
+/** O ciclo de vida da seção limita o consentimento. Sua primeira consulta é solicitada
+ *  por quem abre o painel ou pelo turno quando precisa do consentimento vigente. */
 export function usarConsentimentoTurno(
   servico: PortasLocalizacaoTurno,
   opcoes: OpcoesConsentimento,
@@ -427,7 +427,6 @@ export function usarConsentimentoTurno(
   controle.current ??= criarConsentimentoTurno(servico, opcoes);
   useEffect(() => {
     const atual = controle.current;
-    atual?.iniciar();
     return () => atual?.desmontar();
   }, []);
   return controle.current;
