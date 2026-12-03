@@ -47,9 +47,13 @@ function fornecedor() {
     const headers = new Headers(init?.headers);
     expect(headers.get('authorization')).toBe(`Bearer ${accessToken}`);
     expect(headers.get('content-profile')).toBe('api');
-    expect(JSON.parse(String(init?.body))).toEqual({ p_request_id: expect.any(String) });
+    expect(JSON.parse(String(init?.body))).toEqual(
+      url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa'
+        ? { p_request_id: expect.any(String), p_rota: 'GET /api/sessao' }
+        : { p_request_id: expect.any(String) },
+    );
     if (url.pathname === '/rest/v1/rpc/admitir_sessao_nativa') return Response.json(autorizada);
-    if (url.pathname === '/rest/v1/rpc/consultar_sessao_nativa') {
+    if (url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa') {
       if (falha === 'banco')
         return Response.json({ message: 'detalhe confidencial fictício' }, { status: 500 });
       return Response.json(consulta);
@@ -102,7 +106,7 @@ describe('entrypoint Netlify com SDK Supabase real e HTTP fictício', () => {
     expect(await resposta.json()).toEqual({ dados: autorizada, request_id: expect.any(String) });
     expect(transporte.rede.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
       '/auth/v1/user',
-      '/rest/v1/rpc/consultar_sessao_nativa',
+      '/rest/v1/rpc/consultar_sessao_pedido_nativa',
     ]);
     expect(resposta.headers.get('cache-control')).toBe('private, no-store');
     expect(resposta.headers.get('referrer-policy')).toBe('no-referrer');

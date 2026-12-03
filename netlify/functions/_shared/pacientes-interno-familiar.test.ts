@@ -44,7 +44,7 @@ beforeEach(() => {
   mocks.rpc.mockImplementation(async (nome: string, parametros: { p_request_id: string }) => {
     if (nome === 'consultar_sessao_familiar_nativa')
       return { error: mocks.erroLegado ? {} : null, data: null };
-    if (nome === 'consultar_sessao_nativa')
+    if (nome === 'consultar_sessao_pedido_nativa')
       return {
         error: null,
         data: {
@@ -71,7 +71,7 @@ it('família interna usa sessão geral e carteira sem vínculo permanece vazia',
   const resposta = await comporPacientesNativo(pedido(), 'carteira-familiar', dependencias);
   expect(resposta.status).toBe(200);
   expect((await resposta.json()).dados).toEqual({ itens: [], proximo_cursor: null });
-  expect(mocks.rpc).toHaveBeenCalledWith('consultar_sessao_nativa', expect.any(Object));
+  expect(mocks.rpc).toHaveBeenCalledWith('consultar_sessao_pedido_nativa', expect.any(Object));
   expect(mocks.rpc).toHaveBeenCalledWith('listar_pacientes_familiar_privado', expect.any(Object));
   expect(resposta.headers.get('set-cookie')).toBeNull();
 });
@@ -87,6 +87,6 @@ it('erro na consulta familiar legada não libera fallback para outro método', a
   expect((await comporPacientesNativo(pedido(), 'carteira-familiar', dependencias)).status).toBe(
     503,
   );
-  expect(mocks.rpc).not.toHaveBeenCalledWith('consultar_sessao_nativa', expect.any(Object));
+  expect(mocks.rpc).not.toHaveBeenCalledWith('consultar_sessao_pedido_nativa', expect.any(Object));
   expect(mocks.cofre).not.toHaveBeenCalled();
 });

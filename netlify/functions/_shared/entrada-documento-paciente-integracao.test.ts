@@ -51,7 +51,7 @@ function prepararCofre() {
       auth: { getUser: async () => ({ data: { user: { id: usuario } }, error: null }) },
       schema: () => ({
         rpc: async (nome: string, argumentos: unknown) => {
-          if (nome === 'consultar_sessao_nativa')
+          if (nome === 'consultar_sessao_pedido_nativa')
             return {
               data: {
                 session_id: sessao,

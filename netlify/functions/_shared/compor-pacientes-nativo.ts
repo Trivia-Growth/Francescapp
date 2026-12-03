@@ -7,6 +7,7 @@ import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.t
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { processarBarreiraNativa } from './barreira-handler-nativo.ts';
 import { criarPacienteNativo } from './cadastro-handler-nativo.ts';
 import { consultarCarteiraNativa } from './carteira-handler-nativo.ts';
@@ -89,7 +90,7 @@ export async function comporPacientesNativo(
       return await noPrazo(() => atenderPortalFamilia(pedidoContexto, contexto));
     if (rota === 'leituras-carteira')
       return await noPrazo(() => consultarLeiturasCarteira(pedidoContexto, contexto));
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'entrada_invalida' as const };
       if (request.method !== 'GET' && request.headers.get('origin') !== contexto.origem)
@@ -104,16 +105,15 @@ export async function comporPacientesNativo(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      let resultado = await contexto.cliente
-        .schema('api')
-        .rpc(
-          rota === 'carteira-familiar' || rota === 'paciente-familiar'
-            ? 'consultar_sessao_familiar_nativa'
-            : 'consultar_sessao_nativa',
-          {
-            p_request_id: crypto.randomUUID(),
-          },
-        );
+      let resultado =
+        rota === 'carteira-familiar' || rota === 'paciente-familiar'
+          ? await contexto.cliente
+              .schema('api')
+              .rpc('consultar_sessao_familiar_nativa', { p_request_id: crypto.randomUUID() })
+          : await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+              p_request_id: crypto.randomUUID(),
+              p_rota: rotaDoPedido(request),
+            });
       // Família interna usa sessão geral; convite familiar legado conserva
       // admissão própria. Fallback somente na ausência, jamais após erro.
       if (
@@ -121,9 +121,10 @@ export async function comporPacientesNativo(
         resultado.data === null &&
         (rota === 'carteira-familiar' || rota === 'paciente-familiar')
       )
-        resultado = await contexto.cliente
-          .schema('api')
-          .rpc('consultar_sessao_nativa', { p_request_id: crypto.randomUUID() });
+        resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+          p_request_id: crypto.randomUUID(),
+          p_rota: rotaDoPedido(request),
+        });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
       if (resultado.error) return { estado: 'servico_indisponivel' as const };
@@ -142,7 +143,7 @@ export async function comporPacientesNativo(
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
         perfil: sessao.data.usuario.perfil,
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return Response.json(criarErroPublicoSemCampos(inicial.estado, crypto.randomUUID()), {

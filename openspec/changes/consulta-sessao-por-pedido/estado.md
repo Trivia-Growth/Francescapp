@@ -8,6 +8,8 @@ Banco e servidor implementados e provados localmente. A porta `api.consultar_ses
 
 ## Última tarefa concluída
 
+- `tasks.md` 1.3 — Netlify e Edge. As composições chamam a porta nova com `rotaDoPedido(request)`. `autorizar` passa por `umaAutenticacaoPorLeitura` (`auth-nativo/pedido.ts`), e a Edge importa a mesma composição.
+- Evidência 1.3: `vitest run netlify/functions/_shared` sob `com-trava testes`. Antes da mudança: 126 arquivos e 809 testes passaram (base `origin/main`). Com a mudança, falharam 19 arquivos: mocks com o nome antigo, mock integral de `cliente.ts` e dois testes que fixavam a segunda autenticação em GET. Depois dos ajustes, os 3 arquivos alterados passaram (17 testes), além de `pedido.test.ts` (14 testes: POST/PUT/PATCH/DELETE reautenticam, GET/HEAD não, rota sem query string). `pnpm run lint` e `typecheck` passaram.
 - `tasks.md` 1.1 e 1.2 — migration `20261203100000_consulta_sessao_por_pedido.sql` e prova SQL.
 - Evidência: `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-consulta-sessao-por-pedido-local.sh` imprimiu `consulta_sessao_por_pedido: ok` (PostgreSQL 17.12, imagem do projeto). A prova cobriu:
   - paridade com a consulta antiga em 10 contas;

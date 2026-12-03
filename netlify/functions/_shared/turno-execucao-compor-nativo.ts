@@ -8,6 +8,7 @@ import {
   type ComandoExecucaoTurno,
 } from '../../../packages/contracts/src/turno-execucao-http.ts';
 import { criarContextoAuthNativo, credencialAuthRejeitada } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { carregarConfiguracaoServidor } from './configuracao-servidor.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
@@ -52,7 +53,7 @@ export async function comporExecucaoTurno(
         erro: { codigo: 'entrada_invalida' },
         request_id: crypto.randomUUID(),
       };
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       verificar();
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
@@ -66,9 +67,10 @@ export async function comporExecucaoTurno(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      let resultado = await contexto.cliente
-        .schema('api')
-        .rpc('consultar_sessao_nativa', { p_request_id: crypto.randomUUID() });
+      let resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+        p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
+      });
       if (!resultado.error && resultado.data === null)
         resultado = await contexto.cliente
           .schema('api')
@@ -88,7 +90,7 @@ export async function comporExecucaoTurno(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await autorizar();
     if (inicial.estado !== 'autorizado')
       return {
