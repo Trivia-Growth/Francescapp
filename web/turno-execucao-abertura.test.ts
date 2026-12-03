@@ -122,11 +122,18 @@ it('consulta de consentimento sem resposta não impede encerramento com passagem
     acessoPerdido: vi.fn(),
     localizacao: { coletar, registrar: vi.fn() },
   });
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Passagem e encerramento'));
+  const consultar = [...raiz.querySelectorAll('button')].find(
+    (item) => item.textContent === 'Passagem e encerramento',
+  );
+  consultar?.click();
   await vi.waitFor(() => expect(passagem.encerrar).not.toBeNull());
   await passagem.encerrar?.(usuario);
   expect(api.encerrar).toHaveBeenCalledOnce();
   expect(api.reconhecer).toHaveBeenCalledOnce();
   expect(coletar).toHaveBeenCalledOnce();
-  expect(raiz.textContent).toContain('Turno encerrado com síntese publicada');
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Turno encerrado com síntese publicada'),
+  );
   desmontar();
 });

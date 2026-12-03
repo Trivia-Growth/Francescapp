@@ -271,11 +271,20 @@ it('monta Meu turno no caso atual e desmonta ao sair da seção', async () => {
   await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'), {
     timeout: 3_000,
   });
+  expect(window.location.hash).toBe(`#paciente/${A}/meu-turno`);
   expect(caminhos).toContain(`/api/pacientes/${A}/turnos/atual`);
+  expect(caminhos).toContain(`/api/pacientes/${A}/turnos/ultimo`);
   expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/atual`);
-  expect(painel()).toContain('Encerrar exige síntese de passagem publicada');
+  expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/ultimo`);
+  const secao = within(el('ficha-painel'));
+  const abrir = secao.getByRole('button', { name: 'Abrir meu turno' });
+  expect(abrir).toHaveProperty('disabled', true);
+  secao.getByRole('checkbox', { name: 'Confirmo que desejo abrir meu turno neste caso.' }).click();
+  expect(abrir).toHaveProperty('disabled', false);
   el('ficha-aba-visao').click();
+  expect(window.location.hash).toBe(`#paciente/${A}/visao`);
   expect(document.querySelector('[data-turno-proprio]')).toBeNull();
+  expect(caminhos).not.toContain(`/api/pacientes/${A}/turnos/abrir`);
 });
 
 it('só mostra a seção da visão de tarefas ao profissional', async () => {
