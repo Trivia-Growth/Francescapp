@@ -2869,11 +2869,12 @@ function interromperLeiturasCarteira(): void {
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
+  // Uma antecipada ainda não adotada é anterior à gravação ou à ocultação: não pode
+  // substituir a releitura.
+  preleituras.clear();
 }
 
 function descartarGuardadoDaCarteira(): void {
-  // Uma antecipada ainda não adotada é anterior à gravação: não pode substituir a releitura.
-  preleituras.clear();
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
 }
@@ -2888,7 +2889,13 @@ function invalidarLeiturasCarteira(): void {
  * sessão já leu deixa de ser apagado na hora: na volta em menos de 60 s, `revalidarAcesso`
  * confirma a sessão (e o vínculo da ficha) e só então a tela reaparece, mostrando o guardado
  * recuado enquanto relê. Oculta por 60 s ou mais, a volta descarta como antes, antes de
- * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`). */
+ * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`).
+ *
+ * A Família fica fora: a decisão de 17/11 (`experiencia-minima-do-mock/estado.md`, "ocultar
+ * aba elimina leituras familiares da memória/DOM") continua valendo até o dono dizer o
+ * contrário. Na ficha, a reconfirmação é do vínculo e da audiência da seção aberta; os blocos
+ * de outras seções mostrados na Visão aparecem do guardado e relêem, como já acontece na
+ * navegação interna dentro de 60 s (regra de 01/12). */
 const OCULTO_MAXIMO_MS = 60_000;
 let descarteDaVolta: { desde: number; descartar: () => void } | null = null;
 
@@ -3560,7 +3567,8 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     return;
   if (resumoCarteira?.emVoo && !renovarApartir) return;
   const anterior =
-    resumoCarteira?.leitura ?? lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
+    resumoCarteira?.leitura ??
+    lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira, RETENCAO_LEITURA_MS);
   encerrarResumoCarteira();
   const venceu =
     anterior?.renovacao?.tipo === 'servidor' && anterior.renovacao.em <= performance.now();
@@ -5634,7 +5642,8 @@ document.addEventListener('visibilitychange', () => {
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
       interromperLeiturasCarteira();
-      adiarDescarteAoOcultar(descartarGuardadoDaCarteira);
+      if (sessao.usuario.perfil === 'familia') descartarGuardadoDaCarteira();
+      else adiarDescarteAoOcultar(descartarGuardadoDaCarteira);
       leituraFicha?.abort();
       leituraFicha = null;
       pacientesDaPagina = [];
@@ -5644,8 +5653,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && ficha && fichaPaciente) {
     const secao = ficha.secaoAtual();
     if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
-      // A Etapa conserva a intenção no mesmo caso. As outras fontes voltam a consultar
-      // somente depois que a casca e o editor reconfirmarem o acesso.
+      // A Etapa conserva a intenção no mesmo caso. As outras fontes só reaparecem depois que
+      // a casca e o editor reconfirmarem o acesso, mostrando o guardado (até 60 s) e relendo.
       suspenderLeituraDaVisao(true);
       const identidade = api.identidadeAtual();
       const pacienteId = fichaPaciente.id;

@@ -13,7 +13,7 @@ import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
  * - volta depois de 60 s: o guardado foi descartado e a tela espera a releitura;
  * - sessão expirada ao voltar: acesso, nada pintado;
  * - troca de conta ao voltar: acesso; a conta que entra em seguida nunca vê o guardado da outra;
- * - Família: mesmo comportamento, sem nenhuma rota da equipe. */
+ * - Família: fica fora (decisão de 17/11) e relê antes de mostrar, sem rota da equipe. */
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -217,7 +217,11 @@ test('troca de conta ao voltar: a conta seguinte nunca vê o guardado da anterio
   await expect(page.getByText(NOME_A)).toHaveCount(0);
 });
 
-test('Família: volta em menos de 60 s sem nenhuma rota da equipe', async ({ page }) => {
+// A Família fica fora do item 8 até o dono decidir (decisão de 17/11: ocultar a aba elimina as
+// leituras familiares da memória): a volta relê a lista antes de mostrá-la.
+test('Família: a volta não reexibe a lista guardada e não chama rota da equipe', async ({
+  page,
+}) => {
   await page.addInitScript((sid) => {
     sessionStorage.setItem('modo-acesso', 'familiar');
     sessionStorage.setItem('fluxo-familiar', 'A'.repeat(22));
@@ -244,9 +248,12 @@ test('Família: volta em menos de 60 s sem nenhuma rota da equipe', async ({ pag
   await page.waitForTimeout(300);
   await expect(page.getByText(NOME_A)).toHaveCount(0);
   api.liberar('/api/familiar/sessao');
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
-  api.liberar('/api/familiar/pacientes');
+  await expect(page.locator('#patients-view')).toBeVisible();
+  await expect.poll(() => api.pedidos.slice(antes)).toContain('/api/familiar/pacientes');
   await page.waitForTimeout(300);
+  await expect(page.getByText(NOME_A)).toHaveCount(0);
+  api.liberar('/api/familiar/pacientes');
+  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
   const daEquipe = api.pedidos
     .slice(antes)
     .filter(
