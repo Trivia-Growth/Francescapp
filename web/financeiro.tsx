@@ -94,7 +94,25 @@ function codigoDe(erro: unknown): string {
   return erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
 }
 
-type Contexto = { profissionalPadrao?: string; casoPadrao?: string };
+type Contexto = {
+  profissionalPadrao?: string;
+  casoPadrao?: string;
+  /** Guarda o identificador consultado para a volta à tela (filtro retomável). */
+  lembrar?: (filtro: { profissional?: string; caso?: string }) => void;
+};
+
+type Retomada = { aba: IdAba; profissional?: string; caso?: string };
+
+/** Filtros retomáveis (redesign 3.4): a aba e os identificadores consultados voltam ao
+ *  reabrir o Financeiro na mesma sessão. Só critérios, nunca valores; a consulta volta a ser
+ *  pedida por ação explícita, porque cada leitura é conferida no servidor. Outra conta ou
+ *  sessão começa vazia. */
+const retomadas = new Map<string, Retomada>();
+
+/** Para testes: esquece os filtros retomáveis. */
+export function esquecerFiltrosFinanceiro(): void {
+  retomadas.clear();
+}
 
 /** Campo de texto no mesmo desenho da área: rótulo e controle numa coluna. O valor fica no
  * DOM (não controlado) e é lido pela referência no envio, como a tela imperativa fazia. */
@@ -321,8 +339,11 @@ function Valores({
       vivo.current = false;
     };
   }, []);
-  const consultar = () =>
-    ciclo.executar(() => servico.listarValores(profissional.current?.value.trim() ?? ''));
+  const consultar = () => {
+    const alvo = profissional.current?.value.trim() ?? '';
+    contexto.lembrar?.({ profissional: alvo });
+    return ciclo.executar(() => servico.listarValores(alvo));
+  };
 
   const registrar = async (evento: FormEvent) => {
     evento.preventDefault();
@@ -551,6 +572,7 @@ function Despesas({
 
   const consultar = () => {
     const alvo = caso.current?.value.trim() ?? '';
+    contexto.lembrar?.({ caso: alvo });
     definirCasoConsultado(alvo);
     return ciclo.executar(() => servico.listarDespesas(alvo));
   };
@@ -779,15 +801,16 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
           vazio: 'Nenhum turno no período consultado.',
           erro: 'Não foi possível apurar o período.',
         }}
-        aoConsultar={() =>
+        aoConsultar={() => {
+          contexto.lembrar?.({ profissional: profissional.current?.value.trim() ?? '' });
           void ciclo.executar(() =>
             servico.consultarApuracao({
               profissional_usuario_id: profissional.current?.value.trim() ?? '',
               periodo_inicio: inicio.current?.value ?? '',
               periodo_fim: fim.current?.value ?? '',
             }),
-          )
-        }
+          );
+        }}
         vazio={(apuracao) => apuracao.linhas.length === 0}
       >
         {(apuracao) =>
@@ -842,23 +865,50 @@ export function TelaFinanceiro({
   profissionalPadrao,
   casoPadrao,
 }: { servico: ServicoFinanceiro } & Contexto) {
-  const [aba, definirAba] = useState<IdAba>('valores');
+  const chave = servico.identidade
+    ? `${servico.identidade.usuario_id}:${servico.identidade.session_id}`
+    : null;
+  const [retomada] = useState<Retomada | undefined>(() => {
+    for (const outra of retomadas.keys()) if (outra !== chave) retomadas.delete(outra);
+    return chave ? retomadas.get(chave) : undefined;
+  });
+  const [aba, definirAba] = useState<IdAba>(retomada?.aba ?? 'valores');
   // Com uma gravação em curso a aba não troca: desmontar o painel perderia o aviso e a
   // próxima tentativa sairia com outro identificador e outra chave de idempotência, o que
   // duplicaria o lançamento se a primeira já tivesse dado certo.
   const [gravando, definirGravando] = useState(false);
-  const contexto = { profissionalPadrao, casoPadrao };
+  const lembrar = (mudanca: Partial<Retomada>) => {
+    if (!chave) return;
+    retomadas.set(chave, { aba, ...retomadas.get(chave), ...mudanca });
+  };
+  const contexto: Contexto = {
+    profissionalPadrao: retomada?.profissional ?? profissionalPadrao,
+    casoPadrao: retomada?.caso ?? casoPadrao,
+    lembrar,
+  };
   return (
-    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-4">
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Financeiro do cuidado
-      </h2>
-      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-        Valores combinados por turno, despesas do caso e apuração de repasse. Quem cuida do caso não
-        vê esta área; o acesso vem da concessão financeira e é conferido no servidor a cada
-        consulta.
-      </p>
-      <Abas className="min-w-0" value={aba} onValueChange={(valor) => definirAba(valor as IdAba)}>
+    <section
+      data-largura="ampla"
+      className="financeiro grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-4"
+    >
+      <header className="administracao-cabecalho">
+        <div>
+          <h2>Financeiro do cuidado</h2>
+          <p>
+            Valores combinados por turno, despesas do caso e apuração de repasse. Quem cuida do caso
+            não vê esta área; o acesso vem da concessão financeira e é conferido no servidor a cada
+            consulta.
+          </p>
+        </div>
+      </header>
+      <Abas
+        className="min-w-0"
+        value={aba}
+        onValueChange={(valor) => {
+          definirAba(valor as IdAba);
+          lembrar({ aba: valor as IdAba });
+        }}
+      >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
           {ABAS.map((item) => (
             <Aba key={item.id} value={item.id} disabled={gravando && item.id !== aba}>
@@ -867,7 +917,8 @@ export function TelaFinanceiro({
           ))}
         </FaixaAbas>
         {ABAS.map((item) => (
-          <PainelAba key={item.id} value={item.id} className="grid gap-sistema-4">
+          // Consulta e registro lado a lado quando há largura útil (composição de R4).
+          <PainelAba key={item.id} value={item.id} className="financeiro-painel grid gap-sistema-4">
             {item.id === 'valores' ? (
               <Valores servico={servico} contexto={contexto} aoGravar={definirGravando} />
             ) : item.id === 'despesas' ? (

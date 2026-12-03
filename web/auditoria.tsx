@@ -67,6 +67,27 @@ function limiteDoDia(data: string, fim: boolean): string {
   return new Date(`${data}T${fim ? '23:59:59.999' : '00:00:00'}`).toISOString();
 }
 
+type FiltrosTela = { caso: string; acao: string; resultado: string; de: string; ate: string };
+
+const FILTROS_VAZIOS: FiltrosTela = { caso: '', acao: '', resultado: '', de: '', ate: '' };
+
+/** Filtros retomáveis (redesign 3.4): sair da Auditoria e voltar na mesma sessão reabre os
+ *  filtros aplicados e a página em que a pessoa estava. Só os critérios ficam em memória,
+ *  por identidade e sessão, nunca registros; trocar de conta ou recarregar começa vazio. */
+const retomada = new Map<
+  string,
+  { filtros: FiltrosTela; cursor: string | undefined; anteriores: (string | undefined)[] }
+>();
+
+/** Para testes e troca de conta: esquece os filtros retomáveis. */
+export function esquecerFiltrosAuditoria(): void {
+  retomada.clear();
+}
+
+function chaveRetomada(identidade: { usuario_id: string; session_id: string }): string {
+  return `${identidade.usuario_id}:${identidade.session_id}`;
+}
+
 /** Política da fatia 9b para a Auditoria: NADA é guardado. O registro de acessos é dado
  *  sensível e sempre lido na hora; o cache de leituras serve só para que pedidos iguais
  *  simultâneos (duplo clique em Aplicar) virem um GET, com `gcTime: 0` — a entrada some
@@ -87,11 +108,20 @@ export function TelaAuditoria({
   const [temAnteriores, definirTemAnteriores] = useState(false);
   const [casos, definirCasos] = useState<readonly Caso[]>([]);
 
-  const [caso, definirCaso] = useState('');
-  const [acao, definirAcao] = useState('');
-  const [resultado, definirResultado] = useState('');
-  const [de, definirDe] = useState('');
-  const [ate, definirAte] = useState('');
+  const [retomar] = useState(() => {
+    // Só a identidade vigente: outra conta na mesma aba não herda filtros.
+    for (const chave of retomada.keys())
+      if (chave !== chaveRetomada(servico.identidade)) retomada.delete(chave);
+    return retomada.get(chaveRetomada(servico.identidade));
+  });
+  const inicial = retomar?.filtros ?? FILTROS_VAZIOS;
+  const [caso, definirCaso] = useState(inicial.caso);
+  const [acao, definirAcao] = useState(inicial.acao);
+  const [resultado, definirResultado] = useState(inicial.resultado);
+  const [de, definirDe] = useState(inicial.de);
+  const [ate, definirAte] = useState(inicial.ate);
+  const [falhou, definirFalhou] = useState(false);
+  const aplicadosRef = useRef<FiltrosTela>(inicial);
 
   const ativaRef = useRef(true);
   useEffect(
@@ -101,8 +131,8 @@ export function TelaAuditoria({
     [],
   );
 
-  const cursorRef = useRef<string | undefined>(undefined);
-  const anterioresRef = useRef<(string | undefined)[]>([]);
+  const cursorRef = useRef<string | undefined>(retomar?.cursor);
+  const anterioresRef = useRef<(string | undefined)[]>([...(retomar?.anteriores ?? [])]);
   const proximoCursorRef = useRef<string | null>(null);
 
   const geracaoRef = useRef(0);
@@ -110,7 +140,15 @@ export function TelaAuditoria({
     async (cursor: string | undefined, filtros: Omit<FiltrosAuditoria, 'limite' | 'cursor'>) => {
       const geracao = ++geracaoRef.current;
       const vigente = () => ativaRef.current && geracao === geracaoRef.current;
+      // Lembra o pedido (critérios e página) já ao pedir: sair antes da resposta também
+      // retoma no mesmo ponto.
+      retomada.set(chaveRetomada(servico.identidade), {
+        filtros: aplicadosRef.current,
+        cursor,
+        anteriores: [...anterioresRef.current],
+      });
       definirOcupada(true);
+      definirFalhou(false);
       definirStatus('Carregando registros…');
       try {
         const entrada: FiltrosAuditoria = { limite: 25, cursor, ...filtros };
@@ -139,6 +177,7 @@ export function TelaAuditoria({
       } catch (erro) {
         if (!vigente()) return;
         definirItens([]);
+        definirFalhou(true);
         proximoCursorRef.current = null;
         definirProximoCursor(null);
         const codigo = erro instanceof FalhaApi ? erro.codigo : null;
@@ -154,34 +193,55 @@ export function TelaAuditoria({
     [servico],
   );
 
-  const filtrosAtuais = useCallback((): Omit<FiltrosAuditoria, 'limite' | 'cursor'> => {
-    const entrada: Omit<FiltrosAuditoria, 'limite' | 'cursor'> = {};
-    if (caso) entrada.paciente_id = caso;
-    if (acao.trim()) entrada.acao = acao.trim();
-    if (resultado) entrada.resultado = resultado as FiltrosAuditoria['resultado'];
-    if (de) entrada.instante_de = limiteDoDia(de, false);
-    if (ate) entrada.instante_ate = limiteDoDia(ate, true);
-    return entrada;
-  }, [caso, acao, resultado, de, ate]);
+  const filtrosDe = useCallback(
+    (tela: FiltrosTela): Omit<FiltrosAuditoria, 'limite' | 'cursor'> => {
+      const entrada: Omit<FiltrosAuditoria, 'limite' | 'cursor'> = {};
+      if (tela.caso) entrada.paciente_id = tela.caso;
+      if (tela.acao.trim()) entrada.acao = tela.acao.trim();
+      if (tela.resultado) entrada.resultado = tela.resultado as FiltrosAuditoria['resultado'];
+      if (tela.de) entrada.instante_de = limiteDoDia(tela.de, false);
+      if (tela.ate) entrada.instante_ate = limiteDoDia(tela.ate, true);
+      return entrada;
+    },
+    [],
+  );
+  const filtrosAtuais = useCallback(
+    () => filtrosDe({ caso, acao, resultado, de, ate }),
+    [filtrosDe, caso, acao, resultado, de, ate],
+  );
+  /** Páginas seguintes e anteriores usam os filtros APLICADOS, não o que está digitado. */
+  const filtrosAplicados = useCallback(() => filtrosDe(aplicadosRef.current), [filtrosDe]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela — a primeira carga usa sempre os filtros vazios, como na versão anterior.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela — retoma os filtros aplicados nesta sessão, ou começa vazia.
   useEffect(() => {
-    void carregar(undefined, {});
+    definirTemAnteriores(anterioresRef.current.length > 0);
+    void carregar(cursorRef.current, filtrosAplicados());
   }, []);
 
-  useEffect(() => {
-    if (!opcoes.listarCasos) return;
+  /* A Carteira só é lida quando o filtro de caso é usado (SC-VIS-026-D) ou quando há um caso
+     retomado a nomear. A leitura passa por `lerGuardado` em `main.ts`: pedidos iguais viram
+     um GET da mesma primeira página. */
+  const casosPedidosRef = useRef(false);
+  const pedirCasos = useCallback(() => {
+    if (!opcoes.listarCasos || casosPedidosRef.current) return;
+    casosPedidosRef.current = true;
     opcoes
       .listarCasos()
       .then((lista) => {
         if (ativaRef.current) definirCasos(lista);
       })
       .catch(() => {
-        /* sem a lista, o filtro fica só com "Todos" em vez de sumir no meio da sessão */
+        // Sem a lista, o filtro fica só com "Todos"; uma nova interação tenta de novo.
+        casosPedidosRef.current = false;
       });
   }, [opcoes]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só na montagem, para dar nome a um caso retomado.
+  useEffect(() => {
+    if (inicial.caso) pedirCasos();
+  }, []);
 
   function aplicarFiltros() {
+    aplicadosRef.current = { caso, acao, resultado, de, ate };
     anterioresRef.current = [];
     definirTemAnteriores(false);
     void carregar(undefined, filtrosAtuais());
@@ -193,6 +253,7 @@ export function TelaAuditoria({
     definirResultado('');
     definirDe('');
     definirAte('');
+    aplicadosRef.current = FILTROS_VAZIOS;
     anterioresRef.current = [];
     definirTemAnteriores(false);
     void carregar(undefined, {});
@@ -203,14 +264,14 @@ export function TelaAuditoria({
     if (!proximo) return;
     anterioresRef.current.push(cursorRef.current);
     definirTemAnteriores(true);
-    void carregar(proximo, filtrosAtuais());
+    void carregar(proximo, filtrosAplicados());
   }
 
   function voltarPagina() {
     if (anterioresRef.current.length === 0) return;
     const anterior = anterioresRef.current.pop();
     definirTemAnteriores(anterioresRef.current.length > 0);
-    void carregar(anterior, filtrosAtuais());
+    void carregar(anterior, filtrosAplicados());
   }
 
   const colunas: readonly ColunaTabela<EventoAuditoria>[] = useMemo(
@@ -228,7 +289,14 @@ export function TelaAuditoria({
       {
         titulo: 'Operação',
         largura: 'w-[23%]',
-        celula: (item) => <span title={item.acao}>{acaoLegivel(item.acao)}</span>,
+        celula: (item) => (
+          <span className="auditoria-operacao">
+            <span>{acaoLegivel(item.acao)}</span>
+            {/* Linguagem humana na linha; o nome técnico da operação, que é o valor aceito
+                pelo filtro Operação, fica como detalhe. Nenhum identificador inteiro (FR-039). */}
+            <code className="auditoria-tecnico">{item.acao}</code>
+          </span>
+        ),
       },
       {
         titulo: 'Objeto',
@@ -253,7 +321,7 @@ export function TelaAuditoria({
   );
 
   return (
-    <div data-tela="auditoria" className="min-w-0">
+    <div data-tela="auditoria" data-largura="ampla" className="auditoria min-w-0">
       <MolduraTela
         titulo="Registro de acessos e alterações"
         explicacao="Cada consulta, alteração e mudança de acesso fica registrada com quem fez, quando e sobre o quê. O registro não guarda o conteúdo em si, e não pode ser apagado nem corrigido depois."
@@ -265,29 +333,36 @@ export function TelaAuditoria({
             Filtrar registros
           </h3>
           <form
-            className="@container/filtros m-0 grid min-w-0 max-w-none gap-sistema-4 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+            className="auditoria-filtros @container/filtros m-0 grid min-w-0 max-w-none gap-sistema-4 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
             noValidate
             onSubmit={(evento) => {
               evento.preventDefault();
               aplicarFiltros();
             }}
           >
-            <div className="grid grid-cols-1 gap-sistema-4 @min-[40rem]/filtros:grid-cols-2">
+            <div className="grid grid-cols-1 gap-sistema-4 @min-[40rem]/filtros:grid-cols-2 @min-[60rem]/filtros:grid-cols-3">
               {opcoes.listarCasos ? (
-                <SelecaoAprimorada
-                  id="auditoria-caso"
-                  rotulo="Caso"
-                  value={caso}
-                  onChange={(evento) => definirCaso(evento.currentTarget.value)}
-                  classeEnvelope="mb-0"
+                // A lista de casos só é pedida quando o filtro recebe foco ou toque.
+                <div
+                  className="min-w-0"
+                  onFocusCapture={pedirCasos}
+                  onPointerDownCapture={pedirCasos}
                 >
-                  <option value="">Todos</option>
-                  {casos.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.nome}
-                    </option>
-                  ))}
-                </SelecaoAprimorada>
+                  <SelecaoAprimorada
+                    id="auditoria-caso"
+                    rotulo="Caso"
+                    value={caso}
+                    onChange={(evento) => definirCaso(evento.currentTarget.value)}
+                    classeEnvelope="mb-0"
+                  >
+                    <option value="">Todos</option>
+                    {casos.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nome}
+                      </option>
+                    ))}
+                  </SelecaoAprimorada>
+                </div>
               ) : null}
               <Campo
                 id="auditoria-acao"
@@ -338,10 +413,21 @@ export function TelaAuditoria({
           </form>
         </section>
 
+        {falhou ? (
+          <div className="flex flex-wrap items-center gap-sistema-3">
+            <Botao
+              peso="secundario"
+              disabled={ocupada}
+              aoAtivar={() => void carregar(cursorRef.current, filtrosAplicados())}
+            >
+              Tentar de novo
+            </Botao>
+          </div>
+        ) : null}
         <section
           aria-label="Resultados da auditoria"
           aria-busy={ocupada}
-          className="@container/auditoria min-w-0 rounded-superficie bg-sistema-superficie px-sistema-4 shadow-cartao empty:hidden lateral:px-sistema-5"
+          className="auditoria-resultados @container/auditoria min-w-0 rounded-superficie border border-borda bg-sistema-superficie px-sistema-4 shadow-cartao empty:hidden lateral:px-sistema-5"
         >
           {itens.length ? (
             <>

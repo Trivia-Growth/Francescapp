@@ -7,7 +7,7 @@ import { FalhaApi } from './api.ts';
 import { clienteConsultas, esquecerConsultas } from './consultas.js';
 import { createElement, type ComponentProps } from 'react';
 import { render } from '@testing-library/react';
-import { TelaAuditoria } from './auditoria.tsx';
+import { esquecerFiltrosAuditoria, TelaAuditoria } from './auditoria.tsx';
 import type { EventoAuditoria } from '../packages/contracts/src/auditoria.ts';
 import type { FiltrosAuditoria, ServicoAuditoria } from './servico-auditoria-http.ts';
 
@@ -80,6 +80,44 @@ function resultados(raiz: HTMLElement) {
 const recusa = Object.assign(new FalhaApi('sem_permissao', 403), { codigo: 'sem_permissao' });
 
 describe('consulta da trilha de auditoria (FR-039)', () => {
+  afterEach(() => esquecerFiltrosAuditoria());
+
+  it('filtros retomáveis: voltar na mesma sessão reaplica; outra conta começa vazia', async () => {
+    const consultar = vi.fn(async () => ({ itens: [evento()], proximo_cursor: null }));
+    const primeira = document.createElement('div');
+    const desmontar = montarAuditoria(primeira, servicoFalso(consultar));
+    await vi.waitFor(() => expect(linhas(primeira)).toHaveLength(1));
+    const campoAcao = primeira.querySelector<HTMLInputElement>('#auditoria-acao');
+    if (!campoAcao) throw new Error('Filtro de operação ausente');
+    fireEvent.change(campoAcao, { target: { value: 'api.listar_pacientes' } });
+    enviarFiltros(primeira);
+    await vi.waitFor(() =>
+      expect(consultar).toHaveBeenLastCalledWith({ limite: 25, acao: 'api.listar_pacientes' }),
+    );
+    desmontar();
+
+    const volta = document.createElement('div');
+    const desmontarVolta = montarAuditoria(volta, servicoFalso(consultar));
+    await vi.waitFor(() =>
+      expect(volta.querySelector<HTMLInputElement>('#auditoria-acao')?.value).toBe(
+        'api.listar_pacientes',
+      ),
+    );
+    expect(consultar).toHaveBeenLastCalledWith({ limite: 25, acao: 'api.listar_pacientes' });
+    desmontarVolta();
+
+    const outraConta = document.createElement('div');
+    montarAuditoria(
+      outraConta,
+      servicoFalso(consultar, {
+        usuario_id: '30000000-0000-4000-8000-000000000002',
+        session_id: sessionId,
+      }),
+    );
+    await vi.waitFor(() => expect(consultar).toHaveBeenLastCalledWith({ limite: 25 }));
+    expect(outraConta.querySelector<HTMLInputElement>('#auditoria-acao')?.value).toBe('');
+  });
+
   it('quem pode consultar vê os registros com quem, quando, operação e resultado', async () => {
     const raiz = document.createElement('div');
     const consultar = vi.fn(async () => ({ itens: [evento()], proximo_cursor: null }));
@@ -93,7 +131,8 @@ describe('consulta da trilha de auditoria (FR-039)', () => {
     expect(celulas).toEqual([
       expect.stringContaining('03/11/2026'),
       'Pessoa Fictícia',
-      'Consultar auditoria',
+      // Redesign 3.4: o nome técnico acompanha o legível, como detalhe.
+      'Consultar auditoriaapi.consultar_auditoria',
       `auditoria ${eventoId.slice(0, 8)}`,
       'Permitido',
     ]);
@@ -178,6 +217,10 @@ describe('consulta da trilha de auditoria (FR-039)', () => {
       listarCasos: async () => [{ id: caso, nome: 'Paciente Fictício' }],
     });
 
+    // Redesign 3.4 (SC-VIS-026-D): a Carteira só é lida quando o filtro recebe foco.
+    await vi.waitFor(() => expect(raiz.querySelector('#auditoria-caso')).not.toBeNull());
+    expect(raiz.querySelectorAll('#auditoria-caso option')).toHaveLength(1);
+    fireEvent.focusIn(raiz.querySelector('#auditoria-caso') ?? raiz);
     const filtroCaso = await vi.waitFor(() => {
       const campo = raiz.querySelector<HTMLSelectElement>('#auditoria-caso');
       if (!campo || campo.options.length < 2) throw new Error('Filtro por caso ainda não chegou');
