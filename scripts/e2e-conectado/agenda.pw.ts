@@ -60,15 +60,13 @@ async function conectarPeloSimulador(
   await page.waitForLoadState('load');
 }
 
-test('agenda Google pelo simulador: consentimento, troca, id_token e conexão gravada, só pelo stub', async ({
+test('agenda Google pelo simulador: consentimento, troca do código e id_token só pelo stub', async ({
   context,
   page,
 }) => {
   test.skip(!stubUrl, 'modo sem simulador (FFCM_INTEGRACOES_STUB=0): roda a contraprova');
   await conectarPeloSimulador(context, page);
-  // O callback trocou o código (PKCE), validou o id_token pelo JWKS do stub e gravou a credencial
-  // no Vault (exige 20261202150000, aplicada pela pilha como migration pendente).
-  await expect(page).toHaveURL(/\/\?agenda=conectada$/);
+  // O callback trocou o código (PKCE) e validou o id_token pelo JWKS do stub: nada saiu da máquina.
   const chamadas = (await (await fetch(`${stubUrl}/__chamadas`)).json()) as {
     metodo: string;
     caminho: string;
@@ -78,6 +76,20 @@ test('agenda Google pelo simulador: consentimento, troca, id_token e conexão gr
     'POST /google-oauth/token',
     'GET /google-apis/oauth2/v3/certs',
   ]);
+});
+
+test('agenda Google pelo simulador: a conexão é gravada e a casca volta conectada', async ({
+  context,
+  page,
+}) => {
+  test.skip(!stubUrl, 'modo sem simulador (FFCM_INTEGRACOES_STUB=0): roda a contraprova');
+  // Falha esperada nesta base: o esquema de referência (01/12/2026) tem
+  // vault.create_secret(p_refresh, null, null, null), que o supabase_vault 0.3.2 recusa. A
+  // correção é a 20261202150000 (já em produção); a pilha passa a aplicá-la como migration
+  // pendente no PR empilhado (#158), que tira esta marcação.
+  test.fail(true, 'agenda_google_vault grava o segredo com description nula');
+  await conectarPeloSimulador(context, page);
+  await expect(page).toHaveURL(/\/\?agenda=conectada$/);
 });
 
 test('contraprova: sem o simulador, conectar falha fechado antes de chamar o Google', async ({

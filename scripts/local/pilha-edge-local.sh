@@ -115,9 +115,7 @@ case "$modo" in
       grep -vxF -e public -e "$existentes" | while read -r papel; do
         case "$papel" in *_login) atributo=login ;; *) atributo=nologin ;; esac
         echo "create role \"$papel\" $atributo noinherit;"
-      # Como postgres, como em produção (as migrations os criaram como postgres): no PG16+ o
-      # criador recebe ADMIN automático, que as migrations usam para conceder SET a si mesmas.
-      done | docker exec -i "$banco" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null
+      done | sql >/dev/null
     sql < "$referencia/schema.sql" > "$trabalho/restauracao.log" 2>&1 || {
       grep -m5 ERROR "$trabalho/restauracao.log"; exit 1; }
     sql < "$referencia/complemento.sql" >/dev/null
@@ -126,16 +124,6 @@ case "$modo" in
     sql < "$referencia/privilegios-externos.sql" >/dev/null
     cofre
     sql -c "revoke all on public.usuario from anon, authenticated;" >/dev/null
-    # Migrations ainda não aplicadas em produção (versão acima de versao-maxima.txt), como o
-    # db push as aplicaria: como postgres, em ordem de nome. Assim a pilha é "produção + o PR".
-    maxima=$(cat "$referencia/versao-maxima.txt")
-    for migration in "$raiz"/supabase/migrations/*.sql; do
-      versao=$(basename "$migration" | cut -c1-14)
-      [ "$versao" -gt "$maxima" ] || continue
-      docker exec -i "$banco" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 <"$migration" >/dev/null ||
-        { echo "pilha-edge: migration $(basename "$migration") falhou." >&2; exit 1; }
-      echo "pilha-edge: migration pendente aplicada: $(basename "$migration")."
-    done
     fixture "$lote"
     echo "pilha-edge: de pé (API 127.0.0.1:55421)."
     ;;

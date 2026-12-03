@@ -25,17 +25,12 @@ if [ "${FFCM_PG_NATIVO:-}" != 1 ] && { [ "${FFCM_PG_NATIVO:-}" = 0 ] || ! comman
   # Suítes em paralelo chegam aqui juntas: só uma cria o contêiner.
   exec 8>>"${XDG_RUNTIME_DIR:-/tmp}/ffcm-pg-conteiner.lock"
   flock 8
-  # TMPDIR em disco (fora do /tmp, que é tmpfs na VM) também precisa de escrita no contêiner:
-  # é onde as suítes criam os clusters. Montagem diferente da atual recria o contêiner.
-  temporario=$(CDPATH= cd -- "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P || echo /tmp)
-  case "$temporario" in /tmp | /tmp/*) extra= ;; *) extra=$temporario ;; esac
-  atual=$(docker inspect -f '{{.Config.Image}} {{.State.Running}} {{index .Config.Labels "ffcm.tmpdir"}}' "$conteiner" 2>/dev/null || :)
-  if [ "$atual" != "$imagem true $extra" ]; then
+  atual=$(docker inspect -f '{{.Config.Image}} {{.State.Running}}' "$conteiner" 2>/dev/null || :)
+  if [ "$atual" != "$imagem true" ]; then
     docker rm -f "$conteiner" >/dev/null 2>&1 || :
-    # shellcheck disable=SC2046
     docker run -d --name "$conteiner" --init --network none --user 0 \
-      --memory 3g --cpus 6 --shm-size 1g --label "ffcm.tmpdir=$extra" \
-      -v "$HOME:$HOME:ro" -v /tmp:/tmp $( [ -z "$extra" ] || printf -- '-v %s:%s' "$extra" "$extra") \
+      --memory 3g --cpus 6 --shm-size 1g \
+      -v "$HOME:$HOME:ro" -v /tmp:/tmp \
       --entrypoint sleep "$imagem" infinity >/dev/null
     # O grupo 0 do contêiner é o grupo do usuário no host: com ele o servidor atravessa $HOME
     # (0750) e lê os SQL do projeto em pg_read_file, como um PostgreSQL nativo leria.

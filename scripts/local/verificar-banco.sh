@@ -32,17 +32,14 @@ fi
 "$local_dir/pg.sh" true
 
 resultados=$(mktemp -d "${TMPDIR:-/tmp}/ffcm-banco.XXXXXXXX")
-# Suítes que falham (ou que preservam de propósito) deixam o cluster em $TMPDIR/ffcm-*: ~50 MB cada,
+# Suítes que falham (ou que preservam de propósito) deixam o cluster em /tmp/ffcm-*: ~50 MB cada,
 # e /tmp é tmpfs. Em 01/12/2026 eram 260 sobras (9,2 GB) e a VM ficou sem espaço. No fim desta
 # rodada saem os diretórios que ELA criou; FFCM_BANCO_PRESERVAR=1 guarda para depurar.
-ls -d "${TMPDIR:-/tmp}"/ffcm-* /tmp/ffcm-* 2>/dev/null | LC_ALL=C sort -u >"$resultados/antes"
+ls -d /tmp/ffcm-* 2>/dev/null | sort >"$resultados/antes"
 limpar() {
   if [ "${FFCM_BANCO_PRESERVAR:-}" != 1 ]; then
-    ls -d "${TMPDIR:-/tmp}"/ffcm-* /tmp/ffcm-* 2>/dev/null | LC_ALL=C sort -u | LC_ALL=C comm -13 "$resultados/antes" - |
-      awk -v t="${TMPDIR:-/tmp}/ffcm-" '
-        function ok(p) { return index($0, p) == 1 && substr($0, length(p) + 1) ~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/ }
-        ok("/tmp/ffcm-") || ok(t)' |
-      grep -v "^$resultados\$" >"$resultados/novos" || :
+    ls -d /tmp/ffcm-* 2>/dev/null | sort | comm -13 "$resultados/antes" - |
+      grep -E '^/tmp/ffcm-[A-Za-z0-9_.-]+$' | grep -v "^$resultados\$" >"$resultados/novos" || :
     if [ -s "$resultados/novos" ]; then
       # Dados do cluster pertencem ao postgres do contêiner (Docker rootless): o root dele apaga.
       if docker inspect -f '{{.State.Running}}' "${FFCM_PG_CONTEINER:-ffcm-pg}" 2>/dev/null | grep -q true; then
