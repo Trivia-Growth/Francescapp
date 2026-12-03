@@ -52,6 +52,11 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - As janelas de corte dos próximos lotes seguem pendentes de autorização.
 
+## Lote 7 — identidade
+
+- PR #187, branch `codex/edge-lote7`, base `5c13ec41`. 9.1 concluída em `45d8ed8f` com cookie, CSRF e atestado verificados. Os 11 caminhos novos no inventário continuam na Netlify. Nenhuma migration.
+- Próximo passo: registrar as provas de entrada, revogação e convivência das duas plataformas do roteiro local.
+
 ## Lote 3 — plano e coordenação
 
 - PR #140, branch `claude/edge-lote3`, base `main` com D8 em `b260d0a`. As nove Edge Functions migradas têm 20 caminhos na tabela, todos com destino `netlify`.

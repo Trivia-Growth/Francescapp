@@ -284,14 +284,16 @@ Depende de 7.4. `agenda-google` (13 caminhos), `transcricao`, `exportacoes`.
 - [ ] 8.3 Provar o comportamento de falha e de resposta perdida nas integrações, sem repetição automática que duplique efeito externo. Evidência: testes de timeout e reconsulta.
 - [ ] 8.4 Encaminhar os 18 caminhos e verificar paridade. Evidência: comparação registrada.
 
-## 9. Lote 7 — identidade, 1 rota e 9 caminhos
+## 9. Lote 7 — identidade, 1 função e 12 caminhos
 
-Depende de 8.4. `auth`. Último por decisão de desenho (E2).
+O corte depende de 8.4 (E2). A função `auth` cobre os 11 caminhos do `config.path` da Netlify na base `5c13ec41`, incluindo as duas confirmações internas e as duas rotas de sessão familiar, mais o `GET /api/sessao` já encaminhado. O inventário anterior de nove caminhos antecede essas inclusões.
 
-- [ ] 9.1 Migrar `auth` preservando literalmente cookie selado, `x-sessao`, CSRF, atestado de operação e os tempos de expiração. Nenhum campo, nome de cabeçalho ou formato muda (D4). Evidência: comparação do cookie e dos cabeçalhos emitidos entre as duas plataformas.
+- [x] 9.1 Migrar `auth` preservando literalmente cookie selado, `x-sessao`, CSRF, atestado de operação e os tempos de expiração. Nenhum campo, nome de cabeçalho ou formato muda (D4). Evidência: comparação do cookie e dos cabeçalhos emitidos entre as duas plataformas.
+  - **PR #187, base `5c13ec41`, código provado em `45d8ed8f`.** Uma composição para Netlify e Edge preserva os contratos e os interruptores por ambiente. O caminho da ativação familiar mantém o bloqueio vigente e só ele declara a dependência do cofre via adaptador D8 na Edge. Sem migration e sem alteração dos rewrites.
+  - **D4.** O Auth nativo emite cookies `ffcm-auth-<fluxo>` com `Path=/` e, em origem HTTPS, `Secure`, `HttpOnly`, `SameSite=Lax` e os mesmos tempos de vida nos dois destinos. `Path=/api/sessao` continua no núcleo do cookie selado e seus testes. A composição nativa mantém `x-sessao` e a validação de `Origin`. Os testes existentes de sessão, CSRF, cookies, auth nativo e borda deram 321 aprovados e dois sem fixture PostgreSQL na coleta geral. A prova `regras-atendimento-d8.sh` fez 11 comparações via Supavisor, incluindo a recusa com o papel do cofre retirado.
 - [ ] 9.2 Provar entrada, renovação, encerramento e revogação de sessão contra a Edge Function. Evidência: testes positivos e negativos, incluindo sessão inválida, expirada e revogada.
 - [ ] 9.3 Provar que sessão emitida pela plataforma antiga continua válida durante a transição, e vice-versa. Evidência: teste cruzado nas duas direções (design E2).
-- [ ] 9.4 Encaminhar os 9 caminhos e verificar paridade. Evidência: comparação registrada.
+- [ ] 9.4 Encaminhar os 11 caminhos restantes e verificar paridade. Evidência: comparação registrada.
 
 ## 10. Corte final
 
