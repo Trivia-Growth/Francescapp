@@ -319,7 +319,7 @@ export function TelaContatoPaciente({
         ) : listaConteudo.tipo === 'erro' ? (
           <EstadoErro
             titulo={listaConteudo.texto}
-            texto="A lista pode estar desatualizada. Use a conferência abaixo."
+            texto="A lista não foi carregada. Isto não quer dizer que não haja contatos; use a conferência abaixo."
           />
         ) : listaConteudo.tipo === 'vazio' ? (
           <EstadoVazio titulo="Nenhum contato cadastrado." />
