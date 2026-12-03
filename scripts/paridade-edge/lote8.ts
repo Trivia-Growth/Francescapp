@@ -1,6 +1,6 @@
 import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import { turnoExecucaoHttp } from '../../packages/contracts/src/turno-execucao-http.ts';
-import { type Caso, type Lote, sessao } from './tipos.ts';
+import { type Caso, type Lote, pessoa as idPessoa, sessao } from './tipos.ts';
 
 const um = '40000000-0000-4000-8000-000000000031';
 const dois = '40000000-0000-4000-8000-000000000032';
@@ -25,7 +25,10 @@ function matriz(caminho: string, autorizado: number, outroPerfil = 403, metodo?:
 }
 
 const casos: Record<string, Caso[]> = {
-  acessos: matriz('/api/acessos', 1),
+  acessos: [
+    { nome: 'sem x-sessao', caminho: '/api/acessos', esperado: 422 },
+    ...matriz('/api/acessos', 1).slice(1),
+  ],
   avisos: [
     { nome: 'disponibilidade pública', caminho: '/api/avisos/disponibilidade', esperado: 200 },
     { nome: 'anônimo', caminho: '/api/avisos', esperado: 401 },
@@ -53,7 +56,29 @@ const casos: Record<string, Caso[]> = {
       caminho: '/api/agenda/realizacao/disponibilidade',
       esperado: 200,
     },
-    { nome: 'anônimo', caminho: '/api/agenda/realizacao/consulta', metodo: 'POST', esperado: 401 },
+    ...matriz('/api/agenda/realizacao/consulta', 2, 403, 'POST').map((caso) => ({
+      ...caso,
+      corpo: JSON.stringify({ eventos: [{ evento_id: 'evento-ficticio' }] }),
+      cabecalhos: {
+        ...caso.cabecalhos,
+        'content-type': 'application/json',
+        origin: process.env.FFCM_APP_ORIGIN ?? '',
+      },
+    })),
+    {
+      ...autenticar('/api/agenda/realizacao/consulta', 2, 403),
+      nome: 'profissional tenta consultar a agenda de outro usuário',
+      metodo: 'POST',
+      corpo: JSON.stringify({
+        agenda_usuario_id: idPessoa(1),
+        eventos: [{ evento_id: 'evento-ficticio' }],
+      }),
+      cabecalhos: {
+        'x-sessao': sessao(2),
+        'content-type': 'application/json',
+        origin: process.env.FFCM_APP_ORIGIN ?? '',
+      },
+    },
   ],
   'segredos-integracoes': matriz('/api/admin/segredos-integracoes', 1),
   'substituicao-case-manager': [
@@ -106,5 +131,16 @@ export const lote: Lote = {
       ...(padrao.endsWith('/disponibilidade') ? {} : { erroEsperado: 'servico_indisponivel' }),
     })),
     revogada: revogados[funcao] ?? [],
+  },
+  provas: {
+    async desligada() {
+      const padrao = caminhos[0]?.padrao;
+      if (!padrao) throw new Error('Função sem caminho na tabela.');
+      const caminho = padrao.replace(/:[a-z_]+/g, um);
+      const resposta = await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/${funcao}${caminho}`);
+      if (resposta.status !== 404 || (await resposta.json())?.erro?.codigo !== 'nao_encontrado')
+        throw new Error('Chamada direta sem assinatura não devolveu 404.');
+      return 1;
+    },
   },
 };
