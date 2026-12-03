@@ -298,7 +298,8 @@ Depende de 8.4. `auth`. Último por decisão de desenho (E2).
 O inventário de E10 delimita as 12 funções. O código pode avançar em paralelo aos lotes 5 a 7. O corte continua sujeito a autorização.
 
 - [x] L8.1 Inventariar as funções Netlify e Edge contra E3 e conferir a compatibilidade com o #183.
-- [ ] L8.2 Migrar as 12 funções com composição compartilhada e registrar os caminhos para o corte.
+- [x] L8.2 Migrar as 12 funções com composição compartilhada e registrar os caminhos para o corte.
+  - #185 prepara 59 padrões com destino `netlify` e 12 entrypoints assinados. `turno-execucao` declara os 16 caminhos da API e preserva temporariamente o wildcard legado, que precisa sair no corte. Nenhuma migration nova; o ensaio usa a migration de vínculo vigente caso o snapshot local seja anterior a ela.
 - [ ] L8.3 Provar testes existentes, paridade HTTP (D8), matriz de autorização e Deno check.
 - [ ] L8.4 Registrar a revisão independente e tratar achados antes de ativar o PR.
 - [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.

@@ -51,6 +51,8 @@ Em `5c13ec41`, os 39 nomes da tabela E3 correspondem a funções Netlify existen
 
 A preparação de código deste lote ocorre em paralelo aos lotes 5 a 7, mantendo a ordem de corte aprovada e a emissão de identidade por último. `anamnese`, `linha-tempo`, `pendencias` e `documentos` pertencem ao lote 5. O #183 altera o consumidor de turnos e seu cancelamento, preservando caminhos e métodos HTTP.
 
+O lote prepara 59 padrões. Para `turno-execucao`, os 16 caminhos concretos seguem `turnoExecucaoHttp` e recebem chaves distintas por padrão. O wildcard legado continua atendendo na Netlify até o corte. No mesmo commit do corte, remover tanto os padrões individuais quanto o wildcard de `config.path` e conferir a precedência e a recusa de caminhos desconhecidos na CDN.
+
 A borda autoriza a origem do rewrite e escolhe a chave por padrão. A composição compartilhada preserva sessão, atestado, perfil, vínculo e demais controles da RPC. O isolate usa o Supavisor em modo transação, inclusive no caminho de Auth Admin de `acessos`, que continua condicionado ao perfil administrador. A negativa sem vínculo deve ser provada para as operações que o exigem, inclusive financeiro e aprovador.
 
 ### E4 — Cada lote é reversível por linha de tabela até o corte final

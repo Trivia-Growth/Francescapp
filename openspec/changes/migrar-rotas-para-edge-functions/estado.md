@@ -70,4 +70,5 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - **Onde está:** branch `codex/edge-lote8` sobre `5c13ec41`. L8.1 concluída. A comparação de `git ls-tree` e E3 encontrou 12 nomes exclusivos da Netlify entre 51 funções Netlify, 39 nomes planejados e 28 entradas Edge.
 - **Compatibilidade:** o diff do #183 em `293721f7` preserva os endpoints e altera o cancelamento no cliente.
-- **Próximo passo:** montar as 12 entradas sobre as composições existentes e provar os contratos na pilha local. A publicação e o corte aguardam autorização.
+- **Última tarefa:** L8.2 prepara 12 funções e 59 padrões no #185. A Edge reutiliza a composição da Netlify sobre o Supavisor transacional. O `deno check` inicial detectou a ausência de `pdf-lib` no mapa. O check da entrada de execução passou após registrar a mesma versão já usada pela Netlify.
+- **Próximo passo:** provar a matriz na pilha local e fechar a revisão independente. A publicação e o corte aguardam autorização. O corte de execução de turno exige retirar também o wildcard legado do `config.path`.
