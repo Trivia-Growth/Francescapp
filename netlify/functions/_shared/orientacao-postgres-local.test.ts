@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import pg from 'pg';
+import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
 import { operarOrientacaoNativa } from './orientacao-nativa.ts';
@@ -64,6 +65,7 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
           autorizar: autorizado,
           revalidar: autorizado,
           cifra,
+          idempotencia: criarIdempotenciaNativa(cifra),
           atestador: criarAtestadorOperacao({
             keyId: 'teste',
             chave: new Uint8Array(32).fill(0x42),
@@ -101,18 +103,55 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       );
       expect(vazio).toMatchObject({ ok: true, dados: [] });
 
-      const criada = await operarOrientacaoNativa(
+      const criacao = {
+        operacao: 'gravar',
+        paciente_id,
+        versao_esperada: 0,
+        situacao: 'vigente',
+        ...conteudo,
+      } as const;
+      // Simula a perda depois do commit, no retorno da RPC, antes de responder ao cliente.
+      let dadosConfirmados: unknown;
+      const perda = await operarOrientacaoNativa(prof.request, criacao, {
+        ...prof.portas,
+        executar: async (...args) => {
+          dadosConfirmados = await prof.portas.executar(...args);
+          throw new Error('Resposta perdida depois do commit.');
+        },
+      });
+      expect(dadosConfirmados).toMatchObject({ ok: true });
+      expect(perda).toMatchObject({ ok: false, erro: { codigo: 'pendencia_externa' } });
+      const criada = await operarOrientacaoNativa(prof.request, criacao, prof.portas);
+      const repetida = await operarOrientacaoNativa(prof.request, criacao, prof.portas);
+      expect(criada).toMatchObject({ ok: true });
+      if (!criada.ok || !criada.dados || Array.isArray(criada.dados)) throw new Error();
+      expect(dadosConfirmados).toMatchObject({
+        dados: { orientacao_id: criada.dados.orientacao_id, versao: 1 },
+      });
+      expect(repetida).toMatchObject({ ok: true, dados: criada.dados });
+
+      const conflitoIdempotencia = await operarOrientacaoNativa(
         prof.request,
-        { operacao: 'gravar', paciente_id, versao_esperada: 0, situacao: 'vigente', ...conteudo },
+        { ...criacao, texto: 'Orientação fictícia diferente' },
         prof.portas,
       );
+      expect(conflitoIdempotencia).toMatchObject({
+        ok: false,
+        erro: { codigo: 'conflito_idempotencia' },
+      });
+
+      const lista = await operarOrientacaoNativa(
+        prof.request,
+        { operacao: 'ler', paciente_id },
+        prof.portas,
+      );
+      expect(lista).toMatchObject({ ok: true, dados: [criada.dados] });
       // Texto decifrado de volta prova que a cifra e o AAD fecham ponta a ponta.
       expect(criada).toMatchObject({
         ok: true,
         dados: { versao: 1, situacao: 'vigente', texto: conteudo.texto, autor: conteudo.autor },
       });
-      const orientacao_id =
-        criada.ok && !Array.isArray(criada.dados) ? criada.dados?.orientacao_id : undefined;
+      const { orientacao_id } = criada.dados;
       expect(orientacao_id).toMatch(/^[0-9a-f-]{36}$/);
 
       // Nascer superada é recusado antes mesmo de ir ao banco.
@@ -172,6 +211,9 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       );
       expect(conflito).toMatchObject({ ok: false, erro: { codigo: 'conflito_versao' } });
 
+      const repetidaAposRevisao = await operarOrientacaoNativa(prof.request, criacao, prof.portas);
+      expect(repetidaAposRevisao).toMatchObject({ ok: true, dados: criada.dados });
+
       // Sessão encerrada perde o acesso mesmo com atestado válido.
       const conexao = await pool.connect();
       try {
@@ -182,11 +224,7 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       } finally {
         conexao.release();
       }
-      const negado = await operarOrientacaoNativa(
-        prof.request,
-        { operacao: 'ler', paciente_id },
-        prof.portas,
-      );
+      const negado = await operarOrientacaoNativa(prof.request, criacao, prof.portas);
       expect(negado).toMatchObject({ ok: false, erro: { codigo: 'sem_permissao' } });
     } finally {
       await pool.end();

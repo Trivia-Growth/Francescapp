@@ -86,6 +86,9 @@ alter table supabase_migrations.schema_migrations owner to postgres;
 create or replace function auth.uid() returns uuid language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid $$;
 SQL
 [ ! -f "$dir/privilegios_externos.sql" ] || psql_como supabase_admin < "$dir/privilegios_externos.sql" >/dev/null
+# Referência versionada (supabase/referencia/producao): grants em vault/extensions/auth/storage
+# que o dump de esquema não traz, os mesmos que a pilha local aplica.
+[ ! -f "$dir/privilegios-externos.sql" ] || psql_como supabase_admin < "$dir/privilegios-externos.sql" >/dev/null
 [ ! -f "$dir/historico.sql" ] || psql_como supabase_admin < "$dir/historico.sql" >/dev/null
 if [ -f "$dir/inventario_producao.txt" ]; then
   local_inv=$(psql_como supabase_admin -At < "$projeto/supabase/tests/ensaio_producao_inventario.sql")

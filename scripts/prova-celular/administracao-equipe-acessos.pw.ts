@@ -105,8 +105,8 @@ test('V3: Acessos sem nenhum acesso mostra o estado vazio das outras telas', asy
   });
   await expect(vazio).toBeVisible();
   if (CAPTURAS) await page.screenshot({ path: join(CAPTURAS, 'acessos-390.png'), fullPage: true });
-  // Mesmo componente das outras telas: título em corpo semibold de 16 px, bloco tracejado.
-  await expect(vazio).toHaveCSS('font-size', '16px');
+  // Mesmo componente das outras telas: título em corpo semibold de 15 px, bloco tracejado.
+  await expect(vazio).toHaveCSS('font-size', '15px');
   await expect(vazio).toHaveCSS('font-weight', '600');
   await expect(vazio.locator('xpath=..')).toHaveCSS('border-top-style', 'dashed');
   await expect(page.locator('output[aria-live]').filter({ hasText: 'Nenhum acesso' })).toHaveCount(

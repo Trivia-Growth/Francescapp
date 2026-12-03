@@ -34,10 +34,26 @@ Sete lotes, do menos arriscado ao mais. Cada um fecha com a matriz de autorizaç
 | 2 | 4 | 16 | `barreira-acesso`, `barreira-contato`, `barreira-equipe`, `barreira-tarefa` | São as próprias barreiras. Migrar cedo e com atenção total, ainda com volume pequeno e zero parâmetro |
 | 3 | 9 | 19 | `plano`, `aprovador-plano`, `aprovar-objetivo`, `campo-extra-plano`, `habilitacao-plano-crise`, `plano-crise`, `orientacao`, `encaminhamento`, `tarefas-cuidado` | Primeiro domínio com parâmetro no path. Exercita o parseamento de sufixo em volume real |
 | 4 | 9 | 21 | `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `vinculos-profissionais`, `concessoes-equipe`, `convites-familiares`, `cancelar-convite-familiar`, `consulta-convite-familiar` | Cadastro, vínculo e concessão. Depende das barreiras do lote 2 já estarem provadas |
-| 5 | 8 | 16 | `anamnese`, `diario`, `saude`, `linha-tempo`, `contexto-cuidado`, `rede-cuidado`, `pendencias`, `documentos` | Conteúdo clínico com audiência familiar. Precisa dos lotes 2 e 4 provados |
+| 5 | 8 | 17 | `anamnese`, `diario`, `saude`, `linha-tempo`, `contexto-cuidado`, `rede-cuidado`, `pendencias`, `documentos` | Conteúdo clínico com audiência familiar. Precisa dos lotes 2 e 4 provados |
 | 6 | 3 | 18 | `agenda-google`, `transcricao`, `exportacoes` | Integrações externas. `agenda-google` tem 13 caminhos em 40 linhas, mas depende de OAuth e Vault |
 | 7 | 1 | 9 | `auth` | Maior risco, migra com todo o resto já provado (E2) |
-| | **39** | **104** | | |
+| | **39** | **105** | | |
+
+### E10 — Lote 8: rotas acrescentadas após o inventário inicial
+
+Em `5c13ec41`, os 39 nomes da tabela E3 correspondem a funções Netlify existentes. Das 51 funções Netlify na base, 28 já têm entrada Edge. As 12 abaixo ficaram fora da tabela e nenhuma tem entrada Edge na base.
+
+| Domínio | Funções |
+| --- | --- |
+| Jornada de trabalho | `turnos`, `turno-execucao`, `ficha-plantao`, `realizacao-compromisso` |
+| Cuidado e operação | `avisos`, `conversao-diario-tarefa`, `estado-emocional`, `substituicao-case-manager` |
+| Governança | `financeiro`, `acessos`, `papel-declarado`, `segredos-integracoes` |
+
+A preparação de código deste lote ocorre em paralelo aos lotes 5 a 7, mantendo a ordem de corte aprovada e a emissão de identidade por último. `anamnese`, `linha-tempo`, `pendencias` e `documentos` pertencem ao lote 5. O #183 mantém os caminhos e métodos atendidos pelas funções `turnos` e `turno-execucao`. Em `96279bb1`, o redesign acrescenta registro e último turno compartilhado, ambos atendidos pela Edge `pacientes`, e amplia os metadados de cifra para esses registros.
+
+O lote prepara 59 padrões. Para `turno-execucao`, os 16 caminhos concretos seguem `turnoExecucaoHttp` e recebem chaves distintas por padrão. O wildcard legado continua atendendo na Netlify até o corte. No mesmo commit do corte, remover tanto os padrões individuais quanto o wildcard de `config.path` e conferir a precedência e a recusa de caminhos desconhecidos na CDN.
+
+A borda autoriza a origem do rewrite e escolhe a chave por padrão. A composição compartilhada preserva sessão, atestado, perfil, vínculo e demais controles da RPC. O isolate usa o Supavisor em modo transação, inclusive no caminho de Auth Admin de `acessos`, que continua condicionado ao perfil administrador. A negativa sem vínculo deve ser provada para as operações que o exigem, inclusive financeiro e aprovador.
 
 ### E4 — Cada lote é reversível por linha de tabela até o corte final
 

@@ -1,0 +1,87 @@
+{
+  "sha": "720dd0724eee4a48c02d5037599194f508468c7f",
+  "node": "v22.23.5",
+  "chromium": "159.0.8154.6",
+  "transporte": "Vite em loopback, API interceptada com dados fictícios",
+  "somenteLista": false,
+  "resultados": [
+    {
+      "nome": "foco sem atalho",
+      "largura": 390,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/ficha-plantao/pendencias",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        }
+      ],
+      "trustedTypes": true,
+      "marcos": {
+        "primeiroY": 313.8634033203125,
+        "rolouAntes": 0,
+        "rolouDepois": 0,
+        "focoFinal": "Abrir ficha"
+      }
+    }
+  ]
+}

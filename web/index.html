@@ -44,10 +44,10 @@ SOFTWARE.
   <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self' https://ndbzhtraromokxjjmoav.supabase.co https://accounts.google.com; object-src 'none'; require-trusted-types-for 'script'; trusted-types ffcm-casca">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="referrer" content="same-origin">
     <meta name="color-scheme" content="light">
-    <meta name="theme-color" content="#839352">
+    <meta name="theme-color" content="#242b1a">
     <title>FFCMApp | Acesso</title>
     <!-- Instalação na tela inicial (FR-071). O ícone é provisório: recorte proporcional do logo
          recebido, sem redesenho. Trocar quando chegar o material vetorial do marketing. -->
@@ -62,24 +62,19 @@ SOFTWARE.
   </head>
   <body>
     <a class="fixed -top-[100px] left-4 z-10 bg-(--white) p-3 focus:top-3" href="#conteudo">Ir para o conteúdo</a>
-    <header id="topo-acesso" class="[body:has(#patients-view:not([hidden]))_&]:hidden flex min-h-[92px] flex-wrap items-center justify-between gap-x-[24px] gap-y-3 border-b border-(--line) bg-(--white) px-[5%] py-[20px] max-[760px]:min-h-[78px] max-[760px]:gap-3 max-[760px]:px-[22px] max-[760px]:py-4">
-      <div class="flex items-baseline gap-4 max-[760px]:block"><span class="text-(length:--texto-3) font-bold tracking-[-.025em] text-(--primary) max-[760px]:block">FFCMApp</span><span class="text-(length:--texto-1) text-(--muted)">Francescato</span></div>
+    <header id="topo-acesso" class="[body:has(#patients-view:not([hidden]))_&]:hidden flex items-center gap-sistema-4">
+      <img class="casca-assinatura" src="/convite-familiar/assets/francescato-assinatura.jpg" width="1280" height="1280" alt="Francescato Family Case Management">
+      <span class="font-serifada text-pagina-barra">FFCMApp</span>
     </header>
     <div id="casca-barra"></div>
     <main id="conteudo" tabindex="-1">
       <div id="estado-rede-raiz" class="contents"></div>
       <p id="revalidacao-status" class="before:inline-block before:size-[.8em] before:me-[.6em] before:rounded-full before:border-2 before:border-current before:border-r-transparent before:content-[''] before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mb-4 rounded-[7px] bg-(--panel) px-[14px] py-3 text-(length:--texto-2) data-[tone=error]:text-(--error)" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
-      <!-- Acesso. A coluna estreita boiando no branco era o tell de amadorismo mais visível
-           da entrada: no computador a página agora usa a largura toda em grade clara, com a
-           marca e a frase de um lado e os caminhos de entrada numa superfície só do outro.
-           No celular a mesma ordem do DOM volta a ser uma coluna, e quem chega encontra o
-           caminho de entrada antes do aviso de ambiente. Nenhum texto acordado mudou. -->
       <section id="login-view" class="mx-auto grid max-w-[1180px] gap-6 px-[5%] pt-8 pb-7 max-[760px]:gap-5 max-[760px]:px-5 max-[760px]:pt-7 max-[760px]:pb-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(360px,460px)] min-[900px]:grid-rows-[auto_1fr] min-[900px]:items-start min-[900px]:gap-x-8 min-[900px]:pt-[calc(var(--espaco-8)+var(--espaco-5))] min-[900px]:[grid-template-areas:'apresentacao_caminhos'_'rodape_caminhos']" aria-labelledby="login-title">
         <div class="grid justify-items-start gap-5 min-[900px]:[grid-area:apresentacao]">
-          <img class="mb-5 block size-24 object-contain max-[760px]:mb-4 max-[760px]:size-20" src="./assets/ffcm-logo-branco.jpg" width="96" height="96" alt="FFCM, marca Francescato">
-          <h1 id="login-title" class="mb-0 max-w-[14ch] max-[760px]:max-w-none" tabindex="-1">Estamos aqui com você.</h1>
+          <h1 id="login-title" class="mb-0 max-w-[14ch] text-[clamp(2.5rem,5vw,4.5rem)] max-[760px]:max-w-none" tabindex="-1">Estamos aqui com você.</h1>
         </div>
-        <section class="w-full max-w-[460px] rounded-cartao border border-(--line) bg-(--white) min-[900px]:max-w-none min-[900px]:[grid-area:caminhos]" aria-label="Formas de entrar">
+        <section class="casca-painel-acesso w-full max-w-[460px] rounded-dialogo min-[900px]:max-w-none min-[900px]:[grid-area:caminhos]" aria-label="Formas de entrar">
           <div class="p-5 [&>form:first-child]:mt-0 [&>details]:border-t [&>details]:border-(--line) [&>details:last-of-type]:border-b [&_details>summary+p]:mb-4 [&_details>summary+p]:text-(length:--texto-1) [&_details>summary+p]:text-(--muted) [&_details>details]:mt-4 [&_details>details]:border-t [&_details>details]:border-(--line) [&_summary]:flex [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-3 [&_summary]:py-3 [&_summary]:font-semibold [&_summary]:text-(--primary) [&_summary]:after:content-['▾'] [&_details[open]>summary]:after:content-['▴'] [&_summary::-webkit-details-marker]:hidden">
             <form id="google-login-form" action="/api/auth/google" method="post">
               <input type="hidden" name="fluxo" id="google-fluxo">
@@ -166,9 +161,10 @@ SOFTWARE.
                 <button id="reload-patients" class="min-[761px]:max-[1199px]:mt-sistema-6" data-peso="secundario" type="button">Atualizar lista</button>
                 <div id="filtros-carteira" class="min-w-0 max-w-full min-[761px]:max-[1199px]:mt-sistema-6 has-[details[open]]:basis-full has-[details[open]]:mt-0" hidden></div>
               </div>
+              <div id="casca-orientacao-familiar"></div>
               <p id="list-status" class="my-sistema-4 text-meta text-sistema-texto-secundario data-[tone=error]:text-sistema-erro" role="status" aria-live="polite" aria-atomic="true"></p>
               <div id="carteira-carregando" class="grid gap-sistema-2 [&>span]:h-14 [&>span]:rounded-sistema-controle [&>span]:bg-sistema-hoje" aria-hidden="true" hidden><span></span><span></span></div>
-              <div id="list-empty" class="grid gap-sistema-2 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4" hidden><h3 class="m-0 font-sans text-lg font-semibold">Nenhum paciente nesta lista</h3><p id="empty-description" class="m-0 max-w-texto text-corpo text-sistema-texto-secundario">Nenhum cadastro disponível para seu acesso.</p></div>
+              <div id="list-empty" class="grid gap-sistema-2 rounded-dialogo bg-francescato-papel p-sistema-4 shadow-francescato-superficie" hidden><h3 class="m-0 font-sans text-lg font-semibold">Nenhum paciente nesta lista</h3><p id="empty-description" class="m-0 max-w-texto text-corpo text-sistema-texto-secundario">Nenhum cadastro disponível para seu acesso.</p></div>
               <p id="busca-vazia" class="m-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 text-corpo text-sistema-texto-secundario" hidden>Nenhum paciente desta página corresponde ao que você digitou. Avance para as próximas páginas para continuar procurando.</p>
               <div id="patients-body" class="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie px-sistema-3" hidden></div>
               <nav id="pagination" class="mt-sistema-5 flex flex-wrap items-center justify-end gap-sistema-2" aria-label="Páginas de pacientes" hidden>
@@ -264,6 +260,6 @@ SOFTWARE.
       <noscript><p class="mx-auto my-[32px] p-5">Ative JavaScript para entrar e consultar pacientes. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
     </main>
     <div id="raiz-react"></div>
-    <footer id="rodape" class="[body:has(#patients-view:not([hidden]))_&]:ms-(--largura-casca) [body:has(#patients-view:not([hidden]))_&]:me-0 [body:has(#patients-view:not([hidden]))_&]:pl-[4%] max-[760px]:[body:has(#patients-view:not([hidden]))_&]:pl-0 mx-[5%] flex flex-wrap justify-between gap-x-[24px] gap-y-2 border-t border-(--line) py-[22px] text-(length:--texto-1) text-(--muted) max-[760px]:mx-[22px]">FFCMApp <span>Francescato · Family Case Management</span><span id="rodape-ambiente" class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] max-[760px]:order-3 max-[760px]:basis-full max-[760px]:text-center max-[760px]:[body:has(#patients-view:not([hidden]))_&]:px-2 max-[760px]:[body:has(#patients-view:not([hidden]))_&]:py-[3px]">Ambiente de teste · dados fictícios</span></footer>
+    <footer id="rodape" class="[body:has(#patients-view:not([hidden]))_&]:ms-(--largura-casca) [body:has(#patients-view:not([hidden]))_&]:me-0 [body:has(#patients-view:not([hidden]))_&]:pl-[4%] max-[760px]:[body:has(#patients-view:not([hidden]))_&]:pl-0 mx-[5%] flex flex-wrap justify-between gap-x-[24px] gap-y-2 py-[22px] text-(length:--texto-1) text-(--muted) max-[760px]:mx-[22px]">FFCMApp <span>Francescato · Family Case Management</span><span id="rodape-ambiente" class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] max-[760px]:order-3 max-[760px]:basis-full max-[760px]:text-center max-[760px]:[body:has(#patients-view:not([hidden]))_&]:px-2 max-[760px]:[body:has(#patients-view:not([hidden]))_&]:py-[3px]">Ambiente de teste · dados fictícios</span></footer>
   </body>
 </html>

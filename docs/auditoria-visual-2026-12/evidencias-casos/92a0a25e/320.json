@@ -1,0 +1,166 @@
+{
+  "sha": "92a0a25e35fb122877d139d41ec69830b3c7bf12",
+  "node": "v22.23.5",
+  "chromium": "159.0.8154.6",
+  "resultados": [
+    {
+      "nome": "profissional",
+      "perfil": "profissional",
+      "largura": 320,
+      "controle": {
+        "excessoHorizontal": 0,
+        "focoRestaurado": true,
+        "buscaLocalGETs": 0,
+        "larguraDoPlaceholder": {
+          "disponivel": 119,
+          "texto": 102,
+          "fonte": "13px"
+        }
+      },
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200,
+          "cancelado": true
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/tarefas",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "porCaso": true,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {
+            "filtro_revisao": "vencida"
+          },
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "porCaso": false,
+          "filtros": {},
+          "cursor": false,
+          "status": 200
+        }
+      ]
+    }
+  ]
+}

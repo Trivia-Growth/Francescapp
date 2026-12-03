@@ -38,6 +38,7 @@ export function criarServicoPlanoHttp(
     paciente?: string,
     objetivo?: string,
     chave?: string,
+    sinal?: AbortSignal,
   ) => {
     const rota = rotasPlano[nome];
     const corpo = rota.entrada.parse(entrada);
@@ -98,7 +99,9 @@ export function criarServicoPlanoHttp(
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20_000),
+        signal: sinal
+          ? AbortSignal.any([sinal, AbortSignal.timeout(20_000)])
+          : AbortSignal.timeout(20_000),
       });
       if (rota.metodo !== 'GET' && resposta.status === 202) throw new Error();
       if (!resposta.headers.get('content-type')?.includes('application/json')) throw new Error();
@@ -193,11 +196,14 @@ export function criarServicoPlanoHttp(
         undefined,
         crypto.randomUUID(),
       )) as z.output<typeof aprovacaoObjetivoPlanoSchema>,
-    consultarObjetivos: async (paciente, cursor) =>
+    consultarObjetivos: async (paciente, cursor, sinal) =>
       (await enviar(
         'consultar',
         { limite: 20, ...(cursor ? { cursor } : {}) },
         paciente,
+        undefined,
+        undefined,
+        sinal,
       )) as Awaited<ReturnType<ServicoPlanoCuidado['consultarObjetivos']>>,
     consultarHistorico: async (paciente, objetivo, cursor) =>
       (await enviar(

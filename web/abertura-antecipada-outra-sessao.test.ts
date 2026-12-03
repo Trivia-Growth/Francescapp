@@ -16,10 +16,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-/* Revisão de segurança do #136 (B1): a aba guardou a sessão A, mas o cookie já é da sessão B
- * (nova entrada em outra aba). A carteira antecipada sai endereçada a A; a confirmação traz
- * B. O que foi lido para A não pode aparecer nem ser adotado: a tela relê com B. */
-it('sessão confirmada diferente da guardada: nada lido para a antiga chega à tela', async () => {
+it('restaura a carteira apenas para a sessão confirmada quando o id guardado é antigo', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   window.history.replaceState(null, '', '/#carteira');
   sessionStorage.setItem('modo-acesso', 'google');
@@ -48,6 +45,6 @@ it('sessão confirmada diferente da guardada: nada lido para a antiga chega à t
   const lista = document.getElementById('patients-view');
   await vi.waitFor(() => expect(lista?.textContent).toContain('Pessoa Da Sessão Atual'));
   expect(lista?.textContent).not.toContain('Pessoa Lida Para A Sessão Antiga');
-  expect(enderecados).toEqual([sessaoA, sessaoB]);
+  expect(enderecados).toEqual([sessaoB]);
   expect(sessionStorage.getItem('sessao-google')).toBe(sessaoB);
 });

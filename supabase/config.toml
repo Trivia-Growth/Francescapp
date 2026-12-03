@@ -85,6 +85,17 @@ verify_jwt = false
 
 
 # ── Lote 2 — barreiras ──
+[functions.barreira-acesso]
+verify_jwt = false
+
+[functions.barreira-contato]
+verify_jwt = false
+
+[functions.barreira-equipe]
+verify_jwt = false
+
+[functions.barreira-tarefa]
+verify_jwt = false
 
 
 # ── Lote 3 — plano e coordenação ──
@@ -118,9 +129,57 @@ verify_jwt = false
 
 
 # ── Lote 4 — paciente, vínculos e concessões ──
+[functions.pacientes]
+verify_jwt = false
 
+[functions.edicao-paciente]
+verify_jwt = false
+
+[functions.contato]
+verify_jwt = false
+
+[functions.acesso-paciente]
+verify_jwt = false
+
+[functions.vinculos-profissionais]
+verify_jwt = false
+
+[functions.concessoes-equipe]
+verify_jwt = false
+
+[functions.convites-familiares]
+verify_jwt = false
+
+[functions.cancelar-convite-familiar]
+verify_jwt = false
+
+[functions.consulta-convite-familiar]
+verify_jwt = false
 
 # ── Lote 5 — conteúdo clínico ──
+[functions.anamnese]
+verify_jwt = false
+
+[functions.diario]
+verify_jwt = false
+
+[functions.saude]
+verify_jwt = false
+
+[functions.linha-tempo]
+verify_jwt = false
+
+[functions.contexto-cuidado]
+verify_jwt = false
+
+[functions.rede-cuidado]
+verify_jwt = false
+
+[functions.pendencias]
+verify_jwt = false
+
+[functions.documentos]
+verify_jwt = false
 
 
 # ── Lote 6 — integrações externas ──
@@ -130,3 +189,40 @@ verify_jwt = false
 
 
 # ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ──
+
+# Lote 8: cada entrada verifica a assinatura da regra antes da composição.
+[functions.acessos]
+verify_jwt = false
+
+[functions.avisos]
+verify_jwt = false
+
+[functions.conversao-diario-tarefa]
+verify_jwt = false
+
+[functions.estado-emocional]
+verify_jwt = false
+
+[functions.ficha-plantao]
+verify_jwt = false
+
+[functions.financeiro]
+verify_jwt = false
+
+[functions.papel-declarado]
+verify_jwt = false
+
+[functions.realizacao-compromisso]
+verify_jwt = false
+
+[functions.segredos-integracoes]
+verify_jwt = false
+
+[functions.substituicao-case-manager]
+verify_jwt = false
+
+[functions.turno-execucao]
+verify_jwt = false
+
+[functions.turnos]
+verify_jwt = false

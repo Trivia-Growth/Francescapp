@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Referências originais · Francescato</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f2eb;color:#25251e;font:16px system-ui,sans-serif}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem 1rem;padding:1rem}h1{font:1.45rem Georgia,serif;margin:0 auto 0 0}
+select,button,label{font:inherit}select,button{color:inherit;background:white;border:0;border-radius:7px;padding:.65rem;max-width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #73612e}
+main{margin:0 auto;text-align:center;overflow:auto}img{vertical-align:top;width:auto;height:auto;max-width:100%}main.native img{max-width:none}
+p{margin:.6rem 1rem 1rem}#missing{padding:2rem;background:white;text-align:left}small{display:block;margin-top:.5rem}
+</style>
+<header><h1>Referências originais</h1><select id="choice" aria-label="Tela de referência"></select>
+<label><input id="zoom" type="checkbox"> Tamanho original</label>
+<button type="button" id="load">Carregar arquivos originais</button><input id="files" type="file" accept="image/png" multiple hidden></header>
+<p id="caption" aria-live="polite"></p>
+<main id="canvas"><img id="art" alt=""><div id="missing" hidden>Carregue o PNG fornecido para esta referência. <small id="filename"></small></div></main>
+<script>
+const refs=[{"id": "R1", "name": "Gestão de Casos Francescato Assessoria-6.png", "size": "1536 × 1024", "desc": "Mosaico do sistema e cinco passagens no telefone.", "sha": "3090cf7a3b37831f173f096810dd5698709c3f942859c948f1985f052e27b37c", "src": "referencias/R1.png"}, {"id": "R2", "name": "Imagem do ChatGPT 1 de dez. de 2026, 22_41_41-1.png", "size": "1586 × 992", "desc": "Central de Acolhimento com fotografia e painéis de trabalho.", "sha": "f1c1b4b08dcbdc8cb9ea9c08c7cea153c7c1c10fd6e27ce33d190d7b4eb3c78d", "src": "referencias/R2.png"}, {"id": "R3", "name": "Imagem do ChatGPT 1 de dez. de 2026, 22_41_58-1.png", "size": "1586 × 992", "desc": "Segunda exportação da Central, com a mesma composição.", "sha": "f1c1b4b08dcbdc8cb9ea9c08c7cea153c7c1c10fd6e27ce33d190d7b4eb3c78d", "src": "referencias/R2.png"}, {"id": "R4", "name": "Imagem do ChatGPT 1 de dez. de 2026, 22_42_01-2.png", "size": "1586 × 992", "desc": "Carteira com filtros, tabela e coluna de apoio.", "sha": "47724f85e907fae74d4d08f602222a7693bd3e07b65769321261a497cfc75fb0", "src": "referencias/R4.png"}, {"id": "R5", "name": "Imagem do ChatGPT 1 de dez. de 2026, 22_42_02-3.png", "size": "1586 × 992", "desc": "Detalhe com faixa de identidade, plano e linha do tempo.", "sha": "73191beefec9961c3113c2f0b752fa7a8c837f3d940b6a538ec7f73fc2071940", "src": "referencias/R5.png"}, {"id": "R6", "name": "Painel Familiar Francescato em Verde Oliva-7.png", "size": "897 × 1752", "desc": "Família no telefone, cartão de identidade, atalhos e barra inferior.", "sha": "59386bc1d63383d29bb4a8e190acf8c7f1e93e55a8b61e1f06ffe49149d64f11", "src": "referencias/R6.png"}, {"id": "R7", "name": "Painel Familiar Francescato-1.png", "size": "1672 × 941", "desc": "Portal familiar em desktop, último registro e próximos compromissos.", "sha": "ed5d01420bc146aec910e843f5884734debb285be00259449341db1a382107cb", "src": "referencias/R7.png"}, {"id": "R8", "name": "Painel Francescato Assessoria-1.png", "size": "1672 × 941", "desc": "Home executiva com banner, ações, filas e destaques.", "sha": "180035b96fbdeab57d4051c421b472d60fdefbc99492260044b63e8ba2161167", "src": "referencias/R8.png"}, {"id": "R9", "name": "Painel Francescato_ Gestão de Casos-2.png", "size": "1536 × 1024", "desc": "Sistema adaptativo com Carteira, Ficha e Meu turno.", "sha": "4126945c696b13d835ab6257b76f3879871eba8790ac584c81703053d155ee5a", "src": "referencias/R9.png"}, {"id": "R10", "name": "Painel Premium de Gestão de Casos-5.png", "size": "1536 × 1024", "desc": "Portal de família e atividade profissional no celular.", "sha": "c56505c4d9ca116121d3f22554b99460969703bd08862a19772bd19698812bb1", "src": "referencias/R10.png"}, {"id": "R11", "name": "Painel UI Francescato Assessoria-4.png", "size": "1536 × 1024", "desc": "Visão de equipe, família e formulário de turno.", "sha": "d32072bf79b4e46cd3a2a5abd496c8c8b37329836e83a276906dfc57c3beea96", "src": "referencias/R11.png"}, {"id": "R12", "name": "Portal de Cuidado Personalizado Francescato-2.png", "size": "1536 × 1024", "desc": "Portal do cuidado, plano, atualizações e registro.", "sha": "1d1a2d31ab5abf97828442388f2ddb521f889862946c4809203dbafc33371986", "src": "referencias/R12.png"}, {"id": "R13", "name": "Showcase do sistema Francescato Assessoria-3.png", "size": "1536 × 1024", "desc": "Continuidade entre home, carteira, detalhe e turno.", "sha": "3f90c0c5d458a0d10b8bee74d97037bde8fb93e3ac6cde22249eb2cca6764ae2", "src": "referencias/R13.png"}];
+const choice=document.querySelector('#choice'), art=document.querySelector('#art'), files=document.querySelector('#files'), missing=document.querySelector('#missing'), caption=document.querySelector('#caption');
+const urls=new Map();
+for(const r of refs){const o=document.createElement('option');o.value=r.id;o.textContent=r.id+' · '+r.desc.replace(/\.$/,'');choice.add(o);}
+function render(){
+ const r=refs.find(item=>item.id===location.hash.slice(1))||refs.find(item=>item.id==='R8');
+ choice.value=r.id;art.alt=r.desc;caption.textContent=r.id+' · '+r.size+' px · '+r.desc;
+ art.hidden=true;missing.hidden=true;document.querySelector('#filename').textContent=r.name;
+ art.src=urls.get(r.id)||r.src;
+}
+art.onload=()=>{art.hidden=false;missing.hidden=true};art.onerror=()=>{art.hidden=true;missing.hidden=false};
+choice.onchange=()=>{location.hash=choice.value};window.addEventListener('hashchange',render);
+document.querySelector('#zoom').onchange=e=>document.querySelector('#canvas').classList.toggle('native',e.target.checked);
+document.querySelector('#load').onclick=()=>files.click();
+files.onchange=async()=>{
+ let count=0;
+ for(const file of files.files){
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+  for(const r of refs.filter(item=>item.sha===hash)){
+   if(urls.has(r.id))URL.revokeObjectURL(urls.get(r.id));
+   urls.set(r.id,URL.createObjectURL(file));count++;
+  }
+ }
+ render();caption.textContent+=' · '+count+' referência(s) reconhecida(s).';
+};
+render();
+</script></html>

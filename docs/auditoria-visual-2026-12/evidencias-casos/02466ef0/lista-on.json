@@ -1,0 +1,462 @@
+{
+  "sha": "02466ef09db28d481143b7fc6af007fd3cd0e479",
+  "node": "v22.23.5",
+  "chromium": "159.0.8154.6",
+  "transporte": "Vite em loopback, API interceptada com dados fictícios",
+  "somenteLista": true,
+  "resultados": [
+    {
+      "nome": "busca e filtros",
+      "largura": 390,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": [],
+          "cursor": true,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": ["pendencia"],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": ["motivo", "pendencia"],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": ["motivo", "pendencia"],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/tarefas",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200
+        }
+      ],
+      "trustedTypes": true,
+      "scriptsFrios": [
+        "assets/barreira-tarefa-cuidado-BV5k0ENw.js",
+        "assets/comum-sFDr7vGD.js",
+        "assets/consultas-DpElBDId.js",
+        "assets/index-BXR1fq6Q.js",
+        "assets/react-DeQDEGqr.js",
+        "assets/react-dom-yfAWDe7s.js"
+      ]
+    },
+    {
+      "nome": "busca e filtros",
+      "largura": 1440,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": [],
+          "cursor": true,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": ["pendencia"],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": ["motivo", "pendencia"],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": true,
+          "filtros": ["motivo", "pendencia"],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/tarefas",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200
+        }
+      ],
+      "trustedTypes": true,
+      "scriptsFrios": [
+        "assets/barreira-tarefa-cuidado-BV5k0ENw.js",
+        "assets/comum-sFDr7vGD.js",
+        "assets/consultas-DpElBDId.js",
+        "assets/index-BXR1fq6Q.js",
+        "assets/react-DeQDEGqr.js",
+        "assets/react-dom-yfAWDe7s.js"
+      ]
+    },
+    {
+      "nome": "404",
+      "largura": 390,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 404,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200
+        }
+      ],
+      "trustedTypes": true
+    },
+    {
+      "nome": "503",
+      "largura": 390,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 503,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        }
+      ],
+      "trustedTypes": true
+    },
+    {
+      "nome": "rotas sem consumidor",
+      "largura": 1440,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200
+        }
+      ],
+      "trustedTypes": true
+    },
+    {
+      "nome": "família",
+      "largura": 390,
+      "pedidos": [
+        {
+          "caminho": "/api/familiar/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/familiar/pacientes",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/familiar/pacientes/:id",
+          "metodo": "GET",
+          "status": 200
+        }
+      ],
+      "trustedTypes": true
+    }
+  ]
+}

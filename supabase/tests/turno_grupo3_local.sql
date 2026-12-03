@@ -29,6 +29,7 @@ create temp table grupo3_wrapper_antes as select oid,proowner,proacl,prosecdef,p
 set role turno_grupo3_migrador_fixture;
 do $$ begin if (select rolsuper from pg_roles where rolname=current_user) then raise exception 'MIGRADOR_SUPERUSER';end if;end $$;
 \ir ../migrations/20261125140000_turno_escala_passagem.sql
+\ir ../migrations/20261202200000_passagem_turno_exige_diario_novo.sql
 reset role;
 do $$ begin
  if exists(select * from grupo3_members_antes except select * from pg_auth_members)
@@ -85,13 +86,29 @@ create temp table grupo3_estado_fixture(turno_id uuid,registro_id uuid,diario_id
 do $$
 #variable_conflict use_variable
 declare ator uuid:='10000000-0000-4000-8000-000000000002';sessao uuid:='20000000-0000-4000-8000-000000000002';paciente uuid:='40000000-0000-4000-8000-000000000001';
- turno uuid:=gen_random_uuid();diario uuid:=gen_random_uuid();registro uuid:=gen_random_uuid();req uuid:=gen_random_uuid();e jsonb;de jsonb;filho jsonb;r jsonb;antes integer;
+ turno uuid:=gen_random_uuid();diario uuid:=gen_random_uuid();registro uuid:=gen_random_uuid();req uuid:=gen_random_uuid();e jsonb;de jsonb;filho jsonb;r jsonb;
+ outro_diario uuid:=gen_random_uuid();outro_registro uuid:=gen_random_uuid();outro_req uuid:=gen_random_uuid();outro_filho jsonb;
 begin
  perform public.claims_diario_fixture(ator,sessao,'oauth');
  insert into cadastro.turno(id,paciente_id,profissional_usuario_id,parametros) values(turno,paciente,ator,jsonb_build_object('duracao_padrao_minutos',480,'tolerancia_atraso_minutos',15,'tratamento_nao_encerrado','sinalizar_pendencia'));
  de:=jsonb_build_object('request_id',req,'paciente_id',paciente,'diario_registro_id',diario,'registro_id',registro,'versao_esperada',0,'tipo','evolucao_profissional','estado','publicado','audiencia','equipe','atencao',false,'retorno_solicitado',false,'origem_conteudo','texto','area','Área fictícia','aconteceu_em','2026-11-18','chave_idempotencia','passagem-fixture','digest_idempotencia',repeat('d',43),'conteudo',public.envelope_diario_fixture('e'),'aad',public.aad_diario_fixture(paciente,diario,registro,1,'conteudo'));
  filho:=public.assinar_diario_fixture(de,'api.gravar_diario',ator,sessao);
  e:=jsonb_build_object('request_id',req,'paciente_id',paciente,'turno_id',turno,'versao_esperada',0,'diario',filho,'chave_idempotencia','passagem-fixture','digest_idempotencia',repeat('f',43));
+ -- Um Diário independente com a mesma chave e versão não pode virar passagem.
+ outro_filho:=public.assinar_diario_fixture(de||jsonb_build_object(
+  'request_id',outro_req,'diario_registro_id',outro_diario,'registro_id',outro_registro,
+  'chave_idempotencia','diario-independente-fixture','aad',public.aad_diario_fixture(paciente,outro_diario,outro_registro,1,'conteudo')
+ ),'api.gravar_diario',ator,sessao);
+ set local role authenticated;
+ r:=api.diario_privado(outro_filho);
+ reset role;
+ if r->'repeticao' is distinct from 'false'::jsonb or r#>>'{dados,registro_id}' is distinct from outro_registro::text then raise exception 'DIARIO_INDEPENDENTE_NAO_GRAVADO';end if;
+ r:=public.grupo3_pedir_fixture(e||jsonb_build_object(
+  'request_id',outro_req,'chave_idempotencia','diario-independente-fixture','diario',outro_filho
+ ),'api.publicar_passagem_turno');
+ if r#>>'{erro,codigo}' is distinct from 'conflito_idempotencia' or exists(select 1 from cadastro.diario_turno_passagem where turno_id=turno) then
+  raise exception 'PASSAGEM_ADOTOU_DIARIO_INDEPENDENTE';
+ end if;
  -- Auditoria filha suprimida/falha não deixa publicação ou vínculo parcial.
  perform set_config('fixture.falhar_auditoria','sim',true);
  begin perform public.grupo3_pedir_fixture(e,'api.publicar_passagem_turno');exception when raise_exception then if sqlerrm<>'FALHA_AUDITORIA_FIXTURE' then raise;end if;end;

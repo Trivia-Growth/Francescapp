@@ -195,7 +195,7 @@ Depende de 2.1. Desvio deliberado de E2 (design E9): só a **leitura** da sessã
   - *Nit — conferência de `request.url` em `cliente.ts` vira inócua na Edge; preview/permalink passam a ler sessão contra produção:* aceito e registrado; CSRF/`Origin` comparam o cabeçalho `Origin` com a configuração, não `request.url`, e continuam valendo.
   - *Nit — placeholders com `%2F`/`%2e%2e`:* fica como prova obrigatória do primeiro lote com parâmetro.
 - [ ] S.5 Corte: publicar `auth` no projeto, trocar `/api/sessao` para `edge` e retirá-lo do `config.path` de `auth.ts`, com aviso prévio à coordenação e fora do horário de uso. Medir partida a frio e quente antes e depois (mesmo método de `reports/francescapp-latencia-sp-pos-125.md`) e provar a reversão por caminho.
-  - **Login de preview:** comprovar login e leitura de sessão em preview isolado das chaves de produção. A coordenação autoriza o ensaio remoto e o ambiente. Se o fluxo precisar mudar, o dono aprova e registra a alternativa antes do corte.
+  - **Login de preview (decisão do dono, 02/12/2026):** o dono autorizou o corte depois de ser informado de que os previews, isolados da chave de produção, perderiam a leitura da sessão. Para este corte, o login é validado pela paridade autenticada na pilha local (S.2) e pelo fluxo Google no Chrome em produção, com reversão imediata se a prova falhar.
   - **Chaves por regra:** obter autorização explícita para criar o mestre exclusivo nos segredos do Supabase e provisionar na Netlify apenas as chaves derivadas, no Runtime de `production`. Tratar os valores em memória ou arquivo privado temporário, sem impressão, log ou commit. Comprovar `site_url`, validade do JWS e isolamento dos previews na CDN sem registrar o token.
   - **Lote 1:** obter autorização explícita de deploy para republicar as cinco Edge Functions com o verificador novo, depois da revisão e dos gates do lote, inclusive D8. Confirmar o verificador atualizado antes de retirar a chave antiga.
   - **Chave compartilhada antiga:** obter autorização explícita para remoção na Netlify e no Supabase. Confirmar antes que os verificadores e rewrites aplicáveis já usam o contrato novo.
@@ -207,10 +207,19 @@ Depende de 2.1. Desvio deliberado de E2 (design E9): só a **leitura** da sessã
 
 Depende de 3.4. `barreira-acesso`, `barreira-contato`, `barreira-equipe`, `barreira-tarefa`. **É o lote de maior exigência de prova: são os próprios controles.**
 
-- [ ] 4.1 Migrar as quatro barreiras. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 4.2 Reexecutar a matriz completa de cada barreira contra as Edge Functions, incluindo acesso direto ao banco com identidade sem vínculo, outro paciente, outro perfil, ausência de concessão e revogação com efeito imediato. Evidência: testes positivos e negativos, SQL direto incluído (D5).
-- [ ] 4.3 Provar que a negação não vaza existência de recurso de outro caso, como hoje. Evidência: comparação da resposta negada entre as duas plataformas.
+- [x] 4.1 Migrar as quatro barreiras. Evidência: testes existentes sem alteração de expectativa.
+  - 01/12/2026: quatro entrypoints Deno em `supabase/functions/barreira-*/index.ts`, 16 destinos `netlify` na tabela e quatro declarações no `supabase/config.toml`. Os entrypoints usam os métodos, composições e interruptores da Netlify, com o adaptador D8. `verificar:rapido`, `typecheck:deno` e 7/7 testes da tabela passaram.
+- [x] 4.2 Reexecutar a matriz completa de cada barreira contra as Edge Functions, incluindo acesso direto ao banco com identidade sem vínculo, outro paciente, outro perfil, ausência de concessão e revogação com efeito imediato. Evidência: testes positivos e negativos, SQL direto incluído (D5).
+  - Prova original no #144: 51/51 comparações de status, corpo e cabeçalhos com Deno pelo Supavisor transaction `:55425` e Netlify/Node por PostgreSQL local com TLS. Os 16 caminhos foram exercitados e as quatro chamadas diretas sem assinatura retornaram 404. O SQL direto confirmou os quatro perfis autorizados e os quatro negados, além da ausência de `EXECUTE` para `anon` e `service_role`.
+  - Provas de banco sob `ffcm-banco`: cinco suítes existentes de acesso, equipe, contato, tarefa/RLS e migrador (5/5), mais `barreira_tarefa_cuidado_local.sql` e `contato_barreira_rpc_local.sql` (ambas exit 0).
+  - Repetição sobre `b260d0a`: 51 comparações sem divergências em duas rodadas, com assinatura por regra, Supavisor `:55425`, Deno `:55426` e origem local `:55427`. A fase `escrita` executou a sequência `reservar` → `encerrar` → `reconhecer` primeiro no Edge (época 1), depois na Netlify (época 2), com IDs de reserva e comando distintos. As 12 respostas por plataforma corresponderam aos estados `aberta`, `cancelada` e `reconhecido`. `barreiras-autorizacao.sql` confirmou as oito reservas, os oito recibos, as quatro barreiras liberadas na época 3 e os 24 eventos permitidos com IDs de requisição distintos. Depois de remover as sessões no Auth, as quatro funções responderam 401 nos dois lados, inclusive a barreira de tarefa repetida isoladamente.
+  - Verificações antes da ativação do PR: `verificar:ativacao` passou com 162 cenários Playwright. `verificar:banco --todos` em `TMPDIR` privado em disco confirmou 146/147 suítes, a falha conhecida da cadeia cronológica e a restauração do esquema. As três provas que exigem pilha ou Deno são executadas separadamente e estão registradas em D8.
+  - Revisão pré-corte do #144, no #155: `scripts/paridade-edge/barreiras-rodar.sh` passou em 75 comparações na pilha descartável via Supavisor `:55425` e wrapper Deno `:55426`. Nas 36 comparações de escrita, o Edge executou primeiro e a Netlify usou outros IDs. Repetir os três comandos com o corpo original devolveu o mesmo status, corpo sem `request_id` e cabeçalhos da rota. Com outra época, reservar e encerrar devolveram HTTP 200 com `id_reutilizado`. Reconhecer recusou o campo extra com HTTP 422 `entrada_invalida`. SQL verificou exatamente duas reservas e dois recibos por barreira, a conclusão da época 2 e 48 eventos permitidos. O roteiro parou a pilha ao encerrar.
+- [x] 4.3 Provar que a negação não vaza existência de recurso de outro caso, como hoje. Evidência: comparação da resposta negada entre as duas plataformas.
+  - No ensaio original, paciente existente sem vínculo, paciente inexistente e paciente com vínculo revogado produziram o mesmo `403 sem_permissao` e o mesmo envelope público com `request_id` normalizado nos dois runtimes.
+  - A repetição sobre `b260d0a` confirmou os três `403` com o mesmo envelope público, sem criar reserva adicional.
 - [ ] 4.4 Encaminhar os 16 caminhos e verificar paridade. Evidência: comparação registrada.
+  - Destinos preservados na Netlify. 3.2 ainda tem provas abertas para o lote 1. A prova inicial de 3.3 comparou 503 e 3.4 mediu partidas antes de alcançar o banco. S.5, revisão independente e autorização do corte seguem pendentes.
 
 ## 5. Lote 3 — plano e coordenação, 9 rotas e 20 caminhos
 
@@ -233,19 +242,136 @@ Depende de 4.4. `plano`, `aprovador-plano`, `aprovar-objetivo`, `campo-extra-pla
 
 Depende de 5.4. `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `vinculos-profissionais`, `concessoes-equipe`, `convites-familiares`, `cancelar-convite-familiar`, `consulta-convite-familiar`.
 
-- [ ] 6.1 Migrar as nove rotas. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 6.2 Provar idempotência e reserva onde existem, incluindo repetição de requisição e resposta perdida, sem duplicar lançamento. Evidência: testes de idempotência contra a plataforma nova.
-- [ ] 6.3 Reexecutar a matriz de concessão e revogação, provando efeito imediato da revogação. Evidência: testes positivos e negativos, SQL direto incluído (D5).
+- [x] 6.1 Migrar as nove rotas. Evidência: testes existentes sem alteração de expectativa.
+  - **Código (PR #139).** O corpo de cada rota saiu, literal, do arquivo Netlify para `netlify/functions/_shared/rota-<nome>.ts` (`criarRota<Nome>(ambiente, configurar)`); a função Netlify monta com `process.env` e o pool TLS, a Edge Function (`supabase/functions/<nome>/index.ts`) com a fotografia do isolate e `configurarDependenciasEdge` (Supavisor em transação, D8), atrás de `criarFuncaoEdge`. Sem cópia (D3). Tipo comum `DependenciasNativas` (conexão genérica do cofre) nas entradas do lote.
+  - 20 de 21 caminhos na tabela em `netlify`. `/api/familiar/pacientes/*` fica fora até `casarCaminho` e o gerador aceitarem `*` (infra).
+  - Testes existentes do domínio, sem alteração: 21 arquivos, 111 testes passaram (`vitest run` nos testes de pacientes, edição, contato, acesso, concessões de equipe, idempotência, `encaminhamento-api`, `rotas-literais` e `supabase/functions/_shared/edge`); `typecheck`, `typecheck:deno` e `lint` limpos.
+  - Contra a plataforma nova: ver 6.4.
+- [x] 6.2 Provar idempotência e reserva onde existem, incluindo repetição de requisição e resposta perdida, sem duplicar lançamento. Evidência: testes de idempotência contra a plataforma nova.
+  - **02/12/2026, pilha do repositório com Supavisor (D8), `scripts/paridade-edge/lote4.sh`, semente `b56d8e3b`: 0 falhas, 64 verificações.** Duas direções, chaves e reservas distintas:
+    - *Netlify primeiro* (paridade): cada comando vai à Netlify e, idêntico, à Edge — resposta perdida na plataforma antiga e repetição na nova. Cadastro de paciente, contato, concessão e revogação de acesso e **criação de concessão de equipe**: corpo idêntico (mesmos ids) e o banco com exatamente um efeito cada. Mesma chave com corpo diferente → `409` nos dois lados.
+    - *Edge primeiro* (`lote4-escritas-edge.ts`): reserva e escrita nascem na Edge, são repetidas na própria Edge e depois na Netlify (volta por reversão de linha) — mesmo resultado nas três, um efeito no banco: cadastro, contato, concessão, revogação e concessão de equipe (`pendente`). Profissional não cria concessão de equipe na Edge (`403`).
+  - Fixture do lote (`lote4.sql`): lote de teste fictício (criar paciente exige `operacao.configuracao_lote_teste`), pessoa 9 profissional exclusiva e referência de idempotência de equipe fictícia no Vault.
+- [x] 6.3 Reexecutar a matriz de concessão e revogação, provando efeito imediato da revogação. Evidência: testes positivos e negativos, SQL direto incluído (D5).
+  - **Matriz na plataforma nova (mesma execução de 6.2):** sem cookie, JWT de outro emissor, sem concessão de equipe, sessão encerrada no banco, usuário inativo, `x-sessao` de outra pessoa, outro perfil (profissional não reserva cadastro, não concede, não lista nem cria equipe, não lê vínculos), paciente inexistente com a mesma negativa do sem acesso (sem vazar existência), id malformado, sem chave de idempotência, sem reserva (`409`), interruptores desligados (`503`). Status, corpo e cabeçalhos idênticos aos da Netlify.
+  - **Revogação imediata, nas duas plataformas e nas duas direções:** a carteira da pessoa 9 não tem o paciente (`0 0` Netlify/Edge), passa a ter com o acesso (`1 1`) e deixa de ter na primeira leitura após a revogação (`0 0`) — para a concessão feita pela Netlify e para a feita pela Edge. A leitura de edição é só de administrador (`403` ao profissional com ou sem acesso).
+  - **Acesso direto à Edge Function** sem `x-nf-sign` e com assinatura de outro segredo: `404` em sete das nove funções (as outras duas usam a mesma borda).
+  - **SQL direto:** 15 suítes do domínio por `scripts/local/verificar-banco.sh`, 15/15 ok (01/12/2026; o banco não muda com a migração).
 - [ ] 6.4 Encaminhar os 21 caminhos e verificar paridade. Evidência: comparação registrada.
+  - **Paridade provada na pilha local (02/12/2026, 0 falhas); encaminhamento NÃO trocado.** Publicar as nove funções e cortar os 20 caminhos dependem de revisão independente e do ok do dono. `/api/familiar/pacientes/*` depende da infra.
+  - Medição local fria/quente (01/12/2026, pedido sem sessão): Netlify em processo novo, import + 1ª chamada 506–570 ms, quente 1–2 ms; Edge em Deno novo, subida 275–315 ms, 1ª chamada 101–128 ms, quente 1,6–6,1 ms. A medição na plataforma publicada depende de publicar.
+  - Reversão por linha: a mesma linha da tabela (`destino: 'netlify'` + caminho de volta ao `config.path`), travada por `encaminhamento-api.test.ts`; as escritas Edge-primeiro repetidas na Netlify mostram que a volta preserva o resultado.
+  - Achado para a fixture comum: concessões de equipe criadas por prova quebram `sessao.sql` (deriva sessões de todas as concessões); `lote4.sh` as apaga antes da fixture e ao sair.
+  - **Mergeado em 02/12/2026 (#139, `206dce8`) após revisão independente com PASS; corte ainda não feito.** Condições do corte, que depende de autorização do dono:
+    - Repetir `scripts/paridade-edge/lote4.sh` na pilha com Supavisor **no SHA do corte** e registrar aqui o resultado; a evidência acima é de `94071ab`, anterior às mesclas finais.
+    - Manter `/api/familiar/pacientes/*` no `config.path` de `netlify/functions/pacientes.ts`: o corte troca só os 20 caminhos da tabela; esse caminho continua na Netlify até `casarCaminho` e o gerador aceitarem `*`.
 
-## 7. Lote 5 — conteúdo clínico, 8 rotas e 16 caminhos
+## 7. Lote 5 — conteúdo clínico, 8 rotas e 17 caminhos
 
-Depende de 6.4. `anamnese`, `diario`, `saude`, `linha-tempo`, `contexto-cuidado`, `rede-cuidado`, `pendencias`, `documentos`.
+Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diario` (2), `saude` (2), `linha-tempo` (1), `contexto-cuidado` (1), `rede-cuidado` (1), `pendencias` (4) e `documentos` (3).
 
-- [ ] 7.1 Migrar as oito rotas. Evidência: testes existentes sem alteração de expectativa.
-- [ ] 7.2 Provar que a cifra de campo e o AAD continuam funcionando no isolate, com o conteúdo decifrando igual. Evidência: teste de leitura de conteúdo cifrado gravado antes da migração.
-- [ ] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
-- [ ] 7.4 Encaminhar os 16 caminhos e verificar paridade. Evidência: comparação registrada.
+- [x] 7.1 Migrar as oito rotas. Evidência: testes existentes sem alteração de expectativa.
+- [x] 7.2 Provar que a cifra de campo e o AAD continuam funcionando no isolate, com o conteúdo decifrando igual. Evidência: teste de leitura de conteúdo cifrado gravado antes da migração.
+- [x] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
+- [ ] 7.4 Encaminhar os 17 caminhos e verificar paridade. Evidência: comparação registrada.
+
+### Atualização do #141 sobre `4f083862` (03/12/2026)
+
+- `origin/main` em `4f083862` (#185 lote 8, #188 documentos) integrada por merge em `76375ad8`, sem conflito. O lote 5 continua sem migrations; a maior da base é `20261202213000`.
+- **`clinico.sh` em `76375ad8`:** saída 0 com `FFCM_PILHA_SUPAVISOR=1`, sob `ffcm-pilha` e a guarda local. As 13 migrations da base foram aplicadas. Foram 35 etapas e 267 casos sem falha: 251 do comparador e 16 das provas de audiência. Node 22 usou TLS direto e Deno, o Supavisor em modo transação (D8). As oito chamadas diretas sem assinatura receberam 404.
+  - Vínculo: o caso fictício P2, sem vínculo com o profissional U2, recebeu 403 nas oito funções. As escritas clínicas de U2 em P2 também receberam 403 `sem_permissao`.
+  - Audiência (7.3): em diário e linha do tempo, a equipe leu a evolução privada e a compartilhada, o familiar com fundamento vigente leu só a compartilhada, e os familiares com fundamento revogado ou ausente receberam 403. O profissional de outro caso é U2 em P2.
+  - Cifra/AAD (7.2): saúde e contexto leram na Edge o conteúdo gravado pela rota anterior e vice-versa. O banco guardou só o envelope, e o envelope copiado para outro paciente recebeu 503 nos dois runtimes.
+- **Autorização no banco:** `scripts/local/verificar-banco.sh` com `FFCM_BANCO_SEM_PULO=1` passou 19/19 suítes existentes, sem mudança de expectativa. Foram 16 suítes de conteúdo clínico, documentos, família e grants em paralelo, mais três provas `*-vinculo-producao` em série: conteúdo clínico, coordenação do plano e financeiro/aprovação. Em paralelo, essas três disputam o mesmo contêiner de referência e falham por infraestrutura. O esquema de referência foi restaurado e as quatro provas `*_producao.sql` passaram.
+- **Gates:** `verificar:rapido` saiu com 0. `verificar:ativacao` também saiu com 0, com Deno check congelado de `supabase/functions/*/index.ts` e 191 cenários Playwright aprovados (4 pulados).
+- **Revisão independente** de `origin/main...76375ad8`: PASS em Padrões e em Segurança/Spec, sem achado alto. Tratamento em `262ddb54`:
+  - A prova de AAD passou a ter um controle positivo: P1 lê 200 nos dois lados antes da troca. Ela também confere `servico_indisponivel` nos dois runtimes.
+  - A recusa da tratativa de pendências confere `sem_permissao`.
+  - `clinico.sh` avisa quando a audiência da linha do tempo não roda sem o diário.
+  - O tipo `DependenciasNativas` passou a ser importado, e a tabela E3 do design passou a 17 caminhos.
+  - Reexecução em `262ddb54` de `clinico.sh saude contexto-cuidado rede-cuidado pendencias`: saída 0 e 18 etapas ok. O controle de P1 leu 200 nos dois lados. O envelope trocado recebeu 503 `servico_indisponivel` nos dois runtimes em saúde e contexto, e a tratativa de U2 em P2 recebeu 403 `sem_permissao`. A pilha foi parada no final.
+- **Limitações registradas pela revisão** (não bloqueiam o merge; seguem para 7.4 ou entrega própria):
+  - Gates de entrada duplicados: seis das oito Edge Functions repetem a ordem de gates da função Netlify (padrão E4 dos lotes 1–3). Só contexto e rede usam `rota-documento-paciente.ts`. Uma correção de gate na Netlify precisa ser espelhada até o corte; depois dele, a Netlify sai do caminho.
+  - A cifra cruzada entre runtimes só é provada em saúde e contexto, além do diário pela audiência. Anamnese, rede e pendências leem o que o próprio runtime gravou, e os envelopes são gravados na mesma execução, não legados com `key_id` anterior.
+  - Em documentos, a escrita só prova a recusa 422 sem arquivo, que acontece antes da autorização. `/arquivo` não tem caso de U2 em P2. A entrega de bytes do Drive fica para 7.4.
+  - A revogação de vínculo do profissional é provada pelas suítes SQL, não por HTTP. A revogação HTTP cobre o fundamento familiar.
+
+### Retomada do #141 sobre a `main` de 02/12/2026
+
+- Base `5c13ec41` incorporada por merge. As migrations de vínculo dos PRs #154, #160 e #165 vieram da `main`. O lote 5 não acrescenta migrations.
+- A prova de escrita agora espera que o diário repita a criação e a revisão com o resultado original (#175/#176). Exercita também acordo e tratativa de pendências (#159), com a Edge gravando primeiro, e recusa com 403 para escritas válidas de U2 no caso P2. Os testes existentes da `main` mantiveram suas expectativas.
+- Revisão independente de `5c13ec41...a3e5c0eb`: PASS nos eixos Padrões e Spec. A documentação histórica foi identificada como tal. A fixture passou a abrir sessões só para as quatro concessões que cria, e o roteiro restaura o valor anterior do interruptor de documentos ao sair.
+- A primeira execução de `clinico.sh` sobre a base atual parou antes das rotas. O papel `postgres` da pilha não podia conceder temporariamente um papel dono restaurado pelo `supabase_admin`, exigência da migration `20261202130000`. O roteiro passa a aplicar a cadeia no banco descartável com o mesmo papel local que restaurou o esquema e criou os papéis.
+- **Reexecução em `ffb27f39`:** `clinico.sh` saiu com 0 após subir a pilha com `FFCM_PILHA_SUPAVISOR=1`, sob a trava e a guarda locais. Treze migrations da base foram aplicadas. O Node 22 precisou de `--experimental-transform-types` para carregar a sintaxe da `main`, como no runner nativo. O Node usou PostgreSQL por TLS, e o Deno 2.9.5 usou Supavisor em modo transação. A pilha foi parada ao término.
+  - 35 etapas passaram, com 267 casos contabilizados pelo comparador e pelas provas de audiência, além das provas de cifra e de acesso direto. A leitura, a disponibilidade e as escritas exercitadas coincidiram nas duas plataformas, nos 17 caminhos. As oito chamadas diretas com sessão válida e sem assinatura receberam 404.
+  - U2 recebeu 200 em P1 e 403 em P2 nas oito funções. As escritas clínicas exercitadas também recusaram P2. A equipe leu as duas evoluções no diário e na linha do tempo, o familiar com fundamento vigente leu só a compartilhada, e os familiares com fundamento revogado ou ausente receberam 403.
+  - Saúde e contexto leram na Edge o conteúdo cifrado pela rota anterior e vice-versa. O envelope no banco não continha o texto original, e sua cópia para outro paciente recebeu 503 por incompatibilidade de AAD.
+  - A Edge gravou primeiro em P3, e o Node em P4. O diário repetiu criação e retificação sem duplicação e recusou conflitos de chave e de versão. Em pendências, o administrador gravou o acordo, o profissional com vínculo resolveu a revisão e U2 sem vínculo recebeu 403 na tratativa de P2. A prova de documentos confirmou a recusa 422 do envio JSON sem arquivo.
+  - A primeira leitura por processo foi de 173–230 ms no Node e 157–246 ms no Deno. As medianas das cinco seguintes ficaram em 70–85 ms e 79–89 ms, respectivamente. A medição pela plataforma publicada fica para 7.4.
+- **Gates locais:** `verificar:rapido` e `verificar:ativacao` saíram com 0, incluindo Deno check congelado. O navegador executou 191 cenários com sucesso e registrou quatro pulos. `clinico-roteamento.test.ts` passou e simulou a reversão individual dos 17 caminhos.
+- **Autorização no banco:** `scripts/local/verificar-banco.sh` com `FFCM_BANCO_SEM_PULO=1` passou 18/18 suítes existentes, sem alteração de expectativa. As provas com o esquema de referência confirmaram vínculo do profissional em conteúdo clínico, plano e coordenação, financeiro e aprovação, incluindo recusa, revogação e privilégios diretos. O runner também reaplicou as 13 migrations da base e passou as quatro provas `*_producao.sql` em banco descartável.
+
+### Provas históricas do #141 com D8, anteriores à integração de `5c13ec41`
+
+- Base `main` com #134, #138, #140, #142, #147, #148 e #153, mais a correção de vínculo do #154. As oito funções compõem com `configurarDependenciasEdge`, que usa uma conexão por transação pelo Supavisor e nenhum pool no isolate. Antes da troca, todas as rotas devolviam `configuracao_indisponivel` com o D8. O Deno é servido em `127.0.0.1:55426` pelo wrapper `plano-servir.ts` do lote 3, porque as funções chamam `Deno.serve` sem porta. A versão anterior de `clinico.sh` matava o processo da 8000.
+- Pilha descartável com `FFCM_PILHA_SUPAVISOR=1`, sob `ffcm-pilha` e a guarda anti-produção. O Node usou TLS direto e o Deno usou o Supavisor em modo transação na `:55425`. `clinico.sh` aplica na pilha as migrations posteriores a `versao-maxima.txt` e remove concessões pendentes sem usuário antes e na saída. Resultado: saída 0, com 34 etapas ok e 223 casos.
+  - Paridade: status, corpo e cabeçalhos das oito rotas e dos 17 caminhos nas fases ligada e desligada.
+  - Oito recusas 404 de chamada direta sem assinatura.
+  - Cifra/AAD em saúde e contexto, nos dois sentidos, com o envelope de outro paciente recusado.
+  - Audiência de diário e linha do tempo com conteúdo fictício.
+- Matriz de vínculo nas oito rotas:
+  - Profissional U2 sem vínculo com P2: 403.
+  - Administrador sem vínculo individual em P2: 200, exceto na anamnese, que exige vínculo também do administrador (decisão de 17/11/2026) e responde 403.
+  - Família: vigente lê o compartilhado; revogada e sem fundamento recebem 403.
+- Escritas pela Edge primeiro (P3) e depois pelo Node (P4), com chaves distintas, em anamnese, saúde, contexto, rede e diário. Os dois lados devolveram a mesma sequência:
+  - Rotas versionadas: criação, repetição idêntica, 409 `conflito_idempotencia` e 409 `conflito_versao`.
+  - Diário: naquele ensaio, a repetição da criação devolveu 409 `conflito_idempotencia` sem duplicar, nos dois runtimes. A retificação repetiu com idempotência e recusou versão vencida.
+  - Documentos: criar exige o arquivo (multipart, com upload ao Drive, integração externa fora da pilha). A prova só mostra que os dois runtimes recusam igual a criação JSON sem arquivo (422). A entrega de bytes do Drive não foi exercitada.
+  - Pendências ficaram fora da prova de escrita desse ensaio. Antes do #159, `PUT /pendencias/acordo` e `POST /pendencias/tratativa` devolviam 422 ao validar o roteamento junto com o corpo.
+- Revisão independente de `88e1d40`: PASS. Os baixos foram tratados em seguida:
+  - Contexto e rede de cuidado passaram a montar a rota em `netlify/functions/_shared/rota-documento-paciente.ts`, compartilhado pela Netlify e pela Edge, no padrão do lote 4, em vez de copiar gates e `corpoSchema`.
+  - `clinico.sh` espera o PostgREST carregar o esquema `api` antes da primeira chamada.
+  - Repetição na pilha: saída 0, 35 etapas e 225 casos.
+- O histórico de anamnese fica desligado (interruptor e EXECUTE revogado), fora do escopo deste lote, com entrega própria em `openspec/changes/anamnese-gradual-dominio`. Os dois runtimes devolvem 503 igual com o interruptor desligado. Os seis casos com interruptor forçado do ensaio de 01/12 saíram da matriz.
+
+Primeira leitura e mediana das cinco seguintes, em ms, pelo processo local, sem CDN e sem inicialização completa do isolate. No Deno, as leituras passaram pelo Supavisor.
+
+| Rota | Node primeira / quentes | Deno primeira / quentes |
+| --- | ---: | ---: |
+| anamnese | 190 / 71 | 155 / 79 |
+| diário | 202 / 77 | 180 / 82 |
+| saúde | 193 / 72 | 165 / 81 |
+| linha do tempo | 173 / 76 | 158 / 82 |
+| contexto de cuidado | 165 / 67 | 155 / 76 |
+| rede de cuidado | 166 / 72 | 154 / 87 |
+| pendências | 182 / 77 | 173 / 87 |
+| documentos | 178 / 75 | 167 / 84 |
+
+7.4 segue aberta: publicação, troca de destino, paridade e reversão pela CDN e medição do isolate exigem autorização.
+
+### Provas do draft #141 na VM, 01/12/2026 (histórico, antes do D8 e da correção de vínculo)
+
+- `scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh sh scripts/paridade-edge/clinico.sh`, com Node 22 e Deno CLI, comparou status, corpo sem `request_id` e cabeçalhos de rota em todos os 17 caminhos. 180 de 186 casos atenderam às expectativas. As oito funções recusaram com 404 a leitura direta sem assinatura, mesmo com sessão válida. Nenhum caso divergiu entre Node e Deno. O arquivo de documento foi exercitado com ID inválido e inexistente. A entrega de bytes do Drive não foi exercitada.
+- Saúde e contexto de cuidado gravaram pela rota anterior e leram na Edge, e vice-versa. As quatro verificações por domínio passaram: leitura antiga/nova, leitura nova/antiga, envelope sem texto no banco e recusa 503 do envelope copiado a outro paciente. O Vault e a sessão eram fictícios e o Deno CLI conectou ao PostgreSQL local por TLS direto. Ainda falta comprovar o Edge Runtime com Supavisor em transaction mode sem pool próprio, como exige 1.3/D8.
+- Diário e linha do tempo passaram também com duas evoluções fictícias publicadas. A equipe viu ambas, o familiar com fundamento vigente viu só a compartilhada e as identidades com fundamento revogado ou ausente receberam 403. Anamnese corrente, linha do tempo, pendências e documentos recusaram o profissional U2 em P2. Diário, saúde, contexto e rede retornaram 200 nos dois lados. A fixture só atribui a U2 o perfil profissional, uma sessão de equipe e acesso explícito a P1. U1 criou P2, que não tem vínculo explícito ou indireto com U2, responsabilidade de caso ou capacidade extra na fixture. Nos quatro módulos o gate de colaborador e as políticas de referência admitem U2 pelo perfil de equipe. Essa regra diverge da expectativa de vínculo de `docs/projeto/especificacoes-para-joao.md` (linhas 42 e 58). A decisão e a eventual correção exigem mudança de autorização própria, com testes de servidor e RLS.
+- As seis falhas são do histórico de anamnese com o interruptor forçado no ensaio. PostgREST recusou a execução de `api.historico_anamnese_privada(jsonb)` e ambos os lados devolveram 503 onde a matriz exercitava leitura autorizada ou recusa por audiência. O esquema de referência coincide com `20261112340000_historico_anamnese_privado.sql`, que revoga a execução de `public`, `anon`, `authenticated` e `service_role`. Nenhuma migration versionada concede a execução, e `supabase/tests/historico_anamnese_local.sql` exige o bloqueio. A pendência de abertura da flag e prova real HTTP consta em `openspec/changes/anamnese-gradual-dominio/tasks.md`. Nesta migração a ACL foi preservada.
+
+A primeira leitura após iniciar cada processo e a mediana das cinco seguintes ficaram assim, em ms. O código já estava carregado no início da medição, com o banco compartilhado da VM. Os números medem a primeira requisição ao processo local, sem CDN, Supavisor ou inicialização completa do isolate.
+
+| Rota | Node primeira / quentes | Deno primeira / quentes |
+| --- | ---: | ---: |
+| anamnese | 177 / 74 | 215 / 75 |
+| diário | 217 / 78 | 247 / 73 |
+| saúde | 170 / 74 | 214 / 72 |
+| linha do tempo | 183 / 82 | 221 / 79 |
+| contexto de cuidado | 226 / 78 | 237 / 74 |
+| rede de cuidado | 195 / 74 | 233 / 76 |
+| pendências | 216 / 83 | 250 / 84 |
+| documentos | 180 / 76 | 226 / 72 |
+
+O draft conserva todos os destinos em Netlify. A reversão de configuração é ensaiada em `scripts/paridade-edge/clinico-roteamento.test.ts`. Medição, paridade e reversão pela CDN dependem de uma etapa de corte autorizada. A revisão independente foi solicitada sobre `git diff 87ccded...b736ddc`.
+
+O Vitest focado passou 78 testes em 14 arquivos, incluindo a reversão das 17 linhas. As oito suítes SQL de vínculo em anamnese, histórico, diário, saúde, contexto/rede, linha do tempo, pendências e documentos/família passaram em 37 s com `scripts/local/verificar-banco.sh`, um contêiner descartável sem rede, `FFCM_BANCO_PARALELO=1` e `TMPDIR` privado em `/var/tmp`, sob a trava da VM. Essa repetição recuperou as falhas de infraestrutura dos ensaios em `ffcm-pg` e `/tmp`. A suíte SQL de histórico confirma a ACL fechada e, portanto, preserva a pendência da leitura HTTP autorizada.
 
 ## 8. Lote 6 — integrações externas, 3 rotas e 18 caminhos
 
@@ -265,11 +391,28 @@ Depende de 8.4. `auth`. Último por decisão de desenho (E2).
 - [ ] 9.3 Provar que sessão emitida pela plataforma antiga continua válida durante a transição, e vice-versa. Evidência: teste cruzado nas duas direções (design E2).
 - [ ] 9.4 Encaminhar os 9 caminhos e verificar paridade. Evidência: comparação registrada.
 
+## Lote 8 — rotas fora dos lotes de 17/11
+
+O inventário de E10 delimita as 12 funções. O código pode avançar em paralelo aos lotes 5 a 7. O corte continua sujeito a autorização.
+
+- [x] L8.1 Inventariar as funções Netlify e Edge contra E3 e conferir a compatibilidade com o #183.
+- [x] L8.2 Migrar as 12 funções com composição compartilhada e registrar os caminhos para o corte.
+  - #185 prepara 59 padrões com destino `netlify` e 12 entrypoints assinados. `turno-execucao` declara os 16 caminhos da API e preserva temporariamente o wildcard legado, que precisa sair no corte. Nenhuma migration nova; o ensaio usa a migration de vínculo vigente caso o snapshot local seja anterior a ela.
+- [x] L8.3 Provar testes existentes, paridade HTTP (D8), matriz de autorização e Deno check.
+  - Em 02/12/2026, `scripts/paridade-edge/lote8.sh` saiu com 0 em `c7977c1f`. São 157 verificações em 27 fases, incluindo paridade dos 59 padrões com interruptores desligados, 12 recusas diretas sem assinatura, 83 verificações com serviços ativos e três depois de revogar o vínculo. Node e Deno concordaram no status, corpo normalizado e cabeçalhos exercitados. A pilha foi parada e o diretório temporário próprio foi removido.
+  - A matriz incluiu profissional com vínculo, outro caso, outro perfil, sessão encerrada e revogação. Financeiro, turnos e execução de turno negaram a primeira leitura pós-revogação. Os catálogos permitiram leitura do profissional e recusaram gravação. A prova de agenda recusou o acesso de profissional à agenda alheia.
+  - O registro de realização e o acesso Workspace fictício nasceram na Edge e foram repetidos na Edge e na Netlify com o mesmo resultado. SQL confirmou um efeito por comando e RLS sem grants diretos para `anon` ou `authenticated` nas cinco tabelas verificadas. `testar-financeiro-aprovacao-vinculo-producao-local.sh` passou as quatro fases no esquema restaurado, incluindo vínculo vigente, revogação e reversão.
+  - `pnpm run typecheck:deno` com lock congelado e os 11 testes de encaminhamento passaram. A primeira execução tinha detectado expectativas incorretas nos casos novos, com respostas iguais nos dois runtimes. As expectativas existentes foram preservadas. `pnpm run verificar:ativacao` saiu com 0 no Node 22. O Playwright registrou 191 aprovados e quatro pulados. As suítes Vitest registraram 2.675 aprovações e 31 pulos condicionais. As provas de autorização descritas acima executaram separadamente na pilha local e no banco restaurado.
+- [x] L8.4 Registrar a revisão independente e tratar achados antes de ativar o PR.
+  - Revisão Sol de `5c13ec41...2e63d2d1` encontrou problemas na posse do processo Deno, precedência de escala e guardas do corte. A revisão do diff corretivo `2e63d2d1..baa4c0ef` deu Padrões PASS e OpenSpec PASS para a preparação. O roteiro recolhe o PID próprio, confirma a parada do banco, o teste verifica precedência e wildcard, e 10.1 inclui o inventário atualizado.
+  - No corte, confirmar precedência e a retirada do wildcard na CDN, além da recusa de caminhos desconhecidos e da reversão. A prova local usa o módulo Netlify no Node e o Deno CLI com Supavisor. Ela não comprova tráfego da CDN, Auth Admin interno, comprovantes, upload/download de anexos, geração de PDFs ou escritas de barreiras de turno.
+- [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
+
 ## 10. Corte final
 
-Depende de 9.4.
+Depende de 9.4 e L8.5.
 
-- [ ] 10.1 Reexecutar a **matriz de autorização completa** do produto contra as Edge Functions, com todas as 104 rotas encaminhadas. Evidência: saída registrada; nenhum teste do runtime antigo conta (D5).
+- [ ] 10.1 Reexecutar a **matriz de autorização completa** do produto contra as Edge Functions, com todos os caminhos do inventário atualizado encaminhados, inclusive o lote 8. Evidência: saída registrada; nenhum teste do runtime antigo conta (D5).
 - [ ] 10.2 Executar `pnpm run verificar:ativacao` uma única vez e o roteiro "Como testar" do PR. Evidência: saída registrada; gate que não executar vira bloqueio, não sucesso presumido.
 - [ ] 10.3 Remover `netlify/functions/*.ts` e a configuração de função do `netlify.toml`, preservando a publicação do estático e os cabeçalhos. Evidência: diff e verificação de que `/api/*` continua respondendo com os mesmos cabeçalhos.
 - [ ] 10.4 Conferir que nenhum arquivo remanescente importa de `netlify/functions/` fora do que foi migrado, e que `netlify/functions/_shared` foi reposicionado ou continua sendo importado corretamente. Evidência: `pnpm run verificar:rapido` limpo e busca registrada.

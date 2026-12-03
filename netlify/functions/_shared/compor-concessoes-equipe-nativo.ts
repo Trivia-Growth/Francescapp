@@ -12,14 +12,14 @@ import { calcularCandidatosConcessao } from './idempotencia-concessao-equipe.ts'
 import type { configurarIdempotenciaConcessao } from './configurar-idempotencia-concessao.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
-import type { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import {
   executarCriacaoConcessaoEquipe,
   executarListagemConcessoesEquipe,
 } from './executor-concessoes-equipe-nativo.ts';
 
-type Dependencias = ReturnType<typeof configurarDependenciasNativas>;
+type Dependencias = DependenciasNativas;
 type Consulta = ReturnType<typeof contratosRotas.listarConcessoes.entrada.parse>;
 type CodigoListagem = 'nao_autenticado' | 'sem_permissao' | 'servico_indisponivel';
 type CodigoCriacao =

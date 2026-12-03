@@ -154,8 +154,14 @@ case "$modo" in
     eval "$("$0" ambiente)"
     # Deno CLI, não o Edge Runtime: os dois lados precisam do mesmo FFCM_SUPABASE_URL, porque o
     # nome do cookie do Supabase deriva do host. O runtime publicado é provado no deploy preview.
-    cd "$raiz" && env "$@" nohup "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
-      --config supabase/functions/deno.json "supabase/functions/$funcao/index.ts" --porta-local "$porta_edge" > "$trabalho/deno-$funcao-$porta_edge.log" 2>&1 9>&- &
+    set -- "$@" nohup "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
+      --config supabase/functions/deno.json
+    case "$funcao" in
+      barreira-acesso|barreira-contato|barreira-equipe|barreira-tarefa)
+        set -- "$@" scripts/paridade-edge/barreiras-servir.ts "$funcao" "$porta_edge" ;;
+      *) set -- "$@" "supabase/functions/$funcao/index.ts" --porta-local "$porta_edge" ;;
+    esac
+    cd "$raiz" && env "$@" > "$trabalho/deno-$funcao-$porta_edge.log" 2>&1 9>&- &
     sleep 6; tail -1 "$trabalho/deno-$funcao-$porta_edge.log"
     ;;
   parar)

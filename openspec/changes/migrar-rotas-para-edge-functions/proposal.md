@@ -53,3 +53,6 @@ Se durante a execução aparecer qualquer diferença de comportamento observáve
 O risco concentra-se em autorização: a barreira depende de como a identidade chega à RPC, e é exatamente isso que muda de transporte. Nenhum teste executado contra as funções Netlify vale como evidência do estado migrado.
 
 Não autoriza, por si, operação remota. Cada passo que toque o projeto Supabase ou a publicação exige a autorização vigente na data da execução.
+
+
+O inventário posterior de E10 acrescenta o lote 8 com 12 funções fora da contagem inicial. O corte final inclui os caminhos preparados neste lote.

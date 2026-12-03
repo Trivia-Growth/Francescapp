@@ -1,0 +1,13 @@
+{
+  "sha": "b3f531d329df7e9861f51a22cc14e57abf246a5e",
+  "node": "v22.23.5",
+  "plataforma": "linux x64",
+  "cpuDisponiveis": 16,
+  "cargaInicial1m": 2.5,
+  "chromium": "159.0.8154.6",
+  "transporte": "Vite preview em 127.0.0.1, API same-origin interceptada (fixture)",
+  "sessaoFixture": "IDs restaurados em Google, técnica e familiar, cookie sintético e cabeçalhos conferidos",
+  "cacheHttp": "desativado pela interceptação Playwright, sem Service Worker",
+  "coleta": "primeiro requestAnimationFrame com marco visível e conclusão de requisições pelo Chromium",
+  "modo": "matriz"
+}

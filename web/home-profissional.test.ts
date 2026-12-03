@@ -1,243 +1,275 @@
 // @vitest-environment jsdom
-import { render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
-import { expect, it, vi } from 'vitest';
-import { TelaHomeProfissional, type PaginaCarteira } from './home-profissional';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { FiltrosCarteira, PacienteLista } from '../packages/contracts/src/cadastro';
 import { avisoSinalOperacional } from '../packages/contracts/src/pendencia';
 import { FalhaApi } from './api';
+import { type PaginaCarteira, TelaHomeProfissional } from './home-profissional';
 
-function montarHomeProfissional(
-  raiz: HTMLElement,
-  servico: ComponentProps<typeof TelaHomeProfissional>['servico'],
-  acessoPerdido: ComponentProps<typeof TelaHomeProfissional>['acessoPerdido'],
+afterEach(cleanup);
+
+function montar(
+  listar: ComponentProps<typeof TelaHomeProfissional>['servico']['listar'],
+  props: Partial<ComponentProps<typeof TelaHomeProfissional>> = {},
 ) {
-  return render(createElement(TelaHomeProfissional, { servico, acessoPerdido }), {
-    container: raiz,
-  }).unmount;
+  return render(
+    createElement(TelaHomeProfissional, { servico: { listar }, acessoPerdido: vi.fn(), ...props }),
+  );
 }
 
-const ID = (n: number) => `40000000-0000-4000-8000-00000000000${n}`;
-
-const caso = (n: number, sinal?: PacienteLista['sinal']): PacienteLista => ({
-  id: ID(n),
-  nome: `Paciente Fictício ${n}`,
-  nome_preferencia: null,
+const caso: PacienteLista = {
+  id: '40000000-0000-4000-8000-000000000001',
+  nome: 'Lia Fictícia Cedro',
   versao: 1,
-  ...(sinal ? { sinal } : {}),
-});
-
-const pagina = (itens: PacienteLista[], proximo: string | null = null): PaginaCarteira => ({
+  nome_preferencia: 'Lia',
+  sinal: { estado: 'atencao_operacional', motivos: ['Revisão acordada em atraso.'] },
+};
+const pagina = (itens: PacienteLista[], proximo_cursor: string | null = null): PaginaCarteira => ({
   itens,
-  proximo_cursor: proximo,
+  proximo_cursor,
 });
+const fila = () => within(screen.getByRole('region', { name: 'Casos que precisam de atenção' }));
+const casos = () => within(screen.getByRole('region', { name: 'Pessoas acompanhadas' }));
 
-/** O serviço distingue os dois recortes pela presença do filtro, como a carteira faz. */
-const servico = (
-  comPendencia: () => Promise<PaginaCarteira>,
-  todos: () => Promise<PaginaCarteira>,
-) => ({
-  listar: (filtros?: FiltrosCarteira) =>
-    filtros?.pendencia === 'abertas' ? comPendencia() : todos(),
-});
+const servico =
+  (pendencias: () => Promise<PaginaCarteira>, pessoas: () => Promise<PaginaCarteira>) =>
+  (filtros?: FiltrosCarteira) =>
+    filtros?.pendencia === 'abertas' ? pendencias() : pessoas();
 
-const esperar = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-it('responde a pergunta em palavras e leva cada caso à aba que resolve o motivo', async () => {
-  const raiz = document.createElement('div');
-  const atencao = caso(1, {
-    estado: 'atencao_operacional',
-    motivos: ['Revisão acordada para 01/12/2026.', 'Tarefa atrasada há 3 dias.'],
+it('torna a fila acionável enquanto o resumo e a agenda continuam carregando', async () => {
+  const listar = vi.fn(
+    servico(
+      async () => pagina([caso], 'cursor-ficticio'),
+      () => new Promise<PaginaCarteira>(() => {}),
+    ),
+  );
+  montar(listar, {
+    agenda: { leitura: { estado: 'carregando' } },
+    nome: 'Aline Fictícia',
+    resumoCarteira: { estado: 'carregando' },
   });
-  montarHomeProfissional(
-    raiz,
-    servico(
-      async () => pagina([atencao]),
-      async () => pagina([atencao, caso(2, { estado: 'em_dia', motivos: ['Tudo combinado.'] })]),
-    ),
-    vi.fn(),
-  );
-  await esperar();
 
-  expect(raiz.querySelector('#home-saudacao')?.textContent).toBe('Um caso precisa de você');
-  const link = raiz.querySelector<HTMLAnchorElement>('a[href$="/pendencias"]');
-  // A aba certa, não a ficha genérica: quem abre a home não deveria caçar a aba depois.
-  expect(link?.getAttribute('href')).toBe(`#paciente/${ID(1)}/pendencias`);
-  expect(link?.textContent).toContain('Revisão acordada para 01/12/2026.');
-  expect(link?.textContent).toContain('Tarefa atrasada há 3 dias.');
-  // FR-028 exige o aviso em toda superfície que mostra o sinal.
-  expect(raiz.textContent).toContain(avisoSinalOperacional);
-  // O caso "em dia" não vira linha: a home lista o que pede ação.
-  expect(raiz.querySelectorAll('a[href$="/pendencias"]')).toHaveLength(1);
+  expect(screen.getByRole('heading', { name: 'Olá, Aline Fictícia!' })).toBeTruthy();
+  const link = await fila().findByRole('link', { name: /Lia/ });
+  expect(link.getAttribute('href')).toBe(`#paciente/${caso.id}/pendencias`);
+  expect(link.textContent).toContain('Revisão acordada em atraso.');
+  expect(fila().getByText(avisoSinalOperacional)).toBeTruthy();
+  expect(screen.getByText('Primeira página da fila de pendências abertas.')).toBeTruthy();
+  expect(screen.getByText('Carregando compromissos…')).toBeTruthy();
+  expect(screen.getByText('Carregando indicadores da carteira…')).toBeTruthy();
+  expect(listar.mock.calls).toEqual([[{ pendencia: 'abertas' }], [undefined]]);
 });
 
-it('plural acompanha a quantidade sem recorrer a "(s)"', async () => {
-  const raiz = document.createElement('div');
-  const casos = [1, 2, 3].map((n) =>
-    caso(n, { estado: 'atencao_operacional', motivos: [`Motivo ${n}.`] }),
-  );
-  montarHomeProfissional(
-    raiz,
-    servico(
-      async () => pagina(casos),
-      async () => pagina(casos),
-    ),
-    vi.fn(),
-  );
-  await esperar();
-
-  expect(raiz.querySelector('#home-saudacao')?.textContent).toBe('3 casos precisam de você');
-  expect(raiz.textContent).not.toContain('(s)');
-});
-
-it('sem pendência aberta a tela afirma a calma em vez de parecer quebrada', async () => {
-  const raiz = document.createElement('div');
-  montarHomeProfissional(
-    raiz,
-    servico(
-      async () => pagina([]),
-      async () => pagina([caso(1, { estado: 'em_dia', motivos: ['Tudo combinado.'] })]),
-    ),
-    vi.fn(),
-  );
-  await esperar();
-
-  expect(raiz.querySelector('#home-saudacao')?.textContent).toBe('Nada precisa de você agora');
-  expect(raiz.querySelectorAll('a[href$="/pendencias"]')).toHaveLength(0);
-  expect(raiz.textContent).toContain('Você acompanha 1 pessoa.');
-  // Esta leitura não consulta a agenda: não pode afirmar que compromissos estão em dia.
-  expect(within(raiz).getByText('Nenhum caso com pendência aberta no seu acesso.')).toBeTruthy();
-  expect(raiz.textContent).not.toContain('compromisso');
-});
-
-it('caso sem periodicidade acordada aparece, e o texto nega que silêncio seja tranquilidade', async () => {
-  const raiz = document.createElement('div');
-  const semAcordo = caso(2, {
-    estado: 'informacao_insuficiente',
-    motivos: ['Periodicidade de acompanhamento ainda não acordada para este caso.'],
-  });
-  montarHomeProfissional(
-    raiz,
+it('confirma zero de pendências sem deduzir agenda nem descartar a fila sem periodicidade', async () => {
+  const semAcordo: PacienteLista = {
+    ...caso,
+    sinal: { estado: 'informacao_insuficiente', motivos: ['Periodicidade ainda não acordada.'] },
+  };
+  montar(
     servico(
       async () => pagina([]),
       async () => pagina([semAcordo]),
     ),
-    vi.fn(),
   );
-  await esperar();
 
-  const bloco = raiz.querySelector('[data-bloco="Esperando combinar"]');
-  expect(bloco).not.toBeNull();
-  expect(bloco?.textContent).toContain('ausência de aviso aqui não é sinal de que está tudo bem');
+  expect(screen.getByRole('heading', { name: 'Que bom ver você!' })).toBeTruthy();
   expect(
-    bloco?.querySelector<HTMLAnchorElement>('a[href$="/pendencias"]')?.getAttribute('href'),
-  ).toBe(`#paciente/${ID(2)}/pendencias`);
+    await screen.findByText('Nenhum caso com pendência aberta na página consultada.'),
+  ).toBeTruthy();
+  const bloco = await screen.findByRole('region', { name: 'Esperando combinar' });
+  expect(within(bloco).getByText('Periodicidade ainda não acordada.')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Novo caso|Abrir agenda/ })).toBeNull();
 });
 
-it('uma fonte que falha derruba só o próprio bloco, e o botão refaz a leitura', async () => {
-  const raiz = document.createElement('div');
-  let tentativas = 0;
-  const comPendencia = vi.fn(async () => {
-    tentativas += 1;
-    if (tentativas === 1) throw new Error('rede');
-    return pagina([caso(1, { estado: 'atencao_operacional', motivos: ['Voltou.'] })]);
+it('repete apenas a página geral de casos se ela falhar', async () => {
+  const pessoas = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('rede'))
+    .mockResolvedValueOnce(pagina([caso]));
+  const pendencias = vi.fn(async () => pagina([caso]));
+  montar(servico(pendencias, pessoas));
+
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  const link = fila().getByRole('link', { name: /Lia/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  expect(casos().getByRole('heading')).toBe(document.activeElement);
+  expect(fila().getByRole('link', { name: /Lia/ })).toBe(link);
+  expect(pendencias).toHaveBeenCalledTimes(1);
+  expect(pessoas).toHaveBeenCalledTimes(2);
+});
+
+it('retira a fila publicada se a segunda leitura negar acesso', async () => {
+  let negar!: (erro: unknown) => void;
+  const resumo = new Promise<PaginaCarteira>((_resolver, rejeitar) => {
+    negar = rejeitar;
   });
-  const todos = vi.fn(async () =>
-    pagina([caso(1, { estado: 'atencao_operacional', motivos: ['Voltou.'] })]),
-  );
-  montarHomeProfissional(raiz, servico(comPendencia, todos), vi.fn());
-  await esperar();
-
-  // O bloco quebrado não leva o resto da tela junto.
-  expect(within(raiz).getByRole('alert')).toBeTruthy();
-  expect(raiz.textContent).toContain('Você acompanha 1 pessoa.');
-
-  within(raiz).getByRole('button', { name: 'Tentar novamente' }).click();
-  await esperar();
-  expect(within(raiz).queryByRole('alert')).toBeNull();
-  expect(raiz.querySelector('#home-saudacao')?.textContent).toBe('Um caso precisa de você');
-});
-
-it('página parcial não afirma um total que o servidor não devolveu', async () => {
-  const raiz = document.createElement('div');
-  const casos = [1, 2].map((n) =>
-    caso(n, { estado: 'atencao_operacional', motivos: [`Motivo ${n}.`] }),
-  );
-  montarHomeProfissional(
-    raiz,
-    servico(
-      async () => pagina(casos, 'cursor-opaco'),
-      async () => pagina(casos, 'cursor-opaco'),
-    ),
-    vi.fn(),
-  );
-  await esperar();
-
-  expect(raiz.textContent).toContain('Você acompanha mais de 2 pessoas.');
-  expect(raiz.textContent).toContain('abra a lista completa');
-});
-
-it('perder o acesso entrega a tela ao tratamento de sessão em vez de desenhar erro', async () => {
-  const raiz = document.createElement('div');
   const acessoPerdido = vi.fn();
-  const falha = new FalhaApi('nao_autenticado', 401);
-  montarHomeProfissional(
-    raiz,
+  const { container } = montar(
     servico(
-      async () => {
-        throw falha;
-      },
-      async () => pagina([]),
+      async () => pagina([caso]),
+      () => resumo,
     ),
-    acessoPerdido,
+    { acessoPerdido },
   );
-  await esperar();
+  expect(await fila().findByRole('link', { name: /Lia/ })).toBeTruthy();
 
-  expect(acessoPerdido).toHaveBeenCalledWith(falha);
-  expect(raiz.childElementCount).toBe(0);
+  const erro = new FalhaApi('nao_autenticado', 401);
+  await act(async () => negar(erro));
+  expect(acessoPerdido).toHaveBeenCalledWith(erro);
+  expect(container.childElementCount).toBe(0);
 });
 
-it('desmontar interrompe a tela sem deixar resto no DOM', async () => {
-  const raiz = document.createElement('div');
-  const desmontar = montarHomeProfissional(
-    raiz,
-    servico(
-      async () => pagina([]),
-      async () => pagina([]),
-    ),
-    vi.fn(),
-  );
-  desmontar();
-  await esperar();
-  expect(raiz.childElementCount).toBe(0);
-});
-
-it('na volta, mostra o que a sessão já leu enquanto relê, sem passar pela tela vazia', async () => {
-  // P1c (decisão do dono, 01/12/2026): até 60 s de leitura guardada à vista durante a
-  // releitura. A releitura continua acontecendo; só a espera deixa de ser uma tela vazia.
-  const raiz = document.createElement('div');
-  const atencao = caso(1, { estado: 'atencao_operacional', motivos: ['Motivo guardado.'] });
-  let liberar: (valor: PaginaCarteira) => void = () => {};
-  const listar = vi.fn(
-    () =>
-      new Promise<PaginaCarteira>((resolver) => {
-        liberar = resolver;
-      }),
-  );
-  montarHomeProfissional(
-    raiz,
-    {
+it('reutiliza a fila autorizada antes da página sem filtros', () => {
+  const listar = vi.fn(() => new Promise<PaginaCarteira>(() => {}));
+  montar(listar, {
+    servico: {
       listar,
-      retida: (filtros?: FiltrosCarteira) =>
-        filtros?.pendencia === 'abertas' ? pagina([atencao]) : pagina([atencao]),
+      retida: (filtros) => (filtros?.pendencia === 'abertas' ? pagina([caso]) : undefined),
     },
-    vi.fn(),
-  );
-  // Antes de qualquer resposta: o guardado está na tela, recuado, e as duas leituras saíram.
-  expect(raiz.querySelector('#home-saudacao')?.textContent).toBe('Um caso precisa de você');
-  expect(raiz.textContent).toContain('Motivo guardado.');
-  expect(raiz.querySelector('[aria-busy="true"]')?.getAttribute('data-forma')).toBe('recuo');
+  });
+
+  expect(fila().getByRole('link', { name: /Lia/ })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Destaques' })).toBeNull();
   expect(listar).toHaveBeenCalledTimes(2);
-  liberar(pagina([]));
-  await esperar();
+});
+
+it('usa indicadores agregados no topo em vez de contar as páginas', async () => {
+  montar(async () => pagina([caso]), {
+    resumoCarteira: {
+      estado: 'pronto',
+      dados: {
+        escopo: 'carteira_autorizada',
+        total_casos: 32,
+        casos_ativos: null,
+        casos_com_pendencia_aberta: 9,
+        cadastros_na_semana: 0,
+        semana: { inicio: '2026-12-28', fim_exclusivo: '2027-01-04', fuso: 'America/Sao_Paulo' },
+        casos_aguardando_retorno: null,
+        distribuicao_por_situacao: null,
+      },
+    },
+  });
+  expect(await fila().findByRole('link', { name: /Lia/ })).toBeTruthy();
+  const resumo = within(screen.getByRole('region', { name: 'Carteira autorizada' }));
+  const contagem = (rotulo: string) => resumo.getByText(rotulo).nextElementSibling?.textContent;
+  expect(contagem('Total de casos na carteira')).toBe('32');
+  expect(contagem('Casos com pendência aberta')).toBe('9');
+  expect(contagem('Cadastros na semana')).toMatch(/^0.*28.*dez.*2026.*3.*jan.*2027/);
+  expect(resumo.queryByText(/aguardando retorno/)).toBeNull();
+});
+
+it('ignora uma negativa recebida depois da desmontagem', async () => {
+  let negar!: (erro: unknown) => void;
+  const pendencias = new Promise<PaginaCarteira>((_resolver, rejeitar) => {
+    negar = rejeitar;
+  });
+  const acessoPerdido = vi.fn();
+  const { unmount } = montar(
+    servico(
+      () => pendencias,
+      async () => pagina([]),
+    ),
+    { acessoPerdido },
+  );
+
+  unmount();
+  await act(async () => negar(new FalhaApi('nao_autenticado', 401)));
+  expect(acessoPerdido).not.toHaveBeenCalled();
+});
+
+it('exibe pessoas e andamento da página geral na ordem recebida, com situação somente quando projetada', async () => {
+  const outro = {
+    ...caso,
+    id: '40000000-0000-4000-8000-000000000002',
+    nome_preferencia: 'Beto',
+    situacao: null,
+  };
+  const listar = vi.fn(
+    servico(
+      async () => pagina([]),
+      async () => pagina([caso, outro], 'cursor-ficticio'),
+    ),
+  );
+  montar(listar);
+
+  const tabela = await casos().findByRole('table');
+  expect(casos().getByText('Primeira página da carteira.')).toBeTruthy();
+  const [, lia, beto] = within(tabela).getAllByRole('row');
+  expect(within(lia).getByRole('link').getAttribute('href')).toBe(`#paciente/${caso.id}/visao`);
+  expect(within(lia).queryByText(/Situação/)).toBeNull();
+  expect(within(lia).getByText('Atenção operacional')).toBeTruthy();
+  expect(within(beto).getByText('Situação: A completar')).toBeTruthy();
+  expect(listar).toHaveBeenCalledTimes(2);
+});
+
+it('liga comandos de criação separadamente da consulta e só oferece os destinos fornecidos', async () => {
+  const agendar = vi.fn();
+  const registrar = vi.fn();
+  const anexar = vi.fn();
+  const documentos = vi.fn();
+  const pendencias = vi.fn();
+  const rede = vi.fn();
+  const funcionamento = vi.fn();
+  montar(async () => pagina([]), {
+    aoAgendarCompromisso: agendar,
+    aoRegistrarEvolucao: registrar,
+    aoAnexarDocumento: anexar,
+    aoAbrirDocumentos: documentos,
+    aoVerPendencias: pendencias,
+    aoAbrirRedeCuidado: rede,
+    aoAbrirComoFunciona: funcionamento,
+  });
+  await casos().findByText('Nenhuma pessoa disponível na carteira.');
+
+  const acoes = [
+    [/Verificar disponibilidade para agendar/, agendar],
+    [/Registrar evolução/, registrar],
+    [/Anexar documento/, anexar],
+    [/Consultar documentos/, documentos],
+    [/^Ver pendências$/, pendencias],
+    [/Ver rede de um caso/, rede],
+    [/Como funciona/, funcionamento],
+  ] as const;
+  for (const [name, comando] of acoes) {
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(comando).toHaveBeenCalledTimes(1);
+  }
+  expect(
+    screen.queryByRole('button', { name: /Novo caso|Abrir meu turno|Abrir Diário/ }),
+  ).toBeNull();
+});
+
+it('ordena a prévia da agenda incluindo dia inteiro e encaminha ao período completo', async () => {
+  const aoAbrir = vi.fn();
+  montar(async () => pagina([]), {
+    agenda: {
+      aoAbrir,
+      leitura: {
+        estado: 'pronta',
+        periodo: 'Hoje, horário de São Paulo',
+        compromissos: [
+          { id: '5', inicio: '2026-12-02T21:00:00Z', titulo: 'Compromisso da tarde' },
+          { id: '2', inicio: '2026-12-02T12:00:00Z', titulo: 'Compromisso às nove' },
+          { id: '1', inicio: '2026-12-02', titulo: 'Compromisso de dia inteiro' },
+          { id: '4', inicio: '2026-12-02T17:00:00Z', titulo: 'Compromisso às quatorze' },
+          { id: '3', inicio: '2026-12-02T13:00:00Z', titulo: 'Compromisso às dez' },
+        ],
+      },
+    },
+  });
+  await casos().findByText('Nenhuma pessoa disponível na carteira.');
+  const agenda = within(screen.getByRole('region', { name: 'Próximos compromissos' }));
+  const itens = agenda.getAllByRole('listitem').map((item) => item.textContent);
+  expect(itens).toEqual([
+    expect.stringContaining('Dia inteiroCompromisso de dia inteiro'),
+    expect.stringContaining('09:00Compromisso às nove'),
+    expect.stringContaining('10:00Compromisso às dez'),
+    expect.stringContaining('14:00Compromisso às quatorze'),
+  ]);
+  expect(agenda.getByText('Exibindo 4 de 5 compromissos do período.')).toBeTruthy();
+  fireEvent.click(agenda.getByRole('button', { name: 'Ver agenda' }));
+  expect(aoAbrir).toHaveBeenCalledTimes(1);
 });

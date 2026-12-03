@@ -50,7 +50,7 @@ import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
 
 export type ServicoTarefasCuidado = {
-  consultarTarefas(pacienteId: string): Promise<RegistroTarefa[]>;
+  consultarTarefas(pacienteId: string, sinal?: AbortSignal): Promise<RegistroTarefa[]>;
   ciclo?: ReturnType<typeof criarCicloTarefaCuidado>;
   atualizarTarefa?(
     pacienteId: string,
