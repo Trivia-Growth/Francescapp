@@ -94,9 +94,11 @@ gravou_diario=false
 "$pilha" cofre >/dev/null
 # Migrations ainda não aplicadas em produção (maiores que versao-maxima.txt), como o base-producao
 # faz: a pilha restaura só o esquema de referência. Use uma pilha recém-subida.
+# Nesta pilha o supabase_admin criou os papéis restaurados. É o executor local
+# capaz de aplicar migrations que precisam conceder temporariamente esses papéis.
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 for migration in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
-  docker exec -i supabase_db_ffcmapp psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 < "$migration" >/dev/null
+  sql < "$migration" >/dev/null
   printf 'ok     migration %s\n' "${migration##*/}"
 done
 "$pilha" fixture clinico >/dev/null
