@@ -68,7 +68,14 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
       page.getByRole('region', { name: 'Objetivos do Plano' }).locator('[aria-busy=true]'),
     ).toBeVisible();
     expect(estado.pedidos.map(({ pathname }) => pathname).sort()).toEqual(
-      [sessoes.familiar, vinculos, portalGabriel, planoGabriel].sort(),
+      [
+        sessoes.familiar,
+        vinculos,
+        portalGabriel,
+        planoGabriel,
+        `${vinculos}/${gabriel.id}/acompanhamento`,
+        secaoDe(gabriel.id, 'ultimo-turno-compartilhado'),
+      ].sort(),
     );
   } finally {
     liberarPlano();

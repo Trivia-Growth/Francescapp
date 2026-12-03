@@ -19,6 +19,7 @@ import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { comporAgendaGoogle } from './compor-agenda-google.ts';
 import { consultarListaCasos } from './lista-casos.ts';
+import { atenderAcompanhamentoFamilia } from './acompanhamento-familia.ts';
 import { atenderPortalFamilia } from './portal-familia-handler.ts';
 import { consultarLeiturasCarteira } from './leituras-carteira.ts';
 
@@ -45,6 +46,7 @@ export async function comporPacientesNativo(
     | 'leituras-carteira'
     | 'lista-casos'
     | 'portal-familia'
+    | 'acompanhamento-familia'
     | OperacaoBarreira,
   dependencias: {
     fonte: FonteDeConfiguracao;
@@ -87,6 +89,21 @@ export async function comporPacientesNativo(
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
     if (rota === 'portal-familia')
       return await noPrazo(() => atenderPortalFamilia(pedidoContexto, contexto));
+    if (rota === 'acompanhamento-familia')
+      return await noPrazo(() =>
+        atenderAcompanhamentoFamilia(
+          new Request(request, { signal: controle.signal }),
+          contexto,
+          () =>
+            carregarCofreNativo(
+              dependencias.pool,
+              dependencias.referencias,
+              dependencias.keyIdAtestado,
+              controle.signal,
+            ),
+          dependencias.keyIdAtestado,
+        ),
+      );
     if (rota === 'leituras-carteira')
       return await noPrazo(() => consultarLeiturasCarteira(pedidoContexto, contexto));
     const autorizar = async () => {

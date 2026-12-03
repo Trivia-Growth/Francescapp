@@ -342,3 +342,191 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
     block-size: 100%;
   }
 }
+
+[data-portal-foto]:not(:has(img)),
+[data-portal-foto]:has(img) + [data-portal-iniciais],
+[data-portal-etiquetas]:not(:has(li)) {
+  display: none;
+}
+
+.portal-familia-foto {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.portal-familia-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-familia-etiquetas li {
+  border-radius: 1rem;
+  color: var(--color-sistema-acao);
+  background: var(--color-sistema-hoje);
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.portal-familia-destaques {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+}
+
+.portal-familia-eventos li,
+.portal-familia-ultimo-turno {
+  display: grid;
+  gap: var(--espaco-1);
+  padding-block: var(--espaco-2);
+  min-width: 0;
+}
+
+.portal-familia-resumo-recado {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+@media (min-width: 58rem) {
+  .portal-familia-destaques {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .portal-familia-turno {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+}
+
+.portal-familia-cabecalho-destaque {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  border-bottom: 1px solid var(--color-sistema-divisor);
+}
+
+.portal-familia-cabecalho-destaque .portal-familia-link {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+}
+
+.portal-familia-compromissos li {
+  grid-template-columns: 2.65rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: 0.88rem;
+}
+
+.portal-familia-data-compromisso {
+  display: grid;
+  min-height: 2.25rem;
+  place-items: center;
+  color: var(--color-sistema-acao);
+  background: var(--color-sistema-hoje);
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.portal-familia-ultimo-turno > p {
+  margin-top: var(--espaco-2);
+  padding: var(--espaco-2);
+  border-radius: 0.5rem;
+  background: var(--color-sistema-hoje);
+}
+
+@media (max-width: 44rem) {
+  [data-portal-publicacoes] {
+    padding-block: 0.8rem;
+  }
+
+  [data-portal-publicacoes] p {
+    font-size: 0.875rem;
+  }
+
+  [data-portal-publicacoes]::after {
+    margin-top: var(--espaco-2);
+  }
+
+  .portal-familia-destaques .portal-familia-compromissos li:nth-child(n + 3) {
+    display: none;
+  }
+
+  .portal-familia-destaques .portal-familia-cartao {
+    gap: 0.2rem;
+  }
+
+  .portal-familia-cabecalho-destaque h2 {
+    font-size: 1.13rem;
+  }
+
+  .portal-familia-ultimo-turno,
+  .portal-familia-eventos li {
+    padding-block: 0.35rem;
+  }
+}
+
+@media (min-width: 58rem) {
+  .portal-familia[data-acompanhamento] {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .portal-familia[data-acompanhamento] > :is(.portal-familia-destaques, .portal-familia-regioes) {
+    display: contents;
+  }
+
+  .portal-familia[data-acompanhamento] .portal-familia-turno {
+    grid-area: 1 / 1;
+    align-self: stretch;
+  }
+
+  .portal-familia[data-acompanhamento] [aria-labelledby="portal-agenda"] {
+    grid-area: 1 / 2;
+  }
+
+  .portal-familia[data-acompanhamento] [aria-labelledby="portal-atualizacoes"] {
+    grid-area: 2 / 1 / span 2;
+  }
+
+  .portal-familia[data-acompanhamento] [aria-labelledby="portal-mensagens"] {
+    grid-area: 2 / 2;
+  }
+
+  .portal-familia[data-acompanhamento] .portal-familia-apoio {
+    grid-area: 3 / 2;
+  }
+
+  .portal-familia-turno {
+    color: var(--color-sistema-superficie);
+    background: linear-gradient(145deg, #454d32, #252d1c);
+    border-color: #947d45;
+    align-content: start;
+  }
+
+  .portal-familia-turno .portal-familia-cabecalho-destaque {
+    border-color: #897750;
+  }
+
+  .portal-familia-turno :is(p, .portal-familia-link, .portal-familia-meta) {
+    color: var(--color-sistema-superficie);
+  }
+
+  .portal-familia-turno .portal-familia-ultimo-turno > p {
+    background: #454d32;
+  }
+
+  .portal-familia-turno .portal-familia-cabecalho-destaque svg {
+    color: #d6bd85;
+  }
+}

@@ -174,3 +174,13 @@ Reuniões, comunicação bidirecional e novas capacidades de turnos/valores fica
 ## Critério de entrega
 
 Para cada painel ou atalho integrado, registrar cenário desktop e móvel, perfil e caso fictícios, fonte, destino e estado durante a espera. Exercitar conjunto vazio confirmado, paginação/escopo parcial, indisponibilidade e perda de acesso com a mesma sessão. No caso de escrita, verificar a chegada ao editor correto, confirmação explícita e recuperação. Medir se agenda, imagens e fontes auxiliares preservam a primeira ação. Comparar com o original no [gabarito](../../../docs/auditoria-visual-2026-12/gabarito-visual.html), incluindo ordem, campos exibidos e adaptação a 390 px.
+
+
+### Fontes novas de R6/R7 · decisão de 02/12
+
+| Painel | Onde é gravado | Regra de leitura |
+|---|---|---|
+| Foto, idade, condição e modalidade | Publicação de identidade na migration `20261202221000`. O nascimento continua em `cadastro.paciente`. | Exibir os campos publicados. Calcular idade civil somente se divulgada. Inicial como fallback da foto. |
+| Próximos compromissos | Publicação por caso em `cadastro.portal_familia_publicacao`. | Vínculo vigente, visibilidade explícita e horário futuro. |
+| Último turno compartilhado | Registro de turno da #183. | A rota de turno escolhe a versão efetivamente publicada para a família. |
+| Última mensagem e conversas | Recados publicados em `cadastro.portal_familia_publicacao`. Respostas e relatos em `cadastro.diario_registro_versao`. | Recados visíveis no caso e último retorno direto ao próprio familiar. O conteúdo do Diário abre na seção de origem. |

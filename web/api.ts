@@ -52,6 +52,10 @@ import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
 import {
+  acompanhamentoFamiliaSchema,
+  caminhoAcompanhamentoFamilia,
+  caminhoUltimoTurnoCompartilhado,
+  ultimoTurnoCompartilhadoSchema,
   caminhoPortalFamilia,
   feedPortalFamiliaSchema,
   instantePortalFamiliaSchema,
@@ -202,6 +206,18 @@ const rotas = {
     ...contratosRotas.consultarPaciente,
     caminho: '/api/familiar/pacientes/:paciente_id',
     saida: pacienteBasicoSchema,
+  },
+  consultarAcompanhamentoFamilia: {
+    metodo: 'GET',
+    caminho: caminhoAcompanhamentoFamilia,
+    entrada: z.object({}).strict(),
+    saida: acompanhamentoFamiliaSchema,
+  },
+  consultarUltimoTurnoCompartilhado: {
+    metodo: 'GET',
+    caminho: caminhoUltimoTurnoCompartilhado,
+    entrada: z.object({}).strict(),
+    saida: z.object({ dados: ultimoTurnoCompartilhadoSchema }),
   },
   consultarPortalFamilia: {
     metodo: 'GET',
@@ -603,6 +619,8 @@ export class ClienteFFCM {
         rota === 'listarPacientesFamiliar' ||
         rota === 'consultarPacienteFamiliar' ||
         rota === 'consultarPortalFamilia' ||
+        rota === 'consultarAcompanhamentoFamilia' ||
+        rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
       if (familiar && !rotaFamiliar) throw new FalhaApi('servico_indisponivel', 503);
       if (
@@ -1045,6 +1063,34 @@ export class ClienteFFCM {
     sinal?: AbortSignal,
   ): Promise<Dados<'consultarPacienteFamiliar'>> {
     return this.#enviar('consultarPacienteFamiliar', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  async consultarAcompanhamentoFamilia(pacienteId: string, sinal: AbortSignal) {
+    const dados = await this.#enviar(
+      'consultarAcompanhamentoFamilia',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        sinal,
+      },
+    );
+    if (dados.paciente_id !== pacienteId) throw new FalhaApi('servico_indisponivel');
+    return dados;
+  }
+
+  async consultarUltimoTurnoCompartilhado(pacienteId: string, sinal: AbortSignal) {
+    const { dados } = await this.#enviar(
+      'consultarUltimoTurnoCompartilhado',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        sinal,
+        respostaDireta: true,
+      },
+    );
+    return dados;
   }
 
   async consultarPortalFamilia(pacienteId: string, sinal: AbortSignal, cursor?: string) {

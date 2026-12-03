@@ -323,7 +323,7 @@ async function provarPortalNoChromium({
   const verificarSemEquipe = (pedidos) => {
     assert.ok(
       !pedidos.some((p) =>
-        /^\/api\/(admin\/|avisos$|financeiro\/|agenda\/|carteira\/|casos\/|pacientes(?:$|\/(?![a-f\d-]{36}\/plano$)))/.test(
+        /^\/api\/(admin\/|avisos$|financeiro\/|agenda\/|carteira\/|casos\/|pacientes(?:$|\/(?![a-f\d-]{36}\/(?:plano|ultimo-turno-compartilhado)$)))/.test(
           p,
         ),
       ),

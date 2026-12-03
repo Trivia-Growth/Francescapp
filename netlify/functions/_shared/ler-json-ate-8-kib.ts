@@ -1,6 +1,10 @@
 /** Lê o corpo com teto antes da decodificação: o limite evita acumular corpo arbitrário em
  * memória e o prazo evita que um envio lento segure a função até o fim do tempo da rota. */
 export async function lerJsonAte8KiB(request: Request): Promise<unknown> {
+  return lerJsonLimitado(request, 8_192);
+}
+
+export async function lerJsonLimitado(request: Request, limite: number): Promise<unknown> {
   if (!request.body) throw new Error();
   const leitor = request.body.getReader();
   const partes: Uint8Array[] = [];
@@ -26,7 +30,7 @@ export async function lerJsonAte8KiB(request: Request): Promise<unknown> {
       }
       if (parte.done) break;
       tamanho += parte.value.byteLength;
-      if (tamanho > 8_192) throw new Error();
+      if (tamanho > limite) throw new Error();
       partes.push(parte.value);
     }
     const bytes = new Uint8Array(tamanho);

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.js';
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
@@ -40,6 +41,8 @@ it.each(
     const caso = `${carteira}/${casoId}`;
     const portal = `${caso}/portal`;
     const plano = `/api/pacientes/${casoId}/plano`;
+    const acompanhamento = `${caso}/acompanhamento`;
+    const turno = `/api/pacientes/${casoId}/ultimo-turno-compartilhado`;
     const pedidos: string[] = [];
     const pessoa = {
       id: casoId,
@@ -71,6 +74,8 @@ it.each(
           proximo_cursor: null,
         });
       if (pathname === plano) return envelope({ itens: [], proximo_cursor: null });
+      if (pathname === acompanhamento || pathname === turno)
+        return Response.json(criarErroPublicoSemCampos('nao_encontrado', casoId), { status: 404 });
       return new Response(null, { status: 403 });
     });
 
@@ -102,10 +107,10 @@ it.each(
         expect(painel?.textContent).toContain('Nenhum objetivo publicado para a família.');
       });
       expect(window.location.hash).toBe(rota);
-      // Feed e Plano carregam em paralelo, depois da sessão e do vínculo.
+      // As projeções do portal carregam em paralelo após a sessão e o vínculo.
       expect(pedidos.slice(0, antesDoPortal.length)).toEqual(antesDoPortal);
       expect(pedidos.slice(antesDoPortal.length).sort()).toEqual(
-        [`GET ${portal}`, `GET ${plano}`].sort(),
+        [`GET ${portal}`, `GET ${plano}`, `GET ${acompanhamento}`, `GET ${turno}`].sort(),
       );
     } else {
       const lista = document.getElementById('lista-view');

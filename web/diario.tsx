@@ -190,6 +190,7 @@ type Gravar = (
  * sinalizada e sem resposta: isso é vocabulário da equipe, não da família. */
 function FormularioRelatoFamiliar({
   rascunhoExistente,
+  solicitarRetorno = false,
   montarEntradaPorAudio,
   gravar,
   aoConcluir,
@@ -199,6 +200,7 @@ function FormularioRelatoFamiliar({
   descartarAcesso,
 }: {
   rascunhoExistente?: RegistroDiario;
+  solicitarRetorno?: boolean;
   montarEntradaPorAudio?: EntradaPorAudio;
   gravar: Gravar;
   aoConcluir: (aviso: string) => void;
@@ -344,7 +346,7 @@ function FormularioRelatoFamiliar({
             id={idRetorno}
             className="min-h-0"
             rotulo="Gostaria de um retorno da coordenação"
-            defaultChecked={rascunhoExistente?.retorno_solicitado}
+            defaultChecked={rascunhoExistente?.retorno_solicitado ?? solicitarRetorno}
           />
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
@@ -947,6 +949,7 @@ export function TelaDiario({
   ehFamilia,
   retidos,
   focarEvolucao = false,
+  solicitarRetorno = false,
   areasProntas,
 }: {
   pacienteId: string;
@@ -963,6 +966,7 @@ export function TelaDiario({
    *  lista aparece recuada pelo Esqueleto enquanto a releitura não chega. */
   retidos?: readonly RegistroDiario[];
   focarEvolucao?: boolean;
+  solicitarRetorno?: boolean;
   areasProntas?: Promise<void>;
 }) {
   const guardados = ehFamilia ? undefined : retidos;
@@ -1224,6 +1228,7 @@ export function TelaDiario({
               rascunhoExistente={
                 editorFamiliar.tipo === 'retomar' ? editorFamiliar.registro : undefined
               }
+              solicitarRetorno={solicitarRetorno}
               montarEntradaPorAudio={montarEntradaPorAudio}
               gravar={gravar}
               aoConcluir={aoConcluirEdicaoPrincipal}

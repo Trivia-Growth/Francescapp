@@ -1513,7 +1513,7 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
   };
   const vinculada = () =>
     abertura === consultaFicha &&
-    ficha?.secaoAtual() === 'dados' &&
+    ['dados', 'agenda-familiar', 'mensagens-familia'].includes(ficha?.secaoAtual() ?? '') &&
     fichaPaciente?.id === pacienteId &&
     sessao?.session_id === atual.session_id &&
     sessao.usuario.id === atual.usuario.id;
@@ -1534,6 +1534,8 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
     } else acessoPerdido(erro);
   };
   return {
+    consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
+    consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
     consultarFeed: (sinal, cursor) =>
       lerGuardado(
         [...escopo, 'feed', cursor ?? ''],
@@ -1654,25 +1656,47 @@ function secoesDaFicha(
           });
         },
       },
-      {
-        id: 'diario',
-        rotulo: 'Diário',
-        descarte: descarteDiario,
-        compor: async (pendente) => {
-          pedirAreasDoDiario();
-          // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
-          // tem o planejamento fechado nem cobre sessão familiar — família digita o relato.
-          return createElement((await import('./diario.js')).TelaDiario, {
-            pacienteId: paciente.id,
-            usuarioId: atual.usuario.id,
-            servico: criarServicoDiarioHttp(identidadeAtual),
-            obterAreas: () => areasDiario,
-            acessoPerdido,
-            alteracaoPendente: pendente,
-            ehFamilia: true,
-          });
-        },
-      },
+      ...(['agenda-familiar', 'mensagens-familia'] as const).map(
+        (id): SecaoFicha => ({
+          id,
+          rotulo: id === 'agenda-familiar' ? 'Agenda' : 'Mensagens',
+          destinoPortal: true,
+          compor: async () =>
+            createElement(
+              (await import('./acompanhamento-familia.js')).SecaoAcompanhamentoFamilia,
+              {
+                tipo: id,
+                pacienteId: paciente.id,
+                consultar: portal.consultarAcompanhamento,
+                diarioLiberado: secoesDisponiveisDaFicha()?.includes('diario') === true,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              },
+            ),
+        }),
+      ),
+      ...(['diario', 'falar-com-equipe'] as const).map(
+        (id): SecaoFicha => ({
+          id,
+          rotulo: id === 'diario' ? 'Diário' : 'Falar com a equipe',
+          destinoPortal: id === 'falar-com-equipe' ? true : undefined,
+          descarte: descarteDiario,
+          compor: async (pendente) => {
+            pedirAreasDoDiario();
+            // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
+            // tem o planejamento fechado nem cobre sessão familiar — família digita o relato.
+            return createElement((await import('./diario.js')).TelaDiario, {
+              pacienteId: paciente.id,
+              usuarioId: atual.usuario.id,
+              servico: criarServicoDiarioHttp(identidadeAtual),
+              obterAreas: () => areasDiario,
+              acessoPerdido,
+              alteracaoPendente: pendente,
+              ehFamilia: true,
+              solicitarRetorno: id === 'falar-com-equipe',
+            });
+          },
+        }),
+      ),
       {
         id: 'relatorios-turno',
         rotulo: 'Relatórios do cuidado',
@@ -3014,9 +3038,11 @@ function negarSecaoDaFicha(secao: string): void {
       modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, bloco);
   }
   if (navegacaoDoCaso?.secoes.includes(secao)) {
+    const negadas =
+      secao === 'diario' || secao === 'falar-com-equipe' ? ['diario', 'falar-com-equipe'] : [secao];
     definirNavegacaoDoCaso({
       ...navegacaoDoCaso,
-      secoes: navegacaoDoCaso.secoes.filter((id) => id !== secao),
+      secoes: navegacaoDoCaso.secoes.filter((id) => !negadas.includes(id)),
     });
     casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   }
@@ -5501,10 +5527,14 @@ fichaView.addEventListener('click', (evento) => {
   if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
   const destino = link.getAttribute('href');
   const rota = lerRotaFicha(destino ?? '');
-  const origem = link.hasAttribute('data-atalho-do-portal') ? 'dados' : 'visao';
-  if (!destino || !rota || rota.id !== fichaPaciente?.id || ficha?.secaoAtual() !== origem) return;
+  const origem = ficha?.secaoAtual();
+  const atalhoPortal = link.hasAttribute('data-atalho-do-portal');
+  const naOrigem = atalhoPortal
+    ? origem === 'dados' || origem === 'mensagens-familia'
+    : origem === 'visao';
+  if (!destino || !rota || rota.id !== fichaPaciente?.id || !naOrigem) return;
   evento.preventDefault();
-  if (origem === 'dados' && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
+  if (atalhoPortal && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
   seguirDestino(destino, link);
 });
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
@@ -5556,7 +5586,10 @@ document.addEventListener('visibilitychange', () => {
               modConsultas.descartarGrupoDeLeituras(identidade, 'visao', fichaPaciente.id, bloco);
         }
       }
-    } else if (secao === 'visao' || (sessao?.usuario.perfil === 'familia' && secao !== 'diario'))
+    } else if (
+      secao === 'visao' ||
+      (sessao?.usuario.perfil === 'familia' && secao !== 'diario' && secao !== 'falar-com-equipe')
+    )
       ficha.limparSecao();
   }
   void revalidarAcesso();

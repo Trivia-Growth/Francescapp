@@ -51,6 +51,7 @@ const decodificador = new TextDecoder('utf-8', { fatal: true });
 const tabelasAad = new Set([
   'cadastro.paciente',
   'cadastro.etapa_caso_transicao',
+  'cadastro.portal_familia_publicacao',
   'cadastro.contato_paciente',
   'cadastro.pessoa_relacionada',
   'cadastro.relacao_paciente',
@@ -678,6 +679,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     typeof aad !== 'object' ||
     aad === null ||
     !tabelasAad.has(aad.tabela) ||
+    (aad.tabela === 'cadastro.portal_familia_publicacao' && aad.campo !== 'conteudo') ||
     typeof aad.registro_id !== 'string' ||
     !uuid.test(aad.registro_id) ||
     typeof aad.campo !== 'string' ||

@@ -97,10 +97,15 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 - [x] C4.1 Implementar o feed e a marca individual por vínculo com os [DEFAULTs reversíveis do ADR](adr-portal-da-familia.md). Provar audiência e disponibilidade por fonte, ausência de efeitos no Diário, cursor íntegro e vinculado ao caso, auditoria atômica da marca, isolamento entre familiares, negação dos demais perfis, flag e revogação.
 - [x] C4.2 Integrar no redesign o feed e o relatório de objetivos publicados em carregamentos independentes. Respeitar 0/1/vários vínculos, estados vazio/erro e exibição de equipe vazia. Medir a primeira ação e provar as jornadas móvel e desktop. **Prova local no draft #182:** [medidas e evidência Chromium](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/pranchas.md). A [prova conectada com #184](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/final.md) registra o Plano dedicado em 200 para o build anterior à revisão Spec.
-- [x] C4.3 Revisões independentes do servidor #178 e do consumidor #182 registradas no [estado da mudança](estado.md#portal-da-família--backlog-c-prioridade-4). Fotos, publicação voluntária de nome/função da equipe e agenda compartilhada continuam no backlog.
+- [x] C4.3 Revisões independentes do servidor #178 e do consumidor #182 registradas no [estado da mudança](estado.md#portal-da-família--backlog-c-prioridade-4). Publicação voluntária de nome/função da equipe continua no backlog.
 
 ## Workflow follow-up
 
 - Em cada fatia, após a revisão e correções, rodar `pnpm run verificar:pr` para o HEAD, `pnpm run verificar:ativacao` uma vez, `pnpm run verificar:banco --todos` e o roteiro **Como testar** antes de ativar pelo `scripts/pr-pronto.sh`. Prova obrigatória de autorização/RLS pulada deve constar como bloqueio da tarefa. Registrar revisão independente nos dois eixos, comandos rodados, resultados, ressalvas e aviso ao solicitante.
 - Se a prova de link direto de Profissional ainda depender da página atual da Carteira, documentar o alcance observado. Qualquer mudança de busca, consulta direta ou contrato de autorização exige decisão separada antes de implementação. Aplicar a mesma regra a provedor, retenção, ambiente e extensão de audiência.
 - Antes de sincronizar ou arquivar, conciliar no OpenSpec as precedências VIS-019 e VIS-020 com a capacidade principal de navegação e os deltas de origem ainda ativos. Manter os requisitos e IDs de domínio e os cenários antigos que seguem aplicáveis. Registrar o resultado no fluxo de passagem do projeto após merge autorizado.
+
+
+## Portal da família · complementos da decisão de 02/12
+
+- [x] C4.4 Validar o complemento de #182 para R6/R7 com identidade publicada, próximos compromissos, último turno da #183, mensagens e retorno pelo Diário. **SC-VIS-032-D/E.** Provar gravação e leitura por audiência, sessão dedicada e gerenciada, legado, caso alheio, retirada e revogação. Conferir teclado, alvos e as duas pranchas. A integração local com #183 passou. Revisão independente e selo final seguem com a coordenação. [Pranchas, roteiro e resultados](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).

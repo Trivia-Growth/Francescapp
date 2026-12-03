@@ -2,6 +2,9 @@ import {
   ArrowDown,
   ArrowRight,
   BookOpen,
+  CalendarDays,
+  MessageSquareText,
+  Clock3,
   ClipboardList,
   FileText,
   Layers,
@@ -11,7 +14,19 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Objetivo } from '../packages/contracts/src/plano-cuidado.js';
-import type { FeedPortalFamilia } from '../packages/contracts/src/portal-familia.js';
+import type {
+  AcompanhamentoFamilia,
+  FeedPortalFamilia,
+  UltimoTurnoCompartilhado,
+} from '../packages/contracts/src/portal-familia.js';
+import {
+  compararInstantes,
+  CompromissosFamilia,
+  EtiquetasFamilia,
+  FotoPublicada,
+  Instante,
+  MensagensFamilia,
+} from './acompanhamento-familia.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
@@ -33,21 +48,17 @@ const atalhos = [
   { rotulo: 'Relatórios do cuidado', secao: 'relatorios-turno', Icone: ClipboardList },
 ] as const;
 
+const atalhosAcompanhamento = [
+  { rotulo: 'Agenda', secao: 'agenda-familiar', Icone: CalendarDays },
+  { rotulo: 'Falar com a equipe', secao: 'falar-com-equipe', Icone: MessageSquareText },
+  ...atalhos.slice(0, 2),
+] as const;
+
 const zona = 'America/Sao_Paulo';
 const dia = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: zona });
 const diaRevisao = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 const hojeCivil = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: zona });
 const chaveItem = ({ tipo, id }: Publicacao) => `${tipo}:${id}`;
-
-function compararInstantes(a: string, b: string): number {
-  const diferencaMs = Date.parse(a) - Date.parse(b);
-  if (diferencaMs !== 0) return diferencaMs;
-  // A projeção pode vir com microssegundos e offsets distintos.
-  const fracao = (valor: string) => valor.match(/\.(\d+)/)?.[1]?.replace(/0+$/, '') ?? '';
-  const primeira = fracao(a);
-  const segunda = fracao(b);
-  return primeira === segunda ? 0 : primeira < segunda ? -1 : 1;
-}
 
 function aplicarVisto(itens: Publicacao[], corte: string | undefined): Publicacao[] {
   if (!corte) return itens;
@@ -64,6 +75,8 @@ type ObjetivosPortalFamilia = {
 };
 
 export type AcessoPortalFamilia = {
+  consultarAcompanhamento: (sinal: AbortSignal) => Promise<AcompanhamentoFamilia>;
+  consultarUltimoTurno: (sinal: AbortSignal) => Promise<UltimoTurnoCompartilhado>;
   consultarFeed: (sinal: AbortSignal, cursor?: string) => Promise<FeedPortalFamilia>;
   consultarPlano: (sinal: AbortSignal) => Promise<ObjetivosPortalFamilia>;
   marcarVisto: (corte: string, sinal: AbortSignal) => Promise<{ visto_ate: string }>;
@@ -135,6 +148,14 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
   const [feed, definirFeed] = useState<Regiao<FeedPortalFamilia> | { fase: 'legado' }>({
     fase: 'lendo',
   });
+  const [acompanhamento, definirAcompanhamento] = useState<Regiao<AcompanhamentoFamilia>>({
+    fase: 'lendo',
+  });
+  const [turno, definirTurno] = useState<Regiao<UltimoTurnoCompartilhado>>({ fase: 'lendo' });
+  const [relerAcompanhamento, definirRelerAcompanhamento] = useState(0);
+  const [relerTurno, definirRelerTurno] = useState(0);
+  const tituloAgenda = useRef<HTMLHeadingElement>(null);
+  const tituloTurno = useRef<HTMLHeadingElement>(null);
   const [plano, definirPlano] = useState<Regiao<ObjetivosPortalFamilia>>({ fase: 'lendo' });
   const [escopoIncerto, definirEscopoIncerto] = useState(false);
   const [relerFeed, definirRelerFeed] = useState(0);
@@ -246,6 +267,45 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
     return () => controle.abort();
   }, [acesso, planoPermitido, relerPlano]);
 
+  const portalAtivo = feed.fase !== 'legado' && feed.fase !== 'negada';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as tentativas são gatilhos de leitura para a Ficha atual.
+  useEffect(() => {
+    if (!portalAtivo) return;
+    const controle = new AbortController();
+    definirAcompanhamento({ fase: 'lendo' });
+    void acesso.consultarAcompanhamento(controle.signal).then(
+      (dados) => {
+        if (!controle.signal.aborted) definirAcompanhamento({ fase: 'pronta', dados });
+      },
+      (erro: unknown) => {
+        if (controle.signal.aborted) return;
+        if (erroHttp(erro, 401) || erroHttp(erro, 403)) negarPortal(erro);
+        else definirAcompanhamento({ fase: erroHttp(erro, 404) ? 'negada' : 'erro' });
+      },
+    );
+    return () => controle.abort();
+  }, [portalAtivo, acesso, relerAcompanhamento]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as tentativas são gatilhos de leitura para a Ficha atual.
+  useEffect(() => {
+    if (!portalAtivo) return;
+    const controle = new AbortController();
+    definirTurno({ fase: 'lendo' });
+    void acesso.consultarUltimoTurno(controle.signal).then(
+      (dados) => {
+        if (!controle.signal.aborted) definirTurno({ fase: 'pronta', dados });
+      },
+      (erro: unknown) => {
+        if (controle.signal.aborted) return;
+        // O relatório tem fundamento próprio. A recusa recolhe somente a prévia.
+        definirTurno({
+          fase: [401, 403, 404].some((status) => erroHttp(erro, status)) ? 'negada' : 'erro',
+        });
+      },
+    );
+    return () => controle.abort();
+  }, [portalAtivo, acesso, relerTurno]);
+
   async function carregarMais() {
     if (feed.fase !== 'pronta' || !feed.dados.proximo_cursor || paginacao.current) return;
     const anterior = feed.dados;
@@ -346,9 +406,21 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
   const permitePagina = pagina !== 'lendo' && marca !== 'lendo';
   const hoje = hojeCivil.format(new Date());
 
-  const atalhosDisponiveis = atalhos.filter(({ secao }) => secoes.includes(secao));
+  const resumo = acompanhamento.fase === 'pronta' ? acompanhamento.dados : undefined;
+  const identidade = resumo?.identidade;
+  const ultimo = turno.fase === 'pronta' ? turno.dados : undefined;
+  const exibirAgenda =
+    resumo ||
+    acompanhamento.fase === 'erro' ||
+    (relerAcompanhamento > 0 && acompanhamento.fase === 'lendo');
+  const exibirTurno =
+    resumo || ultimo || turno.fase === 'erro' || (relerTurno > 0 && turno.fase === 'lendo');
+  const atalhosDisponiveis = (resumo ? atalhosAcompanhamento : atalhos).filter(
+    ({ secao }) =>
+      secoes.includes(secao) && (secao !== 'falar-com-equipe' || secoes.includes('diario')),
+  );
   const acolhimento = (
-    <header className="portal-familia-acolhimento">
+    <header className="portal-familia-acolhimento" data-portal-publicacoes={!!resumo || undefined}>
       <h2>
         Bem-vinda, <em>família.</em>
       </h2>
@@ -368,13 +440,123 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
   ) : null;
 
   return (
-    <div className="portal-familia" data-portal-familia>
+    <div
+      className="portal-familia"
+      data-portal-familia
+      data-acompanhamento={(!!resumo && !escopoIncerto) || undefined}
+    >
       {!escopoIncerto
         ? pontos
           ? createPortal(acolhimento, pontos.acolhimento)
           : acolhimento
         : null}
       {!escopoIncerto ? (pontos ? createPortal(navegacao, pontos.atalhos) : navegacao) : null}
+      {!escopoIncerto && identidade && pontos
+        ? createPortal(<EtiquetasFamilia identidade={identidade} />, pontos.etiquetas)
+        : null}
+      {!escopoIncerto && identidade?.foto && pontos
+        ? createPortal(<FotoPublicada base64={identidade.foto} />, pontos.foto)
+        : null}
+      {!escopoIncerto && (exibirAgenda || exibirTurno) ? (
+        <div className="portal-familia-destaques">
+          {exibirAgenda ? (
+            <section className="portal-familia-cartao" aria-labelledby="portal-agenda">
+              <div className="portal-familia-cabecalho-destaque">
+                <h2 id="portal-agenda" ref={tituloAgenda} tabIndex={-1}>
+                  <CalendarDays size={21} aria-hidden="true" /> Próximos compromissos
+                </h2>
+                {resumo ? (
+                  <LinkPortal
+                    className="portal-familia-link"
+                    pacienteId={pacienteId}
+                    secao="agenda-familiar"
+                  >
+                    Ver agenda <ArrowRight size={16} aria-hidden="true" />
+                  </LinkPortal>
+                ) : null}
+              </div>
+              {resumo ? (
+                <CompromissosFamilia itens={resumo.compromissos.slice(0, 3)} resumo />
+              ) : acompanhamento.fase === 'lendo' ? (
+                <Esqueleto ocupado className="portal-familia-esqueleto" />
+              ) : (
+                <>
+                  <p role="alert">Não foi possível consultar a agenda e as mensagens.</p>
+                  <Tentar
+                    titulo={tituloAgenda}
+                    aoAtivar={() => definirRelerAcompanhamento((n) => n + 1)}
+                  >
+                    Tentar acompanhamento novamente
+                  </Tentar>
+                </>
+              )}
+            </section>
+          ) : null}
+          {exibirTurno ? (
+            <section
+              className="portal-familia-cartao portal-familia-turno"
+              aria-labelledby="portal-turno"
+            >
+              <div className="portal-familia-cabecalho-destaque">
+                <h2 id="portal-turno" ref={tituloTurno} tabIndex={-1}>
+                  <Clock3 size={21} aria-hidden="true" /> Último turno compartilhado
+                </h2>
+                {ultimo && secoes.includes('relatorios-turno') ? (
+                  <LinkPortal
+                    pacienteId={pacienteId}
+                    secao="relatorios-turno"
+                    className="portal-familia-link"
+                  >
+                    Ver relatórios <ArrowRight size={16} aria-hidden="true" />
+                  </LinkPortal>
+                ) : null}
+              </div>
+              <Esqueleto ocupado={turno.fase === 'lendo'} className="portal-familia-esqueleto">
+                {ultimo ? (
+                  <div className="portal-familia-ultimo-turno">
+                    {ultimo.profissional ? <strong>{ultimo.profissional}</strong> : null}
+                    <span className="portal-familia-meta">
+                      <Instante valor={ultimo.instante} />
+                    </span>
+                    <p>{ultimo.descricao}</p>
+                  </div>
+                ) : null}
+                {turno.fase === 'pronta' && !ultimo ? (
+                  <p>Nenhum turno compartilhado por enquanto.</p>
+                ) : null}
+                {turno.fase === 'negada' ? (
+                  <p>Último turno indisponível para este acesso.</p>
+                ) : null}
+                {turno.fase === 'erro' ? (
+                  <>
+                    <p role="alert">Não foi possível consultar o último turno.</p>
+                    <Tentar titulo={tituloTurno} aoAtivar={() => definirRelerTurno((n) => n + 1)}>
+                      Tentar turno novamente
+                    </Tentar>
+                  </>
+                ) : null}
+              </Esqueleto>
+            </section>
+          ) : null}
+          {resumo ? (
+            <section className="portal-familia-cartao" aria-labelledby="portal-mensagens">
+              <div className="portal-familia-cabecalho-destaque">
+                <h2 id="portal-mensagens">
+                  <MessageSquareText size={21} aria-hidden="true" /> Última mensagem
+                </h2>
+                <LinkPortal
+                  className="portal-familia-link"
+                  pacienteId={pacienteId}
+                  secao="mensagens-familia"
+                >
+                  Ver mensagens <ArrowRight size={16} aria-hidden="true" />
+                </LinkPortal>
+              </div>
+              <MensagensFamilia dados={resumo} apenasUltima />
+            </section>
+          ) : null}
+        </div>
+      ) : null}
       <div className="portal-familia-regioes">
         <section
           className="portal-familia-cartao"

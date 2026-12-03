@@ -65,6 +65,9 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
   const estado = {
     pessoas: opcoes.pessoas ?? pessoas.slice(0, 1),
     modo,
+    acompanhamento: opcoes.acompanhamento,
+    acompanhamentoFalha: opcoes.acompanhamentoFalha,
+    ultimoTurno: opcoes.ultimoTurno,
     fecharFlag: false,
     feedFalha: false,
     planoFalha: undefined,
@@ -174,6 +177,16 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
                 proximo_cursor: itens.length > 3 && !segunda ? cursorOpaco : null,
               });
       }
+    } else if (pathname === `${vinculos}/${selecionada.id}/acompanhamento`) {
+      if (estado.sessaoExpirou) resposta = erro('nao_autenticado');
+      else if (estado.acompanhamentoFalha) resposta = erro(estado.acompanhamentoFalha);
+      else if (!estado.acompanhamento || estado.fecharFlag) resposta = erro('nao_encontrado');
+      else resposta = sucesso({ paciente_id: selecionada.id, ...estado.acompanhamento });
+    } else if (pathname === secaoDe(selecionada.id, 'ultimo-turno-compartilhado')) {
+      resposta =
+        estado.ultimoTurno === undefined
+          ? erro('nao_encontrado')
+          : { json: { dados: estado.ultimoTurno } };
     } else if (pathname === secaoDe(selecionada.id, 'plano')) {
       resposta = estado.planoFalha
         ? erro(estado.planoFalha)

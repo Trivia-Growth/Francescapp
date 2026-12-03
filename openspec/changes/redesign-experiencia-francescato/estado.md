@@ -1,5 +1,15 @@
 # Estado — redesign-experiencia-francescato
 
+
+## Portal da família · R6/R7 de 02/12 · C4.4
+
+O [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182) complementa a base `52a98841` com retrato e etiquetas publicados, próximos compromissos, último turno, última mensagem, Agenda e retorno pelo Diário. A migration `20261202221000` grava as publicações com visibilidade inicialmente fechada. Idade deriva do nascimento cadastrado quando autorizada. A RPC exige sessão, vínculo, audiência e atestado da Edge. Os recados têm conteúdo próprio, e o último retorno no Diário apresenta a data e aponta para o histórico do canal. O último turno usa a Edge da #183.
+
+O Chromium confirmou os dois modos de Família a 390 e 1440 px. Passaram 15 cenários de interface, incluindo 12 jornadas anteriores e o retry por teclado. Passaram 68 testes focais Vitest, lint, typecheck, Deno, OpenSpec estrito e a suíte SQL, com restauração do esquema de referência e aplicação local da migration. A prova conectada confirmou a mesma publicação nos dois modos, as alçadas de escrita, a recusa de outro caso e de RPC sem atestado, retirada, vínculo e sessão revogados. O ensaio executou `20261202220000` e `20261202221000` na pilha local descartável, com #183 em `96279bb1`, e encerrou a pilha. [Comparativos, contrato e roteiro local](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).
+
+Próximo passo: revisão independente do complemento e selo do HEAD pela coordenação. A composição local comprovou a integração com #183. O aceite visual continua com Lucas.
+
+
 ## Detalhe do caso da equipe · 2.1–2.2
 
 O [draft #181](https://github.com/Trivia-Growth/Francescapp/pull/181) reúne a Ficha e a Visão da equipe, iniciadas em `b09ea210` (#179). A main `d6b41199` (#180) foi integrada para corrigir a importação duplicada herdada. Código da prova integrado em `8adcbe9a`. Worktree `/home/lucas/worktrees/redesign-detalhe-caso`.

@@ -179,6 +179,8 @@ describe('quem alcança a seção de dados da família', () => {
       const detalhe = `${carteira}/${caso}`;
       const portal = `${detalhe}/portal`;
       const plano = `/api/pacientes/${caso}/plano`;
+      const acompanhamento = `${detalhe}/acompanhamento`;
+      const turno = `/api/pacientes/${caso}/ultimo-turno-compartilhado`;
       const caminhos: string[] = [];
       const pedidos: string[] = [];
       vi.stubGlobal('fetch', async (entrada: URL | string, opcoes?: RequestInit) => {
@@ -218,6 +220,8 @@ describe('quem alcança a seção de dados da família', () => {
             request_id: caso,
           });
         }
+        if (caminho === acompanhamento || caminho === turno)
+          return Response.json(criarErroPublicoSemCampos('nao_encontrado', caso), { status: 404 });
         if (caminho === plano)
           return Response.json({ dados: { itens: [], proximo_cursor: null }, request_id: caso });
         if (caminho === detalhe)
@@ -250,7 +254,7 @@ describe('quem alcança a seção de dados da família', () => {
       expect(caminhos.every((caminho) => !caminho.startsWith('/api/admin/'))).toBe(true);
       expect(caminhos).not.toContain(`/api/pacientes/${caso}`);
       expect(pedidos.slice(0, 2)).toEqual([`GET ${sessao}`, `GET ${carteira}`]);
-      const fontes = [`GET ${portal}`, `GET ${plano}`];
+      const fontes = [`GET ${portal}`, `GET ${plano}`, `GET ${acompanhamento}`, `GET ${turno}`];
       if (!portalAtivo) fontes.push(`GET ${detalhe}`);
       expect(pedidos.slice(2).sort()).toEqual(fontes.sort());
     },

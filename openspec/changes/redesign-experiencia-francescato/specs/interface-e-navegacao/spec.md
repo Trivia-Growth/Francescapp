@@ -283,6 +283,16 @@ Meu acompanhamento SHALL reunir acolhimento, identidade validada, último compar
 - **WHEN** o portal está habilitado e o familiar seleciona um caso com vínculo vigente
 - **THEN** o portal mostra uma página de publicações autorizadas conforme o [ADR do Portal da família](../../adr-portal-da-familia.md). A data da versão vigente ordena os itens exibidos. Cada item oferece acesso à fonte publicada. A consulta preserva a leitura do Diário, e a marca explícita de visto vale para aquele familiar e caso. O resumo de objetivos publicados carrega separadamente, com o escopo informado pela fonte. A região de equipe fica vazia até existir publicação autorizada. Flag desligada e perda do vínculo bloqueiam o feed e a marca.
 
+#### Scenario: SC-VIS-032-D — Identidade, agenda, turno e mensagens publicados
+
+- **WHEN** a sessão dedicada ou gerenciada confirma vínculo familiar vigente em R6/R7
+- **THEN** o cartão usa fotografia autorizada ou as iniciais e apresenta somente etiquetas publicadas. Quando publicada, a idade deriva do nascimento cadastrado sem divulgar a data. Agenda mostra os próximos compromissos explicitamente publicados para o caso, e o atalho abre a lista correspondente. A prévia de último turno mostra profissional, instante e observações da versão familiar, conforme a autorização do registro de turno. Mensagens resume o último recado publicado ou o último retorno ao relato do próprio familiar e abre as publicações e o histórico do Diário. Falar com a equipe abre um novo relato com a solicitação de retorno da coordenação inicialmente marcada, sujeita à confirmação do familiar.
+
+#### Scenario: SC-VIS-032-E — Publicação deliberada e retirada de acesso
+
+- **WHEN** a equipe prepara foto, etiquetas, compromissos ou recados, a publicação é retirada ou uma sessão ou vínculo deixa de valer
+- **THEN** Administrador e coordenação efetiva com vínculo vigente podem publicar a identidade. Administrador e profissional com vínculo vigente podem publicar compromissos e recados. A visibilidade exige escolha explícita e inicia fechada. A gravação e a retirada são auditadas. O acesso familiar exige sessão e vínculo vigentes e filtra tanto a audiência do caso como o destinatário de um retorno do Diário. Casos anteriores sem dado publicado continuam acessíveis, com estados vazios e iniciais. Com o portal desligado, conserva-se o percurso familiar anterior.
+
 ### Requirement: VIS-033 — Meu turno combina horas confirmadas e registro pertinente
 
 Meu turno SHALL apresentar identidade do caso, estado e horas disponíveis do turno autorizado, registro pertinente e acesso à passagem. A composição SHALL priorizar o trabalho corrente em tela estreita e manter revisão, confirmação e alçadas dos fluxos vigentes.

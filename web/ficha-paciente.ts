@@ -11,6 +11,8 @@ export type PacienteFicha = {
 
 export type PontosPortalFamiliar = {
   acolhimento: HTMLElement;
+  foto: HTMLElement;
+  etiquetas: HTMLElement;
   atalhos: HTMLElement;
 };
 
@@ -24,6 +26,8 @@ export type SecaoFicha = {
     pontosPortal?: PontosPortalFamiliar,
   ) => Promise<ReactElement>;
   portalFamiliar?: true;
+  /** Destino canônico anunciado pelos atalhos do Portal, visível no índice quando aberto. */
+  destinoPortal?: true;
   /** Aviso de descarte quando a seção tem alteração não confirmada. */
   descarte?: string;
 };

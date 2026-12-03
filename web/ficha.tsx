@@ -106,6 +106,8 @@ export function TelaFicha({
   const titulo = useRef<HTMLHeadingElement>(null);
   const acolhimentoPortal = useRef<HTMLDivElement>(null);
   const atalhosPortal = useRef<HTMLDivElement>(null);
+  const fotoPortal = useRef<HTMLDivElement>(null);
+  const etiquetasPortal = useRef<HTMLDivElement>(null);
   const estruturaPortal = secoes.some((secao) => secao.id === selecionada && secao.portalFamiliar);
   const painel = useRef<HTMLDivElement>(null);
   const mais = useRef<HTMLDetailsElement>(null);
@@ -120,8 +122,9 @@ export function TelaFicha({
   )
     .map((id) => porId.get(id))
     .filter((secao): secao is SecaoFicha => secao !== undefined);
-  const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoes;
-  const secundarias = secoes.filter((secao) => !grupoPrimario.includes(secao));
+  const secoesDoIndice = secoes.filter((secao) => !secao.destinoPortal || secao.id === selecionada);
+  const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoesDoIndice;
+  const secundarias = secoesDoIndice.filter((secao) => !grupoPrimario.includes(secao));
   const atalhosEquipe = (Object.keys(acoesCabecalho) as (keyof typeof acoesCabecalho)[]).filter(
     (acao) => {
       const secao = acoesCabecalho[acao].secao;
@@ -183,9 +186,11 @@ export function TelaFicha({
     try {
       const acolhimento = acolhimentoPortal.current;
       const atalhosDoPortal = atalhosPortal.current;
+      const foto = fotoPortal.current;
+      const etiquetas = etiquetasPortal.current;
       const pontos =
-        secao.portalFamiliar && acolhimento && atalhosDoPortal
-          ? { acolhimento, atalhos: atalhosDoPortal }
+        secao.portalFamiliar && acolhimento && atalhosDoPortal && foto && etiquetas
+          ? { acolhimento, atalhos: atalhosDoPortal, foto, etiquetas }
           : undefined;
       void secao.compor(aoAlterarPendencia, pontos).then((tela) => {
         if (estaAtiva()) mostrar('pronta', geracao, tela);
@@ -358,7 +363,9 @@ export function TelaFicha({
               : 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-sistema-3 lateral:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)]'
           }
         >
+          {estruturaPortal ? <div ref={fotoPortal} data-portal-foto /> : null}
           <span
+            data-portal-iniciais={estruturaPortal || undefined}
             className="inline-grid size-10 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao lateral:size-14 lateral:text-item"
             aria-hidden="true"
           >
@@ -385,6 +392,7 @@ export function TelaFicha({
                   : 'Nome de preferência não informado'}
               </p>
             ) : null}
+            {estruturaPortal ? <div ref={etiquetasPortal} data-portal-etiquetas /> : null}
             {paciente.situacao ? (
               <MarcaEstado
                 className="mt-sistema-1 justify-self-start"

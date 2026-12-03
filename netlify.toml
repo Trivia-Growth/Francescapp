@@ -63,6 +63,22 @@
   signed = "NETLIFY_ASSINATURA_ROTA_9FF7CCB1923EC794F1D6AB81"
   headers = { x-region = "sa-east-1" }
 
+[[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/acompanhamento"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/familiar/pacientes/:paciente_id/acompanhamento"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_88CF984E6708685FB5A1E9DF"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/publicacoes-familia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes/:paciente_id/publicacoes-familia"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C3D6B960BDCBA2A0FB838E55"
+  headers = { x-region = "sa-east-1" }
+
 # <<< encaminhamento-api
 
 # Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para

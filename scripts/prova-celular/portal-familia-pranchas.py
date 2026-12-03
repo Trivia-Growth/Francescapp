@@ -7,7 +7,14 @@ import sys
 
 from PIL import Image, ImageDraw
 
-capturas, referencias, saida, *base = (Path(pasta) for pasta in sys.argv[1:])
+argumentos = sys.argv[1:]
+acompanhamento = argumentos[:1] == ["--acompanhamento"]
+if acompanhamento:
+    argumentos = argumentos[1:]
+capturas, referencias, saida, *base = (Path(pasta) for pasta in argumentos)
+prefixo_pagina, prefixo_regioes = (
+    ("acompanhamento", "acompanhamento-regioes") if acompanhamento else ("portal", "regioes")
+)
 saida.mkdir(parents=True, exist_ok=True)
 
 def prancha_comparativa(esquerda, direita, rotulo, destino):
@@ -39,7 +46,7 @@ for largura, altura, referencia, recorte in (
     modelo = modelo.resize((largura, altura_modelo), Image.Resampling.LANCZOS)
     modelo = modelo.crop((0, 0, largura, min(altura, altura_modelo)))
 
-    pagina = Image.open(capturas / f"portal-{largura}.png").convert("RGB")
+    pagina = Image.open(capturas / f"{prefixo_pagina}-{largura}.png").convert("RGB")
     assert pagina.size == (largura, altura)
     prancha_comparativa(
         modelo, pagina, f"REFERENCIA {referencia} | {largura} px",
@@ -52,8 +59,11 @@ for largura, altura, referencia, recorte in (
                 anterior, pagina, f"ANTES DA REVISAO SPEC | {largura} px | DADOS FICTICIOS",
                 saida / f"antes-depois-{largura}.webp",
             )
-    with Image.open(capturas / f"regioes-{largura}.png") as nativo:
+    with Image.open(capturas / f"{prefixo_regioes}-{largura}.png") as nativo:
         nativo.save(saida / f"recorte-nativo-{largura}.webp", lossless=True)
+
+if acompanhamento:
+    sys.exit(0)
 
 for nome in ("portal-320", "portal-768", "teclado-390"):
     with Image.open(capturas / f"{nome}.png") as pagina:
