@@ -7,6 +7,7 @@ import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { operarOrientacaoNativa } from './orientacao-nativa.ts';
 import { executarOrientacaoNativa } from './executor-orientacao-nativo.ts';
+import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 
 type Comando = Parameters<typeof operarOrientacaoNativa>[1];
 type Resultado = Awaited<ReturnType<typeof operarOrientacaoNativa>>;
@@ -104,6 +105,7 @@ export async function comporOrientacaoNativa(
         metadados: (requestId) =>
           metadadosAtestadoNativo(dependencias.keyIdAtestado, requestId, Date.now()),
         cifra: cofre.cifra,
+        idempotencia: criarIdempotenciaNativa(cofre.cifra),
         atestador: cofre.atestador,
         executar: (_request, transporte) => {
           verificarCancelamento();

@@ -91,6 +91,9 @@ type PropsOperacoesAgenda = {
   atualizar: () => void;
   usuarioId: string;
   registrar: (punho: PunhoOperacoes) => void;
+  abrirCriacao?: boolean;
+  edicaoHabilitada?: boolean;
+  aoNegarEscrita?: () => void;
 };
 
 function lerEnvioSemResposta(usuarioId: string): { legado: boolean; semResposta: boolean } {
@@ -110,6 +113,9 @@ export function OperacoesAgenda({
   atualizar,
   usuarioId,
   registrar,
+  abrirCriacao = false,
+  edicaoHabilitada = true,
+  aoNegarEscrita,
 }: PropsOperacoesAgenda) {
   const marcador = `ffcm-agenda-operacao-incerta:${usuarioId}`;
   const [{ legado: envioLegado, semResposta: envioInicial }] = useState(() =>
@@ -124,6 +130,7 @@ export function OperacoesAgenda({
     definirIncertoEstado(valor);
   }, []);
   const [ocupado, definirOcupado] = useState(false);
+  const [escritaNegada, definirEscritaNegada] = useState(false);
   const [resultado, definirResultado] = useState('');
   const [reconciliarOculto, definirReconciliarOculto] = useState(true);
   const [reconciliarDesligado, definirReconciliarDesligado] = useState(false);
@@ -139,6 +146,7 @@ export function OperacoesAgenda({
   const pendenteRef = useRef<Record<string, unknown> | undefined>(undefined);
   const inicioFocoRef = useRef<HTMLInputElement | null>(null);
   const salvarFocoRef = useRef<HTMLButtonElement | null>(null);
+  const intencaoInicial = useRef(abrirCriacao);
 
   const verificarPendencia = useCallback(async (): Promise<void> => {
     definirIncerto(true);
@@ -153,6 +161,14 @@ export function OperacoesAgenda({
         referrerPolicy: 'no-referrer',
         signal: AbortSignal.timeout(20000),
       });
+      if (resposta.status === 401 || resposta.status === 403) {
+        definirEscritaNegada(true);
+        definirFormAberto(false);
+        definirReconciliarOculto(true);
+        definirResultado('O acesso para alterar a agenda não está disponível.');
+        aoNegarEscrita?.();
+        return;
+      }
       if (!resposta.ok) throw new Error();
       const dados: unknown = await resposta.json();
       if (!dados || typeof dados !== 'object' || !('estado' in dados)) throw new Error();
@@ -181,7 +197,7 @@ export function OperacoesAgenda({
     } finally {
       definirReconciliarDesligado(false);
     }
-  }, [cabecalhos, definirIncerto]);
+  }, [cabecalhos, definirIncerto, aoNegarEscrita]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem deste corpo, e só ela — mesmo gatilho de `void verificarPendencia()` ao final do construtor imperativo. `verificarPendencia` muda de identidade a cada render por causa de `cabecalhos`; repeti-la recriaria uma consulta que a versão imperativa nunca teve.
   useLayoutEffect(() => {
@@ -190,7 +206,7 @@ export function OperacoesAgenda({
 
   const exibir = useCallback(
     (novaAcao: Acao, item?: Evento) => {
-      if (incertoRef.current || ocupado) return;
+      if (!edicaoHabilitada || incertoRef.current || ocupado) return;
       definirResultado('');
       definirAcao(novaAcao);
       eventoRef.current = item;
@@ -210,7 +226,7 @@ export function OperacoesAgenda({
       }
       definirFormAberto(true);
     },
-    [ocupado],
+    [edicaoHabilitada, ocupado],
   );
 
   useLayoutEffect(() => {
@@ -219,6 +235,12 @@ export function OperacoesAgenda({
       cancelar: (item) => exibir('cancelar', item),
     });
   }, [registrar, exibir]);
+
+  useLayoutEffect(() => {
+    if (!intencaoInicial.current || !edicaoHabilitada || incerto || ocupado) return;
+    intencaoInicial.current = false;
+    exibir('criar');
+  }, [edicaoHabilitada, exibir, incerto, ocupado]);
 
   useLayoutEffect(() => {
     if (!formAberto) return;
@@ -364,14 +386,16 @@ export function OperacoesAgenda({
 
   return (
     <>
-      <Botao
-        className="justify-self-start"
-        peso="principal"
-        disabled={abrirDesligado}
-        aoAtivar={() => exibir('criar')}
-      >
-        Novo compromisso
-      </Botao>
+      {edicaoHabilitada && !escritaNegada ? (
+        <Botao
+          className="justify-self-start"
+          peso="principal"
+          disabled={abrirDesligado}
+          aoAtivar={() => exibir('criar')}
+        >
+          Novo compromisso
+        </Botao>
+      ) : null}
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as telas e as provas já usam. */}
       <p
         role="status"
@@ -390,7 +414,7 @@ export function OperacoesAgenda({
         </Botao>
       )}
       <form
-        hidden={!formAberto}
+        hidden={!formAberto || !edicaoHabilitada}
         className="grid min-w-0 max-w-texto gap-sistema-4 border-t border-sistema-divisor pt-sistema-4"
         onSubmit={(evento) => {
           evento.preventDefault();

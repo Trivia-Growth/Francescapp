@@ -139,7 +139,7 @@ export function SelecaoBusca({
             <Command.Input
               aria-label={`Buscar ${rotulo}`}
               placeholder={textoBusca}
-              className="w-full min-w-0 border-0 border-b border-borda bg-superficie px-3 py-2 text-2 text-texto"
+              className="w-full min-w-0 border-0 border-b border-borda bg-superficie px-3 py-2 text-corpo text-texto"
             />
             <Command.List className="max-h-[15rem] overflow-y-auto overscroll-contain p-1">
               <Command.Empty className="px-3 py-2 text-1 text-texto-suave">

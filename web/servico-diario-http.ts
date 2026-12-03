@@ -13,7 +13,11 @@ type Nome = keyof typeof diarioHttp;
 
 export type ServicoDiario = {
   consultar(paciente: string): Promise<RegistroDiario[]>;
-  salvar(paciente: string, entrada: SalvarRegistroDiario): Promise<RegistroDiario>;
+  salvar(
+    paciente: string,
+    entrada: SalvarRegistroDiario,
+    chaveIdempotencia?: string,
+  ): Promise<RegistroDiario>;
 };
 
 /** Serviço isolado da ficha; sessão, audiência e autorização continuam sendo verificadas no
@@ -102,8 +106,8 @@ export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null)
   };
   return {
     consultar: async (paciente) => (await enviar('consultar', {}, paciente)) as RegistroDiario[],
-    salvar: async (paciente, entrada) =>
-      (await enviar('salvar', entrada, paciente, crypto.randomUUID())) as RegistroDiario,
+    salvar: async (paciente, entrada, chaveIdempotencia = crypto.randomUUID()) =>
+      (await enviar('salvar', entrada, paciente, chaveIdempotencia)) as RegistroDiario,
   };
 }
 

@@ -119,6 +119,10 @@ Depende de 2.6.
 
 - [ ] 3.1 Implementar persistência e RPC de turno previsto, substituição e cobertura, preservando o profissional originalmente previsto e as versões anteriores, com controle de versão esperada. Evidência: testes comprovando que após a substituição o previsto original, o motivo, a data e o autor permanecem consultáveis, e que substituição a partir de versão desatualizada é recusada sem sobrescrever (FR-056, cenários "Substituição preserva o previsto original" e "Substituições concorrentes").
 - [ ] 3.2 Implementar o modelo de passagem de turno como modelo por área de FR-009, vinculado ao turno, reaproveitando a publicação existente de síntese profissional (decisão D6). Evidência: teste cobrindo publicação com data, autor e vínculo ao turno, e recusa de publicação sem síntese (FR-009 modificado).
+  A migration `20261202200000` exige que uma nova passagem receba da RPC do Diário
+  `repeticao=false` e o identificador de versão atestado. Em PostgreSQL descartável,
+  `turno_grupo3_local.sql` confirmou conflito ao tentar adotar uma evolução independente
+  com a mesma chave, além da publicação nova e do reenvio pelo recibo da própria passagem.
 - [ ] 3.3 Exigir síntese de passagem para encerrar o turno. Evidência: teste cobrindo encerramento sem síntese recusado e turno permanecendo aberto (FR-057, cenário "Encerramento sem síntese é recusado").
 - [ ] 3.4 Estender o mecanismo de FR-013 com ciência registrada, distinta de consulta, preservando quem registrou e quando. Evidência: testes cobrindo ciência registrada, consulta que não registra ciência, tentativa de ciência por não destinatário negada e falha de persistência mantendo a situação como consultado (FR-013 modificado, FR-057).
 - [ ] 3.5 Apresentar ao profissional que abre turno a passagem anterior pendente de ciência. Evidência: teste cobrindo abertura de turno em caso com passagem sem ciência e a pendência apresentada com autor e instante do turno anterior (FR-057).

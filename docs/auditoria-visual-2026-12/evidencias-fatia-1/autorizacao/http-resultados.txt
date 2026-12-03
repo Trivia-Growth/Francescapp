@@ -1,0 +1,33 @@
+administrador | POST login interno | 200 | administrador
+case_manager | POST login interno | 200 | profissional
+profissional | POST login interno | 200 | profissional
+familia-zero | POST login interno | 200 | familia
+familia-um | POST login interno | 200 | familia
+familia-varios | POST login interno | 200 | familia
+administrador | Carteira | 200 | casos=1,2,3; situação/responsável=true
+case_manager | Carteira | 200 | casos=1; situação/responsável=false
+case_manager | Anamnese do vínculo | 200
+case_manager | Anamnese de outro caso | 403 | sem_permissao
+profissional | Carteira | 200 | casos=1; situação/responsável=false
+profissional | Anamnese do vínculo | 200
+profissional | Anamnese de outro caso | 403 | sem_permissao
+familia-zero | Carteira familiar | 200 | casos=; situação/responsável=false
+familia-zero | Carteira da equipe | 403 | sem_permissao
+familia-zero | Ficha familiar de outro caso | 403 | sem_permissao
+familia-um | Carteira familiar | 200 | casos=1; situação/responsável=false
+familia-um | Carteira da equipe | 403 | sem_permissao
+familia-um | Ficha familiar de outro caso | 403 | sem_permissao
+familia-varios | Carteira familiar | 200 | casos=1,2; situação/responsável=false
+familia-varios | Carteira da equipe | 403 | sem_permissao
+familia-varios | Ficha familiar de outro caso | 403 | sem_permissao
+familia-um | Ficha familiar vinculada | 200
+familia-varios | Segunda ficha familiar vinculada | 200
+case_manager | Carteira após revogação | 200 | casos=; situação/responsável=false
+case_manager | Anamnese após revogação | 403 | sem_permissao
+profissional | Carteira após revogação | 200 | casos=; situação/responsável=false
+profissional | Anamnese após revogação | 403 | sem_permissao
+familia-um | Carteira familiar após revogação | 200 | casos=; situação/responsável=false
+familia-um | Ficha familiar após revogação | 403 | sem_permissao
+familia-varios | Carteira familiar após revogação | 200 | casos=2; situação/responsável=false
+familia-varios | Ficha familiar após revogação | 403 | sem_permissao
+Divergências de asserção: 0

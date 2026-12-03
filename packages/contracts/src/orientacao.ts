@@ -84,13 +84,16 @@ export const respostaOrientacaoPrivadaSchema = z.discriminatedUnion('ok', [
     .object({
       ok: z.literal(true),
       dados: z.union([registroSchema, z.array(registroSchema)]),
+      repeticao: z.literal(true).optional(),
       request_id: uuidSchema,
     })
     .strict(),
   z
     .object({
       ok: z.literal(false),
-      erro: z.object({ codigo: z.enum(['sem_permissao', 'conflito']) }).strict(),
+      erro: z
+        .object({ codigo: z.enum(['sem_permissao', 'conflito', 'conflito_idempotencia']) })
+        .strict(),
       request_id: uuidSchema,
     })
     .strict(),

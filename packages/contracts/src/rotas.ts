@@ -47,6 +47,8 @@ import {
   atualizarPacienteSchema,
   atualizarRelacaoSchema,
   consultaPacientesSchema,
+  resumoCarteiraSchema,
+  vinculoPacienteSchema,
   criarAcessoPacienteSchema,
   criarPacienteSchema,
   criarRelacaoSchema,
@@ -410,6 +412,13 @@ export const contratosRotas = {
     '/api/pacientes',
     consultaPacientesSchema,
     paginaSchema(pacienteListaSchema),
+  ),
+  consultarResumoCarteira: consulta('/api/pacientes/resumo', vazioSchema, resumoCarteiraSchema),
+  confirmarVinculoPaciente: consulta(
+    '/api/pacientes/:paciente_id/vinculo',
+    vazioSchema,
+    vinculoPacienteSchema,
+    pacienteParametrosSchema,
   ),
   // Contrato planejado, sem handler ou RPC; exposição exige S-02 e autorização.
   consultarOperacoesCadastro: consulta(

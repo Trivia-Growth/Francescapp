@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import toml from '@iarna/toml';
 import { expect, it } from 'vitest';
+import { config as edicaoPaciente } from '../edicao-paciente.ts';
+import { config as pacientes } from '../pacientes.ts';
 import {
   aplicarBlocoNetlifyToml,
   cabecalhosApiDeclarados,
@@ -27,9 +29,10 @@ function caminhosDasFuncoesNetlify(): Map<string, string[]> {
     if (!arquivo.endsWith('.ts') || arquivo.endsWith('.test.ts')) continue;
     const fonte = ler(`netlify/functions/${arquivo}`);
     const bloco = /export const config\s*=\s*\{[\s\S]*?\};/.exec(fonte)?.[0] ?? '';
+    const caminhos = /\bpath:\s*(\[[^\]]*\]|'[^']*')/.exec(bloco)?.[1] ?? '';
     mapa.set(
       arquivo.replace(/\.ts$/, ''),
-      [...bloco.matchAll(/'(\/api\/[^']*)'/g)].map((casado) => casado[1] ?? ''),
+      [...caminhos.matchAll(/'(\/api\/[^']*)'/g)].map((casado) => casado[1] ?? ''),
     );
   }
   return mapa;
@@ -41,6 +44,20 @@ it('o netlify.toml carrega exatamente o bloco gerado da tabela', () => {
   // E continua sendo TOML válido para a Netlify.
   expect(() => toml.parse(atual)).not.toThrow();
 });
+
+it.each(['/api/pacientes/resumo', '/api/pacientes/casos'])(
+  'reserva %s para pacientes quando a rota por ID também o alcança',
+  (caminho) => {
+    expect(pacientes.path).toContain(caminho);
+    expect(edicaoPaciente.path).toContain('/api/pacientes/:paciente_id');
+    expect(edicaoPaciente.excludedPath).toContain(caminho);
+    const indice = tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === caminho);
+    expect(tabelaEncaminhamentoApi[indice]?.funcao).toBe('pacientes');
+    expect(indice).toBeLessThan(
+      tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === '/api/pacientes/:paciente_id'),
+    );
+  },
+);
 
 it('caminho em edge sai do config.path da função Netlify; caminho em netlify continua nele', () => {
   const funcoes = caminhosDasFuncoesNetlify();

@@ -190,7 +190,7 @@ for (const sessao of [
     const cursores = await abrirEquipe(page, sessao);
     if (sessao.usuario.perfil === 'profissional') {
       await expect(page).toHaveURL(/#carteira$/);
-      await expect(page.locator('#patients-body')).toContainText('Ângela Souza Ficcional');
+      await expect(page.locator('#lista-view')).toContainText('Ângela Souza Ficcional');
     } else {
       await expect(page.locator('#administracao-abas a[aria-current="page"]')).toBeVisible();
       await expect(page.locator('#administracao-conteudo')).not.toHaveAttribute(

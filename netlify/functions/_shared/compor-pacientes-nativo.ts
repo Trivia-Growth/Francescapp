@@ -17,6 +17,10 @@ import { executarBarreiraNativa } from './executor-barreira-nativo.ts';
 import { executarCarteiraNativa } from './executor-carteira-nativo.ts';
 import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { comporAgendaGoogle } from './compor-agenda-google.ts';
+import { consultarListaCasos } from './lista-casos.ts';
+import { atenderPortalFamilia } from './portal-familia-handler.ts';
+import { consultarLeiturasCarteira } from './leituras-carteira.ts';
 
 type OperacaoBarreira = Parameters<typeof processarBarreiraNativa>[1];
 
@@ -33,7 +37,15 @@ export function metadadosAtestadoNativo(keyId: string, requestId: string, agora:
  * Pool e referências do Vault são dependências server-only. */
 export async function comporPacientesNativo(
   request: Request,
-  rota: 'cadastro' | 'carteira' | 'carteira-familiar' | 'paciente-familiar' | OperacaoBarreira,
+  rota:
+    | 'cadastro'
+    | 'carteira'
+    | 'carteira-familiar'
+    | 'paciente-familiar'
+    | 'leituras-carteira'
+    | 'lista-casos'
+    | 'portal-familia'
+    | OperacaoBarreira,
   dependencias: {
     fonte: FonteDeConfiguracao;
     pool: ConexaoCofrePostgres;
@@ -73,6 +85,10 @@ export async function comporPacientesNativo(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
+    if (rota === 'portal-familia')
+      return await noPrazo(() => atenderPortalFamilia(pedidoContexto, contexto));
+    if (rota === 'leituras-carteira')
+      return await noPrazo(() => consultarLeiturasCarteira(pedidoContexto, contexto));
     const autorizar = async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'entrada_invalida' as const };
@@ -124,6 +140,7 @@ export async function comporPacientesNativo(
       return {
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
+        perfil: sessao.data.usuario.perfil,
       };
     };
     const inicial = await noPrazo(autorizar);
@@ -197,6 +214,60 @@ export async function comporPacientesNativo(
             verificarCancelamento();
             mutacaoIniciada = true;
             return executarPacienteNativo(contexto.cliente, transporte);
+          },
+        }),
+      );
+    if (rota === 'lista-casos')
+      return await noPrazo(() =>
+        consultarListaCasos(pedidoHandler, {
+          identidade: { ...inicial.identidade, perfil: inicial.perfil },
+          async revalidar() {
+            const atual = await autorizar();
+            return atual.estado === 'autorizado'
+              ? { ...atual.identidade, perfil: atual.perfil }
+              : null;
+          },
+          cofre,
+          metadados,
+          async executarPagina(entrada) {
+            verificarCancelamento();
+            const resultado = await executarCarteiraNativa(contexto.cliente, entrada);
+            if (contexto.cookiesAlterados) throw new Error();
+            return resultado;
+          },
+          async enriquecer(entrada) {
+            verificarCancelamento();
+            const resultado = await contexto.cliente
+              .schema('api')
+              .rpc('enriquecer_lista_casos', entrada);
+            if (resultado.status === 401 || contexto.cookiesAlterados)
+              return { erro: { codigo: 'nao_autenticado' } };
+            if (resultado.error) throw new Error();
+            return resultado.data;
+          },
+          async lerEtapas(pacientes, requestId) {
+            verificarCancelamento();
+            // A própria RPC de Etapas verifica a sua flag de catálogo.
+            const resultado = await contexto.cliente
+              .schema('api')
+              .rpc('etapas_caso', {
+                p_sessao_id: inicial.identidade.session_id,
+                p_request_id: requestId,
+                p_operacao: 'lote',
+                p_entrada: { paciente_ids: pacientes },
+              })
+              .abortSignal(controle.signal);
+            if (resultado.status === 401 || contexto.cookiesAlterados)
+              return { erro: { codigo: 'nao_autenticado' } };
+            return resultado.error ? null : resultado.data;
+          },
+          async lerAgenda(inicio, fim, sinal) {
+            const url = new URL('/api/agenda/google/compromissos', request.url);
+            url.searchParams.set('inicio', inicio);
+            url.searchParams.set('fim', fim);
+            const leitura = new Request(url, { headers: request.headers, signal: sinal });
+            const resposta = await comporAgendaGoogle(leitura, dependencias.fonte, dependencias);
+            return resposta.ok ? await resposta.json() : null;
           },
         }),
       );

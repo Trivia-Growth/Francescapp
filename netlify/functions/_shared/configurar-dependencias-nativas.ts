@@ -6,6 +6,12 @@ import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/c
 import { criarPoolCofre } from '../../../supabase/functions/_shared/pool-cofre.ts';
 import { carregarConfiguracaoAuthNativo } from './auth-nativo/cliente.ts';
 
+/** Dependências com qualquer conexão do cofre: o pool da Netlify ou a conexão por operação ao
+ * Supavisor da Edge (D8). Rotas compartilhadas pelos dois runtimes recebem este tipo. */
+export type DependenciasNativas = ReturnType<
+  typeof configurarDependenciasComConexao<ConexaoCofrePostgres>
+>;
+
 /** Preparação server-only; criar pool não abre conexão nem comprova privilégios. */
 export function configurarDependenciasNativas(fonte: FonteDeConfiguracao) {
   return configurarDependenciasComConexao(fonte, criarPoolCofre);

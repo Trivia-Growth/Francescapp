@@ -1,0 +1,8 @@
+Edge Auth local | consulta direta sem assinatura: 404
+Chromium | formulário de login interno do Profissional 200
+Chromium | Seu dia e Casos mostram 27 antes de paginar e com filtro vazio
+Chromium | ficha abre pela página 2 e revalidação positiva confirma vínculo 200
+Chromium | revogação após retorno: cookie e sessão preservados, ficha oculta, total 26
+Chromium 159.0.8154.6
+Chromium | Família de acesso dedicado: só rotas familiares no login e na recarga
+Chromium | Família gerenciada: nenhuma leitura de equipe na recarga

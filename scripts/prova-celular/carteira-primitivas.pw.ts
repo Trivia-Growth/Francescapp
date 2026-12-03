@@ -65,23 +65,23 @@ async function abrirCarteira(page: Page, modo: 'tecnica' | 'familiar') {
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto(`${origem}/index.html#carteira`);
-  await expect(page.locator('#patients-body button').first()).toBeVisible();
+  await expect(page.locator('#lista-view button[data-paciente-id]').first()).toBeVisible();
 }
 
 test('Carteira usa as primitivas e cabe a 320 px com os filtros abertos', async ({ page }) => {
   await abrirCarteira(page, 'tecnica');
-  const carteira = page.locator('#lista-view');
-  const resumo = carteira.locator('#filtros-carteira summary');
-  for (const seletor of [
-    '#new-patient-link',
-    '#reload-patients',
-    '#busca-pacientes',
-    '#next-page',
+  const carteira = page.locator('.francescato-casos');
+  const resumo = carteira.locator('.francescato-filtros summary');
+  for (const controle of [
+    carteira.getByRole('button', { name: 'Novo caso' }),
+    carteira.getByRole('searchbox'),
+    carteira.getByRole('button', { name: 'Próxima' }),
+    resumo,
   ]) {
-    await expect(carteira.locator(seletor)).toHaveCSS('border-radius', '999px');
-    await expect(carteira.locator(seletor)).toHaveCSS('min-height', '46px');
+    await expect(controle).toBeVisible();
+    const altura = (await controle.boundingBox())?.height ?? 0;
+    expect(Math.round(altura * 100) / 100).toBeGreaterThanOrEqual(44);
   }
-  await expect(resumo).toHaveCSS('border-radius', '999px');
   await resumo.focus();
   await resumo.press('Enter');
   await expect(carteira.getByLabel('Situação do caso')).toBeVisible();
@@ -109,14 +109,16 @@ test('Carteira usa as primitivas e cabe a 320 px com os filtros abertos', async 
   await conferirAxe(page, 'Carteira — filtros abertos a 320 px');
 });
 
-test('a partir de 1200 px só a busca da barra fica visível', async ({ page }) => {
+test('em desktop a Carteira oferece uma busca restrita à página', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrirCarteira(page, 'tecnica');
   await expect(page.locator('#busca')).toBeHidden();
-  const busca = page.getByRole('searchbox', { name: 'Buscar pessoas acompanhadas por nome' });
+  await expect(page.getByRole('search', { name: 'Destinos' })).toBeVisible();
+  await expect(page.locator('#lista-view').getByRole('searchbox')).toHaveCount(1);
+  const busca = page.locator('#lista-view').getByRole('searchbox');
   await busca.fill('gela');
-  await expect(page.locator('#patients-body button')).toHaveCount(1);
-  await expect(page.locator('#patients-body button').first()).toContainText(
+  await expect(page.locator('#lista-view button[data-paciente-id]')).toHaveCount(1);
+  await expect(page.locator('#lista-view button[data-paciente-id]').first()).toContainText(
     'Ângela Souza Ficcional',
   );
 });

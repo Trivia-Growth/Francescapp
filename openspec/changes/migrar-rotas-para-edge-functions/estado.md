@@ -1,13 +1,14 @@
 # Estado — migrar-rotas-para-edge-functions
 
-**Atualizado em:** 02/12/2026 · **Branch:** `codex/edge-d8` · **Por:** Codex (worker da coordenação)
+**Atualizado em:** 02/12/2026 · **Branch:** `codex/estado-corte-sessao` · **Por:** Codex (worker da coordenação)
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. A tarefa 2.5 segue parcial no projeto de produção `ndbzhtraromokxjjmoav`. Nenhum caminho de produção encaminhado para Edge Function.
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` para a Edge Function `auth` em produção. Essa é a única rota cortada.
 
 ## Última tarefa concluída
 
+- S.5 — #166 em `f62fd71e`. A primeira publicação confirmou que a CDN assinava o pedido e foi revertida para `6b0ff30365af3345383730a0` pelo gate inicial de cookies. Com a exceção aprovada abaixo, o deploy `6b0ff780d54e9466eb7b6787` foi republicado em `production` e permaneceu desbloqueado. A rota devolveu `401` anônimo em `sa-east-1` com os mesmos cabeçalhos e `404` no acesso direto sem assinatura. O Chrome :10 mostrou ausência de `__cf_bm` no armazenamento do app e confirmou login Google de Administrador (`200`) e saída (`401`). A primeira sonda anônima após cerca de 20 min sem sondas passou de 2.064 ms para 1.263 ms. A mediana de cinco repetições passou de 319 ms para 61 ms.
 - `tasks.md` 0.1 levantada por decisão do dono (01/12/2026).
 - 2.1 — prova histórica em `tasks.md`: preview com rewrite em `sa-east-1`, paridade sem sessão e reversão por caminho. O #134 passou pelo selo, pela CI e pelo preview ativo `ffcmapp` antes do squash na `main`.
 - Revisão do #134 — Edge aceita só `production`, com chave por regra, `site_url` conferido, teto no `exp` e `x-nf-sign` removido antes da composição. Os dois drivers de TLS (Node/Deno) e persistência/revogação passaram com PostgreSQL 18.6 nativo sob `ffcm-banco`, em `TMPDIR` privado em disco. O selo coleta os drivers quando seu código ou suas fixtures mudam.
@@ -21,18 +22,22 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - Revisão do #142: o cliente Supavisor agora contém o evento de erro e fecha uma conexão quebrada sem enviar rollback. O teste com fechamento simulado do socket falhou antes da correção e passou depois dela. A suíte isolada de 23 testes passou e inclui as guardas da conexão Edge sem rede. `pnpm run verificar:rapido` também passou.
 - O roteiro `scripts/paridade-edge/regras-atendimento-d8.sh` prepara a prova da borda e da revogação temporária do papel do cofre. A fixture estável da sessão veio do #147 e garante uma admissão anterior ao encerramento.
+- 4.1–4.3 — quatro entrypoints Edge e 16 destinos Netlify preparados no #144. A prova original em pilha fictícia via Supavisor registrou 51 comparações sem divergência, quatro 404 sem assinatura, negativa indistinguível para paciente alheio ou inexistente e sete provas SQL de domínio. A atualização sobre `b260d0a` incorpora o harness e a assinatura por regra da `main`.
+- A repetição no harness de `main` (`:55425` / `:55426` / `:55427`) confirmou 51 comparações sem divergência, incluindo as quatro negativas depois de revogar a sessão no Auth. As quatro sequências de escrita rodaram primeiro no Edge com chaves distintas das da Netlify. SQL direto confirmou as reservas e recibos das duas épocas, 24 eventos permitidos e as barreiras liberadas. A pilha descartável foi parada e devolvida à coordenação.
+- `verificar:ativacao` terminou com 162 cenários Playwright. `verificar:banco --todos` terminou com 146/147 suítes e a falha esperada da cadeia, mais a restauração do esquema. O #144 integra `66ccda1` e reaproveita a assinatura local do #140 no runner.
+- O #144 entrou por squash em `17db4291`, após revisão independente. O #155 registra os achados pré-corte. O roteiro versionado executou 75 comparações via Supavisor, incluindo 36 de escrita com Edge primeiro, repetição com resposta idêntica sem `request_id` e recusa quando o corpo muda. O SQL confirmou 48 eventos permitidos sem duplicar reservas ou recibos. A pilha foi devolvida livre.
 
 ## Próximo passo
 
-- Integrar o #142 à base principal após o novo selo e a confirmação da CI. A revisão independente da correção em `54ff179` deu PASS.
-- Atualizar os lotes dependentes e repetir suas provas pela pilha local com Supavisor em modo transação.
-- A publicação de `auth` e o corte de `GET /api/sessao` dependem de autorização, do login em preview (E9) e da prova de assinatura real.
+- Encaminhar o HEAD do #155 selado e com CI verde. Os 16 caminhos continuam na Netlify até aprovação do corte e cumprimento das dependências de 4.4.
+- O lote da sessão permanece em produção. Os demais caminhos aguardam as provas e autorizações dos respectivos lotes.
 
 ## Bloqueadores
 
 - Os cortes dos lotes 1–5 exigem paridade HTTP usando o Supavisor em transaction mode sem pool no isolate (D8). A leitura de sessão usa Auth/PostgREST e não passa pelo pool do cofre.
 - Publicação de Edge Function pela CLI exige `--import-map supabase/functions/deno.json` com `--use-api`; sem isso o bundle falha em `pg`.
 - Corte de cada lote em produção depende de aviso prévio à coordenação.
+- O lote 2 depende das provas abertas de 3.2 e dos gates de 3.3–3.4, do corte da sessão e da revisão independente. O gate funcional de pré-autorização familiar segue fechado.
 - O segredo antigo do piloto ainda consta no ambiente remoto. Provisionar as novas chaves restritas a `production`, retirar a chave compartilhada e publicar os verificadores novos exigem autorização explícita. As provas históricas do piloto não demonstram o isolamento das chaves novas nem o teto de `exp`.
 
 ## Decisões vigentes nesta mudança
@@ -40,11 +45,12 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - Netlify só frontend; funções no Supabase (dono, 01/12/2026; design E9).
 - Encaminhamento por `[[redirects]]` gerado da tabela, `signed` + `x-region: sa-east-1`; corte = linha da tabela + retirada do `config.path` (design E9).
 - `/api/sessao` (GET) antes; `/api/auth/*` e saídas no fim (coordenação, 01/12/2026; design E9).
+- **Gate de cookies da sessão (dono, 02/12/2026):** a resposta do rewrite pode incluir `__cf_bm` com `Domain=supabase.co`. É um cookie da infraestrutura Cloudflare. O Chrome deve confirmar que o cookie não foi armazenado em `ffcmapp.netlify.app`. Qualquer outro `Set-Cookie` novo, inclusive `__cf_bm` com domínio do app ou sem atributo `Domain`, exige reversão imediata.
 - D1, D3–D8 de 17/11 valem; D2 superada pela decisão do dono.
 
 ## Pendente de confirmação do solicitante
 
-- Autoridade e janela para a publicação de `auth` e o corte de `GET /api/sessao`, após revisão e gates do repositório.
+- As janelas de corte dos próximos lotes seguem pendentes de autorização.
 
 ## Lote 3 — plano e coordenação
 
@@ -63,3 +69,8 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
   - O acordo e a tratativa de pendências devolvem 422 sempre, nos dois runtimes. Há PR próprio de correção; as escritas entram na prova depois dele.
   - O histórico de anamnese fica fora do lote, com entrega própria.
 - Próximo passo: após o merge do #154, mesclar a `main` e seguir a revisão independente do #141. O corte (7.4) exige autorização, prova publicada pela CDN e medição do isolate.
+## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
+
+- **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
+- **Próximo passo (só com autorização do dono):** repetir `lote4.sh` no SHA do corte, publicar as nove funções e trocar os 20 caminhos da tabela; `/api/familiar/pacientes/*` fica no `config.path` da Netlify.
+- **Bloqueadores:** autorização do dono; suporte a `*` na infra para o 21º caminho.

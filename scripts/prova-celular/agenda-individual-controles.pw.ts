@@ -3,7 +3,8 @@ import { conferirAxe } from './axe.ts';
 import { criarErroPublico } from '../../packages/contracts/src/comum.ts';
 import { envelope } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
-import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { PACIENTE_IDS, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { chaveDesconexaoAgenda } from '../../web/agenda-desconexao-local.js';
 import { conferirControlesNativos } from './controles-nativos.js';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -80,6 +81,8 @@ test('agenda do profissional é removida da casca ao mudar o perfil na revalida�
   });
   await page.goto('/web/index.html#carteira');
   const agenda = page.locator('#agenda-individual');
+  await expect(page.locator('.francescato-agenda').getByText('Consulta fictícia')).toBeVisible();
+  await page.getByRole('button', { name: 'Ver agenda' }).click();
   await expect(agenda.getByText('Consulta fictícia')).toBeVisible();
 
   profissional = false;
@@ -87,6 +90,68 @@ test('agenda do profissional é removida da casca ao mudar o perfil na revalida�
   await expect(page.getByRole('heading', { name: 'Pessoas acompanhadas', level: 1 })).toBeVisible();
   await expect(agenda).toBeHidden();
   await expect(agenda).toBeEmpty();
+  await expect(page.locator('.francescato-agenda')).toHaveCount(0);
+});
+
+test('desconexão pendente retira os compromissos editoriais e bloqueia nova leitura na recarga', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  });
+  await page.route('**/api/sessao', (rota) =>
+    rota.fulfill({
+      json: envelope({
+        ...sessaoAdministrador,
+        capacidades: [],
+        usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+      }),
+    }),
+  );
+  await page.route('**/api/pacientes?*', (rota) =>
+    rota.fulfill({
+      json: envelope({ itens: [], proximo_cursor: null }),
+    }),
+  );
+  let liberar = () => {};
+  const aguardando = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  await page.route('**/api/agenda/google/desconectar', async (rota) => {
+    await aguardando;
+    await rota.fulfill({ status: 503 });
+  });
+  let consultas = 0;
+  page.on('request', (pedido) => {
+    if (new URL(pedido.url()).pathname === '/api/agenda/google/compromissos') consultas++;
+  });
+  await page.goto('/web/index.html#carteira');
+  const editorial = page.locator('.francescato-agenda');
+  const detalhe = page.locator('#agenda-individual');
+  await expect(editorial.getByText('Consulta fictícia')).toBeVisible();
+  await editorial.getByRole('button', { name: 'Ver agenda' }).click();
+  await expect(detalhe.getByText('Consulta fictícia')).toBeVisible();
+  try {
+    await detalhe.getByRole('button', { name: 'Desconectar agenda Google' }).click();
+    await page
+      .getByRole('dialog', { name: 'Desconectar a agenda Google?' })
+      .getByRole('button', {
+        name: 'Desconectar a agenda',
+        exact: true,
+      })
+      .click();
+    await expect(editorial).toHaveCount(0);
+    await expect(detalhe.getByText('Consulta fictícia')).toHaveCount(0);
+  } finally {
+    liberar();
+  }
+  await expect(detalhe.getByText(/Não foi possível confirmar a desconexão/)).toBeVisible();
+  const antes = consultas;
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Configurar agenda' })).toBeVisible();
+  await expect(editorial).toHaveCount(0);
+  expect(consultas).toBe(antes);
 });
 
 test('agenda monta a seleção React depois da carga', async ({ page }) => {
@@ -179,4 +244,61 @@ test('agenda monta a seleção React depois da carga', async ({ page }) => {
   await expect(page.getByText('Confirme o cancelamento')).toBeVisible();
 
   expect(erros, `Erros de página/console: ${erros.join('\n')}`).toEqual([]);
+});
+
+test('desconexão em outra guia só oferece configurar agenda ao voltar da Ficha à Carteira', async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  });
+  await page.route('**/api/**', (rota) => {
+    const url = new URL(rota.request().url());
+    if (url.pathname === '/api/sessao')
+      return rota.fulfill({
+        json: envelope({
+          ...sessaoAdministrador,
+          capacidades: [],
+          usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+        }),
+      });
+    const dados = responder(url.href);
+    return dados ? rota.fulfill({ json: dados }) : rota.fallback();
+  });
+  await page.goto(`/web/index.html#paciente/${PACIENTE_IDS[0]}/pendencias`);
+  await expect(page.locator('#ficha-voltar')).toBeVisible();
+  const outraGuia = await context.newPage();
+  try {
+    await outraGuia.route('**/notificar-desconexao', (rota) =>
+      rota.fulfill({ contentType: 'text/html', body: '<title>Outra guia fictícia</title>' }),
+    );
+    await outraGuia.goto(new URL('/notificar-desconexao', page.url()).href);
+    const chave = chaveDesconexaoAgenda(sessaoAdministrador.usuario.id);
+    await page.evaluate((marcador) => {
+      window.addEventListener('storage', (evento) => {
+        if (evento.key === marcador) document.body.dataset.desconexaoRecebida = 'sim';
+      });
+    }, chave);
+    await outraGuia.evaluate(
+      ({ chave, operacao_id }) => {
+        localStorage.setItem(chave, JSON.stringify({ operacao_id, versao: '1' }));
+      },
+      { chave, operacao_id: UUID },
+    );
+    await expect(page.locator('body')).toHaveAttribute('data-desconexao-recebida', 'sim');
+    await page.getByRole('button', { name: 'Mais', exact: true }).click();
+    const mais = page.getByRole('dialog', { name: 'Mais' });
+    await expect(mais.getByRole('button', { name: 'Configurar agenda' })).toHaveCount(0);
+    await mais.getByRole('button', { name: 'Fechar menu' }).click();
+    await page.locator('#ficha-voltar').click();
+    const carteira = page.locator('#lista-view');
+    await carteira.getByRole('button', { name: 'Configurar agenda' }).click();
+    const agenda = page.getByRole('region', { name: 'Minha agenda' });
+    await expect(agenda).toBeVisible();
+    await expect(agenda.getByRole('button', { name: 'Verificar desconexão' })).toBeVisible();
+  } finally {
+    await outraGuia.close();
+  }
 });

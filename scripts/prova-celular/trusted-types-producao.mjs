@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
 import { responder } from '../../web/fixtures/despachante.ts';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.ts';
@@ -12,7 +12,7 @@ import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.ts';
  *    todas as seções da ficha e todas as áreas da Administração, e exige zero `securitypolicyviolation` e zero erro de página.
  *    Até 01/12/2026, o Zod sondava `new Function("")` a cada `z.object()` e gerava a violação
  *    "This document requires 'TrustedScript' assignment" (ver `web/zod-configurado.ts`).
- * 3. A validação dos contratos continua: uma carteira inválida é recusada na tela. */
+ * 3. A validação dos contratos continua: Casos recusa a resposta inválida e permite tentar de novo. */
 
 const servidor = await preview({ root: 'web', preview: { host: '127.0.0.1', port: 0 } });
 try {
@@ -107,11 +107,40 @@ try {
     await interno.locator('#interno-feedback').filter({ hasText: /\S/ }).waitFor();
     await acesso.contexto.close();
 
+    // A gaveta exercita o bloqueio de rolagem sob a CSP real ao montar o fundo.
+    const movel = await abrir('tecnica');
+    await movel.pagina.setViewportSize({ width: 390, height: 844 });
+    await visitar(movel.pagina, '/#carteira');
+    const menu = movel.pagina.getByRole('button', { name: 'Mais', exact: true });
+    await menu.press('Enter');
+    await movel.pagina.waitForFunction(() => document.activeElement?.id === 'close-sidebar');
+    assert.equal(
+      await movel.pagina.evaluate(() => getComputedStyle(document.body).overflow),
+      'hidden',
+    );
+    await movel.pagina.keyboard.press('Shift+Tab');
+    assert.ok(
+      await movel.pagina.evaluate(() =>
+        document.getElementById('patients-sidebar')?.contains(document.activeElement),
+      ),
+    );
+    await movel.pagina.keyboard.press('Escape');
+    await expect(menu).toBeFocused();
+    await movel.pagina.waitForFunction(() => getComputedStyle(document.body).overflow !== 'hidden');
+    await menu.click();
+    await movel.pagina.locator('#sidebar-backdrop').click({ position: { x: 12, y: 90 } });
+    await expect(menu).toBeFocused();
+    await movel.contexto.close();
+
     // Área de trabalho: Início, Carteira, Regras, cada seção da ficha e cada área.
     const trabalho = await abrir('tecnica');
     const { pagina } = trabalho;
+    const casos = pagina.getByRole('region', { name: 'Casos', exact: true });
+    const pessoa = casos
+      .getByRole('button', { name: /^Abrir ficha de / })
+      .filter({ hasText: pacientes.itens[0].nome });
     await visitar(pagina, '/#carteira');
-    await pagina.getByText(pacientes.itens[0].nome, { exact: true }).first().waitFor();
+    await pessoa.waitFor();
     await visitar(pagina, `/#paciente/${pacientes.itens[0].id}/visao`);
     const secoes = await pagina
       .locator('[id^="ficha-aba-"]')
@@ -132,8 +161,19 @@ try {
     // A validação dos contratos segue de pé no modo sem `eval`.
     pacienteInvalido = true;
     await visitar(pagina, '/#carteira');
-    await pagina.getByText(/Use “Atualizar lista” para tentar novamente/).waitFor();
+    const erroDeCasos = casos
+      .getByRole('alert')
+      .filter({ hasText: 'Não foi possível consultar os casos.' });
+    await erroDeCasos.waitFor();
     assert.equal(await pagina.getByText(pacientes.itens[0].nome, { exact: true }).count(), 0);
+    pacienteInvalido = false;
+    await casos
+      .getByRole('button', { name: 'Tentar novamente', exact: true })
+      .and(casos.locator('[data-acao="tentar-carteira"]'))
+      .click();
+    await pessoa.waitFor();
+    await erroDeCasos.waitFor({ state: 'hidden' });
+    await pagina.waitForLoadState('networkidle');
     await trabalho.contexto.close();
 
     const daSonda = (v) => v.amostra.includes('sem política');
@@ -145,7 +185,7 @@ try {
     );
     assert.deepEqual(erros, [], 'nenhum erro de página');
     process.stdout.write(
-      `CSP de produção: Trusted Types em vigor, ${secoes.length} seções da ficha e ${areas.length} áreas sem violação, carteira inválida recusada.\n`,
+      `CSP de produção: Trusted Types em vigor, ${secoes.length} seções da ficha e ${areas.length} áreas sem violação, carteira inválida recusada e recuperada após nova tentativa.\n`,
     );
   } finally {
     await navegador.close();

@@ -39,12 +39,12 @@ test.afterAll(async () => {
 const PAGINA = '/scripts/prova-celular/convidar-equipe.html';
 
 /** Falha se a folha de estilo não carregou: sem ela a captura e o axe de contraste mentem.
- *  O botão do SISTEMA é pílula (999px) e tem 46px; o principal tem o fundo de ação (#475436). */
+ *  O botão do Sistema usa raio de 9px e alvo de 44px; o principal usa o oliva de ação. */
 async function folhaCarregou(page: Page, botao: string, principal = true) {
   const alvo = page.getByRole('button', { name: botao });
-  if (principal) await expect(alvo).toHaveCSS('background-color', 'rgb(71, 84, 54)');
-  await expect(alvo).toHaveCSS('border-top-left-radius', '999px');
-  await expect(alvo).toHaveCSS('min-height', '46px');
+  if (principal) await expect(alvo).toHaveCSS('background-color', 'rgb(37, 45, 28)');
+  await expect(alvo).toHaveCSS('border-top-left-radius', '9px');
+  expect(await alvo.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 }
 
 const VIEWPORTS = [
@@ -142,8 +142,8 @@ for (const viewport of VIEWPORTS) {
     await page.goto(`${origem}${PAGINA}?tela=equipe`);
     const link = page.getByRole('link', { name: 'Convidar alguém' });
     await expect(link).toHaveAttribute('href', '#administracao/convidar-equipe');
-    await expect(link).toHaveCSS('border-top-left-radius', '999px');
-    await expect(link).toHaveCSS('background-color', 'rgb(71, 84, 54)');
+    await expect(link).toHaveCSS('border-top-left-radius', '9px');
+    await expect(link).toHaveCSS('background-color', 'rgb(37, 45, 28)');
     if (viewport.width >= 720) {
       await expect(page.getByRole('table')).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Pessoa' })).toBeVisible();

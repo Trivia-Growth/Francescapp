@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const casoId = '10000000-0000-4000-8000-00000000000b';
+const outroCasoId = '10000000-0000-4000-8000-00000000000c';
 const sessionId = '20000000-0000-4000-8000-000000000002';
 const usuarioId = '30000000-0000-4000-8000-000000000002';
 const envelope = (dados: unknown) => Response.json({ dados, request_id: casoId });
@@ -15,36 +16,69 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-/* Conta da família que entrou pelo Google: antes da sessão o cliente ainda não sabe o
- * perfil e a carteira antecipada sai pela rota da equipe. Confirmado o perfil, essa leitura
- * é descartada — nada dela chega à tela — e a lista vem da rota da família. */
-it('família pelo Google descarta a carteira antecipada e lê pela rota da família', async () => {
-  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
-  window.history.replaceState(null, '', '/#carteira');
-  sessionStorage.setItem('modo-acesso', 'google');
-  sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
-  sessionStorage.setItem('sessao-google', sessionId);
-  const linha: string[] = [];
-  const pessoa = (nome: string) => ({
-    itens: [{ id: casoId, nome, nome_preferencia: null, versao: 1 }],
-    proximo_cursor: null,
-  });
-  vi.stubGlobal('fetch', async (url: URL) => {
-    linha.push(url.pathname);
-    if (url.pathname === '/api/sessao')
-      return envelope({
+const rotas = ['#home', '#carteira', `#paciente/${casoId}/dados`];
+
+it.each(
+  (['interno', 'familiar', 'google'] as const).flatMap((modo) =>
+    rotas.map((rota) => ({ modo, rota })),
+  ),
+)(
+  'restauração familiar via $modo em $rota espera o perfil e só lê sua projeção',
+  async ({ modo, rota }) => {
+    document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+    window.history.replaceState(null, '', rota);
+    sessionStorage.setItem('modo-acesso', modo);
+    sessionStorage.setItem(`fluxo-${modo}`, 'AAAAAAAAAAAAAAAAAAAAAA');
+    sessionStorage.setItem(`sessao-${modo}`, sessionId);
+    const sessao = modo === 'familiar' ? '/api/familiar/sessao' : '/api/sessao';
+    const carteira = '/api/familiar/pacientes';
+    const caso = `${carteira}/${casoId}`;
+    const pedidos: string[] = [];
+    const pessoa = {
+      id: casoId,
+      nome: 'Pessoa Fictícia da Família',
+      nome_preferencia: null,
+      versao: 1,
+    };
+    let responderSessao: ((resposta: Response) => void) | undefined;
+
+    vi.stubGlobal('fetch', async (url: URL) => {
+      // Registra o início do pedido, inclusive se for cancelado mais tarde.
+      pedidos.push(url.pathname);
+      if (url.pathname === sessao)
+        return new Promise<Response>((resolver) => {
+          responderSessao = resolver;
+        });
+      if (url.pathname === carteira)
+        return envelope({
+          itens: [pessoa, { ...pessoa, id: outroCasoId, nome: 'Outro Caso Fictício' }],
+          proximo_cursor: null,
+        });
+      if (url.pathname === caso) return envelope(pessoa);
+      return new Response(null, { status: 403 });
+    });
+
+    await montarCascaParaTeste();
+    await vi.waitFor(() => expect(responderSessao).toBeDefined());
+    expect(pedidos).toEqual([sessao]);
+    expect(document.getElementById('patients-view')?.hidden).toBe(true);
+
+    responderSessao?.(
+      envelope({
         session_id: sessionId,
         usuario: { id: usuarioId, perfil: 'familia', ativo: true, versao: 1 },
         capacidades: [],
-      });
-    if (url.pathname === '/api/pacientes') return envelope(pessoa('Leitura da Rota da Equipe'));
-    if (url.pathname === '/api/familiar/pacientes')
-      return envelope(pessoa('Pessoa Fictícia da Família'));
-    return new Response(null, { status: 404 });
-  });
-  await montarCascaParaTeste();
-  const lista = document.getElementById('patients-view');
-  await vi.waitFor(() => expect(lista?.textContent).toContain('Pessoa Fictícia da Família'));
-  expect(linha).toContain('/api/familiar/pacientes');
-  expect(lista?.textContent).not.toContain('Leitura da Rota da Equipe');
-});
+      }),
+    );
+    if (rota.startsWith('#paciente/')) {
+      await vi.waitFor(() =>
+        expect(document.getElementById('ficha-painel')?.textContent).toContain(pessoa.nome),
+      );
+      expect(pedidos).toEqual([sessao, carteira, caso]);
+    } else {
+      const lista = document.getElementById('lista-view');
+      await vi.waitFor(() => expect(lista?.textContent).toContain(pessoa.nome));
+      expect(pedidos).toEqual([sessao, carteira]);
+    }
+  },
+);
