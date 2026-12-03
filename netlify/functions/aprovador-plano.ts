@@ -3,8 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaAprovadorPlanoNativa } from './_shared/entrada-aprovador-plano-nativa.ts';
 
-export const config = { path: '/api/admin/aprovador-plano' };
-
 let entrada: ReturnType<typeof criarEntradaAprovadorPlanoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

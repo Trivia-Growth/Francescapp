@@ -43,10 +43,11 @@ export const lote: Lote = {
       ...negativosDeIdentidade(base),
       ...negativosDeIdentidade(consultarReserva, consulta),
     ],
-    // Depois de revogar o acesso da família U6 ao paciente (efeito imediato).
+    // Depois de revogar os acessos da família U6 e do profissional U2 ao paciente (efeito
+    // imediato). Desde 20261202140000, ler o plano exige vínculo profissional: U2 também perde.
     revogada: [
       de(6, 'família com acesso revogado', base, 403),
-      de(2, 'profissional segue lendo', base, 200),
+      de(2, 'profissional com acesso revogado', base, 403),
     ],
     // FFCM_PLANO_ATIVADO desligado nos dois lados e ffcm.plano.ativo=false no banco.
     desligada: [de(1, 'interruptor desligado', base, 503)],
