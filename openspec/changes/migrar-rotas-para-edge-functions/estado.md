@@ -78,6 +78,15 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - As oito sequências gravaram primeiro no Edge. Seis rotas passaram na repetição idempotente e no conflito de chave. Orientação e encaminhamento passaram na criação, na revisão e no conflito de versão. A falta de idempotência na criação dessas duas entidades está registrada no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos).
 - A revisão independente de `86a9c5a` deu PASS e a prova acima cobre o achado de escrita. 5.4 segue aberta para publicação e corte com autorização explícita, após os gates do PR.
 
+## Lote 5 — conteúdo clínico
+
+- PR #141, branch `claude/edge-lote5`. `origin/main` `4f083862` foi integrada por merge (`76375ad8`), com as regras de vínculo #154/#160/#165 na base. O lote acrescenta oito Edge Functions com D8 e nenhuma migration. Os 17 caminhos continuam com destino `netlify`.
+- Em 03/12, `clinico.sh` saiu com 0 em `76375ad8`: 35 etapas e 267 casos, com oito 404 sem assinatura. P2 sem vínculo recebeu 403 nas oito funções e nas escritas. Passaram a matriz de audiência e a cifra/AAD no isolate.
+- Também passaram 19/19 suítes SQL de autorização existentes, `verificar:rapido` e `verificar:ativacao` (Deno check e 191 cenários Playwright).
+- A revisão independente de `76375ad8` deu PASS nos dois eixos. Os achados médios foram tratados em `262ddb54` ou registrados como limitação em `tasks.md` §7. A reexecução das funções afetadas está em `tasks.md`.
+- Próximo passo: CI verde pelo selo e merge com autorização do dono. O corte (7.4) é de outro worker, após a rotação de chaves. Ele inclui publicar as oito funções, trocar os 17 destinos, fazer paridade e reversão pela CDN, medir o isolate e entregar os bytes do Drive.
+- O histórico de anamnese segue desativado, com entrega própria.
+
 ## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
 
 - **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
