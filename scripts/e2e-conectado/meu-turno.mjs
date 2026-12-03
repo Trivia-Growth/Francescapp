@@ -369,10 +369,18 @@ export async function provarTurno({
           await expect(confirmar(pagina)).toBeEnabled();
           await expect(abrirTurno(pagina)).toBeDisabled();
           const operacoes = [];
+          let repetirAbertura;
           await pagina.route(`${origem}${caminho()}/abrir`, async (interceptada) => {
             const resposta = await interceptada.fetch({ maxRedirects: 0 });
             operacoes.push(resposta.status());
-            if (resposta.ok()) aberto = (await resposta.json()).dados;
+            if (resposta.ok()) {
+              aberto = (await resposta.json()).dados;
+              const original = interceptada.request();
+              const headers = await original.allHeaders();
+              const data = original.postDataBuffer();
+              repetirAbertura = () =>
+                contexto.request.post(original.url(), { headers, data, maxRedirects: 0 });
+            }
             return interceptada.abort('failed');
           });
           await confirmar(pagina).check();
@@ -393,6 +401,15 @@ export async function provarTurno({
           await expect(recuperar).toBeHidden();
           await ocultar(pagina, false);
           await expect(recuperar).toBeEnabled();
+          // Reenvio explícito na camada HTTP, com a reserva, a chave e a sessão do clique.
+          // O navegador permanece sem recibo e ainda precisa usar a recuperação da interface.
+          const repetida = await repetirAbertura();
+          assert.equal(repetida.status(), 200, 'Reenvio da mesma abertura com reserva confirmada');
+          assert.deepEqual((await repetida.json()).dados, aberto);
+          assert.deepEqual(estadoBanco(3), { linhas: 1, aberturas: 1, encerramentos: 0 });
+          emitir(
+            'HTTP + SQL | reenvio explícito da abertura devolveu o mesmo turno e manteve um commit',
+          );
           const antes = pedidos.length;
           await recuperar.press('Enter');
           await expect(
@@ -575,6 +592,7 @@ export async function provarTurno({
           turno(pagina).locator(`time[datetime="${encerrado.encerrado_em}"]`),
         ).toBeVisible();
         assert.deepEqual(estadoBanco(3), { linhas: 1, aberturas: 1, encerramentos: 1 });
+        emitir(`Banco | encerramento ${encerrado.encerrado_em}, mesma linha e versão 2`);
       });
       violacoesDeEscrita = await pagina.evaluate(() => globalThis.violacoesDaProvaTurno ?? []);
       emitir(`CSP | ${JSON.stringify(violacoesDeEscrita)}`);
@@ -657,7 +675,7 @@ export async function provarTurno({
             await pagina.getByRole('button', { name: 'Voltar aos casos' }).click();
             const dialogo = pagina.getByRole('dialog');
             await expect(dialogo).toBeVisible();
-            await dialogo.getByRole('button', { name: 'Continuar editando' }).click();
+            await dialogo.getByRole('button', { name: /continuar|ficar/i }).click();
             await expect(editor).toHaveValue('Rascunho fictício para isolar a guarda.');
             isolamento[versao] = await pagina.evaluate(() => ({
               violacoes: globalThis.violacoesDaProvaTurno,
@@ -709,14 +727,19 @@ export async function provarTurno({
           await expect(
             turno(revogada.pagina).getByText('Encerrado', { exact: true }),
           ).toBeVisible();
+          emitir('HTTP + Chromium | turno indisponível (503) e retorno (200)');
           revogar(1);
           await obter(`${caminho()}/atual`, pro, 403);
           await obter('/api/sessao', pro, 200);
           await ocultar(revogada.pagina, true);
           await ocultar(revogada.pagina, false);
           await expect(turno(revogada.pagina)).toHaveCount(0);
-          sql(`update identidade.sessao set revogada_em=clock_timestamp()
-          where usuario_id=${literal(usuario(3))} and revogada_em is null;`);
+          emitir('HTTP + Chromium | vínculo revogado (403) com sessão ainda válida (200)');
+          sql(`update identidade.sessao s set revogada_em=clock_timestamp(),
+          revogada_por_usuario_id=${literal(usuario(1))},
+          motivo_revogacao_cifrado=(select motivo_cifrado from identidade.concessao_equipe c
+            where c.id=s.concessao_id)
+          where s.usuario_id=${literal(usuario(3))} and s.revogada_em is null;`);
           await obter('/api/sessao', pro, 401);
           await obter(`${caminho()}/atual`, pro, 401);
           await ocultar(revogada.pagina, true);
