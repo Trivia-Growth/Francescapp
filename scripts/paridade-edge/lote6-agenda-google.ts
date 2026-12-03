@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 import { de, negativosDeIdentidade, outroPaciente, paciente } from './plano-comum.ts';
@@ -14,6 +15,37 @@ const periodo = { inicio: '2026-12-02T15:00:00Z', fim: '2026-12-02T16:00:00Z' };
 const compromissos = `${api}/compromissos?${new URLSearchParams(periodo)}`;
 const post = { origin: origem, 'content-type': 'application/json' };
 const cabecalhos = ['cache-control', 'content-type', 'referrer-policy', 'x-content-type-options'];
+const fluxo = 'ProvaEdgeAgendaGoogle1';
+
+function revogarVinculo(revogado: boolean) {
+  assert.equal(process.env.FFCM_TRAVA_DETIDA_PILHA, '1');
+  const valores = revogado
+    ? 'clock_timestamp(), concedido_por_usuario_id, motivo_concessao_cifrado'
+    : 'null, null, null';
+  const alterados = execFileSync(
+    'docker',
+    [
+      'exec',
+      'supabase_db_ffcmapp',
+      'psql',
+      '-X',
+      '-qAt',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `update cadastro.acesso_paciente set
+        (revogada_em, revogado_por_usuario_id, motivo_revogacao_cifrado) = (${valores})
+        where id = '50000000-0000-4000-8000-000000000032'
+        returning 1`,
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.equal(alterados.trim(), '1');
+}
 
 async function provarFluxos(chamar: ChamarCaso) {
   const { cabecalhoCookie } = await criarSessaoFicticia(
@@ -23,7 +55,7 @@ async function provarFluxos(chamar: ChamarCaso) {
       segredoJwt: process.env.FFCM_PROVA_JWT_SECRET ?? '',
     },
     2,
-    { fluxo: 'ProvaEdgeAgendaGoogle' },
+    { fluxo },
   );
   const respostas: Record<string, unknown>[] = [];
   let pedidos = 0;
@@ -46,12 +78,7 @@ async function provarFluxos(chamar: ChamarCaso) {
           esperado,
           metodo: corpo === undefined ? 'GET' : 'POST',
           corpo: corpo === undefined ? undefined : JSON.stringify(corpo),
-          cabecalhos: {
-            ...post,
-            cookie,
-            'x-fluxo': 'ProvaEdgeAgendaGoogle',
-            'x-sessao': sessao(2),
-          },
+          cabecalhos: { ...post, cookie, 'x-fluxo': fluxo, 'x-sessao': sessao(2) },
         },
         plataforma,
       );
@@ -116,6 +143,17 @@ async function provarFluxos(chamar: ChamarCaso) {
     });
     assert.deepEqual(await vinculado.json(), { estado: 'vinculado' });
 
+    revogarVinculo(true);
+    try {
+      const revogado = await pedir('vínculo revogado', `${api}/vinculos`, 503, {
+        evento_id: eventoId,
+        paciente_id: paciente,
+      });
+      assert.deepEqual(await revogado.json(), { erro: 'servico_indisponivel' });
+    } finally {
+      revogarVinculo(false);
+    }
+
     const chamadas: { metodo: string; caminho: string }[] = await (
       await fetch(new URL('/__chamadas', stub))
     ).json();
@@ -123,10 +161,12 @@ async function provarFluxos(chamar: ChamarCaso) {
     assert.equal(
       chamadas.filter((c) => c.metodo === 'GET' && c.caminho === `${calendario}/${eventoId}`)
         .length,
-      3,
+      // O fluxo atual lê o evento antes de a RPC verificar o vínculo. Depois da
+      // revogação há uma leitura, e a única escrita continua sendo o POST inicial.
+      4,
     );
     // Troca sem replay e renovação efetiva com a credencial que o stub emitiu.
-    assert.equal(chamadas.filter((c) => c.caminho === '/google-oauth/token').length, 6);
+    assert.equal(chamadas.filter((c) => c.caminho === '/google-oauth/token').length, 7);
 
     await conectar();
     const conexao = await (await pedir('conexão', `${api}/conexao`, 200)).json();

@@ -69,4 +69,5 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - **Onde está:** PR #186, `codex/edge-lote6`, sobre `5c13ec41`. Tarefa 8.1 concluída com três entradas Deno e 18 caminhos na tabela. O Deno check passou e o Vitest focado passou em 12 arquivos com 58 testes.
 - **Próximo passo:** executar a prova local de OAuth, Vault, renovação, falha e paridade no Supavisor em transação. A revisão independente e a ativação do PR ainda estão em andamento.
-- **Decisões vigentes:** o código reaproveita #157, #158 e #161. As correções do Vault já estão na base pelo #164 e #168. A transcrição preserva o fluxo vigente. A melhoria de deduplicação do reenvio explícito fica para uma change futura. A prova usa OAuth simulado e Vault real da pilha local. Publicação e corte ficam em 8.4.
+- **Decisões vigentes:** o código reaproveita #157, #158 e #161. As correções do Vault já estão na base pelo #164 e #168. A transcrição preserva o fluxo vigente. A melhoria de deduplicação do reenvio explícito fica para uma change futura.
+- **A confirmar no corte:** tarefa 8.2 segue pendente até a execução com o Google e a conta autorizada `agenda@`. O roteiro local usa Vault e Supavisor reais da pilha e simula o provedor. A publicação e o encaminhamento ficam em 8.4.

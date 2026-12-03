@@ -282,9 +282,11 @@ Depende de 7.4. `agenda-google` (13 caminhos), `transcricao`, `exportacoes`.
 - [x] 8.1 Migrar as três rotas. Evidência: testes existentes sem alteração de expectativa.
   - PR #186 sobre `5c13ec41`: Agenda Google (13 caminhos), transcrição (3) e exportações (2), com a composição HTTP da Netlify compartilhada, assinatura por caminho e conexão D8. Os 18 destinos da tabela seguem `netlify`. `pnpm run typecheck:deno` passou e o Vitest focado passou em 12 arquivos, 58 testes existentes sem mudança de expectativas.
 - [ ] 8.2 Provar OAuth, renovação de credencial e leitura do Vault a partir do isolate, com conta autorizada e dados fictícios. Evidência: execução registrada; mock não comprova integração.
+  - `scripts/paridade-edge/lote6.sh` exercita o isolate e o Vault reais da pilha local com o simulador HTTP. A prova com o Google e a conta autorizada `agenda@` fica para a janela autorizada de corte. Usar somente eventos fictícios, conferir conexão, callback, renovação após leitura de compromissos, reconexão e desconexão. Registrar estados e códigos HTTP, sem expor credenciais.
 - [ ] 8.3 Provar o comportamento de falha e de resposta perdida nas integrações, sem repetição automática que duplique efeito externo. Evidência: testes de timeout e reconsulta.
   - Limitação conhecida em ambos os runtimes: o reenvio explícito de um POST de transcrição com a mesma chave passa pelo provedor antes da deduplicação no banco. A coordenação confirmou que corrigir esse reenvio é evolução separada. [Pendência de deduplicação antes de transcrever](../../../docs/projeto/roteiro-especificacoes.md#deduplicação-antes-de-transcrever).
 - [ ] 8.4 Encaminhar os 18 caminhos e verificar paridade. Evidência: comparação registrada.
+  - Antes do corte, confirmar a membership `ffcmapp_agenda_google_executor` do login D8 e os limites de corpo e tempo da Edge para transcrição. No rewrite publicado, conferir o redirecionamento do callback da Agenda e o `Set-Cookie` de início e de limpeza do fluxo.
 
 ## 9. Lote 7 — identidade, 1 rota e 9 caminhos
 
