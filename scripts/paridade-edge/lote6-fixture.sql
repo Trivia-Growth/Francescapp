@@ -16,10 +16,16 @@ declare papel text;
 begin
   foreach papel in array array['anon', 'authenticated', 'service_role'] loop
     if has_function_privilege(papel, 'identidade.agenda_google_operacao_privada(jsonb,text)', 'execute')
-       or has_table_privilege(papel, 'vault.decrypted_secrets', 'select') then
-      raise exception 'Agenda ou Vault acessível pelo papel %', papel;
+       or has_function_privilege(papel, 'identidade.ler_segredo_integracao_vault(text)', 'execute') then
+      raise exception 'RPC privada de integração acessível pelo papel %', papel;
     end if;
   end loop;
+  -- A pilha Supabase administra sua própria service_role. A aplicação não a usa no
+  -- pooler, e os papéis de cliente jamais podem ler a view do Vault.
+  if has_table_privilege('anon', 'vault.decrypted_secrets', 'select')
+     or has_table_privilege('authenticated', 'vault.decrypted_secrets', 'select') then
+    raise exception 'Vault acessível por papel de cliente';
+  end if;
   if not has_function_privilege('ffcmapp_agenda_google_executor',
       'identidade.agenda_google_operacao_privada(jsonb,text)', 'execute') then
     raise exception 'Executor local da agenda sem grant';

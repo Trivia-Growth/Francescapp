@@ -46,7 +46,8 @@ sql() {
 }
 # A referência usada por subir ainda é anterior a essas migrations já versionadas.
 # Aplica somente as que afetam a prova, no banco descartável criado acima.
-for migration in supabase/migrations/2026120215*.sql \
+for migration in supabase/migrations/20261202150000_*.sql \
+  supabase/migrations/20261202150100_*.sql \
   supabase/migrations/20261202160000_*.sql \
   supabase/migrations/20261202180000_*.sql \
   supabase/migrations/20261202190000_*.sql
@@ -62,10 +63,20 @@ export FFCM_INTEGRACOES_STUB_URL=http://127.0.0.1:55428
 export FFCM_STUB_GOOGLE_SUB=google-10000000-0000-4000-8000-000000000002
 export FFCM_STUB_AGENDA_PERDER_RESPOSTA=1
 export FFCM_TRANSCRICAO_ATIVA=true FFCM_EXPORTACAO_ATIVA=true
+sql -c "notify pgrst, 'reload schema';"
+tentativas=0
+until curl --silent --fail --output /dev/null \
+  --header "apikey: $FFCM_SUPABASE_ANON_KEY" \
+  --header "Authorization: Bearer $FFCM_SUPABASE_ANON_KEY" --header 'Accept-Profile: api' \
+  "$FFCM_SUPABASE_URL/rest/v1/"; do
+  tentativas=$((tentativas + 1))
+  [ "$tentativas" -lt 60 ] || { echo 'lote6: PostgREST não carregou o esquema api.' >&2; exit 1; }
+  sleep 1
+done
 
 iniciar_stub() {
   parar_stub
-  FFCM_STUB_TRANSCRICAO_FALHAR=$1 node --experimental-strip-types \
+  FFCM_STUB_TRANSCRICAO_FALHAR=$1 node --experimental-transform-types --no-warnings \
     scripts/local/stub-integracoes.ts 55428 > "$trabalho/stub.log" 2>&1 9>&- &
   stub_pid=$!
   tentativas=0
@@ -86,13 +97,20 @@ servir() {
   direto=$(curl --silent --output /dev/null --write-out '%{http_code}' "$FFCM_PROVA_EDGE_BASE/$1$2")
   [ "$direto" = 404 ] || { echo "lote6: sem assinatura em $1 retornou $direto" >&2; exit 1; }
 }
+falhas=0
 provar() {
-  node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
-    "scripts/paridade-edge/lote6-$1.ts" "$2"
+  if ! node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
+    "scripts/paridade-edge/lote6-$1.ts" "$2"; then
+    falhas=$((falhas + 1))
+  fi
 }
 conferir() {
-  [ "$2" = "$3" ] || { echo "lote6: $1 esperava $2, obteve $3" >&2; exit 1; }
-  echo "lote6: $1 = $3"
+  if [ "$2" = "$3" ]; then
+    echo "lote6: $1 = $3"
+  else
+    echo "lote6: $1 esperava $2, obteve $3" >&2
+    falhas=$((falhas + 1))
+  fi
 }
 transcricoes() {
   curl --silent --fail "$FFCM_INTEGRACOES_STUB_URL/__chamadas" |
@@ -135,4 +153,5 @@ conferir 'POSTs no provedor após revogação do vínculo' 2 "$(transcricoes)"
 sql -c "delete from auth.sessions where id='20000000-0000-4000-8000-000000000002';"
 servir agenda-google /api/agenda/google/conexao
 provar agenda-google revogada
+[ "$falhas" -eq 0 ] || { echo "lote6: $falhas fase(s) ou verificação(ões) falharam." >&2; exit 1; }
 echo 'lote6: paridade sem divergência. A pilha será parada agora.'

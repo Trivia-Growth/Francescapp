@@ -67,7 +67,8 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Lote 6 — integrações externas
 
-- **Onde está:** PR #186, `codex/edge-lote6`, sobre `5c13ec41`. Tarefa 8.1 concluída com três entradas Deno e 18 caminhos na tabela. O Deno check passou e o Vitest focado passou em 12 arquivos com 58 testes.
-- **Próximo passo:** executar a prova local de OAuth, Vault, renovação, falha e paridade no Supavisor em transação. A revisão independente e a ativação do PR ainda estão em andamento.
+- **Onde está:** PR #186, `codex/edge-lote6`, sobre `5c13ec41`. Tarefas 8.1 e 8.3 concluídas. São três entradas Deno e 18 caminhos sem troca de destino. O Deno check passou e o Vitest focado passou em 12 arquivos com 58 testes. A revisão independente de `cfbab9db` deu PASS para o código de migração. Os ajustes pedidos foram incorporados ao roteiro e ao registro do PR.
+- **Última prova:** `scripts/paridade-edge/lote6.sh` passou com 67 casos no Supavisor em transação. A Agenda confirmou dois eventos por reconsulta após timeout, nenhum segredo órfão e revogação de vínculo. A transcrição confirmou um POST por pedido com a resposta perdida e nenhum áudio adicional. A exportação confirmou uma criação e uma entrega após replay entre runtimes. Nenhuma migration nova.
+- **Próximo passo:** selo, ativação e CI do PR. A publicação e o corte seguem para a janela autorizada.
 - **Decisões vigentes:** o PR #186 inclui temporariamente o diff de integração do #157, nas cópias `158373c1` e `b4843ccc`, sobre a `main` atual. Na conferência, integrar o #157 primeiro ou encerrá-lo como absorvido, conforme decisão do dono. As correções do Vault já estão na base pelo #164 e #168. A transcrição preserva o fluxo vigente. A deduplicação do reenvio explícito fica para uma change futura.
 - **A confirmar no corte:** tarefa 8.2 segue pendente até a execução com o Google e a conta autorizada `agenda@`. O roteiro local usa Vault e Supavisor reais da pilha e simula o provedor. A publicação e o encaminhamento ficam em 8.4.
