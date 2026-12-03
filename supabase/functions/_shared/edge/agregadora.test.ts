@@ -174,6 +174,10 @@ it('cobre toda função de domínio publicada, e cada padrão chega ao domínio 
       '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
       '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao',
     ],
+    [
+      '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
+      '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+    ],
   ];
   for (const [i, antes] of daApi.entries())
     for (const depois of daApi.slice(i + 1)) {

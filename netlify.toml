@@ -360,14 +360,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/pacientes/:paciente_id/turnos/:turno_id/registro"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes/:paciente_id/turnos/:turno_id/registro"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_E73BC890EE37FA12C15DBEF4"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/pacientes/:paciente_id/ultimo-turno-compartilhado"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes/:paciente_id/ultimo-turno-compartilhado"
   status = 200
@@ -829,6 +821,14 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_02E40BC3BA998FFF661F2C3B"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/turnos/:turno_id/registro"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes/:paciente_id/turnos/:turno_id/registro"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_E73BC890EE37FA12C15DBEF4"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
