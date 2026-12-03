@@ -1,5 +1,11 @@
 import type { z } from 'zod';
 import {
+  caminhoRegistroTurno,
+  registroTurnoSchema,
+  salvarRegistroTurnoSchema,
+  type SalvarRegistroTurno,
+} from '../packages/contracts/src/registro-turno.ts';
+import {
   chaveIdempotenciaSchema,
   erroRespostaSchema,
   sucessoRespostaSchema,
@@ -41,7 +47,7 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
     saida: z.ZodType<T>,
     corpo?: unknown,
     chave?: string,
-    metodo?: 'GET' | 'POST' | 'PATCH',
+    metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT',
     cancelamento?: AbortSignal,
   ): Promise<T> {
     const sessao = identidadeAtual();
@@ -188,7 +194,46 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
       throw new FalhaApi('servico_indisponivel');
     return dados;
   }
+  const caminhoRegistro = (pacienteId: string, turnoId: string) =>
+    caminhoRegistroTurno
+      .replace(':paciente_id', paciente(pacienteId))
+      .replace(':turno_id', paciente(turnoId));
   return {
+    async consultarRegistro(pacienteId: string, turnoId: string, sinal: AbortSignal) {
+      const { dados } = await solicitar(
+        caminhoRegistro(pacienteId, turnoId),
+        sucessoRespostaSchema(registroTurnoSchema.nullable()),
+        undefined,
+        undefined,
+        'GET',
+        sinal,
+      );
+      return dados;
+    },
+    async salvarRegistro(
+      pacienteId: string,
+      turnoId: string,
+      entrada: SalvarRegistroTurno,
+      sinal: AbortSignal,
+    ) {
+      const corpo = salvarRegistroTurnoSchema.parse(entrada);
+      const { dados } = await solicitar(
+        caminhoRegistro(pacienteId, turnoId),
+        sucessoRespostaSchema(registroTurnoSchema),
+        corpo,
+        undefined,
+        'PUT',
+        sinal,
+      );
+      if (
+        dados.versao !== corpo.versao_esperada + 1 ||
+        dados.tipo_atividade !== corpo.tipo_atividade ||
+        dados.descricao !== corpo.descricao ||
+        dados.compartilhar_com_familia !== corpo.compartilhar_com_familia
+      )
+        throw new FalhaApi('pendencia_externa', 0, true);
+      return dados;
+    },
     async consultarEscala(pacienteId: string, cursor?: { escala_id: string; versao: number }) {
       const entrada = turnoGrupo3Http.escala.entrada.parse(
         cursor ? { cursor_escala_id: cursor.escala_id, cursor_versao: cursor.versao } : {},

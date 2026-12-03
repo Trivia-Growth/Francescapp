@@ -22,6 +22,34 @@ Dois testes Chromium reproduziram os achados de Padrões em `36c38939`. Uma subm
 
 A edição vinculada ao turno encerrado mantém os campos legíveis e oferece descarte mediante confirmação. O editor e o comando de envio verificam o turno vigente. A conferência de uma tentativa já enviada conserva o protocolo existente. A resposta da abertura respeita o foco escolhido durante a espera e a recuperação preserva o foco previsto quando a pessoa permanece na operação. Com Node 22 e guarda e trava locais, passaram 18 cenários Chromium e 22 testes Vitest, incluindo a prova de ciência já existente, as negativas de acesso e a recuperação de resposta incerta. [Provas Chromium](../../../scripts/prova-celular/meu-turno.pw.ts)
 
+## Registro de turno e opt-in de 02/12
+
+| Tela | Comparação |
+|---|---|
+| 390 × 844 | [R13 e registro aberto em celular](registro-turno-comparativo-390.webp) |
+| 1440 × 900 | [R11 e registro aberto em desktop](registro-turno-comparativo-1440.webp) |
+
+As pranchas comparam o editor em uso no build Vite local, em Chromium. No desktop a chave e as ações ficam ao pé da descrição, na mesma linha quando há espaço. No telefone, a ação principal ocupa toda a largura. A captura mostra uma atividade fictícia e a chave desligada antes do primeiro salvamento. R11 e R13 mostram horas já preenchidas nos exemplos. Nesta prova o turno está aberto e o cabeçalho informa “Em aberto” para o término.
+
+O teste Chromium `registro de turno confirma o opt-in e recupera o salvamento incerto` escolheu atividade, digitou descrição, acionou a chave por teclado e recebeu uma perda simulada da resposta. O reenvio conservou o mesmo corpo e comando. A recarga mostrou os campos salvos. A fixture de navegador permite conferir o editor sem depender do laboratório HTTP.
+
+A [prova conectada do registro](../../../scripts/prova-celular/registro-turno-conectado.ts) usou Auth, PostgREST, Supavisor, Vault e a Edge `pacientes` em Deno local. O profissional fictício salvou e releu a descrição privada. A família recebeu vazio até o opt-in e continuou a receber o turno compartilhado anterior quando o registro mais novo estava privado ou teve o compartilhamento retirado. O retorno da Edge após opt-in continha só nome confirmado no cadastro, abertura e descrição. A RPC direta retornou envelopes, negou outro caso e equipe e recusou novamente após revogar vínculo e sessão com os mesmos tokens. O turno legado foi criado antes da migration. O reenvio manteve a versão, a troca de corpo com o mesmo comando recebeu 409 e a escrita sem atestado foi negada.
+
+Para reproduzir, inicie uma pilha vazia do lote `plano` com `FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano`. Rode `pnpm run build:web` e sirva `pacientes` em outro terminal pelo comando abaixo. Após executar a prova, encerre esse servidor e use `pnpm run pilha parar`.
+
+```sh
+pnpm run pilha servir pacientes FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA=
+```
+
+No terminal de prova, execute os comandos abaixo.
+
+```sh
+eval "$(scripts/local/pilha-edge-local.sh ambiente)"
+scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh node --experimental-transform-types scripts/prova-celular/registro-turno-conectado.ts
+```
+
+A prova usa o esquema de produção restaurado, aplica `20261202220000` só no banco descartável e semeia dados fictícios. Os rewrites assinados foram exercitados pelo proxy local. A ativação remota precisa da migration, da publicação de `pacientes` e das assinaturas das duas regras no ambiente autorizado. A leitura na interface do Portal pertence à integração coordenada do #184.
+
 ## Revisão do #183 sobre `67d0d8ac`
 
 A entrada no turno aberto consulta a projeção da passagem e apresenta a síntese pendente de ciência com autor e instante do turno anterior. A espera e a indisponibilidade ficam nessa região. O registro permitido segue operável e a ciência exige ação explícita. **Atualizar turno** relê a passagem no mesmo contexto e reflete a ciência já confirmada pelo servidor. Se o turno foi encerrado durante a edição, a tela permite revisar a cópia local e descartá-la mediante confirmação. O aviso explica o bloqueio da abertura enquanto o rascunho estiver pendente.

@@ -910,3 +910,71 @@ test('composição de turno em andamento com editor textual', async ({ page }) =
     }
   }
 });
+
+test('registro de turno confirma o opt-in e recupera o salvamento incerto', async ({ page }) => {
+  await preparar(page, { turno: turnoAberto, semPassagemAnterior: true });
+  const caminho = `${turnos}/${turnoAberto.turno_id}/registro`;
+  const comandos: unknown[] = [];
+  let salvo: Record<string, unknown> | null = null;
+  await page.route(`**${caminho}`, async (rota) => {
+    if (rota.request().method() === 'GET') return rota.fulfill({ json: envelope(salvo) });
+    expect(rota.request().method()).toBe('PUT');
+    const { comando_id, versao_esperada, ...campos } = rota.request().postDataJSON();
+    comandos.push({ comando_id, versao_esperada, ...campos });
+    salvo = { ...campos, versao: versao_esperada + 1 };
+    if (comandos.length === 1) return rota.abort();
+    return rota.fulfill({ json: envelope(salvo) });
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Registrar turno', exact: true }).click();
+  const editor = tela.getByRole('region', { name: 'Registro de turno' });
+  const opcao = editor.getByRole('checkbox', { name: 'Compartilhar com a família' });
+  await expect(opcao).toBeEnabled();
+  await expect(opcao).not.toBeChecked();
+  const atividade = editor.getByLabel('Tipo de atividade');
+  await expect(atividade.locator('option')).toHaveText([
+    'Selecione uma atividade',
+    'Reunião com o cliente',
+    'Atendimento',
+    'Acompanhamento domiciliar',
+    'Atendimento individual',
+    'Análise de documentos e minuta',
+    'Reunião interna',
+  ]);
+  await atividade.selectOption('acompanhamento_domiciliar');
+  const descricao = 'Visita fictícia de acompanhamento. Conversamos sobre a rotina de hoje.';
+  await editor.getByLabel('Descrição').fill(descricao);
+  if (capturas) {
+    for (const largura of [390, 1440]) {
+      await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
+      await editor.getByRole('heading', { name: 'Registro de turno' }).evaluate((no) => {
+        no.scrollIntoView();
+        window.scrollBy(0, -82);
+      });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(largura);
+      await page.screenshot({ path: resolve(capturas, `registro-turno-${largura}.png`) });
+    }
+  }
+  await opcao.focus();
+  await opcao.press('Space');
+  await expect(opcao).toBeChecked();
+  await editor.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(
+    editor.getByText('O salvamento ficou sem confirmação.', { exact: false }),
+  ).toBeVisible();
+  await expect(opcao).toBeDisabled();
+  await editor.getByRole('button', { name: 'Reenviar registro' }).click();
+  await expect(editor.getByText('Registro salvo e compartilhado com a família.')).toBeVisible();
+  expect(comandos).toHaveLength(2);
+  expect(comandos[0]).toEqual(comandos[1]);
+  expect(comandos[0]).toMatchObject({ descricao, compartilhar_com_familia: true });
+  await page.reload();
+  await painel(page).getByRole('button', { name: 'Registrar turno', exact: true }).click();
+  await expect(painel(page).getByLabel('Descrição')).toHaveValue(descricao);
+  await expect(
+    painel(page).getByRole('checkbox', { name: 'Compartilhar com a família' }),
+  ).toBeChecked();
+});

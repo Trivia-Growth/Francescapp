@@ -47,6 +47,8 @@ const recibo = {
 };
 function preparar() {
   const servico = {
+    consultarRegistro: vi.fn<ServicoTurnoHttp['consultarRegistro']>().mockResolvedValue(null),
+    salvarRegistro: vi.fn<ServicoTurnoHttp['salvarRegistro']>(),
     consultarUltimo: vi.fn<ServicoTurnoHttp['consultarUltimo']>().mockResolvedValue(null),
     consultarEscala: vi.fn<ServicoTurnoHttp['consultarEscala']>(),
     criarEscala: vi.fn<ServicoTurnoHttp['criarEscala']>(),

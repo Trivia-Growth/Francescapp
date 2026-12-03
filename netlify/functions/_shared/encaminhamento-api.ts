@@ -205,6 +205,16 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'netlify' },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+    funcao: 'pacientes',
+    destino: 'edge',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/ultimo-turno-compartilhado',
+    funcao: 'pacientes',
+    destino: 'edge',
+  },
   { padrao: '/api/pacientes/:paciente_id/vinculo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'netlify' },
   {

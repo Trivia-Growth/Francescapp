@@ -14,6 +14,7 @@ import { Superficie } from './componentes/ui/superficie.js';
 import './estilos/tema.css';
 import './turno-proprio.css';
 import { type LeituraPassagemAnterior, PassagemTurnoTela } from './passagem-turno.js';
+import { RegistroTurnoTela } from './registro-turno.js';
 import type { ServicoTurnoHttp } from './servico-turno-http.js';
 import { Formulario } from './telas/formulario.js';
 import type { DeclaracaoLocalizacao } from './turno-execucao-localizacao.js';
@@ -143,9 +144,11 @@ export function TelaTurnoProprio({
   const [marcado, marcarConfirmacao] = useState(false);
 
   const execucaoPendenteRef = useRef(false);
+  const registroPendenteRef = useRef(false);
   const passagemPendenteRef = useRef(false);
   const [editoresPendentes, definirEditoresPendentes] = useState({
     execucao: false,
+    registro: false,
     passagem: false,
   });
   const [leituraPassagem, definirLeituraPassagem] = useState<LeituraPassagemAnterior>({
@@ -159,6 +162,8 @@ export function TelaTurnoProprio({
   const [passagemAbertaPara, definirPassagemAbertaPara] = useState<string | null>(null);
   const revalidacoes = useRef(new Map<'execucao' | 'passagem', Revalidar>());
   const contextoCarregado = useRef('sem-turno');
+  const [registroAbertoPara, definirRegistroAbertoPara] = useState<string | null>(null);
+  const alvoRegistro = useRef<HTMLElement>(null);
   const alvoExecucao = useRef<HTMLElement>(null);
   const alvoPassagem = useRef<HTMLElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -211,11 +216,15 @@ export function TelaTurnoProprio({
   const avisarPendencia = useCallback(() => {
     definirEditoresPendentes({
       execucao: execucaoPendenteRef.current,
+      registro: registroPendenteRef.current,
       passagem: passagemPendenteRef.current,
     });
     fora((destino) =>
       destino.alteracaoPendente?.(
-        execucaoPendenteRef.current || passagemPendenteRef.current || tentativaTurnoRef.current,
+        execucaoPendenteRef.current ||
+          passagemPendenteRef.current ||
+          registroPendenteRef.current ||
+          tentativaTurnoRef.current,
       ),
     );
   }, [fora]);
@@ -239,6 +248,7 @@ export function TelaTurnoProprio({
       if (contextoCarregado.current !== contexto) {
         definirLeituraPassagem({ estado: 'consultando' });
         execucaoPendenteRef.current = false;
+        registroPendenteRef.current = false;
         passagemPendenteRef.current = false;
         avisarPendencia();
       }
@@ -476,6 +486,14 @@ export function TelaTurnoProprio({
     [avisarPendencia],
   );
 
+  const alteracaoRegistro = useCallback(
+    (valor: boolean) => {
+      registroPendenteRef.current = valor;
+      avisarPendencia();
+    },
+    [avisarPendencia],
+  );
+  const acessoPerdidoRegistro = useCallback((erro: unknown) => falhou(erro), [falhou]);
   const turnoVisivel = conteudo.tipo === 'turno' ? conteudo.turno : null;
   const chaveContexto = turnoVisivel?.turno_id ?? 'sem-turno';
   const acompanharPainel = useCallback((painel: 'execucao' | 'passagem', revalidar: Revalidar) => {
@@ -512,6 +530,8 @@ export function TelaTurnoProprio({
       const sinal = controladorRef.current?.signal;
       if (sinal?.aborted || turno.situacao !== 'aberto') return;
       if (ocupadaRef.current || pendenteRef.current) throw new Error('Recupere operação pendente');
+      if (registroPendenteRef.current)
+        throw new Error('Salve o registro do turno antes de encerrar.');
       if (execucaoPendenteRef.current)
         throw new Error('Conclua ou recupere o registro de execução antes de encerrar.');
       solicitarRetornoDeFoco();
@@ -585,6 +605,7 @@ export function TelaTurnoProprio({
     !permiteAbrir ||
     pendente ||
     editoresPendentes.execucao ||
+    editoresPendentes.registro ||
     editoresPendentes.passagem;
   const escondeAbertura = !permiteAbrir || pendente;
 
@@ -595,6 +616,7 @@ export function TelaTurnoProprio({
       !permiteAbrirRef.current ||
       pendenteRef.current ||
       execucaoPendenteRef.current ||
+      registroPendenteRef.current ||
       passagemPendenteRef.current
     )
       return;
@@ -734,6 +756,14 @@ export function TelaTurnoProprio({
             acao={<Botao aoAtivar={abrirPassagem}>Resolver rascunho da passagem</Botao>}
           />
         ) : null}
+        {turnoConfirmado && permiteAbrir && editoresPendentes.registro ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Há uma edição de registro pendente."
+            texto="Resolva a edição do registro para abrir outro turno."
+            acao={<Botao aoAtivar={() => alvoRegistro.current?.focus()}>Ir ao registro</Botao>}
+          />
+        ) : null}
         {turnoConfirmado && permiteAbrir && editoresPendentes.execucao ? (
           <EstadoErro
             tom="atencao"
@@ -759,6 +789,20 @@ export function TelaTurnoProprio({
         ) : null
       ) : null}
       <div className="meu-turno-atalhos" hidden={!turnoConfirmado}>
+        {turnoVisivel ? (
+          <Botao
+            aria-controls="meu-turno-registro"
+            aria-expanded={registroAbertoPara === chaveContexto}
+            aria-disabled={ocupada}
+            aoAtivar={() => {
+              flushSync(() => definirRegistroAbertoPara(chaveContexto));
+              alvoRegistro.current?.focus();
+            }}
+          >
+            <NotebookPen aria-hidden="true" size={18} />
+            {turnoAberto ? 'Registrar turno' : 'Ver registro do turno'}
+          </Botao>
+        ) : null}
         {opcoes.renderizarExecucao ? (
           <Botao
             peso={turnoAberto ? 'principal' : 'secundario'}
@@ -791,6 +835,26 @@ export function TelaTurnoProprio({
           </p>
         ) : null}
       </div>
+      <section
+        id="meu-turno-registro"
+        ref={alvoRegistro}
+        tabIndex={-1}
+        aria-label="Registro de turno"
+        hidden={!turnoConfirmado || registroAbertoPara !== chaveContexto}
+        inert={ocupada}
+      >
+        {turnoVisivel && registroAbertoPara === chaveContexto ? (
+          <RegistroTurnoTela
+            key={turnoVisivel.turno_id}
+            turnoId={turnoVisivel.turno_id}
+            pacienteId={pacienteId}
+            aberto={turnoAberto}
+            servico={servico}
+            alteracaoPendente={alteracaoRegistro}
+            acessoPerdido={acessoPerdidoRegistro}
+          />
+        ) : null}
+      </section>
       <section
         id="meu-turno-execucao"
         ref={alvoExecucao}

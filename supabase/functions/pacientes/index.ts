@@ -1,3 +1,8 @@
+import {
+  caminhoRegistroTurno,
+  caminhoUltimoTurnoCompartilhado,
+} from '../../../packages/contracts/src/registro-turno.ts';
+import { criarRotaRegistroTurno } from '../_shared/registro-turno-edge.ts';
 import { criarRotaPacientes } from '../../../netlify/functions/_shared/rota-pacientes.ts';
 import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
 import { lerAmbienteDoIsolate } from '../_shared/edge/ambiente-isolate.ts';
@@ -8,6 +13,8 @@ import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts
 
 export const nome = 'pacientes';
 export const caminhos = [
+  caminhoRegistroTurno,
+  caminhoUltimoTurnoCompartilhado,
   '/api/pacientes',
   '/api/pacientes/resumo',
   '/api/casos/:paciente_id/etapa',
@@ -27,12 +34,16 @@ export const caminhos = [
 
 const fonte = lerAmbienteDoIsolate();
 const rota = criarRotaPacientes(fonte, configurarDependenciasEdge);
+const registroTurno = criarRotaRegistroTurno(fonte);
 
 export const atender = criarFuncaoEdge(
   {
     nome,
     caminhos,
-    atender: (request) => rota(request),
+    atender: (request, { caminho, parametros }) =>
+      caminho.endsWith('/registro') || caminho.endsWith('/ultimo-turno-compartilhado')
+        ? registroTurno(request, parametros)
+        : rota(request),
   },
   fonte,
 );
