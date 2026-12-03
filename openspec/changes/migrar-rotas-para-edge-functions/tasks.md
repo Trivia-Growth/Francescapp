@@ -275,7 +275,14 @@ Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diari
 - [x] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
 - [ ] 7.4 Encaminhar os 17 caminhos e verificar paridade. Evidência: comparação registrada.
 
-### Provas do #141 com D8, 02/12/2026
+### Retomada do #141 sobre a `main` de 02/12/2026
+
+- Base `5c13ec41` incorporada por merge. As migrations de vínculo dos PRs #154, #160 e #165 vieram da `main`. O lote 5 não acrescenta migrations.
+- A prova de escrita agora espera que o diário repita a criação e a revisão com o resultado original (#175/#176). Exercita também acordo e tratativa de pendências (#159), com a Edge gravando primeiro, e recusa com 403 para escritas válidas de U2 no caso P2. Os testes existentes da `main` mantiveram suas expectativas.
+- Revisão independente de `5c13ec41...a3e5c0eb`: PASS nos eixos Padrões e Spec. A documentação histórica foi identificada como tal. A fixture passou a abrir sessões só para as quatro concessões que cria, e o roteiro restaura o valor anterior do interruptor de documentos ao sair.
+- A primeira execução de `clinico.sh` sobre a base atual parou antes das rotas. O papel `postgres` da pilha não podia conceder temporariamente um papel dono restaurado pelo `supabase_admin`, exigência da migration `20261202130000`. O roteiro passa a aplicar a cadeia no banco descartável com o mesmo papel local que restaurou o esquema e criou os papéis.
+
+### Provas históricas do #141 com D8, anteriores à integração de `5c13ec41`
 
 - Base `main` com #134, #138, #140, #142, #147, #148 e #153, mais a correção de vínculo do #154. As oito funções compõem com `configurarDependenciasEdge`, que usa uma conexão por transação pelo Supavisor e nenhum pool no isolate. Antes da troca, todas as rotas devolviam `configuracao_indisponivel` com o D8. O Deno é servido em `127.0.0.1:55426` pelo wrapper `plano-servir.ts` do lote 3, porque as funções chamam `Deno.serve` sem porta. A versão anterior de `clinico.sh` matava o processo da 8000.
 - Pilha descartável com `FFCM_PILHA_SUPAVISOR=1`, sob `ffcm-pilha` e a guarda anti-produção. O Node usou TLS direto e o Deno usou o Supavisor em modo transação na `:55425`. `clinico.sh` aplica na pilha as migrations posteriores a `versao-maxima.txt` e remove concessões pendentes sem usuário antes e na saída. Resultado: saída 0, com 34 etapas ok e 223 casos.
@@ -289,9 +296,9 @@ Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diari
   - Família: vigente lê o compartilhado; revogada e sem fundamento recebem 403.
 - Escritas pela Edge primeiro (P3) e depois pelo Node (P4), com chaves distintas, em anamnese, saúde, contexto, rede e diário. Os dois lados devolveram a mesma sequência:
   - Rotas versionadas: criação, repetição idêntica, 409 `conflito_idempotencia` e 409 `conflito_versao`.
-  - Diário: a repetição da criação devolve 409 `conflito_idempotencia` sem duplicar, nos dois runtimes. É pendência registrada no roteiro de especificações. A retificação repete com idempotência completa e recusa versão vencida.
+  - Diário: naquele ensaio, a repetição da criação devolveu 409 `conflito_idempotencia` sem duplicar, nos dois runtimes. A retificação repetiu com idempotência e recusou versão vencida.
   - Documentos: criar exige o arquivo (multipart, com upload ao Drive, integração externa fora da pilha). A prova só mostra que os dois runtimes recusam igual a criação JSON sem arquivo (422). A entrega de bytes do Drive não foi exercitada.
-  - Pendências ficam fora da prova de escrita até a correção do PR próprio entrar. `PUT /pendencias/acordo` e `POST /pendencias/tratativa` devolvem 422 sempre, nos dois runtimes, porque o código compartilhado valida o comando com `operacao` e `paciente_id` contra o schema estrito.
+  - Pendências ficaram fora da prova de escrita desse ensaio. Antes do #159, `PUT /pendencias/acordo` e `POST /pendencias/tratativa` devolviam 422 ao validar o roteamento junto com o corpo.
 - Revisão independente de `88e1d40`: PASS. Os baixos foram tratados em seguida:
   - Contexto e rede de cuidado passaram a montar a rota em `netlify/functions/_shared/rota-documento-paciente.ts`, compartilhado pela Netlify e pela Edge, no padrão do lote 4, em vez de copiar gates e `corpoSchema`.
   - `clinico.sh` espera o PostgREST carregar o esquema `api` antes da primeira chamada.

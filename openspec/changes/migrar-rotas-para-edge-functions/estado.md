@@ -61,14 +61,10 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Lote 5 — conteúdo clínico
 
-- PR #141, branch `claude/edge-lote5`, base `main` (merge de 02/12 sem force-push). Depende do #154 (`claude/vinculo-conteudo-clinico`): o profissional sem vínculo lia diário, saúde, contexto e rede, também em produção. A correção é uma migration com policy RESTRICTIVE e a revisão adversarial deu PASS. A aplicação em produção espera o dono.
-- 7.1 a 7.3 concluídas com D8. As oito funções usam `configurarDependenciasEdge`. `clinico.sh` saiu com 0 na pilha com Supavisor: 223 casos, oito recusas 404 sem assinatura, cifra/AAD, audiência e escritas Edge-primeiro com repetição e conflito. Detalhes na seção 7 de `tasks.md`.
-- Revisão independente de `88e1d40`: PASS. Os baixos foram tratados: rota compartilhada de contexto e rede, e documentos na prova de escrita (recusa igual sem arquivo). Repetição na pilha: 35 etapas, 225 casos.
-- Pendências registradas:
-  - A criação do diário não repete com idempotência (roteiro de especificações).
-  - O acordo e a tratativa de pendências devolvem 422 sempre, nos dois runtimes. Há PR próprio de correção; as escritas entram na prova depois dele.
-  - O histórico de anamnese fica fora do lote, com entrega própria.
-- Próximo passo: após o merge do #154, mesclar a `main` e seguir a revisão independente do #141. O corte (7.4) exige autorização, prova publicada pela CDN e medição do isolate.
+- PR #141, branch `claude/edge-lote5`, base `5c13ec41` incorporada por merge. As três correções de vínculo (#154/#160/#165) estão na base. O lote acrescenta oito Edge Functions com D8 e registra 17 caminhos ainda atendidos pela Netlify.
+- Revisões independentes de `a3e5c0eb`: PASS em Padrões e Spec. A seção 7 de `tasks.md` registra o ajuste da fixture, a atualização da prova de escrita para #159/#175/#176 e o histórico dos ensaios.
+- Próximo passo: rodar a nova prova local, as suítes de autorização e os gates do PR. O primeiro ensaio parou na migration `20261202130000` com falta de permissão para conceder papel dono. O executor foi ajustado na pilha descartável e precisa ser revalidado.
+- O histórico de anamnese segue desativado, com entrega própria. A prova local de documentos cobre autorização da listagem e recusas; entrega de bytes do Drive, prova e reversão pela CDN e medição do isolate estão pendentes para a etapa 7.4.
 ## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
 
 - **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
