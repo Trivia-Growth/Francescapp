@@ -49,7 +49,7 @@ const assinaturaMestra = exigir('FFCM_PROXY_ASSINATURA_MESTRA');
 const segredoJwt = exigir('FFCM_PROVA_JWT_SECRET');
 const origem = new URL(exigir('FFCM_APP_ORIGIN')).origin;
 for (const local of [supabaseUrl, edgeBase, origem])
-  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(local)) {
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(local)) {
     console.error('A prova só roda contra a pilha local.');
     process.exit(2);
   }
@@ -106,6 +106,7 @@ const chamar: ChamarCaso = async (caso, plataforma) => {
   const corpo = plataforma === 'node' ? (caso.corpoNetlify ?? caso.corpo) : caso.corpo;
   const opcoes = {
     method: caso.metodo ?? 'GET',
+    redirect: 'manual' as const,
     headers: cabecalhos,
     ...(corpo === undefined ? {} : { body: corpo }),
   };
