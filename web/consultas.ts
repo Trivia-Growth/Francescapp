@@ -53,8 +53,9 @@ export function chaveDaSessao(identidade: IdentidadeConsulta, ...recurso: string
 /** Uma leitura guardada por identidade, no formato que a máquina dos catálogos usa
  *  (`LeituraRetida` em `telas/catalogo-administrado.tsx`).
  *
- *  `consultar` sempre vai ao servidor (`staleTime: 0`) — é o que Atualizar, salvar e
- *  repetir chamam —, mas consultas simultâneas da mesma chave viram um GET só. `retida`
+ *  `consultar` vai ao servidor (`staleTime: 0`, o padrão) — é o que Atualizar, salvar e
+ *  repetir chamam —, mas consultas simultâneas da mesma chave viram um GET só. Leituras não
+ *  clínicas podem pedir `staleTime` (plano de otimização de 03/12/2026, item 5). `retida`
  *  devolve o que a identidade já leu, e `descartar` esquece a entrada (recusa de acesso).
  *
  *  Políticas de retenção (a entrada some sempre antes com a identidade):
@@ -69,6 +70,10 @@ export function leituraPorSessao<D>(
   /** Quanto a entrada sobrevive depois da última leitura. Equipe e Plano de cuidado
    *  usam 60 s (decisão da fatia 9b); `0` não guarda nada além da consulta em voo. */
   gcTime?: number,
+  /** Por quanto tempo `consultar` entrega o já lido sem voltar ao servidor. Só leituras não
+   *  clínicas da casca (equipe, sondagens de disponibilidade, configuração) passam
+   *  `NOVIDADE_NAO_CLINICA_MS` de `main.ts`; o resto continua relendo sempre (`0`). */
+  staleTime = 0,
 ) {
   // A troca de identidade é conferida a CADA consulta, não só na criação: se outra
   // identidade passou pelo cache nesse meio-tempo, `chaveDaSessao` o apaga antes de esta
@@ -79,7 +84,7 @@ export function leituraPorSessao<D>(
     consultar: async (sinal?: AbortSignal) => {
       sinal?.throwIfAborted();
       const chave = chaveDaSessao(identidade, ...recurso);
-      const politica = { staleTime: 0, ...(gcTime === undefined ? {} : { gcTime }) };
+      const politica = { staleTime, ...(gcTime === undefined ? {} : { gcTime }) };
       // A Carteira, a Home e a intenção podem consumir a mesma promessa. O TanStack
       // cancela o transporte só quando sai o último observador.
       const liberar = sinal

@@ -19,6 +19,7 @@ import { EstadoErro } from './componentes/ui/estado-erro.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
 import {
+  aoEsquecerSessao,
   ClienteFFCM,
   type ConsultaListaCasos,
   exigeNovoAcesso,
@@ -124,6 +125,27 @@ const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
  * continua: nada deixa de ir ao servidor. O módulo é buscado em paralelo com a abertura, fora
  * do pacote inicial, como antes. */
 const RETENCAO_LEITURA_MS = 60_000;
+/** Janela em que uma leitura NÃO clínica é entregue sem nova ida ao servidor (item 5 do plano
+ *  de otimização de 03/12/2026, como no Sinérgica): equipe, sondagens de disponibilidade e a
+ *  configuração. Dado clínico nunca usa: continua no "mostra o guardado e relê" de 60 s
+ *  decidido em 01/12. Quem autoriza continua sendo o servidor, a cada pedido; isto só poupa a
+ *  releitura de menus, catálogos e sondagens. O descarte por identidade de `consultas.ts`
+ *  vale igual. */
+const NOVIDADE_NAO_CLINICA_MS = 30_000;
+
+/** A primeira página da equipe (concessões), numa chave só para a casca, a Visão e a tela de
+ *  Equipe (`RECURSO_EQUIPE`); leituras simultâneas viram um GET. Quem aceita o lido há menos
+ *  de 30 s passa `NOVIDADE_NAO_CLINICA_MS`. */
+function lerPrimeiraPaginaDaEquipe(staleTime = 0) {
+  return lerGuardado(
+    ['admin', 'equipe'],
+    () => api.listarProfissionais(undefined),
+    RETENCAO_LEITURA_MS,
+    undefined,
+    false,
+    staleTime,
+  );
+}
 let modConsultas: typeof import('./consultas.js') | undefined;
 const carregandoConsultas = import('./consultas.js').then((modulo) => {
   modConsultas = modulo;
@@ -238,6 +260,8 @@ async function lerGuardado<D>(
   gcTime = RETENCAO_LEITURA_MS,
   sinal?: AbortSignal,
   reterEmFalhaTransitoria = false,
+  /** Só para leituras não clínicas: `NOVIDADE_NAO_CLINICA_MS`. */
+  staleTime = 0,
 ): Promise<D> {
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
@@ -251,6 +275,7 @@ async function lerGuardado<D>(
     chaveDoRecurso(recurso),
     consultar,
     gcTime,
+    staleTime,
   );
   try {
     return await ler(sinal);
@@ -264,6 +289,105 @@ async function lerGuardado<D>(
     )
       leitura.descartar();
     throw erro;
+  }
+}
+
+/* Leituras antecipadas da abertura (item 2 do plano de otimização de 03/12/2026; antes F1,
+ * #136, retirada no #150). Na recarga, a aba já sabe o id da sessão: a primeira página da
+ * carteira, a fila de pendências da Home e o resumo de "Seu dia" saem junto com
+ * `/api/sessao`, em vez de depois dela. O servidor autoriza cada pedido, e o cliente só
+ * entrega a resposta depois de a sessão confirmada ser a do pedido
+ * (`ClienteFFCM.anteciparLeitura`): nada é pintado antes de `aplicarSessao`. Recusa da
+ * sessão, outra identidade ou nova entrada recusam a antecipada e `aoEsquecerSessao` a
+ * descarta. Cada uma é adotada uma vez pela consulta igual da tela, em até 15 s.
+ *
+ * O perfil só é conhecido depois da confirmação, e a Família gerenciada entra pelo modo
+ * `interno` (achado do #150: a recarga dela pedia rotas da equipe). Por isso só se antecipa
+ * quando a aba já confirmou ESTA sessão como da equipe (`PERFIL_DA_SESSAO`).
+ *
+ *  ATENÇÃO, segurança: toda rota protegida nova incluída aqui sai com o id presumido, antes
+ *  da confirmação. Ela só pode entrar com um teste no servidor provando que o id sem o cookie
+ *  da sessão é recusado antes de qualquer dado
+ *  (`netlify/functions/_shared/sessao-presumida-sem-cookie.test.ts`), e precisa ser uma
+ *  leitura que a rota aberta faria de qualquer jeito. */
+const PRAZO_PRELEITURA_MS = 15_000;
+const FILA_PENDENCIAS: FiltrosCarteira = { pendencia: 'abertas' };
+const PERFIL_DA_SESSAO = 'perfil-sessao';
+const preleituras = new Map<string, { leitura: Promise<unknown>; criada: number }>();
+aoEsquecerSessao(() => {
+  preleituras.clear();
+  try {
+    sessionStorage.removeItem(PERFIL_DA_SESSAO);
+  } catch {
+    /* Sem armazenamento não há perfil guardado. */
+  }
+});
+
+/** Guarda, só para a próxima recarga desta aba, que a sessão confirmada é da equipe. Não é
+ *  credencial nem autorização: só decide se vale antecipar leituras que o servidor confere. */
+function lembrarPerfilDaSessao(atual: Sessao): void {
+  try {
+    sessionStorage.setItem(PERFIL_DA_SESSAO, `${atual.session_id}|${atual.usuario.perfil}`);
+  } catch {
+    /* Sem armazenamento a recarga só não antecipa. */
+  }
+}
+
+/** O perfil da equipe que esta aba já confirmou para a sessão presumida, ou `null`. */
+function perfilPresumidoDaEquipe(): 'administrador' | 'profissional' | null {
+  const presumida = api.sessaoPresumida();
+  if (!presumida || modoDeAcessoAtual() === 'familiar') return null;
+  try {
+    const [id, perfil] = (sessionStorage.getItem(PERFIL_DA_SESSAO) ?? '').split('|');
+    return id === presumida && (perfil === 'administrador' || perfil === 'profissional')
+      ? perfil
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function anteciparLeitura(recurso: readonly string[], ler: () => Promise<unknown>): void {
+  const leitura = api.anteciparLeitura(ler);
+  if (!leitura) return;
+  // A falha é tratada por quem adotar; sem adoção, não vira rejeição solta.
+  leitura.catch(() => undefined);
+  preleituras.set(JSON.stringify(recurso), { leitura, criada: Date.now() });
+}
+
+function adotarPreleitura<D>(recurso: readonly string[]): Promise<D> | undefined {
+  const chave = JSON.stringify(recurso);
+  const antecipada = preleituras.get(chave);
+  if (!antecipada) return undefined;
+  preleituras.delete(chave);
+  if (Date.now() - antecipada.criada > PRAZO_PRELEITURA_MS) return undefined;
+  return antecipada.leitura as Promise<D>;
+}
+
+/** Dispara, junto com a confirmação da sessão, as leituras que a rota aberta faria de todo
+ *  modo. Sem id guardado, sem perfil da equipe confirmado nesta sessão ou fora das rotas da
+ *  equipe, nada sai antes. */
+function anteciparAbertura(): void {
+  const perfil = perfilPresumidoDaEquipe();
+  if (!perfil) return;
+  const rota = lerRota();
+  const carteira = rota.tipo === 'carteira' && !listaRicaHabilitada;
+  // A ficha procura o caso na primeira página antes de abrir; a Home e a carteira a listam.
+  if (rota.tipo === 'home' || rota.tipo === 'ficha' || carteira)
+    anteciparLeitura(recursoCarteira(), () => api.listarPacientes());
+  if (rota.tipo === 'home')
+    anteciparLeitura(recursoCarteira(FILA_PENDENCIAS), () =>
+      api.listarPacientes(undefined, FILA_PENDENCIAS),
+    );
+  if (rota.tipo === 'home' || rota.tipo === 'carteira')
+    anteciparLeitura(recursoResumoCarteira, () =>
+      api.consultarResumoCarteira(new AbortController().signal),
+    );
+  // Interruptores de configuração, sem sessão nem dado no servidor; a Visão e o Cadastro do
+  // Administrador esperam por eles (`sondarCadastro`).
+  if (perfil === 'administrador' && (rota.tipo === 'ficha' || carteira)) {
+    anteciparLeitura(['sondagem', 'edicao'], () => api.disponibilidadeEdicao());
+    anteciparLeitura(['sondagem', 'substituicao'], () => api.disponibilidadeSubstituicao());
   }
 }
 
@@ -337,7 +461,9 @@ type RecorteCarteira = { filtros?: FiltrosCarteira | undefined; cursor?: string 
 function lerCarteira({ filtros, cursor }: RecorteCarteira, sinal: AbortSignal) {
   return lerGuardado(
     recursoCarteira(filtros, cursor),
-    (sinalConsulta) => api.listarPacientes(cursor, filtros, sinalConsulta),
+    (sinalConsulta) =>
+      adotarPreleitura<PaginaDaCarteira>(recursoCarteira(filtros, cursor)) ??
+      api.listarPacientes(cursor, filtros, sinalConsulta),
     RETENCAO_LEITURA_MS,
     sinal,
     true,
@@ -1136,10 +1262,26 @@ function sondarCadastro(): void {
       return { erro };
     }
   };
-  sondagemEdicao = sondar((sinal) => api.disponibilidadeEdicao(sinal));
-  substituicaoPronta = sondar((sinal) => api.disponibilidadeSubstituicao(sinal)).then(
-    (resposta) => 'disponivel' in resposta && resposta.disponivel,
-  );
+  // Interruptores de configuração, sem dado de paciente: dentro de 30 s a volta não relê.
+  const sondarGuardado = (
+    recurso: string,
+    ler: (sinal: AbortSignal) => Promise<{ disponivel: boolean }>,
+  ) =>
+    sondar((sinal) =>
+      lerGuardado(
+        ['sondagem', recurso],
+        (sinalConsulta) =>
+          adotarPreleitura<{ disponivel: boolean }>(['sondagem', recurso]) ?? ler(sinalConsulta),
+        RETENCAO_LEITURA_MS,
+        sinal,
+        false,
+        NOVIDADE_NAO_CLINICA_MS,
+      ),
+    );
+  sondagemEdicao = sondarGuardado('edicao', (sinal) => api.disponibilidadeEdicao(sinal));
+  substituicaoPronta = sondarGuardado('substituicao', (sinal) =>
+    api.disponibilidadeSubstituicao(sinal),
+  ).then((resposta) => 'disponivel' in resposta && resposta.disponivel);
 }
 
 /** `null` quando a fatia está desligada ou a sessão não serve: a seção é desenhada em estado
@@ -1618,9 +1760,16 @@ function secoesDaFicha(
   const administraConcessoes =
     atual.usuario.perfil === 'administrador' &&
     atual.capacidades.includes('administrar_concessoes');
-  // Um catálogo por ficha: a Visão e o Cadastro compartilham a equipe já consultada.
+  // Um catálogo por ficha: a Visão e o Cadastro compartilham a equipe já consultada. A
+  // primeira página é a mesma da casca e aceita o lido há menos de 30 s (item 5 do plano de
+  // otimização de 03/12/2026): a Visão deixa de repetir a lista que a Carteira acabou de ler.
+  // O servidor continua conferindo o responsável escolhido.
   const catalogoResponsaveis = administraConcessoes
-    ? criarCatalogoResponsaveis((cursor) => api.listarProfissionais(cursor))
+    ? criarCatalogoResponsaveis((cursor) =>
+        cursor
+          ? api.listarProfissionais(cursor)
+          : lerPrimeiraPaginaDaEquipe(NOVIDADE_NAO_CLINICA_MS),
+      )
     : undefined;
   const secoes: SecaoFicha[] = [
     {
@@ -2982,11 +3131,10 @@ const funcoesConta = { ...perfis, familia: 'Familiar', case_manager: 'Case Manag
  * catálogo com cache; os filtros da carteira e as telas de administração reaproveitam esse
  * mesmo catálogo em vez de cada um pedir a sua cópia da lista. */
 // A primeira página é a mesma leitura da tela de Equipe (`RECURSO_EQUIPE`, 60 s da fatia 9b):
-// o catálogo do início da sessão e a tela deixam de pedir duas vezes a mesma lista.
+// o catálogo do início da sessão e a tela deixam de pedir duas vezes a mesma lista. Sem janela
+// de 30 s aqui: `reler` (aprovadores do Plano de cuidado) precisa da equipe de agora.
 const equipePorSessao = criarEquipePorSessao((cursor) =>
-  cursor
-    ? api.listarProfissionais(cursor)
-    : lerGuardado(['admin', 'equipe'], () => api.listarProfissionais(undefined)),
+  cursor ? api.listarProfissionais(cursor) : lerPrimeiraPaginaDaEquipe(),
 );
 
 function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
@@ -3152,9 +3300,26 @@ const areasAdministracao: AreaAdministracao[] = [
         ]);
       const servico = criarServicoConfiguracaoSistemaHttp(identidadeAtual);
       const recurso = ['admin', 'configuracao'];
+      let montagem = true;
       // F5 (01/12/2026): a volta mostra o que já foi lido, recuado, enquanto relê.
       return createElement(TelaConfiguracaoSistema, {
-        servico: { ...servico, listar: () => lerGuardado(recurso, () => servico.listar()) },
+        servico: {
+          ...servico,
+          // Só a leitura da montagem aceita o lido há menos de 30 s; Recarregar e a releitura
+          // depois de salvar vão sempre ao servidor.
+          listar: () => {
+            const novidade = montagem ? NOVIDADE_NAO_CLINICA_MS : 0;
+            montagem = false;
+            return lerGuardado(
+              recurso,
+              () => servico.listar(),
+              RETENCAO_LEITURA_MS,
+              undefined,
+              false,
+              novidade,
+            );
+          },
+        },
         nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
         retidos: lidoGuardado<Awaited<ReturnType<typeof servico.listar>>>(recurso),
       });
@@ -3378,7 +3543,9 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
   void lerGuardado(
     recursoResumoCarteira,
     async (sinal): Promise<LeituraResumoCarteira> => {
-      const { dados, horaHttp } = await api.consultarResumoCarteira(sinal);
+      const { dados, horaHttp } = await (adotarPreleitura<
+        Awaited<ReturnType<ClienteFFCM['consultarResumoCarteira']>>
+      >(recursoResumoCarteira) ?? api.consultarResumoCarteira(sinal));
       const segunda = new Date(dados.semana.inicio);
       segunda.setUTCDate(segunda.getUTCDate() + 7);
       if (
@@ -4206,6 +4373,7 @@ function aplicarSessao(atual: Sessao): void {
     apagarPacientes();
   }
   sessao = atual;
+  lembrarPerfilDaSessao(atual);
   // Com o Financeiro aberto, cada revalidação confere a audiência de novo: ela é concessão
   // e pode ser revogada sem mudar a sessão.
   audienciaFinanceira.sondar(
@@ -5482,8 +5650,9 @@ async function restaurarSessao(): Promise<void> {
   revalidacaoStatus.hidden = false;
   try {
     const confirmando = api.consultarSessao();
-    // A resposta da sessão determina a audiência dos dados. Enquanto ela está
-    // pendente, preparamos apenas os módulos da ficha.
+    // A resposta da sessão determina a audiência dos dados: as leituras antecipadas só são
+    // entregues depois dela, e só se for a sessão da equipe que esta aba já confirmou.
+    anteciparAbertura();
     const rota = lerRota();
     if (rota.tipo === 'ficha') {
       const secao = rota.ficha.secao ?? 'visao';
