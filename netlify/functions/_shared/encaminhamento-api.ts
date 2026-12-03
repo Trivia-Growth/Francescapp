@@ -135,17 +135,17 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/sessao', funcao: 'auth', destino: 'edge' },
 
   // ── Lote 7 — identidade ────────────────────────────────────────────────────────────────────
-  { padrao: '/api/auth/google', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/tecnica', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/interno', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/interno/confirmacao/solicitar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/callback', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/familiar/sessao', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/familiar/sessao/sair', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/google', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/tecnica', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno/confirmacao/solicitar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/callback', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/familiar/sessao', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/familiar/sessao/sair', funcao: 'auth', destino: 'edge' },
 
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
   { padrao: '/api/acessos/barreira', funcao: 'barreira-acesso', destino: 'edge' },
