@@ -235,11 +235,14 @@ SOFTWARE.
           </dialog>
         </div>
         <section id="administracao-view" class="administracao" aria-labelledby="administracao-title" hidden>
-          <div class="mb-9 flex flex-wrap items-center justify-between gap-5 max-[760px]:mb-[20px] max-[760px]:gap-4 [&_p]:mt-3 [&_p]:text-(--muted)">
-            <div><h2 id="administracao-title" class="sr-only" tabindex="-1">Administração</h2><p>Ajustes, autorizações e registros institucionais do acompanhamento.</p></div>
+          <h2 id="administracao-title" class="sr-only" tabindex="-1">Administração</h2>
+          <div class="administracao-grade">
+            <nav id="administracao-abas" class="administracao-indice" aria-label="Áreas da administração"></nav>
+            <div class="administracao-painel">
+              <p id="administracao-caminho" class="administracao-caminho"></p>
+              <div id="administracao-conteudo" class="grid max-w-[78ch] gap-[20px] has-[[data-largura=ampla]]:max-w-none max-[560px]:gap-4 [&>*]:min-w-0"></div>
+            </div>
           </div>
-          <nav id="administracao-abas" aria-label="Áreas da administração"></nav>
-          <div id="administracao-conteudo" class="grid max-w-[78ch] gap-[20px] has-[[data-largura=ampla]]:max-w-none max-[560px]:gap-4 [&>*]:min-w-0"></div>
         </section>
 
         <section id="regras-view" class="regras-view" aria-labelledby="regras-title" hidden>

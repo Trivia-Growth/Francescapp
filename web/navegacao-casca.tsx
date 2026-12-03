@@ -582,6 +582,9 @@ export function NavegacaoCasca({
           : []),
       ]
     : [];
+  // Convidar alguém é ação de Equipe (redesign 3.1): o atalho lateral continua marcado.
+  const areaDeEquipe =
+    estado.areaAdministrativa === 'equipe' || estado.areaAdministrativa === 'convidar-equipe';
   const gestao: LinkCasca[] =
     !familia && estado.administracao
       ? [
@@ -592,17 +595,14 @@ export function NavegacaoCasca({
                   rotulo: 'Equipe',
                   hash: '#administracao/equipe',
                   Icone: UsersRound,
-                  ativo:
-                    estado.destino === 'administracao' && estado.areaAdministrativa === 'equipe',
+                  ativo: estado.destino === 'administracao' && areaDeEquipe,
                 },
               ]
             : []),
           {
             ...destinos.administracao,
             hash: estado.entradaAdministracao ?? destinos.administracao.hash,
-            ativo:
-              estado.destino === 'administracao' &&
-              !(estado.equipe && estado.areaAdministrativa === 'equipe'),
+            ativo: estado.destino === 'administracao' && !(estado.equipe && areaDeEquipe),
           },
         ]
       : [];
@@ -620,9 +620,12 @@ export function NavegacaoCasca({
     !principais.some(({ ativo }) => ativo) &&
     [...operacao, ...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo);
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
-  const tituloNoConteudo = !familia && (destino === 'home' || (destino === 'carteira' && !caso));
+  // Administração traz caminho e título da área no próprio painel (redesign 3.1).
+  const tituloNoConteudo =
+    !familia &&
+    (destino === 'home' || destino === 'administracao' || (destino === 'carteira' && !caso));
 
-  const caminho = estado.pessoa || estado.area;
+  const caminho = destino === 'administracao' ? '' : estado.pessoa || estado.area;
   const buscaveis = [...principais, ...operacao, ...contextuais, ...gestao, ...utilidades];
   // Na Ficha, o fragmento já identifica a navegação. Os destinos vêm do caso confirmado.
   const rotaFicha = lerRotaFicha(estado.rota ?? '');

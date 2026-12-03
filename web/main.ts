@@ -65,7 +65,7 @@ import './turno-execucao.css';
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
 import { botao } from './ponte/botao-imperativo.js';
-import { CLASSES_ABA, CLASSES_FAIXA } from './componentes/ui/abas.js';
+import { desenharIndiceAdministracao } from './indice-administracao.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -4179,27 +4179,12 @@ function mostrarAdministracao(areaId: string): void {
   const vista = elemento('administracao-view');
   vista.hidden = false;
   marcarNavegacao('administracao', area.rotulo, area.id);
-  // A faixa de abas só é reconstruída quando o conjunto autorizado muda. Reconstruí-la a
-  // cada troca descartava os elementos sob o cursor e o foco, e a faixa inteira piscava
-  // junto com o painel: trocar de aba parecia recarregar a página.
-  const abas = elemento('administracao-abas');
-  const assinatura = disponiveis.map((item) => item.id).join('|');
-  if (abas.dataset.areas !== assinatura) {
-    abas.dataset.areas = assinatura;
-    abas.replaceChildren(
-      ...disponiveis.map((item) => {
-        const link = document.createElement('a');
-        link.className = `${CLASSES_ABA} no-underline`;
-        link.href = `#administracao/${item.id}`;
-        link.textContent = item.rotulo;
-        return link;
-      }),
-    );
-  }
-  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a')) {
-    if (link.hash === `#administracao/${area.id}`) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  desenharIndiceAdministracao(
+    elemento('administracao-abas'),
+    elemento('administracao-caminho'),
+    disponiveis,
+    area,
+  );
   if (painelAdministracao?.area === area.id) return;
   // A equipe só é consultada pelas telas que trocam identificador por nome.
   if (['configuracao', 'integracoes', 'auditoria'].includes(area.id))
@@ -5570,8 +5555,6 @@ fichaView.addEventListener('click', (evento) => {
   evento.preventDefault();
   seguirDestino(destino, link);
 });
-// A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
-elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {
   const alvo = (evento.target as HTMLElement | null)?.closest('#administracao-abas a');
   if (!(alvo instanceof HTMLAnchorElement)) return;
