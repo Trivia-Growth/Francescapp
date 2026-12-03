@@ -419,7 +419,7 @@ O inventário de E10 delimita as 12 funções. O código pode avançar em parale
   - No corte, confirmar precedência e a retirada do wildcard na CDN, além da recusa de caminhos desconhecidos e da reversão. A prova local usa o módulo Netlify no Node e o Deno CLI com Supavisor. Ela não comprova tráfego da CDN, Auth Admin interno, comprovantes, upload/download de anexos, geração de PDFs ou escritas de barreiras de turno.
 - [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
 
-## Agregadora `api` (E11) — proposta de 03/12/2026, aguarda decisão do dono
+## Agregadora `api` (E11) — adotada pelo dono em 03/12/2026; medir em produção antes do corte
 
 Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue as autorizações por lote.
 
@@ -455,6 +455,18 @@ Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue a
     | Lote 3 | `plano-rodar.sh`: 38 ok e **2 falhas**, nas escritas de orientação e encaminhamento. O Edge devolveu `503 pendencia_externa` onde se esperava 200. |
 
   - **As 2 falhas do lote 3 vinham do roteiro, não do código.** A pilha restaurava só a referência de produção, sem a migration `20261202130000` (#151), e a função antiga recusava a chave de idempotência. Corrigido pelo #197, trazido por cherry-pick. Depois do merge da `main` (lotes 2, 4, 5, 7 e 8), em `8407d8cd`, `plano-rodar.sh` contra a `api` deu **40/40 ok**: 9 vigentes com acesso direto 404, 3 revogadas, 8 escritas (orientação e encaminhamento incluídos) e 9 desligadas. A sessão foi repetida na mesma pilha, porque a `auth` passou a `criarRotaAuth`: `vigente` 13, `revogada` 2 e `desligada` 1, mais 404 sem assinatura.
+  - **Repetição em 49866cd3, depois do merge da `main` com os lotes 2, 3, 4, 5, 7 e 8 encaminhados**, todos os lotes contra a `api`, sob `ffcm-pilha`:
+
+    | Lote | Resultado |
+    | --- | --- |
+    | Lote 4 | 64 ok |
+    | Lote 3 | 40 ok |
+    | Lote 5 | `clinico.sh`, 48 etapas ok (comparador, cifra, audiência e escritas) |
+    | Lote 2 | rc 0 |
+    | Lote 8 | rc 0 |
+    | Lote 7 + sessão + lote 1 (D8) | `identidade-rodar.sh`, rc 0 |
+
+    O lote 5 precisa de uma pilha própria: `plano-rodar.sh` e `clinico.sh` aplicam as migrations posteriores à referência, e a segunda aplicação falha (`policy already exists`). `clinico-cifra.ts`, `identidade.ts` e `identidade-rodar.sh` passaram a aceitar `FFCM_PROVA_EDGE_FUNCAO=api`.
   - Os roteiros dos lotes 1–4 usavam `node --experimental-strip-types`, que o Node 24 já recusava na `main` (`lista-casos.ts`, *parameter property*). Passaram a usar `--experimental-transform-types`, como `pilha provar`.
   - Configuração do sistema, auditoria, pré-autorizações e solicitações do titular não têm roteiro local. A paridade delas foi provada na plataforma em 3.2. Aqui, o teste da agregadora prova que cada padrão chega ao mesmo domínio.
 - [x] A.5 Revisão independente da fatia e tratamento dos achados.

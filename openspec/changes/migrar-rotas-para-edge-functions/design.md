@@ -110,7 +110,7 @@ Grupos 1 e 2 executados no que não depende de operação remota. Três coisas m
 
 **Gate do preview no #138.** O corte de `GET /api/sessao` fica bloqueado até validar login em um preview que não tenha acesso às chaves de produção, ou até o dono aprovar e registrar outra forma de testar o login antes do corte. Enquanto isso, o `config.path` entrega `/api/sessao` pela Netlify. A simples remoção de `config.path` encaminharia previews à Edge de produção e quebraria a leitura da sessão com `404`.
 
-### E11 — Agregadora `api` com import preguiçoso (proposta de 03/12/2026, aguarda decisão do dono)
+### E11 — Agregadora `api` com import preguiçoso (adotada pelo dono em 03/12/2026; medir em produção antes do corte)
 
 **Por que mexer em D7.** D7 fixou uma Edge Function por domínio. O plano de otimização de 03/12/2026 (item Orca 17) mediu que a partida a frio na Edge custa o mesmo que na Netlify: 1,26–1,9 s no primeiro pedido de um isolate, contra 12–45 ms quente. O que pesa é quantas funções diferentes uma tela acorda. A Ficha/Visão faz três níveis seriais (sessão → sondagens e listas → dados do caso). Com uma função por domínio, ela acorda ~8 funções frias, e cada nível espera a mais lenta. Numa função só, a sessão do nível 1 aquece o isolate que atende os níveis 2 e 3.
 
