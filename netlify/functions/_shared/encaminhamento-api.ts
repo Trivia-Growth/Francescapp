@@ -148,7 +148,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
 
   // ── Sessão (3b) ─────────────────────────────────────────────────────────────────────────────
   // Só a leitura (design E9). `/api/sessao/sair` e `/api/auth/*` ficam na Netlify até o fim.
-  { padrao: '/api/sessao', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/sessao', funcao: 'auth', destino: 'api' },
 
   // ── Lote 7 — identidade ────────────────────────────────────────────────────────────────────
   { padrao: '/api/auth/google', funcao: 'auth', destino: 'netlify' },
@@ -182,7 +182,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/tarefas/barreira/reconhecer', funcao: 'barreira-tarefa', destino: 'edge' },
 
   // ── Lote 3 — plano e coordenação ────────────────────────────────────────────────────────────
-  { padrao: '/api/pacientes/:paciente_id/plano', funcao: 'plano', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/plano', funcao: 'plano', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/plano/:objetivo_id', funcao: 'plano', destino: 'edge' },
   {
     padrao: '/api/pacientes/:paciente_id/plano/:objetivo_id/historico',
@@ -226,14 +226,18 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // ── Lote 4 — paciente, vínculos e concessões ────────────────────────────────────────────────
   // `/api/familiar/pacientes/*` (pacientes) fica fora: casarCaminho e o gerador ainda não
   // suportam `*` — a infra acrescenta e então a linha entra aqui.
-  { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'edge' },
+  { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'api' },
   ...Object.values(caminhosEtapasCaso).map((padrao) => ({
     padrao,
     funcao: 'pacientes',
-    destino: 'netlify' as const,
+    // Passo 1 da agregadora (E11): etapa e andamento entram na Visão; os demais ficam.
+    destino:
+      padrao === caminhosEtapasCaso.etapa || padrao === caminhosEtapasCaso.andamento
+        ? ('api' as const)
+        : ('netlify' as const),
   })),
-  { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'netlify' },
-  { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'netlify' },
+  { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
     funcao: 'pacientes',
@@ -251,15 +255,15 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'pacientes',
     destino: 'netlify',
   },
-  { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'edge' },
+  { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/reconhecer', funcao: 'pacientes', destino: 'edge' },
-  { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'api' },
   {
     padrao: '/api/pacientes/edicao/disponibilidade',
     funcao: 'edicao-paciente',
-    destino: 'edge',
+    destino: 'api',
   },
   {
     padrao: '/api/pacientes/edicao/reserva/consultar',
@@ -289,7 +293,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'vinculos-profissionais',
     destino: 'edge',
   },
-  { padrao: '/api/admin/concessoes-equipe', funcao: 'concessoes-equipe', destino: 'edge' },
+  { padrao: '/api/admin/concessoes-equipe', funcao: 'concessoes-equipe', destino: 'api' },
   { padrao: '/api/admin/convites-familiares', funcao: 'convites-familiares', destino: 'edge' },
   {
     padrao: '/api/admin/convites-familiares/cancelamento',
@@ -304,7 +308,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
 
   // ── Lote 5 — conteúdo clínico ───────────────────────────────────────────────────────────────
 
-  { padrao: '/api/pacientes/:paciente_id/anamnese', funcao: 'anamnese', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/anamnese', funcao: 'anamnese', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/anamnese/historico',
     funcao: 'anamnese',
@@ -315,7 +319,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/diario/disponibilidade', funcao: 'diario', destino: 'edge' },
   { padrao: '/api/pacientes/:paciente_id/saude', funcao: 'saude', destino: 'edge' },
   { padrao: '/api/saude/disponibilidade', funcao: 'saude', destino: 'edge' },
-  { padrao: '/api/pacientes/:paciente_id/linha-tempo', funcao: 'linha-tempo', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/linha-tempo', funcao: 'linha-tempo', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/contexto-cuidado',
     funcao: 'contexto-cuidado',
@@ -324,9 +328,9 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   {
     padrao: '/api/pacientes/:paciente_id/rede-cuidado',
     funcao: 'rede-cuidado',
-    destino: 'edge',
+    destino: 'api',
   },
-  { padrao: '/api/pacientes/:paciente_id/pendencias', funcao: 'pendencias', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/pendencias', funcao: 'pendencias', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/pendencias/acordo',
     funcao: 'pendencias',
@@ -338,7 +342,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'edge',
   },
   { padrao: '/api/pendencias/disponibilidade', funcao: 'pendencias', destino: 'edge' },
-  { padrao: '/api/pacientes/:paciente_id/documentos', funcao: 'documentos', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/documentos', funcao: 'documentos', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/documentos/:documento_id/arquivo',
     funcao: 'documentos',
@@ -353,7 +357,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // ── Lote 8 — rotas fora dos lotes de 17/11 ─────────────────────────────────────────────────
   { padrao: '/api/acessos', funcao: 'acessos', destino: 'edge' },
   { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'edge' },
-  { padrao: '/api/avisos', funcao: 'avisos', destino: 'edge' },
+  { padrao: '/api/avisos', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'edge' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'edge' },
   {
@@ -414,7 +418,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'edge',
   },
   { padrao: '/api/financeiro/disponibilidade', funcao: 'financeiro', destino: 'edge' },
-  { padrao: '/api/financeiro/audiencia', funcao: 'financeiro', destino: 'edge' },
+  { padrao: '/api/financeiro/audiencia', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/concessoes', funcao: 'financeiro', destino: 'edge' },
   { padrao: '/api/financeiro/valores-acordados', funcao: 'financeiro', destino: 'edge' },
   {
@@ -455,7 +459,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   {
     padrao: '/api/pacientes/substituicao-case-manager/disponibilidade',
     funcao: 'substituicao-case-manager',
-    destino: 'edge',
+    destino: 'api',
   },
   {
     padrao: '/api/pacientes/:paciente_id/substituicao-case-manager',
