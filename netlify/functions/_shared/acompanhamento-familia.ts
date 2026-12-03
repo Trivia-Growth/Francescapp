@@ -87,20 +87,15 @@ export function resumirTrecho(texto: string) {
     .trimEnd()}…`;
 }
 
-async function projetarAcompanhamento(
-  resposta: z.output<typeof acompanhamentoFamiliaRpcSchema>,
+/** O retorno é uma região própria: se o envelope não abrir ou não validar (versão legada,
+ * chave retirada), a projeção segue sem ele e sem registrar conteúdo. */
+async function projetarRetorno(
+  paciente_id: string,
+  retorno: NonNullable<z.output<typeof acompanhamentoFamiliaRpcSchema>['retorno']>,
   cifra: Pick<AdaptadorCifra, 'decifrar'>,
-) {
-  const { paciente_id, publicacoes, nascimento, retorno } = resposta;
-  const dados: z.output<typeof acompanhamentoFamiliaSchema> = {
-    paciente_id,
-    identidade: null,
-    compromissos: [],
-    recados: [],
-    retorno: null,
-  };
-  if (retorno) {
-    const { instante, diario_registro_id, registro_id, versao, conteudo } = retorno;
+): Promise<z.output<typeof acompanhamentoFamiliaSchema>['retorno']> {
+  const { instante, diario_registro_id, registro_id, versao, conteudo } = retorno;
+  try {
     const claro = conteudoEvolucaoDiarioSchema.parse(
       JSON.parse(
         await cifra.decifrar(conteudo, {
@@ -122,8 +117,25 @@ async function projetarAcompanhamento(
       claro.atividade ??
       claro.progresso ??
       claro.area;
-    dados.retorno = { instante, diario_registro_id, trecho: resumirTrecho(texto) };
+    return { instante, diario_registro_id, trecho: resumirTrecho(texto) };
+  } catch {
+    return null;
   }
+}
+
+async function projetarAcompanhamento(
+  resposta: z.output<typeof acompanhamentoFamiliaRpcSchema>,
+  cifra: Pick<AdaptadorCifra, 'decifrar'>,
+) {
+  const { paciente_id, publicacoes, nascimento, retorno } = resposta;
+  const dados: z.output<typeof acompanhamentoFamiliaSchema> = {
+    paciente_id,
+    identidade: null,
+    compromissos: [],
+    recados: [],
+    retorno: null,
+  };
+  if (retorno) dados.retorno = await projetarRetorno(paciente_id, retorno, cifra);
   const decifradas = await Promise.all(
     publicacoes.map((row) => cifra.decifrar(row.conteudo, aadPublicacao(row.revisao_id))),
   );

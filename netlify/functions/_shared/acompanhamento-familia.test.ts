@@ -205,4 +205,53 @@ describe('último retorno do Diário', () => {
     expect(dados.retorno.trecho).toHaveLength(240);
     expect(dados.retorno.trecho.startsWith('Obrigada pelo relato.')).toBe(true);
   });
+
+  it('retorno que não abre vira nulo sem derrubar recados e agenda', async () => {
+    const recado = '72000000-0000-4000-8000-000000000001';
+    const revisao = '73000000-0000-4000-8000-000000000001';
+    const conteudoRecado = await cifra.cifrar(JSON.stringify({ texto: 'Recado fictício.' }), {
+      tabela: 'cadastro.portal_familia_publicacao',
+      registro_id: revisao,
+      campo: 'conteudo',
+      formato: 1,
+    });
+    // Envelope cifrado para outro registro: a AAD não confere e a decifra falha.
+    const alheio = await cifra.cifrar('{"data":"2026-12-02","area":"Rotina"}', {
+      tabela: 'cadastro.diario_registro_versao',
+      paciente_id: caso,
+      diario_registro_id: '70000000-0000-4000-8000-000000000009',
+      registro_id: '71000000-0000-4000-8000-000000000009',
+      versao: 1,
+      campo: 'conteudo',
+      formato: 1,
+    });
+    const instante = '2026-12-03T12:00:00Z';
+    const { atender } = montar(async () => ({
+      data: {
+        paciente_id: caso,
+        nascimento: null,
+        publicacoes: [
+          {
+            id: recado,
+            revisao_id: revisao,
+            tipo: 'recado',
+            publicado_em: instante,
+            conteudo: conteudoRecado,
+          },
+        ],
+        retorno: {
+          instante,
+          diario_registro_id: '70000000-0000-4000-8000-000000000001',
+          registro_id: '71000000-0000-4000-8000-000000000001',
+          versao: 1,
+          conteudo: alheio,
+        },
+      },
+    }));
+    const resposta = await atender(ler());
+    expect(resposta.status).toBe(200);
+    const { dados } = await resposta.json();
+    expect(dados.retorno).toBeNull();
+    expect(dados.recados).toEqual([{ id: recado, instante, texto: 'Recado fictício.' }]);
+  });
 });
