@@ -1,17 +1,28 @@
+import { criarRotaAuth } from '../../../netlify/functions/_shared/rota-auth.ts';
+import { lerAmbienteDoIsolate } from '../_shared/edge/ambiente-isolate.ts';
+import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
-import { atender as atenderDominio } from './rota.ts';
-
-/** Edge Function de identidade (D7). Decisão de 01/12/2026 (design E9): só a leitura da
- * sessão migra antes; entrada, callback Google e saídas continuam em `netlify/functions/auth.ts`
- * até o último lote (E2). Nenhum caminho que emite ou apaga cookie está declarado aqui.
- *
- * A composição é a mesma de `auth.ts` (D3): `consultarSessaoNativa`, que lê o cookie do
- * Supabase Auth, valida no Auth e confere perfil vigente no banco, e nunca publica cookie. */
 
 export const nome = 'auth';
-export const caminhos = ['/api/sessao'] as const;
+export const caminhos = [
+  '/api/sessao',
+  '/api/auth/google',
+  '/api/auth/tecnica',
+  '/api/auth/interno',
+  '/api/auth/interno/confirmacao/solicitar',
+  '/api/auth/interno/confirmacao/verificar',
+  '/api/auth/familiar',
+  '/api/auth/familiar/ativar',
+  '/api/auth/callback',
+  '/api/sessao/sair',
+  '/api/familiar/sessao',
+  '/api/familiar/sessao/sair',
+] as const;
 
-export const atender = criarFuncaoEdge({ nome, caminhos, atender: atenderDominio });
+const fonte = lerAmbienteDoIsolate();
+const rota = criarRotaAuth(fonte, configurarDependenciasEdge);
+
+export const atender = criarFuncaoEdge({ nome, caminhos, atender: rota }, fonte);
 
 // A pilha de paridade pode usar uma porta própria no loopback.
 const portaLocal = Deno.args[0] === '--porta-local' ? Deno.args[1] : undefined;

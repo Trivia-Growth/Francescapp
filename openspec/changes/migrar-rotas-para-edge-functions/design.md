@@ -34,10 +34,10 @@ Sete lotes, do menos arriscado ao mais. Cada um fecha com a matriz de autorizaç
 | 2 | 4 | 16 | `barreira-acesso`, `barreira-contato`, `barreira-equipe`, `barreira-tarefa` | São as próprias barreiras. Migrar cedo e com atenção total, ainda com volume pequeno e zero parâmetro |
 | 3 | 9 | 19 | `plano`, `aprovador-plano`, `aprovar-objetivo`, `campo-extra-plano`, `habilitacao-plano-crise`, `plano-crise`, `orientacao`, `encaminhamento`, `tarefas-cuidado` | Primeiro domínio com parâmetro no path. Exercita o parseamento de sufixo em volume real |
 | 4 | 9 | 21 | `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `vinculos-profissionais`, `concessoes-equipe`, `convites-familiares`, `cancelar-convite-familiar`, `consulta-convite-familiar` | Cadastro, vínculo e concessão. Depende das barreiras do lote 2 já estarem provadas |
-| 5 | 8 | 16 | `anamnese`, `diario`, `saude`, `linha-tempo`, `contexto-cuidado`, `rede-cuidado`, `pendencias`, `documentos` | Conteúdo clínico com audiência familiar. Precisa dos lotes 2 e 4 provados |
+| 5 | 8 | 17 | `anamnese`, `diario`, `saude`, `linha-tempo`, `contexto-cuidado`, `rede-cuidado`, `pendencias`, `documentos` | Conteúdo clínico com audiência familiar. Precisa dos lotes 2 e 4 provados |
 | 6 | 3 | 18 | `agenda-google`, `transcricao`, `exportacoes` | Integrações externas. `agenda-google` tem 13 caminhos em 40 linhas, mas depende de OAuth e Vault |
 | 7 | 1 | 9 | `auth` | Maior risco, migra com todo o resto já provado (E2) |
-| | **39** | **104** | | |
+| | **39** | **105** | | |
 
 ### E10 — Lote 8: rotas acrescentadas após o inventário inicial
 

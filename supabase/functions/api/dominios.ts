@@ -26,8 +26,12 @@ async function comRota(
 
 /** Um carregador por domínio, com especificador literal para que o pacote publicado o inclua. */
 export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
-  // Sessão (3b)
-  auth: async () => (await import('../auth/rota.ts')).atender,
+  // Identidade: leitura da sessão (3b) e, desde o lote 7, entrada e saída
+  auth: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-auth.ts').then((m) => m.criarRotaAuth),
+    ),
   // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
@@ -111,6 +115,27 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
       fonte,
       import('../../../netlify/functions/_shared/rota-consulta-convite-familiar.ts').then(
         (m) => m.criarRotaConsultaConviteFamiliar,
+      ),
+    ),
+  // Lote 5
+  anamnese: async () => (await import('../anamnese/rota.ts')).atender,
+  diario: async () => (await import('../diario/rota.ts')).atender,
+  documentos: async () => (await import('../documentos/rota.ts')).atender,
+  'linha-tempo': async () => (await import('../linha-tempo/rota.ts')).atender,
+  pendencias: async () => (await import('../pendencias/rota.ts')).atender,
+  saude: async () => (await import('../saude/rota.ts')).atender,
+  'contexto-cuidado': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-documento-paciente.ts').then(
+        (m) => m.criarRotaContextoCuidado,
+      ),
+    ),
+  'rede-cuidado': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-documento-paciente.ts').then(
+        (m) => m.criarRotaRedeCuidado,
       ),
     ),
   // Lote 8

@@ -48,7 +48,7 @@ const edgeBase = exigir('FFCM_PROVA_EDGE_BASE');
 const assinaturaMestra = exigir('FFCM_PROXY_ASSINATURA_MESTRA');
 const segredoJwt = exigir('FFCM_PROVA_JWT_SECRET');
 const origem = new URL(exigir('FFCM_APP_ORIGIN')).origin;
-for (const local of [supabaseUrl, edgeBase, origem])
+for (const local of [supabaseUrl, edgeBase, origem.replace(/^https:/, 'http:')])
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(local)) {
     console.error('A prova só roda contra a pilha local.');
     process.exit(2);
@@ -112,7 +112,10 @@ const chamar: ChamarCaso = async (caso, plataforma) => {
   if (plataforma === 'node') return antiga(new Request(url, opcoes));
   const assinatura = await assinarCaminhoLocal(lote.funcao, url, assinaturaMestra);
   if (assinatura) cabecalhos.set('x-nf-sign', assinatura);
-  return fetch(`${edgeBase}/${funcaoPublicada(lote.funcao)}${caso.caminho}`, opcoes);
+  return fetch(`${edgeBase}/${funcaoPublicada(lote.funcao)}${caso.caminho}`, {
+    ...opcoes,
+    redirect: 'manual',
+  });
 };
 
 const falhas: unknown[] = [];
