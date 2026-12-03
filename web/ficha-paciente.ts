@@ -9,12 +9,25 @@ export type PacienteFicha = {
   situacao?: SituacaoCaso | null;
 };
 
+export type PontosPortalFamiliar = {
+  acolhimento: HTMLElement;
+  foto: HTMLElement;
+  etiquetas: HTMLElement;
+  atalhos: HTMLElement;
+};
+
 export type SecaoFicha = {
   id: string;
   rotulo: string;
   rotuloAtalho?: string;
   /** Seção carregada sob demanda e renderizada no painel React da ficha. */
-  compor?: (pendente: (pendente: boolean) => void) => Promise<ReactElement>;
+  compor?: (
+    pendente: (pendente: boolean) => void,
+    pontosPortal?: PontosPortalFamiliar,
+  ) => Promise<ReactElement>;
+  portalFamiliar?: true;
+  /** Destino canônico anunciado pelos atalhos do Portal, visível no índice quando aberto. */
+  destinoPortal?: true;
   /** Aviso de descarte quando a seção tem alteração não confirmada. */
   descarte?: string;
 };

@@ -1,7 +1,11 @@
 import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
-import { caminhoPortalFamilia } from '../../../packages/contracts/src/portal-familia.ts';
+import {
+  caminhoAcompanhamentoFamilia,
+  caminhoPortalFamilia,
+  caminhoPublicacoesFamilia,
+} from '../../../packages/contracts/src/portal-familia.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 import {
@@ -48,7 +52,12 @@ export function criarRotaPacientes(
       return indisponivel();
     if (caminho === caminhoListaCasos && ambiente.FFCM_LISTA_CASOS_RICA !== 'true')
       return entrada.atender(request);
-    if (casarCaminho([caminhoPortalFamilia], caminho)) {
+    if (
+      casarCaminho(
+        [caminhoPortalFamilia, caminhoAcompanhamentoFamilia, caminhoPublicacoesFamilia],
+        caminho,
+      )
+    ) {
       // A própria RPC consulta a flag e as fontes na mesma transação.
       return entrada.atender(request);
     }
