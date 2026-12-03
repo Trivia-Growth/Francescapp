@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import toml from '@iarna/toml';
 import { expect, it } from 'vitest';
-import { config as edicaoPaciente } from '../edicao-paciente.ts';
+import * as edicao from '../edicao-paciente.ts';
 import { config as pacientes } from '../pacientes.ts';
 import {
   aplicarBlocoNetlifyToml,
@@ -49,10 +49,23 @@ it.each(['/api/pacientes/resumo', '/api/pacientes/casos'])(
   'reserva %s para pacientes quando a rota por ID também o alcança',
   (caminho) => {
     expect(pacientes.path).toContain(caminho);
-    expect(edicaoPaciente.path).toContain('/api/pacientes/:paciente_id');
-    expect(edicaoPaciente.excludedPath).toContain(caminho);
     const indice = tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === caminho);
     expect(tabelaEncaminhamentoApi[indice]?.funcao).toBe('pacientes');
+    const porId = tabelaEncaminhamentoApi.find(
+      (rota) => rota.padrao === '/api/pacientes/:paciente_id',
+    );
+    const edicaoPaciente = (edicao as { config?: { path: string[]; excludedPath: string[] } })
+      .config;
+    if (porId?.destino === 'netlify') {
+      expect(edicaoPaciente?.path).toContain('/api/pacientes/:paciente_id');
+      expect(edicaoPaciente?.excludedPath).toContain(caminho);
+    } else {
+      // Com a rota por ID na Edge, o rewrite também casaria este caminho. Ele fica com a função
+      // `pacientes` porque a Netlify processa `config.path` antes dos redirects (prova em
+      // produção no corte do lote 4). Levar este caminho à Edge exige rever esta garantia.
+      expect(edicaoPaciente).toBeUndefined();
+      expect(tabelaEncaminhamentoApi[indice]?.destino).toBe('netlify');
+    }
     expect(indice).toBeLessThan(
       tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === '/api/pacientes/:paciente_id'),
     );
