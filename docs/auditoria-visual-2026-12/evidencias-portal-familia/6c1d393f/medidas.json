@@ -1,0 +1,1054 @@
+{
+  "sha": "6c1d393f555b4a0b26cf67afa17147b4049944fc",
+  "modo": "candidato",
+  "chromium": "159.0.8154.6",
+  "node": "v22.23.5",
+  "amostras": [
+    {
+      "largura": 390,
+      "frio": {
+        "marcos": {
+          "titulo": 1050,
+          "plano": 1050,
+          "atalhoPortal": 1079,
+          "publicacao": 1400
+        },
+        "primeiraPublicacao": {
+          "topo": 491,
+          "naDobra": true
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/sessao",
+            "inicio": 374,
+            "fim": 680
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes",
+            "inicio": 706,
+            "fim": 1020
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 1067,
+            "fim": 1383
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 1070,
+            "fim": 1384
+          }
+        ]
+      },
+      "ida": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ],
+      "volta": {
+        "marcos": {
+          "titulo": 3,
+          "plano": 3,
+          "atalhoPortal": 73,
+          "publicacao": 377
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 59,
+            "fim": 366
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 60,
+            "fim": 365
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js",
+        "assets/plano-cuidado-DplDEK8Y.js",
+        "assets/area-texto-CgafRwxV.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/caixa-de-marcacao-qaUDWk8n.js",
+        "assets/modelo-sintese-DwVVRCRs.js",
+        "assets/diario-CCsRce7J.js"
+      ]
+    },
+    {
+      "largura": 390,
+      "frio": {
+        "marcos": {
+          "titulo": 957,
+          "plano": 957,
+          "atalhoPortal": 983,
+          "publicacao": 1300
+        },
+        "primeiraPublicacao": {
+          "topo": 491,
+          "naDobra": true
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/sessao",
+            "inicio": 286,
+            "fim": 590
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes",
+            "inicio": 617,
+            "fim": 930
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 971,
+            "fim": 1278
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 974,
+            "fim": 1279
+          }
+        ]
+      },
+      "ida": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ],
+      "volta": {
+        "marcos": {
+          "titulo": 13,
+          "plano": 13,
+          "atalhoPortal": 67,
+          "publicacao": 373
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 54,
+            "fim": 361
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 54,
+            "fim": 361
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js",
+        "assets/area-texto-CgafRwxV.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/plano-cuidado-DplDEK8Y.js",
+        "assets/caixa-de-marcacao-qaUDWk8n.js",
+        "assets/modelo-sintese-DwVVRCRs.js",
+        "assets/diario-CCsRce7J.js"
+      ]
+    },
+    {
+      "largura": 390,
+      "frio": {
+        "marcos": {
+          "titulo": 976,
+          "plano": 976,
+          "atalhoPortal": 1003,
+          "publicacao": 1319
+        },
+        "primeiraPublicacao": {
+          "topo": 491,
+          "naDobra": true
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/sessao",
+            "inicio": 305,
+            "fim": 609
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes",
+            "inicio": 636,
+            "fim": 948
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 992,
+            "fim": 1300
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 994,
+            "fim": 1300
+          }
+        ]
+      },
+      "ida": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ],
+      "volta": {
+        "marcos": {
+          "titulo": 6,
+          "plano": 6,
+          "atalhoPortal": 78,
+          "publicacao": 395
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 65,
+            "fim": 373
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 66,
+            "fim": 373
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js",
+        "assets/plano-cuidado-DplDEK8Y.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-CgafRwxV.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/caixa-de-marcacao-qaUDWk8n.js",
+        "assets/modelo-sintese-DwVVRCRs.js",
+        "assets/diario-CCsRce7J.js"
+      ]
+    },
+    {
+      "largura": 1440,
+      "frio": {
+        "marcos": {
+          "titulo": 951,
+          "plano": 951,
+          "atalhoPortal": 980,
+          "publicacao": 1292
+        },
+        "primeiraPublicacao": {
+          "topo": 489,
+          "naDobra": true
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/sessao",
+            "inicio": 279,
+            "fim": 583
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes",
+            "inicio": 609,
+            "fim": 924
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 968,
+            "fim": 1275
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 970,
+            "fim": 1275
+          }
+        ]
+      },
+      "ida": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ],
+      "volta": {
+        "marcos": {
+          "titulo": 7,
+          "plano": 7,
+          "atalhoPortal": 61,
+          "publicacao": 363
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 47,
+            "fim": 353
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 48,
+            "fim": 353
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/plano-cuidado-DplDEK8Y.js",
+        "assets/area-texto-CgafRwxV.js",
+        "assets/estado-vazio-DGQgKm8v.js"
+      ]
+    },
+    {
+      "largura": 1440,
+      "frio": {
+        "marcos": {
+          "titulo": 956,
+          "plano": 956,
+          "atalhoPortal": 983,
+          "publicacao": 1297
+        },
+        "primeiraPublicacao": {
+          "topo": 489,
+          "naDobra": true
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/sessao",
+            "inicio": 287,
+            "fim": 592
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes",
+            "inicio": 617,
+            "fim": 929
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 973,
+            "fim": 1281
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 975,
+            "fim": 1281
+          }
+        ]
+      },
+      "ida": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ],
+      "volta": {
+        "marcos": {
+          "titulo": 9,
+          "plano": 9,
+          "atalhoPortal": 64,
+          "publicacao": 383
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 53,
+            "fim": 362
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 54,
+            "fim": 363
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-CgafRwxV.js",
+        "assets/plano-cuidado-DplDEK8Y.js",
+        "assets/estado-vazio-DGQgKm8v.js"
+      ]
+    },
+    {
+      "largura": 1440,
+      "frio": {
+        "marcos": {
+          "titulo": 953,
+          "plano": 953,
+          "atalhoPortal": 979,
+          "publicacao": 1300
+        },
+        "primeiraPublicacao": {
+          "topo": 489,
+          "naDobra": true
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/sessao",
+            "inicio": 281,
+            "fim": 585
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes",
+            "inicio": 611,
+            "fim": 924
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 969,
+            "fim": 1276
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 972,
+            "fim": 1277
+          }
+        ]
+      },
+      "ida": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ],
+      "volta": {
+        "marcos": {
+          "titulo": 12,
+          "plano": 12,
+          "atalhoPortal": 66,
+          "publicacao": 369
+        },
+        "pedidos": [
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/familiar/pacientes/:id/portal",
+            "inicio": 52,
+            "fim": 359
+          },
+          {
+            "metodo": "GET",
+            "cursor": false,
+            "corte": false,
+            "status": 200,
+            "estado": "completo",
+            "caminho": "/api/pacientes/:id/plano",
+            "inicio": 53,
+            "fim": 359
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-Dfu1mMqT.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-mSnQI-55.js",
+        "assets/comum-DQ6iZzHy.js",
+        "assets/etapas-caso-DGM_LS5N.js",
+        "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-Dj2OqZ_w.js",
+        "assets/consultas-Du2babRB.js",
+        "assets/portal-familia-YaQXXKHK.js",
+        "assets/secao-dados-familiar-BRwUPHo9.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-CgafRwxV.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/plano-cuidado-DplDEK8Y.js"
+      ]
+    }
+  ],
+  "escolhas": [
+    {
+      "largura": 390,
+      "perfil": "sem-vinculo",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 390,
+      "perfil": "gerenciado",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "perfil": "sem-vinculo",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "perfil": "gerenciado",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    }
+  ],
+  "d8": {
+    "inicial": {
+      "scripts": [
+        {
+          "caminho": "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+          "bytes": 8287
+        },
+        {
+          "caminho": "assets/cadastro-mSnQI-55.js",
+          "bytes": 1980
+        },
+        {
+          "caminho": "assets/comum-DQ6iZzHy.js",
+          "bytes": 28167
+        },
+        {
+          "caminho": "assets/createLucideIcon-DPGqKOcq.js",
+          "bytes": 1557
+        },
+        {
+          "caminho": "assets/etapas-caso-DGM_LS5N.js",
+          "bytes": 882
+        },
+        {
+          "caminho": "assets/index-Dj2OqZ_w.js",
+          "bytes": 176064
+        },
+        {
+          "caminho": "assets/iso-Dfu1mMqT.js",
+          "bytes": 144
+        },
+        {
+          "caminho": "assets/react-DfgdOnEH.js",
+          "bytes": 13759
+        },
+        {
+          "caminho": "assets/react-dom-DzaFjaE8.js",
+          "bytes": 1384
+        }
+      ],
+      "kib": 226.78125
+    },
+    "entrada": {
+      "scripts": [
+        {
+          "caminho": "assets/consultas-Du2babRB.js",
+          "bytes": 9527
+        },
+        {
+          "caminho": "assets/portal-familia-YaQXXKHK.js",
+          "bytes": 3427
+        },
+        {
+          "caminho": "assets/secao-dados-familiar-BRwUPHo9.js",
+          "bytes": 892
+        }
+      ],
+      "kib": 13.521484375
+    },
+    "aposVolta": {
+      "scripts": [
+        {
+          "caminho": "assets/area-texto-CgafRwxV.js",
+          "bytes": 277
+        },
+        {
+          "caminho": "assets/caixa-de-marcacao-qaUDWk8n.js",
+          "bytes": 394
+        },
+        {
+          "caminho": "assets/consultas-Du2babRB.js",
+          "bytes": 9527
+        },
+        {
+          "caminho": "assets/diario-CCsRce7J.js",
+          "bytes": 6299
+        },
+        {
+          "caminho": "assets/estado-vazio-DGQgKm8v.js",
+          "bytes": 299
+        },
+        {
+          "caminho": "assets/loader-circle-q6Nk3k-k.js",
+          "bytes": 195
+        },
+        {
+          "caminho": "assets/modelo-sintese-DwVVRCRs.js",
+          "bytes": 798
+        },
+        {
+          "caminho": "assets/plano-cuidado-DplDEK8Y.js",
+          "bytes": 6369
+        },
+        {
+          "caminho": "assets/portal-familia-YaQXXKHK.js",
+          "bytes": 3427
+        },
+        {
+          "caminho": "assets/secao-dados-familiar-BRwUPHo9.js",
+          "bytes": 892
+        }
+      ],
+      "kib": 27.8095703125
+    }
+  }
+}

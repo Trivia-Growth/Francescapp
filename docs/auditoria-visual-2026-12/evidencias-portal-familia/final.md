@@ -78,3 +78,11 @@ scripts/local/com-trava.sh playwright scripts/local/guarda-local.sh \
 ```
 
 Para a prova conectada, use o checkout privado de servidor `76d8829c` e acrescente `FFCM_PROVA_PORTAL_BROWSER=1 FFCM_PROVA_PORTAL_PLANO_DEDICADO=1` ao `env -i` do [launcher](README.md#reprodução-da-linha-de-base). Auth, handlers e PostgreSQL são locais. Google e Agenda externos usam adaptadores simulados.
+
+## Revalidação após a revisão de audiência e da marca
+
+Com o build de produto `6c1d393f`, Chromium 159 e 300 ms por resposta da API, a primeira publicação apareceu na primeira dobra nas seis visitas. A 390 px, o primeiro atalho ficou disponível em 1.003 ms e a publicação em 1.319 ms (medianas), com seu topo em 491 px. A 1440 px, as medianas foram 980 e 1.297 ms e o topo ficou em 489 px. Cada visita fria fez quatro GETs. Passaram também as quatro verificações da seleção de pessoa em sessões com zero ou vários vínculos.
+
+O JavaScript inicial mediu 226,78 KiB gzip, com 13,52 KiB adicionais na chegada e 27,81 KiB adicionais acumulados até voltar do Plano. As medidas usam as mesmas larguras e a mesma fixture de latência da linha de base. [Amostras, requisições e módulos carregados](6c1d393f/medidas.json)
+
+A repetição conectada com o servidor `76d8829c` do #184 passou com código 0. As duas modalidades familiares leram o Plano público. O reenvio explícito do mesmo corte após a perda da resposta resultou em uma marca e um evento de auditoria. A perda de um vínculo recusou o caso e a perda do último vínculo dedicado encerrou a sessão. Abrir o Portal fez zero consultas ao Diário. A primeira tentativa parou antes do login porque a porta Edge estava ocupada pelo laboratório do Turno. A repetição usou a faixa 569xx em loopback e uma rede e banco descartáveis próprios, com os mesmos handlers e asserções. Google e Agenda permaneceram simulados. [Trilha HTTP, Chromium e banco](6c1d393f/conectada.txt)

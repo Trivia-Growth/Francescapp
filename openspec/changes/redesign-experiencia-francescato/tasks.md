@@ -97,7 +97,7 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 - [x] C4.1 Implementar o feed e a marca individual por vínculo com os [DEFAULTs reversíveis do ADR](adr-portal-da-familia.md). Provar audiência e disponibilidade por fonte, ausência de efeitos no Diário, cursor íntegro e vinculado ao caso, auditoria atômica da marca, isolamento entre familiares, negação dos demais perfis, flag e revogação.
 - [x] C4.2 Integrar no redesign o feed e o relatório de objetivos publicados em carregamentos independentes. Respeitar 0/1/vários vínculos, estados vazio/erro e exibição de equipe vazia. Medir a primeira ação e provar as jornadas móvel e desktop. **Prova local no draft #182:** [medidas e evidência Chromium](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/pranchas.md). A [prova conectada com #184](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/final.md) registra o Plano dedicado em 200 para o build anterior à revisão Spec.
-- [ ] C4.3 Registrar revisão independente do servidor e do consumidor antes do merge. Fotos, publicação voluntária de nome/função da equipe e agenda compartilhada continuam no backlog.
+- [x] C4.3 Revisões independentes do servidor #178 e do consumidor #182 registradas no [estado da mudança](estado.md#portal-da-família--backlog-c-prioridade-4). Fotos, publicação voluntária de nome/função da equipe e agenda compartilhada continuam no backlog.
 
 ## Workflow follow-up
 
