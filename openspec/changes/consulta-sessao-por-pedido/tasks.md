@@ -5,4 +5,4 @@
 - [x] 1.3 Netlify e Edge: porta nova em `autorizar` e `/api/sessao`, uma autenticação por GET/HEAD e testes ajustados.
 - [x] 1.4 Medição local com `pg_stat_statements`, pgbench e `log_lock_waits`, antes e depois.
 - [x] 1.5 Revisão independente de auth (Claude Opus, somente leitura): PASS com ressalvas; ajustes aplicados.
-- [ ] 1.6 Ativação: `pnpm run verificar:ativacao` e roteiro "Como testar" do PR.
+- [x] 1.6 Ativação: `pnpm run verificar:ativacao` e roteiro "Como testar" do PR.

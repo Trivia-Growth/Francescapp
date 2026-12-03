@@ -4,9 +4,15 @@
 
 ## Onde está
 
-Banco e servidor implementados e provados localmente. A porta `api.consultar_sessao_pedido_nativa` substitui `api.consultar_sessao_nativa` no `autorizar` das composições e em `/api/sessao`. GET e HEAD autenticam uma vez por pedido. Falta a revisão independente de auth e a ativação.
+Banco e servidor implementados e provados localmente. A porta `api.consultar_sessao_pedido_nativa` substitui `api.consultar_sessao_nativa` no `autorizar` das composições e em `/api/sessao`. GET e HEAD autenticam uma vez por pedido. Revisão independente concluída (PASS com ressalvas, ajustada) e ativação local executada. Falta a CI do PR pronto; migration remota e deploy dependem de autorização.
 
 ## Última tarefa concluída
+
+- `tasks.md` 1.6 — ativação em `f90af638`.
+  - `pnpm run verificar:pr`: selo gravado (55 arquivos Vitest afetados, 2 suítes SQL, esquema de produção).
+  - `pnpm run verificar:ativacao` sob `com-trava testes`: todos os Vitest passaram, inclusive `netlify/functions/_shared` inteiro (127 arquivos, 824 testes), e a prova de celular teve 188 de 191.
+  - Os 3 cenários que falharam não tocam o diff (dublês de API): `anamnese-primitivas:113`, `orientacoes-encaminhamentos-contatos-primitivas:137` e `roteamento-casca:1299`. A carga da VM estava em 43, e as durações foram de 36 s a 2,3 min. Reexecutados isoladamente, os 5 testes passaram em 19,7 s.
+  - As provas positivas e negativas de autorização/RLS estão em `scripts/testar-consulta-sessao-por-pedido-local.sh`, que passou.
 
 - `tasks.md` 1.5 — revisão independente de auth, feita por um subagente Claude Opus separado, somente leitura.
   - **Veredito: PASS com ressalvas.** Nenhum caso em que a consulta nova permita o que a antiga nega; equivalência linha a linha confirmada e a prova SQL reexecutada pelo revisor.
@@ -30,11 +36,10 @@ Banco e servidor implementados e provados localmente. A porta `api.consultar_ses
 
 ## Próximo passo
 
-- 1.6 Ativação com `pnpm run verificar:ativacao`, `pnpm run verificar:pr` e o roteiro do PR.
+- CI verde no PR pronto; depois, autorização do dono para a migration remota `20261203100000` (antes do deploy das Functions) e o merge.
 
 ## Bloqueadores
 
-- Ativação ainda não executada.
 - Sem prova em produção: migration remota e deploy dependem de autorização.
 
 ## Decisões vigentes
