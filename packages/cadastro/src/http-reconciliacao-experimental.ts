@@ -1,10 +1,6 @@
-import {
-  contratosRotas,
-  criarErroPublico,
-  statusErroHttp,
-  uuidSchema,
-  type CodigoErro,
-} from '@ffcmapp/contratos';
+import { criarErroPublico, uuidSchema } from '../../contracts/src/comum.ts';
+import { statusErroHttp, type CodigoErro } from '../../contracts/src/erros.ts';
+import { contratosRotas } from '../../contracts/src/rotas.ts';
 import { consultarReconciliacaoExperimental } from './reconciliacao-experimental.ts';
 import type { criarCursorReconciliacao } from './cursor-reconciliacao.ts';
 

@@ -1,10 +1,6 @@
-import {
-  base64UrlSchema,
-  campoCifradoSchema,
-  criarConcessaoEquipeSchema,
-  uuidSchema,
-  type AdaptadorCifra,
-} from '@ffcmapp/contratos';
+import { base64UrlSchema, campoCifradoSchema, uuidSchema } from '../../contracts/src/comum.ts';
+import { criarConcessaoEquipeSchema } from '../../contracts/src/identidade.ts';
+import type { AdaptadorCifra } from '../../contracts/src/rpc.ts';
 
 /** Prepara campos protegidos; não autoriza nem persiste a concessão. */
 export async function prepararConcessaoEquipe(

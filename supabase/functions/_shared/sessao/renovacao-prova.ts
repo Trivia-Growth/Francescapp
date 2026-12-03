@@ -1,4 +1,4 @@
-import { campoCifradoSchema } from '../../../../packages/contracts/src/index.ts';
+import { campoCifradoSchema } from '../../../../packages/contracts/src/comum.ts';
 import type { CampoCifrado } from '../cifra-autenticada.ts';
 import { criarRenovadorAuth } from './auth-renovacao.ts';
 import type { criarCifraRefresh } from './cifra-refresh.ts';

@@ -1,16 +1,20 @@
 import {
-  assinaturasRpc,
+  criarAcessoPacienteSchema,
+  revogarAcessoPacienteSchema,
+} from '../../contracts/src/cadastro.ts';
+import {
   campoCifradoSchema,
   cabecalhosMutacaoSchema,
-  criarAcessoPacienteSchema,
+  uuidSchema,
+} from '../../contracts/src/comum.ts';
+import {
+  assinaturasRpc,
   criarTransporteRpcAtestadaSchema,
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
-  revogarAcessoPacienteSchema,
-  uuidSchema,
   type AdaptadorCifra,
   type ResultadoAtestacao,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/rpc.ts';
 import {
   prepararConcessaoAcessoPaciente,
   prepararRevogacaoAcessoPaciente,

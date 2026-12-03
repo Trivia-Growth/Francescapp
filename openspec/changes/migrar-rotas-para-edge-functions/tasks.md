@@ -419,6 +419,71 @@ O inventário de E10 delimita as 12 funções. O código pode avançar em parale
   - No corte, confirmar precedência e a retirada do wildcard na CDN, além da recusa de caminhos desconhecidos e da reversão. A prova local usa o módulo Netlify no Node e o Deno CLI com Supavisor. Ela não comprova tráfego da CDN, Auth Admin interno, comprovantes, upload/download de anexos, geração de PDFs ou escritas de barreiras de turno.
 - [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
 
+## Agregadora `api` (E11) — adotada pelo dono em 03/12/2026; medir em produção antes do corte
+
+Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue as autorizações por lote.
+
+- [x] A.1 Criar `supabase/functions/api` com os padrões das funções de domínio da base e `import()` do domínio depois de casar o caminho e conferir a assinatura. As funções de domínio continuam publicáveis (E4).
+  - `criarAgregadora` (`_shared/edge/agregadora.ts`) usa a borda `criarFuncaoEdge`, que agora entrega o padrão casado ao atendimento. O catálogo de 40 domínios fica em `api/dominios.ts`. Os 19 domínios com gate próprio passaram o atendimento sem alteração para `<domínio>/rota.ts`; seus `index.ts` só montam a borda. `[functions.api]` com `verify_jwt = false`, como as demais.
+  - `agregadora.test.ts`, 5 testes:
+    - recusa sem importar nada pedidos sem assinatura, com a chave da função de domínio, com padrão trocado ou fora da agregadora;
+    - importa um domínio uma vez sob pedidos simultâneos e entrega o caminho `/api/*` na origem pública sem `x-nf-sign`;
+    - não guarda uma falha de import;
+    - cobre toda função de domínio publicada;
+    - leva cada padrão da tabela ao mesmo domínio e padrão da função de domínio.
+
+    Resultado: 5/5 aprovados. `pnpm run verificar:rapido` e `pnpm run typecheck:deno` passaram.
+- [x] A.2 Importar os contratos por subcaminho nas composições das rotas (parte Edge do item 10).
+  - Codemod com o verificador do TypeScript: cada nome importado do barril foi resolvido ao submódulo que o declara. Foram 49 arquivos em `netlify/functions/_shared`, `packages/cadastro/src` e `supabase/functions/_shared`. Os testes continuam usando o barril. Nenhum arquivo fora de teste importa mais `packages/contracts/src/index.ts`.
+- [x] A.3 Medir `deno bundle`, tempo de avaliação e partida a frio local antes e depois, incluindo a rajada da Visão e a concorrência no mesmo worker.
+  - Números e leitura em E11. Pacote e avaliação: `deno bundle --minify` e `import()` com cache de código, mediana de 7. Os subcaminhos tiraram 10–50 ms por função, e o topo da `api` avalia em 92 ms. Edge Runtime local por `scripts/medir-partida-frio-api-edge.sh`, com 4–5 repetições:
+    - Visão a frio: 2.683 → 1.297 ms.
+    - Visão quente: 115 → 129 ms.
+    - Só a sessão a frio: 620 → 1.086 ms (grafo inteiro na partida do worker).
+    - Concorrência: com o worker vivo, 1 isolate atendeu 10 pedidos simultâneos. Sem worker vivo, subiram 10 isolates.
+  - Limitação: o Edge Runtime e o Deno são locais, numa VM com carga 6–10. A plataforma precisa ser medida antes do corte, com publicação autorizada (A.6).
+- [x] A.4 Reexecutar a paridade dos lotes contra a `api`, com a matriz de autorização (D5).
+  - Em 03/12/2026, com `FFCM_PROVA_EDGE_FUNCAO=api`, sob `ffcm-pilha` e a guarda anti-produção, no SHA `0c4b8acb` (código igual ao HEAD, que só acrescenta testes e as guardas dos roteiros). A `api` foi servida pelo Deno CLI, a Netlify pelo Node, Supavisor transacional. Todas as recusas diretas sem assinatura (e com assinatura forjada no lote 4) deram 404.
+
+    | Lote | Resultado |
+    | --- | --- |
+    | Sessão | `vigente` 13, `revogada` 2 (sessão apagada no Auth) e `desligada` 1: rc 0, mais 404 sem assinatura. |
+    | Lote 1 | `regras-atendimento-d8.sh`, com `vigente`, `sem_papel` (papel do cofre retirado) e `vigente` após restaurar: rc 0. |
+    | Lote 4 | `lote4.sh`: rc 0. |
+    | Lote 2 | `barreiras-rodar.sh`, com as quatro barreiras em `vigente`, `escrita` e `revogada`, mais 404 direto: rc 0. |
+    | Lote 8 | `lote8.sh`, com as 27 fases, interruptores desligados, revogação e SQL de efeito único: rc 0. |
+    | Lote 3 | `plano-rodar.sh`: 38 ok e **2 falhas**, nas escritas de orientação e encaminhamento. O Edge devolveu `503 pendencia_externa` onde se esperava 200. |
+
+  - **As 2 falhas do lote 3 vinham do roteiro, não do código.** A pilha restaurava só a referência de produção, sem a migration `20261202130000` (#151), e a função antiga recusava a chave de idempotência. Corrigido pelo #197, trazido por cherry-pick. Depois do merge da `main` (lotes 2, 4, 5, 7 e 8), em `8407d8cd`, `plano-rodar.sh` contra a `api` deu **40/40 ok**: 9 vigentes com acesso direto 404, 3 revogadas, 8 escritas (orientação e encaminhamento incluídos) e 9 desligadas. A sessão foi repetida na mesma pilha, porque a `auth` passou a `criarRotaAuth`: `vigente` 13, `revogada` 2 e `desligada` 1, mais 404 sem assinatura.
+  - **Repetição em 49866cd3, depois do merge da `main` com os lotes 2, 3, 4, 5, 7 e 8 encaminhados**, todos os lotes contra a `api`, sob `ffcm-pilha`:
+
+    | Lote | Resultado |
+    | --- | --- |
+    | Lote 4 | 64 ok |
+    | Lote 3 | 40 ok |
+    | Lote 5 | `clinico.sh`, 48 etapas ok (comparador, cifra, audiência e escritas) |
+    | Lote 2 | rc 0 |
+    | Lote 8 | rc 0 |
+    | Lote 7 + sessão + lote 1 (D8) | `identidade-rodar.sh`, rc 0 |
+
+    O lote 5 precisa de uma pilha própria: `plano-rodar.sh` e `clinico.sh` aplicam as migrations posteriores à referência, e a segunda aplicação falha (`policy already exists`). `clinico-cifra.ts`, `identidade.ts` e `identidade-rodar.sh` passaram a aceitar `FFCM_PROVA_EDGE_FUNCAO=api`.
+  - Os roteiros dos lotes 1–4 usavam `node --experimental-strip-types`, que o Node 24 já recusava na `main` (`lista-casos.ts`, *parameter property*). Passaram a usar `--experimental-transform-types`, como `pilha provar`.
+  - Configuração do sistema, auditoria, pré-autorizações e solicitações do titular não têm roteiro local. A paridade delas foi provada na plataforma em 3.2. Aqui, o teste da agregadora prova que cada padrão chega ao mesmo domínio.
+- [x] A.5 Revisão independente da fatia e tratamento dos achados.
+  - O Sol (Codex) estava sem limite de uso até 09/12. A coordenação aprovou a troca, e a revisão foi feita por um worker Claude Opus 5.5 separado, somente leitura, sobre `4f083862...0c4b8acb` e o corte `7c749faa`. Veredito: Padrões PASS e OpenSpec PASS, sem achado bloqueante ou importante.
+  - Achados menores corrigidos:
+    - teste de sombra entre domínios, com a sobreposição cruzada escala × `:turno_id` declarada;
+    - teste da chave `api` recusada na função de domínio;
+    - limpeza da falha de import só da própria tentativa;
+    - `FFCM_PROVA_EDGE_FUNCAO` validado nos `.sh`;
+    - medição com `transform-types`;
+    - no corte, o servidor local dá precedência à função Netlify e há teste de `destino: 'api'` ⇒ domínio na agregadora.
+  - Registrados sem mudança:
+    - o contêiner da medição tem rede para baixar a imagem e os pacotes npm, publica só em `127.0.0.1` e usa segredo fictício;
+    - os registros de estado de A.1–A.3 foram agrupados em `a9445c48`;
+    - para A.6, o valor dos segredos é `derivarSegredoDaRegra(mestra, 'api', padrão)`.
+- [ ] A.6 Corte, somente após decisão do dono e autorização: aplicar o commit preparado do gerador, provisionar os segredos `api` + padrão, publicar `api`, medir na plataforma (3.4) e trocar as linhas lote a lote.
+
 ## 10. Corte final
 
 Depende de 9.4 e L8.5.

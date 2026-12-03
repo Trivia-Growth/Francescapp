@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import {
   assinaturasRpc,
   criarTransporteRpcAtestadaSchema,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/rpc.ts';
 import { validarJwtDeSessao, type ConfiguracaoJwtSessao } from './sessao/nucleo.ts';
 import { hashProvaGeracao } from './sessao/prova-geracao.ts';
 
