@@ -67,6 +67,14 @@ node --experimental-transform-types --no-warnings scripts/paridade-edge/plano-pr
 fixture_carregada=1
 restaurar_fixture
 "$pilha" cofre
+# Migrations ainda não aplicadas na referência de produção (maiores que versao-maxima.txt),
+# como em clinico.sh: a pilha restaura só o esquema de referência. Sem isto, a idempotência de
+# criação (#151, 20261202130000) falta no banco local e a escrita Edge recebia SEM_PERMISSAO,
+# devolvido como 503 pendencia_externa. A produção já tem a migration.
+maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
+for migration in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
+  sql < "$migration" >/dev/null
+done
 eval "$("$pilha" ambiente)"
 
 # O esquema de referência é restaurado após o PostgREST iniciar.
