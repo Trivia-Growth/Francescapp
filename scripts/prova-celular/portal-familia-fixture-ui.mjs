@@ -82,7 +82,7 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
     publicacoesAdicionais: [],
     visto: new Map(),
     posts: [],
-    registros: [],
+    registros: opcoes.registros ?? [],
     pedidos: [],
     controles: new Map(),
   };

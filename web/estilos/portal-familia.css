@@ -32,7 +32,7 @@
 
 .portal-familia-acolhimento p {
   margin: var(--espaco-2) 0 0;
-  max-width: 46ch;
+  max-width: 62ch;
   color: inherit;
 }
 
@@ -190,6 +190,11 @@
   font-size: 0.875rem;
 }
 
+.portal-familia-meta strong {
+  color: var(--color-sistema-texto);
+  font-weight: 650;
+}
+
 .portal-familia-link {
   display: inline-flex;
   width: fit-content;
@@ -303,6 +308,16 @@
 
 #ficha-view:has([data-portal-acolhimento]:not(:empty)) #ficha-painel {
   padding-block-start: var(--espaco-3);
+}
+
+/* R6/R7: com o acompanhamento publicado, a navegação do caso fica na casca (lateral, barra
+   móvel e Mais) e nos atalhos. A faixa de abas volta nas demais seções e no modo anterior. */
+#ficha-view:has(.portal-familia[data-acompanhamento]) [data-portal-indice] {
+  display: none;
+}
+
+#ficha-view:has(.portal-familia[data-acompanhamento]) #ficha-painel {
+  padding-block-start: 0;
 }
 
 body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
@@ -424,6 +439,7 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
   grid-template-columns: 2.65rem minmax(0, 1fr);
   align-items: center;
   gap: var(--espaco-2);
+  padding-block: 0.4rem;
   font-size: 0.88rem;
 }
 
@@ -474,6 +490,42 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
   .portal-familia-eventos li {
     padding-block: 0.35rem;
   }
+
+  /* Título e destino na mesma linha, como na prancha R6. */
+  .portal-familia-cabecalho-destaque h2 {
+    font-size: 1.05rem;
+  }
+
+  .portal-familia-cabecalho-destaque .portal-familia-link svg {
+    display: none;
+  }
+
+  .portal-familia-compromissos li {
+    padding-block: 0.25rem;
+  }
+
+  .portal-familia-ultimo-turno > p {
+    margin-top: var(--espaco-1);
+    padding: var(--espaco-1) var(--espaco-2);
+  }
+
+  [data-portal-publicacoes] h2 {
+    font-size: 1.7rem;
+  }
+
+  .portal-familia-atalhos > a {
+    min-height: 4rem;
+    padding-block: 0.5rem;
+  }
+
+  #ficha-view:has(.portal-familia[data-acompanhamento]) [data-portal-identidade] p {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+
+  #ficha-view:has(.portal-familia[data-acompanhamento]) #ficha-title {
+    font-size: 1.3rem;
+  }
 }
 
 @media (min-width: 58rem) {
@@ -518,7 +570,8 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
     border-color: #897750;
   }
 
-  .portal-familia-turno :is(p, .portal-familia-link, .portal-familia-meta) {
+  .portal-familia-turno
+    :is(p, .portal-familia-link, .portal-familia-meta, .portal-familia-meta strong) {
     color: var(--color-sistema-superficie);
   }
 
