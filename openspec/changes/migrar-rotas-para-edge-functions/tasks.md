@@ -300,11 +300,28 @@ O corte depende de 8.4 (E2). A função `auth` cobre os 11 caminhos do `config.p
   - **Gates locais.** `scripts/local/verificar-banco.sh` com `FFCM_BANCO_SEM_PULO=1` deu 8/8 (Auth nativo, migrador, bloqueios privados, jornada familiar, verificador nativo, vínculo de conteúdo clínico, vínculo de coordenação e vínculo de financeiro/aprovação) e restaurou o esquema de referência. A jornada familiar confirmou outro caso, outro perfil, revogação e negativa de leitura direta. `pnpm run verificar:ativacao` saiu 0 em Node 22 e Deno 2.9.8, com 191 cenários Playwright aprovados e quatro provas visuais opcionais puladas.
 - [ ] 9.4 Encaminhar os 11 caminhos restantes e verificar paridade. Evidência: comparação registrada.
 
+## Lote 8 — rotas fora dos lotes de 17/11
+
+O inventário de E10 delimita as 12 funções. O código pode avançar em paralelo aos lotes 5 a 7. O corte continua sujeito a autorização.
+
+- [x] L8.1 Inventariar as funções Netlify e Edge contra E3 e conferir a compatibilidade com o #183.
+- [x] L8.2 Migrar as 12 funções com composição compartilhada e registrar os caminhos para o corte.
+  - #185 prepara 59 padrões com destino `netlify` e 12 entrypoints assinados. `turno-execucao` declara os 16 caminhos da API e preserva temporariamente o wildcard legado, que precisa sair no corte. Nenhuma migration nova; o ensaio usa a migration de vínculo vigente caso o snapshot local seja anterior a ela.
+- [x] L8.3 Provar testes existentes, paridade HTTP (D8), matriz de autorização e Deno check.
+  - Em 02/12/2026, `scripts/paridade-edge/lote8.sh` saiu com 0 em `c7977c1f`. São 157 verificações em 27 fases, incluindo paridade dos 59 padrões com interruptores desligados, 12 recusas diretas sem assinatura, 83 verificações com serviços ativos e três depois de revogar o vínculo. Node e Deno concordaram no status, corpo normalizado e cabeçalhos exercitados. A pilha foi parada e o diretório temporário próprio foi removido.
+  - A matriz incluiu profissional com vínculo, outro caso, outro perfil, sessão encerrada e revogação. Financeiro, turnos e execução de turno negaram a primeira leitura pós-revogação. Os catálogos permitiram leitura do profissional e recusaram gravação. A prova de agenda recusou o acesso de profissional à agenda alheia.
+  - O registro de realização e o acesso Workspace fictício nasceram na Edge e foram repetidos na Edge e na Netlify com o mesmo resultado. SQL confirmou um efeito por comando e RLS sem grants diretos para `anon` ou `authenticated` nas cinco tabelas verificadas. `testar-financeiro-aprovacao-vinculo-producao-local.sh` passou as quatro fases no esquema restaurado, incluindo vínculo vigente, revogação e reversão.
+  - `pnpm run typecheck:deno` com lock congelado e os 11 testes de encaminhamento passaram. A primeira execução tinha detectado expectativas incorretas nos casos novos, com respostas iguais nos dois runtimes. As expectativas existentes foram preservadas. `pnpm run verificar:ativacao` saiu com 0 no Node 22. O Playwright registrou 191 aprovados e quatro pulados. As suítes Vitest registraram 2.675 aprovações e 31 pulos condicionais. As provas de autorização descritas acima executaram separadamente na pilha local e no banco restaurado.
+- [x] L8.4 Registrar a revisão independente e tratar achados antes de ativar o PR.
+  - Revisão Sol de `5c13ec41...2e63d2d1` encontrou problemas na posse do processo Deno, precedência de escala e guardas do corte. A revisão do diff corretivo `2e63d2d1..baa4c0ef` deu Padrões PASS e OpenSpec PASS para a preparação. O roteiro recolhe o PID próprio, confirma a parada do banco, o teste verifica precedência e wildcard, e 10.1 inclui o inventário atualizado.
+  - No corte, confirmar precedência e a retirada do wildcard na CDN, além da recusa de caminhos desconhecidos e da reversão. A prova local usa o módulo Netlify no Node e o Deno CLI com Supavisor. Ela não comprova tráfego da CDN, Auth Admin interno, comprovantes, upload/download de anexos, geração de PDFs ou escritas de barreiras de turno.
+- [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
+
 ## 10. Corte final
 
-Depende de 9.4.
+Depende de 9.4 e L8.5.
 
-- [ ] 10.1 Reexecutar a **matriz de autorização completa** do produto contra as Edge Functions, com todas as 104 rotas encaminhadas. Evidência: saída registrada; nenhum teste do runtime antigo conta (D5).
+- [ ] 10.1 Reexecutar a **matriz de autorização completa** do produto contra as Edge Functions, com todos os caminhos do inventário atualizado encaminhados, inclusive o lote 8. Evidência: saída registrada; nenhum teste do runtime antigo conta (D5).
 - [ ] 10.2 Executar `pnpm run verificar:ativacao` uma única vez e o roteiro "Como testar" do PR. Evidência: saída registrada; gate que não executar vira bloqueio, não sucesso presumido.
 - [ ] 10.3 Remover `netlify/functions/*.ts` e a configuração de função do `netlify.toml`, preservando a publicação do estático e os cabeçalhos. Evidência: diff e verificação de que `/api/*` continua respondendo com os mesmos cabeçalhos.
 - [ ] 10.4 Conferir que nenhum arquivo remanescente importa de `netlify/functions/` fora do que foi migrado, e que `netlify/functions/_shared` foi reposicionado ou continua sendo importado corretamente. Evidência: `pnpm run verificar:rapido` limpo e busca registrada.
