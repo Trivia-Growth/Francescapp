@@ -14,6 +14,7 @@
 # Sobe a partir de uma cópia do config.toml sem migrations, sob a trava ffcm-pilha. As chaves
 # impressas por `ambiente` são as de demonstração da pilha local, nunca as de um projeto remoto.
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
 trabalho=${FFCM_PILHA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha-edge}

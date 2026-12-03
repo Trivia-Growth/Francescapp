@@ -1,6 +1,7 @@
 #!/bin/sh
 # Uso: scripts/paridade-edge/lote8.sh (controla a pilha local sob trava e a para ao sair).
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 local=scripts/local

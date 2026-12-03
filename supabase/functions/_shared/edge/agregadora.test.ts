@@ -10,7 +10,7 @@ import {
   pedidoAssinado,
 } from './assinatura-proxy.teste-apoio.ts';
 import { casarCaminho } from './caminho-edge.ts';
-import type { ContextoDeAtendimentoEdge } from './funcao-edge.ts';
+import { type ContextoDeAtendimentoEdge, criarFuncaoEdge } from './funcao-edge.ts';
 
 /** A agregadora `api` (design E11) só pode mudar o destino do pedido: a borda, a assinatura por
  * regra e a composição de cada domínio continuam as mesmas. Aqui se prova o que é dela: que o
@@ -73,6 +73,24 @@ it('recusa sem importar nada: sem assinatura, com a chave da função de domíni
     expect((await resposta.json()).erro.codigo).toBe('nao_encontrado');
   }
   expect(cargas).toEqual([]);
+});
+
+it('a chave da api não vale na função de domínio do mesmo padrão', async () => {
+  let atendidos = 0;
+  const auth = criarFuncaoEdge(
+    {
+      nome: 'auth',
+      caminhos: ['/api/sessao'],
+      atender: async () => {
+        atendidos += 1;
+        return Response.json({});
+      },
+    },
+    fonteComSegredoProxy,
+  );
+  const url = 'https://projeto-ficticio.supabase.co/functions/v1/auth/api/sessao';
+  expect((await auth(await pedidoAssinado(url, 'api', '/api/sessao'))).status).toBe(404);
+  expect(atendidos).toBe(0);
 });
 
 it('importa só o domínio do padrão, uma vez, mesmo com pedidos simultâneos', async () => {
@@ -147,4 +165,31 @@ it('cobre toda função de domínio publicada, e cada padrão chega ao domínio 
     expect(naApi, caminho).toBe(casarCaminho(doDominio, caminho)?.padrao);
     expect(daApi.find((outra) => outra.padrao === naApi)?.funcao, caminho).toBe(rota.funcao);
   }
+  // Padrões de domínios diferentes que podem casar o mesmo caminho (ex.: `escala` como
+  // `:turno_id`): o que vem antes na tabela precisa ser o mais específico em cada segmento.
+  const segmentos = (padrao: string) => padrao.split('/');
+  // A escala vence o `:turno_id` (turno-execucao-encaminhamento.test.ts, lote 8).
+  const cruzadasDecididas = [
+    [
+      '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
+      '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao',
+    ],
+  ];
+  for (const [i, antes] of daApi.entries())
+    for (const depois of daApi.slice(i + 1)) {
+      if (antes.funcao === depois.funcao) continue;
+      const [a, b] = [segmentos(antes.padrao), segmentos(depois.padrao)];
+      if (a.length !== b.length) continue;
+      const unificam = a.every((s, k) => s === b[k] || s.startsWith(':') || b[k]?.startsWith(':'));
+      if (!unificam) continue;
+      const maisGeral = a.some((s, k) => s.startsWith(':') && !b[k]?.startsWith(':'));
+      const maisEspecifico = a.some((s, k) => !s.startsWith(':') && b[k]?.startsWith(':'));
+      expect(maisGeral && !maisEspecifico, `${antes.padrao} sombreia ${depois.padrao}`).toBe(false);
+      // Sobreposição cruzada é decisão de precedência registrada, não acaso de ordem.
+      if (maisGeral)
+        expect(cruzadasDecididas, `${antes.padrao} × ${depois.padrao}`).toContainEqual([
+          antes.padrao,
+          depois.padrao,
+        ]);
+    }
 });

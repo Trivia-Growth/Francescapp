@@ -78,13 +78,15 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Agregadora `api` (E11) — proposta de 03/12/2026, aguarda decisão do dono
 
-- **Onde está:** branch `claude/edge-api-agregadora` sobre `4f083862`. A.1–A.3 concluídas, A.4 em execução. Nada publicado, e a tabela não aponta para `api`.
-- **Última tarefa:** A.3, medições em E11, com 4–5 repetições no Edge Runtime local.
+- **Onde está:** PR #190 (`claude/edge-api-agregadora`) sobre `4f083862`. A.1–A.5 concluídas. Nada publicado, e a tabela não aponta para `api`.
+- **Última tarefa:** A.5. A revisão independente (Opus, troca aprovada pela coordenação com o Sol sem limite) deu PASS/PASS, e os menores foram corrigidos.
+- **A.4, paridade contra a `api`:** sessão, lotes 1, 2, 4 e 8 saíram com 0. O lote 3 teve 38 ok e 2 falhas nas escritas de orientação e encaminhamento (`503 pendencia_externa`). As falhas se repetem igual com as funções de domínio no mesmo SHA, logo não são da agregadora. A causa está aberta.
+- **Medições (A.3, E11):**
   - Visão a frio: 2.683 → 1.297 ms.
   - Só a sessão a frio: 620 → 1.086 ms.
   - Quente: sem mudança.
-  - Concorrência: um worker vivo atende pedidos paralelos; sem worker vivo, pedidos simultâneos sobem um worker cada.
-- **Próximo passo:** reexecutar a paridade dos lotes contra a `api` (A.4, `FFCM_PROVA_EDGE_FUNCAO=api`) e passar pela revisão independente (A.5).
-- **Corte preparado:** commit na branch `claude/edge-api-corte`, fora do PR. O gerador aceita `destino: 'api'`, aponta para `/functions/v1/api/...` e nomeia o segredo por `api` + padrão. Nenhuma linha da tabela trocada.
-- **Decisão pendente do dono:** adotar E11, que desvia de D7. Sem a adoção, a branch serve só como medida e o corte não acontece.
-- **Bloqueadores do corte:** decisão do dono; segredos `api` + padrão na Netlify `production`; publicação da `api`; medida na plataforma (3.4). Todos exigem autorização.
+  - Concorrência: um worker vivo atende pedidos paralelos. Sem worker vivo, pedidos simultâneos sobem um worker cada.
+- **Corte preparado:** branch `claude/edge-api-corte`, fora do PR. O gerador aceita `destino: 'api'`, e o servidor local respeita a precedência da Netlify. Nenhuma linha da tabela foi trocada.
+- **Decisão pendente do dono:** adotar E11, que desvia de D7. Merge só depois dessa decisão.
+- **Bloqueadores do corte (A.6):** decisão do dono; segredos `api` + padrão na Netlify `production` (valor `derivarSegredoDaRegra(mestra, 'api', padrão)`); publicação da `api`; medida na plataforma (3.4). Todos exigem autorização.
+- **Pendência aberta:** causa das 2 falhas de escrita do lote 3 (orientação e encaminhamento com revisão), que também aparecem nas funções de domínio.

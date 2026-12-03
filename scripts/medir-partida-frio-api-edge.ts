@@ -2,7 +2,7 @@
  * Supabase LOCAL, assinando cada pedido como o rewrite da Netlify assina (chave da regra =
  * função + padrão, derivada de um segredo fictício gerado pelo roteiro).
  *
- * Uso: node --experimental-strip-types scripts/medir-partida-frio-api-edge.ts <cenario> <modo>
+ * Uso: node --experimental-transform-types scripts/medir-partida-frio-api-edge.ts <cenario> <modo>
  *   cenario  sessao | visao | concorrencia
  *   modo     dominio (cada caminho na sua função de domínio, como hoje) | api (agregadora);
  *            na concorrência, fria | quente

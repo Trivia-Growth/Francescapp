@@ -3,6 +3,7 @@
 # Uso: scripts/paridade-edge/barreiras-rodar.sh (pilha livre e descartável).
 # Node usa PostgreSQL com TLS e Deno usa Supavisor em modo transação.
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ] || [ "${1:-}" != --sob-guarda ]; then

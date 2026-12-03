@@ -11,6 +11,7 @@
 # (Edge primeiro, chaves distintas, repetida na Edge e na Netlify). O banco confere que nada
 # duplicou. Mostra só falhas e o resumo; sai com 1 se qualquer passo falhar.
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 pilha=scripts/local/pilha-edge-local.sh

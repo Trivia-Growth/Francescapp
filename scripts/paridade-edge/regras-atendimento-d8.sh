@@ -2,6 +2,7 @@
 # Com a pilha descartável já inicializada com FFCM_PILHA_SUPAVISOR=1:
 # scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh scripts/paridade-edge/regras-atendimento-d8.sh
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 pilha=scripts/local/pilha-edge-local.sh

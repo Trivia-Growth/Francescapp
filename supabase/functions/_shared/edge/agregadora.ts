@@ -42,7 +42,10 @@ export function criarAgregadora(
       if (carregar === undefined) return Promise.reject(new Error('domínio fora da agregadora'));
       carregando = carregar(fonte);
       carregados.set(funcao, carregando);
-      carregando.catch(() => carregados.delete(funcao));
+      const esta = carregando;
+      esta.catch(() => {
+        if (carregados.get(funcao) === esta) carregados.delete(funcao);
+      });
     }
     return carregando;
   }

@@ -333,9 +333,34 @@ Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue a
     - Só a sessão a frio: 620 → 1.086 ms (grafo inteiro na partida do worker).
     - Concorrência: com o worker vivo, 1 isolate atendeu 10 pedidos simultâneos. Sem worker vivo, subiram 10 isolates.
   - Limitação: o Edge Runtime e o Deno são locais, numa VM com carga 6–10. A plataforma precisa ser medida antes do corte, com publicação autorizada (A.6).
-- [ ] A.4 Reexecutar a paridade dos lotes contra a `api`, com a matriz de autorização (D5).
-  - <!-- A4 -->
-- [ ] A.5 Revisão independente da fatia e tratamento dos achados.
+- [x] A.4 Reexecutar a paridade dos lotes contra a `api`, com a matriz de autorização (D5).
+  - Em 03/12/2026, com `FFCM_PROVA_EDGE_FUNCAO=api`, sob `ffcm-pilha` e a guarda anti-produção, no SHA `0c4b8acb` (código igual ao HEAD, que só acrescenta testes e as guardas dos roteiros). A `api` foi servida pelo Deno CLI, a Netlify pelo Node, Supavisor transacional. Todas as recusas diretas sem assinatura (e com assinatura forjada no lote 4) deram 404.
+
+    | Lote | Resultado |
+    | --- | --- |
+    | Sessão | `vigente` 13, `revogada` 2 (sessão apagada no Auth) e `desligada` 1: rc 0, mais 404 sem assinatura. |
+    | Lote 1 | `regras-atendimento-d8.sh`, com `vigente`, `sem_papel` (papel do cofre retirado) e `vigente` após restaurar: rc 0. |
+    | Lote 4 | `lote4.sh`: rc 0. |
+    | Lote 2 | `barreiras-rodar.sh`, com as quatro barreiras em `vigente`, `escrita` e `revogada`, mais 404 direto: rc 0. |
+    | Lote 8 | `lote8.sh`, com as 27 fases, interruptores desligados, revogação e SQL de efeito único: rc 0. |
+    | Lote 3 | `plano-rodar.sh`: 38 ok e **2 falhas**, nas escritas de orientação e encaminhamento. O Edge devolveu `503 pendencia_externa` onde se esperava 200. |
+
+  - **As 2 falhas do lote 3 não são da agregadora.** Isoladas com `FFCM_LOTE3_FUNCOES="orientacao encaminhamento"` no mesmo SHA, elas se repetem igual servindo as funções de domínio e servindo a `api`. Uma terceira execução sobre `origin/main` (`4f083862`) também as repetiu, mas caiu numa pilha de outra frente que estava de pé, então vale só como indício. São as duas únicas sequências com revisão (`idDeRevisao`). Em 20/11, sobre `b260d0a`, elas passavam. A causa fica aberta como pendência deste lote, fora deste PR.
+  - Os roteiros dos lotes 1–4 usavam `node --experimental-strip-types`, que o Node 24 já recusava na `main` (`lista-casos.ts`, *parameter property*). Passaram a usar `--experimental-transform-types`, como `pilha provar`.
+  - Configuração do sistema, auditoria, pré-autorizações e solicitações do titular não têm roteiro local. A paridade delas foi provada na plataforma em 3.2. Aqui, o teste da agregadora prova que cada padrão chega ao mesmo domínio.
+- [x] A.5 Revisão independente da fatia e tratamento dos achados.
+  - O Sol (Codex) estava sem limite de uso até 09/12. A coordenação aprovou a troca, e a revisão foi feita por um worker Claude Opus 5.5 separado, somente leitura, sobre `4f083862...0c4b8acb` e o corte `7c749faa`. Veredito: Padrões PASS e OpenSpec PASS, sem achado bloqueante ou importante.
+  - Achados menores corrigidos:
+    - teste de sombra entre domínios, com a sobreposição cruzada escala × `:turno_id` declarada;
+    - teste da chave `api` recusada na função de domínio;
+    - limpeza da falha de import só da própria tentativa;
+    - `FFCM_PROVA_EDGE_FUNCAO` validado nos `.sh`;
+    - medição com `transform-types`;
+    - no corte, o servidor local dá precedência à função Netlify e há teste de `destino: 'api'` ⇒ domínio na agregadora.
+  - Registrados sem mudança:
+    - o contêiner da medição tem rede para baixar a imagem e os pacotes npm, publica só em `127.0.0.1` e usa segredo fictício;
+    - os registros de estado de A.1–A.3 foram agrupados em `a9445c48`;
+    - para A.6, o valor dos segredos é `derivarSegredoDaRegra(mestra, 'api', padrão)`.
 - [ ] A.6 Corte, somente após decisão do dono e autorização: aplicar o commit preparado do gerador, provisionar os segredos `api` + padrão, publicar `api`, medir na plataforma (3.4) e trocar as linhas lote a lote.
 
 ## 10. Corte final

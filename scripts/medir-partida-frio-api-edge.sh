@@ -76,7 +76,7 @@ pronto() {
   done
 }
 reiniciar() { docker restart "$conteiner" >/dev/null; pronto; }
-driver() { node --experimental-strip-types --no-warnings scripts/medir-partida-frio-api-edge.ts "$@"; }
+driver() { node --experimental-transform-types --no-warnings scripts/medir-partida-frio-api-edge.ts "$@"; }
 
 # Primeira subida de cada lado com contêiner e cache do Deno novos: inclui compilar o módulo.
 echo "# primeira subida (contêiner e cache novos: módulos ainda não compilados)"
