@@ -193,7 +193,8 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
         const estados = { pendente: 'Pendente', vinculada: 'Vinculada', revogada: 'Revogada' };
         const perfis = { profissional: 'Profissional', administrador: 'Administrador' };
         definirStatus(
-          `Convite ${estados[resultado.estado].toLocaleLowerCase('pt-BR')} para ${perfis[resultado.perfil].toLocaleLowerCase('pt-BR')}. Confira antes de continuar.`,
+          // Escopo confirmado (SC-VIS-025-A): o convite dá acesso ao sistema, não a um caso.
+          `Convite ${estados[resultado.estado].toLocaleLowerCase('pt-BR')} para ${perfis[resultado.perfil].toLocaleLowerCase('pt-BR')}. Vale para o acesso ao sistema; o acesso a cada caso continua dependendo de concessão na Ficha. Confira antes de continuar.`,
         );
       })
       .catch(() => {

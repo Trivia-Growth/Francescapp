@@ -32,7 +32,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
-import { type Coluna, Lista } from './componentes/ui/lista.js';
+import { type ColunaTabela, ListaRotulada, Tabela } from './componentes/ui/tabela.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Superficie } from './componentes/ui/superficie.js';
@@ -339,28 +339,55 @@ export function TelaAcessos({
     });
   }
 
-  const colunas: ReadonlyArray<Coluna<Acesso>> = [
-    { titulo: 'Nome', celula: (item) => item.nome },
-    { titulo: 'E-mail', celula: (item) => item.email, secundaria: true },
+  // Tabela em eixo único que vira lista rotulada sem largura (SC-VIS-025-B), como Equipe.
+  const colunas: ReadonlyArray<ColunaTabela<Acesso>> = [
+    {
+      titulo: 'Pessoa',
+      largura: 'w-[28%]',
+      celula: (item) => (
+        <span className="administracao-pessoa-bloco">
+          <span className="administracao-pessoa-email">{item.nome}</span>
+          <span className="administracao-pessoa-detalhe">{item.email}</span>
+        </span>
+      ),
+    },
     {
       titulo: 'Função e entrada',
-      secundaria: true,
-      celula: (item) =>
-        `${traduzir(funcoes, item.funcao, 'função')} · ${item.metodo === 'interno' ? 'E-mail e senha' : 'Google da organização'}`,
+      largura: 'w-[20%]',
+      celula: (item) => (
+        <span className="administracao-pessoa-bloco">
+          <span>{traduzir(funcoes, item.funcao, 'função')}</span>
+          <span className="administracao-pessoa-detalhe">
+            {item.metodo === 'interno' ? 'E-mail e senha' : 'Google da organização'}
+          </span>
+        </span>
+      ),
     },
     {
       titulo: 'Situação',
-      celula: (item) => <MarcaEstado>{traduzir(estados, item.estado, 'estado')}</MarcaEstado>,
+      largura: 'w-[22%]',
+      celula: (item) => (
+        <MarcaEstado data-situacao={item.estado} className="whitespace-normal">
+          {traduzir(estados, item.estado, 'estado')}
+        </MarcaEstado>
+      ),
     },
     {
       titulo: 'Cadastro',
-      secundaria: true,
-      celula: (item) => `Cadastrado em ${new Date(item.criado_em).toLocaleString('pt-BR')}`,
+      largura: 'w-[14%]',
+      celula: (item) => (
+        <time dateTime={item.criado_em}>
+          {new Date(item.criado_em).toLocaleDateString('pt-BR')}
+        </time>
+      ),
     },
     {
       titulo: 'Conferência',
+      largura: 'w-[16%]',
       celula: (item) =>
-        item.estado === 'conflito' || item.estado === 'falha_confirmada' ? null : (
+        item.estado === 'conflito' || item.estado === 'falha_confirmada' ? (
+          '—'
+        ) : (
           <Botao peso="discreto" disabled={ocupada} aoAtivar={() => conferirLinha(item)}>
             Conferir situação
           </Botao>
@@ -369,10 +396,24 @@ export function TelaAcessos({
   ];
 
   return (
-    <section data-tela="acessos" aria-busy={ocupada} className="grid gap-6">
+    <section
+      data-tela="acessos"
+      data-largura="ampla"
+      aria-busy={ocupada}
+      className="francescato-tela administracao-colecao"
+    >
+      {/* Cabeçalho da página (redesign 3.2): o escopo da operação vem antes da lista. */}
+      <header className="administracao-cabecalho">
+        <div>
+          <h2>Acessos ao sistema</h2>
+          <p>
+            Crie contas autorizadas. Cada pessoa terá uma função e um método de entrada. Casos e
+            permissões clínicas continuam sendo concedidos separadamente, na Ficha.
+          </p>
+        </div>
+      </header>
       <Superficie
-        titulo="Acessos ao sistema"
-        descricao="Crie contas autorizadas. Cada pessoa terá uma função e um método de entrada. Casos e permissões clínicas continuam sendo concedidos separadamente."
+        titulo="Contas criadas por esta administração"
         acao={
           <Botao
             peso="secundario"
@@ -406,15 +447,22 @@ export function TelaAcessos({
             />
           ) : null}
           <Esqueleto ocupado={ocupada} hidden={listaConfirmada && !ocupada && itens.length === 0}>
-            <Lista
-              itens={itens}
-              colunas={colunas}
-              chave={(item) => item.operacao_id}
-              rotulo="Acessos criados por esta administração"
-              carregando={ocupada}
-              // Já está dentro de uma `Superficie`: a segunda moldura seria caixa dentro de caixa.
-              moldura={false}
-            />
+            <div className="@container/acessos min-w-0">
+              <ListaRotulada
+                itens={itens}
+                colunas={colunas}
+                chave={(item) => item.operacao_id}
+                rotulo="Acessos criados por esta administração"
+                className="administracao-registros-lista @tabela/acessos:hidden"
+              />
+              <Tabela
+                itens={itens}
+                colunas={colunas}
+                chave={(item) => item.operacao_id}
+                rotulo="Acessos criados por esta administração"
+                className="administracao-registros-tabela hidden @tabela/acessos:table"
+              />
+            </div>
           </Esqueleto>
           <Botao
             peso="secundario"
@@ -446,7 +494,9 @@ export function TelaAcessos({
             <legend className="sr-only m-0 p-0 text-(length:--texto-1) font-semibold text-texto-suave">
               Novo acesso
             </legend>
-            <div className="grid max-w-[560px] gap-4">
+            {/* Campos relacionados lado a lado quando a largura comporta rótulo, ajuda e
+                erro (módulo de formulário de R11); em coluna no celular. */}
+            <div className="grid gap-4 [&>*]:min-w-0 min-[1100px]:grid-cols-2 min-[1100px]:gap-x-6">
               <div ref={nomeRef}>
                 <Campo
                   id="acesso-nome"
@@ -528,17 +578,19 @@ export function TelaAcessos({
                   classeEnvelope="mb-0"
                 />
               </div>
-              <AreaTexto
-                id="acesso-motivo"
-                rotulo="Motivo da concessão"
-                marcaRotulo="obrigatório"
-                required
-                maxLength={500}
-                value={motivo}
-                onChange={(evento) => definirMotivo(evento.currentTarget.value)}
-                classeEnvelope="mb-0"
-              />
-              <div>
+              <div className="min-[1100px]:col-span-2">
+                <AreaTexto
+                  id="acesso-motivo"
+                  rotulo="Motivo da concessão"
+                  marcaRotulo="obrigatório"
+                  required
+                  maxLength={500}
+                  value={motivo}
+                  onChange={(evento) => definirMotivo(evento.currentTarget.value)}
+                  classeEnvelope="mb-0"
+                />
+              </div>
+              <div className="min-[1100px]:col-span-2">
                 <Botao peso="principal" tipo="submit">
                   Criar acesso
                 </Botao>
