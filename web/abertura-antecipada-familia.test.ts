@@ -16,15 +16,20 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const rotas = ['#home', '#carteira', `#paciente/${casoId}/dados`];
+const rotas = [
+  { rota: '#home', foraDaPagina: false },
+  { rota: '#carteira', foraDaPagina: false },
+  { rota: `#paciente/${casoId}/dados`, foraDaPagina: false },
+  { rota: `#paciente/${casoId}/dados`, foraDaPagina: true },
+];
 
 it.each(
   (['interno', 'familiar', 'google'] as const).flatMap((modo) =>
-    rotas.map((rota) => ({ modo, rota })),
+    rotas.map((destino) => ({ modo, ...destino })),
   ),
 )(
-  'restauração familiar via $modo em $rota espera o perfil e só lê sua projeção',
-  async ({ modo, rota }) => {
+  'restauração familiar via $modo em $rota (fora da página: $foraDaPagina) espera o perfil e só lê sua projeção',
+  async ({ modo, rota, foraDaPagina }) => {
     document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
     window.history.replaceState(null, '', rota);
     sessionStorage.setItem('modo-acesso', modo);
@@ -33,6 +38,8 @@ it.each(
     const sessao = modo === 'familiar' ? '/api/familiar/sessao' : '/api/sessao';
     const carteira = '/api/familiar/pacientes';
     const caso = `${carteira}/${casoId}`;
+    const portal = `${caso}/portal`;
+    const plano = `/api/pacientes/${casoId}/plano`;
     const pedidos: string[] = [];
     const pessoa = {
       id: casoId,
@@ -40,45 +47,70 @@ it.each(
       nome_preferencia: null,
       versao: 1,
     };
-    let responderSessao: ((resposta: Response) => void) | undefined;
+    const outraPessoa = { ...pessoa, id: outroCasoId, nome: 'Outro Caso Fictício' };
+    const respostaSessao = Promise.withResolvers<Response>();
+    const respostaCaso = Promise.withResolvers<Response>();
 
-    vi.stubGlobal('fetch', async (url: URL) => {
+    vi.stubGlobal('fetch', async (entrada: URL | string, opcoes?: RequestInit) => {
+      const { pathname } = new URL(String(entrada), window.location.origin);
       // Registra o início do pedido, inclusive se for cancelado mais tarde.
-      pedidos.push(url.pathname);
-      if (url.pathname === sessao)
-        return new Promise<Response>((resolver) => {
-          responderSessao = resolver;
-        });
-      if (url.pathname === carteira)
+      pedidos.push(`${opcoes?.method ?? 'GET'} ${pathname}`);
+      if (pathname === sessao) return respostaSessao.promise;
+      if (pathname === carteira)
         return envelope({
-          itens: [pessoa, { ...pessoa, id: outroCasoId, nome: 'Outro Caso Fictício' }],
+          itens: foraDaPagina ? [outraPessoa] : [pessoa, outraPessoa],
+          proximo_cursor: foraDaPagina ? 'pagina-familiar-seguinte' : null,
+        });
+      if (pathname === caso) return respostaCaso.promise;
+      if (pathname === portal)
+        return envelope({
+          paciente_id: casoId,
+          itens: [{ tipo: 'diario', id: casoId, publicado_em: '2026-12-02T18:00:00Z', novo: true }],
+          corte: '2026-12-02T21:00:00Z',
+          equipe: [],
           proximo_cursor: null,
         });
-      if (url.pathname === caso) return envelope(pessoa);
+      if (pathname === plano) return envelope({ itens: [], proximo_cursor: null });
       return new Response(null, { status: 403 });
     });
 
     await montarCascaParaTeste();
-    await vi.waitFor(() => expect(responderSessao).toBeDefined());
-    expect(pedidos).toEqual([sessao]);
+    await vi.waitFor(() => expect(pedidos).toEqual([`GET ${sessao}`]));
     expect(document.getElementById('patients-view')?.hidden).toBe(true);
+    expect(document.getElementById('ficha-title')).toBeNull();
 
-    responderSessao?.(
+    respostaSessao.resolve(
       envelope({
         session_id: sessionId,
         usuario: { id: usuarioId, perfil: 'familia', ativo: true, versao: 1 },
         capacidades: [],
       }),
     );
+    const entradaFamiliar = [`GET ${sessao}`, `GET ${carteira}`];
     if (rota.startsWith('#paciente/')) {
-      await vi.waitFor(() =>
-        expect(document.getElementById('ficha-painel')?.textContent).toContain(pessoa.nome),
+      const antesDoPortal = foraDaPagina ? [...entradaFamiliar, `GET ${caso}`] : entradaFamiliar;
+      if (foraDaPagina) {
+        await vi.waitFor(() => expect(pedidos).toEqual(antesDoPortal));
+        expect(document.getElementById('ficha-title')).toBeNull();
+        expect(document.querySelector('[data-portal-familia]')).toBeNull();
+      }
+      respostaCaso.resolve(envelope(pessoa));
+      await vi.waitFor(() => {
+        expect(document.getElementById('ficha-title')?.textContent).toBe(pessoa.nome);
+        const painel = document.getElementById('ficha-painel');
+        expect(painel?.textContent).toContain('Registro compartilhado no Diário');
+        expect(painel?.textContent).toContain('Nenhum objetivo publicado para a família.');
+      });
+      expect(window.location.hash).toBe(rota);
+      // Feed e Plano carregam em paralelo, depois da sessão e do vínculo.
+      expect(pedidos.slice(0, antesDoPortal.length)).toEqual(antesDoPortal);
+      expect(pedidos.slice(antesDoPortal.length).sort()).toEqual(
+        [`GET ${portal}`, `GET ${plano}`].sort(),
       );
-      expect(pedidos).toEqual([sessao, carteira, caso]);
     } else {
       const lista = document.getElementById('lista-view');
       await vi.waitFor(() => expect(lista?.textContent).toContain(pessoa.nome));
-      expect(pedidos).toEqual([sessao, carteira]);
+      expect(pedidos).toEqual(entradaFamiliar);
     }
   },
 );

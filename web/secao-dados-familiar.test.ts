@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
 import { montarCascaParaTeste } from './teste-casca.js';
 import { type ClienteFFCM, FalhaApi } from './api.ts';
 import { TelaDadosFamiliar } from './secao-dados-familiar.tsx';
@@ -166,53 +167,92 @@ describe('quem alcança a seção de dados da família', () => {
   /** A conta de família só enxerga as seções do recorte familiar. A autorização real continua
    * no servidor e no banco (`/api/familiar/*` recusa o resto); aqui provamos que a interface
    * não apresenta nem consulta a ficha completa por essa conta. */
-  it('a família vê os dados do paciente vinculado e nenhuma seção de equipe', async () => {
-    document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
-    sessionStorage.setItem('modo-acesso', 'familiar');
-    sessionStorage.setItem('fluxo-familiar', 'AAAAAAAAAAAAAAAAAAAAAA');
-    sessionStorage.setItem('sessao-familiar', sessionId);
-    const caminhos: string[] = [];
-    vi.stubGlobal('fetch', async (entrada: URL | string) => {
-      const caminho = new URL(String(entrada), 'http://localhost').pathname;
-      caminhos.push(caminho);
-      if (caminho === '/api/familiar/sessao')
-        return Response.json({
-          dados: {
-            session_id: sessionId,
-            usuario: { id: usuarioId, perfil: 'familia', ativo: true, versao: 1 },
-            capacidades: [],
-          },
-          request_id: caso,
-        });
-      if (caminho === '/api/familiar/pacientes')
-        return Response.json({
-          dados: {
-            itens: [{ id: caso, nome: 'Paciente Fictício', nome_preferencia: null, versao: 1 }],
-            proximo_cursor: null,
-          },
-          request_id: caso,
-        });
-      if (caminho === `/api/familiar/pacientes/${caso}`)
-        return Response.json({
-          dados: { id: caso, nome: 'Paciente Fictício', nome_preferencia: null, versao: 1 },
-          request_id: caso,
-        });
-      throw new Error(`Rota inesperada: ${caminho}`);
-    });
-    window.history.replaceState(null, '', `/#paciente/${caso}/dados`);
-    await montarCascaParaTeste();
+  it.each([{ portalAtivo: true }, { portalAtivo: false }])(
+    'a família vê os dados do vínculo e nenhuma seção de equipe (portal ativo: $portalAtivo)',
+    async ({ portalAtivo }) => {
+      document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+      sessionStorage.setItem('modo-acesso', 'familiar');
+      sessionStorage.setItem('fluxo-familiar', 'AAAAAAAAAAAAAAAAAAAAAA');
+      sessionStorage.setItem('sessao-familiar', sessionId);
+      const sessao = '/api/familiar/sessao';
+      const carteira = '/api/familiar/pacientes';
+      const detalhe = `${carteira}/${caso}`;
+      const portal = `${detalhe}/portal`;
+      const plano = `/api/pacientes/${caso}/plano`;
+      const caminhos: string[] = [];
+      const pedidos: string[] = [];
+      vi.stubGlobal('fetch', async (entrada: URL | string, opcoes?: RequestInit) => {
+        const caminho = new URL(String(entrada), window.location.origin).pathname;
+        caminhos.push(caminho);
+        pedidos.push(`${opcoes?.method ?? 'GET'} ${caminho}`);
+        if (caminho === sessao)
+          return Response.json({
+            dados: {
+              session_id: sessionId,
+              usuario: { id: usuarioId, perfil: 'familia', ativo: true, versao: 1 },
+              capacidades: [],
+            },
+            request_id: caso,
+          });
+        if (caminho === carteira)
+          return Response.json({
+            dados: {
+              itens: [{ id: caso, nome: 'Paciente Fictício', nome_preferencia: null, versao: 1 }],
+              proximo_cursor: null,
+            },
+            request_id: caso,
+          });
+        if (caminho === portal) {
+          if (!portalAtivo)
+            return Response.json(criarErroPublicoSemCampos('nao_encontrado', caso), {
+              status: 404,
+            });
+          return Response.json({
+            dados: {
+              paciente_id: caso,
+              itens: [],
+              corte: '2026-12-02T21:00:00Z',
+              equipe: [],
+              proximo_cursor: null,
+            },
+            request_id: caso,
+          });
+        }
+        if (caminho === plano)
+          return Response.json({ dados: { itens: [], proximo_cursor: null }, request_id: caso });
+        if (caminho === detalhe)
+          return Response.json({
+            dados: { id: caso, nome: 'Paciente Fictício', nome_preferencia: null, versao: 1 },
+            request_id: caso,
+          });
+        throw new Error(`Rota inesperada: ${caminho}`);
+      });
+      window.history.replaceState(null, '', `/#paciente/${caso}/dados`);
+      await montarCascaParaTeste();
 
-    await vi.waitFor(() =>
-      expect(document.getElementById('ficha-painel')?.textContent).toContain('Paciente Fictício'),
-    );
-    const abas = [...document.querySelectorAll('[role="tab"]')].map((aba) => aba.textContent);
-    expect(abas).toContain('Dados do paciente');
-    expect(abas).not.toContain('Visão do caso');
-    expect(abas).not.toContain('Cadastro');
-    expect(abas).not.toContain('Acesso da família');
-    expect(abas).not.toContain('Equipe com acesso');
-    // Nenhuma rota da equipe foi tocada por uma conta de família.
-    expect(caminhos.every((caminho) => !caminho.startsWith('/api/admin/'))).toBe(true);
-    expect(caminhos).not.toContain(`/api/pacientes/${caso}`);
-  });
+      await vi.waitFor(() => {
+        expect(document.getElementById('ficha-title')?.textContent).toBe('Paciente Fictício');
+        const painel = document.getElementById('ficha-painel');
+        if (portalAtivo) {
+          expect(painel?.textContent).toContain('Nenhuma atualização compartilhada por enquanto.');
+          expect(painel?.textContent).toContain('Nenhum objetivo publicado para a família.');
+        } else {
+          expect(painel?.querySelector('dd')?.textContent).toBe('Paciente Fictício');
+        }
+      });
+      const abas = [...document.querySelectorAll('[role="tab"]')].map((aba) => aba.textContent);
+      expect(abas).toContain('Dados do paciente');
+      expect(abas).not.toContain('Visão do caso');
+      expect(abas).not.toContain('Cadastro');
+      expect(abas).not.toContain('Acesso da família');
+      expect(abas).not.toContain('Equipe com acesso');
+      // Nenhuma rota da equipe foi tocada por uma conta de família.
+      expect(caminhos.every((caminho) => !caminho.startsWith('/api/admin/'))).toBe(true);
+      expect(caminhos).not.toContain(`/api/pacientes/${caso}`);
+      expect(pedidos.slice(0, 2)).toEqual([`GET ${sessao}`, `GET ${carteira}`]);
+      const fontes = [`GET ${portal}`, `GET ${plano}`];
+      if (!portalAtivo) fontes.push(`GET ${detalhe}`);
+      expect(pedidos.slice(2).sort()).toEqual(fontes.sort());
+    },
+  );
 });
