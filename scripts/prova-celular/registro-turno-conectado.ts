@@ -69,7 +69,13 @@ const nomeCifrado = await cifra.cifrar(nome, {
 sql(`
 begin;
 set local session_replication_role = replica;
--- A família dedicada começa com um único vínculo para provar sua revogação isolada.
+-- A família dedicada começa com um único vínculo para provar sua revogação isolada. A fixture
+-- plano do #184 também cria U8 com vínculos em P31 e P32: esta prova assume U8 do zero.
+delete from cadastro.acesso_paciente where usuario_id = '${pessoa(8)}';
+delete from identidade.sessao where usuario_id = '${pessoa(8)}';
+delete from public.usuario where id = '${pessoa(8)}';
+delete from auth.sessions where user_id = '${pessoa(8)}';
+delete from auth.users where id = '${pessoa(8)}';
 insert into auth.users (
   instance_id,id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at,
   confirmation_token,recovery_token,email_change_token_new,email_change,email_change_token_current,
