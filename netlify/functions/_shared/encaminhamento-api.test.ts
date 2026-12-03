@@ -121,6 +121,23 @@ it('a regra é rewrite assinado em sa-east-1, preservando parâmetro e consulta 
     expect(() => regraNetlify({ ...torta, destino: 'edge' })).toThrow();
 });
 
+it('destino api aponta a regra para a agregadora, com o segredo de api + padrão (E11)', () => {
+  const dominio = {
+    padrao: '/api/pacientes/:paciente_id/plano',
+    funcao: 'plano',
+    destino: 'edge',
+  } as const;
+  const agregada = { ...dominio, destino: 'api' } as const;
+  const regra = toml.parse(regraNetlify(agregada)) as { redirects: Array<Record<string, unknown>> };
+  expect(regra.redirects[0]?.to).toBe(
+    'https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/plano',
+  );
+  expect(regra.redirects[0]?.signed).toBe(variavelAssinaturaDaRegra(agregada));
+  // A chave do domínio não serve na agregadora, nem a da agregadora no domínio.
+  expect(variavelAssinaturaDaRegra(agregada)).not.toBe(variavelAssinaturaDaRegra(dominio));
+  expect(gerarBlocoNetlifyToml([agregada])).toContain('/functions/v1/api/');
+});
+
 it('reverter um caminho é trocar a linha da tabela: a regra some e nada mais muda', () => {
   const regras: RotaEncaminhada = {
     padrao: '/api/regras-atendimento',
