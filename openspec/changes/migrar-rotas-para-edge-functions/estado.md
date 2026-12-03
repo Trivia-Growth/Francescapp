@@ -55,12 +55,13 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ## Lote 8 — rotas fora do inventário inicial
 
 - **Onde está:** branch `codex/edge-lote8` sobre `5c13ec41`. L8.1 concluída. A comparação de `git ls-tree` e E3 encontrou 12 nomes exclusivos da Netlify entre 51 funções Netlify, 39 nomes planejados e 28 entradas Edge.
-- **Compatibilidade:** o diff do #183 em `293721f7` preserva os endpoints e altera o cancelamento no cliente.
+- **Compatibilidade:** o #183 em `96279bb1` preserva os endpoints atuais de `turnos` e `turno-execucao` e acrescenta dois caminhos à Edge `pacientes`. A simulação de integração com esse SHA, sem mudar branches, passou sem conflito.
 - **Última tarefa:** L8.2 prepara 12 funções e 59 padrões no #185. A Edge reutiliza a composição da Netlify sobre o Supavisor transacional. O `deno check` inicial detectou a ausência de `pdf-lib` no mapa. O check da entrada de execução passou após registrar a mesma versão já usada pela Netlify.
 - **Última revisão:** Sol deu Padrões PASS e OpenSpec PASS para a preparação no diff corretivo `2e63d2d1..baa4c0ef`. Foram corrigidos precedência de escala, guardas do wildcard, inventário final e posse/parada do processo local.
-- **Evidência parcial:** 59 padrões com interruptores desligados, 12 recusas sem assinatura, matriz financeira com vínculo e outro caso e 403 pós-revogação em financeiro, turnos e execução de turno. A primeira execução saiu com 1 por casos novos com expectativas incorretas, ajustadas no diff revisado. A pilha foi parada pelo runner.
+- **Paridade:** o roteiro corrigido saiu com 0 em `c7977c1f`, com 157 verificações em 27 fases. A matriz incluiu 59 padrões com interruptor desligado, 12 recusas sem assinatura, outro caso/perfil e revogação. Os replays de criação de acesso Workspace e realização de compromisso mantiveram um efeito cada. A checagem de RLS/grants das cinco tabelas passou. A pilha foi parada e o temporário próprio foi removido.
 - **Verificações:** `pnpm run typecheck:deno`, `openspec validate migrar-rotas-para-edge-functions --strict`, os 11 testes de encaminhamento e a prova SQL existente de vínculo financeiro e aprovador passaram.
-- **Próximo passo:** repetir o roteiro corrigido quando a trava da pilha estiver livre e registrar as provas e o selo do PR. Publicação e corte aguardam autorização. O corte de execução de turno exige retirar também o wildcard legado do `config.path`.
+- **Ativação local:** `pnpm run verificar:ativacao` saiu com 0 no Node 22, com 2.675 testes Vitest e 191 cenários Playwright aprovados. As provas de autorização do lote executaram separadamente na pilha e no banco restaurado.
+- **Próximo passo:** emitir o selo no HEAD do PR e conferir a CI. Para o corte, publicar com autorização, retirar o wildcard legado de `config.path` e confirmar precedência, recusa de caminho desconhecido e reversão na CDN.
 
 ## Lote 3 — plano e coordenação
 

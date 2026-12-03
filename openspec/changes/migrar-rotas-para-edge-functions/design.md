@@ -49,7 +49,7 @@ Em `5c13ec41`, os 39 nomes da tabela E3 correspondem a funções Netlify existen
 | Cuidado e operação | `avisos`, `conversao-diario-tarefa`, `estado-emocional`, `substituicao-case-manager` |
 | Governança | `financeiro`, `acessos`, `papel-declarado`, `segredos-integracoes` |
 
-A preparação de código deste lote ocorre em paralelo aos lotes 5 a 7, mantendo a ordem de corte aprovada e a emissão de identidade por último. `anamnese`, `linha-tempo`, `pendencias` e `documentos` pertencem ao lote 5. O #183 altera o consumidor de turnos e seu cancelamento, preservando caminhos e métodos HTTP.
+A preparação de código deste lote ocorre em paralelo aos lotes 5 a 7, mantendo a ordem de corte aprovada e a emissão de identidade por último. `anamnese`, `linha-tempo`, `pendencias` e `documentos` pertencem ao lote 5. O #183 mantém os caminhos e métodos atendidos pelas funções `turnos` e `turno-execucao`. Em `96279bb1`, o redesign acrescenta registro e último turno compartilhado, ambos atendidos pela Edge `pacientes`, e amplia os metadados de cifra para esses registros.
 
 O lote prepara 59 padrões. Para `turno-execucao`, os 16 caminhos concretos seguem `turnoExecucaoHttp` e recebem chaves distintas por padrão. O wildcard legado continua atendendo na Netlify até o corte. No mesmo commit do corte, remover tanto os padrões individuais quanto o wildcard de `config.path` e conferir a precedência e a recusa de caminhos desconhecidos na CDN.
 
