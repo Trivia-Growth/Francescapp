@@ -300,12 +300,12 @@ Meu turno SHALL apresentar identidade do caso, estado e horas disponíveis do tu
 #### Scenario: SC-VIS-033-C — Registro de atividade com compartilhamento explícito
 
 - **WHEN** o profissional titular e vinculado salva o registro de seu turno aberto
-- **THEN** o sistema persiste um tipo de atividade do inventário R11/R13, a descrição e a escolha “Compartilhar com a família”. A escolha começa desligada, inclusive para turnos legados. Após resposta incerta, o reenvio repete o mesmo comando. A edição concorrente exige consulta da versão vigente. A síntese da passagem conserva sua própria audiência.
+- **THEN** o sistema persiste um tipo de atividade do inventário R11/R13, a descrição e a escolha “Compartilhar com a família”. A escolha começa desligada, inclusive para turnos legados. Após resposta incerta, o reenvio repete o mesmo comando. Atualizar ou retornar relê a versão salva e sua audiência, com rascunho preservado para revisão de concorrência. Alterar uma descrição publicada exige novo opt-in para publicar a versão editada. A família continua vendo a versão anterior até o salvamento. A síntese da passagem conserva sua própria audiência.
 
 #### Scenario: SC-VIS-033-D — Ler o último turno compartilhado do caso
 
 - **WHEN** uma sessão familiar dedicada ou gerenciada solicita o último turno compartilhado de um caso com vínculo vigente
-- **THEN** a leitura do Supabase devolve, no máximo, o profissional, o instante oficial de abertura e a descrição do registro explicitamente compartilhado no turno mais recente. Sem registro elegível o resultado é vazio. A revogação de sessão ou vínculo bloqueia novas leituras. O tipo de atividade, a síntese de passagem e as descrições com a chave desligada ficam fora da projeção.
+- **THEN** a leitura do Supabase devolve, no máximo, o profissional, o instante oficial de abertura e a descrição do registro explicitamente compartilhado no turno mais recente. Sem registro elegível o resultado é vazio. A leitura exige a rota atestada da Edge. A revogação da sessão retorna 401. Com sessão vigente, a revogação do vínculo do caso retorna 403, inclusive quando era o único vínculo da sessão dedicada. O tipo de atividade, a síntese de passagem e as descrições com a chave desligada ficam fora da projeção.
 
 ### Requirement: VIS-034 — Preencher Gestão de Casos com medidas e motivos autorizados
 

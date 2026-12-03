@@ -31,7 +31,7 @@ Passaram verificar:rapido, 23 Vitest focais, o typecheck Deno de `pacientes`, a 
 Próximos passos com a coordenação incluem revisão independente, selo final e aceite visual. A disponibilização em ambiente publicado depende da migration, da Edge e das configurações de assinatura das duas rotas. A integração de consumo segue no #182.
 
 
-A correção posterior sobre `69988d74` inclui o verificador nativo para a sessão dedicada, preserva o contexto da gerenciada interna e limita pela RLS a leitura compartilhada ao perfil familiar ativo. A migration reservada passou sobre a cópia do esquema de produção. O novo roteiro admite uma família dedicada, confirma a mesma publicação para as duas modalidades e exercita perdas de vínculo e sessão separadamente. A execução conectada desse roteiro, no laboratório integrado do #182, segue pendente.
+A correção posterior sobre `69988d74` inclui o verificador nativo para a sessão dedicada, preserva o contexto da gerenciada interna e limita pela RLS a leitura compartilhada ao perfil familiar ativo. A migration reservada passou sobre a cópia do esquema de produção. A revisão de Spec e Padrões pediu reenvio após 503, revalidação da descrição e da audiência, novo opt-in ao editar, atestado da RPC de leitura e distinção entre sessão e único vínculo dedicado revogado. O candidato corrigido ajusta também os padrões completos declarados na Edge e o caso e período junto ao editor. A migration corrigida passou sobre a cópia do esquema de produção. A execução conectada do roteiro atualizado no laboratório integrado do #182 segue pendente.
 
 ## Detalhe do caso da equipe · 2.1–2.2
 

@@ -29,7 +29,7 @@ A edição vinculada ao turno encerrado mantém os campos legíveis e oferece de
 | 390 × 844 | [R13 e registro aberto em celular](registro-turno-comparativo-390.webp) |
 | 1440 × 900 | [R11 e registro aberto em desktop](registro-turno-comparativo-1440.webp) |
 
-As pranchas comparam o editor em uso no build Vite local, em Chromium. No desktop a chave e as ações ficam ao pé da descrição, na mesma linha quando há espaço. No telefone, a ação principal ocupa toda a largura. A captura mostra uma atividade fictícia e a chave desligada antes do primeiro salvamento. R11 e R13 mostram horas já preenchidas nos exemplos. Nesta prova o turno está aberto e o cabeçalho informa “Em aberto” para o término.
+As pranchas comparam o editor em uso no build Vite local, em Chromium. A revisão prepara capturas integrais com o caso confirmado e o período oficial junto ao editor. No desktop a chave e as ações ficam ao pé da descrição, na mesma linha quando há espaço. No telefone, a ação principal ocupa toda a largura. A captura mostra uma atividade fictícia e a chave desligada antes do primeiro salvamento. R11 e R13 mostram horas já preenchidas nos exemplos. Nesta prova o turno está aberto e o cabeçalho informa “Em aberto” para o término.
 
 O teste Chromium `registro de turno confirma o opt-in e recupera o salvamento incerto` escolheu atividade, digitou descrição, acionou a chave por teclado e recebeu uma perda simulada da resposta. O reenvio conservou o mesmo corpo e comando. A recarga mostrou os campos salvos. A fixture de navegador permite conferir o editor sem depender do laboratório HTTP.
 
@@ -50,7 +50,7 @@ scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh node --experiment
 
 A prova usa o esquema de produção restaurado, aplica `20261202220000` só no banco descartável e semeia dados fictícios. Os rewrites assinados foram exercitados pelo proxy local. A ativação remota precisa da migration, da publicação de `pacientes` e das assinaturas das duas regras no ambiente autorizado. A leitura na interface do Portal pertence à integração coordenada do #182.
 
-O roteiro atualizado acrescenta a sessão familiar dedicada, admitida pelo fluxo nativo. Ele exige a mesma resposta para as duas modalidades antes de revogar seus vínculos no caso e, após restaurá-los, revogar as sessões. O ensaio da migration corrigida passou. A execução HTTP do roteiro atualizado aguarda a janela integrada do #182.
+O roteiro atualizado admite a sessão familiar dedicada pelo fluxo nativo e exige a mesma resposta na Edge para as duas modalidades. Revoga o único vínculo da sessão dedicada para verificar 403 e, após restaurar o vínculo, revoga as sessões para verificar 401. Exercita a recusa de chamadas diretas sem atestado, de `service_role` e de profissional vinculado que não é titular. O ensaio da migration corrigida passou. A execução HTTP do roteiro atualizado aguarda a janela integrada do #182.
 
 ## Revisão do #183 sobre `67d0d8ac`
 

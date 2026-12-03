@@ -296,3 +296,23 @@
     padding-inline: var(--espaco-2);
   }
 }
+
+.meu-turno-registro-contexto,
+.meu-turno-registro-versao {
+  margin-block: var(--espaco-2);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--wash);
+}
+
+.meu-turno-registro-contexto p,
+.meu-turno-registro-versao p {
+  margin: 0;
+  font-size: var(--texto-1);
+  overflow-wrap: anywhere;
+}
+
+.meu-turno-registro-contexto strong {
+  color: var(--ink);
+}

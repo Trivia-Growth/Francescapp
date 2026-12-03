@@ -121,10 +121,12 @@ function HorasDoTurno({ turno }: { turno: Turno }) {
 
 export function TelaTurnoProprio({
   pacienteId,
+  nomeCaso,
   servico,
   opcoes,
 }: {
   pacienteId: string;
+  nomeCaso?: string;
   servico: ServicoTurnoHttp;
   opcoes: OpcoesTurnoProprio;
 }) {
@@ -160,7 +162,7 @@ export function TelaTurnoProprio({
   );
   const [execucaoAbertaPara, definirExecucaoAbertaPara] = useState<string | null>(null);
   const [passagemAbertaPara, definirPassagemAbertaPara] = useState<string | null>(null);
-  const revalidacoes = useRef(new Map<'execucao' | 'passagem', Revalidar>());
+  const revalidacoes = useRef(new Map<'execucao' | 'passagem' | 'registro', Revalidar>());
   const contextoCarregado = useRef('sem-turno');
   const [registroAbertoPara, definirRegistroAbertoPara] = useState<string | null>(null);
   const alvoRegistro = useRef<HTMLElement>(null);
@@ -325,6 +327,8 @@ export function TelaTurnoProprio({
         if (revalidacao || atualizarPassagem) {
           // A passagem publica por região. Uma demora sua não segura o estado confirmado do turno.
           void revalidacoes.current.get('passagem')?.(sinal);
+          await revalidacoes.current.get('registro')?.(sinal);
+          sinal.throwIfAborted();
         }
         if (revalidacao) {
           await revalidacoes.current.get('execucao')?.(sinal);
@@ -496,18 +500,25 @@ export function TelaTurnoProprio({
   const acessoPerdidoRegistro = useCallback((erro: unknown) => falhou(erro), [falhou]);
   const turnoVisivel = conteudo.tipo === 'turno' ? conteudo.turno : null;
   const chaveContexto = turnoVisivel?.turno_id ?? 'sem-turno';
-  const acompanharPainel = useCallback((painel: 'execucao' | 'passagem', revalidar: Revalidar) => {
-    revalidacoes.current.set(painel, revalidar);
-    return () => {
-      if (revalidacoes.current.get(painel) === revalidar) revalidacoes.current.delete(painel);
-    };
-  }, []);
+  const acompanharPainel = useCallback(
+    (painel: 'execucao' | 'passagem' | 'registro', revalidar: Revalidar) => {
+      revalidacoes.current.set(painel, revalidar);
+      return () => {
+        if (revalidacoes.current.get(painel) === revalidar) revalidacoes.current.delete(painel);
+      };
+    },
+    [],
+  );
   const acompanharExecucao = useCallback(
     (revalidar: Revalidar) => acompanharPainel('execucao', revalidar),
     [acompanharPainel],
   );
   const acompanharPassagem = useCallback(
     (revalidar: Revalidar) => acompanharPainel('passagem', revalidar),
+    [acompanharPainel],
+  );
+  const acompanharRegistro = useCallback(
+    (revalidar: Revalidar) => acompanharPainel('registro', revalidar),
     [acompanharPainel],
   );
   const execucaoAberta = chaveContexto === execucaoAbertaPara;
@@ -849,6 +860,31 @@ export function TelaTurnoProprio({
             turnoId={turnoVisivel.turno_id}
             pacienteId={pacienteId}
             aberto={turnoAberto}
+            contexto={
+              <div className="meu-turno-registro-contexto">
+                {nomeCaso ? <strong>{nomeCaso}</strong> : null}
+                <p>
+                  <time dateTime={turnoVisivel.aberto_em}>
+                    {dataDoTurno.format(new Date(turnoVisivel.aberto_em))}
+                  </time>
+                  {' · '}
+                  <HoraRegistrada instante={turnoVisivel.aberto_em} mesmaData />
+                  {' – '}
+                  {turnoVisivel.encerrado_em ? (
+                    <HoraRegistrada
+                      instante={turnoVisivel.encerrado_em}
+                      mesmaData={
+                        dataDoTurno.format(new Date(turnoVisivel.aberto_em)) ===
+                        dataDoTurno.format(new Date(turnoVisivel.encerrado_em))
+                      }
+                    />
+                  ) : (
+                    'Em aberto'
+                  )}
+                </p>
+              </div>
+            }
+            acompanharRevalidacao={acompanharRegistro}
             servico={servico}
             alteracaoPendente={alteracaoRegistro}
             acessoPerdido={acessoPerdidoRegistro}

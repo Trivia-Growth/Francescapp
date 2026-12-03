@@ -30,11 +30,13 @@ type Opcoes = {
 
 export function TurnoComExecucao({
   pacienteId,
+  nomeCaso,
   turno,
   execucao,
   opcoes,
 }: {
   pacienteId: string;
+  nomeCaso?: string;
   turno: ServicoTurnoHttp;
   execucao: ServicoTurnoExecucao;
   opcoes: Opcoes;
@@ -66,6 +68,7 @@ export function TurnoComExecucao({
   return (
     <TelaTurnoProprio
       pacienteId={pacienteId}
+      nomeCaso={nomeCaso}
       servico={turno}
       opcoes={{
         acessoPerdido: (erro) => opcoesRef.current.acessoPerdido(erro),

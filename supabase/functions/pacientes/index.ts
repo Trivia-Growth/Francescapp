@@ -1,7 +1,3 @@
-import {
-  caminhoRegistroTurno,
-  caminhoUltimoTurnoCompartilhado,
-} from '../../../packages/contracts/src/registro-turno.ts';
 import { criarRotaRegistroTurno } from '../_shared/registro-turno-edge.ts';
 import { criarRotaPacientes } from '../../../netlify/functions/_shared/rota-pacientes.ts';
 import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
@@ -13,8 +9,8 @@ import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts
 
 export const nome = 'pacientes';
 export const caminhos = [
-  caminhoRegistroTurno,
-  caminhoUltimoTurnoCompartilhado,
+  '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+  '/api/pacientes/:paciente_id/ultimo-turno-compartilhado',
   '/api/pacientes',
   '/api/pacientes/resumo',
   '/api/casos/:paciente_id/etapa',

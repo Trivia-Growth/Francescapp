@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   atividadesTurno,
   limiteDescricaoTurno,
@@ -6,20 +6,24 @@ import {
   type SalvarRegistroTurno,
   salvarRegistroTurnoSchema,
 } from '../packages/contracts/src/registro-turno.js';
-import { FalhaApi } from './api.js';
+import { FalhaApi, resultadoIncerto } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
 import { Superficie } from './componentes/ui/superficie.js';
 import type { ServicoTurnoHttp } from './servico-turno-http.js';
-import { Formulario, marcado, valorDe } from './telas/formulario.js';
+import { Formulario } from './telas/formulario.js';
+
+type Edicao = { tipo_atividade: string; descricao: string; compartilhar_com_familia: boolean };
 
 export function RegistroTurnoTela({
   pacienteId,
   turnoId,
   servico,
   aberto,
+  contexto,
+  acompanharRevalidacao,
   alteracaoPendente,
   acessoPerdido,
 }: {
@@ -27,19 +31,26 @@ export function RegistroTurnoTela({
   turnoId: string;
   servico: ServicoTurnoHttp;
   aberto: boolean;
+  contexto: ReactNode;
+  acompanharRevalidacao(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
   alteracaoPendente(valor: boolean): void;
   acessoPerdido(erro: unknown): void;
 }) {
   const [registro, definirRegistro] = useState<RegistroTurno | null>();
-  const [ocupado, definirOcupado] = useState(true);
+  const [leitura, definirLeitura] = useState<'consultando' | 'confirmada' | 'falhou'>(
+    'consultando',
+  );
+  const [ocupado, definirOcupado] = useState(false);
+  const registroRef = useRef<RegistroTurno | null | undefined>(undefined);
   const [erro, definirErro] = useState('');
   const [confirmacao, definirConfirmacao] = useState('');
   const [incerto, definirIncerto] = useState(false);
-  const [editado, definirEditado] = useState(false);
+  const [edicao, definirEdicao] = useState<Edicao | null>(null);
+  const edicaoRef = useRef<Edicao | null>(null);
   const [conflito, definirConflito] = useState(false);
-  const [revisaoFormulario, remontarFormulario] = useState(0);
   const tentativa = useRef<SalvarRegistroTurno | null>(null);
-  const emCurso = useRef(false);
+  const salvamento = useRef<Promise<RegistroTurno> | null>(null);
+  const consultaAtiva = useRef<AbortController | null>(null);
   const ciclo = useRef<AbortController | null>(null);
   const tratarAcesso = useCallback(
     (falha: unknown) => {
@@ -55,53 +66,74 @@ export function RegistroTurnoTela({
     [acessoPerdido],
   );
 
+  const editar = useCallback(
+    (valor: Edicao | null) => {
+      edicaoRef.current = valor;
+      definirEdicao(valor);
+      alteracaoPendente(valor !== null);
+    },
+    [alteracaoPendente],
+  );
+
   const consultar = useCallback(
-    async (sinal: AbortSignal) => {
-      if (emCurso.current) return;
-      emCurso.current = true;
-      definirOcupado(true);
-      definirErro('');
-      definirConfirmacao('');
+    async (sinal: AbortSignal, propagarRecusa = false) => {
+      consultaAtiva.current?.abort();
+      const controlador = new AbortController();
+      consultaAtiva.current = controlador;
+      const vigente = AbortSignal.any([sinal, controlador.signal]);
+      definirLeitura('consultando');
       try {
-        const dados = await servico.consultarRegistro(pacienteId, turnoId, sinal);
-        sinal.throwIfAborted();
+        if (salvamento.current) await salvamento.current.catch(() => undefined);
+        vigente.throwIfAborted();
+        const dados = await servico.consultarRegistro(pacienteId, turnoId, vigente);
+        vigente.throwIfAborted();
+        if (
+          edicaoRef.current &&
+          !tentativa.current &&
+          registroRef.current?.versao !== dados?.versao
+        )
+          definirConflito(true);
+        if (registroRef.current?.versao !== dados?.versao) definirConfirmacao('');
+        registroRef.current = dados;
         definirRegistro(dados);
-        tentativa.current = null;
-        definirIncerto(false);
-        definirEditado(false);
-        definirConflito(false);
-        remontarFormulario((anterior) => anterior + 1);
-        alteracaoPendente(false);
+        definirLeitura('confirmada');
       } catch (falha) {
-        if (!sinal.aborted && !tratarAcesso(falha))
-          definirErro('Não foi possível consultar o registro do turno.');
-      } finally {
-        if (!sinal.aborted) {
-          emCurso.current = false;
-          definirOcupado(false);
+        if (vigente.aborted) return;
+        definirLeitura('falhou');
+        if (falha instanceof FalhaApi && (falha.status === 401 || falha.status === 403)) {
+          if (propagarRecusa) throw falha;
+          tratarAcesso(falha);
         }
       }
     },
-    [servico, pacienteId, turnoId, tratarAcesso, alteracaoPendente],
+    [servico, pacienteId, turnoId, tratarAcesso],
   );
 
   useEffect(() => {
     const controlador = new AbortController();
     ciclo.current = controlador;
-    emCurso.current = false;
     void consultar(controlador.signal);
-    return () => controlador.abort();
-  }, [consultar]);
+    const parar = acompanharRevalidacao((sinal) =>
+      consultar(AbortSignal.any([sinal, controlador.signal]), true),
+    );
+    return () => {
+      parar();
+      controlador.abort();
+    };
+  }, [acompanharRevalidacao, consultar]);
 
-  async function salvar(formulario: HTMLFormElement) {
+  const campos = edicao ??
+    registro ?? { tipo_atividade: '', descricao: '', compartilhar_com_familia: false };
+
+  async function salvar() {
     const sinal = ciclo.current?.signal;
-    if (!sinal || emCurso.current || !aberto || conflito || registro === undefined) return;
+    if (!sinal || salvamento.current || !aberto || conflito || leitura !== 'confirmada') return;
     const entrada =
       tentativa.current ??
       salvarRegistroTurnoSchema.safeParse({
-        tipo_atividade: valorDe(formulario, 'tipo_atividade'),
-        descricao: valorDe(formulario, 'descricao'),
-        compartilhar_com_familia: marcado(formulario, 'compartilhar'),
+        tipo_atividade: campos.tipo_atividade,
+        descricao: campos.descricao,
+        compartilhar_com_familia: campos.compartilhar_com_familia,
         comando_id: crypto.randomUUID(),
         versao_esperada: registro?.versao ?? 0,
       }).data;
@@ -110,20 +142,19 @@ export function RegistroTurnoTela({
       return;
     }
     tentativa.current = entrada;
-    emCurso.current = true;
     definirOcupado(true);
     definirErro('');
     definirConfirmacao('');
-    definirEditado(true);
-    alteracaoPendente(true);
+    editar(campos);
     try {
-      const salvo = await servico.salvarRegistro(pacienteId, turnoId, entrada, sinal);
+      salvamento.current = servico.salvarRegistro(pacienteId, turnoId, entrada, sinal);
+      const salvo = await salvamento.current;
       sinal.throwIfAborted();
       tentativa.current = null;
       definirIncerto(false);
-      definirEditado(false);
+      editar(null);
+      registroRef.current = salvo;
       definirRegistro(salvo);
-      alteracaoPendente(false);
       definirConfirmacao(
         salvo.compartilhar_com_familia
           ? 'Registro salvo e compartilhado com a família.'
@@ -132,22 +163,21 @@ export function RegistroTurnoTela({
     } catch (falha) {
       if (sinal.aborted || tratarAcesso(falha)) return;
       const divergente = falha instanceof FalhaApi && falha.codigo === 'conflito_versao';
-      const resultadoIncerto = !(falha instanceof FalhaApi) || falha.codigo === 'pendencia_externa';
-      if (!resultadoIncerto) tentativa.current = null;
+      const incerta = resultadoIncerto(falha);
+      if (!incerta) tentativa.current = null;
       definirConflito(divergente);
-      definirIncerto(resultadoIncerto);
+      definirIncerto(incerta);
       definirErro(
         divergente
-          ? 'O turno ou o registro mudou. Descarte a edição local para consultar a versão atual.'
-          : resultadoIncerto
+          ? 'O turno ou o registro mudou. Consulte a versão atual para revisar sua edição.'
+          : incerta
             ? 'O salvamento ficou sem confirmação. Reenvie o mesmo registro para confirmar.'
             : 'Não foi possível salvar. Confira os campos e tente novamente.',
       );
+      if (divergente) await consultar(sinal);
     } finally {
-      if (!sinal.aborted) {
-        emCurso.current = false;
-        definirOcupado(false);
-      }
+      salvamento.current = null;
+      if (!sinal.aborted) definirOcupado(false);
     }
   }
 
@@ -155,95 +185,150 @@ export function RegistroTurnoTela({
     const sinal = ciclo.current?.signal;
     if (sinal) void consultar(sinal);
   };
-  const resolverFechado = !aberto && editado;
+  const resolverFechado = !aberto && edicao !== null;
+  const descartar = () => {
+    tentativa.current = null;
+    editar(null);
+    definirIncerto(false);
+    definirConflito(false);
+    definirErro('');
+    definirConfirmacao('');
+    recarregar();
+  };
+  const atualizar = (valor: Edicao) => {
+    editar(valor);
+    definirConfirmacao('');
+  };
+
   return (
     <Superficie>
       <h3 className="m-0 font-serifada text-secao">Registro de turno</h3>
-      {registro === undefined && ocupado ? <output>Consultando o registro…</output> : null}
-      {erro ? <EstadoErro titulo={erro} /> : null}
-      {(registro === undefined && !ocupado) || conflito || resolverFechado ? (
-        <Botao aoAtivar={recarregar} aria-disabled={ocupado}>
-          {conflito || resolverFechado
-            ? 'Descartar edição e consultar'
-            : 'Tentar consultar novamente'}
-        </Botao>
+      {contexto}
+      {leitura === 'consultando' ? <output>Consultando o registro…</output> : null}
+      {leitura === 'falhou' ? (
+        <EstadoErro
+          titulo="Não foi possível consultar o registro do turno."
+          acao={<Botao aoAtivar={recarregar}>Tentar consultar novamente</Botao>}
+        />
       ) : null}
-      {!aberto && registro === null ? <p>Não há registro de atividade neste turno.</p> : null}
-      {registro || (aberto && registro === null) ? (
-        <Formulario
-          key={revisaoFormulario}
-          className="meu-turno-registro-form"
-          aoEnviar={(formulario) => void salvar(formulario)}
-          onChange={() => {
-            definirEditado(true);
-            alteracaoPendente(true);
-            definirConfirmacao('');
-          }}
-        >
-          <SelecaoSimples
-            id="turno-tipo-atividade"
-            name="tipo_atividade"
-            rotulo="Tipo de atividade"
-            required
-            defaultValue={registro?.tipo_atividade ?? ''}
-            disabled={ocupado || incerto || !aberto}
-          >
-            <option value="">Selecione uma atividade</option>
-            {Object.entries(atividadesTurno).map(([valor, rotulo]) => (
-              <option key={valor} value={valor}>
-                {rotulo}
-              </option>
-            ))}
-          </SelecaoSimples>
-          <AreaTexto
-            id="turno-descricao"
-            name="descricao"
-            rotulo="Descrição"
-            required
-            maxLength={limiteDescricaoTurno}
-            defaultValue={registro?.descricao ?? ''}
-            readOnly={ocupado || incerto || !aberto}
-          />
-          <div className="meu-turno-registro-audiencia">
-            <label className="meu-turno-confirmacao">
-              <input
-                className="meu-turno-registro-chave"
-                type="checkbox"
-                name="compartilhar"
-                aria-describedby={aberto ? 'turno-descricao-audiencia' : undefined}
-                defaultChecked={registro?.compartilhar_com_familia ?? false}
-                disabled={ocupado || incerto || !aberto}
-              />
-              Compartilhar com a família
-            </label>
-            {aberto ? (
-              <p id="turno-descricao-audiencia" className="meu-turno-nota">
-                Ao salvar com a chave ligada, a família vinculada verá esta descrição.
-              </p>
-            ) : null}
-          </div>
-          {aberto ? (
-            <div className="meu-turno-registro-acoes">
-              <Botao tipo="submit" peso="principal" salvando={ocupado} aria-disabled={conflito}>
-                {incerto ? 'Reenviar registro' : 'Salvar registro'}
-              </Botao>
-              <Botao
-                peso="discreto"
-                aria-disabled={ocupado || incerto || conflito}
-                aoAtivar={() => {
-                  remontarFormulario((anterior) => anterior + 1);
-                  definirEditado(false);
-                  definirErro('');
-                  alteracaoPendente(false);
-                }}
-              >
-                Limpar alterações
-              </Botao>
+      {leitura === 'confirmada' ? (
+        <>
+          {erro ? <EstadoErro titulo={erro} /> : null}
+          {conflito ? (
+            <EstadoErro
+              tom="atencao"
+              titulo="Há uma versão mais recente do registro."
+              texto="Sua edição continua abaixo. Confira a versão atual antes de usá-la ou descartar."
+            />
+          ) : null}
+          {conflito && registro ? (
+            <div className="meu-turno-registro-versao">
+              <strong>
+                Versão salva · {registro.compartilhar_com_familia ? 'Compartilhada' : 'Privada'}
+              </strong>
+              <p>{registro.descricao}</p>
             </div>
           ) : null}
-        </Formulario>
+          {conflito || resolverFechado ? (
+            <div className="meu-turno-registro-acoes">
+              <Botao aoAtivar={descartar}>Descartar edição e consultar</Botao>
+              {conflito && aberto && edicao ? (
+                <Botao
+                  aoAtivar={() => {
+                    editar({ ...edicao, compartilhar_com_familia: false });
+                    definirConflito(false);
+                    definirErro('');
+                  }}
+                >
+                  Revisar minha edição
+                </Botao>
+              ) : null}
+            </div>
+          ) : null}
+          {!aberto && registro === null && !edicao ? (
+            <p>Não há registro de atividade neste turno.</p>
+          ) : null}
+          {registro || edicao || aberto ? (
+            <Formulario className="meu-turno-registro-form" aoEnviar={() => void salvar()}>
+              <SelecaoSimples
+                id="turno-tipo-atividade"
+                name="tipo_atividade"
+                rotulo="Tipo de atividade"
+                required
+                value={campos.tipo_atividade}
+                disabled={ocupado || incerto || conflito || !aberto}
+                onChange={({ currentTarget }) =>
+                  atualizar({ ...campos, tipo_atividade: currentTarget.value })
+                }
+              >
+                <option value="">Selecione uma atividade</option>
+                {Object.entries(atividadesTurno).map(([valor, rotulo]) => (
+                  <option key={valor} value={valor}>
+                    {rotulo}
+                  </option>
+                ))}
+              </SelecaoSimples>
+              <AreaTexto
+                id="turno-descricao"
+                name="descricao"
+                rotulo="Descrição"
+                required
+                maxLength={limiteDescricaoTurno}
+                value={campos.descricao}
+                readOnly={ocupado || incerto || conflito || !aberto}
+                onChange={({ currentTarget }) =>
+                  atualizar({
+                    ...campos,
+                    descricao: currentTarget.value,
+                    compartilhar_com_familia: false,
+                  })
+                }
+              />
+              <div className="meu-turno-registro-audiencia">
+                <label className="meu-turno-confirmacao">
+                  <input
+                    className="meu-turno-registro-chave"
+                    type="checkbox"
+                    name="compartilhar"
+                    aria-describedby={aberto ? 'turno-descricao-audiencia' : undefined}
+                    checked={campos.compartilhar_com_familia}
+                    disabled={ocupado || incerto || conflito || !aberto}
+                    onChange={({ currentTarget }) =>
+                      atualizar({ ...campos, compartilhar_com_familia: currentTarget.checked })
+                    }
+                  />
+                  Compartilhar com a família
+                </label>
+                {aberto ? (
+                  <p id="turno-descricao-audiencia" className="meu-turno-nota">
+                    {edicao && registro?.compartilhar_com_familia
+                      ? 'A família vê a versão salva até você salvar esta edição.'
+                      : 'Ao salvar com a chave ligada, a família vinculada verá esta descrição.'}
+                  </p>
+                ) : null}
+              </div>
+              {aberto ? (
+                <div className="meu-turno-registro-acoes">
+                  <Botao tipo="submit" peso="principal" salvando={ocupado} aria-disabled={conflito}>
+                    {incerto ? 'Reenviar registro' : 'Salvar registro'}
+                  </Botao>
+                  <Botao
+                    peso="discreto"
+                    aria-disabled={ocupado || incerto || conflito || !edicao}
+                    aoAtivar={() => {
+                      editar(null);
+                      definirErro('');
+                    }}
+                  >
+                    Limpar alterações
+                  </Botao>
+                </div>
+              ) : null}
+            </Formulario>
+          ) : null}
+          <output className="meu-turno-status">{confirmacao}</output>
+        </>
       ) : null}
-      <output className="meu-turno-status">{confirmacao}</output>
     </Superficie>
   );
 }

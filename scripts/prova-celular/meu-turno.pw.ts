@@ -922,7 +922,11 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
     const { comando_id, versao_esperada, ...campos } = rota.request().postDataJSON();
     comandos.push({ comando_id, versao_esperada, ...campos });
     salvo = { ...campos, versao: versao_esperada + 1 };
-    if (comandos.length === 1) return rota.abort();
+    if (comandos.length === 1)
+      return rota.fulfill({
+        status: 503,
+        json: criarErroPublicoSemCampos('servico_indisponivel', id(76, 9)),
+      });
     return rota.fulfill({ json: envelope(salvo) });
   });
   await page.goto(`${origem}/${rotaTurno}`);
@@ -955,7 +959,10 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(largura);
-      await page.screenshot({ path: resolve(capturas, `registro-turno-${largura}.png`) });
+      await page.screenshot({
+        fullPage: true,
+        path: resolve(capturas, `registro-turno-${largura}.png`),
+      });
     }
   }
   await opcao.focus();
@@ -977,4 +984,71 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
   await expect(
     painel(page).getByRole('checkbox', { name: 'Compartilhar com a família' }),
   ).toBeChecked();
+});
+
+test('registro revalida versão e audiência sem perder rascunho', async ({ page }) => {
+  await preparar(page, { turno: turnoAberto, semPassagemAnterior: true });
+  const caminho = `${turnos}/${turnoAberto.turno_id}/registro`;
+  let salvo = {
+    tipo_atividade: 'atendimento',
+    descricao: 'Primeira descrição fictícia publicada.',
+    compartilhar_com_familia: true,
+    versao: 1,
+  };
+  let acesso = true;
+  const escritas: unknown[] = [];
+  await page.route(`**${caminho}`, async (rota) => {
+    if (!acesso)
+      return rota.fulfill({
+        status: 403,
+        json: criarErroPublicoSemCampos('sem_permissao', id(76, 9)),
+      });
+    if (rota.request().method() === 'PUT') {
+      const { comando_id, versao_esperada, ...campos } = rota.request().postDataJSON();
+      escritas.push({ comando_id, versao_esperada, ...campos });
+      salvo = { ...campos, versao: versao_esperada + 1 };
+    }
+    return rota.fulfill({ json: envelope(salvo) });
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Registrar turno', exact: true }).click();
+  const editor = tela.getByRole('region', { name: 'Registro de turno' });
+  const descricao = editor.getByLabel('Descrição');
+  const chave = editor.getByRole('checkbox', { name: 'Compartilhar com a família' });
+  await expect(chave).toBeChecked();
+  const remota = 'Outra descrição fictícia publicada enquanto o formulário estava aberto.';
+  salvo = { ...salvo, descricao: remota, versao: 2 };
+  await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+  await expect(descricao).toHaveValue(remota);
+  await expect(chave).toBeChecked();
+
+  const local = 'Rascunho local fictício.';
+  await descricao.fill(local);
+  await expect(chave).not.toBeChecked();
+  expect(salvo.descricao).toBe(remota);
+  expect(escritas).toEqual([]);
+
+  const privada = 'Descrição fictícia retirada da família por outra sessão.';
+  salvo = { ...salvo, descricao: privada, compartilhar_com_familia: false, versao: 3 };
+  await alternarVisibilidade(page, true);
+  await alternarVisibilidade(page, false);
+  await expect(editor.getByText(privada)).toBeVisible();
+  await expect(editor.getByText('Versão salva · Privada')).toBeVisible();
+  await expect(descricao).toHaveValue(local);
+  await expect(editor.getByRole('button', { name: 'Salvar registro' })).toBeDisabled();
+  await editor.getByRole('button', { name: 'Revisar minha edição' }).click();
+  await expect(chave).not.toBeChecked();
+  await chave.check();
+  await editor.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(editor.getByText('Registro salvo e compartilhado com a família.')).toBeVisible();
+  expect(escritas[0]).toMatchObject({
+    versao_esperada: 3,
+    descricao: local,
+    compartilhar_com_familia: true,
+  });
+
+  acesso = false;
+  await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+  await expect(descricao).toHaveCount(0);
 });

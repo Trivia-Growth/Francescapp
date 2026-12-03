@@ -1227,12 +1227,14 @@ async function comporSecaoCadastro(
 
 function SecaoExecucaoTurno({
   pacienteId,
+  nomeCaso,
   atual,
   pendente,
   comTurno,
   m,
 }: {
   pacienteId: string;
+  nomeCaso?: string;
   atual: Sessao;
   pendente: (valor: boolean) => void;
   comTurno: boolean;
@@ -1306,6 +1308,7 @@ function SecaoExecucaoTurno({
       comTurno
         ? createElement(m.TurnoComExecucao, {
             pacienteId,
+            nomeCaso,
             turno: m.criarServicoTurnoHttp(identidadeDaSecao),
             execucao: servico,
             opcoes,
@@ -1318,7 +1321,7 @@ function SecaoExecucaoTurno({
       ativa = false;
       servico.desmontar();
     };
-  }, [pacienteId, atual, pendente, comTurno, m]);
+  }, [pacienteId, nomeCaso, atual, pendente, comTurno, m]);
 
   return tela;
 }
@@ -1887,6 +1890,7 @@ function secoesDaFicha(
       compor: async (pendente) =>
         createElement(SecaoExecucaoTurno, {
           pacienteId: paciente.id,
+          nomeCaso: paciente.nome_preferencia ?? paciente.nome,
           atual,
           pendente,
           comTurno: true,

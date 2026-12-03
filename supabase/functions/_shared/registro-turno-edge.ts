@@ -118,15 +118,42 @@ export function criarRotaRegistroTurno(fonte: FonteDeConfiguracao) {
         headers: cabecalhosErroEdge,
       });
 
+    const atestar = async (
+      atestador: Awaited<ReturnType<typeof cofre>>['atestador'],
+      operacao: string,
+      entrada: Record<string, unknown>,
+    ) => {
+      const agora = Date.now();
+      const { atestado, entradaCanonica, dadosCanonicos } = await atestador.atestarEntrada(
+        {
+          key_id: dependencias?.keyIdAtestado,
+          usuario_id: ator.data,
+          session_id: sessaoId,
+          request_id: crypto.randomUUID(),
+          operacao,
+          emitido_em: new Date(agora).toISOString(),
+          expira_em: new Date(agora + 30_000).toISOString(),
+        },
+        entrada,
+      );
+      return {
+        entrada: { ...entrada, atestado },
+        entrada_canonica: entradaCanonica,
+        dados_canonicos: dadosCanonicos,
+      };
+    };
+
     if (!turnoId) {
       // O fluxo do cookie identifica o JWT. A RPC decide entre sessão dedicada e gerenciada.
+      const { cifra, atestador } = await cofre();
       const resposta = await rpc('consultar_ultimo_turno_compartilhado', {
-        p_paciente_id: paciente,
+        p_transporte: await atestar(atestador, 'api.consultar_ultimo_turno_compartilhado', {
+          paciente_id: paciente,
+        }),
       });
       if (resposta.error) return erroRpc(resposta.error.code);
       const [item] = ultimoCifrado.parse(resposta.data);
       if (!item) return sucesso(null);
-      const { cifra } = await cofre();
       const [profissional, descricao] = await Promise.all([
         item.profissional
           ? cifra.decifrar(item.profissional.valor, {
@@ -191,25 +218,8 @@ export function criarRotaRegistroTurno(fonte: FonteDeConfiguracao) {
       descricao,
       digest_comando,
     };
-    const agora = Date.now();
-    const { atestado, entradaCanonica, dadosCanonicos } = await atestador.atestarEntrada(
-      {
-        key_id: dependencias?.keyIdAtestado,
-        usuario_id: ator.data,
-        session_id: sessaoId,
-        request_id: crypto.randomUUID(),
-        operacao: 'api.salvar_registro_turno',
-        emitido_em: new Date(agora).toISOString(),
-        expira_em: new Date(agora + 30_000).toISOString(),
-      },
-      comando,
-    );
     const resposta = await rpc('salvar_registro_turno', {
-      p_transporte: {
-        entrada: { ...comando, atestado },
-        entrada_canonica: entradaCanonica,
-        dados_canonicos: dadosCanonicos,
-      },
+      p_transporte: await atestar(atestador, 'api.salvar_registro_turno', comando),
     });
     if (resposta.error) return erroRpc(resposta.error.code);
     if (resposta.data !== versao) return respostaDeErroEdge('servico_indisponivel');

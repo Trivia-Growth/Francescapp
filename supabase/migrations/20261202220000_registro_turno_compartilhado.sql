@@ -19,9 +19,10 @@ revoke all on cadastro.turno_registro from public, anon, authenticated, service_
 
 create role ffcmapp_turno_registro_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_turno_registro_owner to current_user with inherit false, set true granted by current_user;
-grant usage on schema api, auditoria, auth_privado, cadastro, identidade, public to ffcmapp_turno_registro_owner;
+grant usage on schema api, auditoria, auth_privado, bloqueios_auth, cadastro, identidade, public to ffcmapp_turno_registro_owner;
 grant create on schema api, cadastro to ffcmapp_turno_registro_owner;
-grant execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.sessoes() to ffcmapp_turno_registro_owner;
+grant execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.sessoes(),
+  bloqueios_auth.travar(uuid, uuid) to ffcmapp_turno_registro_owner;
 
 do $$
 declare
@@ -29,7 +30,7 @@ declare
   papel name;
   temporario boolean;
 begin
-  foreach papel in array array['ffcmapp_acessos_owner', 'ffcmapp_sessao_familiar_owner', 'ffcmapp_atestado_verificador_owner'] loop
+  foreach papel in array array['ffcmapp_acessos_owner', 'ffcmapp_atestado_verificador_owner'] loop
     temporario := not pg_has_role(migrador, papel, 'SET');
     if temporario then
       if exists (select 1 from pg_auth_members where roleid = papel::regrole
@@ -42,8 +43,6 @@ begin
     if papel = 'ffcmapp_acessos_owner' then
       grant execute on function identidade.contexto_acesso_vigente(boolean),
         identidade.cadastro_gerenciado_proprio(boolean) to ffcmapp_turno_registro_owner;
-    elsif papel = 'ffcmapp_sessao_familiar_owner' then
-      grant execute on function api.consultar_sessao_familiar_nativa(uuid) to ffcmapp_turno_registro_owner;
     else
       grant execute on function identidade.verificar_assinatura_atestado(text,text,jsonb,jsonb,text)
         to ffcmapp_turno_registro_owner;
@@ -69,9 +68,19 @@ create policy turno_registro_turno on cadastro.turno for select to ffcmapp_turno
 create policy turno_registro_turno_lock on cadastro.turno for update to ffcmapp_turno_registro_owner
   using (profissional_usuario_id = (select auth_privado.uid())) with check (false);
 
-grant select (id, perfil, ativo) on public.usuario to ffcmapp_turno_registro_owner;
+grant select (id, perfil, ativo), update (versao) on public.usuario to ffcmapp_turno_registro_owner;
 create policy turno_registro_usuario on public.usuario for select to ffcmapp_turno_registro_owner
   using (id = (select auth_privado.uid()));
+
+create policy turno_registro_usuario_lock on public.usuario for update to ffcmapp_turno_registro_owner
+  using (id = (select auth_privado.uid())) with check (false);
+
+grant select (session_id, usuario_id, metodo, concessao_id, concessao_versao_admissao, revogada_em, encerrada_em),
+  update (encerrada_em) on identidade.sessao to ffcmapp_turno_registro_owner;
+create policy turno_registro_sessao on identidade.sessao for select to ffcmapp_turno_registro_owner
+  using (usuario_id = (select auth_privado.uid()) and metodo = 'familia');
+create policy turno_registro_sessao_lock on identidade.sessao for update to ffcmapp_turno_registro_owner
+  using (usuario_id = (select auth_privado.uid()) and metodo = 'familia') with check (false);
 
 grant select, insert, update on cadastro.turno_registro to ffcmapp_turno_registro_owner;
 create policy turno_registro_leitura on cadastro.turno_registro for select to ffcmapp_turno_registro_owner
@@ -106,14 +115,33 @@ create function cadastro.autorizar_registro_turno(p_paciente_id uuid, p_familia 
 returns void language plpgsql set search_path = '' as $$
 declare
   contexto jsonb := identidade.contexto_acesso_vigente(false);
-  dedicada jsonb;
+  ator uuid := auth_privado.uid();
+  sessao uuid;
 begin
   if contexto is null then
-    -- Contas gerenciadas devem passar pela própria sessão e nunca herdar a admissão dedicada.
-    if p_familia and not identidade.cadastro_gerenciado_proprio(false) then
-      dedicada := api.consultar_sessao_familiar_nativa(gen_random_uuid());
+    -- O estado da sessão dedicada vem da admissão nativa persistida, antes do vínculo alvo.
+    -- O RPC de consulta da sessão mistura a validade da sessão com acesso a algum caso.
+    if not p_familia or identidade.cadastro_gerenciado_proprio(false) then
+      raise sqlstate 'PT401' using message = 'NAO_AUTENTICADO';
     end if;
-    if dedicada#>>'{usuario,perfil}' is distinct from 'familia' then
+    begin
+      sessao := (auth_privado.jwt()->>'session_id')::uuid;
+    exception when invalid_text_representation then
+      raise sqlstate 'PT401' using message = 'NAO_AUTENTICADO';
+    end;
+    if bloqueios_auth.travar(ator, sessao) is distinct from true or not exists (
+      select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt()->'amr') = 'array'
+        then auth_privado.jwt()->'amr' else '[]'::jsonb end) m where m->>'method' = 'password'
+    ) then
+      raise sqlstate 'PT401' using message = 'NAO_AUTENTICADO';
+    end if;
+    perform 1 from public.usuario u where u.id = ator and u.ativo and u.perfil = 'familia' for share;
+    if not found then raise sqlstate 'PT401' using message = 'NAO_AUTENTICADO'; end if;
+    perform 1 from identidade.sessao s where s.session_id = sessao and s.usuario_id = ator
+      and s.metodo = 'familia' and s.concessao_id is null and s.concessao_versao_admissao is null
+      and s.revogada_em is null and s.encerrada_em is null for share;
+    if not found or not exists (select 1 from auth_privado.sessoes() s where s.id = sessao
+      and s.user_id = ator and (s.not_after is null or s.not_after > clock_timestamp())) then
       raise sqlstate 'PT401' using message = 'NAO_AUTENTICADO';
     end if;
   elsif (p_familia and (contexto->>'perfil' is distinct from 'familia'
@@ -162,22 +190,16 @@ begin
     from cadastro.turno_registro r where r.turno_id = p_turno_id);
 end $$;
 
-create function api.salvar_registro_turno(p_transporte jsonb)
-returns integer language plpgsql security definer set search_path = '' set row_security = on as $$
+create function cadastro.verificar_atestado_registro_turno(p_transporte jsonb, p_operacao text)
+returns void language plpgsql set search_path = '' as $$
 declare
   e jsonb := p_transporte->'entrada';
   a jsonb := e->'atestado';
-  paciente uuid;
-  turno uuid;
-  comando uuid;
-  versao_esperada integer;
-  registro cadastro.turno_registro;
   instante timestamptz := clock_timestamp();
   inicio timestamptz;
   fim timestamptz;
-  situacao text;
 begin
-  if a->>'operacao' is distinct from 'api.salvar_registro_turno'
+  if a->>'operacao' is distinct from p_operacao
     or a->>'usuario_id' is distinct from auth_privado.uid()::text
     or a->>'session_id' is distinct from auth_privado.jwt()->>'session_id'
     or identidade.verificar_assinatura_atestado(p_transporte->>'entrada_canonica', p_transporte->>'dados_canonicos',
@@ -191,6 +213,23 @@ begin
     raise insufficient_privilege using message = 'SEM_PERMISSAO';
   end if;
 
+end $$;
+revoke all on function cadastro.verificar_atestado_registro_turno(jsonb, text)
+  from public, anon, authenticated, service_role;
+
+create function api.salvar_registro_turno(p_transporte jsonb)
+returns integer language plpgsql security definer set search_path = '' set row_security = on as $$
+declare
+  e jsonb := p_transporte->'entrada';
+  a jsonb := e->'atestado';
+  paciente uuid;
+  turno uuid;
+  comando uuid;
+  versao_esperada integer;
+  registro cadastro.turno_registro;
+  situacao text;
+begin
+  perform cadastro.verificar_atestado_registro_turno(p_transporte, 'api.salvar_registro_turno');
   paciente := (e->>'paciente_id')::uuid;
   turno := (e->>'turno_id')::uuid;
   comando := (e->>'comando_id')::uuid;
@@ -226,14 +265,18 @@ begin
   return versao_esperada + 1;
 end $$;
 
-create function api.consultar_ultimo_turno_compartilhado(p_paciente_id uuid)
+create function api.consultar_ultimo_turno_compartilhado(p_transporte jsonb)
 returns table (profissional jsonb, instante timestamptz, descricao jsonb)
 language plpgsql security definer set search_path = '' set row_security = on as $$
+declare
+  paciente uuid;
 begin
-  perform cadastro.autorizar_registro_turno(p_paciente_id, true);
+  perform cadastro.verificar_atestado_registro_turno(p_transporte, 'api.consultar_ultimo_turno_compartilhado');
+  paciente := (p_transporte#>>'{entrada,paciente_id}')::uuid;
+  perform cadastro.autorizar_registro_turno(paciente, true);
   insert into auditoria.evento (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
   values (gen_random_uuid(), auth_privado.uid(), 'api.consultar_ultimo_turno_compartilhado',
-    'paciente', p_paciente_id, 'permitido', gen_random_uuid());
+    'paciente', paciente, 'permitido', (p_transporte#>>'{entrada,atestado,request_id}')::uuid);
 
   if not found then raise exception 'AUDITORIA_NAO_INSERIDA'; end if;
   return query
@@ -241,15 +284,15 @@ begin
       t.aberto_em, jsonb_build_object('turno_id', t.id, 'versao', r.versao, 'valor', r.descricao)
     from cadastro.turno t join cadastro.turno_registro r on r.turno_id = t.id
     left join identidade.acesso_gerenciado g on g.usuario_id = t.profissional_usuario_id
-    where t.paciente_id = p_paciente_id and r.compartilhar_com_familia
+    where t.paciente_id = paciente and r.compartilhar_com_familia
     order by t.aberto_em desc, t.id limit 1;
   perform cadastro.validar_prazo_sessao_registro_turno();
 end $$;
 
 revoke all on function api.consultar_registro_turno(uuid, uuid), api.salvar_registro_turno(jsonb),
-  api.consultar_ultimo_turno_compartilhado(uuid) from public, anon, authenticated, service_role;
+  api.consultar_ultimo_turno_compartilhado(jsonb) from public, anon, authenticated, service_role;
 grant execute on function api.consultar_registro_turno(uuid, uuid), api.salvar_registro_turno(jsonb),
-  api.consultar_ultimo_turno_compartilhado(uuid) to authenticated;
+  api.consultar_ultimo_turno_compartilhado(jsonb) to authenticated;
 reset role;
 revoke create on schema api, cadastro from ffcmapp_turno_registro_owner;
 revoke ffcmapp_turno_registro_owner from current_user granted by current_user;
