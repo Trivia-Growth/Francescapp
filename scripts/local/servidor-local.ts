@@ -116,14 +116,7 @@ async function responder(res: ServerResponse, resposta: Response): Promise<void>
 export async function atenderApi(request: Request): Promise<Response> {
   const { pathname, search } = new URL(request.url);
   const edge = rotasEdge.find((rota) => rota.casa.test(pathname));
-  const netlify = rotasNetlify.find(
-    (rota) =>
-      rota.padroes.some((p) => p.test(pathname)) && !rota.exclusoes.some((p) => p.test(pathname)),
-  );
-  // Como na Netlify, a função que declara o caminho vence o rewrite (num corte parcial, ex.:
-  // `/api/pacientes/resumo` ainda na Netlify e `/api/pacientes/:paciente_id` já na Edge).
-  // FFCM_LOCAL_EDGE é o único jeito de passar à frente dela.
-  if (edge && (forcados.has(edge.padrao) || !netlify?.handler)) {
+  if (edge) {
     if (!segredoProxy)
       throw new Error(`${variavelAssinaturaProxy} ausente: rode com o ambiente da pilha.`);
     const headers = new Headers(request.headers);
@@ -144,6 +137,10 @@ export async function atenderApi(request: Request): Promise<Response> {
       duplex: 'half',
     });
   }
+  const netlify = rotasNetlify.find(
+    (rota) =>
+      rota.padroes.some((p) => p.test(pathname)) && !rota.exclusoes.some((p) => p.test(pathname)),
+  );
   if (netlify?.handler) return netlify.handler(request);
   return new Response('{"erro":"nao_encontrado"}', { status: 404 });
 }

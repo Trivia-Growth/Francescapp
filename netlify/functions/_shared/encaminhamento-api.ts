@@ -6,10 +6,12 @@ import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.
  * a partir desta tabela — camada de CDN, **nenhuma função no meio**. Uma Netlify Function como
  * proxy manteria a partida a frio que a migração existe para tirar.
  *
- * Cada caminho escolhe o seu destino de forma independente. Na Netlify a função com
- * `config.path` vence o rewrite (ordem de processamento: funções antes de redirects), então
- * trocar um caminho para `edge` são duas linhas coerentes: a desta tabela e a retirada do
- * caminho do `config.path` da função Netlify. O teste `encaminhamento-api.test.ts` recusa
+ * Cada caminho escolhe o seu destino de forma independente. Na Netlify o rewrite com `force`
+ * vence o `config.path` da função (medido no corte do lote 4, 03/12/2026), e entre regras vale a
+ * primeira que casa, na ordem desta tabela. Por isso trocar um caminho para `edge` ou `api` são
+ * duas linhas coerentes (a desta tabela e a retirada do caminho do `config.path`), e um padrão
+ * com parâmetro só sai da Netlify junto com os literais que ele alcançaria
+ * (`encaminhamento-simulador.test.ts`). O teste `encaminhamento-api.test.ts` recusa
  * qualquer estado em que as duas discordem, e o bloco do `netlify.toml` é sempre gerado por
  * `pnpm run encaminhamento:gerar`, nunca editado à mão.
  *
