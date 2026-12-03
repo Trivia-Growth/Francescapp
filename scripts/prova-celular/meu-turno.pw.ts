@@ -931,7 +931,9 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
   });
   await page.goto(`${origem}/${rotaTurno}`);
   const tela = painel(page);
-  await tela.getByRole('button', { name: 'Registrar turno', exact: true }).click();
+  const abrirRegistro = tela.getByRole('button', { name: 'Registrar turno', exact: true });
+  await abrirRegistro.focus();
+  await abrirRegistro.press('Enter');
   const editor = tela.getByRole('region', { name: 'Registro de turno' });
   const opcao = editor.getByRole('checkbox', { name: 'Compartilhar com a família' });
   await expect(opcao).toBeEnabled();
@@ -952,13 +954,23 @@ test('registro de turno confirma o opt-in e recupera o salvamento incerto', asyn
   if (capturas) {
     for (const largura of [390, 1440]) {
       await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
-      await editor.getByRole('heading', { name: 'Registro de turno' }).evaluate((no) => {
-        no.scrollIntoView();
-        window.scrollBy(0, -82);
-      });
+      const salvar = editor.getByRole('button', { name: 'Salvar registro' });
+      await opcao.focus();
+      await opcao.press('Tab');
+      await expect(salvar).toBeFocused();
+      await expect(salvar).toBeInViewport({ ratio: 1 });
+      const contexto = editor.getByText(caso.nome_preferencia ?? caso.nome, { exact: true });
+      await expect(contexto).toBeInViewport({ ratio: 1 });
+      await expect(editor.getByText('Em aberto', { exact: false })).toBeInViewport({ ratio: 1 });
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(largura);
+      if (largura === 390) {
+        const barra = await page.locator('.casca-barra-movel').boundingBox();
+        const botao = await salvar.boundingBox();
+        expect(barra && botao && botao.y + botao.height <= barra.y).toBeTruthy();
+      }
+      await page.screenshot({ path: resolve(capturas, `registro-turno-viewport-${largura}.png`) });
       await page.screenshot({
         fullPage: true,
         path: resolve(capturas, `registro-turno-${largura}.png`),
@@ -1051,4 +1063,93 @@ test('registro revalida versão e audiência sem perder rascunho', async ({ page
   acesso = false;
   await tela.getByRole('button', { name: 'Atualizar turno' }).click();
   await expect(descricao).toHaveCount(0);
+});
+
+test('registro revalida sem reter turno e execução durante GET secundário', async ({ page }) => {
+  const { pedidos } = await preparar(page, { turno: turnoAberto, semPassagemAnterior: true });
+  const caminho = `${turnos}/${turnoAberto.turno_id}/registro`;
+  const liberar = Promise.withResolvers<void>();
+  const iniciada = Promise.withResolvers<void>();
+  let leituras = 0;
+  await page.route(`**${caminho}`, async (rota) => {
+    leituras += 1;
+    if (leituras === 2) {
+      iniciada.resolve();
+      await liberar.promise;
+    }
+    return rota.fulfill({
+      json: envelope({
+        tipo_atividade: 'atendimento',
+        descricao: `Versão fictícia ${leituras}`,
+        compartilhar_com_familia: false,
+        versao: leituras,
+      }),
+    });
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Registrar turno', exact: true }).click();
+  const editor = tela.getByRole('region', { name: 'Registro de turno' });
+  await expect(editor.getByLabel('Descrição')).toHaveValue('Versão fictícia 1');
+  await tela.getByRole('button', { name: 'Registrar atividade', exact: true }).click();
+  const consultasExecucao = () =>
+    pedidos.filter(({ caminho: alvo }) => alvo === `${execucao}/catalogo`).length;
+  await expect.poll(consultasExecucao).toBeGreaterThan(0);
+  const antes = consultasExecucao();
+  try {
+    await alternarVisibilidade(page, true);
+    await alternarVisibilidade(page, false);
+    await iniciada.promise;
+    await expect(tela.getByRole('button', { name: 'Atualizar turno' })).toBeEnabled();
+    await expect.poll(consultasExecucao).toBeGreaterThan(antes);
+    await expect(editor.getByText('Consultando o registro…')).toBeVisible();
+    await expect(editor.getByLabel('Descrição')).toHaveCount(0);
+    const cancelou = page.waitForEvent(
+      'requestfailed',
+      (req) => new URL(req.url()).pathname === caminho,
+    );
+    await page.getByRole('button', { name: 'Voltar aos casos' }).click();
+    await cancelou;
+    await expect(tela).toHaveCount(0);
+  } finally {
+    liberar.resolve();
+  }
+});
+
+test('registro revalida turno encerrado após 409 e impede outro PUT', async ({ page }) => {
+  const { encerrarFora } = await preparar(page, { turno: turnoAberto, semPassagemAnterior: true });
+  const caminho = `${turnos}/${turnoAberto.turno_id}/registro`;
+  let escritas = 0;
+  let consultasTurno = 0;
+  await page.route(`**${turnos}/${turnoAberto.turno_id}`, (rota) => {
+    consultasTurno += 1;
+    return rota.fallback();
+  });
+  await page.route(`**${caminho}`, (rota) => {
+    if (rota.request().method() === 'GET') return rota.fulfill({ json: envelope(null) });
+    escritas += 1;
+    encerrarFora();
+    return rota.fulfill({
+      status: 409,
+      json: criarErroPublicoSemCampos('conflito_versao', id(76, 9)),
+    });
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Registrar turno', exact: true }).click();
+  const editor = tela.getByRole('region', { name: 'Registro de turno' });
+  await editor.getByLabel('Tipo de atividade').selectOption('atendimento');
+  await editor.getByLabel('Descrição').fill('Rascunho fictício preservado após encerramento.');
+  await editor.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(editor.getByText('O turno foi encerrado.', { exact: false })).toBeVisible();
+  expect(consultasTurno).toBe(1);
+  await expect(editor.getByLabel('Descrição')).toHaveValue(
+    'Rascunho fictício preservado após encerramento.',
+  );
+  await expect(editor.getByRole('button', { name: 'Salvar registro' })).toHaveCount(0);
+  await editor.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+  expect(escritas).toBe(1);
+  await editor.getByRole('button', { name: 'Descartar edição e consultar' }).click();
+  await expect(editor.getByText('Não há registro de atividade neste turno.')).toBeVisible();
+  expect(escritas).toBe(1);
 });

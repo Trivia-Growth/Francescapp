@@ -327,8 +327,7 @@ export function TelaTurnoProprio({
         if (revalidacao || atualizarPassagem) {
           // A passagem publica por região. Uma demora sua não segura o estado confirmado do turno.
           void revalidacoes.current.get('passagem')?.(sinal);
-          await revalidacoes.current.get('registro')?.(sinal);
-          sinal.throwIfAborted();
+          void revalidacoes.current.get('registro')?.(sinal);
         }
         if (revalidacao) {
           await revalidacoes.current.get('execucao')?.(sinal);
@@ -520,6 +519,16 @@ export function TelaTurnoProprio({
   const acompanharRegistro = useCallback(
     (revalidar: Revalidar) => acompanharPainel('registro', revalidar),
     [acompanharPainel],
+  );
+  const revalidarTurnoDoRegistro = useCallback(
+    async (sinal: AbortSignal) => {
+      const confirmado = await servico.consultar(pacienteId, chaveContexto, sinal);
+      sinal.throwIfAborted();
+      if (!confirmado) throw new FalhaApi('servico_indisponivel');
+      mostrar(confirmado);
+      return confirmado.situacao;
+    },
+    [servico, pacienteId, chaveContexto, mostrar],
   );
   const execucaoAberta = chaveContexto === execucaoAbertaPara;
   const passagemAberta = chaveContexto === passagemAbertaPara;
@@ -885,6 +894,7 @@ export function TelaTurnoProprio({
               </div>
             }
             acompanharRevalidacao={acompanharRegistro}
+            revalidarTurno={revalidarTurnoDoRegistro}
             servico={servico}
             alteracaoPendente={alteracaoRegistro}
             acessoPerdido={acessoPerdidoRegistro}

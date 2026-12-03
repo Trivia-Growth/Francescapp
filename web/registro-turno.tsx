@@ -24,6 +24,7 @@ export function RegistroTurnoTela({
   aberto,
   contexto,
   acompanharRevalidacao,
+  revalidarTurno,
   alteracaoPendente,
   acessoPerdido,
 }: {
@@ -33,6 +34,7 @@ export function RegistroTurnoTela({
   aberto: boolean;
   contexto: ReactNode;
   acompanharRevalidacao(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
+  revalidarTurno(sinal: AbortSignal): Promise<'aberto' | 'encerrado'>;
   alteracaoPendente(valor: boolean): void;
   acessoPerdido(erro: unknown): void;
 }) {
@@ -48,6 +50,7 @@ export function RegistroTurnoTela({
   const [edicao, definirEdicao] = useState<Edicao | null>(null);
   const edicaoRef = useRef<Edicao | null>(null);
   const [conflito, definirConflito] = useState(false);
+  const [turnoInconclusivo, definirTurnoInconclusivo] = useState(false);
   const tentativa = useRef<SalvarRegistroTurno | null>(null);
   const salvamento = useRef<Promise<RegistroTurno> | null>(null);
   const consultaAtiva = useRef<AbortController | null>(null);
@@ -76,7 +79,7 @@ export function RegistroTurnoTela({
   );
 
   const consultar = useCallback(
-    async (sinal: AbortSignal, propagarRecusa = false) => {
+    async (sinal: AbortSignal) => {
       consultaAtiva.current?.abort();
       const controlador = new AbortController();
       consultaAtiva.current = controlador;
@@ -100,10 +103,7 @@ export function RegistroTurnoTela({
       } catch (falha) {
         if (vigente.aborted) return;
         definirLeitura('falhou');
-        if (falha instanceof FalhaApi && (falha.status === 401 || falha.status === 403)) {
-          if (propagarRecusa) throw falha;
-          tratarAcesso(falha);
-        }
+        tratarAcesso(falha);
       }
     },
     [servico, pacienteId, turnoId, tratarAcesso],
@@ -113,9 +113,10 @@ export function RegistroTurnoTela({
     const controlador = new AbortController();
     ciclo.current = controlador;
     void consultar(controlador.signal);
-    const parar = acompanharRevalidacao((sinal) =>
-      consultar(AbortSignal.any([sinal, controlador.signal]), true),
-    );
+    const parar = acompanharRevalidacao((sinal) => {
+      definirTurnoInconclusivo(false);
+      return consultar(AbortSignal.any([sinal, controlador.signal]));
+    });
     return () => {
       parar();
       controlador.abort();
@@ -167,14 +168,29 @@ export function RegistroTurnoTela({
       if (!incerta) tentativa.current = null;
       definirConflito(divergente);
       definirIncerto(incerta);
-      definirErro(
-        divergente
-          ? 'O turno ou o registro mudou. Consulte a versão atual para revisar sua edição.'
-          : incerta
+      if (divergente) {
+        definirTurnoInconclusivo(true);
+        try {
+          const situacao = await revalidarTurno(sinal);
+          sinal.throwIfAborted();
+          definirTurnoInconclusivo(false);
+          if (situacao === 'encerrado') {
+            definirConflito(false);
+            definirErro('O turno foi encerrado. Revise e descarte a edição local.');
+          } else {
+            await consultar(sinal);
+          }
+        } catch (falhaTurno) {
+          if (!sinal.aborted && !tratarAcesso(falhaTurno))
+            definirErro('Não foi possível confirmar o turno. Atualize para revisar sua edição.');
+        }
+      } else {
+        definirErro(
+          incerta
             ? 'O salvamento ficou sem confirmação. Reenvie o mesmo registro para confirmar.'
             : 'Não foi possível salvar. Confira os campos e tente novamente.',
-      );
-      if (divergente) await consultar(sinal);
+        );
+      }
     } finally {
       salvamento.current = null;
       if (!sinal.aborted) definirOcupado(false);
@@ -214,14 +230,14 @@ export function RegistroTurnoTela({
       {leitura === 'confirmada' ? (
         <>
           {erro ? <EstadoErro titulo={erro} /> : null}
-          {conflito ? (
+          {conflito && aberto ? (
             <EstadoErro
               tom="atencao"
               titulo="Há uma versão mais recente do registro."
               texto="Sua edição continua abaixo. Confira a versão atual antes de usá-la ou descartar."
             />
           ) : null}
-          {conflito && registro ? (
+          {conflito && aberto && registro ? (
             <div className="meu-turno-registro-versao">
               <strong>
                 Versão salva · {registro.compartilhar_com_familia ? 'Compartilhada' : 'Privada'}
@@ -231,8 +247,10 @@ export function RegistroTurnoTela({
           ) : null}
           {conflito || resolverFechado ? (
             <div className="meu-turno-registro-acoes">
-              <Botao aoAtivar={descartar}>Descartar edição e consultar</Botao>
-              {conflito && aberto && edicao ? (
+              <Botao aria-disabled={ocupado || turnoInconclusivo} aoAtivar={descartar}>
+                Descartar edição e consultar
+              </Botao>
+              {conflito && aberto && edicao && !turnoInconclusivo ? (
                 <Botao
                   aoAtivar={() => {
                     editar({ ...edicao, compartilhar_com_familia: false });
