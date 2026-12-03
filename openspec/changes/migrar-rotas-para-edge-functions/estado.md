@@ -57,7 +57,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - PR #187, branch `codex/edge-lote7`, base `5c13ec41`. 9.1 concluída em `45d8ed8f` com cookie, CSRF e atestado verificados. Os 11 caminhos novos no inventário continuam na Netlify. Nenhuma migration.
 - 9.2 concluída. `sh scripts/paridade-edge/identidade-rodar.sh` saiu 0 com 132 casos e pilha parada. GoTrue confirmou renovação, recusa de refresh ativo após saída e admissão técnica, familiar e OAuth. A autorização Google foi simulada em fixture local.
 - 9.3 concluída. Entrada, consumo e saída cruzaram Netlify e Edge nos fluxos técnico e familiar. No OAuth os dois destinos iniciaram o fluxo, trocaram o código e consumiram a sessão da outra plataforma. A revisão independente foi feita e os achados tratados na prova que saiu 0.
-- Próximo passo: finalizar as suítes SQL existentes, o selo e a CI do PR. 9.4 aguarda autorização, rotação das chaves, publicação e encaminhamento dos 11 caminhos, além da prova de navegador pelo rewrite HTTPS com Google e o gate de cookies vigente.
+- Validação: 8/8 suítes SQL existentes e restauração do esquema passaram. `pnpm run verificar:ativacao` saiu 0, incluindo o Deno check e 191 cenários Playwright. Quatro provas visuais opcionais foram puladas. O selo e a CI são registrados no PR #187. 9.4 aguarda autorização, rotação das chaves, publicação e encaminhamento dos 11 caminhos, além da prova de navegador pelo rewrite HTTPS com Google e o gate de cookies vigente.
 
 ## Lote 3 — plano e coordenação
 
