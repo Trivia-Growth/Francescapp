@@ -1,5 +1,5 @@
-import { CalendarDays, MessageSquareText } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowRight, CalendarDays, MessageSquareText } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { AcompanhamentoFamilia } from '../packages/contracts/src/portal-familia.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -77,14 +77,26 @@ export function CompromissosFamilia({
   );
 }
 
+type Mensagem = {
+  id: string;
+  instante: string;
+  texto: string;
+  rotulo: string;
+  diario?: string;
+};
+
 export function MensagensFamilia({
   dados,
   apenasUltima,
+  pacienteId,
+  diarioLiberado,
 }: {
   dados: Pick<AcompanhamentoFamilia, 'recados' | 'retorno'>;
   apenasUltima?: boolean;
+  pacienteId: string;
+  diarioLiberado: boolean;
 }) {
-  const mensagens = dados.recados.map(({ id, instante, texto }) => ({
+  const mensagens: Mensagem[] = dados.recados.map(({ id, instante, texto }) => ({
     id,
     instante,
     texto,
@@ -92,24 +104,37 @@ export function MensagensFamilia({
   }));
   if (dados.retorno)
     mensagens.push({
-      id: 'retorno',
+      id: `retorno:${dados.retorno.diario_registro_id}`,
       instante: dados.retorno.instante,
-      texto: 'A equipe respondeu a um relato seu no Diário.',
-      rotulo: 'Retorno no Diário',
+      texto: dados.retorno.trecho,
+      rotulo: 'Retorno da equipe ao seu relato',
+      diario: dados.retorno.diario_registro_id,
     });
   mensagens.sort((a, b) => compararInstantes(b.instante, a.instante));
   if (!mensagens.length) return <p>Nenhuma mensagem compartilhada por enquanto.</p>;
   return (
     <ul className="portal-familia-lista portal-familia-eventos">
-      {(apenasUltima ? mensagens.slice(0, 1) : mensagens).map(({ id, instante, texto, rotulo }) => (
-        <li key={id}>
-          <strong>{rotulo}</strong>
-          <span className="portal-familia-meta">
-            <Instante valor={instante} />
-          </span>
-          <p className={apenasUltima ? 'portal-familia-resumo-recado' : undefined}>{texto}</p>
-        </li>
-      ))}
+      {(apenasUltima ? mensagens.slice(0, 1) : mensagens).map(
+        ({ id, instante, texto, rotulo, diario }) => (
+          <li key={id}>
+            <strong>{rotulo}</strong>
+            <span className="portal-familia-meta">
+              <Instante valor={instante} />
+            </span>
+            <p className={apenasUltima ? 'portal-familia-resumo-recado' : undefined}>{texto}</p>
+            {diario && diarioLiberado ? (
+              <a
+                className="portal-familia-link"
+                href={hashFicha(pacienteId, 'diario')}
+                data-atalho-do-portal
+                data-registro-diario={diario}
+              >
+                Ler o retorno no Diário <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            ) : null}
+          </li>
+        ),
+      )}
     </ul>
   );
 }
@@ -170,8 +195,10 @@ export function SecaoAcompanhamentoFamilia({
   const [dados, definirDados] = useState<AcompanhamentoFamilia>();
   const [estado, definirEstado] = useState<'lendo' | 'erro' | 'indisponivel' | 'pronta'>('lendo');
   const [tentativa, definirTentativa] = useState(0);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const tentar = useRef<HTMLButtonElement>(null);
   const agenda = tipo === 'agenda-familiar';
-  const titulo = agenda ? 'Agenda' : 'Mensagens da equipe';
+  const rotulo = agenda ? 'Agenda' : 'Mensagens da equipe';
   const Icone = agenda ? CalendarDays : MessageSquareText;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a tentativa é a ação explícita de reler.
   useEffect(() => {
@@ -198,24 +225,34 @@ export function SecaoAcompanhamentoFamilia({
   }, [consultar, aoPerderAcesso, tentativa]);
   return (
     <section className="portal-familia-cartao" aria-labelledby="secao-acompanhamento">
-      <h2 id="secao-acompanhamento">
-        <Icone size={21} aria-hidden="true" /> {titulo}
+      <h2 id="secao-acompanhamento" ref={titulo} tabIndex={-1}>
+        <Icone size={21} aria-hidden="true" /> {rotulo}
       </h2>
       <Esqueleto ocupado={estado === 'lendo'} className="portal-familia-esqueleto">
         {estado === 'pronta' && dados ? (
           agenda ? (
             <CompromissosFamilia itens={dados.compromissos} />
           ) : (
-            <MensagensFamilia dados={dados} />
+            <MensagensFamilia
+              dados={dados}
+              pacienteId={pacienteId}
+              diarioLiberado={diarioLiberado}
+            />
           )
         ) : null}
         {estado === 'erro' ? (
           <>
             <p role="alert">Não foi possível consultar esta seção.</p>
             <Botao
+              ref={tentar}
               peso="secundario"
               className="justify-self-start"
-              aoAtivar={() => definirTentativa((valor) => valor + 1)}
+              aoAtivar={() => {
+                // O botão sai durante a releitura. O título da região recebe o foco.
+                if (document.activeElement === tentar.current)
+                  titulo.current?.focus({ preventScroll: true });
+                definirTentativa((valor) => valor + 1);
+              }}
             >
               Tentar novamente
             </Botao>
@@ -223,7 +260,8 @@ export function SecaoAcompanhamentoFamilia({
         ) : null}
         {estado === 'indisponivel' ? <p>Seção indisponível para este acesso.</p> : null}
       </Esqueleto>
-      {!agenda && diarioLiberado && estado === 'pronta' ? (
+      {/* O Diário tem disponibilidade própria e continua acessível se esta leitura falhar. */}
+      {!agenda && diarioLiberado ? (
         <a
           className="portal-familia-link"
           href={hashFicha(pacienteId, 'diario')}

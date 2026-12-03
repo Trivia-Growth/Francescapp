@@ -48,10 +48,11 @@ const atalhos = [
   { rotulo: 'Relatórios do cuidado', secao: 'relatorios-turno', Icone: ClipboardList },
 ] as const;
 
+// Mesma ordem das pranchas R6/R7: ação principal, Documentos, Agenda e Falar com a equipe.
 const atalhosAcompanhamento = [
+  ...atalhos.slice(0, 2),
   { rotulo: 'Agenda', secao: 'agenda-familiar', Icone: CalendarDays },
   { rotulo: 'Falar com a equipe', secao: 'falar-com-equipe', Icone: MessageSquareText },
-  ...atalhos.slice(0, 2),
 ] as const;
 
 const zona = 'America/Sao_Paulo';
@@ -409,15 +410,15 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
   const resumo = acompanhamento.fase === 'pronta' ? acompanhamento.dados : undefined;
   const identidade = resumo?.identidade;
   const ultimo = turno.fase === 'pronta' ? turno.dados : undefined;
-  const exibirAgenda =
-    resumo ||
-    acompanhamento.fase === 'erro' ||
-    (relerAcompanhamento > 0 && acompanhamento.fase === 'lendo');
-  const exibirTurno =
-    resumo || ultimo || turno.fase === 'erro' || (relerTurno > 0 && turno.fase === 'lendo');
-  const atalhosDisponiveis = (resumo ? atalhosAcompanhamento : atalhos).filter(
-    ({ secao }) =>
-      secoes.includes(secao) && (secao !== 'falar-com-equipe' || secoes.includes('diario')),
+  // A espera reserva as regiões desde o primeiro quadro. Só a ausência da rota (404)
+  // devolve a composição anterior; erro transitório mantém a região e sua recuperação.
+  const comAcompanhamento = acompanhamento.fase !== 'negada';
+  const exibirAgenda = comAcompanhamento;
+  const exibirTurno = comAcompanhamento || turno.fase !== 'negada';
+  const diarioLiberado = secoes.includes('diario');
+  // Falar com a equipe depende do Diário e do Portal ativo, não da leitura da agenda.
+  const atalhosDisponiveis = (comAcompanhamento ? atalhosAcompanhamento : atalhos).filter(
+    ({ secao }) => secoes.includes(secao) && (secao !== 'falar-com-equipe' || diarioLiberado),
   );
   const acolhimento = (
     <header className="portal-familia-acolhimento" data-portal-publicacoes={!!resumo || undefined}>
@@ -443,7 +444,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
     <div
       className="portal-familia"
       data-portal-familia
-      data-acompanhamento={(!!resumo && !escopoIncerto) || undefined}
+      data-acompanhamento={(comAcompanhamento && !escopoIncerto) || undefined}
     >
       {!escopoIncerto
         ? pontos
@@ -514,8 +515,12 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
               <Esqueleto ocupado={turno.fase === 'lendo'} className="portal-familia-esqueleto">
                 {ultimo ? (
                   <div className="portal-familia-ultimo-turno">
-                    {ultimo.profissional ? <strong>{ultimo.profissional}</strong> : null}
                     <span className="portal-familia-meta">
+                      {ultimo.profissional ? (
+                        <>
+                          <strong>{ultimo.profissional}</strong> ·{' '}
+                        </>
+                      ) : null}
                       <Instante valor={ultimo.instante} />
                     </span>
                     <p>{ultimo.descricao}</p>
@@ -538,21 +543,45 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
               </Esqueleto>
             </section>
           ) : null}
-          {resumo ? (
+          {comAcompanhamento ? (
             <section className="portal-familia-cartao" aria-labelledby="portal-mensagens">
               <div className="portal-familia-cabecalho-destaque">
                 <h2 id="portal-mensagens">
-                  <MessageSquareText size={21} aria-hidden="true" /> Última mensagem
+                  <MessageSquareText size={21} aria-hidden="true" /> Mensagens da equipe
                 </h2>
-                <LinkPortal
-                  className="portal-familia-link"
-                  pacienteId={pacienteId}
-                  secao="mensagens-familia"
-                >
-                  Ver mensagens <ArrowRight size={16} aria-hidden="true" />
-                </LinkPortal>
+                {resumo ? (
+                  <LinkPortal
+                    className="portal-familia-link"
+                    pacienteId={pacienteId}
+                    secao="mensagens-familia"
+                  >
+                    Ver todas <ArrowRight size={16} aria-hidden="true" />
+                  </LinkPortal>
+                ) : null}
               </div>
-              <MensagensFamilia dados={resumo} apenasUltima />
+              {resumo ? (
+                <MensagensFamilia
+                  dados={resumo}
+                  apenasUltima
+                  pacienteId={pacienteId}
+                  diarioLiberado={diarioLiberado}
+                />
+              ) : acompanhamento.fase === 'lendo' ? (
+                <Esqueleto ocupado className="portal-familia-esqueleto" />
+              ) : (
+                <>
+                  <p>As mensagens publicadas voltam com a agenda.</p>
+                  {diarioLiberado ? (
+                    <LinkPortal
+                      className="portal-familia-link"
+                      pacienteId={pacienteId}
+                      secao="diario"
+                    >
+                      Ver conversas no Diário <ArrowRight size={16} aria-hidden="true" />
+                    </LinkPortal>
+                  ) : null}
+                </>
+              )}
             </section>
           ) : null}
         </div>

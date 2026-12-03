@@ -634,6 +634,8 @@ function pedirCategoriasDeDocumento(): Promise<void> {
 
 let ficha: Ficha | null = null;
 let fichaPaciente: PacienteFicha | null = null;
+/** Retorno escolhido em Mensagens da equipe. Vale para a próxima abertura do Diário do caso. */
+let retornoEmDestaque: { pacienteId: string; registroId: string } | undefined;
 let consultaFicha = 0;
 let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPlanoHttp> } | null =
   null;
@@ -1596,6 +1598,17 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
   };
 }
 
+/** Falar com a equipe só pré-marca o retorno com o Portal confirmado no feed (mesma leitura
+ * guardada da página inicial). 404, recusa ou falha devolvem o Diário comum. */
+async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<boolean> {
+  try {
+    await portal.consultarFeed(new AbortController().signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
@@ -1681,10 +1694,24 @@ function secoesDaFicha(
           destinoPortal: id === 'falar-com-equipe' ? true : undefined,
           descarte: descarteDiario,
           compor: async (pendente) => {
+            if (id === 'falar-com-equipe' && !(await comunicacaoDoPortalAtiva(portal))) {
+              // Endereço salvo com o Portal desligado ou indeterminado: o relato volta
+              // ao Diário comum, sem pedido de retorno pré-marcado.
+              const aberta = ficha;
+              if (fichaPaciente?.id === paciente.id && aberta?.secaoAtual() === id)
+                void aberta.selecionar('diario', { confirmar: false });
+              return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
+            }
+            const destaque =
+              id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
+                ? retornoEmDestaque.registroId
+                : undefined;
+            retornoEmDestaque = undefined;
             pedirAreasDoDiario();
             // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
             // tem o planejamento fechado nem cobre sessão familiar — família digita o relato.
             return createElement((await import('./diario.js')).TelaDiario, {
+              destacarRegistro: destaque,
               pacienteId: paciente.id,
               usuarioId: atual.usuario.id,
               servico: criarServicoDiarioHttp(identidadeAtual),
@@ -5535,6 +5562,11 @@ fichaView.addEventListener('click', (evento) => {
   if (!destino || !rota || rota.id !== fichaPaciente?.id || !naOrigem) return;
   evento.preventDefault();
   if (atalhoPortal && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
+  const registro = link.dataset.registroDiario;
+  retornoEmDestaque =
+    atalhoPortal && rota.secao === 'diario' && registro
+      ? { pacienteId: rota.id, registroId: registro }
+      : undefined;
   seguirDestino(destino, link);
 });
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
