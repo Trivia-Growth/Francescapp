@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Superfícies restantes · tarefa 4.1
+
+[Draft #200](https://github.com/Trivia-Growth/Francescapp/pull/200), branch `claude/redesign-estados-restantes` sobre `6c492c13`. Falha de leitura de Saúde, Rede, Rotina, Pendências, Documentos, Cadastro (cadastro e contatos) e Avisos usa `EstadoErro` com recuperação local; Pendências e Documentos ganharam "Tentar novamente"; vazio de Rede e Rotina usa `EstadoVazio`; títulos de seção na serifa editorial. Comparativos 390/1440 em [evidencias-estados-restantes](../../../docs/auditoria-visual-2026-12/evidencias-estados-restantes/README.md). Testes focais afetados passaram (novo teste de nova tentativa em Pendências); dois testes de casca estouraram 5 s sob carga da VM e passaram com 30 s. Pendente: revisão independente, `verificar:pr` e aceite visual do dono.
+
 ## Detalhe do caso da equipe · 2.1–2.2
 
 O [draft #181](https://github.com/Trivia-Growth/Francescapp/pull/181) reúne a Ficha e a Visão da equipe, iniciadas em `b09ea210` (#179). A main `d6b41199` (#180) foi integrada para corrigir a importação duplicada herdada. Código da prova integrado em `8adcbe9a`. Worktree `/home/lucas/worktrees/redesign-detalhe-caso`.

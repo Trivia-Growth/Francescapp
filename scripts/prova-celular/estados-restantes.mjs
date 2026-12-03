@@ -35,7 +35,8 @@ const paciente = {
   versao: 3,
   data_nascimento: '1958-03-14',
   contatos: [
-    { id: id(15, 1), nome: 'Marina Ficcional', telefone: '(11) 90000-0000', relacao: 'Filha' },
+    { id: id(15, 1), versao: 1, tipo: 'telefone', valor: '(11) 90000-0000' },
+    { id: id(15, 2), versao: 1, tipo: 'email', valor: 'marina@exemplo.test' },
   ],
   acompanhamento: [
     {
@@ -282,6 +283,7 @@ try {
               ? '#regras'
               : `#paciente/${caso}/${secao}`;
         await pagina.goto(`${origem}/${hash}`);
+        if (secao === 'avisos') await pagina.locator('#avisos-sino').click();
         await pagina.waitForTimeout(estado === 'carregando' ? 1200 : 900);
         await pagina
           .locator(`[data-secao="${secao}"]`)
