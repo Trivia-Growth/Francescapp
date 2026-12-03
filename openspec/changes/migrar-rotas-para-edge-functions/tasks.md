@@ -310,6 +310,29 @@ O inventário de E10 delimita as 12 funções. O código pode avançar em parale
   - No corte, confirmar precedência e a retirada do wildcard na CDN, além da recusa de caminhos desconhecidos e da reversão. A prova local usa o módulo Netlify no Node e o Deno CLI com Supavisor. Ela não comprova tráfego da CDN, Auth Admin interno, comprovantes, upload/download de anexos, geração de PDFs ou escritas de barreiras de turno.
 - [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
 
+## Agregadora `api` (E11) — proposta de 03/12/2026, aguarda decisão do dono
+
+Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue as autorizações por lote.
+
+- [x] A.1 Criar `supabase/functions/api` com os padrões das funções de domínio da base e `import()` do domínio depois de casar o caminho e conferir a assinatura. As funções de domínio continuam publicáveis (E4).
+  - `criarAgregadora` (`_shared/edge/agregadora.ts`) usa a borda `criarFuncaoEdge`, que agora entrega o padrão casado ao atendimento. O catálogo de 40 domínios fica em `api/dominios.ts`. Os 19 domínios com gate próprio passaram o atendimento sem alteração para `<domínio>/rota.ts`; seus `index.ts` só montam a borda. `[functions.api]` com `verify_jwt = false`, como as demais.
+  - `agregadora.test.ts`, 5 testes:
+    - recusa sem importar nada pedidos sem assinatura, com a chave da função de domínio, com padrão trocado ou fora da agregadora;
+    - importa um domínio uma vez sob pedidos simultâneos e entrega o caminho `/api/*` na origem pública sem `x-nf-sign`;
+    - não guarda uma falha de import;
+    - cobre toda função de domínio publicada;
+    - leva cada padrão da tabela ao mesmo domínio e padrão da função de domínio.
+
+    Resultado: 5/5 aprovados. `pnpm run verificar:rapido` e `pnpm run typecheck:deno` passaram.
+- [x] A.2 Importar os contratos por subcaminho nas composições das rotas (parte Edge do item 10).
+  - Codemod com o verificador do TypeScript: cada nome importado do barril foi resolvido ao submódulo que o declara. Foram 49 arquivos em `netlify/functions/_shared`, `packages/cadastro/src` e `supabase/functions/_shared`. Os testes continuam usando o barril. Nenhum arquivo fora de teste importa mais `packages/contracts/src/index.ts`.
+- [x] A.3 Medir `deno bundle`, tempo de avaliação e partida a frio local antes e depois, incluindo a rajada da Visão e a concorrência no mesmo worker.
+  - <!-- A3 -->
+- [ ] A.4 Reexecutar a paridade dos lotes contra a `api`, com a matriz de autorização (D5).
+  - <!-- A4 -->
+- [ ] A.5 Revisão independente da fatia e tratamento dos achados.
+- [ ] A.6 Corte, somente após decisão do dono e autorização: aplicar o commit preparado do gerador, provisionar os segredos `api` + padrão, publicar `api`, medir na plataforma (3.4) e trocar as linhas lote a lote.
+
 ## 10. Corte final
 
 Depende de 9.4 e L8.5.

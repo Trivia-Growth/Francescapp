@@ -1,13 +1,12 @@
+import { atualizarPacienteSchema } from '../../contracts/src/cadastro.ts';
+import { cabecalhosMutacaoSchema, uuidSchema } from '../../contracts/src/comum.ts';
 import {
-  atualizarPacienteSchema,
-  cabecalhosMutacaoSchema,
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
   respostaEdicaoPacientePrivadaSchema,
-  uuidSchema,
   type AdaptadorCifra,
   type ResultadoAtestacao,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/rpc.ts';
 import {
   prepararCamposPacienteCifradosParciais,
   prepararMotivoAtualizacaoPaciente,

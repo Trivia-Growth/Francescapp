@@ -1,16 +1,15 @@
+import { criarPacienteSchema } from '../../contracts/src/cadastro.ts';
+import { campoCifradoSchema, cabecalhosMutacaoSchema } from '../../contracts/src/comum.ts';
 import {
   assinaturasRpc,
-  campoCifradoSchema,
-  cabecalhosMutacaoSchema,
   criarTransporteRpcAtestadaSchema,
-  criarPacienteSchema,
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
   reservaCadastroSchema,
   type CampoCifrado,
   type MetadadosAad,
   type ResultadoAtestacao,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/rpc.ts';
 import { prepararNovoContatoCifrado } from './preparar-contato.ts';
 
 type CifraPaciente = {

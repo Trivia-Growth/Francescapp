@@ -110,6 +110,40 @@ Grupos 1 e 2 executados no que não depende de operação remota. Três coisas m
 
 **Gate do preview no #138.** O corte de `GET /api/sessao` fica bloqueado até validar login em um preview que não tenha acesso às chaves de produção, ou até o dono aprovar e registrar outra forma de testar o login antes do corte. Enquanto isso, o `config.path` entrega `/api/sessao` pela Netlify. A simples remoção de `config.path` encaminharia previews à Edge de produção e quebraria a leitura da sessão com `404`.
 
+### E11 — Agregadora `api` com import preguiçoso (proposta de 03/12/2026, aguarda decisão do dono)
+
+**Por que mexer em D7.** D7 fixou uma Edge Function por domínio. O plano de otimização de 03/12/2026 (item Orca 17) mediu que a partida a frio na Edge custa o mesmo que na Netlify: 1,26–1,9 s no primeiro pedido de um isolate, contra 12–45 ms quente. O que pesa é quantas funções diferentes uma tela acorda. A Ficha/Visão faz três níveis seriais (sessão → sondagens e listas → dados do caso). Com uma função por domínio, ela acorda ~8 funções frias, e cada nível espera a mais lenta. Numa função só, a sessão do nível 1 aquece o isolate que atende os níveis 2 e 3.
+
+**O que muda.** Uma função publicada a mais, `supabase/functions/api`, atende os padrões de todas as funções de domínio presentes na base: sessão, lotes 1–4 e lote 8, 40 domínios. Os lotes 5–7 entram quando suas funções chegarem à `main` (o teste de cobertura falha até lá). Nada mais muda de desenho:
+
+- *Borda igual.* `criarFuncaoEdge` casa o caminho e confere `x-nf-sign` com a chave derivada de `api` + padrão (E9). A chave de uma função de domínio não vale na `api`, e a da `api` não vale numa função de domínio.
+- *Padrão → domínio pela tabela de encaminhamento*, na ordem da tabela. É a mesma precedência das regras da Netlify. O teste existente mantém cada padrão da tabela declarado no `index.ts` do seu domínio. O teste novo prova que cada padrão chega, na `api`, ao mesmo domínio e ao mesmo padrão que a função de domínio casaria.
+- *Import preguiçoso.* O domínio só é importado (`import()` com especificador literal) depois de casar o caminho e conferir a assinatura: um import por domínio e por isolate. Pedidos simultâneos esperam o mesmo import, e uma falha não fica guardada. Pedido sem assinatura ou com caminho desconhecido não importa nada.
+- *Composição única (D3).* Os 19 domínios com gate próprio no `index.ts` passaram o atendimento, sem alterar uma linha, para `<domínio>/rota.ts`, que a função de domínio e a `api` importam. Nos outros 21, a `api` monta a mesma `criarRotaX(fonte, configurarDependenciasEdge)` que o `index.ts` do domínio.
+- *Reversão (E4).* As funções de domínio continuam publicadas. Voltar um caminho da `api` para a função de domínio é uma linha de tabela, e voltá-lo para a Netlify continua como em E9.
+- *Contratos por subcaminho* (item 10 do plano). As composições e `packages/cadastro` deixaram de importar o barril `packages/contracts/src/index.ts`, que construía todos os esquemas de todos os domínios em toda partida.
+
+**Corte (não feito nesta branch).** A tabela de encaminhamento não aponta para `api`. O corte precisa de:
+
+1. decisão do dono sobre este desenho;
+2. o gerador aceitar o destino `api`: a regra passa a apontar para `/functions/v1/api/...`, e o nome do segredo vira o de `api` + padrão;
+3. provisionar esses segredos na Netlify `production` (alteração de secrets);
+4. publicar `api` (deploy);
+5. medir a partida a frio na plataforma pelo método de 3.4;
+6. trocar as linhas lote a lote, com a autorização de cada lote.
+
+O passo 2 está preparado num commit separado, fora do PR (ver `estado.md`).
+
+**Medições locais** (Deno 2.9.8 e Edge Runtime v1.79.5 locais, VM compartilhada com carga 6–10; valem como comparação, não como número da plataforma):
+
+<!-- MEDICOES-E11 -->
+
+**Riscos e limites conhecidos.**
+
+- O pacote da `api` leva todos os domínios: ~2 MB contra 0,7–1,6 MB por domínio.
+- No Edge Runtime local, a partida do worker carrega o grafo inteiro, mesmo avaliando por demanda. A sessão sozinha, a frio, fica mais lenta que a função `auth`. Na plataforma o eszip é montado na publicação, e esse custo precisa ser medido lá antes do corte.
+- `turno-execucao` (`pdf-lib`) e outras rotas raras podem ir para uma segunda função se a medida da plataforma pedir. O plano já previa essa saída.
+
 ## Riscos
 
 - **Barreiras migradas cedo (lote 2).** É deliberado: elas são o controle, e migrar com volume pequeno dá atenção total. Mas um erro aqui é o pior erro possível. A matriz deste lote é a mais exigente, com prova de acesso direto ao servidor e ao banco.

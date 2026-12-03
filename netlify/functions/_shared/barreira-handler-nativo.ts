@@ -1,12 +1,12 @@
 import { respostaBarreiraCadastroSchema } from '../../../packages/contracts/src/barreira-cadastro.ts';
 import { contratosBarreiraHttp } from '../../../packages/contracts/src/barreira-http.ts';
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
   criarErroPublicoSemCampos,
   statusErroHttp,
-  uuidSchema,
   type CodigoErro,
-  type ResultadoAtestacao,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
+import type { ResultadoAtestacao } from '../../../packages/contracts/src/rpc.ts';
 import { prepararBarreiraNativa } from './barreira-nativa.ts';
 
 type Identidade = { usuario_id: string; session_id: string };

@@ -75,3 +75,11 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
 - **Próximo passo (só com autorização do dono):** repetir `lote4.sh` no SHA do corte, publicar as nove funções e trocar os 20 caminhos da tabela; `/api/familiar/pacientes/*` fica no `config.path` da Netlify.
 - **Bloqueadores:** autorização do dono; suporte a `*` na infra para o 21º caminho.
+
+## Agregadora `api` (E11) — proposta de 03/12/2026, aguarda decisão do dono
+
+- **Onde está:** branch `claude/edge-api-agregadora` sobre `4f083862`. A.1 e A.2 concluídas, A.3 em medição. Nada publicado, e a tabela não aponta para `api`.
+- **Última tarefa:** A.2. Os contratos são importados por subcaminho nos 49 arquivos de composição. A.1 tem 5/5 testes da agregadora, `verificar:rapido` e `typecheck:deno` aprovados.
+- **Próximo passo:** registrar A.3, reexecutar a paridade dos lotes contra a `api` (A.4, `FFCM_PROVA_EDGE_FUNCAO=api`) e passar pela revisão independente (A.5).
+- **Decisão pendente do dono:** adotar E11, que desvia de D7. Sem a adoção, a branch serve só como medida e o corte não acontece.
+- **Bloqueadores do corte:** decisão do dono; segredos `api` + padrão na Netlify `production`; publicação da `api`; medida na plataforma (3.4). Todos exigem autorização.
