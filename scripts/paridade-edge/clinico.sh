@@ -37,10 +37,10 @@ interruptores() { # variáveis de ambiente que ligam a função (padrão de últ
   esac
 }
 
-documentos_no_banco() { # $1 = true|false
-  sql >/dev/null <<SQL
+documentos_no_banco() { # $1 = valor JSON
+  sql -v "valor=$1" >/dev/null <<'SQL'
 insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
-values (gen_random_uuid(), 'ffcm.documentos.ativo', '$1'::jsonb, 'booleano', 'Documentos (fixture local)', 'servidor')
+values (gen_random_uuid(), 'ffcm.documentos.ativo', :'valor'::jsonb, 'booleano', 'Documentos (fixture local)', 'servidor')
 on conflict (chave) do update set valor = excluded.valor;
 SQL
 }
@@ -52,12 +52,16 @@ encerrar_deno() {
   wait "$deno_pid" 2>/dev/null || :
   deno_pid=
 }
-# Concessões pendentes sem usuário (de outros lotes) quebram sessao.sql e esta fixture.
-sem_pendentes() { sql -c "delete from identidade.concessao_equipe where usuario_id is null" >/dev/null; }
+documentos_alterado=false
 limpar() {
   encerrar_deno
-  sem_pendentes || :
-  sql -c "delete from identidade.configuracao_sistema where chave = 'ffcm.documentos.ativo'" >/dev/null || :
+  if [ "$documentos_alterado" = true ]; then
+    if [ -n "$documentos_anterior" ]; then
+      documentos_no_banco "$documentos_anterior"
+    else
+      sql -c "delete from identidade.configuracao_sistema where chave = 'ffcm.documentos.ativo'" >/dev/null
+    fi
+  fi
 }
 
 # Entrypoint real sob Deno; o wrapper do lote 3 só troca o bind para 127.0.0.1:$porta (as funções
@@ -89,13 +93,12 @@ funcoes=${*:-anamnese diario saude linha-tempo contexto-cuidado rede-cuidado pen
 gravou_diario=false
 "$pilha" cofre >/dev/null
 # Migrations ainda não aplicadas em produção (maiores que versao-maxima.txt), como o base-producao
-# faz: a pilha restaura só o esquema de referência. Todas são idempotentes.
+# faz: a pilha restaura só o esquema de referência. Use uma pilha recém-subida.
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 for migration in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
   docker exec -i supabase_db_ffcmapp psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 < "$migration" >/dev/null
   printf 'ok     migration %s\n' "${migration##*/}"
 done
-sem_pendentes
 "$pilha" fixture clinico >/dev/null
 eval "$("$pilha" ambiente)"
 trap limpar EXIT
@@ -112,6 +115,10 @@ rodar() { # rótulo, comando...
   if "$@"; then ultimo=0; printf 'ok     %s\n' "$rotulo"; else ultimo=1; falhou=1; printf 'FALHOU %s\n' "$rotulo"; fi
 }
 for funcao in $funcoes; do
+  if [ "$funcao" = documentos ] && [ "$documentos_alterado" = false ]; then
+    documentos_anterior=$(sql -At -c "select valor from identidade.configuracao_sistema where chave = 'ffcm.documentos.ativo'")
+    documentos_alterado=true
+  fi
   for fase in ligada desligada; do
     valor=false; [ "$fase" = ligada ] && valor=true
     vars=""; for v in $(interruptores "$funcao"); do vars="$vars $v=$valor"; done

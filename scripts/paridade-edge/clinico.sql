@@ -44,7 +44,13 @@ from public.usuario;
 insert into identidade.sessao (session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo,admitida_em,encerrada_em)
 select replace(c.usuario_id::text,'10000000-','20000000-')::uuid, c.usuario_id, c.id, c.versao, 'google_workspace',
  statement_timestamp(), case when c.usuario_id='10000000-0000-4000-8000-000000000004' then statement_timestamp() end
-from identidade.concessao_equipe c;
+from identidade.concessao_equipe c
+where c.usuario_id in (
+ '10000000-0000-4000-8000-000000000001',
+ '10000000-0000-4000-8000-000000000002',
+ '10000000-0000-4000-8000-000000000004',
+ '10000000-0000-4000-8000-000000000005'
+);
 
 -- Família (acesso gerenciado, Google Workspace). Fora dos inserts acima: família não tem
 -- concessão de equipe. O HMAC do e-mail segue a fórmula de identidade.email_google_hmac_nativo.
