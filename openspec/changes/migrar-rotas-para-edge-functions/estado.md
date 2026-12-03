@@ -63,7 +63,8 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - PR #141, branch `claude/edge-lote5`, base `5c13ec41` incorporada por merge. As três correções de vínculo (#154/#160/#165) estão na base. O lote acrescenta oito Edge Functions com D8 e registra 17 caminhos ainda atendidos pela Netlify.
 - Revisões independentes de `a3e5c0eb`: PASS em Padrões e Spec. A seção 7 de `tasks.md` registra o ajuste da fixture, a atualização da prova de escrita para #159/#175/#176 e o histórico dos ensaios.
-- Próximo passo: rodar a nova prova local, as suítes de autorização e os gates do PR. O primeiro ensaio parou na migration `20261202130000` com falta de permissão para conceder papel dono. O executor foi ajustado na pilha descartável e precisa ser revalidado.
+- `clinico.sh` saiu com 0 em `ffb27f39`: 35 etapas, 267 casos, oito recusas sem assinatura e prova HTTP de vínculo, audiência e cifra/AAD com D8. As 13 migrations da base foram aplicadas na pilha descartável, que foi parada no final.
+- As 18 suítes de autorização e operação existentes passaram, com `FFCM_BANCO_SEM_PULO=1`. O ensaio reaplicou as 13 migrations da base e passou as quatro provas do esquema de referência. `verificar:ativacao` saiu com 0, incluindo Deno check. A simulação de reversão de cada caminho passou. Próximo passo: ativação do PR pelo selo e confirmação da CI.
 - O histórico de anamnese segue desativado, com entrega própria. A prova local de documentos cobre autorização da listagem e recusas; entrega de bytes do Drive, prova e reversão pela CDN e medição do isolate estão pendentes para a etapa 7.4.
 ## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
 
