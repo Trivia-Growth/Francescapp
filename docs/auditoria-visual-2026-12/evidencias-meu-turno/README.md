@@ -33,7 +33,7 @@ As pranchas comparam o editor em uso no build Vite local, em Chromium. No deskto
 
 O teste Chromium `registro de turno confirma o opt-in e recupera o salvamento incerto` escolheu atividade, digitou descrição, acionou a chave por teclado e recebeu uma perda simulada da resposta. O reenvio conservou o mesmo corpo e comando. A recarga mostrou os campos salvos. A fixture de navegador permite conferir o editor sem depender do laboratório HTTP.
 
-A [prova conectada do registro](../../../scripts/prova-celular/registro-turno-conectado.ts) usou Auth, PostgREST, Supavisor, Vault e a Edge `pacientes` em Deno local. O profissional fictício salvou e releu a descrição privada. A família recebeu vazio até o opt-in e continuou a receber o turno compartilhado anterior quando o registro mais novo estava privado ou teve o compartilhamento retirado. O retorno da Edge após opt-in continha só nome confirmado no cadastro, abertura e descrição. A RPC direta retornou envelopes, negou outro caso e equipe e recusou novamente após revogar vínculo e sessão com os mesmos tokens. O turno legado foi criado antes da migration. O reenvio manteve a versão, a troca de corpo com o mesmo comando recebeu 409 e a escrita sem atestado foi negada.
+A primeira rodada da [prova conectada do registro](../../../scripts/prova-celular/registro-turno-conectado.ts) usou Auth, PostgREST, Supavisor, Vault e a Edge `pacientes` em Deno local. O profissional fictício salvou e releu a descrição privada. A família recebeu vazio até o opt-in e continuou a receber o turno compartilhado anterior quando o registro mais novo estava privado ou teve o compartilhamento retirado. O retorno da Edge após opt-in continha só nome confirmado no cadastro, abertura e descrição. A RPC direta retornou envelopes, negou outro caso e equipe e recusou novamente após revogar vínculo e sessão com os mesmos tokens. O turno legado foi criado antes da migration. O reenvio manteve a versão, a troca de corpo com o mesmo comando recebeu 409 e a escrita sem atestado foi negada.
 
 Para reproduzir, inicie uma pilha vazia do lote `plano` com `FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano`. Rode `pnpm run build:web` e sirva `pacientes` em outro terminal pelo comando abaixo. Após executar a prova, encerre esse servidor e use `pnpm run pilha parar`.
 
@@ -48,7 +48,9 @@ eval "$(scripts/local/pilha-edge-local.sh ambiente)"
 scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh node --experimental-transform-types scripts/prova-celular/registro-turno-conectado.ts
 ```
 
-A prova usa o esquema de produção restaurado, aplica `20261202220000` só no banco descartável e semeia dados fictícios. Os rewrites assinados foram exercitados pelo proxy local. A ativação remota precisa da migration, da publicação de `pacientes` e das assinaturas das duas regras no ambiente autorizado. A leitura na interface do Portal pertence à integração coordenada do #184.
+A prova usa o esquema de produção restaurado, aplica `20261202220000` só no banco descartável e semeia dados fictícios. Os rewrites assinados foram exercitados pelo proxy local. A ativação remota precisa da migration, da publicação de `pacientes` e das assinaturas das duas regras no ambiente autorizado. A leitura na interface do Portal pertence à integração coordenada do #182.
+
+O roteiro atualizado acrescenta a sessão familiar dedicada, admitida pelo fluxo nativo. Ele exige a mesma resposta para as duas modalidades antes de revogar seus vínculos no caso e, após restaurá-los, revogar as sessões. O ensaio da migration corrigida passou. A execução HTTP do roteiro atualizado aguarda a janela integrada do #182.
 
 ## Revisão do #183 sobre `67d0d8ac`
 

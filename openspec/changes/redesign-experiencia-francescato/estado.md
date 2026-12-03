@@ -22,14 +22,16 @@ A revisão independente reproduziu a confirmação de ciência com um único Atu
 
 ### Complemento do draft #183 · decisão de 02/12
 
-A tarefa 2.4.1 e os cenários SC-VIS-033-C/D foram implementados sobre `293721f7`. O profissional salva tipo, descrição e opt-in no turno próprio aberto. A migration `20261202220000` acrescenta persistência com cifra autenticada e o RPC familiar com sessão gerenciada dedicada e vínculo vigente. O contrato da Edge e seu vazio `dados: null` foram repassados à coordenação para o Portal. O instante escolhido é a abertura oficial do turno, com desempate pelo ID.
+A tarefa 2.4.1 e os cenários SC-VIS-033-C/D foram implementados sobre `293721f7`. O profissional salva tipo, descrição e opt-in no turno próprio aberto. A migration `20261202220000` acrescenta persistência com cifra autenticada e o RPC familiar com sessão dedicada ou gerenciada e vínculo vigente. O contrato da Edge e seu vazio `dados: null` foram repassados à coordenação para o Portal. O instante escolhido é a abertura oficial do turno, com desempate pelo ID.
 
-A prova da RPC direta e da Edge na pilha Auth/PostgREST/Supavisor/Vault locais terminou com código 0. Confirmou vazio em turno legado e privado, projeção de três campos após salvar com opt-in, ordem entre turnos, retirada do compartilhamento, reenvio, recusa de troca de corpo, outra audiência e outro caso. A revogação do vínculo retornou 403 e a da sessão retornou 401 com os mesmos tokens. A pilha foi encerrada. [Roteiro, limites e comparativos em 390 e 1440 px](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#registro-de-turno-e-opt-in-de-0212)
+Na primeira rodada, a prova da RPC direta e da Edge na pilha Auth/PostgREST/Supavisor/Vault locais terminou com código 0 para a modalidade gerenciada. Confirmou vazio em turno legado e privado, projeção de três campos após salvar com opt-in, ordem entre turnos, retirada do compartilhamento, reenvio, recusa de troca de corpo, outra audiência e outro caso. A revogação do vínculo retornou 403 e a da sessão retornou 401 com os mesmos tokens. A pilha foi encerrada. [Roteiro, limites e comparativos em 390 e 1440 px](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#registro-de-turno-e-opt-in-de-0212)
 
 Passaram verificar:rapido, 23 Vitest focais, o typecheck Deno de `pacientes`, a validação estrita OpenSpec e o ensaio de `20261202220000` sobre a cópia do esquema produtivo. `verificar:banco` concluiu com uma suíte aprovada, a falha já esperada da cadeia cronológica e 18 arquivos aplicados ou exercitados sobre o esquema restaurado. Na primeira rodada Chromium, 17 dos 18 passaram e a ação de execução ficou abaixo da dobra móvel. O agrupamento móvel das duas ações recuperou a primeira dobra e passou nos quatro cenários afetados, incluindo formulário, reenvio e capturas finais.
 
-Próximos passos com a coordenação incluem revisão independente, selo final e aceite visual. A disponibilização em ambiente publicado depende da migration, da Edge e das configurações de assinatura das duas rotas. A integração de consumo segue no #184.
+Próximos passos com a coordenação incluem revisão independente, selo final e aceite visual. A disponibilização em ambiente publicado depende da migration, da Edge e das configurações de assinatura das duas rotas. A integração de consumo segue no #182.
 
+
+A correção posterior sobre `69988d74` inclui o verificador nativo para a sessão dedicada, preserva o contexto da gerenciada interna e limita pela RLS a leitura compartilhada ao perfil familiar ativo. A migration reservada passou sobre a cópia do esquema de produção. O novo roteiro admite uma família dedicada, confirma a mesma publicação para as duas modalidades e exercita perdas de vínculo e sessão separadamente. A execução conectada desse roteiro, no laboratório integrado do #182, segue pendente.
 
 ## Detalhe do caso da equipe · 2.1–2.2
 

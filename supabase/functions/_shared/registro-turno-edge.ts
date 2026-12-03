@@ -119,6 +119,7 @@ export function criarRotaRegistroTurno(fonte: FonteDeConfiguracao) {
       });
 
     if (!turnoId) {
+      // O fluxo do cookie identifica o JWT. A RPC decide entre sessão dedicada e gerenciada.
       const resposta = await rpc('consultar_ultimo_turno_compartilhado', {
         p_paciente_id: paciente,
       });

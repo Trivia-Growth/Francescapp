@@ -304,7 +304,7 @@ Meu turno SHALL apresentar identidade do caso, estado e horas disponíveis do tu
 
 #### Scenario: SC-VIS-033-D — Ler o último turno compartilhado do caso
 
-- **WHEN** uma sessão familiar gerenciada dedicada solicita o último turno compartilhado de um caso com vínculo vigente
+- **WHEN** uma sessão familiar dedicada ou gerenciada solicita o último turno compartilhado de um caso com vínculo vigente
 - **THEN** a leitura do Supabase devolve, no máximo, o profissional, o instante oficial de abertura e a descrição do registro explicitamente compartilhado no turno mais recente. Sem registro elegível o resultado é vazio. A revogação de sessão ou vínculo bloqueia novas leituras. O tipo de atividade, a síntese de passagem e as descrições com a chave desligada ficam fora da projeção.
 
 ### Requirement: VIS-034 — Preencher Gestão de Casos com medidas e motivos autorizados

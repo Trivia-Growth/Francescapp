@@ -16,6 +16,7 @@ assert.ok(anon && segredoJwt);
 const ambiente = { supabaseUrl, anon, segredoJwt };
 const caso = '40000000-0000-4000-8000-000000000031';
 const outroCaso = '40000000-0000-4000-8000-000000000032';
+const casoComplementar = '40000000-0000-4000-8000-000000000033';
 const turno = '70000000-0000-4000-8000-000000000001';
 const legado = '70000000-0000-4000-8000-000000000002';
 const maisNovo = '70000000-0000-4000-8000-000000000003';
@@ -69,11 +70,26 @@ const nomeCifrado = await cifra.cifrar(nome, {
 sql(`
 begin;
 set local session_replication_role = replica;
+-- A família dedicada conserva outro vínculo, para isolar a revogação apenas deste caso.
+insert into auth.users (
+  instance_id,id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at,
+  confirmation_token,recovery_token,email_change_token_new,email_change,email_change_token_current,
+  phone_change,phone_change_token,reauthentication_token
+) values ('00000000-0000-0000-0000-000000000000','${pessoa(8)}','authenticated','authenticated',
+  'pessoa-ficticia-8@example.test',now(),'{"provider":"email","providers":["email"]}','{}',now(),now(),'','','','','','','','');
+insert into auth.sessions (id,user_id,created_at,updated_at,aal)
+  values ('${sessao(8)}','${pessoa(8)}',now(),now(),'aal1');
+insert into public.usuario (id, perfil, ativo) values ('${pessoa(8)}','familia',true);
+insert into cadastro.paciente (id,nome_cifrado,criado_por_usuario_id)
+  values ('${casoComplementar}',${literal(JSON.stringify(nomeCifrado))},'${pessoa(1)}');
 insert into cadastro.turno (id, paciente_id, profissional_usuario_id, aberto_em, encerrado_em, situacao, parametros) values
   ('${turno}', '${caso}', '${pessoa(2)}', '2026-12-02T12:00:00Z', null, 'aberto', '{}'),
   ('${legado}', '${outroCaso}', '${pessoa(2)}', '2026-12-01T12:00:00Z', '2026-12-01T14:00:00Z', 'encerrado', '{}');
 insert into cadastro.acesso_paciente (id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
-  values (gen_random_uuid(), '${outroCaso}', '${pessoa(2)}', '${pessoa(1)}', ${literal(JSON.stringify(nomeCifrado))});
+  values
+    (gen_random_uuid(), '${outroCaso}', '${pessoa(2)}', '${pessoa(1)}', ${literal(JSON.stringify(nomeCifrado))}),
+    (gen_random_uuid(), '${caso}', '${pessoa(8)}', '${pessoa(1)}', ${literal(JSON.stringify(nomeCifrado))}),
+    (gen_random_uuid(), '${casoComplementar}', '${pessoa(8)}', '${pessoa(1)}', ${literal(JSON.stringify(nomeCifrado))});
 set local session_replication_role = origin;
 insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
   values (gen_random_uuid(), 'ffcm.turno.ativo', 'true', 'booleano', 'Turno fictício', 'servidor')
@@ -92,6 +108,11 @@ sql("notify pgrst, 'reload schema';");
 const pro = await criarSessaoFicticia(ambiente, 2, { fluxo });
 const fam = await criarSessaoFicticia(ambiente, 6, { metodoAuth: 'password', fluxo });
 const famOutro = await criarSessaoFicticia(ambiente, 7, { metodoAuth: 'password', fluxo });
+const dedicada = await criarSessaoFicticia(ambiente, 8, { metodoAuth: 'password', fluxo });
+const familias = [
+  [6, fam],
+  [8, dedicada],
+] as const;
 const admin = await criarSessaoFicticia(ambiente, 1, { fluxo });
 const urlRegistro = (alvo: string, id: string) => `/api/pacientes/${alvo}/turnos/${id}/registro`;
 const urlFamilia = (alvo: string) => `/api/pacientes/${alvo}/ultimo-turno-compartilhado`;
@@ -133,6 +154,16 @@ for (let i = 0; i < 15; i++) {
   await esperar(400);
 }
 
+const admissao = await rpc(dedicada.token, 'admitir_sessao_familiar_nativa', {
+  p_request_id: crypto.randomUUID(),
+});
+assert.equal(admissao.status, 200);
+assert.equal((await admissao.json()).session_id, sessao(8));
+assert.equal(
+  sql(`select metodo from identidade.sessao where session_id='${sessao(8)}';`),
+  'familia',
+);
+
 const registro = urlRegistro(caso, turno);
 const familiar = urlFamilia(caso);
 assert.deepEqual((await edge(2, pro.cabecalhoCookie, registro, 200)).dados, null);
@@ -144,7 +175,8 @@ assert.deepEqual(await (await rpcFamilia(famOutro.token, outroCaso)).json(), [])
 assert.deepEqual(await edge(7, famOutro.cabecalhoCookie, urlFamilia(outroCaso), 200), {
   dados: null,
 });
-assert.deepEqual(await edge(6, fam.cabecalhoCookie, familiar, 200), { dados: null });
+for (const [n, familia] of familias)
+  assert.deepEqual(await edge(n, familia.cabecalhoCookie, familiar, 200), { dados: null });
 assert.equal(
   sql(`select has_table_privilege('authenticated', 'cadastro.turno_registro', 'select')
   or has_table_privilege('service_role', 'cadastro.turno_registro', 'select');`),
@@ -160,7 +192,8 @@ const privado = {
 };
 assert.equal((await edge(2, pro.cabecalhoCookie, registro, 200, privado)).dados.versao, 1);
 assert.equal((await edge(2, pro.cabecalhoCookie, registro, 200)).dados.descricao, textoPrivado);
-assert.deepEqual(await edge(6, fam.cabecalhoCookie, familiar, 200), { dados: null });
+for (const [n, familia] of familias)
+  assert.deepEqual(await edge(n, familia.cabecalhoCookie, familiar, 200), { dados: null });
 
 const compartilhado = {
   ...privado,
@@ -174,16 +207,20 @@ assert.equal((await edge(2, pro.cabecalhoCookie, registro, 200, compartilhado)).
 await edge(2, pro.cabecalhoCookie, registro, 409, { ...compartilhado, descricao: textoPrivado });
 await edge(2, pro.cabecalhoCookie, urlRegistro(outroCaso, legado), 409, privado);
 
-const projecao = await rpcFamilia(fam.token);
-assert.equal(projecao.status, 200);
-const dados = await projecao.json();
-assert.equal(dados.length, 1);
-assert.deepEqual(Object.keys(dados[0]).sort(), ['descricao', 'instante', 'profissional']);
-assert.ok(dados[0].descricao.valor.ciphertext);
-assert.ok(!JSON.stringify(dados).includes(textoFamiliar));
-assert.deepEqual(await edge(6, fam.cabecalhoCookie, familiar, 200), {
-  dados: { profissional: nome, instante: '2026-12-02T12:00:00.000Z', descricao: textoFamiliar },
-});
+for (const [n, familia] of familias) {
+  const projecao = await rpcFamilia(familia.token);
+  assert.equal(projecao.status, 200);
+  const dados = await projecao.json();
+  assert.equal(dados.length, 1);
+  assert.deepEqual(Object.keys(dados[0]).sort(), ['descricao', 'instante', 'profissional']);
+  assert.ok(dados[0].descricao.valor.ciphertext);
+  assert.ok(!JSON.stringify(dados).includes(textoFamiliar));
+  assert.deepEqual(await edge(n, familia.cabecalhoCookie, familiar, 200), {
+    dados: { profissional: nome, instante: '2026-12-02T12:00:00.000Z', descricao: textoFamiliar },
+  });
+  assert.equal((await rpcFamilia(familia.token, outroCaso)).status, 403);
+  await edge(n, familia.cabecalhoCookie, urlFamilia(outroCaso), 403);
+}
 await edge(6, fam.cabecalhoCookie, registro, 403);
 await edge(6, fam.cabecalhoCookie, registro, 403, compartilhado);
 await edge(1, admin.cabecalhoCookie, familiar, 403);
@@ -214,23 +251,27 @@ assert.equal((await edge(6, fam.cabecalhoCookie, familiar, 200)).dados.descricao
 
 sql(`begin; set local session_replication_role = replica;
 update cadastro.acesso_paciente set revogada_em=clock_timestamp(), revogado_por_usuario_id='${pessoa(1)}',
-  motivo_revogacao_cifrado=${literal(JSON.stringify(nomeCifrado))}, versao=versao+1 where paciente_id='${caso}' and usuario_id='${pessoa(6)}';
+  motivo_revogacao_cifrado=${literal(JSON.stringify(nomeCifrado))}, versao=versao+1 where paciente_id='${caso}' and usuario_id in ('${pessoa(6)}','${pessoa(8)}');
 commit;`);
-assert.equal((await rpcFamilia(fam.token)).status, 403);
-await edge(6, fam.cabecalhoCookie, familiar, 403);
+for (const [n, familia] of familias) {
+  assert.equal((await rpcFamilia(familia.token)).status, 403);
+  await edge(n, familia.cabecalhoCookie, familiar, 403);
+}
 
 sql(`begin; set local session_replication_role = replica;
 update cadastro.acesso_paciente set revogada_em=null, revogado_por_usuario_id=null, motivo_revogacao_cifrado=null,
-  versao=versao+1 where paciente_id='${caso}' and usuario_id='${pessoa(6)}';
+  versao=versao+1 where paciente_id='${caso}' and usuario_id in ('${pessoa(6)}','${pessoa(8)}');
 update identidade.sessao set revogada_em=clock_timestamp(), revogada_por_usuario_id='${pessoa(1)}',
-  motivo_revogacao_cifrado=${literal(JSON.stringify(nomeCifrado))} where session_id='${sessao(6)}';
+  motivo_revogacao_cifrado=${literal(JSON.stringify(nomeCifrado))} where session_id in ('${sessao(6)}','${sessao(8)}');
 commit;`);
-assert.equal((await rpcFamilia(fam.token)).status, 401);
-await edge(6, fam.cabecalhoCookie, familiar, 401);
+for (const [n, familia] of familias) {
+  assert.equal((await rpcFamilia(familia.token)).status, 401);
+  await edge(n, familia.cabecalhoCookie, familiar, 401);
+}
 assert.equal(
   sql(`select count(*) from auditoria.evento where acao = 'api.salvar_registro_turno';`),
   '5',
 );
 console.log(
-  'RPC e Edge locais: opt-in, turno legado, ordem, reenvio, negações, vínculo e sessão revogados.',
+  'RPC e Edge locais: família dedicada e gerenciada, opt-in, turno legado, reenvio e revogações.',
 );

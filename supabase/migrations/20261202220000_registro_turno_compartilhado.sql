@@ -19,7 +19,7 @@ revoke all on cadastro.turno_registro from public, anon, authenticated, service_
 
 create role ffcmapp_turno_registro_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_turno_registro_owner to current_user with inherit false, set true granted by current_user;
-grant usage on schema api, auditoria, auth_privado, cadastro, identidade to ffcmapp_turno_registro_owner;
+grant usage on schema api, auditoria, auth_privado, cadastro, identidade, public to ffcmapp_turno_registro_owner;
 grant create on schema api, cadastro to ffcmapp_turno_registro_owner;
 grant execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.sessoes() to ffcmapp_turno_registro_owner;
 
@@ -29,7 +29,7 @@ declare
   papel name;
   temporario boolean;
 begin
-  foreach papel in array array['ffcmapp_acessos_owner', 'ffcmapp_atestado_verificador_owner'] loop
+  foreach papel in array array['ffcmapp_acessos_owner', 'ffcmapp_sessao_familiar_owner', 'ffcmapp_atestado_verificador_owner'] loop
     temporario := not pg_has_role(migrador, papel, 'SET');
     if temporario then
       if exists (select 1 from pg_auth_members where roleid = papel::regrole
@@ -40,7 +40,10 @@ begin
     end if;
     perform set_config('role', papel, true);
     if papel = 'ffcmapp_acessos_owner' then
-      grant execute on function identidade.contexto_acesso_vigente(boolean) to ffcmapp_turno_registro_owner;
+      grant execute on function identidade.contexto_acesso_vigente(boolean),
+        identidade.cadastro_gerenciado_proprio(boolean) to ffcmapp_turno_registro_owner;
+    elsif papel = 'ffcmapp_sessao_familiar_owner' then
+      grant execute on function api.consultar_sessao_familiar_nativa(uuid) to ffcmapp_turno_registro_owner;
     else
       grant execute on function identidade.verificar_assinatura_atestado(text,text,jsonb,jsonb,text)
         to ffcmapp_turno_registro_owner;
@@ -66,10 +69,16 @@ create policy turno_registro_turno on cadastro.turno for select to ffcmapp_turno
 create policy turno_registro_turno_lock on cadastro.turno for update to ffcmapp_turno_registro_owner
   using (profissional_usuario_id = (select auth_privado.uid())) with check (false);
 
+grant select (id, perfil, ativo) on public.usuario to ffcmapp_turno_registro_owner;
+create policy turno_registro_usuario on public.usuario for select to ffcmapp_turno_registro_owner
+  using (id = (select auth_privado.uid()));
+
 grant select, insert, update on cadastro.turno_registro to ffcmapp_turno_registro_owner;
 create policy turno_registro_leitura on cadastro.turno_registro for select to ffcmapp_turno_registro_owner
   using (exists (select 1 from cadastro.turno t where t.id = turno_id
-    and (t.profissional_usuario_id = (select auth_privado.uid()) or compartilhar_com_familia)));
+    and (t.profissional_usuario_id = (select auth_privado.uid())
+      or (compartilhar_com_familia and exists (select 1 from public.usuario u
+        where u.id = (select auth_privado.uid()) and u.perfil = 'familia' and u.ativo)))));
 create policy turno_registro_escrita on cadastro.turno_registro for all to ffcmapp_turno_registro_owner
   using (exists (select 1 from cadastro.turno t where t.id = turno_id
     and t.profissional_usuario_id = (select auth_privado.uid())))
@@ -97,11 +106,17 @@ create function cadastro.autorizar_registro_turno(p_paciente_id uuid, p_familia 
 returns void language plpgsql set search_path = '' as $$
 declare
   contexto jsonb := identidade.contexto_acesso_vigente(false);
+  dedicada jsonb;
 begin
   if contexto is null then
-    raise sqlstate 'PT401' using message = 'NAO_AUTENTICADO';
-  end if;
-  if (p_familia and (contexto->>'perfil' is distinct from 'familia'
+    -- Contas gerenciadas devem passar pela própria sessão e nunca herdar a admissão dedicada.
+    if p_familia and not identidade.cadastro_gerenciado_proprio(false) then
+      dedicada := api.consultar_sessao_familiar_nativa(gen_random_uuid());
+    end if;
+    if dedicada#>>'{usuario,perfil}' is distinct from 'familia' then
+      raise sqlstate 'PT401' using message = 'NAO_AUTENTICADO';
+    end if;
+  elsif (p_familia and (contexto->>'perfil' is distinct from 'familia'
       or contexto->>'funcao' is distinct from 'familia' or contexto->>'metodo' is distinct from 'interno'))
     or (not p_familia and contexto->>'perfil' is distinct from 'profissional') then
     raise insufficient_privilege using message = 'SEM_PERMISSAO';
