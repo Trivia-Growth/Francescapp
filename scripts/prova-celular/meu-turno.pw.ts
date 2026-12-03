@@ -94,6 +94,7 @@ type Opcoes = {
   perderResposta?: 'abrir' | 'encerrar';
   falharAtual?: () => Promise<void>;
   falharPassagem?: () => Promise<void>;
+  esperarAbertura?: () => Promise<void>;
 };
 type Reserva = {
   epoca: number;
@@ -178,6 +179,7 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
         return dados(turno ?? null);
       case `${turnos}/abrir`:
         turno = { ...turnoAberto, turno_id: entrada.turno_id };
+        await opcoes.esperarAbertura?.();
         return opcoes.perderResposta === 'abrir' ? rota.abort() : dados(turno);
       case `${turnos}/encerrar`:
         turno = { ...turnoEncerrado, turno_id: entrada.turno_id };
@@ -455,6 +457,96 @@ test('revisão abertura cabe acima da barra fixa sem diminuir o alvo de toque', 
     expect.soft(confirmacao.height).toBeGreaterThanOrEqual(44);
     expect.soft(botao.height).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('padrões preserva a ocorrência local e impede envio ao turno encerrado fora da tela', async ({
+  page,
+}) => {
+  const { pedidos, encerrarFora } = await preparar(page, {
+    turno: turnoAberto,
+    semPassagemAnterior: true,
+  });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Registrar atividade' }).click();
+  await tela.getByRole('button', { name: 'Registrar ocorrência' }).click();
+  const formulario = tela.locator('form[data-editor-turno]');
+  const descricao = formulario.getByRole('textbox', { name: 'Descrição da ocorrência' });
+  const texto = 'Ocorrência fictícia mantida em edição.';
+  await descricao.fill(texto);
+  await formulario.getByLabel('Data e horário da ocorrência').fill('2026-12-01T09:30');
+  await formulario
+    .getByRole('textbox', { name: 'Providência tomada' })
+    .fill('Providência fictícia.');
+  const registrar = formulario.getByRole('button', { name: 'Registrar', exact: true });
+  await expect(registrar).toBeEnabled();
+  encerrarFora();
+  await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+  await expect(tela.getByText('Encerrado', { exact: true })).toBeVisible();
+  const pedidoProibido = page
+    .waitForRequest((req) => req.method() === 'POST' && new URL(req.url()).pathname === execucao, {
+      timeout: 800,
+    })
+    .then(
+      (req) => req.postDataJSON(),
+      (erro) => {
+        if (erro.name !== 'TimeoutError') throw erro;
+        return null;
+      },
+    );
+  await formulario.dispatchEvent('submit', { cancelable: true });
+  expect(await pedidoProibido).toBeNull();
+  await expect(registrar).toBeDisabled();
+  await expect(descricao).toHaveValue(texto);
+  await expect(
+    tela.getByText('O turno deste registro foi encerrado.', { exact: true }),
+  ).toBeVisible();
+  await expect(tela.getByRole('checkbox', { name: /Confirmo que desejo abrir/ })).toBeDisabled();
+  await tela.getByRole('button', { name: 'Descartar rascunho não enviado' }).click();
+  const dialogo = page.getByRole('dialog');
+  await dialogo.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(descricao).toHaveValue(texto);
+  await tela.getByRole('button', { name: 'Descartar rascunho não enviado' }).click();
+  await dialogo.getByRole('button', { name: 'Descartar', exact: true }).click();
+  await expect(formulario).toHaveCount(0);
+  await expect(tela.getByRole('checkbox', { name: /Confirmo que desejo abrir/ })).toBeEnabled();
+  expect(
+    pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho === execucao),
+  ).toEqual([]);
+});
+
+test('padrões abertura confirmada preserva o foco movido para fora de Meu turno', async ({
+  page,
+}) => {
+  let liberar = () => {};
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  const { pedidos } = await preparar(page, { esperarAbertura: () => espera });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  const fora = page.getByRole('button', { name: 'Voltar aos casos' });
+  const aberturaEmVoo = page.waitForRequest(
+    (req) => req.method() === 'POST' && new URL(req.url()).pathname === `${turnos}/abrir`,
+  );
+  try {
+    await tela.getByRole('checkbox', { name: /Confirmo que desejo abrir/ }).press('Space');
+    await tela.getByRole('button', { name: 'Abrir meu turno' }).press('Enter');
+    await aberturaEmVoo;
+    await fora.focus();
+    await expect(fora).toBeFocused();
+  } finally {
+    liberar();
+  }
+  await expect(tela.getByText('Aberto', { exact: true })).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolver) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolver())),
+      ),
+  );
+  await expect(fora).toBeFocused();
+  expect(pedidos.filter(({ caminho }) => caminho === `${turnos}/abrir`)).toHaveLength(1);
 });
 
 test('503 mantém estrutura neutra, Atualizar confirma ausência sem antecipar escrita', async ({

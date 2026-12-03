@@ -2,6 +2,12 @@
 
 O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) compõe Meu turno sobre a Ficha aprovada. A árvore de `5c13ec41` é idêntica à de `a8cf62db`, o ponto de partida selado do #181. A revisão independente, a prova conectada e o aceite de Lucas seguem no roteiro da coordenação.
 
+## Ocorrência após encerramento e foco durante a abertura
+
+Dois testes Chromium reproduziram os achados de Padrões em `36c38939`. Uma submissão chegou ao POST de execução depois de Atualizar turno confirmar o encerramento. A resposta de abertura também retirou o foco de **Voltar aos casos** depois que a pessoa já o havia movido para lá.
+
+A edição vinculada ao turno encerrado mantém os campos legíveis e oferece descarte mediante confirmação. O editor e o comando de envio verificam o turno vigente. A conferência de uma tentativa já enviada conserva o protocolo existente. A resposta da abertura respeita o foco escolhido durante a espera e a recuperação preserva o foco previsto quando a pessoa permanece na operação. Com Node 22 e guarda e trava locais, passaram 18 cenários Chromium e 22 testes Vitest, incluindo a prova de ciência já existente, as negativas de acesso e a recuperação de resposta incerta. [Provas Chromium](../../../scripts/prova-celular/meu-turno.pw.ts)
+
 ## Revisão do #183 sobre `67d0d8ac`
 
 A entrada no turno aberto consulta a projeção da passagem e apresenta a síntese pendente de ciência com autor e instante do turno anterior. A espera e a indisponibilidade ficam nessa região. O registro permitido segue operável e a ciência exige ação explícita. **Atualizar turno** relê a passagem no mesmo contexto e reflete a ciência já confirmada pelo servidor. Se o turno foi encerrado durante a edição, a tela permite revisar a cópia local e descartá-la mediante confirmação. O aviso explica o bloqueio da abertura enquanto o rascunho estiver pendente.

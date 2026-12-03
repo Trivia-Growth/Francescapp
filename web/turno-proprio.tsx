@@ -163,7 +163,7 @@ export function TelaTurnoProprio({
   const alvoPassagem = useRef<HTMLElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const recuperarRef = useRef<HTMLButtonElement>(null);
-  const devolverFoco = useRef(false);
+  const origemFocoDaOperacao = useRef<Element | null>(null);
   const localizacaoPendenteRef = useRef<{
     turnoId: string;
     momento: 'abertura' | 'encerramento';
@@ -440,8 +440,24 @@ export function TelaTurnoProprio({
   );
 
   useEffect(() => {
-    if (ocupada || !devolverFoco.current) return;
-    devolverFoco.current = false;
+    const cancelarRetorno = (evento: FocusEvent) => {
+      if (evento.target !== origemFocoDaOperacao.current && evento.target !== document.body)
+        origemFocoDaOperacao.current = null;
+    };
+    document.addEventListener('focusin', cancelarRetorno);
+    return () => document.removeEventListener('focusin', cancelarRetorno);
+  }, []);
+
+  const solicitarRetornoDeFoco = useCallback(() => {
+    origemFocoDaOperacao.current = document.activeElement ?? document.body;
+  }, []);
+
+  useEffect(() => {
+    const origem = origemFocoDaOperacao.current;
+    if (ocupada || !origem) return;
+    origemFocoDaOperacao.current = null;
+    const ativo = document.activeElement;
+    if (document.hidden || (ativo && ativo !== origem && ativo !== document.body)) return;
     (pendente ? recuperarRef.current : tituloRef.current)?.focus();
   }, [ocupada, pendente]);
 
@@ -498,8 +514,8 @@ export function TelaTurnoProprio({
       if (ocupadaRef.current || pendenteRef.current) throw new Error('Recupere operação pendente');
       if (execucaoPendenteRef.current)
         throw new Error('Conclua ou recupere o registro de execução antes de encerrar.');
+      solicitarRetornoDeFoco();
       definirOcupada(true);
-      devolverFoco.current = true;
       definirStatus('Encerrando seu turno…');
       try {
         const barreira = await servico.consultarBarreira(sinal);
@@ -551,6 +567,7 @@ export function TelaTurnoProprio({
       servico,
       pacienteId,
       opcoes.localizacao,
+      solicitarRetornoDeFoco,
       definirOcupada,
       definirPendente,
       marcarTentativaTurno,
@@ -581,7 +598,7 @@ export function TelaTurnoProprio({
       passagemPendenteRef.current
     )
       return;
-    devolverFoco.current = true;
+    solicitarRetornoDeFoco();
     void executar('Abrindo seu turno…', async () => {
       const sinal = controladorRef.current?.signal;
       const barreira = await servico.consultarBarreira(sinal);
@@ -680,7 +697,7 @@ export function TelaTurnoProprio({
             peso="principal"
             aria-disabled={ocupada || !pendente}
             aoAtivar={() => {
-              devolverFoco.current = true;
+              solicitarRetornoDeFoco();
               void executar('Recuperando resultado…', reconciliar);
             }}
           >

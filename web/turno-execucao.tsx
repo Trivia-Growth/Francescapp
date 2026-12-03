@@ -32,6 +32,7 @@ import type { Turno } from '../packages/contracts/src/turno.ts';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.ts';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { confirmarDescarte } from './confirmacao.js';
 import './estilos/tema.css';
 import { FichaPlantao, type ServicosFichaPlantao } from './ficha-plantao.js';
@@ -409,8 +410,14 @@ export function ExecucaoTurno({
     })();
   }
 
+  function permiteGravarNoTurno(classe: ClasseExecucao, turnoId: string | null | undefined) {
+    return classe === 'prescricao' || (turno?.situacao === 'aberto' && turno.turno_id === turnoId);
+  }
+
   function enviarDoEditor(conteudo: ConteudoExecucaoPublico, motivo?: string) {
-    if (e.tentativa || e.ocupada) return;
+    if (!e.ativa || e.tentativa || e.ocupada) return;
+    const turnoId = conteudo.classe === 'prescricao' ? null : conteudo.dados.turno_id;
+    if (!permiteGravarNoTurno(conteudo.classe, turnoId)) return;
     const atual = e.editor?.atual;
     const validado = gravarExecucaoPublicaSchema.safeParse({
       epoca: e.barreira?.epoca,
@@ -692,6 +699,8 @@ export function ExecucaoTurno({
   if (perdida) return null;
 
   const turnoAberto = turno?.situacao === 'aberto';
+  const turnoDoEditor = e.editor?.atual?.turno_id ?? turno?.turno_id;
+  const editorSemTurnoAberto = e.editor && !permiteGravarNoTurno(e.editor.classe, turnoDoEditor);
   const travaLeitura = e.ocupada || leituraPendente();
   const travaNovo =
     !e.barreira ||
@@ -769,6 +778,21 @@ export function ExecucaoTurno({
         Atualizar catálogo
       </Botao>
       {acompanharRevalidacao ? null : acoesDeRegistro}
+      {editorSemTurnoAberto ? (
+        <EstadoErro
+          tom="atencao"
+          titulo={
+            turno?.situacao === 'encerrado' && turno.turno_id === turnoDoEditor
+              ? 'O turno deste registro foi encerrado.'
+              : 'O turno deste registro precisa estar aberto.'
+          }
+          texto={
+            e.tentativa
+              ? 'Confira o resultado do envio anterior.'
+              : 'Revise os campos e descarte explicitamente o rascunho.'
+          }
+        />
+      ) : null}
       <div className="w-full min-w-0 empty:hidden">
         {e.editor ? (
           <EditorExecucao
@@ -787,6 +811,7 @@ export function ExecucaoTurno({
             }}
             registrar={registrarPunho}
             travado={
+              Boolean(editorSemTurnoAberto) ||
               e.ocupada ||
               e.tentativa !== null ||
               !e.barreira ||

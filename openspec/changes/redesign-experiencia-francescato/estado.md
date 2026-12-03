@@ -10,6 +10,8 @@ Na primeira composição, passaram 52 testes em sete arquivos de Vitest e 17 em 
 
 Os quatro achados sobre `67d0d8ac` foram reproduzidos e corrigidos. A entrada com turno aberto faz 3 GETs próprios, incluindo a apresentação da passagem pendente de ciência conforme FR-057. A espera e a falha temporária ficam na região da passagem. A atualização relê a ciência vigente e o encerramento externo oferece revisão e descarte explícito da síntese local. A 390 e 320 × 844, a confirmação e o botão ficam acima da barra fixa, com alvos de 48 e 44 px. O botão termina em y=765,6, antes em y=816,4, com barra em y=773. Passaram 16 cenários Chromium e 22 testes focais Vitest com Node 22.23.5, guarda e trava em disco. [Antes e depois em 390 px](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/revisao-r13-390.webp) · [320 px](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/revisao-r13-320.webp)
 
+O complemento de Padrões reproduziu dois gatilhos em `36c38939` e os corrigiu no frontend. A ocorrência vinculada a turno encerrado fica legível para descarte explícito e sua submissão não emite POST. A confirmação assíncrona da abertura conserva o foco escolhido fora da região. Passaram 18 cenários Chromium e 22 testes Vitest em Node 22.23.5, incluindo ciência atualizada, recuperação idempotente e negativas da Ficha. [Reprodução e validação](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#ocorrência-após-encerramento-e-foco-durante-a-abertura)
+
 Próximos passos da coordenação são a prova conectada, a revisão independente, o gate final e o aceite explícito de Lucas.
 
 ## Detalhe do caso da equipe · 2.1–2.2
