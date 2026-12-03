@@ -134,6 +134,19 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // Só a leitura (design E9). `/api/sessao/sair` e `/api/auth/*` ficam na Netlify até o fim.
   { padrao: '/api/sessao', funcao: 'auth', destino: 'edge' },
 
+  // ── Lote 7 — identidade ────────────────────────────────────────────────────────────────────
+  { padrao: '/api/auth/google', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/tecnica', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/interno', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/interno/confirmacao/solicitar', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/callback', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/familiar/sessao', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/familiar/sessao/sair', funcao: 'auth', destino: 'netlify' },
+
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
   { padrao: '/api/acessos/barreira', funcao: 'barreira-acesso', destino: 'edge' },
   { padrao: '/api/acessos/barreira/reservar', funcao: 'barreira-acesso', destino: 'edge' },
