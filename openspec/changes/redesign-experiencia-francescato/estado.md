@@ -3,11 +3,20 @@
 
 ## Portal da família · R6/R7 de 02/12 · C4.4
 
-O [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182) complementa a base `52a98841` com retrato e etiquetas publicados, próximos compromissos, último turno, última mensagem, Agenda e retorno pelo Diário. A migration `20261202221000` grava as publicações com visibilidade inicialmente fechada. Idade deriva do nascimento cadastrado quando autorizada. A RPC exige sessão, vínculo, audiência e atestado da Edge. Os recados têm conteúdo próprio, e o último retorno no Diário apresenta a data e aponta para o histórico do canal. O último turno usa a Edge da #183.
+O [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182) complementa a base `52a98841` com retrato e etiquetas publicados, próximos compromissos, último turno, Mensagens da equipe, Agenda e retorno pelo Diário. A migration `20261202221000` (só no #182, sem aplicação remota) grava as publicações com visibilidade inicialmente fechada. O último turno usa a Edge da #183.
 
-O Chromium confirmou os dois modos de Família a 390 e 1440 px. Passaram 15 cenários de interface, incluindo 12 jornadas anteriores e o retry por teclado. Passaram 68 testes focais Vitest, lint, typecheck, Deno, OpenSpec estrito e a suíte SQL, com restauração do esquema de referência e aplicação local da migration. A prova conectada confirmou a mesma publicação nos dois modos, as alçadas de escrita, a recusa de outro caso e de RPC sem atestado, retirada, vínculo e sessão revogados. O ensaio executou `20261202220000` e `20261202221000` na pilha local descartável, com #183 em `96279bb1`, e encerrou a pilha. [Comparativos, contrato e roteiro local](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).
+**Correções das revisões Spec e Padrões (03/12).** Os commits `3f5df18d`, `b8b0d131` e `2329eab4` retomam o trabalho interrompido do executor anterior.
+- P1: cada gravação leva `comando_id` e `versao_esperada`, com recibo em `operacao.requisicao`. O reenvio devolve a versão confirmada sem reaplicar conteúdo retirado ou editado depois, e a Edge distingue 503 `resultado_incerto`.
+- P2: alçada e vínculo são reavaliados após o `FOR UPDATE` em `cadastro.paciente`, a trava da troca de responsável e da substituição.
+- P3: o retrato exige um único bloco `VP8 ` de quadro-chave. P4: a auditoria registra criar, editar e retirar com publicação e versão.
+- S1: Mensagens da equipe mostra o trecho do último retorno ao próprio relato e abre o Diário com foco na entrada.
+- S2: as regiões reservam espera própria, e Falar com a equipe e o Diário sobrevivem a 503. O retry da página de mensagens foca o título.
+- S3: endereço salvo de Falar com a equipe só pré-marca com o Portal confirmado.
+- S4: sem a faixa de abas na página inicial com acompanhamento, e com os atalhos na ordem das pranchas, a prévia do turno termina em y=766 com a barra em 773 (390 px). Mensagens termina em y=889 (1440 px).
 
-Próximo passo: revisão independente do complemento e selo do HEAD pela coordenação. A composição local comprovou a integração com #183. O aceite visual continua com Lucas.
+**Evidência executada.** `verificar:rapido` e `typecheck:deno` verdes. A suíte SQL `testar-acompanhamento-familia-local.sh` passou 1/1 na cadeia de fixtures e no esquema de produção. Ela inclui duas conexões reais para a troca de responsável e um controle negativo sem a trava, que falhou como esperado. Passaram 43 testes Vitest focais em 8 arquivos e 16 cenários Chromium. OpenSpec estrito válido. A prova conectada com #183 em `d67f8d65` terminou com código 0 nas duas fases, a isolada do turno e a jornada composta. Ela cobriu as famílias dedicada e gerenciada, o comando com recibo e o 409 de versão vencida. Também cobriu o retry após retirada, WebP com anexo, o retorno do Diário só para o autor do relato e service_role sem privilégio. A pilha foi encerrada. As duas primeiras rodadas falharam com 503 PGRST002 porque o PostgREST ainda estava em backoff, antes de existir o esquema. O roteiro agora aguarda o cache de esquema. [Capturas de `2329eab4`, contrato e roteiro](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).
+
+Próximo passo: nova revisão independente das correções e selo do HEAD pela coordenação. O aceite visual continua com Lucas. Decisões vigentes: Administrador publica a identidade, e a coordenação efetiva vinculada também, conforme SC-VIS-032-E e o ADR. Administrador ou profissional vinculado publica compromissos e recados, com marcação explícita. Falar com a equipe usa o Diário com pedido de retorno. O último turno vem do #183.
 
 
 ## Detalhe do caso da equipe · 2.1–2.2
