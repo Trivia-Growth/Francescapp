@@ -52,6 +52,16 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - As janelas de corte dos próximos lotes seguem pendentes de autorização.
 
+## Lote 8 — rotas fora do inventário inicial
+
+- **Onde está:** branch `codex/edge-lote8` sobre `5c13ec41`. L8.1 concluída. A comparação de `git ls-tree` e E3 encontrou 12 nomes exclusivos da Netlify entre 51 funções Netlify, 39 nomes planejados e 28 entradas Edge.
+- **Compatibilidade:** o diff do #183 em `293721f7` preserva os endpoints e altera o cancelamento no cliente.
+- **Última tarefa:** L8.2 prepara 12 funções e 59 padrões no #185. A Edge reutiliza a composição da Netlify sobre o Supavisor transacional. O `deno check` inicial detectou a ausência de `pdf-lib` no mapa. O check da entrada de execução passou após registrar a mesma versão já usada pela Netlify.
+- **Última revisão:** Sol deu Padrões PASS e OpenSpec PASS para a preparação no diff corretivo `2e63d2d1..baa4c0ef`. Foram corrigidos precedência de escala, guardas do wildcard, inventário final e posse/parada do processo local.
+- **Evidência parcial:** 59 padrões com interruptores desligados, 12 recusas sem assinatura, matriz financeira com vínculo e outro caso e 403 pós-revogação em financeiro, turnos e execução de turno. A primeira execução saiu com 1 por casos novos com expectativas incorretas, ajustadas no diff revisado. A pilha foi parada pelo runner.
+- **Verificações:** `pnpm run typecheck:deno`, `openspec validate migrar-rotas-para-edge-functions --strict`, os 11 testes de encaminhamento e a prova SQL existente de vínculo financeiro e aprovador passaram.
+- **Próximo passo:** repetir o roteiro corrigido quando a trava da pilha estiver livre e registrar as provas e o selo do PR. Publicação e corte aguardam autorização. O corte de execução de turno exige retirar também o wildcard legado do `config.path`.
+
 ## Lote 3 — plano e coordenação
 
 - PR #140, branch `claude/edge-lote3`, base `main` com D8 em `b260d0a`. As nove Edge Functions migradas têm 20 caminhos na tabela, todos com destino `netlify`.
@@ -64,13 +74,3 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
 - **Próximo passo (só com autorização do dono):** repetir `lote4.sh` no SHA do corte, publicar as nove funções e trocar os 20 caminhos da tabela; `/api/familiar/pacientes/*` fica no `config.path` da Netlify.
 - **Bloqueadores:** autorização do dono; suporte a `*` na infra para o 21º caminho.
-
-
-## Lote 8 — rotas fora do inventário inicial
-
-- **Onde está:** branch `codex/edge-lote8` sobre `5c13ec41`. L8.1 concluída. A comparação de `git ls-tree` e E3 encontrou 12 nomes exclusivos da Netlify entre 51 funções Netlify, 39 nomes planejados e 28 entradas Edge.
-- **Compatibilidade:** o diff do #183 em `293721f7` preserva os endpoints e altera o cancelamento no cliente.
-- **Última tarefa:** L8.2 prepara 12 funções e 59 padrões no #185. A Edge reutiliza a composição da Netlify sobre o Supavisor transacional. O `deno check` inicial detectou a ausência de `pdf-lib` no mapa. O check da entrada de execução passou após registrar a mesma versão já usada pela Netlify.
-- **Última revisão:** Sol deu Padrões PASS e OpenSpec PASS para a preparação no diff corretivo `2e63d2d1..baa4c0ef`. Foram corrigidos precedência de escala, guardas do wildcard, inventário final e posse/parada do processo local.
-- **Evidência parcial:** 59 padrões com interruptores desligados, 12 recusas sem assinatura, matriz financeira com vínculo e outro caso e 403 pós-revogação em financeiro, turnos e execução de turno. A primeira execução saiu com 1 por casos novos com expectativas incorretas, ajustadas no diff revisado. A pilha foi parada pelo runner.
-- **Próximo passo:** repetir o roteiro corrigido após os lotes 6, 7 e 5 na fila e registrar as provas e o selo do PR. Publicação e corte aguardam autorização. O corte de execução de turno exige retirar também o wildcard legado do `config.path`.
