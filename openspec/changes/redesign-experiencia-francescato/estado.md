@@ -16,7 +16,20 @@ O [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182) complement
 
 **Evidência executada.** `verificar:rapido` e `typecheck:deno` verdes. A suíte SQL `testar-acompanhamento-familia-local.sh` passou 1/1 na cadeia de fixtures e no esquema de produção. Ela inclui duas conexões reais para a troca de responsável e um controle negativo sem a trava, que falhou como esperado. Passaram 43 testes Vitest focais em 8 arquivos e 16 cenários Chromium. OpenSpec estrito válido. A prova conectada com #183 em `d67f8d65` terminou com código 0 nas duas fases, a isolada do turno e a jornada composta. Ela cobriu as famílias dedicada e gerenciada, o comando com recibo e o 409 de versão vencida. Também cobriu o retry após retirada, WebP com anexo, o retorno do Diário só para o autor do relato e service_role sem privilégio. A pilha foi encerrada. As duas primeiras rodadas falharam com 503 PGRST002 porque o PostgREST ainda estava em backoff, antes de existir o esquema. O roteiro agora aguarda o cache de esquema. [Capturas de `2329eab4`, contrato e roteiro](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).
 
-Próximo passo: nova revisão independente das correções e selo do HEAD pela coordenação. O aceite visual continua com Lucas. Decisões vigentes: Administrador publica a identidade, e a coordenação efetiva vinculada também, conforme SC-VIS-032-E e o ADR. Administrador ou profissional vinculado publica compromissos e recados, com marcação explícita. Falar com a equipe usa o Diário com pedido de retorno. O último turno vem do #183.
+**Rodada final da revisão independente (03/12), sobre `8e1a7557`.**
+- `cf92ead0`: por decisão do dono, a identidade (foto e etiquetas) é publicada, editada e retirada somente pelo Administrador. A coordenação efetiva saiu da RPC e das políticas. O `conflito_versao` agora traz `versao_atual`, mas só a quem já passou pela alçada da publicação, e a Edge a propaga no 409 com contrato estrito. O recibo usa variável própria.
+- `dc56f6a7`: retorno do Diário ilegível deixa só essa região vazia.
+- `faf5b44c`: traz a correção do #183 para `executar-servico-teste.test.mjs`.
+
+Evidência: `verificar:rapido` verde, 19 Vitest afetados e `verificar:banco` do acompanhamento 1/1, na cadeia e no esquema de produção. A prova SQL inclui:
+- o Case Manager vinculado recusado ao publicar e retirar a identidade, sem receber a versão;
+- o Administrador retirando o recado do profissional com a versão devolvida no 409;
+- a família, outro profissional e o profissional sem vínculo sem receber versão;
+- duas conexões contra a revogação de vínculo.
+
+A prova conectada com #183 em `891cc772` terminou com código 0 nas duas fases, com o 409 real trazendo `versao_atual` = 2, e a pilha foi parada. A interface não mudou desde as pranchas de `2329eab4`. Os pontos de aceite visual, Mensagens abaixo da dobra a 390 px e a faixa de abas oculta, estão no README. O `verificar:pr` roda no HEAD que contém esta nota e grava o selo, com o resultado registrado na descrição do #182.
+
+Próximo passo: coordenação confere o selo; aceite visual de Lucas. Decisões vigentes do dono: Administrador publica a identidade; Administrador ou profissional vinculado publica compromissos e recados, com marcação explícita; Falar com a equipe usa o Diário com pedido de retorno; o último turno vem do #183.
 
 
 ## Detalhe do caso da equipe · 2.1–2.2
