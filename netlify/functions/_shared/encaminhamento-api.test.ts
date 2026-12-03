@@ -60,11 +60,11 @@ it.each(['/api/pacientes/resumo', '/api/pacientes/casos'])(
       expect(edicaoPaciente?.path).toContain('/api/pacientes/:paciente_id');
       expect(edicaoPaciente?.excludedPath).toContain(caminho);
     } else {
-      // Com a rota por ID na Edge, o rewrite também casaria este caminho. Ele fica com a função
-      // `pacientes` porque a Netlify processa `config.path` antes dos redirects (prova em
-      // produção no corte do lote 4). Levar este caminho à Edge exige rever esta garantia.
+      // O rewrite com `force` vence o `config.path` da função (corte do lote 4, 03/12/2026: a
+      // rota por ID na Edge capturou `resumo` e `casos`). Só pode ir à Edge com eles, e a regra
+      // deles precisa vir antes no `netlify.toml`, porque vale a primeira que casa.
       expect(edicaoPaciente).toBeUndefined();
-      expect(tabelaEncaminhamentoApi[indice]?.destino).toBe('netlify');
+      expect(tabelaEncaminhamentoApi[indice]?.destino).toBe('edge');
     }
     expect(indice).toBeLessThan(
       tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === '/api/pacientes/:paciente_id'),

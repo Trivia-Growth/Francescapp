@@ -240,14 +240,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/pacientes/:paciente_id"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/edicao-paciente/api/pacientes/:paciente_id"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_0FC9E0102CD7C0D1AFDCE459"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/pacientes/edicao/disponibilidade"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/edicao-paciente/api/pacientes/edicao/disponibilidade"
   status = 200
