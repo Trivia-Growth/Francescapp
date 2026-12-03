@@ -64,6 +64,134 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/acessos/barreira"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-acesso/api/acessos/barreira"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_73082825A7ED8F876A17E2ED"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/acessos/barreira/reservar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-acesso/api/acessos/barreira/reservar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_9E6A707420851AF9D8215B97"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/acessos/barreira/encerrar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-acesso/api/acessos/barreira/encerrar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_72DCACAA994F0CDD98270A9F"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/acessos/barreira/reconhecer"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-acesso/api/acessos/barreira/reconhecer"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_D3A37F8F31C3D332E0EEBC22"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/contatos/barreira"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-contato/api/contatos/barreira"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_59158261CFBA89E629E66FC4"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/contatos/barreira/reservar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-contato/api/contatos/barreira/reservar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_59465F9F0C7DFC89AF081B1E"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/contatos/barreira/encerrar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-contato/api/contatos/barreira/encerrar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_ADB277E087CAEEDAA116F64A"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/contatos/barreira/reconhecer"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-contato/api/contatos/barreira/reconhecer"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_F7383A987D1515DB2DEAC3A7"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/equipe/barreira"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-equipe/api/equipe/barreira"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_39AD3E2E332F526B5DEFFC8D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/equipe/barreira/reservar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-equipe/api/equipe/barreira/reservar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_518EA2C5EEF8962873B4F1D3"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/equipe/barreira/encerrar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-equipe/api/equipe/barreira/encerrar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_1334033D322618CEA0FEE2F4"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/equipe/barreira/reconhecer"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-equipe/api/equipe/barreira/reconhecer"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_B8CDE102CD07BADCC86622AD"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/tarefas/barreira"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-tarefa/api/tarefas/barreira"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_6078E4E100FA482EB663B09D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/tarefas/barreira/reservar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-tarefa/api/tarefas/barreira/reservar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C0E474361A33912343A7AA27"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/tarefas/barreira/encerrar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-tarefa/api/tarefas/barreira/encerrar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_FFD1E135EC155127DAC4E85D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/tarefas/barreira/reconhecer"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/barreira-tarefa/api/tarefas/barreira/reconhecer"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_F04F36F1A4799F959E5F2D71"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/acessos"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/acessos/api/acessos"
   status = 200

@@ -4,14 +4,6 @@ import { comporBarreiraAcessoNativa } from './_shared/compor-barreira-acesso-nat
 import { configurarDependenciasNativas } from './_shared/configurar-dependencias-nativas.ts';
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 
-export const config = {
-  path: [
-    '/api/acessos/barreira',
-    '/api/acessos/barreira/reservar',
-    '/api/acessos/barreira/encerrar',
-    '/api/acessos/barreira/reconhecer',
-  ],
-};
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 export default async function barreiraAcesso(request: Request): Promise<Response> {
   const falha = (
