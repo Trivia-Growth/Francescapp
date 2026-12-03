@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { tabelaEncaminhamentoApi } from './encaminhamento-api.ts';
 import { caminhoConcessoesEquipe } from './entrada-concessoes-equipe-nativa.ts';
 
 /** A plataforma lê `export const config` ESTATICAMENTE, no build, sem executar o módulo.
@@ -40,6 +41,19 @@ it('declara o caminho de toda função como literal, nunca por constante importa
 it('mantém o literal do roteamento igual ao caminho que o handler atende', () => {
   // O handler compara `url.pathname` com esta constante; se o literal do roteamento divergir,
   // a função passa a ser publicada num endereço que ela mesma recusa.
-  const trecho = configuracaoDe('concessoes-equipe.ts') ?? '';
+  // Depois do corte, o roteamento é a regra de rewrite gerada da tabela, e a Edge Function
+  // atende o mesmo caminho; o literal continua obrigatório enquanto a função estiver na Netlify.
+  const trecho = configuracaoDe('concessoes-equipe.ts');
+  if (trecho === null) {
+    expect(
+      tabelaEncaminhamentoApi.some(
+        (rota) =>
+          rota.funcao === 'concessoes-equipe' &&
+          rota.destino === 'edge' &&
+          rota.padrao === caminhoConcessoesEquipe,
+      ),
+    ).toBe(true);
+    return;
+  }
   expect(trecho).toContain(`'${caminhoConcessoesEquipe}'`);
 });

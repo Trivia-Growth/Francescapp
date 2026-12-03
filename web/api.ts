@@ -32,6 +32,15 @@ import {
   sucessoRespostaSchema,
   chaveIdempotenciaSchema,
 } from '../packages/contracts/src/comum.js';
+import {
+  andamentoCasoSchema,
+  caminhosEtapasCaso,
+  etapaCasoEquipeSchema,
+  etapaCasoRegistradaSchema,
+  historicoEtapaCasoEntradaSchema,
+  historicoEtapaCasoSchema,
+  registrarEtapaCasoSchema,
+} from '../packages/contracts/src/etapas-caso.js';
 import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
 import {
   sessaoNativaSchema,
@@ -83,6 +92,30 @@ const rotas = {
   listarPacientes: contratosRotas.listarPacientes,
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
+  etapaDaEquipe: {
+    metodo: 'GET',
+    caminho: caminhosEtapasCaso.etapa,
+    entrada: z.object({}).strict(),
+    saida: etapaCasoEquipeSchema,
+  },
+  andamentoDoCaso: {
+    metodo: 'GET',
+    caminho: caminhosEtapasCaso.andamento,
+    entrada: z.object({}).strict(),
+    saida: andamentoCasoSchema,
+  },
+  historicoDaEtapa: {
+    metodo: 'GET',
+    caminho: caminhosEtapasCaso.historico,
+    entrada: historicoEtapaCasoEntradaSchema,
+    saida: historicoEtapaCasoSchema,
+  },
+  registrarEtapa: {
+    metodo: 'POST',
+    caminho: caminhosEtapasCaso.etapa,
+    entrada: registrarEtapaCasoSchema,
+    saida: etapaCasoRegistradaSchema,
+  },
   listarConcessoes: contratosRotas.listarConcessoes,
   criarConcessao: {
     ...contratosRotas.criarConcessao,
@@ -884,6 +917,38 @@ export class ClienteFFCM {
     if (vinculo.paciente_id.toLowerCase() !== pacienteId.toLowerCase())
       throw new FalhaApi('servico_indisponivel');
     return vinculo;
+  }
+
+  consultarEtapaDaEquipe(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('etapaDaEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarAndamentoDoCaso(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('andamentoDoCaso', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarHistoricoDaEtapa(pacienteId: string, antes: number | undefined, sinal: AbortSignal) {
+    const pagina = antes === undefined ? {} : { antes_da_versao: String(antes) };
+    return this.#enviar('historicoDaEtapa', pagina, { protegido: true, pacienteId, sinal });
+  }
+
+  async registrarEtapa(
+    pacienteId: string,
+    entrada: z.input<typeof registrarEtapaCasoSchema>,
+    chave: string,
+    sinal: AbortSignal,
+  ) {
+    if (!chaveIdempotenciaSchema.safeParse(chave).success)
+      throw new FalhaApi('entrada_invalida', 422);
+    const resultado = await this.#enviar('registrarEtapa', entrada, {
+      protegido: true,
+      pacienteId,
+      chave,
+      sinal,
+    });
+    if (resultado.etapa !== entrada.etapa || resultado.versao !== entrada.versao_esperada + 1)
+      throw new FalhaApi('servico_indisponivel');
+    return resultado;
   }
 
   listarVinculosProfissionais(pacienteId: string, cursor?: string) {

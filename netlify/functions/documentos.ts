@@ -3,14 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { listaConfigurada, servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaDocumentoCasoNativa } from './_shared/entrada-documento-caso-nativa.ts';
 
-export const config = {
-  path: [
-    '/api/pacientes/:paciente_id/documentos',
-    '/api/pacientes/:paciente_id/documentos/:documento_id/arquivo',
-    '/api/documentos/disponibilidade',
-  ],
-};
-
 let entrada: ReturnType<typeof criarEntradaDocumentoCasoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

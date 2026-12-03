@@ -6,6 +6,4 @@ import { criarRotaConcessoesEquipe } from './_shared/rota-concessoes-equipe.ts';
  * página 404 da própria plataforma, e a aba Equipe da Administração não funcionava em
  * produção. `caminhoConcessoesEquipe` continua sendo a fonte do handler; o teste
  * `_shared/rotas-literais.test.ts` confere que os dois não se separem. */
-export const config = { path: ['/api/admin/concessoes-equipe'] };
-
 export default criarRotaConcessoesEquipe(process.env);

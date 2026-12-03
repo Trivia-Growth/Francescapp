@@ -19,10 +19,18 @@ export type SecaoFicha = {
   descarte?: string;
 };
 
+export type AcaoFichaEquipe =
+  | 'registrar-evolucao'
+  | 'anexar-documento'
+  | 'novo-objetivo'
+  | 'agendar-compromisso';
+
 export type OpcoesFicha = {
   paciente: PacienteFicha;
   secoes: SecaoFicha[];
   nivelTitulo?: 1 | 2;
+  acoesEquipe?: readonly AcaoFichaEquipe[];
+  aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
   /** Ids que ficam na primeira faixa; os demais entram em "Mais seções". Sem esta lista, ou
    * se ela cobrir todas as seções recebidas, a ficha mantém a faixa única de sempre. */
   primarias?: readonly string[];
