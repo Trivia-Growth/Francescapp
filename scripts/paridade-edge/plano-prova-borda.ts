@@ -5,6 +5,7 @@ import {
   tabelaEncaminhamentoApi,
 } from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import { casarCaminho } from '../../supabase/functions/_shared/edge/caminho-edge.ts';
+import { funcaoPublicada } from './assinatura-local.ts';
 import type { Lote } from './tipos.ts';
 
 const funcoes = [
@@ -64,7 +65,7 @@ if (!funcao) {
   const { lote }: { lote: Lote } = await import(`./plano-${funcao}.ts`);
   const caso = lote.casos.vigente?.[0];
   assert.ok(caso, 'O controle de acesso direto precisa de caminho válido.');
-  const resposta = await fetch(`${base}/${lote.funcao}${caso.caminho}`, {
+  const resposta = await fetch(`${base}/${funcaoPublicada(lote.funcao)}${caso.caminho}`, {
     method: caso.metodo ?? 'GET',
   });
   assert.equal(resposta.status, 404, 'Acesso direto sem assinatura.');

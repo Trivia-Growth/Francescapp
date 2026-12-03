@@ -79,12 +79,12 @@ until grep -Fq "Listening on $FFCM_PROVA_EDGE_BASE/" "$resultados/deno.log"; do
 done
 
 provar() {
-  node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+  node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
     scripts/paridade-edge/regras-atendimento.ts "$1"
 }
 
 status=$(curl -sS --max-time 15 -o "$resultados/sem-assinatura.json" -w '%{http_code}' \
-  "$FFCM_PROVA_EDGE_BASE/regras-atendimento/api/regras-atendimento")
+  "$FFCM_PROVA_EDGE_BASE/${FFCM_PROVA_EDGE_FUNCAO:-regras-atendimento}/api/regras-atendimento")
 test "$status" = 404
 jq -e '.erro.codigo == "nao_encontrado"' "$resultados/sem-assinatura.json" >/dev/null
 provar vigente

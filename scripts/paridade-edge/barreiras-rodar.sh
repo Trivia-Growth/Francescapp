@@ -101,7 +101,7 @@ servir() {
 
 provar() {
   printf '%s %s\n' "$1" "$2"
-  FFCM_PROVA_BARREIRA="$1" node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+  FFCM_PROVA_BARREIRA="$1" node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
     scripts/paridade-edge/barreiras.ts "$2"
 }
 
@@ -110,7 +110,7 @@ for item in $rotas; do
   funcao="barreira-${item%:*}"
   servir "$funcao"
   status=$(curl -sS --noproxy '*' --max-time 7 -o /dev/null -w '%{http_code}' \
-    "$FFCM_PROVA_EDGE_BASE/$funcao/api/${item#*:}/barreira")
+    "$FFCM_PROVA_EDGE_BASE/${FFCM_PROVA_EDGE_FUNCAO:-$funcao}/api/${item#*:}/barreira")
   if [ "$status" != 404 ]; then
     printf '%s direto sem assinatura: HTTP %s, esperava 404.\n' "$funcao" "$status" >&2
     exit 1

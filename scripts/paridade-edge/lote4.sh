@@ -77,7 +77,7 @@ fase() {
   servir "$funcao" "$estado"
   if [ "$estado" = ligado ]; then extra=$ligados; else extra=; fi
   # shellcheck disable=SC2086
-  if env $extra "$@" node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+  if env $extra "$@" node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
     "scripts/paridade-edge/$arquivo.ts" "$nome" > "$log/$arquivo-$nome.json" 2>&1; then
     echo "ok    $funcao/$nome ($(grep -o '"casos": [0-9]*' "$log/$arquivo-$nome.json"))"
   else
@@ -89,11 +89,12 @@ fase() {
 # outro segredo, a resposta é a de caminho desconhecido (404), nada da composição é alcançado.
 direto() {
   funcao=$1 caminho=$2
-  sem=$(curl -s -o /dev/null -w '%{http_code}' "$FFCM_PROVA_EDGE_BASE/$funcao$caminho")
+  publicada=${FFCM_PROVA_EDGE_FUNCAO:-$funcao}
+  sem=$(curl -s -o /dev/null -w '%{http_code}' "$FFCM_PROVA_EDGE_BASE/$publicada$caminho")
   b64() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
   corpo="$(printf '{"alg":"HS256","typ":"JWT"}' | b64).$(printf '{"iss":"netlify","exp":%s,"deploy_context":"production"}' $(($(date +%s) + 60)) | b64)"
   forjada="$corpo.$(printf '%s' "$corpo" | openssl dgst -sha256 -hmac "segredo-ficticio-errado-com-32-caracteres" -binary | b64)"
-  outra=$(curl -s -o /dev/null -w '%{http_code}' -H "x-nf-sign: $forjada" "$FFCM_PROVA_EDGE_BASE/$funcao$caminho")
+  outra=$(curl -s -o /dev/null -w '%{http_code}' -H "x-nf-sign: $forjada" "$FFCM_PROVA_EDGE_BASE/$publicada$caminho")
   if [ "$sem/$outra" = 404/404 ]; then echo "ok    $funcao/direto (sem assinatura 404, assinatura forjada 404)"
   else falhas=$((falhas + 1)); echo "FALHA $funcao/direto: sem assinatura $sem, forjada $outra"; fi
 }
@@ -107,7 +108,7 @@ conferir() {
 carteira9() {
   servir pacientes ligado
   # shellcheck disable=SC2086
-  env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-carteira.ts 9 2>/dev/null
+  env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-carteira.ts 9 2>/dev/null
 }
 id() { printf '%s-0000-4000-8000-%012d' "$LOTE4_SEMENTE" "$1"; }
 
@@ -155,16 +156,16 @@ direto convites-familiares /api/admin/convites-familiares
 escritas() {
   servir "$1" ligado
   # shellcheck disable=SC2086
-  if env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-escritas-edge.ts "$2" \
+  if env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-escritas-edge.ts "$2" \
     > "$log/escritas-$2.txt" 2>&1; then grep '^ok' "$log/escritas-$2.txt"
   else falhas=$((falhas + 1)); cat "$log/escritas-$2.txt"; fi
 }
 escritas pacientes cadastro
 escritas contato contato
 escritas acesso-paciente conceder
-conferir "paciente Edge na carteira da pessoa 9 com o acesso (netlify edge)" "1 1" "$(servir pacientes ligado; env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
+conferir "paciente Edge na carteira da pessoa 9 com o acesso (netlify edge)" "1 1" "$(servir pacientes ligado; env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
 escritas acesso-paciente revogar
-conferir "paciente Edge na carteira da pessoa 9 logo após a revogação (netlify edge)" "0 0" "$(servir pacientes ligado; env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
+conferir "paciente Edge na carteira da pessoa 9 logo após a revogação (netlify edge)" "0 0" "$(servir pacientes ligado; env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
 escritas concessoes-equipe equipe
 
 echo "lote4: semente $LOTE4_SEMENTE, $falhas falha(s); detalhes em $log"

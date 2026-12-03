@@ -156,6 +156,8 @@ case "$modo" in
     # nome do cookie do Supabase deriva do host. O runtime publicado é provado no deploy preview.
     set -- "$@" nohup "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
       --config supabase/functions/deno.json
+    # FFCM_PROVA_EDGE_FUNCAO=api serve a agregadora no lugar da função de domínio (design E11).
+    [ "${FFCM_PROVA_EDGE_FUNCAO:-}" != api ] || funcao=api
     case "$funcao" in
       barreira-acesso|barreira-contato|barreira-equipe|barreira-tarefa)
         set -- "$@" scripts/paridade-edge/barreiras-servir.ts "$funcao" "$porta_edge" ;;

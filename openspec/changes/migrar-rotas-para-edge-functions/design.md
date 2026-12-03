@@ -136,7 +136,51 @@ O passo 2 está preparado num commit separado, fora do PR (ver `estado.md`).
 
 **Medições locais** (Deno 2.9.8 e Edge Runtime v1.79.5 locais, VM compartilhada com carga 6–10; valem como comparação, não como número da plataforma):
 
-<!-- MEDICOES-E11 -->
+*Pacote e avaliação.* `deno bundle --minify`. A avaliação é o `import()` do pacote com `Deno.serve` neutralizado: mediana de 7 execuções com cache de código; a primeira, sem cache, custa ~2×.
+
+| Função | Antes: bytes / avaliação | Depois: bytes / avaliação |
+| --- | --- | --- |
+| `auth` | 724.670 / 46 ms | 724.700 / 48 ms |
+| `pacientes` | 1.071.444 / 187 ms | 1.047.125 / 177 ms |
+| `turno-execucao` | 1.579.925 / 223 ms | 1.560.209 / 217 ms |
+| `plano` | 969.016 / 201 ms | 946.430 / 173 ms |
+| `financeiro` | 963.078 / 215 ms | 940.017 / 164 ms |
+| `avisos` | 949.055 / 195 ms | 925.837 / 177 ms |
+| `concessoes-equipe` | 953.646 / 200 ms | 929.336 / 172 ms |
+| `barreira-acesso` | 923.444 / 162 ms | 879.394 / 121 ms |
+| `configuracao-sistema` | 947.192 / 207 ms | 922.900 / 170 ms |
+| `api` (só o topo; domínios por demanda) | — | 2.075.813 / 92 ms |
+
+O barril sozinho custava 105 ms, contra 71 ms de `rpc.ts`. Os subcaminhos tiraram de 10 a 50 ms por função. O resto é a própria composição: `rpc.ts`, `pg` e `@supabase/ssr`. No topo da `api`, ~28 ms vêm de `node:crypto`, que a tabela da Netlify importa para nomear os segredos. Separar os dados da tabela do gerador tiraria esse custo, mas não foi feito aqui para não colidir com o corte dos lotes.
+
+*Pedido assinado, do zero até a resposta, no Deno CLI e sem banco:*
+
+- `api`: sessão em ~125 ms (avaliação de 94–102 ms + 26–31 ms). O segundo domínio (`pacientes`) custa +98–136 ms; o terceiro (`avisos`), +6–14 ms, porque os módulos comuns já estão avaliados.
+- Antes, num isolate próprio cada: `auth` 52–55 ms e `pacientes` 207–231 ms.
+
+*Edge Runtime local.* `scripts/medir-partida-frio-api-edge.sh`: imagem da CLI, `per_worker`, contêiner reiniciado (isolates novos, cache de código quente), 4 a 5 repetições, medianas:
+
+| Cenário | Por domínio (hoje) | `api` |
+| --- | --- | --- |
+| Visão, primeira subida (compila) | 4.096 ms (níveis 1.935 / 1.354 / 807), 8 funções | 2.868 ms (2.594 / 236 / 37), 1 função |
+| Visão, isolates novos | 2.683 ms (603 / 1.272 / 807) | **1.297 ms** (1.043 / 222 / 34) |
+| Visão, quente | 115 ms | 129 ms |
+| Só a sessão, isolate novo | **620 ms** | **1.086 ms** |
+
+A Visão usa os 12 GETs dos lotes presentes na base. Os 5 do lote 5 (pendências, linha do tempo, rede, documentos e anamnese) ficaram de fora até ele chegar à `main`.
+
+**Leitura da medição local.**
+
+- A frio, a Visão caiu à metade.
+- Quente, não muda.
+- A sessão sozinha ficou ~470 ms mais lenta. O worker local monta o grafo inteiro ao nascer: 361 módulos locais e 1,9 MB de fonte, contra 30 módulos e 205 KB da `auth`. É o número a conferir na plataforma antes do corte.
+
+**Concorrência no mesmo worker.** A sonda dispara 10 pedidos simultâneos que seguram a resposta por 300 ms.
+
+- Com o worker vivo, um único isolate atendeu os 10 ao mesmo tempo, com 10 em voo e 318–342 ms cada.
+- Sem worker vivo, o runtime subiu 10 isolates, de 1,14–1,27 s cada.
+
+O runtime atende pedidos paralelos no mesmo worker quando ele já existe. Pedidos simultâneos que chegam antes de existir um worker sobem um worker cada, pelo menos no runtime local. Na Visão, o nível 1 é um pedido só, e os níveis 2 e 3 caíram no isolate dele. Se o front disparar sessão e dados juntos (item 2 do plano), a primeira rajada fria pode subir vários workers. O tempo fica perto de uma partida só, mas o comportamento da plataforma também precisa ser medido.
 
 **Riscos e limites conhecidos.**
 

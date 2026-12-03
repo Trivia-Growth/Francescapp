@@ -327,7 +327,12 @@ Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue a
 - [x] A.2 Importar os contratos por subcaminho nas composições das rotas (parte Edge do item 10).
   - Codemod com o verificador do TypeScript: cada nome importado do barril foi resolvido ao submódulo que o declara. Foram 49 arquivos em `netlify/functions/_shared`, `packages/cadastro/src` e `supabase/functions/_shared`. Os testes continuam usando o barril. Nenhum arquivo fora de teste importa mais `packages/contracts/src/index.ts`.
 - [x] A.3 Medir `deno bundle`, tempo de avaliação e partida a frio local antes e depois, incluindo a rajada da Visão e a concorrência no mesmo worker.
-  - <!-- A3 -->
+  - Números e leitura em E11. Pacote e avaliação: `deno bundle --minify` e `import()` com cache de código, mediana de 7. Os subcaminhos tiraram 10–50 ms por função, e o topo da `api` avalia em 92 ms. Edge Runtime local por `scripts/medir-partida-frio-api-edge.sh`, com 4–5 repetições:
+    - Visão a frio: 2.683 → 1.297 ms.
+    - Visão quente: 115 → 129 ms.
+    - Só a sessão a frio: 620 → 1.086 ms (grafo inteiro na partida do worker).
+    - Concorrência: com o worker vivo, 1 isolate atendeu 10 pedidos simultâneos. Sem worker vivo, subiram 10 isolates.
+  - Limitação: o Edge Runtime e o Deno são locais, numa VM com carga 6–10. A plataforma precisa ser medida antes do corte, com publicação autorizada (A.6).
 - [ ] A.4 Reexecutar a paridade dos lotes contra a `api`, com a matriz de autorização (D5).
   - <!-- A4 -->
 - [ ] A.5 Revisão independente da fatia e tratamento dos achados.

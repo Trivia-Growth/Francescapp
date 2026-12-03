@@ -62,7 +62,7 @@ fase() {
     FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
     FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= \
     "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read --frozen \
-    --config supabase/functions/deno.json "supabase/functions/$nome/index.ts" \
+    --config supabase/functions/deno.json "supabase/functions/${FFCM_PROVA_EDGE_FUNCAO:-$nome}/index.ts" \
     --porta-local "$FFCM_EDGE_PORTA" > "$trabalho/deno" 2>&1 9>&- &
   servidor=$!
   tentativas=0

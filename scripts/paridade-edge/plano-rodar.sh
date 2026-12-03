@@ -63,7 +63,7 @@ trap limpar EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-node --experimental-strip-types scripts/paridade-edge/plano-prova-borda.ts
+node --experimental-transform-types --no-warnings scripts/paridade-edge/plano-prova-borda.ts
 fixture_carregada=1
 restaurar_fixture
 "$pilha" cofre
@@ -90,7 +90,7 @@ if [ -n "$(ss -H -ltn "sport = :$porta")" ]; then
   exit 1
 fi
 export FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$porta"
-node --experimental-strip-types scripts/paridade-edge/plano-dados.ts > "$resultados/dados-pendentes.sql"
+node --experimental-transform-types --no-warnings scripts/paridade-edge/plano-dados.ts > "$resultados/dados-pendentes.sql"
 mv -- "$resultados/dados-pendentes.sql" "$resultados/dados.sql"
 sql < "$resultados/dados.sql"
 sql -c "select format('update identidade.configuracao_sistema set valor=%L::jsonb where chave=%L;', valor, chave)
@@ -140,15 +140,15 @@ fase() { # fase interruptores [funções]
     servir "$funcao" $interruptores
     if [ "$nome" = vigente ]; then
       # shellcheck disable=SC2086
-      env $interruptores node --experimental-strip-types scripts/paridade-edge/plano-medir.ts "$funcao"
-      if node --experimental-strip-types scripts/paridade-edge/plano-prova-borda.ts "$funcao"; then
+      env $interruptores node --experimental-transform-types --no-warnings scripts/paridade-edge/plano-medir.ts "$funcao"
+      if node --experimental-transform-types --no-warnings scripts/paridade-edge/plano-prova-borda.ts "$funcao"; then
         printf 'ok     %-24s acesso direto sem assinatura\n' "$funcao"
       else
         falhou=1
       fi
     fi
     # shellcheck disable=SC2086
-    if env $interruptores node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+    if env $interruptores node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
       "scripts/paridade-edge/plano-$funcao.ts" "$nome" > "$resultados/$funcao-$nome.json"; then
       printf 'ok     %-24s %-9s %s casos\n' "$funcao" "$nome" "$(grep -o '"casos": [0-9]*' "$resultados/$funcao-$nome.json" | grep -o '[0-9]*')"
     else
@@ -173,7 +173,7 @@ for funcao in $funcoes; do
   # shellcheck disable=SC2086
   servir "$funcao" $ligados
   # shellcheck disable=SC2086
-  if env $ligados node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+  if env $ligados node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
     scripts/paridade-edge/plano-escritas.ts "$funcao" > "$resultados/$funcao-escritas.json"; then
     printf 'ok     %-24s escritas  %s casos\n' "$funcao" "$(grep -o '"casos": [0-9]*' "$resultados/$funcao-escritas.json" | grep -o '[0-9]*')"
   else

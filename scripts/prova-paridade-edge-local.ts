@@ -19,7 +19,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
-import { assinarCaminhoLocal } from './paridade-edge/assinatura-local.ts';
+import { assinarCaminhoLocal, funcaoPublicada } from './paridade-edge/assinatura-local.ts';
 import { criarSessaoFicticia, nomeCookieSessao } from './paridade-edge/sessao-ficticia.ts';
 import type { Caso, ChamarCaso, Lote } from './paridade-edge/tipos.ts';
 
@@ -112,7 +112,7 @@ const chamar: ChamarCaso = async (caso, plataforma) => {
   if (plataforma === 'node') return antiga(new Request(url, opcoes));
   const assinatura = await assinarCaminhoLocal(lote.funcao, url, assinaturaMestra);
   if (assinatura) cabecalhos.set('x-nf-sign', assinatura);
-  return fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, opcoes);
+  return fetch(`${edgeBase}/${funcaoPublicada(lote.funcao)}${caso.caminho}`, opcoes);
 };
 
 const falhas: unknown[] = [];
