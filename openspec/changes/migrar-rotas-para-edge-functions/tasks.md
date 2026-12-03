@@ -301,7 +301,10 @@ O inventário de E10 delimita as 12 funções. O código pode avançar em parale
 - [x] L8.2 Migrar as 12 funções com composição compartilhada e registrar os caminhos para o corte.
   - #185 prepara 59 padrões com destino `netlify` e 12 entrypoints assinados. `turno-execucao` declara os 16 caminhos da API e preserva temporariamente o wildcard legado, que precisa sair no corte. Nenhuma migration nova; o ensaio usa a migration de vínculo vigente caso o snapshot local seja anterior a ela.
 - [ ] L8.3 Provar testes existentes, paridade HTTP (D8), matriz de autorização e Deno check.
-- [ ] L8.4 Registrar a revisão independente e tratar achados antes de ativar o PR.
+  - Primeira execução em 02/12/2026. Os 59 padrões passaram com os interruptores desligados, com 12 recusas sem assinatura. A matriz de despesas financeiras passou em seis casos, incluindo profissional com vínculo e profissional de outro caso. Financeiro, turnos e execução de turno devolveram 403 na primeira consulta após a revogação do vínculo. O roteiro terminou com código 1 por expectativas incorretas das provas novas, iguais em Node e Edge, corrigidas em `baa4c0ef`. A repetição está pendente na fila da pilha.
+- [x] L8.4 Registrar a revisão independente e tratar achados antes de ativar o PR.
+  - Revisão Sol de `5c13ec41...2e63d2d1` encontrou problemas na posse do processo Deno, precedência de escala e guardas do corte. A revisão do diff corretivo `2e63d2d1..baa4c0ef` deu Padrões PASS e OpenSpec PASS para a preparação. O roteiro recolhe o PID próprio, confirma a parada do banco, o teste verifica precedência e wildcard, e 10.1 inclui o inventário atualizado.
+  - No corte, confirmar precedência e a retirada do wildcard na CDN, além da recusa de caminhos desconhecidos e da reversão. A prova local usa o módulo Netlify no Node e o Deno CLI com Supavisor. Ela não comprova tráfego da CDN, Auth Admin interno, comprovantes, upload/download de anexos, geração de PDFs ou escritas de barreiras de turno.
 - [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
 
 ## 10. Corte final
