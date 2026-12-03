@@ -309,11 +309,16 @@ async function lerGuardado<D>(
  *  da confirmação. Ela só pode entrar com um teste no servidor provando que o id sem o cookie
  *  da sessão é recusado antes de qualquer dado
  *  (`netlify/functions/_shared/sessao-presumida-sem-cookie.test.ts`), e precisa ser uma
- *  leitura que a rota aberta faria de qualquer jeito. */
+ *  leitura que a rota aberta faria de qualquer jeito. A única exceção são as rotas públicas
+ *  que não leem sessão nem dado (os interruptores de disponibilidade de edição e de
+ *  substituição em `rota-edicao-paciente.ts` e `rota-substituicao-case-manager.ts`). */
 const PRAZO_PRELEITURA_MS = 15_000;
 const FILA_PENDENCIAS: FiltrosCarteira = { pendencia: 'abertas' };
 const PERFIL_DA_SESSAO = 'perfil-sessao';
-const preleituras = new Map<string, { leitura: Promise<unknown>; criada: number }>();
+const preleituras = new Map<
+  string,
+  { leitura: Promise<unknown>; criada: number; sessao: string | null }
+>();
 aoEsquecerSessao(() => {
   preleituras.clear();
   try {
@@ -352,7 +357,11 @@ function anteciparLeitura(recurso: readonly string[], ler: () => Promise<unknown
   if (!leitura) return;
   // A falha é tratada por quem adotar; sem adoção, não vira rejeição solta.
   leitura.catch(() => undefined);
-  preleituras.set(JSON.stringify(recurso), { leitura, criada: Date.now() });
+  preleituras.set(JSON.stringify(recurso), {
+    leitura,
+    criada: Date.now(),
+    sessao: api.sessaoPresumida(),
+  });
 }
 
 function adotarPreleitura<D>(recurso: readonly string[]): Promise<D> | undefined {
@@ -361,6 +370,9 @@ function adotarPreleitura<D>(recurso: readonly string[]): Promise<D> | undefined
   if (!antecipada) return undefined;
   preleituras.delete(chave);
   if (Date.now() - antecipada.criada > PRAZO_PRELEITURA_MS) return undefined;
+  // No modo Google a sessão confirmada pode ser outra (o cookie mudou noutra aba): a antecipada
+  // da sessão presumida seria recusada e derrubaria uma sessão válida. A tela lê de novo.
+  if (antecipada.sessao !== api.identidadeAtual()?.session_id) return undefined;
   return antecipada.leitura as Promise<D>;
 }
 
@@ -2857,6 +2869,8 @@ function invalidarLeiturasCarteira(): void {
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
+  // Uma antecipada ainda não adotada é anterior à gravação: não pode substituir a releitura.
+  preleituras.clear();
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
 }
@@ -3305,6 +3319,15 @@ const areasAdministracao: AreaAdministracao[] = [
       return createElement(TelaConfiguracaoSistema, {
         servico: {
           ...servico,
+          // Gravar esquece o lido e as sondagens: os interruptores de edição e substituição
+          // são ajustes desta tela, e a volta em menos de 30 s não pode mostrar o anterior.
+          gravar: async (entrada) => {
+            const gravado = await servico.gravar(entrada);
+            esquecerGuardado(recurso);
+            esquecerGuardado(['sondagem', 'edicao']);
+            esquecerGuardado(['sondagem', 'substituicao']);
+            return gravado;
+          },
           // Só a leitura da montagem aceita o lido há menos de 30 s; Recarregar e a releitura
           // depois de salvar vão sempre ao servidor.
           listar: () => {

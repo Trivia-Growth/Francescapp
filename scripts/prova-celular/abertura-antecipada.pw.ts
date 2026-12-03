@@ -20,7 +20,7 @@ const NOME = 'Ângela Souza Ficcional';
 const SID = sessaoAdministrador.session_id;
 const ESPERA_SESSAO_MS = 400;
 
-async function recarregarComo(page: Page, modo: 'tecnica' | 'interno', perfil: string) {
+async function recarregarComo(page: Page, modo: 'tecnica' | 'interno' | 'google', perfil: string) {
   await page.addInitScript(
     ({ sid, modo, perfil }) => {
       sessionStorage.setItem('modo-acesso', modo);
@@ -114,4 +114,20 @@ test('Família pelo modo interno: nenhuma rota da equipe sai na recarga', async 
   expect(pedidos.filter((p) => p.antesDaSessao).map((p) => p.caminho)).toEqual(['/api/sessao']);
   // A carteira da Família é a dela, pedida depois da confirmação.
   await expect.poll(() => pedidos.some((p) => p.caminho.startsWith('/api/familiar/'))).toBe(true);
+});
+
+/* Revisão independente do #189 (achado 1): no modo Google, outra aba pode ter trocado o cookie.
+ * A sessão confirmada é outra, válida; a antecipada da sessão guardada não é adotada (seria
+ * recusada e derrubaria o acesso) e a tela lê de novo com a sessão confirmada. */
+test('Google com o cookie trocado noutra aba: abre com a sessão nova, sem adotar a antiga', async ({
+  page,
+}) => {
+  await recarregarComo(page, 'google', 'administrador');
+  const nova = { ...sessaoAdministrador, session_id: id(98, 1) };
+  const pedidos = await interceptar(page, { status: 200, json: envelope(nova) });
+  await page.goto('/web/index.html#carteira');
+  await expect(page.getByText(NOME).first()).toBeVisible();
+  await expect(page.locator('#login-view')).toBeHidden();
+  const listas = pedidos.filter((p) => p.caminho === '/api/pacientes?limite=25');
+  expect(listas.map((p) => p.antesDaSessao)).toEqual([true, false]);
 });
