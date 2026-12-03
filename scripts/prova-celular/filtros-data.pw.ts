@@ -266,7 +266,7 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
 
   try {
     await page.goto(`${origem}/#carteira`);
-    await page.getByRole('button', { name: 'Novo caso' }).click();
+    await page.locator('#lista-view').getByRole('button', { name: 'Novo caso' }).click();
     const dialogo = page.locator('#cadastro-dialogo');
     await expect(dialogo).toBeVisible();
     await dialogo.getByRole('button', { name: 'Conferir e liberar' }).click();
@@ -353,7 +353,7 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
 test('Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto(`${origem}/#carteira`);
-  const abrir = page.getByRole('button', { name: 'Novo caso' });
+  const abrir = page.locator('#lista-view').getByRole('button', { name: 'Novo caso' });
   await abrir.click();
 
   const dialogo = page.getByRole('dialog', { name: 'Novo paciente' });

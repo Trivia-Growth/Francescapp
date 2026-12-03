@@ -113,7 +113,8 @@ test('em desktop a Carteira oferece uma busca restrita à página', async ({ pag
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrirCarteira(page, 'tecnica');
   await expect(page.locator('#busca')).toBeHidden();
-  await expect(page.getByRole('searchbox')).toHaveCount(1);
+  await expect(page.getByRole('search', { name: 'Destinos' })).toBeVisible();
+  await expect(page.locator('#lista-view').getByRole('searchbox')).toHaveCount(1);
   const busca = page.locator('#lista-view').getByRole('searchbox');
   await busca.fill('gela');
   await expect(page.locator('#lista-view button[data-paciente-id]')).toHaveCount(1);

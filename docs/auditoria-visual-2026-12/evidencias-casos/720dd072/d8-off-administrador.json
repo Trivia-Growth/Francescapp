@@ -1,0 +1,72 @@
+{
+  "referenciaKib": 179.1,
+  "inicial": {
+    "bytesGzip9": 225887,
+    "kib": 220.5927734375,
+    "arquivos": [
+      {
+        "arquivo": "assets/barreira-tarefa-cuidado--2t3gVnj.js",
+        "bytesGzip9": 8258
+      },
+      {
+        "arquivo": "assets/cadastro-IizoVelY.js",
+        "bytesGzip9": 1982
+      },
+      {
+        "arquivo": "assets/comum-C8aT36w5.js",
+        "bytesGzip9": 27339
+      },
+      {
+        "arquivo": "assets/createLucideIcon-Byl9oIzU.js",
+        "bytesGzip9": 1557
+      },
+      {
+        "arquivo": "assets/index-B7_JKOXp.js",
+        "bytesGzip9": 171510
+      },
+      {
+        "arquivo": "assets/iso-CC2X49AM.js",
+        "bytesGzip9": 145
+      },
+      {
+        "arquivo": "assets/react-DeQDEGqr.js",
+        "bytesGzip9": 13711
+      },
+      {
+        "arquivo": "assets/react-dom-yfAWDe7s.js",
+        "bytesGzip9": 1385
+      }
+    ]
+  },
+  "saldoKib": 41.492773437500006,
+  "jsAdicionalObservadoEmCasosFrias": {
+    "390": {
+      "bytesGzip9": 13177,
+      "kib": 12.8681640625,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-CqKab7T7.js",
+          "bytesGzip9": 9528
+        },
+        {
+          "arquivo": "assets/lista-pacientes-CLMAUgYX.js",
+          "bytesGzip9": 3649
+        }
+      ]
+    },
+    "1440": {
+      "bytesGzip9": 13177,
+      "kib": 12.8681640625,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-CqKab7T7.js",
+          "bytesGzip9": 9528
+        },
+        {
+          "arquivo": "assets/lista-pacientes-CLMAUgYX.js",
+          "bytesGzip9": 3649
+        }
+      ]
+    }
+  }
+}

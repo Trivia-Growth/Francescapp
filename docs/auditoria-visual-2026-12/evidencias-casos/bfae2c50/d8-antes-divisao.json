@@ -1,0 +1,62 @@
+{
+  "referenciaKib": 179.1,
+  "inicial": {
+    "bytesGzip9": 226997,
+    "kib": 221.6767578125,
+    "arquivos": [
+      {
+        "arquivo": "assets/barreira-tarefa-cuidado-BV5k0ENw.js",
+        "bytesGzip9": 9506
+      },
+      {
+        "arquivo": "assets/comum-sFDr7vGD.js",
+        "bytesGzip9": 27350
+      },
+      {
+        "arquivo": "assets/index-52rNO7b0.js",
+        "bytesGzip9": 175045
+      },
+      {
+        "arquivo": "assets/react-DeQDEGqr.js",
+        "bytesGzip9": 13711
+      },
+      {
+        "arquivo": "assets/react-dom-yfAWDe7s.js",
+        "bytesGzip9": 1385
+      }
+    ]
+  },
+  "saldoKib": 42.576757812500006,
+  "jsAdicionalObservadoEmCasosFrias": {
+    "390": {
+      "bytesGzip9": 9528,
+      "kib": 9.3046875,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-9V_pq-RJ.js",
+          "bytesGzip9": 9528
+        }
+      ]
+    },
+    "1440": {
+      "bytesGzip9": 9528,
+      "kib": 9.3046875,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-9V_pq-RJ.js",
+          "bytesGzip9": 9528
+        }
+      ]
+    }
+  },
+  "jsAdicionalComDistribuicaoAdministrativa": {
+    "bytesGzip9": 9528,
+    "kib": 9.3046875,
+    "arquivos": [
+      {
+        "arquivo": "assets/consultas-9V_pq-RJ.js",
+        "bytesGzip9": 9528
+      }
+    ]
+  }
+}

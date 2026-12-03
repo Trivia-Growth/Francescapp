@@ -12,17 +12,27 @@ import {
   cookieFixture,
   exigeTransporteFixture,
   fluxoFixture,
-  obterResposta,
   transporteFixtureValido,
 } from './francescato-fixture.mjs';
+import { aceitaPedidoDeConteudo, obterRespostaConteudo } from './home-conteudo-fixture.mjs';
 
 const [build, perfil = 'profissional', extra = 'normal', ...excedentes] = process.argv.slice(2);
-const cenarios = ['normal', 'resumo-lento', 'resumo-falha', 'agenda-lenta', 'familia-sem-vinculo'];
+const cenarios = [
+  'normal',
+  'resumo-lento',
+  'resumo-falha',
+  'agenda-lenta',
+  'familia-sem-vinculo',
+  'agenda-sem-escrita',
+  'administrador-sem-cadastro',
+];
 assert.ok(
   build &&
     ['profissional', 'administrador', 'familia'].includes(perfil) &&
     cenarios.includes(extra) &&
     (extra !== 'familia-sem-vinculo' || perfil === 'familia') &&
+    (extra !== 'agenda-sem-escrita' || perfil === 'profissional') &&
+    (extra !== 'administrador-sem-cadastro' || perfil === 'administrador') &&
     excedentes.length === 0,
   `Uso: francescato-manual.mjs BUILD [profissional|administrador|familia] [${cenarios.join('|')}]`,
 );
@@ -120,7 +130,10 @@ location.replace('/#home');
             )
               return responderApi(resposta, erro('nao_autenticado'));
 
-            const fixture = obterResposta(url, pedido.method, cenario) ?? erro('nao_encontrado');
+            if (!aceitaPedidoDeConteudo(url.pathname, pedido.method))
+              return responderApi(resposta, erro('sem_permissao'));
+            const fixture =
+              obterRespostaConteudo(url, pedido.method, cenario) ?? erro('nao_encontrado');
             const atraso = atrasoDaResposta(url, cenario);
             if (
               url.pathname === caminhoResumo &&
@@ -148,6 +161,7 @@ const origem = `http://127.0.0.1:${endereco.port}`;
 console.log(`Sessão fictícia (${perfil}, ${extra}): ${origem}${entrada}`);
 const secao = perfil === 'familia' ? 'dados' : 'visao';
 console.log(`Caso sem vínculo na mesma aba: ${origem}/#paciente/${casoNegado}/${secao}`);
+console.log('Esta demonstração usa dados fictícios e permite abrir os editores, sem salvar.');
 if (perfil === 'profissional')
   console.log('Digite revogar-vinculo para retirar o primeiro caso da página 2 da amostra.');
 console.log('Digite expirar-sessao para simular 401. Ctrl+C encerra a demonstração.');

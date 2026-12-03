@@ -1,0 +1,96 @@
+{
+  "sha": "8adcbe9a6c4484bb941a7e894dd00f7969673fb9",
+  "d8": {
+    "inicial": {
+      "scripts": [
+        {
+          "caminho": "assets/barreira-tarefa-cuidado-3zBTdAG7.js",
+          "bytes": 9520
+        },
+        {
+          "caminho": "assets/comum-sFDr7vGD.js",
+          "bytes": 27350
+        },
+        {
+          "caminho": "assets/index-CRIsNPUX.js",
+          "bytes": 174278
+        },
+        {
+          "caminho": "assets/react-DeQDEGqr.js",
+          "bytes": 13711
+        },
+        {
+          "caminho": "assets/react-dom-yfAWDe7s.js",
+          "bytes": 1385
+        }
+      ],
+      "kib": 220.94140625
+    },
+    "adicionalVisao": {
+      "scripts": [
+        {
+          "caminho": "assets/consultas-AsIrrOQx.js",
+          "bytes": 9499
+        },
+        {
+          "caminho": "assets/datas-D4SHT0YG.js",
+          "bytes": 178
+        },
+        {
+          "caminho": "assets/estado-vazio-B87qbFji.js",
+          "bytes": 299
+        },
+        {
+          "caminho": "assets/etapa-e-andamento-Fz_3yGS7.js",
+          "bytes": 3037
+        },
+        {
+          "caminho": "assets/visao-caso-DFevhJ8b.js",
+          "bytes": 4778
+        }
+      ],
+      "kib": 17.3740234375
+    },
+    "adicionalAposVolta": {
+      "scripts": [
+        {
+          "caminho": "assets/area-texto-B6itSjx-.js",
+          "bytes": 277
+        },
+        {
+          "caminho": "assets/consultas-AsIrrOQx.js",
+          "bytes": 9499
+        },
+        {
+          "caminho": "assets/datas-D4SHT0YG.js",
+          "bytes": 178
+        },
+        {
+          "caminho": "assets/estado-vazio-B87qbFji.js",
+          "bytes": 299
+        },
+        {
+          "caminho": "assets/etapa-e-andamento-Fz_3yGS7.js",
+          "bytes": 3037
+        },
+        {
+          "caminho": "assets/loader-circle-DIY3Hl93.js",
+          "bytes": 186
+        },
+        {
+          "caminho": "assets/pendencias-caso-xagsaLFZ.js",
+          "bytes": 3864
+        },
+        {
+          "caminho": "assets/plano-cuidado-DTANxUTw.js",
+          "bytes": 6363
+        },
+        {
+          "caminho": "assets/visao-caso-DFevhJ8b.js",
+          "bytes": 4778
+        }
+      ],
+      "kib": 27.8134765625
+    }
+  }
+}

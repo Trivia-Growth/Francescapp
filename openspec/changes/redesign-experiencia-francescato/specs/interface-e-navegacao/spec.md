@@ -55,6 +55,11 @@ No modo amplo, a lateral segue a composição de R2/R4/R7. Marca no topo, ícone
 - **WHEN** a pessoa abre Mais, fecha sem navegar, escolhe um destino, gira a tela ou usa zoom de 200%
 - **THEN** a gaveta modal contém foco e bloqueia o fundo, Esc ou fechamento devolve foco ao acionador, navegar foca o título e mudar de modo libera rolagem e sobreposição. Alvos e rótulos permanecem acionáveis e a barra respeita área segura e teclado virtual, mantendo o conteúdo e os controles de conclusão alcançáveis. Rotas diretas, novas guias e Voltar preservam autorização e confirmação de descarte.
 
+#### Scenario: SC-VIS-020-E — Buscar destinos pelo cabeçalho
+
+- **WHEN** alguém abre a busca do cabeçalho e digita parte do nome de um destino
+- **THEN** consegue reconhecer o alcance da busca, navegar entre os destinos permitidos naquele perfil e contexto e escolher um deles por toque ou teclado. Abrir, digitar e fechar consomem zero leituras da API. Uma consulta sem correspondência tem estado vazio legível. Ao fechar sem navegar, o foco volta ao controle de origem. Ao mudar o acesso, a interface descarta as opções que perderam a elegibilidade.
+
 ### Requirement: VIS-021 — Localizar e retomar o trabalho da carteira
 
 O produto SHALL apresentar Seu dia e Pessoas acompanhadas com entradas acionáveis pelo motivo e pela pessoa, busca e filtros com escopo explícito e retorno à posição de origem durante a sessão autorizada.
@@ -221,6 +226,16 @@ Seu dia SHALL apresentar hero breve com imagem e saudação, indicadores operaci
 - **WHEN** a imagem do hero falha ou uma consulta de KPI, agenda ou resumo permanece pendente
 - **THEN** o hero reserva o mesmo espaço, usa o fundo do gabarito e mantém o texto e a composição funcionais. Filas e ações já autorizadas permanecem acionáveis e a falha ou espera é localizada. Uma negativa de acesso que invalida a área retira os dados da área.
 
+#### Scenario: SC-VIS-029-D — Da ação rápida ao fluxo autorizado
+
+- **WHEN** alguém da equipe escolhe na Home uma ação disponível no seu perfil, como agendar um compromisso, registrar evolução ou anexar documento
+- **THEN** chega ao fluxo real correspondente, escolhendo a pessoa quando a operação exige um caso. A seção confirma o vínculo, a audiência e os requisitos da operação. A abertura da Home não consulta em lote os registros de cada pessoa. Uma conta de consulta não recebe uma ação de escrita indisponível e nenhum comando grava apenas por ser aberto.
+
+#### Scenario: SC-VIS-029-E — Conteúdo disponível e lacunas da referência
+
+- **WHEN** a referência mostra indicadores, próximos compromissos, lista de casos com andamento, destaques, metodologia e equipe
+- **THEN** a Home apresenta o conteúdo existente para o perfil e uma ação utilizável para o caso ou a informação institucional pertinente. Escopo, período e significado correspondem à fonte. Recência, porcentagem de progresso, prioridade clínica, composição da equipe e passos do método exigem dados ou definições que os sustentem. O inventário registra as parcelas ausentes e seu encaminhamento.
+
 ### Requirement: VIS-030 — Carteira combina filtros, colunas e contexto secundário
 
 A Carteira SHALL mostrar busca e filtros próximos dos resultados, lista ou tabela comparável e painel secundário com contexto oficial disponível. Em largura estreita, a lista SHALL manter nomes, estados e destinos legíveis, com contexto secundário reordenado ou aberto por controle identificado.
@@ -262,6 +277,11 @@ Meu acompanhamento SHALL reunir acolhimento, identidade validada, último compar
 
 - **WHEN** há zero ou vários vínculos, leitura de compartilhamentos sem itens, fonte de compromissos pendente ou revogação do caso
 - **THEN** o portal orienta liberação, seleção de caso ou estado adequado da fonte, conforme o que já se confirmou. O último compartilhamento é apresentado com fonte e escopo, sem supor ordenação global entre fontes independentes. Informações de caso e ações desaparecem ao perder autorização.
+
+#### Scenario: SC-VIS-032-C — Atualizações e resumo familiar sob flag
+
+- **WHEN** o portal está habilitado e o familiar seleciona um caso com vínculo vigente
+- **THEN** o portal mostra uma página de publicações autorizadas conforme o [ADR do Portal da família](../../adr-portal-da-familia.md). A data da versão vigente ordena os itens exibidos. Cada item oferece acesso à fonte publicada. A consulta preserva a leitura do Diário, e a marca explícita de visto vale para aquele familiar e caso. O resumo de objetivos publicados carrega separadamente, com o escopo informado pela fonte. A região de equipe fica vazia até existir publicação autorizada. Flag desligada e perda do vínculo bloqueiam o feed e a marca.
 
 ### Requirement: VIS-033 — Meu turno combina horas confirmadas e registro pertinente
 

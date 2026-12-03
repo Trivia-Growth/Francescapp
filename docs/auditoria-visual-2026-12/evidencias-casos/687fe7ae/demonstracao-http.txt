@@ -1,0 +1,3 @@
+Demonstração HTTP local, Chromium: profissional resumo-falha passou
+Demonstração HTTP local, Chromium: administrador normal passou
+Demonstração HTTP local, Chromium: familia normal passou

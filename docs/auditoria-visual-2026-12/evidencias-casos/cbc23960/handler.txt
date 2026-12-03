@@ -1,0 +1,7 @@
+02/12/2026 · servidor local da2f109bbeb7ada94ccff2ead1bd13cf1776b6ec
+scripts/local/com-trava.sh testes scripts/local/guarda-local.sh pnpm exec vitest run netlify/functions/_shared/lista-casos.test.ts
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Duration  2.15s (transform 902ms, setup 44ms, import 1.45s, tests 445ms, environment 0ms)
+Ensaio focal de portas simuladas: 51 eventos autorizados fazem proxima_acao = null e proxima_acao_estado = indisponivel.
+Código de saída: 0

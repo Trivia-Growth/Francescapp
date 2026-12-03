@@ -1,33 +1,27 @@
 import { configurarDependenciasNativas } from './_shared/configurar-dependencias-nativas.ts';
-import { servicoAtivo } from './_shared/configuracao-servidor.ts';
-import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
-import {
-  criarEntradaExecucaoTurno,
-  headersExecucaoTurno,
-} from './_shared/turno-execucao-entrada-nativa.ts';
+import { criarRotaTurnoExecucao } from './_shared/rota-turno-execucao.ts';
+
 export const config = {
   path: [
     '/api/pacientes/:paciente_id/execucao-turno',
+    '/api/pacientes/:paciente_id/execucao-turno/anexos',
+    '/api/pacientes/:paciente_id/execucao-turno/anexos/:anexo_id',
+    '/api/pacientes/:paciente_id/execucao-turno/catalogo',
+    '/api/pacientes/:paciente_id/execucao-turno/consentimento',
+    '/api/pacientes/:paciente_id/execucao-turno/familiares',
+    '/api/pacientes/:paciente_id/execucao-turno/fundamento',
+    '/api/pacientes/:paciente_id/execucao-turno/localizacao',
+    '/api/pacientes/:paciente_id/execucao-turno/localizacao/pdf',
+    '/api/pacientes/:paciente_id/execucao-turno/medicacao/concessoes',
+    '/api/pacientes/:paciente_id/execucao-turno/medicacao/prescricoes-vigentes',
+    '/api/pacientes/:paciente_id/execucao-turno/ocorrencia/converter',
+    '/api/pacientes/:paciente_id/execucao-turno/pdf',
+    '/api/pacientes/:paciente_id/execucao-turno/reconciliar',
+    '/api/pacientes/:paciente_id/execucao-turno/reconhecer',
+    '/api/pacientes/:paciente_id/execucao-turno/relatorio',
+    // O wildcard mantém a resposta legada para sufixos que a composição recusa.
     '/api/pacientes/:paciente_id/execucao-turno/*',
   ],
 };
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
-export default async function turnoExecucao(request: Request): Promise<Response> {
-  const falha = (codigo: 'configuracao_indisponivel' | 'servico_indisponivel') =>
-    Response.json(criarErroPublicoSemCampos(codigo, crypto.randomUUID()), {
-      status: 503,
-      headers: headersExecucaoTurno,
-    });
-  try {
-    dependencias ??= configurarDependenciasNativas(process.env);
-  } catch {
-    return falha('configuracao_indisponivel');
-  }
-  try {
-    if (!(await servicoAtivo(dependencias.pool, 'ffcm.turno.ativo', false)))
-      return falha('servico_indisponivel');
-  } catch {
-    return falha('servico_indisponivel');
-  }
-  return criarEntradaExecucaoTurno(dependencias).atender(request);
-}
+
+export default criarRotaTurnoExecucao(process.env, configurarDependenciasNativas);

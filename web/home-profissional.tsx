@@ -1,16 +1,24 @@
 import {
   ArrowRight,
+  BookOpen,
   CalendarDays,
+  ChartNoAxesCombined,
   ChevronRight,
   ClipboardCheck,
   FileText,
   Folder,
+  Layers3,
+  NotebookPen,
   Plus,
+  Sparkles,
+  Upload,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { FiltrosCarteira, PacienteLista } from '../packages/contracts/src/cadastro.js';
-import { avisoSinalOperacional } from '../packages/contracts/src/pendencia.js';
+import { avisoSinalOperacional, rotulosEstadoSinal } from '../packages/contracts/src/pendencia.js';
+import { rotulosSituacao } from './acompanhamento-caso.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
@@ -39,6 +47,7 @@ export type PropsPainelAgenda = {
   /** A integração fornece o destino somente depois de confirmar a audiência. */
   aoAbrir?: () => void;
   nivelTitulo?: 2 | 3;
+  limite?: number;
 };
 
 const dataAgenda = new Intl.DateTimeFormat('pt-BR', {
@@ -70,7 +79,12 @@ function dataCompromisso(inicio: string) {
   };
 }
 
-export function PainelAgendaEditorial({ leitura, aoAbrir, nivelTitulo = 2 }: PropsPainelAgenda) {
+export function PainelAgendaEditorial({
+  leitura,
+  aoAbrir,
+  nivelTitulo = 2,
+  limite,
+}: PropsPainelAgenda) {
   const id = useId();
   const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
   const itens =
@@ -82,6 +96,7 @@ export function PainelAgendaEditorial({ leitura, aoAbrir, nivelTitulo = 2 }: Pro
           })
           .sort((a, b) => a.ordem - b.ordem)
       : [];
+  const exibidos = itens.slice(0, limite);
   return (
     <section className="francescato-painel francescato-agenda" aria-labelledby={id}>
       <header className="francescato-painel-cabecalho">
@@ -103,7 +118,7 @@ export function PainelAgendaEditorial({ leitura, aoAbrir, nivelTitulo = 2 }: Pro
           <p className="francescato-escopo">{leitura.periodo}</p>
           {itens.length ? (
             <ul className="francescato-compromissos">
-              {itens.map((item) => (
+              {exibidos.map((item) => (
                 <li key={item.id}>
                   <time dateTime={item.inicio}>
                     <span>{item.dia}</span>
@@ -120,6 +135,11 @@ export function PainelAgendaEditorial({ leitura, aoAbrir, nivelTitulo = 2 }: Pro
                 : 'Nenhum compromisso neste período.'}
             </p>
           )}
+          {exibidos.length < itens.length ? (
+            <p className="francescato-escopo">
+              Exibindo {exibidos.length} de {itens.length} compromissos do período.
+            </p>
+          ) : null}
         </>
       ) : null}
     </section>
@@ -161,30 +181,140 @@ function FalhaDeLeitura({
 
 function Fila({ pacientes }: { pacientes: readonly PacienteLista[] }) {
   return (
-    <>
-      <p className="francescato-escopo">{avisoSinalOperacional}</p>
-      <ul className="francescato-fila">
-        {pacientes.map((paciente) => {
-          const nomePessoa = paciente.nome_preferencia ?? paciente.nome;
-          return (
-            <li key={paciente.id}>
-              <a href={hashFicha(paciente.id, 'pendencias')} data-paciente-id={paciente.id}>
-                <span className="francescato-avatar" aria-hidden="true">
-                  {iniciais(nomePessoa)}
-                </span>
-                <span>
-                  <strong>{nomePessoa}</strong>
-                  {paciente.sinal?.motivos.map((motivo) => (
-                    <small key={motivo}>{motivo}</small>
-                  ))}
-                </span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-    </>
+    <ul className="francescato-fila" aria-label="Pessoas com sinal operacional">
+      {pacientes.map((paciente) => {
+        const nomePessoa = paciente.nome_preferencia ?? paciente.nome;
+        return (
+          <li key={paciente.id}>
+            <a href={hashFicha(paciente.id, 'pendencias')} data-paciente-id={paciente.id}>
+              <span className="francescato-avatar" aria-hidden="true">
+                {iniciais(nomePessoa)}
+              </span>
+              <span>
+                <strong>{nomePessoa}</strong>
+                {paciente.sinal?.motivos.length ? (
+                  paciente.sinal.motivos.map((motivo) => <small key={motivo}>{motivo}</small>)
+                ) : (
+                  <small>Abrir pendências do caso</small>
+                )}
+              </span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const LIMITE_CASOS_HOME = 4;
+const LIMITE_FILA_HOME = 3;
+
+function CasosDaHome({
+  leitura,
+  Titulo,
+  repetir,
+}: {
+  leitura: Leitura;
+  Titulo: 'h2' | 'h3';
+  repetir: () => void;
+}) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const pacientes = leitura?.status === 'fulfilled' ? leitura.value.itens : [];
+  const exibidos = pacientes.slice(0, LIMITE_CASOS_HOME);
+
+  return (
+    <section className="francescato-painel francescato-home-casos" aria-labelledby="home-casos">
+      <header className="francescato-painel-cabecalho">
+        <Titulo id="home-casos" tabIndex={-1} ref={titulo}>
+          <Folder size={22} aria-hidden="true" /> Pessoas acompanhadas
+        </Titulo>
+        <a className="francescato-link" href="#carteira">
+          Ver todos os casos <ArrowRight size={16} aria-hidden="true" />
+        </a>
+      </header>
+      {leitura === null ? <output>Carregando pessoas acompanhadas…</output> : null}
+      {leitura?.status === 'rejected' ? (
+        <FalhaDeLeitura
+          titulo="Não foi possível consultar as pessoas acompanhadas."
+          texto={mensagemFalha(leitura.reason)}
+          repetir={() => {
+            titulo.current?.focus();
+            repetir();
+          }}
+        />
+      ) : null}
+      {leitura?.status === 'fulfilled' ? (
+        pacientes.length ? (
+          <>
+            {leitura.value.proximo_cursor !== null || exibidos.length < pacientes.length ? (
+              <p className="francescato-escopo">
+                {exibidos.length < pacientes.length
+                  ? `Exibindo ${exibidos.length} de ${pacientes.length} casos da primeira página.`
+                  : 'Primeira página da carteira.'}
+              </p>
+            ) : null}
+            <table className="francescato-home-tabela" aria-labelledby="home-casos">
+              <thead>
+                <tr>
+                  <th scope="col">Pessoa</th>
+                  <th scope="col">Andamento operacional</th>
+                </tr>
+              </thead>
+              <tbody>
+                {exibidos.map((paciente) => {
+                  const nome = paciente.nome_preferencia ?? paciente.nome;
+                  const { sinal, situacao } = paciente;
+                  return (
+                    <tr key={paciente.id}>
+                      <td>
+                        <a
+                          className="francescato-home-pessoa"
+                          href={hashFicha(paciente.id, 'visao')}
+                          data-paciente-id={paciente.id}
+                        >
+                          <span className="francescato-avatar" aria-hidden="true">
+                            {iniciais(nome)}
+                          </span>
+                          <span>
+                            <span className="sr-only">Abrir ficha de </span>
+                            <strong>{nome}</strong>
+                            {situacao === undefined ? null : (
+                              <small>
+                                Situação:{' '}
+                                {situacao === null ? 'A completar' : rotulosSituacao[situacao]}
+                              </small>
+                            )}
+                          </span>
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </a>
+                      </td>
+                      <td>
+                        {sinal ? (
+                          <div className="francescato-home-sinal">
+                            <span data-estado={sinal.estado}>
+                              {rotulosEstadoSinal[sinal.estado]}
+                            </span>
+                            <small>{sinal.motivos.join(' · ')}</small>
+                          </div>
+                        ) : (
+                          <small>Sinal indisponível</small>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {exibidos.some((paciente) => paciente.sinal) ? (
+              <p className="francescato-escopo">{avisoSinalOperacional}</p>
+            ) : null}
+          </>
+        ) : (
+          <p>Nenhuma pessoa disponível na carteira.</p>
+        )
+      ) : null}
+    </section>
   );
 }
 
@@ -197,7 +327,7 @@ function Atalho({
 }: {
   icone: ReactNode;
   titulo: string;
-  descricao: string;
+  descricao?: string;
   aoAbrir: () => void;
   id?: string;
 }) {
@@ -206,7 +336,7 @@ function Atalho({
       <span className="francescato-icone">{icone}</span>
       <span>
         <strong>{titulo}</strong>
-        <small>{descricao}</small>
+        {descricao ? <small>{descricao}</small> : null}
       </span>
       <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
     </button>
@@ -225,6 +355,15 @@ export type PropsHomeProfissional = {
   aoCadastrar?: () => void;
   aoAbrirTurno?: () => void;
   aoAbrirDocumentos?: () => void;
+  aoVerPendencias?: () => void;
+  aoAbrirDiario?: () => void;
+  aoAbrirRedeCuidado?: () => void;
+  aoAbrirComoFunciona?: () => void;
+  aoAbrirRelatorios?: () => void;
+  /** Comandos de criação entram no editor existente depois das verificações do destino. */
+  aoAgendarCompromisso?: () => void;
+  aoRegistrarEvolucao?: () => void;
+  aoAnexarDocumento?: () => void;
 };
 
 export function TelaHomeProfissional({
@@ -237,10 +376,20 @@ export function TelaHomeProfissional({
   aoCadastrar,
   aoAbrirTurno,
   aoAbrirDocumentos,
+  aoVerPendencias,
+  aoAbrirDiario,
+  aoAbrirRedeCuidado,
+  aoAbrirComoFunciona,
+  aoAbrirRelatorios,
+  aoAgendarCompromisso,
+  aoRegistrarEvolucao,
+  aoAnexarDocumento,
 }: PropsHomeProfissional) {
   const [pendencias, definirPendencias] = useState(() => leituraGuardada(servico, ABERTAS));
   const [pagina, definirPagina] = useState(() => leituraGuardada(servico));
   const [descartada, definirDescartada] = useState(false);
+  const [carregando, definirCarregando] = useState({ pendencias: true, pagina: true });
+  const tituloFila = useRef<HTMLHeadingElement>(null);
   const geracao = useRef({ pendencias: 0, pagina: 0 });
   const vigente = useRef({ servico, acessoPerdido });
   vigente.current = { servico, acessoPerdido };
@@ -249,6 +398,7 @@ export function TelaHomeProfissional({
     const numero = ++geracao.current[fonte];
     const definir = fonte === 'pendencias' ? definirPendencias : definirPagina;
     if (!reter) definir(null);
+    definirCarregando((atual) => (atual[fonte] ? atual : { ...atual, [fonte]: true }));
     try {
       const value = await vigente.current.servico.listar(
         fonte === 'pendencias' ? ABERTAS : undefined,
@@ -264,6 +414,9 @@ export function TelaHomeProfissional({
       } else {
         definir({ status: 'rejected', reason });
       }
+    } finally {
+      if (numero === geracao.current[fonte])
+        definirCarregando((atual) => ({ ...atual, [fonte]: false }));
     }
   }, []);
 
@@ -280,13 +433,25 @@ export function TelaHomeProfissional({
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
   const nomeConfirmado = nome?.trim();
   const Subtitulo = nivelTitulo === 1 ? 'h2' : 'h3';
+  const nivelSecao = nivelTitulo === 1 ? 2 : 3;
+  const temAcoesContextuais =
+    aoAbrirTurno ||
+    aoAbrirDiario ||
+    aoAbrirRelatorios ||
+    aoAgendarCompromisso ||
+    aoRegistrarEvolucao ||
+    aoAnexarDocumento;
   const semAcordo =
     pagina?.status === 'fulfilled'
       ? pagina.value.itens.filter((item) => item.sinal?.estado === 'informacao_insuficiente')
       : [];
 
   return (
-    <section className="francescato-tela francescato-home" aria-labelledby="home-saudacao">
+    <section
+      className="francescato-tela francescato-home"
+      aria-labelledby="home-saudacao"
+      data-carregando-casos={carregando.pendencias || carregando.pagina ? '' : undefined}
+    >
       <header className="francescato-hero">
         <div>
           <Titulo id="home-saudacao" tabIndex={-1}>
@@ -298,9 +463,12 @@ export function TelaHomeProfissional({
               'Que bom ver você!'
             )}
           </Titulo>
-          <p>Acompanhe os casos e saiba o que precisa de atenção.</p>
+          <p>Acompanhe os casos e veja o que precisa de atenção.</p>
         </div>
       </header>
+      {resumoCarteira ? (
+        <PainelResumoCarteira leitura={resumoCarteira} nivelTitulo={nivelSecao} />
+      ) : null}
       <nav className="francescato-atalhos" aria-label="Atalhos do seu dia">
         <a className="francescato-atalho francescato-atalho-principal" href="#carteira">
           <span className="francescato-icone">
@@ -328,14 +496,6 @@ export function TelaHomeProfissional({
             aoAbrir={agenda.aoAbrir}
           />
         ) : null}
-        {aoAbrirTurno ? (
-          <Atalho
-            icone={<ClipboardCheck size={23} aria-hidden="true" />}
-            titulo="Abrir meu turno"
-            descricao="Selecionar um caso"
-            aoAbrir={aoAbrirTurno}
-          />
-        ) : null}
         {aoAbrirDocumentos ? (
           <Atalho
             icone={<FileText size={23} aria-hidden="true" />}
@@ -349,69 +509,203 @@ export function TelaHomeProfissional({
       <div className="francescato-home-trabalho" data-tem-agenda={agenda ? '' : undefined}>
         <section className="francescato-painel francescato-home-fila" aria-labelledby="home-fila">
           <header className="francescato-painel-cabecalho">
-            <Subtitulo id="home-fila">
-              <Folder size={22} aria-hidden="true" /> Casos que precisam de atenção
+            <Subtitulo id="home-fila" tabIndex={-1} ref={tituloFila}>
+              <ClipboardCheck size={22} aria-hidden="true" /> Casos que precisam de atenção
             </Subtitulo>
-            <a className="francescato-link" href="#carteira">
-              Ver casos <ArrowRight size={16} aria-hidden="true" />
-            </a>
+            {aoVerPendencias ? (
+              <button type="button" className="francescato-link" onClick={aoVerPendencias}>
+                Ver fila completa <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            ) : (
+              <a className="francescato-link" href="#carteira">
+                Ver casos <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            )}
           </header>
           {pendencias === null ? <output>Carregando a fila de pendências…</output> : null}
           {pendencias?.status === 'rejected' ? (
             <FalhaDeLeitura
               titulo="A fila de pendências está indisponível."
               texto={mensagemFalha(pendencias.reason)}
-              repetir={() => void carregar('pendencias')}
+              repetir={() => {
+                tituloFila.current?.focus();
+                void carregar('pendencias');
+              }}
             />
           ) : null}
           {pendencias?.status === 'fulfilled' &&
-            (pendencias.value.itens.length > 0 ? (
+            (pendencias.value.itens.length ? (
               <>
-                {pendencias.value.proximo_cursor !== null ? (
+                <Fila pacientes={pendencias.value.itens.slice(0, LIMITE_FILA_HOME)} />
+                <p className="francescato-escopo">{avisoSinalOperacional}</p>
+                {pendencias.value.itens.length > LIMITE_FILA_HOME ? (
+                  <p className="francescato-escopo">
+                    Exibindo {LIMITE_FILA_HOME} de {pendencias.value.itens.length} casos da primeira
+                    página da fila.
+                  </p>
+                ) : pendencias.value.proximo_cursor !== null ? (
                   <p className="francescato-escopo">
                     Primeira página da fila de pendências abertas.
                   </p>
                 ) : null}
-                <Fila pacientes={pendencias.value.itens} />
               </>
             ) : (
               <p>Nenhum caso com pendência aberta na página consultada.</p>
             ))}
         </section>
         {agenda ? (
-          <PainelAgendaEditorial {...agenda} nivelTitulo={nivelTitulo === 1 ? 2 : 3} />
+          <PainelAgendaEditorial
+            {...agenda}
+            nivelTitulo={nivelSecao}
+            limite={agenda.aoAbrir ? 4 : undefined}
+          />
         ) : null}
+        <CasosDaHome leitura={pagina} Titulo={Subtitulo} repetir={() => void carregar('pagina')} />
       </div>
-      {resumoCarteira ? (
-        <PainelResumoCarteira
-          leitura={resumoCarteira}
-          nivelTitulo={nivelTitulo === 1 ? 2 : 3}
-          destaques
-        />
-      ) : null}
-      {semAcordo.length > 0 || pagina?.status === 'rejected' ? (
+      {semAcordo.length > 0 || aoVerPendencias ? (
         <section
-          className="francescato-painel"
-          aria-labelledby="home-sem-acordo"
-          data-bloco="Esperando combinar"
+          className="francescato-resumo francescato-destaques"
+          aria-labelledby="home-destaques"
         >
-          <header className="francescato-painel-cabecalho">
-            <Subtitulo id="home-sem-acordo">Esperando combinar</Subtitulo>
+          <header>
+            <Subtitulo id="home-destaques">
+              <Sparkles size={20} aria-hidden="true" /> Destaques
+            </Subtitulo>
           </header>
-          {pagina?.status === 'rejected' ? (
-            <FalhaDeLeitura
-              titulo="Não foi possível consultar os casos sem periodicidade acordada."
-              texto={mensagemFalha(pagina.reason)}
-              repetir={() => void carregar('pagina')}
-            />
-          ) : (
-            <>
-              <p className="francescato-escopo">
-                Casos sem periodicidade acordada encontrados na página da consulta sem filtros.
-              </p>
-              <Fila pacientes={semAcordo} />
-            </>
-          )}
+          <div className="francescato-home-destaques-corpo">
+            {semAcordo.length > 0 ? (
+              <section aria-labelledby="home-sem-acordo">
+                <h4 id="home-sem-acordo">Esperando combinar</h4>
+                <p className="francescato-escopo">
+                  Casos sem periodicidade acordada na primeira página da carteira.
+                </p>
+                <Fila pacientes={semAcordo.slice(0, LIMITE_CASOS_HOME)} />
+                <p className="francescato-escopo">{avisoSinalOperacional}</p>
+                {semAcordo.length > LIMITE_CASOS_HOME ? (
+                  <a className="francescato-link" href="#carteira">
+                    Ver todos os casos <ArrowRight size={16} aria-hidden="true" />
+                  </a>
+                ) : null}
+              </section>
+            ) : null}
+            {aoVerPendencias ? (
+              <Botao peso="secundario" aoAtivar={aoVerPendencias}>
+                Ver pendências <ArrowRight size={16} aria-hidden="true" />
+              </Botao>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+      <div className="francescato-home-institucional">
+        <section className="francescato-painel" aria-labelledby="home-metodo">
+          <header className="francescato-painel-cabecalho">
+            <Subtitulo id="home-metodo">
+              <Layers3 size={22} aria-hidden="true" /> Método de acompanhamento
+            </Subtitulo>
+          </header>
+          <p>
+            O Case Management da Francescato organiza o cuidado em torno da pessoa acompanhada, com
+            atenção à sua funcionalidade e autonomia.
+          </p>
+          <ul className="francescato-home-metodo">
+            <li>
+              <ClipboardCheck size={20} aria-hidden="true" /> Planejamento
+            </li>
+            <li>
+              <Users size={20} aria-hidden="true" /> Coordenação
+            </li>
+            <li>
+              <ChartNoAxesCombined size={20} aria-hidden="true" /> Monitoramento
+            </li>
+          </ul>
+          {aoAbrirComoFunciona ? (
+            <button type="button" className="francescato-link" onClick={aoAbrirComoFunciona}>
+              Como funciona <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          ) : null}
+        </section>
+        <section className="francescato-painel" aria-labelledby="home-rede">
+          <header className="francescato-painel-cabecalho">
+            <Subtitulo id="home-rede">
+              <Users size={22} aria-hidden="true" /> Rede de cuidado
+            </Subtitulo>
+          </header>
+          <p>
+            A rede reúne as pessoas que participam do cuidado em cada caso. Os participantes e seus
+            papéis são registrados na ficha.
+          </p>
+          {aoAbrirRedeCuidado ? (
+            <button
+              type="button"
+              id="home-atalho-rede"
+              className="francescato-link"
+              onClick={aoAbrirRedeCuidado}
+            >
+              Ver rede de um caso <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          ) : null}
+        </section>
+      </div>
+      {temAcoesContextuais ? (
+        <section className="francescato-painel francescato-home-acoes" aria-labelledby="home-acoes">
+          <header className="francescato-painel-cabecalho">
+            <Subtitulo id="home-acoes">Ações rápidas</Subtitulo>
+          </header>
+          <div className="francescato-atalhos">
+            {aoAgendarCompromisso ? (
+              <Atalho
+                icone={<CalendarDays size={23} aria-hidden="true" />}
+                id="home-atalho-agendar-compromisso"
+                titulo="Verificar disponibilidade para agendar"
+                aoAbrir={aoAgendarCompromisso}
+              />
+            ) : null}
+            {aoRegistrarEvolucao ? (
+              <Atalho
+                icone={<NotebookPen size={23} aria-hidden="true" />}
+                id="home-atalho-registrar-evolucao"
+                titulo="Registrar evolução"
+                descricao="No Diário de um caso"
+                aoAbrir={aoRegistrarEvolucao}
+              />
+            ) : null}
+            {aoAbrirDiario ? (
+              <Atalho
+                icone={<BookOpen size={23} aria-hidden="true" />}
+                id="home-atalho-diario"
+                titulo="Abrir Diário"
+                descricao="Selecionar um caso"
+                aoAbrir={aoAbrirDiario}
+              />
+            ) : null}
+            {aoAbrirTurno ? (
+              <Atalho
+                icone={<ClipboardCheck size={23} aria-hidden="true" />}
+                id="home-atalho-turno"
+                titulo="Abrir meu turno"
+                descricao="Selecionar um caso"
+                aoAbrir={aoAbrirTurno}
+              />
+            ) : null}
+            {aoAnexarDocumento ? (
+              <Atalho
+                icone={<Upload size={23} aria-hidden="true" />}
+                id="home-atalho-anexar-documento"
+                titulo="Anexar documento"
+                descricao="Selecionar um caso"
+                aoAbrir={aoAnexarDocumento}
+              />
+            ) : null}
+            {aoAbrirRelatorios ? (
+              <Atalho
+                icone={<FileText size={23} aria-hidden="true" />}
+                id="home-atalho-relatorios"
+                titulo="Execução e relatórios"
+                descricao="Selecionar um caso"
+                aoAbrir={aoAbrirRelatorios}
+              />
+            ) : null}
+          </div>
         </section>
       ) : null}
     </section>

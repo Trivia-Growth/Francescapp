@@ -49,6 +49,8 @@ A família de telas R1–R13 define o resultado visual. Reproduzir as superfíci
 
 ## Goals / Non-Goals
 
+**Conteúdo e funcionalidade por referência.** Para reproduzir uma tela, identificar também cada bloco, valor, coluna, filtro, comando e resultado da ação no [inventário](inventario-de-informacoes.md). A Home usa R8 e as fontes institucionais e operacionais de R2/R3, com a ordem móvel de R9. Um botão de criação deve chegar ao editor existente e respeitar os mesmos bloqueios de escrita. A autorização para consultar o caso, anexar um documento ou criar um compromisso é conferida no fluxo correspondente. No primeiro quadro, os blocos usam somente projeções autorizadas para a Home. Itens sem fonte ou fluxo ficam no backlog para decisão do dono.
+
 **Resultados de uso.** Reduzir o caminho entre entrada e primeira decisão, aumentar o espaço útil de trabalho e permitir reconhecer identidade, audiência e estado de gravação à primeira leitura. A experiência de alto padrão virá da continuidade entre telas, de texto legível, da qualidade da composição e da rapidez com que o conteúdo útil aparece.
 
 **Limites de escopo.** O planejamento cobre a apresentação e as consultas dos fluxos existentes. Busca global, mensagens, avaliação clínica automática, novas integrações e novos papéis exigiriam decisões de produto. A marca definitiva, as fotografias autorizadas e a liberação de produção têm seus próprios responsáveis.
@@ -109,6 +111,12 @@ Os **120–240 ms** encontrados no produto governam transições visuais. A prim
 | Resposta perdida / retorno após interrupção | Mensagem de conferência junto à escrita; navegação segura disponível. | Nunca tratar envio incerto como sucesso. Consultar recibo/barreira existente antes de permitir repetir. Leitura vazia, parcial e sem acesso têm textos diferentes. |
 
 O app usa React no cliente. Esta montagem progressiva cabe na arquitetura atual de HTML inicial com regiões React. Em TanStack Query v5, deduplicar apenas pedidos da mesma chave e escopo; propagar o sinal de cancelamento ao transporte e descartar respostas de rotas vencidas. Radix Dialog/Popover/Tabs, cmdk e Lucide já apoiam foco, seleção e iconografia. Para o trilho, validar a legenda atual antes de acrescentar Radix Tooltip. Suspense ajuda com módulos ou fontes de dados compatíveis; uma consulta iniciada dentro de Effect continua exigindo estado próprio. As dependências e as oportunidades de redução de chamadas por rota estão na auditoria. [TanStack Query · cancelamento](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation) · [Radix Tooltip](https://www.radix-ui.com/primitives/docs/components/tooltip) · [React Suspense](https://react.dev/reference/react/Suspense)
+
+### Carregamento progressivo e bibliotecas por tela
+
+Aplicar em Casos, Detalhe, Portal e Turno o mesmo contrato de espera por região. Na entrada fria, reservar espaço com o componente Esqueleto e respeitar movimento reduzido. Durante a atualização, hidratar a região com o dado confirmado em memória para a mesma sessão, audiência e chave. Sinalizar a releitura e oferecer recuperação local em falha transitória. A queda da autorização descarta o conteúdo protegido e as respostas em trânsito. Antecipar módulos ou leituras somente nos gatilhos do contrato de consumo.
+
+Em Casos, reutilizar **TanStack Query** para identificação, deduplicação, cancelamento e revalidação das consultas. A tabela HTML e as primitivas existentes do Design System atendem às colunas, às linhas e ao cursor do servidor. Os filtros reutilizam os componentes de seleção já integrados a Radix e cmdk. O formato de datas usa Intl no fuso da aplicação. A adoção de TanStack Table ou date-fns depende de uma operação concreta que justifique o código adicional. Cada PR registra as bibliotecas efetivamente usadas e o custo do JS inicial e dos módulos da rota segundo [D8](../archive/2026-12-01-migrar-interface-para-react/design.md#d8--peso-do-pacote). O build selado do #170 carregou 218,1 KiB de JS em gzip -9, incluindo modulepreload, contra a referência de 179,1 KiB.
 
 ## Risks / Trade-offs
 

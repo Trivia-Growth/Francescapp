@@ -18,6 +18,7 @@ export async function consultarAgendaGoogleIndividual(
     token: string | undefined;
     inicio: string;
     fim: string;
+    sinal?: AbortSignal;
   }>,
 ): Promise<Resultado> {
   const indisponivel = { estado: 'indisponivel' } as const;
@@ -51,7 +52,7 @@ export async function consultarAgendaGoogleIndividual(
       const resposta = await fetch(url, {
         headers: { Authorization: `Bearer ${opcoes.token}` },
         redirect: 'error',
-        signal: controle.signal,
+        signal: opcoes.sinal ? AbortSignal.any([controle.signal, opcoes.sinal]) : controle.signal,
       });
       if (!resposta.ok) return indisponivel;
       const dados: unknown = await resposta.json();

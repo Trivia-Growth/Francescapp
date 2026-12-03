@@ -108,7 +108,18 @@ export function leituraPorSessao<D>(
       }
     },
     leitura: {
-      retida: () => clienteConsultas.getQueryData<D>(queryKey),
+      retida: (idadeMaximaMs?: number) => {
+        const estado = clienteConsultas.getQueryState<D>(queryKey);
+        // Uma releitura em voo ou mal-sucedida pode adiar a coleta do TanStack.
+        // Apenas uma resposta bem-sucedida renova a janela de exibição da página.
+        if (
+          idadeMaximaMs !== undefined &&
+          estado &&
+          Date.now() - estado.dataUpdatedAt >= idadeMaximaMs
+        )
+          return undefined;
+        return estado?.data;
+      },
       descartar: () => clienteConsultas.removeQueries({ queryKey, exact: true }),
     },
   };

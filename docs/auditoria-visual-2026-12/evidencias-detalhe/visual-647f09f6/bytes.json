@@ -1,0 +1,50 @@
+{
+  "JS inicial": {
+    "base": {
+      "arquivo": "index-CXrSC6w5.js",
+      "bytes": 604440,
+      "gzip_9": 173970
+    },
+    "ajuste": {
+      "arquivo": "index-ijyWrS2T.js",
+      "bytes": 605034,
+      "gzip_9": 174124
+    }
+  },
+  "CSS inicial": {
+    "base": {
+      "arquivo": "index-CF-LdAwX.css",
+      "bytes": 115985,
+      "gzip_9": 21278
+    },
+    "ajuste": {
+      "arquivo": "index-CNGstsr-.css",
+      "bytes": 116463,
+      "gzip_9": 21360
+    }
+  },
+  "JS da Visão": {
+    "base": {
+      "arquivo": "visao-caso-CXjvMLpr.js",
+      "bytes": 13628,
+      "gzip_9": 4787
+    },
+    "ajuste": {
+      "arquivo": "visao-caso-zFe-PDn6.js",
+      "bytes": 13628,
+      "gzip_9": 4786
+    }
+  },
+  "CSS da Visão": {
+    "base": {
+      "arquivo": "visao-caso-BfD74loW.css",
+      "bytes": 1875,
+      "gzip_9": 675
+    },
+    "ajuste": {
+      "arquivo": "visao-caso-9TJmUpAb.css",
+      "bytes": 2483,
+      "gzip_9": 821
+    }
+  }
+}

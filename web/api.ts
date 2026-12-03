@@ -32,6 +32,15 @@ import {
   sucessoRespostaSchema,
   chaveIdempotenciaSchema,
 } from '../packages/contracts/src/comum.js';
+import {
+  andamentoCasoSchema,
+  caminhosEtapasCaso,
+  etapaCasoEquipeSchema,
+  etapaCasoRegistradaSchema,
+  historicoEtapaCasoEntradaSchema,
+  historicoEtapaCasoSchema,
+  registrarEtapaCasoSchema,
+} from '../packages/contracts/src/etapas-caso.js';
 import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
 import {
   sessaoNativaSchema,
@@ -40,6 +49,7 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
+import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
 import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
 
@@ -82,6 +92,30 @@ const rotas = {
   listarPacientes: contratosRotas.listarPacientes,
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
+  etapaDaEquipe: {
+    metodo: 'GET',
+    caminho: caminhosEtapasCaso.etapa,
+    entrada: z.object({}).strict(),
+    saida: etapaCasoEquipeSchema,
+  },
+  andamentoDoCaso: {
+    metodo: 'GET',
+    caminho: caminhosEtapasCaso.andamento,
+    entrada: z.object({}).strict(),
+    saida: andamentoCasoSchema,
+  },
+  historicoDaEtapa: {
+    metodo: 'GET',
+    caminho: caminhosEtapasCaso.historico,
+    entrada: historicoEtapaCasoEntradaSchema,
+    saida: historicoEtapaCasoSchema,
+  },
+  registrarEtapa: {
+    metodo: 'POST',
+    caminho: caminhosEtapasCaso.etapa,
+    entrada: registrarEtapaCasoSchema,
+    saida: etapaCasoRegistradaSchema,
+  },
   listarConcessoes: contratosRotas.listarConcessoes,
   criarConcessao: {
     ...contratosRotas.criarConcessao,
@@ -248,8 +282,43 @@ const rotas = {
     saida: contratosBarreiraHttp.reconhecer.saida.shape.dados,
   },
 } as const;
-type Rota = keyof typeof rotas;
-type Dados<R extends Rota> = ReturnType<(typeof rotas)[R]['saida']['parse']>;
+async function contratoListaCasos() {
+  const { caminhoListaCasos, consultaListaCasosSchema, paginaListaCasosSchema } = await import(
+    '../packages/contracts/src/lista-casos.js'
+  );
+  return {
+    metodo: 'POST' as const,
+    caminho: caminhoListaCasos,
+    entrada: consultaListaCasosSchema,
+    saida: paginaListaCasosSchema,
+  };
+}
+
+async function contratoDistribuicaoEtapas() {
+  const { caminhosEtapasCaso, distribuicaoEtapasCasoSchema } = await import(
+    '../packages/contracts/src/etapas-caso.js'
+  );
+  return {
+    metodo: 'GET' as const,
+    caminho: caminhosEtapasCaso.distribuicao,
+    entrada: z.strictObject({}),
+    saida: distribuicaoEtapasCasoSchema,
+  };
+}
+
+/** Prepara apenas a validação do destino. Cada leitura continua a exigir a sessão confirmada. */
+export function prepararListaCasos(): void {
+  void contratoListaCasos().catch(() => undefined);
+}
+
+export type ConsultaListaCasos = z.input<typeof consultaListaCasosSchema>;
+
+type Rotas = typeof rotas & {
+  listarCasos: Awaited<ReturnType<typeof contratoListaCasos>>;
+  consultarDistribuicaoEtapas: Awaited<ReturnType<typeof contratoDistribuicaoEtapas>>;
+};
+type Rota = keyof Rotas;
+type Dados<R extends Rota> = ReturnType<Rotas[R]['saida']['parse']>;
 
 /** Formato do id de sessão guardado na aba; outro formato não é endereçado. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -426,24 +495,35 @@ export class ClienteFFCM {
       aoReceberDataHttp?: (data: string | null) => void;
     } = {},
   ): Promise<Dados<R>> {
-    const contrato = rotas[rota];
+    const revisao = this.#revisao;
+    const sessaoConfirmada = this.#sessionId;
+    const contrato =
+      rota === 'listarCasos'
+        ? await contratoListaCasos()
+        : rota === 'consultarDistribuicaoEtapas'
+          ? await contratoDistribuicaoEtapas()
+          : rotas[rota as keyof typeof rotas];
+    opcoes.sinal?.throwIfAborted();
+    if (revisao !== this.#revisao) throw new FalhaApi('nao_autenticado', 401);
+    // A busca de Casos envia o termo no corpo. Ela continua sujeita às
+    // garantias de uma leitura confirmada, sem aceitar sessão presumida.
+    const mutacaoProtegida =
+      opcoes.protegido && contrato.metodo !== 'GET' && rota !== 'listarCasos';
     const falhaRespostaInvalida = (status: number): FalhaApi => {
-      if (opcoes.protegido && contrato.metodo !== 'GET')
+      if (mutacaoProtegida)
         return new FalhaApi('servico_indisponivel', 0, status === 401 || status === 403);
       return new FalhaApi('servico_indisponivel', status);
     };
     const validada = contrato.entrada.safeParse(entrada);
     if (!validada.success) throw new FalhaApi('entrada_invalida', 422);
-    const revisao = this.#revisao;
     // Só GET protegido pode sair com o id presumido, e só dentro de `anteciparLeitura`.
     const antecipada =
-      opcoes.protegido && contrato.metodo === 'GET' && !this.#sessionId ? this.#presumida : null;
+      opcoes.protegido && contrato.metodo === 'GET' && !sessaoConfirmada ? this.#presumida : null;
     const confirmacao = antecipada ? this.#confirmacao : null;
-    const sessionId = this.#sessionId ?? antecipada;
+    const sessionId = sessaoConfirmada ?? antecipada;
     const conferirGeracao = () => {
       if (revisao !== this.#revisao || (opcoes.protegido && sessionId !== this.#sessionId)) {
-        if (opcoes.protegido && contrato.metodo !== 'GET')
-          throw new FalhaApi('servico_indisponivel');
+        if (mutacaoProtegida) throw new FalhaApi('servico_indisponivel');
         throw new FalhaApi('nao_autenticado', 401);
       }
     };
@@ -586,11 +666,7 @@ export class ClienteFFCM {
     if (!resposta.ok) {
       const falha = erroRespostaSchema.safeParse(envelope);
       if (!falha.success) throw falhaRespostaInvalida(resposta.status);
-      if (
-        opcoes.protegido &&
-        contrato.metodo !== 'GET' &&
-        statusErroHttp[falha.data.erro.codigo] !== resposta.status
-      )
+      if (mutacaoProtegida && statusErroHttp[falha.data.erro.codigo] !== resposta.status)
         throw falhaRespostaInvalida(resposta.status);
       throw new FalhaApi(falha.data.erro.codigo, resposta.status);
     }
@@ -807,6 +883,14 @@ export class ClienteFFCM {
     );
   }
 
+  listarCasos(entrada: ConsultaListaCasos, sinal: AbortSignal) {
+    return this.#enviar('listarCasos', entrada, { protegido: true, sinal });
+  }
+
+  consultarDistribuicaoEtapas(sinal: AbortSignal) {
+    return this.#enviar('consultarDistribuicaoEtapas', {}, { protegido: true, sinal });
+  }
+
   async consultarResumoCarteira(sinal: AbortSignal) {
     let horaHttp: { utc: number; recebidaEm: number } | undefined;
     const dados = await this.#enviar(
@@ -833,6 +917,38 @@ export class ClienteFFCM {
     if (vinculo.paciente_id.toLowerCase() !== pacienteId.toLowerCase())
       throw new FalhaApi('servico_indisponivel');
     return vinculo;
+  }
+
+  consultarEtapaDaEquipe(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('etapaDaEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarAndamentoDoCaso(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('andamentoDoCaso', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarHistoricoDaEtapa(pacienteId: string, antes: number | undefined, sinal: AbortSignal) {
+    const pagina = antes === undefined ? {} : { antes_da_versao: String(antes) };
+    return this.#enviar('historicoDaEtapa', pagina, { protegido: true, pacienteId, sinal });
+  }
+
+  async registrarEtapa(
+    pacienteId: string,
+    entrada: z.input<typeof registrarEtapaCasoSchema>,
+    chave: string,
+    sinal: AbortSignal,
+  ) {
+    if (!chaveIdempotenciaSchema.safeParse(chave).success)
+      throw new FalhaApi('entrada_invalida', 422);
+    const resultado = await this.#enviar('registrarEtapa', entrada, {
+      protegido: true,
+      pacienteId,
+      chave,
+      sinal,
+    });
+    if (resultado.etapa !== entrada.etapa || resultado.versao !== entrada.versao_esperada + 1)
+      throw new FalhaApi('servico_indisponivel');
+    return resultado;
   }
 
   listarVinculosProfissionais(pacienteId: string, cursor?: string) {
