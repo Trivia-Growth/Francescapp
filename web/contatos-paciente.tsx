@@ -33,6 +33,7 @@ import { exigeNovoAcesso, FalhaApi, mensagemFalha, type ClienteFFCM } from './ap
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Superficie } from './componentes/ui/superficie.js';
@@ -316,7 +317,10 @@ export function TelaContatoPaciente({
         ) : listaConteudo.tipo === 'limpo' ? null : listaConteudo.tipo === 'atualizando' ? (
           <p className="m-0 text-meta text-sistema-texto-secundario">Atualizando contatos…</p>
         ) : listaConteudo.tipo === 'erro' ? (
-          <p className="m-0 text-meta text-sistema-texto-secundario">{listaConteudo.texto}</p>
+          <EstadoErro
+            titulo={listaConteudo.texto}
+            texto="A lista pode estar desatualizada. Use a conferência abaixo."
+          />
         ) : listaConteudo.tipo === 'vazio' ? (
           <EstadoVazio titulo="Nenhum contato cadastrado." />
         ) : (

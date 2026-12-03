@@ -241,7 +241,10 @@ export function TelaLinhaTempo({
       className="grid min-w-0 gap-sistema-4"
       aria-labelledby={`linha-tempo-titulo-${pacienteId}`}
     >
-      <h2 id={`linha-tempo-titulo-${pacienteId}`} className="m-0 font-sans text-secao">
+      <h2
+        id={`linha-tempo-titulo-${pacienteId}`}
+        className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]"
+      >
         Linha do tempo
       </h2>
       <output

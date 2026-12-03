@@ -26,6 +26,8 @@ import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
+import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import type { ServicoDocumentoPaciente } from './servico-documento-paciente-http.js';
 import { Formulario } from './telas/formulario.js';
 import type { RefCorpoDocumento } from './contexto-cuidado.js';
@@ -290,13 +292,15 @@ export function TelaRedeCuidado({
 
   if (editor.consulta.fase === 'erro')
     return (
-      <>
-        {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status">{mensagemFalha(editor.consulta.erro)}</p>
-        <Botao peso="secundario" aoAtivar={editor.tentarNovamenteConsulta}>
-          Tentar novamente
-        </Botao>
-      </>
+      <EstadoErro
+        titulo={mensagemFalha(editor.consulta.erro)}
+        texto="Esta área não foi carregada. Nada foi alterado."
+        acao={
+          <Botao peso="secundario" aoAtivar={editor.tentarNovamenteConsulta}>
+            Tentar novamente
+          </Botao>
+        }
+      />
     );
 
   const travado = editor.temPendente || editor.enviando;
@@ -312,11 +316,11 @@ export function TelaRedeCuidado({
       noValidate
       className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <h2 className="m-0 font-sans text-secao">Rede de cuidado</h2>
+      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
+        Rede de cuidado
+      </h2>
       {vazio ? (
-        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-          Nenhuma pessoa registrada ainda. Use “Adicionar pessoa”.
-        </p>
+        <EstadoVazio titulo="Nenhuma pessoa registrada ainda." texto="Use “Adicionar pessoa”." />
       ) : null}
       <CorpoRedeCuidado
         key={editor.geracao}
