@@ -2,6 +2,14 @@
 
 O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) compõe Meu turno sobre a Ficha aprovada. A árvore de `5c13ec41` é idêntica à de `a8cf62db`, o ponto de partida selado do #181. A revisão independente, a prova conectada e o aceite de Lucas seguem no roteiro da coordenação.
 
+## A guarda de saída sob a CSP de produção
+
+No Chromium a 390 × 844, o build de produção de `6f4ef154` abre Meu turno com um turno fictício confirmado. Em Passagem e encerramento, digite uma síntese e acione Voltar aos casos. A inspeção da pilha de inserção confirmou que `Radix.Overlay` monta `RemoveScroll`, que acrescenta ao `head` uma folha inline com `body[data-scroll-locked]` por `react-style-singleton`. A primeira abertura disparou um evento `style-src-elem` com recurso `inline`.
+
+O build de `957319fa` conserva a CSP `style-src 'self'`. Ao abrir a mesma guarda, a inspeção registra zero folhas inline inseridas e zero eventos de CSP. O teste focal abre a guarda duas vezes. Confere o foco inicial na ação segura, o ciclo de Tab, o clique no fundo sem dispensar a pergunta, Escape com retorno de foco e retenção do texto, o descarte explícito e a restauração da rolagem. Nenhum POST é enviado. No build anterior, o mesmo teste acusou dois eventos `style-src-elem inline`, um por abertura.
+
+Com Node 22.23.5, guarda, trava e `TMPDIR` em disco, passaram os 17 cenários de `meu-turno.pw.ts` contra o build de produção corrigido e os 16 testes focais de `dialogo.test.tsx`, `trava-rolagem.test.tsx` e `confirmacao.test.ts`. O roteiro abaixo usa as fixtures HTTP e pode ser limitado à regressão com `--grep 'guarda de saída com síntese'`. A contraprova conectada é feita pela coordenação.
+
 ## Atualizar turno com a primeira passagem em consulta
 
 No build `e89207d4`, Atualizar turno deixava a consulta de passagem em um único GET quando a resposta inicial ainda estava retida. A correção guarda a atualização mais recente na instância do turno e, ao concluir a consulta em andamento, executa a leitura pedida. Com a primeira projeção retida antes da ciência remota, um clique produziu exatamente dois GETs no total, manteve a projeção anterior fora da tela e publicou a ciência da segunda resposta. O foco escolhido fora do painel foi preservado e a prova registrou zero POST.

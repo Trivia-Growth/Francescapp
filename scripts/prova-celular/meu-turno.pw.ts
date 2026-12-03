@@ -333,6 +333,63 @@ test('carteira, turno confirmado, passagem anterior, ciência e rascunho', async
   ).toHaveLength(1);
 });
 
+test('a guarda de saída com síntese em edição respeita a CSP e preserva a decisão', async ({
+  page,
+}) => {
+  const { pedidos } = await preparar(page, { turno: turnoAberto });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Passagem e encerramento' }).press('Enter');
+  const atividade = tela.getByRole('textbox', { name: /Atividade \(obrigatória/ });
+  await atividade.fill(textoPassagem);
+  if (process.env.DIST_MEU_TURNO) {
+    await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
+      'content',
+      /style-src 'self';/,
+    );
+  }
+
+  const violacoes = await page.evaluateHandle(() => {
+    const registradas: string[] = [];
+    document.addEventListener('securitypolicyviolation', (evento) => {
+      registradas.push(`${evento.effectiveDirective} ${evento.blockedURI}`);
+    });
+    return registradas;
+  });
+  const corpo = page.locator('body');
+  const rolagemAnterior = await corpo.evaluate((elemento) => getComputedStyle(elemento).overflow);
+  const voltar = page.getByRole('button', { name: 'Voltar aos casos' });
+  const aviso = page.getByRole('dialog', {
+    name: 'Sair e descartar o que ainda não foi confirmado?',
+  });
+  const continuar = aviso.getByRole('button', { name: 'Continuar nesta seção' });
+  const descartar = aviso.getByRole('button', { name: 'Sair e descartar' });
+
+  await voltar.click();
+  await expect(continuar).toBeFocused();
+  await expect(corpo).toHaveCSS('overflow', 'hidden');
+  await page.keyboard.press('Tab');
+  await expect(descartar).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(continuar).toBeFocused();
+  // A folha encosta no rodapé. O ponto acima dela atinge o fundo, com a página bloqueada.
+  await aviso.locator('..').click({ position: { x: 12, y: 32 } });
+  await expect(aviso).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(aviso).toBeHidden();
+  await expect(voltar).toBeFocused();
+  await expect(corpo).toHaveCSS('overflow', rolagemAnterior);
+  await expect(page).toHaveURL(new RegExp(`${rotaTurno}$`));
+  await expect(atividade).toHaveValue(textoPassagem);
+
+  await voltar.press('Enter');
+  await descartar.click();
+  await expect(page).toHaveURL(/#carteira$/);
+  await expect(corpo).toHaveCSS('overflow', rolagemAnterior);
+  expect(pedidos.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+  expect(await violacoes.jsonValue()).toEqual([]);
+});
+
 test('revisão FR-057 consulta e apresenta a passagem sem bloquear o registro permitido', async ({
   page,
 }) => {

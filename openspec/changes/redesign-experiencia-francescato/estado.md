@@ -14,6 +14,8 @@ O complemento de Padrões reproduziu dois gatilhos em `36c38939` e os corrigiu n
 
 O P3 residual foi reproduzido no build `e89207d4` com o primeiro GET da passagem retido. O clique em Atualizar turno agora resulta em uma única leitura fresca na mesma instância após a leitura pendente. A projeção antiga fica fora da tela, a ciência remota é exibida e a saída ou negativa descarta a atualização. Passaram 16 cenários Chromium e 10 testes Vitest em Node 22.23.5, incluindo dois GETs totais e zero POST no cenário de ciência, foco preservado, rascunho e cancelamento. [Reprodução e validação do P3](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#atualizar-turno-com-a-primeira-passagem-em-consulta)
 
+A guarda de saída com síntese em edição reproduziu `style-src-elem inline` no build de produção de `6f4ef154`. Em `957319fa`, o fundo nativo mantém a composição e o clique externo, e o conteúdo modal mantém foco, Tab e Escape. A abertura em Chromium passou a emitir zero violações com a mesma CSP. Passaram 17 cenários Chromium e 16 testes Vitest focais com Node 22.23.5, guarda e trava. [Antes e depois da guarda](../../../docs/auditoria-visual-2026-12/evidencias-meu-turno/README.md#a-guarda-de-saída-sob-a-csp-de-produção)
+
 Próximos passos da coordenação são a prova conectada, a revisão independente, o gate final e o aceite explícito de Lucas.
 
 ## Detalhe do caso da equipe · 2.1–2.2
