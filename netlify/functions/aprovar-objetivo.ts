@@ -3,8 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaAprovarObjetivoPlanoNativa } from './_shared/entrada-aprovar-objetivo-plano-nativa.ts';
 
-export const config = { path: '/api/plano/aprovar-objetivo' };
-
 let entrada: ReturnType<typeof criarEntradaAprovarObjetivoPlanoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

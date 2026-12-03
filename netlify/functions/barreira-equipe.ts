@@ -4,14 +4,6 @@ import { comporBarreiraEquipeNativa } from './_shared/compor-equipe-barreira-nat
 import { configurarDependenciasNativas } from './_shared/configurar-dependencias-nativas.ts';
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 
-export const config = {
-  path: [
-    '/api/equipe/barreira',
-    '/api/equipe/barreira/reservar',
-    '/api/equipe/barreira/encerrar',
-    '/api/equipe/barreira/reconhecer',
-  ],
-};
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 
 export default async function barreiraEquipe(request: Request): Promise<Response> {

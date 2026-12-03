@@ -39,8 +39,14 @@ if (!funcao) {
       `Falta caso HTTP para ${caminho.padrao}.`,
     );
     const modulo = await import(`../../netlify/functions/${caminho.funcao}.ts`);
-    const configurados = [modulo.config.path].flat() as string[];
-    assert.ok(configurados.includes(caminho.padrao), 'O caminho restaurado tem dono na Netlify.');
+    const configurados = [modulo.config?.path ?? []].flat() as string[];
+    // Antes do corte, o caminho restaurado tem dono na Netlify; depois, sai do `config.path`.
+    const real = tabelaEncaminhamentoApi.find((rota) => rota.padrao === caminho.padrao);
+    assert.equal(
+      configurados.includes(caminho.padrao),
+      real?.destino === 'netlify',
+      'O config.path da Netlify acompanha o destino real do caminho.',
+    );
     assert.equal(corte.filter((regra) => regra.from === caminho.padrao).length, 1);
     const revertido = tabela.map((rota) =>
       rota === caminho ? { ...rota, destino: 'netlify' as const } : rota,
