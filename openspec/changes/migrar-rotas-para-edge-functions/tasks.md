@@ -308,7 +308,7 @@ O inventário de E10 delimita as 12 funções. O código pode avançar em parale
 
 Depende de 9.4 e L8.5.
 
-- [ ] 10.1 Reexecutar a **matriz de autorização completa** do produto contra as Edge Functions, com todas as 104 rotas encaminhadas. Evidência: saída registrada; nenhum teste do runtime antigo conta (D5).
+- [ ] 10.1 Reexecutar a **matriz de autorização completa** do produto contra as Edge Functions, com todos os caminhos do inventário atualizado encaminhados, inclusive o lote 8. Evidência: saída registrada; nenhum teste do runtime antigo conta (D5).
 - [ ] 10.2 Executar `pnpm run verificar:ativacao` uma única vez e o roteiro "Como testar" do PR. Evidência: saída registrada; gate que não executar vira bloqueio, não sucesso presumido.
 - [ ] 10.3 Remover `netlify/functions/*.ts` e a configuração de função do `netlify.toml`, preservando a publicação do estático e os cabeçalhos. Evidência: diff e verificação de que `/api/*` continua respondendo com os mesmos cabeçalhos.
 - [ ] 10.4 Conferir que nenhum arquivo remanescente importa de `netlify/functions/` fora do que foi migrado, e que `netlify/functions/_shared` foi reposicionado ou continua sendo importado corretamente. Evidência: `pnpm run verificar:rapido` limpo e busca registrada.
