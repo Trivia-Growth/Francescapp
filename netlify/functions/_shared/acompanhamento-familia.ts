@@ -11,6 +11,7 @@ import {
   acompanhamentoFamiliaSchema,
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
+  conflitoVersaoPublicacaoFamiliaSchema,
   dadosPublicacaoFamilia,
   erroPortalFamiliaRpcSchema,
   erroGravarPublicacaoFamiliaRpcSchema,
@@ -313,7 +314,16 @@ export async function atenderAcompanhamentoFamilia(
     const negativa = erroPortalFamiliaRpcSchema.safeParse(resultado.data);
     if (negativa.success) return erro(negativa.data.erro.codigo);
     const conflito = erroGravarPublicacaoFamiliaRpcSchema.safeParse(resultado.data);
-    if (gravar && conflito.success) return erro(conflito.data.erro.codigo);
+    if (gravar && conflito.success) {
+      const recusa = conflito.data.erro;
+      if (recusa.codigo !== 'conflito_versao') return erro(recusa.codigo);
+      const base = criarErroPublicoSemCampos(recusa.codigo, requestId);
+      const corpo = conflitoVersaoPublicacaoFamiliaSchema.parse({
+        ...base,
+        erro: { ...base.erro, versao_atual: recusa.versao_atual },
+      });
+      return Response.json(corpo, { status: statusErroHttp.conflito_versao, headers });
+    }
     if (gravar) {
       const dados = publicacaoFamiliaConfirmadaSchema.parse(resultado.data);
       return Response.json({ dados, request_id: requestId }, { headers });

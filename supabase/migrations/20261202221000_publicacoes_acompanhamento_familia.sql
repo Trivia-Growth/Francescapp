@@ -82,7 +82,6 @@ do $$ begin
     revoke create on schema cadastro from ffcmapp_diario_owner;
   end if;
 end $$;
-grant execute on function cadastro.case_manager_atual(uuid) to ffcmapp_portal_familia_owner;
 grant select (id, data_nascimento_cifrada) on cadastro.paciente to ffcmapp_portal_familia_owner;
 grant update (versao) on cadastro.paciente to ffcmapp_portal_familia_owner;
 grant usage on schema operacao to ffcmapp_portal_familia_owner;
@@ -132,9 +131,8 @@ create policy portal_publicacao_edicao on cadastro.portal_familia_publicacao for
     u.perfil = 'administrador' or (
       u.perfil = 'profissional'
       and exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = portal_familia_publicacao.paciente_id)
-      and (tipo <> 'identidade' or exists (
-        select 1 from cadastro.case_manager_atual(paciente_id) c where c.usuario_id = u.id
-      ))
+      -- Decisão do dono: foto e etiquetas são publicadas somente pelo Administrador.
+      and tipo <> 'identidade'
     )
   )));
 create policy portal_publicacao_inclusao on cadastro.portal_familia_publicacao for insert
@@ -143,9 +141,8 @@ create policy portal_publicacao_inclusao on cadastro.portal_familia_publicacao f
     u.perfil = 'administrador' or (
       u.perfil = 'profissional'
       and exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = portal_familia_publicacao.paciente_id)
-      and (tipo <> 'identidade' or exists (
-        select 1 from cadastro.case_manager_atual(paciente_id) c where c.usuario_id = u.id
-      ))
+      -- Decisão do dono: foto e etiquetas são publicadas somente pelo Administrador.
+      and tipo <> 'identidade'
     )
   )));
 create policy portal_publicacao_auditoria on auditoria.evento for insert to ffcmapp_portal_familia_owner
@@ -183,6 +180,8 @@ declare
   versao_atual integer;
   versao_esperada integer;
   versao_confirmada integer;
+  versao_conflito integer;
+  resultado_recibo uuid;
   comando_id uuid;
   chave_recibo text;
   digest_confirmado text;
@@ -329,11 +328,11 @@ begin
       -- O recibo responde ao reenvio do mesmo comando sem reaplicá-lo, mesmo que a
       -- publicação tenha sido editada ou retirada depois. Só o próprio ator o consulta.
       select q.digest_entrada, q.resultado_id, q.resultado_versao
-        into digest_confirmado, revisao, versao_confirmada
+        into digest_confirmado, resultado_recibo, versao_confirmada
       from operacao.requisicao q where q.ator_usuario_id = ator and q.operacao = acao
         and q.chave_idempotencia = chave_recibo;
       if found then
-        if digest_confirmado is distinct from entrada->>'digest' or revisao is distinct from registro then
+        if digest_confirmado is distinct from entrada->>'digest' or resultado_recibo is distinct from registro then
           erro := 'conflito_idempotencia'; exit executar;
         end if;
         return jsonb_build_object('id', registro, 'versao', versao_confirmada);
@@ -348,10 +347,10 @@ begin
       if tipo_entrada <> 'retirar' and tipo_registro is not null and tipo_registro <> tipo_entrada then
         erro := 'entrada_invalida'; exit executar;
       end if;
+      -- Identidade é do Administrador. O profissional vinculado mantém só o que publicou.
       if perfil = 'profissional' and (
-        (coalesce(tipo_registro, tipo_entrada) = 'identidade' and not exists (
-          select 1 from cadastro.case_manager_atual(p_paciente_id) c where c.usuario_id = ator
-        )) or (tipo_registro in ('recado','compromisso') and autor_registro <> ator)
+        coalesce(tipo_registro, tipo_entrada) = 'identidade'
+        or (tipo_registro in ('recado','compromisso') and autor_registro <> ator)
       ) then
         erro := 'sem_permissao'; exit executar;
       end if;
@@ -359,8 +358,9 @@ begin
         and (s.not_after is null or s.not_after > clock_timestamp())) then
         return '{"erro":{"codigo":"nao_autenticado"}}';
       end if;
+      -- A versão vigente só volta a quem já passou pela alçada desta publicação.
       if coalesce(versao_atual, 0) <> versao_esperada then
-        erro := 'conflito_versao'; exit executar;
+        erro := 'conflito_versao'; versao_conflito := coalesce(versao_atual, 0); exit executar;
       end if;
       versao_confirmada := versao_esperada + 1;
       if tipo_entrada = 'retirar' then
@@ -402,6 +402,9 @@ begin
     values (gen_random_uuid(), ator, acao, 'paciente', case when erro is null then p_paciente_id end,
       case when erro is null then 'permitido' else 'negado' end, p_request_id);
   if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
+  if erro = 'conflito_versao' then
+    return jsonb_build_object('erro',jsonb_build_object('codigo',erro,'versao_atual',versao_conflito));
+  end if;
   if erro is not null then return jsonb_build_object('erro',jsonb_build_object('codigo',erro)); end if;
   return resposta;
 end $$;

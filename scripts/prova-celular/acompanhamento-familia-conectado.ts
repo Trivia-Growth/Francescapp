@@ -114,7 +114,10 @@ async function pedir(n: number, conta: Conta, caminho: string, status: number, c
     `${caminho.replace(/[a-f\d-]{36}/gi, ':id')} ${resultado.erro?.codigo ?? ''}`,
   );
   assert.match(resposta.headers.get('cache-control') ?? '', /no-store/);
-  if (status !== 200) assert.equal(resultado.dados, undefined);
+  if (status !== 200) {
+    assert.equal(resultado.dados, undefined);
+    return resultado.erro;
+  }
   return resultado.dados;
 }
 
@@ -209,7 +212,12 @@ assert.deepEqual(await pedir(2, profissional, escrever(caso), 200, publicarCompr
   id: compromisso.id,
   versao: 2,
 });
-await pedir(2, profissional, escrever(caso), 409, comando({ ...compromisso, visivel: true }, 1));
+// O 409 traz a versão vigente para quem tem alçada sobre a publicação.
+assert.equal(
+  (await pedir(2, profissional, escrever(caso), 409, comando({ ...compromisso, visivel: true }, 1)))
+    .versao_atual,
+  2,
+);
 await pedir(1, admin, escrever(outro), 200, comando(recado, 0));
 await pedir(6, gerenciada, escrever(caso), 403, comando({ ...recado, id: crypto.randomUUID() }, 0));
 await pedir(6, gerenciada, ler(outro), 403);

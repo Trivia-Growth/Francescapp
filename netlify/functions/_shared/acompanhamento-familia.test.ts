@@ -140,10 +140,25 @@ describe('gravação de publicação', () => {
       'resultado_incerto',
     );
 
-    const conflito = montar(async () => ({ data: { erro: { codigo: 'conflito_versao' } } }));
+    const conflito = montar(async () => ({
+      data: { erro: { codigo: 'conflito_versao', versao_atual: 3 } },
+    }));
     const resposta = await conflito.atender(gravar(comando));
     expect(resposta.status).toBe(409);
-    expect((await resposta.json()).erro.codigo).toBe('conflito_versao');
+    const corpo = await resposta.json();
+    expect(corpo.erro).toMatchObject({ codigo: 'conflito_versao', versao_atual: 3 });
+    expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+
+    // Contrato estrito: campo a mais ou versão ausente no 409 não vira recusa conhecida.
+    for (const recusa of [
+      { codigo: 'conflito_versao' },
+      { codigo: 'conflito_versao', versao_atual: 3, autor: 'x' },
+    ]) {
+      const fora = montar(async () => ({ data: { erro: recusa } }));
+      expect((await (await fora.atender(gravar(comando))).json()).erro.codigo).toBe(
+        'resultado_incerto',
+      );
+    }
   });
 });
 

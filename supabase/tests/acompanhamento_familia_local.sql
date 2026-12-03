@@ -230,7 +230,7 @@ begin
   if jsonb_array_length(resposta->'publicacoes') is distinct from 3 or resposta->'retorno' is distinct from 'null'::jsonb
   then raise exception 'PROJECAO_GERENCIADA_OU_RETORNO_ALHEIO: %',resposta; end if;
 
-  -- Coordenação efetiva do caso também pode manter etiquetas.
+  -- Decisão do dono: a coordenação efetiva vinculada não publica, edita nem retira a identidade.
   insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
     values(gen_random_uuid(),admin,'fixture.portal','paciente',caso_a,'permitido',gen_random_uuid())
     returning id into req;
@@ -242,8 +242,51 @@ begin
   reset role;
   if resposta#>>'{usuario,id}' is distinct from cm::text then raise exception 'ADMISSAO_COORDENACAO'; end if;
   identidade := pg_temp.comando(identidade || jsonb_build_object('revisao_id',gen_random_uuid(),'exibir_idade',false),1);
-  if pg_temp.pedir_acompanhamento(sid_cm,caso_a,identidade)->>'versao' is distinct from '2'
-  then raise exception 'ALCADA_COORDENACAO'; end if;
+  req := gen_random_uuid();
+  resposta := pg_temp.pedir_acompanhamento(sid_cm,caso_a,identidade,req);
+  if resposta is distinct from '{"erro":{"codigo":"sem_permissao"}}'::jsonb
+    or pg_temp.pedir_acompanhamento(sid_cm,caso_a,
+      pg_temp.comando(jsonb_build_object('tipo','retirar','id',caso_a),1)) is distinct from '{"erro":{"codigo":"sem_permissao"}}'::jsonb
+    -- Versão errada não revela a vigente a quem não tem alçada sobre a identidade.
+    or pg_temp.pedir_acompanhamento(sid_cm,caso_a,
+      pg_temp.comando(jsonb_build_object('tipo','retirar','id',caso_a),7)) is distinct from '{"erro":{"codigo":"sem_permissao"}}'::jsonb
+    or not exists (select 1 from auditoria.evento e where e.request_id=req and e.resultado='negado')
+    or (select p.versao from cadastro.portal_familia_publicacao p where p.paciente_id=caso_a and p.id=caso_a) <> 1
+  then raise exception 'COORDENACAO_PUBLICOU_IDENTIDADE: %',resposta; end if;
+  perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
+  if pg_temp.pedir_acompanhamento(sid_admin,caso_a,identidade)->>'versao' is distinct from '2'
+  then raise exception 'ADMIN_EDITA_IDENTIDADE'; end if;
+
+  -- Manutenção pelo Administrador: o 409 devolve a versão vigente a quem tem alçada,
+  -- e a retirada do recado do profissional segue com ela. Sem alçada, nenhuma versão volta.
+  perform public.acessos_claims_fixture(prof,sid_prof,'password');
+  criar_recado := pg_temp.comando(jsonb_build_object('id',gen_random_uuid(),'revisao_id',gen_random_uuid(),
+    'tipo','recado','visivel',true,'exibir_idade',false,'conteudo',envelope),0);
+  if pg_temp.pedir_acompanhamento(sid_prof,caso_a,criar_recado)->>'versao' is distinct from '1'
+  then raise exception 'RECADO_DO_PROFISSIONAL'; end if;
+  perform public.acessos_claims_fixture(cm,sid_cm,'password');
+  if pg_temp.pedir_acompanhamento(sid_cm,caso_a,pg_temp.comando(
+      jsonb_build_object('tipo','retirar','id',criar_recado->>'id'),0)) is distinct from '{"erro":{"codigo":"sem_permissao"}}'::jsonb
+  then raise exception 'OUTRO_PROFISSIONAL_RECEBEU_VERSAO'; end if;
+  perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
+  resposta := pg_temp.pedir_acompanhamento(sid_admin,caso_a,pg_temp.comando(
+    jsonb_build_object('tipo','retirar','id',criar_recado->>'id'),0));
+  if resposta is distinct from '{"erro":{"codigo":"conflito_versao","versao_atual":1}}'::jsonb
+  then raise exception 'CONFLITO_SEM_VERSAO: %',resposta; end if;
+  resposta := pg_temp.pedir_acompanhamento(sid_admin,caso_a,pg_temp.comando(
+      jsonb_build_object('tipo','retirar','id',criar_recado->>'id'),(resposta#>>'{erro,versao_atual}')::integer));
+  if resposta is distinct from jsonb_build_object('id',criar_recado->>'id','versao',2)
+    or exists (select 1 from cadastro.portal_familia_publicacao p where p.paciente_id=caso_a
+      and p.id=(criar_recado->>'id')::uuid and p.visivel)
+  then raise exception 'ADMIN_RETIRA_RECADO_DO_PROFISSIONAL: %',resposta; end if;
+  perform public.acessos_claims_fixture(familiar,sid_fam,'password');
+  if pg_temp.pedir_acompanhamento(sid_fam,caso_a,pg_temp.comando(
+      jsonb_build_object('tipo','retirar','id',criar_recado->>'id'),0)) is distinct from '{"erro":{"codigo":"sem_permissao"}}'::jsonb
+  then raise exception 'FAMILIA_RECEBEU_VERSAO'; end if;
+  perform public.acessos_claims_fixture(prof,sid_prof,'password');
+  if pg_temp.pedir_acompanhamento(sid_prof,caso_b,pg_temp.comando(
+      jsonb_build_object('tipo','retirar','id',recado->>'id'),0)) is distinct from '{"erro":{"codigo":"sem_permissao"}}'::jsonb
+  then raise exception 'SEM_VINCULO_RECEBEU_VERSAO'; end if;
 
   perform public.acessos_claims_fixture(prof,sid_prof,'password');
   req := gen_random_uuid();
@@ -278,9 +321,10 @@ begin
 end $$;
 rollback;
 
--- P2: a alçada da coordenação é decidida sob a mesma trava do caso usada pela troca de
--- responsável e pela substituição (FOR UPDATE em cadastro.paciente). Duas conexões reais,
--- sem sleeps fixos: a ordem é observada por pg_blocking_pids. Fixture fictícia e descartável.
+-- P2: alçada e vínculo são decididos sob a mesma trava do caso usada pela troca de
+-- responsável, pela substituição e pela revogação de acesso (FOR UPDATE em cadastro.paciente).
+-- Duas conexões reais, sem sleeps fixos: a ordem é observada por pg_blocking_pids.
+-- O profissional fictício é a conta case_manager da fixture, com vínculo ao caso.
 create extension if not exists dblink;
 select usuario_id as cm from acessos_contas_fixture where funcao='case_manager' and metodo='interno' \gset
 select set_config('fixture.cm', :'cm', false);
@@ -331,84 +375,83 @@ do $$
 declare
   admin constant uuid := '11000000-0000-4000-8000-000000000001';
   caso constant uuid := '44000000-0000-4000-8000-000000000001';
-  cm uuid := current_setting('fixture.cm')::uuid;
+  prof uuid := current_setting('fixture.cm')::uuid;
   sid constant uuid := '55000000-0000-4000-8000-000000000001';
   envelope jsonb := public.acessos_envelope_fixture();
-  identidade jsonb;
+  recado jsonb;
   pid_escrita integer;
   pid_troca integer;
   bloqueada boolean;
   r jsonb;
-  aud uuid;
   tentativas integer;
-  troca_sql text := 'select 1 from cadastro.paciente where id=%L for update';
-  nova_versao text := $q$insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
-      values(%1$L,%2$L,'fixture.troca_responsavel','paciente',%3$L,'permitido',gen_random_uuid());
-    insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
-      values(gen_random_uuid(),%3$L,%4$s,'ativo',%5$L,%1$L,%2$L)$q$;
+  trava_sql text := 'select 1 from cadastro.paciente where id=%L for update';
+  revogar_sql text := $q$update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
+      revogado_por_usuario_id=%1$L,motivo_revogacao_cifrado=motivo_concessao_cifrado
+      where paciente_id=%2$L and usuario_id=%3$L and revogada_em is null$q$;
+  conceder_sql text := $q$insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+      values(gen_random_uuid(),%2$L,%3$L,%1$L,%4$L)$q$;
 begin
-  identidade := jsonb_build_object('id',caso,'revisao_id',gen_random_uuid(),'tipo','identidade','visivel',true,
+  recado := jsonb_build_object('id',gen_random_uuid(),'revisao_id',gen_random_uuid(),'tipo','recado','visivel',true,
     'exibir_idade',false,'conteudo',envelope,'comando_id',gen_random_uuid(),'versao_esperada',0,'digest',repeat('k',43));
   -- O preparo roda na conexão de escrita: a sessão coordenadora não pode segurar a trava.
   select x::jsonb into r from dblink('escrita',format('select public.acompanhamento_pedir_fixture(%L,%L,%L,%L::jsonb)',
-    cm,sid,caso,identidade)) as t(x text);
+    prof,sid,caso,recado)) as t(x text);
   if r->>'versao' is distinct from '1' then raise exception 'CONCORRENCIA_PREPARO: %',r; end if;
   select p into pid_escrita from dblink('escrita','select pg_backend_pid()') as t(p integer);
   select p into pid_troca from dblink('troca','select pg_backend_pid()') as t(p integer);
 
-  -- A troca trava o caso primeiro. A edição da coordenação espera e, ao seguir, já não tem alçada.
-  aud := gen_random_uuid();
+  -- A revogação trava o caso primeiro. A edição espera e, ao seguir, já não tem vínculo.
   perform dblink_exec('troca','begin');
-  perform * from dblink('troca',format(troca_sql,caso)) as t(x integer);
-  perform dblink_exec('troca',format(nova_versao,aud,admin,caso,2,admin));
-  identidade := identidade || jsonb_build_object('revisao_id',gen_random_uuid(),'comando_id',gen_random_uuid(),
-    'versao_esperada',1,'digest',repeat('l',43));
+  perform * from dblink('troca',format(trava_sql,caso)) as t(x integer);
+  perform dblink_exec('troca',format(revogar_sql,admin,caso,prof));
+  recado := recado || jsonb_build_object('revisao_id',gen_random_uuid(),'comando_id',gen_random_uuid(),
+    'versao_esperada',1,'visivel',false,'digest',repeat('l',43));
   perform dblink_send_query('escrita',format('select public.acompanhamento_pedir_fixture(%L,%L,%L,%L::jsonb)',
-    cm,sid,caso,identidade));
+    prof,sid,caso,recado));
   tentativas := 0;
   loop
     select exists(select 1 from pg_stat_activity a where a.pid=pid_escrita and a.wait_event_type='Lock'
       and pid_troca = any(pg_blocking_pids(a.pid))) into bloqueada;
     exit when bloqueada;
     tentativas := tentativas + 1;
-    if tentativas > 200 then raise exception 'ESCRITA_NAO_ESPEROU_A_TROCA'; end if;
+    if tentativas > 200 then raise exception 'ESCRITA_NAO_ESPEROU_A_REVOGACAO'; end if;
     perform pg_sleep(0.02);
   end loop;
   perform dblink_exec('troca','commit');
   select x::jsonb into r from dblink_get_result('escrita') as t(x text);
   perform * from dblink_get_result('escrita') as t(x text);
   if r#>>'{erro,codigo}' is distinct from 'sem_permissao'
-    or (select p.versao from cadastro.portal_familia_publicacao p where p.paciente_id=caso and p.id=caso) <> 1
-  then raise exception 'ALCADA_FORA_DA_TRAVA: %',r; end if;
+    or (select p.versao from cadastro.portal_familia_publicacao p where p.paciente_id=caso and p.id=(recado->>'id')::uuid) <> 1
+  then raise exception 'VINCULO_FORA_DA_TRAVA: %',r; end if;
 
-  -- Ordem inversa: a coordenação vigente grava e segura a trava; a troca só prossegue depois.
-  perform dblink_exec('troca',format('begin; %s; commit',format(nova_versao,gen_random_uuid(),admin,caso,3,cm)));
+  -- Ordem inversa: com o vínculo restaurado, a gravação segura a trava e a revogação espera.
+  perform dblink_exec('troca',format(conceder_sql,admin,caso,prof,envelope));
   perform dblink_exec('escrita','begin');
-  identidade := identidade || jsonb_build_object('comando_id',gen_random_uuid(),'digest',repeat('m',43));
+  recado := recado || jsonb_build_object('comando_id',gen_random_uuid(),'digest',repeat('m',43));
   select x::jsonb into r from dblink('escrita',format('select public.acompanhamento_pedir_fixture(%L,%L,%L,%L::jsonb)',
-    cm,sid,caso,identidade)) as t(x text);
-  if r->>'versao' is distinct from '2' then raise exception 'COORDENACAO_VIGENTE: %',r; end if;
+    prof,sid,caso,recado)) as t(x text);
+  if r->>'versao' is distinct from '2' then raise exception 'VINCULO_VIGENTE: %',r; end if;
   perform dblink_exec('troca','begin');
-  perform dblink_send_query('troca',format(troca_sql,caso));
+  perform dblink_send_query('troca',format(trava_sql,caso));
   tentativas := 0;
   loop
     select exists(select 1 from pg_stat_activity a where a.pid=pid_troca and a.wait_event_type='Lock'
       and pid_escrita = any(pg_blocking_pids(a.pid))) into bloqueada;
     exit when bloqueada;
     tentativas := tentativas + 1;
-    if tentativas > 200 then raise exception 'TROCA_NAO_ESPEROU_A_ESCRITA'; end if;
+    if tentativas > 200 then raise exception 'REVOGACAO_NAO_ESPEROU_A_ESCRITA'; end if;
     perform pg_sleep(0.02);
   end loop;
   perform dblink_exec('escrita','commit');
   perform * from dblink_get_result('troca') as t(x integer);
   perform * from dblink_get_result('troca') as t(x integer);
-  perform dblink_exec('troca',format(nova_versao,gen_random_uuid(),admin,caso,4,admin));
+  perform dblink_exec('troca',format(revogar_sql,admin,caso,prof));
   perform dblink_exec('troca','commit');
-  if (select p.versao from cadastro.portal_familia_publicacao p where p.paciente_id=caso and p.id=caso) <> 2
-    or (select count(*) from auditoria.evento e where e.objeto_id=caso and e.tipo_objeto='publicacao_familia'
-      and e.acao='api.editar_publicacao_familia' and e.ator_usuario_id=cm) <> 1
+  if (select p.versao from cadastro.portal_familia_publicacao p where p.paciente_id=caso and p.id=(recado->>'id')::uuid) <> 2
+    or (select count(*) from auditoria.evento e where e.objeto_id=(recado->>'id')::uuid and e.tipo_objeto='publicacao_familia'
+      and e.acao='api.editar_publicacao_familia' and e.ator_usuario_id=prof) <> 1
   then raise exception 'ORDEM_INVERSA'; end if;
 end $$;
 select dblink_disconnect('escrita');
 select dblink_disconnect('troca');
-\echo 'Publicações familiares: alçadas, recibo, retirada, auditoria, retorno vencedor e trava compartilhada passaram.'
+\echo 'Publicações familiares: identidade só do Administrador, versão vigente no 409 com alçada, recibo, retirada, auditoria, retorno vencedor e trava compartilhada passaram.'

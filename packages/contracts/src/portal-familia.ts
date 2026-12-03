@@ -86,9 +86,28 @@ const comandoPublicacao = {
   versao_esperada: z.number().int().min(0).max(2_147_483_646),
 };
 const operacao = { ...comandoPublicacao, visivel: z.boolean().default(false) };
+const versaoVigentePublicacao = z.number().int().min(0).max(2_147_483_647);
+/** O 409 de versão traz a versão vigente para quem já passou pela alçada da publicação. */
 export const erroGravarPublicacaoFamiliaRpcSchema = z
   .object({
-    erro: z.object({ codigo: z.enum(['conflito_versao', 'conflito_idempotencia']) }).strict(),
+    erro: z.union([
+      z
+        .object({ codigo: z.literal('conflito_versao'), versao_atual: versaoVigentePublicacao })
+        .strict(),
+      z.object({ codigo: z.literal('conflito_idempotencia') }).strict(),
+    ]),
+  })
+  .strict();
+export const conflitoVersaoPublicacaoFamiliaSchema = z
+  .object({
+    erro: z
+      .object({
+        codigo: z.literal('conflito_versao'),
+        mensagem: z.string(),
+        versao_atual: versaoVigentePublicacao,
+      })
+      .strict(),
+    request_id: uuidSchema,
   })
   .strict();
 export const gravarPublicacaoFamiliaSchema = z.discriminatedUnion('tipo', [
