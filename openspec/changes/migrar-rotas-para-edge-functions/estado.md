@@ -52,12 +52,40 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - As janelas de corte dos próximos lotes seguem pendentes de autorização.
 
+## Lote 7 — identidade
+
+- PR #187, branch `codex/edge-lote7`, base `5c13ec41`. 9.1 concluída em `45d8ed8f` com cookie, CSRF e atestado verificados. Os 11 caminhos novos no inventário continuam na Netlify. Nenhuma migration.
+- 9.2 concluída. `sh scripts/paridade-edge/identidade-rodar.sh` saiu 0 com 132 casos e pilha parada. GoTrue confirmou renovação, recusa de refresh ativo após saída e admissão técnica, familiar e OAuth. A autorização Google foi simulada em fixture local.
+- 9.3 concluída. Entrada, consumo e saída cruzaram Netlify e Edge nos fluxos técnico e familiar. No OAuth os dois destinos iniciaram o fluxo, trocaram o código e consumiram a sessão da outra plataforma. A revisão independente foi feita e os achados tratados na prova que saiu 0.
+- Validação: 8/8 suítes SQL existentes e restauração do esquema passaram. `pnpm run verificar:ativacao` saiu 0, incluindo o Deno check e 191 cenários Playwright. Quatro provas visuais opcionais foram puladas. O selo e a CI são registrados no PR #187. 9.4 aguarda autorização, rotação das chaves, publicação e encaminhamento dos 11 caminhos, além da prova de navegador pelo rewrite HTTPS com Google e o gate de cookies vigente.
+
+## Lote 8 — rotas fora do inventário inicial
+
+- **Onde está:** branch `codex/edge-lote8` sobre `5c13ec41`. L8.1 concluída. A comparação de `git ls-tree` e E3 encontrou 12 nomes exclusivos da Netlify entre 51 funções Netlify, 39 nomes planejados e 28 entradas Edge.
+- **Compatibilidade:** o #183 em `96279bb1` preserva os endpoints atuais de `turnos` e `turno-execucao` e acrescenta dois caminhos à Edge `pacientes`. A simulação de integração com esse SHA, sem mudar branches, passou sem conflito.
+- **Última tarefa:** L8.2 prepara 12 funções e 59 padrões no #185. A Edge reutiliza a composição da Netlify sobre o Supavisor transacional. O `deno check` inicial detectou a ausência de `pdf-lib` no mapa. O check da entrada de execução passou após registrar a mesma versão já usada pela Netlify.
+- **Última revisão:** Sol deu Padrões PASS e OpenSpec PASS para a preparação no diff corretivo `2e63d2d1..baa4c0ef`. Foram corrigidos precedência de escala, guardas do wildcard, inventário final e posse/parada do processo local.
+- **Paridade:** o roteiro corrigido saiu com 0 em `c7977c1f`, com 157 verificações em 27 fases. A matriz incluiu 59 padrões com interruptor desligado, 12 recusas sem assinatura, outro caso/perfil e revogação. Os replays de criação de acesso Workspace e realização de compromisso mantiveram um efeito cada. A checagem de RLS/grants das cinco tabelas passou. A pilha foi parada e o temporário próprio foi removido.
+- **Verificações:** `pnpm run typecheck:deno`, `openspec validate migrar-rotas-para-edge-functions --strict`, os 11 testes de encaminhamento e a prova SQL existente de vínculo financeiro e aprovador passaram.
+- **Ativação local:** `pnpm run verificar:ativacao` saiu com 0 no Node 22, com 2.675 testes Vitest e 191 cenários Playwright aprovados. As provas de autorização do lote executaram separadamente na pilha e no banco restaurado.
+- **Próximo passo:** emitir o selo no HEAD do PR e conferir a CI. Para o corte, publicar com autorização, retirar o wildcard legado de `config.path` e confirmar precedência, recusa de caminho desconhecido e reversão na CDN.
+
+
 ## Lote 3 — plano e coordenação
 
 - PR #140, branch `claude/edge-lote3`, base `main` com D8 em `b260d0a`. As nove Edge Functions migradas têm 20 caminhos na tabela, todos com destino `netlify`.
 - 5.1 a 5.3 concluídas. As 11 suítes SQL afetadas passaram. Na pilha descartável com assinatura por regra, `scripts/paridade-edge/plano-rodar.sh` saiu com 0 sob `ffcm-pilha`. Foram 220 comparações HTTP, nove recusas sem assinatura, 20 reversões do gerador e a prova SQL de sessão familiar e grants.
 - As oito sequências gravaram primeiro no Edge. Seis rotas passaram na repetição idempotente e no conflito de chave. Orientação e encaminhamento passaram na criação, na revisão e no conflito de versão. A falta de idempotência na criação dessas duas entidades está registrada no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos).
 - A revisão independente de `86a9c5a` deu PASS e a prova acima cobre o achado de escrita. 5.4 segue aberta para publicação e corte com autorização explícita, após os gates do PR.
+
+## Lote 5 — conteúdo clínico
+
+- PR #141, branch `claude/edge-lote5`. `origin/main` `4f083862` foi integrada por merge (`76375ad8`), com as regras de vínculo #154/#160/#165 na base. O lote acrescenta oito Edge Functions com D8 e nenhuma migration. Os 17 caminhos continuam com destino `netlify`.
+- Em 03/12, `clinico.sh` saiu com 0 em `76375ad8`: 35 etapas e 267 casos, com oito 404 sem assinatura. P2 sem vínculo recebeu 403 nas oito funções e nas escritas. Passaram a matriz de audiência e a cifra/AAD no isolate.
+- Também passaram 19/19 suítes SQL de autorização existentes, `verificar:rapido` e `verificar:ativacao` (Deno check e 191 cenários Playwright).
+- A revisão independente de `76375ad8` deu PASS nos dois eixos. Os achados médios foram tratados em `262ddb54` ou registrados como limitação em `tasks.md` §7. A reexecução das funções afetadas está em `tasks.md`.
+- Próximo passo: CI verde pelo selo e merge com autorização do dono. O corte (7.4) é de outro worker, após a rotação de chaves. Ele inclui publicar as oito funções, trocar os 17 destinos, fazer paridade e reversão pela CDN, medir o isolate e entregar os bytes do Drive.
+- O histórico de anamnese segue desativado, com entrega própria.
 
 ## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
 

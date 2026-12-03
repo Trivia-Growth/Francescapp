@@ -3,8 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaHabilitacaoCriseNativa } from './_shared/entrada-habilitacao-crise-nativa.ts';
 
-export const config = { path: '/api/admin/habilitacao-plano-crise' };
-
 let entrada: ReturnType<typeof criarEntradaHabilitacaoCriseNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 
