@@ -3,15 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaPendenciaNativa } from './_shared/entrada-pendencia-nativa.ts';
 
-export const config = {
-  path: [
-    '/api/pacientes/:paciente_id/pendencias',
-    '/api/pacientes/:paciente_id/pendencias/acordo',
-    '/api/pacientes/:paciente_id/pendencias/tratativa',
-    '/api/pendencias/disponibilidade',
-  ],
-};
-
 let entrada: ReturnType<typeof criarEntradaPendenciaNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

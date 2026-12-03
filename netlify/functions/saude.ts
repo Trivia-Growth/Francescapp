@@ -3,10 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaSaudeNativa } from './_shared/entrada-saude-nativa.ts';
 
-export const config = {
-  path: ['/api/pacientes/:paciente_id/saude', '/api/saude/disponibilidade'],
-};
-
 let entrada: ReturnType<typeof criarEntradaSaudeNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

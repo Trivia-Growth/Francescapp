@@ -278,47 +278,47 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
 
   // ── Lote 5 — conteúdo clínico ───────────────────────────────────────────────────────────────
 
-  { padrao: '/api/pacientes/:paciente_id/anamnese', funcao: 'anamnese', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/anamnese', funcao: 'anamnese', destino: 'edge' },
   {
     padrao: '/api/pacientes/:paciente_id/anamnese/historico',
     funcao: 'anamnese',
-    destino: 'netlify',
+    destino: 'edge',
   },
-  { padrao: '/api/anamnese/historico/disponibilidade', funcao: 'anamnese', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/diario', funcao: 'diario', destino: 'netlify' },
-  { padrao: '/api/diario/disponibilidade', funcao: 'diario', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/saude', funcao: 'saude', destino: 'netlify' },
-  { padrao: '/api/saude/disponibilidade', funcao: 'saude', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/linha-tempo', funcao: 'linha-tempo', destino: 'netlify' },
+  { padrao: '/api/anamnese/historico/disponibilidade', funcao: 'anamnese', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/diario', funcao: 'diario', destino: 'edge' },
+  { padrao: '/api/diario/disponibilidade', funcao: 'diario', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/saude', funcao: 'saude', destino: 'edge' },
+  { padrao: '/api/saude/disponibilidade', funcao: 'saude', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/linha-tempo', funcao: 'linha-tempo', destino: 'edge' },
   {
     padrao: '/api/pacientes/:paciente_id/contexto-cuidado',
     funcao: 'contexto-cuidado',
-    destino: 'netlify',
+    destino: 'edge',
   },
   {
     padrao: '/api/pacientes/:paciente_id/rede-cuidado',
     funcao: 'rede-cuidado',
-    destino: 'netlify',
+    destino: 'edge',
   },
-  { padrao: '/api/pacientes/:paciente_id/pendencias', funcao: 'pendencias', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/pendencias', funcao: 'pendencias', destino: 'edge' },
   {
     padrao: '/api/pacientes/:paciente_id/pendencias/acordo',
     funcao: 'pendencias',
-    destino: 'netlify',
+    destino: 'edge',
   },
   {
     padrao: '/api/pacientes/:paciente_id/pendencias/tratativa',
     funcao: 'pendencias',
-    destino: 'netlify',
+    destino: 'edge',
   },
-  { padrao: '/api/pendencias/disponibilidade', funcao: 'pendencias', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/documentos', funcao: 'documentos', destino: 'netlify' },
+  { padrao: '/api/pendencias/disponibilidade', funcao: 'pendencias', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/documentos', funcao: 'documentos', destino: 'edge' },
   {
     padrao: '/api/pacientes/:paciente_id/documentos/:documento_id/arquivo',
     funcao: 'documentos',
-    destino: 'netlify',
+    destino: 'edge',
   },
-  { padrao: '/api/documentos/disponibilidade', funcao: 'documentos', destino: 'netlify' },
+  { padrao: '/api/documentos/disponibilidade', funcao: 'documentos', destino: 'edge' },
 
   // ── Lote 6 — integrações externas ───────────────────────────────────────────────────────────
 
