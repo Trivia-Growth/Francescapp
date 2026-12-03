@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { conteudoEvolucaoDiarioSchema } from '../../../packages/contracts/src/diario.ts';
 import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
   criarErroPublicoSemCampos,
@@ -12,6 +13,7 @@ import {
   caminhoPublicacoesFamilia,
   dadosPublicacaoFamilia,
   erroPortalFamiliaRpcSchema,
+  erroGravarPublicacaoFamiliaRpcSchema,
   gravarPublicacaoFamiliaSchema,
   publicacaoFamiliaConfirmadaSchema,
 } from '../../../packages/contracts/src/portal-familia.ts';
@@ -35,7 +37,9 @@ function calcularIdade(nascimento: string) {
   return idade >= 0 && idade <= 130 ? idade : null;
 }
 
-function webpValido(base64: string) {
+/** Aceita só a forma simples: RIFF com um único bloco `VP8 ` de quadro-chave visível.
+ * Bytes depois do bloco, VP8X, ALPH, EXIF, XMP ou ICCP são recusados (sem metadados). */
+export function webpValido(base64: string) {
   try {
     const binario = atob(base64);
     if (btoa(binario) !== base64 || !binario.startsWith('RIFF') || binario.slice(8, 12) !== 'WEBP')
@@ -44,8 +48,18 @@ function webpValido(base64: string) {
     if (bytes.length < 30) return false;
     const cabecalho = new DataView(bytes.buffer);
     if (cabecalho.getUint32(4, true) !== bytes.length - 8) return false;
-    const bloco = binario.slice(12, 16);
-    if (bloco !== 'VP8 ' || binario.slice(23, 26) !== '\x9d\x01\x2a') return false;
+    if (binario.slice(12, 16) !== 'VP8 ') return false;
+    const tamanho = cabecalho.getUint32(16, true);
+    const preenchimento = tamanho % 2;
+    if (tamanho < 10 || 20 + tamanho + preenchimento !== bytes.length) return false;
+    if (preenchimento === 1 && bytes.at(-1) !== 0) return false;
+    const marca = (bytes[20] ?? 0) | ((bytes[21] ?? 0) << 8) | ((bytes[22] ?? 0) << 16);
+    const quadroChave = (marca & 1) === 0;
+    const visivel = ((marca >> 4) & 1) === 1;
+    const primeiraParticao = marca >>> 5;
+    if (!quadroChave || !visivel || primeiraParticao === 0 || primeiraParticao > tamanho - 10)
+      return false;
+    if (binario.slice(23, 26) !== '\x9d\x01\x2a') return false;
     const largura = cabecalho.getUint16(26, true) & 0x3fff;
     const altura = cabecalho.getUint16(28, true) & 0x3fff;
     return largura > 0 && largura <= 512 && altura > 0 && altura <= 512;
@@ -63,6 +77,15 @@ function aadPublicacao(registro_id: string) {
   } as const;
 }
 
+export function resumirTrecho(texto: string) {
+  const limpo = texto.replace(/\s+/g, ' ').trim();
+  if (limpo.length <= 240) return limpo;
+  return `${limpo
+    .slice(0, 239)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trimEnd()}…`;
+}
+
 async function projetarAcompanhamento(
   resposta: z.output<typeof acompanhamentoFamiliaRpcSchema>,
   cifra: Pick<AdaptadorCifra, 'decifrar'>,
@@ -73,9 +96,33 @@ async function projetarAcompanhamento(
     identidade: null,
     compromissos: [],
     recados: [],
-    retorno,
+    retorno: null,
   };
-  if (publicacoes.length === 0) return dados;
+  if (retorno) {
+    const { instante, diario_registro_id, registro_id, versao, conteudo } = retorno;
+    const claro = conteudoEvolucaoDiarioSchema.parse(
+      JSON.parse(
+        await cifra.decifrar(conteudo, {
+          tabela: 'cadastro.diario_registro_versao',
+          paciente_id,
+          diario_registro_id,
+          registro_id,
+          versao,
+          campo: 'conteudo',
+          formato: 1,
+        }),
+      ),
+    );
+    // O familiar já lê este retorno inteiro no Diário. O trecho prioriza o texto de família.
+    const texto =
+      claro.observacoesCompartilhaveis ??
+      claro.orientacao ??
+      claro.proximoPasso ??
+      claro.atividade ??
+      claro.progresso ??
+      claro.area;
+    dados.retorno = { instante, diario_registro_id, trecho: resumirTrecho(texto) };
+  }
   const decifradas = await Promise.all(
     publicacoes.map((row) => cifra.decifrar(row.conteudo, aadPublicacao(row.revisao_id))),
   );
@@ -155,6 +202,7 @@ export async function atenderAcompanhamentoFamilia(
   const pacienteId = caso.data.toLowerCase();
   const sessaoId = sessao.data.toLowerCase();
 
+  let escritaEnviada = false;
   try {
     const usuario = await contexto.cliente.auth.getUser();
     request.signal.throwIfAborted();
@@ -193,25 +241,30 @@ export async function atenderAcompanhamentoFamilia(
         Date.parse(publicacao.data.dados.fim) <= Date.parse(publicacao.data.dados.inicio)
       )
         return erro('entrada_invalida');
-      entrada = { id, tipo, paciente_id: pacienteId };
+      const { comando_id, versao_esperada } = publicacao.data;
+      const digest = await criarIdempotenciaNativa(cofre.cifra).calcularDigestIdempotencia(
+        cofre.atestador.canonicalizar({
+          ...publicacao.data,
+          id,
+          comando_id: comando_id.toLowerCase(),
+          paciente_id: pacienteId,
+          autor_id: usuario.data.user.id,
+        }),
+      );
+      entrada = {
+        id,
+        tipo,
+        paciente_id: pacienteId,
+        comando_id: comando_id.toLowerCase(),
+        versao_esperada,
+        digest,
+      };
       if (tipo !== 'retirar') {
         const { dados, visivel } = publicacao.data;
         const revisao_id = crypto.randomUUID();
-        const digest = await criarIdempotenciaNativa(cofre.cifra).calcularDigestIdempotencia(
-          cofre.atestador.canonicalizar({
-            operacao: 'api.gravar_publicacao_familia',
-            paciente_id: pacienteId,
-            autor_id: usuario.data.user.id,
-            id,
-            tipo,
-            visivel,
-            dados,
-          }),
-        );
         entrada = {
           ...entrada,
           revisao_id,
-          digest,
           visivel,
           inicio: tipo === 'compromisso' ? publicacao.data.dados.inicio : null,
           exibir_idade: tipo === 'identidade' && publicacao.data.dados.exibir_idade,
@@ -238,6 +291,7 @@ export async function atenderAcompanhamentoFamilia(
       dados_canonicos: prova.dadosCanonicos,
     };
     request.signal.throwIfAborted();
+    escritaEnviada = gravar;
     const resultado = await contexto.cliente.schema('api').rpc('acompanhamento_familia', {
       p_sessao_id: sessaoId,
       p_request_id: requestId,
@@ -252,11 +306,14 @@ export async function atenderAcompanhamentoFamilia(
           ? 'nao_autenticado'
           : resultado.error.code === 'PGRST202'
             ? 'nao_encontrado'
-            : 'servico_indisponivel',
+            : gravar
+              ? 'resultado_incerto'
+              : 'servico_indisponivel',
       );
     const negativa = erroPortalFamiliaRpcSchema.safeParse(resultado.data);
     if (negativa.success) return erro(negativa.data.erro.codigo);
-    if (resultado.data?.erro?.codigo === 'conflito') return erro('conflito');
+    const conflito = erroGravarPublicacaoFamiliaRpcSchema.safeParse(resultado.data);
+    if (gravar && conflito.success) return erro(conflito.data.erro.codigo);
     if (gravar) {
       const dados = publicacaoFamiliaConfirmadaSchema.parse(resultado.data);
       return Response.json({ dados, request_id: requestId }, { headers });
@@ -267,6 +324,6 @@ export async function atenderAcompanhamentoFamilia(
     request.signal.throwIfAborted();
     return Response.json({ dados, request_id: requestId }, { headers });
   } catch {
-    return erro('servico_indisponivel');
+    return erro(escritaEnviada ? 'resultado_incerto' : 'servico_indisponivel');
   }
 }

@@ -312,7 +312,14 @@ export async function comporPacientesNativo(
       }),
     );
   } catch {
-    const codigo = mutacaoIniciada ? 'pendencia_externa' : 'servico_indisponivel';
+    // O prazo pode vencer com a gravação de publicação já enviada ao banco. O cliente
+    // reenvia o mesmo comando para receber o recibo, sem tratar a falha como recusa.
+    const codigo =
+      rota === 'acompanhamento-familia' && request.method === 'PUT'
+        ? 'resultado_incerto'
+        : mutacaoIniciada
+          ? 'pendencia_externa'
+          : 'servico_indisponivel';
     return Response.json(criarErroPublicoSemCampos(codigo, crypto.randomUUID()), {
       status: statusErroHttp[codigo],
       headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },

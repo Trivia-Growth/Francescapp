@@ -78,14 +78,28 @@ const compromisso = z
   .strict();
 const recado = z.object({ texto: texto(1000) }).strict();
 const tipos = z.enum(['identidade', 'compromisso', 'recado']);
-const operacao = { id: uuidSchema, visivel: z.boolean().default(false) };
+const versaoPublicacao = z.number().int().min(1).max(2_147_483_647);
+const comandoPublicacao = {
+  id: uuidSchema,
+  comando_id: uuidSchema,
+  // 0 cria a publicação; a RPC confere a versão vigente sob a trava do caso.
+  versao_esperada: z.number().int().min(0).max(2_147_483_646),
+};
+const operacao = { ...comandoPublicacao, visivel: z.boolean().default(false) };
+export const erroGravarPublicacaoFamiliaRpcSchema = z
+  .object({
+    erro: z.object({ codigo: z.enum(['conflito_versao', 'conflito_idempotencia']) }).strict(),
+  })
+  .strict();
 export const gravarPublicacaoFamiliaSchema = z.discriminatedUnion('tipo', [
   z.object({ ...operacao, tipo: z.literal('identidade'), dados: identidade }).strict(),
   z.object({ ...operacao, tipo: z.literal('compromisso'), dados: compromisso }).strict(),
   z.object({ ...operacao, tipo: z.literal('recado'), dados: recado }).strict(),
-  z.object({ id: uuidSchema, tipo: z.literal('retirar') }).strict(),
+  z.object({ ...comandoPublicacao, tipo: z.literal('retirar') }).strict(),
 ]);
-export const publicacaoFamiliaConfirmadaSchema = z.object({ id: uuidSchema }).strict();
+export const publicacaoFamiliaConfirmadaSchema = z
+  .object({ id: uuidSchema, versao: versaoPublicacao })
+  .strict();
 export const dadosPublicacaoFamilia = { identidade, compromisso, recado };
 const registroCifrado = z
   .object({
@@ -104,6 +118,10 @@ export const acompanhamentoFamiliaRpcSchema = z
     retorno: z
       .object({
         instante: instantePortalFamiliaSchema,
+        diario_registro_id: uuidSchema,
+        registro_id: uuidSchema,
+        versao: versaoPublicacao,
+        conteudo: campoCifradoSchema,
       })
       .strict()
       .nullable(),
@@ -123,7 +141,14 @@ export const acompanhamentoFamiliaSchema = z
     recados: z
       .array(recado.extend({ id: uuidSchema, instante: instantePortalFamiliaSchema }))
       .max(35),
-    retorno: acompanhamentoFamiliaRpcSchema.shape.retorno,
+    retorno: z
+      .object({
+        instante: instantePortalFamiliaSchema,
+        diario_registro_id: uuidSchema,
+        trecho: texto(240),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 

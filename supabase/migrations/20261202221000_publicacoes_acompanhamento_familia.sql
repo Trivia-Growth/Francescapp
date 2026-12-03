@@ -6,6 +6,7 @@ create table cadastro.portal_familia_publicacao (
   id uuid not null,
   paciente_id uuid not null references cadastro.paciente(id) on delete cascade,
   revisao_id uuid not null unique,
+  versao integer not null check (versao > 0),
   autor_id uuid not null references public.usuario(id),
   tipo text not null check (tipo in ('identidade', 'compromisso', 'recado')),
   visivel boolean not null default false,
@@ -13,7 +14,6 @@ create table cadastro.portal_familia_publicacao (
   inicio timestamptz,
   publicado_em timestamptz not null default clock_timestamp(),
   conteudo jsonb not null,
-  digest text not null check (digest ~ '^[A-Za-z0-9_-]{43}$'),
   primary key (paciente_id, id),
   check ((tipo = 'identidade' and id = paciente_id)
       or (tipo <> 'identidade' and id <> paciente_id and not exibir_idade)),
@@ -22,6 +22,9 @@ create table cadastro.portal_familia_publicacao (
 );
 create index portal_familia_publicacao_caso on cadastro.portal_familia_publicacao
   (paciente_id, tipo, inicio, publicado_em desc, id);
+-- A auditoria mantém o caso, a publicação e a versão, sem copiar o conteúdo.
+alter table auditoria.evento add column versao_objeto integer check (versao_objeto > 0);
+
 alter table cadastro.portal_familia_publicacao enable row level security;
 revoke all on cadastro.portal_familia_publicacao from public, anon, authenticated, service_role;
 
@@ -31,7 +34,7 @@ do $$
 declare papel text; concedidos text[] := '{}';
 begin
   foreach papel in array array['ffcmapp_portal_familia_owner', 'ffcmapp_auth_nativo_owner',
-    'ffcmapp_atestado_verificador_owner'] loop
+    'ffcmapp_atestado_verificador_owner', 'ffcmapp_diario_owner'] loop
     if not pg_has_role(current_user, papel, 'SET') then
       execute format('grant %I to %I with inherit false, set true granted by %I', papel, current_user, current_user);
       concedidos := array_append(concedidos, papel);
@@ -47,9 +50,52 @@ set local role ffcmapp_atestado_verificador_owner;
 grant execute on function identidade.verificar_assinatura_atestado(text,text,jsonb,jsonb,text)
   to ffcmapp_portal_familia_owner;
 select set_config('role', current_setting('ffcmapp.acompanhamento_migrador'), true);
+-- A projeção elege a última versão por metadados. Só o dono do Diário pode devolver
+-- o envelope dessa versão, com o mesmo vínculo, audiência e destinatário do histórico.
+select set_config('ffcmapp.acompanhamento_diario_create',
+  has_schema_privilege('ffcmapp_diario_owner', 'cadastro', 'CREATE')::text, true);
+grant create on schema cadastro to ffcmapp_diario_owner;
+set local role ffcmapp_diario_owner;
+create function cadastro.envelope_retorno_portal(p_paciente_id uuid, p_diario_id uuid, p_versao integer)
+returns jsonb language sql stable security definer set search_path = '' set row_security = on
+as $$
+  select jsonb_build_object('instante', v.criado_em, 'diario_registro_id', r.id,
+    'registro_id', v.id, 'versao', v.versao, 'conteudo', v.conteudo_cifrado)
+  from cadastro.diario_registro r
+  join cadastro.diario_registro_versao v on v.diario_registro_id = r.id and v.versao = p_versao
+  join cadastro.diario_registro original on original.id = v.responde_registro_id
+    and original.paciente_id = p_paciente_id and original.autor_usuario_id = (select auth_privado.uid())
+    and original.tipo = 'relato_familiar'
+  where r.id = p_diario_id and r.paciente_id = p_paciente_id and r.tipo = 'evolucao_profissional'
+    and v.estado in ('publicado','retificado') and v.audiencia = 'equipe_e_familia'
+    and v.versao = (select max(x.versao) from cadastro.diario_registro_versao x where x.diario_registro_id = r.id)
+    and exists (select 1 from public.usuario u where u.id = (select auth_privado.uid())
+      and u.ativo and u.perfil = 'familia')
+    and exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = p_paciente_id
+      and a.usuario_id = (select auth_privado.uid()) and a.revogada_em is null)
+$$;
+revoke all on function cadastro.envelope_retorno_portal(uuid,uuid,integer) from public, anon, authenticated, service_role;
+grant execute on function cadastro.envelope_retorno_portal(uuid,uuid,integer) to ffcmapp_portal_familia_owner;
+select set_config('role', current_setting('ffcmapp.acompanhamento_migrador'), true);
+do $$ begin
+  if current_setting('ffcmapp.acompanhamento_diario_create') = 'false' then
+    revoke create on schema cadastro from ffcmapp_diario_owner;
+  end if;
+end $$;
 grant execute on function cadastro.case_manager_atual(uuid) to ffcmapp_portal_familia_owner;
 grant select (id, data_nascimento_cifrada) on cadastro.paciente to ffcmapp_portal_familia_owner;
-grant select, insert, update (revisao_id, autor_id, visivel, exibir_idade, inicio, publicado_em, conteudo, digest)
+grant update (versao) on cadastro.paciente to ffcmapp_portal_familia_owner;
+grant usage on schema operacao to ffcmapp_portal_familia_owner;
+grant select (ator_usuario_id, operacao, chave_idempotencia, digest_entrada, estado, resultado_id, resultado_versao),
+  insert (id, ator_usuario_id, operacao, chave_idempotencia, digest_entrada, estado, resultado_id, resultado_versao)
+  on operacao.requisicao to ffcmapp_portal_familia_owner;
+create policy portal_publicacao_recibo on operacao.requisicao for select to ffcmapp_portal_familia_owner
+  using (ator_usuario_id = (select auth_privado.uid()) and operacao = 'api.gravar_publicacao_familia');
+create policy portal_publicacao_registrar_recibo on operacao.requisicao for insert to ffcmapp_portal_familia_owner
+  with check (ator_usuario_id = (select auth_privado.uid()) and operacao = 'api.gravar_publicacao_familia'
+    and estado = 'confirmada' and resultado_id is not null and resultado_versao is not null);
+
+grant select, insert, update (revisao_id, versao, autor_id, visivel, exibir_idade, inicio, publicado_em, conteudo)
   on cadastro.portal_familia_publicacao to ffcmapp_portal_familia_owner;
 create policy portal_publicacao_acesso_profissional on cadastro.acesso_paciente
   for select to ffcmapp_portal_familia_owner
@@ -60,6 +106,15 @@ create policy portal_publicacao_nascimento on cadastro.paciente
   using (exists (
     select 1 from cadastro.acesso_paciente a where a.paciente_id = paciente.id
   ) and exists (select 1 from public.usuario u where u.ativo and u.perfil = 'familia'));
+create policy portal_publicacao_caso_equipe on cadastro.paciente for select
+  to ffcmapp_portal_familia_owner using (exists (select 1 from public.usuario u where u.ativo and (
+    u.perfil = 'administrador' or (u.perfil = 'profissional' and exists (
+      select 1 from cadastro.acesso_paciente a where a.paciente_id = paciente.id
+    ))
+  )));
+-- O privilégio de UPDATE é exigido pelo FOR UPDATE. A policy só permite travar.
+create policy portal_publicacao_trava_caso on cadastro.paciente for update
+  to ffcmapp_portal_familia_owner using (true) with check (false);
 create policy portal_publicacao_consulta on cadastro.portal_familia_publicacao
   for select to ffcmapp_portal_familia_owner
   using (
@@ -97,6 +152,15 @@ create policy portal_publicacao_auditoria on auditoria.evento for insert to ffcm
   with check (ator_usuario_id = (select auth_privado.uid()) and tipo_objeto = 'paciente'
     and acao in ('api.consultar_acompanhamento_familia','api.gravar_publicacao_familia'));
 
+grant insert (paciente_id, versao_objeto) on auditoria.evento to ffcmapp_portal_familia_owner;
+create policy portal_publicacao_auditoria_mutacao on auditoria.evento for insert
+  to ffcmapp_portal_familia_owner with check (
+    ator_usuario_id = (select auth_privado.uid()) and tipo_objeto = 'publicacao_familia'
+    and resultado = 'permitido' and paciente_id is not null and objeto_id is not null
+    and versao_objeto is not null
+    and acao in ('api.criar_publicacao_familia','api.editar_publicacao_familia','api.retirar_publicacao_familia')
+  );
+
 set local role ffcmapp_portal_familia_owner;
 create function api.acompanhamento_familia(
   p_sessao_id uuid, p_request_id uuid, p_paciente_id uuid, p_comando jsonb default null
@@ -116,8 +180,13 @@ declare
   revisao uuid;
   tipo_registro text;
   autor_registro uuid;
-  digest_anterior text;
-  visivel_anterior boolean;
+  versao_atual integer;
+  versao_esperada integer;
+  versao_confirmada integer;
+  comando_id uuid;
+  chave_recibo text;
+  digest_confirmado text;
+  mutacao text;
   tipo_entrada text;
   tornar_visivel boolean;
   emitido timestamptz;
@@ -151,7 +220,7 @@ begin
     or sessao#>>'{usuario,perfil}' is distinct from perfil then
     return '{"erro":{"codigo":"nao_autenticado"}}';
   end if;
-  if perfil in ('profissional','familia') then
+  if leitura and perfil = 'familia' then
     select a.id into vinculo from cadastro.acesso_paciente a
       where a.paciente_id = p_paciente_id and a.usuario_id = ator and a.revogada_em is null
       for share;
@@ -162,7 +231,7 @@ begin
     if leitura and (perfil <> 'familia' or vinculo is null) then
       erro := 'sem_permissao'; exit executar;
     end if;
-    if not leitura and perfil <> 'administrador' and (perfil <> 'profissional' or vinculo is null) then
+    if not leitura and perfil not in ('administrador','profissional') then
       erro := 'sem_permissao'; exit executar;
     end if;
     -- Os envelopes só cruzam a fronteira com atestado da Edge, inclusive na leitura.
@@ -193,10 +262,11 @@ begin
     if leitura then
       if exists (select 1 from identidade.configuracao_sistema
         where chave = 'ffcm.diario.ativo' and valor = 'true'::jsonb) then
-        select jsonb_build_object('instante', v.criado_em) into retorno
+        -- Elege só por metadados; o envelope sai depois, para um único registro.
+        select r.id, v.versao into registro, versao_atual
         from cadastro.diario_registro r
         cross join lateral (
-          select x.criado_em, x.estado, x.audiencia, x.responde_registro_id
+          select x.versao, x.criado_em, x.estado, x.audiencia, x.responde_registro_id
           from cadastro.diario_registro_versao x where x.diario_registro_id = r.id
           order by x.versao desc limit 1
         ) v
@@ -206,6 +276,9 @@ begin
         where r.paciente_id = p_paciente_id and r.tipo = 'evolucao_profissional'
           and v.estado in ('publicado','retificado') and v.audiencia = 'equipe_e_familia'
         order by v.criado_em desc, r.id desc limit 1;
+        if registro is not null then
+          retorno := cadastro.envelope_retorno_portal(p_paciente_id, registro, versao_atual);
+        end if;
       end if;
       with publicacoes as (
         (select p.* from cadastro.portal_familia_publicacao p where p.paciente_id = p_paciente_id
@@ -231,7 +304,42 @@ begin
       revisao := (entrada->>'revisao_id')::uuid;
       tipo_entrada := entrada->>'tipo';
       tornar_visivel := (entrada->>'visivel')::boolean;
-      select p.tipo, p.autor_id, p.digest, p.visivel into tipo_registro, autor_registro, digest_anterior, visivel_anterior
+      comando_id := (entrada->>'comando_id')::uuid;
+      versao_esperada := (entrada->>'versao_esperada')::integer;
+      if registro is null or comando_id is null or versao_esperada is null
+        or versao_esperada not between 0 and 2147483646
+        or not coalesce(entrada->>'digest' ~ '^[A-Za-z0-9_-]{43}$', false)
+        or tipo_entrada is null or tipo_entrada not in ('identidade','recado','compromisso','retirar') then
+        erro := 'entrada_invalida'; exit executar;
+      end if;
+      chave_recibo := p_paciente_id::text || '/' || comando_id::text;
+      -- Compartilhada com a troca e a substituição de Case Manager.
+      perform 1 from cadastro.paciente p where p.id = p_paciente_id for update;
+      if not found then
+        erro := 'sem_permissao'; exit executar;
+      end if;
+      if perfil = 'profissional' then
+        select a.id into vinculo from cadastro.acesso_paciente a
+          where a.paciente_id = p_paciente_id and a.usuario_id = ator and a.revogada_em is null
+          for share;
+        if vinculo is null then
+          erro := 'sem_permissao'; exit executar;
+        end if;
+      end if;
+      -- O recibo responde ao reenvio do mesmo comando sem reaplicá-lo, mesmo que a
+      -- publicação tenha sido editada ou retirada depois. Só o próprio ator o consulta.
+      select q.digest_entrada, q.resultado_id, q.resultado_versao
+        into digest_confirmado, revisao, versao_confirmada
+      from operacao.requisicao q where q.ator_usuario_id = ator and q.operacao = acao
+        and q.chave_idempotencia = chave_recibo;
+      if found then
+        if digest_confirmado is distinct from entrada->>'digest' or revisao is distinct from registro then
+          erro := 'conflito_idempotencia'; exit executar;
+        end if;
+        return jsonb_build_object('id', registro, 'versao', versao_confirmada);
+      end if;
+      revisao := (entrada->>'revisao_id')::uuid;
+      select p.tipo, p.autor_id, p.versao into tipo_registro, autor_registro, versao_atual
       from cadastro.portal_familia_publicacao p where p.id = registro and p.paciente_id = p_paciente_id
       for update;
       if tipo_entrada = 'retirar' and tipo_registro is null then
@@ -251,32 +359,38 @@ begin
         and (s.not_after is null or s.not_after > clock_timestamp())) then
         return '{"erro":{"codigo":"nao_autenticado"}}';
       end if;
-      if (tipo_entrada = 'retirar' and visivel_anterior is false)
-        or (digest_anterior is not null and digest_anterior = entrada->>'digest'
-          and visivel_anterior = tornar_visivel) then
-        return jsonb_build_object('id',registro);
+      if coalesce(versao_atual, 0) <> versao_esperada then
+        erro := 'conflito_versao'; exit executar;
       end if;
+      versao_confirmada := versao_esperada + 1;
       if tipo_entrada = 'retirar' then
-        update cadastro.portal_familia_publicacao p set visivel = false
+        update cadastro.portal_familia_publicacao p set visivel = false, versao = versao_confirmada
           where p.id = registro and p.paciente_id = p_paciente_id;
+        mutacao := 'api.retirar_publicacao_familia';
       elsif tipo_registro is null then
         insert into cadastro.portal_familia_publicacao
-          (id,paciente_id,revisao_id,autor_id,tipo,visivel,exibir_idade,inicio,conteudo,digest)
-        values (registro,p_paciente_id,revisao,ator,tipo_entrada,tornar_visivel,
-          (entrada->>'exibir_idade')::boolean,(entrada->>'inicio')::timestamptz,entrada->'conteudo',entrada->>'digest')
-        on conflict (paciente_id,id) do nothing;
-        if not found then
-          erro := 'conflito'; exit executar;
-        end if;
+          (id,paciente_id,revisao_id,versao,autor_id,tipo,visivel,exibir_idade,inicio,conteudo)
+        values (registro,p_paciente_id,revisao,versao_confirmada,ator,tipo_entrada,tornar_visivel,
+          (entrada->>'exibir_idade')::boolean,(entrada->>'inicio')::timestamptz,entrada->'conteudo');
+        mutacao := 'api.criar_publicacao_familia';
       else
-        update cadastro.portal_familia_publicacao p set revisao_id = revisao, autor_id = ator,
-          visivel = tornar_visivel, exibir_idade = (entrada->>'exibir_idade')::boolean,
-          inicio = (entrada->>'inicio')::timestamptz, conteudo = entrada->'conteudo', digest = entrada->>'digest',
+        update cadastro.portal_familia_publicacao p set revisao_id = revisao, versao = versao_confirmada,
+          autor_id = ator, visivel = tornar_visivel, exibir_idade = (entrada->>'exibir_idade')::boolean,
+          inicio = (entrada->>'inicio')::timestamptz, conteudo = entrada->'conteudo',
           publicado_em = case when p.visivel or tornar_visivel then clock_timestamp()
             else p.publicado_em end
           where p.id = registro and p.paciente_id = p_paciente_id;
+        mutacao := 'api.editar_publicacao_familia';
       end if;
-      resposta := jsonb_build_object('id',registro);
+      insert into operacao.requisicao
+        (id, ator_usuario_id, operacao, chave_idempotencia, digest_entrada, estado, resultado_id, resultado_versao)
+        values (gen_random_uuid(), ator, acao, chave_recibo, entrada->>'digest', 'confirmada', registro, versao_confirmada);
+      insert into auditoria.evento
+        (id, ator_usuario_id, acao, tipo_objeto, objeto_id, paciente_id, versao_objeto, resultado, request_id)
+        values (gen_random_uuid(), ator, mutacao, 'publicacao_familia', registro, p_paciente_id,
+          versao_confirmada, 'permitido', p_request_id);
+      if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
+      return jsonb_build_object('id', registro, 'versao', versao_confirmada);
     end if;
   end executar;
 
