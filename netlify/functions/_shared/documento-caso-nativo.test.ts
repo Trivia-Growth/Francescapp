@@ -23,7 +23,9 @@ const request = () =>
     headers: { 'x-sessao': session_id, 'x-chave-idempotencia': 'chave_ficticia_123456' },
   });
 
-function portas(opcoes: { falharNoBanco?: boolean; removerFalha?: boolean } = {}) {
+function portas(
+  opcoes: { falharNoBanco?: boolean; removerFalha?: boolean; colunasNulas?: boolean } = {},
+) {
   const identidade = { usuario_id, session_id };
   const cifra = criarCifraAutenticada({
     keyIdAtiva: 'teste',
@@ -111,6 +113,7 @@ function portas(opcoes: { falharNoBanco?: boolean; removerFalha?: boolean } = {}
                     paciente_id,
                     versao: 1,
                     ...metadado,
+                    ...(opcoes.colunasNulas ? { origem: null, data_documento: null } : {}),
                     conteudo: await cifra.cifrar(JSON.stringify(conteudo), aad),
                   },
                 ],
@@ -416,4 +419,33 @@ it('commit com resposta perdida e replay conserva arquivo e faz somente um uploa
   expect(await operarDocumentoCasoNativo(request(), comando, p)).toMatchObject({ ok: true });
   expect(enviar).toHaveBeenCalledTimes(1);
   expect(remover).not.toHaveBeenCalled();
+});
+
+// Incidente de 03/12/2026: o banco devolve `null` nas colunas anuláveis (`jsonb_agg` da linha)
+// e um anexo sem data derrubou a listagem inteira do caso com 503.
+it('lista anexo sem origem nem data, com as colunas nulas como o banco devolve', async () => {
+  const { portas: p } = portas({ colunasNulas: true });
+  const r = await operarDocumentoCasoNativo(request(), { operacao: 'ler', paciente_id }, p);
+  expect(r.ok).toBe(true);
+  if (!r.ok) return;
+  expect(r.dados.documentos).toHaveLength(1);
+  expect(r.dados.documentos[0]).not.toHaveProperty('origem');
+  expect(r.dados.documentos[0]).not.toHaveProperty('data_documento');
+  expect(r.dados.documentos[0]?.nome_visivel).toBe('laudo-ficticio.pdf');
+});
+
+it('grava anexo sem origem nem data e devolve a versão sem os campos', async () => {
+  const { portas: p } = portas();
+  const { origem: _o, data_documento: _d, ...semOpcionais } = metadado;
+  const r = await operarDocumentoCasoNativo(
+    request(),
+    gravar({
+      metadado: semOpcionais,
+      arquivo: { nome: 'laudo.pdf', tipo: 'application/pdf', bytes: new Uint8Array([1]) },
+    }),
+    p,
+  );
+  expect(r.ok).toBe(true);
+  if (!r.ok) return;
+  expect(r.dados.documentos[0]).not.toHaveProperty('data_documento');
 });

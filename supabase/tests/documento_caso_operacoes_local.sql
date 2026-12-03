@@ -369,4 +369,26 @@ begin
  end;
 end $$;
 
+-- FORMA DA RELAÇÃO: anexo sem origem nem data volta com as chaves em JSON null (jsonb_agg da
+-- linha). Incidente de 03/12/2026: o contrato do servidor aceitava só ausência e a listagem do
+-- caso inteiro caiu em 503. O servidor normaliza null para ausência; esta prova fixa a forma real.
+do $$
+#variable_conflict use_variable
+declare ator uuid:='10000000-0000-4000-8000-000000000002'; sessao uuid:='20000000-0000-4000-8000-000000000002';
+ paciente uuid:='40000000-0000-4000-8000-000000000001'; documento uuid:='50000000-0000-4000-8000-0000000000aa';
+ req uuid:=gen_random_uuid(); r jsonb;
+begin
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',ator,'session_id',sessao,'amr',jsonb_build_array(jsonb_build_object('method','oauth')))::text,true);
+ r:=api.documento_operacao_privada(public.assinar_documento_fixture(
+   public.entrada_documento_fixture(paciente,documento,gen_random_uuid(),req,0,'Laudo','equipe','disponivel','chave-sem-data')
+     - 'origem' - 'data_documento',
+   'api.gravar_documento',ator,sessao));
+ if r->>'ok' is distinct from 'true' then raise exception 'ESCRITA_SEM_DATA: %',r; end if;
+ if not exists(select 1 from jsonb_array_elements(r#>'{dados,documentos}') d
+   where d->>'documento_id'=documento::text
+     and d->'origem'='null'::jsonb and d->'data_documento'='null'::jsonb) then
+  raise exception 'FORMA_NULA_MUDOU: %',r;
+ end if;
+end $$;
+
 do $$ begin raise notice 'DOCUMENTOS_OK'; end $$;
