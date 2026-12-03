@@ -160,6 +160,15 @@ verify_jwt = false
 
 
 # ── Lote 6 — integrações externas ──
+[functions.agenda-google]
+verify_jwt = false
+
+[functions.transcricao]
+verify_jwt = false
+
+[functions.exportacoes]
+verify_jwt = false
+
 
 
 # ── Lote 7 — identidade: entrada e saída (último) ──
