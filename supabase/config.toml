@@ -175,3 +175,40 @@ verify_jwt = false
 
 
 # ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ──
+
+# Lote 8: cada entrada verifica a assinatura da regra antes da composição.
+[functions.acessos]
+verify_jwt = false
+
+[functions.avisos]
+verify_jwt = false
+
+[functions.conversao-diario-tarefa]
+verify_jwt = false
+
+[functions.estado-emocional]
+verify_jwt = false
+
+[functions.ficha-plantao]
+verify_jwt = false
+
+[functions.financeiro]
+verify_jwt = false
+
+[functions.papel-declarado]
+verify_jwt = false
+
+[functions.realizacao-compromisso]
+verify_jwt = false
+
+[functions.segredos-integracoes]
+verify_jwt = false
+
+[functions.substituicao-case-manager]
+verify_jwt = false
+
+[functions.turno-execucao]
+verify_jwt = false
+
+[functions.turnos]
+verify_jwt = false
