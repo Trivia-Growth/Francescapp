@@ -174,36 +174,50 @@ async function ciclo(chamar: ChamarCaso, familiar: boolean): Promise<number> {
     for (const plataforma of plataformas)
       confirmarStatus(await chamar(leitura, plataforma), 401, `sessão revogada em ${plataforma}`);
 
-    const refreshRevogado = await fetch(`${auth}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: { apikey: anon, 'content-type': 'application/json' },
-      body: JSON.stringify({ refresh_token: nativa.refresh_token }),
-    });
-    confirmarStatus(refreshRevogado, 400, 'Auth aceitou refresh revogado');
-
     const novo = await chamar(credenciais, leitor);
     confirmarStatus(novo, 200, 'reentrada após expiração e saída');
     const novaSessao = (await novo.json()).dados.session_id;
     conferir(novaSessao !== dados.session_id, 'reentrada reutilizou sessão encerrada');
+    const gravadosNaReentrada = cookies(novo);
+    const novosCabecalhos = {
+      ...cabecalhos,
+      'x-sessao': novaSessao,
+      cookie: gravadosNaReentrada.map(({ par }) => par).join('; '),
+    };
+    confirmarStatus(
+      await chamar({ ...leitura, cabecalhos: novosCabecalhos }, emissor),
+      200,
+      'leitura cruzada após reentrada',
+    );
+
+    // Reentrada cria um refresh ativo que ainda não sofreu a rotação exercitada acima.
+    conferir(!renovadaNoAuth(novaSessao), 'refresh da reentrada rotacionou antes da saída');
+    const ativa = JSON.parse(
+      decodificarCookieSdk(gravadosNaReentrada.map(({ valor }) => valor).join('')),
+    );
+    conferir(
+      typeof ativa.refresh_token === 'string' && ativa.refresh_token.length > 0,
+      'reentrada não emitiu refresh',
+    );
     confirmarStatus(
       await chamar(
         {
-          ...leitura,
-          cabecalhos: {
-            ...cabecalhos,
-            'x-sessao': novaSessao,
-            cookie: cookies(novo)
-              .map(({ par }) => par)
-              .join('; '),
-          },
+          ...logout,
+          cabecalhos: { ...logout.cabecalhos, ...novosCabecalhos },
         },
         emissor,
       ),
       200,
-      'leitura cruzada após reentrada',
+      'saída da sessão com refresh ativo',
     );
+    const refreshRevogado = await fetch(`${auth}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { apikey: anon, 'content-type': 'application/json' },
+      body: JSON.stringify({ refresh_token: ativa.refresh_token }),
+    });
+    confirmarStatus(refreshRevogado, 400, 'Auth aceitou refresh revogado');
   }
-  return 22;
+  return 24;
 }
 
 async function google(chamar: ChamarCaso): Promise<number> {
@@ -310,6 +324,17 @@ async function google(chamar: ChamarCaso): Promise<number> {
       novaSessao.length > 0 &&
         novaSessao.every(({ atributos }) => atributos === atributosCookie(34_560_000)),
       'cookie de sessão emitido pelo callback divergiu',
+    );
+    const expirados = gravados.filter((cookie) => !novaSessao.includes(cookie));
+    const expiradosEsperados =
+      leitor === 'edge' ? nomesEsperados : [`ffcm-auth-${fluxo}-code-verifier`];
+    conferir(
+      expirados
+        .map(({ nome }) => nome)
+        .sort()
+        .join(';') === expiradosEsperados.join(';') &&
+        expirados.every(({ valor, atributos }) => valor === '' && atributos === atributosCookie(0)),
+      'callback publicou cookies inesperados ou não limpou o PKCE',
     );
     const nativa = JSON.parse(decodificarCookieSdk(novaSessao.map(({ valor }) => valor).join('')));
     conferir(
