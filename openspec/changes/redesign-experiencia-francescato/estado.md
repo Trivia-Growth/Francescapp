@@ -40,6 +40,8 @@ A consulta do resumo no #182 recebia 401 porque o GET da lista do Plano consulta
 
 O teste HTTP focal reproduziu 401 na base e recebeu 200 após a correção. A suíte SQL do Plano familiar passou com asserções de auditoria permitida e negada por ator, caso e request ID. A integração visual de C4.2 e a revisão independente continuam na coordenação. A prova de paridade local e o selo do PR serão registrados no roteiro de teste do PR.
 
+Integração com a main `1a67c8d9` em 03/12, por merge sem conflito. Com o lote 3 cortado (#198), `GET /api/pacientes/:paciente_id/plano` vai à Edge `plano`. A correção está no código compartilhado que a Edge `plano` importa, e também a `pacientes`, pelas etapas do caso. Em produção, ela só vale depois de publicar a Edge `plano`. Não há migration. O simulador de roteamento do `netlify.toml` (rewrites `force`, depois `config.path`/`excludedPath`) deu 0 falhas em 158 URLs da tabela. Ordem de merge combinada com a coordenação: #184, #183 e #182. O selo e a prova conectada dos três estão na descrição do PR.
+
 ## Revisão de conteúdo e ações · PR #170
 
 Lucas reabriu o aceite de Home e navegação no SHA `efcf365`. Os originais definem o conteúdo de cada painel e o destino de cada ação, além da composição. O recorte autorizado é HN.3–HN.4, com inventário de todas as telas e implementação da Home e da navegação. A apresentação anterior abaixo registra a versão que recebeu esse feedback. Casos, Detalhe, Portal e Turno continuarão em entregas separadas. Qualquer capacidade ausente vai para o backlog do dono.
