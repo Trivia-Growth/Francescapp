@@ -75,8 +75,20 @@ subir() {
   FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano >>"$prova/pilha.log" 2>&1
   sql <supabase/migrations/20261202180000_vault_grants_restaurar.sql >>"$prova/migrations.log" 2>&1
 }
+# O PostgREST pode subir antes do esquema da fixture e esperar em backoff de até 32 s.
+# A prova só começa com o cache carregado: 503 aqui é prontidão, não autorização.
+aguardar_postgrest() {
+  for tentativa in $(seq 1 90); do
+    estado=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $FFCM_SUPABASE_ANON_KEY" \
+      "$FFCM_SUPABASE_URL/rest/v1/" || :)
+    case "$estado" in 000 | 503) sleep 1 ;; *) return 0 ;; esac
+  done
+  echo "Prova do portal: PostgREST sem cache de esquema ($prova)." >&2
+  return 1
+}
 servir() {
   eval "$(scripts/local/pilha-edge-local.sh ambiente)"
+  aguardar_postgrest
   export FFCM_APP_ORIGIN=http://localhost:55427 FFCM_INTEGRACOES_SIMULADAS=1
   cofre_node_host=$FFCM_VAULT_DB_HOST
   cofre_node_porta=$FFCM_VAULT_DB_PORT

@@ -137,6 +137,12 @@ assert.deepEqual(await pedir(7, dedicada, ler(outro), 200), {
   retorno: null,
 });
 
+// Cada envio é um comando com versão esperada. O reenvio usa o mesmo comando_id.
+const comando = <T extends object>(corpo: T, versao_esperada: number) => ({
+  ...corpo,
+  comando_id: crypto.randomUUID(),
+  versao_esperada,
+});
 const retrato = process.env.FFCM_FOTO_FIXTURE;
 const identidade = {
   id: caso,
@@ -165,22 +171,47 @@ const recado = {
   visivel: true,
   dados: { texto: 'Recado fictício.' },
 };
-await pedir(1, admin, escrever(caso), 422, {
-  ...identidade,
-  dados: {
-    ...identidade.dados,
-    foto: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>').toString('base64'),
-  },
+const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>').toString('base64');
+const foto = identidade.dados.foto ? Buffer.from(identidade.dados.foto, 'base64') : undefined;
+// WebP com anexo depois do bloco VP8 (metadado oculto) também é recusado.
+const comAnexo = foto
+  ? (() => {
+      const anexo = Buffer.concat([
+        Buffer.from('EXIF'),
+        Buffer.from([6, 0, 0, 0]),
+        Buffer.from('oculto'),
+      ]);
+      const total = Buffer.concat([foto, anexo]);
+      total.writeUInt32LE(total.length - 8, 4);
+      return total.toString('base64');
+    })()
+  : svg;
+for (const invalida of [svg, comAnexo])
+  await pedir(
+    1,
+    admin,
+    escrever(caso),
+    422,
+    comando({ ...identidade, dados: { ...identidade.dados, foto: invalida } }, 0),
+  );
+assert.deepEqual(await pedir(1, admin, escrever(caso), 200, comando(identidade, 0)), {
+  id: caso,
+  versao: 1,
 });
-await pedir(1, admin, escrever(caso), 200, identidade);
-await pedir(2, profissional, escrever(caso), 403, identidade);
-await pedir(2, profissional, escrever(outro), 403, compromisso);
-await pedir(2, profissional, escrever(caso), 200, compromisso);
+await pedir(2, profissional, escrever(caso), 403, comando(identidade, 1));
+await pedir(2, profissional, escrever(outro), 403, comando(compromisso, 0));
+await pedir(2, profissional, escrever(caso), 200, comando(compromisso, 0));
 assert.equal((await pedir(6, gerenciada, ler(caso), 200)).compromissos.length, 0);
-await pedir(2, profissional, escrever(caso), 200, { ...compromisso, visivel: true });
-await pedir(2, profissional, escrever(caso), 200, { ...compromisso, visivel: true });
-await pedir(1, admin, escrever(outro), 200, recado);
-await pedir(6, gerenciada, escrever(caso), 403, { ...recado, id: crypto.randomUUID() });
+const publicarCompromisso = comando({ ...compromisso, visivel: true }, 1);
+await pedir(2, profissional, escrever(caso), 200, publicarCompromisso);
+// Reenvio do mesmo comando: recibo com a mesma versão, sem nova gravação.
+assert.deepEqual(await pedir(2, profissional, escrever(caso), 200, publicarCompromisso), {
+  id: compromisso.id,
+  versao: 2,
+});
+await pedir(2, profissional, escrever(caso), 409, comando({ ...compromisso, visivel: true }, 1));
+await pedir(1, admin, escrever(outro), 200, comando(recado, 0));
+await pedir(6, gerenciada, escrever(caso), 403, comando({ ...recado, id: crypto.randomUUID() }, 0));
 await pedir(6, gerenciada, ler(outro), 403);
 await pedir(7, dedicada, ler(caso), 403);
 await pedir(1, admin, ler(caso), 403);
@@ -206,9 +237,9 @@ assert.deepEqual(
 );
 assert.equal(
   sql(
-    "select count(*) from auditoria.evento where acao='api.gravar_publicacao_familia' and resultado='permitido'",
+    "select string_agg(acao || ':' || versao_objeto, ',' order by instante) from auditoria.evento where tipo_objeto='publicacao_familia' and resultado='permitido'",
   ),
-  '4',
+  'api.criar_publicacao_familia:1,api.criar_publicacao_familia:1,api.editar_publicacao_familia:2,api.criar_publicacao_familia:1',
 );
 assert.equal(
   sql(
@@ -216,6 +247,43 @@ assert.equal(
   ),
   '0',
 );
+
+// Prova SC-VIS-032-D: retorno publicado ao relato do próprio familiar, cifrado com o AAD
+// do Diário, vence o recado e chega como trecho, com o registro para localizar no histórico.
+const relato = crypto.randomUUID();
+const retornoDiario = crypto.randomUUID();
+const versaoRetorno = crypto.randomUUID();
+const textoRetorno = 'Retorno fictício: seguimos com pausas curtas na leitura.';
+const envelopeRetorno = await cifra.cifrar(
+  JSON.stringify({ data: '2026-12-03', area: 'Rotina', observacoesCompartilhaveis: textoRetorno }),
+  {
+    tabela: 'cadastro.diario_registro_versao',
+    paciente_id: caso,
+    diario_registro_id: retornoDiario,
+    registro_id: versaoRetorno,
+    versao: 1,
+    campo: 'conteudo',
+    formato: 1,
+  },
+);
+sql(`
+begin;
+set local session_replication_role = replica;
+insert into cadastro.diario_registro(id,paciente_id,tipo,autor_usuario_id) values
+  ('${relato}','${caso}','relato_familiar','${pessoa(6)}'),
+  ('${retornoDiario}','${caso}','evolucao_profissional','${pessoa(2)}');
+insert into cadastro.diario_registro_versao
+  (id,diario_registro_id,versao,estado,audiencia,responde_registro_id,conteudo_cifrado,criado_por_usuario_id) values
+  (gen_random_uuid(),'${relato}',1,'publicado','equipe',null,${literal(JSON.stringify(envelopeRetorno))},'${pessoa(6)}'),
+  ('${versaoRetorno}','${retornoDiario}',1,'publicado','equipe_e_familia','${relato}',${literal(JSON.stringify(envelopeRetorno))},'${pessoa(2)}');
+insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+  values(gen_random_uuid(),'ffcm.diario.ativo','true','booleano','Diário da fixture','servidor')
+  on conflict(chave) do update set valor='true';
+commit;
+`);
+const comRetorno = await pedir(6, gerenciada, ler(caso), 200);
+assert.equal(comRetorno.retorno?.diario_registro_id, retornoDiario);
+assert.equal(comRetorno.retorno?.trecho, textoRetorno);
 
 const direita = await fetch(`${supabaseUrl}/rest/v1/rpc/acompanhamento_familia`, {
   method: 'POST',
@@ -234,6 +302,31 @@ const direita = await fetch(`${supabaseUrl}/rest/v1/rpc/acompanhamento_familia`,
 assert.equal(direita.status, 200);
 const negativaDireta = await direita.json();
 assert.deepEqual(negativaDireta, { erro: { codigo: 'sem_permissao' } });
+// service_role não executa a RPC nem lê a tabela pela API de dados.
+const servico = process.env.FFCM_SUPABASE_SERVICE_ROLE_KEY;
+if (servico) {
+  const comServico = await fetch(`${supabaseUrl}/rest/v1/rpc/acompanhamento_familia`, {
+    method: 'POST',
+    headers: {
+      apikey: servico,
+      authorization: `Bearer ${servico}`,
+      'content-profile': 'api',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_paciente_id: caso,
+      p_request_id: crypto.randomUUID(),
+      p_sessao_id: sessao(6),
+    }),
+  });
+  assert.notEqual(comServico.status, 200);
+}
+assert.equal(
+  sql(
+    "select has_function_privilege('service_role','api.acompanhamento_familia(uuid,uuid,uuid,jsonb)','execute') or has_table_privilege('service_role','cadastro.portal_familia_publicacao','select')",
+  ),
+  'f',
+);
 
 const rotaTurno = (alvo: string) => `/api/pacientes/${alvo}/ultimo-turno-compartilhado`;
 const provarTurno = process.env.FFCM_PROVAR_TURNO_FAMILIA === '1';
@@ -264,17 +357,23 @@ if (provarTurno) {
   await pedir(6, gerenciada, rotaTurno(outro), 403);
   const publicado = await pedir(6, gerenciada, rotaTurno(caso), 200);
   assert.equal(publicado.descricao, descricao);
-  await pedir(1, admin, escrever(caso), 200, { ...recado, id: crypto.randomUUID() });
+  await pedir(1, admin, escrever(caso), 200, comando({ ...recado, id: crypto.randomUUID() }, 0));
+  // O retorno ao relato da conta gerenciada passa a ser o item mais recente dela.
+  sql(`begin; set local session_replication_role=replica;
+    update cadastro.diario_registro_versao set criado_em=clock_timestamp() where id='${versaoRetorno}';
+    commit;`);
   sql(`begin; set local session_replication_role=replica;
     insert into cadastro.acesso_paciente (id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
       select gen_random_uuid(), '${caso}', '${pessoa(7)}', '${pessoa(1)}', motivo_concessao_cifrado
       from cadastro.acesso_paciente where paciente_id='${caso}' and usuario_id='${pessoa(6)}';
     commit;`);
   assert.deepEqual(await pedir(7, dedicada, rotaTurno(caso), 200), publicado);
-  assert.deepEqual(
-    await pedir(7, dedicada, ler(caso), 200),
-    await pedir(6, gerenciada, ler(caso), 200),
-  );
+  // Mesma publicação nos dois modos; o retorno só chega ao autor do relato.
+  const { retorno: semRetorno, ...dedicadaLida } = await pedir(7, dedicada, ler(caso), 200);
+  const { retorno: retornoProprio, ...gerenciadaLida } = await pedir(6, gerenciada, ler(caso), 200);
+  assert.deepEqual(dedicadaLida, gerenciadaLida);
+  assert.equal(semRetorno, null);
+  assert.equal(retornoProprio?.trecho, textoRetorno);
 
   const browser = await chromium.launch();
   try {
@@ -320,8 +419,8 @@ if (provarTurno) {
           'Visita fictícia',
         );
         await expect(pagina.locator('[data-portal-foto] img')).toBeVisible();
-        await expect(pagina.getByRole('region', { name: 'Última mensagem' })).toContainText(
-          recado.dados.texto,
+        await expect(pagina.getByRole('region', { name: 'Mensagens da equipe' })).toContainText(
+          indice === 0 ? textoRetorno : recado.dados.texto,
         );
         assert.deepEqual(violacoes, []);
       } finally {
@@ -336,8 +435,26 @@ if (provarTurno) {
   );
 }
 
-await pedir(2, profissional, escrever(caso), 200, { id: compromisso.id, tipo: 'retirar' });
+await pedir(
+  2,
+  profissional,
+  escrever(caso),
+  200,
+  comando({ id: compromisso.id, tipo: 'retirar' }, 2),
+);
 assert.equal((await pedir(6, gerenciada, ler(caso), 200)).compromissos.length, 0);
+// Retry tardio da publicação depois da retirada: recibo antigo, compromisso continua retirado.
+assert.deepEqual(await pedir(2, profissional, escrever(caso), 200, publicarCompromisso), {
+  id: compromisso.id,
+  versao: 2,
+});
+assert.equal((await pedir(6, gerenciada, ler(caso), 200)).compromissos.length, 0);
+assert.equal(
+  sql(
+    `select count(*) from auditoria.evento where tipo_objeto='publicacao_familia' and objeto_id='${compromisso.id}' and acao='api.retirar_publicacao_familia' and versao_objeto=3`,
+  ),
+  '1',
+);
 sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(),versao=versao+1,
   revogado_por_usuario_id='${pessoa(1)}',motivo_revogacao_cifrado=motivo_concessao_cifrado
   where usuario_id='${pessoa(6)}' and paciente_id='${caso}';`);
