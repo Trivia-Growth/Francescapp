@@ -3,10 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { listaConfigurada, servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaDiarioNativa } from './_shared/entrada-diario-nativa.ts';
 
-export const config = {
-  path: ['/api/pacientes/:paciente_id/diario', '/api/diario/disponibilidade'],
-};
-
 let entrada: ReturnType<typeof criarEntradaDiarioNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

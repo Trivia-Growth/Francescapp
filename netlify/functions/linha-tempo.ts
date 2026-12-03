@@ -3,8 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaLinhaTempoNativa } from './_shared/entrada-linha-tempo-nativa.ts';
 
-export const config = { path: ['/api/pacientes/:paciente_id/linha-tempo'] };
-
 let entrada: ReturnType<typeof criarEntradaLinhaTempoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 
