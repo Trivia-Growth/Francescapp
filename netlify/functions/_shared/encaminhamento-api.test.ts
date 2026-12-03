@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import toml from '@iarna/toml';
 import { expect, it } from 'vitest';
 import { config as edicaoPaciente } from '../edicao-paciente.ts';
+import { dominiosDaApi } from '../../../supabase/functions/api/dominios.ts';
 import { config as pacientes } from '../pacientes.ts';
 import {
   aplicarBlocoNetlifyToml,
@@ -119,6 +120,11 @@ it('a regra é rewrite assinado em sa-east-1, preservando parâmetro e consulta 
     { padrao: '/api/x', funcao: 'Plano/../outra' },
   ])
     expect(() => regraNetlify({ ...torta, destino: 'edge' })).toThrow();
+});
+
+it('caminho com destino api tem o domínio na agregadora (E11)', () => {
+  for (const rota of tabelaEncaminhamentoApi.filter((linha) => linha.destino === 'api'))
+    expect(Object.hasOwn(dominiosDaApi, rota.funcao), `${rota.padrao} → ${rota.funcao}`).toBe(true);
 });
 
 it('destino api aponta a regra para a agregadora, com o segredo de api + padrão (E11)', () => {
