@@ -223,6 +223,11 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'netlify' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'netlify' },
   {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+    funcao: 'pacientes',
+    destino: 'edge',
+  },
+  {
     padrao: '/api/pacientes/:paciente_id/ultimo-turno-compartilhado',
     funcao: 'pacientes',
     destino: 'edge',
@@ -373,13 +378,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/turnos/barreira/reservar', funcao: 'turnos', destino: 'edge' },
   { padrao: '/api/turnos/barreira/encerrar', funcao: 'turnos', destino: 'edge' },
   { padrao: '/api/turnos/barreira/reconhecer', funcao: 'turnos', destino: 'edge' },
-  // Registro do turno (Edge `pacientes`) depois da escala: `/turnos/escala/registro` é da escala,
-  // como na ficha do plantão (agregadora.test.ts, `cruzadasDecididas`).
-  {
-    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
-    funcao: 'pacientes',
-    destino: 'edge',
-  },
   {
     padrao: '/api/pacientes/:paciente_id/ficha-plantao',
     funcao: 'ficha-plantao',
