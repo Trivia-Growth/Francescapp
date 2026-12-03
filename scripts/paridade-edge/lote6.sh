@@ -95,7 +95,9 @@ provar agenda-google vigente
 conferir 'escritas na Agenda confirmadas por reconsulta' 2 \
   "$(sql -c "select count(*) from identidade.agenda_google_escrita where estado='confirmada'")"
 conferir 'credenciais remanescentes ao desconectar e reconectar' 0 \
-  "$(sql -c 'select count(*) from identidade.agenda_google_vault_vinculo')"
+  "$(sql -c 'select count(*) from identidade.agenda_google_vault_vinculo where segredo_id is not null')"
+conferir 'segredos de renovação órfãos' 0 \
+  "$(sql -c "select count(*) from vault.secrets where description='Credencial da agenda Google (FFCMApp)'")"
 
 servir transcricao /api/transcricao/disponibilidade
 provar transcricao vigente
