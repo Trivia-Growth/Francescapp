@@ -12,6 +12,7 @@ import type { Turno } from '../packages/contracts/src/turno.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { confirmarDescarte } from './confirmacao.js';
 import './estilos/tema.css';
 import {
   CAMPOS_SINTESE,
@@ -27,8 +28,13 @@ type OpcoesPassagem = {
   acessoPerdido(erro?: unknown): void;
   alteracaoPendente?(valor: boolean): void;
   acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
+  informarLeitura?(leitura: LeituraPassagemAnterior): void;
   encerrar(registroId: string): Promise<void>;
 };
+
+export type LeituraPassagemAnterior =
+  | { estado: 'consultando' | 'indisponivel' | 'sem-pendencia' }
+  | { estado: 'pendente'; autor: string; inicio: string };
 
 function Linha({ children }: { children: React.ReactNode }) {
   return <p className="m-0 max-w-[68ch] text-(length:--texto-2)">{children}</p>;
@@ -119,6 +125,7 @@ export function PassagemTurnoTela({
 }) {
   const [status, definirStatus] = useState('Consultando passagem…');
   const [passagem, definirPassagem] = useState<PassagemTurno | null>(null);
+  const [leituraConfirmada, definirLeituraConfirmada] = useState(false);
   const passagemRef = useRef<PassagemTurno | null>(null);
   const [perdido, definirPerdido] = useState(false);
 
@@ -139,6 +146,7 @@ export function PassagemTurnoTela({
   const publicacaoRef = useRef<{ entrada: PublicarPassagem; chave: string } | null>(null);
   const rascunhoRef = useRef<PublicarPassagem['conteudo'] | null>(null);
   const camposRascunhoRef = useRef<Record<string, string> | null>(null);
+  const [editado, definirEditado] = useState(false);
   const novaVersaoRef = useRef(false);
   const recusaDefinitivaRef = useRef(false);
   const consultaAposRecusaRef = useRef(false);
@@ -202,10 +210,19 @@ export function PassagemTurnoTela({
   const carregar = useCallback(
     async (revalidacao?: AbortSignal) => {
       if (!publicacaoRef.current) capturarEditor();
+      definirLeituraConfirmada(false);
       definirStatus('Consultando passagem…');
+      fora((destino) => destino.informarLeitura?.({ estado: 'consultando' }));
       const montagem = controladorRef.current?.signal;
       const sinal = revalidacao && montagem ? AbortSignal.any([montagem, revalidacao]) : montagem;
-      const consultada = await servico.consultarPassagem(pacienteId, turno.turno_id, sinal);
+      let consultada: PassagemTurno;
+      try {
+        consultada = await servico.consultarPassagem(pacienteId, turno.turno_id, sinal);
+      } catch (erro) {
+        if (!sinal?.aborted)
+          fora((destino) => destino.informarLeitura?.({ estado: 'indisponivel' }));
+        throw erro;
+      }
       sinal?.throwIfAborted();
       if (publicacaoRef.current && recusaDefinitivaRef.current)
         consultaAposRecusaRef.current = true;
@@ -220,14 +237,29 @@ export function PassagemTurnoTela({
         rascunhoRef.current = null;
         camposRascunhoRef.current = null;
         novaVersaoRef.current = false;
+        definirEditado(false);
         fora((destino) => destino.alteracaoPendente?.(false));
       }
       const publicarLeitura = () => {
         passagemRef.current = consultada;
         definirPassagem(consultada);
+        definirLeituraConfirmada(true);
         definirCarga((valor) => valor + 1);
         definirTravado(false);
         definirStatus('Passagem consultada. Ciência exige confirmação própria.');
+        const anterior = consultada.anterior;
+        const resumo: LeituraPassagemAnterior =
+          anterior && !anterior.ciencia
+            ? {
+                estado: 'pendente',
+                autor:
+                  consultada.identidades.find(
+                    (pessoa) => pessoa.usuario_id === anterior.referencia.autor_usuario_id,
+                  )?.rotulo ?? 'Identidade histórica indisponível',
+                inicio: data(anterior.referencia.turno_aberto_em),
+              }
+            : { estado: 'sem-pendencia' };
+        fora((destino) => destino.informarLeitura?.(resumo));
       };
       if (revalidacao) flushSync(publicarLeitura);
       else publicarLeitura();
@@ -236,14 +268,14 @@ export function PassagemTurnoTela({
   );
 
   const executar = useCallback(
-    async (acao: () => Promise<void>) => {
-      if (ocupadaRef.current) return;
+    async (acao: () => Promise<void>, sinal?: AbortSignal) => {
+      if (ocupadaRef.current || sinal?.aborted) return;
       definirOcupada(true);
       definirTravado(true);
       try {
         await acao();
       } catch (erro) {
-        if (!controladorRef.current?.signal.aborted) falhou(erro);
+        if (!sinal?.aborted && !controladorRef.current?.signal.aborted) falhou(erro);
       } finally {
         definirOcupada(false);
         definirPodeDescartar(
@@ -265,18 +297,8 @@ export function PassagemTurnoTela({
 
   const acompanharRevalidacao = opcoes.acompanharRevalidacao;
   useEffect(
-    () =>
-      acompanharRevalidacao?.(async (sinal) => {
-        if (ocupadaRef.current) throw new FalhaApi('servico_indisponivel');
-        definirOcupada(true);
-        definirTravado(true);
-        try {
-          await carregar(sinal);
-        } finally {
-          definirOcupada(false);
-        }
-      }),
-    [acompanharRevalidacao, carregar, definirOcupada],
+    () => acompanharRevalidacao?.((sinal) => executar(() => carregar(sinal), sinal)),
+    [acompanharRevalidacao, carregar, executar],
   );
 
   const areaPassagem = passagem?.area_passagem ?? null;
@@ -344,7 +366,7 @@ export function PassagemTurnoTela({
   }
 
   function publicar() {
-    if (ocupadaRef.current) return;
+    if (ocupadaRef.current || turno.situacao !== 'aberto') return;
     const valor = lerSintese(editorRef.current, prefixoSintese);
     if (!publicacaoRef.current && (!valor || !valor.atividade)) {
       definirStatus('Informe data, área e atividade para publicar.');
@@ -352,6 +374,7 @@ export function PassagemTurnoTela({
       return;
     }
     if (!publicacaoRef.current && valor) {
+      definirEditado(true);
       recusaDefinitivaRef.current = false;
       consultaAposRecusaRef.current = false;
       publicacaoRef.current = {
@@ -370,6 +393,22 @@ export function PassagemTurnoTela({
     });
   }
 
+  const rascunhoEncerrado = turno.situacao === 'encerrado' && editado;
+  const rascunhoParaRevisar = rascunhoEncerrado ? valoresIniciais() : null;
+
+  async function descartarRascunhoEncerrado() {
+    if (ocupadaRef.current || !(await confirmarDescarte('o rascunho da síntese'))) return;
+    if (controladorRef.current?.signal.aborted || ocupadaRef.current) return;
+    publicacaoRef.current = null;
+    camposRascunhoRef.current = null;
+    rascunhoRef.current = null;
+    novaVersaoRef.current = false;
+    definirEditado(false);
+    definirPodeDescartar(false);
+    fora((destino) => destino.alteracaoPendente?.(false));
+    definirStatus('Rascunho local descartado.');
+  }
+
   return (
     <div className="grid min-w-0 gap-5" aria-busy={ocupada}>
       <p
@@ -379,8 +418,50 @@ export function PassagemTurnoTela({
       >
         {status}
       </p>
+      {rascunhoParaRevisar ? (
+        <section className="grid min-w-0 gap-3">
+          <h4 className="m-0 font-serifada text-secao">Rascunho da síntese encerrada</h4>
+          <Linha>O turno foi encerrado. Revise sua cópia local antes de descartá-la.</Linha>
+          {pendente ? (
+            <Linha>
+              O envio ficou sem confirmação. Consulte a síntese publicada antes de descartar a
+              cópia.
+            </Linha>
+          ) : null}
+          <dl className="grid min-w-0 gap-2">
+            {(
+              [
+                ['data', 'Data do atendimento'],
+                ['area', 'Área'],
+                ['atividade', 'Atividade'],
+                ['observacoes', 'Observações compartilháveis'],
+                ['progresso', 'Progresso'],
+                ['orientacao', 'Orientação'],
+                ['proximo', 'Próximo passo'],
+                ['objetivo', 'Objetivo relacionado'],
+              ] as const
+            ).map(([campo, rotulo]) => {
+              const valor = rascunhoParaRevisar[campo];
+              return valor ? (
+                <div key={campo}>
+                  <dt className="font-semibold">{rotulo}</dt>
+                  <dd className="m-0 whitespace-pre-wrap">{valor}</dd>
+                </div>
+              ) : null;
+            })}
+          </dl>
+          <div>
+            <Botao
+              disabled={ocupada || (pendente !== null && !leituraConfirmada)}
+              aoAtivar={() => void descartarRascunhoEncerrado()}
+            >
+              Descartar rascunho da síntese
+            </Botao>
+          </div>
+        </section>
+      ) : null}
       <Esqueleto ocupado={ocupada} className="grid min-w-0 gap-5">
-        {passagem === null ? null : (
+        {!leituraConfirmada || passagem === null ? null : (
           <>
             <Linha>
               Identificação exibida conforme cadastro disponível; não comprova o nome usado na época
@@ -476,7 +557,11 @@ export function PassagemTurnoTela({
               <Formulario
                 noValidate
                 className="grid min-w-0 gap-4"
-                onInput={() => fora((destino) => destino.alteracaoPendente?.(true))}
+                onInput={() => {
+                  capturarEditor();
+                  definirEditado(true);
+                  fora((destino) => destino.alteracaoPendente?.(true));
+                }}
                 aoEnviar={publicar}
               >
                 <div ref={editorRef} className="meu-turno-passagem-campos grid min-w-0 gap-4">
@@ -522,7 +607,7 @@ export function PassagemTurnoTela({
           Consultar passagem
         </Botao>
         <Botao
-          hidden={!podeDescartar}
+          hidden={!podeDescartar || turno.situacao !== 'aberto'}
           disabled={ocupada}
           aoAtivar={() => {
             if (

@@ -93,6 +93,7 @@ type Opcoes = {
   semPassagemAnterior?: boolean;
   perderResposta?: 'abrir' | 'encerrar';
   falharAtual?: () => Promise<void>;
+  falharPassagem?: () => Promise<void>;
 };
 type Reserva = {
   epoca: number;
@@ -119,6 +120,7 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
     null;
   let ciencia = false;
   let falharAtual = opcoes.falharAtual;
+  let falharPassagem = opcoes.falharPassagem;
   await page.route('**/*', async (rota) => {
     const url = new URL(rota.request().url());
     if (url.origin !== origem) return rota.abort();
@@ -189,6 +191,12 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
           propria = { ...propriedade(turno), conteudo: publicacao.conteudo };
           return dados(propria);
         }
+        if (falharPassagem) {
+          const espera = falharPassagem;
+          falharPassagem = undefined;
+          await espera();
+          return falha('servico_indisponivel');
+        }
         return dados({
           propria,
           area_passagem: 'Acompanhamento',
@@ -220,6 +228,13 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
   });
   return {
     pedidos,
+    confirmarCienciaFora() {
+      ciencia = true;
+    },
+    encerrarFora() {
+      turno = turnoEncerrado;
+      propria = propriedade(turnoEncerrado);
+    },
     revogar() {
       vinculoRevogado = true;
     },
@@ -250,7 +265,7 @@ async function alternarVisibilidade(page: Page, oculto: boolean) {
   }, oculto);
 }
 
-test('carteira, turno confirmado, passagem sob demanda, ciência e rascunho', async ({ page }) => {
+test('carteira, turno confirmado, passagem anterior, ciência e rascunho', async ({ page }) => {
   const { pedidos } = await preparar(page, { turno: turnoAberto });
   await abrirPelaCarteira(page);
   const tela = painel(page);
@@ -258,9 +273,13 @@ test('carteira, turno confirmado, passagem sob demanda, ciência e rascunho', as
   await expect(horarios).toBeVisible();
   await expect(tela.getByText('Em aberto', { exact: true })).toBeVisible();
   await expect(tela.getByText('Duração confirmada', { exact: true })).toHaveCount(0);
+  await expect(
+    tela.getByText('Passagem anterior pendente de ciência', { exact: true }),
+  ).toBeVisible();
   expect(turnosConsultados(pedidos).map(({ caminho }) => caminho)).toEqual([
     barreira,
     `${turnos}/atual`,
+    `${turnos}/${turnoAberto.turno_id}/passagem`,
   ]);
   expect(pedidos.filter(({ caminho }) => caminho.startsWith(execucao))).toEqual([]);
   const registrar = tela.getByRole('button', { name: 'Registrar atividade', exact: true });
@@ -306,6 +325,136 @@ test('carteira, turno confirmado, passagem sob demanda, ciência e rascunho', as
   expect(
     pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/passagem')),
   ).toHaveLength(1);
+});
+
+test('revisão FR-057 consulta e apresenta a passagem sem bloquear o registro permitido', async ({
+  page,
+}) => {
+  let liberar = () => {};
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  const { pedidos } = await preparar(page, { turno: turnoAberto, falharPassagem: () => espera });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  const registrar = tela.getByRole('button', { name: 'Registrar atividade' });
+  try {
+    await expect(tela.getByText('Consultando a passagem anterior…', { exact: true })).toBeVisible();
+    await expect(registrar).toBeEnabled();
+    expect(
+      pedidos.filter(({ metodo, caminho }) => metodo === 'GET' && caminho.endsWith('/passagem')),
+    ).toHaveLength(1);
+    expect(pedidos.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+    await registrar.click();
+    await expect(
+      tela.getByRole('button', { name: 'Registrar ocorrência', exact: true }),
+    ).toBeEnabled();
+  } finally {
+    liberar();
+  }
+  await expect(tela.getByText('Passagem anterior indisponível', { exact: true })).toBeVisible();
+  await expect(registrar).toBeEnabled();
+  await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+  await expect(
+    tela.getByText('Passagem anterior pendente de ciência', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    tela.getByText(/^Profissional fictício · Turno iniciado em 01\/12\/2026/),
+  ).toBeVisible();
+  await expect(
+    tela.locator('#meu-turno-passagem').getByText(`Atividade: ${textoPassagem}`, { exact: true }),
+  ).toBeVisible();
+  await expect(tela.getByRole('button', { name: 'Registrar minha ciência' })).toBeEnabled();
+  expect(
+    pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/ciencia')),
+  ).toEqual([]);
+});
+
+test('revisão Atualizar turno reflete a ciência confirmada fora da tela', async ({ page }) => {
+  const { pedidos, confirmarCienciaFora } = await preparar(page, { turno: turnoAberto });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+  const registrar = tela.getByRole('button', { name: 'Registrar minha ciência' });
+  await expect(registrar).toBeEnabled();
+  confirmarCienciaFora();
+  await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+  await expect(
+    tela.locator('#meu-turno-passagem').getByText(/Ciência registrada por Profissional fictício/),
+  ).toBeVisible();
+  await expect(registrar).toHaveCount(0);
+  expect(
+    pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/ciencia')),
+  ).toEqual([]);
+});
+
+test('revisão encerramento externo preserva o rascunho e permite resolver antes de abrir outro turno', async ({
+  page,
+}) => {
+  const { pedidos, encerrarFora } = await preparar(page, { turno: turnoAberto });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+  const rascunho = 'Rascunho fictício local que não foi enviado.';
+  await tela.getByRole('textbox', { name: /Atividade \(obrigatória/ }).fill(rascunho);
+  encerrarFora();
+  await tela.getByRole('button', { name: 'Atualizar turno' }).click();
+  await expect(tela.getByText('Encerrado', { exact: true })).toBeVisible();
+  await expect(
+    tela.getByText('Há um rascunho da passagem do turno encerrado.', { exact: true }),
+  ).toBeVisible();
+  await expect(tela.getByRole('button', { name: 'Abrir meu turno' })).toBeDisabled();
+  await expect(tela.getByRole('checkbox', { name: /Confirmo que desejo abrir/ })).toBeDisabled();
+  await tela.getByRole('button', { name: 'Resolver rascunho da passagem' }).click();
+  await expect(tela.getByText(rascunho, { exact: true })).toBeVisible();
+  await tela.getByRole('button', { name: 'Descartar rascunho da síntese' }).click();
+  const dialogo = page.getByRole('dialog');
+  await dialogo.getByRole('button', { name: 'Descartar', exact: true }).click();
+  await tela.getByRole('checkbox', { name: /Confirmo que desejo abrir/ }).check();
+  await tela.getByRole('button', { name: 'Abrir meu turno' }).click();
+  await expect(tela.getByText('Aberto', { exact: true })).toBeVisible();
+  expect(
+    pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/passagem')),
+  ).toEqual([]);
+  expect(pedidos.filter(({ caminho }) => caminho === `${turnos}/abrir`)).toHaveLength(1);
+});
+
+test('revisão abertura cabe acima da barra fixa sem diminuir o alvo de toque', async ({ page }) => {
+  await preparar(page, { turno: turnoEncerrado, sintesePublicada: true });
+  await page.goto(`${origem}/${rotaTurno}`);
+  const tela = painel(page);
+  const abrir = tela.getByRole('button', { name: 'Abrir meu turno' });
+  await expect(abrir).toBeVisible();
+  const medidas = [];
+  for (const largura of [390, 320]) {
+    await page.setViewportSize({ width: largura, height: 844 });
+    const medida = await tela.evaluate((no) => {
+      const medicao = (alvo: Element | null) => {
+        if (!alvo) throw new Error('Região ausente na prova de abertura.');
+        const { top, bottom, width, height } = alvo.getBoundingClientRect();
+        return { top, bottom, width, height };
+      };
+      return {
+        largura: innerWidth,
+        documento: document.documentElement.scrollWidth,
+        confirmacao: medicao(no.querySelector('label[for="turno-proprio-confirmar"]')),
+        botao: medicao(no.querySelector('.meu-turno-abertura button')),
+        barra: medicao(document.querySelector('.casca-barra-movel')),
+      };
+    });
+    medidas.push(medida);
+    if (capturas)
+      await page.screenshot({ path: resolve(capturas, `revisao-abertura-${largura}.png`) });
+  }
+  if (capturas)
+    await writeFile(resolve(capturas, 'revisao-abertura.json'), JSON.stringify(medidas, null, 2));
+  for (const { largura, documento, confirmacao, botao, barra } of medidas) {
+    expect.soft(documento, `${largura} px`).toBe(largura);
+    expect.soft(confirmacao.bottom, `confirmação em ${largura} px`).toBeLessThanOrEqual(barra.top);
+    expect.soft(botao.bottom, `ação em ${largura} px`).toBeLessThanOrEqual(barra.top);
+    expect.soft(confirmacao.height).toBeGreaterThanOrEqual(44);
+    expect.soft(botao.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test('503 mantém estrutura neutra, Atualizar confirma ausência sem antecipar escrita', async ({
@@ -415,6 +564,9 @@ test('revalidar perda de vínculo retira o turno antes de mostrar a Carteira', a
   await page.goto(`${origem}/${rotaTurno}`);
   const tela = painel(page);
   await expect(tela.getByText('09:00', { exact: true })).toBeVisible();
+  await expect(
+    tela.getByText('Passagem anterior pendente de ciência', { exact: true }),
+  ).toBeVisible();
   await alternarVisibilidade(page, true);
   await expect(tela.getByText('09:00', { exact: true })).toBeHidden();
   revogar();
@@ -424,6 +576,7 @@ test('revalidar perda de vínculo retira o turno antes de mostrar a Carteira', a
   expect(turnosConsultados(pedidos).map(({ caminho }) => caminho)).toEqual([
     barreira,
     `${turnos}/atual`,
+    `${turnos}/${turnoAberto.turno_id}/passagem`,
   ]);
 });
 

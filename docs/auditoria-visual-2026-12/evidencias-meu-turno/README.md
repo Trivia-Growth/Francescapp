@@ -2,7 +2,20 @@
 
 O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) compõe Meu turno sobre a Ficha aprovada. A árvore de `5c13ec41` é idêntica à de `a8cf62db`, o ponto de partida selado do #181. A revisão independente, a prova conectada e o aceite de Lucas seguem no roteiro da coordenação.
 
-## R11 e R13
+## Revisão do #183 sobre `67d0d8ac`
+
+A entrada no turno aberto consulta a projeção da passagem e apresenta a síntese pendente de ciência com autor e instante do turno anterior. A espera e a indisponibilidade ficam nessa região. O registro permitido segue operável e a ciência exige ação explícita. **Atualizar turno** relê a passagem no mesmo contexto e reflete a ciência já confirmada pelo servidor. Se o turno foi encerrado durante a edição, a tela permite revisar a cópia local e descartá-la mediante confirmação. O aviso explica o bloqueio da abertura enquanto o rascunho estiver pendente.
+
+| Viewport | Botão antes, início–fim | Botão depois, início–fim | Início da barra fixa | Prancha com R13 |
+| --- | ---: | ---: | ---: | --- |
+| 390 × 844 | 772,4–816,4 px | 721,6–765,6 px | 773 px | [Original, antes e depois](revisao-r13-390.webp) |
+| 320 × 844 | 772,4–816,4 px | 721,6–765,6 px | 773 px | [Original, antes e depois](revisao-r13-320.webp) |
+
+A duração em linha única reduziu a altura do resumo móvel. A confirmação termina em y=713,6 e mantém 48 px de altura. O botão mantém 44 px de altura, com 7,4 px livres até a barra. As figuras usam a mesma fixture de turno encerrado e mostram o recorte R13 ampliado proporcionalmente à largura da captura. [Recortes nativos das referências](recortes-nativos.webp)
+
+Quatro testes específicos reproduziram os quatro achados no build anterior. A revisão passou em 16 cenários Chromium e 22 testes Vitest focais, em Node 22.23.5. As fixtures separam o GET da passagem do POST explícito de ciência. O laboratório HTTP e a prova conectada seguem em trilha própria.
+
+## R11 e R13 na primeira composição
 
 As pranchas usam os [originais R11 e R13](../gabarito-visual.html) entregues para o redesign. A referência desktop reúne título, pessoa, data, início, fim, duração e um formulário de registro. O recorte móvel conserva caso e data, agrupa o período em duas colunas e dá largura inteira à ação final. No produto, o caso já está confirmado no cabeçalho da Ficha. O resumo põe data, horas e situação junto à ação disponível. A Passagem abre o editor textual por assunto e mantém a publicação junto à indicação de sua audiência.
 
@@ -33,13 +46,13 @@ A 390 px, Registrar atividade e Passagem e encerramento ficam acima da barra fix
 
 | Ação | Fonte específica de Meu turno |
 | --- | --- |
-| Entrada com turno aberto | 1 GET de barreira e 1 de turno atual. |
+| Entrada com turno aberto | 1 GET de barreira, 1 de turno atual e 1 de passagem por FR-057. |
 | Entrada com ausência confirmada de turno aberto | Os mesmos 2 GETs e 1 do último para distinguir turno encerrado de caso sem histórico próprio. |
 | Abrir Execução | Reconciliação da execução pela operação POST vigente, seguida de 1 GET de catálogo. |
-| Abrir Passagem | 1 GET da projeção de passagem. Ciência e publicação têm comandos próprios. |
-| Retornar à aba | Após sessão e vínculo, o turno revalida barreira e estado. Execução e Passagem revalidam suas projeções quando já abertas para o mesmo turno. |
+| Abrir Passagem | Reaproveita a projeção do turno aberto. No último turno encerrado, 1 GET ao abrir. Ciência e publicação têm comandos próprios. |
+| Retornar à aba | Após sessão e vínculo, o turno revalida barreira e estado. A passagem do mesmo turno revalida por região. A Execução revalida quando já aberta. |
 
-A entrada dispensa leituras de catálogo, passagem, anexos, histórico e consentimento até a decisão de usar esses fluxos. A coleta opcional consulta consentimento vigente se a operação de turno a alcançar. A prova HTTP separa a reconciliação do envio, consulta o turno do recibo antes de reconhecê-lo e verifica que Atualizar não repete abertura ou encerramento.
+A entrada dispensa catálogo, anexos, histórico e consentimento até a decisão de usar esses fluxos. A coleta opcional consulta consentimento vigente se a operação de turno a alcançar. A prova HTTP simulada separa a reconciliação do envio, consulta o turno do recibo antes de reconhecê-lo e verifica que Atualizar não repete abertura ou encerramento.
 
 O estado de leitura e o rascunho ficam na instância em memória da seção. A casca confere usuário, sessão, caso e assinatura da audiência antes de reutilizá-la. Em um retorno, as projeções já abertas se confirmam antes de reaparecer. Uma resposta recusada ou de uma instância encerrada fica fora do próximo contexto.
 
@@ -48,9 +61,10 @@ O estado de leitura e o rascunho ficam na instância em memória da seção. A c
 | Build | JS inicial | Quatro módulos de turno |
 | --- | ---: | ---: |
 | Main `5c13ec41` | 224,78 KiB | 29,63 KiB |
-| Meu turno | 224,83 KiB | 31,42 KiB |
+| Meu turno `67d0d8ac` | 224,83 KiB | 31,42 KiB |
+| Meu turno após revisão | 224,83 KiB | 32,24 KiB |
 
-Medida com gzip -9, sem metadados do arquivo. O inicial soma o script e os preloads JS de `index.html`. A coluna de turno soma os módulos de integração, execução e os dois serviços HTTP, sem computar dependências compartilhadas. O saldo inicial sobre a referência de 179,1 KiB é +45,73 KiB. Esta fatia acrescenta +0,05 KiB ao inicial e +1,79 KiB aos quatro módulos. Usa as dependências do build de base. [Critério D8](../../../openspec/changes/archive/2026-12-01-migrar-interface-para-react/design.md#d8--peso-do-pacote)
+Medida com gzip -9, sem metadados do arquivo. O inicial soma o script e os preloads JS de `index.html`. A coluna de turno soma os módulos de integração, execução e os dois serviços HTTP, sem computar dependências compartilhadas. O saldo inicial sobre a referência de 179,1 KiB é +45,73 KiB. A revisão acrescenta +0,82 KiB aos quatro módulos sobre `67d0d8ac`. Usa as dependências do build de base. [Critério D8](../../../openspec/changes/archive/2026-12-01-migrar-interface-para-react/design.md#d8--peso-do-pacote)
 
 ## Reproduzir
 
@@ -67,4 +81,4 @@ DIST_MEU_TURNO="$TMPDIR/build-turno" CAPTURAS_MEU_TURNO="$TMPDIR/capturas-turno"
 
 O Chromium usa as fixtures HTTP da prova. Os resultados documentam composição, foco, negação, consumo e sequência local. A validação do banco e da integração real pertence ao roteiro conectado.
 
-Passaram 52 testes em sete arquivos no Vitest e 17 no Chromium nos arquivos `meu-turno.pw.ts`, `agenda-tarefas-turno-sistema.pw.ts`, `preenchimento-controles.pw.ts` e `relatorios-turno-familia.pw.ts`. A prova axe da tela de horários passou sem tolerâncias.
+Na primeira composição passaram 52 testes em sete arquivos no Vitest e 17 no Chromium nos arquivos `meu-turno.pw.ts`, `agenda-tarefas-turno-sistema.pw.ts`, `preenchimento-controles.pw.ts` e `relatorios-turno-familia.pw.ts`. A prova axe da tela de horários passou sem tolerâncias.

@@ -144,8 +144,8 @@
 
 @container (width < 37rem) {
   .meu-turno-resumo > div {
-    gap: var(--espaco-3);
-    padding: var(--espaco-4);
+    gap: var(--espaco-2);
+    padding: var(--espaco-3);
   }
 
   .meu-turno-horas,
@@ -154,8 +154,25 @@
   }
 
   .meu-turno-dado dd {
-    min-height: 2.375rem;
+    min-height: 2rem;
     padding-block: var(--espaco-1);
+  }
+
+  .meu-turno-dado[data-destaque] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--espaco-2);
+    padding: var(--espaco-1) var(--espaco-3);
+    border-radius: var(--radius-field);
+    background: var(--primary-suave);
+  }
+
+  .meu-turno-dado[data-destaque] dd {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 }
 

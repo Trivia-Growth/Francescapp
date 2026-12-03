@@ -13,7 +13,7 @@ import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { Superficie } from './componentes/ui/superficie.js';
 import './estilos/tema.css';
 import './turno-proprio.css';
-import { PassagemTurnoTela } from './passagem-turno.js';
+import { type LeituraPassagemAnterior, PassagemTurnoTela } from './passagem-turno.js';
 import type { ServicoTurnoHttp } from './servico-turno-http.js';
 import { Formulario } from './telas/formulario.js';
 import type { DeclaracaoLocalizacao } from './turno-execucao-localizacao.js';
@@ -144,6 +144,13 @@ export function TelaTurnoProprio({
 
   const execucaoPendenteRef = useRef(false);
   const passagemPendenteRef = useRef(false);
+  const [editoresPendentes, definirEditoresPendentes] = useState({
+    execucao: false,
+    passagem: false,
+  });
+  const [leituraPassagem, definirLeituraPassagem] = useState<LeituraPassagemAnterior>({
+    estado: 'consultando',
+  });
   const tentativaTurnoRef = useRef(false);
   const resolucaoRef = useRef<{ epoca: number; reserva_id: string; comando_id: string } | null>(
     null,
@@ -202,6 +209,10 @@ export function TelaTurnoProprio({
   }, []);
 
   const avisarPendencia = useCallback(() => {
+    definirEditoresPendentes({
+      execucao: execucaoPendenteRef.current,
+      passagem: passagemPendenteRef.current,
+    });
     fora((destino) =>
       destino.alteracaoPendente?.(
         execucaoPendenteRef.current || passagemPendenteRef.current || tentativaTurnoRef.current,
@@ -226,6 +237,7 @@ export function TelaTurnoProprio({
     (turno: Turno | null) => {
       const contexto = turno?.turno_id ?? 'sem-turno';
       if (contextoCarregado.current !== contexto) {
+        definirLeituraPassagem({ estado: 'consultando' });
         execucaoPendenteRef.current = false;
         passagemPendenteRef.current = false;
         avisarPendencia();
@@ -284,7 +296,7 @@ export function TelaTurnoProprio({
   );
 
   const carregar = useCallback(
-    async (revalidacao?: AbortSignal, recuperado = false) => {
+    async (revalidacao?: AbortSignal, recuperado = false, atualizarPassagem = false) => {
       const montagem = controladorRef.current?.signal;
       const sinal = revalidacao && montagem ? AbortSignal.any([montagem, revalidacao]) : montagem;
       const barreira = await servico.consultarBarreira(sinal);
@@ -299,16 +311,15 @@ export function TelaTurnoProprio({
       sinal?.throwIfAborted();
       const turno = atual ?? (await servico.consultarUltimo(pacienteId, sinal));
       sinal?.throwIfAborted();
-      if (
-        revalidacao &&
-        !pendencia &&
-        (turno?.turno_id ?? 'sem-turno') === contextoCarregado.current
-      ) {
-        // Só os painéis que a pessoa abriu têm consumidores em memória.
-        await Promise.all(
-          [...revalidacoes.current.values()].map((revalidar) => revalidar(sinal ?? revalidacao)),
-        );
-        sinal?.throwIfAborted();
+      if (sinal && !pendencia && (turno?.turno_id ?? 'sem-turno') === contextoCarregado.current) {
+        if (revalidacao || atualizarPassagem) {
+          // A passagem publica por região. Uma demora sua não segura o estado confirmado do turno.
+          void revalidacoes.current.get('passagem')?.(sinal);
+        }
+        if (revalidacao) {
+          await revalidacoes.current.get('execucao')?.(sinal);
+          sinal.throwIfAborted();
+        }
       }
       const publicarLeitura = () => {
         mostrar(turno);
@@ -467,6 +478,14 @@ export function TelaTurnoProprio({
   );
   const execucaoAberta = chaveContexto === execucaoAbertaPara;
   const passagemAberta = chaveContexto === passagemAbertaPara;
+  const turnoAberto = turnoVisivel?.situacao === 'aberto';
+  const pendenciaDeCiencia = turnoAberto && leituraPassagem.estado === 'pendente';
+  const passagemVisivel = passagemAberta || pendenciaDeCiencia;
+
+  function abrirPassagem() {
+    flushSync(() => definirPassagemAbertaPara(chaveContexto));
+    alvoPassagem.current?.focus();
+  }
 
   /** O encerramento é pedido pela passagem, que vive FORA desta ilha: é o segundo ponto
    *  em que o sinal ainda é necessário. A sequência é a mesma de antes — consultar a
@@ -543,9 +562,13 @@ export function TelaTurnoProprio({
 
   if (perdido) return null;
 
-  const turnoAberto = turnoVisivel?.situacao === 'aberto';
   const turnoConfirmado = !consultaFalhou && !pendente && conteudo.tipo !== 'nenhum';
-  const confirmacaoDesabilitada = ocupada || !permiteAbrir || pendente;
+  const confirmacaoDesabilitada =
+    ocupada ||
+    !permiteAbrir ||
+    pendente ||
+    editoresPendentes.execucao ||
+    editoresPendentes.passagem;
   const escondeAbertura = !permiteAbrir || pendente;
 
   function enviar() {
@@ -608,7 +631,9 @@ export function TelaTurnoProprio({
         <Botao
           peso="discreto"
           aria-disabled={ocupada}
-          aoAtivar={() => void executar('Consultando seu turno…', carregar)}
+          aoAtivar={() =>
+            void executar('Consultando seu turno…', () => carregar(undefined, false, true))
+          }
         >
           Atualizar turno
         </Botao>
@@ -684,7 +709,38 @@ export function TelaTurnoProprio({
             Abrir meu turno
           </Botao>
         </Formulario>
+        {turnoConfirmado && permiteAbrir && editoresPendentes.passagem ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Há um rascunho da passagem do turno encerrado."
+            texto="Revise a cópia local para liberar a abertura de outro turno."
+            acao={<Botao aoAtivar={abrirPassagem}>Resolver rascunho da passagem</Botao>}
+          />
+        ) : null}
+        {turnoConfirmado && permiteAbrir && editoresPendentes.execucao ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Há uma edição de execução pendente."
+            texto="Resolva a edição de execução para abrir outro turno."
+          />
+        ) : null}
       </Superficie>
+      {turnoConfirmado && turnoAberto ? (
+        leituraPassagem.estado === 'consultando' ? (
+          <output className="meu-turno-status">Consultando a passagem anterior…</output>
+        ) : leituraPassagem.estado === 'indisponivel' ? (
+          <EstadoErro
+            titulo="Passagem anterior indisponível"
+            texto="Use Atualizar turno para consultar novamente."
+          />
+        ) : leituraPassagem.estado === 'pendente' ? (
+          <EstadoErro
+            tom="atencao"
+            titulo="Passagem anterior pendente de ciência"
+            texto={`${leituraPassagem.autor} · Turno iniciado em ${leituraPassagem.inicio}.`}
+          />
+        ) : null
+      ) : null}
       <div className="meu-turno-atalhos" hidden={!turnoConfirmado}>
         {opcoes.renderizarExecucao ? (
           <Botao
@@ -704,12 +760,9 @@ export function TelaTurnoProprio({
         {turnoVisivel ? (
           <Botao
             aria-controls="meu-turno-passagem"
-            aria-expanded={passagemAberta}
+            aria-expanded={passagemVisivel}
             aria-disabled={ocupada}
-            aoAtivar={() => {
-              flushSync(() => definirPassagemAbertaPara(chaveContexto));
-              alvoPassagem.current?.focus();
-            }}
+            aoAtivar={abrirPassagem}
           >
             <NotebookPen aria-hidden="true" size={18} />
             {turnoAberto ? 'Passagem e encerramento' : 'Ver passagem do turno'}
@@ -742,10 +795,13 @@ export function TelaTurnoProprio({
         ref={alvoPassagem}
         tabIndex={-1}
         aria-labelledby="meu-turno-passagem-titulo"
-        hidden={!turnoConfirmado || !passagemAberta || !turnoVisivel}
+        hidden={!turnoConfirmado || !passagemVisivel || !turnoVisivel}
         inert={ocupada}
+        onFocusCapture={() => {
+          if (passagemVisivel && !passagemAberta) definirPassagemAbertaPara(chaveContexto);
+        }}
       >
-        {passagemAberta && turnoVisivel ? (
+        {turnoVisivel && (passagemAberta || (turnoAberto && turnoConfirmado)) ? (
           <Superficie className="meu-turno-passagem">
             <h3 id="meu-turno-passagem-titulo" className="m-0 font-serifada text-secao">
               Passagem de cuidado
@@ -759,6 +815,7 @@ export function TelaTurnoProprio({
                 acessoPerdido: (erro) => fora((alvo) => alvo.acessoPerdido(erro)),
                 alteracaoPendente: alteracaoPassagem,
                 acompanharRevalidacao: acompanharPassagem,
+                informarLeitura: definirLeituraPassagem,
                 encerrar: (registroId) => encerrarTurno(turnoVisivel, registroId),
               }}
             />
