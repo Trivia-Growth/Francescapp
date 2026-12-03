@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import type { ConfiguracaoSistema } from '../packages/contracts/src/configuracao-sistema.ts';
 import { createElement, type ComponentProps } from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { TelaConfiguracaoSistema } from './configuracao-sistema.js';
 
 function montarConfiguracaoSistema(
@@ -148,5 +148,66 @@ it('negativo: leitura recusada não expõe ajuste nenhum e oferece recuperação
     expect(gravar).not.toHaveBeenCalled();
   } finally {
     desmontar();
+  }
+});
+
+/* Redesign 3.3 (SC-VIS-024-B). Salvar uma chave relê o catálogo e concilia sem apagar o
+ * rascunho de outra chave; a chave com rascunho mantém a versão lida, para que o envio
+ * seguinte ainda seja conferido pelo servidor. O rótulo visível é único por controle. */
+it('salvar uma chave preserva o rascunho de outra e mantém a versão lida dela', async () => {
+  const outra: ConfiguracaoSistema = {
+    ...ajuste,
+    chave: 'ffcm.agenda.horario_atendimento',
+    rotulo: 'Horário de atendimento',
+    valor: 'Segunda a sexta',
+    versao: 3,
+  };
+  let servidor = [ajuste, outra];
+  const gravar = vi.fn(async (entrada: { configuracao_chave: string; valor: unknown }) => {
+    // Outra pessoa muda a segunda chave no mesmo intervalo.
+    servidor = [
+      { ...ajuste, valor: String(entrada.valor), versao: 8 },
+      { ...outra, valor: 'Valor de outra pessoa', versao: 4 },
+    ];
+    return servidor[0] as ConfiguracaoSistema;
+  });
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const desmontar = montarConfiguracaoSistema(raiz, { listar: async () => servidor, gravar });
+  try {
+    await vi.waitFor(() => expect(raiz.querySelectorAll('form')).toHaveLength(2));
+    const [primeiro, segundo] = [...raiz.querySelectorAll<HTMLInputElement>('input')];
+    if (!primeiro || !segundo) throw new Error('Controles não montados');
+    expect(
+      raiz.querySelectorAll('label[for="configuracao-ffcm-agenda-horario-atendimento"]'),
+    ).toHaveLength(1);
+    // Rascunho na segunda chave, digitado pela pessoa.
+    fireEvent.input(segundo, { target: { value: 'Rascunho em edição' } });
+    primeiro.value = 'pasta-nova';
+    raiz
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('“Pasta raiz do Drive” salvo.'));
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Este ajuste mudou no servidor enquanto você editava'),
+    );
+    const segundoDepois = raiz.querySelector<HTMLInputElement>(
+      '#configuracao-ffcm-agenda-horario-atendimento',
+    );
+    expect(segundoDepois).toBe(segundo);
+    expect(segundoDepois?.value).toBe('Rascunho em edição');
+    // O envio do rascunho usa a versão lida (3), e não a do servidor (4).
+    const formularios = raiz.querySelectorAll('form');
+    formularios[1]?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(gravar).toHaveBeenLastCalledWith({
+        configuracao_chave: 'ffcm.agenda.horario_atendimento',
+        valor: 'Rascunho em edição',
+        versao_esperada: 3,
+      }),
+    );
+  } finally {
+    desmontar();
+    raiz.remove();
   }
 });
