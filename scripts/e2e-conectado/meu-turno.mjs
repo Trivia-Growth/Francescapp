@@ -646,6 +646,38 @@ export async function provarTurno({
               turno(seguinte.pagina).getByText('Passagem anterior pendente de ciência'),
             ).toHaveCount(0);
           }
+          if (process.env.FFCM_PROVA_TURNO_REVALIDAR_PASSAGEM === '1') {
+            const { pagina } = seguinte;
+            const { promise: retida, resolve: liberar } = Promise.withResolvers();
+            const leituras = [];
+            await pagina.route(`${origem}${caminho()}/${id}/passagem`, async (interceptada) => {
+              if (interceptada.request().method() !== 'GET') return interceptada.continue();
+              const resposta = await interceptada.fetch({ maxRedirects: 0 });
+              leituras.push(resposta.status());
+              if (leituras.length === 1) await retida;
+              return interceptada.fulfill({ response: resposta });
+            });
+            try {
+              await pagina.reload();
+              await expect.poll(() => leituras.length).toBe(1);
+              await passagem(pagina).click();
+              const atualizar = turno(pagina).getByRole('button', { name: 'Atualizar turno' });
+              await atualizar.click();
+              await expect(atualizar).toBeEnabled();
+              assert.deepEqual(leituras, [200]);
+              const voltar = pagina.getByRole('button', { name: 'Voltar aos casos' });
+              await voltar.focus();
+              liberar();
+              await expect.poll(() => leituras.length).toBe(2);
+              await expect(turno(pagina).getByText(/Ciência registrada por/)).toBeVisible();
+              await expect(voltar).toBeFocused();
+              assert.deepEqual(leituras, [200, 200]);
+              assert.equal(totalCiencia(), 1);
+              emitir('HTTP + Chromium | atualização em curso fez novo GET e preservou o foco');
+            } finally {
+              liberar();
+            }
+          }
         } finally {
           await seguinte.contexto.close();
         }
