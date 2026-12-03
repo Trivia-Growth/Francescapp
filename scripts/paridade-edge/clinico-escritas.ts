@@ -7,7 +7,7 @@
  * e instantes normalizados.
  *
  * Uso: node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
- *        scripts/paridade-edge/clinico-escritas.ts <anamnese|diario|saude|contexto-cuidado|rede-cuidado|documentos> */
+ *        scripts/paridade-edge/clinico-escritas.ts <anamnese|diario|saude|contexto-cuidado|rede-cuidado|pendencias|documentos> */
 
 import assert from 'node:assert/strict';
 import { paciente } from './clinico-casos.ts';
@@ -30,6 +30,20 @@ type Escrita = Readonly<{
 
 const data = '2026-12-01';
 const escritas: Record<string, Escrita> = {
+  pendencias: {
+    metodo: 'PUT',
+    recurso: 'pendencias/acordo',
+    versionada: true,
+    ator: 1,
+    corpo: (marca) => ({
+      versao_esperada: 0,
+      dias_entre_atualizacoes: 30,
+      dias_antecedencia_revisao: marca === 'a' ? 14 : 7,
+      dias_retorno_encaminhamento: 21,
+      proxima_revisao_em: data,
+    }),
+    versao: (dados) => (dados.acordo as { versao?: number } | undefined)?.versao,
+  },
   documentos: {
     metodo: 'POST',
     recurso: 'documentos',
@@ -143,8 +157,9 @@ async function pedir(
   corpo: Corpo,
   chave: string,
   esperado: number,
+  alvo = paciente(plataforma === 'edge' ? 3 : 4),
 ) {
-  const caminho = `/api/pacientes/${paciente(plataforma === 'edge' ? 3 : 4)}/${escrita.recurso}`;
+  const caminho = `/api/pacientes/${alvo}/${escrita.recurso}`;
   const resposta = await chamar(
     {
       nome: `${plataforma} ${escrita.metodo} ${caminho}`,
@@ -187,10 +202,20 @@ async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Es
     const recusa = await pedir(chamar, plataforma, escrita, corpo, chave, escrita.somenteRecusa);
     return [`${recusa.status} ${recusa.normalizado}`];
   }
+  const semVinculo = await pedir(
+    chamar,
+    plataforma,
+    { ...escrita, ator: 2 },
+    corpo,
+    `${chave}_sem_vinculo`,
+    403,
+    paciente(2),
+  );
+  assert.equal(semVinculo.json.erro?.codigo, 'sem_permissao');
   const gravada = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
   const versao = escrita.versao ?? ((dados) => dados.versao);
   assert.equal(versao(gravada.json.dados ?? {}), 1, `${plataforma} não criou a versão 1`);
-  const passos = [gravada];
+  const passos = [semVinculo, gravada];
   if (escrita.versionada) {
     const repetida = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
     assert.equal(repetida.normalizado, gravada.normalizado, `${plataforma} repetiu a gravação`);
@@ -214,15 +239,20 @@ async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Es
     assert.equal(vencida.json.erro?.codigo, 'conflito_versao');
     passos.push(repetida, conflito, vencida);
   } else {
-    // Diário: a criação gera o `diario_registro_id` no servidor a cada pedido e ele entra no digest
-    // (diario-nativo.ts). Repetir a criação com a mesma chave devolve 409 em vez da resposta
-    // anterior, sem duplicar o registro. Comportamento atual dos dois runtimes, registrado como
-    // pendência; a idempotência completa vale na revisão, que traz o identificador no corpo.
-    const repetida = await pedir(chamar, plataforma, escrita, corpo, chave, 409);
-    assert.equal(repetida.json.erro?.codigo, 'conflito_idempotencia');
+    const repetida = await pedir(chamar, plataforma, escrita, corpo, chave, 200);
     const id = (gravada.json.dados as { diario_registro_id?: string } | undefined)
       ?.diario_registro_id;
     assert(id, `${plataforma} não devolveu o diario_registro_id`);
+    assert.deepEqual(repetida.json.dados, gravada.json.dados, `${plataforma} repetiu a criação`);
+    const conflitoCriacao = await pedir(
+      chamar,
+      plataforma,
+      escrita,
+      escrita.corpo('b', plataforma),
+      chave,
+      409,
+    );
+    assert.equal(conflitoCriacao.json.erro?.codigo, 'conflito_idempotencia');
     // Publicado só muda por retificação com justificativa (regra do banco).
     const retificar = (marca: string) => ({
       ...escrita.corpo(marca, plataforma),
@@ -252,7 +282,50 @@ async function sequencia(chamar: ChamarCaso, plataforma: Plataforma, escrita: Es
     assert.equal(conflito.json.erro?.codigo, 'conflito_idempotencia');
     const vencida = await pedir(chamar, plataforma, escrita, outra, `${chave}_versao`, 409);
     assert.equal(vencida.json.erro?.codigo, 'conflito_versao');
-    passos.push(repetida, revisada, repetidaRevisao, conflito, vencida);
+    passos.push(repetida, conflitoCriacao, revisada, repetidaRevisao, conflito, vencida);
+  }
+  if (funcao === 'pendencias') {
+    const pendencias = gravada.json.dados?.pendencias as
+      | { tipo: string; chave_origem: string; estado: string }[]
+      | undefined;
+    const revisao = pendencias?.find(({ tipo }) => tipo === 'revisao_proxima');
+    assert(revisao, `${plataforma} não devolveu a pendência de revisão`);
+    const tratativa: Escrita = {
+      ...escrita,
+      metodo: 'POST',
+      recurso: 'pendencias/tratativa',
+      ator: 2,
+    };
+    const resolucao = {
+      tipo: revisao.tipo,
+      chave_origem: revisao.chave_origem,
+      acao: 'resolvida',
+      atribuido_usuario_id: null,
+    };
+    const recusa = await pedir(
+      chamar,
+      plataforma,
+      tratativa,
+      resolucao,
+      `${chave}_outra_tratativa`,
+      403,
+      paciente(2),
+    );
+    const resolvida = await pedir(
+      chamar,
+      plataforma,
+      tratativa,
+      resolucao,
+      `${chave}_tratativa`,
+      200,
+    );
+    assert(
+      (resolvida.json.dados?.pendencias as typeof pendencias)?.some(
+        ({ tipo, estado }) => tipo === revisao.tipo && estado === 'resolvida',
+      ),
+      `${plataforma} não resolveu a pendência de revisão`,
+    );
+    passos.push(recusa, resolvida);
   }
   return passos.map((p) => `${p.status} ${p.normalizado}`);
 }

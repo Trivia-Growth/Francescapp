@@ -45,9 +45,12 @@ on conflict (chave) do update set valor = excluded.valor;
 SQL
 }
 
-encerrar_deno() { # só o listener desta prova, na porta validada acima
-  pid=$(ss -Hltpn "sport = :$porta" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
-  [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
+deno_pid=
+encerrar_deno() {
+  [ -n "$deno_pid" ] || return 0
+  kill "$deno_pid" 2>/dev/null || :
+  wait "$deno_pid" 2>/dev/null || :
+  deno_pid=
 }
 # Concessões pendentes sem usuário (de outros lotes) quebram sessao.sql e esta fixture.
 sem_pendentes() { sql -c "delete from identidade.concessao_equipe where usuario_id is null" >/dev/null; }
@@ -67,9 +70,13 @@ servir() { # funcao [VAR=valor...]
   env "$@" "${DENO:-$HOME/.deno/bin/deno}" run --frozen --allow-net --allow-env --allow-read \
     --config supabase/functions/deno.json scripts/paridade-edge/plano-servir.ts \
     "$funcao_servida" "$porta" > "$log" 2>&1 9>&- &
+  deno_pid=$!
   tentativas=0
   until grep -q "^Listening on http://127.0.0.1:$porta/" "$log"; do
-    if [ "$tentativas" -ge 60 ]; then cat "$log" >&2; exit 1; fi
+    if ! kill -0 "$deno_pid" 2>/dev/null || [ "$tentativas" -ge 60 ]; then
+      cat "$log" >&2
+      exit 1
+    fi
     tentativas=$((tentativas + 1)); sleep 0.5
   done
 }
@@ -138,7 +145,7 @@ for funcao in $funcoes; do
           ;;
       esac
       case "$funcao" in
-        anamnese|diario|saude|contexto-cuidado|rede-cuidado|documentos)
+        anamnese|diario|saude|contexto-cuidado|rede-cuidado|pendencias|documentos)
           # shellcheck disable=SC2086
           rodar "$funcao escritas" env $vars node --experimental-strip-types --no-warnings \
             scripts/prova-paridade-edge-local.ts scripts/paridade-edge/clinico-escritas.ts "$funcao"
