@@ -34,6 +34,14 @@ C4.1 implementada sobre 687fe7a no [PR #178](https://github.com/Trivia-Growth/Fr
 
 A revisão independente do servidor passou. O ajuste pedido no próprio PR registra uma operação mínima por avanço da marca e usa `sistema.auth_nativo` nas negativas sem cadastro local. A prova SQL local executada sob `com-trava.sh banco` confirmou rollback da marca se a auditoria falhar, recusa de usuário inativo, de cursor adulterado ou de outro caso e ausência de documento indisponível, preservando a paginação válida e a revogação imediata. Os testes do handler cobrem SID ausente e propagação da recusa por SID divergente.
 
+### C4.2 · leitura do Plano pela sessão familiar dedicada
+
+A consulta do resumo no #182 recebia 401 porque o GET da lista do Plano consultava apenas a sessão nativa de equipe ou gerenciada. O GET agora consulta a RPC de sessão dedicada da família quando a sessão nativa volta vazia. A resposta precisa confirmar o perfil familiar, a identidade do Auth e o mesmo SID, inclusive na revalidação. O banco continua atestando a operação, exigindo o vínculo vigente com o caso e auditando a leitura. A lista familiar continua restrita a objetivos cuja última versão está pública. O resumo consome a página existente. A correção usa os grants e as políticas já existentes, sem migration.
+
+O teste HTTP focal reproduziu 401 na base e recebeu 200 após a correção. A suíte SQL do Plano familiar passou com asserções de auditoria permitida e negada por ator, caso e request ID. A integração visual de C4.2 e a revisão independente continuam na coordenação. A prova de paridade local e o selo do PR serão registrados no roteiro de teste do PR.
+
+Integração com a main `1a67c8d9` em 03/12, por merge sem conflito. Com o lote 3 cortado (#198), `GET /api/pacientes/:paciente_id/plano` vai à Edge `plano`. A correção está no código compartilhado que a Edge `plano` importa, e também a `pacientes`, pelas etapas do caso. Em produção, ela só vale depois de publicar a Edge `plano`. Não há migration. O simulador de roteamento do `netlify.toml` (rewrites `force`, depois `config.path`/`excludedPath`) deu 0 falhas em 158 URLs da tabela. Ordem de merge combinada com a coordenação: #184, #183 e #182. O selo e a prova conectada dos três estão na descrição do PR.
+
 ## Revisão de conteúdo e ações · PR #170
 
 Lucas reabriu o aceite de Home e navegação no SHA `efcf365`. Os originais definem o conteúdo de cada painel e o destino de cada ação, além da composição. O recorte autorizado é HN.3–HN.4, com inventário de todas as telas e implementação da Home e da navegação. A apresentação anterior abaixo registra a versão que recebeu esse feedback. Casos, Detalhe, Portal e Turno continuarão em entregas separadas. Qualquer capacidade ausente vai para o backlog do dono.
