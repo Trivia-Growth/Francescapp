@@ -42,13 +42,14 @@ it('rota leva método e caminho, nunca a query string', () => {
 });
 
 it.each([
-  'https://app.test/',
-  'https://app.test/rest/v1/rpc/x',
-  'https://app.test/api/a%20b',
-  'https://app.test/api/x@y.z',
-  'https://app.test/api//duplo',
-  `https://app.test/api/${'a'.repeat(81)}`,
-  `https://app.test/api${'/a'.repeat(13)}`,
-])('caminho fora do padrão do banco vira /api/~: %s', (url) => {
-  expect(rotaDoPedido(new Request(url))).toBe('GET /api/~');
+  ['https://app.test/', 'GET /api/~'],
+  ['https://app.test/rest/v1/rpc/x', 'GET /api/~'],
+  [`https://app.test/api${'/a'.repeat(13)}`, 'GET /api/~'],
+  ['https://app.test/api/pacientes/12345678900', 'GET /api/pacientes/~'],
+  ['https://app.test/api/a%20b', 'GET /api/~'],
+  ['https://app.test/api/x@y.z/diario', 'GET /api/~/diario'],
+  ['https://app.test/api//duplo', 'GET /api/~/duplo'],
+  [`https://app.test/api/${'a'.repeat(81)}`, 'GET /api/~'],
+])('segmento fora do padrão não chega à auditoria: %s', (url, rota) => {
+  expect(rotaDoPedido(new Request(url))).toBe(rota);
 });

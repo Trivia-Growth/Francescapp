@@ -180,6 +180,46 @@ do $$ declare c pg_temp.contas_pedido; outro pg_temp.contas_pedido; begin
   end loop;
 end $$;
 
+-- 3b. Condições copiadas à mão das funções-base (revisão independente): cada uma nega
+-- nas duas consultas. Google legado e técnica.
+do $$ declare g pg_temp.contas_pedido; t pg_temp.contas_pedido; begin
+  select * into g from pg_temp.contas_pedido where rotulo = 'google-legado';
+  select * into t from pg_temp.contas_pedido where rotulo = 'tecnica';
+  perform pg_temp.caso(g, 'email_nao_verificado', format(
+    'update auth.identities set identity_data = identity_data || ''{"email_verified":false}'' where user_id = %L', g.usuario_id));
+  perform pg_temp.caso(g, 'hd_divergente', format(
+    'update auth.identities set identity_data = jsonb_set(identity_data, ''{custom_claims,hd}'', ''"outro.test"'') where user_id = %L', g.usuario_id));
+  perform pg_temp.caso(g, 'sub_divergente', format(
+    'update auth.identities set identity_data = identity_data || ''{"sub":"outro-sub"}'' where user_id = %L', g.usuario_id));
+  perform pg_temp.caso(g, 'duas_identidades_google', format(
+    'insert into auth.identities select gen_random_uuid(), user_id, provider, provider_id, identity_data from auth.identities where user_id = %L and provider = ''google''', g.usuario_id));
+  perform pg_temp.caso(g, 'perfil_diverge_da_concessao', format(
+    'update public.usuario set perfil = ''profissional'' where id = %L', g.usuario_id));
+  perform pg_temp.caso(g, 'sessao_com_outro_metodo', format(
+    'update identidade.sessao set metodo = ''interno'' where session_id = %L', g.sid));
+  perform pg_temp.caso(t, 'excecao_tecnica_removida', format(
+    'delete from identidade.excecao_tecnica where usuario_id = %L', t.usuario_id));
+  perform pg_temp.caso(t, 'perfil_diverge_da_concessao', format(
+    'update public.usuario set perfil = ''profissional'' where id = %L', t.usuario_id));
+  perform pg_temp.caso(t, 'sessao_de_outra_concessao', format(
+    'update identidade.sessao set concessao_id = ''33000000-0000-4000-8000-000000000001'' where session_id = %L', t.sid));
+end $$;
+-- Configuração Google não confirmada: as duas consultas falham (exceção), sem permitir.
+do $$ declare novo text; antigo text; begin
+  update identidade.configuracao_auth_nativo set google_unico_oauth_confirmado = false;
+  perform public.acessos_claims_fixture('11000000-0000-4000-8000-000000000001','22000000-0000-4000-8000-000000000001','oauth');
+  set local role authenticated;
+  begin perform api.consultar_sessao_pedido_nativa(gen_random_uuid(), 'GET /api/sessao'); novo := 'passou';
+  exception when sqlstate '55000' then novo := sqlerrm; end;
+  begin perform api.consultar_sessao_nativa(gen_random_uuid()); antigo := 'passou';
+  exception when sqlstate '55000' then antigo := sqlerrm; end;
+  reset role;
+  if novo <> 'CONFIGURACAO_AUTH_INDISPONIVEL' or antigo <> novo then
+    raise exception 'CONFIGURACAO_NAO_CONFIRMADA: novo=% antigo=%', novo, antigo; end if;
+  raise exception using errcode = 'P0001', message = 'DESFAZER';
+exception when sqlstate 'P0001' then if sqlerrm <> 'DESFAZER' then raise; end if;
+end $$;
+
 -- 4. Sem credencial e com credencial de usuário sem conta de negócio: negado e auditado.
 do $$ declare req uuid := gen_random_uuid(); r jsonb; begin
   perform set_config('request.jwt.claims', '{}', true);

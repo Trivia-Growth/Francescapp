@@ -8,6 +8,15 @@ Banco e servidor implementados e provados localmente. A porta `api.consultar_ses
 
 ## Última tarefa concluída
 
+- `tasks.md` 1.5 — revisão independente de auth, feita por um subagente Claude Opus separado, somente leitura.
+  - **Veredito: PASS com ressalvas.** Nenhum caso em que a consulta nova permita o que a antiga nega; equivalência linha a linha confirmada e a prova SQL reexecutada pelo revisor.
+  - Ressalvas aplicadas:
+    - (1) TM-003 e D1 superestimavam "um evento por pedido": GET deixa um evento; escrita deixa dois e as barreiras, três. O texto foi corrigido.
+    - (2) Novos negativos com controle da consulta antiga: `email_verified` falso, `hd` divergente, `sub` divergente, duas identidades Google, perfil diferente da concessão (Google e técnica), sessão com outro método, exceção técnica removida, sessão de outra concessão e configuração Google não confirmada (as duas consultas lançam a mesma exceção).
+    - (5) `rotaDoPedido` mantém só segmentos fixos e UUIDs e troca o resto por `~`.
+  - Ressalvas registradas no design: (3) o ramo de membership temporária não é exercitado pela prova, que roda como superusuário; (4) conta gerenciada sem `public.usuario` fica registrada como `operador_restrito`.
+  - Evidência: a prova SQL deu `consulta_sessao_por_pedido: ok` com os novos casos, e `pedido.test.ts` passou (15 testes).
+
 - `tasks.md` 1.3 — Netlify e Edge. As composições chamam a porta nova com `rotaDoPedido(request)`. `autorizar` passa por `umaAutenticacaoPorLeitura` (`auth-nativo/pedido.ts`), e a Edge importa a mesma composição.
 - Evidência 1.3: `vitest run netlify/functions/_shared` sob `com-trava testes`. Antes da mudança: 126 arquivos e 809 testes passaram (base `origin/main`). Com a mudança, falharam 19 arquivos: mocks com o nome antigo, mock integral de `cliente.ts` e dois testes que fixavam a segunda autenticação em GET. Depois dos ajustes, os 3 arquivos alterados passaram (17 testes), além de `pedido.test.ts` (14 testes: POST/PUT/PATCH/DELETE reautenticam, GET/HEAD não, rota sem query string). `pnpm run lint` e `typecheck` passaram.
 - `tasks.md` 1.1 e 1.2 — migration `20261203100000_consulta_sessao_por_pedido.sql` e prova SQL.
@@ -21,7 +30,6 @@ Banco e servidor implementados e provados localmente. A porta `api.consultar_ses
 
 ## Próximo passo
 
-- 1.5 Revisão independente de auth, somente leitura.
 - 1.6 Ativação com `pnpm run verificar:ativacao`, `pnpm run verificar:pr` e o roteiro do PR.
 
 ## Bloqueadores

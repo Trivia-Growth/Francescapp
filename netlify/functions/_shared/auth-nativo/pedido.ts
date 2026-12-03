@@ -1,15 +1,18 @@
-const segmentoDeRota = /^[A-Za-z0-9_.~-]{1,80}$/;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const palavraDeRota = /^[a-z][a-z-]{0,79}$/;
 
 /** Método e caminho do pedido, gravados no evento de auditoria do pedido pela
- * `api.consultar_sessao_pedido_nativa`. Nunca leva query string; um caminho fora do
- * padrão (segmento estranho, profundidade demais) vira `/api/~` em vez de falhar. */
+ * `api.consultar_sessao_pedido_nativa`. Nunca leva query string. Só ficam segmentos
+ * fixos de rota (minúsculas e hífen) e UUIDs; qualquer outro segmento vira `~`, para que
+ * nada digitado na URL (documento, nome) chegue à auditoria. Fora de `/api` ou com
+ * profundidade demais, a rota inteira vira `/api/~`. */
 export function rotaDoPedido(request: Request): string {
   const segmentos = new URL(request.url).pathname.split('/').slice(1);
-  const valido =
-    segmentos[0] === 'api' &&
-    segmentos.length <= 13 &&
-    segmentos.slice(1).every((segmento) => segmentoDeRota.test(segmento));
-  return `${request.method} ${valido ? `/${segmentos.join('/')}` : '/api/~'}`;
+  if (segmentos[0] !== 'api' || segmentos.length > 13) return `${request.method} /api/~`;
+  const normalizados = segmentos
+    .slice(1)
+    .map((segmento) => (uuid.test(segmento) || palavraDeRota.test(segmento) ? segmento : '~'));
+  return `${request.method} /${['api', ...normalizados].join('/')}`;
 }
 
 /**
