@@ -112,7 +112,7 @@ const chamar: ChamarCaso = async (caso, plataforma) => {
   if (plataforma === 'node') return antiga(new Request(url, opcoes));
   const assinatura = await assinarCaminhoLocal(lote.funcao, url, assinaturaMestra);
   if (assinatura) cabecalhos.set('x-nf-sign', assinatura);
-  return fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, opcoes);
+  return fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, { ...opcoes, redirect: 'manual' });
 };
 
 const falhas: unknown[] = [];
