@@ -1,8 +1,5 @@
-import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
-import { criarEntradaPlanoNativa } from '../../../netlify/functions/_shared/entrada-plano-nativa.ts';
-import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
-import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
 import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
+import { atender as atenderDominio } from './rota.ts';
 
 /** Edge Function de domínio (D7). Composição importada, não copiada (D3). Ordem dos gates
  * literal em relação a `netlify/functions/plano.ts`. */
@@ -18,33 +15,6 @@ export const caminhos = [
   '/api/plano/reserva/reconhecer',
 ] as const;
 
-let entrada: ReturnType<typeof criarEntradaPlanoNativa> | undefined;
-let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
-
-export const atender = criarFuncaoEdge({
-  nome,
-  caminhos,
-  async atender(request, { fonte }) {
-    // Autorização real fica no banco (sessão, concessão e atestado).
-    try {
-      dependencias ??= configurarDependenciasEdge(fonte);
-      entrada ??= criarEntradaPlanoNativa(dependencias);
-    } catch {
-      return respostaDeErroEdge('configuracao_indisponivel');
-    }
-    // Interruptor administrado pela tela (`ffcm.plano.ativo`), com a variável de ambiente como padrão quando
-    // o banco não responde ou não tem a chave. Não é autorização.
-    if (
-      !(await decidirServicoAtivo(
-        dependencias.pool,
-        'ffcm.plano.ativo',
-        fonte,
-        'FFCM_PLANO_ATIVADO',
-      ))
-    )
-      return respostaDeErroEdge('servico_indisponivel');
-    return entrada.atender(request);
-  },
-});
+export const atender = criarFuncaoEdge({ nome, caminhos, atender: atenderDominio });
 
 Deno.serve(atender);

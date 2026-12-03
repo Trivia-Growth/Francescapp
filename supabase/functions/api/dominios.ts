@@ -1,0 +1,195 @@
+import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
+import type { CatalogoDeDominios, AtenderDominio } from '../_shared/edge/agregadora.ts';
+import type { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
+
+/** Domínios da agregadora `api` (design E11): um carregador por função de domínio publicada,
+ * com especificador literal para que o pacote publicado inclua o código, que só é avaliado no
+ * primeiro pedido assinado ao domínio. */
+
+type CriarRotaNetlify = (
+  fonte: FonteDeConfiguracao,
+  configurar: typeof configurarDependenciasEdge,
+) => (request: Request) => Promise<Response>;
+
+/** Domínio cuja função de domínio monta `criarRotaX(fonte, configurarDependenciasEdge)`, sem gate
+ * próprio no `index.ts`: a agregadora monta igual. */
+async function comRota(
+  fonte: FonteDeConfiguracao,
+  rota: Promise<CriarRotaNetlify>,
+): Promise<AtenderDominio> {
+  const [criar, { configurarDependenciasEdge }] = await Promise.all([
+    rota,
+    import('../_shared/edge/dependencias-edge.ts'),
+  ]);
+  return criar(fonte, configurarDependenciasEdge);
+}
+
+/** Um carregador por domínio, com especificador literal para que o pacote publicado o inclua. */
+export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
+  // Sessão (3b)
+  auth: async () => (await import('../auth/rota.ts')).atender,
+  // Lote 1
+  'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
+  'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
+  auditoria: async () => (await import('../auditoria/rota.ts')).atender,
+  'preautorizacoes-familiares': async () =>
+    (await import('../preautorizacoes-familiares/rota.ts')).atender,
+  'solicitacoes-titular': async () => (await import('../solicitacoes-titular/rota.ts')).atender,
+  // Lote 2
+  'barreira-acesso': async () => (await import('../barreira-acesso/rota.ts')).atender,
+  'barreira-contato': async () => (await import('../barreira-contato/rota.ts')).atender,
+  'barreira-equipe': async () => (await import('../barreira-equipe/rota.ts')).atender,
+  'barreira-tarefa': async () => (await import('../barreira-tarefa/rota.ts')).atender,
+  // Lote 3
+  plano: async () => (await import('../plano/rota.ts')).atender,
+  'aprovador-plano': async () => (await import('../aprovador-plano/rota.ts')).atender,
+  'aprovar-objetivo': async () => (await import('../aprovar-objetivo/rota.ts')).atender,
+  'campo-extra-plano': async () => (await import('../campo-extra-plano/rota.ts')).atender,
+  'habilitacao-plano-crise': async () =>
+    (await import('../habilitacao-plano-crise/rota.ts')).atender,
+  'plano-crise': async () => (await import('../plano-crise/rota.ts')).atender,
+  orientacao: async () => (await import('../orientacao/rota.ts')).atender,
+  encaminhamento: async () => (await import('../encaminhamento/rota.ts')).atender,
+  'tarefas-cuidado': async () => (await import('../tarefas-cuidado/rota.ts')).atender,
+  // Lote 4
+  pacientes: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-pacientes.ts').then(
+        (m) => m.criarRotaPacientes,
+      ),
+    ),
+  'edicao-paciente': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-edicao-paciente.ts').then(
+        (m) => m.criarRotaEdicaoPaciente,
+      ),
+    ),
+  contato: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-contato.ts').then((m) => m.criarRotaContato),
+    ),
+  'acesso-paciente': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-acesso-paciente.ts').then(
+        (m) => m.criarRotaAcessoPaciente,
+      ),
+    ),
+  'vinculos-profissionais': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-vinculos-profissionais.ts').then(
+        (m) => m.criarRotaVinculosProfissionais,
+      ),
+    ),
+  'concessoes-equipe': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-concessoes-equipe.ts').then(
+        (m) => m.criarRotaConcessoesEquipe,
+      ),
+    ),
+  'convites-familiares': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-convites-familiares.ts').then(
+        (m) => m.criarRotaConvitesFamiliares,
+      ),
+    ),
+  'cancelar-convite-familiar': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-cancelar-convite-familiar.ts').then(
+        (m) => m.criarRotaCancelarConviteFamiliar,
+      ),
+    ),
+  'consulta-convite-familiar': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-consulta-convite-familiar.ts').then(
+        (m) => m.criarRotaConsultaConviteFamiliar,
+      ),
+    ),
+  // Lote 8
+  acessos: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-acessos.ts').then((m) => m.criarRotaAcessos),
+    ),
+  avisos: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-avisos.ts').then((m) => m.criarRotaAvisos),
+    ),
+  'conversao-diario-tarefa': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-conversao-diario-tarefa.ts').then(
+        (m) => m.criarRotaConversaoDiarioTarefa,
+      ),
+    ),
+  'estado-emocional': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-estado-emocional.ts').then(
+        (m) => m.criarRotaEstadoEmocional,
+      ),
+    ),
+  turnos: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-turnos.ts').then((m) => m.criarRotaTurnos),
+    ),
+  'ficha-plantao': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-ficha-plantao.ts').then(
+        (m) => m.criarRotaFichaPlantao,
+      ),
+    ),
+  financeiro: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-financeiro.ts').then(
+        (m) => m.criarRotaFinanceiro,
+      ),
+    ),
+  'papel-declarado': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-papel-declarado.ts').then(
+        (m) => m.criarRotaPapelDeclarado,
+      ),
+    ),
+  'realizacao-compromisso': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-realizacao-compromisso.ts').then(
+        (m) => m.criarRotaRealizacaoCompromisso,
+      ),
+    ),
+  'segredos-integracoes': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-segredos-integracoes.ts').then(
+        (m) => m.criarRotaSegredosIntegracoes,
+      ),
+    ),
+  'substituicao-case-manager': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-substituicao-case-manager.ts').then(
+        (m) => m.criarRotaSubstituicaoCaseManager,
+      ),
+    ),
+  'turno-execucao': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-turno-execucao.ts').then(
+        (m) => m.criarRotaTurnoExecucao,
+      ),
+    ),
+});
