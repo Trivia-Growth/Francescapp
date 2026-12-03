@@ -130,24 +130,24 @@ for funcao in $funcoes; do
     if [ "$fase" = ligada ]; then
       # Primeira requisição do processo Deno novo, cinco quentes e recusa de acesso direto.
       # shellcheck disable=SC2086
-      rodar "$funcao medida e acesso direto" env $vars node --experimental-strip-types --no-warnings \
+      rodar "$funcao medida e acesso direto" env $vars node --experimental-transform-types --no-warnings \
         scripts/paridade-edge/clinico-cifra.ts "$funcao" medir
     fi
     # shellcheck disable=SC2086
-    rodar "$funcao $fase" env $vars node --experimental-strip-types --no-warnings scripts/prova-paridade-edge-local.ts \
+    rodar "$funcao $fase" env $vars node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
       "scripts/paridade-edge/clinico-$funcao.ts" "$fase"
     if [ "$fase" = ligada ]; then
       case "$funcao" in
         saude|contexto-cuidado)
           # shellcheck disable=SC2086
-          rodar "$funcao cifra" env $vars node --experimental-strip-types --no-warnings \
+          rodar "$funcao cifra" env $vars node --experimental-transform-types --no-warnings \
             scripts/paridade-edge/clinico-cifra.ts "$funcao"
           ;;
         diario|linha-tempo)
           if [ "$funcao" = diario ] || [ "$gravou_diario" = true ]; then
             # A linha do tempo lê as duas evoluções já gravadas pelo diário neste ensaio.
             # shellcheck disable=SC2086
-            rodar "$funcao audiência" env $vars node --experimental-strip-types --no-warnings \
+            rodar "$funcao audiência" env $vars node --experimental-transform-types --no-warnings \
               scripts/paridade-edge/clinico-cifra.ts "$funcao" audiencia
             [ "$ultimo" = 1 ] || [ "$funcao" != diario ] || gravou_diario=true
           fi
@@ -156,7 +156,7 @@ for funcao in $funcoes; do
       case "$funcao" in
         anamnese|diario|saude|contexto-cuidado|rede-cuidado|pendencias|documentos)
           # shellcheck disable=SC2086
-          rodar "$funcao escritas" env $vars node --experimental-strip-types --no-warnings \
+          rodar "$funcao escritas" env $vars node --experimental-transform-types --no-warnings \
             scripts/prova-paridade-edge-local.ts scripts/paridade-edge/clinico-escritas.ts "$funcao"
           ;;
       esac

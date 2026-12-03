@@ -6,7 +6,7 @@
  * ao paciente, à tabela e à versão. Conferido também que o banco guarda só o envelope.
  *
  * Uso (pilha local, fixture clinico, Edge da função servida em FFCM_PROVA_EDGE_BASE):
- *   node --experimental-strip-types scripts/paridade-edge/clinico-cifra.ts <saude|contexto-cuidado>
+ *   node --experimental-transform-types scripts/paridade-edge/clinico-cifra.ts <saude|contexto-cuidado>
  * Com `<função> medir`, compara a primeira leitura e cinco leituras seguintes no processo de
  * cada runtime e verifica a recusa do mesmo pedido autenticado sem assinatura do proxy.
  * Ambiente: o de `pilha-edge-local.sh ambiente`, mais o interruptor da função nos dois lados. */

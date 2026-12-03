@@ -6,7 +6,7 @@
  * vencida (409 `conflito_versao`). As respostas dos dois lados são comparadas com identificadores
  * e instantes normalizados.
  *
- * Uso: node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+ * Uso: node --experimental-transform-types scripts/prova-paridade-edge-local.ts \
  *        scripts/paridade-edge/clinico-escritas.ts <anamnese|diario|saude|contexto-cuidado|rede-cuidado|pendencias|documentos> */
 
 import assert from 'node:assert/strict';
