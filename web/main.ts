@@ -3079,9 +3079,8 @@ function invalidarLeiturasCarteira(): void {
  * recuado enquanto relê. Oculta por 60 s ou mais, a volta descarta como antes, antes de
  * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`).
  *
- * A Família fica fora: a decisão de 17/11 (`experiencia-minima-do-mock/estado.md`, "ocultar
- * aba elimina leituras familiares da memória/DOM") continua valendo até o dono dizer o
- * contrário. Na ficha, a reconfirmação é do vínculo e da audiência da seção aberta; os blocos
+ * A Família segue a mesma regra para a lista de casos. Na ficha, a reconfirmação é do vínculo
+ * e da audiência da seção aberta; os blocos
  * de outras seções mostrados na Visão aparecem do guardado e relêem, como já acontece na
  * navegação interna dentro de 60 s (regra de 01/12). */
 const OCULTO_MAXIMO_MS = 60_000;
@@ -5852,8 +5851,7 @@ document.addEventListener('visibilitychange', () => {
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
       interromperLeiturasCarteira();
-      if (sessao.usuario.perfil === 'familia') descartarGuardadoDaCarteira();
-      else adiarDescarteAoOcultar(descartarGuardadoDaCarteira);
+      adiarDescarteAoOcultar(descartarGuardadoDaCarteira);
       leituraFicha?.abort();
       leituraFicha = null;
       pacientesDaPagina = [];

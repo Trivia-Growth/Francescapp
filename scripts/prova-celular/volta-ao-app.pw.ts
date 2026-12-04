@@ -13,7 +13,7 @@ import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
  * - volta depois de 60 s: o guardado foi descartado e a tela espera a releitura;
  * - sessão expirada ao voltar: acesso, nada pintado;
  * - troca de conta ao voltar: acesso; a conta que entra em seguida nunca vê o guardado da outra;
- * - Família: fica fora (decisão de 17/11) e relê antes de mostrar, sem rota da equipe. */
+ * - Família: reaproveita só a lista, após confirmar a sessão, sem rota da equipe. */
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -220,48 +220,69 @@ test('troca de conta ao voltar: a conta seguinte nunca vê o guardado da anterio
   await expect(page.getByText(NOME_A)).toHaveCount(0);
 });
 
-// A Família fica fora do item 8 até o dono decidir (decisão de 17/11: ocultar a aba elimina as
-// leituras familiares da memória): a volta relê a lista antes de mostrá-la.
-test('Família: a volta não reexibe a lista guardada e não chama rota da equipe', async ({
-  page,
-}) => {
-  await page.addInitScript((sid) => {
-    sessionStorage.setItem('modo-acesso', 'familiar');
-    sessionStorage.setItem('fluxo-familiar', 'A'.repeat(22));
-    sessionStorage.setItem('sessao-familiar', sid);
-  }, SID);
-  const familia = {
-    ...sessaoAdministrador,
-    usuario: { ...sessaoAdministrador.usuario, perfil: 'familia' },
-    capacidades: [],
-  };
-  const api = await montarApi(page, {
-    '/api/familiar/sessao': () => ({ json: envelope(familia) }),
-    '/api/familiar/pacientes': () => ({ json: envelope(pacientes) }),
-  });
-  await page.goto('/web/index.html#carteira');
-  // Primeira carga: a VM compartilhada pode estar carregada.
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
-  await visibilidade(page, true);
-  await expect(page.locator('#patients-view')).toBeHidden();
+const sessaoFamilia = {
+  ...sessaoAdministrador,
+  usuario: { ...sessaoAdministrador.usuario, perfil: 'familia' },
+  capacidades: [],
+};
 
-  api.segurar('/api/familiar/sessao');
-  api.segurar('/api/familiar/pacientes');
-  const antes = api.pedidos.length;
-  await visibilidade(page, false);
-  await page.waitForTimeout(300);
-  await expect(page.getByText(NOME_A)).toHaveCount(0);
-  api.liberar('/api/familiar/sessao');
-  await expect(page.locator('#patients-view')).toBeVisible();
-  await expect.poll(() => api.pedidos.slice(antes)).toContain('/api/familiar/pacientes');
-  await page.waitForTimeout(300);
-  await expect(page.getByText(NOME_A)).toHaveCount(0);
-  api.liberar('/api/familiar/pacientes');
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
-  const daEquipe = api.pedidos
-    .slice(antes)
-    .filter(
-      (p) => p.startsWith('/api/pacientes') || p.startsWith('/api/admin/') || p === '/api/sessao',
-    );
-  expect(daEquipe).toEqual([]);
-});
+for (const cenario of ['recente', 'antiga', 'expirada', 'outra conta'] as const) {
+  test(`Família na volta: sessão confirmada e lista ${cenario}`, async ({ page }) => {
+    if (cenario === 'antiga') await page.clock.install();
+    await page.addInitScript((sid) => {
+      sessionStorage.setItem('modo-acesso', 'familiar');
+      sessionStorage.setItem('fluxo-familiar', 'A'.repeat(22));
+      sessionStorage.setItem('sessao-familiar', sid);
+    }, SID);
+    let sessao: Resposta = { json: envelope(sessaoFamilia) };
+    const api = await montarApi(page, {
+      '/api/familiar/sessao': () => sessao,
+      '/api/familiar/pacientes': () => ({ json: envelope(pacientes) }),
+    });
+    await page.goto('/web/index.html#carteira');
+    await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+
+    if (cenario === 'antiga') {
+      // A página envelhece antes da ocultação. Voltar logo depois não renova a
+      // idade da leitura, mesmo com os timers congelados.
+      await page.clock.setSystemTime(Date.now() + 61_000);
+    }
+    await visibilidade(page, true);
+    await expect(page.locator('#patients-view')).toBeHidden();
+    await expect(page.getByText(NOME_A)).toHaveCount(0);
+    if (cenario === 'expirada')
+      sessao = { status: 401, json: { codigo: 'nao_autenticado', request_id: id(99, 2) } };
+    if (cenario === 'outra conta')
+      sessao = {
+        json: envelope({
+          ...sessaoFamilia,
+          session_id: id(98, 3),
+          usuario: { ...sessaoFamilia.usuario, id: id(98, 4) },
+        }),
+      };
+    api.segurar('/api/familiar/sessao');
+    api.segurar('/api/familiar/pacientes');
+    const antes = api.pedidos.length;
+    const pedidosNaVolta = () => api.pedidos.slice(antes);
+    await visibilidade(page, false);
+    await expect.poll(pedidosNaVolta).toContain('/api/familiar/sessao');
+    await expect(page.locator('#patients-view')).toBeHidden();
+    await expect(page.getByText(NOME_A)).toHaveCount(0);
+    expect(pedidosNaVolta()).not.toContain('/api/familiar/pacientes');
+
+    api.liberar('/api/familiar/sessao');
+    if (cenario === 'expirada' || cenario === 'outra conta') {
+      await expect(page.locator('#login-view')).toBeVisible();
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
+      expect(pedidosNaVolta()).not.toContain('/api/familiar/pacientes');
+    } else {
+      await expect.poll(pedidosNaVolta).toContain('/api/familiar/pacientes');
+      await expect(page.locator('#patients-view')).toBeVisible();
+      if (cenario === 'recente') await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+      else await expect(page.getByText(NOME_A)).toHaveCount(0);
+      api.liberar('/api/familiar/pacientes');
+      await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+    }
+    expect(pedidosNaVolta().filter((caminho) => !caminho.startsWith('/api/familiar/'))).toEqual([]);
+  });
+}
