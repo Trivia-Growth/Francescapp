@@ -135,6 +135,7 @@ const observados = new WeakMap<HTMLElement, ResizeObserver>();
 
 /** Amplo: lista sempre aberta ao lado do painel. Compacto: botão que abre a lista. */
 function aplicarModo(nav: HTMLElement, largura: number): void {
+  if (largura <= 0 && nav.dataset.modo) return;
   const modo = largura >= LARGURA_INDICE_AMPLO ? 'amplo' : 'compacto';
   const seletor = nav.querySelector('details');
   if (nav.dataset.modo === modo) return;
@@ -168,6 +169,8 @@ export function desenharIndiceAdministracao(
   opcoes: { abrirSeletor?: boolean } = {},
 ): void {
   const assinatura = areas.map(({ id }) => id).join('|');
+  const manterAberto =
+    nav.dataset.modo === 'compacto' && nav.querySelector('details')?.open === true;
   if (nav.dataset.areas !== assinatura) {
     nav.dataset.areas = assinatura;
     const seletor = criar('details', 'administracao-indice-seletor');
@@ -223,7 +226,12 @@ export function desenharIndiceAdministracao(
   const mudouArea = nav.dataset.atual !== atual.id;
   nav.dataset.atual = atual.id;
   if (seletor) {
-    if (nav.dataset.modo === 'amplo' || opcoes.abrirSeletor === true) seletor.open = true;
+    if (
+      nav.dataset.modo === 'amplo' ||
+      opcoes.abrirSeletor === true ||
+      (manterAberto && !mudouArea)
+    )
+      seletor.open = true;
     else if (mudouArea) seletor.open = false;
   }
 

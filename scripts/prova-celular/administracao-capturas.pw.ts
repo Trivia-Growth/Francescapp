@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
-import { createServer, type ViteDevServer } from 'vite';
+import { type PreviewServer, preview } from 'vite';
 import { envelope, id, instante } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
@@ -64,7 +64,7 @@ test.beforeAll(async () => {
   servidor = await preview({
     root: resolve('web'),
     configFile: resolve('web/vite.config.ts'),
-    server: { host: '127.0.0.1', port: 0 },
+    preview: { host: '127.0.0.1', port: 0 },
   });
   const endereco = servidor.httpServer?.address();
   if (!endereco || typeof endereco === 'string') throw new Error('Vite sem porta local.');

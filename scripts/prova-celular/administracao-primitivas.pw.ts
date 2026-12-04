@@ -270,6 +270,11 @@ test('Financeiro mostra datas em dd/mm/aaaa e registra o valor com a vigência e
   page,
 }) => {
   await abrir(page, 'financeiro');
+  const abas = page.getByRole('tablist', { name: 'Seções do financeiro' });
+  await expect(abas.getByRole('tab', { name: 'Apuração' })).toBeInViewport({ ratio: 1 });
+  expect(await abas.evaluate((faixa) => faixa.scrollWidth)).toBeLessThanOrEqual(
+    await abas.evaluate((faixa) => faixa.clientWidth),
+  );
   await consultarFinanceiro(page, 'Valor por turno');
   const painel = page.getByRole('tabpanel');
   await expect(painel.getByText('Vigente desde 05/01/2026', { exact: true })).toBeVisible();
