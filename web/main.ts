@@ -1,3 +1,4 @@
+import type { AcessoPortalFamilia } from './portal-familia.js';
 /// <reference types="vite/client" />
 
 import {
@@ -771,6 +772,8 @@ function pedirCategoriasDeDocumento(): Promise<void> {
 
 let ficha: Ficha | null = null;
 let fichaPaciente: PacienteFicha | null = null;
+/** Retorno escolhido em Mensagens da equipe. Vale para a próxima abertura do Diário do caso. */
+let retornoEmDestaque: { pacienteId: string; registroId: string } | undefined;
 let consultaFicha = 0;
 let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPlanoHttp> } | null =
   null;
@@ -1655,6 +1658,126 @@ function VisaoComSituacao({
   });
 }
 
+type PropsPortal = ComponentProps<typeof import('./portal-familia.js').PortalFamilia>;
+
+function PortalComAudiencia({
+  Tela,
+  ...props
+}: Omit<PropsPortal, 'secoes'> & {
+  Tela: typeof import('./portal-familia.js').PortalFamilia;
+}) {
+  const secoes = useSyncExternalStore(assinarSecoesDaFicha, secoesDisponiveisDaFicha);
+  if (!secoes) return null;
+  return createElement(Tela, { ...props, secoes });
+}
+
+function chavePortalFamiliar(pacienteId: string, sessao: Sessao): string[] {
+  return ['portal-familia', pacienteId, assinaturaSessao(sessao)];
+}
+
+function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFamilia {
+  const abertura = consultaFicha;
+  const escopo = chavePortalFamiliar(pacienteId, atual);
+  const descartarPortal = () => {
+    const identidade = api.identidadeAtual();
+    if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, ...escopo);
+  };
+  const vinculada = () =>
+    abertura === consultaFicha &&
+    ['dados', 'agenda-familiar', 'mensagens-familia'].includes(ficha?.secaoAtual() ?? '') &&
+    fichaPaciente?.id === pacienteId &&
+    sessao?.session_id === atual.session_id &&
+    sessao.usuario.id === atual.usuario.id;
+  const perdeuAcesso = (erro: unknown) => {
+    if (!vinculada()) return;
+    descartarPortal();
+    if (semPermissao(erro)) {
+      const focar = fichaView.contains(document.activeElement);
+      descartarVinculoDaFicha(pacienteId);
+      trocarRota('#carteira');
+      mostrarCarteira(true);
+      if (focar) focarTituloCasca();
+      aviso(
+        'workspace-feedback',
+        'Não foi possível confirmar acesso à ficha. Confira a lista.',
+        'error',
+      );
+    } else acessoPerdido(erro);
+  };
+  return {
+    consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
+    consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
+    consultarFeed: (sinal, cursor) =>
+      lerGuardado(
+        [...escopo, 'feed', cursor ?? ''],
+        (signal) => api.consultarPortalFamilia(pacienteId, signal, cursor),
+        cursor ? 0 : RETENCAO_LEITURA_MS,
+        sinal,
+      ),
+    consultarPlano: (sinal) =>
+      lerGuardado(
+        [...escopo, 'plano'],
+        async (signal) => {
+          const pagina = await criarServicoPlanoHttp(identidadeAtual).consultarObjetivos(
+            pacienteId,
+            undefined,
+            signal,
+          );
+          const publicados = pagina.itens.filter(({ visibilidade }) => visibilidade === 'publica');
+          return {
+            itens: publicados.slice(0, 3).map(({ objetivo_id, objetivo }) => ({
+              id: objetivo_id,
+              descricao: objetivo.descricao,
+              estado: objetivo.estado,
+              dataRevisao: objetivo.dataRevisao,
+            })),
+            mais: publicados.length > 3 || pagina.proximo_cursor !== null,
+          };
+        },
+        RETENCAO_LEITURA_MS,
+        sinal,
+      ),
+    // Cada montagem relê o feed. Não remova a mesma chave aqui: isso cancelaria
+    // um GET explícito de atualização que já pode estar em andamento.
+    marcarVisto: (corte, sinal) => api.marcarPortalFamilia(pacienteId, corte, sinal),
+    aoDesativar: descartarPortal,
+    aoPerderAcesso: perdeuAcesso,
+    aoNegarPlano: () => {
+      if (vinculada()) negarSecaoDaFicha('plano');
+    },
+    confirmarEscopo: async (erro, sinal) => {
+      if (erro instanceof FalhaApi && erro.status === 401) {
+        // O Plano tem entrada própria. A sessão só é descartada quando sua rota
+        // canônica confirma a recusa; um 401 isolado do Plano não derruba o feed.
+        let confirmada: Sessao;
+        try {
+          confirmada = await api.consultarSessao(sinal);
+        } catch (falha) {
+          if (exigeNovoAcesso(falha)) throw new FalhaApi('nao_autenticado', 401);
+          throw falha;
+        }
+        if (assinaturaSessao(confirmada) !== assinaturaSessao(atual))
+          throw new FalhaApi('nao_autenticado', 401);
+      }
+      sinal.throwIfAborted();
+      const confirmado = await api.consultarPacienteFamiliar(pacienteId, sinal);
+      if (confirmado.id !== pacienteId) throw new FalhaApi('servico_indisponivel');
+    },
+    marca: { corte: undefined },
+  };
+}
+
+/** Falar com a equipe só pré-marca o retorno com o Portal confirmado no feed (mesma leitura
+ * guardada da página inicial). 404, recusa ou falha devolvem o Diário comum. */
+async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<boolean> {
+  try {
+    await portal.consultarFeed(new AbortController().signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
@@ -1690,37 +1813,86 @@ function secoesDaFicha(
         if (reconfirmacaoDocumentos === controle) reconfirmacaoDocumentos = null;
       });
   };
-  if (atual.usuario.perfil === 'familia')
+  if (atual.usuario.perfil === 'familia') {
+    const portal = acessoPortalFamiliar(paciente.id, atual);
     return [
       {
         id: 'dados',
         rotulo: 'Dados do paciente',
-        compor: async () =>
-          createElement((await import('./secao-dados-familiar.js')).TelaDadosFamiliar, {
+        portalFamiliar: true,
+        compor: async (_pendente, pontos) => {
+          const [{ PortalFamilia }, { TelaDadosFamiliar }] = await Promise.all([
+            import('./portal-familia.js'),
+            import('./secao-dados-familiar.js'),
+          ]);
+          return createElement(PortalComAudiencia, {
+            Tela: PortalFamilia,
             pacienteId: paciente.id,
-            servico: api,
-            acessoPerdido,
-          }),
-      },
-      {
-        id: 'diario',
-        rotulo: 'Diário',
-        descarte: descarteDiario,
-        compor: async (pendente) => {
-          pedirAreasDoDiario();
-          // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
-          // tem o planejamento fechado nem cobre sessão familiar — família digita o relato.
-          return createElement((await import('./diario.js')).TelaDiario, {
-            pacienteId: paciente.id,
-            usuarioId: atual.usuario.id,
-            servico: criarServicoDiarioHttp(identidadeAtual),
-            obterAreas: () => areasDiario,
-            acessoPerdido,
-            alteracaoPendente: pendente,
-            ehFamilia: true,
+            pontos,
+            acesso: portal,
+            legado: createElement(TelaDadosFamiliar, {
+              pacienteId: paciente.id,
+              servico: api,
+              acessoPerdido,
+            }),
           });
         },
       },
+      ...(['agenda-familiar', 'mensagens-familia'] as const).map(
+        (id): SecaoFicha => ({
+          id,
+          rotulo: id === 'agenda-familiar' ? 'Agenda' : 'Mensagens',
+          destinoPortal: true,
+          compor: async () =>
+            createElement(
+              (await import('./acompanhamento-familia.js')).SecaoAcompanhamentoFamilia,
+              {
+                tipo: id,
+                pacienteId: paciente.id,
+                consultar: portal.consultarAcompanhamento,
+                diarioLiberado: secoesDisponiveisDaFicha()?.includes('diario') === true,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              },
+            ),
+        }),
+      ),
+      ...(['diario', 'falar-com-equipe'] as const).map(
+        (id): SecaoFicha => ({
+          id,
+          rotulo: id === 'diario' ? 'Diário' : 'Falar com a equipe',
+          destinoPortal: id === 'falar-com-equipe' ? true : undefined,
+          descarte: descarteDiario,
+          compor: async (pendente) => {
+            if (id === 'falar-com-equipe' && !(await comunicacaoDoPortalAtiva(portal))) {
+              // Endereço salvo com o Portal desligado ou indeterminado: o relato volta
+              // ao Diário comum, sem pedido de retorno pré-marcado.
+              const aberta = ficha;
+              if (fichaPaciente?.id === paciente.id && aberta?.secaoAtual() === id)
+                void aberta.selecionar('diario', { confirmar: false });
+              return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
+            }
+            const destaque =
+              id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
+                ? retornoEmDestaque.registroId
+                : undefined;
+            retornoEmDestaque = undefined;
+            pedirAreasDoDiario();
+            // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
+            // tem o planejamento fechado nem cobre sessão familiar — família digita o relato.
+            return createElement((await import('./diario.js')).TelaDiario, {
+              destacarRegistro: destaque,
+              pacienteId: paciente.id,
+              usuarioId: atual.usuario.id,
+              servico: criarServicoDiarioHttp(identidadeAtual),
+              obterAreas: () => areasDiario,
+              acessoPerdido,
+              alteracaoPendente: pendente,
+              ehFamilia: true,
+              solicitarRetorno: id === 'falar-com-equipe',
+            });
+          },
+        }),
+      ),
       {
         id: 'relatorios-turno',
         rotulo: 'Relatórios do cuidado',
@@ -1782,6 +1954,7 @@ function secoesDaFicha(
           }),
       },
     ];
+  }
   const administraCadastro =
     atual.usuario.perfil === 'administrador' && atual.capacidades.includes('administrar_cadastro');
   const administraConcessoes =
@@ -3066,13 +3239,17 @@ function negarSecaoDaFicha(secao: string): void {
   const caso = fichaPaciente;
   if (identidade && caso && modConsultas) {
     modConsultas.descartarGrupoDeLeituras(identidade, secao, caso.id);
+    if (sessao?.usuario.perfil === 'familia' && secao === 'plano')
+      modConsultas.descartarLeitura(identidade, ...chavePortalFamiliar(caso.id, sessao), 'plano');
     for (const bloco of blocosDaVisaoPorSecao.get(secao) ?? [])
       modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, bloco);
   }
   if (navegacaoDoCaso?.secoes.includes(secao)) {
+    const negadas =
+      secao === 'diario' || secao === 'falar-com-equipe' ? ['diario', 'falar-com-equipe'] : [secao];
     definirNavegacaoDoCaso({
       ...navegacaoDoCaso,
-      secoes: navegacaoDoCaso.secoes.filter((id) => id !== secao),
+      secoes: navegacaoDoCaso.secoes.filter((id) => !negadas.includes(id)),
     });
     casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   }
@@ -5609,12 +5786,25 @@ fichaView.addEventListener('click', (evento) => {
     !(evento.target instanceof Element)
   )
     return;
-  const link = evento.target.closest<HTMLAnchorElement>('a[data-atalho-da-visao]');
+  const link = evento.target.closest<HTMLAnchorElement>(
+    'a[data-atalho-da-visao], a[data-atalho-do-portal]',
+  );
   if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
   const destino = link.getAttribute('href');
   const rota = lerRotaFicha(destino ?? '');
-  if (!destino || !rota || rota.id !== fichaPaciente?.id || ficha?.secaoAtual() !== 'visao') return;
+  const origem = ficha?.secaoAtual();
+  const atalhoPortal = link.hasAttribute('data-atalho-do-portal');
+  const naOrigem = atalhoPortal
+    ? origem === 'dados' || origem === 'mensagens-familia'
+    : origem === 'visao';
+  if (!destino || !rota || rota.id !== fichaPaciente?.id || !naOrigem) return;
   evento.preventDefault();
+  if (atalhoPortal && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
+  const registro = link.dataset.registroDiario;
+  retornoEmDestaque =
+    atalhoPortal && rota.secao === 'diario' && registro
+      ? { pacienteId: rota.id, registroId: registro }
+      : undefined;
   seguirDestino(destino, link);
 });
 elemento('administracao-abas').addEventListener('click', (evento) => {
@@ -5666,7 +5856,10 @@ document.addEventListener('visibilitychange', () => {
               modConsultas.descartarGrupoDeLeituras(identidade, 'visao', fichaPaciente.id, bloco);
         }
       }
-    } else if (secao === 'visao' || (sessao?.usuario.perfil === 'familia' && secao !== 'diario'))
+    } else if (
+      secao === 'visao' ||
+      (sessao?.usuario.perfil === 'familia' && secao !== 'diario' && secao !== 'falar-com-equipe')
+    )
       ficha.limparSecao();
   }
   void revalidarAcesso();

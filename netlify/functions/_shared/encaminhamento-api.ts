@@ -1,3 +1,7 @@
+import {
+  caminhoAcompanhamentoFamilia,
+  caminhoPublicacoesFamilia,
+} from '../../../packages/contracts/src/portal-familia.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
@@ -208,8 +212,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
 
   // ── Lote 4 — paciente, vínculos e concessões ────────────────────────────────────────────────
-  // `/api/familiar/pacientes/*` (pacientes) fica fora: casarCaminho e o gerador ainda não
-  // suportam `*` — a infra acrescenta e então a linha entra aqui.
+  // A consulta individual familiar (`/api/familiar/pacientes/:paciente_id`) continua só no
+  // `config.path` da função Netlify enquanto não integra o lote.
   { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'edge' },
   ...Object.values(caminhosEtapasCaso).map((padrao) => ({
     padrao,
@@ -235,6 +239,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'pacientes',
     destino: 'netlify',
   },
+  { padrao: caminhoAcompanhamentoFamilia, funcao: 'pacientes', destino: 'edge' },
+  { padrao: caminhoPublicacoesFamilia, funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'edge' },
