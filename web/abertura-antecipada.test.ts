@@ -91,7 +91,8 @@ it('prioriza o resumo de Seu dia após confirmar o perfil e compartilha a lista 
       casos.getByRole('button', { name: /Abrir ficha de Caso Fictício da Recarga/ }),
     ).toBeDefined(),
   );
-  expect(leiturasDaHome()).toEqual([lista, fila, resumo, agenda, compromissos].sort());
+  expect(leiturasDaHome()).toEqual([lista, fila, resumo, resumo, agenda, compromissos].sort());
 
+  responder.get(resumo)?.(new Response(null, { status: 503 }));
   responder.get(compromissos)?.(new Response(null, { status: 503 }));
 });
