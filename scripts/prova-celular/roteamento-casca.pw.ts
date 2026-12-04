@@ -764,7 +764,11 @@ test('busca abre o editor de evolução após escolher e confirmar o caso, com r
   const area = painel.getByLabel('Área (obrigatória)', { exact: true });
   const atividade = painel.getByLabel('Atividade (obrigatória para publicar)', { exact: true });
   await expect(area).toBeFocused();
-  expect(chamadas).toEqual([`/api/pacientes/${caso}/vinculo`, `/api/pacientes/${caso}/diario`]);
+  expect(chamadas).toEqual([
+    `/api/pacientes/${caso}/vinculo`,
+    `/api/pacientes/${caso}/retrato-equipe`,
+    `/api/pacientes/${caso}/diario`,
+  ]);
   await area.fill('Acompanhamento fictício');
   await painel.getByLabel('Data do atendimento (obrigatória)').fill('02/12/2026');
   await atividade.fill('Registro fictício em edição');
