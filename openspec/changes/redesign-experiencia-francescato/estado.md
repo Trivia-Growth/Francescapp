@@ -252,8 +252,12 @@ Primeira iteração de Home/Casos (f4554c6): a comparação R8/R4 e os recortes 
 
 ## Agenda e Financeiro · 4.2
 
-Validação iniciada na main `66109f0d` em `/home/lucas/worktrees/redesign-agenda-financeiro`. Chromium a 390 e 1440 px registrou zero chamadas de Agenda em Ficha, Como funciona e Financeiro, e duas leituras usadas pela prévia em Seu dia e Carteira. Uma falha de Agenda foi recuperada sem bloquear a fila. O dublê confirmou a edição da Agenda individual; o 403 posterior retirou a edição e conservou a consulta ao reabrir.
+Validação iniciada na main `66109f0d` em `/home/lucas/worktrees/redesign-agenda-financeiro`. Chromium a 390 e 1440 px registrou zero chamadas de Agenda em Ficha, Como funciona e Financeiro, e duas leituras usadas pela prévia em Seu dia e Carteira. A fila de Seu dia ficou disponível com a resposta de Agenda retida. Na Carteira, a lista permaneceu visível durante o 503 da prévia e Tentar novamente recuperou os compromissos. O dublê confirmou a edição da Agenda individual. O 403 posterior retirou a edição e conservou a consulta ao reabrir.
 
 A prova HTTP fictícia de audiência financeira retirou dados e rota na mesma sessão, com a Ficha do caso ainda disponível. Foi repetida no build de Financeiro do #203 (`47cf032f`), que fornece o acabamento e a retomada de filtros. A frente 4.2 não altera os arquivos de produto do #203. As quatro suítes focais de Agenda e Financeiro e o ensaio do esquema versionado passaram na VM. A prova financeira no banco cobriu vínculo vigente e os negativos de outro caso e revogação, preservando as exceções administrativas vigentes.
+
+Na pilha local com a migration de sessão `20261203100000`, `agenda-senha.mjs` confirmou entrada técnica 401/200, Seu dia e zero pedidos de Agenda. O cenário conectado `profissional vigente entra` passou com sessão Google fictícia. A pilha foi parada.
+
+A revisão independente de Padrões e Spec sobre `66109f0d...c6087507` pediu comandos reprodutíveis e prova do menu Mais em celular. O ajuste também distingue o título de Como funciona da validação de seu conteúdo e separa a espera da Agenda em Seu dia do erro observado na Carteira. A prova residual de retorno e métricas de feedback de SC-VIS-026-C e SC-VIS-028-B segue para a validação integrada.
 
 Pendências para o aceite integrado: 3.4 segue no #203, 4.1 no #200 e a Agenda global compartilhada consta como fora da V1 em `agenda-google-integracao`. O Google externo continua sem prova de origem autorizada. A tarefa permanece aberta. [Pranchas, pedidos por rota, latência e roteiro](../../../docs/auditoria-visual-2026-12/evidencias-agenda-financeiro/README.md)

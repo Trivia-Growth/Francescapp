@@ -239,6 +239,15 @@ try {
           await expect(
             pagina.getByRole('heading', { name: 'Como funciona', exact: true, level: 1 }),
           ).toBeVisible();
+          const mais = pagina
+            .getByRole('navigation', { name: 'Área de trabalho' })
+            .getByRole('button', { name: 'Mais' });
+          const gaveta = pagina.getByRole('dialog', { name: 'Mais' });
+          if (largura === 390) {
+            await mais.click();
+            await expect(gaveta.getByRole('button', { name: 'Abrir agenda' })).toHaveCount(0);
+            await gaveta.getByRole('button', { name: 'Fechar menu' }).click();
+          }
           await estabilizar(pagina);
           expect(leiturasAgenda(rede.slice(antesRegras))).toEqual([]);
           registrar('saída para Como funciona', antesRegras);
@@ -250,6 +259,7 @@ try {
           });
           const previa = pagina.locator('.francescato-agenda');
           await expect(previa.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+          await expect(pagina.locator(primeiraLinha).first()).toBeVisible();
           estado.extra = undefined;
           await previa.getByRole('button', { name: 'Tentar novamente' }).click();
           await expect(previa.getByText(compromisso)).toBeVisible();
@@ -269,7 +279,13 @@ try {
           await capturar('agenda-carteira');
 
           const antesDetalhe = rede.length;
-          await previa.getByRole('button', { name: 'Ver agenda' }).click();
+          if (largura === 390) {
+            await mais.click();
+            await gaveta.getByRole('button', { name: 'Abrir agenda' }).click();
+            await expect(gaveta).toBeHidden();
+          } else {
+            await previa.getByRole('button', { name: 'Ver agenda' }).click();
+          }
           const detalhe = pagina.getByRole('region', { name: 'Minha agenda' });
           await expect(detalhe.getByText(compromisso)).toBeVisible();
           await expect(detalhe.getByRole('button', { name: 'Salvar compromisso' })).toBeHidden();
