@@ -68,7 +68,9 @@ const diario = [
   },
 ];
 const paciente = {
-  ...pacientes.itens[0],
+  id: caso,
+  nome: pacientes.itens[0].nome,
+  nome_preferencia: pacientes.itens[0].nome_preferencia,
   versao: 3,
   data_nascimento: '1958-03-14',
   contatos: [
@@ -337,6 +339,29 @@ try {
               }),
             });
           if (caminho === detalhe) return rota.fulfill({ json: envelope(paciente) });
+          if (build && secao === 'cadastro') {
+            if (caminho === `${detalhe}/substituicao-case-manager`) {
+              return rota.fulfill({
+                json: envelope({
+                  paciente_id: caso,
+                  titular_usuario_id: id(12, 1),
+                  case_manager_atual_id: id(12, 1),
+                  vigente: null,
+                  substituicoes: [],
+                }),
+              });
+            }
+            if (caminho === '/api/pacientes/edicao/reserva/encerrar')
+              return rota.fulfill({ json: envelope({ estado: 'vazia' }) });
+            if (
+              ['/api/pacientes/edicao/reserva/consultar', '/api/contatos/barreira'].includes(
+                caminho,
+              )
+            )
+              return rota.fulfill({
+                json: envelope({ epoca: 1, reserva: null, resultado_pendente: null }),
+              });
+          }
           const secaoDaRota =
             secao === 'visao'
               ? Object.entries(ROTA).find(([, rota]) => caminho === `${detalhe}/${rota}`)?.[0]
@@ -417,6 +442,17 @@ try {
         if (secao === 'avisos') await pagina.locator('#avisos-sino').click();
         if (build) {
           await expect(pagina.locator('.ficha-equipe-retrato img')).toBeVisible();
+          if (secao === 'cadastro' && estado === 'normal') {
+            await pagina
+              .getByRole('button', { name: 'Conferir o que foi salvo', exact: true })
+              .click();
+            await expect(
+              pagina.getByRole('heading', { name: 'Situação e responsável do caso' }),
+            ).toBeVisible();
+            await expect(pagina.getByRole('list', { name: 'Contatos cadastrados' })).toContainText(
+              'marina@exemplo.test',
+            );
+          }
           const fontes = await pagina.evaluate(async () => {
             await document.fonts.ready;
             const img = document.querySelector('.ficha-equipe-retrato img');
