@@ -121,7 +121,12 @@ export type EstadoNavegacao = {
   cadastro?: boolean;
   atalhosCaso?: readonly AtalhoCaso[];
   agenda?: 'abrir' | 'configurar';
-  avisos: { identidade: string; revisao: number; servico: ServicoAvisos } | null;
+  avisos: {
+    identidade: string;
+    revisao: number;
+    servico: ServicoAvisos;
+    aoConcluir?: () => void;
+  } | null;
   familia?: boolean;
   /** Só da primeira página familiar confirmada, com o cursor original. */
   entradaFamiliar?: EntradaFamiliar | null;
@@ -710,7 +715,11 @@ export function NavegacaoCasca({
                 id="avisos"
                 key={estado.avisos.identidade}
               >
-                <TelaAvisos servico={estado.avisos.servico} revisao={estado.avisos.revisao} />
+                <TelaAvisos
+                  servico={estado.avisos.servico}
+                  revisao={estado.avisos.revisao}
+                  aoConcluir={estado.avisos.aoConcluir}
+                />
               </div>
             ) : null}
             {estreita ? null : (
