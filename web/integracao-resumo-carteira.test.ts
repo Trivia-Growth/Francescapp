@@ -100,10 +100,10 @@ it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agrega
   responderSessao?.(respostaDaJornada('/api/sessao'));
   const home = within(document.getElementById('home-view') as HTMLElement);
   const casos = within(document.getElementById('lista-view') as HTMLElement);
-  await vi.waitFor(() =>
-    expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined(),
-  );
-  expect(responderResumo).toHaveLength(1);
+  await vi.waitFor(() => {
+    expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined();
+    expect(responderResumo).toHaveLength(1);
+  });
   expect(leiturasPaciente).toEqual([]);
 
   irPara('#carteira');
@@ -176,7 +176,7 @@ it('mostra o resumo enquanto os recortes carregam e o atualiza sem repetir as li
   responderAvisos?.(new Response(null, { status: 503 }));
   await vi.waitFor(() => expect(pedidosLista).toHaveLength(2));
   expect(
-    pedidosLista.map(({ busca }) => new URLSearchParams(busca).get('pendencia')).sort(),
+    pedidosLista.map(({ busca }) => new URLSearchParams(busca).get('filtro_pendencia')).sort(),
   ).toEqual(['abertas', null]);
   expect(home.getByText('42')).toBeDefined();
   expect(home.queryByRole('link', { name: /Pessoa fictícia/ })).toBeNull();
@@ -263,7 +263,8 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
   const responderResumo: ((resposta: Response) => void)[] = [];
   let leiturasDaFila = 0;
   vi.stubGlobal('fetch', async (url: URL) => {
-    if (url.pathname === '/api/pacientes' && url.searchParams.has('pendencia')) leiturasDaFila++;
+    if (url.pathname === '/api/pacientes' && url.searchParams.has('filtro_pendencia'))
+      leiturasDaFila++;
     if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
     return new Promise<Response>((resolver) => responderResumo.push(resolver));
   });

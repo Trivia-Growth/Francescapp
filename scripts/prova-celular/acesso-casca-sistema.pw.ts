@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { supabase } from '../../config/ambientes.json';
+import ambientes from '../../config/ambientes.json' with { type: 'json' };
 import { responder } from '../../web/fixtures/despachante.js';
 import { conferirAxe } from './axe.js';
 
@@ -44,17 +44,14 @@ for (const largura of [320, 390, 1440]) {
 test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autorizado', async ({
   page,
 }) => {
-  let inicio: string[] | undefined;
+  await page.route('**/api/**', (rota) => {
+    const dados = responder(rota.request().url());
+    return dados ? rota.fulfill({ json: dados }) : rota.fulfill({ status: 503 });
+  });
   await page.route('**/api/auth/google', async (rota) => {
     const fluxo = new URLSearchParams(rota.request().postData() ?? '').get('fluxo');
     expect(rota.request().method()).toBe('POST');
     expect(fluxo).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    inicio = await page.evaluate(() =>
-      performance
-        .getEntriesByType('mark')
-        .filter(({ name }) => name.startsWith('ffcm:google:'))
-        .map(({ name }) => name),
-    );
     return rota.fulfill({
       status: 303,
       headers: { location: `/web/index.html?fluxo=${fluxo}` },
@@ -74,12 +71,27 @@ test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autor
   expect(await dica.count()).toBe(0);
   const botao = page.getByRole('button', { name: 'Entrar com Google da organização' });
   await botao.focus();
-  await expect(dica).toHaveAttribute('href', `https://${supabase.ref}.supabase.co`);
+  await expect(dica).toHaveAttribute('href', `https://${ambientes.supabase.ref}.supabase.co`);
   await botao.hover();
   await expect(dica).toHaveCount(1);
+  await page.evaluate(() => {
+    document.getElementById('google-login-form')?.addEventListener(
+      'submit',
+      () => {
+        const inicio = performance
+          .getEntriesByType('mark')
+          .filter(({ name }) => name.startsWith('ffcm:google:'))
+          .map(({ name }) => name);
+        sessionStorage.setItem('teste:marcas-antes-do-redirect', JSON.stringify(inicio));
+      },
+      { once: true },
+    );
+  });
   await botao.click();
   await expect(page.locator('#revalidacao-status')).toBeVisible();
-  expect(inicio).toEqual(['ffcm:google:clique', 'ffcm:google:oauth-inicio']);
+  expect(await page.evaluate(() => sessionStorage.getItem('teste:marcas-antes-do-redirect'))).toBe(
+    JSON.stringify(['ffcm:google:clique', 'ffcm:google:oauth-inicio']),
+  );
   const marcasDoRetorno = () =>
     page.evaluate(() =>
       (performance.getEntriesByType('mark') as PerformanceMark[])
