@@ -192,8 +192,8 @@
         "decodificada": true
       },
       {
-        "fonte": "imagem publicada fictícia",
-        "decodificada": true
+        "fonte": "http://127.0.0.1:35565/c47ae500-1407-4e1f-a003-1789617f8c30",
+        "decodificada": false
       }
     ],
     "acao": {
@@ -365,5 +365,55 @@
     "lateral": 40.9531,
     "oposto": 0,
     "casca": 24
+  },
+  {
+    "tela": "central",
+    "largura": 390,
+    "variante": "área segura",
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 34,
+    "dobra": 739,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 677.75,
+      "width": 324,
+      "height": 75.4375
+    }
+  },
+  {
+    "tela": "familia",
+    "largura": 390,
+    "variante": "área segura",
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 34,
+    "dobra": 739,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 319.59375,
+      "width": 86.5,
+      "height": 78
+    }
   }
 ]
