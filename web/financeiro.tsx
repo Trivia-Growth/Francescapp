@@ -1,8 +1,6 @@
 import {
   type RetomadaFinanceiro as Retomada,
-  esquecerRetomada,
-  gravarRetomada,
-  lerRetomada,
+  retomadaFinanceiro,
 } from './retomada-administracao.js';
 import {
   type ComponentProps,
@@ -257,7 +255,7 @@ function useCiclo<T>() {
       if (geracao.current !== minha) return;
       const codigo = codigoDe(erro);
       // Recusa confirmada encerra a retomada: a volta não repõe critério de um acesso revogado.
-      if (codigo === 'sem_permissao') esquecerRetomada('financeiro');
+      if (codigo === 'sem_permissao') retomadaFinanceiro.esquecer();
       definir({ fase: 'erro', codigo });
     }
   };
@@ -909,7 +907,7 @@ export function TelaFinanceiro({
 }: { servico: ServicoFinanceiro } & Contexto) {
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
-    identidade ? lerRetomada('financeiro', identidade) : undefined,
+    identidade ? retomadaFinanceiro.ler(identidade) : undefined,
   );
   const [aba, definirAba] = useState<IdAba>(retomado?.aba ?? 'valores');
   // Com uma gravação em curso a aba não troca: desmontar o painel perderia o aviso e a
@@ -918,8 +916,8 @@ export function TelaFinanceiro({
   const [gravando, definirGravando] = useState(false);
   const lembrar = (mudanca: Partial<Retomada>) => {
     if (!identidade) return;
-    const atual = lerRetomada('financeiro', identidade) ?? { aba };
-    gravarRetomada('financeiro', identidade, { ...atual, ...mudanca });
+    const atual = retomadaFinanceiro.ler(identidade) ?? { aba };
+    retomadaFinanceiro.gravar(identidade, { ...atual, ...mudanca });
   };
   const contexto: Contexto = { profissionalPadrao, casoPadrao, retomado, lembrar };
   return (

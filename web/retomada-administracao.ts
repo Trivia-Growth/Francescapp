@@ -20,38 +20,28 @@ export type RetomadaFinanceiro = {
   apuracao?: { profissional: string; inicio: string; fim: string };
 };
 
-type Retomadas = { auditoria: PedidoAuditoria; financeiro: RetomadaFinanceiro };
-type RecursoRetomavel = keyof Retomadas;
-const memoria: { [R in RecursoRetomavel]: { dono: string; valor: Retomadas[R] } | undefined } = {
-  auditoria: undefined,
-  financeiro: undefined,
-};
-
 const dono = (identidade: Identidade) => `${identidade.usuario_id}:${identidade.session_id}`;
 
-export function lerRetomada<R extends RecursoRetomavel>(
-  recurso: R,
-  identidade: Identidade,
-): Retomadas[R] | undefined {
-  const guardada = memoria[recurso];
-  if (!guardada) return undefined;
-  if (guardada.dono !== dono(identidade)) {
-    memoria[recurso] = undefined;
-    return undefined;
-  }
-  return guardada.valor;
+function criarRetomada<T>() {
+  let guardada: { dono: string; valor: T } | undefined;
+  return {
+    ler(identidade: Identidade): T | undefined {
+      if (guardada && guardada.dono !== dono(identidade)) guardada = undefined;
+      return guardada?.valor;
+    },
+    gravar(identidade: Identidade, valor: T): void {
+      guardada = { dono: dono(identidade), valor };
+    },
+    esquecer(): void {
+      guardada = undefined;
+    },
+  };
 }
 
-export function gravarRetomada<R extends RecursoRetomavel>(
-  recurso: R,
-  identidade: Identidade,
-  valor: Retomadas[R],
-): void {
-  memoria[recurso] = { dono: dono(identidade), valor };
-}
+export const retomadaAuditoria = criarRetomada<PedidoAuditoria>();
+export const retomadaFinanceiro = criarRetomada<RetomadaFinanceiro>();
 
-/** Sem argumento, esquece tudo (logout, troca de identidade ou de escopo). */
-export function esquecerRetomada(recurso?: RecursoRetomavel): void {
-  if (!recurso || recurso === 'auditoria') memoria.auditoria = undefined;
-  if (!recurso || recurso === 'financeiro') memoria.financeiro = undefined;
+export function esquecerRetomada(): void {
+  retomadaAuditoria.esquecer();
+  retomadaFinanceiro.esquecer();
 }

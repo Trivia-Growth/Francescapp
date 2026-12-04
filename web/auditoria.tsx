@@ -2,12 +2,7 @@
  * instante, operação e objeto. O motivo cifrado e o request_id de cada registro ficam no banco. */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { leituraPorSessao } from './consultas.js';
-import {
-  type PedidoAuditoria as Pedido,
-  esquecerRetomada,
-  gravarRetomada,
-  lerRetomada,
-} from './retomada-administracao.js';
+import { type PedidoAuditoria as Pedido, retomadaAuditoria } from './retomada-administracao.js';
 import type { EventoAuditoria } from '../packages/contracts/src/auditoria.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -121,7 +116,7 @@ export function TelaAuditoria({
   /* Filtros retomáveis (redesign 3.4): voltar à Auditoria na mesma sessão reabre os
      critérios e a página pedidos por último. Só critérios, por identidade e sessão
      (`retomada-administracao.ts`); recusa de acesso, logout e troca de conta os esquecem. */
-  const [retomado] = useState(() => lerRetomada('auditoria', servico.identidade) ?? PEDIDO_INICIAL);
+  const [retomado] = useState(() => retomadaAuditoria.ler(servico.identidade) ?? PEDIDO_INICIAL);
   const inicial = retomado.filtros;
   const [caso, definirCaso] = useState(inicial.caso);
   const [acao, definirAcao] = useState(inicial.acao);
@@ -151,7 +146,7 @@ export function TelaAuditoria({
       const vigente = () => ativaRef.current && geracao === geracaoRef.current;
       ultimoPedidoRef.current = pedido;
       // Lembra o pedido já ao pedir: sair antes da resposta também retoma no mesmo ponto.
-      gravarRetomada('auditoria', servico.identidade, pedido);
+      retomadaAuditoria.gravar(servico.identidade, pedido);
       const filtros = filtrosDe(pedido.filtros);
       definirOcupada(true);
       definirFalhou(false);
@@ -189,7 +184,7 @@ export function TelaAuditoria({
         const codigo = erro instanceof FalhaApi ? erro.codigo : null;
         // Recusa confirmada encerra a retomada: a volta não reaplica critério de um acesso
         // que deixou de valer.
-        if (codigo === 'sem_permissao') esquecerRetomada('auditoria');
+        if (codigo === 'sem_permissao') retomadaAuditoria.esquecer();
         else definirFalhou(true);
         definirStatus(
           codigo === 'sem_permissao'

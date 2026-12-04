@@ -66,7 +66,7 @@ import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
 import { botao } from './ponte/botao-imperativo.js';
 import { desenharIndiceAdministracao } from './indice-administracao.js';
-import { esquecerRetomada } from './retomada-administracao.js';
+import { esquecerRetomada, retomadaFinanceiro } from './retomada-administracao.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -3412,7 +3412,7 @@ const audienciaFinanceira = criarAudienciaFinanceira(
     if (!atual) return;
     const areas = areasDisponiveis(atual);
     // Sem audiência, os critérios do Financeiro não sobrevivem para uma concessão futura.
-    if (!audienciaFinanceira.permitidaPara(atual.session_id)) esquecerRetomada('financeiro');
+    if (!audienciaFinanceira.permitidaPara(atual.session_id)) retomadaFinanceiro.esquecer();
     casca.atualizarNavegacao(navegacaoAdministrativa(areas));
     // Audiência revogada com o Financeiro já aberto: o painel e os dados saem da tela.
     descartarAreaNaoPermitida(areas);
@@ -3524,14 +3524,19 @@ const areasAdministracao: AreaAdministracao[] = [
       return createElement(TelaConfiguracaoSistema, {
         servico: {
           ...servico,
-          // Gravar esquece o lido e as sondagens: os interruptores de edição e substituição
-          // são ajustes desta tela, e a volta em menos de 30 s não pode mostrar o anterior.
+          // Nem a volta ao painel pode conferir uma escrita incerta com catálogo em cache.
           gravar: async (entrada) => {
-            const gravado = await servico.gravar(entrada);
             esquecerGuardado(recurso);
-            esquecerGuardado(['sondagem', 'edicao']);
-            esquecerGuardado(['sondagem', 'substituicao']);
-            return gravado;
+            const revisaoDaGravacao = revisao;
+            try {
+              return await servico.gravar(entrada);
+            } finally {
+              if (revisaoDaGravacao === revisao) {
+                esquecerGuardado(recurso);
+                esquecerGuardado(['sondagem', 'edicao']);
+                esquecerGuardado(['sondagem', 'substituicao']);
+              }
+            }
           },
           // Só a leitura da montagem aceita o lido há menos de 30 s; Recarregar e a releitura
           // depois de salvar vão sempre ao servidor.

@@ -233,9 +233,10 @@ it('resultado desconhecido oferece conferir; falha ao conferir preserva o rascun
   const raiz = document.createElement('div');
   document.body.append(raiz);
   let listarFalha = false;
+  let valorAtual = ajuste;
   const listar = vi.fn(async () => {
     if (listarFalha) throw new Error('rede');
-    return [ajuste];
+    return [valorAtual];
   });
   const gravar = vi.fn(async () => {
     throw new Error('sem resposta');
@@ -271,6 +272,19 @@ it('resultado desconhecido oferece conferir; falha ao conferir preserva o rascun
     expect(
       [...raiz.querySelectorAll('button')].some((botao) => botao.textContent === 'Ver valor atual'),
     ).toBe(true);
+    listarFalha = false;
+    valorAtual = { ...ajuste, valor: 'pasta-confirmada', versao: 8 };
+    conferir.click();
+    await vi.waitFor(() => expect(raiz.querySelector('input')?.value).toBe('pasta-confirmada'));
+    expect(formulario?.querySelector('button[type="submit"]')).toHaveProperty('disabled', false);
+    formulario?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(gravar).toHaveBeenLastCalledWith({
+        configuracao_chave: ajuste.chave,
+        valor: 'pasta-confirmada',
+        versao_esperada: 8,
+      }),
+    );
   } finally {
     desmontar();
     raiz.remove();

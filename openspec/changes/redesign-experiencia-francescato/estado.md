@@ -20,6 +20,8 @@
 
 **Retomada Codex em 04/12.** A sincronização por merge normal com `origin/main` `1a21f6ad` preservou as notas do Portal e da Administração. Dois revisores Codex Sol avaliaram `6b38370c` com a base `1a21f6ad`, nos eixos Especificação e Padrões. Os ajustes da revisão bloqueiam reenvio incerto sem consulta bem-sucedida, aplicam cada gravação confirmada antes da conciliação, rejeitam limites por campo, descartam o catálogo perante 403, mantêm a retomada tipada sob guarda de geração, conservam foco escolhido durante importação e explicam o escopo na conferência de convite e conta. Os testes e as capturas anteriores acima são históricos. Evidência no build sincronizado e nos caminhos de autorização permanece pendente.
 
+O recorte de segurança inclui os critérios de Auditoria e Financeiro no navegador e a versão dos ajustes que chega ao servidor. Critérios sobrevivem somente em memória da conta e sessão vigentes. O logout, a troca de escopo e a revogação confirmada fazem o descarte. Respostas tardias perdem a guarda da tela. O cache do catálogo de Configuração é invalidado junto da escrita para que voltar ao painel não resolva uma gravação incerta com uma versão retida. A primeira verificação rápida detectou erro de tipos na escrita da memória por chave genérica, substituída por duas instâncias tipadas. OpenSpec estrito válido. Verificação rápida no Node 22.23.5 e provas de uso aguardam a trava `testes`.
+
 **Próximo passo.** Concluir as provas focais e de autorização no servidor, substituir as capturas pelo build de produção em loopback e fechar a revisão do diff afetado. Aplicar `verificar:pr` no HEAD limpo, usar `scripts/pr-pronto.sh` e confirmar os dois jobs de Qualidade antes do aceite visual. Sem implantação, merge do PR ou migration remota.
 
 

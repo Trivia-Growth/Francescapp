@@ -297,8 +297,8 @@ test('audiência revogada com o Financeiro aberto desmonta o painel e volta à C
   const lerFiltro = () =>
     page.evaluate(
       async ({ caminho, identidade }) => {
-        const { lerRetomada } = await import(caminho);
-        return lerRetomada('financeiro', identidade)?.valores?.profissional ?? null;
+        const { retomadaFinanceiro } = await import(caminho);
+        return retomadaFinanceiro.ler(identidade)?.valores?.profissional ?? null;
       },
       {
         caminho: '/web/retomada-administracao.ts',

@@ -15,6 +15,13 @@ const AREAS = (
   .split(',')
   .filter(Boolean);
 const LARGURAS = (process.env.LARGURAS_ADMINISTRACAO ?? '390,1440').split(',').map(Number);
+const CONTEUDO: Readonly<Record<string, string>> = {
+  equipe: 'bruno.ficticio@exemplo.test',
+  acessos: 'Ana Ficticia',
+  configuracao: 'Pasta raiz dos documentos',
+  auditoria: 'consultar_auditoria',
+  financeiro: 'Profissional (identificador)',
+};
 /* Acessos não tem fixture no despachante (as provas existentes forçam lista vazia). Aqui
  * três contas fictícias mostram estados distintos de criação. */
 const acessos = {
@@ -85,6 +92,7 @@ async function abrir(pagina: Page, area: string) {
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await pagina.goto(`${origem}/#administracao/${area}`);
+  await expect(pagina).toHaveURL(`${origem}/#administracao/${area}`);
   await expect(pagina.locator('#administracao-conteudo')).not.toHaveAttribute('aria-busy', 'true');
   const painel = pagina.locator('#administracao-conteudo');
   await expect(painel.getByRole('heading', { level: 2 }).first()).toBeVisible();
@@ -92,7 +100,18 @@ async function abrir(pagina: Page, area: string) {
   await expect(
     painel.getByText(/^(Carregando ajustes|Carregando registros|Carregando a equipe)/),
   ).toHaveCount(0);
-  await pagina.evaluate(() => document.fonts.ready.then(() => undefined));
+  const esperado = CONTEUDO[area];
+  if (esperado)
+    await expect(
+      painel.getByText(esperado, { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
+  const fontes = await pagina.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(document.fonts)
+      .filter((fonte) => fonte.status === 'loaded')
+      .map((fonte) => fonte.family.replaceAll('"', ''));
+  });
+  expect(fontes).toEqual(expect.arrayContaining(['Cormorant Garamond', 'DM Sans']));
   await expect
     .poll(() => pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);

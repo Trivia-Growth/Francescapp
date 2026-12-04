@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { createElement, StrictMode } from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { formatarCentavos, lerCentavos, TelaFinanceiro } from './financeiro';
 import { criarAudienciaFinanceira } from './financeiro-audiencia';
 import { FalhaApi } from './api';
@@ -506,6 +506,49 @@ describe('conforto no celular (tarefa 4.3)', () => {
 /* Redesign 3.4: aba e identificador consultado voltam ao reabrir na mesma sessão, sem nova
  * leitura automática; outra identidade começa vazia. */
 describe('filtros retomáveis do financeiro', () => {
+  it('recusa de consulta desmontada não apaga o filtro autorizado da aba atual', async () => {
+    esquecerRetomada();
+    let recusar = (erro: Error) => {
+      throw erro;
+    };
+    const listarDespesas = vi.fn(
+      () =>
+        new Promise<never[]>((_, rejeitar) => {
+          recusar = rejeitar;
+        }),
+    );
+    const servico = {
+      ...servicoFalso({ listarDespesas }),
+      identidade: { usuario_id: profissional, session_id: caso },
+    };
+    const raiz = document.createElement('div');
+    const desmontar = montarFinanceiro(raiz, servico, { casoPadrao: caso });
+    abrirAba(raiz, 'Despesas do caso');
+    fireEvent.click(botao(raiz, 'Consultar despesas'));
+    await vi.waitFor(() => expect(listarDespesas).toHaveBeenCalledWith(caso));
+    abrirAba(raiz, 'Valor por turno');
+    const campo = raiz.querySelector<HTMLInputElement>('[role="tabpanel"] input');
+    if (!campo) throw new Error('Filtro do profissional ausente');
+    fireEvent.change(campo, { target: { value: profissional } });
+    fireEvent.click(botao(raiz, 'Consultar valores'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Nenhum valor combinado registrado'));
+    await act(async () => recusar(new FalhaApi('sem_permissao', 403)));
+    desmontar();
+    raiz.remove();
+
+    const volta = document.createElement('div');
+    const desmontarVolta = montarFinanceiro(volta, servico);
+    try {
+      expect(volta.querySelector<HTMLInputElement>('[role="tabpanel"] input')?.value).toBe(
+        profissional,
+      );
+    } finally {
+      desmontarVolta();
+      volta.remove();
+      esquecerRetomada();
+    }
+  });
+
   it('reabre na aba e com o identificador consultado, sem consultar sozinho', async () => {
     esquecerRetomada();
     const identidade = { usuario_id: profissional, session_id: caso };
