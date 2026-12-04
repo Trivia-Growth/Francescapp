@@ -139,12 +139,17 @@ conferir "reservas de cadastro da execução" 1 "$(sql -c "select count(*) from 
 fase pacientes ligado lote4-pacientes conferencia
 fase pacientes ligado lote4-pacientes leituras
 direto pacientes /api/pacientes/resumo
-# As migrations criam a chave desligada. A prova liga só durante a fase e devolve o valor anterior.
+# A referência pode não ter a flag do plano. A prova liga as duas só durante esta fase.
 chaves_etapas="'ffcm.etapas_caso.ativo', 'ffcm.plano.ativo'"
 sql -c "select format('update identidade.configuracao_sistema set valor = %L::jsonb where chave = %L;', valor, chave)
   from identidade.configuracao_sistema where chave in ($chaves_etapas)" > "$log/flags-etapas.sql"
-sql -c "update identidade.configuracao_sistema set valor = 'true'::jsonb where chave in ($chaves_etapas)" >/dev/null
+sql -c "insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+  select gen_random_uuid(), chave, 'true'::jsonb, 'booleano', 'Fixture local de paridade lote 4', 'servidor'
+  from unnest(array[$chaves_etapas]) as flags(chave)
+  on conflict (chave) do update set valor = excluded.valor" >/dev/null
 fase pacientes ligado lote4-pacientes etapas
+sql -c "delete from identidade.configuracao_sistema where chave in ($chaves_etapas)
+  and rotulo = 'Fixture local de paridade lote 4'" >/dev/null
 sql < "$log/flags-etapas.sql" >/dev/null
 conferir "paciente na carteira da pessoa 9 antes da concessão (netlify edge)" "0 0" "$(carteira9)"
 fase edicao-paciente ligado lote4-edicao-paciente antes
