@@ -272,12 +272,26 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
 }
 
 @container (max-width: 30rem) {
+  .ficha-equipe-cabecalho {
+    gap: var(--espaco-1);
+    margin-block-end: var(--espaco-1);
+  }
+
   .ficha-equipe-identidade {
-    padding-block: var(--espaco-3);
+    gap: var(--espaco-2);
+    padding-block: var(--espaco-2);
+  }
+
+  .ficha-equipe-navegacao {
+    row-gap: 0;
+  }
+
+  .ficha-equipe-indice > summary {
+    margin-block: 0;
   }
 
   #ficha-painel {
-    padding-block-start: var(--espaco-3);
+    padding-block-start: var(--espaco-2);
   }
 }
 

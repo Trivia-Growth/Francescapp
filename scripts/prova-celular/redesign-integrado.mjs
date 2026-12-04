@@ -18,8 +18,8 @@ import {
 import { instalarPortal, pessoas } from './portal-familia-fixture-ui.mjs';
 
 const [build, saida, recorte] = process.argv.slice(2);
-if (!build || !saida || (recorte && recorte !== 'complemento'))
-  throw new Error('Uso: redesign-integrado.mjs BUILD SAÍDA [complemento]');
+if (!build || !saida || (recorte && !['complemento', 'dobra'].includes(recorte)))
+  throw new Error('Uso: redesign-integrado.mjs BUILD SAÍDA [complemento|dobra]');
 await mkdir(saida);
 
 const larguras = [320, 390, 768, 1024, 1440];
@@ -360,7 +360,33 @@ async function medirTeclado(pagina) {
 }
 
 try {
-  if (recorte === 'complemento') {
+  if (recorte === 'dobra') {
+    const dobras = [];
+    for (const superficie of superficies.filter(
+      ({ nome }) => nome === 'ficha' || nome === 'turno',
+    )) {
+      await abrir(superficie, 390, async ({ pagina, acao }) => {
+        await pagina.waitForLoadState('networkidle');
+        const { dobra, acao: caixa } = await estadoVisual(pagina, acao);
+        if (!caixa) throw new Error(`Ação de ${superficie.nome} sem caixa de layout.`);
+        const rolagem = await pagina.evaluate(() => scrollY);
+        const inicio = caixa.y;
+        const fim = inicio + caixa.height;
+        dobras.push({ tela: superficie.nome, inicio, fim, altura: caixa.height, dobra, rolagem });
+        await pagina.screenshot({
+          path: join(saida, `${superficie.nome}-390.png`),
+          animations: 'disabled',
+        });
+      });
+    }
+    await writeFile(join(saida, 'dobra.json'), `${JSON.stringify(dobras, null, 2)}\n`);
+    for (const { tela, inicio, fim, altura, dobra, rolagem } of dobras) {
+      expect(rolagem, tela).toBe(0);
+      expect(inicio, tela).toBeGreaterThanOrEqual(0);
+      expect(altura, tela).toBeGreaterThanOrEqual(44);
+      expect(fim, tela).toBeLessThanOrEqual(dobra);
+    }
+  } else if (recorte === 'complemento') {
     const plano = {
       nome: 'plano',
       papel: 'case_manager',
