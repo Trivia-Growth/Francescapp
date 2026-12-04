@@ -1,5 +1,43 @@
 # Estado — redesign-experiencia-francescato
 
+
+## Portal da família · R6/R7 de 02/12 · C4.4
+
+O [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182) complementa a base `52a98841` com retrato e etiquetas publicados, próximos compromissos, último turno, Mensagens da equipe, Agenda e retorno pelo Diário. A migration `20261202221000` (só no #182, sem aplicação remota) grava as publicações com visibilidade inicialmente fechada. O último turno usa a Edge da #183.
+
+**Correções das revisões Spec e Padrões (03/12).** Os commits `3f5df18d`, `b8b0d131` e `2329eab4` retomam o trabalho interrompido do executor anterior.
+- P1: cada gravação leva `comando_id` e `versao_esperada`, com recibo em `operacao.requisicao`. O reenvio devolve a versão confirmada sem reaplicar conteúdo retirado ou editado depois, e a Edge distingue 503 `resultado_incerto`.
+- P2: alçada e vínculo são reavaliados após o `FOR UPDATE` em `cadastro.paciente`, a trava da troca de responsável e da substituição.
+- P3: o retrato exige um único bloco `VP8 ` de quadro-chave. P4: a auditoria registra criar, editar e retirar com publicação e versão.
+- S1: Mensagens da equipe mostra o trecho do último retorno ao próprio relato e abre o Diário com foco na entrada.
+- S2: as regiões reservam espera própria, e Falar com a equipe e o Diário sobrevivem a 503. O retry da página de mensagens foca o título.
+- S3: endereço salvo de Falar com a equipe só pré-marca com o Portal confirmado.
+- S4: sem a faixa de abas na página inicial com acompanhamento, e com os atalhos na ordem das pranchas, a prévia do turno termina em y=766 com a barra em 773 (390 px). Mensagens termina em y=889 (1440 px).
+
+**Evidência executada.** `verificar:rapido` e `typecheck:deno` verdes. A suíte SQL `testar-acompanhamento-familia-local.sh` passou 1/1 na cadeia de fixtures e no esquema de produção. Ela inclui duas conexões reais para a troca de responsável e um controle negativo sem a trava, que falhou como esperado. Passaram 43 testes Vitest focais em 8 arquivos e 16 cenários Chromium. OpenSpec estrito válido. A prova conectada com #183 em `d67f8d65` terminou com código 0 nas duas fases, a isolada do turno e a jornada composta. Ela cobriu as famílias dedicada e gerenciada, o comando com recibo e o 409 de versão vencida. Também cobriu o retry após retirada, WebP com anexo, o retorno do Diário só para o autor do relato e service_role sem privilégio. A pilha foi encerrada. As duas primeiras rodadas falharam com 503 PGRST002 porque o PostgREST ainda estava em backoff, antes de existir o esquema. O roteiro agora aguarda o cache de esquema. [Capturas de `2329eab4`, contrato e roteiro](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).
+
+**Rodada final da revisão independente (03/12), sobre `8e1a7557`.**
+- `cf92ead0`: por decisão do dono, a identidade (foto e etiquetas) é publicada, editada e retirada somente pelo Administrador. A coordenação efetiva saiu da RPC e das políticas. O `conflito_versao` agora traz `versao_atual`, mas só a quem já passou pela alçada da publicação, e a Edge a propaga no 409 com contrato estrito. O recibo usa variável própria.
+- `dc56f6a7`: retorno do Diário ilegível deixa só essa região vazia.
+- `faf5b44c`: traz a correção do #183 para `executar-servico-teste.test.mjs`.
+
+Evidência: `verificar:rapido` verde, 19 Vitest afetados e `verificar:banco` do acompanhamento 1/1, na cadeia e no esquema de produção. A prova SQL inclui:
+- o Case Manager vinculado recusado ao publicar e retirar a identidade, sem receber a versão;
+- o Administrador retirando o recado do profissional com a versão devolvida no 409;
+- a família, outro profissional e o profissional sem vínculo sem receber versão;
+- duas conexões contra a revogação de vínculo.
+
+A prova conectada com #183 em `891cc772` terminou com código 0 nas duas fases, com o 409 real trazendo `versao_atual` = 2, e a pilha foi parada. A interface não mudou desde as pranchas de `2329eab4`. Os pontos de aceite visual, Mensagens abaixo da dobra a 390 px e a faixa de abas oculta, estão no README. O `verificar:pr` roda no HEAD que contém esta nota e grava o selo, com o resultado registrado na descrição do #182.
+
+**Aceite e integração com a main · 03/12.** O dono aprovou visualmente o Portal da família em 03/12. A main `1a67c8d9` foi integrada por merge normal. Os conflitos ocorreram na tabela de encaminhamento, em `pacientes.ts` e no `netlify.toml`. A resolução manteve os cortes da main, com `/api/pacientes` e as barreiras de cadastro na Edge. Também manteve as duas rotas novas do Portal na Edge `pacientes`: `/api/familiar/pacientes/:paciente_id/acompanhamento` (`NETLIFY_ASSINATURA_ROTA_88CF984E6708685FB5A1E9DF`) e `/api/pacientes/:paciente_id/publicacoes-familia` (`NETLIFY_ASSINATURA_ROTA_C3D6B960BDCBA2A0FB838E55`). A consulta individual familiar continua só no `config.path` da Netlify, como `:paciente_id`. O Portal (`/portal`) também continua na Netlify. O simulador de roteamento deu 0 falhas em 160 URLs. Com #183 e #184 juntos, deu 0 falhas em 162 URLs. O Portal depende do #183 (último turno) e do #184 (Plano da sessão dedicada). Ordem de merge: #184, #183 e #182. Depois do squash do #183, este PR precisa de novo merge da main, por conflito em `estado.md` e `tasks.md`. Na publicação, a migration `20261202221000` e a Edge `pacientes` vão juntas, com as variáveis de assinatura das duas rotas.
+
+**Segundo merge da main (`3cc58d4b`, 03/12), após o squash do #184 e do #183.** O conflito ficou só em `estado.md` e `tasks.md` e foi resolvido pela união: 2.3 deste PR, mais 2.4 e 2.4.1 do #183. `encaminhamento:gerar` já estava em dia. Na main mais este PR, o simulador de roteamento deu 0 falhas em 162 URLs, 136 delas na Edge. Achado fora do escopo deste PR: a agregadora `api` (#190) monta `pacientes` só com `criarRotaPacientes`. Faltam o desvio de `/registro` e de `/ultimo-turno-compartilhado` para `criarRotaRegistroTurno`, que o `index.ts` da Edge `pacientes` faz desde o #183. Isso não está ativo, porque a tabela não aponta para `api` (E11 pendente), mas precisa de correção antes desse corte.
+
+A revisão independente do roteamento deu APROVADO COM RESSALVAS. A ressalva era que a main estava vermelha desde o #183: `agregadora.test.ts` recusava a sobreposição não registrada de `/turnos/:turno_id/registro` com `/turnos/escala/:escala_id`. O #202 (`f0169d2f`) declarou a sobreposição e manteve a ordem da tabela, que já está em produção. Este PR adotou essa decisão no terceiro merge da main e retirou a reordenação local. O simulador manteve 0 falhas em 162 URLs.
+
+Próximo passo: merge pela coordenação. Decisões vigentes do dono: Administrador publica a identidade; Administrador ou profissional vinculado publica compromissos e recados, com marcação explícita; Falar com a equipe usa o Diário com pedido de retorno; o último turno vem do #183.
+
+
 ## Meu turno · 2.4
 
 O [draft #183](https://github.com/Trivia-Growth/Francescapp/pull/183) começou em `a8cf62db` do #181 e mantém a Ficha como entrada. Após aprovação do #181, integrou por merge normal a main `5c13ec41`, com árvore idêntica à da base selada. Worktree `/home/lucas/worktrees/redesign-meu-turno`.
@@ -69,9 +107,24 @@ Lucas aprovou a Home e a navegação. A CI de ativação e banco passou no #170,
 
 ## Portal da família · backlog C prioridade 4
 
+### Implementação da interface · 2.3 e C4.2
+
+Implementação e prova local de 2.3/C4.2 no [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182), árvore de produto `20f492df`. A execução começou na árvore selada `a8cf62db` do #181. A dependência 2.1 foi aceita pelo dono e entrou em main `5c13ec41`. A branch incorporou essa main por merge normal com a mesma árvore do Detalhe.
+
+Meu acompanhamento usa o caso já autorizado, o feed e a marca individual do #178 e a página de objetivos públicos em regiões independentes. A marca conserva corte e sessão na recuperação explícita; o GET do feed não abre Diário. Uma recusa de vínculo descarta a Ficha. A flag 404 mantém Dados do paciente, e um 401 isolado do Plano reconfirma sessão e vínculo. O Portal apresenta equipe vazia conforme contrato. Agenda, imagens pessoais, diretório e conversa ficam sem publicação nessa projeção.
+
+Na revisão Spec, o produto `6c1d393f` usa o índice canônico de audiência para Documento, Diário e Plano. O acolhimento precede a identidade no DOM e a identidade divide a fileira dos atalhos no desktop. A recuperação de leitura foca o título estável da região e respeita a saída do contexto. A confirmação tardia da marca usa o `visto_ate` do servidor e preserva Novo em B para publicação posterior ao corte A, inclusive por um microssegundo.
+
+Doze focais Chromium e a prova do build em 320/390/768/1440 px passaram com Node 22.23.5, guarda local e trava Playwright. Em 390 px a primeira publicação passou de 591 para 493 px e os quatro GETs iniciais se mantiveram. O Documento recusado passou de dois para um GET na reprodução. A corrida da marca teve um POST e preservou páginas e corte. [Pranchas, antes/depois e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/pranchas.md)
+
+A prova conectada do produto `20f492df` com o backend #184 `76d8829c` confirmou o Plano dedicado em 200 após o 401 anterior, a recusa 403 e uma marca e auditoria no retry do mesmo corte. A evidência conectada fica separada dos focais da revisão. A repetição conectada com o frontend corrigido `6c1d393f` e o mesmo servidor passou com código 0, inclusive revogação, replay auditado e flag fechada. O registro abaixo fecha a revisão C4.3. O aceite visual do dono segue pendente. [Prova conectada](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/final.md)
+
+
+A revisão independente C4.3 conferiu o produto `6c1d393f` e as pranchas R6 e R7 de `a658dd96`. Nos dois tamanhos, o acolhimento precede a identidade. Em cinco recortes jsdom com transporte fictício, a confirmação da marca preservou a publicação posterior por um microssegundo nas duas ordens de resposta e depois de paginar. Trocar de pessoa cancelou a marca antiga. Após 403 de Documentos sobrou apenas o metadado da publicação, e o retry manteve o foco no título da região. O servidor #178 teve revisão e provas próprias, descritas abaixo.
+
 C4.1 implementada sobre 687fe7a no [PR #178](https://github.com/Trivia-Growth/Francescapp/pull/178), com migration `20261202204000` e flag desligada por padrão. O ADR registra os [DEFAULTs de audiência e privacidade](adr-portal-da-familia.md). O contrato é `packages/contracts/src/portal-familia.ts`. O redesign consulta o feed após escolher um vínculo e carrega o resumo a partir dos objetivos públicos do Plano.
 
-`pnpm run verificar:banco scripts/testar-portal-familia-local.sh` passou em banco descartável. A prova de autorização exercitou as políticas e a RPC com Auth fictício: sessão familiar legada e gerenciada, 20+3 itens em páginas, ocultação por fonte/audiência, devolutiva privada, marcas independentes por familiar/caso, recusa de equipe, acesso direto, revogação na mesma sessão e nenhum registro de consulta no Diário. A migration também foi ensaiada sobre o esquema versionado. O transporte do portal passou na suíte `compor-pacientes-nativo.test.ts` com respostas fictícias. C4.2 e C4.3 aguardam integração visual e revisão independente. Aplicação remota e merge cabem à coordenação.
+`pnpm run verificar:banco scripts/testar-portal-familia-local.sh` passou em banco descartável. A prova de autorização exercitou as políticas e a RPC com Auth fictício: sessão familiar legada e gerenciada, 20+3 itens em páginas, ocultação por fonte/audiência, devolutiva privada, marcas independentes por familiar/caso, recusa de equipe, acesso direto, revogação na mesma sessão e nenhum registro de consulta no Diário. A migration também foi ensaiada sobre o esquema versionado. O transporte do portal passou na suíte `compor-pacientes-nativo.test.ts` com respostas fictícias. C4.2 está integrada no draft #182. A revisão do servidor consta abaixo. A coordenação integrou o #178 à main.
 
 A revisão independente do servidor passou. O ajuste pedido no próprio PR registra uma operação mínima por avanço da marca e usa `sistema.auth_nativo` nas negativas sem cadastro local. A prova SQL local executada sob `com-trava.sh banco` confirmou rollback da marca se a auditoria falhar, recusa de usuário inativo, de cursor adulterado ou de outro caso e ausência de documento indisponível, preservando a paginação válida e a revogação imediata. Os testes do handler cobrem SID ausente e propagação da recusa por SID divergente.
 

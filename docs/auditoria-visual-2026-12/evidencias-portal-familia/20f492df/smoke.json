@@ -1,0 +1,673 @@
+{
+  "sha": "20f492df5a2da7b6464c02ce48ce651514be2056",
+  "modo": "smoke",
+  "chromium": "159.0.8154.6",
+  "node": "v22.23.5",
+  "amostras": [],
+  "escolhas": [],
+  "estados": [
+    {
+      "largura": 390,
+      "extra": "portal-lento",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 390,
+      "extra": "plano-lento",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 390,
+      "extra": "portal-fechado",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 404,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "cancelado",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 390,
+      "extra": "portal-vazio",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 390,
+      "extra": "portal-erro",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 503,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 390,
+      "extra": "plano-401",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 401,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "extra": "portal-lento",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "extra": "plano-lento",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "extra": "portal-fechado",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 404,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "cancelado",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "extra": "portal-vazio",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "extra": "portal-erro",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 503,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "extra": "plano-401",
+      "pedidos": [
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 401,
+          "estado": "completo",
+          "caminho": "/api/pacientes/:id/plano",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/sessao",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "metodo": "GET",
+          "cursor": false,
+          "corte": false,
+          "status": 200,
+          "estado": "completo",
+          "caminho": "/api/familiar/pacientes/:id",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    }
+  ],
+  "d8": {
+    "inicial": {
+      "scripts": [
+        {
+          "caminho": "assets/barreira-tarefa-cuidado-m6KH3XQ4.js",
+          "bytes": 8287
+        },
+        {
+          "caminho": "assets/cadastro-mSnQI-55.js",
+          "bytes": 1980
+        },
+        {
+          "caminho": "assets/comum-DQ6iZzHy.js",
+          "bytes": 28167
+        },
+        {
+          "caminho": "assets/createLucideIcon-DPGqKOcq.js",
+          "bytes": 1557
+        },
+        {
+          "caminho": "assets/etapas-caso-DGM_LS5N.js",
+          "bytes": 882
+        },
+        {
+          "caminho": "assets/index-CIe3c29q.js",
+          "bytes": 175766
+        },
+        {
+          "caminho": "assets/iso-Dfu1mMqT.js",
+          "bytes": 144
+        },
+        {
+          "caminho": "assets/react-DfgdOnEH.js",
+          "bytes": 13759
+        },
+        {
+          "caminho": "assets/react-dom-DzaFjaE8.js",
+          "bytes": 1384
+        }
+      ],
+      "kib": 226.490234375
+    },
+    "entrada": {
+      "scripts": [],
+      "kib": 0
+    },
+    "aposVolta": {
+      "scripts": [],
+      "kib": 0
+    }
+  }
+}
