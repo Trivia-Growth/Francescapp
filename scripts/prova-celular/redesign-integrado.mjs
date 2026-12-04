@@ -1,0 +1,431 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { setTimeout as esperar } from 'node:timers/promises';
+import AxeBuilder from '@axe-core/playwright';
+import { chromium, expect } from '@playwright/test';
+import { preview } from 'vite';
+import { envelope, id, USUARIO_ID } from '../../web/fixtures/comum.ts';
+import { dados } from '../../web/fixtures/despachante.ts';
+import { erroDetalhe, iniciarDetalhe, responderDetalhe } from './detalhe-francescato-fixture.mjs';
+import { acessoFixture, caso, cookieFixture, fluxoFixture } from './francescato-fixture.mjs';
+import { instalarPortal, pessoas } from './portal-familia-fixture-ui.mjs';
+
+const [build, saida] = process.argv.slice(2);
+if (!build || !saida) throw new Error('Uso: redesign-integrado.mjs BUILD SAÍDA');
+
+const larguras = [320, 390, 768, 1024, 1440];
+const ficha = `#paciente/${caso.id}`;
+const api = `/api/pacientes/${caso.id}`;
+const retrato = (
+  await readFile(new URL('./fixtures/retrato-familia-ficticio.webp', import.meta.url))
+).toString('base64');
+const nomeLongo =
+  'Mariana da Conceição Figueiredo dos Santos e Albuquerque — representante fictícia de acompanhamento';
+const turno = {
+  paciente_id: caso.id,
+  turno_id: id(76, 1),
+  profissional_usuario_id: USUARIO_ID,
+  situacao: 'aberto',
+  aberto_em: '2026-12-04T12:00:00Z',
+  encerrado_em: null,
+  versao: 1,
+  parametros: {
+    duracao_padrao_minutos: 180,
+    tolerancia_atraso_minutos: 10,
+    tratamento_nao_encerrado: 'sinalizar_pendencia',
+  },
+};
+const profissional = 'Ana Fictícia';
+const encontro = 'Terapia ocupacional';
+const relato = 'Leitura acompanhada com pausas e escolha do livro em família.';
+const registro = { profissional, instante: '2026-12-04T13:00:00Z', descricao: relato };
+const acompanhamento = {
+  identidade: { foto: retrato, idade: 8, condicao: 'TEA', modalidade: 'Domiciliar' },
+  compromissos: [
+    {
+      id: id(88, 1),
+      titulo: encontro,
+      inicio: '2026-12-04T17:30:00Z',
+      fim: '2026-12-04T18:20:00Z',
+      profissional,
+    },
+  ],
+  recados: [{ id: id(89, 1), instante: registro.instante, texto: relato }],
+  retorno: null,
+};
+
+const superficies = [
+  {
+    nome: 'central',
+    papel: 'case_manager',
+    hash: '#home',
+    moldura: '#home-view',
+    acao: (p) => p.locator('.francescato-home-fila a[href^="#paciente/"]').first(),
+  },
+  {
+    nome: 'carteira',
+    papel: 'profissional',
+    hash: '#carteira',
+    moldura: '#lista-view',
+    acao: (p) => p.locator('#lista-view a[href^="#paciente/"]').first(),
+  },
+  {
+    nome: 'ficha',
+    papel: 'case_manager',
+    hash: `${ficha}/visao`,
+    moldura: '#ficha-title',
+    acao: (p) => p.getByRole('button', { name: 'Alterar etapa' }),
+  },
+  {
+    nome: 'familia',
+    papel: 'familia',
+    hash: '',
+    moldura: '#ficha-title',
+    acao: (p) => p.getByRole('link', { name: 'Relatar no Diário', exact: true }),
+  },
+  {
+    nome: 'turno',
+    papel: 'profissional',
+    hash: `${ficha}/meu-turno`,
+    moldura: '#ficha-title',
+    acao: (p) => p.getByRole('button', { name: 'Passagem e encerramento' }),
+  },
+  {
+    nome: 'configuracao',
+    papel: 'administrador',
+    hash: '#administracao/configuracao',
+    moldura: '#administracao-conteudo h2',
+    acao: (p) => p.getByLabel('Pasta raiz dos documentos', { exact: true }),
+  },
+  {
+    nome: 'equipe',
+    papel: 'administrador',
+    hash: '#administracao/equipe',
+    moldura: '#administracao-conteudo h2',
+    acao: (p) => p.getByRole('link', { name: /Convidar alguém/ }),
+  },
+];
+
+const servidor = await preview({
+  configFile: false,
+  build: { outDir: resolve(build) },
+  preview: { host: '127.0.0.1', port: 0, cors: false },
+});
+const origem = `http://127.0.0.1:${servidor.httpServer.address().port}`;
+const navegador = await chromium.launch();
+const medidas = [];
+const acessibilidade = [];
+const latencia = [];
+
+async function instalarEquipe(contexto, papel, opcoes) {
+  const cenario = iniciarDetalhe(papel);
+  const acesso = acessoFixture(cenario.perfil);
+  await contexto.addCookies([{ ...cookieFixture, url: origem, httpOnly: true }]);
+  await contexto.addInitScript(
+    ({ modo, chaveFluxo, sessao, fluxo }) => {
+      sessionStorage.setItem('modo-acesso', modo);
+      sessionStorage.setItem(chaveFluxo, fluxo);
+      sessionStorage.setItem(`sessao-${modo}`, sessao);
+    },
+    { ...acesso, fluxo: fluxoFixture },
+  );
+  const sucesso = (dado) => ({ status: 200, corpo: envelope(dado) });
+  const respostas = new Map([
+    [`${api}/retrato-equipe`, { foto: retrato }],
+    [
+      `${api}/previa-relatos`,
+      [
+        {
+          diario_registro_id: id(67, 8),
+          instante: registro.instante,
+          autor: { id: id(19, 1), nome: profissional },
+          trecho: relato,
+        },
+      ],
+    ],
+    [`${api}/turnos/atual`, turno],
+    [`${api}/turnos/ultimo`, turno],
+    [
+      `${api}/turnos/${turno.turno_id}/passagem`,
+      {
+        propria: null,
+        area_passagem: 'Acompanhamento',
+        recebimento: null,
+        identidades: [],
+        anterior: null,
+      },
+    ],
+    ['/api/turnos/barreira', { epoca: 1, reserva: null, resultado_pendente: null }],
+  ]);
+  await contexto.route('**/*', async (rota) => {
+    const pedido = rota.request();
+    const url = new URL(pedido.url());
+    if (url.origin !== origem) return rota.abort();
+    if (!url.pathname.startsWith('/api/')) return rota.continue();
+    const caminho = url.pathname;
+    const metodo = pedido.method();
+    if (opcoes.atraso) await esperar(opcoes.atraso);
+    let resposta;
+    if (caminho === '/api/agenda/google/compromissos' && opcoes.falhaAgenda)
+      resposta = erroDetalhe('servico_indisponivel');
+    else if (metodo === 'GET' && respostas.has(caminho)) resposta = sucesso(respostas.get(caminho));
+    else {
+      const dadoAdmin =
+        papel === 'administrador' && metodo === 'GET'
+          ? dados(caminho, url.searchParams)
+          : undefined;
+      resposta =
+        dadoAdmin === undefined || caminho === '/api/pacientes'
+          ? (responderDetalhe(url, metodo, cenario) ?? erroDetalhe('nao_encontrado'))
+          : sucesso(dadoAdmin);
+    }
+    if (opcoes.nomeLongo && caminho === api && resposta.status === 200)
+      resposta = sucesso({ ...resposta.corpo.dados, nome: nomeLongo, nome_preferencia: nomeLongo });
+    await rota.fulfill({ status: resposta.status, json: resposta.corpo });
+  });
+}
+
+async function abrir(superficie, largura, executar, opcoes = {}) {
+  const movel = largura < 600;
+  const contexto = await navegador.newContext({
+    viewport: { width: largura, height: movel ? 844 : 900 },
+    isMobile: movel,
+    hasTouch: movel,
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    serviceWorkers: 'block',
+    reducedMotion: opcoes.reducedMotion ?? 'reduce',
+  });
+  try {
+    if (superficie.papel === 'familia') {
+      const vinculos = opcoes.nomeLongo
+        ? [{ ...pessoas[0], nome: nomeLongo, nome_preferencia: nomeLongo }]
+        : undefined;
+      await instalarPortal(contexto, origem, {
+        pessoas: vinculos,
+        acompanhamento,
+        ultimoTurno: registro,
+      });
+    } else await instalarEquipe(contexto, superficie.papel, opcoes);
+    const pagina = await contexto.newPage();
+    await pagina.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));
+    await pagina.addInitScript(() => {
+      globalThis.deslocamento = 0;
+      new PerformanceObserver((lista) => {
+        for (const item of lista.getEntries())
+          if (!item.hadRecentInput) globalThis.deslocamento += item.value;
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    const pedidos = [];
+    const erros = [];
+    pagina.on('response', (r) => {
+      const caminho = new URL(r.url()).pathname;
+      if (caminho.startsWith('/api/'))
+        pedidos.push({
+          caminho: caminho.replace(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi, ':id'),
+          metodo: r.request().method(),
+          status: r.status(),
+        });
+    });
+    pagina.on('pageerror', (erro) => erros.push(erro.name));
+    await pagina.goto(`${origem}/${superficie.hash}`, { waitUntil: 'commit' });
+    const moldura = pagina.locator(superficie.moldura).first();
+    await expect(moldura).toBeVisible();
+    const molduraMs = await pagina.evaluate(() => performance.now());
+    const acao = superficie.acao(pagina);
+    await expect(acao).toBeVisible();
+    await expect(acao).toBeEnabled();
+    const acaoMs = await pagina.evaluate(() => performance.now());
+    await executar({ pagina, acao, molduraMs, acaoMs, pedidos });
+    expect(erros).toEqual([]);
+  } finally {
+    await contexto.close();
+  }
+}
+
+async function estadoVisual(pagina, acao) {
+  await pagina.evaluate(() => document.fonts.ready);
+  const layout = await pagina.evaluate(() => {
+    const raiz = document.documentElement;
+    const segura = document.createElement('span');
+    segura.style.paddingBottom = 'env(safe-area-inset-bottom)';
+    document.body.append(segura);
+    const areaSeguraPx = Number.parseFloat(getComputedStyle(segura).paddingBottom);
+    segura.remove();
+    const barra = document.querySelector('.casca-barra-movel');
+    const limite = barra?.getBoundingClientRect().top;
+    return {
+      viewport: raiz.clientWidth,
+      larguraDocumento: raiz.scrollWidth,
+      areaSeguraPx,
+      dobra: limite && barra.getClientRects().length ? limite : innerHeight,
+      fontes: [
+        ...new Set(
+          [...document.fonts]
+            .filter((fonte) => fonte.status === 'loaded')
+            .map(({ family }) => family.replaceAll('"', '')),
+        ),
+      ],
+      selecoes: [...document.querySelectorAll('[aria-current], [aria-selected="true"]')]
+        .filter((no) => no.getClientRects().length)
+        .map((no) => no.textContent.trim()),
+      imagens: [...document.images]
+        .filter((img) => img.getClientRects().length)
+        .map((img) => ({
+          fonte: img.currentSrc.startsWith('data:')
+            ? 'imagem publicada fictícia'
+            : new URL(img.currentSrc || img.src, location.href).pathname,
+          decodificada: img.complete && img.naturalWidth > 0,
+        })),
+    };
+  });
+  return { ...layout, acao: await acao.boundingBox() };
+}
+
+async function medirTeclado(pagina) {
+  const passos = [];
+  for (let i = 0; i < 18; i++) {
+    await pagina.keyboard.press('Tab');
+    const foco = await pagina.evaluate(() => {
+      const no = document.activeElement;
+      const estilo = getComputedStyle(no);
+      const { x, y, width, height } = no.getBoundingClientRect();
+      const centro = document.elementFromPoint(x + width / 2, y + height / 2);
+      return {
+        tipo: no.tagName.toLowerCase(),
+        rotulo: no.getAttribute('aria-label') ?? no.textContent.trim().slice(0, 100),
+        indicador: estilo.outlineStyle !== 'none' || estilo.boxShadow !== 'none',
+        coberto: !no.contains(centro),
+      };
+    });
+    passos.push(foco);
+  }
+  return passos;
+}
+
+await mkdir(saida, { recursive: true });
+try {
+  for (const superficie of superficies) {
+    for (const largura of larguras) {
+      await abrir(superficie, largura, async ({ pagina, acao, pedidos }) => {
+        if (superficie.nome === 'familia')
+          await expect(pagina.getByText(encontro, { exact: true })).toBeVisible();
+        if (superficie.nome === 'equipe')
+          await expect(
+            pagina.getByText('bruno.ficticio@exemplo.test').filter({ visible: true }).first(),
+          ).toBeVisible();
+        if (superficie.nome === 'ficha')
+          await expect(pagina.locator('.ficha-equipe-retrato img')).toBeVisible();
+        await pagina.waitForLoadState('networkidle');
+        const visual = await estadoVisual(pagina, acao);
+        expect(visual.fontes).toEqual(expect.arrayContaining(['Cormorant Garamond', 'DM Sans']));
+        await pagina.screenshot({
+          path: join(saida, `${superficie.nome}-${largura}.png`),
+          fullPage: true,
+          animations: 'disabled',
+        });
+        medidas.push({
+          tela: superficie.nome,
+          papel: superficie.papel,
+          largura,
+          ...visual,
+          pedidos,
+        });
+        if (largura === 390 || largura === 1440) {
+          const axe = await new AxeBuilder({ page: pagina })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze();
+          const teclado = await medirTeclado(pagina);
+          const zoom = await pagina.evaluate(() => {
+            document.body.style.zoom = '200%';
+            return {
+              larguraDocumento: document.documentElement.scrollWidth,
+              viewport: document.documentElement.clientWidth,
+              movimentoReduzido: matchMedia('(prefers-reduced-motion: reduce)').matches,
+              animacoesAtivas: document
+                .getAnimations()
+                .filter(({ playState }) => playState === 'running').length,
+            };
+          });
+          acessibilidade.push({
+            tela: superficie.nome,
+            largura,
+            teclado,
+            zoom,
+            violacoes: axe.violations.map(({ id, impact, nodes }) => ({
+              id,
+              impact,
+              alvos: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+            })),
+            contrasteInconclusivo: axe.incomplete
+              .filter(({ id }) => id === 'color-contrast')
+              .flatMap(({ nodes }) => nodes.map(({ target }) => target)),
+          });
+        }
+      });
+      console.log(`${superficie.nome} · ${largura}`);
+    }
+  }
+
+  for (const nome of ['ficha', 'familia']) {
+    const superficie = superficies.find((item) => item.nome === nome);
+    for (const largura of [320, 390, 1440]) {
+      await abrir(
+        superficie,
+        largura,
+        async ({ pagina, acao }) => {
+          await expect(pagina.locator('#ficha-title')).toHaveText(nomeLongo);
+          acessibilidade.push({
+            tela: nome,
+            largura,
+            variante: 'nome longo',
+            ...(await estadoVisual(pagina, acao)),
+          });
+          if (largura === 390)
+            await pagina.screenshot({
+              path: join(saida, `${nome}-texto-longo-390.png`),
+              fullPage: true,
+            });
+        },
+        { nomeLongo: true },
+      );
+    }
+  }
+
+  const carteira = superficies.find(({ nome }) => nome === 'carteira');
+  for (const largura of [390, 1440]) {
+    for (const atraso of [0, 300, 1200]) {
+      await abrir(
+        carteira,
+        largura,
+        async ({ pagina, acao, molduraMs, acaoMs, pedidos }) => {
+          await pagina.waitForLoadState('networkidle');
+          const abertura = await pagina.evaluate(() => {
+            const resposta = (caminho) =>
+              performance
+                .getEntriesByType('resource')
+                .find((r) => new URL(r.name).pathname === caminho)?.responseEnd;
+            return {
+              primeiraPinturaMs: performance.getEntriesByName('first-paint')[0]?.startTime,
+              sessaoMs: resposta('/api/sessao'),
+              listaMs: resposta('/api/pacientes'),
+              deslocamento: globalThis.deslocamento,
+            };
+          });
+          const rede = pedidos.slice();
+          const antes = await pagina.evaluate(() => performance.now());
+          await acao.click();
+          await expect(pagina.locator('#ficha-view')).toBeVisible();
+          const retornoMs = await pagina.evaluate((inicio) => performance.now() - inicio, antes);
+          latencia.push({ largura, atraso, abertura, molduraMs, acaoMs, retornoMs, rede });
+        },
+        { atraso },
+      );
+    }
+  }
+} finally {
+  await navegador.close();
+  await servidor.close();
+  for (const [arquivo, dados] of Object.entries({ medidas, acessibilidade, latencia }))
+    await writeFile(join(saida, `${arquivo}.json`), `${JSON.stringify(dados, null, 2)}\n`);
+}
