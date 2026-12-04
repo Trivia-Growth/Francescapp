@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const A = '10000000-0000-4000-8000-00000000000a';
@@ -129,6 +130,30 @@ it('não deixa resíduo do paciente anterior ao abrir outro', async () => {
   expect(el('ficha-view').textContent).not.toContain('Tarefa de Helena');
   expect(el('crumb-paciente').textContent).toBe('Bruno Costa');
 });
+
+it.each([true, false])(
+  'reconfirma o vínculo antes de descarregar a ficha após recusa do retrato (%s)',
+  async (vinculado) => {
+    window.history.replaceState(null, '', `/#paciente/${A}/anamnese`);
+    const recusa = () =>
+      Response.json(criarErroPublicoSemCampos('sem_permissao', B), { status: 403 });
+    const caminhos = preparar('profissional', [], (caminho) => {
+      if (caminho === `/api/pacientes/${A}/retrato-equipe`) return recusa();
+      if (caminho === `/api/pacientes/${A}/vinculo`)
+        return vinculado ? envelope({ paciente_id: A }) : recusa();
+      return undefined;
+    });
+    await montarCascaParaTeste();
+    await vi.waitFor(() => expect(caminhos).toContain(`/api/pacientes/${A}/vinculo`));
+    await vi.waitFor(() => expect(el('ficha-view').hidden).toBe(!vinculado));
+    if (vinculado) {
+      expect(el('ficha-title').textContent).toBe('Helena Souza');
+      expect(window.location.hash).toBe(`#paciente/${A}/anamnese`);
+    } else {
+      expect(window.location.hash).toBe('#carteira');
+    }
+  },
+);
 
 it('reabre na mesma seção ao recarregar, revalidando a sessão antes de mostrar dados', async () => {
   window.history.replaceState(null, '', `/#paciente/${A}/anamnese`);

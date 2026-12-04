@@ -40,7 +40,12 @@ const dadosRelatosRpc = z
         instante: instantePortalFamiliaSchema,
         versao: z.number().int().positive(),
         autor_id: uuidSchema,
-        autor: z.object({ operacao_id: uuidSchema, nome: campoCifradoSchema }).strict().nullable(),
+        // Uma identidade legada sem envelope conserva a autoria do relato pelo ID.
+        autor: z
+          .object({ operacao_id: uuidSchema, nome: campoCifradoSchema })
+          .strict()
+          .nullable()
+          .catch(null),
         conteudo: campoCifradoSchema,
       })
       .strict(),

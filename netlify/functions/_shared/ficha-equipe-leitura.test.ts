@@ -87,64 +87,67 @@ it('atesta a leitura de retrato do caso e só entrega o WebP publicado', async (
   );
 });
 
-it('decifra a versão vigente e a autoria e entrega somente o trecho do relato', async () => {
-  const conteudo = await cifra.cifrar(
-    JSON.stringify({
-      dataAcontecimento: '2026-12-01',
-      descricao: 'Melhora na rotina. '.repeat(50),
-      contexto: 'Contexto privado fora da projeção.',
-    }),
-    {
-      tabela: 'cadastro.diario_registro_versao',
-      paciente_id: caso,
-      diario_registro_id: diario,
-      registro_id: registro,
-      versao: 2,
-      campo: 'conteudo',
-      formato: 1,
-    },
-  );
-  const nome = await cifra.cifrar('Familiar Fictício', {
-    tabela: 'identidade.acesso_gerenciado',
-    registro_id: registro,
-    campo: 'nome',
-    formato: 1,
-  });
-  const { atender, rpc } = montar({
-    paciente_id: caso,
-    dados: [
+it.each([true, false])(
+  'entrega o trecho da versão vigente inclusive sem envelope do nome (%s)',
+  async (comNome) => {
+    const conteudo = await cifra.cifrar(
+      JSON.stringify({
+        dataAcontecimento: '2026-12-01',
+        descricao: 'Melhora na rotina. '.repeat(50),
+        contexto: 'Contexto privado fora da projeção.',
+      }),
       {
+        tabela: 'cadastro.diario_registro_versao',
+        paciente_id: caso,
         diario_registro_id: diario,
         registro_id: registro,
         versao: 2,
-        instante,
-        autor_id: usuario,
-        autor: { operacao_id: registro, nome },
-        conteudo,
+        campo: 'conteudo',
+        formato: 1,
       },
-    ],
-  });
-  const resposta = await atender('previa-relatos');
-  expect(resposta.status).toBe(200);
-  const { dados } = await resposta.json();
-  expect(dados).toEqual([
-    {
-      diario_registro_id: diario,
-      instante,
-      autor: { id: usuario, nome: 'Familiar Fictício' },
-      trecho: expect.stringMatching(/^Melhora na rotina\. .*…$/),
-    },
-  ]);
-  expect(dados[0].trecho.length).toBeLessThanOrEqual(240);
-  expect(rpc).toHaveBeenCalledTimes(1);
-  expect(rpc).toHaveBeenCalledWith(
-    'ficha_equipe_leitura',
-    expect.objectContaining({
-      p_projecao: 'relatos',
-      p_paciente_id: caso,
-    }),
-  );
-});
+    );
+    const nome = await cifra.cifrar('Familiar Fictício', {
+      tabela: 'identidade.acesso_gerenciado',
+      registro_id: registro,
+      campo: 'nome',
+      formato: 1,
+    });
+    const { atender, rpc } = montar({
+      paciente_id: caso,
+      dados: [
+        {
+          diario_registro_id: diario,
+          registro_id: registro,
+          versao: 2,
+          instante,
+          autor_id: usuario,
+          autor: { operacao_id: registro, nome: comNome ? nome : {} },
+          conteudo,
+        },
+      ],
+    });
+    const resposta = await atender('previa-relatos');
+    expect(resposta.status).toBe(200);
+    const { dados } = await resposta.json();
+    expect(dados).toEqual([
+      {
+        diario_registro_id: diario,
+        instante,
+        autor: { id: usuario, nome: comNome ? 'Familiar Fictício' : null },
+        trecho: expect.stringMatching(/^Melhora na rotina\. .*…$/),
+      },
+    ]);
+    expect(dados[0].trecho.length).toBeLessThanOrEqual(240);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith(
+      'ficha_equipe_leitura',
+      expect.objectContaining({
+        p_projecao: 'relatos',
+        p_paciente_id: caso,
+      }),
+    );
+  },
+);
 
 it.each(['retrato-equipe', 'previa-relatos'])(
   'recusa %s sem decifrar dados de outra audiência ou caso',

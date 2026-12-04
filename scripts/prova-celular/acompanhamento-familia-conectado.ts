@@ -310,6 +310,21 @@ assert.equal(comRetorno.retorno?.trecho, textoRetorno);
 const provarFichaEquipe = process.env.FFCM_PROVAR_FICHA_EQUIPE === '1';
 const rotaInterna = (alvo: string, secao: string) => `/api/pacientes/${alvo}/${secao}`;
 if (provarFichaEquipe) {
+  const semNome = await pedir(1, admin, rotaInterna(caso, 'previa-relatos'), 200);
+  assert.deepEqual(semNome[0].autor, { id: pessoa(6), nome: null });
+  const nomeAutor = 'Família fictícia';
+  const operacaoAutor = sql(
+    `select operacao_id from identidade.acesso_gerenciado where usuario_id='${pessoa(6)}'`,
+  );
+  assert.match(operacaoAutor, /^[a-f\d-]{36}$/i);
+  const nomeCifrado = await cifra.cifrar(nomeAutor, {
+    tabela: 'identidade.acesso_gerenciado',
+    registro_id: operacaoAutor,
+    campo: 'nome',
+    formato: 1,
+  });
+  sql(`update identidade.acesso_gerenciado set nome_cifrado=${literal(JSON.stringify(nomeCifrado))}
+    where usuario_id='${pessoa(6)}'`);
   for (const [n, conta] of [
     [1, admin],
     [2, profissional],
@@ -321,7 +336,7 @@ if (provarFichaEquipe) {
     assert.equal(relatos[0].trecho, textoRelato);
     assert.equal(relatos[0].diario_registro_id, relato);
     assert.equal(relatos[0].autor.id, pessoa(6));
-    assert.ok(relatos[0].autor.nome);
+    assert.equal(relatos[0].autor.nome, nomeAutor);
   }
   for (const secao of ['retrato-equipe', 'previa-relatos']) {
     await pedir(2, profissional, rotaInterna(outro, secao), 403);
