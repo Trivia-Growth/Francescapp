@@ -1,0 +1,68 @@
+[
+  {
+    "largura": 390,
+    "atraso": 0,
+    "primeiraPinturaMs": 160,
+    "sessaoMs": 328.90000000596046,
+    "respostaListaMs": 414.19999998807907,
+    "deslocamentoSemInteracao": 0,
+    "molduraObservadaMs": 442.59999999403954,
+    "primeiraAcaoObservadaMs": 455.7999999821186,
+    "totalPedidos": 7
+  },
+  {
+    "largura": 390,
+    "atraso": 300,
+    "primeiraPinturaMs": 108,
+    "sessaoMs": 549.6999999880791,
+    "respostaListaMs": 912.2999999821186,
+    "deslocamentoSemInteracao": 0.33310695374093124,
+    "molduraObservadaMs": 626.3999999761581,
+    "primeiraAcaoObservadaMs": 939.8999999761581,
+    "totalPedidos": 7
+  },
+  {
+    "largura": 390,
+    "atraso": 1200,
+    "primeiraPinturaMs": 108,
+    "sessaoMs": 1466.7999999821186,
+    "respostaListaMs": 2734.2999999821186,
+    "deslocamentoSemInteracao": 0.681733383192763,
+    "molduraObservadaMs": 1547.0999999940395,
+    "primeiraAcaoObservadaMs": 2763.0999999940395,
+    "totalPedidos": 7
+  },
+  {
+    "largura": 1440,
+    "atraso": 0,
+    "primeiraPinturaMs": 104,
+    "sessaoMs": 259.19999998807907,
+    "respostaListaMs": 347.7999999821186,
+    "deslocamentoSemInteracao": 0.34019315347972395,
+    "molduraObservadaMs": 350.09999999403954,
+    "primeiraAcaoObservadaMs": 385.90000000596046,
+    "totalPedidos": 7
+  },
+  {
+    "largura": 1440,
+    "atraso": 300,
+    "primeiraPinturaMs": 100,
+    "sessaoMs": 540.4000000059605,
+    "respostaListaMs": 903.3000000119209,
+    "deslocamentoSemInteracao": 0.33592493127893525,
+    "molduraObservadaMs": 618.1999999880791,
+    "primeiraAcaoObservadaMs": 929.4000000059605,
+    "totalPedidos": 7
+  },
+  {
+    "largura": 1440,
+    "atraso": 1200,
+    "primeiraPinturaMs": 108,
+    "sessaoMs": 1443.5999999940395,
+    "respostaListaMs": 2716,
+    "deslocamentoSemInteracao": 0.3361234473460005,
+    "molduraObservadaMs": 1527.5999999940395,
+    "primeiraAcaoObservadaMs": 2745.5999999940395,
+    "totalPedidos": 7
+  }
+]

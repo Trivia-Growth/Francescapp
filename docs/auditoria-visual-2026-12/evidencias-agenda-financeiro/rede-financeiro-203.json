@@ -1,0 +1,162 @@
+[
+  {
+    "largura": 390,
+    "jornada": "Financeiro",
+    "etapa": "audiência, consulta explícita e recuperação",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 503
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Financeiro",
+    "etapa": "revogação financeira com retorno à Carteira",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Financeiro",
+    "etapa": "Ficha ainda disponível após revogação financeira",
+    "rede": []
+  },
+  {
+    "largura": 1440,
+    "jornada": "Financeiro",
+    "etapa": "audiência, consulta explícita e recuperação",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 503
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Financeiro",
+    "etapa": "revogação financeira com retorno à Carteira",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Financeiro",
+    "etapa": "Ficha ainda disponível após revogação financeira",
+    "rede": []
+  }
+]
