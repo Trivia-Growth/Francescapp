@@ -81,7 +81,9 @@ test('V2: Equipe ocupa a largura do conteúdo a 1440 px e o e-mail não quebra n
     conteudo: Math.round((no.parentElement as HTMLElement).getBoundingClientRect().width),
   }));
   expect(larguras.secao, 'a seção usa a largura do conteúdo').toBe(larguras.conteudo);
-  expect(larguras.secao, 'não fica presa a ~780 px').toBeGreaterThan(1000);
+  // Com o índice administrativo ao lado (redesign 3.1) o painel útil a 1440 px tem ~880 px;
+  // o defeito original era a seção presa a ~780 px dentro dele.
+  expect(larguras.secao, 'não fica presa a ~780 px').toBeGreaterThan(840);
   const linhas = await email.evaluate((no) => {
     const faixa = document.createRange();
     faixa.selectNodeContents(no);

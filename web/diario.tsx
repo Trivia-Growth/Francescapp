@@ -801,7 +801,13 @@ function RegistroArtigo({
         className="grid min-w-0 gap-sistema-3 border-0 py-sistema-4 data-[destaque]:-mx-sistema-2 data-[destaque]:rounded-superficie data-[destaque]:bg-sistema-hoje data-[destaque]:px-sistema-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-sistema-foco"
         data-destaque={destaque || undefined}
         tabIndex={destaque ? -1 : undefined}
-        aria-label={destaque ? 'Retorno destacado no Diário' : undefined}
+        aria-label={
+          destaque
+            ? registro.tipo === 'relato_familiar'
+              ? 'Relato destacado no Diário'
+              : 'Retorno destacado no Diário'
+            : undefined
+        }
       >
         <h3 className="m-0 font-sans text-item">
           {registro.tipo === 'relato_familiar' ? 'Relato da família' : 'Evolução profissional'}

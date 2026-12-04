@@ -9,6 +9,8 @@
  * ausência de qualquer campo de permissão na estrutura enviada.
  *
  * Os campos são não controlados: coletar() lê o valor do DOM no envio. */
+import { UsersRound } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -26,8 +28,11 @@ import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
+import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import type { ServicoDocumentoPaciente } from './servico-documento-paciente-http.js';
 import { Formulario } from './telas/formulario.js';
+import { iniciais } from './ficha-paciente.js';
 import type { RefCorpoDocumento } from './contexto-cuidado.js';
 
 export type ServicoRedeCuidado = ServicoDocumentoPaciente<PessoaRede[]>;
@@ -64,7 +69,25 @@ type LinhaLocal = {
 function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => void }) {
   const [nomeAtual, definirNomeAtual] = useState(linha.nomeInicial);
   return (
-    <li className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+    <li className="ficha-secao-regiao grid gap-sistema-3">
+      <div className="flex min-w-0 items-center gap-sistema-3">
+        <span
+          aria-hidden="true"
+          className="inline-grid size-10 shrink-0 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao"
+        >
+          {iniciais(nomeAtual)}
+        </span>
+        <div className="min-w-0">
+          <h3 className="m-0 font-serifada text-secao wrap-anywhere">
+            {nomeAtual.trim() || 'Nova pessoa'}
+          </h3>
+          {linha.vinculosIniciais.length ? (
+            <p className="m-0 text-meta text-sistema-texto-secundario">
+              {linha.vinculosIniciais.map((vinculo) => ROTULOS[vinculo]).join(' · ')}
+            </p>
+          ) : null}
+        </div>
+      </div>
       <Campo
         id={idCampo(linha.id, 'nome')}
         rotulo="Nome"
@@ -232,7 +255,7 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
       >
         <ul
           aria-label="Pessoas da rede de cuidado"
-          className="m-0 grid list-none gap-sistema-4 p-0 empty:hidden"
+          className="ficha-secao-cartoes m-0 list-none p-0 empty:hidden"
         >
           {linhas.map((linha) => (
             <LinhaRede key={linha.id} linha={linha} aoRemover={() => remover(linha.id)} />
@@ -290,13 +313,15 @@ export function TelaRedeCuidado({
 
   if (editor.consulta.fase === 'erro')
     return (
-      <>
-        {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status">{mensagemFalha(editor.consulta.erro)}</p>
-        <Botao peso="secundario" aoAtivar={editor.tentarNovamenteConsulta}>
-          Tentar novamente
-        </Botao>
-      </>
+      <EstadoErro
+        titulo={mensagemFalha(editor.consulta.erro)}
+        texto="Esta área não foi carregada. Nada foi alterado."
+        acao={
+          <Botao peso="secundario" aoAtivar={editor.tentarNovamenteConsulta}>
+            Tentar novamente
+          </Botao>
+        }
+      />
     );
 
   const travado = editor.temPendente || editor.enviando;
@@ -312,11 +337,9 @@ export function TelaRedeCuidado({
       noValidate
       className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <h2 className="m-0 font-sans text-secao">Rede de cuidado</h2>
+      <CabecalhoSecaoFicha icone={UsersRound} titulo="Rede de cuidado" />
       {vazio ? (
-        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-          Nenhuma pessoa registrada ainda. Use “Adicionar pessoa”.
-        </p>
+        <EstadoVazio titulo="Nenhuma pessoa registrada ainda." texto="Use “Adicionar pessoa”." />
       ) : null}
       <CorpoRedeCuidado
         key={editor.geracao}

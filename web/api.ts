@@ -1,6 +1,11 @@
 import { contratosBarreiraEquipeHttp } from '../packages/contracts/src/barreira-equipe-servidor.ts';
 import { contratosBarreiraTarefaHttp } from '../packages/contracts/src/barreira-tarefa-cuidado-servidor.ts';
 import { z } from 'zod';
+import {
+  caminhosFichaEquipe,
+  relatosEquipeSchema,
+  retratoEquipeSchema,
+} from '../packages/contracts/src/ficha-equipe.js';
 import { entrarInternoSchema } from '../packages/contracts/src/acessos.ts';
 import {
   consultarHistoricoAnamneseSchema,
@@ -206,6 +211,18 @@ const rotas = {
     ...contratosRotas.consultarPaciente,
     caminho: '/api/familiar/pacientes/:paciente_id',
     saida: pacienteBasicoSchema,
+  },
+  consultarRetratoEquipe: {
+    metodo: 'GET',
+    caminho: caminhosFichaEquipe.retrato,
+    entrada: z.object({}).strict(),
+    saida: retratoEquipeSchema,
+  },
+  consultarRelatosEquipe: {
+    metodo: 'GET',
+    caminho: caminhosFichaEquipe.relatos,
+    entrada: z.object({}).strict(),
+    saida: relatosEquipeSchema,
   },
   consultarAcompanhamentoFamilia: {
     metodo: 'GET',
@@ -1063,6 +1080,14 @@ export class ClienteFFCM {
     sinal?: AbortSignal,
   ): Promise<Dados<'consultarPacienteFamiliar'>> {
     return this.#enviar('consultarPacienteFamiliar', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarRetratoEquipe(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarRetratoEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarRelatosEquipe(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarRelatosEquipe', {}, { protegido: true, pacienteId, sinal });
   }
 
   async consultarAcompanhamentoFamilia(pacienteId: string, sinal: AbortSignal) {

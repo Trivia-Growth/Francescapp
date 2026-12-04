@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
+import type { RelatosEquipe } from '../packages/contracts/src/ficha-equipe.js';
 import type { ItemLinhaTempo } from '../packages/contracts/src/linha-tempo.js';
 import type { PacienteEdicao } from '../packages/contracts/src/cadastro.js';
 import {
@@ -34,7 +35,7 @@ import { classesBotao } from './componentes/ui/botao.js';
 import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
 import './estilos/visao-caso.css';
-import { type AcaoFichaEquipe, hashFicha, type PacienteFicha } from './ficha-paciente.js';
+import { type AcaoFichaEquipe, hashFicha, iniciais, type PacienteFicha } from './ficha-paciente.js';
 import type { ServicoLinhaTempo } from './linha-tempo.js';
 import type { ServicoRedeCuidado } from './rede-cuidado.js';
 import type { ServicoDocumentos } from './servico-documentos-http.js';
@@ -56,6 +57,7 @@ export type LeiturasGuardadas = {
 
 /** Fontes consultadas pela visão. Fonte ausente significa que o perfil não a lê: o bloco nem aparece. */
 export type FontesVisaoCaso = {
+  relatos?: (pacienteId: string, sinal: AbortSignal) => Promise<RelatosEquipe>;
   objetivos?: Pick<ServicoPlanoCuidado, 'consultarObjetivos'>;
   linhaTempo?: Pick<ServicoLinhaTempo, 'consultar'>;
   documentos?: Pick<ServicoDocumentos, 'consultar'>;
@@ -398,6 +400,7 @@ export function TelaVisaoCaso({
   aoRecusarDocumentos,
   acoesEquipe,
   aoAbrirDestino,
+  diarioDisponivel = true,
 }: {
   paciente: PacienteFicha;
   fontes: FontesVisaoCaso;
@@ -408,6 +411,7 @@ export function TelaVisaoCaso({
   aoRecusarDocumentos?: () => void;
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
+  diarioDisponivel?: boolean;
 }) {
   const [descartada, definirDescartada] = useState(false);
   /* Uma vez só: dois blocos podem receber 403 no mesmo instante, e o fluxo de nova entrada
@@ -433,7 +437,40 @@ export function TelaVisaoCaso({
 
   const temContexto = pendencias || etapaEAndamento || situacao;
   const temPrincipal = linhaTempo || objetivos;
-  const relatos = (
+  const relatos = fontes.relatos ? (
+    <Bloco
+      {...comum}
+      guardadas={undefined}
+      id="observacoes"
+      titulo="Observações da família"
+      origem={{ secao: 'diario', rotulo: 'Diário', acao: 'Consultar Diário' }}
+      consultar={(sinal) => fontes.relatos?.(paciente.id, sinal) ?? Promise.resolve([])}
+      desenhar={(itens) => ({
+        conteudo: itens.length ? (
+          <ul className="visao-caso-lista">
+            {itens.map(({ diario_registro_id, instante, autor, trecho }) => (
+              <li key={diario_registro_id}>
+                <p className="m-0 text-meta text-sistema-texto-secundario">
+                  Relato familiar · {autor.nome ?? 'Familiar'} · {dataDeInstante(instante)}
+                </p>
+                <p className="m-0 text-corpo">{trecho}</p>
+                <a
+                  className={classesBotao({ peso: 'discreto', className: 'justify-self-start' })}
+                  href={hashFicha(paciente.id, 'diario')}
+                  data-atalho-da-visao
+                  data-registro-diario={diario_registro_id}
+                >
+                  Abrir relato no Diário
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EstadoVazio titulo="Nenhum relato vigente disponível." />
+        ),
+      })}
+    />
+  ) : (
     <MolduraBloco
       id="observacoes"
       titulo="Relatos da família"
@@ -700,9 +737,12 @@ export function TelaVisaoCaso({
                   consultar={(sinal) => rede.consultar(paciente.id, sinal)}
                   desenhar={(documento) => ({
                     conteudo: documento?.conteudo.length ? (
-                      <ul className="visao-caso-lista">
+                      <ul className="visao-caso-rede">
                         {documento.conteudo.slice(0, LIMITE_PREVIA).map((pessoa) => (
                           <li key={pessoa.id}>
+                            <span className="visao-caso-pessoa" aria-hidden="true">
+                              {iniciais(pessoa.nome)}
+                            </span>
                             <strong>{pessoa.nome}</strong>
                             <span className="text-meta text-sistema-texto-secundario">
                               {pessoa.vinculos.map((vinculo) => rotulosRede[vinculo]).join(' · ')}
@@ -759,8 +799,8 @@ export function TelaVisaoCaso({
                 <Bloco<RegistroTarefa[]>
                   {...comum}
                   id="tarefas"
-                  titulo="Tarefas pendentes"
-                  origem={{ secao: 'tarefas', rotulo: 'Tarefas' }}
+                  titulo="Próximos passos"
+                  origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
                   consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
                   desenhar={(registros) => {
                     const abertas = registros
@@ -772,14 +812,20 @@ export function TelaVisaoCaso({
                     const recente = maisRecente(registros.map((registro) => registro.data));
                     return {
                       conteudo: abertas.length ? (
-                        <ListaDeLeitura
-                          itens={abertas
-                            .slice(0, LIMITE_TAREFAS)
-                            .map(
-                              ({ tarefa }) =>
-                                `${tarefa.descricao} · ${tarefa.responsavel} · Prazo: ${dataCivil(tarefa.prazo)}`,
-                            )}
-                        />
+                        <ul className="visao-caso-lista">
+                          {abertas.slice(0, LIMITE_TAREFAS).map(({ tarefa_id, tarefa }) => (
+                            <li key={tarefa_id}>
+                              <strong>{tarefa.descricao}</strong>
+                              <span className="text-meta text-sistema-texto-secundario">
+                                {tarefa.responsavel} · Prazo:{' '}
+                                <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
+                              </span>
+                              <MarcaEstado tom="suave" className="justify-self-start">
+                                {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
+                              </MarcaEstado>
+                            </li>
+                          ))}
+                        </ul>
                       ) : (
                         <EstadoVazio titulo="Nenhuma tarefa em aberto." />
                       ),
@@ -830,12 +876,12 @@ export function TelaVisaoCaso({
                   }}
                 />
               )}
-              {relatos}
+              {diarioDisponivel ? relatos : null}
             </div>
           ) : null}
         </div>
       ) : null}
-      {!temApoio ? relatos : null}
+      {diarioDisponivel && !temApoio ? relatos : null}
     </div>
   );
 }

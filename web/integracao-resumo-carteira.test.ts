@@ -67,8 +67,9 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete só o agregado', async () => {
+it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agregado', async () => {
   preparar();
+  sessionStorage.setItem('perfil-sessao', `${sessao}|profissional`);
   // A semana dos indicadores vem do servidor mesmo com a data do aparelho adiantada.
   vi.setSystemTime(new Date('2026-12-09T15:00:00Z'));
   const responderResumo: ((resposta: Response) => void)[] = [];
@@ -95,15 +96,15 @@ it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete s
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(responderSessao).toBeDefined());
   expect(responderResumo).toHaveLength(0);
+  expect(leiturasPaciente).toEqual([]);
   responderSessao?.(respostaDaJornada('/api/sessao'));
   const home = within(document.getElementById('home-view') as HTMLElement);
   const casos = within(document.getElementById('lista-view') as HTMLElement);
   await vi.waitFor(() => {
-    const fila = within(home.getByRole('region', { name: 'Casos que precisam de atenção' }));
-    expect(fila.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined();
+    expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined();
+    expect(responderResumo).toHaveLength(1);
   });
-  expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined();
-  expect(responderResumo).toHaveLength(1);
+  expect(leiturasPaciente).toEqual([]);
 
   irPara('#carteira');
   await vi.waitFor(() =>
@@ -137,6 +138,60 @@ it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete s
   expect(casos.queryByText('999')).toBeNull();
   responderResumo[3]?.(envelope({ ...resumo, total_casos: 43 }));
   await vi.waitFor(() => expect(casos.getByText('43')).toBeDefined());
+});
+
+it('mostra o resumo enquanto os recortes carregam e o atualiza sem repetir as listas', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-07T02:59:55Z'));
+  const pedidosResumo: ((resposta: Response) => void)[] = [];
+  const pedidosLista: { busca: string; responder: (resposta: Response) => void }[] = [];
+  let responderAvisos: ((resposta: Response) => void) | undefined;
+  vi.stubGlobal('fetch', async (url: URL) => {
+    if (url.pathname === caminhoResumo)
+      return new Promise<Response>((responder) => pedidosResumo.push(responder));
+    if (url.pathname === '/api/avisos')
+      return new Promise<Response>((responder) => {
+        responderAvisos = responder;
+      });
+    if (url.pathname === '/api/pacientes')
+      return new Promise<Response>((responder) =>
+        pedidosLista.push({ busca: url.search, responder }),
+      );
+    return respostaDaJornada(url.pathname);
+  });
+
+  await montarCascaParaTeste();
+  const home = within(document.getElementById('home-view') as HTMLElement);
+  await vi.waitFor(() => {
+    expect(pedidosResumo).toHaveLength(1);
+    expect(responderAvisos).toBeDefined();
+  });
+  expect(pedidosLista).toEqual([]);
+  pedidosResumo[0]?.(resumoComData(resumo, '2026-12-07T02:59:55Z'));
+  await vi.waitFor(() => expect(home.getByText('42')).toBeDefined());
+  expect(pedidosLista).toEqual([]);
+
+  // A indisponibilidade dos avisos tem estado próprio e não impede as leituras restantes.
+  responderAvisos?.(new Response(null, { status: 503 }));
+  await vi.waitFor(() => expect(pedidosLista).toHaveLength(2));
+  expect(
+    pedidosLista.map(({ busca }) => new URLSearchParams(busca).get('filtro_pendencia')).sort(),
+  ).toEqual(['abertas', null]);
+  expect(home.getByText('42')).toBeDefined();
+  expect(home.queryByRole('link', { name: /Pessoa fictícia/ })).toBeNull();
+  for (const pedido of pedidosLista) pedido.responder(respostaDaJornada('/api/pacientes'));
+  const fila = within(home.getByRole('region', { name: 'Casos que precisam de atenção' }));
+  await vi.waitFor(() => expect(fila.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined());
+
+  await vi.advanceTimersByTimeAsync(5_000);
+  await vi.waitFor(() => expect(pedidosResumo).toHaveLength(2));
+  expect(fila.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined();
+  pedidosResumo[1]?.(
+    resumoComData({ ...resumoDaSemanaSeguinte, total_casos: 43 }, '2026-12-07T03:00:01Z'),
+  );
+  await vi.waitFor(() => expect(home.getByText('43')).toBeDefined());
+  expect(pedidosLista).toHaveLength(2);
 });
 
 it('agenda a nova semana pelo relógio local compatível quando a resposta vem sem Date', async () => {
@@ -206,7 +261,10 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
   vi.setSystemTime(new Date('2026-12-07T02:59:55Z'));
   const responderResumo: ((resposta: Response) => void)[] = [];
+  let leiturasDaFila = 0;
   vi.stubGlobal('fetch', async (url: URL) => {
+    if (url.pathname === '/api/pacientes' && url.searchParams.has('filtro_pendencia'))
+      leiturasDaFila++;
     if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
     return new Promise<Response>((resolver) => responderResumo.push(resolver));
   });
@@ -227,6 +285,7 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
   const home = within(document.getElementById('home-view') as HTMLElement);
   expect(home.getByText('3')).toBeDefined();
   expect(responderResumo).toHaveLength(2);
+  expect(leiturasDaFila).toBe(0);
   responderResumo[1]?.(new Response(null, { status: 503 }));
   await vi.waitFor(() =>
     expect(home.getByRole('alert').textContent).toBe(
@@ -234,6 +293,7 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
     ),
   );
 
+  await vi.waitFor(() => expect(leiturasDaFila).toBe(1));
   await vi.advanceTimersByTimeAsync(15_000);
   expect(responderResumo).toHaveLength(2);
   home.getByRole('button', { name: 'Tentar novamente' }).click();

@@ -173,7 +173,14 @@ test.beforeEach(async ({ page }) => {
 
 async function abrir(page: Page, area: string) {
   await page.goto(`${origem}/#administracao/${area}`);
-  await expect(page.locator('#administracao-abas a[aria-current="page"]')).toBeVisible();
+  // No seletor compacto (redesign 3.1) o link da área fica dentro do índice fechado; em
+  // Convidar alguém o destaque é da origem, Equipe (`aria-current="location"`).
+  const marcado = page.locator('#administracao-abas a[aria-current]');
+  await expect(marcado).toHaveCount(1);
+  await expect(marcado).toHaveAttribute(
+    'href',
+    `#administracao/${area === 'convidar-equipe' ? 'equipe' : area}`,
+  );
   await expect(page.locator('#administracao-conteudo')).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('#administracao-conteudo h2').first()).toBeVisible();
 }
@@ -263,6 +270,11 @@ test('Financeiro mostra datas em dd/mm/aaaa e registra o valor com a vigência e
   page,
 }) => {
   await abrir(page, 'financeiro');
+  const abas = page.getByRole('tablist', { name: 'Seções do financeiro' });
+  await expect(abas.getByRole('tab', { name: 'Apuração' })).toBeInViewport({ ratio: 1 });
+  expect(await abas.evaluate((faixa) => faixa.scrollWidth)).toBeLessThanOrEqual(
+    await abas.evaluate((faixa) => faixa.clientWidth),
+  );
   await consultarFinanceiro(page, 'Valor por turno');
   const painel = page.getByRole('tabpanel');
   await expect(painel.getByText('Vigente desde 05/01/2026', { exact: true })).toBeVisible();

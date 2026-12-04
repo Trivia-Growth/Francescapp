@@ -19,6 +19,7 @@ import { juntar } from './componentes/ui/juntar.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { iniciais, type Ficha, type OpcoesFicha, type SecaoFicha } from './ficha-paciente.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
+import { RetratoEquipe } from './retrato-equipe.js';
 import './estilos/ficha-equipe.css';
 
 const classeAbaFicha = juntar(
@@ -89,6 +90,8 @@ export function TelaFicha({
   confirmar,
   acoesEquipe,
   aoAbrirDestino,
+  consultarRetrato,
+  aoRecusarRetrato,
   aoSelecionar,
   aoVoltar,
   comando,
@@ -214,8 +217,9 @@ export function TelaFicha({
       definirSelecionada(id);
       definirAbaFocavel(secundaria ? (grupoPrimario[0]?.id ?? '') : id);
     });
-    if (mais.current) mais.current.open = secundaria;
-    botoes.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (mais.current) mais.current.open = secundaria && !equipe;
+    if (!secundaria || !equipe)
+      botoes.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     montarConteudo(secao);
     aoSelecionar(id);
     return true;
@@ -364,13 +368,22 @@ export function TelaFicha({
           }
         >
           {estruturaPortal ? <div ref={fotoPortal} data-portal-foto /> : null}
-          <span
-            data-portal-iniciais={estruturaPortal || undefined}
-            className="inline-grid size-10 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao lateral:size-14 lateral:text-item"
-            aria-hidden="true"
-          >
-            {iniciais(paciente.nome)}
-          </span>
+          {equipe && consultarRetrato ? (
+            <RetratoEquipe
+              key={paciente.id}
+              nome={paciente.nome}
+              consultar={consultarRetrato}
+              aoRecusar={aoRecusarRetrato}
+            />
+          ) : (
+            <span
+              data-portal-iniciais={estruturaPortal || undefined}
+              className="inline-grid size-10 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao lateral:size-14 lateral:text-item"
+              aria-hidden="true"
+            >
+              {iniciais(paciente.nome)}
+            </span>
+          )}
           <div className="grid min-w-0 gap-sistema-1">
             <Titulo
               id="ficha-title"

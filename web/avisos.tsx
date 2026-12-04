@@ -64,14 +64,17 @@ const classePainel = [
 export function TelaAvisos({
   servico,
   revisao,
+  aoConcluir,
 }: {
   servico: ServicoAvisos;
   revisao?: number;
+  aoConcluir?: () => void;
 }) {
   const [itens, definirItens] = useState<readonly Aviso[]>([]);
   const [naoLidos, definirNaoLidos] = useState(0);
   const [situacao, definirSituacao] = useState('');
   const [carregandoLista, definirCarregandoLista] = useState(false);
+  const [falhou, definirFalhou] = useState(false);
   const [painelAberto, definirPainelAberto] = useState(false);
   const [pendentes, definirPendentes] = useState<ReadonlySet<string>>(new Set());
 
@@ -79,6 +82,7 @@ export function TelaAvisos({
   servicoRef.current = servico;
 
   const aplicar = useCallback((dados: ListaAvisos) => {
+    definirFalhou(false);
     definirItens(dados.itens);
     definirNaoLidos(dados.nao_lidos);
     if (dados.itens.length === 0) {
@@ -94,6 +98,7 @@ export function TelaAvisos({
     definirItens([]);
     definirNaoLidos(0);
     definirSituacao('Não foi possível carregar os avisos. Tente novamente.');
+    definirFalhou(true);
   }, []);
 
   const atualizar = useCallback(async (): Promise<void> => {
@@ -102,6 +107,7 @@ export function TelaAvisos({
       definirItens([]);
       definirNaoLidos(0);
       definirCarregandoLista(true);
+      definirFalhou(false);
     });
     try {
       const dados = await servicoRef.current.listar();
@@ -154,12 +160,15 @@ export function TelaAvisos({
     let ativa = true;
     // O primeiro paint da casca não espera a consulta de avisos.
     queueMicrotask(() => {
-      if (ativa) void atualizar();
+      if (ativa)
+        void atualizar().then(() => {
+          if (ativa) aoConcluir?.();
+        });
     });
     return () => {
       ativa = false;
     };
-  }, [revisao, atualizar]);
+  }, [revisao, atualizar, aoConcluir]);
 
   return (
     <>
@@ -181,10 +190,20 @@ export function TelaAvisos({
         ) : null}
       </button>
       <div id="avisos-painel" className={classePainel} hidden={!painelAberto}>
-        {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que a tela e as provas já usam. */}
-        <p id="avisos-situacao" className="m-0 mb-2 text-(length:--texto-1)" role="status">
+        <p
+          id="avisos-situacao"
+          data-tom={falhou ? 'erro' : undefined}
+          className="m-0 mb-2 text-(length:--texto-1) data-[tom=erro]:font-semibold data-[tom=erro]:text-erro"
+          // biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que a tela e as provas já usam.
+          role="status"
+        >
           {situacao}
         </p>
+        {falhou ? (
+          <Botao peso="secundario" className="mb-2" aoAtivar={() => void atualizar()}>
+            Tentar novamente
+          </Botao>
+        ) : null}
         <ul
           id="avisos-lista"
           className="m-0 grid list-none gap-2 p-0"

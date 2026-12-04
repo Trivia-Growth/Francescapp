@@ -18,6 +18,8 @@
  * Uma gravação bem-sucedida reconstrói a lista a partir da resposta do servidor.
  * O contador `geracao` remonta as linhas e seus editores. O formulário de anexo mantém
  * a própria intenção até confirmar o envio, receber erro definitivo ou ser descartado. */
+import { FileText } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LoaderCircle } from 'lucide-react';
@@ -25,6 +27,7 @@ import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo, EnvelopeCampo } from './componentes/ui/campo.js';
 import { paraVisivel } from './componentes/ui/data-civil.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { TAMANHO_MAXIMO_DOCUMENTO } from '../packages/contracts/src/documento-caso.js';
@@ -681,6 +684,7 @@ export function TelaDocumentosCaso({
   const [erroCarregamento, definirErroCarregamento] = useState<unknown>(null);
   const [documentos, definirDocumentos] = useState<DocumentoCaso[]>([]);
   const [geracao, definirGeracao] = useState(0);
+  const [tentativaLista, definirTentativaLista] = useState(0);
   const [descartada, definirDescartada] = useState(false);
   const envelopeRef = useRef<HTMLElement>(null);
   const focoInicialEnvio = useRef(focarEnvio);
@@ -736,6 +740,7 @@ export function TelaDocumentosCaso({
     return true;
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a tentativa só existe para repetir a leitura após o erro.
   useEffect(() => {
     let valida = true;
     servicoRef.current
@@ -758,7 +763,7 @@ export function TelaDocumentosCaso({
     return () => {
       valida = false;
     };
-  }, [pacienteId, descartarAcesso]);
+  }, [pacienteId, descartarAcesso, tentativaLista]);
 
   useLayoutEffect(() => {
     secaoAtiva.current = true;
@@ -838,16 +843,30 @@ export function TelaDocumentosCaso({
 
   if (fase === 'erro')
     return (
-      // biome-ignore lint/a11y/useSemanticElements: idem.
-      <p role="status" className={textoStatus}>
-        {erroCarregamento instanceof FalhaApi
-          ? mensagemFalha(erroCarregamento)
-          : 'Não foi possível carregar os documentos. Tente novamente.'}
-      </p>
+      <EstadoErro
+        titulo={
+          erroCarregamento instanceof FalhaApi
+            ? mensagemFalha(erroCarregamento)
+            : 'Não foi possível carregar os documentos. Tente novamente.'
+        }
+        texto="A lista não foi carregada. Isto não quer dizer que não haja documentos."
+        acao={
+          <Botao
+            peso="secundario"
+            aoAtivar={() => {
+              definirFase('carregando');
+              definirTentativaLista((valor) => valor + 1);
+            }}
+          >
+            Tentar novamente
+          </Botao>
+        }
+      />
     );
 
   return (
     <section ref={envelopeRef} className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
+      {!ehFamilia ? <CabecalhoSecaoFicha icone={FileText} titulo="Documentos" /> : null}
       {!ehFamilia && estadoCatalogo !== 'pronto' ? (
         <output className={textoStatus}>
           {estadoCatalogo === 'carregando'
@@ -855,36 +874,38 @@ export function TelaDocumentosCaso({
             : 'Não foi possível carregar as categorias de documento.'}
         </output>
       ) : null}
-      {podeEditar ? (
-        <FormularioEnvio
-          key={pacienteId}
+      <div className={!ehFamilia && podeEditar ? 'ficha-secao-colunas' : 'grid min-w-0'}>
+        <ListaDocumentos
+          key={`lista-${geracao}`}
+          documentos={documentos}
           pacienteId={pacienteId}
           servico={servico}
           obterCategorias={obterCategorias}
-          alteracaoPendente={marcarPendenciaEnvio}
+          alteracaoPendente={marcarPendenciaEdicao}
+          podeEditar={podeEditar}
+          ehFamilia={ehFamilia}
+          downloads={downloads}
+          aoBaixar={(documento) => void baixarDocumento(documento)}
+          aoAtualizarDocumentos={aoAtualizarDocumentos}
           descartarAcesso={descartarAcesso}
-          aoGravado={(novos) => {
-            // O sucesso substitui a lista e seus editores, encerrando os rascunhos de edição.
-            pendenciasLocais.current.edicao = false;
-            marcarPendenciaEnvio(false);
-            aoAtualizarDocumentos(novos);
-          }}
         />
-      ) : null}
-      <ListaDocumentos
-        key={`lista-${geracao}`}
-        documentos={documentos}
-        pacienteId={pacienteId}
-        servico={servico}
-        obterCategorias={obterCategorias}
-        alteracaoPendente={marcarPendenciaEdicao}
-        podeEditar={podeEditar}
-        ehFamilia={ehFamilia}
-        downloads={downloads}
-        aoBaixar={(documento) => void baixarDocumento(documento)}
-        aoAtualizarDocumentos={aoAtualizarDocumentos}
-        descartarAcesso={descartarAcesso}
-      />
+        {podeEditar ? (
+          <FormularioEnvio
+            key={pacienteId}
+            pacienteId={pacienteId}
+            servico={servico}
+            obterCategorias={obterCategorias}
+            alteracaoPendente={marcarPendenciaEnvio}
+            descartarAcesso={descartarAcesso}
+            aoGravado={(novos) => {
+              // O sucesso substitui a lista e seus editores, encerrando os rascunhos de edição.
+              pendenciasLocais.current.edicao = false;
+              marcarPendenciaEnvio(false);
+              aoAtualizarDocumentos(novos);
+            }}
+          />
+        ) : null}
+      </div>
     </section>
   );
 }

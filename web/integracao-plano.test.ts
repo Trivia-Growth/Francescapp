@@ -427,6 +427,7 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
   await vi.waitFor(() => expect(prazoDoVinculo).toBeDefined());
   expect(pacientes.hidden).toBe(true);
   expect(leiturasPlano).toBe(antes);
+  expect(laterais).toEqual([]);
   prazoDoVinculo?.abort(new DOMException('Prazo excedido', 'TimeoutError'));
   await vi.waitFor(() => expect(mensagem()).toContain('acesso ao caso'));
   expect(pacientes.hidden).toBe(true);
@@ -439,13 +440,14 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
   expect(pacientes.hidden).toBe(true);
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
   expect(rascunho.value).toBe('Motivo em rascunho');
+  expect(laterais).toEqual([]);
 
   statusPlano = 200;
   tentar();
   await vi.waitFor(() => expect(pacientes.hidden).toBe(false));
   expect(within(painel).getByLabelText('Motivo da revisão')).toBe(rascunho);
   expect(rascunho.value).toBe('Motivo em rascunho');
-  expect(laterais).toEqual([]);
+  await vi.waitFor(() => expect(laterais).toEqual([`/api/pacientes/${id}/retrato-equipe`]));
 
   faseVinculo = 'sessao_perdida';
   aba(true);
@@ -456,7 +458,7 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
   expect(document.getElementById('login-feedback')?.textContent).toContain(
     'O rascunho do plano foi descartado.',
   );
-  expect(laterais).toEqual([]);
+  expect(laterais).toEqual([`/api/pacientes/${id}/retrato-equipe`]);
   expect(consultasDaLista).toBe(listasAntes);
   expect(consultasVinculo).toBe(4);
 });

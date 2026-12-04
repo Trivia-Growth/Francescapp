@@ -57,6 +57,10 @@ Uma abertura fria por combinação. Tempos em ms desde o início da navegação,
 
 ## Como testar
 
+A checagem após integrar a main `6d938ed4` repetiu o roteiro do build em 390 e 1440 px. As imagens de Seu dia, Carteira e Financeiro coincidiram pixel a pixel com as capturas da validação anterior. Em Minha agenda, a data e a hora variaram com o relógio da fixture. As dez capturas administrativas conservaram as dimensões. A única diferença foi de 35 pixels, em até dois níveis de cor, nos controles de data da Auditoria a 1440 px. Passaram 24 cenários de Administração entre capturas, índice, consumo e primitivas. Os dois cenários opcionais de `administracao-primitivas` ficaram desativados.
+
+Na prova integrada, a Ficha passou de seis para oito pedidos na abertura, incluindo o retrato de equipe e a reconfirmação de vínculo após o 403 do dublê. A Ficha continua sem pedidos de Agenda. Os totais da tabela acima são os da base das pranchas.
+
 Na VM, com Node 22.23.5, Chromium instalado e dados de fixture do repositório:
 
 1. Execute `scripts/local/com-trava.sh testes scripts/local/guarda-local.sh pnpm run build:web`.

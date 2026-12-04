@@ -2,6 +2,7 @@ import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
 } from '../../../packages/contracts/src/portal-familia.ts';
+import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
@@ -155,17 +156,17 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/sessao', funcao: 'auth', destino: 'api' },
 
   // ── Lote 7 — identidade ────────────────────────────────────────────────────────────────────
-  { padrao: '/api/auth/google', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/tecnica', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/interno', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/interno/confirmacao/solicitar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/auth/callback', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/familiar/sessao', funcao: 'auth', destino: 'netlify' },
-  { padrao: '/api/familiar/sessao/sair', funcao: 'auth', destino: 'netlify' },
+  { padrao: '/api/auth/google', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/tecnica', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno/confirmacao/solicitar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/callback', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/familiar/sessao', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/familiar/sessao/sair', funcao: 'auth', destino: 'edge' },
 
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
   { padrao: '/api/acessos/barreira', funcao: 'barreira-acesso', destino: 'edge' },
@@ -261,6 +262,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
   { padrao: caminhoAcompanhamentoFamilia, funcao: 'pacientes', destino: 'edge' },
   { padrao: caminhoPublicacoesFamilia, funcao: 'pacientes', destino: 'edge' },
+  { padrao: caminhosFichaEquipe.retrato, funcao: 'pacientes', destino: 'edge' },
+  { padrao: caminhosFichaEquipe.relatos, funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'edge' },

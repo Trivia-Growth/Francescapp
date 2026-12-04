@@ -3,6 +3,7 @@ import {
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
 import { contratosBarreiraHttp } from '../../../packages/contracts/src/barreira-http.ts';
+import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
 import {
   caminhoAcompanhamentoFamilia,
@@ -19,6 +20,8 @@ type Rota = Parameters<ReturnType<typeof configurarPacientesNativo>['executar']>
 
 function identificarRota(request: Request): Rota | undefined {
   const caminho = new URL(request.url).pathname;
+  if (request.method === 'GET' && casarCaminho(Object.values(caminhosFichaEquipe), caminho))
+    return 'ficha-equipe';
   if (request.method === 'POST' && caminho === caminhoListaCasos) return 'lista-casos';
   if (casarCaminho([caminhoPortalFamilia], caminho) && ['GET', 'POST'].includes(request.method))
     return 'portal-familia';
