@@ -520,6 +520,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/pacientes/:paciente_id/retrato-equipe"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes/:paciente_id/retrato-equipe"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_2DD831306BD7A3B909568788"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/previa-relatos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes/:paciente_id/previa-relatos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_1CC97BABD2C913CE7421ACDB"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/cadastro/barreira"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/cadastro/barreira"
   status = 200

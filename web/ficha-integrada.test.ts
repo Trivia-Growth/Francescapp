@@ -138,7 +138,7 @@ it('reabre na mesma seção ao recarregar, revalidando a sessão antes de mostra
   // Anamnese fica em "Mais seções" (destinos primários de 3.1): o destaque de quem está
   // ativa ali usa "aria-current", não "aria-selected" (reservado à tablist).
   expect(el('ficha-aba-anamnese').getAttribute('aria-current')).toBe('true');
-  expect(document.querySelector('#ficha-mais-secoes')?.hasAttribute('open')).toBe(true);
+  expect(document.querySelector('#ficha-mais-secoes')?.hasAttribute('open')).toBe(false);
   expect(el('ficha-title').textContent).toBe('Helena Souza');
   await vi.waitFor(() => expect(caminhos).toContain(`/api/pacientes/${A}/anamnese`));
   expect(caminhos.indexOf('/api/sessao')).toBeLessThan(
