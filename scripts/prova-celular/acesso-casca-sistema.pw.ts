@@ -100,6 +100,24 @@ test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autor
   expect(await page.evaluate(() => sessionStorage.getItem('tempos-login-google'))).toBeNull();
 });
 
+test('retorno Google divergente não consulta sessão nem marca sucesso', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('fluxo-google', 'A'.repeat(22));
+    sessionStorage.setItem('tempos-login-google', JSON.stringify({ inicio: Date.now() }));
+  });
+  const pedidos: string[] = [];
+  page.on('request', (pedido) => pedidos.push(new URL(pedido.url()).pathname));
+  await page.goto(`/web/index.html?fluxo=${'B'.repeat(22)}`);
+  await expect(page.locator('#login-feedback')).toContainText('Não foi possível entrar com Google');
+  expect(pedidos).not.toContain('/api/sessao');
+  expect(
+    await page.evaluate(() =>
+      performance.getEntriesByType('mark').some(({ name }) => name.startsWith('ffcm:google:')),
+    ),
+  ).toBe(false);
+  expect(await page.evaluate(() => sessionStorage.getItem('tempos-login-google'))).toBeNull();
+});
+
 test('o skip-link aparece com o foco e leva ao conteúdo', async ({ page }) => {
   await page.goto('/web/index.html');
   await expect(page.locator('#login-view')).toBeVisible();

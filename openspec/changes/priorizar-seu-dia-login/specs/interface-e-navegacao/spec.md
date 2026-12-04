@@ -9,6 +9,16 @@ A abertura de Seu dia SHALL solicitar o resumo autorizado e os avisos da audiên
 - **WHEN** resumo e avisos concluem e a carteira ou a fila ainda está carregando
 - **THEN** o conteúdo principal permanece disponível e os recortes exibem seus estados de carga
 
+#### Scenario: reabertura com resumo guardado
+
+- **WHEN** Seu dia reaparece com um resumo da mesma audiência enquanto as leituras vigentes atualizam a tela
+- **THEN** o resumo guardado pode aparecer e os recortes esperam a conclusão das leituras vigentes
+
+#### Scenario: resposta após troca de audiência
+
+- **WHEN** a audiência muda enquanto uma leitura de avisos ainda está em voo
+- **THEN** essa resposta não libera os recortes da nova audiência
+
 #### Scenario: atualização da contagem
 
 - **WHEN** o resumo é renovado com a mesma audiência após a abertura de Seu dia

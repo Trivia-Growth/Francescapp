@@ -35,7 +35,6 @@ function preparar() {
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-tecnica', sessao);
-  sessionStorage.setItem('perfil-sessao', `${sessao}|profissional`);
   expect(document.hidden).toBe(false);
   onTestFinished(() => window.dispatchEvent(new Event('pagehide')));
 }
@@ -70,6 +69,7 @@ afterEach(() => {
 
 it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agregado', async () => {
   preparar();
+  sessionStorage.setItem('perfil-sessao', `${sessao}|profissional`);
   // A semana dos indicadores vem do servidor mesmo com a data do aparelho adiantada.
   vi.setSystemTime(new Date('2026-12-09T15:00:00Z'));
   const responderResumo: ((resposta: Response) => void)[] = [];
@@ -261,7 +261,9 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
   vi.setSystemTime(new Date('2026-12-07T02:59:55Z'));
   const responderResumo: ((resposta: Response) => void)[] = [];
+  let leiturasDaFila = 0;
   vi.stubGlobal('fetch', async (url: URL) => {
+    if (url.pathname === '/api/pacientes' && url.searchParams.has('pendencia')) leiturasDaFila++;
     if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
     return new Promise<Response>((resolver) => responderResumo.push(resolver));
   });
@@ -282,6 +284,7 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
   const home = within(document.getElementById('home-view') as HTMLElement);
   expect(home.getByText('3')).toBeDefined();
   expect(responderResumo).toHaveLength(2);
+  expect(leiturasDaFila).toBe(0);
   responderResumo[1]?.(new Response(null, { status: 503 }));
   await vi.waitFor(() =>
     expect(home.getByRole('alert').textContent).toBe(
@@ -289,6 +292,7 @@ it('reabre com a semana em cache após a estimativa e aceita o mesmo período no
     ),
   );
 
+  await vi.waitFor(() => expect(leiturasDaFila).toBe(1));
   await vi.advanceTimersByTimeAsync(15_000);
   expect(responderResumo).toHaveLength(2);
   home.getByRole('button', { name: 'Tentar novamente' }).click();

@@ -301,9 +301,8 @@ async function lerGuardado<D>(
 }
 
 /* Leituras antecipadas da abertura (item 2 do plano de otimização de 03/12/2026; antes F1,
- * #136, retirada no #150). Na recarga, a aba já sabe o id da sessão: a primeira página da
- * carteira, a fila de pendências da Home e o resumo de "Seu dia" saem junto com
- * `/api/sessao`, em vez de depois dela. O servidor autoriza cada pedido, e o cliente só
+ * #136, retirada no #150). Na recarga da carteira ou da ficha, a aba já sabe o id da sessão
+ * e antecipa as leituras da rota junto com `/api/sessao`. O servidor autoriza cada pedido, e o cliente só
  * entrega a resposta depois de a sessão confirmada ser a do pedido
  * (`ClienteFFCM.anteciparLeitura`): nada é pintado antes de `aplicarSessao`. Recusa da
  * sessão, outra identidade ou nova entrada recusam a antecipada e `aoEsquecerSessao` a
@@ -721,7 +720,7 @@ for (const id of ['email', 'password', 'familiar-email', 'familiar-senha'])
 
 // A navegação mantém os mesmos links e seu estado de autorização nas duas larguras.
 let revisaoAvisos = 0;
-let avisosIniciaisConcluidos = false;
+let revisaoAvisosConcluida: number | undefined;
 
 function fecharGavetaLateral(): void {
   casca.fecharGaveta();
@@ -3187,7 +3186,6 @@ function descartarVinculoDaFicha(id: string): void {
 
 function apagarPacientes(): void {
   ++revisaoAvisos;
-  avisosIniciaisConcluidos = false;
   descarteDaVolta = null;
   encerrarResumoCarteira();
   fecharAgenda();
@@ -3894,7 +3892,7 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  if (avisosIniciaisConcluidos && resumoCarteira && resumoCarteira.props.estado !== 'carregando')
+  if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
     homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
@@ -4730,9 +4728,9 @@ function aplicarSessao(atual: Sessao): void {
           revisao: revisaoDaLeitura,
           servico: criarServicoAvisosHttp(identidadeAtual),
           aoConcluir: () => {
-            if (revisaoDaLeitura !== revisaoAvisos || avisosIniciaisConcluidos) return;
-            avisosIniciaisConcluidos = true;
-            desenharHomeEditorial();
+            if (revisaoDaLeitura !== revisaoAvisos) return;
+            revisaoAvisosConcluida = revisaoDaLeitura;
+            if (homeEditorial && !homeEditorial.liberarRecortes) desenharHomeEditorial();
           },
         }
       : null,
