@@ -2042,7 +2042,10 @@ function secoesDaFicha(
           confirmarVinculoFonte,
           aoRecusarDocumentos: () => negarSecaoDaFicha('documentos'),
           paciente,
-          guardadas: { ler: lerGuardado, lido: lidoGuardado },
+          guardadas: {
+            ler: lerGuardado,
+            lido: <D>(recurso: readonly string[]) => lidoGuardado<D>(recurso, RETENCAO_LEITURA_MS),
+          },
           fontes: {
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             ...fontesExtras,
@@ -3052,15 +3055,56 @@ function limparContextoCarteira(erro?: string): void {
   desenharCarteiraEditorial();
 }
 
-function invalidarLeiturasCarteira(): void {
+function interromperLeiturasCarteira(): void {
   fecharDistribuicaoEtapas();
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
-  // Uma antecipada ainda não adotada é anterior à gravação: não pode substituir a releitura.
+  // Uma antecipada ainda não adotada é anterior à gravação ou à ocultação: não pode
+  // substituir a releitura.
   preleituras.clear();
+}
+
+function descartarGuardadoDaCarteira(): void {
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
+}
+
+function invalidarLeiturasCarteira(): void {
+  interromperLeiturasCarteira();
+  descartarGuardadoDaCarteira();
+}
+
+/* Volta ao app (item 8 do plano de otimização de 03/12/2026, aprovado pelo dono em 03/12).
+ * Ao esconder, a tela continua sumindo e as leituras em voo são interrompidas, mas o que a
+ * sessão já leu deixa de ser apagado na hora: na volta em menos de 60 s, `revalidarAcesso`
+ * confirma a sessão (e o vínculo da ficha) e só então a tela reaparece, mostrando o guardado
+ * recuado enquanto relê. Oculta por 60 s ou mais, a volta descarta como antes, antes de
+ * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`).
+ *
+ * A Família segue a mesma regra para a lista de casos. Na ficha, a reconfirmação é do vínculo
+ * e da audiência da seção aberta. Os blocos das outras seções na Visão mostram o guardado
+ * dentro de 60 s e relêem, como na navegação interna. */
+let descarteDaVolta: { desde: number; pacienteComEtapa?: string } | null = null;
+
+/** Depois de uma ocultação longa, descarta os blocos antes de revalidar a sessão. */
+function conferirDescarteDaVolta(): void {
+  const pendente = descarteDaVolta;
+  descarteDaVolta = null;
+  if (!pendente || Date.now() - pendente.desde < RETENCAO_LEITURA_MS) return;
+  descartarGuardadoDaCarteira();
+  const identidade = api.identidadeAtual();
+  if (!pendente.pacienteComEtapa || !identidade || !modConsultas) return;
+  for (const blocos of blocosDaVisaoPorSecao.values()) {
+    for (const bloco of blocos)
+      if (bloco !== 'andamento')
+        modConsultas.descartarGrupoDeLeituras(
+          identidade,
+          'visao',
+          pendente.pacienteComEtapa,
+          bloco,
+        );
+  }
 }
 
 function atualizarCarteiraAposGravacao(pacienteId?: string): void {
@@ -3125,6 +3169,7 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  descarteDaVolta = null;
   encerrarResumoCarteira();
   fecharAgenda();
   fecharFicha();
@@ -3717,7 +3762,8 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     return;
   if (resumoCarteira?.emVoo && !renovarApartir) return;
   const anterior =
-    resumoCarteira?.leitura ?? lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
+    resumoCarteira?.leitura ??
+    lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira, RETENCAO_LEITURA_MS);
   encerrarResumoCarteira();
   const venceu =
     anterior?.renovacao?.tipo === 'servidor' && anterior.renovacao.em <= performance.now();
@@ -5808,7 +5854,8 @@ document.addEventListener('visibilitychange', () => {
       fecharHome();
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
-      invalidarLeiturasCarteira();
+      interromperLeiturasCarteira();
+      descarteDaVolta ??= { desde: Date.now() };
       leituraFicha?.abort();
       leituraFicha = null;
       pacientesDaPagina = [];
@@ -5818,23 +5865,17 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && ficha && fichaPaciente) {
     const secao = ficha.secaoAtual();
     if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
-      // A Etapa conserva a intenção no mesmo caso. As outras fontes voltam a consultar
-      // somente depois que a casca e o editor reconfirmarem o acesso.
+      // A Etapa conserva a intenção no mesmo caso. As outras fontes só reaparecem depois que
+      // a casca e o editor reconfirmarem o acesso, mostrando o guardado (até 60 s) e relendo.
       suspenderLeituraDaVisao(true);
-      const identidade = api.identidadeAtual();
-      if (identidade && modConsultas) {
-        for (const blocos of blocosDaVisaoPorSecao.values()) {
-          for (const bloco of blocos)
-            if (bloco !== 'andamento')
-              modConsultas.descartarGrupoDeLeituras(identidade, 'visao', fichaPaciente.id, bloco);
-        }
-      }
+      if (descarteDaVolta) descarteDaVolta.pacienteComEtapa = fichaPaciente.id;
     } else if (
       secao === 'visao' ||
       (sessao?.usuario.perfil === 'familia' && secao !== 'diario' && secao !== 'falar-com-equipe')
     )
       ficha.limparSecao();
   }
+  if (!document.hidden) conferirDescarteDaVolta();
   void revalidarAcesso();
 });
 homeView.addEventListener('click', (evento) => {
