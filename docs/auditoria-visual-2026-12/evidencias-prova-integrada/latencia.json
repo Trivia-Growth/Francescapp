@@ -1,0 +1,1454 @@
+[
+  {
+    "tela": "central",
+    "largura": 390,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 120,
+      "sessaoMs": 270.7000000476837,
+      "deslocamento": 0
+    },
+    "molduraMs": 355.4000000357628,
+    "acaoMs": 416.9000000357628,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "largura": 390,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 580.5,
+      "deslocamento": 0.24208280743630634
+    },
+    "molduraMs": 1052.5999999642372,
+    "acaoMs": 1397.8999999761581,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "largura": 390,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 1473.7999999523163,
+      "deslocamento": 1.144070291222048
+    },
+    "molduraMs": 1550.8999999761581,
+    "acaoMs": 4436.099999964237,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "largura": 1440,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 132,
+      "sessaoMs": 252.30000001192093,
+      "deslocamento": 0.41016110729327426
+    },
+    "molduraMs": 339.10000002384186,
+    "acaoMs": 408.60000002384186,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "largura": 1440,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 568.5,
+      "deslocamento": 0.3886910960674941
+    },
+    "molduraMs": 1044.0999999642372,
+    "acaoMs": 1285.300000011921,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "largura": 1440,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 132,
+      "sessaoMs": 1467.3999999761581,
+      "deslocamento": 0.40494665878986635
+    },
+    "molduraMs": 1545.300000011921,
+    "acaoMs": 4448.199999988079,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "largura": 390,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 132,
+      "sessaoMs": 278.7999999523163,
+      "listaMs": 372.89999997615814,
+      "deslocamento": 0
+    },
+    "molduraMs": 372.69999998807907,
+    "acaoMs": 499.5999999642372,
+    "transicaoFichaMs": 92.09999996423721,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "largura": 390,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 112,
+      "sessaoMs": 557.5,
+      "listaMs": 918,
+      "deslocamento": 0.48905555643145066
+    },
+    "molduraMs": 1033.9000000357628,
+    "acaoMs": 1044.1000000238419,
+    "transicaoFichaMs": 85.69999998807907,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "largura": 390,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 132,
+      "sessaoMs": 1464.800000011921,
+      "listaMs": 2727.800000011921,
+      "deslocamento": 0.8376819858832824
+    },
+    "molduraMs": 1541.5,
+    "acaoMs": 2882.899999976158,
+    "transicaoFichaMs": 113.20000004768372,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "largura": 1440,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 128,
+      "sessaoMs": 263.9000000357628,
+      "listaMs": 352.69999998807907,
+      "deslocamento": 0.3419161555118849
+    },
+    "molduraMs": 360.4000000357628,
+    "acaoMs": 471.10000002384186,
+    "transicaoFichaMs": 96.5,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "largura": 1440,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 132,
+      "sessaoMs": 577,
+      "listaMs": 942,
+      "deslocamento": 0.39761154480399097
+    },
+    "molduraMs": 1052.1000000238419,
+    "acaoMs": 1062.800000011921,
+    "transicaoFichaMs": 81.30000001192093,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "largura": 1440,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 136,
+      "sessaoMs": 1481.4000000357628,
+      "listaMs": 2749.699999988079,
+      "deslocamento": 0.39761154480399097
+    },
+    "molduraMs": 1560,
+    "acaoMs": 2922,
+    "transicaoFichaMs": 86.10000002384186,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "largura": 390,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 116,
+      "sessaoMs": 250.5999999642372,
+      "deslocamento": 0
+    },
+    "molduraMs": 379.30000001192093,
+    "acaoMs": 397.0999999642372,
+    "rede": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "largura": 390,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 553.9000000357628,
+      "deslocamento": 0.7703995953958489
+    },
+    "molduraMs": 1057.2000000476837,
+    "acaoMs": 1070.5,
+    "rede": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "largura": 390,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 1457.5999999642372,
+      "deslocamento": 0.895886023149044
+    },
+    "molduraMs": 3069.599999964237,
+    "acaoMs": 3082.5,
+    "rede": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "largura": 1440,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 128,
+      "sessaoMs": 285.19999998807907,
+      "deslocamento": 0.878193470351817
+    },
+    "molduraMs": 433.39999997615814,
+    "acaoMs": 462,
+    "rede": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "largura": 1440,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 128,
+      "sessaoMs": 572.5,
+      "deslocamento": 0.878193470351817
+    },
+    "molduraMs": 1056.5,
+    "acaoMs": 1070,
+    "rede": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "largura": 1440,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 132,
+      "sessaoMs": 1472.7000000476837,
+      "deslocamento": 0.878193470351817
+    },
+    "molduraMs": 3086.800000011921,
+    "acaoMs": 3100.300000011921,
+    "rede": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "largura": 390,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 104,
+      "sessaoMs": 250,
+      "deslocamento": 0
+    },
+    "molduraMs": 375.69999998807907,
+    "acaoMs": 473.69999998807907,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "largura": 390,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 112,
+      "sessaoMs": 564.3000000119209,
+      "deslocamento": 0.06990576164197794
+    },
+    "molduraMs": 1043.5,
+    "acaoMs": 1892.800000011921,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "largura": 390,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 116,
+      "sessaoMs": 1475.5,
+      "deslocamento": 0.19539218939517308
+    },
+    "molduraMs": 3112,
+    "acaoMs": 5505.699999988079,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "largura": 1440,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 112,
+      "sessaoMs": 250.39999997615814,
+      "deslocamento": 0.3340459463948903
+    },
+    "molduraMs": 389.5999999642372,
+    "acaoMs": 491.7999999523163,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "largura": 1440,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 545.8000000119209,
+      "deslocamento": 0.3335911045739027
+    },
+    "molduraMs": 1049.5,
+    "acaoMs": 1923,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "largura": 1440,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 1475.8999999761581,
+      "deslocamento": 0.3335911045739027
+    },
+    "molduraMs": 3096.399999976158,
+    "acaoMs": 5499.899999976158,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "largura": 390,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 269.39999997615814,
+      "deslocamento": 0
+    },
+    "molduraMs": 385.60000002384186,
+    "acaoMs": 399.39999997615814,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "largura": 390,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 128,
+      "sessaoMs": 559.4000000357628,
+      "deslocamento": 0.5594847490582088
+    },
+    "molduraMs": 1062.300000011921,
+    "acaoMs": 1078.6000000238419,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "largura": 390,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 116,
+      "sessaoMs": 1493.3999999761581,
+      "deslocamento": 0.684971176811404
+    },
+    "molduraMs": 1578.300000011921,
+    "acaoMs": 1590.5,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "largura": 1440,
+    "atraso": 0,
+    "abertura": {
+      "primeiraPinturaMs": 112,
+      "sessaoMs": 250.69999998807907,
+      "deslocamento": 0.3584656863533094
+    },
+    "molduraMs": 381.39999997615814,
+    "acaoMs": 396.39999997615814,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "largura": 1440,
+    "atraso": 300,
+    "abertura": {
+      "primeiraPinturaMs": 120,
+      "sessaoMs": 556.3000000119209,
+      "deslocamento": 0.3589495467490784
+    },
+    "molduraMs": 1063.1000000238419,
+    "acaoMs": 1079.800000011921,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "largura": 1440,
+    "atraso": 1200,
+    "abertura": {
+      "primeiraPinturaMs": 124,
+      "sessaoMs": 1448.1000000238419,
+      "deslocamento": 0.3584656863533094
+    },
+    "molduraMs": 1551.5,
+    "acaoMs": 1566.6000000238419,
+    "rede": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  }
+]

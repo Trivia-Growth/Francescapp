@@ -346,6 +346,7 @@ test('foco de retry do feed sobrevive a espera e erro, e respeita a saída do co
   const regiao = page.getByRole('region', { name: 'Atualizações do caso' });
   const tentar = regiao.getByRole('button', { name: 'Tentar atualizações novamente' });
   const titulo = regiao.getByRole('heading', { name: 'Atualizações do caso' });
+  await expect(tentar).toBeVisible();
   const liberarErro = segurar(portalGabriel);
   try {
     await tentar.focus();
