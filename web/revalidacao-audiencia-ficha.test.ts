@@ -251,6 +251,7 @@ it.each([
     ocultar(false);
     await vi.waitFor(() => expect(confirmacoes).toHaveLength(2));
     expect(document.getElementById('patients-view')?.hidden).toBe(true);
+    expect(pedidos).not.toContain(`${caso}/retrato-equipe`);
     confirmacoes[1]?.responder(envelope(dados));
     await vi.waitFor(() => expect(document.getElementById('patients-view')?.hidden).toBe(false));
     expect(textoSecao(secao)).toContain(texto);
@@ -266,6 +267,7 @@ it.each([
       '/api/sessao',
       `${caso}/vinculo`,
       `${caso}/${secao}`,
+      `${caso}/retrato-equipe`,
     ]);
   },
 );
