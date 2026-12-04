@@ -303,8 +303,11 @@ describe('consulta da trilha de auditoria (FR-039)', () => {
 
     await vi.waitFor(() => expect(linhas(raiz)).toHaveLength(1));
     const filtroCaso = raiz.querySelector<HTMLSelectElement>('#auditoria-caso');
-    expect(filtroCaso).not.toBeNull();
-    expect([...(filtroCaso?.options ?? [])].map((opcao) => opcao.value)).toEqual(['']);
+    if (!filtroCaso) throw new Error('Filtro por caso ausente');
+    fireEvent.focusIn(filtroCaso);
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível listar os casos.'));
+    expect([...filtroCaso.options].map((opcao) => opcao.value)).toEqual(['']);
+    expect(linhas(raiz)).toHaveLength(1);
   });
 
   it('a listagem não segura a largura do conteúdo: o envelope usa min-w-0', async () => {
