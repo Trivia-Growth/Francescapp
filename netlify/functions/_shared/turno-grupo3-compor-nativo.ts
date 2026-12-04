@@ -5,6 +5,7 @@ import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/
 import { operarTurnoGrupo3 } from './turno-grupo3-nativo.ts';
 import { turnoGrupo3Http } from '../../../packages/contracts/src/turno-passagem.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarTurnoGrupo3 } from './turno-grupo3-executor-nativo.ts';
@@ -59,7 +60,7 @@ export async function comporTurnoGrupo3(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (
         !alvo ||
@@ -77,8 +78,9 @@ export async function comporTurnoGrupo3(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -97,7 +99,7 @@ export async function comporTurnoGrupo3(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false, erro: { codigo: inicial.estado }, request_id: requestIdNegacao };

@@ -4,6 +4,7 @@ import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/co
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
 import { operarPendenciaNativa } from './pendencia-nativa.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarPendenciaNativa } from './executor-pendencia-nativo.ts';
@@ -59,7 +60,7 @@ export async function comporPendenciaNativa(
     verificarCancelamento();
     const pedido = new Request(request, { signal: controle.signal });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
       // Origem divergente numa escrita é pedido malformado, não falta de credencial —
@@ -80,8 +81,9 @@ export async function comporPendenciaNativa(
         return { estado: 'servico_indisponivel' as const };
       }
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -106,7 +108,7 @@ export async function comporPendenciaNativa(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false, erro: { codigo: inicial.estado }, request_id: requestIdFalha };
