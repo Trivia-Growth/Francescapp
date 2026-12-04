@@ -116,6 +116,24 @@ test('Família pelo modo interno: nenhuma rota da equipe sai na recarga', async 
   await expect.poll(() => pedidos.some((p) => p.caminho.startsWith('/api/familiar/'))).toBe(true);
 });
 
+test('Família em Seu dia: só a carteira familiar sai após a confirmação da sessão', async ({
+  page,
+}) => {
+  await recarregarComo(page, 'interno', 'familia');
+  const familia = {
+    ...sessaoAdministrador,
+    usuario: { ...sessaoAdministrador.usuario, perfil: 'familia' },
+    capacidades: [],
+  };
+  const pedidos = await interceptar(page, { status: 200, json: envelope(familia) });
+  await page.goto('/web/index.html#home');
+  await expect.poll(() => pedidos.some((p) => p.caminho.startsWith('/api/familiar/'))).toBe(true);
+  expect(pedidos.filter((p) => p.antesDaSessao).map((p) => p.caminho)).toEqual(['/api/sessao']);
+  expect(
+    pedidos.filter(({ caminho }) => /^\/api\/(pacientes|avisos)([/?]|$)/.test(caminho)),
+  ).toEqual([]);
+});
+
 /* Revisão independente do #189 (achado 1): no modo Google, outra aba pode ter trocado o cookie.
  * A sessão confirmada é outra, válida; a antecipada da sessão guardada não é adotada (seria
  * recusada e derrubaria o acesso) e a tela lê de novo com a sessão confirmada. */

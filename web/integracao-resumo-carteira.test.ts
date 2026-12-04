@@ -35,6 +35,7 @@ function preparar() {
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-tecnica', sessao);
+  sessionStorage.setItem('perfil-sessao', `${sessao}|profissional`);
   expect(document.hidden).toBe(false);
   onTestFinished(() => window.dispatchEvent(new Event('pagehide')));
 }
@@ -67,7 +68,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete só o agregado', async () => {
+it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agregado', async () => {
   preparar();
   // A semana dos indicadores vem do servidor mesmo com a data do aparelho adiantada.
   vi.setSystemTime(new Date('2026-12-09T15:00:00Z'));
@@ -95,15 +96,15 @@ it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete s
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(responderSessao).toBeDefined());
   expect(responderResumo).toHaveLength(0);
+  expect(leiturasPaciente).toEqual([]);
   responderSessao?.(respostaDaJornada('/api/sessao'));
   const home = within(document.getElementById('home-view') as HTMLElement);
   const casos = within(document.getElementById('lista-view') as HTMLElement);
-  await vi.waitFor(() => {
-    const fila = within(home.getByRole('region', { name: 'Casos que precisam de atenção' }));
-    expect(fila.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined();
-  });
-  expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined();
+  await vi.waitFor(() =>
+    expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined(),
+  );
   expect(responderResumo).toHaveLength(1);
+  expect(leiturasPaciente).toEqual([]);
 
   irPara('#carteira');
   await vi.waitFor(() =>
@@ -137,6 +138,60 @@ it('compartilha o resumo em voo, publica fila e lista enquanto espera e repete s
   expect(casos.queryByText('999')).toBeNull();
   responderResumo[3]?.(envelope({ ...resumo, total_casos: 43 }));
   await vi.waitFor(() => expect(casos.getByText('43')).toBeDefined());
+});
+
+it('mostra o resumo enquanto os recortes carregam e o atualiza sem repetir as listas', async () => {
+  preparar();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date('2026-12-07T02:59:55Z'));
+  const pedidosResumo: ((resposta: Response) => void)[] = [];
+  const pedidosLista: { busca: string; responder: (resposta: Response) => void }[] = [];
+  let responderAvisos: ((resposta: Response) => void) | undefined;
+  vi.stubGlobal('fetch', async (url: URL) => {
+    if (url.pathname === caminhoResumo)
+      return new Promise<Response>((responder) => pedidosResumo.push(responder));
+    if (url.pathname === '/api/avisos')
+      return new Promise<Response>((responder) => {
+        responderAvisos = responder;
+      });
+    if (url.pathname === '/api/pacientes')
+      return new Promise<Response>((responder) =>
+        pedidosLista.push({ busca: url.search, responder }),
+      );
+    return respostaDaJornada(url.pathname);
+  });
+
+  await montarCascaParaTeste();
+  const home = within(document.getElementById('home-view') as HTMLElement);
+  await vi.waitFor(() => {
+    expect(pedidosResumo).toHaveLength(1);
+    expect(responderAvisos).toBeDefined();
+  });
+  expect(pedidosLista).toEqual([]);
+  pedidosResumo[0]?.(resumoComData(resumo, '2026-12-07T02:59:55Z'));
+  await vi.waitFor(() => expect(home.getByText('42')).toBeDefined());
+  expect(pedidosLista).toEqual([]);
+
+  // A indisponibilidade dos avisos tem estado próprio e não impede as leituras restantes.
+  responderAvisos?.(new Response(null, { status: 503 }));
+  await vi.waitFor(() => expect(pedidosLista).toHaveLength(2));
+  expect(
+    pedidosLista.map(({ busca }) => new URLSearchParams(busca).get('pendencia')).sort(),
+  ).toEqual(['abertas', null]);
+  expect(home.getByText('42')).toBeDefined();
+  expect(home.queryByRole('link', { name: /Pessoa fictícia/ })).toBeNull();
+  for (const pedido of pedidosLista) pedido.responder(respostaDaJornada('/api/pacientes'));
+  const fila = within(home.getByRole('region', { name: 'Casos que precisam de atenção' }));
+  await vi.waitFor(() => expect(fila.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined());
+
+  await vi.advanceTimersByTimeAsync(5_000);
+  await vi.waitFor(() => expect(pedidosResumo).toHaveLength(2));
+  expect(fila.getByRole('link', { name: /Pessoa fictícia/ })).toBeDefined();
+  pedidosResumo[1]?.(
+    resumoComData({ ...resumoDaSemanaSeguinte, total_casos: 43 }, '2026-12-07T03:00:01Z'),
+  );
+  await vi.waitFor(() => expect(home.getByText('43')).toBeDefined());
+  expect(pedidosLista).toHaveLength(2);
 });
 
 it('agenda a nova semana pelo relógio local compatível quando a resposta vem sem Date', async () => {

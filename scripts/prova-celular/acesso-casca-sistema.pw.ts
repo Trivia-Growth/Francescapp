@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { supabase } from '../../config/ambientes.json';
+import { responder } from '../../web/fixtures/despachante.js';
 import { conferirAxe } from './axe.js';
 
 /* Prova da fatia 10y (limpeza final, 2c): a tela de acesso, a saída, o aviso sem JavaScript,
@@ -39,14 +41,63 @@ for (const largura of [320, 390, 1440]) {
   });
 }
 
-test('Google envia o formulário da organização com o fluxo preenchido', async ({ page }) => {
+test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autorizado', async ({
+  page,
+}) => {
+  let inicio: string[] | undefined;
+  await page.route('**/api/auth/google', async (rota) => {
+    const fluxo = new URLSearchParams(rota.request().postData() ?? '').get('fluxo');
+    expect(rota.request().method()).toBe('POST');
+    expect(fluxo).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    inicio = await page.evaluate(() =>
+      performance
+        .getEntriesByType('mark')
+        .filter(({ name }) => name.startsWith('ffcm:google:'))
+        .map(({ name }) => name),
+    );
+    return rota.fulfill({
+      status: 303,
+      headers: { location: `/web/index.html?fluxo=${fluxo}` },
+    });
+  });
+  let liberarSessao!: () => void;
+  const sessaoPendente = new Promise<void>((resolver) => {
+    liberarSessao = resolver;
+  });
+  await page.route('**/api/sessao', async (rota) => {
+    await sessaoPendente;
+    return rota.fulfill({ json: responder('/api/sessao') });
+  });
+
   await page.goto('/web/index.html');
-  const envio = page.waitForRequest(
-    (req) => req.method() === 'POST' && new URL(req.url()).pathname === '/api/auth/google',
-  );
-  await page.getByRole('button', { name: 'Entrar com Google da organização' }).click();
-  const corpo = new URLSearchParams((await envio).postData() ?? '');
-  expect(corpo.get('fluxo')).toMatch(/^[A-Za-z0-9_-]{20,}$/);
+  const dica = page.locator('link[rel="dns-prefetch"]#dns-login-google');
+  expect(await dica.count()).toBe(0);
+  const botao = page.getByRole('button', { name: 'Entrar com Google da organização' });
+  await botao.focus();
+  await expect(dica).toHaveAttribute('href', `https://${supabase.ref}.supabase.co`);
+  await botao.hover();
+  await expect(dica).toHaveCount(1);
+  await botao.click();
+  await expect(page.locator('#revalidacao-status')).toBeVisible();
+  expect(inicio).toEqual(['ffcm:google:clique', 'ffcm:google:oauth-inicio']);
+  const marcasDoRetorno = () =>
+    page.evaluate(() =>
+      (performance.getEntriesByType('mark') as PerformanceMark[])
+        .filter(({ name }) => name.startsWith('ffcm:google:'))
+        .map(({ name, detail }) => ({ name, detail })),
+    );
+  const recebidas = await marcasDoRetorno();
+  expect(recebidas.map(({ name }) => name)).toEqual(['ffcm:google:callback-retorno']);
+  liberarSessao();
+  await expect(page.locator('#patients-view')).toBeVisible();
+  const marcas = await marcasDoRetorno();
+  expect(marcas.map(({ name }) => name)).toEqual([
+    'ffcm:google:callback-retorno',
+    'ffcm:google:sessao-pronta',
+  ]);
+  expect(marcas[0]?.detail.desdeInicioMs).toBeGreaterThanOrEqual(0);
+  expect(marcas[1]?.detail.desdeCliqueMs).toBeGreaterThanOrEqual(marcas[0]?.detail.desdeCliqueMs);
+  expect(await page.evaluate(() => sessionStorage.getItem('tempos-login-google'))).toBeNull();
 });
 
 test('o skip-link aparece com o foco e leva ao conteúdo', async ({ page }) => {

@@ -77,6 +77,14 @@ import {
 } from './servico-documentos-http.js';
 import { criarServicoPendenciasHttp } from './servico-pendencias-http.js';
 import { limparAparelho, registrarCascaOffline } from './casca-offline.js';
+import {
+  anteciparDnsGoogle,
+  consumirTemposLoginGoogle,
+  marcarCliqueGoogle,
+  marcarInicioGoogle,
+  marcarRetornoGoogle,
+  marcarSessaoGooglePronta,
+} from './tempos-login-google.js';
 import { criarServicoAvisosHttp } from './servico-avisos-http.js';
 import { criarServicoAuditoriaHttp } from './servico-auditoria-http.js';
 import { criarServicoRegrasAtendimentoHttp } from './servico-regras-atendimento-http.js';
@@ -313,7 +321,6 @@ async function lerGuardado<D>(
  *  que não leem sessão nem dado (os interruptores de disponibilidade de edição e de
  *  substituição em `rota-edicao-paciente.ts` e `rota-substituicao-case-manager.ts`). */
 const PRAZO_PRELEITURA_MS = 15_000;
-const FILA_PENDENCIAS: FiltrosCarteira = { pendencia: 'abertas' };
 const PERFIL_DA_SESSAO = 'perfil-sessao';
 const preleituras = new Map<
   string,
@@ -384,14 +391,10 @@ function anteciparAbertura(): void {
   if (!perfil) return;
   const rota = lerRota();
   const carteira = rota.tipo === 'carteira' && !listaRicaHabilitada;
-  // A ficha procura o caso na primeira página antes de abrir; a Home e a carteira a listam.
-  if (rota.tipo === 'home' || rota.tipo === 'ficha' || carteira)
+  // A ficha procura o caso na primeira página. Seu dia começa só com a sessão confirmada.
+  if (rota.tipo === 'ficha' || carteira)
     anteciparLeitura(recursoCarteira(), () => api.listarPacientes());
-  if (rota.tipo === 'home')
-    anteciparLeitura(recursoCarteira(FILA_PENDENCIAS), () =>
-      api.listarPacientes(undefined, FILA_PENDENCIAS),
-    );
-  if (rota.tipo === 'home' || rota.tipo === 'carteira')
+  if (rota.tipo === 'carteira')
     anteciparLeitura(recursoResumoCarteira, () =>
       api.consultarResumoCarteira(new AbortController().signal),
     );
@@ -523,6 +526,14 @@ const falhaGoogle =
  * que é falha do serviço: aqui repetir não resolve, e a tela precisa dizer isso. */
 const semAutorizacaoGoogle =
   urlInicial.pathname === '/' && urlInicial.searchParams.get('acesso') === 'sem_autorizacao';
+const retornoGoogle =
+  retornosFluxo.length === 1 && !retornoInvalido && !falhaGoogle && !semAutorizacaoGoogle;
+const temposGoogle =
+  retornosFluxo.length || falhaGoogle || semAutorizacaoGoogle
+    ? consumirTemposLoginGoogle()
+    : undefined;
+if (retornoGoogle) marcarRetornoGoogle(temposGoogle);
+let medirSessaoGoogle = retornoGoogle;
 if (falhaGoogle || semAutorizacaoGoogle) {
   urlInicial.searchParams.delete('acesso');
   window.history.replaceState(
@@ -556,6 +567,10 @@ const familiarEmail = elemento<HTMLInputElement>('familiar-email');
 const familiarSenha = elemento<HTMLInputElement>('familiar-senha');
 const familiarBotao = elemento<HTMLButtonElement>('familiar-login-submit');
 const googleForm = elemento<HTMLFormElement>('google-login-form');
+const botaoGoogle = elemento<HTMLButtonElement>('google-login-submit');
+botaoGoogle.addEventListener('focus', anteciparDnsGoogle);
+botaoGoogle.addEventListener('pointerenter', anteciparDnsGoogle);
+botaoGoogle.addEventListener('click', marcarCliqueGoogle);
 googleForm.addEventListener('submit', (evento) => {
   if (loginOcupado) {
     evento.preventDefault();
@@ -572,6 +587,7 @@ googleForm.addEventListener('submit', (evento) => {
     sessionStorage.setItem('fluxo-google', fluxo);
     if (sessionStorage.getItem('fluxo-google') !== fluxo) throw new Error();
     elemento<HTMLInputElement>('google-fluxo').value = fluxo;
+    marcarInicioGoogle();
   } catch {
     evento.preventDefault();
     aviso(
@@ -705,6 +721,7 @@ for (const id of ['email', 'password', 'familiar-email', 'familiar-senha'])
 
 // A navegação mantém os mesmos links e seu estado de autorização nas duas larguras.
 let revisaoAvisos = 0;
+let avisosIniciaisConcluidos = false;
 
 function fecharGavetaLateral(): void {
   casca.fecharGaveta();
@@ -3169,6 +3186,8 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  ++revisaoAvisos;
+  avisosIniciaisConcluidos = false;
   descarteDaVolta = null;
   encerrarResumoCarteira();
   fecharAgenda();
@@ -3875,6 +3894,8 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
+  if (avisosIniciaisConcluidos && resumoCarteira && resumoCarteira.props.estado !== 'carregando')
+    homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
   const agendaAcoes =
@@ -4368,6 +4389,7 @@ function mostrarHome(): void {
   const controle = new AbortController();
   leituraHome = controle;
   homeEditorial = {
+    liberarRecortes: false,
     servico: {
       listar: async (filtros) => {
         try {
@@ -4691,6 +4713,7 @@ function aplicarSessao(atual: Sessao): void {
     mostrarCarteira();
   }
   const areasPermitidas = areasDisponiveis(atual);
+  const revisaoDaLeitura = ++revisaoAvisos;
   casca.atualizarNavegacao({
     home: temHome,
     ...navegacaoAdministrativa(areasPermitidas),
@@ -4704,8 +4727,13 @@ function aplicarSessao(atual: Sessao): void {
     avisos: temHome
       ? {
           identidade: [atual.usuario.id, atual.session_id, atual.usuario.perfil].join('|'),
-          revisao: ++revisaoAvisos,
+          revisao: revisaoDaLeitura,
           servico: criarServicoAvisosHttp(identidadeAtual),
+          aoConcluir: () => {
+            if (revisaoDaLeitura !== revisaoAvisos || avisosIniciaisConcluidos) return;
+            avisosIniciaisConcluidos = true;
+            desenharHomeEditorial();
+          },
         }
       : null,
   });
@@ -5941,6 +5969,10 @@ async function restaurarSessao(): Promise<void> {
     const atual = await confirmando;
     if (versao !== revisao) return;
     aplicarSessao(atual);
+    if (medirSessaoGoogle) {
+      medirSessaoGoogle = false;
+      marcarSessaoGooglePronta(temposGoogle);
+    }
     if (falhaGoogle || semAutorizacaoGoogle) {
       aviso(
         'workspace-feedback',
@@ -5962,6 +5994,7 @@ async function restaurarSessao(): Promise<void> {
     await abrirPelaRota();
   } catch (erro) {
     if (versao !== revisao) return;
+    medirSessaoGoogle = false;
     mostrarAcesso(
       erro instanceof FalhaApi && erro.status === 401
         ? semAutorizacaoGoogle
@@ -6049,8 +6082,7 @@ const casca = iniciarCasca(
           loginOcupado = valor;
           loginFields.disabled = familiarFields.disabled = valor;
           acessoInterno.setAttribute('aria-busy', String(valor));
-          const botaoGoogle = googleForm.querySelector<HTMLButtonElement>('button[type=submit]');
-          if (botaoGoogle) botaoGoogle.disabled = valor;
+          botaoGoogle.disabled = valor;
         },
       },
     }),
