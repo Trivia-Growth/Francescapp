@@ -49,7 +49,7 @@ it('mantém o literal do roteamento igual ao caminho que o handler atende', () =
       tabelaEncaminhamentoApi.some(
         (rota) =>
           rota.funcao === 'concessoes-equipe' &&
-          rota.destino === 'edge' &&
+          rota.destino !== 'netlify' &&
           rota.padrao === caminhoConcessoesEquipe,
       ),
     ).toBe(true);

@@ -57,10 +57,10 @@
 
 [[redirects]]
   from = "/api/sessao"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/auth/api/sessao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/sessao"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_9FF7CCB1923EC794F1D6AB81"
+  signed = "NETLIFY_ASSINATURA_ROTA_DD8C558507A2A36216D569DB"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -193,10 +193,10 @@
 
 [[redirects]]
   from = "/api/pacientes/:paciente_id/plano"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/plano/api/pacientes/:paciente_id/plano"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/plano"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_0FA1462D4414737695DE41A8"
+  signed = "NETLIFY_ASSINATURA_ROTA_DABDCBA41BBFDF5E13C2FD7D"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -353,10 +353,42 @@
 
 [[redirects]]
   from = "/api/pacientes"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_0448810728B553DD81557448"
+  signed = "NETLIFY_ASSINATURA_ROTA_2B3C45144B1FDA02593C98B1"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/casos/:paciente_id/etapa"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/casos/:paciente_id/etapa"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_49640DF72B7129662545CDF8"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/casos/:paciente_id/andamento"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/casos/:paciente_id/andamento"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_AB8CEDF2181C5580C72CCCE4"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/resumo"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/resumo"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_193CE3AE41EB2CA76BC9968C"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/casos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/casos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_02343932C7C99ED662AFEFFB"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -401,10 +433,10 @@
 
 [[redirects]]
   from = "/api/cadastro/barreira"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/cadastro/barreira"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/cadastro/barreira"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_C7159D3C8F5B2410F17BAF8B"
+  signed = "NETLIFY_ASSINATURA_ROTA_4E94189D718CB1D63E0B1397"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -432,11 +464,19 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/pacientes/edicao/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/edicao-paciente/api/pacientes/edicao/disponibilidade"
+  from = "/api/pacientes/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_13E646657653193C47970753"
+  signed = "NETLIFY_ASSINATURA_ROTA_313065BD07D9993ACC407683"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/edicao/disponibilidade"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/edicao/disponibilidade"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_D19DB624B63B93BEB6FE66F1"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -505,10 +545,10 @@
 
 [[redirects]]
   from = "/api/admin/concessoes-equipe"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/concessoes-equipe/api/admin/concessoes-equipe"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/concessoes-equipe"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_CE2C7B2AB4D1AB8C6119720E"
+  signed = "NETLIFY_ASSINATURA_ROTA_8920E194F24C863D991E1499"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -537,10 +577,10 @@
 
 [[redirects]]
   from = "/api/pacientes/:paciente_id/anamnese"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/anamnese/api/pacientes/:paciente_id/anamnese"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/anamnese"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_46A0651B96E4EC9E1C9C3C5F"
+  signed = "NETLIFY_ASSINATURA_ROTA_95B16164BC4FF5EB9AF97989"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -593,10 +633,10 @@
 
 [[redirects]]
   from = "/api/pacientes/:paciente_id/linha-tempo"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/linha-tempo/api/pacientes/:paciente_id/linha-tempo"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/linha-tempo"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_30514E958BF02F18744462FF"
+  signed = "NETLIFY_ASSINATURA_ROTA_B851F0C7698A3FD98D65637F"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -609,18 +649,18 @@
 
 [[redirects]]
   from = "/api/pacientes/:paciente_id/rede-cuidado"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/rede-cuidado/api/pacientes/:paciente_id/rede-cuidado"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/rede-cuidado"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_5416F01809D59C14A6C38892"
+  signed = "NETLIFY_ASSINATURA_ROTA_4C1C76042065D728EFD81051"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
   from = "/api/pacientes/:paciente_id/pendencias"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pendencias/api/pacientes/:paciente_id/pendencias"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/pendencias"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_AEF2C8F2C4D4739E6A953A5A"
+  signed = "NETLIFY_ASSINATURA_ROTA_50960C24B53D0C54227E64EE"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -649,10 +689,10 @@
 
 [[redirects]]
   from = "/api/pacientes/:paciente_id/documentos"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/documentos/api/pacientes/:paciente_id/documentos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/documentos"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_D1DFEF87F40A2E5B9898B7C3"
+  signed = "NETLIFY_ASSINATURA_ROTA_F3F4A99DF8B522BEE241C896"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -689,10 +729,10 @@
 
 [[redirects]]
   from = "/api/avisos"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/avisos/api/avisos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/avisos"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_7AEF47ADF001DDA16174B526"
+  signed = "NETLIFY_ASSINATURA_ROTA_22B3093473D832CE18AFA336"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -881,10 +921,10 @@
 
 [[redirects]]
   from = "/api/financeiro/audiencia"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/financeiro/api/financeiro/audiencia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/audiencia"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_698799A3E906043EA69F34A0"
+  signed = "NETLIFY_ASSINATURA_ROTA_C23D6987C22CF102914034B6"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -993,10 +1033,10 @@
 
 [[redirects]]
   from = "/api/pacientes/substituicao-case-manager/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/substituicao-case-manager/api/pacientes/substituicao-case-manager/disponibilidade"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/substituicao-case-manager/disponibilidade"
   status = 200
   force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_053FFA3174EB770E74A642F6"
+  signed = "NETLIFY_ASSINATURA_ROTA_38BB6A9376A58DF0FDE8CC6B"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]

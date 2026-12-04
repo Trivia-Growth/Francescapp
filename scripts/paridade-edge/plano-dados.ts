@@ -8,6 +8,7 @@ import { outroPaciente, paciente } from './plano-comum.ts';
 assert.equal(process.env.FFCM_VAULT_DB_HOST, 'db.localhost');
 assert.equal(process.env.FFCM_SUPABASE_URL, 'http://127.0.0.1:55421');
 const { pool, referencias, keyIdAtestado } = configurarDependenciasNativas(process.env);
+const soEquipe = process.argv.includes('--so-equipe');
 const comandos = ['begin;'];
 const envelopeSql = (envelope: unknown) =>
   `'${JSON.stringify(envelope).replaceAll("'", "''")}'::jsonb`;
@@ -26,12 +27,13 @@ try {
     );
   }
 
-  for (const [n, paciente_id, visibilidade, versao] of [
+  const objetivos = [
     [31, paciente, 'publica', 1],
     [32, paciente, 'publica', 1],
     [32, paciente, 'interna', 2],
     [33, outroPaciente, 'publica', 1],
-  ] as const) {
+  ] as const;
+  for (const [n, paciente_id, visibilidade, versao] of soEquipe ? [] : objetivos) {
     const objetivo_id = `60000000-0000-4000-8000-0000000000${n}`;
     const registro_id = `61000000-0000-4000-8000-0000000000${versao === 1 ? n : 34}`;
     const objetivo = {
@@ -68,10 +70,11 @@ try {
       values ('${registro_id}','${objetivo_id}',${versao},${versao === 1 ? 'null' : 1},${envelopeSql(envelope)},'${pessoa(1)}','${visibilidade}');`);
   }
 
-  for (const [n, visibilidade] of [
+  const orientacoes = [
     [31, 'publica'],
     [32, 'interna'],
-  ] as const) {
+  ] as const;
+  for (const [n, visibilidade] of soEquipe ? [] : orientacoes) {
     const orientacao_id = `62000000-0000-4000-8000-0000000000${n}`;
     const registro_id = `63000000-0000-4000-8000-0000000000${n}`;
     const conteudo = {

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import toml from '@iarna/toml';
 import { expect, it } from 'vitest';
 import * as edicao from '../edicao-paciente.ts';
+import { dominiosDaApi } from '../../../supabase/functions/api/dominios.ts';
 import { config as pacientes } from '../pacientes.ts';
 import {
   aplicarBlocoNetlifyToml,
@@ -48,7 +49,6 @@ it('o netlify.toml carrega exatamente o bloco gerado da tabela', () => {
 it.each(['/api/pacientes/resumo', '/api/pacientes/casos'])(
   'reserva %s para pacientes quando a rota por ID também o alcança',
   (caminho) => {
-    expect(pacientes.path).toContain(caminho);
     const indice = tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === caminho);
     expect(tabelaEncaminhamentoApi[indice]?.funcao).toBe('pacientes');
     const porId = tabelaEncaminhamentoApi.find(
@@ -57,14 +57,16 @@ it.each(['/api/pacientes/resumo', '/api/pacientes/casos'])(
     const edicaoPaciente = (edicao as { config?: { path: string[]; excludedPath: string[] } })
       .config;
     if (porId?.destino === 'netlify') {
+      expect(pacientes.path).toContain(caminho);
       expect(edicaoPaciente?.path).toContain('/api/pacientes/:paciente_id');
       expect(edicaoPaciente?.excludedPath).toContain(caminho);
     } else {
       // O rewrite com `force` vence o `config.path` da função (corte do lote 4, 03/12/2026: a
-      // rota por ID na Edge capturou `resumo` e `casos`). Só pode ir à Edge com eles, e a regra
-      // deles precisa vir antes no `netlify.toml`, porque vale a primeira que casa.
+      // rota por ID na Edge capturou `resumo` e `casos`). Só pode sair da Netlify com eles, e a
+      // regra deles precisa vir antes no `netlify.toml`, porque vale a primeira que casa.
       expect(edicaoPaciente).toBeUndefined();
-      expect(tabelaEncaminhamentoApi[indice]?.destino).toBe('edge');
+      expect(pacientes.path).not.toContain(caminho);
+      expect(tabelaEncaminhamentoApi[indice]?.destino).not.toBe('netlify');
     }
     expect(indice).toBeLessThan(
       tabelaEncaminhamentoApi.findIndex((rota) => rota.padrao === '/api/pacientes/:paciente_id'),
@@ -142,6 +144,28 @@ it('a regra é rewrite assinado em sa-east-1, preservando parâmetro e consulta 
     { padrao: '/api/x', funcao: 'Plano/../outra' },
   ])
     expect(() => regraNetlify({ ...torta, destino: 'edge' })).toThrow();
+});
+
+it('caminho com destino api tem o domínio na agregadora (E11)', () => {
+  for (const rota of tabelaEncaminhamentoApi.filter((linha) => linha.destino === 'api'))
+    expect(Object.hasOwn(dominiosDaApi, rota.funcao), `${rota.padrao} → ${rota.funcao}`).toBe(true);
+});
+
+it('destino api aponta a regra para a agregadora, com o segredo de api + padrão (E11)', () => {
+  const dominio = {
+    padrao: '/api/pacientes/:paciente_id/plano',
+    funcao: 'plano',
+    destino: 'edge',
+  } as const;
+  const agregada = { ...dominio, destino: 'api' } as const;
+  const regra = toml.parse(regraNetlify(agregada)) as { redirects: Array<Record<string, unknown>> };
+  expect(regra.redirects[0]?.to).toBe(
+    'https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/plano',
+  );
+  expect(regra.redirects[0]?.signed).toBe(variavelAssinaturaDaRegra(agregada));
+  // A chave do domínio não serve na agregadora, nem a da agregadora no domínio.
+  expect(variavelAssinaturaDaRegra(agregada)).not.toBe(variavelAssinaturaDaRegra(dominio));
+  expect(gerarBlocoNetlifyToml([agregada])).toContain('/functions/v1/api/');
 });
 
 it('reverter um caminho é trocar a linha da tabela: a regra some e nada mais muda', () => {

@@ -1,4 +1,4 @@
-import { comando, id, valor } from './lote4-comum.ts';
+import { comando, id, pacienteDaExecucao, valor } from './lote4-comum.ts';
 import { type Lote, pessoa, sessao } from './tipos.ts';
 
 /** Lote 4 — `pacientes` (carteira, cadastro e barreira de cadastro). Fixture: `sessao.sql` +
@@ -20,6 +20,30 @@ const entrada = {
   responsavel_id: pessoa(1),
 };
 const cadastro = { entrada, reserva_id: id(1), geracao_reserva: epoca };
+// Paciente criado na fase `cadastro`; antes dela, um id que não existe.
+const paciente = (await pacienteDaExecucao()) ?? id(99);
+const leitura = (
+  nome: string,
+  caminho: string,
+  n: number | 'jwt_forjado' | undefined,
+  esperado: number,
+  outra?: number,
+) => ({
+  nome,
+  caminho,
+  ...(n === undefined ? {} : { pessoa: n }),
+  cabecalhos: { 'x-sessao': sessao(outra ?? (typeof n === 'number' ? n : 1)) },
+  esperado,
+});
+const casos = (nome: string, n: number | undefined, esperado: number) => ({
+  nome,
+  caminho: '/api/pacientes/casos',
+  metodo: 'POST',
+  ...(n === undefined ? {} : { pessoa: n }),
+  cabecalhos: comando(n ?? 1),
+  corpo: JSON.stringify({ limite: 20 }),
+  esperado,
+});
 const carteira = (n: number) => ({
   caminho: '/api/pacientes',
   pessoa: n,
@@ -167,6 +191,38 @@ export const lote: Lote = {
     conferencia: [
       { nome: 'carteira do administrador', ...carteira(1), esperado: 200 },
       { nome: 'carteira da pessoa 9 antes da concessão', ...carteira(9), esperado: 200 },
+    ],
+    // Leituras da Visão e de Seu dia que entram no passo 1 da agregadora (E11) e não tinham
+    // prova Node×Edge (#193). `ffcm.etapas_caso.ativo` desligado, como em produção.
+    leituras: [
+      leitura('resumo do administrador', '/api/pacientes/resumo', 1, 200),
+      leitura('resumo do profissional', '/api/pacientes/resumo', 2, 200),
+      leitura('resumo sem cookie', '/api/pacientes/resumo', undefined, 401),
+      leitura('resumo sem concessão', '/api/pacientes/resumo', 3, 401),
+      leitura('resumo com x-sessao de outra pessoa', '/api/pacientes/resumo', 1, 401, 2),
+      // A lista rica é POST (leitura com filtros no corpo), com `FFCM_LISTA_CASOS_RICA` ligado.
+      casos('casos do administrador', 1, 200),
+      casos('casos do profissional', 2, 200),
+      casos('casos sem cookie', undefined, 401),
+      casos('casos de sessão encerrada', 4, 401),
+      leitura('casos por GET não existe', '/api/pacientes/casos', 1, 404),
+      leitura('etapa com o serviço desligado', `/api/casos/${paciente}/etapa`, 1, 404),
+      leitura('andamento com o serviço desligado', `/api/casos/${paciente}/andamento`, 1, 404),
+    ],
+    // O mesmo com `ffcm.etapas_caso.ativo` ligado no banco.
+    etapas: [
+      leitura('etapa do administrador', `/api/casos/${paciente}/etapa`, 1, 200),
+      leitura('andamento do administrador', `/api/casos/${paciente}/andamento`, 1, 200),
+      leitura('etapa sem acesso ao caso', `/api/casos/${paciente}/etapa`, 2, 403),
+      leitura('andamento sem acesso ao caso', `/api/casos/${paciente}/andamento`, 2, 403),
+      leitura('etapa de caso inexistente', `/api/casos/${id(98)}/etapa`, 1, 403),
+      leitura('etapa sem cookie', `/api/casos/${paciente}/etapa`, undefined, 401),
+      leitura(
+        'andamento com JWT de outro emissor',
+        `/api/casos/${paciente}/andamento`,
+        'jwt_forjado',
+        401,
+      ),
     ],
     concedido: [{ nome: 'carteira da pessoa 9 com o acesso', ...carteira(9), esperado: 200 }],
     revogado: [

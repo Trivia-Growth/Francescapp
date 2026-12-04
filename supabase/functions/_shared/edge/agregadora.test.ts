@@ -1,6 +1,10 @@
 import { readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { tabelaEncaminhamentoApi } from '../../../../netlify/functions/_shared/encaminhamento-api.ts';
+import {
+  caminhoRegistroTurno,
+  caminhoUltimoTurnoCompartilhado,
+} from '../../../../packages/contracts/src/registro-turno.ts';
 import { dominiosDaApi } from '../../api/dominios.ts';
 import { type AtenderDominio, criarAgregadora } from './agregadora.ts';
 import { cabecalhoAssinaturaProxy } from './assinatura-proxy.ts';
@@ -162,6 +166,25 @@ it('registro do turno e escala chegam cada um ao seu domínio, na precedência d
     'pacientes',
   ]);
 });
+
+it.each([caminhoRegistroTurno, caminhoUltimoTurnoCompartilhado])(
+  'a agregadora entrega %s ao handler de registro do turno',
+  async (padrao) => {
+    const { atender } = criarAgregadora({
+      nome: 'api',
+      tabela: tabelaEncaminhamentoApi,
+      dominios: dominiosDaApi,
+      fonte: fonteComSegredoProxy,
+    });
+    const caminho = padrao.replace(/:[a-z_]+/g, 'id-invalido');
+    const resposta = await atender(await pedidoAssinado(`${base}${caminho}`, 'api', padrao));
+    // A rota de registro rejeita os parâmetros antes da autenticação e de qualquer consulta.
+    expect(resposta.status).toBe(422);
+    expect((await resposta.json()).erro.codigo).toBe('entrada_invalida');
+  },
+  // O primeiro pedido também carrega e transforma o grafo real do domínio de pacientes.
+  20_000,
+);
 
 it('cobre toda função de domínio publicada, e cada padrão chega ao domínio que o atende hoje', () => {
   const publicadas = readdirSync(new URL('../../', import.meta.url), { withFileTypes: true })

@@ -39,10 +39,24 @@ delete from identidade.concessao_equipe where id in (
 SQL
 }
 limpar_equipe
+# Migrations posteriores à referência de produção (maiores que versao-maxima.txt), como em
+# plano-rodar.sh e clinico.sh: o resumo da carteira e as etapas do caso dependem delas, e a
+# produção já as tem. Não são idempotentes: só aplicar se a pilha ainda não as recebeu.
+if [ "$(sql -c "select count(*) from pg_policies where policyname = 'orientacao_idempotencia_select'")" = 0 ]; then
+  maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
+  for migration in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
+    sql < "$migration" >/dev/null
+  done
+fi
 $pilha fixture sessao >/dev/null
 sql < scripts/paridade-edge/lote4.sql >/dev/null
+# O enriquecimento da lista decifra o e-mail do responsável pelo caso.
+node --experimental-transform-types --no-warnings scripts/paridade-edge/plano-dados.ts \
+  --so-equipe > "$log/equipe.sql"
+sql < "$log/equipe.sql" >/dev/null
 
 ligados="FFCM_PACIENTES_ATIVADO=true FFCM_EDICAO_PACIENTE_ATIVADA=true FFCM_CONTATO_ATIVADO=true
+FFCM_LISTA_CASOS_RICA=true
 FFCM_ACESSO_PACIENTE_ATIVADO=true FFCM_BARREIRA_ACESSO_ATIVADA=true FFCM_CONSULTA_VINCULOS_ATIVA=true
 FFCM_CRIACAO_EQUIPE_ATIVA=true FFCM_CONSULTA_EQUIPE_ATIVA=true FFCM_BARREIRA_EQUIPE_ATIVADA=true
 FFCM_CONVITE_FAMILIAR_ATIVO=true FFCM_CONTATO_ATIVADO=true
@@ -123,6 +137,20 @@ paciente=$(sql -c "select paciente_id from operacao.reserva_cadastro where id = 
 conferir "pacientes criados pela reserva" 1 "$(sql -c "select count(*) from cadastro.paciente where id = '$paciente'")"
 conferir "reservas de cadastro da execução" 1 "$(sql -c "select count(*) from operacao.reserva_cadastro where id = '$(id 1)'")"
 fase pacientes ligado lote4-pacientes conferencia
+fase pacientes ligado lote4-pacientes leituras
+direto pacientes /api/pacientes/resumo
+# A referência pode não ter a flag do plano. A prova liga as duas só durante esta fase.
+chaves_etapas="'ffcm.etapas_caso.ativo', 'ffcm.plano.ativo'"
+sql -c "select format('update identidade.configuracao_sistema set valor = %L::jsonb where chave = %L;', valor, chave)
+  from identidade.configuracao_sistema where chave in ($chaves_etapas)" > "$log/flags-etapas.sql"
+sql -c "insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+  select gen_random_uuid(), chave, 'true'::jsonb, 'booleano', 'Fixture local de paridade lote 4', 'servidor'
+  from unnest(array[$chaves_etapas]) as flags(chave)
+  on conflict (chave) do update set valor = excluded.valor" >/dev/null
+fase pacientes ligado lote4-pacientes etapas
+sql -c "delete from identidade.configuracao_sistema where chave in ($chaves_etapas)
+  and rotulo = 'Fixture local de paridade lote 4'" >/dev/null
+sql < "$log/flags-etapas.sql" >/dev/null
 conferir "paciente na carteira da pessoa 9 antes da concessão (netlify edge)" "0 0" "$(carteira9)"
 fase edicao-paciente ligado lote4-edicao-paciente antes
 direto edicao-paciente "/api/pacientes/$paciente"
