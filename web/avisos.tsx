@@ -64,9 +64,11 @@ const classePainel = [
 export function TelaAvisos({
   servico,
   revisao,
+  aoConcluir,
 }: {
   servico: ServicoAvisos;
   revisao?: number;
+  aoConcluir?: () => void;
 }) {
   const [itens, definirItens] = useState<readonly Aviso[]>([]);
   const [naoLidos, definirNaoLidos] = useState(0);
@@ -158,12 +160,15 @@ export function TelaAvisos({
     let ativa = true;
     // O primeiro paint da casca não espera a consulta de avisos.
     queueMicrotask(() => {
-      if (ativa) void atualizar();
+      if (ativa)
+        void atualizar().then(() => {
+          if (ativa) aoConcluir?.();
+        });
     });
     return () => {
       ativa = false;
     };
-  }, [revisao, atualizar]);
+  }, [revisao, atualizar, aoConcluir]);
 
   return (
     <>
