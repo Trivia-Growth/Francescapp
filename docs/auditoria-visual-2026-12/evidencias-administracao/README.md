@@ -1,6 +1,6 @@
 # Administração · evidências do redesign 3.1–3.4
 
-Capturas no Chromium com dados fictícios e movimento reduzido. A coluna “antes” vem da linha de base `3cc58d4b`. A coluna “depois” usa o build de produção do #203 em loopback, sincronizado com a main `1a21f6ad`. A prova confirma a rota, o conteúdo carregado, Cormorant Garamond e DM Sans, e a largura sem transbordamento do documento. Os gabaritos destas áreas são os módulos de coleção **R4** (desktop) e **R9** (celular) e o formulário **R11** para Configuração, conforme `referencias-visuais.md`.
+Capturas no Chromium com dados fictícios e movimento reduzido. A coluna “antes” vem da linha de base `3cc58d4b`. A coluna “depois” usa o build de produção do #203 em loopback, sincronizado com a main `1993e018`. A prova confirma a rota, o conteúdo carregado, Cormorant Garamond e DM Sans, e a largura sem transbordamento do documento. Os gabaritos destas áreas são os módulos de coleção **R4** (desktop) e **R9** (celular) e o formulário **R11** para Configuração, conforme `referencias-visuais.md`.
 
 | Tela | 1440 px | 390 px |
 |---|---|---|

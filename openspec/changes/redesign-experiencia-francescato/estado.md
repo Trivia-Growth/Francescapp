@@ -28,7 +28,11 @@ O recorte de segurança inclui os critérios de Auditoria e Financeiro no navega
 
 O build em loopback forneceu dez pranchas em 390 e 1440 px e nove capturas adicionais para as larguras intermediárias. O roteiro confirmou o conteúdo, o carregamento das fontes e a largura útil. [Comparativos e roteiro](../../../docs/auditoria-visual-2026-12/evidencias-administracao/README.md)
 
-**Próximo passo.** Aplicar `verificar:pr` no HEAD limpo, usar `scripts/pr-pronto.sh` e confirmar os dois jobs de Qualidade para encaminhar ao aceite visual.
+**Sincronização final.** `verificar:pr` selou `aca883b4` com 622 Vitest, 243 Chromium e 14 capturas opcionais puladas. Durante esse gate a main recebeu #199 e #201. O merge normal para `1993e018` ficou em `3025d149`, sem conflitos. A revisão do merge confirmou que o descarte de sessão e o índice do #203 convivem com a retenção da Carteira no retorno do #199.
+
+No build sincronizado, o roteiro de link direto passou de novo. A CSP de produção manteve Trusted Types e registrou zero violações inesperadas em 19 seções da Ficha e 13 áreas administrativas. As 19 capturas e as pranchas regeneradas ficaram idênticas em bytes. A reexecução de banco passou 7/7, incluindo a suíte de consulta de sessão do #201.
+
+**Próximo passo.** Selar o HEAD com a nova base, usar `scripts/pr-pronto.sh` e confirmar os dois jobs de Qualidade para encaminhar ao aceite visual.
 
 
 ## Volta ao app · item 8 · #199
