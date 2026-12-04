@@ -21,6 +21,8 @@ export const caminhos = [
   '/api/pacientes/:paciente_id/vinculo',
   '/api/familiar/pacientes',
   '/api/familiar/pacientes/:paciente_id/portal',
+  '/api/familiar/pacientes/:paciente_id/acompanhamento',
+  '/api/pacientes/:paciente_id/publicacoes-familia',
   '/api/cadastro/barreira',
   '/api/cadastro/barreira/reservar',
   '/api/cadastro/barreira/encerrar',

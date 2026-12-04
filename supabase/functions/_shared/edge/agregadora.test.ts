@@ -139,6 +139,30 @@ it('falha ao importar responde o erro público e o pedido seguinte tenta de novo
   expect(tentativas).toBe(2);
 });
 
+it('registro do turno e escala chegam cada um ao seu domínio, na precedência da Netlify', () => {
+  const daApi = tabelaEncaminhamentoApi.filter((rota) => Object.hasOwn(dominiosDaApi, rota.funcao));
+  const destino = (caminho: string) => {
+    const padrao = casarCaminho(
+      daApi.map((rota) => rota.padrao),
+      caminho,
+    )?.padrao;
+    return [padrao, daApi.find((rota) => rota.padrao === padrao)?.funcao];
+  };
+  expect(destino('/api/pacientes/p-1/turnos/t-1/registro')).toEqual([
+    '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+    'pacientes',
+  ]);
+  expect(destino('/api/pacientes/p-1/turnos/escala/e-1')).toEqual([
+    '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
+    'turnos',
+  ]);
+  // O único caminho que casa os dois segue a ordem da tabela, como a regra da Netlify.
+  expect(destino('/api/pacientes/p-1/turnos/escala/registro')).toEqual([
+    '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+    'pacientes',
+  ]);
+});
+
 it('cobre toda função de domínio publicada, e cada padrão chega ao domínio que o atende hoje', () => {
   const publicadas = readdirSync(new URL('../../', import.meta.url), { withFileTypes: true })
     .filter((entrada) => entrada.isDirectory() && !['_shared', 'api'].includes(entrada.name))
@@ -173,6 +197,13 @@ it('cobre toda função de domínio publicada, e cada padrão chega ao domínio 
     [
       '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
       '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao',
+    ],
+    // #183: o registro do turno (pacientes) vem antes da escala na tabela, que é a ordem das
+    // regras da Netlify em produção. Só `turnos/escala/registro` casa os dois, e nenhum dos
+    // dois aceita esse caminho (turno e escala são UUID): a precedência não muda resposta.
+    [
+      '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+      '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
     ],
   ];
   for (const [i, antes] of daApi.entries())

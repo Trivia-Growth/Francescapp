@@ -384,6 +384,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/acompanhamento"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/familiar/pacientes/:paciente_id/acompanhamento"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_88CF984E6708685FB5A1E9DF"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/publicacoes-familia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/pacientes/:paciente_id/publicacoes-familia"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C3D6B960BDCBA2A0FB838E55"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/cadastro/barreira"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/pacientes/api/cadastro/barreira"
   status = 200
