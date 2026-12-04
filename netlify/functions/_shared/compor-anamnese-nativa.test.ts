@@ -52,11 +52,11 @@ describe('composição interna da anamnese', () => {
     expect(mocks.cofre).not.toHaveBeenCalled();
   });
 
-  it('usa cliente da sessão na RPC e revalida identidade antes da resposta', async () => {
+  it('usa cliente da sessão na RPC e, na leitura, autentica uma vez só', async () => {
     const rede = vi.fn(async (input: RequestInfo | URL) => {
       const caminho = new URL(String(input)).pathname;
       if (caminho === '/auth/v1/user') return Response.json({ id: usuario, aud: 'authenticated' });
-      if (caminho === '/rest/v1/rpc/consultar_sessao_nativa')
+      if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa')
         return Response.json({
           session_id: sessao,
           usuario: { id: usuario, perfil: 'profissional', ativo: true, versao: 1 },
@@ -82,7 +82,8 @@ describe('composição interna da anamnese', () => {
     expect(resultado.ok).toBe(true);
     expect(mocks.executar).toHaveBeenCalledOnce();
     expect(mocks.executar.mock.calls[0]?.[0].auth).toBeDefined();
-    expect(rede).toHaveBeenCalledTimes(4);
+    // GET: getUser + consulta de sessão uma vez; o revalidar reaproveita a primeira resposta.
+    expect(rede).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 });
