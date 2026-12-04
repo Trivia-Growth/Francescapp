@@ -8,32 +8,50 @@
  * as telas, que chegam por importação dinâmica. */
 
 type Identidade = { usuario_id: string; session_id: string };
-export type RecursoRetomavel = 'auditoria' | 'financeiro';
+export type PedidoAuditoria = {
+  filtros: { caso: string; acao: string; resultado: string; de: string; ate: string };
+  cursor: string | undefined;
+  anteriores: (string | undefined)[];
+};
+export type RetomadaFinanceiro = {
+  aba: 'valores' | 'despesas' | 'apuracao';
+  valores?: { profissional: string };
+  despesas?: { caso: string };
+  apuracao?: { profissional: string; inicio: string; fim: string };
+};
 
-const memoria = new Map<RecursoRetomavel, { dono: string; valor: unknown }>();
+type Retomadas = { auditoria: PedidoAuditoria; financeiro: RetomadaFinanceiro };
+type RecursoRetomavel = keyof Retomadas;
+const memoria: { [R in RecursoRetomavel]: { dono: string; valor: Retomadas[R] } | undefined } = {
+  auditoria: undefined,
+  financeiro: undefined,
+};
 
 const dono = (identidade: Identidade) => `${identidade.usuario_id}:${identidade.session_id}`;
 
-export function lerRetomada<T>(recurso: RecursoRetomavel, identidade: Identidade): T | undefined {
-  const guardada = memoria.get(recurso);
+export function lerRetomada<R extends RecursoRetomavel>(
+  recurso: R,
+  identidade: Identidade,
+): Retomadas[R] | undefined {
+  const guardada = memoria[recurso];
   if (!guardada) return undefined;
   if (guardada.dono !== dono(identidade)) {
-    memoria.delete(recurso);
+    memoria[recurso] = undefined;
     return undefined;
   }
-  return guardada.valor as T;
+  return guardada.valor;
 }
 
-export function gravarRetomada(
-  recurso: RecursoRetomavel,
+export function gravarRetomada<R extends RecursoRetomavel>(
+  recurso: R,
   identidade: Identidade,
-  valor: unknown,
+  valor: Retomadas[R],
 ): void {
-  memoria.set(recurso, { dono: dono(identidade), valor });
+  memoria[recurso] = { dono: dono(identidade), valor };
 }
 
 /** Sem argumento, esquece tudo (logout, troca de identidade ou de escopo). */
 export function esquecerRetomada(recurso?: RecursoRetomavel): void {
-  if (recurso) memoria.delete(recurso);
-  else memoria.clear();
+  if (!recurso || recurso === 'auditoria') memoria.auditoria = undefined;
+  if (!recurso || recurso === 'financeiro') memoria.financeiro = undefined;
 }

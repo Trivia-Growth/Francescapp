@@ -2,7 +2,7 @@
 
 ## Administração · 3.1–3.4 (frente Orca 20)
 
-**Atualizado em:** 03/12/2026 · **Branch:** `claude/redesign-administracao` · **Worktree:** `~/worktrees/redesign-administracao` · **Por:** Claude (Opus 5.5)
+**Atualizado em:** 04/12/2026 · **Branch:** `claude/redesign-administracao` · **Worktree:** `~/worktrees/redesign-administracao` · **PR:** [#203](https://github.com/Trivia-Growth/Francescapp/pull/203)
 
 **Onde está.** Implementação das quatro tarefas em um PR coeso de Administração, porque 3.1 troca a moldura de todas as áreas (caminho e título passam ao painel) e 3.2–3.4 só fazem sentido visual sobre ela; PRs separados deixariam títulos duplicados entre um merge e outro. Um commit por tarefa. Sem migration, sem rota nova, sem mudança de servidor ou de permissão.
 
@@ -18,7 +18,9 @@
 
 - `financeiro` e `financeiro-concessao-administracao` 30/30 (inclui retomada sem consulta automática e outra conta). Playwright `administracao-consumo` (Auditoria fria com zero GET de pacientes antes do filtro e um GET depois de abrir o filtro duas vezes; Como funciona frio com zero), `auditoria-primitivas` e `financeiro-controles-proprios`: 7/7.
 
-**Pendências e bloqueios.** Gate `verificar:pr`, revisão independente e aceite visual de Lucas pendentes. Nenhuma prova de servidor/banco foi necessária: nada de autorização mudou; a revogação financeira continua retirando a área pelo caminho existente (`descartarAreaNaoPermitida`).
+**Retomada Codex em 04/12.** A sincronização por merge normal com `origin/main` `1a21f6ad` preservou as notas do Portal e da Administração. Dois revisores Codex Sol avaliaram `6b38370c` com a base `1a21f6ad`, nos eixos Especificação e Padrões. Os ajustes da revisão bloqueiam reenvio incerto sem consulta bem-sucedida, aplicam cada gravação confirmada antes da conciliação, rejeitam limites por campo, descartam o catálogo perante 403, mantêm a retomada tipada sob guarda de geração, conservam foco escolhido durante importação e explicam o escopo na conferência de convite e conta. Os testes e as capturas anteriores acima são históricos. Evidência no build sincronizado e nos caminhos de autorização permanece pendente.
+
+**Próximo passo.** Concluir as provas focais e de autorização no servidor, substituir as capturas pelo build de produção em loopback e fechar a revisão do diff afetado. Aplicar `verificar:pr` no HEAD limpo, usar `scripts/pr-pronto.sh` e confirmar os dois jobs de Qualidade antes do aceite visual. Sem implantação, merge do PR ou migration remota.
 
 
 ## Portal da família · R6/R7 de 02/12 · C4.4

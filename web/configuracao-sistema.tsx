@@ -8,6 +8,7 @@ import {
   type ValorConfiguracao,
 } from '../packages/contracts/src/configuracao-sistema.ts';
 import type { ServicoConfiguracaoSistema } from './servico-configuracao-sistema-http.ts';
+import { resultadoIncerto, semPermissao } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
@@ -57,17 +58,12 @@ function textoDoValor(valor: ValorConfiguracao): string {
   return Array.isArray(valor) ? valor.join('\n') : String(valor);
 }
 
-function ajudaDoItem(item: ConfiguracaoSistema, tipo: ConfiguracaoSistema['tipo']): string {
-  const descricoes: string[] = [];
-  if (item.descricao) descricoes.push(item.descricao);
-  if (tipo === 'lista') descricoes.push('Escreva uma opção por linha.');
-  if (typeof item.minimo === 'number' && typeof item.maximo === 'number')
-    descricoes.push(`Valor aceito entre ${String(item.minimo)} e ${String(item.maximo)}.`);
-  else if (typeof item.minimo === 'number')
-    descricoes.push(`Valor mínimo: ${String(item.minimo)}.`);
-  else if (typeof item.maximo === 'number')
-    descricoes.push(`Valor máximo: ${String(item.maximo)}.`);
-  return descricoes.join(' ');
+function faixaDoItem({ minimo, maximo }: ConfiguracaoSistema): string {
+  if (typeof minimo === 'number' && typeof maximo === 'number')
+    return `Valor aceito entre ${String(minimo)} e ${String(maximo)}.`;
+  if (typeof minimo === 'number') return `Valor mínimo: ${String(minimo)}.`;
+  if (typeof maximo === 'number') return `Valor máximo: ${String(maximo)}.`;
+  return '';
 }
 
 function autoriaDoItem(
@@ -120,13 +116,31 @@ export function TelaConfiguracaoSistema({
   servicoRef.current = servico;
   // Ajustes com rascunho local (valor diferente do lido). A releitura não os remonta.
   const sujos = useRef(new Set<string>());
+  const acessoRecusado = useRef(false);
+  const geracaoLeitura = useRef(0);
+
+  function descartarAjustes() {
+    geracaoLeitura.current += 1;
+    acessoRecusado.current = true;
+    sujos.current.clear();
+    definirTela((anterior) => ({
+      ...anterior,
+      itens: [],
+      mudaram: new Set(),
+      carregando: false,
+      falhou: true,
+      status: 'Sua conta não pode consultar os ajustes.',
+    }));
+  }
 
   /** Releitura completa (montagem e Recarregar): remonta todos os ajustes. */
   const carregar = async (mensagemInicial = 'Carregando ajustes…') => {
+    const geracao = ++geracaoLeitura.current;
     definirTela((anterior) => ({ ...anterior, carregando: true, status: mensagemInicial }));
     try {
       const itens = await servicoRef.current.listar();
-      if (!ativa.current) return;
+      if (!ativa.current || geracao !== geracaoLeitura.current) return;
+      acessoRecusado.current = false;
       sujos.current.clear();
       definirTela((anterior) => ({
         itens,
@@ -139,12 +153,15 @@ export function TelaConfiguracaoSistema({
             ? 'Nenhum ajuste disponível.'
             : `${String(itens.length)} ${itens.length === 1 ? 'ajuste disponível' : 'ajustes disponíveis'}.`,
       }));
-    } catch {
+    } catch (erro) {
       if (!ativa.current) return;
+      if (semPermissao(erro)) {
+        descartarAjustes();
+        return;
+      }
+      if (geracao !== geracaoLeitura.current) return;
       definirTela((anterior) => ({
-        itens: [],
-        mudaram: new Set(),
-        geracao: anterior.geracao + 1,
+        ...anterior,
         carregando: false,
         falhou: true,
         status: 'Não foi possível carregar os ajustes. Tente recarregar.',
@@ -158,45 +175,38 @@ export function TelaConfiguracaoSistema({
    * versão do servidor; os demais com rascunho local ficam como estão, na versão que foi
    * lida, e por isso um envio posterior ainda é conferido pela versão esperada e recebe o
    * conflito se alguém mudou aquela chave. Os sem rascunho recebem o valor atual. */
-  // Gravações confirmadas por chave: uma releitura antiga nunca regride abaixo delas.
-  const confirmados = useRef(new Map<string, ConfiguracaoSistema>());
-  const geracaoConciliacao = useRef(0);
-  const conciliar = async (chave: string, confirmado?: ConfiguracaoSistema): Promise<boolean> => {
-    if (confirmado) confirmados.current.set(chave, confirmado);
-    const geracao = ++geracaoConciliacao.current;
-    const releitura = await servicoRef.current.listar().catch(() => null);
-    if (!ativa.current) return false;
-    // Duas conciliações em paralelo: só a mais nova publica. As gravações confirmadas da
-    // anterior já estão em `confirmados` e entram nesta.
-    if (geracao !== geracaoConciliacao.current) return releitura !== null;
-    const maisNovo = (lido: ConfiguracaoSistema) => {
-      const gravado = confirmados.current.get(lido.chave);
-      return gravado && gravado.versao > lido.versao ? gravado : lido;
-    };
+  const conciliar = async (chaveConferida?: string): Promise<boolean> => {
+    const geracao = ++geracaoLeitura.current;
+    let releitura: readonly ConfiguracaoSistema[];
+    try {
+      releitura = await servicoRef.current.listar();
+    } catch (erro) {
+      if (ativa.current) {
+        if (semPermissao(erro)) descartarAjustes();
+        else if (geracao === geracaoLeitura.current)
+          definirTela((anterior) => ({ ...anterior, carregando: false }));
+      }
+      return false;
+    }
+    if (!ativa.current || acessoRecusado.current || geracao !== geracaoLeitura.current)
+      return false;
+    if (chaveConferida) sujos.current.delete(chaveConferida);
+    const emEdicao = new Set(sujos.current);
     definirTela((anterior) => {
-      const lidos = new Map((releitura ?? []).map((item) => [item.chave, maisNovo(item)]));
-      if (!releitura)
-        for (const gravado of confirmados.current.values()) lidos.set(gravado.chave, gravado);
-      // Releitura falhou: só as gravações confirmadas mudam; o aviso de divergência fica.
-      const mudaram = new Set(releitura ? [] : anterior.mudaram);
-      const itens = anterior.itens.flatMap((atual) => {
-        const lido = lidos.get(atual.chave) ?? (releitura ? undefined : atual);
-        // Chave que saiu do catálogo autorizado sai da tela, com ou sem rascunho.
-        if (!lido) return [];
-        if (atual.chave === chave && (releitura || confirmado)) {
-          mudaram.delete(atual.chave);
-          return [lido];
-        }
-        if (!sujos.current.has(atual.chave)) return [lido];
-        if (lido.versao !== atual.versao) mudaram.add(atual.chave);
-        return [atual];
+      const anteriores = new Map(anterior.itens.map((item) => [item.chave, item]));
+      const mudaram = new Set<string>();
+      const itens = releitura.map((lido) => {
+        const atual = anteriores.get(lido.chave);
+        if (!atual) return lido;
+        // A releitura pode ter começado antes de outra gravação confirmada.
+        if (atual.versao > lido.versao) return atual;
+        if (!emEdicao.has(lido.chave)) return lido;
+        if (lido.versao > atual.versao) mudaram.add(lido.chave);
+        return atual;
       });
-      for (const [chaveNova, novo] of lidos)
-        if (!anterior.itens.some((item) => item.chave === chaveNova)) itens.push(novo);
-      return { ...anterior, itens, mudaram };
+      return { ...anterior, itens, mudaram, carregando: false };
     });
-    if (releitura || confirmado) sujos.current.delete(chave);
-    return releitura !== null;
+    return true;
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela. A máquina lê serviço, textos e estado por referência viva, então uma lista de dependências aqui só criaria releitura a cada repintura.
@@ -248,12 +258,23 @@ export function TelaConfiguracaoSistema({
                       valor,
                       versao_esperada: item.versao,
                     });
-                    if (!ativa.current) return;
-                    definirTela((anterior) => ({
-                      ...anterior,
-                      status: `“${atualizado.rotulo}” salvo.`,
-                    }));
-                    await conciliar(item.chave, atualizado);
+                    if (!ativa.current || acessoRecusado.current) return;
+                    sujos.current.delete(item.chave);
+                    definirTela((anterior) => {
+                      const mudaram = new Set(anterior.mudaram);
+                      mudaram.delete(item.chave);
+                      return {
+                        ...anterior,
+                        mudaram,
+                        itens: anterior.itens.map((atual) =>
+                          atual.chave === atualizado.chave && atual.versao <= atualizado.versao
+                            ? atualizado
+                            : atual,
+                        ),
+                        status: `“${atualizado.rotulo}” salvo.`,
+                      };
+                    });
+                    await conciliar();
                   }}
                 />
               </li>
@@ -288,6 +309,8 @@ function Ajuste({
   const [erroCampo, definirErroCampo] = useState('');
   /** Conflito de versão ou resultado desconhecido: oferece conferir o valor atual. */
   const [conferir, definirConferir] = useState(false);
+  const [conferindo, definirConferindo] = useState(false);
+  const [revisaoCampo, definirRevisaoCampo] = useState(0);
   const [ligado, definirLigado] = useState(item.valor === true);
   const restaurarFoco = useRef(false);
   // Nova versão aplicada a este ajuste (salvo ou valor atual pedido): o controle remonta com
@@ -298,13 +321,14 @@ function Ajuste({
     definirErroCampo('');
     if (!restaurarFoco.current) return;
     restaurarFoco.current = false;
-    // O controle tem o id do ajuste; o formulário dele é o alvo do foco perdido.
-    const controle = document.getElementById(identificador);
-    const formulario = controle?.closest('form');
-    if (controle && formulario && !formulario.contains(document.activeElement)) controle.focus();
-  }, [item.versao]);
+    // Só restaura foco perdido pela remontagem. A pessoa pode ter passado a outro ajuste.
+    if (document.activeElement === document.body) document.getElementById(identificador)?.focus();
+  }, [item.versao, revisaoCampo]);
   const identificador = `configuracao-${item.chave.replace(/[^a-z0-9]+/g, '-')}`;
-  const ajuda = ajudaDoItem(item, tipo);
+  const faixa = faixaDoItem(item);
+  const ajuda = [item.descricao, tipo === 'lista' && 'Escreva uma opção por linha.', faixa]
+    .filter(Boolean)
+    .join(' ');
   // Um rótulo visível por controle (SC-VIS-024-A): o título do ajuste é o `<label>`.
   const descritores = [
     ajuda ? `${identificador}-ajuda` : '',
@@ -336,7 +360,7 @@ function Ajuste({
   };
 
   const enviar = (formulario: HTMLFormElement) => {
-    if (salvando || bloqueado) return;
+    if (salvando || bloqueado || conferir || conferindo) return;
     const controle = formulario.elements.namedItem('valor') as ControleConfiguracao | null;
     if (!controle) return;
     const valor = lerCampo(tipo, controle);
@@ -349,6 +373,18 @@ function Ajuste({
       definirAviso('');
       controle.focus();
       return;
+    }
+    if (typeof valor === 'number') {
+      const { minimo, maximo } = item;
+      if (
+        (typeof minimo === 'number' && valor < minimo) ||
+        (typeof maximo === 'number' && valor > maximo)
+      ) {
+        definirErroCampo(faixa);
+        definirAviso('');
+        controle.focus();
+        return;
+      }
     }
     definirErroCampo('');
     definirConferir(false);
@@ -366,15 +402,22 @@ function Ajuste({
         // Recusa confirmada é diferente de resultado desconhecido: sem resposta, o ajuste pode
         // ter sido gravado, e a pessoa confere antes de reenviar. O servidor ainda protege
         // pela versão esperada.
-        const desconhecido = codigo !== 'conflito_versao' && codigo !== 'sem_permissao';
+        const desconhecido =
+          codigo !== 'conflito_versao' && codigo !== 'sem_permissao' && resultadoIncerto(erro);
         if (codigo === 'conflito_versao' || desconhecido) definirConferir(true);
         definirAviso(
           codigo === 'conflito_versao'
             ? 'Alguém alterou este ajuste enquanto você editava. Veja o valor atual e tente de novo.'
             : codigo === 'sem_permissao'
               ? 'Sua conta não pode alterar esta configuração.'
-              : 'Não foi possível confirmar se o ajuste foi salvo. Veja o valor atual antes de enviar de novo.',
+              : desconhecido
+                ? 'Não foi possível confirmar se o ajuste foi salvo. Veja o valor atual antes de enviar de novo.'
+                : 'O ajuste foi recusado. Confira o valor informado.',
         );
+        if (codigo !== 'conflito_versao' && codigo !== 'sem_permissao' && !desconhecido) {
+          definirErroCampo('Confira o valor informado.');
+          controle.focus();
+        }
       })
       .finally(() => definirSalvando(false));
   };
@@ -459,7 +502,7 @@ function Ajuste({
       </div>
       <div className="configuracao-ajuste-controle">
         {/* O controle é não controlado: remontá-lo pela versão aplica o valor do servidor. */}
-        <Fragment key={item.versao}>{controle}</Fragment>
+        <Fragment key={`${item.versao}-${revisaoCampo}`}>{controle}</Fragment>
         <p id={`${identificador}-erro`} className="configuracao-ajuste-erro">
           {erroCampo}
         </p>
@@ -472,18 +515,27 @@ function Ajuste({
           </p>
         ) : null}
         <div className="configuracao-ajuste-acoes">
-          <Botao peso="principal" tipo="submit" salvando={salvando} aria-disabled={bloqueado}>
+          <Botao
+            peso="principal"
+            tipo="submit"
+            salvando={salvando}
+            disabled={conferir || conferindo}
+            aria-disabled={bloqueado || conferir || conferindo}
+          >
             Salvar
           </Botao>
           {conferir || mudouNoServidor ? (
             <Botao
               peso="secundario"
-              disabled={salvando}
+              disabled={salvando || conferindo || bloqueado}
               aoAtivar={() => {
                 definirAviso('Consultando o valor atual…');
-                restaurarFoco.current = true;
+                definirConferindo(true);
                 void aoPedirAtual().then((confirmado) => {
+                  definirConferindo(false);
                   if (confirmado) {
+                    restaurarFoco.current = true;
+                    definirRevisaoCampo((anterior) => anterior + 1);
                     definirConferir(false);
                     definirAviso('Valor atual carregado.');
                     return;

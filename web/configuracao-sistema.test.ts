@@ -4,6 +4,7 @@ import type { ConfiguracaoSistema } from '../packages/contracts/src/configuracao
 import { createElement, type ComponentProps } from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { TelaConfiguracaoSistema } from './configuracao-sistema.js';
+import { FalhaApi } from './api.js';
 
 function montarConfiguracaoSistema(
   raiz: HTMLElement,
@@ -251,6 +252,10 @@ it('resultado desconhecido oferece conferir; falha ao conferir preserva o rascun
     await vi.waitFor(() =>
       expect(raiz.textContent).toContain('Não foi possível confirmar se o ajuste foi salvo.'),
     );
+    const formulario = raiz.querySelector('form');
+    expect(formulario?.querySelector('button[type="submit"]')).toHaveProperty('disabled', true);
+    formulario?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(gravar).toHaveBeenCalledOnce();
     listarFalha = true;
     const conferir = [...raiz.querySelectorAll('button')].find(
       (botao) => botao.textContent === 'Ver valor atual',
@@ -261,9 +266,69 @@ it('resultado desconhecido oferece conferir; falha ao conferir preserva o rascun
       expect(raiz.textContent).toContain('Não foi possível consultar o valor atual.'),
     );
     expect(raiz.querySelector('input')?.value).toBe('pasta-em-edicao');
+    formulario?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(gravar).toHaveBeenCalledOnce();
     expect(
       [...raiz.querySelectorAll('button')].some((botao) => botao.textContent === 'Ver valor atual'),
     ).toBe(true);
+  } finally {
+    desmontar();
+    raiz.remove();
+  }
+});
+
+it('recusa na releitura de conferência retira o catálogo e o rascunho', async () => {
+  const raiz = document.createElement('div');
+  const listar = vi
+    .fn()
+    .mockResolvedValueOnce([ajuste])
+    .mockRejectedValueOnce(new FalhaApi('sem_permissao', 403));
+  const gravar = vi.fn().mockRejectedValue(new Error('sem resposta'));
+  const desmontar = montarConfiguracaoSistema(raiz, { listar, gravar });
+  try {
+    await vi.waitFor(() => expect(raiz.querySelector('input')?.value).toBe('pasta-ficticia'));
+    const formulario = raiz.querySelector('form');
+    if (!formulario) throw new Error('Formulário não montado');
+    fireEvent.submit(formulario);
+    await vi.waitFor(() => {
+      const conferir = [...raiz.querySelectorAll('button')].find(
+        (botao) => botao.textContent === 'Ver valor atual',
+      );
+      expect(conferir).toBeDefined();
+      conferir?.click();
+    });
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Sua conta não pode consultar os ajustes.'),
+    );
+    expect(raiz.querySelector('form')).toBeNull();
+    expect(gravar).toHaveBeenCalledOnce();
+  } finally {
+    desmontar();
+  }
+});
+
+it('valida os limites numéricos junto ao campo antes de gravar', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const listar = vi.fn(
+    async (): Promise<ConfiguracaoSistema[]> => [
+      { ...ajuste, tipo: 'numero', valor: 5, minimo: 1, maximo: 10 },
+    ],
+  );
+  const gravar = vi.fn();
+  const desmontar = montarConfiguracaoSistema(raiz, { listar, gravar });
+  try {
+    await vi.waitFor(() => expect(raiz.querySelector('input')?.value).toBe('5'));
+    const campo = raiz.querySelector('input');
+    const formulario = raiz.querySelector('form');
+    if (!campo || !formulario) throw new Error('Formulário não montado');
+    for (const invalido of ['0', '11']) {
+      fireEvent.input(campo, { target: { value: invalido } });
+      fireEvent.submit(formulario);
+      expect(campo.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(campo);
+    }
+    expect(gravar).not.toHaveBeenCalled();
   } finally {
     desmontar();
     raiz.remove();
@@ -305,11 +370,8 @@ it('releitura antiga que chega por último não regride a versão gravada de out
     formA.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     formB.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(releituras).toHaveLength(2));
-    // A releitura mais nova chega primeiro, com as duas gravações.
-    releituras[1]?.([
-      { ...ajuste, valor: 'pasta-nova', versao: 8 },
-      { ...outra, valor: 'Todos os dias', versao: 4 },
-    ]);
+    // Até uma releitura feita em réplica antiga não pode apagar as duas versões confirmadas.
+    releituras[1]?.([ajuste, outra]);
     await vi.waitFor(() => expect(raiz.textContent).toContain('“Horário de atendimento” salvo.'));
     // A antiga, anterior à gravação de B, chega por último e é descartada.
     releituras[0]?.([{ ...ajuste, valor: 'pasta-nova', versao: 8 }, outra]);
@@ -325,6 +387,17 @@ it('releitura antiga que chega por último não regride a versão gravada de out
         configuracao_chave: outra.chave,
         valor: 'Outro texto',
         versao_esperada: 4,
+      }),
+    );
+    fireEvent.input(raiz.querySelectorAll<HTMLInputElement>('input')[0] as HTMLInputElement, {
+      target: { value: 'pasta-na-versao-atual' },
+    });
+    formA.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(gravar).toHaveBeenLastCalledWith({
+        configuracao_chave: ajuste.chave,
+        valor: 'pasta-na-versao-atual',
+        versao_esperada: 8,
       }),
     );
   } finally {

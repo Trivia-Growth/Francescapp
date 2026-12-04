@@ -9,7 +9,9 @@ import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
  * `CAPTURAS_ADMINISTRACAO` definido: é evidência para o aceite visual, não regressão. */
 
 const CAPTURAS = process.env.CAPTURAS_ADMINISTRACAO;
-const AREAS = (process.env.AREAS_ADMINISTRACAO ?? 'equipe,configuracao,auditoria,financeiro')
+const AREAS = (
+  process.env.AREAS_ADMINISTRACAO ?? 'equipe,acessos,configuracao,auditoria,financeiro'
+)
   .split(',')
   .filter(Boolean);
 const LARGURAS = (process.env.LARGURAS_ADMINISTRACAO ?? '390,1440').split(',').map(Number);
@@ -45,19 +47,18 @@ const acessos = {
   })),
   proximo_cursor: null,
 };
-let servidor: ViteDevServer | undefined;
+let servidor: PreviewServer | undefined;
 let origem: string;
 
 test.skip(!CAPTURAS, 'Defina CAPTURAS_ADMINISTRACAO para gerar as capturas.');
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 test.beforeAll(async () => {
-  servidor = await createServer({
+  servidor = await preview({
     root: resolve('web'),
     configFile: resolve('web/vite.config.ts'),
     server: { host: '127.0.0.1', port: 0 },
   });
-  await servidor.listen();
   const endereco = servidor.httpServer?.address();
   if (!endereco || typeof endereco === 'string') throw new Error('Vite sem porta local.');
   origem = `http://127.0.0.1:${endereco.port}`;
@@ -85,7 +86,16 @@ async function abrir(pagina: Page, area: string) {
   });
   await pagina.goto(`${origem}/#administracao/${area}`);
   await expect(pagina.locator('#administracao-conteudo')).not.toHaveAttribute('aria-busy', 'true');
-  await pagina.waitForTimeout(600);
+  const painel = pagina.locator('#administracao-conteudo');
+  await expect(painel.getByRole('heading', { level: 2 }).first()).toBeVisible();
+  await expect(painel.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(
+    painel.getByText(/^(Carregando ajustes|Carregando registros|Carregando a equipe)/),
+  ).toHaveCount(0);
+  await pagina.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect
+    .poll(() => pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .toBe(true);
 }
 
 for (const largura of LARGURAS)

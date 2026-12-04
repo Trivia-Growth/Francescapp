@@ -58,22 +58,55 @@ test('entrada geral a 390 px abre o índice compacto na área padrão, com URL e
   await expect(indice.getByRole('link', { name: 'Equipe', exact: true })).toBeVisible();
 });
 
-test('escolher Auditoria no seletor compacto foca o título da área', async ({ page }) => {
+for (const largura of [320, 390, 768, 1024, 1440]) {
+  test(`escolher Auditoria no índice foca o título da área a ${largura} px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await abrir(page, '#administracao/equipe');
+    const indice = page.getByRole('navigation', { name: 'Áreas da administração' });
+    await expect(indice.locator('summary')).toHaveText('Pessoas e acessosEquipe');
+    if (await indice.locator('summary').isVisible()) {
+      await indice.locator('summary').focus();
+      await page.keyboard.press('Enter');
+    }
+    const auditoria = indice.getByRole('link', { name: 'Auditoria', exact: true });
+    await expect(auditoria).toBeVisible();
+    await auditoria.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#administracao\/auditoria$/);
+    await expect(
+      page.getByRole('heading', { name: 'Registro de acessos e alterações' }),
+    ).toBeFocused();
+    await expect(indice.locator('summary')).toHaveText('GovernançaAuditoria');
+  });
+}
+
+test('importação tardia respeita o foco já movido para o seletor', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  let liberar = () => {};
+  const espera = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  const moduloAuditoria = /\/auditoria\.tsx(?:\?|$)/;
+  await page.route(moduloAuditoria, async (rota) => {
+    await espera;
+    await rota.continue();
+  });
   await abrir(page, '#administracao/equipe');
   const indice = page.getByRole('navigation', { name: 'Áreas da administração' });
-  await expect(indice.locator('summary')).toHaveText('Pessoas e acessosEquipe');
-  await indice.locator('summary').focus();
-  await page.keyboard.press('Enter');
-  const auditoria = indice.getByRole('link', { name: 'Auditoria', exact: true });
-  await expect(auditoria).toBeVisible();
-  await auditoria.focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#administracao\/auditoria$/);
+  const resumo = indice.locator('summary');
+  await resumo.click();
+  try {
+    const pendente = page.waitForRequest(moduloAuditoria);
+    await indice.getByRole('link', { name: 'Auditoria', exact: true }).click();
+    await pendente;
+    await resumo.focus();
+  } finally {
+    liberar();
+  }
   await expect(
     page.getByRole('heading', { name: 'Registro de acessos e alterações' }),
-  ).toBeFocused();
-  await expect(indice.locator('summary')).toHaveText('GovernançaAuditoria');
+  ).toBeVisible();
+  await expect(resumo).toBeFocused();
 });
 
 test('a 1440 px o índice fica aberto ao lado, com a área atual marcada', async ({ page }) => {

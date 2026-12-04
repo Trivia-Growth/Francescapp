@@ -1,4 +1,9 @@
-import { esquecerRetomada, gravarRetomada, lerRetomada } from './retomada-administracao.js';
+import {
+  type RetomadaFinanceiro as Retomada,
+  esquecerRetomada,
+  gravarRetomada,
+  lerRetomada,
+} from './retomada-administracao.js';
 import {
   type ComponentProps,
   type FormEvent,
@@ -83,7 +88,7 @@ const CLASSES_FORM =
 const CLASSES_TITULO_CARTAO = 'm-0 font-sans text-item text-sistema-texto';
 const CLASSES_RECADO = 'm-0 text-meta text-sistema-texto-secundario empty:hidden';
 
-type IdAba = 'valores' | 'despesas' | 'apuracao';
+type IdAba = Retomada['aba'];
 
 const ABAS: { id: IdAba; rotulo: string }[] = [
   { id: 'valores', rotulo: 'Valor por turno' },
@@ -109,13 +114,6 @@ type Contexto = {
  *  pedida por ação explícita, porque cada leitura é conferida no servidor. A memória é por
  *  identidade e sessão (`retomada-administracao.ts`) e é esquecida em recusa, no logout, na
  *  troca de conta e quando a audiência financeira deixa de valer. */
-type Retomada = {
-  aba: IdAba;
-  valores?: { profissional: string };
-  despesas?: { caso: string };
-  apuracao?: { profissional: string; inicio: string; fim: string };
-};
-
 /** Campo de texto no mesmo desenho da área: rótulo e controle numa coluna. O valor fica no
  * DOM (não controlado) e é lido pela referência no envio, como a tela imperativa fazia. */
 function CampoTexto({
@@ -256,10 +254,11 @@ function useCiclo<T>() {
       const dados = await consultar();
       if (geracao.current === minha) definir({ fase: 'ok', dados });
     } catch (erro) {
+      if (geracao.current !== minha) return;
       const codigo = codigoDe(erro);
       // Recusa confirmada encerra a retomada: a volta não repõe critério de um acesso revogado.
       if (codigo === 'sem_permissao') esquecerRetomada('financeiro');
-      if (geracao.current === minha) definir({ fase: 'erro', codigo });
+      definir({ fase: 'erro', codigo });
     }
   };
   return { estado, executar };
@@ -910,7 +909,7 @@ export function TelaFinanceiro({
 }: { servico: ServicoFinanceiro } & Contexto) {
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
-    identidade ? lerRetomada<Retomada>('financeiro', identidade) : undefined,
+    identidade ? lerRetomada('financeiro', identidade) : undefined,
   );
   const [aba, definirAba] = useState<IdAba>(retomado?.aba ?? 'valores');
   // Com uma gravação em curso a aba não troca: desmontar o painel perderia o aviso e a
@@ -919,7 +918,7 @@ export function TelaFinanceiro({
   const [gravando, definirGravando] = useState(false);
   const lembrar = (mudanca: Partial<Retomada>) => {
     if (!identidade) return;
-    const atual = lerRetomada<Retomada>('financeiro', identidade) ?? { aba };
+    const atual = lerRetomada('financeiro', identidade) ?? { aba };
     gravarRetomada('financeiro', identidade, { ...atual, ...mudanca });
   };
   const contexto: Contexto = { profissionalPadrao, casoPadrao, retomado, lembrar };

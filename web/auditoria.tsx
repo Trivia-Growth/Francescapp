@@ -2,7 +2,12 @@
  * instante, operação e objeto. O motivo cifrado e o request_id de cada registro ficam no banco. */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { leituraPorSessao } from './consultas.js';
-import { esquecerRetomada, gravarRetomada, lerRetomada } from './retomada-administracao.js';
+import {
+  type PedidoAuditoria as Pedido,
+  esquecerRetomada,
+  gravarRetomada,
+  lerRetomada,
+} from './retomada-administracao.js';
 import type { EventoAuditoria } from '../packages/contracts/src/auditoria.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -84,19 +89,13 @@ function filtrosDe(tela: {
   return entrada;
 }
 
-type FiltrosTela = { caso: string; acao: string; resultado: string; de: string; ate: string };
+type FiltrosTela = Pedido['filtros'];
 
 const FILTROS_VAZIOS: FiltrosTela = { caso: '', acao: '', resultado: '', de: '', ate: '' };
 
 /** Um pedido de página: critérios aplicados, cursor e a pilha de páginas anteriores. A
  *  pilha só avança quando a página chega; a repetição depois de uma falha refaz o pedido
  *  que falhou, e não o da última página boa (revisão do #203). */
-type Pedido = {
-  filtros: FiltrosTela;
-  cursor: string | undefined;
-  anteriores: (string | undefined)[];
-};
-
 const PEDIDO_INICIAL: Pedido = { filtros: FILTROS_VAZIOS, cursor: undefined, anteriores: [] };
 
 /** Política da fatia 9b para a Auditoria: NADA é guardado. O registro de acessos é dado
@@ -122,9 +121,7 @@ export function TelaAuditoria({
   /* Filtros retomáveis (redesign 3.4): voltar à Auditoria na mesma sessão reabre os
      critérios e a página pedidos por último. Só critérios, por identidade e sessão
      (`retomada-administracao.ts`); recusa de acesso, logout e troca de conta os esquecem. */
-  const [retomado] = useState(
-    () => lerRetomada<Pedido>('auditoria', servico.identidade) ?? PEDIDO_INICIAL,
-  );
+  const [retomado] = useState(() => lerRetomada('auditoria', servico.identidade) ?? PEDIDO_INICIAL);
   const inicial = retomado.filtros;
   const [caso, definirCaso] = useState(inicial.caso);
   const [acao, definirAcao] = useState(inicial.acao);

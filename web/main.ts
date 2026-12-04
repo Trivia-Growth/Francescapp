@@ -3659,8 +3659,6 @@ function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
 }
 
 let painelAdministracao: { area: string; desmontar: () => void } | null = null;
-/** A próxima área montada recebe o foco no título (escolha pelo índice administrativo). */
-let focarTituloDaArea = false;
 let vistaReact: 'regras' | null = null;
 
 /** A área aberta que já não consta entre as permitidas é desmontada e a pessoa volta à
@@ -4366,9 +4364,10 @@ function mostrarHome(): void {
   atualizarAgenda();
 }
 
-function mostrarAdministracao(areaId: string): void {
+function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const atual = sessao;
   if (!atual) return;
+  const focoAntesDaTroca = document.activeElement;
   const disponiveis = areasDisponiveis(atual);
   const entradaGeral = areaId === '';
   const area =
@@ -4404,10 +4403,7 @@ function mostrarAdministracao(areaId: string): void {
     area,
     { abrirSeletor: entradaGeral && disponiveis.length > 1 },
   );
-  if (painelAdministracao?.area === area.id) {
-    focarTituloDaArea = false;
-    return;
-  }
+  if (painelAdministracao?.area === area.id) return;
   // A equipe só é consultada pelas telas que trocam identificador por nome.
   if (['configuracao', 'integracoes', 'auditoria'].includes(area.id))
     nomeDoUsuarioNaEquipe.carregar(atual);
@@ -4446,15 +4442,16 @@ function mostrarAdministracao(areaId: string): void {
         emCarregamento.desmontar = () => casca.desenhar(null);
       }
       conteudo.removeAttribute('aria-busy');
-      if (focarTituloDaArea) {
-        focarTituloDaArea = false;
-        // A tela React pinta no próximo quadro; o título é o primeiro h2 do painel.
-        requestAnimationFrame(() => {
-          const titulo = conteudo.querySelector<HTMLElement>('h2');
-          if (!titulo || painelAdministracao !== emCarregamento) return;
+      const foco = document.activeElement;
+      if (
+        focarTitulo &&
+        (foco === focoAntesDaTroca || foco === document.body || foco?.id === 'titulo-casca')
+      ) {
+        const titulo = conteudo.querySelector<HTMLElement>('h2');
+        if (titulo) {
           titulo.tabIndex = -1;
           titulo.focus();
-        });
+        }
       }
     },
     (erro: unknown) => {
@@ -4493,9 +4490,9 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string, focarTituloFicha: boolean | Element = false): void {
+function irPara(hash: string, focarTitulo: boolean | Element = false): void {
   gravarRota(hash, 'push');
-  navegarPelaRota(focarTituloFicha);
+  navegarPelaRota(focarTitulo);
   focarDestinoDaCasca();
 }
 
@@ -4520,7 +4517,7 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
-function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
+function navegarPelaRota(focarTitulo: boolean | Element = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -4549,9 +4546,9 @@ function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
           const foco = document.activeElement;
           if (
             selecionada &&
-            focarTituloFicha &&
+            focarTitulo &&
             aberta.secaoAtual() === rota.ficha.secao &&
-            (focarTituloFicha === true || foco === focarTituloFicha || foco === document.body)
+            (focarTitulo === true || foco === focarTitulo || foco === document.body)
           )
             aberta.focarTitulo();
         });
@@ -4559,7 +4556,7 @@ function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
       return;
     case 'administracao':
       retornoDoSeletor = null;
-      mostrarAdministracao(rota.area);
+      mostrarAdministracao(rota.area, Boolean(focarTitulo));
       return;
     case 'regras':
       retornoDoSeletor = null;
@@ -5808,12 +5805,21 @@ fichaView.addEventListener('click', (evento) => {
   seguirDestino(destino, link);
 });
 elemento('administracao-abas').addEventListener('click', (evento) => {
+  if (
+    evento.defaultPrevented ||
+    evento.button !== 0 ||
+    evento.ctrlKey ||
+    evento.metaKey ||
+    evento.altKey ||
+    evento.shiftKey ||
+    !(evento.target instanceof Element)
+  )
+    return;
   const alvo = (evento.target as HTMLElement | null)?.closest('#administracao-abas a');
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
   // Escolher no índice leva o foco ao título da área quando ela monta (revisão do #203).
-  focarTituloDaArea = true;
-  irPara(new URL(alvo.href).hash);
+  irPara(alvo.hash, true);
 });
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();

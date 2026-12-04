@@ -54,6 +54,16 @@ const estados: Record<Acesso['estado'], string> = {
   falha_confirmada:
     'Criação recusada; nenhuma conta criada. Confira a política da senha antes de cadastrar novamente',
 };
+const escopoDaConta =
+  'A conta vale para entrar no sistema; o acesso a cada caso depende de concessão na Ficha.';
+
+function resultadoDaConta(estado: Acesso['estado']): string {
+  const contaCriada =
+    estado === 'ativo' ||
+    estado === 'aguardando_google' ||
+    estado === 'aguardando_confirmacao_email';
+  return contaCriada ? `${estados[estado]}. ${escopoDaConta}` : `${estados[estado]}.`;
+}
 
 /** Traduz e RECUSA o que não conhece: devolver vazio deixaria a coluna em branco sem que
  *  ninguém descobrisse que o servidor passou a mandar outro valor. A barreira por linha de
@@ -222,7 +232,7 @@ export function TelaAcessos({
     guardarOperacao(null);
     limparFormulario();
     await carregar();
-    if (atual()) definirStatus(`${estados[item.estado]}. Nenhuma senha foi reenviada.`);
+    if (atual()) definirStatus(`${resultadoDaConta(item.estado)} Nenhuma senha foi reenviada.`);
   }, [servico, atual, guardarOperacao, limparFormulario, carregar]);
 
   const conferirLinha = useCallback(
@@ -337,10 +347,7 @@ export function TelaAcessos({
       await carregar();
       // Escopo confirmado (SC-VIS-025-A): a conta dá entrada no sistema; casos e permissões
       // clínicas dependem de concessão na Ficha.
-      if (atual())
-        definirStatus(
-          `${estados[resultado.estado]}. A conta vale para entrar no sistema; o acesso a cada caso depende de concessão na Ficha.`,
-        );
+      if (atual()) definirStatus(resultadoDaConta(resultado.estado));
     });
   }
 

@@ -142,7 +142,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
                 {
                   titulo: `O convite enviado antes para ${encontrada.email} está ${encontrada.estado}, como ${encontrada.perfil}. Confere?`,
                   detalhe:
-                    'Confirmar encerra a conferência e libera novos convites. Cancelar mantém a tela conferindo.',
+                    'O convite vale para entrar no sistema. O acesso a cada caso depende de concessão na Ficha. Confirmar encerra a conferência e libera novos convites.',
                   acao: 'Confere, pode seguir',
                   cancelar: 'Não confere',
                 },

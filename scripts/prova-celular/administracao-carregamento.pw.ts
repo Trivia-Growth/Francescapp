@@ -294,6 +294,21 @@ test('audiência revogada com o Financeiro aberto desmonta o painel e volta à C
   await painel.getByLabel('Profissional (identificador)').fill(id(10, 2));
   await painel.getByRole('button', { name: 'Consultar valores' }).click();
   await expect(painel).toContainText('Valor fictício visível');
+  const lerFiltro = () =>
+    page.evaluate(
+      async ({ caminho, identidade }) => {
+        const { lerRetomada } = await import(caminho);
+        return lerRetomada('financeiro', identidade)?.valores?.profissional ?? null;
+      },
+      {
+        caminho: '/web/retomada-administracao.ts',
+        identidade: {
+          usuario_id: sessaoAdministrador.usuario.id,
+          session_id: sessaoAdministrador.session_id,
+        },
+      },
+    );
+  expect(await lerFiltro()).toBe(id(10, 2));
   const antes = sondagens;
   permitida = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -301,4 +316,5 @@ test('audiência revogada com o Financeiro aberto desmonta o painel e volta à C
   await expect(painel).toBeEmpty();
   await expect(page.getByText('Valor fictício visível')).toHaveCount(0);
   expect(sondagens).toBeGreaterThan(antes);
+  expect(await lerFiltro()).toBeNull();
 });
