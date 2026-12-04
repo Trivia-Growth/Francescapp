@@ -309,6 +309,68 @@ assert.equal(comRetorno.retorno?.trecho, textoRetorno);
 
 const provarFichaEquipe = process.env.FFCM_PROVAR_FICHA_EQUIPE === '1';
 const rotaInterna = (alvo: string, secao: string) => `/api/pacientes/${alvo}/${secao}`;
+if (process.env.FFCM_PROVAR_EQUIPE_REDESIGN === '1') {
+  const evento = crypto.randomUUID();
+  sql(`
+    begin;
+    update identidade.sessao set encerrada_em=null where session_id='${sessao(4)}';
+    insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+      select gen_random_uuid(),paciente_id,'${pessoa(4)}','${pessoa(1)}',motivo_concessao_cifrado
+      from cadastro.acesso_paciente where paciente_id='${caso}' and usuario_id='${pessoa(2)}';
+    insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+      values('${evento}','${pessoa(1)}','api.editar_paciente','paciente','${caso}','permitido',gen_random_uuid());
+    insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
+      values(gen_random_uuid(),'${caso}',1,'ativo','${pessoa(4)}','${evento}','${pessoa(1)}');
+    update identidade.configuracao_sistema set valor='true' where chave='ffcm.etapas_caso.ativo';
+    commit;
+  `);
+  const caseManager = await criarSessaoFicticia(credenciais, 4, { fluxo });
+  const etapa = (alvo: string) => `/api/casos/${alvo}/etapa`;
+  assert.equal((await pedir(4, caseManager, etapa(caso), 200)).pode_alterar, true);
+  assert.equal((await pedir(2, profissional, etapa(caso), 200)).pode_alterar, false);
+  assert.equal((await pedir(1, admin, etapa(caso), 200)).pode_alterar, true);
+  await pedir(4, caseManager, etapa(outro), 403);
+  const browser = await chromium.launch();
+  try {
+    for (const [n, conta] of [
+      [1, admin],
+      [2, profissional],
+      [4, caseManager],
+    ] as const) {
+      const contexto = await browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await contexto.route('**/*', (rota) =>
+          new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
+        );
+        await contexto.addCookies(
+          [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+        );
+        await contexto.addInitScript(
+          ({ sid, fluxo }) => {
+            sessionStorage.setItem('modo-acesso', 'google');
+            sessionStorage.setItem('fluxo-google', fluxo);
+            sessionStorage.setItem('sessao-google', sid);
+          },
+          { sid: sessao(n), fluxo },
+        );
+        const pagina = await contexto.newPage();
+        await pagina.goto(`${origem}/#paciente/${caso}/visao`);
+        await expect(pagina.locator('#ficha-title')).toHaveText(nomes[0]);
+        await expect(pagina.getByRole('region', { name: 'Etapa atual' })).toBeVisible();
+        const alterar = pagina.getByRole('button', { name: 'Alterar etapa' });
+        if (n === 2) await expect(alterar).toHaveCount(0);
+        else await expect(alterar).toBeVisible();
+      } finally {
+        await contexto.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(
+    'Equipe em Chromium, Auth e Edge locais: Administrador e Case Manager podem editar a etapa; Profissional lê; outro caso do Case Manager é negado.',
+  );
+}
 if (provarFichaEquipe) {
   const semNome = await pedir(1, admin, rotaInterna(caso, 'previa-relatos'), 200);
   assert.deepEqual(semNome[0].autor, { id: pessoa(6), nome: null });

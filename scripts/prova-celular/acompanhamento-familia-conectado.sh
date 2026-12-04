@@ -154,6 +154,9 @@ fi
 
 subir
 sql <supabase/migrations/20261202204000_portal_da_familia.sql >>"$prova/migrations.log" 2>&1
+if [ "${FFCM_PROVAR_EQUIPE_REDESIGN:-0}" = 1 ]; then
+  sql <supabase/migrations/20261202210000_etapas_e_andamento.sql >>"$prova/migrations.log" 2>&1
+fi
 if [ -n "$ref_turno" ]; then
   sql <"$fontes/supabase/migrations/20261202220000_registro_turno_compartilhado.sql" >>"$prova/migrations.log" 2>&1
   export FFCM_PROVAR_TURNO_FAMILIA=1
