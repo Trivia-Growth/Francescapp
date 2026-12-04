@@ -85,6 +85,16 @@ it('caminho em edge sai do config.path da função Netlify; caminho em netlify c
   }
 });
 
+it('a função legada registra só a consulta individual e permite o rewrite Edge de acompanhamento', () => {
+  expect(pacientes.path).toContain('/api/familiar/pacientes/:paciente_id');
+  expect(pacientes.path).not.toContain('/api/familiar/pacientes/*');
+  expect(tabelaEncaminhamentoApi).toContainEqual({
+    padrao: '/api/familiar/pacientes/:paciente_id/acompanhamento',
+    funcao: 'pacientes',
+    destino: 'edge',
+  });
+});
+
 it('todo caminho encaminhado tem Edge Function publicável que o declara', () => {
   for (const rota of tabelaEncaminhamentoApi) {
     const indice = `supabase/functions/${rota.funcao}/index.ts`;

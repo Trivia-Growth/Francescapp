@@ -7,7 +7,7 @@ export const config = {
     '/api/carteira/distribuicao-etapas',
     '/api/pacientes/:paciente_id/vinculo',
     '/api/familiar/pacientes/:paciente_id/portal',
-    '/api/familiar/pacientes/*',
+    '/api/familiar/pacientes/:paciente_id',
   ],
 };
 

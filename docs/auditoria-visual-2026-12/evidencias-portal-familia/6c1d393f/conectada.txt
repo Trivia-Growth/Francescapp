@@ -1,0 +1,12 @@
+Frontend 6c1d393f · servidor 76d8829c · Node 22.23.5
+Edge Auth local | consulta direta sem assinatura: 404
+HTTP | servidor #184 lê a versão pública no mesmo vínculo em ambas as audiências e nega outro caso
+Chromium | zero vínculos e escolha neutra com vários, sem rotas de equipe ou GET antes da seleção
+Chromium + HTTP + SQL | familiar dedicado, Plano público, página seguinte e replay explícito com o mesmo corte
+Chromium + SQL | família gerenciada tem novos próprios e perde somente o vínculo revogado
+Chromium | flag real fechada conserva o caminho compatível, sem ação de marcar
+HTTP | família dedicada com vínculo remanescente: mesma sessão 200, Plano revogado 403
+HTTP | família dedicada após revogar o último vínculo: sessão e Plano 401 sem dados
+SQL | Diário auditado sem novas consultas durante a rodada Chromium
+Chromium 159.0.8154.6
+Código de saída 0. Pilha local encerrada.
