@@ -66,6 +66,7 @@ if [ "$(docker inspect --format '{{.State.Running}}' supabase_pooler_ffcmapp)" !
   echo 'Supavisor local indisponível na porta 55425.' >&2
   exit 1
 fi
+"$pilha" migrar
 sql < scripts/paridade-edge/barreiras.sql
 eval "$("$pilha" ambiente)"
 export FFCM_APP_ORIGIN=http://localhost:55427 FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$porta"

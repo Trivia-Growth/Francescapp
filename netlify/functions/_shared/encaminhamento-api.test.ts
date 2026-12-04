@@ -85,13 +85,9 @@ it('caminho em edge sai do config.path da função Netlify; caminho em netlify c
   }
 });
 
-it('a função legada mantém a consulta individual e o acompanhamento vai à agregadora', () => {
-  expect(pacientes.path).toEqual(['/api/familiar/pacientes/:paciente_id']);
-  expect(tabelaEncaminhamentoApi).toContainEqual({
-    padrao: '/api/familiar/pacientes/:paciente_id/acompanhamento',
-    funcao: 'pacientes',
-    destino: 'api',
-  });
+it('a função legada mantém a consulta familiar individual sem um wildcard', () => {
+  expect(pacientes.path).toContain('/api/familiar/pacientes/:paciente_id');
+  expect(pacientes.path).not.toContain('/api/familiar/pacientes/*');
 });
 
 it('todo caminho encaminhado tem Edge Function publicável que o declara', () => {

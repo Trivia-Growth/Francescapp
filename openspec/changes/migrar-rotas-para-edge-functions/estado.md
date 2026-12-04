@@ -119,4 +119,6 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 ### Passo 2 do corte (A.6), preparação
 
 - Base `c90a3448`. Mudam 129 padrões dos lotes 2, 3, 4, 5 e 8. O passo 1 e os 11 rewrites de identidade preservam as regras existentes. Agenda Google do lote 6 e a consulta individual familiar, fora do inventário Edge, continuam na Netlify.
+- PR #211 aberto em draft. A revisão independente Codex Sol em `c90a3448...ceeceadc` confirmou escopo, precedência e nomes das variáveis. Os dois achados são tratados pela guarda compatível com reversão pontual e pela matriz positiva e negativa dos cinco padrões que saem da Netlify pela primeira vez.
+- Os ensaios de barreiras, lote 8 e identidade aplicam o delta da referência local antes das requisições. Isso inclui a RPC de sessão do #201 e usa a mesma pilha descartável protegida pela trava.
 - A publicação, a provisão de segredos e a troca de tráfego aguardam autorização e medição do passo 1.

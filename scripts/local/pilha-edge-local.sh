@@ -1,6 +1,7 @@
 #!/bin/sh
 # Uso: scripts/local/pilha-edge-local.sh subir <lote>   pilha + esquema de produção + fixture do lote
 #      scripts/local/pilha-edge-local.sh fixture <lote> recarrega só a fixture (zera a anterior)
+#      scripts/local/pilha-edge-local.sh migrar          aplica migrations após a referência descartável
 #      scripts/local/pilha-edge-local.sh cofre          TLS + cofre fictício na pilha de pé (subir já faz)
 #      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 55426)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
@@ -22,7 +23,7 @@ banco=supabase_db_ffcmapp
 # Faixa do Francescapp (554xx); nunca a 8000, que outros projetos da VM usam.
 porta_edge=${FFCM_EDGE_PORTA:-55426}
 case "$porta_edge" in *[!0-9]*) echo 'pilha-edge: porta inválida.' >&2; exit 64 ;; esac
-modo=${1:?modo: subir|fixture|servir|ambiente|parar}
+modo=${1:?modo: subir|fixture|migrar|servir|ambiente|parar}
 shift
 
 sql() { docker exec -i "$banco" psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
@@ -129,6 +130,23 @@ case "$modo" in
     echo "pilha-edge: de pé (API 127.0.0.1:55421)."
     ;;
   fixture) fixture "${1:?lote}" ;;
+  migrar)
+    if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ]; then
+      exec "$local_dir/com-trava.sh" pilha "$local_dir/guarda-local.sh" "$0" migrar
+    fi
+    # A pilha deste diretório precisa ter sido restaurada da referência nesta execução.
+    if [ "$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.workdir" }}' "$banco")" != "$trabalho" ]; then
+      echo 'pilha-edge: migrations exigem a pilha descartável deste diretório.' >&2
+      exit 75
+    fi
+    maxima=$(cat "$raiz/supabase/referencia/producao/versao-maxima.txt")
+    for arquivo in "$raiz"/supabase/migrations/*.sql; do
+      nome=${arquivo##*/}
+      [ "${nome%%_*}" -gt "$maxima" ] || continue
+      sql < "$arquivo" >/dev/null
+    done
+    sql -c "notify pgrst, 'reload schema'" >/dev/null
+    ;;
   cofre) cofre; echo "pilha-edge: TLS e cofre fictício aplicados." ;;
   ambiente)
     (cd "$trabalho" && supabase status -o env 2>/dev/null) | awk -F= '
