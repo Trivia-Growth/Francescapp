@@ -1548,6 +1548,7 @@ function VisaoComAudiencia({
   const atual = {
     ...visao,
     fontes,
+    diarioDisponivel: disponiveis.includes('diario'),
     acoesEquipe: acoesDasSecoes(visao.acoesEquipe ?? [], disponiveis),
   };
   return sondagem && disponiveis.includes('cadastro')
@@ -2442,8 +2443,9 @@ function secoesDaFicha(
         retornoEmDestaque?.pacienteId === paciente.id ? retornoEmDestaque.registroId : undefined;
       retornoEmDestaque = undefined;
       const focarEvolucao = intencao.atual === 'registrar-evolucao';
-      const confirmarLeituraAntesDoEditor = focarEvolucao || intencao.atual === 'diario';
-      if (confirmarLeituraAntesDoEditor) intencao.atual = undefined;
+      const caminhoDoEditor = focarEvolucao || intencao.atual === 'diario';
+      if (caminhoDoEditor) intencao.atual = undefined;
+      const confirmarLeituraAntesDoEditor = caminhoDoEditor || Boolean(destaque);
       const areasProntas = pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
@@ -2620,16 +2622,23 @@ function abrirFicha(
         ? {
             consultarRetrato: (sinal: AbortSignal) =>
               api.consultarRetratoEquipe(paciente.id, sinal),
-            aoRecusarRetrato: (erro: unknown) => {
-              if (abertura !== consultaFicha || !exigeNovoAcesso(erro)) return;
+            aoRecusarRetrato: (erro: unknown, sinal: AbortSignal) => {
+              if (abertura !== consultaFicha || sinal.aborted || !exigeNovoAcesso(erro)) return;
               if (!semPermissao(erro)) {
                 acessoPerdido(erro);
                 return;
               }
-              descartarVinculoDaFicha(paciente.id);
-              trocarRota('#carteira');
-              mostrarCarteira(true);
-              aviso('workspace-feedback', 'O acesso a este caso não está disponível.', 'error');
+              void confirmarVinculoDaVisao(paciente.id, sinal).catch((falha: unknown) => {
+                if (abertura !== consultaFicha || sinal.aborted || !exigeNovoAcesso(falha)) return;
+                if (!semPermissao(falha)) {
+                  acessoPerdido(falha);
+                  return;
+                }
+                descartarVinculoDaFicha(paciente.id);
+                trocarRota('#carteira');
+                mostrarCarteira(true);
+                aviso('workspace-feedback', 'O acesso a este caso não está disponível.', 'error');
+              });
             },
           }
         : {}),

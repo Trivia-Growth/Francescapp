@@ -42,7 +42,7 @@ export type OpcoesFicha = {
   paciente: PacienteFicha;
   secoes: SecaoFicha[];
   consultarRetrato?: (sinal: AbortSignal) => Promise<{ foto: string | null }>;
-  aoRecusarRetrato?: (erro: unknown) => void;
+  aoRecusarRetrato?: (erro: unknown, sinal: AbortSignal) => void;
   nivelTitulo?: 1 | 2;
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;

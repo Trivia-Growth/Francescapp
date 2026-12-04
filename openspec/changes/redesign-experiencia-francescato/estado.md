@@ -4,7 +4,9 @@
 
 Base inicial `0a595bc0` (#200), branch `codex/redesign-ficha-r5`. Em 04/12 a coordenação confirmou o retrato publicado e a prévia de relatos vigentes com fonte, data e autoria. Administrador e profissional vinculado usam leituras internas; a prévia não marca leitura. A Rede mantém os papéis cadastrados. Especialidade e foto de participantes aguardam fonte aprovada.
 
-O PR reúne as seções porque elas compartilham o cabeçalho, a navegação e a linguagem visual de R5. Próximo passo: implementar as duas leituras autorizadas e a composição por seção. Gates e aceite visual pendentes.
+O [PR #208](https://github.com/Trivia-Growth/Francescapp/pull/208) reúne as seções porque elas compartilham o cabeçalho, a navegação e a linguagem visual de R5. Código inicial em `6aa41606`. A prova de banco passou 1/1 com a migration na cadeia da fixture e na cópia local do esquema de produção. O teste cobre Administrador, Profissional vinculado, outro caso, ausência de vínculo, revogação, Família, ausência de atestado, retirada do retrato e zero marcas do Diário na prévia. Passaram 18 Vitest de HTTP e roteamento e a primeira prova do build a 320, 390 e 1440 px com dados fictícios.
+
+Revisões independentes de Padrões e Spec sobre `0a595bc0...6aa41606` pediram reconfirmação de vínculo antes de fechar a ficha por 403 do retrato, filtro do atalho conforme audiência e leitura vigente antes do foco do relato. Também apontaram o tratamento das datas em uma RPC direta. Corrigido no diff seguinte. A prova local de revogação é sequencial. Próximos passos: revisar o diff das correções, repetir as provas afetadas, confirmar a pilha encerrada, selar a versão final e ativar o PR. Aceite visual pendente.
 
 ## Superfícies restantes · tarefa 4.1
 

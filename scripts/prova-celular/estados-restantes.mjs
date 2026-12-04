@@ -294,6 +294,7 @@ try {
         const cenario = iniciarDetalhe(perfil);
         const leituras = [];
         const violacoes = [];
+        let relatoDisponivelNoDiario = false;
         if (build) {
           await pagina.exposeFunction('anotarCsp', (diretiva) => violacoes.push(diretiva));
           await pagina.addInitScript(() => {
@@ -323,7 +324,7 @@ try {
           if (caminho === `${detalhe}/previa-relatos`)
             return rota.fulfill({ json: envelope(build ? relatos : []) });
           if (build && caminho === `${detalhe}/diario`)
-            return rota.fulfill({ json: envelope(diario) });
+            return rota.fulfill({ json: envelope(relatoDisponivelNoDiario ? diario : []) });
           if (build && caminho === `${detalhe}/vinculo`) {
             return rota.fulfill({ json: envelope({ paciente_id: caso }) });
           }
@@ -416,17 +417,29 @@ try {
         if (secao === 'avisos') await pagina.locator('#avisos-sino').click();
         if (build) {
           await expect(pagina.locator('.ficha-equipe-retrato img')).toBeVisible();
-          await pagina.evaluate(async () => {
+          const fontes = await pagina.evaluate(async () => {
             await document.fonts.ready;
             const img = document.querySelector('.ficha-equipe-retrato img');
             await img.decode();
             window.scrollTo(0, 0);
+            return [...document.fonts]
+              .filter((fonte) => fonte.status === 'loaded')
+              .map((fonte) => fonte.family);
           });
+          assert.ok(fontes.some((fonte) => fonte.includes('Cormorant Garamond')));
+          assert.ok(fontes.some((fonte) => fonte.includes('DM Sans')));
           await expect(pagina.locator(`[data-secao="${secao}"]`)).toBeVisible();
           if (secao === 'visao') {
             await expect(pagina.getByText(relatos[0].trecho, { exact: true })).toBeVisible();
             await expect(pagina.getByText('Combinar retorno com a família')).toBeVisible();
             assert.ok(!leituras.includes(`${detalhe}/diario`), 'Abrir a Visão não lê o Diário.');
+          }
+          if (secao !== 'visao') {
+            assert.ok(
+              !leituras.includes(`${detalhe}/previa-relatos`),
+              'A aba consulta apenas suas fontes.',
+            );
+            await expect(pagina.locator('#ficha-mais-secoes')).not.toHaveAttribute('open');
           }
           assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth), largura);
           assert.deepEqual(violacoes, []);
@@ -451,19 +464,25 @@ try {
           fullPage: Boolean(build),
         });
         if (build && secao === 'visao') {
+          await pagina.getByRole('tab', { name: 'Diário' }).click();
+          await expect(
+            pagina.getByText('Nenhum registro no diário deste paciente ainda.'),
+          ).toBeVisible();
+          await pagina.getByRole('tab', { name: 'Visão do caso' }).click();
+          relatoDisponivelNoDiario = true;
           await pagina.getByRole('link', { name: 'Abrir relato no Diário' }).click();
           await expect(pagina.getByText(descricaoCompleta, { exact: true })).toBeVisible();
           await expect(
             pagina.getByRole('article', { name: 'Relato destacado no Diário' }),
           ).toBeFocused();
-          assert.equal(leituras.filter((caminho) => caminho === `${detalhe}/diario`).length, 1);
+          assert.equal(leituras.filter((caminho) => caminho === `${detalhe}/diario`).length, 2);
           assert.equal(
             leituras.filter((caminho) => caminho === `${detalhe}/retrato-equipe`).length,
             1,
           );
           assert.equal(
             leituras.filter((caminho) => caminho === `${detalhe}/previa-relatos`).length,
-            1,
+            2,
           );
           assert.deepEqual(violacoes, []);
         }

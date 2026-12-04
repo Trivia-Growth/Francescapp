@@ -100,7 +100,6 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
 
 .ficha-secao-historico {
   margin: 0;
-  padding: 0;
   list-style: none;
 }
 

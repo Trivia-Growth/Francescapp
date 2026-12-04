@@ -24,7 +24,7 @@ export function RetratoEquipe({
         definirOrigem(url);
       })
       .catch((erro: unknown) => {
-        if (!controle.signal.aborted) recusar.current?.(erro);
+        if (!controle.signal.aborted) recusar.current?.(erro, controle.signal);
       });
     return () => {
       controle.abort();

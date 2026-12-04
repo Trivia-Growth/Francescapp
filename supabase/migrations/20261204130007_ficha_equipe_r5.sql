@@ -114,24 +114,36 @@ begin
   end if;
 
   acao := 'api.ficha_equipe_' || p_projecao;
-  emitido := (atestado->>'emitido_em')::timestamptz;
-  expira := (atestado->>'expira_em')::timestamptz;
   if perfil not in ('administrador','profissional')
-    or entrada - 'atestado' is distinct from jsonb_build_object(
-      'paciente_id', p_paciente_id, 'request_id', p_request_id
-    )
+    or jsonb_typeof(entrada) is distinct from 'object'
+    or jsonb_typeof(atestado) is distinct from 'object' then
+    recusa := 'sem_permissao';
+  elsif entrada - 'atestado' is distinct from jsonb_build_object(
+    'paciente_id', p_paciente_id, 'request_id', p_request_id
+  )
     or atestado->>'operacao' is distinct from acao
     or atestado->>'usuario_id' is distinct from ator::text
     or atestado->>'session_id' is distinct from p_sessao_id::text
     or atestado->>'request_id' is distinct from p_request_id::text
-    or emitido is null or expira is null or emitido > clock_timestamp()
-    or expira <= clock_timestamp() or expira <= emitido or expira - emitido > interval '30 seconds'
     or identidade.verificar_assinatura_atestado(
       p_comando->>'entrada_canonica', p_comando->>'dados_canonicos',
       entrada - 'atestado', atestado - 'mac', atestado->>'mac'
     ) is distinct from true then
     recusa := 'sem_permissao';
-  elsif perfil = 'profissional' then
+  else
+    begin
+      emitido := (atestado->>'emitido_em')::timestamptz;
+      expira := (atestado->>'expira_em')::timestamptz;
+      if emitido is null or expira is null or not isfinite(emitido) or not isfinite(expira)
+        or emitido > clock_timestamp() or expira <= clock_timestamp() or expira <= emitido
+        or expira - emitido > interval '30 seconds' then
+        recusa := 'sem_permissao';
+      end if;
+    exception when invalid_datetime_format or datetime_field_overflow then
+      recusa := 'sem_permissao';
+    end;
+  end if;
+  if recusa is null and perfil = 'profissional' then
     perform 1 from cadastro.acesso_paciente a
       where a.paciente_id = p_paciente_id and a.usuario_id = ator and a.revogada_em is null for share;
     if not found then recusa := 'sem_permissao'; end if;

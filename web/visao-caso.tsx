@@ -400,6 +400,7 @@ export function TelaVisaoCaso({
   aoRecusarDocumentos,
   acoesEquipe,
   aoAbrirDestino,
+  diarioDisponivel = true,
 }: {
   paciente: PacienteFicha;
   fontes: FontesVisaoCaso;
@@ -410,6 +411,7 @@ export function TelaVisaoCaso({
   aoRecusarDocumentos?: () => void;
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
+  diarioDisponivel?: boolean;
 }) {
   const [descartada, definirDescartada] = useState(false);
   /* Uma vez só: dois blocos podem receber 403 no mesmo instante, e o fluxo de nova entrada
@@ -874,12 +876,12 @@ export function TelaVisaoCaso({
                   }}
                 />
               )}
-              {relatos}
+              {diarioDisponivel ? relatos : null}
             </div>
           ) : null}
         </div>
       ) : null}
-      {!temApoio ? relatos : null}
+      {diarioDisponivel && !temApoio ? relatos : null}
     </div>
   );
 }
