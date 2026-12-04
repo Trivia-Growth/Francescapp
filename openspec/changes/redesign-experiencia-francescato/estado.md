@@ -315,3 +315,9 @@ A revisão independente de Padrões e Spec sobre `66109f0d...c6087507` pediu com
 O dono aprovou o #205. A sincronização por merge normal com a main `6d938ed4` preservou os arquivos de produto de #203, #200, #207 e #208. O build integrado passou o roteiro de Agenda e Financeiro e 24 cenários de Administração (dois opcionais ficaram desativados). A Agenda em Seu dia e na Carteira e o Financeiro renderizaram as mesmas capturas em 390 e 1440 px. Em Minha agenda, variou somente a data e a hora derivadas do relógio da fixture. A Ficha R5 releu o vínculo após o 403 fictício do retrato e manteve zero pedidos de Agenda. [Pranchas, pedidos por rota, latência e roteiro](../../../docs/auditoria-visual-2026-12/evidencias-agenda-financeiro/README.md)
 
 O Google externo continua sem prova de origem autorizada. A Agenda global compartilhada consta como fora da V1 em `agenda-google-integracao`. Esses critérios permanecem registrados em 4.2.
+
+## Prova integrada · 4.3
+
+Branch `codex/redesign-prova-integrada` sobre `4ce221f2`, [PR #209](https://github.com/Trivia-Growth/Francescapp/pull/209). A matriz do build local com Carteira rica tem 35 capturas, comparativos 390/1440, quatro funções fictícias e seis provas com nomes longos. Sem transbordamento na matriz padrão. Axe 0 violações nos 14 recortes. A medição de 30 amostras observou 118–172 ms da resposta rica até a primeira linha acionável, frente à meta de 100 ms. O rodapé em tela estreita recebeu o recuo da casca.
+
+Revisão independente de Padrões e Spec sobre `4ce221f2...5d7598e4`. Verificações adicionais de Plano, paisagem, ampliação, foco e rotas na bancada local. A aceitação visual inclui a hierarquia de Central, Ficha, Portal e Turno, contraste em fundos ilustrados e os percursos observados SC-001/002/010. Sem autorização para origem remota ou integração real. [Relatório, evidências e limites](../../../docs/auditoria-visual-2026-12/evidencias-prova-integrada/README.md).

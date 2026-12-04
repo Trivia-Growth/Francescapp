@@ -8,11 +8,19 @@ import { envelope, id, USUARIO_ID } from '../../web/fixtures/comum.ts';
 import { dados } from '../../web/fixtures/despachante.ts';
 import { criarFixtureRica, rotaListaRica } from './casos-francescato-rico-fixture.mjs';
 import { erroDetalhe, iniciarDetalhe, responderDetalhe } from './detalhe-francescato-fixture.mjs';
-import { acessoFixture, caso, cookieFixture, fluxoFixture } from './francescato-fixture.mjs';
+import {
+  acessoFixture,
+  caso,
+  cookieFixture,
+  fluxoFixture,
+  objetivo,
+} from './francescato-fixture.mjs';
 import { instalarPortal, pessoas } from './portal-familia-fixture-ui.mjs';
 
-const [build, saida] = process.argv.slice(2);
-if (!build || !saida) throw new Error('Uso: redesign-integrado.mjs BUILD SAÍDA');
+const [build, saida, recorte] = process.argv.slice(2);
+if (!build || !saida || (recorte && recorte !== 'complemento'))
+  throw new Error('Uso: redesign-integrado.mjs BUILD SAÍDA [complemento]');
+await mkdir(saida);
 
 const larguras = [320, 390, 768, 1024, 1440];
 const ficha = `#paciente/${caso.id}`;
@@ -119,6 +127,21 @@ const medidas = [];
 const acessibilidade = [];
 const latencia = [];
 
+function recursosMedidos() {
+  return performance.getEntriesByType('resource').map((item) => {
+    const caminho = new URL(item.name).pathname.replace(
+      /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi,
+      ':id',
+    );
+    return {
+      caminho,
+      inicio: item.startTime,
+      fim: item.responseEnd,
+      bytesTransferidos: item.transferSize,
+    };
+  });
+}
+
 async function instalarEquipe(contexto, papel, opcoes) {
   const cenario = iniciarDetalhe(papel);
   const acesso = acessoFixture(cenario.perfil);
@@ -199,7 +222,7 @@ async function instalarEquipe(contexto, papel, opcoes) {
 async function abrir(superficie, largura, executar, opcoes = {}) {
   const movel = largura < 600;
   const contexto = await navegador.newContext({
-    viewport: { width: largura, height: movel ? 844 : 900 },
+    viewport: { width: largura, height: opcoes.altura ?? (movel ? 844 : 900) },
     isMobile: movel,
     hasTouch: movel,
     locale: 'pt-BR',
@@ -308,7 +331,11 @@ async function medirTeclado(pagina) {
     const foco = await pagina.evaluate(() => {
       const no = document.activeElement;
       if (no === document.body) return null;
-      const estilo = getComputedStyle(no);
+      const temIndicador = (elemento) => {
+        if (!elemento) return false;
+        const estilo = getComputedStyle(elemento);
+        return estilo.outlineStyle !== 'none' || estilo.boxShadow !== 'none';
+      };
       const { x, y, width, height, bottom } = no.getBoundingClientRect();
       const topoVisivel = Math.max(y, 0);
       const baseVisivel = Math.min(bottom, innerHeight);
@@ -316,7 +343,7 @@ async function medirTeclado(pagina) {
       return {
         tipo: no.tagName.toLowerCase(),
         rotulo: no.getAttribute('aria-label') ?? no.textContent.trim().slice(0, 100),
-        indicador: estilo.outlineStyle !== 'none' || estilo.boxShadow !== 'none',
+        indicador: temIndicador(no) || temIndicador(no.closest('.casca-busca-campo:focus-within')),
         altura: height,
         coberto: !pontos.some((posicao) =>
           no.contains(document.elementFromPoint(x + width / 2, posicao)),
@@ -328,162 +355,234 @@ async function medirTeclado(pagina) {
   return passos;
 }
 
-await mkdir(saida, { recursive: true });
 try {
-  for (const superficie of superficies) {
-    for (const largura of larguras) {
-      await abrir(superficie, largura, async ({ pagina, acao, pedidos }) => {
-        if (superficie.nome === 'carteira')
-          expect(
-            pedidos.some(({ caminho, status }) => caminho === rotaListaRica && status === 200),
-          ).toBe(true);
-        if (superficie.nome === 'familia')
-          await expect(pagina.getByText(encontro, { exact: true })).toBeVisible();
-        if (superficie.nome === 'equipe')
-          await expect(
-            pagina.getByText('bruno.ficticio@exemplo.test').filter({ visible: true }).first(),
-          ).toBeVisible();
-        if (superficie.nome === 'ficha')
-          await expect(pagina.locator('.ficha-equipe-retrato img')).toBeVisible();
-        await pagina.waitForLoadState('networkidle');
-        const visual = await estadoVisual(pagina, acao);
-        expect(visual.fontes).toEqual(expect.arrayContaining(['Cormorant Garamond', 'DM Sans']));
-        await pagina.screenshot({
-          path: join(saida, `${superficie.nome}-${largura}.png`),
-          fullPage: true,
-          animations: 'disabled',
-        });
-        medidas.push({
-          tela: superficie.nome,
-          papel: superficie.papel,
-          largura,
-          ...visual,
-          pedidos,
-        });
-        if (largura === 390 || largura === 1440) {
-          const axe = await new AxeBuilder({ page: pagina })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-            .analyze();
-          const teclado = await medirTeclado(pagina);
-          const zoom = await pagina.evaluate(() => {
-            document.body.style.zoom = '200%';
-            return {
-              larguraDocumento: document.documentElement.scrollWidth,
-              viewport: document.documentElement.clientWidth,
-              movimentoReduzido: matchMedia('(prefers-reduced-motion: reduce)').matches,
-              animacoesAtivas: document
-                .getAnimations()
-                .filter(({ playState }) => playState === 'running').length,
-            };
-          });
-          acessibilidade.push({
-            tela: superficie.nome,
-            largura,
-            teclado,
-            zoom,
-            violacoes: axe.violations.map(({ id, impact, nodes }) => ({
-              id,
-              impact,
-              alvos: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
-            })),
-            contrasteInconclusivo: axe.incomplete
-              .filter(({ id }) => id === 'color-contrast')
-              .flatMap(({ nodes }) => nodes.map(({ target }) => target)),
-          });
-        }
+  if (recorte === 'complemento') {
+    const plano = {
+      nome: 'plano',
+      papel: 'case_manager',
+      hash: `${ficha}/plano`,
+      moldura: '#ficha-title',
+      acao: (p) => p.getByText(objetivo, { exact: true }),
+    };
+    await abrir(plano, 390, async ({ pagina, acao }) => {
+      const estado = pagina
+        .getByText('Em andamento', { exact: false })
+        .filter({ visible: true })
+        .first();
+      await expect(estado).toBeVisible();
+      const visual = await estadoVisual(pagina, acao);
+      acessibilidade.push({
+        tela: 'plano',
+        largura: 390,
+        ...visual,
+        estado: await estado.boundingBox(),
       });
-      console.log(`${superficie.nome} · ${largura}`);
-    }
-  }
-
-  for (const nome of ['ficha', 'familia']) {
-    const superficie = superficies.find((item) => item.nome === nome);
-    for (const largura of [320, 390, 1440]) {
+      await pagina.screenshot({ path: join(saida, 'plano-390.png') });
+    });
+    for (const superficie of superficies) {
       await abrir(
         superficie,
-        largura,
+        844,
         async ({ pagina, acao }) => {
-          await expect(pagina.locator('#ficha-title')).toHaveText(nomeLongo);
-          acessibilidade.push({
-            tela: nome,
-            largura,
-            variante: 'nome longo',
-            ...(await estadoVisual(pagina, acao)),
+          const visual = await estadoVisual(pagina, acao);
+          expect(visual.larguraDocumento).toBe(844);
+          await pagina.evaluate(() => {
+            document.body.style.zoom = '200%';
           });
-          if (largura === 390)
-            await pagina.screenshot({
-              path: join(saida, `${nome}-texto-longo-390.png`),
-              fullPage: true,
-            });
+          await acao.scrollIntoViewIfNeeded({ timeout: 3000 });
+          const zoom = await estadoVisual(pagina, acao);
+          const operavel = await acao.click({ trial: true, timeout: 1500 }).then(
+            () => true,
+            () => false,
+          );
+          acessibilidade.push({
+            tela: superficie.nome,
+            variante: 'paisagem',
+            largura: 844,
+            altura: 390,
+            ...visual,
+            zoom: { larguraDocumento: zoom.larguraDocumento, acao: zoom.acao, operavel },
+          });
         },
-        { nomeLongo: true },
+        { altura: 390 },
       );
     }
-    await abrir(
-      superficie,
-      390,
-      async ({ pagina }) => {
-        const foto = nome === 'ficha' ? '.ficha-equipe-retrato img' : '[data-portal-foto] img';
-        await pagina.waitForLoadState('networkidle');
-        await expect(pagina.locator(foto)).toHaveCount(0);
-        await pagina.screenshot({ path: join(saida, `${nome}-fallback-390.png`) });
-      },
-      { semRetrato: true },
-    );
-  }
+    for (const largura of [390, 768, 1023, 1024]) {
+      await abrir(superficies[0], largura, async ({ pagina }) => {
+        const recuos = await pagina.locator('#rodape').evaluate((rodape) => ({
+          lateral: Number.parseFloat(getComputedStyle(rodape).paddingInlineStart),
+          oposto: Number.parseFloat(getComputedStyle(rodape).paddingInlineEnd),
+          casca: Number.parseFloat(
+            getComputedStyle(document.querySelector('#patients-view')).paddingInlineStart,
+          ),
+        }));
+        if (largura < 1024)
+          expect(recuos).toEqual({
+            lateral: recuos.casca,
+            oposto: recuos.casca,
+            casca: recuos.casca,
+          });
+        acessibilidade.push({ tela: 'rodape', largura, ...recuos });
+      });
+    }
+  } else {
+    for (const superficie of superficies) {
+      for (const largura of larguras) {
+        await abrir(superficie, largura, async ({ pagina, acao, pedidos }) => {
+          if (superficie.nome === 'carteira')
+            expect(
+              pedidos.some(({ caminho, status }) => caminho === rotaListaRica && status === 200),
+            ).toBe(true);
+          if (superficie.nome === 'familia')
+            await expect(pagina.getByText(encontro, { exact: true })).toBeVisible();
+          if (superficie.nome === 'equipe')
+            await expect(
+              pagina.getByText('bruno.ficticio@exemplo.test').filter({ visible: true }).first(),
+            ).toBeVisible();
+          if (superficie.nome === 'ficha')
+            await expect(pagina.locator('.ficha-equipe-retrato img')).toBeVisible();
+          await pagina.waitForLoadState('networkidle');
+          const visual = await estadoVisual(pagina, acao);
+          expect(visual.fontes).toEqual(expect.arrayContaining(['Cormorant Garamond', 'DM Sans']));
+          await pagina.screenshot({
+            path: join(saida, `${superficie.nome}-${largura}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+          medidas.push({
+            tela: superficie.nome,
+            papel: superficie.papel,
+            largura,
+            ...visual,
+            pedidos,
+          });
+          if (largura === 390 || largura === 1440) {
+            const axe = await new AxeBuilder({ page: pagina })
+              .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+              .analyze();
+            const teclado = await medirTeclado(pagina);
+            const zoom = await pagina.evaluate(() => {
+              document.body.style.zoom = '200%';
+              return {
+                larguraDocumento: document.documentElement.scrollWidth,
+                viewport: document.documentElement.clientWidth,
+                movimentoReduzido: matchMedia('(prefers-reduced-motion: reduce)').matches,
+                animacoesAtivas: document
+                  .getAnimations()
+                  .filter(({ playState }) => playState === 'running').length,
+              };
+            });
+            acessibilidade.push({
+              tela: superficie.nome,
+              largura,
+              teclado,
+              zoom,
+              violacoes: axe.violations.map(({ id, impact, nodes }) => ({
+                id,
+                impact,
+                alvos: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+              })),
+              contrasteInconclusivo: axe.incomplete
+                .filter(({ id }) => id === 'color-contrast')
+                .flatMap(({ nodes }) => nodes.map(({ target }) => target)),
+            });
+          }
+        });
+        console.log(`${superficie.nome} · ${largura}`);
+      }
+    }
 
-  for (const superficie of superficies.filter(({ nome }) =>
-    ['central', 'carteira', 'familia', 'turno', 'equipe'].includes(nome),
-  )) {
-    for (const largura of [390, 1440]) {
-      for (const atraso of [0, 300, 1200]) {
+    for (const nome of ['ficha', 'familia']) {
+      const superficie = superficies.find((item) => item.nome === nome);
+      for (const largura of [320, 390, 1440]) {
         await abrir(
           superficie,
           largura,
-          async ({ pagina, acao, molduraMs, acaoMs, pedidos }) => {
-            await pagina.waitForLoadState('networkidle');
-            const abertura = await pagina.evaluate(() => {
-              const resposta = (caminho) =>
-                performance
-                  .getEntriesByType('resource')
-                  .find((r) => new URL(r.name).pathname === caminho)?.responseEnd;
-              return {
-                primeiraPinturaMs: performance.getEntriesByName('first-paint')[0]?.startTime,
-                sessaoMs: resposta('/api/sessao') ?? resposta('/api/familiar/sessao'),
-                listaMs: resposta('/api/pacientes/casos'),
-                deslocamento: globalThis.deslocamento,
-              };
-            });
-            const rede = pedidos.slice();
-            let transicaoFichaMs;
-            if (superficie.nome === 'carteira') {
-              const antes = await pagina.evaluate(() => performance.now());
-              await acao.click();
-              await expect(pagina.locator('#ficha-view')).toBeVisible();
-              transicaoFichaMs = await pagina.evaluate(
-                (inicio) => performance.now() - inicio,
-                antes,
-              );
-            }
-            latencia.push({
-              tela: superficie.nome,
+          async ({ pagina, acao }) => {
+            await expect(pagina.locator('#ficha-title')).toHaveText(nomeLongo);
+            acessibilidade.push({
+              tela: nome,
               largura,
-              atraso,
-              abertura,
-              molduraMs,
-              acaoMs,
-              transicaoFichaMs,
-              rede,
+              variante: 'nome longo',
+              ...(await estadoVisual(pagina, acao)),
             });
+            if (largura === 390)
+              await pagina.screenshot({
+                path: join(saida, `${nome}-texto-longo-390.png`),
+                fullPage: true,
+              });
           },
-          { atraso, medir: true },
+          { nomeLongo: true },
         );
+      }
+      await abrir(
+        superficie,
+        390,
+        async ({ pagina }) => {
+          const foto = nome === 'ficha' ? '.ficha-equipe-retrato img' : '[data-portal-foto] img';
+          await pagina.waitForLoadState('networkidle');
+          await expect(pagina.locator(foto)).toHaveCount(0);
+          await pagina.screenshot({ path: join(saida, `${nome}-fallback-390.png`) });
+        },
+        { semRetrato: true },
+      );
+    }
+
+    for (const superficie of superficies.filter(({ nome }) =>
+      ['central', 'carteira', 'familia', 'turno', 'equipe'].includes(nome),
+    )) {
+      for (const largura of [390, 1440]) {
+        for (const atraso of [0, 300, 1200]) {
+          await abrir(
+            superficie,
+            largura,
+            async ({ pagina, acao, molduraMs, acaoMs, pedidos }) => {
+              await pagina.waitForLoadState('networkidle');
+              const abertura = await pagina.evaluate(() => {
+                const resposta = (caminho) =>
+                  performance
+                    .getEntriesByType('resource')
+                    .find((r) => new URL(r.name).pathname === caminho)?.responseEnd;
+                return {
+                  primeiraPinturaMs: performance.getEntriesByName('first-paint')[0]?.startTime,
+                  sessaoMs: resposta('/api/sessao') ?? resposta('/api/familiar/sessao'),
+                  listaMs: resposta('/api/pacientes/casos'),
+                  deslocamento: globalThis.deslocamento,
+                };
+              });
+              const rede = pedidos.slice();
+              const recursos = await pagina.evaluate(recursosMedidos);
+              let transicaoFichaMs;
+              if (superficie.nome === 'carteira') {
+                const antes = await pagina.evaluate(() => performance.now());
+                await acao.click();
+                await expect(pagina.locator('#ficha-view')).toBeVisible();
+                transicaoFichaMs = await pagina.evaluate(
+                  (inicio) => performance.now() - inicio,
+                  antes,
+                );
+              }
+              latencia.push({
+                tela: superficie.nome,
+                largura,
+                atraso,
+                abertura,
+                molduraMs,
+                acaoMs,
+                transicaoFichaMs,
+                rede,
+                recursos,
+              });
+            },
+            { atraso, medir: true },
+          );
+        }
       }
     }
   }
 } finally {
   await navegador.close();
   await servidor.close();
-  for (const [arquivo, dados] of Object.entries({ medidas, acessibilidade, latencia }))
-    await writeFile(join(saida, `${arquivo}.json`), `${JSON.stringify(dados, null, 2)}\n`);
 }
+for (const [arquivo, dados] of Object.entries({ medidas, acessibilidade, latencia }))
+  await writeFile(join(saida, `${arquivo}.json`), `${JSON.stringify(dados, null, 2)}\n`);

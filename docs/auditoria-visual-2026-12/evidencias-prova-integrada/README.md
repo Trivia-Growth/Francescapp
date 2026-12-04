@@ -89,3 +89,27 @@ Cada célula traz moldura / ação. O atraso foi aplicado a cada resposta HTTP s
 - A primeira linha da Carteira rica inicia perto de y=314 na amostra móvel, dentro de 330 px. Da resposta da lista à observação da ação se passaram 118–172 ms, acima da meta de 100 ms nas seis amostras. O clique até observar a Ficha visível variou entre 81 e 113 ms, incluindo a espera do Playwright. O feedback instantâneo ao clique precisa de uma sonda própria de pintura.
 - O deslocamento acumulado atingiu 1,144 em Seu dia a 390/1.200 ms e 0,878 no Familiar a 1440. Revisar as alturas reservadas para a confirmação de sessão e o conteúdo que chega em ondas, mantendo as regiões independentes.
 - Pedidos por abertura, excluindo arquivos estáticos: 8 em Seu dia, 7 na Carteira rica, 6 no Familiar, 8 em Meu turno e 5 em Equipe. Agenda foi consumida em Seu dia e na Carteira; o roteiro 4.2 separa as rotas que fazem ou não fazem essa leitura.
+
+## Reprodução local
+
+Da raiz do worktree, use Node 22.23.5 e o Chromium instalado pelo Playwright. Use diretório novo para cada execução da matriz. Obtenha as imagens PNG pelo roteiro. Preserve a primeira dobra (390 × 844 ou 1440 × 900, e os demais tamanhos nas mesmas faixas de altura) ao exportar para WebP e mantenha o original proporcional nas pranchas.
+
+```sh
+mkdir -p tmp
+scripts/local/com-trava.sh testes scripts/local/guarda-local.sh sh -c '
+  VITE_FFCM_LISTA_CASOS_RICA=true pnpm run build:web &&
+  node --experimental-transform-types scripts/prova-celular/redesign-integrado.mjs web/dist tmp/prova-4.3 &&
+  node --experimental-transform-types scripts/prova-celular/redesign-integrado.mjs web/dist tmp/complemento-4.3 complemento
+'
+FFCM_PROVAR_FICHA_EQUIPE=1 FFCM_REPETIR_PROVA_TURNO=0 \
+  scripts/local/com-trava.sh testes sh -c '
+  scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh \
+    scripts/prova-celular/acompanhamento-familia-conectado.sh HEAD
+'
+```
+
+Para Agenda/Financeiro, o roteiro 4.2 deve receber um build no modo compatível (`VITE_FFCM_LISTA_CASOS_RICA` ausente). Ele mede o GET legado. Na matriz integrada, a Carteira rica usa POST de consulta de lista, com fixtures tipadas desse contrato.
+
+## Revisão independente
+
+Dois revisores Sol analisaram `4ce221f2...5d7598e4`. Em padrões, pediram distinguir visibilidade amostrada de pintura, considerar o foco no invólucro, confirmar a fronteira responsiva e evitar misturar saídas de rodadas. Em especificação, pediram prova do Plano, teste de paisagem e zoom, aprofundar os percursos, consideraram pendente a equivalência de Central clínica e confirmaram que o piloto exige sessões reais. Os complementos do PR confrontam esses pontos. A estrutura institucional de R2/R3 segue decisão de produto, com registro de fonte e escopo em aberto.
