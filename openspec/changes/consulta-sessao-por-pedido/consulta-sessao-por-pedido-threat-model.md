@@ -7,7 +7,7 @@ A mudança tira duas coisas do caminho de leitura: a trava exclusiva da consulta
 - Netlify Function ou Edge Function com o JWT do usuário → PostgREST → RPC `SECURITY DEFINER`.
 - Premissa confirmada pelo dono em 03/12/2026: basta um registro de auditoria por pedido.
 - Premissa do código: as RPCs `*_privado` e as leituras da Carteira conferem `auth.sessions`, `identidade.sessao` (`revogada_em`/`encerrada_em`), a concessão vinculada e o perfil ativo dentro da transação. Exemplo: `identidade.listar_carteira_privada` usa `bloqueios_auth.travar` e `FOR SHARE`.
-- Fora do escopo: sessão familiar e `getClaims`.
+- A sessão familiar dedicada entra na mesma porta no Plano (lista) e na Carteira/Paciente familiar. As RPCs continuam verificando o vínculo do caso solicitado. Entradas próprias e `getClaims` ficam para outras entregas.
 
 ## O que o `revalidar` pós-RPC protegia
 
@@ -27,9 +27,9 @@ Em escrita, o `revalidar` continua. Ele classifica o resultado de uma mutação 
 |---|---|---|---|
 | TM-001 | Sessão revogada durante a RPC de leitura recebe a resposta. | O dado foi autorizado no snapshot da RPC, e o próximo pedido é negado. Escrita mantém o `revalidar`. Teste da memorização: `pedido.test.ts` (POST/PUT/PATCH/DELETE chamam de novo). | Baixa: a janela é a duração da RPC, e o dado era visível à sessão naquele instante |
 | TM-002 | Divergência entre a consulta nova e a antiga, aceitando uma sessão que a antiga negaria. | Paridade de JSON em 10 contas (Google legado, técnica e 4 funções × 2 métodos gerenciados). Os 7 negativos usam a antiga como controle. Mutação removendo `encerrada_em` reprova a prova. | Alta se ocorrer, mitigada pela prova |
-| TM-003 | Pedido sem registro de auditoria. | A porta grava um evento a cada chamada, nos dois resultados, inclusive sem credencial. Uma falha na inserção aborta o pedido. GET chama a porta uma vez, então cada GET deixa um evento. Escrita chama duas vezes (autorizar e revalidar) e as barreiras, três. O `request_id` do evento é próprio de cada chamada e não o da RPC de negócio. A correlação usa ator, sessão, rota e instante. Uma exceção de configuração (`CONFIGURACAO_AUTH_INDISPONIVEL`) aborta sem evento, como já acontecia. Prova: exatamente um evento por chamada. | Média |
-| TM-004 | Dado pessoal ou termo de busca na coluna `rota`. | Sem query string. `rotaDoPedido` mantém só segmentos fixos (minúsculas e hífen) e UUIDs; os demais viram `~`. O formato também é conferido por CHECK e na função. Prova SQL recusa `?busca=` e `@`; `pedido.test.ts` mostra que um número digitado no caminho vira `~`. | Média |
-| TM-005 | Cliente direto no PostgREST grava `rota` arbitrária no próprio evento. | Só afeta eventos do próprio ator, em formato restrito. Ator, sessão e resultado vêm do JWT e do banco. | Baixa |
+| TM-003 | Perda de autoria ou registro de sessão. | A porta grava um evento por consulta. Nas composições migradas, GET/HEAD chamam a porta uma vez, incluindo a decisão final da sessão familiar dedicada. A negativa gerenciada sem perfil registra `ator_auth_id` do JWT. Falha no INSERT aborta a consulta. A configuração indisponível pode abortar antes da gravação. O resultado da operação de negócio segue no evento da própria RPC. | Média |
+| TM-004 | Dado pessoal ou termo de busca na coluna `rota`. | `rotaDoPedido` descarta a query string e resolve os literais pelo cadastro de rotas. Parâmetros, inclusive IDs, viram `~`. Caminho desconhecido vira `/api/~`. A função e o CHECK validam o formato recebido. O teste cobre um nome digitado como parâmetro ou caminho desconhecido. | Média |
+| TM-005 | Cliente direto no PostgREST declara uma rota no próprio evento. | A origem do campo `rota` permanece declarada pelo chamador. O banco deriva ator, sessão e decisão da sessão, e a rota fica sem valor como prova de passagem pelo servidor. A verificação de origem ficou para outra entrega. | Baixa |
 | TM-006 | Execução da porta ou das leituras internas por `anon`, `service_role` ou chamada direta. | `EXECUTE` só para `authenticated` na porta. As leituras internas não têm grant. Dono `ffcmapp_auth_nativo_owner`, membership temporária revogada. Provas de ACL e `insufficient_privilege`. | Média |
 
 ## Foco da revisão independente

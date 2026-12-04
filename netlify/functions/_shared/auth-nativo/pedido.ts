@@ -1,18 +1,31 @@
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const palavraDeRota = /^[a-z][a-z-]{0,79}$/;
+import { tabelaEncaminhamentoApi } from '../encaminhamento-api.ts';
 
-/** Método e caminho do pedido, gravados no evento de auditoria do pedido pela
- * `api.consultar_sessao_pedido_nativa`. Nunca leva query string. Só ficam segmentos
- * fixos de rota (minúsculas e hífen) e UUIDs; qualquer outro segmento vira `~`, para que
- * nada digitado na URL (documento, nome) chegue à auditoria. Fora de `/api` ou com
- * profundidade demais, a rota inteira vira `/api/~`. */
+const padroesDeRota = [
+  ...tabelaEncaminhamentoApi.map(({ padrao }) => padrao),
+  // A consulta individual familiar é declarada só na Function Netlify.
+  '/api/familiar/pacientes/:paciente_id',
+]
+  .map((padrao) => ({
+    segmentos: padrao.split('/'),
+    parametros: padrao.split('/:').length - 1,
+  }))
+  .sort((a, b) => a.parametros - b.parametros);
+
+/** Usa apenas literais da tabela de rotas. Todo parâmetro vira ~ e a URL sem
+ * correspondência vira /api/~, sem manter segmentos livres nem query string. */
 export function rotaDoPedido(request: Request): string {
-  const segmentos = new URL(request.url).pathname.split('/').slice(1);
-  if (segmentos[0] !== 'api' || segmentos.length > 13) return `${request.method} /api/~`;
-  const normalizados = segmentos
-    .slice(1)
-    .map((segmento) => (uuid.test(segmento) || palavraDeRota.test(segmento) ? segmento : '~'));
-  return `${request.method} /${['api', ...normalizados].join('/')}`;
+  const segmentos = new URL(request.url).pathname.split('/');
+  const padrao = padroesDeRota.find(
+    ({ segmentos: rota }) =>
+      rota.length === segmentos.length &&
+      rota.every((segmento, indice) =>
+        segmento.startsWith(':') ? Boolean(segmentos[indice]) : segmento === segmentos[indice],
+      ),
+  );
+  const caminho = padrao?.segmentos
+    .map((segmento) => (segmento.startsWith(':') ? '~' : segmento))
+    .join('/');
+  return `${request.method} ${caminho ?? '/api/~'}`;
 }
 
 /**

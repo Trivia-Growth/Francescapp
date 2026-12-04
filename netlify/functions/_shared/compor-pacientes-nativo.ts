@@ -122,26 +122,12 @@ export async function comporPacientesNativo(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      let resultado =
-        rota === 'carteira-familiar' || rota === 'paciente-familiar'
-          ? await contexto.cliente
-              .schema('api')
-              .rpc('consultar_sessao_familiar_nativa', { p_request_id: crypto.randomUUID() })
-          : await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-              p_request_id: crypto.randomUUID(),
-              p_rota: rotaDoPedido(request),
-            });
-      // Família interna usa sessão geral; convite familiar legado conserva
-      // admissão própria. Fallback somente na ausência, jamais após erro.
-      if (
-        !resultado.error &&
-        resultado.data === null &&
-        (rota === 'carteira-familiar' || rota === 'paciente-familiar')
-      )
-        resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-          p_request_id: crypto.randomUUID(),
-          p_rota: rotaDoPedido(request),
-        });
+      const rotaFamiliar = rota === 'carteira-familiar' || rota === 'paciente-familiar';
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+        p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
+        p_aceitar_familiar: rotaFamiliar,
+      });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
       if (resultado.error) return { estado: 'servico_indisponivel' as const };
@@ -149,8 +135,7 @@ export async function comporPacientesNativo(
       if (
         !sessao.success ||
         !sessao.data.usuario.ativo ||
-        ((rota === 'carteira-familiar' || rota === 'paciente-familiar') &&
-          sessao.data.usuario.perfil !== 'familia') ||
+        (rotaFamiliar && sessao.data.usuario.perfil !== 'familia') ||
         sessao.data.usuario.id !== usuario.data.user.id ||
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )

@@ -34,7 +34,7 @@ it.each(['GET', 'HEAD'])(
 it('rota leva método e caminho, nunca a query string', () => {
   const id = '44000000-0000-4000-8000-000000000001';
   expect(rotaDoPedido(new Request(`https://app.test/api/pacientes/${id}/diario?busca=Maria`))).toBe(
-    `GET /api/pacientes/${id}/diario`,
+    'GET /api/pacientes/~/diario',
   );
   expect(rotaDoPedido(new Request('https://app.test/api/sessao', { method: 'POST' }))).toBe(
     'POST /api/sessao',
@@ -47,8 +47,11 @@ it.each([
   [`https://app.test/api${'/a'.repeat(13)}`, 'GET /api/~'],
   ['https://app.test/api/pacientes/12345678900', 'GET /api/pacientes/~'],
   ['https://app.test/api/a%20b', 'GET /api/~'],
-  ['https://app.test/api/x@y.z/diario', 'GET /api/~/diario'],
-  ['https://app.test/api//duplo', 'GET /api/~/duplo'],
+  ['https://app.test/api/x@y.z/diario', 'GET /api/~'],
+  ['https://app.test/api//duplo', 'GET /api/~'],
+  ['https://app.test/api/nomeficticio', 'GET /api/~'],
+  ['https://app.test/api/pacientes/nomeficticio/diario', 'GET /api/pacientes/~/diario'],
+  ['https://app.test/api/familiar/pacientes/nomeficticio', 'GET /api/familiar/pacientes/~'],
   [`https://app.test/api/${'a'.repeat(81)}`, 'GET /api/~'],
 ])('segmento fora do padrão não chega à auditoria: %s', (url, rota) => {
   expect(rotaDoPedido(new Request(url))).toBe(rota);

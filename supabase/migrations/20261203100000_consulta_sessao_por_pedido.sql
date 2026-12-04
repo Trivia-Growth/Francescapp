@@ -8,8 +8,8 @@
 --   repetem as condições do caminho de consulta (p_admitir = false) de
 --   identidade.sessao_nativa e identidade.sessao_tecnica_nativa, sem FOR UPDATE nem
 --   FOR SHARE e sem INSERT. Admissão, vínculo e as travas continuam só em admitir.
--- - api.consultar_sessao_pedido_nativa(p_request_id, p_rota) roteia como
---   api.consultar_sessao_nativa (gerenciada, técnica, Google) e grava UM evento
+-- - A porta do pedido resolve sessão gerenciada, técnica, Google e familiar
+--   dedicada (quando aceita pela rota) e grava um evento
 --   `consultar_sessao_pedido` com quem, quando, rota e resultado.
 --
 -- O que NÃO muda: api.consultar_sessao_nativa, api.admitir_sessao_nativa e as
@@ -17,7 +17,7 @@
 -- chamam dentro da própria transação, onde a trava dura até o commit da operação.
 --
 -- Reversão: as Functions voltam a chamar api.consultar_sessao_nativa; depois, numa
--- transação, remover as três funções novas e a coluna `rota` (os eventos gravados
+-- transação, remover as funções novas, policies e grants específicos, e a coluna `rota` (os eventos gravados
 -- continuam válidos sem ela). Preservar a auditoria já registrada.
 begin;
 set local lock_timeout = '5s';
@@ -59,6 +59,21 @@ begin
     grant create on schema identidade to ffcmapp_auth_nativo_owner;
   end if;
 end $$;
+
+-- O proprietário da consulta lê apenas a existência de vínculo familiar próprio.
+grant usage on schema cadastro to ffcmapp_auth_nativo_owner;
+grant select (usuario_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_auth_nativo_owner;
+create policy sessao_pedido_acesso_familiar on cadastro.acesso_paciente
+  for select to ffcmapp_auth_nativo_owner
+  using (usuario_id = (select auth_privado.uid()) and revogada_em is null);
+
+grant insert (ator_auth_id) on auditoria.evento to ffcmapp_auth_nativo_owner;
+create policy sessao_pedido_auth_nao_admitido on auditoria.evento
+  for insert to ffcmapp_auth_nativo_owner
+  with check (acao = 'consultar_sessao_pedido' and tipo_objeto = 'sessao' and resultado = 'negado'
+    and ator_usuario_id is null and operador_restrito is null
+    and ator_auth_id = (select auth_privado.uid())
+    and not exists (select 1 from public.usuario u where u.id = (select auth_privado.uid())));
 
 set local role ffcmapp_auth_nativo_owner;
 
@@ -164,9 +179,45 @@ begin
 end $$;
 revoke all on function identidade.sessao_tecnica_nativa_leitura() from public, anon, authenticated, service_role;
 
--- Porta do pedido HTTP. Mesmo roteamento de api.consultar_sessao_nativa; o evento
--- gravado aqui é o registro do pedido (permitido ou negado), um por pedido.
-create function api.consultar_sessao_pedido_nativa(p_request_id uuid, p_rota text)
+-- Leitura familiar dedicada. Mesmo critério de sessão e vínculo de
+-- identidade.sessao_familiar_privada, sem trava de linha e sem auditoria própria.
+create function identidade.sessao_familiar_nativa_leitura()
+returns jsonb language plpgsql stable security invoker set search_path = '' as $$
+declare
+  v_usuario uuid := auth_privado.uid();
+  v_texto text := auth_privado.jwt() ->> 'session_id';
+  v_sessao uuid;
+  v_versao integer;
+begin
+  if v_texto ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' then
+    v_sessao := v_texto::uuid;
+  end if;
+  if v_usuario is null or v_sessao is null
+    or bloqueios_auth.travar(v_usuario, v_sessao) is distinct from true
+    or not exists (select 1 from auth_privado.sessoes() s where s.id = v_sessao and s.user_id = v_usuario
+      and (s.not_after is null or s.not_after > clock_timestamp()))
+    or not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt() -> 'amr') = 'array'
+      then auth_privado.jwt() -> 'amr' else '[]'::jsonb end) m where m ->> 'method' = 'password')
+  then return null; end if;
+  select u.versao into v_versao from public.usuario u where u.id = v_usuario and u.ativo and u.perfil = 'familia';
+  if not found
+    or not exists (select 1 from cadastro.acesso_paciente a where a.usuario_id = v_usuario and a.revogada_em is null)
+    or not exists (select 1 from identidade.sessao s where s.session_id = v_sessao and s.usuario_id = v_usuario
+      and s.metodo = 'familia' and s.concessao_id is null and s.concessao_versao_admissao is null
+      and s.revogada_em is null and s.encerrada_em is null)
+  then return null; end if;
+  return jsonb_build_object(
+    'session_id', v_sessao,
+    'usuario', jsonb_build_object('id', v_usuario, 'perfil', 'familia', 'ativo', true, 'versao', v_versao),
+    'capacidades', jsonb_build_array('consultar_pacientes_vinculados')
+  );
+end $$;
+revoke all on function identidade.sessao_familiar_nativa_leitura() from public, anon, authenticated, service_role;
+
+-- A consulta do pedido registra a decisão de sessão e a rota declarada.
+create function api.consultar_sessao_pedido_nativa(
+  p_request_id uuid, p_rota text, p_aceitar_familiar boolean default false
+)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_usuario uuid := auth_privado.uid();
@@ -175,6 +226,8 @@ declare
   v_contexto jsonb;
   v_resultado jsonb;
   v_ator uuid;
+  v_ator_auth uuid;
+  v_gerenciada boolean;
 begin
   if p_request_id is null then
     raise exception using errcode = '22004', message = 'REQUEST_ID_OBRIGATORIO';
@@ -189,32 +242,43 @@ begin
     v_sessao := (auth_privado.jwt() ->> 'session_id')::uuid;
   end if;
 
-  if identidade.cadastro_gerenciado_proprio(false) then
-    v_contexto := identidade.contexto_acesso_vigente(false);
-    if v_contexto is not null then
-      v_resultado := jsonb_build_object(
-        'session_id', v_sessao,
-        'usuario', jsonb_build_object('id', v_usuario, 'perfil', v_contexto ->> 'perfil', 'ativo', true,
-          'versao', (v_contexto ->> 'versao')::integer)
-          || case when v_contexto ->> 'funcao' is not null
-            then jsonb_build_object('funcao', v_contexto ->> 'funcao') else '{}'::jsonb end,
-        'capacidades', case when v_contexto ->> 'perfil' = 'administrador' then
-          jsonb_build_array('administrar_concessoes', 'administrar_cadastro', 'consultar_carteira_integral', 'consultar_auditoria')
-          else jsonb_build_array('consultar_pacientes_vinculados') end
-      );
+  v_gerenciada := identidade.cadastro_gerenciado_proprio(false);
+  if p_aceitar_familiar then
+    v_resultado := identidade.sessao_familiar_nativa_leitura();
+  end if;
+
+  if v_resultado is null then
+    if v_gerenciada then
+      v_contexto := identidade.contexto_acesso_vigente(false);
+      if v_contexto is not null then
+        v_resultado := jsonb_build_object(
+          'session_id', v_sessao,
+          'usuario', jsonb_build_object('id', v_usuario, 'perfil', v_contexto ->> 'perfil', 'ativo', true,
+            'versao', (v_contexto ->> 'versao')::integer)
+            || case when v_contexto ->> 'funcao' is not null
+              then jsonb_build_object('funcao', v_contexto ->> 'funcao') else '{}'::jsonb end,
+          'capacidades', case when v_contexto ->> 'perfil' = 'administrador' then
+            jsonb_build_array('administrar_concessoes', 'administrar_cadastro', 'consultar_carteira_integral', 'consultar_auditoria')
+            else jsonb_build_array('consultar_pacientes_vinculados') end
+        );
+      end if;
+    elsif exists (select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt() -> 'amr') = 'array'
+      then auth_privado.jwt() -> 'amr' else '[]'::jsonb end) m where m ->> 'method' = 'password') then
+      v_resultado := identidade.sessao_tecnica_nativa_leitura();
+    else
+      v_resultado := identidade.sessao_nativa_leitura();
     end if;
-  elsif exists (select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt() -> 'amr') = 'array'
-    then auth_privado.jwt() -> 'amr' else '[]'::jsonb end) m where m ->> 'method' = 'password') then
-    v_resultado := identidade.sessao_tecnica_nativa_leitura();
-  else
-    v_resultado := identidade.sessao_nativa_leitura();
   end if;
 
   select u.id into v_ator from public.usuario u where u.id = v_usuario;
+  if v_ator is null and v_gerenciada and v_resultado is null then
+    v_ator_auth := v_usuario;
+  end if;
   insert into auditoria.evento (
-    id, ator_usuario_id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id, rota
+    id, ator_usuario_id, ator_auth_id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id, rota
   ) values (
-    gen_random_uuid(), v_ator, case when v_ator is null then v_operador end,
+    gen_random_uuid(), v_ator, v_ator_auth,
+    case when v_ator is null and v_ator_auth is null then v_operador end,
     'consultar_sessao_pedido', 'sessao', v_sessao,
     case when v_resultado is null then 'negado' else 'permitido' end, p_request_id, p_rota
   );
@@ -223,8 +287,8 @@ begin
   end if;
   return v_resultado;
 end $$;
-revoke all on function api.consultar_sessao_pedido_nativa(uuid, text) from public, anon, authenticated, service_role;
-grant execute on function api.consultar_sessao_pedido_nativa(uuid, text) to authenticated;
+revoke all on function api.consultar_sessao_pedido_nativa(uuid, text, boolean) from public, anon, authenticated, service_role;
+grant execute on function api.consultar_sessao_pedido_nativa(uuid, text, boolean) to authenticated;
 
 select set_config('role', current_setting('ffcmapp.sessao_pedido_migrador'), true);
 do $$

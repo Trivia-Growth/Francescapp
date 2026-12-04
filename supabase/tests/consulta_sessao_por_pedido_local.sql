@@ -269,15 +269,18 @@ end $$;
 
 -- 6. Privilégios: só authenticated executa a porta; as funções de leitura ficam internas.
 do $$ begin
-  if not has_function_privilege('authenticated', 'api.consultar_sessao_pedido_nativa(uuid,text)', 'EXECUTE')
-    or has_function_privilege('anon', 'api.consultar_sessao_pedido_nativa(uuid,text)', 'EXECUTE')
-    or has_function_privilege('service_role', 'api.consultar_sessao_pedido_nativa(uuid,text)', 'EXECUTE')
+  if not has_function_privilege('authenticated', 'api.consultar_sessao_pedido_nativa(uuid,text,boolean)', 'EXECUTE')
+    or has_function_privilege('anon', 'api.consultar_sessao_pedido_nativa(uuid,text,boolean)', 'EXECUTE')
+    or has_function_privilege('service_role', 'api.consultar_sessao_pedido_nativa(uuid,text,boolean)', 'EXECUTE')
     or has_function_privilege('authenticated', 'identidade.sessao_nativa_leitura()', 'EXECUTE')
     or has_function_privilege('authenticated', 'identidade.sessao_tecnica_nativa_leitura()', 'EXECUTE')
     or has_function_privilege('anon', 'identidade.sessao_nativa_leitura()', 'EXECUTE')
     or has_function_privilege('service_role', 'identidade.sessao_tecnica_nativa_leitura()', 'EXECUTE')
+    or has_function_privilege('authenticated', 'identidade.sessao_familiar_nativa_leitura()', 'EXECUTE')
+    or has_function_privilege('anon', 'identidade.sessao_familiar_nativa_leitura()', 'EXECUTE')
+    or has_function_privilege('service_role', 'identidade.sessao_familiar_nativa_leitura()', 'EXECUTE')
   then raise exception 'ACL_INESPERADA'; end if;
-  if pg_get_userbyid((select proowner from pg_proc where oid = 'api.consultar_sessao_pedido_nativa(uuid,text)'::regprocedure))
+  if pg_get_userbyid((select proowner from pg_proc where oid = 'api.consultar_sessao_pedido_nativa(uuid,text,boolean)'::regprocedure))
     <> 'ffcmapp_auth_nativo_owner' then raise exception 'DONO_INESPERADO'; end if;
   if pg_has_role(current_user, 'ffcmapp_auth_nativo_owner', 'MEMBER')
     and exists (select 1 from pg_auth_members m where m.roleid = 'ffcmapp_auth_nativo_owner'::regrole
@@ -307,6 +310,80 @@ do $$ declare req uuid := gen_random_uuid(); begin
   reset role;
   if not exists (select 1 from auditoria.evento where request_id = req and acao = 'consultar_sessao_nativa' and rota is null)
   then raise exception 'CONSULTA_ANTIGA_MUDOU'; end if;
+end $$;
+
+-- A sessão familiar dedicada só entra nas rotas que a aceitam e gera um evento
+-- da decisão final da sessão, com autoria e rota, inclusive após revogação.
+do $$
+declare
+  familia uuid := gen_random_uuid();
+  sid uuid := gen_random_uuid();
+  req uuid;
+  r jsonb;
+  permitir boolean;
+  v_rota constant text := 'GET /api/familiar/pacientes';
+  admin constant uuid := '11000000-0000-4000-8000-000000000001';
+begin
+  insert into auth.users(id) values (familia);
+  insert into auth.sessions values (sid, familia, null);
+  insert into public.usuario(id, perfil) values (familia, 'familia');
+  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+  values (gen_random_uuid(),'44000000-0000-4000-8000-000000000001',familia,admin,public.acessos_envelope_fixture());
+  perform public.acessos_claims_fixture(familia, sid, 'password');
+  set local role authenticated;
+  if api.admitir_sessao_familiar_nativa(gen_random_uuid()) is null then
+    raise exception 'FIXTURE_FAMILIAR_NAO_ADMITIDA';
+  end if;
+  reset role;
+  foreach permitir in array array[false, true] loop
+    req := gen_random_uuid();
+    set local role authenticated;
+    r := api.consultar_sessao_pedido_nativa(req, v_rota, permitir);
+    reset role;
+    if (r is not null) <> permitir or (permitir and r#>>'{usuario,perfil}' is distinct from 'familia')
+      or (select count(*) from auditoria.evento where request_id = req) <> 1
+      or not exists (select 1 from auditoria.evento e where e.request_id = req
+        and e.ator_usuario_id = familia and e.rota = v_rota
+        and e.resultado = case when permitir then 'permitido' else 'negado' end)
+    then raise exception 'SESSAO_FAMILIAR_FORA_DO_CONTRATO'; end if;
+  end loop;
+  update cadastro.acesso_paciente set revogada_em = clock_timestamp(),
+    revogado_por_usuario_id = admin, motivo_revogacao_cifrado = public.acessos_envelope_fixture()
+    where usuario_id = familia;
+  req := gen_random_uuid();
+  set local role authenticated;
+  r := api.consultar_sessao_pedido_nativa(req, v_rota, true);
+  reset role;
+  if r is not null or (select count(*) from auditoria.evento where request_id = req) <> 1
+    or not exists (select 1 from auditoria.evento e where e.request_id = req
+      and e.ator_usuario_id = familia and e.rota = v_rota and e.resultado = 'negado')
+  then raise exception 'VINCULO_FAMILIAR_REVOGADO_ACEITO'; end if;
+end $$;
+
+-- Uma conta gerenciada reservada já existe no Auth, mas ainda não tem perfil.
+do $$
+declare
+  ator uuid := gen_random_uuid();
+  sid uuid := gen_random_uuid();
+  req uuid := gen_random_uuid();
+  envelope jsonb := public.acessos_envelope_fixture();
+begin
+  insert into auth.users(id) values (ator);
+  insert into auth.sessions values (sid, ator, null);
+  insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,email_cifrado,motivo_cifrado,
+    email_hmac,funcao,metodo,estado,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+  values (gen_random_uuid(),ator,envelope,envelope,envelope,'hmac-reserva-pedido','profissional','interno',
+    'reservado','11000000-0000-4000-8000-000000000001','reserva-pedido','digest-pedido');
+  perform public.acessos_claims_fixture(ator, sid, 'password');
+  set local role authenticated;
+  if api.consultar_sessao_pedido_nativa(req, 'GET /api/sessao') is not null then
+    raise exception 'RESERVA_GERENCIADA_AUTORIZADA';
+  end if;
+  reset role;
+  if (select count(*) from auditoria.evento where request_id = req) <> 1
+    or not exists (select 1 from auditoria.evento where request_id = req and ator_auth_id = ator
+      and ator_usuario_id is null and operador_restrito is null and resultado = 'negado')
+  then raise exception 'RESERVA_GERENCIADA_SEM_AUTORIA'; end if;
 end $$;
 
 select 'consulta_sessao_por_pedido: ok' as resultado;

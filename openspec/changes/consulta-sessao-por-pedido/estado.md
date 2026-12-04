@@ -1,6 +1,6 @@
 # Estado — consulta-sessao-por-pedido
 
-**Atualizado em:** 03/12/2026 · **Branch:** `claude/perf-sessao` · **Por:** Claude (worker Orca 17, PR C)
+**Atualizado em:** 04/12/2026 · **Branch:** `claude/perf-sessao` · **Por:** Claude e Codex (worker Orca 17, PR C)
 
 ## Onde está
 
@@ -11,7 +11,9 @@ Banco e servidor implementados e provados localmente. A porta `api.consultar_ses
 - `origin/main` em `1a21f6ad` integrada por merge normal `75233d4b`. A migration `20261203100000` tem versão superior às da main e é única entre os PRs abertos consultados.
 - A ativação do GitHub Actions falhava no teste integrado de sessão dedicada do Plano Familiar, trazido pelo #184. O teste focal reproduziu a falha localmente (esperava duas consultas, recebeu uma). Atualizado para verificar um `getUser`, uma consulta familiar e as duas recusas de sempre (histórico e POST com sessão familiar).
 - No runner local com trava, `verificar-banco.sh scripts/testar-consulta-sessao-por-pedido-local.sh scripts/testar-acompanhamento-familia-local.sh` passou nas duas suítes, incluindo vínculo vigente e revogado. A prova avulsa antiga `testar-plano-cuidado-familia-local.sh` falhou na cadeia de fixtures por `MEMBERSHIP_PLANO_CONCEDENTE_EXISTENTE_SEM_SET` e no rollback de grants, em migrations anteriores à fatia.
-- Pendentes nesta retomada: resultado do teste focal, selo do novo HEAD, CI e revisão independente sobre a integração com a main.
+- `e109de0d`: 34 testes focais passaram pela trava de testes. Revisão independente Codex Sol de `1a21f6ad...e109de0d`: nenhuma regressão de autorização no banco nos caminhos examinados. A revisão encontrou perda de `ator_auth_id`, auditoria fragmentada na sessão familiar dedicada e máscara de rota permissiva.
+- Escopo confirmado pelo coordenador em 04/12/2026. A porta preserva a autoria no Auth para negativas gerenciadas sem perfil e resolve a sessão familiar dedicada em uma consulta. A máscara usa padrões de rota e descarta parâmetros. O resultado registrado é o da sessão e a rota é declarada. Verificação da origem da rota e cobertura das entradas ainda fora das composições migradas estão em `tasks.md`.
+- Após os ajustes, o runner local passou nas duas suítes SQL (sessão por pedido e acompanhamento familiar), incluindo vínculo familiar vigente, revogado e negativa gerenciada com autoria. O ensaio da migration sobre a cópia local do esquema de produção passou. Pendentes o selo do novo HEAD, a CI e o fechamento da revisão independente do diff corretivo.
 
 ## Última tarefa concluída
 

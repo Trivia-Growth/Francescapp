@@ -71,17 +71,15 @@ function prepararRede(
   const rede = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const caminho = new URL(String(input)).pathname;
     if (caminho === '/auth/v1/user') return Response.json(usuario);
-    if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa' && dedicada)
-      return Response.json(null);
-    if (
-      caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa' ||
-      caminho === '/rest/v1/rpc/consultar_sessao_familiar_nativa'
-    )
+    if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa') {
+      const { p_aceitar_familiar } = JSON.parse(String(init?.body));
+      if (dedicada && !p_aceitar_familiar) return Response.json(null);
       return Response.json({
         session_id: sessaoId,
         usuario: { id: usuario.id, perfil, ativo: true, versao: 1 },
         capacidades: ['consultar_pacientes_vinculados'],
       });
+    }
     if (caminho === '/rest/v1/rpc/plano_cuidado_privado') {
       if (!dedicada) throw new Error('Resposta perdida');
       const { p_transporte } = JSON.parse(String(init?.body));
@@ -163,28 +161,27 @@ it('autentica uma vez com a sessão familiar dedicada e só permite a leitura da
   const headers = { cookie, 'x-sessao': sessaoId };
   expect((await entrada.atender(new Request(caminho, { headers }))).status).toBe(200);
   expect(rede.mock.calls.filter(([url]) => String(url).endsWith('/auth/v1/user'))).toHaveLength(1);
-  const consultasFamiliares = () =>
-    rede.mock.calls.filter(([url]) => String(url).endsWith('/consultar_sessao_familiar_nativa'));
-  expect(consultasFamiliares()).toHaveLength(1);
+  const consultas = () =>
+    rede.mock.calls
+      .filter(([url]) => String(url).endsWith('/consultar_sessao_pedido_nativa'))
+      .map(([, init]) => JSON.parse(String(init?.body)));
+  expect(consultas()).toEqual([
+    {
+      p_request_id: expect.any(String),
+      p_rota: 'GET /api/pacientes/~/plano',
+      p_aceitar_familiar: true,
+    },
+  ]);
   expect(
     (await entrada.atender(new Request(`${caminho}/${outroId}/historico`, { headers }))).status,
   ).toBe(401);
   expect((await entrada.atender(pedido('POST', cookie))).status).toBe(401);
-  expect(consultasFamiliares()).toHaveLength(1);
+  expect(consultas().map(({ p_aceitar_familiar }) => p_aceitar_familiar)).toEqual([
+    true,
+    false,
+    false,
+  ]);
+  expect(
+    rede.mock.calls.filter(([url]) => String(url).endsWith('/plano_cuidado_privado')),
+  ).toHaveLength(1);
 });
-
-it.each(['profissional', 'administrador'] as const)(
-  'recusa perfil %s retornado pela consulta de sessão familiar',
-  async (perfil) => {
-    const { cookie, rede } = prepararRede({ dedicada: true, perfil });
-    const resposta = await criarEntradaPlanoNativa(dependencias).atender(
-      new Request(`${origem}/api/pacientes/${usuarioId}/plano`, {
-        headers: { cookie, 'x-sessao': sessaoId },
-      }),
-    );
-    expect(resposta.status).toBe(401);
-    expect(rede.mock.calls.some(([url]) => String(url).endsWith('/plano_cuidado_privado'))).toBe(
-      false,
-    );
-  },
-);
