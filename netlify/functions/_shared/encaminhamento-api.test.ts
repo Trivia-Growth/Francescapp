@@ -17,8 +17,8 @@ import {
 /** O encaminhamento é configuração da CDN da Netlify (tarefa 2.1): o comportamento do rewrite
  * em si — assinatura, região, cabeçalhos e precedência sobre a função — é provado contra a
  * plataforma real e registrado em `tasks.md`. Aqui se prova o que o repositório controla: que
- * a tabela, o `netlify.toml` e os `config.path` das funções nunca discordam, porque na Netlify
- * a função com `config.path` vence o rewrite e uma discordância desviaria o caminho em silêncio. */
+ * a tabela, o `netlify.toml` e os `config.path` das funções nunca discordam, para permitir
+ * voltar uma rota ao seu runtime de origem com uma única publicação da Netlify. */
 
 const raiz = new URL('../../../', import.meta.url);
 const ler = (caminho: string) => readFileSync(new URL(caminho, raiz), 'utf8');
@@ -85,13 +85,12 @@ it('caminho em edge sai do config.path da função Netlify; caminho em netlify c
   }
 });
 
-it('a função legada registra só a consulta individual e permite o rewrite Edge de acompanhamento', () => {
-  expect(pacientes.path).toContain('/api/familiar/pacientes/:paciente_id');
-  expect(pacientes.path).not.toContain('/api/familiar/pacientes/*');
+it('a função legada mantém a consulta individual e o acompanhamento vai à agregadora', () => {
+  expect(pacientes.path).toEqual(['/api/familiar/pacientes/:paciente_id']);
   expect(tabelaEncaminhamentoApi).toContainEqual({
     padrao: '/api/familiar/pacientes/:paciente_id/acompanhamento',
     funcao: 'pacientes',
-    destino: 'edge',
+    destino: 'api',
   });
 });
 
@@ -108,7 +107,7 @@ it('caminho em netlify tem um único dono; caminho em edge não tem nenhum', () 
   for (const [funcao, caminhos] of caminhosDasFuncoesNetlify())
     for (const caminho of caminhos) donos.set(caminho, [...(donos.get(caminho) ?? []), funcao]);
   for (const rota of tabelaEncaminhamentoApi) {
-    // Caminho em `edge` não pode ter dono na Netlify: a função venceria o rewrite em silêncio.
+    // O dono direto existe só para rotas servidas pela Netlify.
     expect(donos.get(rota.padrao) ?? [], rota.padrao).toEqual(
       rota.destino === 'netlify' ? [rota.funcao] : [],
     );

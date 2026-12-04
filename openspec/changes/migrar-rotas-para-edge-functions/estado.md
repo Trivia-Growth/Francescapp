@@ -115,3 +115,8 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Onde está:** [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com a base `1993e018` integrada por merge, incluindo #199 e #201. O bloco gerado encaminha 19 padrões a `api`. `resumo` e `casos` vêm antes de `/api/pacientes/:paciente_id`. A função de domínio e a agregadora compartilham a composição de pacientes, incluindo as rotas de #183 e #182.
 - **Evidência:** o simulador passou os dois testes. Na pilha descartável com Supavisor, `FFCM_PROVA_EDGE_FUNCAO=api` e `clinico.sh` compararam 251 casos no código de `82f0ce0d`, com zero falhas. A situação das demais provas e da ativação local fica registrada no PR.
 - **Próximo passo:** após a prova do release do #201 em produção, o responsável pelo corte usa a lista de 19 variáveis no PR para preparar `production`, publica após autorização e confirma paridade, precedência e reversão pela CDN. A.6 continua aberta até a execução do corte.
+
+### Passo 2 do corte (A.6), preparação
+
+- Base `c90a3448`. Mudam 129 padrões dos lotes 2, 3, 4, 5 e 8. O passo 1 e os 11 rewrites de identidade preservam as regras existentes. Agenda Google do lote 6 e a consulta individual familiar, fora do inventário Edge, continuam na Netlify.
+- A publicação, a provisão de segredos e a troca de tráfego aguardam autorização e medição do passo 1.

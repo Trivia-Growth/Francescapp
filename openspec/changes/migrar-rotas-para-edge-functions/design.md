@@ -123,7 +123,7 @@ Grupos 1 e 2 executados no que não depende de operação remota. Três coisas m
 - *Reversão (E4).* As funções de domínio continuam publicadas. Voltar um caminho da `api` para a função de domínio é uma linha de tabela, e voltá-lo para a Netlify continua como em E9.
 - *Contratos por subcaminho* (item 10 do plano). As composições e `packages/cadastro` deixaram de importar o barril `packages/contracts/src/index.ts`, que construía todos os esquemas de todos os domínios em toda partida.
 
-**Corte (não feito nesta branch).** A tabela de encaminhamento não aponta para `api`. O corte precisa de:
+**Corte em duas etapas.** O passo 1 encaminha a sessão e as leituras prioritárias. Cada publicação exige:
 
 1. decisão do dono sobre este desenho;
 2. o gerador aceitar o destino `api`: a regra passa a apontar para `/functions/v1/api/...`, e o nome do segredo vira o de `api` + padrão;
@@ -132,7 +132,7 @@ Grupos 1 e 2 executados no que não depende de operação remota. Três coisas m
 5. medir a partida a frio na plataforma pelo método de 3.4;
 6. trocar as linhas lote a lote, com a autorização de cada lote.
 
-O passo 2 está preparado num commit separado, fora do PR (ver `estado.md`).
+O passo 2 prepara o restante dos lotes 2, 3, 4, 5 e 8 na agregadora. Os 11 caminhos de identidade continuam em `auth`, o lote 6 permanece na Netlify e a consulta individual familiar continua fora do inventário Edge. Preservam-se a ordem dos padrões e as variáveis do passo 1 e do lote 7. A preparação do PR e a liberação do tráfego são decisões separadas.
 
 **Medições locais** (Deno 2.9.8 e Edge Runtime v1.79.5 locais, VM compartilhada com carga 6–10; valem como comparação, não como número da plataforma):
 
