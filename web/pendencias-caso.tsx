@@ -54,6 +54,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
@@ -271,6 +272,7 @@ export function TelaPendenciasCaso({
     return lidas ? { fase: 'pronta', ...lidas } : { fase: 'carregando' };
   });
   const [atualizando, definirAtualizando] = useState(false);
+  const [tentativa, definirTentativa] = useState(0);
   const guardadasAgora = useRef(guardadas);
   guardadasAgora.current = guardadas;
   const [aviso, definirAviso] = useState('');
@@ -307,6 +309,7 @@ export function TelaPendenciasCaso({
   /* As duas consultas saem juntas, e a lista da equipe nunca atrasa a pendência: ela só
      enriquece a atribuição. Em série, uma equipe lenta deixava a tela no esqueleto de
      carregamento sem nada para mostrar (smoke de 13/11/2026). */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a tentativa só existe para repetir a leitura após o erro.
   useEffect(() => {
     let valida = true;
     definirAtualizando(true);
@@ -356,7 +359,7 @@ export function TelaPendenciasCaso({
     return () => {
       valida = false;
     };
-  }, [pacienteId, descartarAcesso]);
+  }, [pacienteId, descartarAcesso, tentativa]);
 
   const aplicar = useCallback(
     (tratativa: TratarPendencia) => {
@@ -460,10 +463,21 @@ export function TelaPendenciasCaso({
 
   if (estado.fase === 'erro')
     return (
-      // biome-ignore lint/a11y/useSemanticElements: idem; o tom de erro fica no `data-tone`, o papel continua `status`, como na versão imperativa — aqui não havia recuperação própria.
-      <p role="status" data-tone="error" className="m-0 text-(length:--texto-1) text-texto-suave">
-        {mensagemFalha(estado.erro)}
-      </p>
+      <EstadoErro
+        titulo={mensagemFalha(estado.erro)}
+        texto="As pendências não foram carregadas. Isto não quer dizer que não existam."
+        acao={
+          <Botao
+            peso="secundario"
+            aoAtivar={() => {
+              definirEstado({ fase: 'carregando' });
+              definirTentativa((valor) => valor + 1);
+            }}
+          >
+            Tentar novamente
+          </Botao>
+        }
+      />
     );
 
   const { sinal, equipe, escritas } = estado;
@@ -473,7 +487,9 @@ export function TelaPendenciasCaso({
 
   return (
     <Esqueleto ocupado={atualizando} className="grid min-w-0 gap-sistema-6">
-      <h2 className="m-0 font-sans text-secao">Pendências e sinal do acompanhamento</h2>
+      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
+        Pendências e sinal do acompanhamento
+      </h2>
 
       <div data-estado={sinal.estado} className={`grid gap-sistema-2 ${classeCartao}`}>
         <MarcaEstado className="justify-self-start">{rotulosEstadoSinal[sinal.estado]}</MarcaEstado>

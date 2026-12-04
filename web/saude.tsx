@@ -45,6 +45,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -345,19 +346,19 @@ export function TelaSaude({
 
   if (consulta.fase === 'erro')
     return (
-      <div className="grid min-w-0 justify-items-start gap-4">
-        {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
-          {mensagemFalha(consulta.erro)}
-        </p>
-        <Botao
-          className="m-0"
-          peso="secundario"
-          aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}
-        >
-          Tentar novamente
-        </Botao>
-      </div>
+      <EstadoErro
+        titulo={mensagemFalha(consulta.erro)}
+        texto="O histórico de saúde não foi carregado. Nada foi alterado."
+        acao={
+          <Botao
+            className="m-0"
+            peso="secundario"
+            aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}
+          >
+            Tentar novamente
+          </Botao>
+        }
+      />
     );
 
   const resumo = linhas.length
@@ -368,7 +369,9 @@ export function TelaSaude({
   return (
     <div className="grid min-w-0 gap-sistema-4">
       <header className="grid min-w-0 gap-sistema-2">
-        <h2 className="m-0 font-sans text-secao">Histórico de saúde</h2>
+        <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
+          Histórico de saúde
+        </h2>
         <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
           Registre histórico, avaliações e diagnósticos. A origem fica visível em cada item, e
           hipótese não vira diagnóstico.

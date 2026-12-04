@@ -1,5 +1,9 @@
 # Estado — redesign-experiencia-francescato
 
+## Superfícies restantes · tarefa 4.1
+
+[PR #200](https://github.com/Trivia-Growth/Francescapp/pull/200), branch `claude/redesign-estados-restantes` sobre `6c492c13`. Falha de leitura de Saúde, Rede, Rotina, Pendências, Documentos, Cadastro (cadastro e contatos) e Avisos usa `EstadoErro` com recuperação local; Pendências e Documentos ganharam "Tentar novamente"; vazio de Rede e Rotina usa `EstadoVazio`; títulos de seção na serifa editorial. Comparativos 390/1440 em [evidencias-estados-restantes](../../../docs/auditoria-visual-2026-12/evidencias-estados-restantes/README.md). Testes focais afetados passaram (novo teste de nova tentativa em Pendências); dois testes de casca estouraram 5 s sob carga da VM e passaram com 30 s. Revisão independente e `verificar:pr` concluídos em `13933305`. O dono aprovou o PR #200. A sincronização com `d2bf522b` preserva a frente de Administração (#203).
+
 ## Administração · 3.1–3.4 (frente Orca 20)
 
 **Atualizado em:** 04/12/2026 · **Branch:** `claude/redesign-administracao` · **Worktree:** `~/worktrees/redesign-administracao` · **PR:** [#203](https://github.com/Trivia-Growth/Francescapp/pull/203)
