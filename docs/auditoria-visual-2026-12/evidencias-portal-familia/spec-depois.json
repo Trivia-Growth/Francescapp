@@ -1,0 +1,11 @@
+{
+  "sha": "46fbf1787cad389f332b8589a493bdce234ef7dd",
+  "documentos": {
+    "abas": 0,
+    "atalhos": 0,
+    "totalGETDepoisDeVoltar": 1
+  },
+  "retry": {
+    "focoDurante503Retido": "portal-atualizacoes"
+  }
+}

@@ -1,8 +1,6 @@
-import {
-  campoCifradoSchema,
-  entradaVinculoFamiliarPrivadoSchema,
-  type AdaptadorCifra,
-} from '@ffcmapp/contratos';
+import { campoCifradoSchema } from '../../contracts/src/comum.ts';
+import { entradaVinculoFamiliarPrivadoSchema } from '../../contracts/src/identidade.ts';
+import type { AdaptadorCifra } from '../../contracts/src/rpc.ts';
 
 /** Preparação privada; não autentica, autoriza ou ativa a operação no banco. */
 export async function prepararVinculoFamiliarPrivado(

@@ -1,1 +1,318 @@
-/* Os estilos da família estão nos componentes. O ponto de entrada ainda importa esta folha. */
+.meu-turno {
+  container-type: inline-size;
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-4);
+  overflow-wrap: anywhere;
+}
+
+.meu-turno-cabecalho,
+.meu-turno-estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2) var(--espaco-4);
+}
+
+.meu-turno-resumo > div,
+.meu-turno-passagem > div {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+.meu-turno-confirmado:empty:not([aria-busy="true"]) {
+  display: none;
+}
+
+.meu-turno-horas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--espaco-3);
+  margin: 0;
+}
+
+.meu-turno-dado:first-child,
+.meu-turno-dado[data-destaque] {
+  grid-column: 1 / -1;
+}
+
+.meu-turno-dado {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--espaco-1);
+}
+
+.meu-turno-dado dt {
+  color: var(--muted);
+  font-size: var(--texto-1);
+}
+
+.meu-turno-dado dd {
+  display: flex;
+  min-width: 0;
+  min-height: var(--controle-md);
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--wash);
+  font-size: var(--texto-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.meu-turno-dado[data-destaque] dd {
+  border-color: transparent;
+  background: var(--primary-suave);
+}
+
+.meu-turno-dado dd > svg {
+  flex: none;
+  color: var(--color-francescato-dourado);
+}
+
+.meu-turno-dado small {
+  display: block;
+  font-size: var(--texto-1);
+  font-weight: 400;
+}
+
+.meu-turno-status,
+.meu-turno-nota {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--texto-1);
+}
+
+.meu-turno-abertura,
+.meu-turno-atalhos {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.meu-turno-confirmacao {
+  display: flex;
+  min-height: var(--controle-md);
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--espaco-2);
+  margin: 0;
+}
+
+.meu-turno-confirmacao input {
+  width: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.meu-turno-recuperacao {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.meu-turno [hidden] {
+  display: none;
+}
+
+.meu-turno [tabindex="-1"] {
+  scroll-margin-top: var(--espaco-4);
+}
+
+.meu-turno-localizacao {
+  border-top: 1px solid var(--line);
+}
+
+.meu-turno-localizacao summary {
+  min-height: var(--controle-md);
+  padding-block: var(--espaco-3);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.meu-turno-passagem-acao > button {
+  width: 100%;
+}
+
+@container (width < 37rem) {
+  .meu-turno-resumo > div {
+    gap: var(--espaco-2);
+    padding: var(--espaco-3);
+  }
+
+  .meu-turno-horas,
+  .meu-turno-abertura {
+    gap: var(--espaco-2);
+  }
+
+  .meu-turno-dado dd {
+    min-height: 2rem;
+    padding-block: var(--espaco-1);
+  }
+
+  .meu-turno-dado[data-destaque] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--espaco-2);
+    padding: var(--espaco-1) var(--espaco-3);
+    border-radius: var(--radius-field);
+    background: var(--primary-suave);
+  }
+
+  .meu-turno-dado[data-destaque] dd {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+}
+
+@container (min-width: 37rem) {
+  .meu-turno-horas {
+    grid-template-columns: minmax(12rem, 1.5fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .meu-turno-dado:first-child,
+  .meu-turno-dado[data-destaque] {
+    grid-column: auto;
+  }
+
+  .meu-turno-abertura {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .meu-turno-atalhos {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .meu-turno-passagem-campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .meu-turno-passagem-campos > :has([id$="-atividade"]) {
+    grid-column: 1 / -1;
+  }
+
+  .meu-turno-passagem-acao > button {
+    width: auto;
+  }
+}
+
+.meu-turno-registro-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  gap: var(--espaco-3);
+  margin-block: var(--espaco-3);
+}
+
+.meu-turno-registro-form > :nth-child(-n + 2) {
+  grid-column: 1 / -1;
+}
+
+.meu-turno-registro-form .meu-turno-confirmacao {
+  min-height: 44px;
+}
+
+.meu-turno-registro-form .meu-turno-registro-chave {
+  appearance: none;
+  display: grid;
+  flex: none;
+  align-content: center;
+  width: 2.125rem;
+  height: 1.25rem;
+  padding: 2px;
+  border: 1px solid var(--muted);
+  border-radius: 1rem;
+  background: var(--wash);
+  cursor: pointer;
+}
+
+.meu-turno-registro-chave::before {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+}
+
+.meu-turno-registro-chave:checked {
+  justify-items: end;
+  border-color: transparent;
+  background: var(--primary);
+}
+
+.meu-turno-registro-chave:checked::before {
+  background: var(--white);
+}
+
+.meu-turno-registro-chave:disabled {
+  cursor: default;
+}
+
+.meu-turno-registro-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--espaco-2);
+}
+
+@container (width < 37rem) {
+  .meu-turno-registro-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meu-turno-registro-acoes {
+    display: grid;
+    justify-content: stretch;
+  }
+}
+
+@container (width < 37rem) {
+  .meu-turno-atalhos:has([aria-controls="meu-turno-registro"]):has(
+      [aria-controls="meu-turno-execucao"]
+    ) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .meu-turno-atalhos > :is([aria-controls="meu-turno-passagem"], .meu-turno-nota) {
+    grid-column: 1 / -1;
+  }
+
+  .meu-turno-atalhos
+    > :is([aria-controls="meu-turno-registro"], [aria-controls="meu-turno-execucao"]) {
+    min-width: 0;
+    padding-inline: var(--espaco-2);
+  }
+}
+
+.meu-turno-registro-contexto,
+.meu-turno-registro-versao {
+  margin-block: var(--espaco-2);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--wash);
+}
+
+.meu-turno-registro-contexto p,
+.meu-turno-registro-versao p {
+  margin: 0;
+  font-size: var(--texto-1);
+  overflow-wrap: anywhere;
+}
+
+.meu-turno-registro-contexto strong {
+  color: var(--ink);
+}

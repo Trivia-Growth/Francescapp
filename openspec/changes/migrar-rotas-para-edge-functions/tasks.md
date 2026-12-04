@@ -233,6 +233,7 @@ Depende de 4.4. `plano`, `aprovador-plano`, `aprovar-objetivo`, `campo-extra-pla
   - `scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh scripts/paridade-edge/plano-rodar.sh` saiu com 0. Foram 180 casos vigentes, quatro após revogação e 12 com os interruptores desligados. Node e Deno devolveram os mesmos status esperados, corpos com `request_id` normalizado e os mesmos quatro cabeçalhos da rota, sem `set-cookie`. As nove chamadas diretas sem assinatura devolveram `404 nao_encontrado`.
   - A equipe viu registros fictícios internos e públicos de plano e orientações, a família vinculada viu somente registros públicos e a família de outro caso recebeu 403. Após a revogação, a família perdeu as duas leituras e o profissional perdeu a leitura de tarefas. SQL direto confirmou a sessão familiar e a ausência de grants de leitura das tabelas de plano e orientação para `anon` e `authenticated`.
 - [ ] 5.4 Encaminhar os 20 caminhos e verificar paridade. Evidência: comparação registrada.
+  - **03/12/2026, causa do 503 `pendencia_externa` na escrita de orientação e encaminhamento.** É defeito do ensaio, não da Edge. O `plano-rodar.sh` restaurava só a referência de produção (`versao-maxima.txt` = `20261128270000`), sem as migrations posteriores. Faltava a `20261202130000` (#151, idempotência de criação), e o banco recusava as chaves `chave_idempotencia` e `digest_idempotencia` com `42501 SEM_PERMISSAO`. As duas composições traduzem esse erro de RPC como `pendencia_externa`. Produção tem a migration (consulta somente leitura a `schema_migrations` e às duas funções), então o Netlify publicado não diverge. O roteiro agora aplica as migrations posteriores, como `clinico.sh`. Com elas, `20261202140000` (plano exige vínculo profissional) faz o profissional com acesso revogado perder a leitura do plano nos dois runtimes (403/403), e a expectativa foi atualizada. A paridade completa do lote 3 saiu com 0 em `54cd0e51` + este diff.
   - Na base `b260d0a`, a prova assinada por caminho passou em 220 comparações HTTP. Às 196 comparações de autorização e disponibilidade somaram-se 24 de escrita. Cada rota gravou primeiro no Edge e depois no Node, com chaves e alvos próprios. Plano, tarefas de cuidado, plano de crise, aprovador, campo extra e habilitação confirmaram gravação, repetição com resultado idêntico e `409 conflito_idempotencia` para corpo diferente com a mesma chave. Em tarefas, a colisão usou outra reserva válida.
   - Orientação e encaminhamento confirmaram criação, revisão e `409 conflito_versao` diante de uma revisão desatualizada. O defeito pré-existente de criação duplicada com a mesma chave foi registrado no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos). A prova preserva os contratos das duas rotas.
   - O gerador preservou as demais regras nas 20 reversões individuais em memória. Na amostra local de uma primeira solicitação e quatro aquecidas por função, Node registrou 79–88 ms e 0–1 ms. Deno registrou 53–130 ms e 3–6 ms. As amostras usaram disponibilidade pública ou recusa sem sessão.
@@ -258,6 +259,8 @@ Depende de 5.4. `pacientes`, `edicao-paciente`, `contato`, `acesso-paciente`, `v
   - **Acesso direto à Edge Function** sem `x-nf-sign` e com assinatura de outro segredo: `404` em sete das nove funções (as outras duas usam a mesma borda).
   - **SQL direto:** 15 suítes do domínio por `scripts/local/verificar-banco.sh`, 15/15 ok (01/12/2026; o banco não muda com a migração).
 - [ ] 6.4 Encaminhar os 21 caminhos e verificar paridade. Evidência: comparação registrada.
+  - **Corte parcial (03/12/2026, opção A da coordenação):** o corte troca para `edge` só os 20 caminhos provados por `scripts/paridade-edge/lote4.sh`. **Pendência de paridade para corte posterior:** os 9 caminhos que a função `pacientes` ganhou depois do ensaio (#162, #178, #179, #180) continuam no `config.path` da Netlify sem prova Node×Edge: `/api/casos/:paciente_id/etapa`, `/api/casos/:paciente_id/etapa/historico`, `/api/casos/:paciente_id/andamento`, `/api/carteira/etapas`, `/api/carteira/distribuicao-etapas`, `/api/pacientes/resumo`, `/api/pacientes/casos`, `/api/pacientes/:paciente_id/vinculo` e `/api/familiar/pacientes/:paciente_id/portal` (este também sob o wildcard `/api/familiar/pacientes/*`). Com `/api/pacientes/:paciente_id` na Edge, o rewrite casaria `resumo` e `casos`. Eles continuam na função `pacientes` porque a Netlify processa `config.path` antes dos redirects. A garantia está em `encaminhamento-api.test.ts` e precisa ser conferida em produção no corte.
+  - **Publicação dos lotes 4 e 5 revertida (03/12/2026, 07:35 UTC).** O deploy `6b111b53298b8e5e8f632c50` (`d2f02de1`) passou nos 37 padrões dos dois lotes, com o mesmo status e código de antes, pela Edge em `sa-east-1`, sem cookie novo. Mas `/api/pacientes/resumo` e `/api/pacientes/casos` passaram a responder pela Edge `edicao-paciente` (401 anônimo, contra 422/404 antes). O rewrite com `force` venceu o `config.path` da função `pacientes`, ao contrário do que o teste supunha. Isso quebraria o resumo da Carteira e a lista de Casos. A produção foi restaurada para `6b1104dbbce896fc8cc04634` (`bb206860`). A sessão, os 75 padrões dos lotes 2 e 8, os 9 caminhos pendentes, e o login e a saída do Administrador no Chrome foram provados de novo. **Correção:** `/api/pacientes/:paciente_id` volta à Netlify com `excludedPath` de `resumo` e `casos`; o teste agora exige que a rota por ID só vá à Edge junto com os dois. Os outros 19 caminhos do lote 4 e os 17 do lote 5 seguem para a Edge na próxima publicação, que deve repetir a prova de precedência em produção.
   - **Paridade provada na pilha local (02/12/2026, 0 falhas); encaminhamento NÃO trocado.** Publicar as nove funções e cortar os 20 caminhos dependem de revisão independente e do ok do dono. `/api/familiar/pacientes/*` depende da infra.
   - Medição local fria/quente (01/12/2026, pedido sem sessão): Netlify em processo novo, import + 1ª chamada 506–570 ms, quente 1–2 ms; Edge em Deno novo, subida 275–315 ms, 1ª chamada 101–128 ms, quente 1,6–6,1 ms. A medição na plataforma publicada depende de publicar.
   - Reversão por linha: a mesma linha da tabela (`destino: 'netlify'` + caminho de volta ao `config.path`), travada por `encaminhamento-api.test.ts`; as escritas Edge-primeiro repetidas na Netlify mostram que a volta preserva o resultado.
@@ -274,6 +277,7 @@ Depende de 6.4. Inventário dos `config.path` existentes: `anamnese` (3), `diari
 - [x] 7.2 Provar que a cifra de campo e o AAD continuam funcionando no isolate, com o conteúdo decifrando igual. Evidência: teste de leitura de conteúdo cifrado gravado antes da migração.
 - [x] 7.3 Reexecutar a matriz de audiência: equipe, familiar com fundamento, familiar sem fundamento, fundamento revogado e profissional de outro caso. Evidência: testes positivos e negativos (D5).
 - [ ] 7.4 Encaminhar os 17 caminhos e verificar paridade. Evidência: comparação registrada.
+  - **03/12/2026:** o corte (#194) passou na paridade `clinico.sh` no SHA (23 etapas, 251 casos). Na Edge publicada, os 17 padrões responderam como o Netlify. A publicação conjunta com o lote 4 foi revertida pelo defeito de precedência registrado em 6.4. **Pendente:** a prova de bytes do Drive no caso fictício "Teste Interface" (`teste-drive.txt`), como Administrador e só em leitura, na próxima publicação.
 
 ### Atualização do #141 sobre `4f083862` (03/12/2026)
 
@@ -415,6 +419,72 @@ O inventário de E10 delimita as 12 funções. O código pode avançar em parale
   - Revisão Sol de `5c13ec41...2e63d2d1` encontrou problemas na posse do processo Deno, precedência de escala e guardas do corte. A revisão do diff corretivo `2e63d2d1..baa4c0ef` deu Padrões PASS e OpenSpec PASS para a preparação. O roteiro recolhe o PID próprio, confirma a parada do banco, o teste verifica precedência e wildcard, e 10.1 inclui o inventário atualizado.
   - No corte, confirmar precedência e a retirada do wildcard na CDN, além da recusa de caminhos desconhecidos e da reversão. A prova local usa o módulo Netlify no Node e o Deno CLI com Supavisor. Ela não comprova tráfego da CDN, Auth Admin interno, comprovantes, upload/download de anexos, geração de PDFs ou escritas de barreiras de turno.
 - [ ] L8.5 Publicar e encaminhar os caminhos após autorização, repetindo a prova e o roteiro de reversão no SHA do corte.
+
+## Agregadora `api` (E11) — adotada pelo dono em 03/12/2026; medir em produção antes do corte
+
+Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue as autorizações por lote.
+
+- [x] A.1 Criar `supabase/functions/api` com os padrões das funções de domínio da base e `import()` do domínio depois de casar o caminho e conferir a assinatura. As funções de domínio continuam publicáveis (E4).
+  - `criarAgregadora` (`_shared/edge/agregadora.ts`) usa a borda `criarFuncaoEdge`, que agora entrega o padrão casado ao atendimento. O catálogo de 40 domínios fica em `api/dominios.ts`. Os 19 domínios com gate próprio passaram o atendimento sem alteração para `<domínio>/rota.ts`; seus `index.ts` só montam a borda. `[functions.api]` com `verify_jwt = false`, como as demais.
+  - `agregadora.test.ts`, 5 testes:
+    - recusa sem importar nada pedidos sem assinatura, com a chave da função de domínio, com padrão trocado ou fora da agregadora;
+    - importa um domínio uma vez sob pedidos simultâneos e entrega o caminho `/api/*` na origem pública sem `x-nf-sign`;
+    - não guarda uma falha de import;
+    - cobre toda função de domínio publicada;
+    - leva cada padrão da tabela ao mesmo domínio e padrão da função de domínio.
+
+    Resultado: 5/5 aprovados. `pnpm run verificar:rapido` e `pnpm run typecheck:deno` passaram.
+- [x] A.2 Importar os contratos por subcaminho nas composições das rotas (parte Edge do item 10).
+  - Codemod com o verificador do TypeScript: cada nome importado do barril foi resolvido ao submódulo que o declara. Foram 49 arquivos em `netlify/functions/_shared`, `packages/cadastro/src` e `supabase/functions/_shared`. Os testes continuam usando o barril. Nenhum arquivo fora de teste importa mais `packages/contracts/src/index.ts`.
+- [x] A.3 Medir `deno bundle`, tempo de avaliação e partida a frio local antes e depois, incluindo a rajada da Visão e a concorrência no mesmo worker.
+  - Números e leitura em E11. Pacote e avaliação: `deno bundle --minify` e `import()` com cache de código, mediana de 7. Os subcaminhos tiraram 10–50 ms por função, e o topo da `api` avalia em 92 ms. Edge Runtime local por `scripts/medir-partida-frio-api-edge.sh`, com 4–5 repetições:
+    - Visão a frio: 2.683 → 1.297 ms.
+    - Visão quente: 115 → 129 ms.
+    - Só a sessão a frio: 620 → 1.086 ms (grafo inteiro na partida do worker).
+    - Concorrência: com o worker vivo, 1 isolate atendeu 10 pedidos simultâneos. Sem worker vivo, subiram 10 isolates.
+  - Limitação: o Edge Runtime e o Deno são locais, numa VM com carga 6–10. A plataforma precisa ser medida antes do corte, com publicação autorizada (A.6).
+- [x] A.4 Reexecutar a paridade dos lotes contra a `api`, com a matriz de autorização (D5).
+  - Em 03/12/2026, com `FFCM_PROVA_EDGE_FUNCAO=api`, sob `ffcm-pilha` e a guarda anti-produção, no SHA `0c4b8acb` (código igual ao HEAD, que só acrescenta testes e as guardas dos roteiros). A `api` foi servida pelo Deno CLI, a Netlify pelo Node, Supavisor transacional. Todas as recusas diretas sem assinatura (e com assinatura forjada no lote 4) deram 404.
+
+    | Lote | Resultado |
+    | --- | --- |
+    | Sessão | `vigente` 13, `revogada` 2 (sessão apagada no Auth) e `desligada` 1: rc 0, mais 404 sem assinatura. |
+    | Lote 1 | `regras-atendimento-d8.sh`, com `vigente`, `sem_papel` (papel do cofre retirado) e `vigente` após restaurar: rc 0. |
+    | Lote 4 | `lote4.sh`: rc 0. |
+    | Lote 2 | `barreiras-rodar.sh`, com as quatro barreiras em `vigente`, `escrita` e `revogada`, mais 404 direto: rc 0. |
+    | Lote 8 | `lote8.sh`, com as 27 fases, interruptores desligados, revogação e SQL de efeito único: rc 0. |
+    | Lote 3 | `plano-rodar.sh`: 38 ok e **2 falhas**, nas escritas de orientação e encaminhamento. O Edge devolveu `503 pendencia_externa` onde se esperava 200. |
+
+  - **As 2 falhas do lote 3 vinham do roteiro, não do código.** A pilha restaurava só a referência de produção, sem a migration `20261202130000` (#151), e a função antiga recusava a chave de idempotência. Corrigido pelo #197, trazido por cherry-pick. Depois do merge da `main` (lotes 2, 4, 5, 7 e 8), em `8407d8cd`, `plano-rodar.sh` contra a `api` deu **40/40 ok**: 9 vigentes com acesso direto 404, 3 revogadas, 8 escritas (orientação e encaminhamento incluídos) e 9 desligadas. A sessão foi repetida na mesma pilha, porque a `auth` passou a `criarRotaAuth`: `vigente` 13, `revogada` 2 e `desligada` 1, mais 404 sem assinatura.
+  - **Repetição em 49866cd3, depois do merge da `main` com os lotes 2, 3, 4, 5, 7 e 8 encaminhados**, todos os lotes contra a `api`, sob `ffcm-pilha`:
+
+    | Lote | Resultado |
+    | --- | --- |
+    | Lote 4 | 64 ok |
+    | Lote 3 | 40 ok |
+    | Lote 5 | `clinico.sh`, 48 etapas ok (comparador, cifra, audiência e escritas) |
+    | Lote 2 | rc 0 |
+    | Lote 8 | rc 0 |
+    | Lote 7 + sessão + lote 1 (D8) | `identidade-rodar.sh`, rc 0 |
+
+    O lote 5 precisa de uma pilha própria: `plano-rodar.sh` e `clinico.sh` aplicam as migrations posteriores à referência, e a segunda aplicação falha (`policy already exists`). `clinico-cifra.ts`, `identidade.ts` e `identidade-rodar.sh` passaram a aceitar `FFCM_PROVA_EDGE_FUNCAO=api`.
+  - Os roteiros dos lotes 1–4 usavam `node --experimental-strip-types`, que o Node 24 já recusava na `main` (`lista-casos.ts`, *parameter property*). Passaram a usar `--experimental-transform-types`, como `pilha provar`.
+  - Configuração do sistema, auditoria, pré-autorizações e solicitações do titular não têm roteiro local. A paridade delas foi provada na plataforma em 3.2. Aqui, o teste da agregadora prova que cada padrão chega ao mesmo domínio.
+- [x] A.5 Revisão independente da fatia e tratamento dos achados.
+  - O Sol (Codex) estava sem limite de uso até 09/12. A coordenação aprovou a troca, e a revisão foi feita por um worker Claude Opus 5.5 separado, somente leitura, sobre `4f083862...0c4b8acb` e o corte `7c749faa`. Veredito: Padrões PASS e OpenSpec PASS, sem achado bloqueante ou importante.
+  - Achados menores corrigidos:
+    - teste de sombra entre domínios, com a sobreposição cruzada escala × `:turno_id` declarada;
+    - teste da chave `api` recusada na função de domínio;
+    - limpeza da falha de import só da própria tentativa;
+    - `FFCM_PROVA_EDGE_FUNCAO` validado nos `.sh`;
+    - medição com `transform-types`;
+    - no corte, o servidor local dá precedência à função Netlify e há teste de `destino: 'api'` ⇒ domínio na agregadora.
+  - Registrados sem mudança:
+    - o contêiner da medição tem rede para baixar a imagem e os pacotes npm, publica só em `127.0.0.1` e usa segredo fictício;
+    - os registros de estado de A.1–A.3 foram agrupados em `a9445c48`;
+    - para A.6, o valor dos segredos é `derivarSegredoDaRegra(mestra, 'api', padrão)`.
+- [ ] A.6 Corte, somente após decisão do dono e autorização: aplicar o commit preparado do gerador, provisionar os segredos `api` + padrão, publicar `api`, medir na plataforma (3.4) e trocar as linhas lote a lote.
+  - Passo 1 preparado no [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com 19 rewrites, a relação de variáveis de assinatura e as provas locais. Na CDN, a verificação de `resumo` e `casos` deve acompanhar a rota por ID no mesmo corte.
 
 ## 10. Corte final
 

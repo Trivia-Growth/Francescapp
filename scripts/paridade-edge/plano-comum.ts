@@ -23,7 +23,7 @@ export function de(
     nome,
     caminho,
     pessoa: n,
-    ...(n === 6 || n === 7 ? { metodoAuth: 'password' as const } : {}),
+    ...(n >= 6 && n <= 9 ? { metodoAuth: 'password' as const } : {}),
     esperado,
     ...extra,
     cabecalhos: { 'x-sessao': sessao(n), ...extra.cabecalhos },

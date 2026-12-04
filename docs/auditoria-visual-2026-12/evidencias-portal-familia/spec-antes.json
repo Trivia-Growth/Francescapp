@@ -1,0 +1,11 @@
+{
+  "sha": "0bfba5048435b76aec182eba42e7effd6e212111",
+  "documentos": {
+    "abas": 0,
+    "atalhos": 1,
+    "totalGETDepoisDeEnter": 2
+  },
+  "retry": {
+    "focoDurante503Retido": "BODY"
+  }
+}

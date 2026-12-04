@@ -1,3 +1,4 @@
+import type { AcessoPortalFamilia } from './portal-familia.js';
 /// <reference types="vite/client" />
 
 import {
@@ -19,6 +20,7 @@ import { EstadoErro } from './componentes/ui/estado-erro.js';
 import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
 import {
+  aoEsquecerSessao,
   ClienteFFCM,
   type ConsultaListaCasos,
   exigeNovoAcesso,
@@ -59,7 +61,6 @@ import { criarServicoHabilitacaoPlanoCriseHttp } from './servico-habilitacao-pla
 import { criarServicoSubstituicaoCmHttp } from './servico-substituicao-cm-http.js';
 import { criarServicoFinanceiroHttp } from './servico-financeiro-http.js';
 import { criarAudienciaFinanceira } from './financeiro-audiencia.js';
-import './turno-proprio.css';
 import './turno-execucao.css';
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
@@ -124,6 +125,27 @@ const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
  * continua: nada deixa de ir ao servidor. O módulo é buscado em paralelo com a abertura, fora
  * do pacote inicial, como antes. */
 const RETENCAO_LEITURA_MS = 60_000;
+/** Janela em que uma leitura NÃO clínica é entregue sem nova ida ao servidor (item 5 do plano
+ *  de otimização de 03/12/2026, como no Sinérgica): equipe, sondagens de disponibilidade e a
+ *  configuração. Dado clínico nunca usa: continua no "mostra o guardado e relê" de 60 s
+ *  decidido em 01/12. Quem autoriza continua sendo o servidor, a cada pedido; isto só poupa a
+ *  releitura de menus, catálogos e sondagens. O descarte por identidade de `consultas.ts`
+ *  vale igual. */
+const NOVIDADE_NAO_CLINICA_MS = 30_000;
+
+/** A primeira página da equipe (concessões), numa chave só para a casca, a Visão e a tela de
+ *  Equipe (`RECURSO_EQUIPE`); leituras simultâneas viram um GET. Quem aceita o lido há menos
+ *  de 30 s passa `NOVIDADE_NAO_CLINICA_MS`. */
+function lerPrimeiraPaginaDaEquipe(staleTime = 0) {
+  return lerGuardado(
+    ['admin', 'equipe'],
+    () => api.listarProfissionais(undefined),
+    RETENCAO_LEITURA_MS,
+    undefined,
+    false,
+    staleTime,
+  );
+}
 let modConsultas: typeof import('./consultas.js') | undefined;
 const carregandoConsultas = import('./consultas.js').then((modulo) => {
   modConsultas = modulo;
@@ -238,6 +260,8 @@ async function lerGuardado<D>(
   gcTime = RETENCAO_LEITURA_MS,
   sinal?: AbortSignal,
   reterEmFalhaTransitoria = false,
+  /** Só para leituras não clínicas: `NOVIDADE_NAO_CLINICA_MS`. */
+  staleTime = 0,
 ): Promise<D> {
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
@@ -251,6 +275,7 @@ async function lerGuardado<D>(
     chaveDoRecurso(recurso),
     consultar,
     gcTime,
+    staleTime,
   );
   try {
     return await ler(sinal);
@@ -264,6 +289,117 @@ async function lerGuardado<D>(
     )
       leitura.descartar();
     throw erro;
+  }
+}
+
+/* Leituras antecipadas da abertura (item 2 do plano de otimização de 03/12/2026; antes F1,
+ * #136, retirada no #150). Na recarga, a aba já sabe o id da sessão: a primeira página da
+ * carteira, a fila de pendências da Home e o resumo de "Seu dia" saem junto com
+ * `/api/sessao`, em vez de depois dela. O servidor autoriza cada pedido, e o cliente só
+ * entrega a resposta depois de a sessão confirmada ser a do pedido
+ * (`ClienteFFCM.anteciparLeitura`): nada é pintado antes de `aplicarSessao`. Recusa da
+ * sessão, outra identidade ou nova entrada recusam a antecipada e `aoEsquecerSessao` a
+ * descarta. Cada uma é adotada uma vez pela consulta igual da tela, em até 15 s.
+ *
+ * O perfil só é conhecido depois da confirmação, e a Família gerenciada entra pelo modo
+ * `interno` (achado do #150: a recarga dela pedia rotas da equipe). Por isso só se antecipa
+ * quando a aba já confirmou ESTA sessão como da equipe (`PERFIL_DA_SESSAO`).
+ *
+ *  ATENÇÃO, segurança: toda rota protegida nova incluída aqui sai com o id presumido, antes
+ *  da confirmação. Ela só pode entrar com um teste no servidor provando que o id sem o cookie
+ *  da sessão é recusado antes de qualquer dado
+ *  (`netlify/functions/_shared/sessao-presumida-sem-cookie.test.ts`), e precisa ser uma
+ *  leitura que a rota aberta faria de qualquer jeito. A única exceção são as rotas públicas
+ *  que não leem sessão nem dado (os interruptores de disponibilidade de edição e de
+ *  substituição em `rota-edicao-paciente.ts` e `rota-substituicao-case-manager.ts`). */
+const PRAZO_PRELEITURA_MS = 15_000;
+const FILA_PENDENCIAS: FiltrosCarteira = { pendencia: 'abertas' };
+const PERFIL_DA_SESSAO = 'perfil-sessao';
+const preleituras = new Map<
+  string,
+  { leitura: Promise<unknown>; criada: number; sessao: string | null }
+>();
+aoEsquecerSessao(() => {
+  preleituras.clear();
+  try {
+    sessionStorage.removeItem(PERFIL_DA_SESSAO);
+  } catch {
+    /* Sem armazenamento não há perfil guardado. */
+  }
+});
+
+/** Guarda, só para a próxima recarga desta aba, que a sessão confirmada é da equipe. Não é
+ *  credencial nem autorização: só decide se vale antecipar leituras que o servidor confere. */
+function lembrarPerfilDaSessao(atual: Sessao): void {
+  try {
+    sessionStorage.setItem(PERFIL_DA_SESSAO, `${atual.session_id}|${atual.usuario.perfil}`);
+  } catch {
+    /* Sem armazenamento a recarga só não antecipa. */
+  }
+}
+
+/** O perfil da equipe que esta aba já confirmou para a sessão presumida, ou `null`. */
+function perfilPresumidoDaEquipe(): 'administrador' | 'profissional' | null {
+  const presumida = api.sessaoPresumida();
+  if (!presumida || modoDeAcessoAtual() === 'familiar') return null;
+  try {
+    const [id, perfil] = (sessionStorage.getItem(PERFIL_DA_SESSAO) ?? '').split('|');
+    return id === presumida && (perfil === 'administrador' || perfil === 'profissional')
+      ? perfil
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function anteciparLeitura(recurso: readonly string[], ler: () => Promise<unknown>): void {
+  const leitura = api.anteciparLeitura(ler);
+  if (!leitura) return;
+  // A falha é tratada por quem adotar; sem adoção, não vira rejeição solta.
+  leitura.catch(() => undefined);
+  preleituras.set(JSON.stringify(recurso), {
+    leitura,
+    criada: Date.now(),
+    sessao: api.sessaoPresumida(),
+  });
+}
+
+function adotarPreleitura<D>(recurso: readonly string[]): Promise<D> | undefined {
+  const chave = JSON.stringify(recurso);
+  const antecipada = preleituras.get(chave);
+  if (!antecipada) return undefined;
+  preleituras.delete(chave);
+  if (Date.now() - antecipada.criada > PRAZO_PRELEITURA_MS) return undefined;
+  // No modo Google a sessão confirmada pode ser outra (o cookie mudou noutra aba): a antecipada
+  // da sessão presumida seria recusada e derrubaria uma sessão válida. A tela lê de novo.
+  if (antecipada.sessao !== api.identidadeAtual()?.session_id) return undefined;
+  return antecipada.leitura as Promise<D>;
+}
+
+/** Dispara, junto com a confirmação da sessão, as leituras que a rota aberta faria de todo
+ *  modo. Sem id guardado, sem perfil da equipe confirmado nesta sessão ou fora das rotas da
+ *  equipe, nada sai antes. */
+function anteciparAbertura(): void {
+  const perfil = perfilPresumidoDaEquipe();
+  if (!perfil) return;
+  const rota = lerRota();
+  const carteira = rota.tipo === 'carteira' && !listaRicaHabilitada;
+  // A ficha procura o caso na primeira página antes de abrir; a Home e a carteira a listam.
+  if (rota.tipo === 'home' || rota.tipo === 'ficha' || carteira)
+    anteciparLeitura(recursoCarteira(), () => api.listarPacientes());
+  if (rota.tipo === 'home')
+    anteciparLeitura(recursoCarteira(FILA_PENDENCIAS), () =>
+      api.listarPacientes(undefined, FILA_PENDENCIAS),
+    );
+  if (rota.tipo === 'home' || rota.tipo === 'carteira')
+    anteciparLeitura(recursoResumoCarteira, () =>
+      api.consultarResumoCarteira(new AbortController().signal),
+    );
+  // Interruptores de configuração, sem sessão nem dado no servidor; a Visão e o Cadastro do
+  // Administrador esperam por eles (`sondarCadastro`).
+  if (perfil === 'administrador' && (rota.tipo === 'ficha' || carteira)) {
+    anteciparLeitura(['sondagem', 'edicao'], () => api.disponibilidadeEdicao());
+    anteciparLeitura(['sondagem', 'substituicao'], () => api.disponibilidadeSubstituicao());
   }
 }
 
@@ -337,7 +473,9 @@ type RecorteCarteira = { filtros?: FiltrosCarteira | undefined; cursor?: string 
 function lerCarteira({ filtros, cursor }: RecorteCarteira, sinal: AbortSignal) {
   return lerGuardado(
     recursoCarteira(filtros, cursor),
-    (sinalConsulta) => api.listarPacientes(cursor, filtros, sinalConsulta),
+    (sinalConsulta) =>
+      adotarPreleitura<PaginaDaCarteira>(recursoCarteira(filtros, cursor)) ??
+      api.listarPacientes(cursor, filtros, sinalConsulta),
     RETENCAO_LEITURA_MS,
     sinal,
     true,
@@ -633,9 +771,12 @@ function pedirCategoriasDeDocumento(): Promise<void> {
 
 let ficha: Ficha | null = null;
 let fichaPaciente: PacienteFicha | null = null;
+/** Retorno escolhido em Mensagens da equipe. Vale para a próxima abertura do Diário do caso. */
+let retornoEmDestaque: { pacienteId: string; registroId: string } | undefined;
 let consultaFicha = 0;
 let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPlanoHttp> } | null =
   null;
+let turnoAberto: { pacienteId: string; revalidar(sinal: AbortSignal): Promise<void> } | null = null;
 /** Sondagens de edição e de substituição temporária (FR-037) da última `carregarPacientes`.
  *  Quem monta seção da ficha que depende delas espera a promessa e usa o valor que ELA
  *  devolve, não uma variável solta: uma sondagem superada não deixa valor anterior para trás.
@@ -748,6 +889,7 @@ function fecharFicha(): void {
   etapaAberta = null;
   suspenderLeituraDaVisao(false);
   planoAberto = null;
+  turnoAberto = null;
   fichaView.hidden = true;
   listaView.hidden = false;
   casca.atualizarNavegacao({ pessoa: '', caso: null });
@@ -1136,10 +1278,26 @@ function sondarCadastro(): void {
       return { erro };
     }
   };
-  sondagemEdicao = sondar((sinal) => api.disponibilidadeEdicao(sinal));
-  substituicaoPronta = sondar((sinal) => api.disponibilidadeSubstituicao(sinal)).then(
-    (resposta) => 'disponivel' in resposta && resposta.disponivel,
-  );
+  // Interruptores de configuração, sem dado de paciente: dentro de 30 s a volta não relê.
+  const sondarGuardado = (
+    recurso: string,
+    ler: (sinal: AbortSignal) => Promise<{ disponivel: boolean }>,
+  ) =>
+    sondar((sinal) =>
+      lerGuardado(
+        ['sondagem', recurso],
+        (sinalConsulta) =>
+          adotarPreleitura<{ disponivel: boolean }>(['sondagem', recurso]) ?? ler(sinalConsulta),
+        RETENCAO_LEITURA_MS,
+        sinal,
+        false,
+        NOVIDADE_NAO_CLINICA_MS,
+      ),
+    );
+  sondagemEdicao = sondarGuardado('edicao', (sinal) => api.disponibilidadeEdicao(sinal));
+  substituicaoPronta = sondarGuardado('substituicao', (sinal) =>
+    api.disponibilidadeSubstituicao(sinal),
+  ).then((resposta) => 'disponivel' in resposta && resposta.disponivel);
 }
 
 /** `null` quando a fatia está desligada ou a sessão não serve: a seção é desenhada em estado
@@ -1226,12 +1384,14 @@ async function comporSecaoCadastro(
 
 function SecaoExecucaoTurno({
   pacienteId,
+  nomeCaso,
   atual,
   pendente,
   comTurno,
   m,
 }: {
   pacienteId: string;
+  nomeCaso?: string;
   atual: Sessao;
   pendente: (valor: boolean) => void;
   comTurno: boolean;
@@ -1241,12 +1401,15 @@ function SecaoExecucaoTurno({
 
   useLayoutEffect(() => {
     const identidade = identidadeAtual();
+    const audiencia = assinaturaSessao(atual);
     let ativa = true;
     const identidadeDaSecao = () => {
       const corrente = identidadeAtual();
       return ativa &&
         identidade &&
         corrente &&
+        sessao &&
+        assinaturaSessao(sessao) === audiencia &&
         fichaPaciente?.id === pacienteId &&
         corrente.usuario_id === identidade.usuario_id &&
         corrente.session_id === identidade.session_id
@@ -1282,6 +1445,13 @@ function SecaoExecucaoTurno({
         if (ativa) acessoPerdido(erro ?? new FalhaApi('nao_autenticado', 401));
       },
       alteracaoPendente: pendente,
+      acompanharRevalidacao: (revalidar: (sinal: AbortSignal) => Promise<void>) => {
+        const aberto = { pacienteId, revalidar };
+        turnoAberto = aberto;
+        return () => {
+          if (turnoAberto === aberto) turnoAberto = null;
+        };
+      },
       conversao,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
       // antes de ser aberta. Esconder a seção não autoriza nada — servidor e banco decidem.
@@ -1295,6 +1465,7 @@ function SecaoExecucaoTurno({
       comTurno
         ? createElement(m.TurnoComExecucao, {
             pacienteId,
+            nomeCaso,
             turno: m.criarServicoTurnoHttp(identidadeDaSecao),
             execucao: servico,
             opcoes,
@@ -1307,7 +1478,7 @@ function SecaoExecucaoTurno({
       ativa = false;
       servico.desmontar();
     };
-  }, [pacienteId, atual, pendente, comTurno, m]);
+  }, [pacienteId, nomeCaso, atual, pendente, comTurno, m]);
 
   return tela;
 }
@@ -1486,6 +1657,126 @@ function VisaoComSituacao({
   });
 }
 
+type PropsPortal = ComponentProps<typeof import('./portal-familia.js').PortalFamilia>;
+
+function PortalComAudiencia({
+  Tela,
+  ...props
+}: Omit<PropsPortal, 'secoes'> & {
+  Tela: typeof import('./portal-familia.js').PortalFamilia;
+}) {
+  const secoes = useSyncExternalStore(assinarSecoesDaFicha, secoesDisponiveisDaFicha);
+  if (!secoes) return null;
+  return createElement(Tela, { ...props, secoes });
+}
+
+function chavePortalFamiliar(pacienteId: string, sessao: Sessao): string[] {
+  return ['portal-familia', pacienteId, assinaturaSessao(sessao)];
+}
+
+function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFamilia {
+  const abertura = consultaFicha;
+  const escopo = chavePortalFamiliar(pacienteId, atual);
+  const descartarPortal = () => {
+    const identidade = api.identidadeAtual();
+    if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, ...escopo);
+  };
+  const vinculada = () =>
+    abertura === consultaFicha &&
+    ['dados', 'agenda-familiar', 'mensagens-familia'].includes(ficha?.secaoAtual() ?? '') &&
+    fichaPaciente?.id === pacienteId &&
+    sessao?.session_id === atual.session_id &&
+    sessao.usuario.id === atual.usuario.id;
+  const perdeuAcesso = (erro: unknown) => {
+    if (!vinculada()) return;
+    descartarPortal();
+    if (semPermissao(erro)) {
+      const focar = fichaView.contains(document.activeElement);
+      descartarVinculoDaFicha(pacienteId);
+      trocarRota('#carteira');
+      mostrarCarteira(true);
+      if (focar) focarTituloCasca();
+      aviso(
+        'workspace-feedback',
+        'Não foi possível confirmar acesso à ficha. Confira a lista.',
+        'error',
+      );
+    } else acessoPerdido(erro);
+  };
+  return {
+    consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
+    consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
+    consultarFeed: (sinal, cursor) =>
+      lerGuardado(
+        [...escopo, 'feed', cursor ?? ''],
+        (signal) => api.consultarPortalFamilia(pacienteId, signal, cursor),
+        cursor ? 0 : RETENCAO_LEITURA_MS,
+        sinal,
+      ),
+    consultarPlano: (sinal) =>
+      lerGuardado(
+        [...escopo, 'plano'],
+        async (signal) => {
+          const pagina = await criarServicoPlanoHttp(identidadeAtual).consultarObjetivos(
+            pacienteId,
+            undefined,
+            signal,
+          );
+          const publicados = pagina.itens.filter(({ visibilidade }) => visibilidade === 'publica');
+          return {
+            itens: publicados.slice(0, 3).map(({ objetivo_id, objetivo }) => ({
+              id: objetivo_id,
+              descricao: objetivo.descricao,
+              estado: objetivo.estado,
+              dataRevisao: objetivo.dataRevisao,
+            })),
+            mais: publicados.length > 3 || pagina.proximo_cursor !== null,
+          };
+        },
+        RETENCAO_LEITURA_MS,
+        sinal,
+      ),
+    // Cada montagem relê o feed. Não remova a mesma chave aqui: isso cancelaria
+    // um GET explícito de atualização que já pode estar em andamento.
+    marcarVisto: (corte, sinal) => api.marcarPortalFamilia(pacienteId, corte, sinal),
+    aoDesativar: descartarPortal,
+    aoPerderAcesso: perdeuAcesso,
+    aoNegarPlano: () => {
+      if (vinculada()) negarSecaoDaFicha('plano');
+    },
+    confirmarEscopo: async (erro, sinal) => {
+      if (erro instanceof FalhaApi && erro.status === 401) {
+        // O Plano tem entrada própria. A sessão só é descartada quando sua rota
+        // canônica confirma a recusa; um 401 isolado do Plano não derruba o feed.
+        let confirmada: Sessao;
+        try {
+          confirmada = await api.consultarSessao(sinal);
+        } catch (falha) {
+          if (exigeNovoAcesso(falha)) throw new FalhaApi('nao_autenticado', 401);
+          throw falha;
+        }
+        if (assinaturaSessao(confirmada) !== assinaturaSessao(atual))
+          throw new FalhaApi('nao_autenticado', 401);
+      }
+      sinal.throwIfAborted();
+      const confirmado = await api.consultarPacienteFamiliar(pacienteId, sinal);
+      if (confirmado.id !== pacienteId) throw new FalhaApi('servico_indisponivel');
+    },
+    marca: { corte: undefined },
+  };
+}
+
+/** Falar com a equipe só pré-marca o retorno com o Portal confirmado no feed (mesma leitura
+ * guardada da página inicial). 404, recusa ou falha devolvem o Diário comum. */
+async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<boolean> {
+  try {
+    await portal.consultarFeed(new AbortController().signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
@@ -1521,37 +1812,86 @@ function secoesDaFicha(
         if (reconfirmacaoDocumentos === controle) reconfirmacaoDocumentos = null;
       });
   };
-  if (atual.usuario.perfil === 'familia')
+  if (atual.usuario.perfil === 'familia') {
+    const portal = acessoPortalFamiliar(paciente.id, atual);
     return [
       {
         id: 'dados',
         rotulo: 'Dados do paciente',
-        compor: async () =>
-          createElement((await import('./secao-dados-familiar.js')).TelaDadosFamiliar, {
+        portalFamiliar: true,
+        compor: async (_pendente, pontos) => {
+          const [{ PortalFamilia }, { TelaDadosFamiliar }] = await Promise.all([
+            import('./portal-familia.js'),
+            import('./secao-dados-familiar.js'),
+          ]);
+          return createElement(PortalComAudiencia, {
+            Tela: PortalFamilia,
             pacienteId: paciente.id,
-            servico: api,
-            acessoPerdido,
-          }),
-      },
-      {
-        id: 'diario',
-        rotulo: 'Diário',
-        descarte: descarteDiario,
-        compor: async (pendente) => {
-          pedirAreasDoDiario();
-          // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
-          // tem o planejamento fechado nem cobre sessão familiar — família digita o relato.
-          return createElement((await import('./diario.js')).TelaDiario, {
-            pacienteId: paciente.id,
-            usuarioId: atual.usuario.id,
-            servico: criarServicoDiarioHttp(identidadeAtual),
-            obterAreas: () => areasDiario,
-            acessoPerdido,
-            alteracaoPendente: pendente,
-            ehFamilia: true,
+            pontos,
+            acesso: portal,
+            legado: createElement(TelaDadosFamiliar, {
+              pacienteId: paciente.id,
+              servico: api,
+              acessoPerdido,
+            }),
           });
         },
       },
+      ...(['agenda-familiar', 'mensagens-familia'] as const).map(
+        (id): SecaoFicha => ({
+          id,
+          rotulo: id === 'agenda-familiar' ? 'Agenda' : 'Mensagens',
+          destinoPortal: true,
+          compor: async () =>
+            createElement(
+              (await import('./acompanhamento-familia.js')).SecaoAcompanhamentoFamilia,
+              {
+                tipo: id,
+                pacienteId: paciente.id,
+                consultar: portal.consultarAcompanhamento,
+                diarioLiberado: secoesDisponiveisDaFicha()?.includes('diario') === true,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              },
+            ),
+        }),
+      ),
+      ...(['diario', 'falar-com-equipe'] as const).map(
+        (id): SecaoFicha => ({
+          id,
+          rotulo: id === 'diario' ? 'Diário' : 'Falar com a equipe',
+          destinoPortal: id === 'falar-com-equipe' ? true : undefined,
+          descarte: descarteDiario,
+          compor: async (pendente) => {
+            if (id === 'falar-com-equipe' && !(await comunicacaoDoPortalAtiva(portal))) {
+              // Endereço salvo com o Portal desligado ou indeterminado: o relato volta
+              // ao Diário comum, sem pedido de retorno pré-marcado.
+              const aberta = ficha;
+              if (fichaPaciente?.id === paciente.id && aberta?.secaoAtual() === id)
+                void aberta.selecionar('diario', { confirmar: false });
+              return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
+            }
+            const destaque =
+              id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
+                ? retornoEmDestaque.registroId
+                : undefined;
+            retornoEmDestaque = undefined;
+            pedirAreasDoDiario();
+            // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
+            // tem o planejamento fechado nem cobre sessão familiar — família digita o relato.
+            return createElement((await import('./diario.js')).TelaDiario, {
+              destacarRegistro: destaque,
+              pacienteId: paciente.id,
+              usuarioId: atual.usuario.id,
+              servico: criarServicoDiarioHttp(identidadeAtual),
+              obterAreas: () => areasDiario,
+              acessoPerdido,
+              alteracaoPendente: pendente,
+              ehFamilia: true,
+              solicitarRetorno: id === 'falar-com-equipe',
+            });
+          },
+        }),
+      ),
       {
         id: 'relatorios-turno',
         rotulo: 'Relatórios do cuidado',
@@ -1613,14 +1953,22 @@ function secoesDaFicha(
           }),
       },
     ];
+  }
   const administraCadastro =
     atual.usuario.perfil === 'administrador' && atual.capacidades.includes('administrar_cadastro');
   const administraConcessoes =
     atual.usuario.perfil === 'administrador' &&
     atual.capacidades.includes('administrar_concessoes');
-  // Um catálogo por ficha: a Visão e o Cadastro compartilham a equipe já consultada.
+  // Um catálogo por ficha: a Visão e o Cadastro compartilham a equipe já consultada. A
+  // primeira página é a mesma da casca e aceita o lido há menos de 30 s (item 5 do plano de
+  // otimização de 03/12/2026): a Visão deixa de repetir a lista que a Carteira acabou de ler.
+  // O servidor continua conferindo o responsável escolhido.
   const catalogoResponsaveis = administraConcessoes
-    ? criarCatalogoResponsaveis((cursor) => api.listarProfissionais(cursor))
+    ? criarCatalogoResponsaveis((cursor) =>
+        cursor
+          ? api.listarProfissionais(cursor)
+          : lerPrimeiraPaginaDaEquipe(NOVIDADE_NAO_CLINICA_MS),
+      )
     : undefined;
   const secoes: SecaoFicha[] = [
     {
@@ -1694,7 +2042,10 @@ function secoesDaFicha(
           confirmarVinculoFonte,
           aoRecusarDocumentos: () => negarSecaoDaFicha('documentos'),
           paciente,
-          guardadas: { ler: lerGuardado, lido: lidoGuardado },
+          guardadas: {
+            ler: lerGuardado,
+            lido: <D>(recurso: readonly string[]) => lidoGuardado<D>(recurso, RETENCAO_LEITURA_MS),
+          },
           fontes: {
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             ...fontesExtras,
@@ -1876,6 +2227,7 @@ function secoesDaFicha(
       compor: async (pendente) =>
         createElement(SecaoExecucaoTurno, {
           pacienteId: paciente.id,
+          nomeCaso: paciente.nome_preferencia ?? paciente.nome,
           atual,
           pendente,
           comTurno: true,
@@ -2703,13 +3055,56 @@ function limparContextoCarteira(erro?: string): void {
   desenharCarteiraEditorial();
 }
 
-function invalidarLeiturasCarteira(): void {
+function interromperLeiturasCarteira(): void {
   fecharDistribuicaoEtapas();
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
+  // Uma antecipada ainda não adotada é anterior à gravação ou à ocultação: não pode
+  // substituir a releitura.
+  preleituras.clear();
+}
+
+function descartarGuardadoDaCarteira(): void {
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
+}
+
+function invalidarLeiturasCarteira(): void {
+  interromperLeiturasCarteira();
+  descartarGuardadoDaCarteira();
+}
+
+/* Volta ao app (item 8 do plano de otimização de 03/12/2026, aprovado pelo dono em 03/12).
+ * Ao esconder, a tela continua sumindo e as leituras em voo são interrompidas, mas o que a
+ * sessão já leu deixa de ser apagado na hora: na volta em menos de 60 s, `revalidarAcesso`
+ * confirma a sessão (e o vínculo da ficha) e só então a tela reaparece, mostrando o guardado
+ * recuado enquanto relê. Oculta por 60 s ou mais, a volta descarta como antes, antes de
+ * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`).
+ *
+ * A Família segue a mesma regra para a lista de casos. Na ficha, a reconfirmação é do vínculo
+ * e da audiência da seção aberta. Os blocos das outras seções na Visão mostram o guardado
+ * dentro de 60 s e relêem, como na navegação interna. */
+let descarteDaVolta: { desde: number; pacienteComEtapa?: string } | null = null;
+
+/** Depois de uma ocultação longa, descarta os blocos antes de revalidar a sessão. */
+function conferirDescarteDaVolta(): void {
+  const pendente = descarteDaVolta;
+  descarteDaVolta = null;
+  if (!pendente || Date.now() - pendente.desde < RETENCAO_LEITURA_MS) return;
+  descartarGuardadoDaCarteira();
+  const identidade = api.identidadeAtual();
+  if (!pendente.pacienteComEtapa || !identidade || !modConsultas) return;
+  for (const blocos of blocosDaVisaoPorSecao.values()) {
+    for (const bloco of blocos)
+      if (bloco !== 'andamento')
+        modConsultas.descartarGrupoDeLeituras(
+          identidade,
+          'visao',
+          pendente.pacienteComEtapa,
+          bloco,
+        );
+  }
 }
 
 function atualizarCarteiraAposGravacao(pacienteId?: string): void {
@@ -2774,6 +3169,7 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  descarteDaVolta = null;
   encerrarResumoCarteira();
   fecharAgenda();
   fecharFicha();
@@ -2886,13 +3282,17 @@ function negarSecaoDaFicha(secao: string): void {
   const caso = fichaPaciente;
   if (identidade && caso && modConsultas) {
     modConsultas.descartarGrupoDeLeituras(identidade, secao, caso.id);
+    if (sessao?.usuario.perfil === 'familia' && secao === 'plano')
+      modConsultas.descartarLeitura(identidade, ...chavePortalFamiliar(caso.id, sessao), 'plano');
     for (const bloco of blocosDaVisaoPorSecao.get(secao) ?? [])
       modConsultas.descartarGrupoDeLeituras(identidade, 'visao', caso.id, bloco);
   }
   if (navegacaoDoCaso?.secoes.includes(secao)) {
+    const negadas =
+      secao === 'diario' || secao === 'falar-com-equipe' ? ['diario', 'falar-com-equipe'] : [secao];
     definirNavegacaoDoCaso({
       ...navegacaoDoCaso,
-      secoes: navegacaoDoCaso.secoes.filter((id) => id !== secao),
+      secoes: navegacaoDoCaso.secoes.filter((id) => !negadas.includes(id)),
     });
     casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   }
@@ -2982,11 +3382,10 @@ const funcoesConta = { ...perfis, familia: 'Familiar', case_manager: 'Case Manag
  * catálogo com cache; os filtros da carteira e as telas de administração reaproveitam esse
  * mesmo catálogo em vez de cada um pedir a sua cópia da lista. */
 // A primeira página é a mesma leitura da tela de Equipe (`RECURSO_EQUIPE`, 60 s da fatia 9b):
-// o catálogo do início da sessão e a tela deixam de pedir duas vezes a mesma lista.
+// o catálogo do início da sessão e a tela deixam de pedir duas vezes a mesma lista. Sem janela
+// de 30 s aqui: `reler` (aprovadores do Plano de cuidado) precisa da equipe de agora.
 const equipePorSessao = criarEquipePorSessao((cursor) =>
-  cursor
-    ? api.listarProfissionais(cursor)
-    : lerGuardado(['admin', 'equipe'], () => api.listarProfissionais(undefined)),
+  cursor ? api.listarProfissionais(cursor) : lerPrimeiraPaginaDaEquipe(),
 );
 
 function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
@@ -3152,9 +3551,35 @@ const areasAdministracao: AreaAdministracao[] = [
         ]);
       const servico = criarServicoConfiguracaoSistemaHttp(identidadeAtual);
       const recurso = ['admin', 'configuracao'];
+      let montagem = true;
       // F5 (01/12/2026): a volta mostra o que já foi lido, recuado, enquanto relê.
       return createElement(TelaConfiguracaoSistema, {
-        servico: { ...servico, listar: () => lerGuardado(recurso, () => servico.listar()) },
+        servico: {
+          ...servico,
+          // Gravar esquece o lido e as sondagens: os interruptores de edição e substituição
+          // são ajustes desta tela, e a volta em menos de 30 s não pode mostrar o anterior.
+          gravar: async (entrada) => {
+            const gravado = await servico.gravar(entrada);
+            esquecerGuardado(recurso);
+            esquecerGuardado(['sondagem', 'edicao']);
+            esquecerGuardado(['sondagem', 'substituicao']);
+            return gravado;
+          },
+          // Só a leitura da montagem aceita o lido há menos de 30 s; Recarregar e a releitura
+          // depois de salvar vão sempre ao servidor.
+          listar: () => {
+            const novidade = montagem ? NOVIDADE_NAO_CLINICA_MS : 0;
+            montagem = false;
+            return lerGuardado(
+              recurso,
+              () => servico.listar(),
+              RETENCAO_LEITURA_MS,
+              undefined,
+              false,
+              novidade,
+            );
+          },
+        },
         nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
         retidos: lidoGuardado<Awaited<ReturnType<typeof servico.listar>>>(recurso),
       });
@@ -3337,7 +3762,8 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     return;
   if (resumoCarteira?.emVoo && !renovarApartir) return;
   const anterior =
-    resumoCarteira?.leitura ?? lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
+    resumoCarteira?.leitura ??
+    lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira, RETENCAO_LEITURA_MS);
   encerrarResumoCarteira();
   const venceu =
     anterior?.renovacao?.tipo === 'servidor' && anterior.renovacao.em <= performance.now();
@@ -3378,7 +3804,9 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
   void lerGuardado(
     recursoResumoCarteira,
     async (sinal): Promise<LeituraResumoCarteira> => {
-      const { dados, horaHttp } = await api.consultarResumoCarteira(sinal);
+      const { dados, horaHttp } = await (adotarPreleitura<
+        Awaited<ReturnType<ClienteFFCM['consultarResumoCarteira']>>
+      >(recursoResumoCarteira) ?? api.consultarResumoCarteira(sinal));
       const segunda = new Date(dados.semana.inicio);
       segunda.setUTCDate(segunda.getUTCDate() + 7);
       if (
@@ -4206,6 +4634,7 @@ function aplicarSessao(atual: Sessao): void {
     apagarPacientes();
   }
   sessao = atual;
+  lembrarPerfilDaSessao(atual);
   // Com o Financeiro aberto, cada revalidação confere a audiência de novo: ela é concessão
   // e pode ser revogada sem mudar a sessão.
   audienciaFinanceira.sondar(
@@ -5058,6 +5487,11 @@ async function confirmarAudienciaDaSecao(
       const { criarServicoTarefasHttp } = await import('./servico-tarefas-http.js');
       sinal.throwIfAborted();
       await criarServicoTarefasHttp(identidadeAtual).consultarTarefas(id, sinal);
+      return;
+    }
+    case 'meu-turno': {
+      if (turnoAberto?.pacienteId !== id) throw new FalhaApi('servico_indisponivel');
+      await turnoAberto.revalidar(sinal);
     }
   }
 }
@@ -5371,12 +5805,25 @@ fichaView.addEventListener('click', (evento) => {
     !(evento.target instanceof Element)
   )
     return;
-  const link = evento.target.closest<HTMLAnchorElement>('a[data-atalho-da-visao]');
+  const link = evento.target.closest<HTMLAnchorElement>(
+    'a[data-atalho-da-visao], a[data-atalho-do-portal]',
+  );
   if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
   const destino = link.getAttribute('href');
   const rota = lerRotaFicha(destino ?? '');
-  if (!destino || !rota || rota.id !== fichaPaciente?.id || ficha?.secaoAtual() !== 'visao') return;
+  const origem = ficha?.secaoAtual();
+  const atalhoPortal = link.hasAttribute('data-atalho-do-portal');
+  const naOrigem = atalhoPortal
+    ? origem === 'dados' || origem === 'mensagens-familia'
+    : origem === 'visao';
+  if (!destino || !rota || rota.id !== fichaPaciente?.id || !naOrigem) return;
   evento.preventDefault();
+  if (atalhoPortal && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
+  const registro = link.dataset.registroDiario;
+  retornoEmDestaque =
+    atalhoPortal && rota.secao === 'diario' && registro
+      ? { pacienteId: rota.id, registroId: registro }
+      : undefined;
   seguirDestino(destino, link);
 });
 // A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
@@ -5407,7 +5854,8 @@ document.addEventListener('visibilitychange', () => {
       fecharHome();
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
-      invalidarLeiturasCarteira();
+      interromperLeiturasCarteira();
+      descarteDaVolta ??= { desde: Date.now() };
       leituraFicha?.abort();
       leituraFicha = null;
       pacientesDaPagina = [];
@@ -5417,20 +5865,17 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && ficha && fichaPaciente) {
     const secao = ficha.secaoAtual();
     if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
-      // A Etapa conserva a intenção no mesmo caso. As outras fontes voltam a consultar
-      // somente depois que a casca e o editor reconfirmarem o acesso.
+      // A Etapa conserva a intenção no mesmo caso. As outras fontes só reaparecem depois que
+      // a casca e o editor reconfirmarem o acesso, mostrando o guardado (até 60 s) e relendo.
       suspenderLeituraDaVisao(true);
-      const identidade = api.identidadeAtual();
-      if (identidade && modConsultas) {
-        for (const blocos of blocosDaVisaoPorSecao.values()) {
-          for (const bloco of blocos)
-            if (bloco !== 'andamento')
-              modConsultas.descartarGrupoDeLeituras(identidade, 'visao', fichaPaciente.id, bloco);
-        }
-      }
-    } else if (secao === 'visao' || (sessao?.usuario.perfil === 'familia' && secao !== 'diario'))
+      if (descarteDaVolta) descarteDaVolta.pacienteComEtapa = fichaPaciente.id;
+    } else if (
+      secao === 'visao' ||
+      (sessao?.usuario.perfil === 'familia' && secao !== 'diario' && secao !== 'falar-com-equipe')
+    )
       ficha.limparSecao();
   }
+  if (!document.hidden) conferirDescarteDaVolta();
   void revalidarAcesso();
 });
 homeView.addEventListener('click', (evento) => {
@@ -5482,8 +5927,9 @@ async function restaurarSessao(): Promise<void> {
   revalidacaoStatus.hidden = false;
   try {
     const confirmando = api.consultarSessao();
-    // A resposta da sessão determina a audiência dos dados. Enquanto ela está
-    // pendente, preparamos apenas os módulos da ficha.
+    // A resposta da sessão determina a audiência dos dados: as leituras antecipadas só são
+    // entregues depois dela, e só se for a sessão da equipe que esta aba já confirmou.
+    anteciparAbertura();
     const rota = lerRota();
     if (rota.tipo === 'ficha') {
       const secao = rota.ficha.secao ?? 'visao';

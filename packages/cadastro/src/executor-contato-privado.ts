@@ -1,4 +1,4 @@
-import { assinaturasRpc, type AdaptadorCifra } from '@ffcmapp/contratos';
+import { assinaturasRpc, type AdaptadorCifra } from '../../contracts/src/rpc.ts';
 import { prepararComandoCriarContato } from './preparar-contato.ts';
 import { projetarPacienteAdministrativoExperimental } from './projetar-paciente-experimental.ts';
 

@@ -1,6 +1,7 @@
 import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { criarContextoAuthNativo } from './cliente.ts';
+import { rotaDoPedido } from './pedido.ts';
 
 /** A operação no banco deve autorizar novamente, de forma transacional. */
 export async function autorizarOperacaoNativa(request: Request, fonte: FonteDeConfiguracao) {
@@ -29,8 +30,9 @@ export async function autorizarOperacaoNativa(request: Request, fonte: FonteDeCo
     }
     if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' } as const;
     if (!identidade.data.user) return { estado: 'nao_autenticado' } as const;
-    const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+    const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
       p_request_id: crypto.randomUUID(),
+      p_rota: rotaDoPedido(request),
     });
     if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' } as const;
     if (resultado.error) return { estado: 'servico_indisponivel' } as const;

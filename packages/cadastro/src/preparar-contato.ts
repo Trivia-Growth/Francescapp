@@ -1,14 +1,16 @@
+import { novoContatoSchema } from '../../contracts/src/cadastro.ts';
 import {
-  assinaturasRpc,
   cabecalhosMutacaoSchema,
   campoCifradoSchema,
+  uuidSchema,
+} from '../../contracts/src/comum.ts';
+import {
+  assinaturasRpc,
   criarTransporteRpcAtestadaSchema,
   dadosAtestadoSchema,
-  novoContatoSchema,
   resultadoAtestacaoSchema,
-  uuidSchema,
   type AdaptadorCifra,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/rpc.ts';
 import type { prepararComandoCriarPaciente } from './preparar-paciente.ts';
 
 /** Apenas servidor; não conectar a operações protegidas antes da S-02. */

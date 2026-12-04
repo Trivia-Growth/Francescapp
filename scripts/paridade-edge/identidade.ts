@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { assinarCaminhoLocal } from './assinatura-local.ts';
+import { assinarCaminhoLocal, funcaoPublicada } from './assinatura-local.ts';
 import { type Caso, type ChamarCaso, type Lote, type Plataforma, sessao } from './tipos.ts';
 
 const origem = process.env.FFCM_APP_ORIGIN ?? '';
@@ -438,9 +438,12 @@ function simularAutorizacaoGoogle(desafio: string): string {
 
 async function borda(): Promise<number> {
   for (const caminho of caminhos) {
-    const resposta = await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/auth${caminho}`, {
-      redirect: 'manual',
-    });
+    const resposta = await fetch(
+      `${process.env.FFCM_PROVA_EDGE_BASE}/${funcaoPublicada('auth')}${caminho}`,
+      {
+        redirect: 'manual',
+      },
+    );
     confirmarStatus(resposta, 404, `chamada direta ${caminho}`);
     conferir(!resposta.headers.has('set-cookie'), 'chamada direta publicou cookie');
   }
@@ -451,7 +454,7 @@ async function borda(): Promise<number> {
   );
   conferir(assinatura, 'assinatura de leitura ausente');
   confirmarStatus(
-    await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/auth/api/auth/google`, {
+    await fetch(`${process.env.FFCM_PROVA_EDGE_BASE}/${funcaoPublicada('auth')}/api/auth/google`, {
       headers: { 'x-nf-sign': assinatura },
       redirect: 'manual',
     }),

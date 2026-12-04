@@ -1,0 +1,274 @@
+{
+  "sha": "6c1d393f555b4a0b26cf67afa17147b4049944fc",
+  "chromium": "159.0.8154.6",
+  "medidas": [
+    {
+      "width": 320,
+      "height": 800,
+      "modo": "familiar",
+      "vista": 320,
+      "rolagem": 320,
+      "fontes": ["Cormorant Garamond", "DM Sans"],
+      "tempoMs": {
+        "identidade": 423,
+        "primeiraAcao": 453,
+        "primeiroCompartilhamento": 464
+      },
+      "posicao": {
+        "acolhimento": {
+          "x": 16,
+          "y": 76.73164367675781,
+          "width": 288,
+          "height": 131.75
+        },
+        "indice": {
+          "x": 123,
+          "y": 446.0754089355469,
+          "width": 181,
+          "height": 45
+        },
+        "ordemDom": true,
+        "acao": {
+          "x": 16,
+          "y": 329.2125549316406,
+          "width": 142,
+          "height": 52.796875
+        },
+        "primeiroItem": {
+          "x": 29,
+          "y": 548.7767333984375,
+          "width": 262,
+          "height": 62.703125
+        },
+        "identidade": {
+          "x": 81,
+          "y": 229.7998504638672,
+          "width": 210,
+          "height": 56.00001525878906
+        },
+        "limiteDobra": 729
+      },
+      "pedidosIniciais": [
+        {
+          "caminho": "/api/familiar/sessao",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET"
+        }
+      ],
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "modo": "familiar",
+      "vista": 390,
+      "rolagem": 390,
+      "fontes": ["Cormorant Garamond", "DM Sans"],
+      "tempoMs": {
+        "identidade": 361,
+        "primeiraAcao": 389,
+        "primeiroCompartilhamento": 408
+      },
+      "posicao": {
+        "acolhimento": {
+          "x": 16,
+          "y": 77.04720306396484,
+          "width": 358,
+          "height": 131.75000762939453
+        },
+        "indice": {
+          "x": 123,
+          "y": 389.9847106933594,
+          "width": 251,
+          "height": 45
+        },
+        "ordemDom": true,
+        "acao": {
+          "x": 16,
+          "y": 301.7615051269531,
+          "width": 86.5,
+          "height": 81.1875
+        },
+        "primeiroItem": {
+          "x": 29,
+          "y": 492.9369201660156,
+          "width": 332,
+          "height": 62.703094482421875
+        },
+        "identidade": {
+          "x": 81,
+          "y": 230.2128448486328,
+          "width": 280,
+          "height": 27.999984741210938
+        },
+        "limiteDobra": 773
+      },
+      "pedidosIniciais": [
+        {
+          "caminho": "/api/familiar/sessao",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET"
+        }
+      ],
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "modo": "interno",
+      "vista": 768,
+      "rolagem": 768,
+      "fontes": ["Cormorant Garamond", "DM Sans"],
+      "tempoMs": {
+        "identidade": 412,
+        "primeiraAcao": 448,
+        "primeiroCompartilhamento": 470
+      },
+      "posicao": {
+        "acolhimento": {
+          "x": 16,
+          "y": 77.68793487548828,
+          "width": 736,
+          "height": 135.50000762939453
+        },
+        "indice": {
+          "x": 123,
+          "y": 407.8703308105469,
+          "width": 629,
+          "height": 45
+        },
+        "ordemDom": true,
+        "acao": {
+          "x": 16,
+          "y": 305.60552978515625,
+          "width": 175,
+          "height": 95.00003051757812
+        },
+        "primeiroItem": {
+          "x": 29,
+          "y": 511.1429443359375,
+          "width": 710,
+          "height": 62.703125
+        },
+        "identidade": {
+          "x": 81,
+          "y": 234.1879425048828,
+          "width": 658,
+          "height": 27.999984741210938
+        },
+        "limiteDobra": 837
+      },
+      "pedidosIniciais": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET"
+        }
+      ],
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "modo": "interno",
+      "vista": 1440,
+      "rolagem": 1440,
+      "fontes": ["Cormorant Garamond", "DM Sans"],
+      "tempoMs": {
+        "identidade": 362,
+        "primeiraAcao": 399,
+        "primeiroCompartilhamento": 416
+      },
+      "posicao": {
+        "acolhimento": {
+          "x": 267.671875,
+          "y": 69.04683685302734,
+          "width": 1140.65625,
+          "height": 168.04686737060547
+        },
+        "indice": {
+          "x": 374.671875,
+          "y": 380.0937194824219,
+          "width": 1033.65625,
+          "height": 45
+        },
+        "ordemDom": true,
+        "acao": {
+          "x": 687.546875,
+          "y": 250.0589599609375,
+          "width": 171.1875,
+          "height": 123
+        },
+        "primeiroItem": {
+          "x": 288.671875,
+          "y": 491.0456237792969,
+          "width": 554.265625,
+          "height": 62.703155517578125
+        },
+        "identidade": {
+          "x": 348.671875,
+          "y": 284.00921630859375,
+          "width": 305.875,
+          "height": 28
+        },
+        "limiteDobra": 900
+      },
+      "pedidosIniciais": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/familiar/pacientes/:id/portal",
+          "metodo": "GET"
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET"
+        }
+      ],
+      "bytesGzipAtePrimeiraAcao": 246070,
+      "bytesGzipCarregadosIncluindoDiario": 254332
+    }
+  ]
+}

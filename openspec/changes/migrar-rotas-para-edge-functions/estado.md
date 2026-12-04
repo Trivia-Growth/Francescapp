@@ -92,3 +92,24 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Onde está:** 6.1–6.3 concluídas; revisão independente com PASS; nada publicado e nenhum caminho cortado.
 - **Próximo passo (só com autorização do dono):** repetir `lote4.sh` no SHA do corte, publicar as nove funções e trocar os 20 caminhos da tabela; `/api/familiar/pacientes/*` fica no `config.path` da Netlify.
 - **Bloqueadores:** autorização do dono; suporte a `*` na infra para o 21º caminho.
+
+## Agregadora `api` (E11) — adotada pelo dono em 03/12/2026; medir em produção antes do corte
+
+- **Onde está:** PR #190 (`claude/edge-api-agregadora`) sobre `4f083862`. A.1–A.5 concluídas. Nada publicado, e a tabela não aponta para `api`.
+- **Última tarefa:** A.5. A revisão independente (Opus, troca aprovada pela coordenação com o Sol sem limite) deu PASS/PASS, e os menores foram corrigidos.
+- **A.4, paridade contra a `api`:** depois do merge da `main` (lote 3 pelo #198), em `49866cd3`, todos os lotes da `main` passaram: 4 (64), 3 (40), 5 (48 etapas), 2, 8 e lote 7 + sessão + lote 1.
+- **Medições (A.3, E11):**
+  - Visão a frio: 2.683 → 1.297 ms.
+  - Só a sessão a frio: 620 → 1.086 ms.
+  - Quente: sem mudança.
+  - Concorrência: um worker vivo atende pedidos paralelos. Sem worker vivo, pedidos simultâneos sobem um worker cada.
+- **Corte preparado:** branch `claude/edge-api-corte`, fora do PR. O gerador aceita `destino: 'api'`, e o servidor local respeita a precedência da Netlify. Nenhuma linha da tabela foi trocada.
+- **Decisão do dono (03/12/2026):** E11 adotada, com medição em produção antes de trocar o tráfego.
+- **Bloqueadores do corte (A.6):** decisão do dono; segredos `api` + padrão na Netlify `production` (valor `derivarSegredoDaRegra(mestra, 'api', padrão)`); publicação da `api`; medida na plataforma (3.4). Todos exigem autorização.
+- **Catálogo após o merge da `main`:** 48 domínios. O lote 5 entrou com 6 `rota.ts` e 2 `criarRotaX`, e a `auth` passou a `criarRotaAuth`, que inclui as rotas de identidade do lote 7. A `api` só atende o que a tabela encaminhar a ela.
+
+### Passo 1 do corte (A.6)
+
+- **Onde está:** [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com a base `1993e018` integrada por merge, incluindo #199 e #201. O bloco gerado encaminha 19 padrões a `api`. `resumo` e `casos` vêm antes de `/api/pacientes/:paciente_id`. A função de domínio e a agregadora compartilham a composição de pacientes, incluindo as rotas de #183 e #182.
+- **Evidência:** o simulador passou os dois testes. Na pilha descartável com Supavisor, `FFCM_PROVA_EDGE_FUNCAO=api` e `clinico.sh` compararam 251 casos no código de `82f0ce0d`, com zero falhas. A situação das demais provas e da ativação local fica registrada no PR.
+- **Próximo passo:** após a prova do release do #201 em produção, o responsável pelo corte usa a lista de 19 variáveis no PR para preparar `production`, publica após autorização e confirma paridade, precedência e reversão pela CDN. A.6 continua aberta até a execução do corte.

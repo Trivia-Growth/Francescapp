@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createServerClient } from '@supabase/ssr';
-import { assinarCaminhoLocal } from './assinatura-local.ts';
+import { assinarCaminhoLocal, funcaoPublicada } from './assinatura-local.ts';
 import { paciente } from './clinico-casos.ts';
 import { pessoa, sessao } from './tipos.ts';
 
@@ -151,7 +151,7 @@ async function chamar(
   const resposta =
     lado === 'antiga'
       ? await antiga(new Request(`${origem}${caminho}`, init))
-      : await fetch(`${edgeBase}/${funcao}${caminho}`, {
+      : await fetch(`${edgeBase}/${funcaoPublicada(funcao)}${caminho}`, {
           ...init,
           headers: assinatura ? { ...cabecalhos, 'x-nf-sign': assinatura } : cabecalhos,
         });

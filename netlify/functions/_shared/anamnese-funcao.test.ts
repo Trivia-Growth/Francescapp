@@ -1,12 +1,19 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import anamnese, { config } from '../anamnese.ts';
+import anamnese from '../anamnese.ts';
+import { tabelaEncaminhamentoApi } from './encaminhamento-api.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
 it('mantém histórico fechado por flag própria mesmo com anamnese ativa', async () => {
   vi.stubEnv('FFCM_ANAMNESE_ATIVADA', 'true');
   vi.stubEnv('FFCM_HISTORICO_ANAMNESE_ATIVADO', 'false');
-  expect(config.path).toContain('/api/pacientes/:paciente_id/anamnese/historico');
+  expect(
+    tabelaEncaminhamentoApi.some(
+      (rota) =>
+        rota.funcao === 'anamnese' &&
+        rota.padrao === '/api/pacientes/:paciente_id/anamnese/historico',
+    ),
+  ).toBe(true);
   const resposta = await anamnese(
     new Request(
       'https://example.test/api/pacientes/11111111-1111-4111-8111-111111111111/anamnese/historico',
