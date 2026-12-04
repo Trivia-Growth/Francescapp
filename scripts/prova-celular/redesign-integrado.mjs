@@ -367,6 +367,7 @@ try {
     )) {
       await abrir(superficie, 390, async ({ pagina, acao }) => {
         await pagina.waitForLoadState('networkidle');
+        await expect(pagina.locator('.casca-barra-movel')).toBeVisible();
         const { dobra, acao: caixa } = await estadoVisual(pagina, acao);
         if (!caixa) throw new Error(`Ação de ${superficie.nome} sem caixa de layout.`);
         const rolagem = await pagina.evaluate(() => scrollY);

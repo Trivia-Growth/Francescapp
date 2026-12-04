@@ -21,6 +21,10 @@ scripts/local/com-trava.sh testes scripts/local/guarda-local.sh sh -c '
 '
 ```
 
-O roteiro grava as duas capturas e `dobra.json` antes de verificar os limites. Em `c1b36d29`, as medidas reproduzem a oclusão e a asserção da Ficha falha. No build ajustado, as duas ações cabem inteiras antes da barra, com rolagem zero.
+Para reproduzir a base, gere um build com a mesma flag em um checkout separado de `c1b36d29`. No checkout deste PR, execute o roteiro acima trocando `web/dist` pelo caminho do build da base e `tmp/dobra` por uma nova pasta de saída. O modo `dobra` pertence ao roteiro deste PR.
+
+O roteiro exige a barra móvel visível e grava as duas capturas e `dobra.json` antes de validar a geometria. No build de `c1b36d29`, as medidas reproduzem a oclusão e a asserção da Ficha falha. No build ajustado, as duas ações cabem inteiras antes da barra, com rolagem zero. Cada comparativo WebP sem perdas junta os PNGs de 390 × 844 lado a lado, na escala original, com a base à esquerda e o ajuste à direita.
+
+A revisão independente de `c1b36d29...bef7b830` confirmou o escopo de CSS e os recortes no eixo de especificação. O eixo de padrões pediu documentar a reprodução da base e a composição dos WebP. Os dois eixos apontaram o fallback da medida na ausência da barra. O roteiro agora exige sua presença visível.
 
 As demais divergências de composição continuam nos pontos de aceite da prova integrada.
