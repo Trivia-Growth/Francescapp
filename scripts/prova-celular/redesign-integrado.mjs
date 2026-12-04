@@ -250,6 +250,10 @@ async function abrir(superficie, largura, executar, opcoes = {}) {
       });
     }
     const pagina = await contexto.newPage();
+    if (opcoes.areaSegura) {
+      const cdp = await contexto.newCDPSession(pagina);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: opcoes.areaSegura });
+    }
     if (!opcoes.medir) await pagina.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));
     await pagina.addInitScript(() => {
       globalThis.deslocamento = 0;
@@ -424,6 +428,21 @@ try {
           });
         acessibilidade.push({ tela: 'rodape', largura, ...recuos });
       });
+    }
+    for (const nome of ['central', 'familia']) {
+      const superficie = superficies.find((item) => item.nome === nome);
+      await abrir(
+        superficie,
+        390,
+        async ({ pagina, acao }) => {
+          await pagina.waitForLoadState('networkidle');
+          const visual = await estadoVisual(pagina, acao);
+          expect(visual.areaSeguraPx).toBe(34);
+          expect(visual.larguraDocumento).toBe(390);
+          acessibilidade.push({ tela: nome, largura: 390, variante: 'área segura', ...visual });
+        },
+        { areaSegura: { top: 24, right: 0, bottom: 34, left: 0 } },
+      );
     }
   } else {
     for (const superficie of superficies) {
