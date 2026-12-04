@@ -483,6 +483,7 @@ Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue a
     - os registros de estado de A.1–A.3 foram agrupados em `a9445c48`;
     - para A.6, o valor dos segredos é `derivarSegredoDaRegra(mestra, 'api', padrão)`.
 - [ ] A.6 Corte, somente após decisão do dono e autorização: aplicar o commit preparado do gerador, provisionar os segredos `api` + padrão, publicar `api`, medir na plataforma (3.4) e trocar as linhas lote a lote.
+  - Passo 1 preparado no [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com 19 rewrites, a relação de variáveis de assinatura e as provas locais. Na CDN, a verificação de `resumo` e `casos` deve acompanhar a rota por ID no mesmo corte.
 
 ## 10. Corte final
 

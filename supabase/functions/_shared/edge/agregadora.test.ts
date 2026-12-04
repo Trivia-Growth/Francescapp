@@ -182,6 +182,8 @@ it.each([caminhoRegistroTurno, caminhoUltimoTurnoCompartilhado])(
     expect(resposta.status).toBe(422);
     expect((await resposta.json()).erro.codigo).toBe('entrada_invalida');
   },
+  // O primeiro pedido também carrega e transforma o grafo real do domínio de pacientes.
+  20_000,
 );
 
 it('cobre toda função de domínio publicada, e cada padrão chega ao domínio que o atende hoje', () => {
