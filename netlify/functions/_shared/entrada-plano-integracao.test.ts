@@ -156,20 +156,21 @@ it.each(['POST', 'PATCH'] as const)(
   },
 );
 
-it('reconhece e revalida a sessão familiar dedicada apenas na leitura da lista', async () => {
+it('autentica uma vez com a sessão familiar dedicada e só permite a leitura da lista', async () => {
   const { cookie, rede } = prepararRede({ dedicada: true, perfil: 'familia' });
   const entrada = criarEntradaPlanoNativa(dependencias);
   const caminho = `${origem}/api/pacientes/${usuarioId}/plano`;
   const headers = { cookie, 'x-sessao': sessaoId };
   expect((await entrada.atender(new Request(caminho, { headers }))).status).toBe(200);
+  expect(rede.mock.calls.filter(([url]) => String(url).endsWith('/auth/v1/user'))).toHaveLength(1);
   const consultasFamiliares = () =>
     rede.mock.calls.filter(([url]) => String(url).endsWith('/consultar_sessao_familiar_nativa'));
-  expect(consultasFamiliares()).toHaveLength(2);
+  expect(consultasFamiliares()).toHaveLength(1);
   expect(
     (await entrada.atender(new Request(`${caminho}/${outroId}/historico`, { headers }))).status,
   ).toBe(401);
   expect((await entrada.atender(pedido('POST', cookie))).status).toBe(401);
-  expect(consultasFamiliares()).toHaveLength(2);
+  expect(consultasFamiliares()).toHaveLength(1);
 });
 
 it.each(['profissional', 'administrador'] as const)(

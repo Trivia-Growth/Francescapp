@@ -6,6 +6,13 @@
 
 Banco e servidor implementados e provados localmente. A porta `api.consultar_sessao_pedido_nativa` substitui `api.consultar_sessao_nativa` no `autorizar` das composições e em `/api/sessao`. GET e HEAD autenticam uma vez por pedido. Revisão independente concluída (PASS com ressalvas, ajustada) e ativação local executada. Falta a CI do PR pronto; migration remota e deploy dependem de autorização.
 
+## Retomada do PR #201
+
+- `origin/main` em `1a21f6ad` integrada por merge normal `75233d4b`. A migration `20261203100000` tem versão superior às da main e é única entre os PRs abertos consultados.
+- A ativação do GitHub Actions falhava no teste integrado de sessão dedicada do Plano Familiar, trazido pelo #184. O teste focal reproduziu a falha localmente (esperava duas consultas, recebeu uma). Atualizado para verificar um `getUser`, uma consulta familiar e as duas recusas de sempre (histórico e POST com sessão familiar).
+- No runner local com trava, `verificar-banco.sh scripts/testar-consulta-sessao-por-pedido-local.sh scripts/testar-acompanhamento-familia-local.sh` passou nas duas suítes, incluindo vínculo vigente e revogado. A prova avulsa antiga `testar-plano-cuidado-familia-local.sh` falhou na cadeia de fixtures por `MEMBERSHIP_PLANO_CONCEDENTE_EXISTENTE_SEM_SET` e no rollback de grants, em migrations anteriores à fatia.
+- Pendentes nesta retomada: resultado do teste focal, selo do novo HEAD, CI e revisão independente sobre a integração com a main.
+
 ## Última tarefa concluída
 
 - `tasks.md` 1.6 — ativação em `f90af638`.
