@@ -1,5 +1,11 @@
 # Estado — redesign-experiencia-francescato
 
+## Ficha da equipe · R5 · tarefa 4.1.1
+
+Base inicial `0a595bc0` (#200), branch `codex/redesign-ficha-r5`. Em 04/12 a coordenação confirmou o retrato publicado e a prévia de relatos vigentes com fonte, data e autoria. Administrador e profissional vinculado usam leituras internas; a prévia não marca leitura. A Rede mantém os papéis cadastrados. Especialidade e foto de participantes aguardam fonte aprovada.
+
+O PR reúne as seções porque elas compartilham o cabeçalho, a navegação e a linguagem visual de R5. Próximo passo: implementar as duas leituras autorizadas e a composição por seção. Gates e aceite visual pendentes.
+
 ## Superfícies restantes · tarefa 4.1
 
 [PR #200](https://github.com/Trivia-Growth/Francescapp/pull/200), branch `claude/redesign-estados-restantes` sobre `6c492c13`. Falha de leitura de Saúde, Rede, Rotina, Pendências, Documentos, Cadastro (cadastro e contatos) e Avisos usa `EstadoErro` com recuperação local; Pendências e Documentos ganharam "Tentar novamente"; vazio de Rede e Rotina usa `EstadoVazio`; títulos de seção na serifa editorial. Comparativos 390/1440 em [evidencias-estados-restantes](../../../docs/auditoria-visual-2026-12/evidencias-estados-restantes/README.md). Testes focais afetados passaram (novo teste de nova tentativa em Pendências); dois testes de casca estouraram 5 s sob carga da VM e passaram com 30 s. Revisão independente e `verificar:pr` concluídos em `13933305`. O dono aprovou o PR #200. A sincronização com `d2bf522b` preserva a frente de Administração (#203).
