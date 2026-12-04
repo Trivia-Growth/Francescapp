@@ -56,13 +56,7 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   encaminhamento: async () => (await import('../encaminhamento/rota.ts')).atender,
   'tarefas-cuidado': async () => (await import('../tarefas-cuidado/rota.ts')).atender,
   // Lote 4
-  pacientes: (fonte) =>
-    comRota(
-      fonte,
-      import('../../../netlify/functions/_shared/rota-pacientes.ts').then(
-        (m) => m.criarRotaPacientes,
-      ),
-    ),
+  pacientes: async (fonte) => (await import('../pacientes/rota.ts')).criarRotaPacientesEdge(fonte),
   'edicao-paciente': (fonte) =>
     comRota(
       fonte,

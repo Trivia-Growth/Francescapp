@@ -1,8 +1,6 @@
-import { criarRotaRegistroTurno } from '../_shared/registro-turno-edge.ts';
-import { criarRotaPacientes } from '../../../netlify/functions/_shared/rota-pacientes.ts';
 import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
 import { lerAmbienteDoIsolate } from '../_shared/edge/ambiente-isolate.ts';
-import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
+import { criarRotaPacientesEdge } from './rota.ts';
 
 /** Edge Function de domínio (D7), lote 4. A rota é a mesma que a função Netlify monta, com a
  * fotografia do isolate no lugar de `process.env` e a conexão por operação ao Supavisor (D8) no lugar do pool: composição importada, não copiada (D3). */
@@ -31,17 +29,12 @@ export const caminhos = [
 ] as const;
 
 const fonte = lerAmbienteDoIsolate();
-const rota = criarRotaPacientes(fonte, configurarDependenciasEdge);
-const registroTurno = criarRotaRegistroTurno(fonte);
 
 export const atender = criarFuncaoEdge(
   {
     nome,
     caminhos,
-    atender: (request, { caminho, parametros }) =>
-      caminho.endsWith('/registro') || caminho.endsWith('/ultimo-turno-compartilhado')
-        ? registroTurno(request, parametros)
-        : rota(request),
+    atender: criarRotaPacientesEdge(fonte),
   },
   fonte,
 );

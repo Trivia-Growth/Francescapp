@@ -19,7 +19,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
+import {
+  funcaoPublicada,
+  tabelaEncaminhamentoApi,
+} from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import {
   cabecalhoAssinaturaProxy,
   derivarSegredoDaRegra,
@@ -64,7 +67,7 @@ for (const padrao of forcados) {
   }
 }
 const rotasEdge = tabelaEncaminhamentoApi
-  .filter((rota) => rota.destino === 'edge' || forcados.has(rota.padrao))
+  .filter((rota) => rota.destino !== 'netlify' || forcados.has(rota.padrao))
   .map((rota) => ({ ...rota, casa: casador(rota.padrao) }));
 
 const rotasNetlify: RotaNetlify[] = [];
@@ -121,11 +124,11 @@ export async function atenderApi(request: Request): Promise<Response> {
       cabecalhoAssinaturaProxy,
       await assinarComoNetlify(
         { site_url: origem },
-        { segredo: await derivarSegredoDaRegra(segredoProxy, edge.funcao, edge.padrao) },
+        { segredo: await derivarSegredoDaRegra(segredoProxy, funcaoPublicada(edge), edge.padrao) },
       ),
     );
     headers.set('x-region', 'sa-east-1');
-    return fetch(`${edgeBase}/${edge.funcao}${pathname}${search}`, {
+    return fetch(`${edgeBase}/${funcaoPublicada(edge)}${pathname}${search}`, {
       method: request.method,
       headers,
       body: request.body,

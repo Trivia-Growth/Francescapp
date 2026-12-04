@@ -58,6 +58,8 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - 9.2 concluída. `sh scripts/paridade-edge/identidade-rodar.sh` saiu 0 com 132 casos e pilha parada. GoTrue confirmou renovação, recusa de refresh ativo após saída e admissão técnica, familiar e OAuth. A autorização Google foi simulada em fixture local.
 - 9.3 concluída. Entrada, consumo e saída cruzaram Netlify e Edge nos fluxos técnico e familiar. No OAuth os dois destinos iniciaram o fluxo, trocaram o código e consumiram a sessão da outra plataforma. A revisão independente foi feita e os achados tratados na prova que saiu 0.
 - Validação: 8/8 suítes SQL existentes e restauração do esquema passaram. `pnpm run verificar:ativacao` saiu 0, incluindo o Deno check e 191 cenários Playwright. Quatro provas visuais opcionais foram puladas. O selo e a CI são registrados no PR #187. 9.4 aguarda autorização, rotação das chaves, publicação e encaminhamento dos 11 caminhos, além da prova de navegador pelo rewrite HTTPS com Google e o gate de cookies vigente.
+- **Corte 9.4:** PR #195 integrado à `main` `66109f0d` por merge normal. O passo 1 mantém `GET /api/sessao` na `api`, e os 11 rewrites preparados apontam para `auth`. A revisão independente do diff `66109f0d...658055ff` aprovou a preparação e distinguiu a prova local da validação pela CDN. O corte ainda depende da decisão sobre 8.4, da publicação autorizada e da prova Google → sessão → saída pelo mesmo host.
+- **Repetição local:** no código de `658055ff`, o simulador aprovou os dois testes. O roteiro `identidade-rodar.sh` saiu com 0 em 132 casos após aplicar a migration `20261203100000` na pilha descartável com Supavisor. Incluiu renovação observada no GoTrue, encerramento, revogação, recusa sem assinatura e transição Netlify ↔ Edge nos dois sentidos. O Google foi simulado e a pilha foi parada.
 
 ## Lote 8 — rotas fora do inventário inicial
 
@@ -107,3 +109,9 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Decisão do dono (03/12/2026):** E11 adotada, com medição em produção antes de trocar o tráfego.
 - **Bloqueadores do corte (A.6):** decisão do dono; segredos `api` + padrão na Netlify `production` (valor `derivarSegredoDaRegra(mestra, 'api', padrão)`); publicação da `api`; medida na plataforma (3.4). Todos exigem autorização.
 - **Catálogo após o merge da `main`:** 48 domínios. O lote 5 entrou com 6 `rota.ts` e 2 `criarRotaX`, e a `auth` passou a `criarRotaAuth`, que inclui as rotas de identidade do lote 7. A `api` só atende o que a tabela encaminhar a ela.
+
+### Passo 1 do corte (A.6)
+
+- **Onde está:** [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com a base `1993e018` integrada por merge, incluindo #199 e #201. O bloco gerado encaminha 19 padrões a `api`. `resumo` e `casos` vêm antes de `/api/pacientes/:paciente_id`. A função de domínio e a agregadora compartilham a composição de pacientes, incluindo as rotas de #183 e #182.
+- **Evidência:** o simulador passou os dois testes. Na pilha descartável com Supavisor, `FFCM_PROVA_EDGE_FUNCAO=api` e `clinico.sh` compararam 251 casos no código de `82f0ce0d`, com zero falhas. A situação das demais provas e da ativação local fica registrada no PR.
+- **Próximo passo:** após a prova do release do #201 em produção, o responsável pelo corte usa a lista de 19 variáveis no PR para preparar `production`, publica após autorização e confirma paridade, precedência e reversão pela CDN. A.6 continua aberta até a execução do corte.

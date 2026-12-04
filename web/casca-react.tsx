@@ -65,8 +65,9 @@ let enderecoTratado = '';
 export function lerRota(hash = window.location.hash): Rota {
   const ficha = lerRotaFicha(hash);
   if (ficha) return { tipo: 'ficha', ficha };
-  const area = /^#administracao\/([a-z-]{1,32})$/.exec(hash)?.[1];
-  if (area) return { tipo: 'administracao', area };
+  // `#administracao` sem área é a entrada geral: abre o índice na área padrão (redesign 3.1).
+  const administracao = /^#administracao(?:\/([a-z-]{1,32}))?$/.exec(hash);
+  if (administracao) return { tipo: 'administracao', area: administracao[1] ?? '' };
   if (hash === '#regras') return { tipo: 'regras' };
   return { tipo: hash === '' || hash === '#home' ? 'home' : 'carteira' };
 }

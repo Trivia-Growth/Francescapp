@@ -77,7 +77,7 @@ describe.skipIf(!socket)('pacientes: composição e PostgreSQL local', () => {
         const claims = JSON.parse(Buffer.from(segmento, 'base64url').toString());
         if (caminho === '/auth/v1/user')
           return Response.json({ id: claims.sub, aud: 'authenticated' });
-        if (caminho === '/rest/v1/rpc/consultar_sessao_nativa')
+        if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa')
           return Response.json({
             session_id: claims.session_id,
             usuario: {

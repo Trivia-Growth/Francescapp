@@ -65,7 +65,8 @@ import './turno-execucao.css';
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
 import { botao } from './ponte/botao-imperativo.js';
-import { CLASSES_ABA, CLASSES_FAIXA } from './componentes/ui/abas.js';
+import { desenharIndiceAdministracao } from './indice-administracao.js';
+import { esquecerRetomada, retomadaFinanceiro } from './retomada-administracao.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -2042,7 +2043,10 @@ function secoesDaFicha(
           confirmarVinculoFonte,
           aoRecusarDocumentos: () => negarSecaoDaFicha('documentos'),
           paciente,
-          guardadas: { ler: lerGuardado, lido: lidoGuardado },
+          guardadas: {
+            ler: lerGuardado,
+            lido: <D>(recurso: readonly string[]) => lidoGuardado<D>(recurso, RETENCAO_LEITURA_MS),
+          },
           fontes: {
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             ...fontesExtras,
@@ -3052,15 +3056,56 @@ function limparContextoCarteira(erro?: string): void {
   desenharCarteiraEditorial();
 }
 
-function invalidarLeiturasCarteira(): void {
+function interromperLeiturasCarteira(): void {
   fecharDistribuicaoEtapas();
   encerrarResumoCarteira();
   cancelarIntencaoCarteira();
   cancelarLeituraDaLista();
-  // Uma antecipada ainda não adotada é anterior à gravação: não pode substituir a releitura.
+  // Uma antecipada ainda não adotada é anterior à gravação ou à ocultação: não pode
+  // substituir a releitura.
   preleituras.clear();
+}
+
+function descartarGuardadoDaCarteira(): void {
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
+}
+
+function invalidarLeiturasCarteira(): void {
+  interromperLeiturasCarteira();
+  descartarGuardadoDaCarteira();
+}
+
+/* Volta ao app (item 8 do plano de otimização de 03/12/2026, aprovado pelo dono em 03/12).
+ * Ao esconder, a tela continua sumindo e as leituras em voo são interrompidas, mas o que a
+ * sessão já leu deixa de ser apagado na hora: na volta em menos de 60 s, `revalidarAcesso`
+ * confirma a sessão (e o vínculo da ficha) e só então a tela reaparece, mostrando o guardado
+ * recuado enquanto relê. Oculta por 60 s ou mais, a volta descarta como antes, antes de
+ * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`).
+ *
+ * A Família segue a mesma regra para a lista de casos. Na ficha, a reconfirmação é do vínculo
+ * e da audiência da seção aberta. Os blocos das outras seções na Visão mostram o guardado
+ * dentro de 60 s e relêem, como na navegação interna. */
+let descarteDaVolta: { desde: number; pacienteComEtapa?: string } | null = null;
+
+/** Depois de uma ocultação longa, descarta os blocos antes de revalidar a sessão. */
+function conferirDescarteDaVolta(): void {
+  const pendente = descarteDaVolta;
+  descarteDaVolta = null;
+  if (!pendente || Date.now() - pendente.desde < RETENCAO_LEITURA_MS) return;
+  descartarGuardadoDaCarteira();
+  const identidade = api.identidadeAtual();
+  if (!pendente.pacienteComEtapa || !identidade || !modConsultas) return;
+  for (const blocos of blocosDaVisaoPorSecao.values()) {
+    for (const bloco of blocos)
+      if (bloco !== 'andamento')
+        modConsultas.descartarGrupoDeLeituras(
+          identidade,
+          'visao',
+          pendente.pacienteComEtapa,
+          bloco,
+        );
+  }
 }
 
 function atualizarCarteiraAposGravacao(pacienteId?: string): void {
@@ -3125,6 +3170,7 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  descarteDaVolta = null;
   encerrarResumoCarteira();
   fecharAgenda();
   fecharFicha();
@@ -3182,6 +3228,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   }
   api.limpar();
   audienciaFinanceira.esquecer();
+  esquecerRetomada();
   sessao = null;
   revalidacaoPendente = false;
   focoAposLoginOculto = false;
@@ -3409,9 +3456,20 @@ const audienciaFinanceira = criarAudienciaFinanceira(
     const atual = sessao;
     if (!atual) return;
     const areas = areasDisponiveis(atual);
+    // Sem audiência, os critérios do Financeiro não sobrevivem para uma concessão futura.
+    if (!audienciaFinanceira.permitidaPara(atual.session_id)) retomadaFinanceiro.esquecer();
     casca.atualizarNavegacao(navegacaoAdministrativa(areas));
     // Audiência revogada com o Financeiro já aberto: o painel e os dados saem da tela.
     descartarAreaNaoPermitida(areas);
+    // Com outra área aberta, o índice acompanha o conjunto autorizado.
+    const aberta = areas.find(({ id }) => id === painelAdministracao?.area);
+    if (aberta)
+      desenharIndiceAdministracao(
+        elemento('administracao-abas'),
+        elemento('administracao-caminho'),
+        areas,
+        aberta,
+      );
   },
 );
 
@@ -3511,14 +3569,19 @@ const areasAdministracao: AreaAdministracao[] = [
       return createElement(TelaConfiguracaoSistema, {
         servico: {
           ...servico,
-          // Gravar esquece o lido e as sondagens: os interruptores de edição e substituição
-          // são ajustes desta tela, e a volta em menos de 30 s não pode mostrar o anterior.
+          // Nem a volta ao painel pode conferir uma escrita incerta com catálogo em cache.
           gravar: async (entrada) => {
-            const gravado = await servico.gravar(entrada);
             esquecerGuardado(recurso);
-            esquecerGuardado(['sondagem', 'edicao']);
-            esquecerGuardado(['sondagem', 'substituicao']);
-            return gravado;
+            const revisaoDaGravacao = revisao;
+            try {
+              return await servico.gravar(entrada);
+            } finally {
+              if (revisaoDaGravacao === revisao) {
+                esquecerGuardado(recurso);
+                esquecerGuardado(['sondagem', 'edicao']);
+                esquecerGuardado(['sondagem', 'substituicao']);
+              }
+            }
           },
           // Só a leitura da montagem aceita o lido há menos de 30 s; Recarregar e a releitura
           // depois de salvar vão sempre ao servidor.
@@ -3635,7 +3698,12 @@ function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
   const entrada = areas.find(({ id }) => id === 'configuracao') ?? areas[0];
   return {
     administracao: Boolean(entrada),
-    entradaAdministracao: entrada ? `#administracao/${entrada.id}` : undefined,
+    // Com mais de uma área, a entrada geral abre o índice (SC-VIS-023-A); com uma, a área.
+    entradaAdministracao: entrada
+      ? areas.length > 1
+        ? '#administracao'
+        : `#administracao/${entrada.id}`
+      : undefined,
     equipe: areas.some(({ id }) => id === 'equipe'),
   };
 }
@@ -3717,7 +3785,8 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     return;
   if (resumoCarteira?.emVoo && !renovarApartir) return;
   const anterior =
-    resumoCarteira?.leitura ?? lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira);
+    resumoCarteira?.leitura ??
+    lidoGuardado<LeituraResumoCarteira>(recursoResumoCarteira, RETENCAO_LEITURA_MS);
   encerrarResumoCarteira();
   const venceu =
     anterior?.renovacao?.tipo === 'servidor' && anterior.renovacao.em <= performance.now();
@@ -4346,11 +4415,16 @@ function mostrarHome(): void {
   atualizarAgenda();
 }
 
-function mostrarAdministracao(areaId: string): void {
+function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const atual = sessao;
   if (!atual) return;
+  const focoAntesDaTroca = document.activeElement;
   const disponiveis = areasDisponiveis(atual);
-  const area = disponiveis.find((item) => item.id === areaId) ?? disponiveis[0];
+  const entradaGeral = areaId === '';
+  const area =
+    disponiveis.find((item) => item.id === areaId) ??
+    (entradaGeral ? disponiveis.find((item) => item.id === 'configuracao') : undefined) ??
+    disponiveis[0];
   if (!area) {
     // Sem nenhuma área autorizada a administração não existe para esta conta.
     trocarRota('#carteira');
@@ -4371,27 +4445,15 @@ function mostrarAdministracao(areaId: string): void {
   const vista = elemento('administracao-view');
   vista.hidden = false;
   marcarNavegacao('administracao', area.rotulo, area.id);
-  // A faixa de abas só é reconstruída quando o conjunto autorizado muda. Reconstruí-la a
-  // cada troca descartava os elementos sob o cursor e o foco, e a faixa inteira piscava
-  // junto com o painel: trocar de aba parecia recarregar a página.
-  const abas = elemento('administracao-abas');
-  const assinatura = disponiveis.map((item) => item.id).join('|');
-  if (abas.dataset.areas !== assinatura) {
-    abas.dataset.areas = assinatura;
-    abas.replaceChildren(
-      ...disponiveis.map((item) => {
-        const link = document.createElement('a');
-        link.className = `${CLASSES_ABA} no-underline`;
-        link.href = `#administracao/${item.id}`;
-        link.textContent = item.rotulo;
-        return link;
-      }),
-    );
-  }
-  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a')) {
-    if (link.hash === `#administracao/${area.id}`) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  // A entrada geral fica no endereço exato da área mostrada e abre o índice compacto.
+  if (entradaGeral && area) trocarRota(`#administracao/${area.id}`);
+  desenharIndiceAdministracao(
+    elemento('administracao-abas'),
+    elemento('administracao-caminho'),
+    disponiveis,
+    area,
+    { abrirSeletor: entradaGeral && disponiveis.length > 1 },
+  );
   if (painelAdministracao?.area === area.id) return;
   // A equipe só é consultada pelas telas que trocam identificador por nome.
   if (['configuracao', 'integracoes', 'auditoria'].includes(area.id))
@@ -4431,6 +4493,17 @@ function mostrarAdministracao(areaId: string): void {
         emCarregamento.desmontar = () => casca.desenhar(null);
       }
       conteudo.removeAttribute('aria-busy');
+      const foco = document.activeElement;
+      if (
+        focarTitulo &&
+        (foco === focoAntesDaTroca || foco === document.body || foco?.id === 'titulo-casca')
+      ) {
+        const titulo = conteudo.querySelector<HTMLElement>('h2');
+        if (titulo) {
+          titulo.tabIndex = -1;
+          titulo.focus();
+        }
+      }
     },
     (erro: unknown) => {
       if (painelAdministracao !== emCarregamento || acessoPerdido(erro)) return;
@@ -4468,9 +4541,9 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string, focarTituloFicha: boolean | Element = false): void {
+function irPara(hash: string, focarTitulo: boolean | Element = false): void {
   gravarRota(hash, 'push');
-  navegarPelaRota(focarTituloFicha);
+  navegarPelaRota(focarTitulo);
   focarDestinoDaCasca();
 }
 
@@ -4495,7 +4568,7 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
-function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
+function navegarPelaRota(focarTitulo: boolean | Element = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -4524,9 +4597,9 @@ function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
           const foco = document.activeElement;
           if (
             selecionada &&
-            focarTituloFicha &&
+            focarTitulo &&
             aberta.secaoAtual() === rota.ficha.secao &&
-            (focarTituloFicha === true || foco === focarTituloFicha || foco === document.body)
+            (focarTitulo === true || foco === focarTitulo || foco === document.body)
           )
             aberta.focarTitulo();
         });
@@ -4534,7 +4607,7 @@ function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
       return;
     case 'administracao':
       retornoDoSeletor = null;
-      mostrarAdministracao(rota.area);
+      mostrarAdministracao(rota.area, Boolean(focarTitulo));
       return;
     case 'regras':
       retornoDoSeletor = null;
@@ -4585,6 +4658,7 @@ function aplicarSessao(atual: Sessao): void {
     ciclo = null;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
+    esquecerRetomada();
     apagarPacientes();
   }
   sessao = atual;
@@ -5353,6 +5427,7 @@ async function sair(): Promise<void> {
     : '';
   cadastroEmRevalidacao = null;
   audienciaFinanceira.esquecer();
+  esquecerRetomada();
   sessao = null;
   revisao += 1;
   apagarPacientes();
@@ -5780,13 +5855,22 @@ fichaView.addEventListener('click', (evento) => {
       : undefined;
   seguirDestino(destino, link);
 });
-// A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
-elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {
+  if (
+    evento.defaultPrevented ||
+    evento.button !== 0 ||
+    evento.ctrlKey ||
+    evento.metaKey ||
+    evento.altKey ||
+    evento.shiftKey ||
+    !(evento.target instanceof Element)
+  )
+    return;
   const alvo = (evento.target as HTMLElement | null)?.closest('#administracao-abas a');
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
-  irPara(new URL(alvo.href).hash);
+  // Escolher no índice leva o foco ao título da área quando ela monta (revisão do #203).
+  irPara(alvo.hash, true);
 });
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
@@ -5808,7 +5892,8 @@ document.addEventListener('visibilitychange', () => {
       fecharHome();
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
-      invalidarLeiturasCarteira();
+      interromperLeiturasCarteira();
+      descarteDaVolta ??= { desde: Date.now() };
       leituraFicha?.abort();
       leituraFicha = null;
       pacientesDaPagina = [];
@@ -5818,23 +5903,17 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && ficha && fichaPaciente) {
     const secao = ficha.secaoAtual();
     if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
-      // A Etapa conserva a intenção no mesmo caso. As outras fontes voltam a consultar
-      // somente depois que a casca e o editor reconfirmarem o acesso.
+      // A Etapa conserva a intenção no mesmo caso. As outras fontes só reaparecem depois que
+      // a casca e o editor reconfirmarem o acesso, mostrando o guardado (até 60 s) e relendo.
       suspenderLeituraDaVisao(true);
-      const identidade = api.identidadeAtual();
-      if (identidade && modConsultas) {
-        for (const blocos of blocosDaVisaoPorSecao.values()) {
-          for (const bloco of blocos)
-            if (bloco !== 'andamento')
-              modConsultas.descartarGrupoDeLeituras(identidade, 'visao', fichaPaciente.id, bloco);
-        }
-      }
+      if (descarteDaVolta) descarteDaVolta.pacienteComEtapa = fichaPaciente.id;
     } else if (
       secao === 'visao' ||
       (sessao?.usuario.perfil === 'familia' && secao !== 'diario' && secao !== 'falar-com-equipe')
     )
       ficha.limparSecao();
   }
+  if (!document.hidden) conferirDescarteDaVolta();
   void revalidarAcesso();
 });
 homeView.addEventListener('click', (evento) => {

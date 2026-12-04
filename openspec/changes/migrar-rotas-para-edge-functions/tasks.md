@@ -401,6 +401,8 @@ O corte depende de 8.4 (E2). A função `auth` cobre os 11 caminhos do `config.p
   - **Revisão independente.** Comparou `5c13ec41...35e407e9` e revisou as correções em `35e407e9..4e565491`. Achados tratados na prova final: processo Deno encerrado pelo PID próprio, fase com interruptores individuais, assinatura de outra regra, renovação observada, reentrada, revogação de refresh ainda ativo e callback PKCE bem-sucedido com todos os cookies conferidos.
   - **Gates locais.** `scripts/local/verificar-banco.sh` com `FFCM_BANCO_SEM_PULO=1` deu 8/8 (Auth nativo, migrador, bloqueios privados, jornada familiar, verificador nativo, vínculo de conteúdo clínico, vínculo de coordenação e vínculo de financeiro/aprovação) e restaurou o esquema de referência. A jornada familiar confirmou outro caso, outro perfil, revogação e negativa de leitura direta. `pnpm run verificar:ativacao` saiu 0 em Node 22 e Deno 2.9.8, com 191 cenários Playwright aprovados e quatro provas visuais opcionais puladas.
 - [ ] 9.4 Encaminhar os 11 caminhos restantes e verificar paridade. Evidência: comparação registrada.
+  - **03/12/2026, preparação.** Em `ae8aec45`, base `dbb0bf48`, o roteiro local saiu com 0 em 132 casos. Naquele momento o GET de sessão ainda usava a função de domínio `auth`.
+  - **04/12/2026, PR #195 após o passo 1.** Na base `66109f0d` com #201 e #204, os 11 caminhos passam para `auth` por rewrites assinados e saem do `config.path`. O GET `/api/sessao` continua na agregadora `api`. A revisão independente Codex Sol de `66109f0d...658055ff` aprovou a configuração nos eixos Padrões e OpenSpec para preparação. A prova local Node ↔ Deno usa o domínio `auth`; a validação após publicação deve cobrir a composição `auth → api → auth` pelo mesmo host, via login Google, leitura, saída, recusa da sessão revogada e retorno ao app. A dependência 8.4 continua pendente de evidência ou de autorização explícita para mudar a ordem.
 
 ## Lote 8 — rotas fora dos lotes de 17/11
 
@@ -483,6 +485,7 @@ Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue a
     - os registros de estado de A.1–A.3 foram agrupados em `a9445c48`;
     - para A.6, o valor dos segredos é `derivarSegredoDaRegra(mestra, 'api', padrão)`.
 - [ ] A.6 Corte, somente após decisão do dono e autorização: aplicar o commit preparado do gerador, provisionar os segredos `api` + padrão, publicar `api`, medir na plataforma (3.4) e trocar as linhas lote a lote.
+  - Passo 1 preparado no [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com 19 rewrites, a relação de variáveis de assinatura e as provas locais. Na CDN, a verificação de `resumo` e `casos` deve acompanhar a rota por ID no mesmo corte.
 
 ## 10. Corte final
 

@@ -9,6 +9,7 @@ import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.t
 import { paginaVinculosProfissionaisSchema as pagina } from '../../../packages/contracts/src/vinculos-profissionais.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 import {
   configurarDependenciasNativas,
@@ -87,13 +88,14 @@ export function criarRotaVinculosProfissionais(
     try {
       const contexto = criarContextoAuthNativo(request, ambiente);
       const alvo = request.headers.get('x-sessao');
-      const autorizar = async () => {
+      const autorizar = umaAutenticacaoPorLeitura(request, async () => {
         if (!uuidSchema.safeParse(alvo).success) return false;
         const usuario = await contexto.cliente.auth.getUser();
         if (usuario.error || !usuario.data.user || contexto.cookiesAlterados) return false;
-        const atual = await contexto.cliente
-          .schema('api')
-          .rpc('consultar_sessao_nativa', { p_request_id: crypto.randomUUID() });
+        const atual = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+          p_request_id: crypto.randomUUID(),
+          p_rota: rotaDoPedido(request),
+        });
         const sessao = sessaoNativaSchema.safeParse(atual.data);
         return (
           !atual.error &&
@@ -104,7 +106,7 @@ export function criarRotaVinculosProfissionais(
           sessao.data.usuario.id === usuario.data.user.id &&
           sessao.data.session_id.toLowerCase() === alvo?.toLowerCase()
         );
-      };
+      });
       if (!(await autorizar())) return erro('nao_autenticado');
       const resultado = await contexto.cliente
         .schema('api')

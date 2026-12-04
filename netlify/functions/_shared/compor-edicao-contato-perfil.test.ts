@@ -67,7 +67,7 @@ beforeEach(() => {
               error: null,
             };
           }
-          return nome === 'consultar_sessao_nativa'
+          return nome === 'consultar_sessao_pedido_nativa'
             ? {
                 data: {
                   session_id: id,
@@ -102,7 +102,10 @@ it('trata rebaixamento durante reserva de contato como resultado incerto', async
   expect((await resposta.json()).erro.codigo).toBe('pendencia_externa');
 });
 
-it('não retorna cadastro quando perfil perde autoridade durante projeção', async () => {
+// Leitura (GET) autentica uma vez por pedido (Orca 17, PR C): o que a RPC leu foi
+// autorizado na transação dela, com a sessão vigente. Rebaixamento depois da leitura vale
+// para o próximo pedido. A escrita continua revalidando (teste seguinte).
+it('leitura não reconsulta a sessão depois da projeção', async () => {
   mocks.projetar.mockImplementation(async () => {
     perfil = 'profissional';
     return { id };
@@ -112,8 +115,7 @@ it('não retorna cadastro quando perfil perde autoridade durante projeção', as
     { tipo: 'consultar', pacienteId: id },
     dependencias,
   );
-  expect(resposta.ok).toBe(false);
-  expect(resposta).not.toHaveProperty('dados');
+  expect(resposta.ok).toBe(true);
 });
 
 it('classifica perda de autoridade após criação como pendência externa', async () => {
