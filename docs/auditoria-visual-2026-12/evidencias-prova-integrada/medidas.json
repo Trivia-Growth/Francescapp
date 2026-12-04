@@ -1,0 +1,2506 @@
+[
+  {
+    "tela": "central",
+    "papel": "case_manager",
+    "largura": 320,
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 748.953125,
+      "width": 254,
+      "height": 75.4375
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "papel": "case_manager",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 665.75,
+      "width": 324,
+      "height": 75.4375
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "papel": "case_manager",
+    "largura": 768,
+    "viewport": 768,
+    "larguraDocumento": 768,
+    "areaSeguraPx": 0,
+    "dobra": 837,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 627.875,
+      "width": 702,
+      "height": 75.4375
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "papel": "case_manager",
+    "largura": 1024,
+    "viewport": 1024,
+    "larguraDocumento": 1024,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 278.40625,
+      "y": 633.8125,
+      "width": 703.1875,
+      "height": 75.4375
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "central",
+    "papel": "case_manager",
+    "largura": 1440,
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 284.671875,
+      "y": 649.21875,
+      "width": 275.546875,
+      "height": 75.4375
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "papel": "profissional",
+    "largura": 320,
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Pessoas acompanhadas"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 29,
+      "y": 313.78125,
+      "width": 262,
+      "height": 63.96875
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "papel": "profissional",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Pessoas acompanhadas"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 29,
+      "y": 313.78125,
+      "width": 332,
+      "height": 63.96875
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "papel": "profissional",
+    "largura": 768,
+    "viewport": 768,
+    "larguraDocumento": 768,
+    "areaSeguraPx": 0,
+    "dobra": 837,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Pessoas acompanhadas"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 17,
+      "y": 353.53125,
+      "width": 734,
+      "height": 65.375
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "papel": "profissional",
+    "largura": 1024,
+    "viewport": 1024,
+    "larguraDocumento": 1024,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Pessoas acompanhadas"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 261,
+      "y": 351.21875,
+      "width": 738,
+      "height": 65.375
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "carteira",
+    "papel": "profissional",
+    "largura": 1440,
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Pessoas acompanhadas"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 292.671875,
+      "y": 576.9375,
+      "width": 159.3125,
+      "height": 83.5625
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/conexao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/resumo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/agenda/google/compromissos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/casos",
+        "metodo": "POST",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "ficha",
+    "papel": "case_manager",
+    "largura": 320,
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 936,
+      "width": 124,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/etapa",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/andamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/pendencias",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/linha-tempo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/rede-cuidado",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/documentos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/tarefas",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/anamnese",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/previa-relatos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "ficha",
+    "papel": "case_manager",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 229,
+      "y": 762,
+      "width": 124,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/etapa",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/andamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/pendencias",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/linha-tempo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/rede-cuidado",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/documentos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/tarefas",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/anamnese",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/previa-relatos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "ficha",
+    "papel": "case_manager",
+    "largura": 768,
+    "viewport": 768,
+    "larguraDocumento": 768,
+    "areaSeguraPx": 0,
+    "dobra": 837,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 229,
+      "y": 698,
+      "width": 124,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/etapa",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/andamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/pendencias",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/linha-tempo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/rede-cuidado",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/documentos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/tarefas",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/anamnese",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/previa-relatos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "ficha",
+    "papel": "case_manager",
+    "largura": 1024,
+    "viewport": 1024,
+    "larguraDocumento": 1024,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 473,
+      "y": 702,
+      "width": 124,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/etapa",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/andamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/pendencias",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/linha-tempo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/rede-cuidado",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/documentos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/tarefas",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/anamnese",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/previa-relatos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "ficha",
+    "papel": "case_manager",
+    "largura": 1440,
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 890.21875,
+      "y": 420,
+      "width": 124,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/etapa",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/casos/:id/andamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/pendencias",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/linha-tempo",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/rede-cuidado",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/documentos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/tarefas",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/anamnese",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/previa-relatos",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "papel": "familia",
+    "largura": 320,
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 307.09375,
+      "width": 142,
+      "height": 64
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "papel": "familia",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 307.09375,
+      "width": 86.5,
+      "height": 78
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "papel": "familia",
+    "largura": 768,
+    "viewport": 768,
+    "larguraDocumento": 768,
+    "areaSeguraPx": 0,
+    "dobra": 837,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 308.109375,
+      "width": 175,
+      "height": 95
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "papel": "familia",
+    "largura": 1024,
+    "viewport": 1024,
+    "larguraDocumento": 1024,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 260,
+      "y": 321.15625,
+      "width": 176,
+      "height": 102.15625
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "familia",
+    "papel": "familia",
+    "largura": 1440,
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 687.546875,
+      "y": 224.046875,
+      "width": 171.1875,
+      "height": 105.5
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/familiar/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/portal",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/plano",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/familiar/pacientes/:id/acompanhamento",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/ultimo-turno-compartilhado",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "papel": "profissional",
+    "largura": 320,
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Meu turno",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 826.59375,
+      "width": 288,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "papel": "profissional",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Meu turno",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 756.59375,
+      "width": 358,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "papel": "profissional",
+    "largura": 768,
+    "viewport": 768,
+    "larguraDocumento": 768,
+    "areaSeguraPx": 0,
+    "dobra": 837,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Meu turno",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 390,
+      "y": 681.796875,
+      "width": 236,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "papel": "profissional",
+    "largura": 1024,
+    "viewport": 1024,
+    "larguraDocumento": 1024,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Meu turno",
+      "Meu turno",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 634,
+      "y": 685.796875,
+      "width": 236,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "turno",
+    "papel": "profissional",
+    "largura": 1440,
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Meu turno",
+      "Meu turno",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 641.671875,
+      "y": 581.796875,
+      "width": 236,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/turnos/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/atual",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/pacientes/:id/turnos/:id/passagem",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "configuracao",
+    "papel": "administrador",
+    "largura": 320,
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Configuração"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 37,
+      "y": 613.578125,
+      "width": 246,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/configuracao-sistema",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "configuracao",
+    "papel": "administrador",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Configuração"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 37,
+      "y": 530.1875,
+      "width": 316,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/configuracao-sistema",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "configuracao",
+    "papel": "administrador",
+    "largura": 768,
+    "viewport": 768,
+    "larguraDocumento": 768,
+    "areaSeguraPx": 0,
+    "dobra": 837,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Configuração"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 334.59375,
+      "y": 357.796875,
+      "width": 392.40625,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/configuracao-sistema",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "configuracao",
+    "papel": "administrador",
+    "largura": 1024,
+    "viewport": 1024,
+    "larguraDocumento": 1024,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Administração", "Configuração"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 580.1875,
+      "y": 349.796875,
+      "width": 394.8125,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/configuracao-sistema",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "configuracao",
+    "papel": "administrador",
+    "largura": 1440,
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Administração", "Configuração"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 901.734375,
+      "y": 313.984375,
+      "width": 481.59375,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/configuracao-sistema",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "papel": "administrador",
+    "largura": 320,
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Equipe"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 310.390625,
+      "width": 147,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "papel": "administrador",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Equipe"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 310.390625,
+      "width": 147,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "papel": "administrador",
+    "largura": 768,
+    "viewport": 768,
+    "larguraDocumento": 768,
+    "areaSeguraPx": 0,
+    "dobra": 837,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Equipe"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 265.390625,
+      "width": 147,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "papel": "administrador",
+    "largura": 1024,
+    "viewport": 1024,
+    "larguraDocumento": 1024,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Equipe", "Equipe"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 260,
+      "y": 257.390625,
+      "width": 147,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "tela": "equipe",
+    "papel": "administrador",
+    "largura": 1440,
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Equipe", "Equipe"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 1261.328125,
+      "y": 172.0625,
+      "width": 147,
+      "height": 44
+    },
+    "pedidos": [
+      {
+        "caminho": "/api/sessao",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/financeiro/audiencia",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/cadastro/barreira",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/avisos",
+        "metodo": "GET",
+        "status": 200
+      },
+      {
+        "caminho": "/api/admin/concessoes-equipe",
+        "metodo": "GET",
+        "status": 200
+      }
+    ]
+  }
+]

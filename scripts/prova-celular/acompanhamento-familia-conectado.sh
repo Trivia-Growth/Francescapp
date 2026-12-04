@@ -74,6 +74,7 @@ sql() {
 subir() {
   FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano >>"$prova/pilha.log" 2>&1
   sql <supabase/migrations/20261202180000_vault_grants_restaurar.sql >>"$prova/migrations.log" 2>&1
+  sql <supabase/migrations/20261203100000_consulta_sessao_por_pedido.sql >>"$prova/migrations.log" 2>&1
 }
 # O PostgREST pode subir antes do esquema da fixture e esperar em backoff de até 32 s.
 # A prova só começa com o cache carregado: 503 aqui é prontidão, não autorização.

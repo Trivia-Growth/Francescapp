@@ -6,6 +6,7 @@ import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
 import { envelope, id, USUARIO_ID } from '../../web/fixtures/comum.ts';
 import { dados } from '../../web/fixtures/despachante.ts';
+import { criarFixtureRica, rotaListaRica } from './casos-francescato-rico-fixture.mjs';
 import { erroDetalhe, iniciarDetalhe, responderDetalhe } from './detalhe-francescato-fixture.mjs';
 import { acessoFixture, caso, cookieFixture, fluxoFixture } from './francescato-fixture.mjs';
 import { instalarPortal, pessoas } from './portal-familia-fixture-ui.mjs';
@@ -38,6 +39,7 @@ const turno = {
 const profissional = 'Ana Fictícia';
 const encontro = 'Terapia ocupacional';
 const relato = 'Leitura acompanhada com pausas e escolha do livro em família.';
+const carteiraRica = await criarFixtureRica();
 const registro = { profissional, instante: '2026-12-04T13:00:00Z', descricao: relato };
 const acompanhamento = {
   identidade: { foto: retrato, idade: 8, condicao: 'TEA', modalidade: 'Domiciliar' },
@@ -67,7 +69,7 @@ const superficies = [
     papel: 'profissional',
     hash: '#carteira',
     moldura: '#lista-view',
-    acao: (p) => p.locator('#lista-view a[href^="#paciente/"]').first(),
+    acao: (p) => p.locator('#lista-view .francescato-casos button[data-paciente-id]').first(),
   },
   {
     nome: 'ficha',
@@ -131,7 +133,7 @@ async function instalarEquipe(contexto, papel, opcoes) {
   );
   const sucesso = (dado) => ({ status: 200, corpo: envelope(dado) });
   const respostas = new Map([
-    [`${api}/retrato-equipe`, { foto: retrato }],
+    [`${api}/retrato-equipe`, { foto: opcoes.semRetrato ? null : retrato }],
     [
       `${api}/previa-relatos`,
       [
@@ -166,8 +168,8 @@ async function instalarEquipe(contexto, papel, opcoes) {
     const metodo = pedido.method();
     if (opcoes.atraso) await esperar(opcoes.atraso);
     let resposta;
-    if (caminho === '/api/agenda/google/compromissos' && opcoes.falhaAgenda)
-      resposta = erroDetalhe('servico_indisponivel');
+    if (carteiraRica.atende(caminho))
+      resposta = carteiraRica.responder(url, metodo, cenario, pedido.postDataJSON());
     else if (metodo === 'GET' && respostas.has(caminho)) resposta = sucesso(respostas.get(caminho));
     else {
       const dadoAdmin =
@@ -179,8 +181,17 @@ async function instalarEquipe(contexto, papel, opcoes) {
           ? (responderDetalhe(url, metodo, cenario) ?? erroDetalhe('nao_encontrado'))
           : sucesso(dadoAdmin);
     }
-    if (opcoes.nomeLongo && caminho === api && resposta.status === 200)
-      resposta = sucesso({ ...resposta.corpo.dados, nome: nomeLongo, nome_preferencia: nomeLongo });
+    if (opcoes.nomeLongo && resposta.status === 200) {
+      const alongar = (pessoa) =>
+        pessoa.id === caso.id
+          ? { ...pessoa, nome: nomeLongo, nome_preferencia: nomeLongo }
+          : pessoa;
+      if (caminho === api) resposta = sucesso(alongar(resposta.corpo.dados));
+      if (caminho === '/api/pacientes' || caminho === rotaListaRica) {
+        const { itens, ...pagina } = resposta.corpo.dados;
+        resposta = sucesso({ ...pagina, itens: itens.map(alongar) });
+      }
+    }
     await rota.fulfill({ status: resposta.status, json: resposta.corpo });
   });
 }
@@ -203,12 +214,20 @@ async function abrir(superficie, largura, executar, opcoes = {}) {
         : undefined;
       await instalarPortal(contexto, origem, {
         pessoas: vinculos,
-        acompanhamento,
+        acompanhamento: opcoes.semRetrato
+          ? { ...acompanhamento, identidade: { ...acompanhamento.identidade, foto: null } }
+          : acompanhamento,
         ultimoTurno: registro,
       });
     } else await instalarEquipe(contexto, superficie.papel, opcoes);
+    if (superficie.papel === 'familia' && opcoes.atraso) {
+      await contexto.route(`${origem}/api/**`, async (rota) => {
+        await esperar(opcoes.atraso);
+        await rota.fallback();
+      });
+    }
     const pagina = await contexto.newPage();
-    await pagina.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));
+    if (!opcoes.medir) await pagina.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));
     await pagina.addInitScript(() => {
       globalThis.deslocamento = 0;
       new PerformanceObserver((lista) => {
@@ -272,7 +291,7 @@ async function estadoVisual(pagina, acao) {
       imagens: [...document.images]
         .filter((img) => img.getClientRects().length)
         .map((img) => ({
-          fonte: img.currentSrc.startsWith('data:')
+          fonte: /^(data|blob):/.test(img.currentSrc)
             ? 'imagem publicada fictícia'
             : new URL(img.currentSrc || img.src, location.href).pathname,
           decodificada: img.complete && img.naturalWidth > 0,
@@ -288,17 +307,23 @@ async function medirTeclado(pagina) {
     await pagina.keyboard.press('Tab');
     const foco = await pagina.evaluate(() => {
       const no = document.activeElement;
+      if (no === document.body) return null;
       const estilo = getComputedStyle(no);
-      const { x, y, width, height } = no.getBoundingClientRect();
-      const centro = document.elementFromPoint(x + width / 2, y + height / 2);
+      const { x, y, width, height, bottom } = no.getBoundingClientRect();
+      const topoVisivel = Math.max(y, 0);
+      const baseVisivel = Math.min(bottom, innerHeight);
+      const pontos = [topoVisivel + 2, (topoVisivel + baseVisivel) / 2, baseVisivel - 2];
       return {
         tipo: no.tagName.toLowerCase(),
         rotulo: no.getAttribute('aria-label') ?? no.textContent.trim().slice(0, 100),
         indicador: estilo.outlineStyle !== 'none' || estilo.boxShadow !== 'none',
-        coberto: !no.contains(centro),
+        altura: height,
+        coberto: !pontos.some((posicao) =>
+          no.contains(document.elementFromPoint(x + width / 2, posicao)),
+        ),
       };
     });
-    passos.push(foco);
+    if (foco) passos.push(foco);
   }
   return passos;
 }
@@ -308,6 +333,10 @@ try {
   for (const superficie of superficies) {
     for (const largura of larguras) {
       await abrir(superficie, largura, async ({ pagina, acao, pedidos }) => {
+        if (superficie.nome === 'carteira')
+          expect(
+            pedidos.some(({ caminho, status }) => caminho === rotaListaRica && status === 200),
+          ).toBe(true);
         if (superficie.nome === 'familia')
           await expect(pagina.getByText(encontro, { exact: true })).toBeVisible();
         if (superficie.nome === 'equipe')
@@ -390,37 +419,66 @@ try {
         { nomeLongo: true },
       );
     }
+    await abrir(
+      superficie,
+      390,
+      async ({ pagina }) => {
+        const foto = nome === 'ficha' ? '.ficha-equipe-retrato img' : '[data-portal-foto] img';
+        await pagina.waitForLoadState('networkidle');
+        await expect(pagina.locator(foto)).toHaveCount(0);
+        await pagina.screenshot({ path: join(saida, `${nome}-fallback-390.png`) });
+      },
+      { semRetrato: true },
+    );
   }
 
-  const carteira = superficies.find(({ nome }) => nome === 'carteira');
-  for (const largura of [390, 1440]) {
-    for (const atraso of [0, 300, 1200]) {
-      await abrir(
-        carteira,
-        largura,
-        async ({ pagina, acao, molduraMs, acaoMs, pedidos }) => {
-          await pagina.waitForLoadState('networkidle');
-          const abertura = await pagina.evaluate(() => {
-            const resposta = (caminho) =>
-              performance
-                .getEntriesByType('resource')
-                .find((r) => new URL(r.name).pathname === caminho)?.responseEnd;
-            return {
-              primeiraPinturaMs: performance.getEntriesByName('first-paint')[0]?.startTime,
-              sessaoMs: resposta('/api/sessao'),
-              listaMs: resposta('/api/pacientes'),
-              deslocamento: globalThis.deslocamento,
-            };
-          });
-          const rede = pedidos.slice();
-          const antes = await pagina.evaluate(() => performance.now());
-          await acao.click();
-          await expect(pagina.locator('#ficha-view')).toBeVisible();
-          const retornoMs = await pagina.evaluate((inicio) => performance.now() - inicio, antes);
-          latencia.push({ largura, atraso, abertura, molduraMs, acaoMs, retornoMs, rede });
-        },
-        { atraso },
-      );
+  for (const superficie of superficies.filter(({ nome }) =>
+    ['central', 'carteira', 'familia', 'turno', 'equipe'].includes(nome),
+  )) {
+    for (const largura of [390, 1440]) {
+      for (const atraso of [0, 300, 1200]) {
+        await abrir(
+          superficie,
+          largura,
+          async ({ pagina, acao, molduraMs, acaoMs, pedidos }) => {
+            await pagina.waitForLoadState('networkidle');
+            const abertura = await pagina.evaluate(() => {
+              const resposta = (caminho) =>
+                performance
+                  .getEntriesByType('resource')
+                  .find((r) => new URL(r.name).pathname === caminho)?.responseEnd;
+              return {
+                primeiraPinturaMs: performance.getEntriesByName('first-paint')[0]?.startTime,
+                sessaoMs: resposta('/api/sessao') ?? resposta('/api/familiar/sessao'),
+                listaMs: resposta('/api/pacientes/casos'),
+                deslocamento: globalThis.deslocamento,
+              };
+            });
+            const rede = pedidos.slice();
+            let transicaoFichaMs;
+            if (superficie.nome === 'carteira') {
+              const antes = await pagina.evaluate(() => performance.now());
+              await acao.click();
+              await expect(pagina.locator('#ficha-view')).toBeVisible();
+              transicaoFichaMs = await pagina.evaluate(
+                (inicio) => performance.now() - inicio,
+                antes,
+              );
+            }
+            latencia.push({
+              tela: superficie.nome,
+              largura,
+              atraso,
+              abertura,
+              molduraMs,
+              acaoMs,
+              transicaoFichaMs,
+              rede,
+            });
+          },
+          { atraso, medir: true },
+        );
+      }
     }
   }
 } finally {
