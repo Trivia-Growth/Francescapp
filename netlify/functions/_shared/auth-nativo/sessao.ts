@@ -2,6 +2,7 @@ import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/er
 import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './cliente.ts';
+import { rotaDoPedido } from './pedido.ts';
 
 /** Identidade Auth não substitui concessão/perfil vigentes, consultados no banco.
  * Consulta nunca publica cookies: resposta antiga poderia sobrescrever novo login. */
@@ -29,9 +30,10 @@ export async function consultarSessaoNativa(request: Request, fonte: FonteDeConf
         : erro('servico_indisponivel', 503);
     if (contexto.cookiesAlterados) return erro('nao_autenticado', 401);
     if (!identidade.data.user) return erro('nao_autenticado', 401);
-    const resultado = await contexto.cliente
-      .schema('api')
-      .rpc('consultar_sessao_nativa', { p_request_id: requestId });
+    const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+      p_request_id: requestId,
+      p_rota: rotaDoPedido(request),
+    });
     if (contexto.cookiesAlterados) return erro('nao_autenticado', 401);
     if (resultado.error) return erro('servico_indisponivel', 503);
     if (resultado.data === null) return erro('nao_autenticado', 401);

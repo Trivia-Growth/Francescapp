@@ -31,6 +31,10 @@ O build em loopback forneceu dez pranchas em 390 e 1440 px e nove capturas adici
 **Próximo passo.** Aplicar `verificar:pr` no HEAD limpo, usar `scripts/pr-pronto.sh` e confirmar os dois jobs de Qualidade para encaminhar ao aceite visual.
 
 
+## Volta ao app · item 8 · #199
+
+O #189 foi integrado em `28d642ee`. O #199 tem base `main` e recebeu `1a21f6ad` por merge normal, preservando o ciclo da seção Falar com equipe do #182. O dono incluiu a lista familiar na decisão da tarefa 1.5. A tela some ao ocultar. Uma página lida há menos de 60 s pode reaparecer em memória depois que a sessão for reconfirmada, com releitura a seguir. As demais leituras da ficha familiar seguem seu ciclo de audiência. Revisão independente, prova da volta com sessão expirada e troca de conta, gate e CI serão registrados no #199 antes de encaminhar o HEAD à Home.
+
 ## Portal da família · R6/R7 de 02/12 · C4.4
 
 O [draft #182](https://github.com/Trivia-Growth/Francescapp/pull/182) complementa a base `52a98841` com retrato e etiquetas publicados, próximos compromissos, último turno, Mensagens da equipe, Agenda e retorno pelo Diário. A migration `20261202221000` (só no #182, sem aplicação remota) grava as publicações com visibilidade inicialmente fechada. O último turno usa a Edge da #183.
