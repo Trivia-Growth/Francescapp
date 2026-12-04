@@ -670,18 +670,21 @@ it('a revisão confirmada do Plano invalida apenas o andamento do caso alterado'
  * reaparece depois da sessão, do vínculo e da Etapa reconfirmados, como provado acima). Oculta
  * por 60 s ou mais, a volta os descarta antes de revalidar, conservando a Etapa e o andamento. */
 it.each([
-  ['menos de 60 s', 30_000, true],
-  ['60 s ou mais', 61_000, false],
-] as const)('Visão com Etapa pendente: volta em %s', async (_rotulo, oculta, conserva) => {
+  ['leitura recente', 0, 30_000, true],
+  ['leitura vencida antes de ocultar', 61_000, 0, true],
+  ['aba oculta por mais de 60 s', 0, 61_000, false],
+] as const)('Visão com Etapa pendente: %s', async (_rotulo, idadeAntes, oculta, conserva) => {
   onTestFinished(() => {
     Reflect.deleteProperty(document, 'hidden');
   });
   const gravacao = adiarResposta();
   const novaSessao = adiarResposta();
+  const novaLeitura = adiarResposta();
   let retornando = false;
   const etapa = `/api/casos/${ana}/etapa`;
-  preparar(`#paciente/${ana}/visao`, ({ pathname }, init) => {
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }, init) => {
     if (pathname === '/api/sessao' && retornando) return novaSessao.promessa;
+    if (pathname === `${base}/pendencias` && retornando) return novaLeitura.promessa;
     if (pathname === `/api/casos/${ana}/andamento`)
       return envelope({ andamento: { concluidos: 2, total: 4 } });
     if (pathname === `${etapa}/historico`) return envelope({ itens: [], proxima_versao: null });
@@ -692,6 +695,8 @@ it.each([
   });
   await montarCascaParaTeste();
   await ficha().findByText('2 de 4 objetivos vigentes atingidos');
+  const mensagemPendencias = 'Nenhuma pendência operacional em aberto.';
+  await painel().findByText(mensagemPendencias);
   const { clienteConsultas } = await import('./consultas.js');
   // A Etapa e o andamento sustentam a intenção no mesmo caso e nunca são descartados aqui.
   const blocos = (conservados: boolean) =>
@@ -717,14 +722,16 @@ it.each([
     Object.defineProperty(document, 'hidden', { configurable: true, value: valor });
     document.dispatchEvent(new Event('visibilitychange'));
   };
+  const agora = Date.now();
+  const relogio = vi.spyOn(Date, 'now').mockReturnValue(agora + idadeAntes);
+  onTestFinished(() => relogio.mockRestore());
   visibilidade(true);
   expect(document.getElementById('patients-view')?.hidden).toBe(true);
   expect(blocos(false)).toHaveLength(lidos);
   gravacao.responder(new Response(null, { status: 503 }));
   retornando = true;
-  const agora = Date.now();
-  const relogio = vi.spyOn(Date, 'now').mockReturnValue(agora + oculta);
-  onTestFinished(() => relogio.mockRestore());
+  relogio.mockReturnValue(agora + idadeAntes + oculta);
+  const antesDaVolta = chamadas.length;
   visibilidade(false);
   // A conferência roda antes de revalidar: a sessão ainda não respondeu.
   expect(document.getElementById('patients-view')?.hidden).toBe(true);
@@ -737,4 +744,23 @@ it.each([
       capacidades: [],
     }),
   );
+  await vi.waitFor(() => {
+    expect(document.getElementById('patients-view')?.hidden).toBe(false);
+    expect(chamadas.slice(antesDaVolta).map(({ pathname }) => pathname)).toContain(
+      `${base}/pendencias`,
+    );
+  });
+  if (idadeAntes + oculta < 60_000) await painel().findByText(mensagemPendencias);
+  else expect(painel().queryByText(mensagemPendencias)).toBeNull();
+  novaLeitura.responder(
+    envelope({
+      paciente_id: ana,
+      estado: 'em_dia',
+      acordo: null,
+      ultima_atualizacao_em: null,
+      pendencias: [],
+      perfil_escrita_acordo: false,
+    }),
+  );
+  await painel().findByText(mensagemPendencias);
 });

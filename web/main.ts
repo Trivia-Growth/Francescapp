@@ -2042,7 +2042,10 @@ function secoesDaFicha(
           confirmarVinculoFonte,
           aoRecusarDocumentos: () => negarSecaoDaFicha('documentos'),
           paciente,
-          guardadas: { ler: lerGuardado, lido: lidoGuardado },
+          guardadas: {
+            ler: lerGuardado,
+            lido: <D>(recurso: readonly string[]) => lidoGuardado<D>(recurso, RETENCAO_LEITURA_MS),
+          },
           fontes: {
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             ...fontesExtras,
@@ -3080,28 +3083,28 @@ function invalidarLeiturasCarteira(): void {
  * revalidar. Sessão recusada ou outra identidade apagam tudo (`limpar`, `aplicarSessao`).
  *
  * A Família segue a mesma regra para a lista de casos. Na ficha, a reconfirmação é do vínculo
- * e da audiência da seção aberta; os blocos
- * de outras seções mostrados na Visão aparecem do guardado e relêem, como já acontece na
- * navegação interna dentro de 60 s (regra de 01/12). */
-const OCULTO_MAXIMO_MS = 60_000;
-let descarteDaVolta: { desde: number; descartar: () => void } | null = null;
+ * e da audiência da seção aberta. Os blocos das outras seções na Visão mostram o guardado
+ * dentro de 60 s e relêem, como na navegação interna. */
+let descarteDaVolta: { desde: number; pacienteComEtapa?: string } | null = null;
 
-function adiarDescarteAoOcultar(descartar: () => void): void {
-  const anterior = descarteDaVolta;
-  descarteDaVolta = {
-    desde: anterior?.desde ?? Date.now(),
-    descartar: () => {
-      anterior?.descartar();
-      descartar();
-    },
-  };
-}
-
-/** Na volta: descarta o guardado se a aba ficou oculta por tempo demais. */
+/** Depois de uma ocultação longa, descarta os blocos antes de revalidar a sessão. */
 function conferirDescarteDaVolta(): void {
   const pendente = descarteDaVolta;
   descarteDaVolta = null;
-  if (pendente && Date.now() - pendente.desde >= OCULTO_MAXIMO_MS) pendente.descartar();
+  if (!pendente || Date.now() - pendente.desde < RETENCAO_LEITURA_MS) return;
+  descartarGuardadoDaCarteira();
+  const identidade = api.identidadeAtual();
+  if (!pendente.pacienteComEtapa || !identidade || !modConsultas) return;
+  for (const blocos of blocosDaVisaoPorSecao.values()) {
+    for (const bloco of blocos)
+      if (bloco !== 'andamento')
+        modConsultas.descartarGrupoDeLeituras(
+          identidade,
+          'visao',
+          pendente.pacienteComEtapa,
+          bloco,
+        );
+  }
 }
 
 function atualizarCarteiraAposGravacao(pacienteId?: string): void {
@@ -3166,6 +3169,7 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  descarteDaVolta = null;
   encerrarResumoCarteira();
   fecharAgenda();
   fecharFicha();
@@ -5851,7 +5855,7 @@ document.addEventListener('visibilitychange', () => {
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
       interromperLeiturasCarteira();
-      adiarDescarteAoOcultar(descartarGuardadoDaCarteira);
+      descarteDaVolta ??= { desde: Date.now() };
       leituraFicha?.abort();
       leituraFicha = null;
       pacientesDaPagina = [];
@@ -5864,16 +5868,7 @@ document.addEventListener('visibilitychange', () => {
       // A Etapa conserva a intenção no mesmo caso. As outras fontes só reaparecem depois que
       // a casca e o editor reconfirmarem o acesso, mostrando o guardado (até 60 s) e relendo.
       suspenderLeituraDaVisao(true);
-      const identidade = api.identidadeAtual();
-      const pacienteId = fichaPaciente.id;
-      adiarDescarteAoOcultar(() => {
-        if (!identidade || !modConsultas) return;
-        for (const blocos of blocosDaVisaoPorSecao.values()) {
-          for (const bloco of blocos)
-            if (bloco !== 'andamento')
-              modConsultas.descartarGrupoDeLeituras(identidade, 'visao', pacienteId, bloco);
-        }
-      });
+      if (descarteDaVolta) descarteDaVolta.pacienteComEtapa = fichaPaciente.id;
     } else if (
       secao === 'visao' ||
       (sessao?.usuario.perfil === 'familia' && secao !== 'diario' && secao !== 'falar-com-equipe')

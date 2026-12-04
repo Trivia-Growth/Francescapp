@@ -226,17 +226,28 @@ const sessaoFamilia = {
   capacidades: [],
 };
 
-for (const cenario of ['recente', 'antiga', 'expirada', 'outra conta'] as const) {
-  test(`Família na volta: sessão confirmada e lista ${cenario}`, async ({ page }) => {
+for (const [cenario, modo] of [
+  ['recente', 'familiar'],
+  ['recente', 'interno'],
+  ['antiga', 'familiar'],
+  ['expirada', 'familiar'],
+  ['outra conta', 'familiar'],
+  ['escopo alterado', 'interno'],
+] as const) {
+  test(`Família (${modo}) na volta: ${cenario}`, async ({ page }) => {
     if (cenario === 'antiga') await page.clock.install();
-    await page.addInitScript((sid) => {
-      sessionStorage.setItem('modo-acesso', 'familiar');
-      sessionStorage.setItem('fluxo-familiar', 'A'.repeat(22));
-      sessionStorage.setItem('sessao-familiar', sid);
-    }, SID);
+    const rotaSessao = modo === 'interno' ? '/api/sessao' : '/api/familiar/sessao';
+    await page.addInitScript(
+      ({ sid, modo }) => {
+        sessionStorage.setItem('modo-acesso', modo);
+        sessionStorage.setItem(`fluxo-${modo}`, 'A'.repeat(22));
+        sessionStorage.setItem(`sessao-${modo}`, sid);
+      },
+      { sid: SID, modo },
+    );
     let sessao: Resposta = { json: envelope(sessaoFamilia) };
     const api = await montarApi(page, {
-      '/api/familiar/sessao': () => sessao,
+      [rotaSessao]: () => sessao,
       '/api/familiar/pacientes': () => ({ json: envelope(pacientes) }),
     });
     await page.goto('/web/index.html#carteira');
@@ -260,17 +271,21 @@ for (const cenario of ['recente', 'antiga', 'expirada', 'outra conta'] as const)
           usuario: { ...sessaoFamilia.usuario, id: id(98, 4) },
         }),
       };
-    api.segurar('/api/familiar/sessao');
+    if (cenario === 'escopo alterado')
+      sessao = {
+        json: envelope({ ...sessaoFamilia, capacidades: ['consultar_carteira_integral'] }),
+      };
+    api.segurar(rotaSessao);
     api.segurar('/api/familiar/pacientes');
     const antes = api.pedidos.length;
     const pedidosNaVolta = () => api.pedidos.slice(antes);
     await visibilidade(page, false);
-    await expect.poll(pedidosNaVolta).toContain('/api/familiar/sessao');
+    await expect.poll(pedidosNaVolta).toContain(rotaSessao);
     await expect(page.locator('#patients-view')).toBeHidden();
     await expect(page.getByText(NOME_A)).toHaveCount(0);
     expect(pedidosNaVolta()).not.toContain('/api/familiar/pacientes');
 
-    api.liberar('/api/familiar/sessao');
+    api.liberar(rotaSessao);
     if (cenario === 'expirada' || cenario === 'outra conta') {
       await expect(page.locator('#login-view')).toBeVisible();
       await expect(page.getByText(NOME_A)).toHaveCount(0);
@@ -283,6 +298,10 @@ for (const cenario of ['recente', 'antiga', 'expirada', 'outra conta'] as const)
       api.liberar('/api/familiar/pacientes');
       await expect(nomeNaTela(page, NOME_A)).toBeVisible();
     }
-    expect(pedidosNaVolta().filter((caminho) => !caminho.startsWith('/api/familiar/'))).toEqual([]);
+    expect(
+      pedidosNaVolta().filter(
+        (caminho) => caminho !== rotaSessao && !caminho.startsWith('/api/familiar/'),
+      ),
+    ).toEqual([]);
   });
 }
