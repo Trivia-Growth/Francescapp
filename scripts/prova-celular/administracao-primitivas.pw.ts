@@ -175,7 +175,12 @@ async function abrir(page: Page, area: string) {
   await page.goto(`${origem}/#administracao/${area}`);
   // No seletor compacto (redesign 3.1) o link da área fica dentro do índice fechado; em
   // Convidar alguém o destaque é da origem, Equipe (`aria-current="location"`).
-  await expect(page.locator('#administracao-abas a[aria-current]')).toHaveCount(1);
+  const marcado = page.locator('#administracao-abas a[aria-current]');
+  await expect(marcado).toHaveCount(1);
+  await expect(marcado).toHaveAttribute(
+    'href',
+    `#administracao/${area === 'convidar-equipe' ? 'equipe' : area}`,
+  );
   await expect(page.locator('#administracao-conteudo')).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('#administracao-conteudo h2').first()).toBeVisible();
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { classesAreaTexto, classesCampo } from './componentes/ui/campo.js';
 import {
   tipoConfiguracaoSchema,
@@ -104,12 +104,15 @@ export function TelaConfiguracaoSistema({
     mudaram: ReadonlySet<string>;
     geracao: number;
     carregando: boolean;
+    /** Leitura do catálogo falhou: não é o mesmo que catálogo vazio confirmado. */
+    falhou: boolean;
     status: string;
   }>({
     itens: retidos ?? [],
     mudaram: new Set(),
     geracao: 0,
     carregando: true,
+    falhou: false,
     status: 'Carregando ajustes…',
   });
   const ativa = useRef(true);
@@ -130,6 +133,7 @@ export function TelaConfiguracaoSistema({
         mudaram: new Set(),
         geracao: anterior.geracao + 1,
         carregando: false,
+        falhou: false,
         status:
           itens.length === 0
             ? 'Nenhum ajuste disponível.'
@@ -142,6 +146,7 @@ export function TelaConfiguracaoSistema({
         mudaram: new Set(),
         geracao: anterior.geracao + 1,
         carregando: false,
+        falhou: true,
         status: 'Não foi possível carregar os ajustes. Tente recarregar.',
       }));
     }
@@ -153,29 +158,45 @@ export function TelaConfiguracaoSistema({
    * versão do servidor; os demais com rascunho local ficam como estão, na versão que foi
    * lida, e por isso um envio posterior ainda é conferido pela versão esperada e recebe o
    * conflito se alguém mudou aquela chave. Os sem rascunho recebem o valor atual. */
-  const conciliar = async (chave: string, confirmado?: ConfiguracaoSistema) => {
+  // Gravações confirmadas por chave: uma releitura antiga nunca regride abaixo delas.
+  const confirmados = useRef(new Map<string, ConfiguracaoSistema>());
+  const geracaoConciliacao = useRef(0);
+  const conciliar = async (chave: string, confirmado?: ConfiguracaoSistema): Promise<boolean> => {
+    if (confirmado) confirmados.current.set(chave, confirmado);
+    const geracao = ++geracaoConciliacao.current;
     const releitura = await servicoRef.current.listar().catch(() => null);
-    if (!ativa.current) return;
+    if (!ativa.current) return false;
+    // Duas conciliações em paralelo: só a mais nova publica. As gravações confirmadas da
+    // anterior já estão em `confirmados` e entram nesta.
+    if (geracao !== geracaoConciliacao.current) return releitura !== null;
+    const maisNovo = (lido: ConfiguracaoSistema) => {
+      const gravado = confirmados.current.get(lido.chave);
+      return gravado && gravado.versao > lido.versao ? gravado : lido;
+    };
     definirTela((anterior) => {
-      const lidos = new Map((releitura ?? []).map((item) => [item.chave, item]));
-      if (confirmado && !lidos.has(chave)) lidos.set(chave, confirmado);
-      const mudaram = new Set<string>();
+      const lidos = new Map((releitura ?? []).map((item) => [item.chave, maisNovo(item)]));
+      if (!releitura)
+        for (const gravado of confirmados.current.values()) lidos.set(gravado.chave, gravado);
+      // Releitura falhou: só as gravações confirmadas mudam; o aviso de divergência fica.
+      const mudaram = new Set(releitura ? [] : anterior.mudaram);
       const itens = anterior.itens.flatMap((atual) => {
         const lido = lidos.get(atual.chave) ?? (releitura ? undefined : atual);
         // Chave que saiu do catálogo autorizado sai da tela, com ou sem rascunho.
         if (!lido) return [];
-        if (atual.chave === chave || !sujos.current.has(atual.chave)) return [lido];
+        if (atual.chave === chave && (releitura || confirmado)) {
+          mudaram.delete(atual.chave);
+          return [lido];
+        }
+        if (!sujos.current.has(atual.chave)) return [lido];
         if (lido.versao !== atual.versao) mudaram.add(atual.chave);
         return [atual];
       });
-      for (const chaveNova of lidos.keys())
-        if (!anterior.itens.some((item) => item.chave === chaveNova)) {
-          const novo = lidos.get(chaveNova);
-          if (novo) itens.push(novo);
-        }
+      for (const [chaveNova, novo] of lidos)
+        if (!anterior.itens.some((item) => item.chave === chaveNova)) itens.push(novo);
       return { ...anterior, itens, mudaram };
     });
-    sujos.current.delete(chave);
+    if (releitura || confirmado) sujos.current.delete(chave);
+    return releitura !== null;
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela. A máquina lê serviço, textos e estado por referência viva, então uma lista de dependências aqui só criaria releitura a cada repintura.
@@ -200,7 +221,7 @@ export function TelaConfiguracaoSistema({
         ocupado={tela.carregando}
       >
         {tela.itens.length === 0 ? (
-          tela.carregando ? null : (
+          tela.carregando || tela.falhou ? null : (
             <EstadoVazio titulo="Nenhum ajuste disponível para esta conta." />
           )
         ) : (
@@ -210,7 +231,7 @@ export function TelaConfiguracaoSistema({
             key={`ajustes-${String(tela.geracao)}`}
           >
             {tela.itens.map((item) => (
-              <li key={`${item.chave}:${String(item.versao)}`}>
+              <li key={item.chave}>
                 <Ajuste
                   item={item}
                   bloqueado={tela.carregando}
@@ -258,15 +279,30 @@ function Ajuste({
   mudouNoServidor: boolean;
   nomeDoUsuario?: (usuarioId: string) => string | undefined;
   aoAlterar: (sujo: boolean) => void;
-  aoPedirAtual: () => Promise<void>;
+  aoPedirAtual: () => Promise<boolean>;
   aoGravar: (valor: ValorConfiguracao) => Promise<void>;
 }) {
   const tipo = tipoConfiguracaoSchema.parse(item.tipo);
   const [salvando, definirSalvando] = useState(false);
   const [aviso, definirAviso] = useState('');
   const [erroCampo, definirErroCampo] = useState('');
-  const [conflito, definirConflito] = useState(false);
+  /** Conflito de versão ou resultado desconhecido: oferece conferir o valor atual. */
+  const [conferir, definirConferir] = useState(false);
   const [ligado, definirLigado] = useState(item.valor === true);
+  const restaurarFoco = useRef(false);
+  // Nova versão aplicada a este ajuste (salvo ou valor atual pedido): o controle remonta com
+  // o valor do servidor e o foco volta a ele se tinha saído com a remontagem.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reage só à troca de versão.
+  useEffect(() => {
+    definirLigado(item.valor === true);
+    definirErroCampo('');
+    if (!restaurarFoco.current) return;
+    restaurarFoco.current = false;
+    // O controle tem o id do ajuste; o formulário dele é o alvo do foco perdido.
+    const controle = document.getElementById(identificador);
+    const formulario = controle?.closest('form');
+    if (controle && formulario && !formulario.contains(document.activeElement)) controle.focus();
+  }, [item.versao]);
   const identificador = `configuracao-${item.chave.replace(/[^a-z0-9]+/g, '-')}`;
   const ajuda = ajudaDoItem(item, tipo);
   // Um rótulo visível por controle (SC-VIS-024-A): o título do ajuste é o `<label>`.
@@ -315,23 +351,29 @@ function Ajuste({
       return;
     }
     definirErroCampo('');
-    definirConflito(false);
+    definirConferir(false);
     definirSalvando(true);
     definirAviso('Salvando…');
+    restaurarFoco.current = true;
     void aoGravar(valor)
       .then(() => {
         definirAviso('Salvo.');
       })
       .catch((erro: unknown) => {
+        restaurarFoco.current = false;
         const codigo =
           erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
-        if (codigo === 'conflito_versao') definirConflito(true);
+        // Recusa confirmada é diferente de resultado desconhecido: sem resposta, o ajuste pode
+        // ter sido gravado, e a pessoa confere antes de reenviar. O servidor ainda protege
+        // pela versão esperada.
+        const desconhecido = codigo !== 'conflito_versao' && codigo !== 'sem_permissao';
+        if (codigo === 'conflito_versao' || desconhecido) definirConferir(true);
         definirAviso(
           codigo === 'conflito_versao'
             ? 'Alguém alterou este ajuste enquanto você editava. Veja o valor atual e tente de novo.'
             : codigo === 'sem_permissao'
               ? 'Sua conta não pode alterar esta configuração.'
-              : 'Não foi possível salvar. Tente de novo.',
+              : 'Não foi possível confirmar se o ajuste foi salvo. Veja o valor atual antes de enviar de novo.',
         );
       })
       .finally(() => definirSalvando(false));
@@ -416,7 +458,8 @@ function Ajuste({
         {ajuda ? <p id={`${identificador}-ajuda`}>{ajuda}</p> : null}
       </div>
       <div className="configuracao-ajuste-controle">
-        {controle}
+        {/* O controle é não controlado: remontá-lo pela versão aplica o valor do servidor. */}
+        <Fragment key={item.versao}>{controle}</Fragment>
         <p id={`${identificador}-erro`} className="configuracao-ajuste-erro">
           {erroCampo}
         </p>
@@ -432,14 +475,22 @@ function Ajuste({
           <Botao peso="principal" tipo="submit" salvando={salvando} aria-disabled={bloqueado}>
             Salvar
           </Botao>
-          {conflito || mudouNoServidor ? (
+          {conferir || mudouNoServidor ? (
             <Botao
               peso="secundario"
               disabled={salvando}
               aoAtivar={() => {
-                definirConflito(false);
                 definirAviso('Consultando o valor atual…');
-                void aoPedirAtual();
+                restaurarFoco.current = true;
+                void aoPedirAtual().then((confirmado) => {
+                  if (confirmado) {
+                    definirConferir(false);
+                    definirAviso('Valor atual carregado.');
+                    return;
+                  }
+                  restaurarFoco.current = false;
+                  definirAviso('Não foi possível consultar o valor atual. Tente de novo.');
+                });
               }}
             >
               Ver valor atual

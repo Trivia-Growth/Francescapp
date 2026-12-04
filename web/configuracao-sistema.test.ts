@@ -211,3 +211,124 @@ it('salvar uma chave preserva o rascunho de outra e mantém a versão lida dela'
     raiz.remove();
   }
 });
+
+it('leitura indisponível não se apresenta como catálogo vazio', async () => {
+  const raiz = document.createElement('div');
+  const desmontar = montarConfiguracaoSistema(raiz, {
+    listar: async () => {
+      throw new Error('rede');
+    },
+    gravar: vi.fn(),
+  });
+  try {
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível carregar'));
+    expect(raiz.textContent).not.toContain('Nenhum ajuste disponível para esta conta.');
+  } finally {
+    desmontar();
+  }
+});
+
+it('resultado desconhecido oferece conferir; falha ao conferir preserva o rascunho e avisa', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  let listarFalha = false;
+  const listar = vi.fn(async () => {
+    if (listarFalha) throw new Error('rede');
+    return [ajuste];
+  });
+  const gravar = vi.fn(async () => {
+    throw new Error('sem resposta');
+  });
+  const desmontar = montarConfiguracaoSistema(raiz, { listar, gravar });
+  try {
+    await vi.waitFor(() => expect(raiz.querySelector('input')?.value).toBe('pasta-ficticia'));
+    const controle = raiz.querySelector('input');
+    if (!controle) throw new Error('Controle não montado');
+    fireEvent.input(controle, { target: { value: 'pasta-em-edicao' } });
+    raiz
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Não foi possível confirmar se o ajuste foi salvo.'),
+    );
+    listarFalha = true;
+    const conferir = [...raiz.querySelectorAll('button')].find(
+      (botao) => botao.textContent === 'Ver valor atual',
+    );
+    if (!conferir) throw new Error('Ver valor atual ausente');
+    conferir.click();
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Não foi possível consultar o valor atual.'),
+    );
+    expect(raiz.querySelector('input')?.value).toBe('pasta-em-edicao');
+    expect(
+      [...raiz.querySelectorAll('button')].some((botao) => botao.textContent === 'Ver valor atual'),
+    ).toBe(true);
+  } finally {
+    desmontar();
+    raiz.remove();
+  }
+});
+
+it('releitura antiga que chega por último não regride a versão gravada de outra chave', async () => {
+  const outra: ConfiguracaoSistema = {
+    ...ajuste,
+    chave: 'ffcm.agenda.horario_atendimento',
+    rotulo: 'Horário de atendimento',
+    valor: 'Segunda a sexta',
+    versao: 3,
+  };
+  const releituras: ((itens: ConfiguracaoSistema[]) => void)[] = [];
+  let primeira = true;
+  const listar = vi.fn(async () => {
+    if (primeira) {
+      primeira = false;
+      return [ajuste, outra];
+    }
+    return new Promise<ConfiguracaoSistema[]>((resolver) => releituras.push(resolver));
+  });
+  const gravar = vi.fn(async (entrada: { configuracao_chave: string; valor: unknown }) =>
+    entrada.configuracao_chave === ajuste.chave
+      ? { ...ajuste, valor: String(entrada.valor), versao: 8 }
+      : { ...outra, valor: String(entrada.valor), versao: 4 },
+  );
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const desmontar = montarConfiguracaoSistema(raiz, { listar, gravar });
+  try {
+    await vi.waitFor(() => expect(raiz.querySelectorAll('form')).toHaveLength(2));
+    const [formA, formB] = [...raiz.querySelectorAll('form')];
+    const [campoA, campoB] = [...raiz.querySelectorAll<HTMLInputElement>('input')];
+    if (!formA || !formB || !campoA || !campoB) throw new Error('Ajustes não montados');
+    fireEvent.input(campoA, { target: { value: 'pasta-nova' } });
+    fireEvent.input(campoB, { target: { value: 'Todos os dias' } });
+    formA.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    formB.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(releituras).toHaveLength(2));
+    // A releitura mais nova chega primeiro, com as duas gravações.
+    releituras[1]?.([
+      { ...ajuste, valor: 'pasta-nova', versao: 8 },
+      { ...outra, valor: 'Todos os dias', versao: 4 },
+    ]);
+    await vi.waitFor(() => expect(raiz.textContent).toContain('“Horário de atendimento” salvo.'));
+    // A antiga, anterior à gravação de B, chega por último e é descartada.
+    releituras[0]?.([{ ...ajuste, valor: 'pasta-nova', versao: 8 }, outra]);
+    await new Promise((resolver) => setTimeout(resolver, 20));
+    fireEvent.input(raiz.querySelectorAll<HTMLInputElement>('input')[1] as HTMLInputElement, {
+      target: { value: 'Outro texto' },
+    });
+    raiz
+      .querySelectorAll('form')[1]
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(gravar).toHaveBeenLastCalledWith({
+        configuracao_chave: outra.chave,
+        valor: 'Outro texto',
+        versao_esperada: 4,
+      }),
+    );
+  } finally {
+    desmontar();
+    raiz.remove();
+  }
+});

@@ -2,14 +2,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createElement, StrictMode } from 'react';
 import { fireEvent, render } from '@testing-library/react';
-import {
-  esquecerFiltrosFinanceiro,
-  formatarCentavos,
-  lerCentavos,
-  TelaFinanceiro,
-} from './financeiro';
+import { formatarCentavos, lerCentavos, TelaFinanceiro } from './financeiro';
 import { criarAudienciaFinanceira } from './financeiro-audiencia';
 import { FalhaApi } from './api';
+import { esquecerRetomada } from './retomada-administracao';
 import type { ServicoFinanceiro } from './servico-financeiro-http';
 
 /** Dados fictícios. */
@@ -511,7 +507,7 @@ describe('conforto no celular (tarefa 4.3)', () => {
  * leitura automática; outra identidade começa vazia. */
 describe('filtros retomáveis do financeiro', () => {
   it('reabre na aba e com o identificador consultado, sem consultar sozinho', async () => {
-    esquecerFiltrosFinanceiro();
+    esquecerRetomada();
     const identidade = { usuario_id: profissional, session_id: caso };
     const listarDespesas = vi.fn(async () => []);
     const servico = { ...servicoFalso({ listarDespesas }), identidade } as ServicoFinanceiro;
@@ -548,6 +544,6 @@ describe('filtros retomáveis do financeiro', () => {
       'Valor por turno',
     );
     outra.remove();
-    esquecerFiltrosFinanceiro();
+    esquecerRetomada();
   });
 });

@@ -335,7 +335,12 @@ export function TelaAcessos({
       guardarOperacao(null);
       limparFormulario();
       await carregar();
-      if (atual()) definirStatus(`${estados[resultado.estado]}.`);
+      // Escopo confirmado (SC-VIS-025-A): a conta dá entrada no sistema; casos e permissões
+      // clínicas dependem de concessão na Ficha.
+      if (atual())
+        definirStatus(
+          `${estados[resultado.estado]}. A conta vale para entrar no sistema; o acesso a cada caso depende de concessão na Ficha.`,
+        );
     });
   }
 
@@ -343,7 +348,7 @@ export function TelaAcessos({
   const colunas: ReadonlyArray<ColunaTabela<Acesso>> = [
     {
       titulo: 'Pessoa',
-      largura: 'w-[28%]',
+      largura: 'w-[26%]',
       celula: (item) => (
         <span className="administracao-pessoa-bloco">
           <span className="administracao-pessoa-email">{item.nome}</span>
@@ -374,10 +379,13 @@ export function TelaAcessos({
     },
     {
       titulo: 'Cadastro',
-      largura: 'w-[14%]',
+      largura: 'w-[16%]',
       celula: (item) => (
         <time dateTime={item.criado_em}>
-          {new Date(item.criado_em).toLocaleDateString('pt-BR')}
+          {new Date(item.criado_em).toLocaleString('pt-BR', {
+            dateStyle: 'short',
+            timeStyle: 'short',
+          })}
         </time>
       ),
     },

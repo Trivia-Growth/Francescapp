@@ -165,6 +165,7 @@ export function desenharIndiceAdministracao(
   caminho: HTMLElement,
   areas: readonly AreaIndice[],
   atual: AreaIndice,
+  opcoes: { abrirSeletor?: boolean } = {},
 ): void {
   const assinatura = areas.map(({ id }) => id).join('|');
   if (nav.dataset.areas !== assinatura) {
@@ -216,8 +217,15 @@ export function desenharIndiceAdministracao(
   const botaoArea = nav.querySelector('.administracao-indice-botao-area');
   if (botaoGrupo) botaoGrupo.textContent = grupo;
   if (botaoArea) botaoArea.textContent = rotuloAtual;
+  // Entrada geral com várias áreas: o seletor compacto já chega aberto (SC-VIS-023-A). Ele
+  // fecha quando a área muda; redesenhar a mesma área (revalidação) não o fecha.
   const seletor = nav.querySelector('details');
-  if (seletor) seletor.open = nav.dataset.modo === 'amplo';
+  const mudouArea = nav.dataset.atual !== atual.id;
+  nav.dataset.atual = atual.id;
+  if (seletor) {
+    if (nav.dataset.modo === 'amplo' || opcoes.abrirSeletor === true) seletor.open = true;
+    else if (mudouArea) seletor.open = false;
+  }
 
   const origem = destacada !== atual.id ? areas.find(({ id }) => id === destacada) : undefined;
   const partes = ['Administração', grupo, ...(origem ? [origem.rotulo] : [])];

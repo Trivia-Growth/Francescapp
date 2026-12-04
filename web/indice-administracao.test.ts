@@ -125,4 +125,14 @@ describe('desenharIndiceAdministracao', () => {
     expect(seletor.open).toBe(false);
     expect(document.activeElement).toBe(botao);
   });
+
+  it('entrada geral com várias áreas chega com o seletor compacto aberto', () => {
+    const { nav, caminho } = montar();
+    desenharIndiceAdministracao(nav, caminho, TODAS, area('configuracao'), {
+      abrirSeletor: true,
+    });
+    expect(nav.querySelector('details')?.open).toBe(true);
+    desenharIndiceAdministracao(nav, caminho, TODAS, area('auditoria'));
+    expect(nav.querySelector('details')?.open).toBe(false);
+  });
 });

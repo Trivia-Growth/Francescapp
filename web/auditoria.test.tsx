@@ -7,7 +7,8 @@ import { FalhaApi } from './api.ts';
 import { clienteConsultas, esquecerConsultas } from './consultas.js';
 import { createElement, type ComponentProps } from 'react';
 import { render } from '@testing-library/react';
-import { esquecerFiltrosAuditoria, TelaAuditoria } from './auditoria.tsx';
+import { TelaAuditoria } from './auditoria.tsx';
+import { esquecerRetomada } from './retomada-administracao.ts';
 import type { EventoAuditoria } from '../packages/contracts/src/auditoria.ts';
 import type { FiltrosAuditoria, ServicoAuditoria } from './servico-auditoria-http.ts';
 
@@ -80,7 +81,55 @@ function resultados(raiz: HTMLElement) {
 const recusa = Object.assign(new FalhaApi('sem_permissao', 403), { codigo: 'sem_permissao' });
 
 describe('consulta da trilha de auditoria (FR-039)', () => {
-  afterEach(() => esquecerFiltrosAuditoria());
+  afterEach(() => esquecerRetomada());
+
+  it('Tentar de novo repete o pedido que falhou, sem o cursor da página anterior', async () => {
+    const consultar = vi
+      .fn<ServicoAuditoria['consultar']>()
+      .mockResolvedValueOnce({ itens: [evento()], proximo_cursor: 'cursor-2' })
+      .mockResolvedValueOnce({ itens: [evento()], proximo_cursor: null })
+      .mockRejectedValueOnce(new FalhaApi('servico_indisponivel'))
+      .mockResolvedValue({ itens: [evento()], proximo_cursor: null });
+    const raiz = document.createElement('div');
+    montarAuditoria(raiz, servicoFalso(consultar));
+    await vi.waitFor(() => expect(linhas(raiz)).toHaveLength(1));
+    botao(raiz, 'Próxima página').click();
+    await vi.waitFor(() =>
+      expect(consultar).toHaveBeenLastCalledWith({ limite: 25, cursor: 'cursor-2' }),
+    );
+    await vi.waitFor(() => expect(botao(raiz, 'Página anterior').disabled).toBe(false));
+    const campoAcao = raiz.querySelector<HTMLInputElement>('#auditoria-acao');
+    if (!campoAcao) throw new Error('Filtro de operação ausente');
+    fireEvent.change(campoAcao, { target: { value: 'api.listar_pacientes' } });
+    enviarFiltros(raiz);
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível carregar'));
+    botao(raiz, 'Tentar de novo').click();
+    await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(4));
+    expect(consultar).toHaveBeenLastCalledWith({ limite: 25, acao: 'api.listar_pacientes' });
+  });
+
+  it('recusa de acesso esquece os filtros retomáveis', async () => {
+    const consultar = vi
+      .fn<ServicoAuditoria['consultar']>()
+      .mockResolvedValueOnce({ itens: [evento()], proximo_cursor: null })
+      .mockRejectedValueOnce(recusa)
+      .mockResolvedValue({ itens: [evento()], proximo_cursor: null });
+    const raiz = document.createElement('div');
+    const desmontar = montarAuditoria(raiz, servicoFalso(consultar));
+    await vi.waitFor(() => expect(linhas(raiz)).toHaveLength(1));
+    const campoAcao = raiz.querySelector<HTMLInputElement>('#auditoria-acao');
+    if (!campoAcao) throw new Error('Filtro de operação ausente');
+    fireEvent.change(campoAcao, { target: { value: 'api.listar_pacientes' } });
+    enviarFiltros(raiz);
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Sua conta não pode consultar o registro de acessos.'),
+    );
+    desmontar();
+    const volta = document.createElement('div');
+    montarAuditoria(volta, servicoFalso(consultar));
+    await vi.waitFor(() => expect(consultar).toHaveBeenLastCalledWith({ limite: 25 }));
+    expect(volta.querySelector<HTMLInputElement>('#auditoria-acao')?.value).toBe('');
+  });
 
   it('filtros retomáveis: voltar na mesma sessão reaplica; outra conta começa vazia', async () => {
     const consultar = vi.fn(async () => ({ itens: [evento()], proximo_cursor: null }));

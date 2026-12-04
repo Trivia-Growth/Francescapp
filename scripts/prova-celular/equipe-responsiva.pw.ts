@@ -193,7 +193,12 @@ for (const sessao of [
       await expect(page).toHaveURL(/#carteira$/);
       await expect(page.locator('#lista-view')).toContainText('Ângela Souza Ficcional');
     } else {
+      // O link marcado fica no seletor fechado no estreito; a área aberta é a conferida.
       await expect(page.locator('#administracao-abas a[aria-current="page"]')).toHaveCount(1);
+      await expect(page.locator('#administracao-abas a[aria-current="page"]')).not.toHaveAttribute(
+        'href',
+        '#administracao/equipe',
+      );
       await expect(page.locator('#administracao-conteudo')).not.toHaveAttribute(
         'aria-busy',
         'true',

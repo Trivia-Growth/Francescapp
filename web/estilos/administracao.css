@@ -422,7 +422,8 @@
 }
 
 .administracao-registros-tabela time {
-  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 /* --- Configuração (3.3): grade de ajustes do módulo de formulário de R11 ------------ */
@@ -569,7 +570,7 @@
 
 /* --- Financeiro (3.4): consulta e registro lado a lado com largura útil ------------- */
 
-.financeiro {
+.administracao-financeiro {
   container: financeiro / inline-size;
 }
 
@@ -585,4 +586,44 @@
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 600;
+}
+
+/* Registros do Financeiro como um conjunto: separadores horizontais suaves no lugar de uma
+   caixa por registro (SC-VIS-025-B). */
+.administracao-financeiro [data-financeiro="linha"] {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-sistema-divisor);
+  border-radius: 0;
+  background: transparent;
+}
+
+.administracao-financeiro [data-financeiro="linha"]:last-child {
+  border-bottom: 0;
+}
+
+.administracao-financeiro ul:has(> [data-financeiro="linha"]) {
+  gap: 0;
+}
+
+.financeiro-pares {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.financeiro-pares > div {
+  display: grid;
+  gap: 2px;
+}
+
+.financeiro-pares dt {
+  color: var(--color-sistema-texto-secundario);
+}
+
+.financeiro-pares dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
