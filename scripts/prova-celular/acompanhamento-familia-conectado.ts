@@ -259,9 +259,23 @@ assert.equal(
 // Prova SC-VIS-032-D: retorno publicado ao relato do próprio familiar, cifrado com o AAD
 // do Diário, vence o recado e chega como trecho, com o registro para localizar no histórico.
 const relato = crypto.randomUUID();
+const versaoRelato = crypto.randomUUID();
 const retornoDiario = crypto.randomUUID();
 const versaoRetorno = crypto.randomUUID();
 const textoRetorno = 'Retorno fictício: seguimos com pausas curtas na leitura.';
+const textoRelato = 'Relato fictício: a rotina da tarde ficou mais tranquila.';
+const envelopeRelato = await cifra.cifrar(
+  JSON.stringify({ dataAcontecimento: '2026-12-03', descricao: textoRelato }),
+  {
+    tabela: 'cadastro.diario_registro_versao',
+    paciente_id: caso,
+    diario_registro_id: relato,
+    registro_id: versaoRelato,
+    versao: 1,
+    campo: 'conteudo',
+    formato: 1,
+  },
+);
 const envelopeRetorno = await cifra.cifrar(
   JSON.stringify({ data: '2026-12-03', area: 'Rotina', observacoesCompartilhaveis: textoRetorno }),
   {
@@ -282,7 +296,7 @@ insert into cadastro.diario_registro(id,paciente_id,tipo,autor_usuario_id) value
   ('${retornoDiario}','${caso}','evolucao_profissional','${pessoa(2)}');
 insert into cadastro.diario_registro_versao
   (id,diario_registro_id,versao,estado,audiencia,responde_registro_id,conteudo_cifrado,criado_por_usuario_id) values
-  (gen_random_uuid(),'${relato}',1,'publicado','equipe',null,${literal(JSON.stringify(envelopeRetorno))},'${pessoa(6)}'),
+  ('${versaoRelato}','${relato}',1,'publicado','equipe',null,${literal(JSON.stringify(envelopeRelato))},'${pessoa(6)}'),
   ('${versaoRetorno}','${retornoDiario}',1,'publicado','equipe_e_familia','${relato}',${literal(JSON.stringify(envelopeRetorno))},'${pessoa(2)}');
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
   values(gen_random_uuid(),'ffcm.diario.ativo','true','booleano','Diário da fixture','servidor')
@@ -292,6 +306,51 @@ commit;
 const comRetorno = await pedir(6, gerenciada, ler(caso), 200);
 assert.equal(comRetorno.retorno?.diario_registro_id, retornoDiario);
 assert.equal(comRetorno.retorno?.trecho, textoRetorno);
+
+const provarFichaEquipe = process.env.FFCM_PROVAR_FICHA_EQUIPE === '1';
+const rotaInterna = (alvo: string, secao: string) => `/api/pacientes/${alvo}/${secao}`;
+if (provarFichaEquipe) {
+  const semNome = await pedir(1, admin, rotaInterna(caso, 'previa-relatos'), 200);
+  assert.deepEqual(semNome[0].autor, { id: pessoa(6), nome: null });
+  const nomeAutor = 'Família fictícia';
+  const operacaoAutor = sql(
+    `select operacao_id from identidade.acesso_gerenciado where usuario_id='${pessoa(6)}'`,
+  );
+  assert.match(operacaoAutor, /^[a-f\d-]{36}$/i);
+  const nomeCifrado = await cifra.cifrar(nomeAutor, {
+    tabela: 'identidade.acesso_gerenciado',
+    registro_id: operacaoAutor,
+    campo: 'nome',
+    formato: 1,
+  });
+  sql(`update identidade.acesso_gerenciado set nome_cifrado=${literal(JSON.stringify(nomeCifrado))}
+    where usuario_id='${pessoa(6)}'`);
+  for (const [n, conta] of [
+    [1, admin],
+    [2, profissional],
+  ] as const) {
+    const fotoInterna = await pedir(n, conta, rotaInterna(caso, 'retrato-equipe'), 200);
+    assert.deepEqual(fotoInterna, { foto: identidade.dados.foto });
+    const relatos = await pedir(n, conta, rotaInterna(caso, 'previa-relatos'), 200);
+    assert.equal(relatos.length, 1);
+    assert.equal(relatos[0].trecho, textoRelato);
+    assert.equal(relatos[0].diario_registro_id, relato);
+    assert.equal(relatos[0].autor.id, pessoa(6));
+    assert.equal(relatos[0].autor.nome, nomeAutor);
+  }
+  for (const secao of ['retrato-equipe', 'previa-relatos']) {
+    await pedir(2, profissional, rotaInterna(outro, secao), 403);
+    await pedir(6, gerenciada, rotaInterna(caso, secao), 403);
+    await pedir(7, dedicada, rotaInterna(outro, secao), 401);
+  }
+  assert.equal(
+    sql(`select count(*) from cadastro.diario_consulta where diario_registro_id='${relato}'`),
+    '0',
+  );
+  console.log(
+    'Ficha R5 na Edge e PostgREST reais: retrato, relato, autor, outro caso e família negados, sem marca de consulta.',
+  );
+}
 
 const direita = await fetch(`${supabaseUrl}/rest/v1/rpc/acompanhamento_familia`, {
   method: 'POST',
@@ -471,6 +530,15 @@ if (provarTurno) await pedir(6, gerenciada, rotaTurno(caso), 403);
 sql(`update identidade.sessao set encerrada_em=clock_timestamp() where session_id='${sessao(7)}';`);
 await pedir(7, dedicada, ler(outro), 401);
 if (provarTurno) await pedir(7, dedicada, rotaTurno(caso), 401);
+if (provarFichaEquipe) {
+  sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(), versao=versao+1,
+    revogado_por_usuario_id='${pessoa(1)}',motivo_revogacao_cifrado=motivo_concessao_cifrado
+    where usuario_id='${pessoa(2)}' and paciente_id='${caso}';`);
+  for (const secao of ['retrato-equipe', 'previa-relatos']) {
+    await pedir(2, profissional, rotaInterna(caso, secao), 403);
+  }
+  console.log('Ficha R5: ambas as leituras negadas na mesma sessão após revogar o vínculo.');
+}
 console.log(
   'Edge e PostgREST locais: legado, leitura dedicada e gerenciada, alçadas, cifra, auditoria, retirada, vínculo e sessão revogados passaram.',
 );

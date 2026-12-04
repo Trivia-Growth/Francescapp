@@ -18,6 +18,8 @@
  * Uma gravação bem-sucedida reconstrói a lista a partir da resposta do servidor.
  * O contador `geracao` remonta as linhas e seus editores. O formulário de anexo mantém
  * a própria intenção até confirmar o envio, receber erro definitivo ou ser descartado. */
+import { FileText } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LoaderCircle } from 'lucide-react';
@@ -864,6 +866,7 @@ export function TelaDocumentosCaso({
 
   return (
     <section ref={envelopeRef} className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
+      {!ehFamilia ? <CabecalhoSecaoFicha icone={FileText} titulo="Documentos" /> : null}
       {!ehFamilia && estadoCatalogo !== 'pronto' ? (
         <output className={textoStatus}>
           {estadoCatalogo === 'carregando'
@@ -871,36 +874,38 @@ export function TelaDocumentosCaso({
             : 'Não foi possível carregar as categorias de documento.'}
         </output>
       ) : null}
-      {podeEditar ? (
-        <FormularioEnvio
-          key={pacienteId}
+      <div className={!ehFamilia && podeEditar ? 'ficha-secao-colunas' : 'grid min-w-0'}>
+        <ListaDocumentos
+          key={`lista-${geracao}`}
+          documentos={documentos}
           pacienteId={pacienteId}
           servico={servico}
           obterCategorias={obterCategorias}
-          alteracaoPendente={marcarPendenciaEnvio}
+          alteracaoPendente={marcarPendenciaEdicao}
+          podeEditar={podeEditar}
+          ehFamilia={ehFamilia}
+          downloads={downloads}
+          aoBaixar={(documento) => void baixarDocumento(documento)}
+          aoAtualizarDocumentos={aoAtualizarDocumentos}
           descartarAcesso={descartarAcesso}
-          aoGravado={(novos) => {
-            // O sucesso substitui a lista e seus editores, encerrando os rascunhos de edição.
-            pendenciasLocais.current.edicao = false;
-            marcarPendenciaEnvio(false);
-            aoAtualizarDocumentos(novos);
-          }}
         />
-      ) : null}
-      <ListaDocumentos
-        key={`lista-${geracao}`}
-        documentos={documentos}
-        pacienteId={pacienteId}
-        servico={servico}
-        obterCategorias={obterCategorias}
-        alteracaoPendente={marcarPendenciaEdicao}
-        podeEditar={podeEditar}
-        ehFamilia={ehFamilia}
-        downloads={downloads}
-        aoBaixar={(documento) => void baixarDocumento(documento)}
-        aoAtualizarDocumentos={aoAtualizarDocumentos}
-        descartarAcesso={descartarAcesso}
-      />
+        {podeEditar ? (
+          <FormularioEnvio
+            key={pacienteId}
+            pacienteId={pacienteId}
+            servico={servico}
+            obterCategorias={obterCategorias}
+            alteracaoPendente={marcarPendenciaEnvio}
+            descartarAcesso={descartarAcesso}
+            aoGravado={(novos) => {
+              // O sucesso substitui a lista e seus editores, encerrando os rascunhos de edição.
+              pendenciasLocais.current.edicao = false;
+              marcarPendenciaEnvio(false);
+              aoAtualizarDocumentos(novos);
+            }}
+          />
+        ) : null}
+      </div>
     </section>
   );
 }

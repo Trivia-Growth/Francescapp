@@ -45,6 +45,35 @@
   border-bottom: 0;
 }
 
+.visao-caso-rede {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: var(--espaco-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.visao-caso-rede li {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  align-content: start;
+  gap: var(--espaco-1);
+  padding: var(--espaco-2);
+  text-align: center;
+}
+
+.visao-caso-pessoa {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--color-sistema-hoje);
+  color: var(--color-sistema-acao);
+}
+
 .visao-caso-linha-tempo li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

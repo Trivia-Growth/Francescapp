@@ -16,6 +16,8 @@
  * Os campos continuam NÃO controlados — o DOM é quem tem o valor — pela mesma razão de
  * `anamnese.tsx`: `coletar()` lê o formulário no envio, e os testes atribuem `.value` e
  * `.checked` crus antes de disparar `submit`. */
+import { CalendarRange } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -319,13 +321,13 @@ const CorpoContextoCuidado = forwardRef<
   return (
     <div
       ref={envelope}
-      className="grid min-w-0 gap-sistema-4"
+      className="ficha-secao-cartoes"
       inert={bloqueado || undefined}
       onInput={aoAlterar}
       onChange={aoAlterar}
     >
       {consultarObjetivos ? (
-        <div className="contents">
+        <div className="col-span-full grid gap-sistema-3">
           {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` no `<p>` é o gancho que a tela já usa. */}
           <p
             role="status"
@@ -348,10 +350,7 @@ const CorpoContextoCuidado = forwardRef<
       {CATEGORIAS_CONTEXTO.map((categoria) => {
         const linhasCategoria = linhas.filter((linha) => linha.categoria === categoria);
         return (
-          <fieldset
-            key={categoria}
-            className="m-0 grid min-w-0 gap-sistema-3 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
-          >
+          <fieldset key={categoria} className="ficha-secao-regiao m-0 grid gap-sistema-3">
             <legend className="sr-only">{ROTULOS[categoria]}</legend>
             <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
               {ROTULOS[categoria]}
@@ -451,9 +450,7 @@ export function TelaContextoCuidado({
       noValidate
       className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Contexto do cuidado
-      </h2>
+      <CabecalhoSecaoFicha icone={CalendarRange} titulo="Contexto do cuidado" />
       {vazio ? (
         <EstadoVazio
           titulo="Nenhum elemento registrado ainda."

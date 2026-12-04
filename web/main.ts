@@ -1379,12 +1379,12 @@ async function comporSecaoCadastro(
       })
     : createElement('p', null, 'A edição do cadastro ainda não está disponível neste ambiente.');
   return createElement(
-    Fragment,
-    null,
-    createElement('div', null, edicao),
+    'div',
+    { className: 'ficha-secao-colunas' },
+    createElement('div', { className: 'min-w-0' }, edicao),
     createElement(
       'div',
-      { className: 'mt-10 border-t border-sistema-divisor pt-sistema-6' },
+      { className: 'min-w-0' },
       createElement(TelaContatoPaciente, {
         pacienteId,
         api,
@@ -1523,9 +1523,11 @@ function acoesDasSecoes(acoes: readonly AcaoFichaEquipe[], secoes: readonly stri
 
 function FichaComAudiencia(props: ComponentProps<typeof TelaFicha>) {
   const disponiveis = useSyncExternalStore(assinarSecoesDaFicha, secoesDisponiveisDaFicha);
+  const suspensa = useSyncExternalStore(assinarSecoesDaFicha, leituraDaVisaoSuspensa);
   if (!disponiveis) return null;
   return createElement(TelaFicha, {
     ...props,
+    consultarRetrato: suspensa ? undefined : props.consultarRetrato,
     secoes: props.secoes.filter(({ id }) => disponiveis.includes(id)),
     acoesEquipe: acoesDasSecoes(props.acoesEquipe ?? [], disponiveis),
   });
@@ -1554,6 +1556,7 @@ function VisaoComAudiencia({
     plano: 'objetivos',
     rede: 'rede',
     tarefas: 'tarefas',
+    diario: 'relatos',
   } as const;
   for (const [secao, fonte] of Object.entries(fonteDaSecao)) {
     if (!disponiveis.includes(secao)) delete fontes[fonte];
@@ -1561,6 +1564,7 @@ function VisaoComAudiencia({
   const atual = {
     ...visao,
     fontes,
+    diarioDisponivel: disponiveis.includes('diario'),
     acoesEquipe: acoesDasSecoes(visao.acoesEquipe ?? [], disponiveis),
   };
   return sondagem && disponiveis.includes('cadastro')
@@ -2064,6 +2068,7 @@ function secoesDaFicha(
             lido: <D>(recurso: readonly string[]) => lidoGuardado<D>(recurso, RETENCAO_LEITURA_MS),
           },
           fontes: {
+            relatos: (id, sinal) => api.consultarRelatosEquipe(id, sinal),
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             ...fontesExtras,
             anamnese: { consultarAnamnese: (id, sinal) => api.consultarAnamnese(id, sinal) },
@@ -2450,9 +2455,13 @@ function secoesDaFicha(
     rotulo: 'Diário',
     descarte: descarteDiario,
     compor: async (pendente) => {
+      const destaque =
+        retornoEmDestaque?.pacienteId === paciente.id ? retornoEmDestaque.registroId : undefined;
+      retornoEmDestaque = undefined;
       const focarEvolucao = intencao.atual === 'registrar-evolucao';
-      const confirmarLeituraAntesDoEditor = focarEvolucao || intencao.atual === 'diario';
-      if (confirmarLeituraAntesDoEditor) intencao.atual = undefined;
+      const caminhoDoEditor = focarEvolucao || intencao.atual === 'diario';
+      if (caminhoDoEditor) intencao.atual = undefined;
+      const confirmarLeituraAntesDoEditor = caminhoDoEditor || Boolean(destaque);
       const areasProntas = pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
@@ -2488,6 +2497,7 @@ function secoesDaFicha(
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
         focarEvolucao,
+        destacarRegistro: destaque,
         ...(focarEvolucao ? { areasProntas } : {}),
         obterAreas: () => areasDiario,
         acessoPerdido,
@@ -2624,6 +2634,30 @@ function abrirFicha(
       ...comandosEquipe,
       comando,
       paciente,
+      ...(atual.usuario.perfil !== 'familia'
+        ? {
+            consultarRetrato: (sinal: AbortSignal) =>
+              api.consultarRetratoEquipe(paciente.id, sinal),
+            aoRecusarRetrato: (erro: unknown, sinal: AbortSignal) => {
+              if (abertura !== consultaFicha || sinal.aborted || !exigeNovoAcesso(erro)) return;
+              if (!semPermissao(erro)) {
+                acessoPerdido(erro);
+                return;
+              }
+              void confirmarVinculoDaVisao(paciente.id, sinal).catch((falha: unknown) => {
+                if (abertura !== consultaFicha || sinal.aborted || !exigeNovoAcesso(falha)) return;
+                if (!semPermissao(falha)) {
+                  acessoPerdido(falha);
+                  return;
+                }
+                descartarVinculoDaFicha(paciente.id);
+                trocarRota('#carteira');
+                mostrarCarteira(true);
+                aviso('workspace-feedback', 'O acesso a este caso não está disponível.', 'error');
+              });
+            },
+          }
+        : {}),
       secoes: secoesAtual,
       primarias: destinosPrimarios(secoesAtual),
       nivelTitulo: 2,
@@ -5876,9 +5910,7 @@ fichaView.addEventListener('click', (evento) => {
   if (atalhoPortal && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
   const registro = link.dataset.registroDiario;
   retornoEmDestaque =
-    atalhoPortal && rota.secao === 'diario' && registro
-      ? { pacienteId: rota.id, registroId: registro }
-      : undefined;
+    rota.secao === 'diario' && registro ? { pacienteId: rota.id, registroId: registro } : undefined;
   seguirDestino(destino, link);
 });
 elemento('administracao-abas').addEventListener('click', (evento) => {
@@ -5927,11 +5959,11 @@ document.addEventListener('visibilitychange', () => {
     }
   }
   if (document.hidden && ficha && fichaPaciente) {
+    if (sessao?.usuario.perfil !== 'familia') suspenderLeituraDaVisao(true);
     const secao = ficha.secaoAtual();
     if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
       // A Etapa conserva a intenção no mesmo caso. As outras fontes só reaparecem depois que
       // a casca e o editor reconfirmarem o acesso, mostrando o guardado (até 60 s) e relendo.
-      suspenderLeituraDaVisao(true);
       if (descarteDaVolta) descarteDaVolta.pacienteComEtapa = fichaPaciente.id;
     } else if (
       secao === 'visao' ||

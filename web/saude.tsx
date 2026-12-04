@@ -31,6 +31,8 @@
  * porque a legenda e o resumo dependem dele — e o espelho é alimentado lendo o DOM no
  * próprio evento, nunca o contrário.
  */
+import { HeartPulse } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -368,16 +370,13 @@ export function TelaSaude({
 
   return (
     <div className="grid min-w-0 gap-sistema-4">
-      <header className="grid min-w-0 gap-sistema-2">
-        <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-          Histórico de saúde
-        </h2>
+      <CabecalhoSecaoFicha icone={HeartPulse} titulo="Histórico de saúde">
         <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
           Registre histórico, avaliações e diagnósticos. A origem fica visível em cada item, e
           hipótese não vira diagnóstico.
         </p>
         <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{resumo}</p>
-      </header>
+      </CabecalhoSecaoFicha>
       <Formulario
         aoEnviar={enviarFormulario}
         noValidate
@@ -387,7 +386,7 @@ export function TelaSaude({
         {/* `inert` enquanto há gravação reservada: o rascunho não pode mudar entre a
             reserva e a confirmação, senão a chave de idempotência deixaria de descrever o
             que foi enviado. */}
-        <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
+        <div className="ficha-secao-cartoes" inert={temPendente}>
           {linhas.map((linha) => {
             const nome = nomes(linha.id);
             const tituloDoGrupo = `${rotuloDe(TIPOS, linha.tipo)} — ${rotuloDe(NATUREZAS, linha.natureza)} — ${rotuloDe(SITUACOES, linha.situacao)}`;
@@ -396,7 +395,7 @@ export function TelaSaude({
                 key={linha.id}
                 data-natureza={linha.natureza}
                 data-situacao={linha.situacao}
-                className="m-0 grid min-w-0 gap-sistema-3 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+                className="ficha-secao-regiao m-0 grid gap-sistema-3"
               >
                 {/* O título mantém origem e situação SEMPRE visíveis: relato de quem
                     convive continua identificado como relato, e hipótese nunca é

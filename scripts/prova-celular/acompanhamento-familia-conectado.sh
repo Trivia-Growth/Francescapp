@@ -147,6 +147,9 @@ if [ -n "$ref_turno" ]; then
   export FFCM_PROVAR_TURNO_FAMILIA=1
 fi
 sql <supabase/migrations/20261202221000_publicacoes_acompanhamento_familia.sql >>"$prova/migrations.log" 2>&1
+if [ "${FFCM_PROVAR_FICHA_EQUIPE:-0}" = 1 ]; then
+  sql <supabase/migrations/20261204130007_ficha_equipe_r5.sql >>"$prova/migrations.log" 2>&1
+fi
 printf '%s\n' "notify pgrst, 'reload schema';" | sql >>"$prova/migrations.log" 2>&1
 servir portal
 "$guard" node --experimental-transform-types --no-warnings scripts/prova-celular/acompanhamento-familia-conectado.ts
