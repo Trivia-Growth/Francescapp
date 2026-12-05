@@ -191,7 +191,7 @@ test('resposta atrasada do Financeiro não pinta a área para onde a pessoa foi'
   await page.goto('/web/index.html#administracao/financeiro');
   const painel = page.locator('#administracao-conteudo');
   await expect(painel).toContainText('Financeiro do cuidado');
-  await painel.getByLabel('Profissional', { exact: true }).selectOption(id(12, 1));
+  await painel.getByRole('combobox', { name: 'Profissional' }).selectOption(id(10, 2));
   await painel.getByRole('button', { name: 'Consultar valores' }).click();
   await expect(painel.getByRole('status').first()).toContainText('Consultando valores');
   expect(valoresPedidos).toBe(1);
@@ -231,11 +231,11 @@ test('trocar de aba com a despesa em envio não perde o aviso nem muda o lançam
   await page.goto('/web/index.html#administracao/financeiro');
   const painel = page.locator('#administracao-conteudo');
   await painel.getByRole('tab', { name: 'Despesas do caso' }).click();
-  await painel.getByLabel('Caso (identificador)').fill(id(10, 3));
+  await painel.getByRole('combobox', { name: 'Caso' }).selectOption(id(10, 3));
   await painel.getByLabel('Descrição').fill('Transporte fictício');
   await painel.getByLabel('Valor', { exact: true }).fill('12,34');
   await painel.getByLabel('Data', { exact: true }).fill('10/11/2026');
-  await painel.getByLabel('Responsável', { exact: true }).selectOption(id(12, 1));
+  await painel.getByRole('combobox', { name: 'Responsável pela despesa' }).selectOption(id(10, 2));
   await painel.getByLabel('Autorização aplicável').fill('Autorização fictícia');
   await painel
     .getByLabel('Comprovante')
@@ -291,7 +291,7 @@ test('audiência revogada com o Financeiro aberto desmonta o painel e volta à C
   });
   await page.goto('/web/index.html#administracao/financeiro');
   const painel = page.locator('#administracao-conteudo');
-  await painel.getByLabel('Profissional', { exact: true }).selectOption(id(12, 1));
+  await painel.getByRole('combobox', { name: 'Profissional' }).selectOption(id(10, 2));
   await painel.getByRole('button', { name: 'Consultar valores' }).click();
   await expect(painel).toContainText('Valor fictício visível');
   const lerFiltro = () =>
@@ -308,7 +308,7 @@ test('audiência revogada com o Financeiro aberto desmonta o painel e volta à C
         },
       },
     );
-  expect(await lerFiltro()).toBe(id(12, 1));
+  expect(await lerFiltro()).toBe(id(10, 2));
   const antes = sondagens;
   permitida = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

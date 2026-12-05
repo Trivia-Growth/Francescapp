@@ -31,4 +31,4 @@ Destino de leitura para a equipe, com escala e turnos operacionais no período, 
 
 ## Lateral por perfil · jornadas 1
 
-Cada item da lateral passa a levar a uma tela própria. Os atalhos “Escolher caso para…” saem da lateral, da gaveta e de Seu dia, a busca do topo encontra pessoas, a seção negada por endereço é anunciada e o Financeiro escolhe profissional e caso pelo nome. A lateral recebe o perfil `financeiro` sem destinos clínicos (D1) e a Ficha agrupa a Gestão do caso (D3). Sem contrato novo e sem migration.
+Cada item da lateral passa a levar a uma tela própria. Os atalhos “Escolher caso para…” saem da lateral, da gaveta e de Seu dia, a busca do topo encontra pessoas, e a seção negada por endereço é anunciada. Com a fatia 7 (#219), o perfil `financeiro` fica sem destinos clínicos nem busca de pessoas (D1) e a Ficha agrupa a Gestão do caso (D3). Sem contrato novo e sem migration.

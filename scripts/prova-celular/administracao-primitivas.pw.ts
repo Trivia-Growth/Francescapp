@@ -227,7 +227,7 @@ async function consultarFinanceiro(page: Page, aba: string) {
     await painel.getByRole('button', { name: 'Consultar valores' }).click();
     await expect(painel.getByText('Consulta concluída.')).toBeAttached();
   } else if (aba === 'Despesas do caso') {
-    await painel.getByRole('textbox', { name: 'Caso (identificador)' }).fill(CASO);
+    await painel.getByRole('combobox', { name: 'Caso' }).selectOption(CASO);
     await painel.getByRole('button', { name: 'Consultar despesas' }).click();
     await expect(painel.getByText('Consulta concluída.')).toBeAttached();
   } else {

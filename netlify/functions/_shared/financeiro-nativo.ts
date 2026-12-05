@@ -8,13 +8,16 @@ import {
   retificarDespesaSchema,
   consultarApuracaoSchema,
   gravarConcessaoFinanceiraSchema,
+  converterContaFinanceiroSchema,
   type DespesaVersao,
 } from '../../../packages/contracts/src/financeiro.ts';
 import {
   campoCifradoSchema,
   dadosAtestadoSchema,
   financeiroApuracaoSaidaSchema,
+  financeiroCatalogoSaidaSchema,
   financeiroConcessaoSaidaSchema,
+  financeiroConversaoSaidaSchema,
   financeiroDespesaSaidaSchema,
   financeiroValorSaidaSchema,
   respostaFinanceiraPrivadaSchema,
@@ -42,6 +45,10 @@ export type ComandoFinanceiro =
   | { operacao: 'consultarAudiencia' }
   | { operacao: 'listarConcessoes' }
   | ({ operacao: 'gravarConcessao' } & z.infer<typeof gravarConcessaoFinanceiraSchema>)
+  | ({ operacao: 'converterConta'; concessao_id: string } & z.infer<
+      typeof converterContaFinanceiroSchema
+    >)
+  | { operacao: 'consultarCatalogo' }
   | { operacao: 'consultarValores'; profissional_usuario_id: string }
   | ({ operacao: 'registrarValor' } & z.infer<typeof registrarValorAcordadoSchema>)
   | { operacao: 'consultarDespesas'; paciente_id: string }
@@ -92,6 +99,13 @@ export type PortasFinanceiras = {
   identidade?: {
     decifrarEmailConcessao(valor: CampoCifrado, concessaoId: string): Promise<string>;
   };
+  /** Decifra só o NOME de um caso, para a lista de escolha do financeiro (fatia 7). Mesma
+   * lógica da porta de identidade: o AAD (`cadastro.paciente`, campo `nome`) é montado pela
+   * composição e só o identificador do caso atravessa, então esta porta não abre nenhum
+   * outro campo do cadastro nem dado clínico. Sem ela o catálogo falha fechado. */
+  cadastro?: {
+    decifrarNomePaciente(valor: CampoCifrado, pacienteId: string): Promise<string>;
+  };
   atestador: {
     canonicalizar(valor: unknown): string;
     atestarEntrada(dados: unknown, entrada: Record<string, unknown>): Promise<unknown>;
@@ -119,6 +133,8 @@ const ACOES: Record<ComandoFinanceiro['operacao'], AcaoFinanceira> = {
   consultarAudiencia: 'api.consultar_valor_acordado',
   listarConcessoes: 'api.listar_concessao_financeira',
   gravarConcessao: 'api.gravar_concessao_financeira',
+  converterConta: 'api.converter_conta_financeiro',
+  consultarCatalogo: 'api.listar_catalogo_financeiro',
   consultarValores: 'api.consultar_valor_acordado',
   registrarValor: 'api.registrar_valor_acordado',
   consultarDespesas: 'api.consultar_despesas',
@@ -138,10 +154,21 @@ function semOperacao(comando: ComandoFinanceiro): Record<string, unknown> {
 
 const MUTACOES = new Set<ComandoFinanceiro['operacao']>([
   'gravarConcessao',
+  'converterConta',
   'registrarValor',
   'registrarDespesa',
   'retificarDespesa',
 ]);
+
+/** Rótulo de nome a partir do e-mail institucional (mesma regra de `nomeDeEmail` na tela),
+ * sem nunca devolver o endereço: a lista do financeiro identifica a pessoa, não o contato. */
+export function nomeDoEmail(email: string): string {
+  const partes = (email.split('@')[0] ?? '')
+    .split(/[._+-]+/)
+    .filter(Boolean)
+    .map((parte) => parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1));
+  return partes.length ? partes.join(' ').slice(0, 254) : 'Pessoa da equipe';
+}
 
 /** Nome determinístico do objeto. Determinístico de propósito: uma segunda tentativa do mesmo
  * lançamento aponta para o mesmo objeto, então repetir nunca cria comprovante órfão nem
@@ -256,7 +283,13 @@ export async function operarFinanceiroNativo(
         }),
       );
       if (request.signal.aborted || resposta.request_id !== requestId) throw new Error();
-      if (!resposta.ok) return { ok: false as const, codigo: resposta.erro.codigo };
+      // `vinculo_ativo` (conversão de conta) é recusa de estado, como a versão divergente: a
+      // borda pública conhece só `conflito`.
+      if (!resposta.ok)
+        return {
+          ok: false as const,
+          codigo: resposta.erro.codigo === 'vinculo_ativo' ? 'conflito' : resposta.erro.codigo,
+        };
       return { ok: true as const, dados: resposta.dados, repeticao: resposta.repeticao ?? false };
     };
 
@@ -389,6 +422,63 @@ export async function operarFinanceiroNativo(
         // A resposta é a linha relida DEPOIS da gravação: `habilitado` aqui é o estado que a
         // leitura seguinte vai encontrar, não o que a tela pediu.
         resultado = await abrirConcessao(r.dados, abrirEmail);
+        break;
+      }
+      case 'converterConta': {
+        const dados = converterContaFinanceiroSchema.parse({
+          versao_esperada: comando.versao_esperada,
+        });
+        const concessaoId = uuidSchema.parse(comando.concessao_id).toLowerCase();
+        const digest = await digestDe({
+          operacao: ACOES.converterConta,
+          concessao_id: concessaoId,
+          versao_esperada: dados.versao_esperada,
+        });
+        iniciada = true;
+        const r = await chamar(
+          ACOES.converterConta,
+          {
+            concessao_id: concessaoId,
+            versao_esperada: dados.versao_esperada,
+            chave_idempotencia: chaveIdempotencia,
+            digest_idempotencia: digest,
+            auditoria_id: crypto.randomUUID(),
+          },
+          financeiroConversaoSaidaSchema,
+        );
+        // `vinculo_ativo` chega como `conflito` (ver `chamar`); a tela explica as duas causas.
+        if (!r.ok) return erro(r.codigo);
+        if (r.dados.concessao_id.toLowerCase() !== concessaoId) throw new Error();
+        resultado = r.dados;
+        break;
+      }
+      case 'consultarCatalogo': {
+        const abrirEmail = portas.identidade?.decifrarEmailConcessao;
+        const abrirNome = portas.cadastro?.decifrarNomePaciente;
+        if (!abrirEmail || !abrirNome) throw new Error();
+        const r = await chamar(ACOES.consultarCatalogo, {}, financeiroCatalogoSaidaSchema);
+        if (!r.ok) return erro(r.codigo);
+        // O e-mail é decifrado só para virar rótulo de nome e não sai desta função.
+        const equipe = await Promise.all(
+          r.dados.equipe.map(async (pessoa) => ({
+            usuario_id: pessoa.usuario_id,
+            nome: nomeDoEmail(
+              await abrirEmail(pessoa.email_cifrado, pessoa.concessao_id.toLowerCase()),
+            ),
+            perfil: pessoa.perfil,
+            ativo: pessoa.ativo,
+          })),
+        );
+        const casos = await Promise.all(
+          r.dados.casos.map(async (caso) => ({
+            paciente_id: caso.paciente_id,
+            nome: await abrirNome(caso.nome_cifrado, caso.paciente_id.toLowerCase()),
+          })),
+        );
+        const ordem = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+        equipe.sort((a, b) => ordem.compare(a.nome, b.nome));
+        casos.sort((a, b) => ordem.compare(a.nome, b.nome));
+        resultado = { equipe, casos };
         break;
       }
       case 'consultarValores': {

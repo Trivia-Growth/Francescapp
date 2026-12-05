@@ -1342,64 +1342,6 @@ for (const secao of ['cadastro', 'xyz']) {
   });
 }
 
-// Jornadas, fatia 1: o Financeiro escolhe o profissional pelo nome, a partir do catálogo da
-// equipe, e o caso pela carteira. FFCM_JORNADAS_CAPTURAS guarda as capturas da evidência.
-for (const largura of [390, 1440]) {
-  test(`Financeiro escolhe profissional e caso pelo nome a ${largura} px`, async ({ page }) => {
-    await page.setViewportSize(
-      largura === 390 ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-    );
-    await prepararSessao(page, 'tecnica');
-    const valores: string[] = [];
-    const despesas: string[] = [];
-    await page.route('**/api/**', (rota) => {
-      const url = new URL(rota.request().url());
-      // Carteira de uma página só: com mais páginas, o caso continua pelo identificador.
-      if (url.pathname === '/api/pacientes')
-        return rota.fulfill({ json: envelope({ ...pacientes, proximo_cursor: null }) });
-      if (/^\/api\/financeiro\/casos\/[^/]+\/despesas$/.test(url.pathname)) {
-        despesas.push(url.pathname);
-        return rota.fulfill({ json: envelope([]) });
-      }
-      if (url.pathname.endsWith('/valores-acordados')) {
-        valores.push(url.pathname);
-        return rota.fulfill({ json: envelope([]) });
-      }
-      const fixture = responder(url.href);
-      return fixture
-        ? rota.fulfill({ json: fixture })
-        : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
-    });
-    await page.goto('/web/index.html#administracao/financeiro');
-    const profissional = page.getByLabel('Profissional', { exact: true });
-    await expect(profissional).toBeEnabled();
-    await expect(page.getByText('Profissional (identificador)')).toHaveCount(0);
-    const opcoes = await profissional.locator('option').allTextContents();
-    expect(opcoes[0]).toBe('Escolha');
-    expect(opcoes.length).toBeGreaterThan(1);
-    const capturas = process.env.FFCM_JORNADAS_CAPTURAS;
-    if (capturas)
-      await page.screenshot({
-        path: `${capturas}/financeiro-seletor-${largura}.png`,
-        fullPage: true,
-      });
-    await profissional.selectOption({ index: 1 });
-    await page.getByRole('button', { name: 'Consultar valores' }).click();
-    await expect.poll(() => valores.length).toBe(1);
-    expect(valores[0]).toMatch(/\/profissionais\/[0-9a-f-]{36}\/valores-acordados$/);
-    await page.getByRole('tab', { name: 'Despesas do caso' }).click();
-    const casoCampo = page.getByLabel('Caso', { exact: true });
-    await expect(casoCampo).toBeEnabled();
-    await casoCampo.selectOption({ label: 'Bruno Costa Ficcional' });
-    await page.getByRole('button', { name: 'Consultar despesas' }).click();
-    await expect
-      .poll(() => despesas)
-      .toEqual([`/api/financeiro/casos/${PACIENTE_IDS[1]}/despesas`]);
-    if (capturas)
-      await page.screenshot({ path: `${capturas}/financeiro-caso-${largura}.png`, fullPage: true });
-  });
-}
-
 // Jornadas, fatia 1: a busca do topo acha a pessoa e abre a Ficha só pelo teclado.
 for (const largura of [390, 1440]) {
   test(`busca do topo abre a Ficha de uma pessoa pelo teclado a ${largura} px`, async ({

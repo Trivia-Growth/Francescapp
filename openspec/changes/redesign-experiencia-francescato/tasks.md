@@ -138,4 +138,4 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 ## Jornadas · Fatia 1
 
-- [ ] J1.1 Lateral por perfil e menus honestos. **VIS-037, SC-VIS-037-A/B.** Tirar os atalhos “Escolher caso para…” da lateral, da gaveta e de Seu dia; busca do topo com pessoas da carteira; recusa anunciada de seção por endereço; seletor por nome no Financeiro; lateral pronta para o perfil `financeiro` (D1) e grupo “Gestão do caso” na Ficha (D3). Provar por roteiro Playwright clique a clique por perfil, teclado e 390 px, com capturas antes × depois.
+- [ ] J1.1 Lateral por perfil e menus honestos. **VIS-037, SC-VIS-037-A/B.** Tirar os atalhos “Escolher caso para…” da lateral, da gaveta e de Seu dia; busca do topo com pessoas da carteira; recusa anunciada de seção por endereço; lateral sem destino clínico para o perfil `financeiro` (D1, integrada à fatia 7 #219, que também entregou a escolha por nome no Financeiro) e grupo “Gestão do caso” na Ficha (D3). Provar por roteiro Playwright clique a clique por perfil, teclado e 390 px, com capturas antes × depois.

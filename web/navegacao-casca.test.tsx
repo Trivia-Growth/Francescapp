@@ -186,7 +186,7 @@ it.each([390, 1440])(
         equipe: true,
         perfil: 'Financeiro',
         pessoa: 'Pessoa fictícia',
-        caso: { id, secao: 'diario', secoes: ['diario', 'meu-turno'] },
+        caso: { id, secao: 'diario', secoes: ['diario', 'meu-turno', 'cadastro'] },
       },
       largura,
       buscarPessoas,
@@ -194,12 +194,20 @@ it.each([390, 1440])(
     const links = [...document.querySelectorAll<HTMLElement>('.casca-destino')].map((item) =>
       item.getAttribute('aria-label'),
     );
-    expect(links).toContain('Financeiro');
-    for (const clinico of ['Seu dia', 'Pessoas acompanhadas', 'Diário', 'Meu turno', 'Novo caso'])
+    expect(links).toContain('Valor por turno');
+    // Nem com um caso no estado a lateral oferece seção do caso, Gestão do caso ou atalho clínico.
+    for (const clinico of [
+      'Seu dia',
+      'Pessoas acompanhadas',
+      'Diário',
+      'Meu turno',
+      'Novo caso',
+      'Cadastro',
+    ])
       expect(links).not.toContain(clinico);
-    const financeiro = document.querySelector('#nav-financeiro');
-    expect(financeiro?.getAttribute('href')).toBe('#administracao/financeiro');
-    expect(financeiro?.getAttribute('aria-current')).toBe('page');
+    const valores = document.querySelector('#nav-financeiro-valores');
+    expect(valores?.getAttribute('href')).toBe('#administracao/financeiro/valores');
+    expect(valores?.getAttribute('aria-current')).toBe('page');
     const campo = within(screen.getByRole('banner')).queryByRole('searchbox');
     if (campo) fireEvent.change(campo, { target: { value: 'pessoa' } });
     expect(buscarPessoas).not.toHaveBeenCalled();
@@ -377,4 +385,33 @@ it('não oferece Administração ou Equipe a profissional fora da audiência e m
   fireEvent.keyDown(link, { key: 'Escape' });
   expect(link.querySelector('.casca-rotulo-trilho')).toBeNull();
   expect(document.activeElement).toBe(link);
+});
+
+it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu dia', () => {
+  window.history.replaceState(null, '', '#administracao/financeiro/despesas');
+  const { aoNavegar } = montar(
+    {
+      financeiro: true,
+      home: false,
+      destino: 'administracao',
+      atalhosCaso: [],
+      perfil: 'Financeiro',
+      entradaAdministracao: '#administracao/financeiro',
+    },
+    1440,
+  );
+  const lateral = screen.getByRole('list', { name: 'Financeiro' });
+  expect(
+    within(lateral)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Valor por turno', 'Despesas do caso', 'Apuração']);
+  expect(
+    within(lateral).getByRole('link', { name: 'Despesas do caso' }).getAttribute('aria-current'),
+  ).toBe('page');
+  for (const nome of ['Seu dia', 'Pessoas acompanhadas', 'Administração', 'Ver pendências'])
+    expect(screen.queryByRole('link', { name: nome })).toBeNull();
+  fireEvent.click(within(lateral).getByRole('link', { name: 'Apuração' }), { button: 0 });
+  expect(aoNavegar).toHaveBeenCalledWith('#administracao/financeiro/apuracao');
+  window.history.replaceState(null, '', '#');
 });

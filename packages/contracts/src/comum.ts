@@ -12,7 +12,9 @@ export { mensagensErro, statusErroHttp, type CodigoErro } from './erros.ts';
 
 export const uuidSchema = z.string().uuid();
 
-export const perfilSchema = z.enum(['administrador', 'profissional', 'familia']);
+/** `financeiro` (fatia 7, decisão D1 de 04/12/2026): conta só do financeiro, sem acesso
+ *  clínico nem vínculo de caso. A autorização continua no banco, rota a rota. */
+export const perfilSchema = z.enum(['administrador', 'profissional', 'familia', 'financeiro']);
 export type Perfil = z.infer<typeof perfilSchema>;
 
 export const versaoSchema = z.number().int().positive();

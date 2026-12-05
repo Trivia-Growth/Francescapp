@@ -381,7 +381,7 @@ A equipe SHALL encontrar a Agenda pelo endereço e pela navegação, consultar D
 
 ### Requirement: VIS-037 — Lateral por perfil com destinos próprios
 
-Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, distinta da tela de outro item. Atalhos que abrem a lista “Escolher caso para…” SHALL ficar fora da lateral, da gaveta e de Seu dia; as ações de caso ficam no cabeçalho da Ficha. A busca do topo SHALL encontrar pessoas da carteira já autorizada, sem contrato novo. Endereço de seção da Ficha fora do acesso da conta SHALL anunciar “Você não tem acesso a esta seção.” em vez de voltar em silêncio. O Financeiro SHALL escolher profissional e caso pelo nome quando a conta já pode ler a lista; sem lista, o identificador continua como alternativa. O perfil de conta `financeiro` SHALL receber somente destinos financeiros, além da ajuda institucional (Como funciona).
+Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, distinta da tela de outro item. Atalhos que abrem a lista “Escolher caso para…” SHALL ficar fora da lateral, da gaveta e de Seu dia; as ações de caso ficam no cabeçalho da Ficha. A busca do topo SHALL encontrar pessoas da carteira já autorizada, sem contrato novo. Endereço de seção da Ficha fora do acesso da conta SHALL anunciar “Você não tem acesso a esta seção.” em vez de voltar em silêncio. O perfil de conta `financeiro` SHALL receber somente destinos financeiros (as abas da fatia 7), além da ajuda institucional (Como funciona), sem busca de pessoas nem seções de caso.
 
 #### Scenario: SC-VIS-037-A — Nenhum item repete a tela de outro
 

@@ -119,6 +119,7 @@ import {
   rotaSeletor,
   ROTA_PENDENCIAS,
 } from './atalhos-caso.js';
+import { ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
 
 function elemento<T extends HTMLElement>(id: string): T {
   const encontrado = document.getElementById(id);
@@ -3453,6 +3454,7 @@ const perfis = {
   administrador: 'Administrador',
   profissional: 'Profissional',
   familia: 'Família',
+  financeiro: 'Financeiro',
 };
 const funcoesConta = { ...perfis, familia: 'Familiar', case_manager: 'Case Manager' };
 
@@ -3471,8 +3473,8 @@ function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
 }
 
-/** A primeira página da carteira, a mesma leitura guardada da lista: a busca do topo e o
- *  Financeiro escolhem a pessoa pelo nome sem contrato novo (jornadas, fatia 1). */
+/** A primeira página da carteira, a mesma leitura guardada da lista: a busca do topo
+ *  encontra a pessoa pelo nome sem contrato novo (jornadas, fatia 1). */
 async function lerPessoasParaBusca() {
   const pagina = await lerGuardado(recursoCarteira(), (sinal) =>
     api.listarPacientes(undefined, undefined, sinal),
@@ -3721,21 +3723,15 @@ const areasAdministracao: AreaAdministracao[] = [
   {
     id: 'financeiro',
     rotulo: 'Financeiro',
+    // A conta do Financeiro (fatia 7) tem a área pelo perfil; as demais, pela sondagem. O
+    // servidor confere a audiência de novo em cada consulta.
     disponivel: (atual) =>
-      atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id),
-    carregar: async () => {
-      const atual = sessao;
-      const catalogo = atual ? catalogoDaEquipe(atual) : null;
-      return createElement((await import('./financeiro.js')).TelaFinanceiro, {
+      atual.usuario.perfil === 'financeiro' ||
+      (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
+    carregar: async () =>
+      createElement((await import('./financeiro.js')).TelaFinanceiro, {
         servico: criarServicoFinanceiroHttp(identidadeAtual),
-        // Jornadas, fatia 1: escolha por nome, nas listas que a conta já pode ler.
-        ...(catalogo ? { listarProfissionais: catalogo } : {}),
-        listarCasos: async () => {
-          const { pessoas, parcial } = await lerPessoasParaBusca();
-          return { casos: pessoas, completa: !parcial };
-        },
-      });
-    },
+      }),
   },
   {
     id: 'auditoria',
@@ -4405,6 +4401,7 @@ function marcarNavegacao(destino: DestinoCasca, area = '', areaAdministrativa?: 
 }
 
 function mostrarCarteira(retornoFicha = false): void {
+  if (desviarFinanceiro()) return;
   const selecionando = seletorEmUso();
   if (
     (atalhoDaRota(window.location.hash) && !selecionando) ||
@@ -4440,9 +4437,28 @@ function mostrarCarteira(retornoFicha = false): void {
   if (!selecionando) atualizarAgenda();
 }
 
+/** Fatia 7: a conta do Financeiro só abre a área financeira e Como funciona. Qualquer outro
+ *  endereço (Seu dia, Pessoas acompanhadas, Ficha) volta para o Financeiro, sem ler casos. */
+let desviandoFinanceiro = false;
+function desviarFinanceiro(): boolean {
+  if (sessao?.usuario.perfil !== 'financeiro' || rotaDoFinanceiro(window.location.hash))
+    return false;
+  // Sem reentrada: se nem a área financeira estiver disponível, a tela fica vazia em vez de
+  // alternar entre Carteira e Administração.
+  if (desviandoFinanceiro) return true;
+  desviandoFinanceiro = true;
+  try {
+    trocarRota(ROTA_FINANCEIRO);
+    mostrarAdministracao('financeiro');
+  } finally {
+    desviandoFinanceiro = false;
+  }
+  return true;
+}
+
 /** A fila e os casos sem acordo são recortes operacionais. Os totais vêm do resumo. */
 function mostrarHome(): void {
-  if (!sessao) return;
+  if (!sessao || desviarFinanceiro()) return;
   fecharFicha();
   if (sessao.usuario.perfil === 'familia') {
     mostrarCarteira();
@@ -4698,7 +4714,7 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
 }
 
 function navegarPelaRota(focarTitulo: boolean | Element = false): void {
-  if (!sessao || patientsView.hidden) return;
+  if (!sessao || patientsView.hidden || desviarFinanceiro()) return;
   const rota = lerRota();
   if (rota.tipo !== 'agenda') fecharAgendaOperacao();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -4850,7 +4866,7 @@ function aplicarSessao(atual: Sessao): void {
   }
   // A home é da equipe. A família entra pela própria lista, que já é o recorte dela, e o
   // sinal operacional não é vocabulário que a família tenha combinado.
-  const temHome = atual.usuario.perfil !== 'familia';
+  const temHome = atual.usuario.perfil !== 'familia' && atual.usuario.perfil !== 'financeiro';
 
   if (!temHome && homeEditorial) {
     fecharHome();
@@ -4861,10 +4877,9 @@ function aplicarSessao(atual: Sessao): void {
   casca.atualizarNavegacao({
     home: temHome,
     ...navegacaoAdministrativa(areasPermitidas),
-    familia: !temHome,
+    familia: atual.usuario.perfil === 'familia',
+    financeiro: atual.usuario.perfil === 'financeiro',
     cadastro: podeCadastrar,
-    // Decisão D1 (04/12): o perfil `financeiro` chega por outra frente; a lateral já o recebe.
-    financeiro: (atual.usuario.perfil as string) === 'financeiro',
     revisaoAcesso: revisao,
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]

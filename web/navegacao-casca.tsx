@@ -1,6 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import {
-  Banknote,
   Bell,
   BookOpen,
   CalendarDays,
@@ -9,6 +8,7 @@ import {
   Download,
   Ellipsis,
   FileText,
+  HandCoins,
   HeartHandshake,
   House,
   LayoutDashboard,
@@ -20,11 +20,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  ReceiptText,
   Search,
   Shield,
   UserCog,
   UserRound,
   UsersRound,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -43,6 +45,7 @@ import { createPortal } from 'react-dom';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
+import { abaDaRotaFinanceira, assinarRota, destinosFinanceiro } from './navegacao-financeiro.js';
 
 const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
 const destinos = {
@@ -82,12 +85,6 @@ const secoesGestao = [
   { id: 'acesso-familia', rotulo: 'Acesso da família', Icone: HeartHandshake },
   { id: 'exportacao', rotulo: 'Exportação', Icone: Download },
 ] as const;
-const destinoFinanceiro = {
-  id: 'financeiro',
-  hash: '#administracao/financeiro',
-  rotulo: 'Financeiro',
-  Icone: Banknote,
-} as const;
 
 type LinkCasca = {
   id: string;
@@ -118,8 +115,6 @@ export type EstadoNavegacao = {
   areaAdministrativa?: string;
   entradaAdministracao?: string;
   cadastro?: boolean;
-  /** Perfil de conta só financeiro (decisão D1): lateral sem destino clínico. */
-  financeiro?: boolean;
   agenda?: 'abrir' | 'configurar';
   avisos: {
     identidade: string;
@@ -133,7 +128,11 @@ export type EstadoNavegacao = {
   /** Só depois de validar o caso. As seções vêm do mesmo mapa que monta a Ficha. */
   caso?: { id: string; secoes: readonly string[]; secao: string } | null;
   equipe?: boolean;
+  /** Conta do Financeiro (fatia 7): lateral só com a área financeira e Como funciona. */
+  financeiro?: boolean;
 };
+
+const iconesFinanceiro = { valores: Wallet, despesas: ReceiptText, apuracao: HandCoins } as const;
 export type ComandoGaveta = { fechar(): void; origem(): HTMLButtonElement | null };
 
 const CHAVE_RECOLHIDA = 'navegacao-recolhida';
@@ -539,6 +538,8 @@ export function NavegacaoCasca({
     [barra, lateral],
   );
   const estreita = useSyncExternalStore(assinarJanela, janelaEstreita);
+  // A aba ativa da conta do Financeiro segue o endereço, inclusive a troca feita na própria tela.
+  const enderecoAtual = useSyncExternalStore(assinarRota, () => window.location.hash);
   const gavetaVisivel = estado.visivel && estreita && aberta;
   useTravaRolagem(gavetaVisivel);
 
@@ -639,13 +640,15 @@ export function NavegacaoCasca({
   const gestaoDoCaso: LinkCasca[] = familia
     ? []
     : doCaso(secoesGestao).map((link) => ({ ...link, id: `caso-${link.id}` }));
+  const abaFinanceira = abaDaRotaFinanceira(enderecoAtual) ?? 'valores';
   const principais: LinkCasca[] = somenteFinanceiro
-    ? [
-        {
-          ...destinoFinanceiro,
-          ativo: estado.destino === 'administracao' && estado.areaAdministrativa === 'financeiro',
-        },
-      ]
+    ? destinosFinanceiro.map(({ aba, rotulo, hash }) => ({
+        id: `financeiro-${aba}`,
+        rotulo,
+        hash,
+        Icone: iconesFinanceiro[aba],
+        ativo: estado.destino === 'administracao' && abaFinanceira === aba,
+      }))
     : [
         ...(!familia && estado.home
           ? [
@@ -964,7 +967,10 @@ export function NavegacaoCasca({
               <Marca />
             </div>
             <nav aria-label="Navegação principal" className="casca-destinos">
-              {lista(familia ? 'Acompanhamento' : 'Operação', [...principais, ...operacao])}
+              {lista(familia ? 'Acompanhamento' : estado.financeiro ? 'Financeiro' : 'Operação', [
+                ...principais,
+                ...operacao,
+              ])}
               {contextuais.length ? lista('Neste caso', contextuais) : null}
               {gestaoDoCaso.length ? lista('Gestão do caso', gestaoDoCaso) : null}
               {gestao.length ? lista('Gestão', gestao) : null}

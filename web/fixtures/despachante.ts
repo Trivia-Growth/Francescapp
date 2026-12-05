@@ -25,6 +25,7 @@ import {
 import {
   audienciaFinanceira,
   auditoria,
+  catalogoFinanceiro,
   concessoesFinanceiras,
   habilitacaoPlanoCrise,
   solicitacoesTitular,
@@ -65,6 +66,8 @@ export function dados(caminho: string, busca: URLSearchParams): unknown {
       return concessoesFinanceiras;
     case '/api/financeiro/audiencia':
       return audienciaFinanceira;
+    case '/api/financeiro/catalogo':
+      return catalogoFinanceiro;
     case '/api/admin/habilitacao-plano-crise':
       return habilitacaoPlanoCrise;
     default:

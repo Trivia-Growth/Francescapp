@@ -30,14 +30,11 @@ Para cada perfil: `*-1440-entrada` (lateral), `*-390-gaveta-mais`, `*-1440-ficha
 - [Profissional · lateral](profissional-1440-entrada.webp) · [gaveta](profissional-390-gaveta-mais.webp) · [Ficha](profissional-1440-ficha-lateral.webp) · [seção negada](profissional-390-secao-negada-cadastro.webp) · [busca](profissional-1440-busca-gab.webp)
 - [Família · lateral](familia-1440-entrada.webp) · [gaveta](familia-390-gaveta-mais.webp) · [Ficha](familia-1440-ficha-lateral.webp) · [seção negada](familia-390-secao-negada-visao.webp)
 
-### Financeiro: escolha por nome
+### Financeiro
 
-Na pilha local, o catálogo da equipe (`/api/admin/concessoes-equipe`) responde 503, a mesma limitação de bancada da auditoria. A tela cai no identificador, que é o comportamento previsto quando a lista falha. A escolha por nome está provada na prova de navegador com dublês (`roteamento-casca.pw.ts`, “Financeiro escolhe profissional e caso pelo nome”, 390 e 1440). Ela consulta o profissional escolhido pelo identificador certo.
-
-- [Valor por turno · 1440](financeiro-valor-por-turno-1440.webp) · [390](financeiro-valor-por-turno-390.webp) · [Despesas, depois](financeiro-despesas-depois.webp)
+A escolha de profissional e caso pelo nome é entrega da fatia 7 (#219, perfil Financeiro), com catálogo próprio no servidor. O seletor que esta fatia tinha foi descartado no merge em favor dela. As capturas acima são de antes desse merge, e a conta “Financeiro” é a Profissional com habilitação.
 
 ## Limitações
 
-- Quem tem só a habilitação financeira, sem `administrar_concessoes`, não lê o catálogo da equipe e continua informando o identificador do profissional.
-- A busca e o seletor de caso usam a primeira página da carteira (25 casos). Com mais páginas, a busca avisa e o seletor de caso volta ao identificador.
+- A busca usa a primeira página da carteira (25 casos). Com mais páginas, ela avisa e indica Pessoas acompanhadas.
 - O grupo “Gestão do caso” aparece para o Case Manager responsável quando a Fatia 4 liberar as seções e a leitura do responsável.
