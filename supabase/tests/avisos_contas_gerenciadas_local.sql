@@ -80,16 +80,23 @@ begin
       if (c.funcao = 'case_manager' and not exists (
         select 1 from jsonb_array_elements(r#>'{dados,itens}') item
         where item->>'paciente_id' = '44000000-0000-4000-8000-000000000001'
-      )) or (c.funcao in ('case_manager', 'profissional') and exists (
+      )) or exists (
         select 1 from jsonb_array_elements(r#>'{dados,itens}') item
         where item->>'paciente_id' = '44000000-0000-4000-8000-000000000002'
-      )) then
+      ) then
         raise exception 'AUDIENCIA_AVISOS_DA_CONTA_INTERNA_INCORRETA: % %', c.funcao, r;
+      end if;
+      if c.funcao = 'administrador' and r#>'{dados,itens}' is distinct from '[]'::jsonb then
+        raise exception 'ADMINISTRADORA_SEM_VINCULO_RECEBEU_AVISOS: %', r;
       end if;
     elsif r#>>'{erro,codigo}' is distinct from 'sem_permissao' then
       raise exception 'CONTA_FAMILIAR_LEU_AVISOS_DA_EQUIPE: %', r;
     end if;
-    update identidade.sessao set encerrada_em = clock_timestamp() where session_id = sid;
+    if c.funcao = 'administrador' then
+      update public.usuario set ativo = false where id = c.usuario_id;
+    else
+      update identidade.sessao set encerrada_em = clock_timestamp() where session_id = sid;
+    end if;
     t := public.acessos_assinar_fixture(
       jsonb_build_object('request_id', gen_random_uuid()), 'api.listar_avisos'
     );
@@ -97,7 +104,7 @@ begin
     r := api.avisos_privado(t);
     reset role;
     if r#>>'{erro,codigo}' is distinct from 'sem_permissao' then
-      raise exception 'SESSAO_ENCERRADA_LEU_AVISOS: %', r;
+      raise exception 'CONTA_DESATIVADA_OU_SESSAO_ENCERRADA_LEU_AVISOS: % %', c.funcao, r;
     end if;
   end loop;
 end $$;
