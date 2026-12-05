@@ -1,6 +1,6 @@
 # Jornadas · Fatia 1 · Lateral por perfil
 
-Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (VIS-037, SC-VIS-037-A/B). Antes: `origin/main` em `4a2bc138`. Depois: branch `claude/jornadas-fatia1-lateral` em `f9c33fb7`, já com a Agenda da operação (#214) e o perfil Financeiro (#219). Tudo roda na pilha Supabase **local**, com dados fictícios e nada em produção.
+Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (VIS-038, SC-VIS-038-A/B). Antes: `origin/main` em `4a2bc138`. Depois: branch `claude/jornadas-fatia1-lateral` em `f9c33fb7`, já com a Agenda da operação (#214) e o perfil Financeiro (#219). Tudo roda na pilha Supabase **local**, com dados fictícios e nada em produção.
 
 ## Como foi medido
 

@@ -379,16 +379,30 @@ A equipe SHALL encontrar a Agenda pelo endereço e pela navegação, consultar D
 - **WHEN** um turno continua aberto na leitura
 - **THEN** a Semana o mostra nos dias cruzados entre a abertura e a leitura. A partir de 24 horas em aberto, o cartão mostra o tempo decorrido e pede verificação, sem projeção para datas futuras.
 
-### Requirement: VIS-037 — Lateral por perfil com destinos próprios
+### Requirement: VIS-037 — Consulta administrativa auditada na Ficha
+
+A Ficha SHALL permitir à Administradora admitida consultar a versão atual da Anamnese, escala de turnos, pendências escritas do plantão e catálogo de execução de qualquer caso. O servidor SHALL conferir a sessão e o banco SHALL confirmar perfil e operação e auditar cada leitura permitida, com ator, instante, caso e seção.
+
+#### Scenario: SC-VIS-037-A — Consulta administrativa sem vínculo
+
+- **WHEN** a Administradora sem vínculo abre uma dessas seções de um caso existente
+- **THEN** a consulta mostra os dados autorizados ou o estado vazio. O retorno válido tem um evento de auditoria correspondente. As permissões de escrita continuam sujeitas às condições anteriores.
+
+#### Scenario: SC-VIS-037-B — Acesso negado fora da alçada
+
+- **WHEN** um profissional sem vínculo vigente tenta consultar essas seções ou a Administradora sem vínculo tenta gravar onde o vínculo é obrigatório
+- **THEN** a operação é negada. Uma consulta direta às tabelas, sem passar pelas RPCs atestadas, não obtém o conteúdo.
+
+### Requirement: VIS-038 — Lateral por perfil com destinos próprios
 
 Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, distinta da tela de outro item. Atalhos que abrem a lista “Escolher caso para…” SHALL ficar fora da lateral, da gaveta e de Seu dia; as ações de caso ficam no cabeçalho da Ficha. A busca do topo SHALL encontrar pessoas da carteira já autorizada, sem contrato novo. Endereço de seção da Ficha fora do acesso da conta SHALL anunciar “Você não tem acesso a esta seção.” em vez de voltar em silêncio. O perfil de conta `financeiro` SHALL receber somente destinos financeiros (as abas da fatia 7), além da ajuda institucional (Como funciona), sem busca de pessoas nem seções de caso.
 
-#### Scenario: SC-VIS-037-A — Nenhum item repete a tela de outro
+#### Scenario: SC-VIS-038-A — Nenhum item repete a tela de outro
 
 - **WHEN** cada perfil (Administradora, Case Manager, Financeiro, Profissional e Família) aciona cada item da lateral a 1440 e a 390 px
 - **THEN** nenhum item abre a mesma tela de outro, nenhum leva a `#carteira/<atalho>`, e só o item da tela atual pode não mudar nada.
 
-#### Scenario: SC-VIS-037-B — Seção negada é anunciada
+#### Scenario: SC-VIS-038-B — Seção negada é anunciada
 
 - **WHEN** um profissional abre por endereço uma seção que a Ficha não oferece a ele, como Cadastro
 - **THEN** ao abrir a Ficha pelo endereço, ela mostra a Visão e anuncia a recusa numa região viva; com a Ficha já aberta, permanece na seção atual (preservando o que estiver em edição) e anuncia a mesma recusa. Um endereço desconhecido não anuncia recusa, e escolher outra seção retira o aviso.
