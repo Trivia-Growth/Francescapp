@@ -19,6 +19,7 @@ import {
 import type { ServicoConfiguracaoSistema } from './servico-configuracao-sistema-http.ts';
 import { resultadoIncerto, semPermissao } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { ConfirmacaoGravacao } from './componentes/ui/confirmacao-gravacao.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Formulario } from './telas/formulario.js';
@@ -601,14 +602,12 @@ function Ajuste({
               Ver valor atual
             </Botao>
           ) : null}
-          <p
-            // biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que as telas e as provas já usam; `<output>` muda a semântica de formulário e o gancho que as provas procuram.
-            role="status"
-            aria-live="polite"
+          <ConfirmacaoGravacao
+            salvo={aviso === 'Salvo.'}
             className={salvando ? 'sr-only' : 'configuracao-ajuste-aviso'}
           >
             {aviso}
-          </p>
+          </ConfirmacaoGravacao>
         </div>
       </div>
     </Formulario>

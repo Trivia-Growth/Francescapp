@@ -287,6 +287,21 @@ input[aria-invalid="true"] {
   animation: mov-entrada-troca var(--mov-troca) var(--curva-entrada);
 }
 
+/* Confirmação de gravação (`ConfirmacaoGravacao`): filete oliva e a mesma entrada de troca.
+   Só o sucesso confirmado leva o filete; a mensagem neutra e o erro seguem sem enfeite. */
+[data-confirmacao="salvo"]:not(:empty) {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--primary);
+  color: var(--primary-texto-suave);
+  animation: mov-entrada-troca var(--mov-troca) var(--curva-entrada);
+}
+
+/* Indicadores: algarismos de largura fixa, para o número não dançar ao atualizar. */
+.francescato-indicadores dd,
+.central-indicadores dd {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
 /* Erro nunca entra animado: quem já está num momento difícil não espera por uma
    mensagem de falha. Vale também dentro de uma região que acabou de entrar. */
 [data-tone="error"],

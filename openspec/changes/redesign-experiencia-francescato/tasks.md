@@ -143,3 +143,7 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 ## Jornadas · Fatia 1
 
 - [ ] J1.1 Lateral por perfil e menus honestos. **VIS-038, SC-VIS-038-A/B.** Tirar os atalhos “Escolher caso para…” da lateral, da gaveta e de Seu dia; busca do topo com pessoas da carteira; recusa anunciada de seção por endereço; lateral sem destino clínico para o perfil `financeiro` (D1, integrada à fatia 7 #219, que também entregou a escolha por nome no Financeiro) e grupo “Gestão do caso” na Ficha (D3). Provar por roteiro Playwright clique a clique por perfil, teclado e 390 px, com capturas antes × depois.
+
+## Item Orca 27 · bibliotecas de UI (PR A, B, C')
+
+- [ ] U1 PR A: peça `ConfirmacaoGravacao` (`role="status"`, sem foco, filete oliva, entrada de 180 ms, movimento reduzido) aplicada à Configuração do sistema, ao Contexto do cuidado e à concessão do Financeiro; algarismos de largura fixa nos indicadores; script `scripts/prova-celular/medir-lcp-inp.mjs` e medição de base em `medicao/`. Provas: `confirmacao-gravacao.test.tsx` e `scripts/prova-celular/confirmacao-salvo.mjs` no build. Revisão independente e gate antes de sair de draft.
