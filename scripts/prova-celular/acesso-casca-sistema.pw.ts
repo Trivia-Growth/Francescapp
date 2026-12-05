@@ -17,11 +17,21 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-for (const largura of [320, 390, 1440]) {
-  test(`acesso a ${largura} px cabe na janela e passa no axe`, async ({ page }) => {
-    await page.setViewportSize({ width: largura, height: 900 });
+for (const [largura, altura] of [
+  [320, 568],
+  [390, 700],
+  [390, 844],
+  [768, 1024],
+  [1024, 768],
+  [1440, 900],
+] as const) {
+  test(`acesso a ${largura} × ${altura} ocupa uma tela e passa no axe`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/web/index.html');
     await expect(page.locator('#login-view')).toBeVisible();
+    const cartao = page.locator('.acesso-cartao');
+    await expect(cartao).toHaveCSS('animation-name', 'none');
     const entrada = page.getByRole('button', { name: 'Entrar com Google da organização' });
     await expect(entrada).toHaveCSS('border-top-left-radius', '9px');
     expect(
@@ -30,16 +40,50 @@ for (const largura of [320, 390, 1440]) {
     const medida = await page.evaluate(() => ({
       conteudo: document.documentElement.scrollWidth,
       janela: document.documentElement.clientWidth,
+      altura: document.documentElement.scrollHeight,
     }));
     expect(medida.conteudo, 'sem rolagem horizontal').toBe(medida.janela);
-    expect((await conferirAxe(page, `Acesso · ${largura} px`)).toleradas).toEqual([]);
+    expect(medida.altura, 'sem rolagem do documento').toBe(altura);
+    expect(await cartao.evaluate((no) => no.scrollHeight)).toBe(
+      await cartao.evaluate((no) => no.clientHeight),
+    );
+    await expect(entrada).toBeInViewport({ ratio: 1 });
+    expect((await conferirAxe(page, `Acesso · ${largura} × ${altura}`)).toleradas).toEqual([]);
+    await expect(page.locator('#login-title')).toBeFocused();
     await page.keyboard.press('Tab');
-    await entrada.focus();
     await expect(entrada).toBeFocused();
     await expect(entrada).toHaveCSS('outline-style', 'solid');
     expect(await entrada.evaluate((no) => no.matches(':focus-visible'))).toBe(true);
   });
 }
+
+test('acesso técnico aberto conserva o envio e o feedback em celular baixo', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/web/index.html');
+  const formulario = page.locator('#login-form');
+  await expect(page.locator('#login-title')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#google-login-submit')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#acesso-interno > summary')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#acesso-tecnico > summary')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(formulario.getByLabel('E-mail', { exact: true })).toBeFocused();
+  await page.keyboard.type('equipe@example.test');
+  await page.keyboard.press('Tab');
+  await expect(formulario.getByLabel('Senha', { exact: true })).toBeFocused();
+  await page.keyboard.type('senha-ficticia');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#toggle-password')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#login-submit')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#login-feedback')).toContainText('Entrada não autorizada');
+  await expect(page.locator('#login-feedback')).toBeInViewport({ ratio: 0.95 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(700);
+});
 
 test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autorizado', async ({
   page,

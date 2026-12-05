@@ -1,6 +1,6 @@
 {
   "resumo": {
-    "paginas": 124,
+    "paginas": 128,
     "violacoes": 0,
     "toleradas": 0
   },
@@ -31,17 +31,32 @@
       "toleradas": []
     },
     {
-      "rotulo": "Acesso · 1440 px",
+      "rotulo": "Acesso · 1024 × 768",
       "violacoes": [],
       "toleradas": []
     },
     {
-      "rotulo": "Acesso · 320 px",
+      "rotulo": "Acesso · 1440 × 900",
       "violacoes": [],
       "toleradas": []
     },
     {
-      "rotulo": "Acesso · 390 px",
+      "rotulo": "Acesso · 320 × 568",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso · 390 × 700",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso · 390 × 844",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acesso · 768 × 1024",
       "violacoes": [],
       "toleradas": []
     },
@@ -62,6 +77,11 @@
     },
     {
       "rotulo": "Acessos vazio · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acolhimento institucional",
       "violacoes": [],
       "toleradas": []
     },

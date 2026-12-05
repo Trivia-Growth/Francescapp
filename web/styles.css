@@ -281,22 +281,6 @@ input[aria-invalid="true"] {
   animation: mov-entrada-contexto var(--mov-contexto) var(--curva-entrada);
 }
 
-/* Primeiro contato: uma sequência, e só uma. Marca, frase e bloco de acesso entram em
-   240ms, escalonados em 60ms. Nada fica em laço e nada atrasa a interação: os controles
-   já estão na posição final e clicáveis durante a entrada. O aviso de ambiente não entra
-   na sequência — ele informa, não se apresenta. */
-#login-view:not([hidden]) img,
-#login-view:not([hidden]) h1,
-#login-view:not([hidden]) > section {
-  animation: mov-entrada-contexto var(--mov-contexto) var(--curva-entrada) backwards;
-}
-#login-view:not([hidden]) h1 {
-  animation-delay: 60ms;
-}
-#login-view:not([hidden]) > section {
-  animation-delay: 120ms;
-}
-
 /* Troca de conteúdo dentro da mesma tela: dobras do acesso. A aba da ficha usa a mesma
    animação pela utilitária em `web/ficha.tsx`. */
 #login-view details[open] > *:not(summary) {

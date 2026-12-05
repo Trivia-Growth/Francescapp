@@ -85,7 +85,7 @@ set client_min_messages = warning;
 do $$ declare papel text; begin
   foreach papel in array array['ffcmapp_vault_executor', 'ffcmapp_atestado_vault_executor',
     'ffcmapp_configuracao_leitor_executor', 'ffcmapp_admissao_executor',
-    'ffcmapp_segredo_integracao_executor'] loop
+    'ffcmapp_segredo_integracao_executor', 'ffcmapp_agenda_google_executor'] loop
     if exists (select 1 from pg_roles where rolname = papel) then
       execute format('grant %I to ffcmapp_vault_login with inherit false, set true', papel);
     end if;
@@ -117,7 +117,9 @@ case "$modo" in
       grep -vxF -e public -e "$existentes" | while read -r papel; do
         case "$papel" in *_login) atributo=login ;; *) atributo=nologin ;; esac
         echo "create role \"$papel\" $atributo noinherit;"
-      done | sql >/dev/null
+      # Como postgres, como em produção (as migrations os criaram como postgres): no PG16+ o
+      # criador recebe ADMIN automático, que as migrations usam para conceder SET a si mesmas.
+      done | docker exec -i "$banco" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null
     sql < "$referencia/schema.sql" > "$trabalho/restauracao.log" 2>&1 || {
       grep -m5 ERROR "$trabalho/restauracao.log"; exit 1; }
     sql < "$referencia/complemento.sql" >/dev/null
