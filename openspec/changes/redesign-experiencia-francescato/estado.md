@@ -330,6 +330,12 @@ Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` d
 
 As demais pendências de composição continuam no aceite da prova 4.3.
 
+## Entrada · redesign do login
+
+[PR #213](https://github.com/Trivia-Growth/Francescapp/pull/213). A versão anterior `c8922023` teve selo local, ativação e CI aprovados. A [L1a em tela inteira](../../../docs/auditoria-visual-2026-12/evidencias-login/tela-inteira/README.md) atende ao novo pedido para o mesmo PR com a variante Oliva. A fotografia ocupa todo o viewport. Os seis recortes, incluindo 320×568 e 390×700, ficaram sem rolagem do documento e do cartão no estado inicial. A prova por Tab confirmou o feedback após recusa no formulário técnico aberto.
+
+A revisão independente `c8922023...ea8afb7c` pediu correção de visibilidade do feedback, navegação real por Tab e preservação do cabeçalho fora do login. O build confirmou Trusted Types, seleção dos WebPs e contraste mínimo de 7,62:1 no título. No ensaio a frio, o LCP mediano foi de 84→92 ms e 104→140 ms, com CLS zero após antecipar a fonte. As duas variações, comparativos e sequência estão nas pranchas. Próximo passo: aceite visual do dono. Os checks do HEAD são registrados no PR.
+
 ## Acolhimento institucional · R2/R3
 
 Frente aberta em 04/12, base `c90a3448`. Como funciona é a entrada institucional comum para as sessões da equipe e da família. A coordenação confirmou que o Administrador registra a autorização individual já obtida fora do aplicativo e retira a publicação. Editoria e fotos definitivas dependem da Edilaine. Próximo passo: implementar catálogo, composição e provas de gravação, audiência e retirada.
@@ -344,4 +350,4 @@ O teste SQL nativo passou de novo, agora com WebP real fictício e recusa de byt
 
 **Validação.** Em `e40a4c32`, o selo local passou com 1.468 Vitest afetados, 259 cenários Chromium, typecheck Deno, 1/1 suíte SQL e restauração descartável do esquema versionado com 22 migrations/provas. O PR saiu de draft por `scripts/pr-pronto.sh`, e tanto `verificar-banco` quanto `verificar-ativacao` passaram na CI. O ensaio conectado de `scripts/prova-celular/acolhimento-conectado.sh` comprovou Auth, handlers HTTP locais, PostgREST e PostgreSQL. A sessão familiar dedicada leu a galeria com opt-in e foi recusada na rota administrativa com 401. Um Profissional sem alçada recebeu 403. A intenção inválida de publicação recebeu 422. O Administrador publicou e retirou um WebP real fictício, com autoria confirmada. A resposta legada omitiu o retrato mesmo quando publicado, e a primeira consulta familiar posterior à retirada já não o devolveu. A pilha própria foi parada. O commit deste registro ajusta só a prova conectada e a documentação. O status da CI desse commit fica no #212.
 
-**Próximo passo.** Revisão visual do dono e validação editorial pela Edilaine. A evolução de aceite diretamente pelo integrante continua aberta. Nada foi gravado em produção.
+**Integração do aceite.** O dono aprovou visualmente o #212. O merge normal de `origin/main` em `4fef3e91` conserva a decisão e as evidências do login #213, as do acolhimento e os dois resultados no relatório axe. O selo e a CI da integração ficam no #212. A revisão editorial da Edilaine e a evolução de aceite diretamente pelo integrante continuam abertas.

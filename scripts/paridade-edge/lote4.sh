@@ -197,5 +197,22 @@ escritas acesso-paciente revogar
 conferir "paciente Edge na carteira da pessoa 9 logo após a revogação (netlify edge)" "0 0" "$(servir pacientes ligado; env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
 escritas concessoes-equipe equipe
 
+if [ "${FFCM_PROVA_EDGE_FUNCAO:-}" = api ]; then
+  # O portal passa a ter rewrite neste corte. A fixture clínica já tem três audiências familiares.
+  limpar_equipe
+  "$pilha" fixture clinico >/dev/null
+  portal_anterior=$(sql -c "select valor from identidade.configuracao_sistema where chave = 'ffcm.portal_familia.ativo'")
+  case "$portal_anterior" in true | false) ;; *) echo 'lote4: flag do portal ausente.' >&2; exit 1 ;; esac
+  portal() {
+    sql -c "update identidade.configuracao_sistema set valor = '$1'::jsonb where chave = 'ffcm.portal_familia.ativo'"
+  }
+  trap 'parar; portal "$portal_anterior"; limpar_equipe' EXIT INT TERM
+  portal false
+  fase pacientes ligado lote4-portal desligada
+  portal true
+  fase pacientes ligado lote4-portal vigente
+  direto pacientes /api/familiar/pacientes/60000000-0000-4000-8000-000000000001/portal
+fi
+
 echo "lote4: semente $LOTE4_SEMENTE, $falhas falha(s); detalhes em $log"
 [ "$falhas" -eq 0 ]

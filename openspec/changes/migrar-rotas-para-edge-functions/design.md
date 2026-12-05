@@ -24,6 +24,8 @@ O que torna isso possível: como o proxy preserva a mesma origem, o cookie de se
 
 Logo, durante toda a transição há **uma só autoridade de sessão**, e as 38 rotas restantes migram contra uma identidade conhecida e estável. Trocar isso de ordem — migrar `auth` primeiro — colocaria emissão nova e consumo novo no mesmo passo, sem referência para atribuir uma regressão.
 
+**Exceção autorizada em 04/12/2026.** O corte de identidade (9.4) foi executado antes do lote 6 (8.4). O lote 6 aguarda a decisão do dono sobre a conferência do frontend com o #157. A ordem reduz o risco operacional. A Agenda tem callback próprio em `/api/agenda/google/callback`, ainda na Netlify, e usa seu cookie selado para restaurar `x-sessao` e `x-fluxo` no retorno do Google. As demais chamadas continuam enviando esses cabeçalhos. O cookie de auth por fluxo preserva o host, `Path=/`, `Secure`, `HttpOnly` e `SameSite=Lax`. A Agenda valida a sessão pelo Auth e pelo banco sem requisitar as rotas HTTP cortadas. A entrada e a saída passaram para `auth`; a leitura de sessão permanece na `api` do passo 1.
+
 ### E3 — Lotes por risco crescente, com a matriz reexecutada a cada lote
 
 Sete lotes, do menos arriscado ao mais. Cada um fecha com a matriz de autorização do seu domínio reexecutada **contra as Edge Functions**, não contra o runtime antigo (D5).
@@ -123,7 +125,7 @@ Grupos 1 e 2 executados no que não depende de operação remota. Três coisas m
 - *Reversão (E4).* As funções de domínio continuam publicadas. Voltar um caminho da `api` para a função de domínio é uma linha de tabela, e voltá-lo para a Netlify continua como em E9.
 - *Contratos por subcaminho* (item 10 do plano). As composições e `packages/cadastro` deixaram de importar o barril `packages/contracts/src/index.ts`, que construía todos os esquemas de todos os domínios em toda partida.
 
-**Corte (não feito nesta branch).** A tabela de encaminhamento não aponta para `api`. O corte precisa de:
+**Corte em duas etapas.** O passo 1 encaminha a sessão e as leituras prioritárias. Cada publicação exige:
 
 1. decisão do dono sobre este desenho;
 2. o gerador aceitar o destino `api`: a regra passa a apontar para `/functions/v1/api/...`, e o nome do segredo vira o de `api` + padrão;
@@ -132,7 +134,7 @@ Grupos 1 e 2 executados no que não depende de operação remota. Três coisas m
 5. medir a partida a frio na plataforma pelo método de 3.4;
 6. trocar as linhas lote a lote, com a autorização de cada lote.
 
-O passo 2 está preparado num commit separado, fora do PR (ver `estado.md`).
+O passo 2 prepara o restante dos lotes 2, 3, 4, 5 e 8 na agregadora. Os 11 caminhos de identidade continuam em `auth`, o lote 6 permanece na Netlify e a consulta individual familiar continua fora do inventário Edge. Preservam-se a ordem dos padrões e as variáveis do passo 1 e do lote 7. A preparação do PR e a liberação do tráfego são decisões separadas.
 
 **Medições locais** (Deno 2.9.8 e Edge Runtime v1.79.5 locais, VM compartilhada com carga 6–10; valem como comparação, não como número da plataforma):
 
