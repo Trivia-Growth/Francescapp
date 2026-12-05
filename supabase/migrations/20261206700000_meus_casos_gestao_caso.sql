@@ -37,6 +37,11 @@ grant execute on function cadastro.gere_caso(uuid, uuid)
   to ffcmapp_convite_familiar_owner, ffcmapp_cancelar_preautorizacao_owner;
 
 -- 2. Acesso da família --------------------------------------------------------------------
+-- Só a existência do id, para recusar colisão na pré-autorização.
+grant select (id) on cadastro.acesso_paciente to ffcmapp_convite_familiar_owner;
+create policy meus_casos_preaut_colisao on cadastro.acesso_paciente for select
+  to ffcmapp_convite_familiar_owner using (true);
+
 -- Pré-autorizar: a sessão vigente prova quem é; o gate do caso do convite decide. Convite
 -- inexistente e caso alheio respondem igual ao CM (sem enumerar convites de outros casos).
 create or replace function identidade.preautorizar_acesso_familiar_privado(
@@ -76,6 +81,12 @@ begin
     (v_convite.acesso_preautorizado_id is distinct from p_acesso_id
       or v_convite.acesso_autorizado_por is distinct from v_ator
       or v_convite.digest_autorizacao is distinct from p_digest) then
+    return jsonb_build_object('ok', false, 'codigo', 'operacao_divergente');
+  end if;
+  -- O id reservado para o acesso familiar não pode ser o de um vínculo que já existe (por
+  -- exemplo, o de um profissional do mesmo caso): colisão não é repetição.
+  if v_convite.acesso_preautorizado_id is null
+    and exists (select 1 from cadastro.acesso_paciente a where a.id = p_acesso_id) then
     return jsonb_build_object('ok', false, 'codigo', 'operacao_divergente');
   end if;
   if v_convite.acesso_preautorizado_id is null then

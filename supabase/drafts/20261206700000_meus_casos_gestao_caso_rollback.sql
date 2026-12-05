@@ -25,6 +25,14 @@ drop role ffcmapp_meus_casos_owner;
 --                                                    → 20261120420000_cancelar_preautorizacao_revoga_acesso.sql
 --   api.listar_preautorizacoes_familiares_privado    → 20261120440000_listar_preautorizacoes_familiares.sql
 --     (como ffcmapp_cancelar_preautorizacao_owner, com o mesmo SET temporário daquela migration)
+--   api.cancelar_preautorizacao_familiar_privado(jsonb)
+--                                                    → 20261120430000_cancelar_preautorizacao_wrapper.sql
+--     (como ffcmapp_cancelar_preautorizacao_owner)
+--   policy cancelar_preaut_acesso_update               → 20261120430000 (drop e create com o texto original)
+-- e revogar o que a J4a concedeu:
+--   revoke select (usuario_id) on identidade.convite_familiar from ffcmapp_cancelar_preautorizacao_owner;
+--   drop policy meus_casos_preaut_colisao on cadastro.acesso_paciente;
+--   revoke select (id) on cadastro.acesso_paciente from ffcmapp_convite_familiar_owner;
 -- copiando os corpos daqueles arquivos com `create or replace`, e só então:
 -- drop function cadastro.gere_caso(uuid, uuid);
 rollback;

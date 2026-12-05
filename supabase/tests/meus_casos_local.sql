@@ -113,7 +113,7 @@ declare
   convite_a1 uuid := gen_random_uuid(); convite_a2 uuid := gen_random_uuid();
   convite_a3 uuid := gen_random_uuid(); convite_b uuid := gen_random_uuid();
   convite_c uuid := gen_random_uuid(); convite_v uuid := gen_random_uuid();
-  vinculo_prof uuid;
+  vinculo_prof uuid; acesso_familia uuid; familiar2 uuid;
   r jsonb;
   antes bigint;
   aud uuid;
@@ -138,6 +138,7 @@ begin
   select usuario_id, sid into strict cm2, sid_cm2 from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'google_workspace';
   select usuario_id into strict prof from acessos_contas_fixture where funcao = 'profissional' and metodo = 'interno';
   select usuario_id into strict familiar from acessos_contas_fixture where funcao = 'familia' and metodo = 'interno';
+  select usuario_id into strict familiar2 from acessos_contas_fixture where funcao = 'familia' and metodo = 'google_workspace';
   update identidade.sessao set encerrada_em = null where session_id = sid_cm2;
   insert into auth.sessions values (sid_cm, cm, null), (sid_prof, prof, null), (sid_fam, familiar, null);
   foreach aud in array array[cm, prof, familiar] loop
@@ -235,6 +236,8 @@ begin
     or not exists (select 1 from auditoria.evento x where x.ator_usuario_id = cm
       and x.acao = 'preautorizar_acesso_familiar' and x.objeto_id = convite_a1 and x.resultado = 'permitido')
   then raise exception 'FAMILIA_CM_TITULAR_PREAUTORIZA: %', r; end if;
+  if pg_temp.preautorizar(convite_a3)->>'ok' is distinct from 'true'
+  then raise exception 'FAMILIA_CM_TITULAR_PREAUTORIZA_A3'; end if;
   r := pg_temp.listar(a);
   if r->>'ok' is distinct from 'true' or jsonb_array_length(r#>'{dados,itens}') is distinct from 4
   then raise exception 'FAMILIA_CM_TITULAR_LISTA: %', r; end if;
@@ -294,10 +297,28 @@ begin
   -- fecha esse vínculo (só o acesso materializado pela própria conta familiar).
   select x.id into strict vinculo_prof from cadastro.acesso_paciente x
     where x.paciente_id = a and x.usuario_id = prof and x.revogada_em is null;
-  if pg_temp.preautorizar(convite_v, vinculo_prof)->>'ok' is distinct from 'true'
-    or pg_temp.cancelar(convite_v)->>'ok' is distinct from 'true'
+  if pg_temp.preautorizar(convite_v, vinculo_prof)->>'codigo' is distinct from 'operacao_divergente'
+    or exists (select 1 from identidade.convite_familiar x where x.id = convite_v and x.acesso_preautorizado_id is not null)
+  then raise exception 'FAMILIA_PREAUTORIZOU_ID_DE_VINCULO'; end if;
+  -- Mesmo com o id forçado fora da API (dado legado), cancelar não fecha o vínculo profissional.
+  update identidade.convite_familiar set acesso_preautorizado_id = vinculo_prof, acesso_autorizado_por = cm,
+    acesso_autorizado_em = clock_timestamp(), motivo_acesso_cifrado = env, digest_autorizacao = 'legado'
+    where id = convite_v;
+  if pg_temp.cancelar(convite_v)->>'ok' is distinct from 'true'
     or exists (select 1 from cadastro.acesso_paciente x where x.id = vinculo_prof and x.revogada_em is not null)
   then raise exception 'FAMILIA_CANCELAR_FECHOU_VINCULO_PROFISSIONAL'; end if;
+
+  -- Positivo com o acesso já materializado pela conta familiar: o CM fecha esse acesso.
+  select x.acesso_preautorizado_id into strict acesso_familia from identidade.convite_familiar x where x.id = convite_a3;
+  update identidade.convite_familiar set estado = 'ativado', usuario_id = familiar2, ativado_em = clock_timestamp(),
+    tentativa_envio_id = null where id = convite_a3;
+  insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
+    values (acesso_familia, a, familiar2, cm, env);
+  r := pg_temp.cancelar(convite_a3);
+  if r->>'ok' is distinct from 'true' or r->>'acessos_fechados' is distinct from '1'
+    or not exists (select 1 from cadastro.acesso_paciente x where x.id = acesso_familia
+      and x.revogada_em is not null and x.revogado_por_usuario_id = cm)
+  then raise exception 'FAMILIA_CM_FECHA_ACESSO_MATERIALIZADO: %', r; end if;
 
   -- Revogação do vínculo do responsável: perde a alçada e o caso sai de "Meus casos".
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,

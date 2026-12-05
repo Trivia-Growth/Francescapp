@@ -3970,14 +3970,11 @@ function sondarGestaoDoCaso(
   const controle = new AbortController();
   void api.consultarMeusCasos({ paciente_id: paciente.id }, controle.signal).then(
     (dados) => {
-      if (sessao !== atual) return;
+      // Resposta de outra abertura não grava nada: pode ser anterior a uma transferência.
+      if (sessao !== atual || abertura !== consultaFicha || fichaPaciente?.id !== paciente.id)
+        return;
       registrarGestaoDosCasos(atual, dados.casos, paciente.id);
-      if (
-        (gestaoDoCaso(atual, paciente.id) === true) !== desenhada &&
-        abertura === consultaFicha &&
-        fichaPaciente?.id === paciente.id &&
-        !ficha?.pendencia()
-      )
+      if ((gestaoDoCaso(atual, paciente.id) === true) !== desenhada && !ficha?.pendencia())
         abrirFicha(paciente, ficha?.secaoAtual() || secao, false);
     },
     () => undefined,
