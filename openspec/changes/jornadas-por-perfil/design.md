@@ -53,7 +53,9 @@ Uma função `operacao.motivos_atencao(p_paciente_ids uuid[])`, `security define
 - X vem de `ffcm.atencao.dias_sem_registro`, inteiro no catálogo administrado, com padrão de 7 dias, editável em Configuração. A exposição é `servidor`.
 - `plano_vencido` só entra quando J9 existir. Antes disso, o motivo fica ausente, não falso.
 - "Família sem retorno" é o relato familiar com pedido de retorno da coordenação ainda sem retorno publicado.
-- "Registro" é qualquer entrada vigente no Diário ou registro de turno do caso.
+- "Registro" é registro da **equipe**: evolução vigente (publicada ou retificada) no Diário ou turno encerrado do caso. O relato da família não zera o contador, porque já tem motivo próprio ("família sem retorno") e um caso em que só a família escreve não pode deixar de pedir atenção com a equipe calada (confirmado pela coordenação em 05/12/2026; levado ao solicitante na revisão de sábado).
+- Casos encerrados e transferidos não pedem atenção. As datas são civis de São Paulo, pelo instante da instrução (`statement_timestamp()`).
+- Ponto de extensão: `operacao.motivos_atencao_extensao` lê `operacao.planos_vencidos(uuid[])` quando J9 a instalar e conceder EXECUTE ao owner da Central, sem reescrever `motivos_atencao`.
 - Não é avaliação clínica. A interface repete o aviso já usado no sinal operacional.
 
 ### 2. Alcance do Case Manager
