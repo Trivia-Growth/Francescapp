@@ -31,6 +31,7 @@ import type { ServicoFinanceiro } from './servico-financeiro-http.js';
 const PERFIS: Record<ConcessaoFinanceira['perfil'], string> = {
   profissional: 'Profissional',
   administrador: 'Administrador',
+  financeiro: 'Financeiro',
 };
 const ESTADOS: Record<ConcessaoFinanceira['estado'], string> = {
   pendente: 'Acesso ainda não aceito',
@@ -42,12 +43,85 @@ function codigoDe(erro: unknown): string {
   return erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
 }
 
+/** Fatia 7 (D1): a conta profissional marcada no financeiro passa a ser conta do Financeiro,
+ * sem acesso clínico e sem caso. Conversão explícita, uma por vez, confirmada aqui e decidida
+ * no banco: só o Administrador converte, e a conta com caso vinculado é recusada. */
+function ConverterConta({
+  item,
+  aoConverter,
+}: {
+  item: ConcessaoFinanceira;
+  aoConverter: () => Promise<void>;
+}) {
+  const [confirmando, definirConfirmando] = useState(false);
+  const [enviando, definirEnviando] = useState(false);
+  const [aviso, definirAviso] = useState('');
+  const enviandoRef = useRef(false);
+  const id = `financeiro-conversao-${item.concessao_id}`;
+  const converter = () => {
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
+    definirEnviando(true);
+    definirAviso('Convertendo…');
+    void aoConverter()
+      .catch((erro: unknown) => {
+        const codigo = codigoDe(erro);
+        definirAviso(
+          codigo === 'conflito' || codigo === 'conflito_idempotencia'
+            ? 'Não deu para converter. Confira se a pessoa ainda está vinculada a algum caso (revogue na Equipe do caso) e recarregue a lista.'
+            : codigo === 'sem_permissao'
+              ? 'Sua conta não pode converter contas.'
+              : 'Não foi possível converter agora. Tente de novo.',
+        );
+      })
+      .finally(() => {
+        enviandoRef.current = false;
+        definirEnviando(false);
+      });
+  };
+  return (
+    <div className="grid gap-2 rounded-campo bg-superficie-2 p-3">
+      <p id={`${id}-texto`} className="m-0 text-(length:--texto-1) text-texto-suave">
+        {confirmando
+          ? 'Ao converter, a pessoa deixa de ver casos, Diário, Anamnese, Plano, Saúde, Meu turno e Tarefas, passa a ver o financeiro de todos os casos e precisa entrar de novo. Os vínculos de caso precisam estar revogados.'
+          : 'Esta conta é de profissional com a marca do financeiro. Para separar dinheiro de prontuário, converta-a em conta do Financeiro.'}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {confirmando ? (
+          <>
+            <Botao
+              peso="principal"
+              disabled={enviando}
+              aria-describedby={`${id}-texto`}
+              aoAtivar={converter}
+            >
+              Confirmar conversão
+            </Botao>
+            <Botao peso="discreto" disabled={enviando} aoAtivar={() => definirConfirmando(false)}>
+              Cancelar
+            </Botao>
+          </>
+        ) : (
+          <Botao peso="secundario" aoAtivar={() => definirConfirmando(true)}>
+            Converter em conta do Financeiro
+          </Botao>
+        )}
+        <output className="m-0 block text-(length:--texto-1) text-texto-suave" aria-live="polite">
+          {aviso}
+        </output>
+      </div>
+    </div>
+  );
+}
+
 function LinhaConcessao({
   item,
   aoGravar,
+  aoConverter,
 }: {
   item: ConcessaoFinanceira;
   aoGravar: (habilitado: boolean) => Promise<void>;
+  aoConverter: () => Promise<void>;
 }) {
   const [aviso, definirAviso] = useState('');
   const [enviando, marcarEnviando] = useState(false);
@@ -62,9 +136,11 @@ function LinhaConcessao({
   const ajuda =
     item.perfil === 'administrador'
       ? 'Administrador já vê o financeiro pelo próprio perfil.'
-      : podeMarcar
-        ? ''
-        : 'Só quem tem acesso ativo pode ser marcado.';
+      : item.perfil === 'financeiro'
+        ? 'Conta do Financeiro: vê o financeiro de todos os casos pelo próprio perfil, sem acesso clínico.'
+        : podeMarcar
+          ? ''
+          : 'Só quem tem acesso ativo pode ser marcado.';
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -136,6 +212,9 @@ function LinhaConcessao({
           {aviso}
         </output>
       </div>
+      {item.perfil === 'profissional' && item.estado === 'vinculada' && item.habilitado ? (
+        <ConverterConta item={item} aoConverter={aoConverter} />
+      ) : null}
     </form>
   );
 }
@@ -155,10 +234,15 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
         definirRecusada(false);
         definirItens(lidos);
         const marcados = lidos.filter((item) => item.habilitado).length;
+        const contas = lidos.filter(
+          (item) => item.perfil === 'financeiro' && item.estado === 'vinculada',
+        ).length;
         definirStatus(
-          marcados === 0
-            ? 'Nenhum profissional está marcado para ver o financeiro.'
-            : `${marcados} ${marcados === 1 ? 'profissional marcado' : 'profissionais marcados'} para ver o financeiro.`,
+          `${contas === 0 ? 'Nenhuma conta do Financeiro' : `${contas} ${contas === 1 ? 'conta do Financeiro' : 'contas do Financeiro'}`}. ${
+            marcados === 0
+              ? 'Nenhum profissional está marcado para ver o financeiro.'
+              : `${marcados} ${marcados === 1 ? 'profissional marcado' : 'profissionais marcados'} para ver o financeiro.`
+          }`,
         );
       } catch (erro: unknown) {
         definirItens([]);
@@ -192,6 +276,14 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
     [servico, carregar],
   );
 
+  const converter = useCallback(
+    async (item: ConcessaoFinanceira) => {
+      await servico.converterConta(item.concessao_id, item.versao, crypto.randomUUID());
+      await carregar('Conta convertida em conta do Financeiro. A pessoa precisa entrar de novo.');
+    },
+    [servico, carregar],
+  );
+
   return (
     <section className="grid gap-5">
       <header className="grid gap-2">
@@ -199,9 +291,10 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
           Quem vê o financeiro
         </h2>
         <p className="m-0 max-w-[68ch] text-texto-suave">
-          Marque aqui quem pode ver e lançar o financeiro do cuidado. Só profissionais com acesso
-          ativo podem receber a marca; Administrador já vê o financeiro pelo próprio perfil. A marca
-          não depende de caso e não dá acesso a nenhum caso.
+          A conta do Financeiro vê e lança o financeiro de todos os casos, sem acesso clínico; para
+          criar uma, convide com o perfil Financeiro em Equipe. Contas de profissional marcadas aqui
+          continuam funcionando como antes, presas aos casos vinculados, até você convertê-las.
+          Administrador já vê o financeiro pelo próprio perfil.
         </p>
         <output className="m-0 text-(length:--texto-1) text-texto-suave block" aria-live="polite">
           {status}
@@ -218,6 +311,7 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
                 key={`${item.concessao_id}:${String(item.versao)}:${String(item.habilitado)}`}
                 item={item}
                 aoGravar={(habilitado) => gravar(item, habilitado)}
+                aoConverter={() => converter(item)}
               />
             ))}
           </div>

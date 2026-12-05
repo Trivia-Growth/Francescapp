@@ -12,10 +12,18 @@ import type { ServicoFinanceiro } from './servico-financeiro-http';
 const profissional = '10000000-0000-4000-8000-000000000001';
 const caso = '20000000-0000-4000-8000-000000000002';
 const despesa = '30000000-0000-4000-8000-000000000003';
+const catalogoFicticio = {
+  equipe: [
+    { usuario_id: profissional, nome: 'Ana Fictícia', perfil: 'profissional' as const },
+    { usuario_id: despesa, nome: 'Bia Fictícia', perfil: 'financeiro' as const },
+  ],
+  casos: [{ paciente_id: caso, nome: 'Gabriel Fictício' }],
+};
 
 function servicoFalso(parcial: Partial<ServicoFinanceiro> = {}): ServicoFinanceiro {
   return {
     consultarAudiencia: vi.fn(async () => true),
+    consultarCatalogo: vi.fn(async () => catalogoFicticio),
     listarValores: vi.fn(async () => []),
     registrarValor: vi.fn(),
     listarDespesas: vi.fn(async () => []),
@@ -49,6 +57,17 @@ function abrirAba(raiz: HTMLElement, nome: string) {
   const aba = [...raiz.querySelectorAll('[role="tab"]')].find((item) => item.textContent === nome);
   if (!aba) throw new Error(`Aba ausente: ${nome}`);
   fireEvent.mouseDown(aba, { button: 0, ctrlKey: false });
+}
+
+/** A lista de escolha por nome do painel aberto, já com os nomes carregados. */
+async function escolha(raiz: HTMLElement, rotulo: string): Promise<HTMLSelectElement> {
+  return vi.waitFor(() => {
+    const alvo = [...raiz.querySelectorAll<HTMLSelectElement>('[role="tabpanel"] select')].find(
+      (item) => raiz.querySelector(`label[for="${item.id}"]`)?.textContent?.startsWith(rotulo),
+    );
+    if (!alvo || alvo.disabled) throw new Error(`Escolha ausente: ${rotulo}`);
+    return alvo;
+  });
 }
 
 function botao(raiz: HTMLElement, texto: string): HTMLButtonElement {
@@ -280,11 +299,14 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
 });
 
 describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
-  function prepararDespesa(registrarDespesa: ServicoFinanceiro['registrarDespesa']) {
+  async function prepararDespesa(registrarDespesa: ServicoFinanceiro['registrarDespesa']) {
     const raiz = document.createElement('div');
     const servico = servicoFalso({ registrarDespesa });
     montarFinanceiro(raiz, servico, { casoPadrao: caso });
     abrirAba(raiz, 'Despesas do caso');
+    fireEvent.change(await escolha(raiz, 'Responsável pela despesa'), {
+      target: { value: profissional },
+    });
     const formulario = [...raiz.querySelectorAll('form')].at(-1) as HTMLFormElement;
     const entradas = [...formulario.querySelectorAll('input')];
     const porRotulo = (texto: string) =>
@@ -294,7 +316,6 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
     porLabelValor(porRotulo('Descrição'), 'Transporte fictício');
     porLabelValor(porRotulo('Valor'), '12,34');
     porLabelValor(porRotulo('Data'), '2026-11-10');
-    porLabelValor(porRotulo('Responsável'), profissional);
     porLabelValor(porRotulo('Autorização'), 'Autorização fictícia');
     const arquivo = porRotulo('Comprovante');
     // O `File` do jsdom desta versão não implementa `arrayBuffer()`; o dublê entrega os
@@ -319,7 +340,7 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
       .mockRejectedValue(
         new FalhaApi('pendencia_externa'),
       ) as unknown as ServicoFinanceiro['registrarDespesa'];
-    const { raiz, formulario } = prepararDespesa(registrarDespesa);
+    const { raiz, formulario } = await prepararDespesa(registrarDespesa);
     formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     await vi.waitFor(() => expect(raiz.textContent).toContain('A despesa não foi salva.'));
     expect(raiz.textContent).not.toContain('Despesa registrada');
@@ -334,7 +355,7 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
       chamadas.push({ despesa_id: entrada.despesa_id, chave });
       throw new FalhaApi('pendencia_externa');
     }) as unknown as ServicoFinanceiro['registrarDespesa'];
-    const { raiz, formulario } = prepararDespesa(registrarDespesa);
+    const { raiz, formulario } = await prepararDespesa(registrarDespesa);
     formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     await vi.waitFor(() => expect(chamadas).toHaveLength(1));
     const repetir = botao(raiz, 'Tentar de novo este mesmo lançamento');
@@ -355,7 +376,7 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
           liberar = resolve;
         }),
     ) as unknown as ServicoFinanceiro['registrarDespesa'];
-    const { raiz, formulario } = prepararDespesa(registrarDespesa);
+    const { raiz, formulario } = await prepararDespesa(registrarDespesa);
     formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     await vi.waitFor(() => expect(chamadas).toHaveLength(1));
     const outra = [...raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
@@ -374,7 +395,7 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
       .mockRejectedValue(
         new FalhaApi('sem_permissao', 403),
       ) as unknown as ServicoFinanceiro['registrarDespesa'];
-    const { raiz, formulario } = prepararDespesa(registrarDespesa);
+    const { raiz, formulario } = await prepararDespesa(registrarDespesa);
     formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     await vi.waitFor(() =>
       expect(raiz.textContent).toContain('Sua conta não pode registrar despesas.'),
@@ -527,9 +548,7 @@ describe('filtros retomáveis do financeiro', () => {
     fireEvent.click(botao(raiz, 'Consultar despesas'));
     await vi.waitFor(() => expect(listarDespesas).toHaveBeenCalledWith(caso));
     abrirAba(raiz, 'Valor por turno');
-    const campo = raiz.querySelector<HTMLInputElement>('[role="tabpanel"] input');
-    if (!campo) throw new Error('Filtro do profissional ausente');
-    fireEvent.change(campo, { target: { value: profissional } });
+    fireEvent.change(await escolha(raiz, 'Profissional'), { target: { value: profissional } });
     fireEvent.click(botao(raiz, 'Consultar valores'));
     await vi.waitFor(() => expect(raiz.textContent).toContain('Nenhum valor combinado registrado'));
     await act(async () => recusar(new FalhaApi('sem_permissao', 403)));
@@ -539,9 +558,7 @@ describe('filtros retomáveis do financeiro', () => {
     const volta = document.createElement('div');
     const desmontarVolta = montarFinanceiro(volta, servico);
     try {
-      expect(volta.querySelector<HTMLInputElement>('[role="tabpanel"] input')?.value).toBe(
-        profissional,
-      );
+      expect((await escolha(volta, 'Profissional')).value).toBe(profissional);
     } finally {
       desmontarVolta();
       volta.remove();
@@ -557,12 +574,7 @@ describe('filtros retomáveis do financeiro', () => {
     const raiz = document.createElement('div');
     const desmontar = montarFinanceiro(raiz, servico);
     abrirAba(raiz, 'Despesas do caso');
-    const campo = await vi.waitFor(() => {
-      const achado = raiz.querySelector<HTMLInputElement>('[role="tabpanel"] input');
-      if (!achado) throw new Error('Campo do caso ausente');
-      return achado;
-    });
-    fireEvent.change(campo, { target: { value: caso } });
+    fireEvent.change(await escolha(raiz, 'Caso'), { target: { value: caso } });
     botao(raiz, 'Consultar despesas').click();
     await vi.waitFor(() => expect(listarDespesas).toHaveBeenCalledWith(caso));
     desmontar();
@@ -573,7 +585,7 @@ describe('filtros retomáveis do financeiro', () => {
     expect(volta.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
       'Despesas do caso',
     );
-    expect(volta.querySelector<HTMLInputElement>('[role="tabpanel"] input')?.value).toBe(caso);
+    expect((await escolha(volta, 'Caso')).value).toBe(caso);
     expect(listarDespesas).toHaveBeenCalledTimes(1);
     desmontarVolta();
     volta.remove();
@@ -588,5 +600,70 @@ describe('filtros retomáveis do financeiro', () => {
     );
     outra.remove();
     esquecerRetomada();
+  });
+});
+
+/* Fatia 7: pessoa e caso escolhidos pelo nome, em vez de identificador digitado. */
+describe('listas por nome no financeiro (fatia 7)', () => {
+  it('escolhe o profissional pelo nome e consulta pelo identificador dele', async () => {
+    const raiz = document.createElement('div');
+    const listarValores = vi.fn(async () => []);
+    montarFinanceiro(raiz, servicoFalso({ listarValores } as Partial<ServicoFinanceiro>));
+    const lista = await escolha(raiz, 'Profissional');
+    // Só profissionais entram na lista de valores; a conta do Financeiro não.
+    expect([...lista.options].map((opcao) => opcao.textContent)).toEqual([
+      'Selecione',
+      'Ana Fictícia',
+    ]);
+    expect(raiz.textContent).not.toContain('identificador');
+    fireEvent.change(lista, { target: { value: profissional } });
+    botao(raiz, 'Consultar valores').click();
+    await vi.waitFor(() => expect(listarValores).toHaveBeenCalledWith(profissional));
+  });
+
+  it('falha dos nomes não vira lista vazia e oferece carregar de novo', async () => {
+    const raiz = document.createElement('div');
+    const consultarCatalogo = vi
+      .fn()
+      .mockRejectedValueOnce(new FalhaApi('servico_indisponivel'))
+      .mockResolvedValue(catalogoFicticio);
+    montarFinanceiro(raiz, servicoFalso({ consultarCatalogo } as Partial<ServicoFinanceiro>));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Os nomes não vieram agora.'));
+    expect(raiz.textContent).not.toContain('Nenhum profissional com acesso ativo.');
+    botao(raiz, 'Carregar os nomes de novo').click();
+    await vi.waitFor(async () =>
+      expect([...(await escolha(raiz, 'Profissional')).options].at(-1)?.textContent).toBe(
+        'Ana Fictícia',
+      ),
+    );
+    expect(consultarCatalogo).toHaveBeenCalledTimes(2);
+  });
+
+  it('a despesa mostra o caso e o responsável pelo nome', async () => {
+    const raiz = document.createElement('div');
+    const listarDespesas = vi.fn(async () => [
+      {
+        despesa_id: despesa,
+        paciente_id: caso,
+        descricao: 'Transporte fictício',
+        valor_centavos: 1234,
+        data: '2026-11-10',
+        responsavel_usuario_id: profissional,
+        autorizacao: 'Autorização fictícia',
+        autor_usuario_id: profissional,
+        registrado_em: '2026-11-10T12:00:00.000Z',
+        versao: 1,
+        retificacao_de_versao: null,
+        motivo_retificacao: null,
+        tem_comprovante: false,
+      },
+    ]);
+    montarFinanceiro(raiz, servicoFalso({ listarDespesas } as Partial<ServicoFinanceiro>));
+    abrirAba(raiz, 'Despesas do caso');
+    const lista = await escolha(raiz, 'Caso');
+    expect([...lista.options].at(-1)?.textContent).toBe('Gabriel Fictício');
+    fireEvent.change(lista, { target: { value: caso } });
+    botao(raiz, 'Consultar despesas').click();
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Responsável: Ana Fictícia'));
   });
 });

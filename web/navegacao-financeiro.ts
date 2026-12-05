@@ -1,0 +1,55 @@
+/** Navegação da conta do Financeiro (fatia 7, decisão D1 de 04/12/2026).
+ *
+ *  A conta `financeiro` não tem Seu dia, Pessoas acompanhadas, Ficha, Diário, Meu turno nem
+ *  Tarefas: a lateral dela é a área financeira, com as três abas como destinos próprios, mais
+ *  Como funciona. Esconder destinos é conforto, não autorização: cada rota clínica continua
+ *  negada no servidor e no banco para este perfil. */
+
+export type AbaFinanceiro = 'valores' | 'despesas' | 'apuracao';
+
+export const ROTA_FINANCEIRO = '#administracao/financeiro';
+
+export const destinosFinanceiro: readonly { aba: AbaFinanceiro; rotulo: string; hash: string }[] = [
+  { aba: 'valores', rotulo: 'Valores por turno', hash: `${ROTA_FINANCEIRO}/valores` },
+  { aba: 'despesas', rotulo: 'Despesas', hash: `${ROTA_FINANCEIRO}/despesas` },
+  { aba: 'apuracao', rotulo: 'Repasses', hash: `${ROTA_FINANCEIRO}/apuracao` },
+];
+
+const ROTA = /^#administracao\/financeiro(?:\/(valores|despesas|apuracao))?$/;
+
+/** A aba pedida pelo endereço, ou null quando o endereço não escolhe aba. */
+export function abaDaRotaFinanceira(hash: string): AbaFinanceiro | null {
+  return (ROTA.exec(hash)?.[1] as AbaFinanceiro | undefined) ?? null;
+}
+
+/** Endereços que a conta do Financeiro abre; qualquer outro volta para a área financeira. */
+export function rotaDoFinanceiro(hash: string): boolean {
+  return ROTA.test(hash) || hash === '#regras';
+}
+
+/** Aviso de troca de endereço feita por `history` (sem `hashchange`), para quem mostra a aba
+ *  ativa: a lateral e a própria tela do Financeiro. */
+const EVENTO_ROTA = 'ffcm:rota';
+
+export function avisarRota(): void {
+  window.dispatchEvent(new Event(EVENTO_ROTA));
+}
+
+export function assinarRota(aoMudar: () => void): () => void {
+  const eventos = ['popstate', 'hashchange', EVENTO_ROTA] as const;
+  for (const evento of eventos) window.addEventListener(evento, aoMudar);
+  return () => {
+    for (const evento of eventos) window.removeEventListener(evento, aoMudar);
+  };
+}
+
+/** A troca de aba dentro da tela acompanha o endereço sem criar entrada de histórico nem
+ *  mover o foco: o endereço só registra onde a pessoa está, para a lateral e para o voltar. */
+export function registrarAbaNoEndereco(aba: AbaFinanceiro): void {
+  if (!ROTA.test(window.location.hash)) return;
+  const destino = `${ROTA_FINANCEIRO}/${aba}`;
+  if (window.location.hash === destino) return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', `${pathname}${search}${destino}`);
+  avisarRota();
+}
