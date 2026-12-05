@@ -424,7 +424,7 @@ O inventário de E10 delimita as 12 funções. O código pode avançar em parale
 
 ## Agregadora `api` (E11) — adotada pelo dono em 03/12/2026; medir em produção antes do corte
 
-Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue as autorizações por lote.
+Desvio de D7 registrado em E11. O passo 1 já aponta para `api`; a publicação do passo 2 segue a autorização e a janela do dono.
 
 - [x] A.1 Criar `supabase/functions/api` com os padrões das funções de domínio da base e `import()` do domínio depois de casar o caminho e conferir a assinatura. As funções de domínio continuam publicáveis (E4).
   - `criarAgregadora` (`_shared/edge/agregadora.ts`) usa a borda `criarFuncaoEdge`, que agora entrega o padrão casado ao atendimento. O catálogo de 40 domínios fica em `api/dominios.ts`. Os 19 domínios com gate próprio passaram o atendimento sem alteração para `<domínio>/rota.ts`; seus `index.ts` só montam a borda. `[functions.api]` com `verify_jwt = false`, como as demais.
@@ -486,6 +486,9 @@ Desvio de D7 registrado em E11. A tabela não aponta para `api`; o corte segue a
     - os registros de estado de A.1–A.3 foram agrupados em `a9445c48`;
     - para A.6, o valor dos segredos é `derivarSegredoDaRegra(mestra, 'api', padrão)`.
 - [ ] A.6 Corte, somente após decisão do dono e autorização: aplicar o commit preparado do gerador, provisionar os segredos `api` + padrão, publicar `api`, medir na plataforma (3.4) e trocar as linhas lote a lote.
+  - **Passo 2, preparação:** encaminhar o restante dos lotes 2, 3, 4, 5 e 8, mantendo a identidade na `auth` e o lote 6 na Netlify. Provar precedência, paridade Node ↔ agregadora e inventariar as novas variáveis antes de pedir a publicação.
+  - **04/12/2026, PR #211:** 129 rewrites assinados novos ou atualizados para `api` (16 do lote 2, 19 do 3, 26 do 4, 12 do 5 e 56 do 8). As 19 regras do passo 1 e as 11 de identidade têm os mesmos nomes e destinos da base. As duas provas do simulador passaram com zero falhas no inventário. A revisão independente e a lista de variáveis estão no PR.
+  - **Paridade local pela trava da pilha:** lotes 2 (75 casos), 3 (224), 4 (117), 5 (251) e 8 (157), todos com saída 0 contra a agregadora. No lote 4 a matriz acrescentou histórico de etapa, carteira por lote, distribuição de etapas, vínculo antes e depois de revogação e o portal familiar com leitura, marca de leitura, outro caso, outro perfil e revogação. A regressão de identidade, sessão e D8 passou em 132 casos com a função `auth` e Google simulado. A pilha foi parada. A prova da CDN, os controles do navegador e a reversão pela publicação anterior seguem para a janela autorizada. As integrações externas e arquivos do lote 8 conservam as limitações de L8.4.
   - Passo 1 preparado no [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com 19 rewrites, a relação de variáveis de assinatura e as provas locais. Na CDN, a verificação de `resumo` e `casos` deve acompanhar a rota por ID no mesmo corte.
 
 ## 10. Corte final

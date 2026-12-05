@@ -115,3 +115,12 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Onde está:** [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com a base `1993e018` integrada por merge, incluindo #199 e #201. O bloco gerado encaminha 19 padrões a `api`. `resumo` e `casos` vêm antes de `/api/pacientes/:paciente_id`. A função de domínio e a agregadora compartilham a composição de pacientes, incluindo as rotas de #183 e #182.
 - **Evidência:** o simulador passou os dois testes. Na pilha descartável com Supavisor, `FFCM_PROVA_EDGE_FUNCAO=api` e `clinico.sh` compararam 251 casos no código de `82f0ce0d`, com zero falhas. A situação das demais provas e da ativação local fica registrada no PR.
 - **Próximo passo:** após a prova do release do #201 em produção, o responsável pelo corte usa a lista de 19 variáveis no PR para preparar `production`, publica após autorização e confirma paridade, precedência e reversão pela CDN. A.6 continua aberta até a execução do corte.
+
+### Passo 2 do corte (A.6), preparação
+
+- Base `c90a3448`. Mudam 129 padrões dos lotes 2, 3, 4, 5 e 8. O passo 1 e os 11 rewrites de identidade preservam as regras existentes. Agenda Google do lote 6 e a consulta individual familiar, fora do inventário Edge, continuam na Netlify.
+- PR #211 aberto em draft. A revisão independente Codex Sol em `c90a3448...ceeceadc` confirmou escopo, precedência e nomes das variáveis. Os dois achados são tratados pela guarda compatível com reversão pontual e pela matriz positiva e negativa dos cinco padrões que saem da Netlify pela primeira vez.
+- Os ensaios de barreiras, lote 8 e identidade aplicam o delta da referência local antes das requisições. Isso inclui a RPC de sessão do #201 e usa a mesma pilha descartável protegida pela trava.
+- Simulador com zero falhas. Contra `api`, os roteiros dos lotes 2, 3, 4, 5 e 8 saíram com 0 em 75, 224, 117, 251 e 157 casos, respectivamente. Os cinco caminhos que saem da Netlify pela primeira vez tiveram casos autorizados e negativos. A regressão de identidade, sessão e D8 saiu com 0 em 132 casos no roteiro com `auth`; o Google foi simulado. Nenhuma pilha do ensaio ficou ativa.
+- O PR #211 contém o inventário das 129 variáveis Runtime de `production`, os resultados locais e o acompanhamento do selo e da CI no HEAD.
+- A publicação, a provisão de segredos e a troca de tráfego aguardam autorização e medição do passo 1.
