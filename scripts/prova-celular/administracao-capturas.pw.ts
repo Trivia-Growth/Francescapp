@@ -20,7 +20,7 @@ const CONTEUDO: Readonly<Record<string, string>> = {
   acessos: 'Ana Ficticia',
   configuracao: 'Pasta raiz dos documentos',
   auditoria: 'consultar_auditoria',
-  financeiro: 'Profissional (identificador)',
+  financeiro: 'Valores combinados',
 };
 /* Acessos não tem fixture no despachante (as provas existentes forçam lista vazia). Aqui
  * três contas fictícias mostram estados distintos de criação. */

@@ -328,7 +328,7 @@
 }
 
 /* Modo amplo (decidido pela largura útil em `indice-administracao.ts`). */
-.administracao-grade:has(> .administracao-indice[data-modo="amplo"]) {
+.administracao-grade:has(> .administracao-indice[data-modo="amplo"]:not([hidden])) {
   grid-template-columns: 224px minmax(0, 1fr);
   gap: 32px;
   align-items: start;
