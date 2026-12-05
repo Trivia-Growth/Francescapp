@@ -199,7 +199,14 @@ export function obterResposta(url, metodo, cenario) {
     caminho === caminhoListaFamiliar ||
     caminho.startsWith(`${caminhoListaFamiliar}/`);
   if (rotaFamiliar !== (perfil === 'familia')) return erro('sem_permissao');
-  if (sessoesPorRota.includes(caminho)) return sucesso(sessoes[perfil]);
+  if (sessoesPorRota.includes(caminho)) {
+    const sessao = sessoes[perfil];
+    return sucesso(
+      cenario.funcao
+        ? { ...sessao, usuario: { ...sessao.usuario, funcao: cenario.funcao } }
+        : sessao,
+    );
+  }
   if (rotaFamiliar) {
     const vinculos = cenario.extra === 'familia-sem-vinculo' ? [] : [projecaoBasica(caso)];
     if (caminho === caminhoListaFamiliar) return sucesso({ itens: vinculos, proximo_cursor: null });

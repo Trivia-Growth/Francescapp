@@ -41,6 +41,7 @@ type OpcoesTurnoProprio = {
     ): Promise<void>;
   };
   painelLocalizacao?: ReactNode;
+  confirmarAberturaNoBotao?: boolean;
 };
 
 /** A última leitura confirmada deste acesso. Falha e recuperação ocultam o conteúdo
@@ -642,7 +643,7 @@ export function TelaTurnoProprio({
   function enviar() {
     if (
       confirmacaoDesabilitada ||
-      !confirmacaoRef.current?.checked ||
+      (!opcoes.confirmarAberturaNoBotao && !confirmacaoRef.current?.checked) ||
       !permiteAbrirRef.current ||
       pendenteRef.current ||
       execucaoPendenteRef.current ||
@@ -757,7 +758,11 @@ export function TelaTurnoProprio({
           </Botao>
         </div>
         <Formulario className="meu-turno-abertura" hidden={escondeAbertura} aoEnviar={enviar}>
-          <label className="meu-turno-confirmacao" htmlFor="turno-proprio-confirmar">
+          <label
+            className="meu-turno-confirmacao"
+            htmlFor="turno-proprio-confirmar"
+            hidden={opcoes.confirmarAberturaNoBotao}
+          >
             <input
               id="turno-proprio-confirmar"
               name="confirmar"
@@ -773,9 +778,9 @@ export function TelaTurnoProprio({
             peso="principal"
             tipo="submit"
             hidden={escondeAbertura}
-            disabled={confirmacaoDesabilitada || !marcado}
+            disabled={confirmacaoDesabilitada || (!marcado && !opcoes.confirmarAberturaNoBotao)}
           >
-            Abrir meu turno
+            {opcoes.confirmarAberturaNoBotao ? 'Confirmar abertura do turno' : 'Abrir meu turno'}
           </Botao>
         </Formulario>
         {turnoConfirmado && permiteAbrir && editoresPendentes.passagem ? (
