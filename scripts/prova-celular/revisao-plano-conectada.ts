@@ -165,7 +165,13 @@ if (integradaCentral) assert.equal(centralTemVencida(), 't');
 if (integradoPortal) assert.equal(avisosDaFamilia(8), '0');
 
 async function capturar(pagina: Page, diretorio: string, nome: string) {
-  await pagina.evaluate(() => document.fonts.ready.then(() => undefined));
+  const fontes = await pagina.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts]
+      .filter((fonte) => fonte.status === 'loaded')
+      .map((fonte) => fonte.family);
+  });
+  assert.ok(fontes.includes('Cormorant Garamond') && fontes.includes('DM Sans'), fontes.join(', '));
   assert.equal(
     await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     true,
