@@ -125,6 +125,11 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 - [ ] L1a Atender ao pedido de entrada em tela inteira do mesmo PR. Em 320×568, 390×700, 390×844, 768×1024, 1024×768 e 1440×900 a tela inicial cabe sem rolagem. Usar fotografia aprovada em fundo integral, contraste AA, marca editorial, primeira ação Google, movimento reduzível e mídia responsiva. Verificar feedback por teclado, contratos da L1 e LCP/CLS comparáveis. [Comparativos, variantes, movimento e revisão](../../../docs/auditoria-visual-2026-12/evidencias-login/tela-inteira/README.md). Aceite visual pendente.
 
+## Acolhimento institucional · R2/R3
+
+- [x] 4.3.1 Compor a faixa institucional, as cinco etapas ilustradas e a galeria em Como funciona. Usar Configuração (FR-041) para textos e publicação voluntária pelo Administrador, com confirmação explícita da autorização externa, autoria, data, auditoria e retirada. Ocultar conteúdo ausente; mostrar indicação a preencher ao Administrador. Comprovar autenticação, alçada de gravação e retirada em nova leitura, e comparar a composição em 390 e 1440 px com R2/R3. **SC-VIS-028-A/B/C, FR-041.**
+- Evolução a confirmar: aceite da publicação de imagem pelo próprio integrante em seu login.
+
 ## Jornadas · Fatia 2
 
 - [ ] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.
