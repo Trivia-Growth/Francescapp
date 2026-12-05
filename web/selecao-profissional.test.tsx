@@ -549,3 +549,46 @@ it('revoga vínculo selecionado com motivo e atualiza estado observado', async (
   confirmacoes.encerrar();
   raiz.remove();
 });
+
+// J4b: o CM responsável escolhe pelo catálogo do caso, nunca pelas concessões da
+// Administradora; o próprio CM identifica o seu vínculo, mas não é opção de concessão.
+it('usa o catálogo do caso do CM, sem consultar as concessões da Administradora', async () => {
+  const raiz = document.createElement('div');
+  const api = {
+    ...barreiraIndisponivel,
+    listarProfissionais: vi.fn(),
+    listarVinculosProfissionais: vi.fn().mockResolvedValue({
+      itens: [
+        { id: 'v1', usuario_id: 'cm-ficticio', revogado: false, versao: 1 },
+        { id: 'v2', usuario_id: 'colega-ficticio', revogado: false, versao: 1 },
+      ],
+      proximo_cursor: null,
+    }),
+  } as unknown as ClienteFFCM;
+  const catalogo = vi.fn().mockResolvedValue({
+    proximo_cursor: null,
+    itens: [
+      { usuarioId: 'cm-ficticio', rotulo: 'Carla Fictícia', elegivel: false, revogavel: false },
+      { usuarioId: 'colega-ficticio', rotulo: 'Eva Fictícia', elegivel: false },
+      { usuarioId: 'profissional-ficticio', rotulo: 'Davi Fictício', elegivel: true },
+    ],
+  });
+  render(
+    createElement(TelaSelecaoProfissional, {
+      pacienteId: 'paciente-ficticio',
+      api,
+      acessoPerdido: () => false,
+      alteracaoPendente: () => {},
+      catalogo,
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(linhaDe(raiz, 'Carla Fictícia')).toContain('Ativo'));
+  const opcoes = [...raiz.querySelectorAll('option')].map((opcao) => opcao.value);
+  expect(opcoes).toContain('profissional-ficticio');
+  expect(opcoes).not.toContain('cm-ficticio');
+  expect(api.listarProfissionais).not.toHaveBeenCalled();
+  // Quem gere o caso não é oferecido para revogação; o colega (mesmo inativo) é.
+  expect(linhaDe(raiz, 'Carla Fictícia')).not.toContain('Selecionar para revogação');
+  expect(linhaDe(raiz, 'Eva Fictícia')).toContain('Selecionar para revogação');
+});

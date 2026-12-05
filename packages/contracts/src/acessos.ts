@@ -6,6 +6,7 @@ export const funcaoContaSchema = z.enum([
   'case_manager',
   'familia',
   'profissional',
+  'financeiro',
 ]);
 export const metodoAcessoSchema = z.enum(['google_workspace', 'interno']);
 export const estadoAcessoSchema = z.enum([
@@ -48,7 +49,8 @@ export const criarAcessoSchema = z.discriminatedUnion('metodo', [
     .object({
       nome: z.string().trim().min(1).max(200),
       email: z.string().trim().email().max(254),
-      funcao: funcaoContaSchema,
+      // Financeiro por Google entra pelo convite de Equipe; o acesso gerenciado dele é só interno.
+      funcao: funcaoContaSchema.exclude(['financeiro']),
       metodo: z.literal('google_workspace'),
       motivo: z.string().trim().min(1).max(500),
       operacao_id: uuidSchema,

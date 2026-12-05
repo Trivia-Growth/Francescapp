@@ -70,6 +70,32 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // J4b (E12): catálogo da Equipe do caso para o CM responsável, sem função legada.
+  'equipe-caso': async (fonte) => {
+    const [{ atenderEquipeCaso }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/equipe-caso.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderEquipeCaso(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
+  // E12: J5 e J6, servido somente pela agregadora.
+  compromissos: async (fonte) => {
+    const [{ atenderCompromissosCaso }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/compromissos-caso.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderCompromissosCaso(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
@@ -210,6 +236,9 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
     (
       await import('../../../netlify/functions/_shared/rota-avisos-familia.ts')
     ).criarRotaAvisosFamilia(fonte),
+  // E12: domínio novo (J13), servido somente pela agregadora.
+  tour: async (fonte) =>
+    (await import('../../../netlify/functions/_shared/rota-tour.ts')).criarRotaTour(fonte),
   'conversao-diario-tarefa': (fonte) =>
     comRota(
       fonte,

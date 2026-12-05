@@ -533,9 +533,6 @@ export function TelaListaPacientes({
             <Esqueleto ocupado={atualizandoResumo && resumo.estado === 'pronto'}>
               <PainelResumoCarteira leitura={resumo} nivelTitulo={nivelPainel} />
             </Esqueleto>
-            {resumo.estado === 'carregando' ? (
-              <Esqueleto ocupado aria-hidden="true" className="francescato-casos-espera" />
-            ) : null}
           </div>
         ) : null}
         {!seletor && (agenda || dados || etapasDisponiveis || atencaoElegivel) ? (
@@ -547,9 +544,6 @@ export function TelaListaPacientes({
                   {...agenda}
                   nivelTitulo={nivelPainel}
                 />
-                {agenda.leitura.estado === 'carregando' ? (
-                  <Esqueleto ocupado aria-hidden="true" className="francescato-casos-espera" />
-                ) : null}
               </div>
             ) : null}
             {etapasDisponiveis ? (

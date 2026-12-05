@@ -1,0 +1,33 @@
+{
+  "rotulo": "base-main",
+  "sha": "6591760343481ae3ce59cdba17f196cd95e1e21d",
+  "chromium": "159.0.8154.6",
+  "node": "v24.22.3",
+  "perfil": "390x844, toque, CPU 4x, sem estrangulamento de rede, dublê local",
+  "rodadas": 5,
+  "carga_home": {
+    "lcp_ms": 1640,
+    "cls": 0.078,
+    "lcp_amostras_ms": [1716, 1640, 1460, 1524, 1676]
+  },
+  "peso_primeira_visita": {
+    "js_gzip_kib": 247.33,
+    "css_gzip_kib": 25.4,
+    "arquivos": 10
+  },
+  "carga_casos": {
+    "lcp_ms": 192,
+    "cls": 0.419,
+    "lcp_amostras_ms": [196, 192, 208, 188, 184]
+  },
+  "interacao_home_para_ficha": {
+    "inp_ms": 248,
+    "troca_ms": 324.3,
+    "inp_amostras_ms": [248, 240, 272, 264, 224]
+  },
+  "interacao_casos_para_ficha": {
+    "inp_ms": 224,
+    "troca_ms": 369.4,
+    "inp_amostras_ms": [256, 224, 224, 208, 232]
+  }
+}

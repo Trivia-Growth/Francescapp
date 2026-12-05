@@ -1,4 +1,10 @@
+import { useEffect, useState } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
+import {
+  type CompromissosCaso,
+  type FiltrosCompromissosCaso,
+  rotuloTipoCompromisso,
+} from '../packages/contracts/src/compromisso-caso.js';
 import { HojeProfissional, type PropsHojeProfissional } from './hoje-profissional.js';
 import { RegistroRapido } from './registro-rapido.js';
 import { criarServicoDiarioHttp } from './servico-diario-http.js';
@@ -25,18 +31,50 @@ export type PropsHoje = Pick<
     confirmar?: boolean,
   ): Promise<void>;
   aoRegistrar(pacienteId: string): void;
+  /** J5: compromissos do caso; interruptor desligado ou falha deixam o Hoje só com turnos. */
+  lerCompromissos?(filtros: FiltrosCompromissosCaso, sinal: AbortSignal): Promise<CompromissosCaso>;
 };
+
+const diaCivil = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
+function useCompromissosDaSemana(ler: PropsHoje['lerCompromissos']) {
+  const [itens, definirItens] = useState<PropsHojeProfissional['compromissos']>();
+  useEffect(() => {
+    if (!ler) return;
+    const controle = new AbortController();
+    const agora = new Date();
+    const hoje = diaCivil.format(agora);
+    const fim = new Date(`${hoje}T00:00:00-03:00`);
+    fim.setUTCDate(fim.getUTCDate() + 7);
+    void ler({ inicio: agora.toISOString(), fim: fim.toISOString() }, controle.signal).then(
+      (dados) => {
+        if (controle.signal.aborted) return;
+        definirItens(
+          dados.itens
+            .filter((item) => item.situacao === 'previsto')
+            .map(({ id, tipo, inicio }) => ({ id, tipo: rotuloTipoCompromisso[tipo], inicio })),
+        );
+      },
+      () => undefined,
+    );
+    return () => controle.abort();
+  }, [ler]);
+  return itens;
+}
 
 export function TelaHoje({
   identidadeAtual,
   listarCasos,
   aoAbrir,
   aoRegistrar,
+  lerCompromissos,
   ...props
 }: PropsHoje) {
+  const compromissos = useCompromissosDaSemana(lerCompromissos);
   return (
     <HojeProfissional
       {...props}
+      compromissos={props.compromissos ?? compromissos}
       aoTurno={(item) =>
         aoAbrir(
           { id: item.paciente_id, nome: item.paciente_nome, nome_preferencia: null },

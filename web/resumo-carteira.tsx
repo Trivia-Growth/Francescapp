@@ -1,8 +1,10 @@
+import { NumeroContado } from './componentes/ui/numero-contado.js';
 import { CalendarDays, ClipboardList, Folder, Layers3, RotateCw } from 'lucide-react';
 import { useId, useRef } from 'react';
 import type { ResumoCarteira } from '../packages/contracts/src/cadastro.js';
 import { rotulosSituacao } from './acompanhamento-caso.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 
 export type PropsResumoCarteira =
   | { estado: 'carregando' }
@@ -57,7 +59,13 @@ function Indicadores({ dados }: { dados: ResumoCarteira }) {
             <Icone size={22} aria-hidden="true" />
             <dt>{rotulo}</dt>
             <dd>
-              <strong>{numero.format(quantidade)}</strong>
+              <strong>
+                <NumeroContado
+                  chave={`resumo-${rotulo}`}
+                  valor={quantidade}
+                  formatar={numero.format}
+                />
+              </strong>
               {periodo ? <small>{periodo}</small> : null}
             </dd>
           </div>
@@ -92,9 +100,7 @@ export function PainelResumoCarteira({
       </header>
       {leitura.estado === 'pronto' ? <Indicadores dados={leitura.dados} /> : null}
       {leitura.estado === 'carregando' ? (
-        <div className="francescato-painel francescato-resumo-estado">
-          <output>Carregando indicadores da carteira…</output>
-        </div>
+        <EsperaComForma forma="indicadores" rotulo="Carregando indicadores da carteira…" />
       ) : null}
       {leitura.estado === 'erro' ? (
         <div className="francescato-painel francescato-resumo-estado">

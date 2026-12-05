@@ -46,7 +46,21 @@ const headers = {
   'Referrer-Policy': 'no-referrer',
 };
 
-type Cifra = Awaited<ReturnType<typeof carregarCofreNativo>>['cifra'];
+export type Cifra = Awaited<ReturnType<typeof carregarCofreNativo>>['cifra'];
+
+/** Nome exibível do paciente a partir dos envelopes autorizados pela RPC. */
+export async function decifrarNomesPacientes(
+  pacientes: z.infer<typeof pacienteBasicoRpcSaidaSchema>[],
+  cifra: Cifra,
+): Promise<Map<string, string>> {
+  const pessoas = await Promise.all(
+    pacientes.map(async (paciente) => {
+      const p = await projetarPacienteBasicoExperimental(paciente, cifra);
+      return [p.id, p.nome_preferencia || p.nome] as const;
+    }),
+  );
+  return new Map(pessoas);
+}
 
 /** Nome exibível de cada profissional: o nome gerenciado ou, na falta, a parte local do e-mail
  * institucional. Um envelope que não decifra vira `null`, sem derrubar a leitura. Reusado por
@@ -86,16 +100,10 @@ export async function decifrarNomesEquipe(
 
 async function projetarAgenda(resposta: unknown, cifra: Cifra) {
   const { itens, pacientes, profissionais } = respostaRpc.parse(resposta);
-  const [pessoas, nomesEquipe] = await Promise.all([
-    Promise.all(
-      pacientes.map(async (paciente) => {
-        const p = await projetarPacienteBasicoExperimental(paciente, cifra);
-        return [p.id, p.nome_preferencia || p.nome] as const;
-      }),
-    ),
+  const [nomes, nomesEquipe] = await Promise.all([
+    decifrarNomesPacientes(pacientes, cifra),
     decifrarNomesEquipe(profissionais, cifra),
   ]);
-  const nomes = new Map(pessoas);
   return agendaOperacaoSchema.parse(
     itens.map((item) => ({
       ...item,
