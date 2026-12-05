@@ -340,4 +340,6 @@ Implementação no [draft #212](https://github.com/Trivia-Growth/Francescapp/pul
 
 O teste SQL nativo passou de novo, agora com WebP real fictício e recusa de bytes fora do formato. Os cinco testes Vitest focais passaram, incluindo o simulador de encaminhamento e a resposta legada com galeria inválida. O build Vite e quatro cenários Chromium passaram. Cobriram 390 e 1440 px, ausência de rolagem horizontal, axe, upload real do navegador, confirmação, retirada simulada e chegada de resposta atrasada em segundo plano. O Chromium de teste produz WebP com perfil de cor estendido, e a preparação mantém só o quadro recodificado. [Comparativos e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-acolhimento/README.md)
 
+**Gate.** Na primeira rodada de `verificar:pr`, a prova de semente de FR-041 esperava exatamente quatro atalhos de Configuração para Administrador. A asserção passou a distinguir os quatro avisos das regras e o aviso institucional, sem liberar o atalho aos outros perfis.
+
 **Pendências.** A prova conectada aguarda a pilha compartilhada em uso pela frente de jornadas. O selo local, a ativação do PR e a CI ainda estão pendentes. Nada foi publicado remotamente no Supabase. Textos e fotos definitivas aguardam a Edilaine.
