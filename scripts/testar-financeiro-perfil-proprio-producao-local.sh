@@ -13,7 +13,8 @@ set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14)
   supabase/tests/financeiro_perfil_proprio_producao.sql \
   supabase/tests/financeiro_perfil_concorrencia_producao.sql
 rc=0
-saida=$(PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
+# Contêiner próprio: o verificar:banco roda suítes em paralelo e o nome padrão é compartilhado.
+saida=$(CONTEINER=ffcm-ensaio-fp-$$ PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
 printf '%s\n' "$saida"
 [ "$rc" = 0 ] || exit "$rc"
 for marca in FASE_A_FINANCEIRO_TODOS_OS_CASOS_OK FASE_B_SEM_ACESSO_CLINICO_OK FASE_C_NEGATIVAS_OK \
