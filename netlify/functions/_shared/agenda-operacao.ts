@@ -49,46 +49,64 @@ const headers = {
   'Referrer-Policy': 'no-referrer',
 };
 
-type Cifra = Awaited<ReturnType<typeof carregarCofreNativo>>['cifra'];
+export type Cifra = Awaited<ReturnType<typeof carregarCofreNativo>>['cifra'];
+
+type NomeEquipeRpc = z.infer<typeof respostaRpc>['profissionais'][number];
+
+/** Nome exibível do paciente a partir dos envelopes autorizados pela RPC. */
+export async function decifrarNomesPacientes(
+  pacientes: z.infer<typeof pacienteBasicoRpcSaidaSchema>[],
+  cifra: Cifra,
+): Promise<Map<string, string>> {
+  const pessoas = await Promise.all(
+    pacientes.map(async (paciente) => {
+      const p = await projetarPacienteBasicoExperimental(paciente, cifra);
+      return [p.id, p.nome_preferencia || p.nome] as const;
+    }),
+  );
+  return new Map(pessoas);
+}
+
+/** Nome do profissional (acesso gerenciado) ou rótulo derivado do e-mail institucional. */
+export async function decifrarNomesEquipe(
+  profissionais: readonly NomeEquipeRpc[],
+  cifra: Cifra,
+): Promise<Map<string, string | null>> {
+  const equipe = await Promise.all(
+    profissionais.map(async ({ id, nome }) => {
+      const envelope = campoCifradoSchema.safeParse(nome?.conteudo);
+      if (!nome || !envelope.success) return [id, null] as const;
+      const registro = { registro_id: nome.id, formato: 1 } as const;
+      const valor = await cifra
+        .decifrar(
+          envelope.data,
+          nome.campo === 'nome'
+            ? { ...registro, tabela: 'identidade.acesso_gerenciado', campo: 'nome' }
+            : { ...registro, tabela: 'identidade.concessao_equipe', campo: 'email' },
+        )
+        .catch(() => null);
+      if (!valor) return [id, null] as const;
+      const apresentacao =
+        nome.campo === 'nome'
+          ? valor
+          : valor
+              .split('@')[0]
+              ?.split(/[._+-]+/)
+              .filter(Boolean)
+              .map((parte) => parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1))
+              .join(' ');
+      return [id, apresentacao?.trim() || null] as const;
+    }),
+  );
+  return new Map(equipe);
+}
 
 async function projetarAgenda(resposta: unknown, cifra: Cifra) {
   const { itens, pacientes, profissionais } = respostaRpc.parse(resposta);
-  const [pessoas, equipe] = await Promise.all([
-    Promise.all(
-      pacientes.map(async (paciente) => {
-        const p = await projetarPacienteBasicoExperimental(paciente, cifra);
-        return [p.id, p.nome_preferencia || p.nome] as const;
-      }),
-    ),
-    Promise.all(
-      profissionais.map(async ({ id, nome }) => {
-        const envelope = campoCifradoSchema.safeParse(nome?.conteudo);
-        if (!nome || !envelope.success) return [id, null] as const;
-        const registro = { registro_id: nome.id, formato: 1 } as const;
-        const valor = await cifra
-          .decifrar(
-            envelope.data,
-            nome.campo === 'nome'
-              ? { ...registro, tabela: 'identidade.acesso_gerenciado', campo: 'nome' }
-              : { ...registro, tabela: 'identidade.concessao_equipe', campo: 'email' },
-          )
-          .catch(() => null);
-        if (!valor) return [id, null] as const;
-        const apresentacao =
-          nome.campo === 'nome'
-            ? valor
-            : valor
-                .split('@')[0]
-                ?.split(/[._+-]+/)
-                .filter(Boolean)
-                .map((parte) => parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1))
-                .join(' ');
-        return [id, apresentacao?.trim() || null] as const;
-      }),
-    ),
+  const [nomes, nomesEquipe] = await Promise.all([
+    decifrarNomesPacientes(pacientes, cifra),
+    decifrarNomesEquipe(profissionais, cifra),
   ]);
-  const nomes = new Map(pessoas);
-  const nomesEquipe = new Map(equipe);
   return agendaOperacaoSchema.parse(
     itens.map((item) => ({
       ...item,

@@ -98,7 +98,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Dependências:** J2 mergeada. A tarefa 0.1 está decidida (absorção da agenda local).
 
 - [ ] 7.0 Ajustar o delta de `agenda-local-e-lembretes` (FR-089) para o compromisso do caso e migrar seus lembretes para avisos no app, sem tabela paralela.
-- [ ] 7.1 Testes SQL: criar com vínculo; sem vínculo é negado; colega recebe só horário e tipo; audiência `equipe` não chega à família; correção preserva a versão.
+- [x] 7.1 Testes SQL: criar com vínculo; sem vínculo é negado; colega recebe só horário e tipo; audiência `equipe` não chega à família; correção preserva a versão. **(05/12/2026)** `supabase/tests/compromissos_caso_local.sql` pelo runner `scripts/testar-compromissos-caso-local.sh` (via `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh`): passou, com interruptor, atestado, sessão alheia, família na RPC da equipe, outro caso, profissional não vinculado, colega sem conteúdo e sem alteração, CM e Administradora, retirada da família, conflito de versão, revogação e auditoria.
 - [ ] 7.2 Escrita e leitura nas telas.
 - [ ] 7.3 Portal lendo compromissos do caso. A publicação manual de compromisso deixa de ser oferecida.
 - [ ] 7.4 Ativação. O espelho Google fica como tarefa futura opcional, sem bloquear.
@@ -142,7 +142,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Servidor:** `cadastro.pedido_remarcacao`, regra de 24 h no banco, aceite com nova versão do compromisso e avisos J8.
 **Dependências:** J5, J8.
 
-- [ ] 10.1 Testes SQL: 48 h aceito; 20 h recusado; família de outro caso negada; aceite versiona.
+- [x] 10.1 Testes SQL: 48 h aceito; 20 h recusado; família de outro caso negada; aceite versiona. **(05/12/2026)** Mesmo arquivo da 7.1: 48 h aberto, 20 h recusado no banco, família de outro caso e profissional negados na decisão, aceite com versão nova e anterior preservada, recusa com motivo, aviso só para quem pediu e pedido duplicado recusado.
 - [ ] 10.2 Telas e ativação.
 
 **Aceite:** cenários de FR-105.

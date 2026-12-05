@@ -33,7 +33,7 @@ import { createHash } from 'node:crypto';
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
 // E12: domínios novos sem uma função legada para reversão por caminho.
-export const dominiosExclusivosDaApi: readonly string[] = ['agenda'];
+export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'compromissos'];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
@@ -242,6 +242,16 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
+  // J5 e J6: compromissos do caso e remarcação pela família (E12, só na agregadora).
+  { padrao: '/api/agenda/compromissos', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/compromissos/:compromisso_id', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/remarcacoes', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/remarcacoes/:pedido_id', funcao: 'compromissos', destino: 'api' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/compromissos/:compromisso_id/remarcacao',
+    funcao: 'compromissos',
+    destino: 'api',
+  },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',

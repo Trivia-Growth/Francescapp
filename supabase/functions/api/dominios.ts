@@ -44,6 +44,19 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // E12: J5 e J6, servido somente pela agregadora.
+  compromissos: async (fonte) => {
+    const [{ atenderCompromissosCaso }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/compromissos-caso.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderCompromissosCaso(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
