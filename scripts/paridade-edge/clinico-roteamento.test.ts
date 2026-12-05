@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import {
   gerarBlocoNetlifyToml,
   regraNetlify,
+  rotasSemRegraNetlify,
   tabelaEncaminhamentoApi,
 } from '../../netlify/functions/_shared/encaminhamento-api.ts';
 
@@ -35,6 +36,11 @@ it('cada caminho clínico pode voltar para a Netlify mantendo as outras 16 regra
       clinica.destino === 'netlify',
     );
 
+    // Sondagem sem cliente, fora do netlify.toml pelo limite de regras assinadas (05/12/2026).
+    if (rotasSemRegraNetlify.has(clinica.padrao)) {
+      expect(gerado).not.toContain(regraNetlify({ ...clinica, destino: 'edge' }));
+      continue;
+    }
     const revertido = gerarBlocoNetlifyToml(
       corte.map((rota) =>
         rota.padrao === clinica.padrao ? { ...rota, destino: 'netlify' } : rota,
