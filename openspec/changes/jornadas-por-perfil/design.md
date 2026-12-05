@@ -50,10 +50,10 @@ Fatos do código que condicionam o desenho:
 Uma função `operacao.motivos_atencao(p_paciente_ids uuid[])`, `security definer` e com o gate de alcance do chamador, devolve os motivos por caso: `pendencia_vencida`, `plano_vencido`, `familia_sem_retorno` e `sem_registro`, com a data de referência de cada um.
 
 - A Central da Edilaine (J3) e "Meus casos" (J4) consomem a mesma função. A ordenação é por número de motivos e depois pelo motivo mais antigo.
-- X vem de `ffcm.atencao.dias_sem_registro`, inteiro no catálogo administrado e editável em Configuração. A exposição é `servidor`.
+- X vem de `ffcm.atencao.dias_sem_registro`, inteiro no catálogo administrado, com padrão de 7 dias, editável em Configuração. A exposição é `servidor`.
 - `plano_vencido` só entra quando J9 existir. Antes disso, o motivo fica ausente, não falso.
 - "Família sem retorno" é o relato familiar com pedido de retorno da coordenação ainda sem retorno publicado.
-- "Registro" é qualquer entrada vigente no Diário ou registro de turno do caso. A lista exata fica pendente (ver abaixo).
+- "Registro" é qualquer entrada vigente no Diário ou registro de turno do caso.
 - Não é avaliação clínica. A interface repete o aviso já usado no sinal operacional.
 
 ### 2. Alcance do Case Manager
@@ -77,7 +77,7 @@ O gate "responsável vigente" vale para os casos em que o usuário é `responsav
 
 A leitura para profissionais do caso que não são o responsável projeta só `inicio`, `fim` e `tipo` (decisão 14).
 
-Antes de implementar J5, a coordenação decide se `agenda-local-e-lembretes`, compromisso local por pessoa titular, é absorvida (o compromisso local vira compromisso do caso com `profissional_usuario_id`) ou mantida como agenda pessoal separada. As duas não podem nascer com tabelas paralelas para o mesmo compromisso.
+`agenda-local-e-lembretes`, compromisso local por pessoa titular, é absorvida por J5 (default da coordenação de 04/12/2026): o compromisso local vira compromisso do caso, e os lembretes viram avisos no app. Não há tabela paralela para o mesmo compromisso.
 
 O espelho Google é uma tarefa posterior e opcional. Nada em J5 depende dele.
 
@@ -135,7 +135,8 @@ Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retif
 | `recebimento` | cobrança, data, forma, valor |
 | `nota_fiscal` | direção `emitida_familia` \| `recebida_profissional`, número, data, valor, anexo, ligação a cobrança ou linha de repasse |
 
-- O repasse por sessão realizada usa compromisso realizado (J5 + FR-024) com valor acordado por sessão, além do valor por turno existente. Isso exige J5.
+- O repasse por sessão realizada usa compromisso realizado (J5 + FR-024) com a mesma tabela de valor acordado do turno; a linha indica a unidade. Isso exige J5.
+- Os avulsos são lançados pelo Financeiro, com sugestão automática a partir do realizado.
 - O acesso é do perfil Financeiro (J7) e da Administradora. Família, CM e Profissional são negados no banco.
 - O anexo segue o padrão do comprovante de despesa.
 
@@ -172,10 +173,16 @@ Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retif
 - **Avisos derivados.** Uma revogação de publicação precisa retirar o aviso da família na próxima leitura.
 - **Financeiro.** A troca de perfil (J7) muda políticas. J12 não começa antes de J7 provar positivo e negativo.
 
+## Defaults da coordenação (04/12/2026)
+
+Registrados no PR #218. Valem até decisão diferente do solicitante.
+
+- **X padrão:** 7 dias, ajustável pela Administradora em Configuração. Conta como registro qualquer entrada vigente no Diário ou registro de turno do caso.
+- **Agenda local:** `agenda-local-e-lembretes` é absorvida por J5. O compromisso local vira `cadastro.compromisso_caso`, e os lembretes declarados seguem como avisos no app (FR-072). FR-089 é reconciliado no delta de J5, sem tabela paralela.
+- **Avulsos:** lançados pelo Financeiro. O sistema sugere os avulsos a partir do turno ou da sessão extra realizada, e a sugestão só vira cobrança quando o Financeiro confirma.
+- **Valor por sessão:** usa a mesma tabela do valor acordado por turno (por profissional, com vigência). A unidade turno ou sessão fica na linha, sem tabela nova.
+- **Tour:** os passos são rascunhados por perfil para revisão do solicitante (tarefa 15.1).
+
 ## Pendente de confirmação do solicitante
 
-- O valor padrão de X (dias sem registro) e quais registros contam.
-- Uso de IA na redação do relatório mensal (v1 sem IA).
-- Se os avulsos nascem automaticamente do turno ou da sessão extra realizada ou se são lançados pelo Financeiro.
-- Valor acordado por sessão: por profissional, por tipo de sessão ou por caso.
-- Se a agenda local por pessoa (`agenda-local-e-lembretes`) é absorvida por J5.
+- Uso de IA (OpenRouter) na redação do relatório mensal. A v1 é sem IA até a decisão.

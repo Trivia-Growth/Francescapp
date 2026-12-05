@@ -13,25 +13,21 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 
 ## Próximo passo
 
-- Onda 1, em paralelo: J3 (tarefas 1.x), J9 (2.x), J8 (3.x), J15 (4.1), J16 (5.1). J3 e as telas da casca começam depois do merge de J1.
-- Tarefa 0.1 (reconciliar a agenda local com J5) antes de iniciar J5.
+- Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).
 
 ## Bloqueadores
 
-- J5 depende da tarefa 0.1 e do merge de J2 (#214).
+- J5 depende do merge de J2 (#214).
 - J12a, J12b e J12c dependem da frente J7 (perfil Financeiro) provada.
 - As provas conectadas locais dependem da tarefa 0.2 (bancada servindo todas as rotas).
 
 ## Decisões vigentes nesta mudança
 
 - D1 a D5 e as decisões 1 a 20 de 04/12/2026, listadas em `design.md`.
+- Defaults da coordenação de 04/12/2026 (design): X = 7 dias; agenda local absorvida por J5; avulsos lançados pelo Financeiro com sugestão do realizado; valor por sessão na mesma tabela do turno; passos do tour rascunhados para revisão.
 - Substituem: "sem periodicidade obrigatória de revisão" (`plano-cuidado-objetivos`), a exclusão de cobrança, mensalidade e contrato (`financeiro-despesa-e-repasse`) e a agenda com origem no Google (`agenda-e-carteira`).
 
 ## Pendente de confirmação do solicitante
 
-- Valor padrão de X (dias sem registro) e quais registros contam.
-- IA na redação do relatório mensal (v1 sem IA).
-- Avulsos gerados automaticamente a partir do realizado ou lançados pelo Financeiro.
-- Base do valor por sessão: profissional, tipo de sessão ou caso.
-- Absorver ou manter `agenda-local-e-lembretes` (tarefa 0.1).
-- Passos do tour por perfil (tarefa 15.1).
+- IA na redação do relatório mensal (v1 sem IA; a coordenação vai perguntar).
+- Aprovação dos passos do tour por perfil, depois do rascunho (tarefa 15.1).

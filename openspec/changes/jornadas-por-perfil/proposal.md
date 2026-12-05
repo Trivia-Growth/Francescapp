@@ -19,7 +19,7 @@ Em 04/12/2026 o solicitante respondeu às decisões D1 a D5 e a cinco rodadas de
 
 Requisitos novos FR-100 a FR-113, na capacidade `jornadas-por-perfil`, fase de origem Evolução, e fatias de execução J3 a J16:
 
-- **J3 · Regra de atenção e Central da Edilaine** (FR-100, FR-101). Um caso pede atenção quando tem pendência vencida, plano vencido, família sem retorno ou nenhum registro há X dias, com X ajustável pela Administradora. A primeira tela da Edilaine mostra esses casos e, abaixo, só indicadores de operação, sem financeiro.
+- **J3 · Regra de atenção e Central da Edilaine** (FR-100, FR-101). Um caso pede atenção quando tem pendência vencida, plano vencido, família sem retorno ou nenhum registro há X dias, com X ajustável pela Administradora (padrão de 7 dias). A primeira tela da Edilaine mostra esses casos e, abaixo, só indicadores de operação, sem financeiro.
 - **J4 · Meus casos do Case Manager** (FR-102, FR-103). Carteira do responsável ordenada pela mesma regra. O CM responsável gere o acesso da família, a equipe do caso e a exportação dos seus casos (D3).
 - **J5 · Compromissos do caso** (FR-104). A agenda nasce no sistema (D4): escala mais compromissos do caso. O CM e os profissionais do caso criam e alteram. Os profissionais do caso veem os compromissos dos colegas só com horário e tipo. O Google é espelho opcional.
 - **J6 · Remarcação pedida pela família** (FR-105). Com antecedência mínima de 24 h, confirmada pelo CM.
@@ -61,7 +61,7 @@ Estas frentes não são duplicadas aqui. As fatias desta mudança dependem delas
 
 - `plano-e-coordenacao`: a decisão de 10–11/11/2026 em `plano-cuidado-objetivos` ("sem periodicidade obrigatória de revisão") é substituída por cadência por caso com padrão mensal e lembrete (decisão 4, 04/12/2026).
 - `financeiro-do-cuidado` (`financeiro-despesa-e-repasse`): a exclusão "cobrança da família, mensalidade, contrato" é revogada por D2 e pelas decisões 9 a 12. A exigência de vínculo para a audiência financeira é substituída pelo perfil próprio de D1 (frente J7).
-- `agenda-e-carteira`: a origem da agenda passa a ser o sistema (D4). `agenda-local-e-lembretes` (FR-089, compromisso local por pessoa) precisa ser reconciliada com o compromisso do caso de J5 antes de qualquer implementação das duas (ver design, decisão 3).
+- `agenda-e-carteira`: a origem da agenda passa a ser o sistema (D4). `agenda-local-e-lembretes` (FR-089, compromisso local por pessoa) é absorvida pelo compromisso do caso de J5 (default da coordenação de 04/12/2026, ver design).
 
 ## Impact
 

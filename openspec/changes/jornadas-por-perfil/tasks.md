@@ -10,7 +10,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 ## 0. Preparação
 
-- [ ] 0.1 Reconciliar `agenda-local-e-lembretes` (FR-089) com o compromisso do caso de J5. Registrar no design a decisão do solicitante: absorver ou manter separada. Evidência: decisão registrada. Bloqueia J5.
+- [x] 0.1 Reconciliar `agenda-local-e-lembretes` (FR-089) com o compromisso do caso de J5. Decisão: absorvida por J5 (default da coordenação de 04/12/2026, registrado no design). O delta de FR-089 é ajustado dentro de J5. Evidência: design, seção "Defaults da coordenação".
 - [ ] 0.2 Levar a bancada local a servir todas as rotas pela agregadora `api` e a semear os interruptores com `exposicao='servidor'`. A auditoria de 04/12 mostrou 503 sem isso. Coordenar com o PR #216 (pilhas paralelas). Evidência: Diário, Plano e Documentos respondem 200 na pilha local para um profissional vinculado.
 
 ## 1. J3 · Regra de atenção e Central da Edilaine (FR-100, FR-101) · M · onda 1
@@ -24,7 +24,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 - [ ] 1.1 Migration e testes SQL: cada motivo positivo e negativo; Profissional sem vínculo é recusado; Administradora vê todos; alterar X muda o resultado.
 - [ ] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
 - [ ] 1.3 Central em React com estados independentes por bloco, celular primeiro, Cormorant e DM Sans.
-- [ ] 1.4 Ajuste de X em Configuração, com versão e auditoria.
+- [ ] 1.4 Ajuste de X em Configuração (padrão de 7 dias), com versão e auditoria.
 - [ ] 1.5 Ativação: roteiro "Como testar" com Administradora, Profissional negado e X alterado.
 
 **Aceite:** os cenários de FR-100 e FR-101. Nenhum valor financeiro na Central. A falha de um bloco não apaga o outro.
@@ -95,8 +95,9 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Telas:** criar e alterar compromisso pela Agenda (J2) e pela Ficha. Agenda da família alimentada automaticamente.
 **Servidor:** `cadastro.compromisso_caso` versionado, CRUD no domínio `agenda`, projeção restrita (horário e tipo) para colegas, projeção familiar e inclusão na leitura consolidada de J2.
 **Migrations:** tabela, catálogo de tipos, RLS, RPCs e projeções.
-**Dependências:** J2 mergeada; tarefa 0.1 decidida.
+**Dependências:** J2 mergeada. A tarefa 0.1 está decidida (absorção da agenda local).
 
+- [ ] 7.0 Ajustar o delta de `agenda-local-e-lembretes` (FR-089) para o compromisso do caso e migrar seus lembretes para avisos no app, sem tabela paralela.
 - [ ] 7.1 Testes SQL: criar com vínculo; sem vínculo é negado; colega recebe só horário e tipo; audiência `equipe` não chega à família; correção preserva a versão.
 - [ ] 7.2 Escrita e leitura nas telas.
 - [ ] 7.3 Portal lendo compromissos do caso. A publicação manual de compromisso deixa de ser oferecida.
@@ -124,7 +125,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 **Objetivo:** responder "quanto cada família pagou à Francescato".
 **Telas:** no perfil Financeiro, Contratos, Cobranças do mês (mensalidade e avulsos), Recebimentos e Extrato por família. Seleção de caso por nome, sem dado clínico.
-**Servidor:** `financeiro.contrato_familia`, `financeiro.cobranca` e `financeiro.recebimento`, com RPCs e domínio `financeiro`.
+**Servidor:** `financeiro.contrato_familia`, `financeiro.cobranca` e `financeiro.recebimento`, com RPCs e domínio `financeiro`. Avulsos lançados pelo Financeiro, com sugestão automática a partir do turno ou sessão extra realizada.
 **Migrations:** tabelas, RLS do perfil Financeiro e Administradora, retificação versionada.
 **Dependências:** J7 provada.
 
@@ -150,7 +151,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 **Objetivo:** rascunho mensal automático que o CM revisa e publica.
 **Telas:** na Ficha, lista de relatórios com editor. No Portal, relatórios publicados.
-**Servidor:** job mensal (pg_cron) que compila os itens publicados no mês em `cadastro.relatorio_mensal_familia`, mais as RPCs de edição e publicação. Aviso J8. Sem IA na v1.
+**Servidor:** job mensal (pg_cron) que compila os itens publicados no mês em `cadastro.relatorio_mensal_familia`, mais as RPCs de edição e publicação. Aviso J8. Sem IA na v1: o uso de IA está pendente de decisão do solicitante.
 **Dependências:** J8, J9.
 
 - [ ] 11.1 Testes SQL: conteúdo interno não entra; só o CM responsável publica; a família lê só o publicado.
@@ -170,7 +171,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 ## 13. J12c · Repasse legível e por sessão (FR-110) · M · onda 3
 
 **Objetivo:** apuração por profissional com nome, total do mês e exportação, incluindo sessão realizada.
-**Servidor:** valor acordado por sessão. A apuração une turno encerrado e compromisso realizado (J5 + FR-024).
+**Servidor:** o valor por sessão usa a mesma tabela do valor por turno, com a unidade na linha. A apuração une turno encerrado e compromisso realizado (J5 + FR-024).
 **Dependências:** J5, J7.
 
 - [ ] 13.1 Testes SQL de apuração mista e negativas por perfil.
@@ -191,5 +192,5 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Servidor:** `identidade.preferencia_usuario` com a marca de tour concluído por perfil.
 **Dependências:** primeiras ações existentes (J3, J4, J10, J8).
 
-- [ ] 15.1 Roteiro dos passos por perfil, aprovado pelo solicitante.
+- [ ] 15.1 Rascunhar os passos do tour por perfil e submeter ao solicitante. Implementar só após a revisão.
 - [ ] 15.2 Implementação acessível, pular e reabrir. Ativação.

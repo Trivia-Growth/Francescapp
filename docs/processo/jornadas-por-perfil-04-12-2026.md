@@ -348,14 +348,14 @@ Escala de esforço: **P** até 3 dias · **M** de 4 a 7 · **G** de 8 a 10. Toda
 
 **O que você vê primeiro depois das frentes atuais:** a Central da Edilaine (J3), os avisos da família (J8) e o app no celular (J15).
 
-### Ainda pendente de você
+### Defaults da coordenação e pendência
 
-- Valor padrão de X (dias sem registro) e quais registros contam.
-- IA para redigir o relatório mensal (v1 sem IA).
-- Avulsos gerados a partir do turno ou sessão realizada, ou lançados pelo Financeiro.
-- Valor por sessão: por profissional, por tipo de sessão ou por caso.
-- Absorver a agenda local por pessoa (`agenda-local-e-lembretes`) pelos compromissos do caso.
-- Passos do tour de cada perfil.
+- **X padrão:** 7 dias, ajustável pela Edilaine.
+- **Agenda local por pessoa:** absorvida pelos compromissos do caso (J5).
+- **Avulsos:** lançados pelo Financeiro, com sugestão automática a partir do realizado.
+- **Valor por sessão:** mesma tabela do valor por turno.
+- **Tour:** passos rascunhados por perfil para o dono revisar.
+- **Pendente do dono:** IA na redação do relatório mensal (v1 sem IA).
 
 ---
 
