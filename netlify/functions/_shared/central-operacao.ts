@@ -99,16 +99,16 @@ async function nomeDoResponsavel(
 }
 
 async function projetarIndicadores(resposta: unknown, cifra: Cofre['cifra']) {
-  const { equipe, ...resto } = indicadoresOperacaoRpcSchema.parse(resposta);
+  const { carteira, ...resto } = indicadoresOperacaoRpcSchema.parse(resposta);
   const responsaveis = await Promise.all(
-    equipe.responsaveis.map(async ({ nome, ...carga }) => ({
+    carteira.responsaveis.map(async ({ nome, ...carga }) => ({
       ...carga,
       nome: await nomeDoResponsavel(nome, cifra),
     })),
   );
   return indicadoresOperacaoProjetadosSchema.parse({
     ...resto,
-    equipe: { ...equipe, responsaveis },
+    carteira: { ...carteira, responsaveis },
   });
 }
 

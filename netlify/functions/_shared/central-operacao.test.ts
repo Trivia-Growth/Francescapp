@@ -117,18 +117,19 @@ it('indicadores aceitam só o formato operacional e projetam o nome do Case Mana
     data: '2026-12-04',
     casos: { total: 3, por_situacao: { ativo: 2 }, sem_situacao: 1, por_etapa: null },
     turnos: { previstos_hoje: 2, em_andamento: 1, encerrados_hoje: 0, nao_encerrados: 1 },
-    retorno_familia: {
+    familia: {
       aguardando: 1,
       mais_antigo: '2026-12-02',
       respondidos_30d: 2,
-      mediana_horas_30d: 24,
+      mediana_dias_30d: 1,
     },
   };
   const carga = { responsavel_id: cm, casos: 2, em_atencao: 1, com_pendencia_vencida: 0 };
   const indicadores = {
     ...base,
-    equipe: {
+    carteira: {
       casos_sem_responsavel: 0,
+      sem_responsavel_em_atencao: 0,
       responsaveis: [{ ...carga, nome: { id: operacao, campo: 'nome', conteudo: nome } }],
     },
   };
@@ -137,7 +138,11 @@ it('indicadores aceitam só o formato operacional e projetam o nome do Case Mana
   const { dados } = await ok.json();
   expect(dados).toEqual({
     ...base,
-    equipe: { casos_sem_responsavel: 0, responsaveis: [{ ...carga, nome: 'Bea Coordenação' }] },
+    carteira: {
+      casos_sem_responsavel: 0,
+      sem_responsavel_em_atencao: 0,
+      responsaveis: [{ ...carga, nome: 'Bea Coordenação' }],
+    },
   });
   expect(JSON.stringify(dados)).not.toContain('ciphertext');
   // Um campo a mais (por exemplo, financeiro) vindo do banco não atravessa a borda.

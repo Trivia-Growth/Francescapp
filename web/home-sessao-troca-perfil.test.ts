@@ -84,13 +84,13 @@ it('perfil trocado na revalidação remonta "Seu dia" em vez de manter o caso da
         data: '2026-12-04',
         casos: { total: 1, por_situacao: {}, sem_situacao: 1, por_etapa: null },
         turnos: { previstos_hoje: 0, em_andamento: 0, encerrados_hoje: 0, nao_encerrados: 0 },
-        retorno_familia: {
+        familia: {
           aguardando: 0,
           mais_antigo: null,
           respondidos_30d: 0,
-          mediana_horas_30d: null,
+          mediana_dias_30d: null,
         },
-        equipe: { casos_sem_responsavel: 1, responsaveis: [] },
+        carteira: { casos_sem_responsavel: 1, sem_responsavel_em_atencao: 1, responsaveis: [] },
       });
     throw new Error(`Rota inesperada: ${url.pathname}`);
   });

@@ -242,14 +242,14 @@ try {
           encerrados_hoje: 0,
           nao_encerrados: 1,
         });
-        assert.deepEqual(dados.retorno_familia, {
+        assert.deepEqual(dados.familia, {
           aguardando: 1,
           mais_antigo: corpo.dados.casos[0].motivos[0].desde,
           respondidos_30d: 1,
-          mediana_horas_30d: 24,
+          mediana_dias_30d: 1,
         });
         assert.deepEqual(
-          dados.equipe.responsaveis.map(
+          dados.carteira.responsaveis.map(
             (r: { responsavel_id: string; casos: number; em_atencao: number }) => [
               r.responsavel_id,
               r.casos,
@@ -270,7 +270,7 @@ try {
         await expect(pagina.getByText('Otávio Fictício', { exact: true })).toHaveCount(0);
         await expect(pagina.getByText('Turnos não encerrados')).toBeVisible();
         await expect(pagina.getByText('Casos por etapa')).toBeVisible();
-        await expect(pagina.getByText('Relatos aguardando retorno')).toBeVisible();
+        await expect(pagina.getByText('Aguardando retorno', { exact: true })).toBeVisible();
         await expect(pagina.getByRole('heading', { name: 'Carga por Case Manager' })).toBeVisible();
         await expect(pagina.getByRole('button', { name: /Bea Coordenacao/ })).toBeVisible();
         assert.doesNotMatch((await pagina.textContent('#home-view')) ?? '', /R\$/);

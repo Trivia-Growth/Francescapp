@@ -35,14 +35,15 @@ const indicadores: IndicadoresOperacao = {
   data: '2026-12-04',
   casos: { total: 4, por_situacao: { ativo: 3 }, sem_situacao: 1, por_etapa: null },
   turnos: { previstos_hoje: 2, em_andamento: 1, encerrados_hoje: 0, nao_encerrados: 1 },
-  retorno_familia: {
+  familia: {
     aguardando: 2,
     mais_antigo: '2026-12-01',
     respondidos_30d: 3,
-    mediana_horas_30d: 26.5,
+    mediana_dias_30d: 1.5,
   },
-  equipe: {
+  carteira: {
     casos_sem_responsavel: 1,
+    sem_responsavel_em_atencao: 1,
     responsaveis: [
       {
         responsavel_id: '10000000-0000-4000-8000-000000000004',
@@ -115,9 +116,10 @@ it('carga por Case Manager abre a carteira do responsável e o retorno à famíl
   );
   fireEvent.click(await screen.findByRole('button', { name: /Bea Coordenação/ }));
   expect(aoAbrir).toHaveBeenCalledWith('10000000-0000-4000-8000-000000000004');
-  expect(screen.getByText('Relatos aguardando retorno')).toBeTruthy();
-  expect(screen.getByText(/mediana de 27 h em 30 dias/)).toBeTruthy();
-  expect(screen.getByText(/1 caso ativo sem Case Manager/)).toBeTruthy();
+  expect(screen.getByText('Aguardando retorno')).toBeTruthy();
+  expect(screen.getByText(/Retorno mediano em 30 dias: 1,5 dias/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Sem responsável/ }));
+  expect(aoAbrir).toHaveBeenLastCalledWith('nenhum');
 });
 
 it('tempo desde usa a data civil e trata registro inexistente', () => {

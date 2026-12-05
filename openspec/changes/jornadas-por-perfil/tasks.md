@@ -231,12 +231,12 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
 **Migrations:** `create or replace` da função de indicadores, com teste SQL. Não há tabela nova.
 **Dependências:** J3 (PR #220). O dono do J3 absorve esta tarefa, para não haver dois donos da função.
 
-- [ ] 16.1 Testes SQL:
+- [x] 16.1 Testes SQL: (05/12/2026, PR #220: `testar-central-atencao-local.sh` 1/1 ok; dois CMs, sem responsável, encerrado com responsável fora, CM/Profissional/Família recusados e auditados, sem id de paciente na resposta; Financeiro como perfil próprio depende de J7 #219)
   - contagens positivas com dois CMs, caso sem responsável e caso encerrado fora;
   - CM, Profissional, Financeiro e Família são recusados;
   - a recusa é auditada;
   - a resposta não tem nome de paciente.
-- [ ] 16.2 Contrato em `packages/contracts/src/central-operacao.ts` e teste de rota (401, 403 e 200).
+- [x] 16.2 Contrato em `packages/contracts/src/central-operacao.ts` e teste de rota (401, 403 e 200).
 - [ ] 16.3 Interface com estados de carregamento, vazio e erro (falha não apaga "Pedem atenção"), em 390 px e 1440 px, com teclado.
 - [ ] 16.4 Ativação: "Como testar" com a Administradora e um CM negado, mais capturas.
 
@@ -250,12 +250,12 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
 **Migrations:** a mesma `create or replace` de 16, entregue no mesmo PR.
 **Dependências:** J3.
 
-- [ ] 17.1 Testes SQL:
+- [x] 17.1 Testes SQL: (mesma suíte: mediana de 1, 2 e 5 dias = 2; período sem relato devolve nulo; relato respondido só à equipe segue aguardando; perfis não administradores recusados)
   - mediana com 1, 2 e 5 dias resulta em 2;
   - período sem relato devolve nulo e não zero;
   - relato respondido só para a equipe não conta como retorno;
   - perfis não administradores são recusados.
-- [ ] 17.2 Contrato e interface, com o texto do período vazio. Teste de que a resposta não tem texto nem id de registro.
+- [x] 17.2 Contrato e interface, com o texto do período vazio. Teste de que a resposta não tem texto nem id de registro.
 - [ ] 17.3 Ativação junto com 16.4.
 
 **Aceite:** cenários de FR-115.

@@ -273,13 +273,42 @@
   font-weight: 700;
 }
 
+.central-indicadores .central-linha {
+  flex-basis: 100%;
+}
+
+/* No celular a tabela de carga vira lista: nome em cima, contagens rotuladas abaixo. */
 @media (max-width: 479px) {
-  .central-carga-tabela :is(th, td) {
-    padding-inline: 4px;
+  .central-carga-tabela thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .central-carga-tabela thead th {
-    white-space: normal;
+  .central-carga-tabela tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--francescato-divisor);
+  }
+
+  .central-carga-tabela :is(th, td) {
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .central-carga-tabela tbody th {
+    flex-basis: 100%;
+  }
+
+  .central-carga-tabela td::before {
+    content: attr(data-rotulo) " ";
+    color: var(--francescato-texto-suave);
+    font-size: 0.8125rem;
   }
 
   .central-motivos {

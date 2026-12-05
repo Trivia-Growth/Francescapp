@@ -392,7 +392,7 @@ begin
         and v.audiencia = 'equipe_e_familia' and v.responde_registro_id in (select p.id from pedidos p)
       group by v.responde_registro_id
     ), tempos as (
-      select extract(epoch from (r.respondido_em - p.criado_em)) / 3600 as horas
+      select extract(epoch from (r.respondido_em - p.criado_em)) / 86400 as dias
       from pedidos p join respostas r on r.relato = p.id
       where r.respondido_em >= statement_timestamp() - interval '30 days'
     ), escala as (
@@ -421,15 +421,17 @@ begin
           where t.situacao = 'encerrado' and t.encerrado_em >= inicio and t.encerrado_em < fim),
         'nao_encerrados', (select count(*) from cadastro.turno t where t.situacao = 'aberto'
           and t.aberto_em < statement_timestamp() - interval '24 hours')),
-      'retorno_familia', jsonb_build_object(
+      'familia', jsonb_build_object(
         'aguardando', (select count(*) from pedidos p where not exists (select 1 from respostas r where r.relato = p.id)),
         'mais_antigo', (select to_char(min(p.criado_em at time zone 'America/Sao_Paulo'), 'YYYY-MM-DD') from pedidos p
           where not exists (select 1 from respostas r where r.relato = p.id)),
         'respondidos_30d', (select count(*) from tempos),
-        'mediana_horas_30d', (select round((percentile_cont(0.5) within group (order by t.horas))::numeric, 1)
+        'mediana_dias_30d', (select round((percentile_cont(0.5) within group (order by t.dias))::numeric, 1)
           from tempos t)),
-      'equipe', jsonb_build_object(
+      'carteira', jsonb_build_object(
         'casos_sem_responsavel', (select count(*) from responsaveis r where r.responsavel is null),
+        'sem_responsavel_em_atencao', (select count(*) from responsaveis r
+          join marcados k on k.paciente_id = r.id where r.responsavel is null),
         'responsaveis', (select coalesce(jsonb_agg(jsonb_build_object(
             'responsavel_id', c.responsavel, 'casos', c.casos, 'em_atencao', c.em_atencao,
             'com_pendencia_vencida', c.com_pendencia_vencida,

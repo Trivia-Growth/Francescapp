@@ -213,23 +213,58 @@ function PainelAtencao({
   );
 }
 
-/** Mediana de horas como texto curto: horas até 48 h, dias depois. */
-export function duracao(horas: number): string {
-  if (horas < 1) return 'menos de 1 h';
-  if (horas < 48) return `${Math.round(horas)} h`;
-  const dias = Math.round(horas / 24);
-  return `${dias} dias`;
+/** Mediana em dias como texto curto: horas abaixo de 1 dia, dias com uma casa depois. */
+export function duracao(dias: number): string {
+  if (dias < 1) return `${Math.max(1, Math.round(dias * 24))} h`;
+  const valor = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(dias);
+  return `${valor} ${dias === 1 ? 'dia' : 'dias'}`;
+}
+
+function LinhaCarga({
+  rotulo,
+  casos,
+  emAtencao,
+  pendencias,
+  aoAbrir,
+}: {
+  rotulo: string;
+  casos: number;
+  emAtencao: number;
+  pendencias: number | null;
+  aoAbrir: (() => void) | undefined;
+}) {
+  return (
+    <tr data-atencao={emAtencao > 0 ? '' : undefined}>
+      <th scope="row">
+        {aoAbrir ? (
+          <button type="button" className="francescato-link" onClick={aoAbrir}>
+            <span className="sr-only">Ver casos: </span>
+            {rotulo}
+            <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        ) : (
+          rotulo
+        )}
+      </th>
+      <td data-rotulo="Casos">{casos}</td>
+      <td data-rotulo="Em atenção">{emAtencao}</td>
+      <td data-rotulo="Pendência vencida">{pendencias ?? '—'}</td>
+    </tr>
+  );
 }
 
 function CargaPorResponsavel({
-  equipe,
+  carteira,
   aoAbrirCarteiraResponsavel,
   Titulo,
 }: {
   Titulo: 'h3' | 'h4';
-  equipe: IndicadoresOperacao['equipe'];
+  carteira: IndicadoresOperacao['carteira'];
   aoAbrirCarteiraResponsavel: ((id: string) => void) | undefined;
 }) {
+  const abrir = (id: string) =>
+    aoAbrirCarteiraResponsavel ? () => aoAbrirCarteiraResponsavel(id) : undefined;
+  const vazio = !carteira.responsaveis.length && !carteira.casos_sem_responsavel;
   return (
     <section className="francescato-painel central-carga" aria-labelledby="central-carga">
       <header className="francescato-painel-cabecalho">
@@ -237,7 +272,9 @@ function CargaPorResponsavel({
           <Users size={20} aria-hidden="true" /> Carga por Case Manager
         </Titulo>
       </header>
-      {equipe.responsaveis.length ? (
+      {vazio ? (
+        <p>Nenhum caso ativo na carteira.</p>
+      ) : (
         <table className="central-carga-tabela" aria-labelledby="central-carga">
           <thead>
             <tr>
@@ -248,43 +285,28 @@ function CargaPorResponsavel({
             </tr>
           </thead>
           <tbody>
-            {equipe.responsaveis.map((linha) => {
-              const nomeResponsavel = linha.nome ?? 'Nome indisponível';
-              return (
-                <tr key={linha.responsavel_id} data-atencao={linha.em_atencao > 0 ? '' : undefined}>
-                  <th scope="row">
-                    {aoAbrirCarteiraResponsavel ? (
-                      <button
-                        type="button"
-                        className="francescato-link"
-                        onClick={() => aoAbrirCarteiraResponsavel(linha.responsavel_id)}
-                      >
-                        <span className="sr-only">Ver casos de </span>
-                        {nomeResponsavel}
-                        <ArrowRight size={14} aria-hidden="true" />
-                      </button>
-                    ) : (
-                      nomeResponsavel
-                    )}
-                  </th>
-                  <td>{linha.casos}</td>
-                  <td>{linha.em_atencao}</td>
-                  <td>{linha.com_pendencia_vencida}</td>
-                </tr>
-              );
-            })}
+            {carteira.responsaveis.map((linha) => (
+              <LinhaCarga
+                key={linha.responsavel_id}
+                rotulo={linha.nome ?? 'Nome indisponível'}
+                casos={linha.casos}
+                emAtencao={linha.em_atencao}
+                pendencias={linha.com_pendencia_vencida}
+                aoAbrir={abrir(linha.responsavel_id)}
+              />
+            ))}
+            {carteira.casos_sem_responsavel ? (
+              <LinhaCarga
+                rotulo="Sem responsável"
+                casos={carteira.casos_sem_responsavel}
+                emAtencao={carteira.sem_responsavel_em_atencao}
+                pendencias={null}
+                aoAbrir={abrir('nenhum')}
+              />
+            ) : null}
           </tbody>
         </table>
-      ) : (
-        <p>Nenhum caso ativo tem Case Manager responsável.</p>
       )}
-      {equipe.casos_sem_responsavel ? (
-        <p className="francescato-escopo">
-          {equipe.casos_sem_responsavel}{' '}
-          {equipe.casos_sem_responsavel === 1 ? 'caso ativo sem' : 'casos ativos sem'} Case Manager
-          responsável.
-        </p>
-      ) : null}
     </section>
   );
 }
@@ -370,19 +392,20 @@ function PainelOperacao({
               <small>Abertos há mais de 24 h</small>
             </dd>
           </div>
-          <div data-alerta={dados.retorno_familia.aguardando > 0 ? '' : undefined}>
+          <div data-alerta={dados.familia.aguardando > 0 ? '' : undefined}>
             <MessageSquareReply size={22} aria-hidden="true" />
-            <dt>Relatos aguardando retorno</dt>
+            <dt>Aguardando retorno</dt>
             <dd>
-              <strong>{dados.retorno_familia.aguardando}</strong>
+              <strong>{dados.familia.aguardando}</strong>
               <small>
-                {dados.retorno_familia.mais_antigo
-                  ? `Mais antigo ${tempoDesde(dados.retorno_familia.mais_antigo)}`
-                  : 'Nenhum relato aguardando'}
-                {' · '}
-                {dados.retorno_familia.mediana_horas_30d === null
-                  ? 'sem retornos em 30 dias'
-                  : `mediana de ${duracao(dados.retorno_familia.mediana_horas_30d)} em 30 dias`}
+                {dados.familia.mais_antigo
+                  ? `mais antigo em ${dataCurta(dados.familia.mais_antigo).slice(0, 5)}`
+                  : 'nenhum relato da família aguardando'}
+              </small>
+              <small className="central-linha">
+                {dados.familia.mediana_dias_30d === null
+                  ? 'Sem retornos à família nos últimos 30 dias.'
+                  : `Retorno mediano em 30 dias: ${duracao(dados.familia.mediana_dias_30d)}`}
               </small>
             </dd>
           </div>
@@ -413,7 +436,7 @@ function PainelOperacao({
           ) : null}
           <CargaPorResponsavel
             Titulo={Detalhe}
-            equipe={dados.equipe}
+            carteira={dados.carteira}
             aoAbrirCarteiraResponsavel={aoAbrirCarteiraResponsavel}
           />
         </div>

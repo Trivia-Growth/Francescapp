@@ -64,6 +64,13 @@ declare
   envelope jsonb := public.acessos_envelope_fixture();
   relato_a uuid := gen_random_uuid();
   relato_b uuid := gen_random_uuid();
+  relato_a2 uuid := gen_random_uuid();
+  so_equipe_a2 uuid := gen_random_uuid();
+  relato_b2 uuid := gen_random_uuid();
+  resposta_b2 uuid := gen_random_uuid();
+  relato_b3 uuid := gen_random_uuid();
+  resposta_b3 uuid := gen_random_uuid();
+  sid_cm uuid := gen_random_uuid();
   resposta_b uuid := gen_random_uuid();
   evolucao_a uuid := gen_random_uuid();
   auditoria_d uuid := gen_random_uuid();
@@ -91,7 +98,14 @@ begin
   select usuario_id into strict profissional from acessos_contas_fixture where funcao = 'profissional' and metodo = 'interno';
   select usuario_id into strict colega from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'interno';
   select usuario_id into strict familiar from acessos_contas_fixture where funcao = 'familia' and metodo = 'interno';
-  insert into auth.sessions values (sid_prof, profissional, null), (sid_fam, familiar, null);
+  insert into auth.sessions values (sid_prof, profissional, null), (sid_fam, familiar, null), (sid_cm, colega, null);
+
+  -- FR-115: sem relato no período, a mediana é nula (não zero) e ninguém aguarda.
+  perform public.acessos_claims_fixture(admin, sid_admin, 'oauth');
+  r := pg_temp.pedir('indicadores', sid_admin);
+  if r->'familia' is distinct from
+    '{"aguardando":0,"mais_antigo":null,"respondidos_30d":0,"mediana_dias_30d":null}'::jsonb
+  then raise exception 'CENTRAL_FAMILIA_VAZIA: %', r; end if;
 
   insert into cadastro.paciente(id, nome_cifrado, criado_por_usuario_id, criado_em) values
     (pc, envelope, admin, pg_temp.dia(30)), (pd, envelope, admin, pg_temp.dia(30)), (pf, envelope, admin, pg_temp.dia(30));
@@ -108,20 +122,39 @@ begin
     (evolucao_a, pa, 'evolucao_profissional', admin, pg_temp.dia(8)),
     (relato_a, pa, 'relato_familiar', familiar, pg_temp.dia(2)),
     (relato_b, pb, 'relato_familiar', familiar, pg_temp.dia(4)),
-    (resposta_b, pb, 'evolucao_profissional', admin, pg_temp.dia(3));
+    (resposta_b, pb, 'evolucao_profissional', admin, pg_temp.dia(3)),
+    (relato_a2, pb, 'relato_familiar', familiar, pg_temp.dia(5)),
+    (so_equipe_a2, pb, 'evolucao_profissional', admin, pg_temp.dia(4)),
+    (relato_b2, pb, 'relato_familiar', familiar, pg_temp.dia(10)),
+    (resposta_b2, pb, 'evolucao_profissional', admin, pg_temp.dia(8)),
+    (relato_b3, pb, 'relato_familiar', familiar, pg_temp.dia(12)),
+    (resposta_b3, pb, 'evolucao_profissional', admin, pg_temp.dia(7));
   insert into cadastro.diario_registro_versao(id, diario_registro_id, versao, estado, audiencia,
     retorno_solicitado, responde_registro_id, conteudo_cifrado, criado_por_usuario_id, criado_em) values
     (gen_random_uuid(), evolucao_a, 1, 'publicado', 'equipe', false, null, envelope, admin, pg_temp.dia(8)),
     (gen_random_uuid(), relato_a, 1, 'publicado', 'equipe_e_familia', true, null, envelope, familiar, pg_temp.dia(2)),
     -- B: o retorno pedido foi respondido à família, e a evolução tem 3 dias.
     (gen_random_uuid(), relato_b, 1, 'publicado', 'equipe_e_familia', true, null, envelope, familiar, pg_temp.dia(4)),
-    (gen_random_uuid(), resposta_b, 1, 'publicado', 'equipe_e_familia', false, relato_b, envelope, admin, pg_temp.dia(3));
+    (gen_random_uuid(), resposta_b, 1, 'publicado', 'equipe_e_familia', false, relato_b, envelope, admin, pg_temp.dia(3)),
+    -- B: um relato foi respondido só para a equipe; continua aguardando retorno.
+    (gen_random_uuid(), relato_a2, 1, 'publicado', 'equipe_e_familia', true, null, envelope, familiar, pg_temp.dia(5)),
+    (gen_random_uuid(), so_equipe_a2, 1, 'publicado', 'equipe', false, relato_a2, envelope, admin, pg_temp.dia(4)),
+    -- B: retornos em 2 e 5 dias (mais o de 1 dia acima): mediana 2.
+    (gen_random_uuid(), relato_b2, 1, 'publicado', 'equipe_e_familia', true, null, envelope, familiar, pg_temp.dia(10)),
+    (gen_random_uuid(), resposta_b2, 1, 'publicado', 'equipe_e_familia', false, relato_b2, envelope, admin, pg_temp.dia(8)),
+    (gen_random_uuid(), relato_b3, 1, 'publicado', 'equipe_e_familia', true, null, envelope, familiar, pg_temp.dia(12)),
+    (gen_random_uuid(), resposta_b3, 1, 'publicado', 'equipe_e_familia', false, relato_b3, envelope, admin, pg_temp.dia(7));
 
   -- D: encerrado, sem registro, não pede atenção.
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
     values (auditoria_d, admin, 'fixture', 'acompanhamento', 'permitido', gen_random_uuid());
   insert into cadastro.acompanhamento_caso(id, paciente_id, versao, situacao, auditoria_id, ator_usuario_id)
     values (gen_random_uuid(), pd, 1, 'encerrado', auditoria_d, admin);
+  -- Encerrado com responsável não entra na carga do CM.
+  insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
+    values ('46000000-0000-4000-8000-000000000004', admin, 'fixture', 'acompanhamento', 'permitido', gen_random_uuid());
+  insert into cadastro.acompanhamento_caso(id, paciente_id, versao, situacao, responsavel_usuario_id, auditoria_id, ator_usuario_id)
+    values (gen_random_uuid(), pd, 2, 'encerrado', colega, '46000000-0000-4000-8000-000000000004', admin);
 
   -- F: revisão acordada para 3 dias atrás e turno encerrado ontem.
   insert into cadastro.acordo_acompanhamento(id, paciente_id, versao, dias_entre_atualizacoes,
@@ -130,20 +163,23 @@ begin
   insert into cadastro.turno(id, paciente_id, profissional_usuario_id, aberto_em, encerrado_em, situacao, parametros)
     values (gen_random_uuid(), pf, colega, pg_temp.dia(1) - interval '2 hours', pg_temp.dia(1), 'encerrado', '{}');
 
-  -- Administradora: A (2 motivos), C (nunca registrou), F (pendência vencida). B e D fora.
+  -- Administradora: A (2 motivos), C (nunca registrou), B (relato respondido só à equipe), F (pendência vencida). D fora.
   perform public.acessos_claims_fixture(admin, sid_admin, 'oauth');
   r := pg_temp.pedir('atencao', sid_admin);
-  if r->>'total' is distinct from '3' or (r->>'dias_sem_registro')::int is distinct from 7
+  if r->>'total' is distinct from '4' or (r->>'dias_sem_registro')::int is distinct from 7
     or r#>>'{casos,0,paciente_id}' is distinct from pa::text
     or r#>'{casos,0,motivos}' is distinct from jsonb_build_array(
       jsonb_build_object('motivo', 'familia_sem_retorno', 'desde', pg_temp.data(2)),
       jsonb_build_object('motivo', 'sem_registro', 'desde', pg_temp.data(8)))
     or r#>>'{casos,1,paciente_id}' is distinct from pc::text
     or r#>'{casos,1,motivos}' is distinct from '[{"motivo":"sem_registro","desde":null}]'::jsonb
-    or r#>>'{casos,2,paciente_id}' is distinct from pf::text
+    or r#>>'{casos,2,paciente_id}' is distinct from pb::text
     or r#>'{casos,2,motivos}' is distinct from jsonb_build_array(
+      jsonb_build_object('motivo', 'familia_sem_retorno', 'desde', pg_temp.data(5)))
+    or r#>>'{casos,3,paciente_id}' is distinct from pf::text
+    or r#>'{casos,3,motivos}' is distinct from jsonb_build_array(
       jsonb_build_object('motivo', 'pendencia_vencida', 'desde', pg_temp.data(3)))
-    or jsonb_array_length(r->'pacientes') is distinct from 3
+    or jsonb_array_length(r->'pacientes') is distinct from 4
     or r ? 'erro' or r::text ~ 'valor|recebid|repasse'
   then raise exception 'CENTRAL_ADMIN: %', r; end if;
 
@@ -152,7 +188,7 @@ begin
   if jsonb_array_length(r->'casos') <> 1 or r->>'proximo_cursor' is distinct from '1'
     or jsonb_array_length(r->'pacientes') <> 1
     or pg_temp.pedir('atencao', sid_admin, '{"limite":"1","cursor":"1"}')#>>'{casos,0,paciente_id}' is distinct from pc::text
-    or pg_temp.pedir('atencao', sid_admin, '{"limite":"1","cursor":"2"}')->>'proximo_cursor' is not null
+    or pg_temp.pedir('atencao', sid_admin, '{"limite":"1","cursor":"3"}')->>'proximo_cursor' is not null
   then raise exception 'CENTRAL_PAGINA: %', r; end if;
 
   -- Alterar X muda a marcação: com 10, A sai de "sem registro" (8 dias); C continua.
@@ -216,16 +252,19 @@ begin
     or r#>'{casos,por_etapa}' is distinct from '{}'::jsonb
     or r->'turnos' is distinct from '{"previstos_hoje":1,"em_andamento":2,"encerrados_hoje":0,"nao_encerrados":1}'::jsonb
     -- B2: A aguarda há 2 dias; B foi respondido em 24 h, dentro dos 30 dias.
-    or r->'retorno_familia' is distinct from jsonb_build_object('aguardando', 1, 'mais_antigo', pg_temp.data(2),
-      'respondidos_30d', 1, 'mediana_horas_30d', 24.0)
+    or r->'familia' is distinct from jsonb_build_object('aguardando', 2, 'mais_antigo', pg_temp.data(5),
+      'respondidos_30d', 3, 'mediana_dias_30d', 2.0)
+    -- A resposta não leva nome, texto nem id de paciente ou de registro.
+    or r::text ~ '44000000-0000-4000-8000' or r::text ~ 'ciphertext.*paciente'
     -- B1: CM com A (em atenção) e F (pendência resolvida); profissional com C (sem registro).
-    or r#>>'{equipe,casos_sem_responsavel}' is distinct from '1'
-    or jsonb_array_length(r#>'{equipe,responsaveis}') is distinct from 2
-    or (r#>'{equipe,responsaveis,0}') - 'nome' is distinct from jsonb_build_object('responsavel_id', colega,
+    or r#>>'{carteira,casos_sem_responsavel}' is distinct from '1'
+    or r#>>'{carteira,sem_responsavel_em_atencao}' is distinct from '1'
+    or jsonb_array_length(r#>'{carteira,responsaveis}') is distinct from 2
+    or (r#>'{carteira,responsaveis,0}') - 'nome' is distinct from jsonb_build_object('responsavel_id', colega,
       'casos', 2, 'em_atencao', 1, 'com_pendencia_vencida', 0)
-    or (r#>'{equipe,responsaveis,1}') - 'nome' is distinct from jsonb_build_object('responsavel_id', profissional,
+    or (r#>'{carteira,responsaveis,1}') - 'nome' is distinct from jsonb_build_object('responsavel_id', profissional,
       'casos', 1, 'em_atencao', 1, 'com_pendencia_vencida', 1)
-    or not (r#>'{equipe,responsaveis,0}' ? 'nome')
+    or not (r#>'{carteira,responsaveis,0}' ? 'nome')
     or r::text ~ 'valor|recebid|repasse|despesa'
   then raise exception 'CENTRAL_INDICADORES: %', r; end if;
   update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.etapas_caso.ativo';
@@ -266,6 +305,19 @@ begin
     or not exists (select 1 from auditoria.evento where ator_usuario_id = profissional
       and acao = 'api.operacao_atencao' and resultado = 'negado')
   then raise exception 'CENTRAL_AUDITORIA_NEGADA'; end if;
+
+  -- CM (perfil profissional responsável) também não lê os indicadores da operação.
+  perform public.acessos_claims_fixture(colega, sid_cm, 'password');
+  set local role authenticated;
+  r := api.admitir_sessao_interna_nativa(gen_random_uuid());
+  reset role;
+  if r#>>'{usuario,funcao}' is distinct from 'case_manager'
+    or pg_temp.pedir('indicadores', sid_cm)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'CENTRAL_CM_INDICADORES: %', r; end if;
+  if not exists (select 1 from auditoria.evento where ator_usuario_id = colega
+      and acao = 'api.operacao_indicadores' and resultado = 'negado')
+  then raise exception 'CENTRAL_CM_AUDITORIA'; end if;
+  perform public.acessos_claims_fixture(profissional, sid_prof, 'password');
 
   -- Revogar o vínculo retira o caso e recusa a consulta direta.
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,

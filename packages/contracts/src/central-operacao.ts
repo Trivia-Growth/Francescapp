@@ -88,13 +88,13 @@ export const indicadoresOperacaoSchema = z
         nao_encerrados: contagem,
       })
       .strict(),
-    /** FR-115: relatos aguardando retorno e mediana do tempo de retorno em 30 dias. */
-    retorno_familia: z
+    /** FR-115: relatos aguardando retorno e mediana, em dias, do tempo de retorno em 30 dias. */
+    familia: z
       .object({
         aguardando: contagem,
         mais_antigo: dataCivil.nullable(),
         respondidos_30d: contagem,
-        mediana_horas_30d: z.number().min(0).nullable(),
+        mediana_dias_30d: z.number().min(0).nullable(),
       })
       .strict(),
   })
@@ -110,9 +110,10 @@ const cargaResponsavelBase = z.object({
 /** FR-114: carga por Case Manager responsável; o nome sai cifrado do banco. */
 export const indicadoresOperacaoRpcSchema = indicadoresOperacaoSchema
   .extend({
-    equipe: z
+    carteira: z
       .object({
         casos_sem_responsavel: contagem,
+        sem_responsavel_em_atencao: contagem,
         responsaveis: z
           .array(
             cargaResponsavelBase
@@ -136,9 +137,10 @@ export const indicadoresOperacaoRpcSchema = indicadoresOperacaoSchema
 
 export const indicadoresOperacaoProjetadosSchema = indicadoresOperacaoSchema
   .extend({
-    equipe: z
+    carteira: z
       .object({
         casos_sem_responsavel: contagem,
+        sem_responsavel_em_atencao: contagem,
         responsaveis: z
           .array(
             cargaResponsavelBase.extend({ nome: z.string().min(1).max(300).nullable() }).strict(),
