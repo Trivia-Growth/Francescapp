@@ -1,0 +1,227 @@
+# Spec Delta
+
+## Purpose
+
+Dar a cada perfil (Administradora, Case Manager, Financeiro, Profissional e Família) uma primeira tela, uma primeira ação e um dia a dia com função real, conforme as decisões do solicitante de 04/12/2026. Cada leitura e escrita é autorizada no servidor e no banco, sem ampliar audiências.
+
+## ADDED Requirements
+
+### Requirement: FR-100 — Identificar casos que pedem atenção por regra operacional configurável
+
+**Fase de origem**: Evolução.
+
+O produto SHALL marcar um caso como "pede atenção" quando houver pendência vencida, plano com revisão vencida, relato da família sem retorno solicitado ou nenhum registro há X dias, com X configurável pela Administradora. Cada motivo SHALL vir com data de referência, calculado no servidor dentro do alcance de quem consulta, e NÃO SHALL ser apresentado como avaliação clínica.
+
+#### Scenario: Caso sem registro além do limite pede atenção
+- **WHEN** X está configurado em 7 e um caso fictício não tem registro há 8 dias
+- **THEN** o caso aparece com o motivo "sem registro" e a data do último registro
+
+#### Scenario: Alterar X muda a marcação
+- **WHEN** a Administradora altera X para 10 e o mesmo caso está há 8 dias sem registro
+- **THEN** o motivo "sem registro" deixa de aparecer na consulta seguinte
+
+#### Scenario: Profissional não vê atenção de caso sem vínculo
+- **WHEN** um profissional sem vínculo vigente consulta os motivos de atenção de um caso, inclusive pela API
+- **THEN** a consulta é recusada e nenhum motivo é revelado
+
+### Requirement: FR-101 — Central da Administradora com casos em atenção e indicadores de operação
+
+**Fase de origem**: Evolução.
+
+A primeira tela da Administradora SHALL apresentar os casos que pedem atenção, ordenados pela quantidade de motivos e pelo motivo mais antigo. Abaixo deles, SHALL apresentar somente indicadores de operação, como casos por situação ou etapa, turnos do dia e turnos não encerrados. Valores financeiros NÃO SHALL aparecer na Central. Cada bloco SHALL ter carregamento, vazio e erro independentes.
+
+#### Scenario: Central mostra atenção e operação, sem financeiro
+- **WHEN** a Administradora entra com casos fictícios em atenção e turnos no dia
+- **THEN** a Central lista os casos com seus motivos e os indicadores de operação, e nenhum valor financeiro é exibido
+
+#### Scenario: Falha de um bloco não apaga os demais
+- **WHEN** a leitura dos indicadores falha e a de atenção responde
+- **THEN** os casos em atenção continuam visíveis e o bloco de indicadores oferece nova tentativa
+
+### Requirement: FR-102 — Carteira do Case Manager ordenada por atenção
+
+**Fase de origem**: Evolução.
+
+O Case Manager SHALL ter a visão "Meus casos", restrita aos casos em que é responsável vigente ou substituto temporário vigente, ordenada pela regra de FR-100. Os casos em que apenas atua SHALL ficar distinguidos dos casos sob sua responsabilidade.
+
+#### Scenario: Casos do responsável aparecem primeiro por atenção
+- **WHEN** um CM fictício responsável por dois casos, um com dois motivos e outro sem motivo, abre "Meus casos"
+- **THEN** o caso com dois motivos aparece primeiro e o outro aparece depois, sem motivo
+
+#### Scenario: Caso de outro responsável não entra em "Meus casos"
+- **WHEN** o CM tem vínculo de atuação em um caso cujo responsável é outra pessoa
+- **THEN** esse caso não aparece em "Meus casos" e permanece na carteira geral como caso em que atua
+
+### Requirement: FR-103 — Gestão do caso pelo Case Manager responsável
+
+**Fase de origem**: Evolução.
+
+O Case Manager responsável vigente SHALL poder conceder e revogar o acesso da família, gerir os profissionais com vínculo ao caso e exportar o caso, apenas nos casos sob sua responsabilidade. A autorização SHALL ser conferida no banco a cada operação, com auditoria de autor, instante, caso e motivo.
+
+#### Scenario: CM responsável concede acesso à família
+- **WHEN** o CM responsável concede acesso de um familiar fictício ao próprio caso, com motivo
+- **THEN** o acesso é criado e auditado com autor, instante, caso e motivo
+
+#### Scenario: CM de outro caso é negado
+- **WHEN** um CM tenta conceder acesso, alterar a equipe ou exportar um caso de que não é responsável, inclusive pela API
+- **THEN** a operação é recusada, nada é alterado e a recusa é auditada
+
+#### Scenario: Fim da responsabilidade encerra a alçada
+- **WHEN** a responsabilidade do CM é transferida e ele tenta revogar um acesso no caso
+- **THEN** a operação é recusada
+
+### Requirement: FR-104 — Compromissos do caso nascem no sistema
+
+**Fase de origem**: Evolução.
+
+O produto SHALL manter compromissos do caso versionados, com tipo, profissional, horário, local ou modalidade, audiência e situação. O Case Manager responsável e os profissionais com vínculo vigente SHALL criar e alterar. Colegas do caso SHALL ver só horário e tipo dos compromissos alheios. Compromissos de audiência familiar SHALL chegar à família sem publicação manual, e o Google, quando existir, SHALL ser só espelho.
+
+#### Scenario: Profissional do caso cria compromisso
+- **WHEN** um profissional com vínculo vigente cria um compromisso fictício no caso
+- **THEN** o compromisso é persistido com autor, versão e instante do servidor, e aparece na agenda da operação
+
+#### Scenario: Colega vê só horário e tipo
+- **WHEN** outro profissional do mesmo caso consulta a agenda
+- **THEN** vê início, fim e tipo do compromisso, sem local, participantes ou observações
+
+#### Scenario: Sem vínculo não cria nem lê
+- **WHEN** um profissional sem vínculo tenta criar ou ler compromissos do caso pela API
+- **THEN** a operação é recusada e nenhum dado é revelado
+
+#### Scenario: Compromisso só da equipe não chega à família
+- **WHEN** um compromisso tem audiência "equipe"
+- **THEN** ele não aparece no Portal da família nem na consulta familiar direta
+
+### Requirement: FR-105 — Família pede remarcação com antecedência mínima de 24 horas
+
+**Fase de origem**: Evolução.
+
+O familiar com acesso vigente SHALL poder pedir a remarcação de um compromisso visível a ele, com motivo e sugestão opcional, somente quando faltarem 24 horas ou mais para o início. O Case Manager responsável SHALL aceitar, gerando nova versão do compromisso, ou recusar com motivo. Cada desfecho SHALL gerar aviso à família.
+
+#### Scenario: Pedido dentro do prazo é registrado
+- **WHEN** o familiar pede remarcação de um compromisso que começa em 48 horas
+- **THEN** o pedido fica aberto para o CM, com motivo e sugestão
+
+#### Scenario: Pedido com menos de 24 horas é recusado
+- **WHEN** o familiar pede remarcação de um compromisso que começa em 20 horas, inclusive pela API
+- **THEN** o pedido é recusado no servidor e a mensagem orienta falar com a equipe pelo Diário
+
+#### Scenario: Aceite gera nova versão e aviso
+- **WHEN** o CM aceita o pedido com novo horário
+- **THEN** o compromisso recebe nova versão, a anterior permanece consultável e a família recebe aviso de compromisso alterado
+
+### Requirement: FR-106 — Avisos à família dentro do aplicativo
+
+**Fase de origem**: Evolução.
+
+O familiar com acesso vigente SHALL receber avisos dentro do aplicativo, com indicador de não lido, nestes casos: resposta a relato, compromisso novo ou alterado, documento publicado para a família e plano revisado com item publicado. Nenhuma notificação SHALL sair do aplicativo. Abrir o aviso NÃO SHALL registrar ciência. Retirar a publicação ou o acesso SHALL retirar o aviso na consulta seguinte.
+
+#### Scenario: Documento publicado gera aviso
+- **WHEN** a equipe publica um documento fictício para a família
+- **THEN** o familiar com acesso vê um aviso não lido que leva ao documento
+
+#### Scenario: Aviso some com a revogação
+- **WHEN** o acesso do familiar ao caso é revogado
+- **THEN** os avisos daquele caso deixam de ser listados e o acesso direto é recusado
+
+#### Scenario: Nenhuma mensagem externa
+- **WHEN** qualquer aviso familiar é gerado
+- **THEN** nenhum e-mail, push, SMS ou WhatsApp é enviado
+
+### Requirement: FR-107 — Revisão do plano com cadência por caso e lembrete
+
+**Fase de origem**: Evolução.
+
+Cada caso SHALL ter uma cadência de revisão do plano, com padrão de 30 dias, ajustável por caso pelo Case Manager responsável ou pela Administradora, com histórico versionado. A próxima revisão SHALL ser calculada a partir da última revisão registrada. Ao vencer, o produto SHALL avisar o CM responsável dentro do aplicativo e marcar o motivo "plano vencido" de FR-100.
+
+#### Scenario: Cadência padrão gera lembrete
+- **WHEN** um caso com cadência padrão tem a última revisão há 31 dias
+- **THEN** o CM responsável vê um aviso de revisão vencida e o caso recebe o motivo "plano vencido"
+
+#### Scenario: Revisão registrada limpa o motivo
+- **WHEN** o CM registra a revisão do plano
+- **THEN** a próxima revisão é recalculada, o motivo deixa de aparecer e, se houver item publicado à família, ela recebe o aviso "plano revisado"
+
+### Requirement: FR-108 — Hoje do Profissional e registro rápido
+
+**Fase de origem**: Evolução.
+
+A primeira tela do Profissional SHALL mostrar o próximo turno ou compromisso dos seus casos, com abertura do turno em até dois toques. O Profissional SHALL registrar pelo registro rápido no celular (modelo por tipo, texto ou voz transcrita para rascunho revisável) ou pelo formulário completo do Diário, e as duas formas SHALL gravar o mesmo registro, com a mesma audiência e autorização.
+
+#### Scenario: Turno do dia abre em dois toques
+- **WHEN** o profissional tem turno previsto hoje em caso com vínculo
+- **THEN** a primeira tela oferece abrir o turno, e o turno é aberto em no máximo dois toques
+
+#### Scenario: Voz vira rascunho, não registro
+- **WHEN** o profissional dita um registro rápido
+- **THEN** a transcrição fica como rascunho para revisão e só é registrada após confirmação humana
+
+#### Scenario: Registro rápido sem vínculo é recusado
+- **WHEN** o vínculo do profissional é revogado antes do envio
+- **THEN** o registro é recusado no servidor e o rascunho local é preservado
+
+### Requirement: FR-109 — Relatório mensal para a família
+
+**Fase de origem**: Evolução.
+
+O produto SHALL gerar mensalmente, por caso, um rascunho de relatório com o que foi publicado à família no mês. O Case Manager responsável SHALL revisar, editar e publicar. Somente o relatório publicado SHALL ficar visível à família, com aviso. O rascunho NÃO SHALL incluir conteúdo de audiência interna.
+
+#### Scenario: Rascunho mensal fica com o CM
+- **WHEN** termina o mês de um caso fictício com turnos compartilhados e compromissos realizados
+- **THEN** um rascunho é criado para o CM responsável, e a família não o vê
+
+#### Scenario: Conteúdo interno não entra
+- **WHEN** o mês tem registros de audiência somente equipe
+- **THEN** o rascunho não contém esses registros
+
+### Requirement: FR-110 — Recebimentos da família, repasse e notas fiscais
+
+**Fase de origem**: Evolução.
+
+O perfil Financeiro e a Administradora SHALL registrar contrato da família, cobranças de mensalidade e avulsos, recebimentos e notas fiscais nas duas direções, como registro com anexo. O repasse SHALL ser apurado por turno ou sessão realizada, e retificações SHALL preservar o histórico. Família, Case Manager e Profissional NÃO SHALL acessar esses dados, nem pelo Portal nem pela API.
+
+#### Scenario: Extrato da família soma cobranças e recebimentos
+- **WHEN** o Financeiro registra a mensalidade, um avulso e um recebimento de uma família fictícia
+- **THEN** o extrato do mês mostra o total cobrado, o recebido e o saldo, com autor de cada lançamento
+
+#### Scenario: NF exige anexo
+- **WHEN** uma nota fiscal é registrada sem arquivo
+- **THEN** o registro é recusado
+
+#### Scenario: Família e equipe clínica são negadas
+- **WHEN** um familiar, um CM ou um profissional consulta cobranças, recebimentos ou notas, inclusive pela API
+- **THEN** a consulta é recusada sem dados
+
+### Requirement: FR-111 — Tour de primeiro acesso por perfil
+
+**Fase de origem**: Evolução.
+
+No primeiro acesso de cada perfil, o produto SHALL oferecer um tour de três a cinco passos que leva à primeira ação daquele perfil. O tour SHALL poder ser pulado e reaberto. A conclusão SHALL ser lembrada por usuário, no servidor. O tour SHALL ser operável por teclado e leitor de tela.
+
+#### Scenario: Tour aparece uma vez
+- **WHEN** um familiar fictício entra pela primeira vez e conclui o tour
+- **THEN** o tour não reaparece em outro aparelho e pode ser reaberto em "Como funciona"
+
+### Requirement: FR-112 — Busca global respeitando o acesso
+
+**Fase de origem**: Evolução.
+
+O produto SHALL oferecer, no topo, uma busca por caso, pessoa, documento e compromisso. Cada resultado SHALL respeitar a autorização do domínio de origem para o perfil, o vínculo e a audiência de quem busca. A busca NÃO SHALL revelar a existência de itens fora do alcance.
+
+#### Scenario: Profissional não encontra caso sem vínculo
+- **WHEN** um profissional busca o nome de um caso fictício com o qual não tem vínculo
+- **THEN** nenhum resultado desse caso é retornado, e a contagem não o inclui
+
+#### Scenario: Família busca só o publicado
+- **WHEN** um familiar busca um documento de audiência interna do seu caso
+- **THEN** o documento não aparece nos resultados
+
+### Requirement: FR-113 — Tom dos textos por perfil
+
+**Fase de origem**: Evolução.
+
+Os textos de interface SHALL usar linguagem acolhedora e simples nas telas da família e linguagem objetiva e técnica nas telas da equipe, conforme um guia de tom versionado no repositório. Textos obrigatórios não configuráveis SHALL permanecer protegidos.
+
+#### Scenario: Mesma situação, tom por audiência
+- **WHEN** uma consulta da família e uma da equipe ficam vazias
+- **THEN** cada tela usa o texto do guia para sua audiência, sem jargão técnico na tela da família

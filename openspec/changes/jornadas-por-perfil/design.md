@@ -1,0 +1,181 @@
+# Design
+
+## Contexto
+
+A base é a auditoria de 04/12/2026 (item Orca 27) na `origin/main` `c90a3448`: pilha local, cinco contas fictícias e 343 registros de clique. [Relatório](../../../docs/processo/jornadas-por-perfil-04-12-2026.md)
+
+Fatos do código que condicionam o desenho:
+
+- **Perfis de sessão:** `perfilSchema` conhece só `administrador`, `profissional` e `familia`. O Case Manager é `cadastro.acompanhamento_caso.responsavel_usuario_id` sobre perfil Profissional. O perfil Financeiro próprio está na frente J7.
+- **Escala e turnos:** já existem (`turno_escala_passagem`, `/turnos/escala`, `/turnos/atual`). A leitura consolidada é a da frente J2.
+- **Avisos no app (FR-072):** existem só para a equipe (`cadastro.aviso_leitura`, `/api/avisos`).
+- **Publicações à família:** são manuais (`/api/pacientes/:id/publicacoes-familia`), com tipos `identidade`, `compromisso` e `recado`.
+- **Transcrição de áudio (FR-010):** existe em `transcricao-audio-relato`, com interruptor desligado por padrão.
+- **Busca por nome sem acento:** existe no servidor da lista rica. Os nomes são cifrados, e a busca precisa reaproveitar esse mecanismo.
+
+## Decisões do solicitante (04/12/2026)
+
+| # | Decisão | Fatia |
+|---|---|---|
+| D1 | Financeiro é perfil próprio: só financeiro, sem clínico, sem vínculo | J7 (em andamento) |
+| D2 | Recebimentos, contrato e NF entram. NF como registro com anexo | J12 |
+| D3 | O CM responsável gere acesso da família, equipe e exportação dos seus casos | J4 |
+| D4 | A agenda nasce no sistema (escala + compromissos). O Google é espelho opcional | J5 |
+| D5 | A Edilaine lê Anamnese, escala e ficha de plantão de qualquer caso, com auditoria | PR #215 |
+| 1 | Primeira tela da Edilaine: casos que pedem atenção | J3 |
+| 2 | Avisos à família só dentro do app | J8 |
+| 3 | Registro do profissional: rápido (voz para texto + modelo por tipo) e formulário completo | J10 |
+| 4 | Revisão do plano com cadência por caso, padrão mensal, com lembrete | J9 |
+| 5 | Pede atenção = pendência vencida, plano vencido, família sem retorno ou nenhum registro há X dias (X ajustável pela Edilaine) | J3 |
+| 6 | Avisos à família: resposta ao relato, compromisso novo ou alterado, documento publicado, plano revisado | J8 |
+| 7 | Agenda do caso: CM e profissionais do caso criam e alteram. A família pede remarcação e o CM confirma | J5, J6 |
+| 8 | Central da Edilaine: abaixo dos casos em atenção, só indicadores de operação, sem financeiro | J3 |
+| 9 | A família paga mensalidade mais avulsos (turnos ou sessões extras) | J12 |
+| 10 | Repasse por valor por turno ou sessão realizada | J12 |
+| 11 | NF registradas com anexo, nas duas direções | J12 |
+| 12 | A família não vê o financeiro no Portal | J12 |
+| 13 | "Meus casos" do CM ordenado por atenção | J4 |
+| 14 | O profissional vê os compromissos dos colegas do mesmo caso, só horário e tipo | J5 |
+| 15 | Remarcação pela família com antecedência mínima de 24 h | J6 |
+| 16 | Relatório mensal: rascunho automático que o CM revisa e publica | J11 |
+| 17 | Tour de 3 a 5 passos no primeiro acesso de cada perfil, mostrando a primeira ação | J13 |
+| 18 | Busca global: caso, pessoa, documento, compromisso, respeitando o acesso | J14 |
+| 19 | App instalável (PWA) | J15 |
+| 20 | Tom por perfil | J16 |
+
+## Decisões técnicas
+
+### 1. Regra de atenção num único lugar
+
+Uma função `operacao.motivos_atencao(p_paciente_ids uuid[])`, `security definer` e com o gate de alcance do chamador, devolve os motivos por caso: `pendencia_vencida`, `plano_vencido`, `familia_sem_retorno` e `sem_registro`, com a data de referência de cada um.
+
+- A Central da Edilaine (J3) e "Meus casos" (J4) consomem a mesma função. A ordenação é por número de motivos e depois pelo motivo mais antigo.
+- X vem de `ffcm.atencao.dias_sem_registro`, inteiro no catálogo administrado e editável em Configuração. A exposição é `servidor`.
+- `plano_vencido` só entra quando J9 existir. Antes disso, o motivo fica ausente, não falso.
+- "Família sem retorno" é o relato familiar com pedido de retorno da coordenação ainda sem retorno publicado.
+- "Registro" é qualquer entrada vigente no Diário ou registro de turno do caso. A lista exata fica pendente (ver abaixo).
+- Não é avaliação clínica. A interface repete o aviso já usado no sinal operacional.
+
+### 2. Alcance do Case Manager
+
+O gate "responsável vigente" vale para os casos em que o usuário é `responsavel_usuario_id` vigente, ou substituto temporário vigente (`substituicao-temporaria-case-manager`). Ele é acrescentado às RPCs de acesso da família, equipe do caso e exportação. A Administradora continua alcançando todos. Profissional não responsável continua negado. O gate fica no banco, não na casca.
+
+### 3. Compromisso do caso e reconciliação com a agenda local
+
+`cadastro.compromisso_caso` é versionado e append-only, como o modelo de FR-089. Campos:
+
+| Campo | Conteúdo |
+|---|---|
+| `paciente_id` | caso do compromisso |
+| `tipo` | catálogo administrado: sessão, consulta, visita, reunião |
+| `profissional_usuario_id` | profissional responsável |
+| `inicio`, `fim` | horário |
+| `local_ou_modalidade` | onde ou como acontece |
+| `audiencia` | `equipe` \| `equipe_e_familia` |
+| `situacao` | `previsto` \| `cancelado`. A realização usa FR-024 |
+| `motivo`, `autor`, `versao` | registro de quem alterou e por quê |
+
+A leitura para profissionais do caso que não são o responsável projeta só `inicio`, `fim` e `tipo` (decisão 14).
+
+Antes de implementar J5, a coordenação decide se `agenda-local-e-lembretes`, compromisso local por pessoa titular, é absorvida (o compromisso local vira compromisso do caso com `profissional_usuario_id`) ou mantida como agenda pessoal separada. As duas não podem nascer com tabelas paralelas para o mesmo compromisso.
+
+O espelho Google é uma tarefa posterior e opcional. Nada em J5 depende dele.
+
+### 4. Agenda da família sem digitação manual
+
+Compromisso com `audiencia = equipe_e_familia` e `situacao = previsto` aparece no Portal (`/api/familiar/pacientes/:id/portal`). As publicações manuais do tipo `compromisso` continuam lidas durante a transição e deixam de ser oferecidas à equipe quando J5 estiver ativa.
+
+### 5. Remarcação
+
+`cadastro.pedido_remarcacao` guarda compromisso, família solicitante, sugestão opcional de horário, motivo e estado (`aberto` \| `aceito` \| `recusado` \| `expirado`).
+
+- O pedido é recusado no banco quando `inicio - now() < 24 h`. A mensagem orienta a falar com a equipe pelo Diário.
+- O CM aceita gerando nova versão do compromisso, ou recusa com motivo.
+- Cada desfecho gera aviso familiar (J8).
+
+### 6. Avisos familiares
+
+Estende o modelo de FR-072 com `audiencia = familia` e quatro tipos: `retorno_relato`, `compromisso`, `documento_publicado` e `plano_revisado`.
+
+- Os avisos são derivados das fontes publicadas, não de uma fila de mensagens.
+- A família vê o sino no Portal.
+- Abrir o sino não registra ciência (regra já vigente em `pwa-e-avisos-no-app`).
+
+### 7. Cadência de revisão
+
+`cadastro.cadencia_revisao_plano` guarda caso, intervalo em dias (padrão 30) e vigência versionada.
+
+- A próxima revisão é a última revisão registrada do plano mais o intervalo.
+- Vencida, ela gera o motivo `plano_vencido` (J3) e um aviso ao CM responsável (FR-072, audiência equipe).
+- Registrar a revisão gera o aviso `plano_revisado` à família somente quando houver item do plano publicado para ela.
+
+### 8. Registro rápido
+
+Tela de celular com três toques: pessoa (pré-selecionada pelo turno ou compromisso do dia), modelo por tipo, e texto ou voz.
+
+- Modelos por tipo vêm de catálogo administrado (`ffcm.registro.modelos`), com campos curtos que preenchem o Diário.
+- A voz usa `transcricao-audio-relato` (rascunho revisável, áudio apagado após revisão).
+- O formulário completo é o Diário atual.
+- Nenhum novo tipo de registro clínico é criado: o rápido grava o mesmo relato do Diário.
+
+### 9. Relatório mensal
+
+A geração é determinística na v1: um job mensal (pg_cron, sem custo adicional) compila o que já foi publicado à família no mês. Entram turnos compartilhados, compromissos realizados, objetivos publicados e retorno de relatos. O resultado é `cadastro.relatorio_mensal_familia` em rascunho.
+
+O CM edita e publica, e a publicação gera aviso. O uso de IA (OpenRouter) para redigir é pendência de confirmação. Sem confirmação, não entra.
+
+### 10. Financeiro de recebimentos e NF
+
+Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retificação e auditoria:
+
+| Tabela | Conteúdo |
+|---|---|
+| `contrato_familia` | caso, valor mensal, vigência, dia de vencimento |
+| `cobranca` | competência, tipo `mensalidade` \| `avulso`, origem opcional (turno ou compromisso realizado), valor |
+| `recebimento` | cobrança, data, forma, valor |
+| `nota_fiscal` | direção `emitida_familia` \| `recebida_profissional`, número, data, valor, anexo, ligação a cobrança ou linha de repasse |
+
+- O repasse por sessão realizada usa compromisso realizado (J5 + FR-024) com valor acordado por sessão, além do valor por turno existente. Isso exige J5.
+- O acesso é do perfil Financeiro (J7) e da Administradora. Família, CM e Profissional são negados no banco.
+- O anexo segue o padrão do comprovante de despesa.
+
+### 11. Busca global
+
+`GET /api/busca?q=&tipos=` está no domínio `busca` da agregadora.
+
+- A RPC chama, por tipo, as leituras já autorizadas: lista de casos com busca sem acento, documentos por título, compromissos (J5) e pessoas da rede e equipe do caso.
+- Cada tipo aplica o gate do próprio domínio. Não há índice paralelo que contorne a RLS.
+- O limite de resultados é por tipo.
+- A família busca só no próprio acompanhamento e apenas no que foi publicado.
+
+### 12. Tour e tom
+
+- **Tour:** a marca de conclusão por usuário e perfil fica em tabela própria (`identidade.preferencia_usuario`), para não reaparecer em outro aparelho. O tour aponta para a primeira ação de cada perfil e pode ser pulado e reaberto em "Como funciona".
+- **Tom:** guia curto em `docs/projeto/tom-por-perfil.md` mais revisão dos textos das telas por audiência. Os textos obrigatórios não configuráveis continuam protegidos pelos testes existentes.
+
+## Ordem e paralelismo
+
+| Onda | Fatias | Roda em paralelo? | Condição de início |
+|---|---|---|---|
+| 0, em andamento | J1, J2 (#214), J7, D5 (#215) | Sim | — |
+| 1 | J3 Central + regra de atenção · J9 cadência do plano · J8 avisos família · J15 PWA · J16 guia de tom | Sim. J3 e J9 tocam o mesmo motivo `plano_vencido`: J3 entrega a função com o motivo ausente e J9 acrescenta. | J1 mergeada para mexer na casca |
+| 2 | J4 Meus casos + gestão pelo CM · J5 compromissos do caso · J10 Hoje + registro rápido · J12a contrato e recebimentos | Sim, com um dono por arquivo de casca. J5 e J10 combinam a ordem de alteração de `main.ts`. | J4 ← J3. J5 ← J2 e reconciliação com a agenda local. J10 ← J2. J12a ← J7 |
+| 3 | J6 remarcação · J11 relatório mensal · J12b NF · J12c repasse legível e por sessão · J14 busca | Sim | J6 ← J5 + J8. J11 ← J8 + J9. J12b ← J12a. J12c ← J5 + J7. J14 ← J5 |
+| 4 | J13 tour | — | Primeiras ações de cada perfil existentes (J3, J4, J10, J8) |
+
+**Primeiro valor visível depois das frentes em curso:** J3 (Edilaine), J8 (família) e J15 (instalar no celular).
+
+## Riscos
+
+- **`main.ts` é ponto quente.** Fatias paralelas na casca precisam de um dono por arquivo em cada onda e de rebase curto.
+- **Busca com nome cifrado.** J14 não pode decifrar em massa fora do mecanismo já provado da lista rica. A medição vem antes de qualquer índice.
+- **Avisos derivados.** Uma revogação de publicação precisa retirar o aviso da família na próxima leitura.
+- **Financeiro.** A troca de perfil (J7) muda políticas. J12 não começa antes de J7 provar positivo e negativo.
+
+## Pendente de confirmação do solicitante
+
+- O valor padrão de X (dias sem registro) e quais registros contam.
+- Uso de IA na redação do relatório mensal (v1 sem IA).
+- Se os avulsos nascem automaticamente do turno ou da sessão extra realizada ou se são lançados pelo Financeiro.
+- Valor acordado por sessão: por profissional, por tipo de sessão ou por caso.
+- Se a agenda local por pessoa (`agenda-local-e-lembretes`) é absorvida por J5.
