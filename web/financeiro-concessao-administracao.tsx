@@ -68,7 +68,7 @@ function ConverterConta({
         const codigo = codigoDe(erro);
         definirAviso(
           codigo === 'conflito' || codigo === 'conflito_idempotencia'
-            ? 'Não deu para converter. Confira se a pessoa ainda está vinculada a algum caso (revogue na Equipe do caso) e recarregue a lista. Conta criada em Acessos (login por senha) e conta com marca de crise não são convertidas: convide uma conta nova com o perfil Financeiro em Equipe.'
+            ? 'Não deu para converter. Confira se a pessoa ainda está vinculada a algum caso (revogue na Equipe do caso) e recarregue a lista. Conta criada em Acessos não é convertida: convide uma conta nova com o perfil Financeiro em Equipe. Se a pessoa aprova plano de crise, retire essa marca antes de converter.'
             : codigo === 'sem_permissao'
               ? 'Sua conta não pode converter contas.'
               : 'Não foi possível converter agora. Tente de novo.',

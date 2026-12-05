@@ -29,4 +29,4 @@ Fase: Evolução. Origem: decisão D1 do dono de 04/12/2026.
 #### Scenario: SC-094-E — Escolha por nome sem dado clínico
 
 - **WHEN** a conta do Financeiro abre a área financeira
-- **THEN** escolhe profissional, responsável e caso pelo nome, e o catálogo traz só identificador, nome e perfil, sem e-mail nem conteúdo do caso.
+- **THEN** escolhe profissional, responsável e caso pelo nome, e o catálogo traz só identificador, nome, perfil e se a pessoa está ativa, sem e-mail nem conteúdo do caso.
