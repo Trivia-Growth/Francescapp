@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { motivoAtencaoItemSchema } from './central-operacao.ts';
 import { uuidSchema } from './comum.ts';
 
 /** J4a (FR-102): "Meus casos" do Case Manager. Domínio `meus-casos` da agregadora `api`
@@ -17,12 +18,7 @@ export const papelMeuCasoSchema = z.enum(['titular', 'substituto', 'atuo']);
 export type PapelMeuCaso = z.infer<typeof papelMeuCasoSchema>;
 
 /** Mesmos motivos de J3. Não é avaliação clínica. */
-export const motivoMeuCasoSchema = z
-  .object({
-    motivo: z.enum(['pendencia_vencida', 'plano_vencido', 'familia_sem_retorno', 'sem_registro']),
-    desde: dataCivil.nullable(),
-  })
-  .strict();
+export const motivoMeuCasoSchema = motivoAtencaoItemSchema;
 
 const casoBase = z.object({
   paciente_id: uuidSchema,
@@ -81,20 +77,10 @@ export function gereOCaso(caso: Pick<MeuCaso, 'papel'> | undefined): boolean {
   return caso?.papel === 'titular' || caso?.papel === 'substituto';
 }
 
-/** Rótulos e destino de cada motivo, os mesmos da Central (J3). */
-export const rotulosMotivoMeuCaso: Readonly<Record<MotivoMeuCaso['motivo'], string>> =
-  Object.freeze({
-    pendencia_vencida: 'Pendência vencida',
-    plano_vencido: 'Revisão do plano vencida',
-    familia_sem_retorno: 'Família aguardando retorno',
-    sem_registro: 'Sem registro recente',
-  });
-
-export const secaoMotivoMeuCaso: Readonly<Record<MotivoMeuCaso['motivo'], string>> = Object.freeze({
-  pendencia_vencida: 'pendencias',
-  plano_vencido: 'plano',
-  familia_sem_retorno: 'diario',
-  sem_registro: 'diario',
-});
+/** Rótulos e destino de cada motivo: os mesmos da Central (J3). */
+export {
+  rotulosMotivoAtencao as rotulosMotivoMeuCaso,
+  secaoMotivoAtencao as secaoMotivoMeuCaso,
+} from './central-operacao.ts';
 
 export type MotivoMeuCaso = z.infer<typeof motivoMeuCasoSchema>;

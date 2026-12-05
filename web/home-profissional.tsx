@@ -493,8 +493,8 @@ export function TelaHomeProfissional({
           />
         ) : null}
       </nav>
-      {lembretesDeRevisao}
       {meusCasos}
+      {lembretesDeRevisao}
       <div className="francescato-home-trabalho" data-tem-agenda={agenda ? '' : undefined}>
         <section className="francescato-painel francescato-home-fila" aria-labelledby="home-fila">
           <header className="francescato-painel-cabecalho">

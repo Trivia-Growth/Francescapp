@@ -1,6 +1,6 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 05/12/2026 · **Branch:** `codex/jornadas-avisos-familia` · **Por:** Codex
+**Atualizado em:** 05/12/2026 · **Branch em verificação:** `codex/j10-hoje-profissional` · **Por:** Codex
 
 ## Onde está
 
@@ -21,10 +21,6 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - No commit integrado `d406d1cd`, a suíte SQL da J8 passou sem pulos, e a migration renumerada foi aplicada depois das migrations do Financeiro no ensaio local sobre a referência de produção. `verificar-ativacao` e `verificar-banco` passaram na [CI de `d406d1cd`](https://github.com/Trivia-Growth/Francescapp/actions/runs/47488455967).
 - Comparativos a 390 e 1440 px por perfil em `francescapp-jornadas-2026-12/evidencias/j8/README.md`. A prova em Chromium, a inspeção do diff e as revisões independentes confirmaram que a central só consulta e atualiza os avisos no aplicativo.
 
-## Última tarefa concluída
-
-- 3.1, 3.2 e 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
-
 ### J10 no PR #229
 
 - Hoje do Profissional provado no servidor, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
@@ -38,7 +34,12 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - O GNOME Orca 50.3, com Chromium em sessão X11 isolada, anunciou `Registrar atendimento`, `Registro rápido`, `Pessoa acompanhada` e `Atividade realizada`. As duas ações de abertura do turno foram exercitadas por teclado na prova conectada. O PR #229 concentra o gate e as capturas para o solicitante.
 - A primeira ativação na CI aprovou o banco e apontou `ffcm.registro.modelos` na varredura do catálogo. A chave passou a constar diretamente nas leituras das duas rotas do Diário, como nas outras chaves catalogadas. O arquivo `netlify/functions/_shared/configuracao-catalogo-integridade.test.ts` passou em execução direcionada no servidor.
 - Compromissos entram pela J5, de acordo com o contrato de projeção registrado em `design.md`. Atribuição de tarefas por conta segue em outra fatia, conforme `tasks.md`.
+- Integração com `origin/main` em `dabc8c1e`: o Hoje preserva os painéis de Meus casos e lembretes de revisão para contas autorizadas. As migrations `20261208700000` e `20261208700001` seguem acima de `20261208400000`, a maior versão da base.
 
+## Últimas tarefas concluídas
+
+- J10, itens 8.1 a 8.5 do FR-108. Provas conectadas, leitor de tela, testes SQL e revisão independente registrados acima.
+- J8, itens 3.1 a 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
 ## J3 · Central da Edilaine (PR #220, branch `claude/jornadas-central-atencao`)
@@ -70,7 +71,8 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - **Segunda reconferência:** colisão conferida só no caso do próprio convite (sem oráculo entre casos), com teste. Limitação registrada: antes de ligar as rotas familiares (hoje desligadas), reservar o `acesso_id` no servidor; a materialização (20261120400000) ainda audita sucesso numa colisão legada.
 - **Ativação (05/12/2026):** `verificar:ativacao` em d78fa5a6 passou lint, typecheck, Deno e contratos/cadastro/funções/proxy; `test:web` teve 2 falhas em `integracao-resumo-carteira` e o celular 1 em `home-primitivas`, ambas por alertas extras do painel em harness sem a rota nova. Corrigido (jornada simulada responde a rota; painel oculto para quem não é CM antes de confirmar o papel); os dois arquivos repetidos: 9/9 e 6/6. Passos restantes do gate (build, trusted types, configuração, local, migrations, ambiente, celular 262 ok) executados. Teste SQL com o número novo → saída 0. **Prova de autorização positiva e negativa executada** (teste SQL e prova conectada).
 - **Limitação:** sem função de Case Manager, uma falha de leitura antes de confirmar o papel oculta o painel; recarregar repete.
-- **Próximo passo:** pr-pronto e CI; depois J4b. (6.4: `verificar:ativacao` e pr-pronto); depois J4b.
+- **Merge da `main` (J3, J8, J9) em 05/12/2026:** conflitos de acréscimo resolvidos mantendo os dois lados; rótulos de motivo vêm do contrato da J3. Grants conferidos com as migrations reais (J3 → J9 → J4): os dois EXECUTE chegam a `ffcmapp_meus_casos_owner` e nenhum papel temporário persiste. Teste SQL → 0; prova conectada integrada pelas migrations → ok.
+- **Próximo passo:** gate, CI e merge; depois J4b. (6.4: `verificar:ativacao` e pr-pronto); depois J4b.
 - **Limite do runner:** no slot 2, até a Agenda da `main` dá 503 (cofre sem configuração); provas rodadas no slot 1.
 - **Bloqueadores:** nenhum para a J4a. A ativação depende da bancada conectada (tarefa 0.2) para a prova de navegador com dados.
 - **Decisões vigentes:** design §2, decisões da coordenação de 05/12/2026 (responsável + vínculo; exportação inalterada; contratos J3/J9; convite familiar segue desligado).

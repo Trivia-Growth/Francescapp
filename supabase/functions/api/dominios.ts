@@ -57,7 +57,6 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
-
   // J4a (E12): domínio novo, sem função legada.
   'meus-casos': async (fonte) => {
     const [{ atenderMeusCasos }, { configurarDependenciasEdge }] = await Promise.all([
@@ -70,7 +69,8 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         dependencias ??= configurarDependenciasEdge(fonte);
         return dependencias;
       });
-  }, // Lote 1
+  },
+  // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
   auditoria: async () => (await import('../auditoria/rota.ts')).atender,

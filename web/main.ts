@@ -101,10 +101,10 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
-import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
+import type { PropsHoje } from './hoje-profissional-vinculo.js';
 import { PainelMeusCasos } from './meus-casos.js';
 import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
-import type { PropsHoje } from './hoje-profissional-vinculo.js';
+import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -4128,25 +4128,32 @@ function painelMeusCasos() {
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   const hoje = homeEditorial.hoje;
+  // As entradas da Central e do Hoje liberam recortes depois dos avisos.
+  const central = sessao?.usuario.perfil === 'administrador';
+  if (
+    revisaoAvisosConcluida === revisaoAvisos &&
+    (hoje || central || (resumoCarteira && !resumoCarteira.emVoo))
+  )
+    homeEditorial.liberarRecortes = true;
+  const meusCasos = painelMeusCasos();
+  const lembretesDeRevisao =
+    homeEditorial.liberarRecortes && sessao ? lembretesDaSessao(sessao.session_id) : undefined;
   if (hoje) {
     flushSync(() =>
       arvoreHome.render(
         createElement(
           Suspense,
           { fallback: createElement('output', null, 'Preparando seu dia…') },
-          createElement(TelaHoje, hoje),
+          createElement(TelaHoje, {
+            ...hoje,
+            meusCasos,
+            lembretesDeRevisao,
+          }),
         ),
       ),
     );
     return;
   }
-  // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
-  const central = sessao?.usuario.perfil === 'administrador';
-  if (
-    revisaoAvisosConcluida === revisaoAvisos &&
-    (central || (resumoCarteira && !resumoCarteira.emVoo))
-  )
-    homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
   const agendaAcoes =
@@ -4165,12 +4172,10 @@ function desenharHomeEditorial(): void {
       : createElement(TelaHomeProfissional, {
           ...homeEditorial,
           ...agendaAcoes,
-          meusCasos: painelMeusCasos(),
-          ...(homeEditorial.liberarRecortes && sessao
-            ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
-            : {}),
+          lembretesDeRevisao,
           ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+          meusCasos,
         });
   flushSync(() => arvoreHome.render(tela));
 }

@@ -86,18 +86,18 @@ import {
   type FiltrosAgendaOperacao,
 } from '../packages/contracts/src/agenda-operacao.js';
 import {
+  type ConsultaMeusCasos,
+  caminhoMeusCasos,
+  consultaMeusCasosSchema,
+  meusCasosSchema,
+} from '../packages/contracts/src/meus-casos.js';
+import {
   atencaoOperacaoSchema,
   caminhosCentralOperacao,
   consultaAtencaoSchema,
   type ConsultaAtencao,
   indicadoresOperacaoProjetadosSchema,
 } from '../packages/contracts/src/central-operacao.js';
-import {
-  type ConsultaMeusCasos,
-  caminhoMeusCasos,
-  consultaMeusCasosSchema,
-  meusCasosSchema,
-} from '../packages/contracts/src/meus-casos.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';

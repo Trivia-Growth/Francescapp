@@ -39,6 +39,8 @@ export type PropsHojeProfissional = {
   acessoPerdido(erro: unknown): void;
   registro(aoRecusarCaso: () => void): ReactNode;
   compromissos?: readonly CompromissoDoCaso[];
+  meusCasos?: ReactNode;
+  lembretesDeRevisao?: ReactNode;
 };
 
 function HorarioDoTurno({ item }: { item: ItemAgendaOperacao }) {
@@ -63,6 +65,8 @@ export function HojeProfissional({
   acessoPerdido,
   registro,
   compromissos,
+  meusCasos,
+  lembretesDeRevisao,
 }: PropsHojeProfissional) {
   const [agora, definirAgora] = useState(() => new Date());
   const [turnos, definirTurnos] = useState<Turnos>();
@@ -259,6 +263,8 @@ export function HojeProfissional({
           ) : null}
         </div>
       </div>
+      {meusCasos}
+      {lembretesDeRevisao}
     </section>
   );
 }

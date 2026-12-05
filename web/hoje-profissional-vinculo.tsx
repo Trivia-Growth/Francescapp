@@ -10,7 +10,13 @@ type Pessoa = Pick<PacienteLista, 'id' | 'nome' | 'nome_preferencia'>;
 
 export type PropsHoje = Pick<
   PropsHojeProfissional,
-  'usuarioId' | 'nome' | 'lerAgenda' | 'acessoPerdido' | 'compromissos'
+  | 'usuarioId'
+  | 'nome'
+  | 'lerAgenda'
+  | 'acessoPerdido'
+  | 'compromissos'
+  | 'meusCasos'
+  | 'lembretesDeRevisao'
 > & {
   contato?: PortasContato;
   identidadeAtual(): { usuario_id: string; session_id: string } | null;

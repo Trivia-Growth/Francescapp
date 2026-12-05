@@ -15,7 +15,6 @@ const banco = `supabase_db_${process.env.FFCM_PILHA_PROJETO}`;
 const anon = process.env.FFCM_SUPABASE_ANON_KEY;
 const segredoJwt = process.env.FFCM_PROVA_JWT_SECRET;
 const saida = process.env.FFCM_MEUS_CASOS_CAPTURAS;
-const integrada = process.env.FFCM_MEUS_CASOS_EXTRAS !== '0';
 assert.match(supabaseUrl, /^http:\/\/127\.0\.0\.1:\d+$/);
 assert.ok(anon && segredoJwt && saida && process.env.FFCM_PILHA_PROJETO);
 const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
@@ -153,14 +152,13 @@ update identidade.configuracao_sistema set valor='true'
   where chave in ('ffcm.portal_familia.ativo', 'ffcm.pacientes.ativo', 'ffcm.plano.ativo', 'ffcm.exportacao.ativa');
 commit;
 `);
-if (integrada) {
-  // Ensaio integrado (PRs ainda abertos): o EXECUTE que a J3 ainda não concede é dado aqui,
-  // como superusuário da pilha local, para provar só a tela. Nada disso vai para o repositório.
-  sql(`do $$ begin
-    if to_regprocedure('operacao.motivos_atencao(uuid[])') is not null then
-      grant execute on function operacao.motivos_atencao(uuid[]) to ffcmapp_meus_casos_owner; end if;
-  end $$;`);
-}
+// Integrada = regra de atenção (J3) e cadência (J9) instaladas e concedidas pelas migrations.
+const integrada =
+  sql(`select has_function_privilege('ffcmapp_meus_casos_owner', 'operacao.motivos_atencao(uuid[])', 'execute')
+    and has_function_privilege('ffcmapp_meus_casos_owner', 'operacao.proximas_revisoes_plano(uuid[])', 'execute')
+    from (select to_regprocedure('operacao.motivos_atencao(uuid[])') m,
+      to_regprocedure('operacao.proximas_revisoes_plano(uuid[])') r) f where m is not null and r is not null`) ===
+  't';
 
 const largurasCapturas = [390, 1440] as const;
 async function semRolagemLateral(pagina: Page) {

@@ -267,7 +267,6 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
 - J4 (05/12/2026): se a exportação deve ser restrita ao CM responsável (hoje, qualquer profissional com vínculo; revisão do dono no sábado). Alerta à Administradora para responsável sem vínculo, sem conceder acesso (onde mostrar: Central da J3).
 
-
 ## J10 · Limites de acesso e retenção
 
 O navegador pede a agenda com filtro do profissional, e `operacao.agenda_periodo` limita a projeção aos vínculos vigentes. A abertura da ficha confirma o vínculo. A confirmação do turno continua pelo ciclo de reserva, mutação e reconhecimento de `web/turno-proprio.tsx`. A indicação de passagem usa somente a existência de ciência pendente na Agenda do próprio turno. Abrir a Home não registra leitura da passagem.
