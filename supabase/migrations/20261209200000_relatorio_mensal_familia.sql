@@ -223,6 +223,11 @@ begin
   return new;
 end $$;
 revoke all on function cadastro.relatorio_mensal_familia_guarda() from public, anon, authenticated, service_role;
+-- CREATE TRIGGER exige EXECUTE de quem cria a trigger: o migrador, dono da tabela.
+do $$ begin
+  execute format('grant execute on function cadastro.relatorio_mensal_familia_guarda() to %I',
+    current_setting('ffcmapp.j11_migrador'));
+end $$;
 
 -- Versão vigente de cada relatório do caso, com o envelope do texto que ela exibe.
 create function operacao.relatorios_mensais_vigentes(p_paciente uuid)
