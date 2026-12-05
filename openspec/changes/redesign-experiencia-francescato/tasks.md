@@ -135,3 +135,7 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 - [x] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.
 
 - [x] J2.2 Na Semana, mostrar turnos abertos nos dias realmente cruzados. A partir de 24 horas completas, indicar o tempo em aberto e a verificação. Provar a semana futura sem plantões projetados e a negativa após revogar diretamente a sessão no Auth. **SC-VIS-036-B/C.**
+
+## Item Orca 27 · decisão D5 de 04/12
+
+- [x] D5.1 Liberar na Ficha a leitura de Anamnese, escala, pendências da ficha de plantão e catálogo de execução para a Administradora de qualquer caso (FR-003, FR-039, FR-056, FR-058, FR-064, FR-077). Auditar cada consulta por ator, instante, caso e ação. Manter as alçadas de gravação, inclusive o vínculo onde exigido. Demonstrar as quatro seções conectadas em 390 e 1440 px, a negativa do profissional sem vínculo e os gates SQL. Registrar a revisão independente e o resultado do simulador antes da ativação.
