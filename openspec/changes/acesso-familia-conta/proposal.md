@@ -9,8 +9,8 @@ Ao criar as contas de teste em produção apareceram dois defeitos que impedem a
 
 ## O que muda
 
-- **Conta interna:** o usuário nasce no Auth com o e-mail já confirmado pela Administradora (`email_confirm: true`). A prova de posse continua sendo o código: sem ele a reserva fica em `aguardando_confirmacao_email` e o banco recusa a entrada por senha (`identidade.contexto_acesso_vigente` exige `estado = 'ativo'`). A migration `20261212300100` grava o instante da ativação e a admissão por senha recusa sessão Auth criada antes dele.
-- **Acesso da família (FR-037, decisão D3):** domínio novo `vinculo-familia` na agregadora `api` (exceção E12) com `GET/POST /api/vinculo-familia` e `POST /api/vinculo-familia/revogacao`, sobre a RPC `api.vinculo_familia` (migration `20261212300000`). A Administradora, ou o CM responsável pelo caso, informa o e-mail de uma conta Família **ativa**; o banco a encontra pelo HMAC do e-mail, cria o vínculo em `cadastro.acesso_paciente`, lista e encerra, com auditoria de toda operação e recusa.
+- **Conta interna:** o usuário nasce no Auth com o e-mail já confirmado pela Administradora (`email_confirm: true`). A prova de posse continua sendo o código: sem ele a reserva fica em `aguardando_confirmacao_email` e o banco recusa a entrada por senha (`identidade.contexto_acesso_vigente` exige `estado = 'ativo'`). A migration `20261213100100` grava o instante da ativação e a admissão por senha recusa sessão Auth criada antes dele.
+- **Acesso da família (FR-037, decisão D3):** domínio novo `vinculo-familia` na agregadora `api` (exceção E12) com `GET/POST /api/vinculo-familia` e `POST /api/vinculo-familia/revogacao`, sobre a RPC `api.vinculo_familia` (migration `20261213100000`). A Administradora, ou o CM responsável pelo caso, informa o e-mail de uma conta Família **ativa**; o banco a encontra pelo HMAC do e-mail, cria o vínculo em `cadastro.acesso_paciente`, lista e encerra, com auditoria de toda operação e recusa.
 - **Tela:** a seção "Acesso da família" da Ficha passa a dar e encerrar o acesso (mesmos critérios de visibilidade de antes: Administradora e CM responsável).
 
 ## Fora do escopo
