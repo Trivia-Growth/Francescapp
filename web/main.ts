@@ -2138,7 +2138,7 @@ function secoesDaFicha(
         return createElement((await import('./anamnese.js')).TelaAnamnese, {
           pacienteId: paciente.id,
           servico: {
-            consultarAnamnese: api.consultarAnamnese.bind(api),
+            consultarAnamneseParaFicha: api.consultarAnamneseParaFicha.bind(api),
             consultarHistoricoAnamnese: api.consultarHistoricoAnamnese.bind(api),
             salvarAnamnese: aoConfirmarGravacaoNaCarteira(api.salvarAnamnese.bind(api)),
           },
