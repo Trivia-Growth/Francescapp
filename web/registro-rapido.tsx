@@ -1,7 +1,7 @@
 import { Mic, PencilLine } from 'lucide-react';
 import { areaContatoCoordenacao } from '../packages/contracts/src/contato-coordenacao.js';
 import type { PortasContato } from './contato-coordenacao.js';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import {
   salvarRegistroDiarioSchema,
@@ -32,6 +32,7 @@ const Contato = lazy(async () => ({
 
 type Props = {
   contato?: PortasContato;
+  aoAbrirNoTurno?: () => void;
 
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
   gravar: ServicoDiario['salvar'];
@@ -50,6 +51,8 @@ const opcoesAudio = {
   mensagemTranscricaoIndisponivel:
     'A transcrição não ficou pronta a tempo. O texto que você já digitou continua aqui. Você pode concluir o registro por escrito.',
 };
+const contextoIndisponivel =
+  'A pessoa do turno não aparece nas opções carregadas. Escolha uma pessoa disponível.';
 
 function Editor({
   listarCasos,
@@ -59,13 +62,19 @@ function Editor({
   acessoPerdido,
   aoRecusarCaso,
   aoFechar,
-  pacienteInicial,
+  abertura,
+  aoAbrirNoTurno,
   contato,
-}: Props & { pacienteInicial: string | undefined; aoFechar(aviso?: string): void }) {
+}: Props & { abertura: AberturaRegistro; aoFechar(aviso?: string): void }) {
   const controle = useRef<AbortController>(null);
   const tentativa = useRef<{ chave: string; entrada: SalvarRegistroDiario } | null>(null);
   const enviando = useRef(false);
   const textoRef = useRef<HTMLTextAreaElement>(null);
+  const pessoaRef = useRef<HTMLSelectElement>(null);
+  const primeiraPagina = useRef<readonly PacienteLista[]>([]);
+  const ultimaAbertura = useRef(abertura);
+  const confirmandoTroca = useRef(false);
+  const [pacienteInicial] = useState(abertura.pacienteId);
   const [pessoas, definirPessoas] = useState<PacienteLista[]>();
   const [cursor, definirCursor] = useState<string>();
   const [pacienteId, definirPacienteId] = useState<string>();
@@ -82,6 +91,7 @@ function Editor({
   const [carregando, definirCarregando] = useState(true);
   const [semVinculo, definirSemVinculo] = useState(false);
   const [aviso, definirAviso] = useState('');
+  const [avisoContexto, definirAvisoContexto] = useState('');
 
   useEffect(() => {
     const pedido = new AbortController();
@@ -101,11 +111,11 @@ function Editor({
     void listarCasos(undefined, pedido.signal).then(
       ({ itens, proximo_cursor }) => {
         if (pedido.signal.aborted) return;
+        primeiraPagina.current = itens;
         definirPessoas(itens);
-        definirPacienteId(
-          (atual) =>
-            atual ?? (itens.some(({ id }) => id === pacienteInicial) ? pacienteInicial : ''),
-        );
+        const inicial = itens.some(({ id }) => id === pacienteInicial) ? pacienteInicial : '';
+        definirPacienteId((atual) => atual ?? inicial);
+        if (pacienteInicial && !inicial) definirAvisoContexto(contextoIndisponivel);
         definirCursor(proximo_cursor ?? undefined);
         definirCarregando(false);
       },
@@ -124,6 +134,60 @@ function Editor({
   const registrandoContato = Boolean(
     contato && pessoa && escolhido?.area === areaContatoCoordenacao,
   );
+
+  const bloquearContexto =
+    ocupada || semVinculo || registrandoContato || tentativa.current !== null;
+  const aplicarContextoDoTurno = useEffectEvent(async (alvo: string) => {
+    const sinal = controle.current?.signal;
+    if (!sinal || sinal.aborted || bloquearContexto || confirmandoTroca.current) return;
+
+    if (
+      !primeiraPagina.current.some(({ id }) => id === alvo) ||
+      !pessoas?.some(({ id }) => id === alvo)
+    ) {
+      definirAvisoContexto(contextoIndisponivel);
+      pessoaRef.current?.focus();
+      return;
+    }
+    if (pacienteId === alvo) {
+      (textoRef.current ?? pessoaRef.current)?.focus();
+      return;
+    }
+    if (texto.trim() || transcricao) {
+      confirmandoTroca.current = true;
+      // A confirmação abre com flushSync e deve sair do efeito antes de montar o diálogo.
+      await Promise.resolve();
+      const aceitou = await confirmar(
+        {
+          titulo: 'Descartar rascunho e trocar de pessoa?',
+          detalhe: 'O rascunho atual será descartado para abrir o registro da pessoa do turno.',
+          acao: 'Descartar e trocar',
+          cancelar: 'Continuar editando',
+        },
+        sinal,
+      );
+      confirmandoTroca.current = false;
+      if (!aceitou || sinal.aborted || enviando.current) return;
+    }
+    definirTexto('');
+    definirTranscricao(undefined);
+    definirVozRevisada(false);
+    definirCompartilhar(false);
+    definirModelo('');
+    definirArea('');
+    definirPacienteId(alvo);
+    definirAvisoContexto('');
+    requestAnimationFrame(() => {
+      if (!sinal.aborted) pessoaRef.current?.focus();
+    });
+  });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Effect Event lê o rascunho atual sem disparar o efeito.
+  useEffect(() => {
+    if (carregando || abertura === ultimaAbertura.current) return;
+    ultimaAbertura.current = abertura;
+    if (abertura.pacienteId) void aplicarContextoDoTurno(abertura.pacienteId);
+  }, [abertura, carregando]);
 
   async function carregarMais() {
     const sinal = controle.current?.signal;
@@ -303,6 +367,7 @@ function Editor({
             <>
               <SelecaoAprimorada
                 id="rapido-pessoa"
+                ref={pessoaRef}
                 rotulo="Pessoa acompanhada"
                 value={pessoa?.id ?? ''}
                 disabled={ocupada || Boolean(texto.trim()) || Boolean(transcricao)}
@@ -310,6 +375,7 @@ function Editor({
                   definirPacienteId(currentTarget.value);
                   definirCompartilhar(false);
                   definirVozRevisada(false);
+                  definirAvisoContexto('');
                 }}
               >
                 <option value="">Selecione uma pessoa</option>
@@ -319,6 +385,16 @@ function Editor({
                   </option>
                 ))}
               </SelecaoAprimorada>
+              {aoAbrirNoTurno ? (
+                <Botao
+                  peso="discreto"
+                  disabled={carregando || bloquearContexto}
+                  aoAtivar={aoAbrirNoTurno}
+                >
+                  Registrar neste turno
+                </Botao>
+              ) : null}
+              {avisoContexto ? <output aria-live="polite">{avisoContexto}</output> : null}
               {carregando ? <output>Consultando pessoas acompanhadas…</output> : null}
               {pessoas?.length === 0 ? <p>Nenhuma pessoa acompanhada disponível.</p> : null}
               {cursor ? (
@@ -464,7 +540,7 @@ export function RegistroRapido({
       {abertura ? (
         <Editor
           {...props}
-          pacienteInicial={abertura.pacienteId}
+          abertura={abertura}
           aoFechar={(mensagem) => {
             aoFechar();
             if (mensagem) definirAviso(mensagem);
