@@ -4,6 +4,7 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { criarErroPublico } from '../packages/contracts/src/comum.js';
 import { caminhosProgressoObjetivos } from '../packages/contracts/src/progresso-objetivos.js';
 import { caminhosRevisaoPlano } from '../packages/contracts/src/revisao-plano.js';
+import { caminhoTour } from '../packages/contracts/src/tour.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
@@ -60,6 +61,7 @@ async function abrirFicha(
     if (rota === revisao || rota === progresso)
       return Response.json(criarErroPublico('nao_encontrado', id), { status: 404 });
     if (rota === caminhosRevisaoPlano.lembretes) return envelope([]);
+    if (rota === caminhoTour) return envelope({ ativo: false, tour: 'profissional', estado: null });
     const resposta = responder(rota, init);
     if (resposta) return resposta;
     if (rota === '/api/sessao')
