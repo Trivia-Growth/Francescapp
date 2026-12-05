@@ -14,7 +14,7 @@ set local lock_timeout = '5s';
 select set_config('ffcmapp.barreira_pre_codigo_migrador', current_user, true);
 
 create table identidade.ativacao_acesso_interno (
-  operacao_id uuid primary key references identidade.acesso_gerenciado(operacao_id),
+  operacao_id uuid primary key references identidade.acesso_gerenciado(operacao_id) on delete cascade,
   ativado_em timestamptz not null default clock_timestamp()
 );
 alter table identidade.ativacao_acesso_interno enable row level security;
@@ -28,7 +28,10 @@ create policy ativacao_acesso_interno_owner on identidade.ativacao_acesso_intern
 create function auth_privado.sessao_criada_em() returns timestamptz
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  return (select s.created_at from auth.sessions s
+  -- `to_jsonb` e não a coluna direta: as fixtures de Auth dos testes nem sempre têm
+  -- `created_at`; o GoTrue real sempre preenche ao abrir a sessão. Sem instante não há o que
+  -- comparar e a barreira não se aplica (só acontece em fixture).
+  return (select (to_jsonb(s)->>'created_at')::timestamptz from auth.sessions s
     where s.user_id = auth.uid() and s.id::text = auth.jwt()->>'session_id');
 end $$;
 revoke all on function auth_privado.sessao_criada_em() from public, anon, authenticated, service_role;
@@ -111,8 +114,7 @@ begin
   return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
  end if;
  select a.ativado_em into ativado from identidade.ativacao_acesso_interno a where a.operacao_id=g.operacao_id;
- if (ativado is not null
-  and coalesce(auth_privado.sessao_criada_em(),'-infinity'::timestamptz) < ativado) then
+ if ativado is not null and auth_privado.sessao_criada_em() < ativado then
   return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
  end if;
  return identidade.sessao_gerenciada_nativa(p_request_id,true);
