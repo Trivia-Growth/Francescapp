@@ -176,6 +176,16 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 
 As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.
 
+## B6 · Modelos de plano por programa (FR-119)
+
+- PR [#237](https://github.com/Trivia-Growth/Francescapp/pull/237), branch `codex/b6-modelos-plano` com base `main`. O FR-117 entrou na `main` por meio do [#243](https://github.com/Trivia-Growth/Francescapp/pull/243), em `be7e589f`.
+- **21.1 concluída.** `scripts/local/com-trava.sh banco scripts/local/pg.sh sh scripts/testar-modelos-plano-local.sh` passou no commit `c5b56e4f`. Cobre sessão e vínculo vigentes, outro caso, substituição vigente e expirada, revogação, chamadas diretas, atestado ausente, divergente e expirado, versão obsoleta e arquivada, manutenção exclusiva da Administradora e a retirada de versões que voltam a pendentes. O rascunho preserva o objetivo existente e só oferece sugestões.
+- **21.2 concluída.** A Configuração abre a biblioteca com os exemplos de TEA, demência e saúde mental assinalados para revisão da Edilaine. A equipe admitida só lê a última versão revisada e ativa. O CM vigente abre o rascunho no Plano e edita os itens individualmente.
+- **21.3 concluída.** A coordenação autorizou `gh pr ready` para rodar a CI enquanto o servidor local aguardava vaga. O [run 47543883636](https://github.com/Trivia-Growth/Francescapp/actions/runs/47543883636) aprovou `verificar-ativacao` e `verificar-banco` no commit `c5b56e4f`, com base `main` após FR-117 e J14. A migration do B6 é `20261212100000_modelos_plano.sql`.
+- **21.4 concluída.** O roteiro `scripts/prova-celular/modelos-plano-conectado.ts` retornou `MODELOS_PLANO_CONECTADOS_OK` no runner `com-trava.sh testes` com `pilha rodar plano`, no commit `c5b56e4f`. A prova editou e conferiu a persistência da medida do FR-117, recuperou a confirmação de objetivo e tarefa após perda de resposta e contou um item de cada. Profissional e Família receberam a projeção de sua audiência. O nível GAS é registrado na revisão do caso. A pilha foi encerrada e os oito comparativos estão em `francescapp-jornadas-2026-12/evidencias/b6/`. A Configuração exibiu um aviso de leitura dos ajustes gerais durante a captura, com lista e gravação da biblioteca comprovadas.
+- **Revisão independente.** Nos commits `61bca5b5`, `dbd6b9b4` e `79f4d8bd`, foram revistos os fluxos de recuperação e navegação. A revisão de `4b6c1ca2` encontrou exposição das versões pendentes e lacunas de prova SQL. O commit `eb585106` restringiu a leitura, ampliou a prova, explicita a necessidade de nova revisão após editar e restaura a vinculação do painel à sessão.
+- **Próximo passo.** Aprovação visual pelo solicitante e revisão clínica dos três exemplos pela Edilaine para uso real.
+
 ## J13 · Tour de primeiro acesso (branch `claude/j13-tour-primeiro-acesso`)
 
 - **Onde está:** 15.1 e 15.2 implementadas (06/12/2026); ativação do PR pendente (gate local, prova conectada, revisão independente, CI).
@@ -189,7 +199,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ## B4 · Objetivos mensuráveis com escala de progresso (FR-117, tarefa 19)
 
-**Branch** `claude/b4-objetivos-gas` · [PR #243](https://github.com/Trivia-Growth/Francescapp/pull/243) · migration `20261211150000`: acima da `main` (`20261211100000`, J13) e abaixo da B6 (`20261211200000`), que depende dela. Aprovada pela coordenação em 06/12/2026, por delegação do dono.
+**Branch** `claude/b4-objetivos-gas` · [PR #243](https://github.com/Trivia-Growth/Francescapp/pull/243) · migration `20261211150000`: acima da `main` (`20261211100000`, J13) e abaixo da B6 (`20261212100000`), que depende dela. Aprovada pela coordenação em 06/12/2026, por delegação do dono.
 
 ### Onde está
 
