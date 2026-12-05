@@ -78,7 +78,6 @@ import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
 import { criarServicoExportacaoHttp } from './servico-exportacao-http.js';
-import { criarServicoPreautorizacoesHttp } from './servico-preautorizacoes-http.js';
 import {
   consultarDisponibilidadeDocumentos,
   criarServicoDocumentosHttp,
@@ -2489,15 +2488,18 @@ function secoesDaFicha(
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
-      compor: async () =>
-        createElement(
-          (await import('./preautorizacoes-familiares.js')).TelaPreautorizacoesFamiliares,
-          {
-            pacienteId: paciente.id,
-            servico: criarServicoPreautorizacoesHttp(identidadeAtual),
-            acessoPerdido,
-          },
-        ),
+      // Orca 27: vínculo de conta Família pela equipe; o convite por e-mail segue desligado.
+      compor: async () => {
+        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
+          import('./acesso-familia.js'),
+          import('./servico-vinculo-familia-http.js'),
+        ]);
+        return createElement(TelaAcessoFamilia, {
+          pacienteId: paciente.id,
+          servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
+          acessoPerdido,
+        });
+      },
     });
   secoes.push(
     {

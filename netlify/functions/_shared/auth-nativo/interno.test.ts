@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   responder: vi.fn(),
   otp: vi.fn(),
   verificar: vi.fn(),
+  sair: vi.fn(),
 }));
 vi.mock('./cliente.ts', () => ({
   fluxoValido: (valor: string | null) => valor !== null && /^[A-Za-z0-9_-]{22}$/.test(valor),
@@ -32,7 +33,12 @@ vi.mock('./cliente-otp.ts', () => ({
   criarClienteOtpNativo: () => ({
     origem: 'https://app.example.test',
     cliente: {
-      auth: { signInWithOtp: mocks.otp, verifyOtp: mocks.verificar, getUser: mocks.user },
+      auth: {
+        signInWithOtp: mocks.otp,
+        verifyOtp: mocks.verificar,
+        getUser: mocks.user,
+        signOut: mocks.sair,
+      },
       schema: () => ({ rpc: mocks.rpc }),
     },
   }),
@@ -72,6 +78,7 @@ beforeEach(() => {
   mocks.otp.mockResolvedValue({ error: null, data: { user: null, session: null } });
   mocks.verificar.mockResolvedValue({ error: null, data: { user: usuario, session: {} } });
   mocks.responder.mockImplementation((resposta: Response) => resposta);
+  mocks.sair.mockResolvedValue({ error: null });
 });
 it('admite familiar interno sem vínculo pela RPC normal e publica somente cookies de password', async () => {
   const resposta = await entrarInternoNativo(pedido(), {});
@@ -202,4 +209,24 @@ it('erro de transporte OTP não afirma entrega nem expõe erro privado', async (
   expect(resposta.status).toBe(503);
   expect(await resposta.text()).not.toContain('detalhe privado');
   expect(mocks.responder).not.toHaveBeenCalled();
+});
+
+it('Orca 27: código confirmado encerra as sessões Auth anteriores; falha nisso não diz recebido', async () => {
+  const pedidoVerificar = () =>
+    pedido('/api/auth/interno/confirmacao/verificar', { email: usuario.email, codigo: '123456' });
+  expect((await confirmarEmailInternoNativo(pedidoVerificar(), {}, 'verificar')).status).toBe(200);
+  expect(mocks.sair).toHaveBeenCalledWith({ scope: 'others' });
+  // Só depois de o banco ativar: conta fora do fluxo interno não perde sessões.
+  expect(mocks.sair.mock.invocationCallOrder[0]).toBeGreaterThan(
+    mocks.rpc.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
+  );
+  mocks.sair.mockClear();
+  mocks.rpc.mockImplementationOnce(async (_nome: string, entrada: { p_request_id: string }) => ({
+    error: null,
+    data: { ok: false, request_id: entrada.p_request_id },
+  }));
+  expect((await confirmarEmailInternoNativo(pedidoVerificar(), {}, 'verificar')).status).toBe(200);
+  expect(mocks.sair).not.toHaveBeenCalled();
+  mocks.sair.mockResolvedValueOnce({ error: { name: 'AuthApiError', status: 500 } });
+  expect((await confirmarEmailInternoNativo(pedidoVerificar(), {}, 'verificar')).status).toBe(503);
 });

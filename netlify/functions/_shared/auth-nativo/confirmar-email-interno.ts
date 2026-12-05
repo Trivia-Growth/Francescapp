@@ -88,6 +88,14 @@ export async function confirmarEmailInternoNativo(
       (confirmacao.data.ok && confirmacao.data.usuario_id !== identidade.data.user.id)
     )
       return erro('servico_indisponivel', 503);
+    // Orca 27: a conta nasce com e-mail confirmado no Auth, então o GoTrue aceita a senha antes
+    // do código. A garantia é do banco (a ativação grava `ativado_em` e a admissão recusa sessão
+    // Auth criada antes dele); aqui, por higiene, as sessões anteriores são encerradas no Auth.
+    // A sessão desta verificação nunca vira cookie.
+    if (confirmacao.data.ok) {
+      const saida = await contexto.cliente.auth.signOut({ scope: 'others' });
+      if (saida.error || request.signal.aborted) return erro('servico_indisponivel', 503);
+    }
     return recebido();
   } catch {
     return erro('servico_indisponivel', 503);
