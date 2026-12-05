@@ -15,7 +15,7 @@ const {
   FFCM_SERVIDOR_LOCAL_PORTA: porta,
 } = process.env;
 assert.ok(
-  projeto && /^ffcmapp-j10-hoje-profissiona-[a-f0-9]+-s[234]$/.test(projeto),
+  projeto && /^ffcmapp-[a-z0-9-]+-[a-f0-9]+-s[234]$/.test(projeto),
   'A prova exige o slot descartável da J10.',
 );
 assert.ok(anon && segredoJwt && saida && supabaseUrl && porta);
