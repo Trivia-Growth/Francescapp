@@ -73,9 +73,19 @@ const equipe = await Promise.all(
     where id='${id}';`;
   }),
 );
-const dia = '2026-12-04';
-const inicio = '2026-11-30T03:00:00Z';
-const fim = '2026-12-07T03:00:00Z';
+const agora = new Date();
+const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(agora);
+const deslocar = (base: string, dias: number) =>
+  new Date(Date.parse(base) + dias * 86_400_000).toISOString().slice(0, 10);
+const segunda = deslocar(dia, -((new Date(dia).getUTCDay() + 6) % 7));
+const inicio = `${segunda}T03:00:00Z`;
+const fim = `${deslocar(segunda, 7)}T03:00:00Z`;
+const ontem = deslocar(dia, -1);
+const abertoOntem = `${ontem}T22:00:00-03:00`;
+const abertoParaVerificar = new Date(agora.getTime() - 49 * 3_600_000).toISOString();
+const turnoNoturno = crypto.randomUUID();
+const turnoParaVerificar = crypto.randomUUID();
+const aindaEmCurso = agora.getTime() - Date.parse(abertoOntem) < 24 * 3_600_000;
 
 sql(`
 begin;
@@ -104,13 +114,14 @@ insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsa
   select gen_random_uuid(), '${p31}', 1, 'ativo', '${pessoa(4)}', id, '${pessoa(1)}' from registro;
 insert into cadastro.turno_escala_versao(escala_id,versao,paciente_id,profissional_previsto_usuario_id,
   inicio_previsto,fim_previsto,tipo,autor_usuario_id) values
-  (gen_random_uuid(),1,'${p31}','${pessoa(2)}','2026-12-01 09:00-03','2026-12-01 11:00-03','previsto','${pessoa(1)}'),
-  (gen_random_uuid(),1,'${p32}','${pessoa(4)}','2026-12-03 14:00-03','2026-12-03 16:00-03','previsto','${pessoa(1)}'),
-  (gen_random_uuid(),1,'${p31}','${pessoa(4)}','2026-12-05 09:00-03','2026-12-05 10:30-03','previsto','${pessoa(1)}'),
-  (gen_random_uuid(),1,'${p32}','${pessoa(5)}','2026-12-04 09:00-03','2026-12-04 10:30-03','previsto','${pessoa(1)}');
+  (gen_random_uuid(),1,'${p31}','${pessoa(2)}','${deslocar(segunda, 1)} 09:00-03','${deslocar(segunda, 1)} 11:00-03','previsto','${pessoa(1)}'),
+  (gen_random_uuid(),1,'${p32}','${pessoa(4)}','${deslocar(segunda, 3)} 14:00-03','${deslocar(segunda, 3)} 16:00-03','previsto','${pessoa(1)}'),
+  (gen_random_uuid(),1,'${p31}','${pessoa(4)}','${deslocar(segunda, 5)} 09:00-03','${deslocar(segunda, 5)} 10:30-03','previsto','${pessoa(1)}'),
+  (gen_random_uuid(),1,'${p32}','${pessoa(5)}','${deslocar(segunda, 4)} 09:00-03','${deslocar(segunda, 4)} 10:30-03','previsto','${pessoa(1)}');
 insert into cadastro.turno(id,paciente_id,profissional_usuario_id,aberto_em,encerrado_em,situacao,parametros)
-  values (gen_random_uuid(),'${p31}','${pessoa(2)}','2026-12-03 22:00-03',null,'aberto','{}'),
-         (gen_random_uuid(),'${p32}','${pessoa(4)}','2026-12-02 12:00-03','2026-12-02 14:00-03','encerrado','{}');
+  values ('${turnoNoturno}','${p31}','${pessoa(2)}','${abertoOntem}',null,'aberto','{}'),
+         ('${turnoParaVerificar}','${p31}','${pessoa(4)}','${abertoParaVerificar}',null,'aberto','{}'),
+         (gen_random_uuid(),'${p32}','${pessoa(4)}','${deslocar(segunda, 2)} 12:00-03','${deslocar(segunda, 2)} 14:00-03','encerrado','{}');
 commit;
 `);
 
@@ -156,7 +167,7 @@ try {
         pagina.setDefaultTimeout(10_000);
         const falhas: string[] = [];
         pagina.on('pageerror', (erro) => falhas.push(erro.message));
-        await pagina.clock.setFixedTime(new Date(`${dia}T16:00:00Z`));
+        await pagina.clock.setFixedTime(agora);
         const direto = (url: string) =>
           contexto.request.get(`${origem}${url}`, {
             headers: { 'x-sessao': sessao(perfil.n), 'x-fluxo': fluxo },
@@ -191,6 +202,7 @@ try {
               'fim',
               'id',
               'inicio',
+              'observado_em',
               'paciente_id',
               'paciente_nome',
               'profissional_id',
@@ -246,13 +258,26 @@ try {
           await pagina.getByRole('button', { name: 'Lista' }).click();
           await expect(pagina.getByRole('link', { name: 'Marina fictícia' }).first()).toBeVisible();
           await pagina.getByRole('button', { name: 'Dia' }).click();
-          await expect(pagina.getByText('Turno aberto')).toBeVisible();
-          await expect(pagina.getByText(/Desde.*03\/12.*22:00/)).toBeVisible();
+          const madrugada = pagina.locator(`[data-turno-id="${turnoNoturno}"]`);
+          const esquecido = pagina.locator(`[data-turno-id="${turnoParaVerificar}"]`);
+          await expect(madrugada).toContainText(/Desde.*22:00/);
+          await expect(madrugada).toContainText(
+            aindaEmCurso ? 'Turno aberto' : /Aberto há \d+ h, verificar/,
+          );
+          await expect(esquecido).toContainText(/Aberto há \d+ h, verificar/);
+          await expect(esquecido).toHaveAttribute('data-verificar', 'true');
           await pagina.getByRole('button', { name: 'Semana' }).click();
-          await pagina.getByRole('button', { name: 'Período anterior' }).click();
+          const hoje = pagina.locator('.agenda-operacao-dia').filter({
+            has: pagina.locator(`time[datetime="${dia}"]`),
+          });
+          await expect(hoje.locator(`[data-turno-id="${turnoNoturno}"]`)).toBeVisible();
+          if (ontem >= segunda) {
+            await expect(madrugada).toHaveCount(2);
+          }
+          await pagina.getByRole('button', { name: 'Próximo período' }).click();
           await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
           await pagina.route('**/api/agenda?**', (rota) => rota.abort(), { times: 1 });
-          await pagina.getByRole('button', { name: 'Próximo período' }).click();
+          await pagina.getByRole('button', { name: 'Período anterior' }).click();
           await expect(pagina.getByRole('alert')).toContainText(
             'Não foi possível carregar a Agenda',
           );
@@ -260,6 +285,10 @@ try {
           await expect(
             pagina.getByRole('link', { name: 'Gabriel fictício' }).first(),
           ).toBeVisible();
+        }
+        if (perfil.n === 4 && largura === 1440) {
+          sql(`delete from auth.sessions where id='${sessao(4)}'`);
+          assert.equal((await direto(consulta)).status(), 401);
         }
         if (perfil.n === 2 && largura === 1440) {
           sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
@@ -269,8 +298,8 @@ try {
           assert.equal(revogado.status(), 200);
           assert.deepEqual((await revogado.json()).dados, []);
           assert.equal((await direto(`${consulta}&paciente_id=${p31}`)).status(), 403);
-          await pagina.getByRole('button', { name: 'Período anterior' }).click();
           await pagina.getByRole('button', { name: 'Próximo período' }).click();
+          await pagina.getByRole('button', { name: 'Período anterior' }).click();
           await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
           sql(
             `update identidade.sessao set encerrada_em=clock_timestamp() where session_id='${sessao(2)}'`,

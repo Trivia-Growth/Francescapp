@@ -133,3 +133,5 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 ## Jornadas · Fatia 2
 
 - [x] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.
+
+- [ ] J2.2 Na Semana, mostrar turnos abertos nos dias realmente cruzados. A partir de 24 horas completas, indicar o tempo em aberto e a verificação. Provar a semana futura sem plantões projetados e a negativa após revogar diretamente a sessão no Auth. **SC-VIS-036-B/C.**

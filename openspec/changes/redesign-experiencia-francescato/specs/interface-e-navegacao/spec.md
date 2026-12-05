@@ -373,3 +373,8 @@ A equipe SHALL encontrar a Agenda pelo endereço e pela navegação, consultar D
 
 - **WHEN** um profissional consulta a Agenda antes e depois de perder o vínculo com um caso
 - **THEN** a próxima leitura deixa de mostrar esse caso, inclusive por filtro direto, que recebe recusa. A habilitação financeira segue o mesmo vínculo. A família não pode consultar a Agenda da operação.
+
+#### Scenario: SC-VIS-036-C — Situar plantões abertos que cruzam datas
+
+- **WHEN** um turno continua aberto na leitura
+- **THEN** a Semana o mostra nos dias cruzados entre a abertura e a leitura. A partir de 24 horas em aberto, o cartão mostra o tempo decorrido e pede verificação, sem projeção para datas futuras.

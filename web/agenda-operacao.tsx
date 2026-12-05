@@ -38,6 +38,8 @@ const dataHora = new Intl.DateTimeFormat('pt-BR', {
 const ordemNome = new Intl.Collator('pt-BR');
 const visoes = ['Dia', 'Semana', 'Lista'] as const;
 type Visao = (typeof visoes)[number];
+const horasParaVerificar = 24;
+const milissegundosPorHora = 3_600_000;
 const rotulos = {
   previsto: 'Turno previsto',
   aberto: 'Turno aberto',
@@ -75,14 +77,25 @@ function rotuloHorario({ inicio, fim }: ItemAgendaOperacao, dia: string) {
 }
 
 function TurnoAgenda({ item, dia }: { item: ItemAgendaOperacao; dia: string }) {
+  const horasEmAberto = item.observado_em
+    ? Math.floor((Date.parse(item.observado_em) - Date.parse(item.inicio)) / milissegundosPorHora)
+    : 0;
+  const verificar = horasEmAberto >= horasParaVerificar;
   return (
-    <li className="agenda-operacao-turno" data-tipo={item.tipo}>
+    <li
+      className="agenda-operacao-turno"
+      data-tipo={item.tipo}
+      data-turno-id={item.id}
+      data-verificar={verificar || undefined}
+    >
       <div className="agenda-operacao-hora">{rotuloHorario(item, dia)}</div>
       <div className="agenda-operacao-pessoa">
         <a href={hashFicha(item.paciente_id, 'visao')}>{item.paciente_nome}</a>
         <span>{item.profissional_nome ?? 'Profissional sem nome disponível'}</span>
       </div>
-      <span className="agenda-operacao-tipo">{rotulos[item.tipo]}</span>
+      <span className="agenda-operacao-tipo">
+        {verificar ? `Aberto há ${horasEmAberto} h, verificar` : rotulos[item.tipo]}
+      </span>
     </li>
   );
 }
@@ -145,10 +158,14 @@ export function AgendaOperacao({
       data,
       turnos: filtrados.filter((turno) => {
         if (Date.parse(turno.inicio) >= Date.parse(limite)) return false;
-        if (!turno.fim) {
-          // Turno ainda aberto ocupa sua data de início ou o primeiro dia do recorte.
-          return indice === 0 || Date.parse(turno.inicio) >= Date.parse(primeiro);
+        if (turno.observado_em) {
+          const chegouAoDia = Date.parse(turno.observado_em) >= Date.parse(primeiro);
+          return (
+            chegouAoDia &&
+            (visao !== 'Lista' || indice === 0 || Date.parse(turno.inicio) >= Date.parse(primeiro))
+          );
         }
+        if (!turno.fim) return false;
         return (
           Date.parse(turno.fim) > Date.parse(primeiro) ||
           Date.parse(turno.inicio) >= Date.parse(primeiro)

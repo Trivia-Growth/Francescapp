@@ -78,6 +78,7 @@ declare
   expira timestamptz;
   recusa text;
   dados jsonb;
+  instante_leitura constant timestamptz := statement_timestamp();
 begin
   if p_sessao_id is null or p_request_id is null or ator is null
     or p_sessao_id::text is distinct from auth_privado.jwt()->>'session_id' then
@@ -133,7 +134,8 @@ begin
     ), escala as (
       select e.escala_id as id, e.paciente_id,
         coalesce(e.profissional_assumiu_usuario_id, e.profissional_previsto_usuario_id) as profissional_id,
-        e.inicio_previsto as inicio, e.fim_previsto as fim, 'previsto'::text as tipo
+        e.inicio_previsto as inicio, e.fim_previsto as fim, 'previsto'::text as tipo,
+        null::timestamptz as observado_em
       from cadastro.turno_escala_versao e
       where e.inicio_previsto < periodo_fim and e.fim_previsto > periodo_inicio
         and (paciente is null or e.paciente_id = paciente)
@@ -145,10 +147,12 @@ begin
     ), itens as materialized (
       select e.* from escala e where profissional is null or e.profissional_id = profissional
       union all
-      select t.id, t.paciente_id, t.profissional_usuario_id, t.aberto_em, t.encerrado_em, t.situacao
+      select t.id, t.paciente_id, t.profissional_usuario_id, t.aberto_em, t.encerrado_em, t.situacao,
+        case when t.encerrado_em is null then instante_leitura end
       from cadastro.turno t
       where t.aberto_em < periodo_fim
-        and (t.encerrado_em is null or t.encerrado_em > periodo_inicio
+        and ((t.encerrado_em is null and t.aberto_em <= instante_leitura and instante_leitura >= periodo_inicio)
+          or t.encerrado_em > periodo_inicio
           or (t.encerrado_em = t.aberto_em and t.aberto_em >= periodo_inicio))
         and (paciente is null or t.paciente_id = paciente)
         and (profissional is null or t.profissional_usuario_id = profissional)

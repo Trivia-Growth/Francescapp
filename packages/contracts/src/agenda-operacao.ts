@@ -22,6 +22,7 @@ export const itemAgendaOperacaoSchema = z.object({
   profissional_id: uuidSchema,
   inicio: instante,
   fim: instante.nullable(),
+  observado_em: instante.nullable(),
   tipo: z.enum(['previsto', 'aberto', 'encerrado']),
 });
 

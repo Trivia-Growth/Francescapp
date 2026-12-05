@@ -362,4 +362,6 @@ Fronteiras da fatia: o cookie e a sessão são confirmados no Auth e no banco. O
 
 A rodada 4 confirmou a leitura de horários e tipos dos compromissos de outros profissionais do mesmo caso, sem conteúdo. A Agenda desta fatia já consulta os turnos dos demais profissionais por vínculo com o caso e devolve a identificação operacional prevista para a navegação e os filtros. O recorte de compromissos será aplicado na fatia 6.
 
+A reconferência de Padrões deu PASS em `706eec4d`. A coordenação pediu que a Semana mostre os dias cruzados até o instante da leitura e destaque plantões esquecidos. Em J2.2, o aviso passa a aparecer a partir de 24 horas completas. A prova SQL focal passou com o intervalo futuro vazio e a remoção da sessão do Auth enquanto o vínculo e a sessão local ainda eram válidos. A nova rodada conectada está na fila nativa. Os horários e tipos de compromissos de colegas continuam na fatia 6. Os turnos mantêm os nomes operacionais e o link da Ficha, conforme confirmado.
+
 A publicação futura de `GET /api/agenda` exige `NETLIFY_ASSINATURA_ROTA_6B1382B2425EC6F8D4314039` no contexto production da Netlify. A provisão fica para o release autorizado.

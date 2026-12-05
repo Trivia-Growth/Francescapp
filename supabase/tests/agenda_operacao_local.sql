@@ -42,6 +42,7 @@ declare
   sid_fam uuid := gen_random_uuid();
   envelope jsonb := public.acessos_envelope_fixture();
   resultado jsonb;
+  futuro timestamptz := clock_timestamp() + interval '1 day';
 begin
   if has_function_privilege('anon','api.agenda_periodo(uuid,uuid,jsonb)','execute')
     or has_function_privilege('service_role','api.agenda_periodo(uuid,uuid,jsonb)','execute')
@@ -85,6 +86,8 @@ begin
     or resultado#>>'{itens,0,profissional_id}' is distinct from substituto::text
     or resultado#>>'{itens,0,tipo}' is distinct from 'previsto'
     or resultado#>>'{itens,1,tipo}' is distinct from 'aberto'
+    or (resultado#>>'{itens,1,observado_em}')::timestamptz is distinct from statement_timestamp()
+    or resultado#>>'{itens,2,observado_em}' is not null
     or resultado#>>'{itens,2,tipo}' is distinct from 'encerrado'
   then raise exception 'AGENDA_ADMIN: %',resultado; end if;
   if jsonb_array_length(pg_temp.consultar_agenda(sid_admin,profissional=>substituto)->'itens') is distinct from 1
@@ -99,6 +102,10 @@ begin
     or resultado#>>'{itens,0,tipo}' is distinct from 'aberto'
   then raise exception 'AGENDA_TURNO_ABERTO_DIA_ANTERIOR: %',resultado; end if;
 
+  resultado := pg_temp.consultar_agenda(sid_admin,null,futuro::text,(futuro + interval '1 day')::text);
+  if jsonb_array_length(resultado->'itens') is distinct from 0
+  then raise exception 'AGENDA_TURNO_ABERTO_PROJETADO_NO_FUTURO'; end if;
+
   perform public.acessos_claims_fixture(substituto,sid_cm,'password');
   set local role authenticated;
   resultado := api.admitir_sessao_interna_nativa(gen_random_uuid());
@@ -107,6 +114,9 @@ begin
     or jsonb_array_length(pg_temp.consultar_agenda(sid_cm)->'itens') is distinct from 2
     or pg_temp.consultar_agenda(sid_cm,p32)#>>'{erro,codigo}' is distinct from 'sem_permissao'
   then raise exception 'AGENDA_CASE_MANAGER'; end if;
+  delete from auth.sessions where id=sid_cm;
+  if pg_temp.consultar_agenda(sid_cm)#>>'{erro,codigo}' is distinct from 'nao_autenticado'
+  then raise exception 'AGENDA_SESSAO_REMOVIDA_NO_AUTH'; end if;
 
   perform public.acessos_claims_fixture(financeiro,sid_fin,'oauth');
   if jsonb_array_length(pg_temp.consultar_agenda(sid_fin)->'itens') is distinct from 2

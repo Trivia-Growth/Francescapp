@@ -172,7 +172,7 @@
   font-size: var(--texto-1);
 }
 
-.agenda-operacao-turno[data-tipo="aberto"] .agenda-operacao-tipo {
+.agenda-operacao-turno[data-verificar] .agenda-operacao-tipo {
   background: var(--aviso-superficie);
   color: var(--aviso-texto);
 }
@@ -203,6 +203,9 @@
     border-radius: var(--radius-field);
     background: var(--superficie-2);
     font-size: var(--texto-1);
+  }
+  .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-turno[data-verificar] {
+    border-left-color: var(--aviso);
   }
   .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-turno[data-tipo="previsto"] {
     border-left-color: var(--aviso-filete);
