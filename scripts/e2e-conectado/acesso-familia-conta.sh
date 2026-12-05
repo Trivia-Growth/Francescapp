@@ -21,7 +21,12 @@ servidor=
 limpar() {
   status=$?
   [ -z "$servidor" ] || kill "$servidor" 2>/dev/null || :
-  [ "$status" = 0 ] || tail -n 30 "$log" >&2
+  if [ "$status" != 0 ]; then
+    tail -n 30 "$log" >&2
+    for deno in "$FFCM_PILHA_DIR"/deno-*.log; do [ ! -f "$deno" ] || tail -n 40 "$deno" >&2; done
+    docker exec -i "supabase_db_$FFCM_PILHA_PROJETO" psql -XAtq -U supabase_admin -d postgres -c \
+      "select estado, metodo, funcao, usuario_id is not null from identidade.acesso_gerenciado where funcao='familia' order by criado_em desc limit 3" >&2 || :
+  fi
   rm -f -- "$log"
   exit "$status"
 }

@@ -3,14 +3,26 @@
 -- A conta interna passa a nascer com o e-mail confirmado no Auth (para o GoTrue não apagar a
 -- senha ao confirmar pelo código), então o GoTrue aceita a senha antes do código. A aplicação
 -- já não admite enquanto a reserva não está ativa. Esta migration fecha o resto: a ativação
--- grava `ativado_em`, e a admissão interna recusa a sessão Auth criada antes desse instante,
+-- grava o instante em `identidade.ativacao_acesso_interno`, e a admissão interna recusa a
+-- sessão Auth criada antes desse instante,
 -- qualquer que seja o caminho que ativou (rota ou RPC direta). Contas ativadas antes desta
--- migration ficam com `ativado_em` nulo e seguem como hoje.
+-- migration não têm linha e seguem como hoje. Tabela própria (e não coluna nova em
+-- `identidade.acesso_gerenciado`): a resposta de `api.acesso_gerenciado_privado` projeta a
+-- linha inteira e o contrato estrito do servidor recusaria um campo novo.
 begin;
 set local lock_timeout = '5s';
 select set_config('ffcmapp.barreira_pre_codigo_migrador', current_user, true);
 
-alter table identidade.acesso_gerenciado add column ativado_em timestamptz;
+create table identidade.ativacao_acesso_interno (
+  operacao_id uuid primary key references identidade.acesso_gerenciado(operacao_id),
+  ativado_em timestamptz not null default clock_timestamp()
+);
+alter table identidade.ativacao_acesso_interno enable row level security;
+alter table identidade.ativacao_acesso_interno force row level security;
+revoke all on identidade.ativacao_acesso_interno from public, anon, authenticated, service_role;
+grant select, insert on identidade.ativacao_acesso_interno to ffcmapp_acessos_owner;
+create policy ativacao_acesso_interno_owner on identidade.ativacao_acesso_interno
+  to ffcmapp_acessos_owner using (true) with check (true);
 
 -- Ponte própria, como `auth_privado.sessoes()`: só a sessão do próprio JWT.
 create function auth_privado.sessao_criada_em() returns timestamptz
@@ -60,9 +72,12 @@ begin
   select * into g from identidade.acesso_gerenciado where usuario_id=ator and metodo='interno' and estado in ('aguardando_confirmacao_email','ativo') for update;
   if found and exists(select 1 from auth_privado.conta_propria() u where u.id=ator and u.email_confirmado and u.operacao_id=g.operacao_id::text and identidade.email_auth_hmac_nativo(ator)=g.email_hmac) then
    -- Orca 27: o instante da ativação é a barreira das sessões de senha anteriores ao código.
-   update identidade.acesso_gerenciado set estado='ativo',
-     ativado_em=case when g.estado='ativo' then g.ativado_em else clock_timestamp() end
-     where operacao_id=g.operacao_id;permitido:=true;
+   update identidade.acesso_gerenciado set estado='ativo' where operacao_id=g.operacao_id;
+   -- Só a primeira ativação grava o instante: confirmar de novo não move a barreira.
+   if g.estado<>'ativo' then
+    insert into identidade.ativacao_acesso_interno(operacao_id) values(g.operacao_id) on conflict do nothing;
+   end if;
+   permitido:=true;
   end if;
  end if;
  if ator is not null then
@@ -83,7 +98,7 @@ end $$;
 -- saem da mesma versão da linha.
 create or replace function api.admitir_sessao_interna_nativa(p_request_id uuid) returns jsonb
 language plpgsql security definer set search_path='' set row_security=on as $$
-declare g identidade.acesso_gerenciado;
+declare g identidade.acesso_gerenciado; ativado timestamptz;
 begin
  if not exists(select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt()->'amr')='array' then auth_privado.jwt()->'amr' else '[]'::jsonb end) m where m->>'method'='password') then
   return null;
@@ -92,8 +107,12 @@ begin
   where x.usuario_id=auth_privado.uid() and x.metodo='interno' for share;
  -- Sem conta interna gerenciada não há entrada por senha (a reserva interna grava o usuário
  -- antes de criar no Auth): recusa auditada, sem delegar a leitura sem trava.
- if not found or (g.ativado_em is not null
-  and coalesce(auth_privado.sessao_criada_em(),'-infinity'::timestamptz) < g.ativado_em) then
+ if not found then
+  return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
+ end if;
+ select a.ativado_em into ativado from identidade.ativacao_acesso_interno a where a.operacao_id=g.operacao_id;
+ if (ativado is not null
+  and coalesce(auth_privado.sessao_criada_em(),'-infinity'::timestamptz) < ativado) then
   return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
  end if;
  return identidade.sessao_gerenciada_nativa(p_request_id,true);

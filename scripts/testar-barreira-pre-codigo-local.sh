@@ -61,6 +61,6 @@ grep -qx true "$temporario/a.out" || { cat "$temporario/a.out" >&2; echo 'BARREI
   { echo 'BARREIRA_RECUSA_SEM_AUDITORIA' >&2; exit 1; }
 [ "$(sql -c "select count(*) from identidade.sessao where usuario_id='$conta'")" = 0 ] ||
   { echo 'BARREIRA_CORRIDA_SESSAO_CRIADA' >&2; exit 1; }
-[ "$(sql -c "select estado || ':' || (ativado_em is not null) from identidade.acesso_gerenciado where usuario_id='$conta'")" = 'ativo:true' ] ||
+[ "$(sql -c "select g.estado || ':' || (a.ativado_em is not null) from identidade.acesso_gerenciado g join identidade.ativacao_acesso_interno a using (operacao_id) where g.usuario_id='$conta'")" = 'ativo:true' ] ||
   { echo 'BARREIRA_ESTADO_INESPERADO' >&2; exit 1; }
 echo 'BARREIRA_PRE_CODIGO_CORRIDA_OK'

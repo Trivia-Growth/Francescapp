@@ -158,6 +158,15 @@ const criado = await pedir(
   },
   { 'x-chave-idempotencia': crypto.randomUUID() },
 );
+if (criado.status !== 200) {
+  console.error('auth.users:', sql(`select count(*) from auth.users where email='${email}'`));
+  const teste = await gotrue('/admin/users', {
+    email: 'diag-e2e@example.test',
+    password: senha,
+    email_confirm: true,
+  });
+  console.error('admin direto:', teste.status, JSON.stringify(teste.json));
+}
 assert.equal(criado.status, 200, JSON.stringify(criado.json));
 assert.equal(criado.json.dados.estado, 'aguardando_confirmacao_email');
 const usuarioFamilia = criado.json.dados.usuario_id;

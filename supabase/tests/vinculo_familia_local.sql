@@ -260,8 +260,9 @@ begin
   -- encerra sessões no Auth); a sessão de senha criada antes da ativação continua recusada.
   perform public.acessos_claims_fixture(pendente, sid_pend, 'otp');
   set local role authenticated; r := api.confirmar_email_acesso_interno_nativo(gen_random_uuid()); reset role;
+  -- A resposta da administração de acessos não ganha campo novo (contrato estrito do servidor).
   if r->>'ok' is distinct from 'true'
-    or (select ativado_em from identidade.acesso_gerenciado where operacao_id = pendente_op) is null
+    or (select ativado_em from identidade.ativacao_acesso_interno where operacao_id = pendente_op) is null
   then raise exception 'VF_ATIVACAO_SEM_INSTANTE: %', r; end if;
   perform public.acessos_claims_fixture(pendente, sid_pend, 'password');
   set local role authenticated; sessao := api.admitir_sessao_interna_nativa(gen_random_uuid()); reset role;
@@ -275,10 +276,10 @@ begin
   perform public.acessos_claims_fixture(pendente, aud, 'password');
   set local role authenticated; sessao := api.admitir_sessao_interna_nativa(gen_random_uuid()); reset role;
   if sessao#>>'{usuario,id}' is distinct from pendente::text then raise exception 'VF_SESSAO_POS_CODIGO: %', sessao; end if;
-  antes := extract(epoch from (select ativado_em from identidade.acesso_gerenciado where operacao_id = pendente_op))::bigint;
+  antes := extract(epoch from (select ativado_em from identidade.ativacao_acesso_interno where operacao_id = pendente_op))::bigint;
   perform public.acessos_claims_fixture(pendente, sid_pend, 'otp');
   set local role authenticated; r := api.confirmar_email_acesso_interno_nativo(gen_random_uuid()); reset role;
-  if extract(epoch from (select ativado_em from identidade.acesso_gerenciado where operacao_id = pendente_op))::bigint <> antes
+  if extract(epoch from (select ativado_em from identidade.ativacao_acesso_interno where operacao_id = pendente_op))::bigint <> antes
   then raise exception 'VF_BARREIRA_MOVEU'; end if;
 end $$;
 rollback;
