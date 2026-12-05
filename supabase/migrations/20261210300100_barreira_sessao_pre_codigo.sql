@@ -76,16 +76,26 @@ begin
  return jsonb_build_object('ok',false,'request_id',p_request_id);
 end $$;
 
--- Admissão por senha: sessão Auth criada antes da ativação é recusada (e auditada).
+-- Admissão por senha: sessão Auth criada antes da ativação é recusada (e auditada). A linha
+-- da conta é travada (`for share`) antes de ler a barreira: uma ativação concorrente (que pede
+-- `for update` na mesma linha) ou já terminou, e a barreira lida é a dela, ou espera esta
+-- admissão terminar, e a admissão vê a reserva ainda pendente e recusa. Barreira e estado
+-- saem da mesma versão da linha.
 create or replace function api.admitir_sessao_interna_nativa(p_request_id uuid) returns jsonb
-language sql security definer set search_path='' set row_security=on as $$
- select case
-  when not exists(select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt()->'amr')='array' then auth_privado.jwt()->'amr' else '[]'::jsonb end) m where m->>'method'='password') then null::jsonb
-  when exists(select 1 from identidade.acesso_gerenciado g where g.usuario_id=auth_privado.uid() and g.metodo='interno' and g.ativado_em is not null
-    and coalesce(auth_privado.sessao_criada_em(),'-infinity'::timestamptz) < g.ativado_em)
-   then identidade.recusar_admissao_familiar_gerenciada(p_request_id)
-  else identidade.sessao_gerenciada_nativa(p_request_id,true) end
-$$;
+language plpgsql security definer set search_path='' set row_security=on as $$
+declare g identidade.acesso_gerenciado;
+begin
+ if not exists(select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt()->'amr')='array' then auth_privado.jwt()->'amr' else '[]'::jsonb end) m where m->>'method'='password') then
+  return null;
+ end if;
+ select * into g from identidade.acesso_gerenciado x
+  where x.usuario_id=auth_privado.uid() and x.metodo='interno' for share;
+ if found and g.ativado_em is not null
+  and coalesce(auth_privado.sessao_criada_em(),'-infinity'::timestamptz) < g.ativado_em then
+  return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
+ end if;
+ return identidade.sessao_gerenciada_nativa(p_request_id,true);
+end $$;
 
 reset role;
 revoke create on schema api from ffcmapp_acessos_owner;
