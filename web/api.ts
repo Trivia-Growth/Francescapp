@@ -50,6 +50,7 @@ import {
   erroRespostaSchema,
   sucessoRespostaSchema,
   chaveIdempotenciaSchema,
+  uuidSchema,
 } from '../packages/contracts/src/comum.js';
 import {
   andamentoCasoSchema,
@@ -77,6 +78,24 @@ import {
   filtrosAgendaOperacaoSchema,
   type FiltrosAgendaOperacao,
 } from '../packages/contracts/src/agenda-operacao.js';
+import {
+  type AlterarCompromissoCaso,
+  alterarCompromissoCasoSchema,
+  caminhosCompromissosCaso,
+  compromissosCasoSchema,
+  confirmacaoCompromissoSchema,
+  confirmacaoDecisaoSchema,
+  confirmacaoPedidoSchema,
+  type CriarCompromissoCaso,
+  criarCompromissoCasoSchema,
+  type DecidirRemarcacao,
+  decidirRemarcacaoSchema,
+  type FiltrosCompromissosCaso,
+  filtrosCompromissosCasoSchema,
+  type PedirRemarcacao,
+  pedirRemarcacaoSchema,
+  remarcacoesCasoSchema,
+} from '../packages/contracts/src/compromisso-caso.js';
 import {
   type ConsultaMeusCasos,
   caminhoMeusCasos,
@@ -167,6 +186,42 @@ const rotas = {
     caminho: caminhoAgendaOperacao,
     entrada: filtrosAgendaOperacaoSchema,
     saida: agendaOperacaoSchema,
+  },
+  consultarCompromissosCaso: {
+    metodo: 'GET',
+    caminho: caminhosCompromissosCaso.lista,
+    entrada: filtrosCompromissosCasoSchema,
+    saida: compromissosCasoSchema,
+  },
+  criarCompromissoCaso: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.lista,
+    entrada: criarCompromissoCasoSchema,
+    saida: confirmacaoCompromissoSchema,
+  },
+  alterarCompromissoCaso: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.item,
+    entrada: alterarCompromissoCasoSchema,
+    saida: confirmacaoCompromissoSchema,
+  },
+  consultarRemarcacoes: {
+    metodo: 'GET',
+    caminho: caminhosCompromissosCaso.remarcacoes,
+    entrada: z.object({}).strict(),
+    saida: remarcacoesCasoSchema,
+  },
+  decidirRemarcacao: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.decisao,
+    entrada: decidirRemarcacaoSchema,
+    saida: confirmacaoDecisaoSchema,
+  },
+  pedirRemarcacaoFamilia: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.pedidoFamilia,
+    entrada: pedirRemarcacaoSchema,
+    saida: confirmacaoPedidoSchema,
   },
   consultarAtencaoOperacao: {
     metodo: 'GET',
@@ -557,6 +612,50 @@ function esquecerLeituras(): void {
 }
 
 /** Uma instância por página. Credenciais e respostas nunca entram em armazenamento ou logs. */
+/* Consulta de sessão disparada por `abertura.ts` antes deste pacote (carregamento progressivo,
+ * Orca 29). É adotada UMA vez, pela primeira consulta de sessão da página, e só se o caminho, o
+ * modo e o fluxo forem os que esta consulta usaria agora e em até 15 s; em qualquer outro caso é
+ * descartada e a consulta sai normalmente. A resposta passa por toda a validação de `#enviar`. */
+const SESSAO_ANTECIPADA = Symbol.for('ffcm.sessao-antecipada');
+const PRAZO_SESSAO_ANTECIPADA_MS = 15_000;
+
+function descartarSessaoAntecipada(): void {
+  delete (globalThis as Record<symbol, unknown>)[SESSAO_ANTECIPADA];
+}
+
+function adotarSessaoAntecipada(
+  caminho: string,
+  fluxo: string | null,
+): Promise<Response> | undefined {
+  const registro = (globalThis as Record<symbol, unknown>)[SESSAO_ANTECIPADA];
+  if (!registro || typeof registro !== 'object') return undefined;
+  descartarSessaoAntecipada();
+  const {
+    caminho: pedido,
+    modo,
+    fluxo: enviado,
+    criada,
+    resposta,
+  } = registro as Record<string, unknown>;
+  let modoAtual: string | null;
+  try {
+    modoAtual = sessionStorage.getItem('modo-acesso');
+  } catch {
+    return undefined;
+  }
+  if (
+    pedido !== caminho ||
+    !fluxo ||
+    enviado !== fluxo ||
+    modo !== modoAtual ||
+    typeof criada !== 'number' ||
+    Date.now() - criada > PRAZO_SESSAO_ANTECIPADA_MS ||
+    !(resposta instanceof Promise)
+  )
+    return undefined;
+  return resposta as Promise<Response>;
+}
+
 export class ClienteFFCM {
   #sessionId: string | null = null;
   #usuarioId: string | null = null;
@@ -578,6 +677,7 @@ export class ClienteFFCM {
   constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {}
 
   limpar(): void {
+    descartarSessaoAntecipada();
     this.#sessionId = null;
     this.#usuarioId = null;
     this.#familiaConta = false;
@@ -638,6 +738,7 @@ export class ClienteFFCM {
       encerramento?: boolean;
       pacienteId?: string;
       acessoId?: string;
+      parametros?: Readonly<Record<string, string>>;
       fluxoEntrada?: string;
       sinal?: AbortSignal | undefined;
       respostaDireta?: boolean;
@@ -693,6 +794,10 @@ export class ClienteFFCM {
       if (!parametros.success) throw new FalhaApi('entrada_invalida', 422);
       caminho = caminho.replace(':acesso_id', encodeURIComponent(parametros.data.acesso_id));
     }
+    for (const [nome, valor] of Object.entries(opcoes.parametros ?? {})) {
+      if (!uuidSchema.safeParse(valor).success) throw new FalhaApi('entrada_invalida', 422);
+      caminho = caminho.replace(`:${nome}`, encodeURIComponent(valor));
+    }
     // Rota com marcador nunca sai literal: parâmetro novo sem substituição falha aqui,
     // em vez de pedir `/:paciente_id/...` ao servidor.
     if (/\/:[a-z_]+/.test(caminho)) throw new FalhaApi('entrada_invalida', 422);
@@ -738,6 +843,7 @@ export class ClienteFFCM {
         rota === 'consultarAvisosFamilia' ||
         rota === 'marcarAvisoFamilia' ||
         rota === 'consultarAcompanhamentoFamilia' ||
+        rota === 'pedirRemarcacaoFamilia' ||
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
       if (familiar && !rotaFamiliar) throw new FalhaApi('servico_indisponivel', 503);
@@ -783,17 +889,23 @@ export class ClienteFFCM {
     const prazo = AbortSignal.timeout(20_000);
     const sinal = opcoes.sinal ? AbortSignal.any([prazo, opcoes.sinal]) : prazo;
     opcoes.sinal?.throwIfAborted();
+    // A consulta de sessão pode já ter saído em `abertura.ts`, antes deste pacote ser avaliado.
+    const sessaoAntecipada =
+      rota === 'sessaoAtual' || rota === 'sessaoFamiliar'
+        ? adotarSessaoAntecipada(url.pathname, headers.get('x-fluxo'))
+        : undefined;
     try {
-      resposta = await fetch(url, {
-        method: contrato.metodo,
-        headers,
-        body: corpo,
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-        signal: sinal,
-      });
+      resposta = await (sessaoAntecipada ??
+        fetch(url, {
+          method: contrato.metodo,
+          headers,
+          body: corpo,
+          credentials: 'same-origin',
+          cache: 'no-store',
+          redirect: 'error',
+          referrerPolicy: 'no-referrer',
+          signal: sinal,
+        }));
     } catch {
       opcoes.sinal?.throwIfAborted();
       throw new FalhaApi('servico_indisponivel');
@@ -1069,6 +1181,40 @@ export class ClienteFFCM {
 
   consultarAgendaOperacao(filtros: FiltrosAgendaOperacao, sinal: AbortSignal) {
     return this.#enviar('consultarAgendaOperacao', filtros, { protegido: true, sinal });
+  }
+
+  consultarCompromissosCaso(filtros: FiltrosCompromissosCaso, sinal: AbortSignal) {
+    return this.#enviar('consultarCompromissosCaso', filtros, { protegido: true, sinal });
+  }
+
+  criarCompromissoCaso(entrada: CriarCompromissoCaso) {
+    return this.#enviar('criarCompromissoCaso', entrada, { protegido: true });
+  }
+
+  alterarCompromissoCaso(compromissoId: string, entrada: AlterarCompromissoCaso) {
+    return this.#enviar('alterarCompromissoCaso', entrada, {
+      protegido: true,
+      parametros: { compromisso_id: compromissoId },
+    });
+  }
+
+  consultarRemarcacoes(sinal: AbortSignal) {
+    return this.#enviar('consultarRemarcacoes', {}, { protegido: true, sinal });
+  }
+
+  decidirRemarcacao(pedidoId: string, entrada: DecidirRemarcacao) {
+    return this.#enviar('decidirRemarcacao', entrada, {
+      protegido: true,
+      parametros: { pedido_id: pedidoId },
+    });
+  }
+
+  pedirRemarcacaoFamilia(pacienteId: string, compromissoId: string, entrada: PedirRemarcacao) {
+    return this.#enviar('pedirRemarcacaoFamilia', entrada, {
+      protegido: true,
+      pacienteId,
+      parametros: { compromisso_id: compromissoId },
+    });
   }
 
   /** J4a: casos do Case Manager por atenção; com `paciente_id`, só o papel naquele caso. */
