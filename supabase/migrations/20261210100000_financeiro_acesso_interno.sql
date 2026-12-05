@@ -48,11 +48,11 @@ alter table identidade.acesso_gerenciado add constraint acesso_gerenciado_funcao
 create function pg_temp.fai_trocar(p_assinatura text, p_antes text, p_depois text, p_vezes integer, p_marca text)
 returns void language plpgsql as $f$
 declare
-  alvo oid := to_regprocedure(p_assinatura); fonte text; dono text; esquema text; acl aclitem[];
+  alvo oid := to_regprocedure(p_assinatura); fonte text; dono text; esquema text; acl aclitem[]; seguranca boolean; config text[];
   migrador text := current_user; vezes integer; tinha_set boolean; tinha_create boolean;
 begin
   if alvo is null then raise exception 'FAI_FUNCAO_AUSENTE: %', p_assinatura; end if;
-  select p.prosrc, r.rolname, n.nspname, p.proacl into fonte, dono, esquema, acl
+  select p.prosrc, r.rolname, n.nspname, p.proacl, p.prosecdef, p.proconfig into fonte, dono, esquema, acl, seguranca, config
     from pg_proc p join pg_roles r on r.oid = p.proowner join pg_namespace n on n.oid = p.pronamespace
     where p.oid = alvo;
   if position(p_marca in fonte) > 0 then return; end if;
@@ -78,6 +78,8 @@ begin
     execute format('revoke %I from %I granted by %I', dono, migrador, migrador);
   end if;
   if (select p.proacl from pg_proc p where p.oid = alvo) is distinct from acl
+    or (select p.prosecdef from pg_proc p where p.oid = alvo) is distinct from seguranca
+    or (select p.proconfig from pg_proc p where p.oid = alvo) is distinct from config
     or (select r.rolname from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = alvo) <> dono then
     raise exception 'FAI_FUNCAO_NAO_PRESERVADA: %', p_assinatura;
   end if;

@@ -95,6 +95,29 @@ begin
  perform pg_temp.fai_claims(ator,sid,pg_temp.fai_metodo(ator));
  return case when operacao.objeto_comprovante_autorizado('financeiro-comprovantes',nome,false) then 1 else 0 end;
 end $$;
+create function pg_temp.fai_ler_objeto(ator uuid,sid uuid,nome text) returns bigint language plpgsql as $$
+declare n bigint;
+begin
+ perform pg_temp.fai_claims(ator,sid,pg_temp.fai_metodo(ator));
+ set local role authenticated;
+ select count(*) into n from storage.objects where bucket_id='financeiro-comprovantes' and name=nome;
+ reset role;
+ return n;
+end $$;
+-- Upload pela policy: true se entrou, false se a policy recusou (42501).
+create function pg_temp.fai_enviar_objeto(ator uuid,sid uuid,nome text) returns boolean language plpgsql as $$
+begin
+ perform pg_temp.fai_claims(ator,sid,pg_temp.fai_metodo(ator));
+ begin
+  set local role authenticated;
+  insert into storage.objects(bucket_id,name,metadata) values('financeiro-comprovantes',nome,jsonb_build_object('mimetype','application/pdf','size',10));
+  reset role;
+  return true;
+ exception when insufficient_privilege then
+  reset role;
+  return false;
+ end;
+end $$;
 create function pg_temp.fai_ok(r jsonb,rotulo text) returns jsonb language plpgsql as $$
 begin
  if r->>'ok' is distinct from 'true' then raise exception '%_POSITIVA %',rotulo,r; end if;
@@ -204,6 +227,28 @@ insert into financeiro.despesa_lancamento(id,despesa_id,versao,paciente_id,descr
  ('68000000-0000-4000-8000-000000000002','68000000-0000-4000-8000-000000000002',1,'64000000-0000-4000-8000-000000000002',pg_temp.fai_env(),900,
  '2026-12-01','61000000-0000-4000-8000-00000000000a',pg_temp.fai_env(),'fai-d2','application/pdf',10,repeat('d',43),'61000000-0000-4000-8000-00000000000a');
 -- Atributos de catálogo das duas funções trocadas (depois da migration): a reversão os preserva.
+-- Storage: o ensaio de produção não traz storage.objects. Stub mínimo com as MESMAS policies de
+-- 20261126200500 (grants de `authenticated` como no Supabase), para provar upload e leitura do
+-- comprovante pela policy, como a Edge faz com o cliente da sessão.
+do $$ begin
+ if to_regclass('storage.objects') is null then
+  create schema if not exists storage;
+  create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text not null, name text not null, metadata jsonb, owner uuid);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated, ffcmapp_financeiro_owner;
+  grant select, insert on storage.objects to authenticated;
+  grant select on storage.objects to ffcmapp_financeiro_owner;
+  create policy financeiro_owner_objeto on storage.objects for select to ffcmapp_financeiro_owner using (bucket_id = 'financeiro-comprovantes');
+  create policy financeiro_comprovante_inserir on storage.objects for insert to authenticated
+    with check (bucket_id = 'financeiro-comprovantes' and operacao.objeto_comprovante_autorizado(bucket_id, name, true));
+  create policy financeiro_comprovante_ler on storage.objects for select to authenticated
+    using (bucket_id = 'financeiro-comprovantes' and operacao.objeto_comprovante_autorizado(bucket_id, name, false));
+  create policy financeiro_comprovante_guarda on storage.objects as restrictive to authenticated
+    using (bucket_id <> 'financeiro-comprovantes' or operacao.objeto_comprovante_autorizado(bucket_id, name, false))
+    with check (bucket_id <> 'financeiro-comprovantes' or operacao.objeto_comprovante_autorizado(bucket_id, name, true));
+ end if;
+end $$;
+insert into storage.objects(bucket_id,name,metadata) values('financeiro-comprovantes','fai-d2',jsonb_build_object('mimetype','application/pdf','size',10));
 create temp table fai_atributos as select p.oid::regprocedure::text assinatura, p.proowner, p.proacl::text acl, p.prosecdef, p.proconfig
  from pg_proc p where p.oid in ('operacao.financeiro_audiencia_privada(uuid,uuid)'::regprocedure,'api.acesso_gerenciado_privado(jsonb)'::regprocedure);
 
@@ -284,13 +329,29 @@ begin
  if not exists(select 1 from auditoria.evento where request_id=(r->>'fai_req')::uuid and resultado='permitido') then raise exception 'B_DESPESA_SEM_AUDITORIA'; end if;
  r:=pg_temp.fai_ok(pg_temp.fai_despesa(f,sf,'consultar',p2),'B_DESPESA_P2');
  if jsonb_array_length(r->'dados')<>1 or position('68000000-0000-4000-8000-000000000002' in (r->'dados')::text)=0 then raise exception 'B_DESPESA_P2_LINHAS %',r; end if;
- perform pg_temp.fai_ok(pg_temp.fai_despesa(f,sf,'registrar',p2),'B_REGISTRO_P2');
+ if not exists(select 1 from auditoria.evento where request_id=(r->>'fai_req')::uuid and resultado='permitido') then raise exception 'B_DESPESA_P2_SEM_AUDITORIA'; end if;
+ -- Registro com comprovante e upload dos bytes pela policy do Storage, com a sessão interna.
+ r:=pg_temp.fai_ok(pg_temp.fai_rpc(f,sf,'financeiro_despesa_privado','api.registrar_despesa',jsonb_build_object(
+  'despesa_id','68000000-0000-4000-8000-0000000000f3','paciente_id',p2,'descricao_cifrada',pg_temp.fai_env(),'valor_centavos',1500,
+  'data','2026-12-01','responsavel_usuario_id',f,'autorizacao_cifrada',pg_temp.fai_env(),
+  'comprovante',jsonb_build_object('objeto_nome','fai-f3','mime_type','application/pdf','tamanho_bytes',10,'digest',repeat('d',43)),
+  'chave_idempotencia','fai-f3','digest_idempotencia',repeat('c',43),'auditoria_id',gen_random_uuid())),'B_REGISTRO_P2');
+ if pg_temp.fai_enviar_objeto(q,sq,'fai-f3') then raise exception 'B_UPLOAD_POR_SEM_MARCA'; end if;
+ if not pg_temp.fai_enviar_objeto(f,sf,'fai-f3') then raise exception 'B_UPLOAD_FINANCEIRO_INTERNO'; end if;
+ if pg_temp.fai_enviar_objeto(f,sf,'fai-f3') then raise exception 'B_UPLOAD_REPETIDO_ACEITO'; end if;
+ if pg_temp.fai_enviar_objeto(f,sf,'fai-avulso') then raise exception 'B_UPLOAD_AVULSO_ACEITO'; end if;
+ if pg_temp.fai_ler_objeto(f,sf,'fai-f3')<>1 or pg_temp.fai_ler_objeto(f,sf,'fai-d2')<>1 then raise exception 'B_DOWNLOAD_FINANCEIRO_INTERNO'; end if;
+ if pg_temp.fai_ler_objeto(q,sq,'fai-d2')<>0 or pg_temp.fai_ler_objeto(q,sq,'fai-f3')<>0 then raise exception 'B_DOWNLOAD_SEM_MARCA'; end if;
  if pg_temp.fai_comprovante(f,sf,'fai-d2')<>1 then raise exception 'B_COMPROVANTE_STORAGE'; end if;
  if pg_temp.fai_comprovante(q,sq,'fai-d2')<>0 then raise exception 'B_COMPROVANTE_STORAGE_SEM_MARCA'; end if;
- perform pg_temp.fai_ok(pg_temp.fai_rpc(f,sf,'financeiro_valor_privado','api.consultar_valor_acordado',
+ -- Valor e apuração: a prova é da autorização (resposta aceita e leitura auditada como
+ -- permitida); o conteúdo dessas leituras é provado nas suítes próprias do financeiro.
+ r:=pg_temp.fai_ok(pg_temp.fai_rpc(f,sf,'financeiro_valor_privado','api.consultar_valor_acordado',
   jsonb_build_object('profissional_usuario_id',q)),'B_VALOR');
- perform pg_temp.fai_ok(pg_temp.fai_rpc(f,sf,'financeiro_apuracao_privado','api.consultar_apuracao_repasse',
+ if not exists(select 1 from auditoria.evento where request_id=(r->>'fai_req')::uuid and resultado='permitido') then raise exception 'B_VALOR_SEM_AUDITORIA'; end if;
+ r:=pg_temp.fai_ok(pg_temp.fai_rpc(f,sf,'financeiro_apuracao_privado','api.consultar_apuracao_repasse',
   jsonb_build_object('profissional_usuario_id',q,'periodo_inicio','2026-11-01','periodo_fim','2026-11-30')),'B_APURACAO');
+ if not exists(select 1 from auditoria.evento where request_id=(r->>'fai_req')::uuid and resultado='permitido') then raise exception 'B_APURACAO_SEM_AUDITORIA'; end if;
  r:=pg_temp.fai_ok(pg_temp.fai_catalogo(f,sf),'B_CATALOGO');
  if (select count(*) from jsonb_array_elements(r#>'{dados,casos}') x where x->>'paciente_id' like '64000000-%')<>2 then raise exception 'B_CATALOGO_CASOS %',r; end if;
  if not exists(select 1 from jsonb_array_elements(r#>'{dados,equipe}') x where x->>'usuario_id'=f::text and x->>'perfil'='financeiro' and (x->>'ativo')::boolean) then
@@ -346,7 +407,7 @@ begin
  -- Família interna, com sessão válida: fora do financeiro.
  perform pg_temp.fai_negado(pg_temp.fai_despesa(g,sg,'consultar',p1),'C_FAMILIA_INTERNA_DESPESA');
  perform pg_temp.fai_negado(pg_temp.fai_catalogo(g,sg),'C_FAMILIA_INTERNA_CATALOGO');
- if pg_temp.fai_comprovante(g,sg,'fai-d2')<>0 then raise exception 'C_FAMILIA_INTERNA_COMPROVANTE'; end if;
+ if pg_temp.fai_comprovante(g,sg,'fai-d2')<>0 or pg_temp.fai_ler_objeto(g,sg,'fai-d2')<>0 then raise exception 'C_FAMILIA_INTERNA_COMPROVANTE'; end if;
  if identidade.concessao_interna_ativa('63000000-0000-4000-8000-0000000000f1',f) then raise exception 'C_GATE_TURNO_VE_FINANCEIRO'; end if;
  if not identidade.concessao_interna_ativa('63000000-0000-4000-8000-0000000000b1',p) then raise exception 'C_GATE_TURNO_CONTRAPROVA'; end if;
  raise notice 'FASE_C_PROFISSIONAL_INTERNO_E_TURNO_OK';
@@ -399,6 +460,7 @@ begin
     raise exception 'D_%_SEM_AUDITORIA',upper(caso);
    end if;
    perform pg_temp.fai_negado(pg_temp.fai_catalogo(f,sf),'D_'||upper(caso)||'_CATALOGO');
+   if pg_temp.fai_ler_objeto(f,sf,'fai-d2')<>0 then raise exception 'D_%_COMPROVANTE_LIDO',upper(caso); end if;
    nova:=pg_temp.fai_admitir(f,sf2,'password');
    if caso in ('sessao','encerrada','expirada') then
     -- Só aquela sessão caiu: a entrada nova legítima é admitida e opera; a antiga segue negada.
