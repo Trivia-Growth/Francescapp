@@ -1,325 +1,354 @@
 /* Ecomapa da rede de cuidado. Quiet Luxury clara e quente: marfim, oliva, areia e ouro
  * fosco do Design System; o traço de tensão usa o tijolo lavado de `--error`. Cor nunca é o
  * único sinal: o tipo de traço e o texto da lista dizem o mesmo (VIS-014). */
-@layer components {
-  .ecomapa {
-    display: grid;
-    gap: var(--spacing-sistema-4);
-    min-width: 0;
-  }
+.ecomapa {
+  display: grid;
+  gap: var(--spacing-sistema-4);
+  min-width: 0;
+}
 
-  .ecomapa-figura {
-    margin: 0;
-    display: grid;
-    gap: var(--spacing-sistema-3);
-    min-width: 0;
-    padding: var(--spacing-sistema-4);
-    border: var(--espessura-borda) solid var(--color-sistema-divisor);
-    border-radius: var(--radius-superficie);
-    background: radial-gradient(circle at 50% 50%, var(--primary-suave) 0, transparent 46%),
-      var(--color-sistema-superficie);
-  }
+.ecomapa-figura {
+  margin: 0;
+  display: grid;
+  gap: var(--spacing-sistema-3);
+  min-width: 0;
+  padding: var(--spacing-sistema-4);
+  border: var(--espessura-borda) solid var(--color-sistema-divisor);
+  border-radius: var(--radius-superficie);
+  background: radial-gradient(circle at 50% 50%, var(--primary-suave) 0, transparent 46%),
+    var(--color-sistema-superficie);
+}
 
-  .ecomapa-svg {
-    display: block;
-    width: 100%;
-    max-width: 46rem;
-    height: auto;
-    margin-inline: auto;
-    font-family: var(--font-body);
-    overflow: visible;
-  }
+.ecomapa-svg {
+  display: block;
+  width: 100%;
+  max-width: 46rem;
+  height: auto;
+  margin-inline: auto;
+  font-family: var(--font-body);
+  overflow: visible;
+}
 
-  .ecomapa-orbita {
-    fill: none;
-    stroke: var(--color-sistema-divisor);
-    stroke-dasharray: 2 6;
-  }
+.ecomapa-orbita {
+  fill: none;
+  stroke: var(--color-sistema-divisor);
+  stroke-dasharray: 2 6;
+}
 
-  .ecomapa-rotulo-grupo {
-    fill: var(--color-sistema-texto-secundario);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
+.ecomapa-rotulo-grupo {
+  /* Halo da cor do fundo: o rótulo fica legível por cima dos traços. */
+  paint-order: stroke;
+  stroke: var(--color-sistema-superficie);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  fill: var(--color-sistema-texto-secundario);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 
+.ecomapa-traco {
+  fill: none;
+  stroke: var(--color-sistema-contorno);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke-width var(--movimento-controle), opacity var(--movimento-controle);
+}
+.ecomapa-traco[data-natureza="forte"] {
+  stroke: var(--color-sistema-acao);
+  stroke-width: 3.5;
+}
+.ecomapa-traco[data-natureza="fraco"] {
+  stroke: var(--primary-texto-suave);
+  stroke-dasharray: 3 7;
+}
+.ecomapa-traco[data-natureza="tensao"] {
+  stroke: var(--color-sistema-erro);
+  stroke-width: 1.75;
+}
+.ecomapa-traco[data-natureza="nao_informado"],
+.ecomapa-traco[data-natureza="neutro"] {
+  stroke: var(--color-sistema-contorno);
+  opacity: 0.85;
+}
+
+.ecomapa-centro circle {
+  fill: var(--color-sistema-acao);
+}
+.ecomapa-centro-iniciais {
+  fill: var(--white);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.ecomapa-centro-nome {
+  fill: var(--primary-suave);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.ecomapa-rotulo {
+  paint-order: stroke;
+  stroke: var(--color-sistema-superficie);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  fill: var(--color-sistema-texto);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ecomapa-no {
+  cursor: pointer;
+}
+.ecomapa-no circle {
+  stroke-width: 1.5;
+  transition: stroke-width var(--movimento-controle), transform var(--movimento-controle);
+}
+.ecomapa-no[data-grupo="familia"] circle {
+  fill: var(--primary-suave);
+  stroke: var(--primary-filete);
+}
+.ecomapa-no[data-grupo="profissionais"] circle {
+  fill: var(--areia-superficie);
+  stroke: #e0d2b8;
+}
+.ecomapa-no[data-grupo="servicos"] circle {
+  fill: var(--white);
+  stroke: var(--ouro-fosco);
+}
+.ecomapa-no-iniciais {
+  fill: var(--primary-texto-suave);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ecomapa-no[data-grupo="profissionais"] .ecomapa-no-iniciais {
+  fill: var(--areia-texto);
+}
+
+/* Destaque sincronizado com a lista: o resto recua, a pessoa e seu traço avançam. */
+.ecomapa-svg[data-destaque] .ecomapa-no:not([data-ativo]),
+.ecomapa-svg[data-destaque] .ecomapa-traco:not([data-ativo]) {
+  opacity: 0.35;
+}
+.ecomapa-no[data-ativo] circle {
+  stroke: var(--color-sistema-foco);
+  stroke-width: 3;
+}
+.ecomapa-traco[data-ativo] {
+  stroke-width: 3.5;
+}
+
+/* Entrada sutil (VIS-013 reaberta): só sem preferência por movimento reduzido. */
+@media (prefers-reduced-motion: no-preference) {
+  .ecomapa-no,
   .ecomapa-traco {
-    fill: none;
-    stroke: var(--color-sistema-contorno);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: stroke-width var(--movimento-controle), opacity var(--movimento-controle);
+    animation: ecomapa-entrada 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
-  .ecomapa-traco[data-natureza="forte"] {
-    stroke: var(--color-sistema-acao);
-    stroke-width: 3.5;
+}
+@keyframes ecomapa-entrada {
+  from {
+    opacity: 0;
   }
-  .ecomapa-traco[data-natureza="fraco"] {
-    stroke: var(--primary-texto-suave);
-    stroke-dasharray: 3 7;
+  to {
+    opacity: 1;
   }
-  .ecomapa-traco[data-natureza="tensao"] {
-    stroke: var(--color-sistema-erro);
-    stroke-width: 1.75;
-  }
-  .ecomapa-traco[data-natureza="nao_informado"],
-  .ecomapa-traco[data-natureza="neutro"] {
-    stroke: var(--color-sistema-contorno);
-    opacity: 0.85;
-  }
+}
 
-  .ecomapa-centro circle {
-    fill: var(--color-sistema-acao);
-  }
-  .ecomapa-centro-iniciais {
-    fill: var(--white);
-    font-family: var(--font-display);
-    font-size: 26px;
-    font-weight: 600;
-  }
+.ecomapa-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-sistema-2) var(--spacing-sistema-5);
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--text-meta, 0.8125rem);
+}
+.ecomapa-legenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sistema-2);
+}
+.ecomapa-legenda-item svg {
+  width: 2.25rem;
+  height: 0.75rem;
+  overflow: visible;
+}
 
-  .ecomapa-rotulo {
-    fill: var(--color-sistema-texto);
-    font-size: 13px;
-    font-weight: 500;
-  }
+.ecomapa-lista {
+  display: grid;
+  gap: var(--spacing-sistema-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  min-width: 0;
+}
+.ecomapa-lista section {
+  min-width: 0;
+}
+.ecomapa .ecomapa-lista ul {
+  display: grid;
+  gap: var(--spacing-sistema-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ecomapa-lista-titulo {
+  margin: 0 0 var(--spacing-sistema-2);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-sistema-texto);
+}
+.ecomapa-lista-titulo span {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-sistema-texto-secundario);
+}
 
-  .ecomapa-no {
-    cursor: pointer;
-  }
-  .ecomapa-no circle {
-    stroke-width: 1.5;
-    transition: stroke-width var(--movimento-controle), transform var(--movimento-controle);
-  }
-  .ecomapa-no[data-grupo="familia"] circle {
-    fill: var(--primary-suave);
-    stroke: var(--primary-filete);
-  }
-  .ecomapa-no[data-grupo="profissionais"] circle {
-    fill: var(--areia-superficie);
-    stroke: #e0d2b8;
-  }
-  .ecomapa-no[data-grupo="servicos"] circle {
-    fill: var(--white);
-    stroke: var(--ouro-fosco);
-  }
-  .ecomapa-no-iniciais {
-    fill: var(--primary-texto-suave);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .ecomapa-no[data-grupo="profissionais"] .ecomapa-no-iniciais {
-    fill: var(--areia-texto);
-  }
+.ecomapa .ecomapa-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sistema-3);
+  width: 100%;
+  min-height: var(--spacing-alvo-toque);
+  margin: 0;
+  padding: var(--spacing-sistema-2) var(--spacing-sistema-3);
+  border: var(--espessura-borda) solid transparent;
+  border-radius: var(--radius-sistema-controle);
+  background: transparent;
+  color: var(--color-sistema-texto);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--movimento-controle), border-color var(--movimento-controle);
+}
+.ecomapa .ecomapa-item:hover,
+.ecomapa .ecomapa-item[aria-expanded="true"] {
+  background: var(--color-sistema-fundo);
+  border-color: var(--color-sistema-divisor);
+}
+.ecomapa-item:focus-visible {
+  outline: var(--espessura-foco) solid var(--color-sistema-foco);
+  outline-offset: var(--recuo-foco);
+}
+.ecomapa-item-texto {
+  display: grid;
+  min-width: 0;
+}
+.ecomapa-item-texto strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ecomapa-item-texto span {
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.8125rem;
+}
 
-  /* Destaque sincronizado com a lista: o resto recua, a pessoa e seu traço avançam. */
-  .ecomapa-svg[data-destaque] .ecomapa-no:not([data-ativo]),
-  .ecomapa-svg[data-destaque] .ecomapa-traco:not([data-ativo]) {
-    opacity: 0.35;
-  }
-  .ecomapa-no[data-ativo] circle {
-    stroke: var(--color-sistema-foco);
-    stroke-width: 3;
-  }
-  .ecomapa-traco[data-ativo] {
-    stroke-width: 3.5;
-  }
+.ecomapa-item-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-avatar);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background: var(--primary-suave);
+  color: var(--primary-texto-suave);
+  border: var(--espessura-borda) solid var(--primary-filete);
+}
+.ecomapa-item-avatar[data-grupo="profissionais"] {
+  background: var(--areia-superficie);
+  color: var(--areia-texto);
+  border-color: #e0d2b8;
+}
+.ecomapa-item-avatar[data-grupo="servicos"] {
+  background: var(--white);
+  border-color: var(--ouro-fosco);
+}
 
-  /* Entrada sutil (VIS-013 reaberta): só sem preferência por movimento reduzido. */
-  @media (prefers-reduced-motion: no-preference) {
-    .ecomapa-no,
-    .ecomapa-traco {
-      animation: ecomapa-entrada 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    }
-  }
-  @keyframes ecomapa-entrada {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
+.ecomapa-detalhe {
+  display: grid;
+  gap: var(--spacing-sistema-3);
+  padding: var(--spacing-sistema-4);
+  border: var(--espessura-borda) solid var(--color-sistema-divisor);
+  border-inline-start: var(--espessura-filete) solid var(--ouro-fosco);
+  border-radius: var(--radius-superficie);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--shadow-cartao);
+}
+.ecomapa-detalhe[hidden] {
+  display: none;
+}
+.ecomapa-detalhe-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sistema-3);
+  min-width: 0;
+}
+.ecomapa-detalhe-cabecalho h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ecomapa-detalhe-cabecalho h3:focus-visible {
+  outline: var(--espessura-foco) solid var(--color-sistema-foco);
+  outline-offset: var(--recuo-foco);
+}
+.ecomapa-detalhe dl {
+  display: grid;
+  gap: var(--spacing-sistema-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0;
+}
+.ecomapa-detalhe dt {
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ecomapa-detalhe dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
 
-  .ecomapa-legenda {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--spacing-sistema-2) var(--spacing-sistema-5);
-    color: var(--color-sistema-texto-secundario);
-    font-size: var(--text-meta, 0.8125rem);
+/* Celular: mapa simplificado (iniciais e grupos, sem nomes); a lista é a leitura principal.
+ * O desenho encolhe ~0,45×; nós e textos crescem em unidades do viewBox para continuar
+ * legíveis (`r` como propriedade CSS de geometria, SVG 2). */
+@media (max-width: 39.99rem) {
+  .ecomapa-figura {
+    padding: var(--spacing-sistema-1);
   }
-  .ecomapa-legenda-item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--spacing-sistema-2);
-  }
-  .ecomapa-legenda-item svg {
-    width: 2.25rem;
-    height: 0.75rem;
-    overflow: visible;
-  }
-
-  .ecomapa-lista {
-    display: grid;
-    gap: var(--spacing-sistema-4);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    min-width: 0;
-  }
-  .ecomapa-lista section {
-    min-width: 0;
-  }
-  .ecomapa-lista ul {
-    display: grid;
-    gap: var(--spacing-sistema-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .ecomapa-lista-titulo {
-    margin: 0 0 var(--spacing-sistema-2);
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--color-sistema-texto);
-  }
-  .ecomapa-lista-titulo span {
-    font-family: var(--font-body);
-    font-size: 0.875rem;
-    font-weight: 400;
-    color: var(--color-sistema-texto-secundario);
-  }
-
-  .ecomapa-item {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-sistema-3);
-    width: 100%;
-    min-height: var(--spacing-alvo-toque);
-    margin: 0;
-    padding: var(--spacing-sistema-2) var(--spacing-sistema-3);
-    border: var(--espessura-borda) solid transparent;
-    border-radius: var(--radius-sistema-controle);
-    background: transparent;
-    color: var(--color-sistema-texto);
-    text-align: start;
-    cursor: pointer;
-    transition: background-color var(--movimento-controle), border-color var(--movimento-controle);
-  }
-  .ecomapa-item:hover,
-  .ecomapa-item[aria-expanded="true"] {
-    background: var(--color-sistema-fundo);
-    border-color: var(--color-sistema-divisor);
-  }
-  .ecomapa-item:focus-visible {
-    outline: var(--espessura-foco) solid var(--color-sistema-foco);
-    outline-offset: var(--recuo-foco);
-  }
-  .ecomapa-item-texto {
-    display: grid;
-    min-width: 0;
-  }
-  .ecomapa-item-texto strong {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .ecomapa-item-texto span {
-    color: var(--color-sistema-texto-secundario);
-    font-size: 0.8125rem;
-  }
-
-  .ecomapa-item-avatar {
-    display: inline-grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: var(--radius-avatar);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    background: var(--primary-suave);
-    color: var(--primary-texto-suave);
-    border: var(--espessura-borda) solid var(--primary-filete);
-  }
-  .ecomapa-item-avatar[data-grupo="profissionais"] {
-    background: var(--areia-superficie);
-    color: var(--areia-texto);
-    border-color: #e0d2b8;
-  }
-  .ecomapa-item-avatar[data-grupo="servicos"] {
-    background: var(--white);
-    border-color: var(--ouro-fosco);
-  }
-
-  .ecomapa-detalhe {
-    display: grid;
-    gap: var(--spacing-sistema-3);
-    padding: var(--spacing-sistema-4);
-    border: var(--espessura-borda) solid var(--color-sistema-divisor);
-    border-inline-start: var(--espessura-filete) solid var(--ouro-fosco);
-    border-radius: var(--radius-superficie);
-    background: var(--color-sistema-superficie);
-    box-shadow: var(--shadow-cartao);
-  }
-  .ecomapa-detalhe[hidden] {
+  .ecomapa-no .ecomapa-rotulo {
     display: none;
   }
-  .ecomapa-detalhe-cabecalho {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-sistema-3);
-    min-width: 0;
+  .ecomapa-no circle {
+    r: 40px;
   }
-  .ecomapa-detalhe-cabecalho h3 {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
+  .ecomapa-centro circle {
+    r: 70px;
   }
-  .ecomapa-detalhe-cabecalho h3:focus-visible {
-    outline: var(--espessura-foco) solid var(--color-sistema-foco);
-    outline-offset: var(--recuo-foco);
+  .ecomapa-no-iniciais {
+    font-size: 26px;
+    transform: translateY(4px);
+    transform-box: fill-box;
   }
-  .ecomapa-detalhe dl {
-    display: grid;
-    gap: var(--spacing-sistema-2);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    margin: 0;
+  .ecomapa-centro-iniciais {
+    font-size: 40px;
   }
-  .ecomapa-detalhe dt {
-    color: var(--color-sistema-texto-secundario);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .ecomapa-centro-nome {
+    font-size: 20px;
+    transform: translateY(8px);
+    transform-box: fill-box;
   }
-  .ecomapa-detalhe dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-    white-space: pre-line;
-  }
-
-  /* Celular: mapa simplificado (só iniciais e grupos); a lista é a leitura principal. */
-  @media (max-width: 39.99rem) {
-    .ecomapa-figura {
-      padding: var(--spacing-sistema-2);
-    }
-    .ecomapa-no .ecomapa-rotulo {
-      display: none;
-    }
-    .ecomapa-rotulo-grupo {
-      font-size: 15px;
-    }
-    .ecomapa-no-iniciais {
-      font-size: 17px;
-    }
-    .ecomapa-centro .ecomapa-rotulo {
-      font-size: 17px;
-    }
+  .ecomapa-rotulo-grupo {
+    display: none;
   }
 }

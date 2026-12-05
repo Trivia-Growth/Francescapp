@@ -117,9 +117,22 @@ function tracado(no: No): string {
   return pontos.join('');
 }
 
-function rotuloCurto(nome: string): string {
+function rotuloCurto(nome: string, limite = 20): string {
   const limpo = nome.trim();
-  return limpo.length > 20 ? `${limpo.slice(0, 19).trimEnd()}…` : limpo;
+  return limpo.length > limite ? `${limpo.slice(0, limite - 1).trimEnd()}…` : limpo;
+}
+
+/** O nome fica do lado de fora do nó, longe do traço que chega do centro. */
+function posicaoRotulo(no: No): { x: number; y: number; textAnchor: 'start' | 'middle' | 'end' } {
+  const dx = no.x - CX;
+  const dy = no.y - CY;
+  const distancia = Math.hypot(dx, dy) || 1;
+  const uy = dy / distancia;
+  if (uy < -0.55) return { x: no.x, y: arred(no.y - RAIO_NO - 9), textAnchor: 'middle' };
+  if (uy > 0.55) return { x: no.x, y: arred(no.y + RAIO_NO + 19), textAnchor: 'middle' };
+  return dx > 0
+    ? { x: arred(no.x + RAIO_NO + 8), y: arred(no.y + 4), textAnchor: 'start' }
+    : { x: arred(no.x - RAIO_NO - 8), y: arred(no.y + 4), textAnchor: 'end' };
 }
 
 function descricaoNatureza(pessoa: PessoaEcomapa): string {
@@ -175,6 +188,16 @@ export function EcomapaRede({ centro, pessoas, mostrarNatureza }: Props) {
         >
           <circle className="ecomapa-orbita" cx={CX} cy={CY} r={ANEL[0]} />
           <circle className="ecomapa-orbita" cx={CX} cy={CY} r={ANEL[1]} />
+          {nos.map((no) => (
+            <path
+              key={`traco-${no.id}`}
+              d={tracado(no)}
+              className="ecomapa-traco"
+              data-natureza={mostrarNatureza ? (no.natureza ?? 'nao_informado') : 'neutro'}
+              data-ativo={destaque === no.id || aberta === no.id || undefined}
+              style={{ animationDelay: `${Math.min(no.ordem, 12) * 40}ms` }}
+            />
+          ))}
           {setores.map(({ grupo, meio }) => (
             <text
               key={grupo}
@@ -186,23 +209,13 @@ export function EcomapaRede({ centro, pessoas, mostrarNatureza }: Props) {
               {ROTULOS_GRUPO[grupo]}
             </text>
           ))}
-          {nos.map((no) => (
-            <path
-              key={`traco-${no.id}`}
-              d={tracado(no)}
-              className="ecomapa-traco"
-              data-natureza={mostrarNatureza ? (no.natureza ?? 'nao_informado') : 'neutro'}
-              data-ativo={destaque === no.id || aberta === no.id || undefined}
-              style={{ animationDelay: `${Math.min(no.ordem, 12) * 40}ms` }}
-            />
-          ))}
           <g className="ecomapa-centro">
             <circle cx={CX} cy={CY} r={RAIO_CENTRO} />
-            <text x={CX} y={CY + 7} textAnchor="middle" className="ecomapa-centro-iniciais">
+            <text x={CX} y={CY + 2} textAnchor="middle" className="ecomapa-centro-iniciais">
               {iniciaisNome(centro)}
             </text>
-            <text x={CX} y={CY + RAIO_CENTRO + 22} textAnchor="middle" className="ecomapa-rotulo">
-              {rotuloCurto(centro)}
+            <text x={CX} y={CY + 24} textAnchor="middle" className="ecomapa-centro-nome">
+              {rotuloCurto(centro, 13)}
             </text>
           </g>
           {nos.map((no) => (
@@ -221,7 +234,7 @@ export function EcomapaRede({ centro, pessoas, mostrarNatureza }: Props) {
               <text x={no.x} y={no.y + 5} textAnchor="middle" className="ecomapa-no-iniciais">
                 {iniciaisNome(no.nome)}
               </text>
-              <text x={no.x} y={no.y + RAIO_NO + 18} textAnchor="middle" className="ecomapa-rotulo">
+              <text {...posicaoRotulo(no)} className="ecomapa-rotulo">
                 {rotuloCurto(no.nome)}
               </text>
             </g>
