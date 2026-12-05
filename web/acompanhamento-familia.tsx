@@ -81,6 +81,15 @@ function DetalheCompromissoCaso({
             : ''}
         </p>
       ) : null}
+      {aoPedir &&
+      !caso.pode_pedir &&
+      caso.pedido?.estado !== 'aberto' &&
+      caso.situacao === 'previsto' &&
+      Date.parse(caso.inicio) - Date.now() < 24 * 3_600_000 ? (
+        <p className="portal-familia-meta">
+          Faltam menos de 24 horas. Para mudar este horário, fale com a equipe pelo Diário.
+        </p>
+      ) : null}
       {aoPedir && caso.pode_pedir ? (
         <button type="button" className="portal-familia-link" onClick={() => aoPedir(caso)}>
           Pedir remarcação

@@ -98,6 +98,7 @@ export const confirmacaoDecisaoSchema = z
     id: uuidSchema,
     estado: z.enum(['aceito', 'recusado']),
     versao: z.number().int().positive().nullable(),
+    paciente_id: uuidSchema,
   })
   .strict();
 export const confirmacaoPedidoSchema = z

@@ -258,20 +258,6 @@ export async function atenderAcompanhamentoFamilia(
         };
       }
     }
-    // Leitura em paralelo: falha ou interruptor desligado deixa só as publicações manuais.
-    const doCaso = gravar
-      ? null
-      : lerCompromissosFamilia(
-          {
-            cliente: contexto.cliente,
-            cofre,
-            keyIdAtestado,
-            usuarioId: usuario.data.user.id,
-            sessaoId,
-            signal: request.signal,
-          },
-          pacienteId,
-        );
     const agora = Date.now();
     const prova = await cofre.atestador.atestarEntrada(
       {
@@ -329,8 +315,23 @@ export async function atenderAcompanhamentoFamilia(
     }
     const cifrada = acompanhamentoFamiliaRpcSchema.parse(resultado.data);
     if (cifrada.paciente_id !== pacienteId) return erro('servico_indisponivel');
-    const dados = await projetarAcompanhamento(cifrada, cofre.cifra);
-    const sistema = (await doCaso) ?? [];
+    // Só depois da leitura principal autorizada. Falha ou interruptor desligado deixa só as
+    // publicações manuais.
+    const [dados, doCaso] = await Promise.all([
+      projetarAcompanhamento(cifrada, cofre.cifra),
+      lerCompromissosFamilia(
+        {
+          cliente: contexto.cliente,
+          cofre,
+          keyIdAtestado,
+          usuarioId: usuario.data.user.id,
+          sessaoId,
+          signal: request.signal,
+        },
+        pacienteId,
+      ),
+    ]);
+    const sistema = doCaso ?? [];
     if (sistema.length) {
       dados.compromissos = [
         ...dados.compromissos,

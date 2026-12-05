@@ -370,6 +370,7 @@ try {
           await expect(pagina.getByText(/Casa da família/)).toBeVisible();
           await expect(pagina.getByRole('button', { name: 'Pedir remarcação' })).toHaveCount(1);
           await expect(pagina.getByText(/Online/)).toHaveCount(0);
+          await expect(pagina.getByText(/Faltam menos de 24 horas/)).toBeVisible();
         } else {
           await pagina.goto(`${origem}/#agenda`);
           await pagina.getByRole('button', { name: 'Próximo período' }).click();
@@ -449,17 +450,25 @@ try {
     sql(`select count(*) from cadastro.compromisso_caso_versao where compromisso_id='${A}'`),
     '2',
   );
+  const depoisDoAceite = await (await get(cm2.request, 4, consulta(''))).json();
+  assert.equal(
+    depoisDoAceite.dados.itens.find((i: { id: string }) => i.id === A)?.local,
+    'Consultório fictício',
+  );
   await cm2.close();
   const fam2 = await abrir(6, 'interno', 390);
   const pagina = await fam2.newPage();
   await pagina.goto(`${origem}/#paciente/${p31}/agenda-familiar`);
   await expect(pagina.getByText('Remarcação aceita', { exact: false })).toBeVisible();
+  await expect(pagina.getByText(/Consultório fictício/)).toBeVisible();
   await pagina.screenshot({
     path: join(saida, 'depois-familia-aceita-390.png'),
     animations: 'disabled',
   });
   await fam2.close();
-  registrar('Aceite do CM: versão 2, anterior preservada, família vê o novo horário.');
+  registrar(
+    'Aceite do CM: versão 2, anterior preservada, local mantido, família vê o novo horário.',
+  );
 
   // 4. Revogação: o profissional perde a leitura do caso.
   sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(), revogado_por_usuario_id='${pessoa(1)}',

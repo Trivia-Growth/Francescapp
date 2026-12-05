@@ -134,10 +134,11 @@ const familiaRpc = z
   })
   .strict();
 
-const aadLocal = (versaoId: string) =>
+// O local fica ligado ao compromisso, não à versão: o aceite de remarcação copia o envelope.
+const aadLocal = (compromissoId: string) =>
   ({
     tabela: 'cadastro.compromisso_caso_versao',
-    registro_id: versaoId,
+    registro_id: compromissoId,
     campo: 'local',
     formato: 1,
   }) as const;
@@ -215,12 +216,12 @@ async function projetarLista(dados: unknown, cifra: Cifra) {
     itens.map(async (item) => {
       const paciente_nome = nomes.get(item.paciente_id) ?? 'Pessoa acompanhada';
       if (!item.completo) return { ...item, paciente_nome };
-      const { versao_id, local, ...resto } = item;
+      const { versao_id: _versao, local, ...resto } = item;
       return {
         ...resto,
         paciente_nome,
         profissional_nome: equipe.get(item.profissional_id) ?? null,
-        local: (await abrir(cifra, local, aadLocal(versao_id)))?.slice(0, 160) ?? null,
+        local: (await abrir(cifra, local, aadLocal(item.id)))?.slice(0, 160) ?? null,
       };
     }),
   );
@@ -265,11 +266,11 @@ export async function lerCompromissosFamilia(
     if (resposta.error || erroRpc.safeParse(resposta.data).success) return null;
     const { itens } = familiaRpc.parse(resposta.data);
     return await Promise.all(
-      itens.map(async ({ versao_id, local, pedido, ...item }) =>
+      itens.map(async ({ versao_id: _versao, local, pedido, ...item }) =>
         compromissoFamiliaSchema.parse({
           ...item,
           local:
-            (await abrir(contexto.cofre.cifra, local, aadLocal(versao_id)))?.slice(0, 160) ?? null,
+            (await abrir(contexto.cofre.cifra, local, aadLocal(item.id)))?.slice(0, 160) ?? null,
           pedido: pedido && {
             estado: pedido.estado,
             motivo_decisao: await abrir(
@@ -380,8 +381,8 @@ export async function atenderCompromissosCaso(
       requestId,
       signal,
     };
-    const cifrarLocal = async (local: string | null, versaoId: string) =>
-      local === null ? null : await cofre.cifra.cifrar(local, aadLocal(versaoId));
+    const cifrarLocal = async (local: string | null, compromissoId: string) =>
+      local === null ? null : await cofre.cifra.cifrar(local, aadLocal(compromissoId));
 
     let entrada: Record<string, unknown>;
     let pacienteFamilia: string | undefined;
@@ -403,7 +404,7 @@ export async function atenderCompromissosCaso(
           versao_id: versaoId,
           paciente_id: dados.data.paciente_id.toLowerCase(),
           profissional_id: dados.data.profissional_id.toLowerCase(),
-          local: await cifrarLocal(dados.data.local, versaoId),
+          local: await cifrarLocal(dados.data.local, dados.data.id.toLowerCase()),
         };
         break;
       }
@@ -417,7 +418,7 @@ export async function atenderCompromissosCaso(
           id: rota.id,
           versao_id: versaoId,
           profissional_id: dados.data.profissional_id.toLowerCase(),
-          local: await cifrarLocal(dados.data.local, versaoId),
+          local: await cifrarLocal(dados.data.local, rota.id),
         };
         break;
       }

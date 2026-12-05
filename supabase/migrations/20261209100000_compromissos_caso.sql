@@ -2,6 +2,7 @@
 -- Rollback operacional: desligar ffcm.agenda_caso.ativo (as RPCs passam a responder nao_encontrado).
 -- Remoção completa: supabase/drafts/20261209100000_compromissos_caso_rollback.sql.
 -- Texto livre (local, motivos) chega cifrado pela Edge; o banco guarda só envelopes e metadados.
+-- O local é ligado ao compromisso (AAD registro = id do compromisso), para atravessar versões.
 begin;
 set local lock_timeout = '5s';
 select set_config('ffcmapp.compromissos_migrador', current_user, true);
@@ -579,7 +580,8 @@ begin
   if pedido.estado <> 'aberto' then
     if pedido.decidido_por_usuario_id = p_ator
       and pedido.estado = (case when aceitar then 'aceito' else 'recusado' end) then
-      return jsonb_build_object('id', pedido.id, 'estado', pedido.estado, 'versao', pedido.versao_resultante);
+      return jsonb_build_object('id', pedido.id, 'estado', pedido.estado, 'versao', pedido.versao_resultante,
+        'paciente_id', pedido.paciente_id);
     end if;
     return '{"erro":{"codigo":"conflito"}}';
   end if;
@@ -597,11 +599,13 @@ begin
         'previsto', pedido.id, p_ator);
     update cadastro.pedido_remarcacao set estado = 'aceito', decidido_por_usuario_id = p_ator,
       decidido_em = clock_timestamp(), versao_resultante = atual.versao + 1 where id = pedido.id;
-    return jsonb_build_object('id', pedido.id, 'estado', 'aceito', 'versao', atual.versao + 1);
+    return jsonb_build_object('id', pedido.id, 'estado', 'aceito', 'versao', atual.versao + 1,
+      'paciente_id', pedido.paciente_id);
   end if;
   update cadastro.pedido_remarcacao set estado = 'recusado', decidido_por_usuario_id = p_ator,
     decidido_em = clock_timestamp(), motivo_decisao_cifrado = motivo where id = pedido.id;
-  return jsonb_build_object('id', pedido.id, 'estado', 'recusado', 'versao', null);
+  return jsonb_build_object('id', pedido.id, 'estado', 'recusado', 'versao', null,
+    'paciente_id', pedido.paciente_id);
 end $$;
 
 create function api.compromissos_caso(p_sessao_id uuid, p_request_id uuid, p_comando jsonb)
@@ -634,7 +638,7 @@ begin
         when 'decidir' then operacao.remarcacao_decidir(ator, perfil, entrada)
         else '{"erro":{"codigo":"entrada_invalida"}}'::jsonb end;
     exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow
-      or numeric_value_out_of_range or check_violation or not_null_violation then
+      or numeric_value_out_of_range or check_violation or not_null_violation or foreign_key_violation then
       dados := '{"erro":{"codigo":"entrada_invalida"}}';
     when unique_violation then
       dados := '{"erro":{"codigo":"conflito"}}';
@@ -651,7 +655,7 @@ begin
       else 'agenda' end,
     case when recusa is null and acao in ('criar', 'alterar') then (dados->>'id')::uuid
       when recusa is null and acao = 'decidir' then (dados->>'id')::uuid end,
-    case when recusa is null and acao in ('criar', 'alterar') then (dados->>'paciente_id')::uuid end,
+    case when recusa is null and acao in ('criar', 'alterar', 'decidir') then (dados->>'paciente_id')::uuid end,
     case when recusa is null and acao in ('criar', 'alterar', 'decidir') then (dados->>'versao')::integer end,
     case when recusa is null then 'permitido' else 'negado' end, p_request_id);
   if recusa is not null then
@@ -689,7 +693,7 @@ begin
   if recusa is null and not operacao.compromisso_ativo(true) then recusa := 'nao_encontrado'; end if;
 
   if recusa is null and not pedir then
-    if e - array['acao', 'paciente_id', 'request_id', 'atestado'] <> '{}'::jsonb or e->>'acao' <> 'listar' then
+    if e - array['acao', 'paciente_id', 'request_id', 'atestado'] <> '{}'::jsonb or e->>'acao' is distinct from 'listar' then
       recusa := 'entrada_invalida';
     else
       with visiveis as (

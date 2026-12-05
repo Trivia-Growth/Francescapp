@@ -231,7 +231,8 @@ begin
   v1 := gen_random_uuid();
   r := pg_temp.equipe(cm, sid_cm, jsonb_build_object('acao', 'decidir', 'pedido_id', pedido, 'decisao', 'aceitar',
     'versao_id', v1, 'inicio', amanha + interval '1 day', 'fim', amanha + interval '25 hours'));
-  if r is distinct from jsonb_build_object('id', pedido, 'estado', 'aceito', 'versao', 2)
+  if r - 'paciente_id' is distinct from jsonb_build_object('id', pedido, 'estado', 'aceito', 'versao', 2)
+    or r->>'paciente_id' is distinct from caso::text
     or (select count(*) from cadastro.compromisso_caso_versao v where v.compromisso_id = c1) <> 2
     or not exists (select 1 from cadastro.compromisso_caso_versao v where v.compromisso_id = c1 and v.versao = 1
       and v.inicio = amanha)
@@ -303,10 +304,56 @@ begin
       not in ('sem_permissao', 'nao_autenticado')
   then raise exception 'REVOGACAO'; end if;
 
+  -- CM titular sem vínculo não gere; substituto vigente com vínculo gere.
+  declare substituto uuid; sid_sub uuid;
+  begin
+    select usuario_id into strict substituto from acessos_contas_fixture
+      where funcao = 'case_manager' and metodo = 'google_workspace';
+    insert into cadastro.acesso_paciente (id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
+      values (gen_random_uuid(), caso, substituto, admin, envelope);
+    sid_sub := pg_temp.entrar(substituto, 'google_workspace');
+    if pg_temp.equipe(substituto, sid_sub, '{"acao":"remarcacoes"}')#>'{itens}' is distinct from '[]'::jsonb
+      or exists (select 1 from jsonb_array_elements(pg_temp.equipe(substituto, sid_sub,
+        jsonb_build_object('acao', 'listar', 'inicio', amanha - interval '1 day', 'fim', amanha + interval '2 days'))->'casos') c
+        where c->>'gere' = 'true')
+    then raise exception 'SUBSTITUTO_SEM_SUBSTITUICAO_GERIU'; end if;
+    insert into cadastro.substituicao_case_manager (id, paciente_id, versao, responsavel_usuario_id, substituto_usuario_id,
+      inicio, fim, motivo_cifrado, auditoria_id, registrada_por_usuario_id)
+      select gen_random_uuid(), caso, 1, cm, substituto, clock_timestamp() - interval '1 hour',
+        clock_timestamp() + interval '1 day', envelope, e.id, admin
+      from auditoria.evento e where e.acao = 'fixture.compromissos' limit 1;
+    if not exists (select 1 from jsonb_array_elements(pg_temp.equipe(substituto, sid_sub,
+        jsonb_build_object('acao', 'listar', 'inicio', amanha - interval '1 day', 'fim', amanha + interval '2 days'))->'casos') c
+        where c->>'paciente_id' = caso::text and c->>'gere' = 'true')
+    then raise exception 'SUBSTITUTO_VIGENTE_NAO_GERE'; end if;
+    update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,
+      motivo_revogacao_cifrado = envelope, versao = versao + 1 where paciente_id = caso and usuario_id = cm;
+    if pg_temp.equipe(cm, sid_cm, '{"acao":"remarcacoes"}')#>'{itens}' is distinct from '[]'::jsonb
+      or pg_temp.equipe(cm, sid_cm, (base - 'paciente_id') || jsonb_build_object('acao', 'alterar',
+        'versao_esperada', 4, 'versao_id', gen_random_uuid()))#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    then raise exception 'CM_SEM_VINCULO_GERIU'; end if;
+  end;
+
+  -- Decisão auditada com o caso; nenhuma outra função de operacao executável pelo Portal.
+  if not exists (select 1 from auditoria.evento e where e.acao = 'api.decidir_remarcacao'
+      and e.resultado = 'permitido' and e.paciente_id = caso)
+    or exists (select 1 from pg_proc f join pg_namespace n on n.oid = f.pronamespace
+      where n.nspname = 'operacao' and f.proname <> 'compromissos_avisos_familia'
+        and has_function_privilege('ffcmapp_portal_familia_owner', f.oid, 'execute')
+        and f.proname like 'compromisso%')
+  then raise exception 'AUDITORIA_DECISAO_OU_GRANT_PORTAL'; end if;
+
   -- Administradora alcança qualquer caso; a recusa negada fica auditada.
   perform public.acessos_claims_fixture(admin, sid_admin, 'oauth');
   r := pg_temp.equipe(admin, sid_admin, jsonb_build_object('acao', 'listar', 'inicio', amanha - interval '1 day',
     'fim', amanha + interval '2 days'));
+  -- Caso inexistente: recusa de entrada, auditada (a consulta à trilha vem no comando seguinte).
+  item := pg_temp.equipe(admin, sid_admin, base || jsonb_build_object('id', gen_random_uuid(),
+    'versao_id', gen_random_uuid(), 'paciente_id', gen_random_uuid(), 'profissional_id', admin));
+  if item#>>'{erro,codigo}' is distinct from 'entrada_invalida'
+    or not exists (select 1 from auditoria.evento e where e.acao = 'api.criar_compromisso_caso'
+      and e.ator_usuario_id = admin and e.resultado = 'negado')
+  then raise exception 'ADMIN_CASO_INEXISTENTE: %', item; end if;
   if (select count(*) from jsonb_array_elements(r->'itens') i where i->>'completo' = 'true') < 2
     or not exists (select 1 from auditoria.evento e where e.acao = 'api.pedir_remarcacao' and e.resultado = 'negado')
   then raise exception 'ADMINISTRADORA_OU_AUDITORIA: %', r; end if;
