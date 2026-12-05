@@ -329,3 +329,9 @@ Próximo passo operacional: concluir o gate local e acompanhar os jobs obrigató
 Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` do roteiro integrado reproduziu as duas oclusões a 390 × 844 px. A barra começa em y=773 px. Reduzido o espaçamento vertical da Ficha da equipe quando a largura útil está até 30 rem, “Alterar etapa” termina em y=766 e “Passagem e encerramento” em y=760,59. Ambos medem 44 px e aparecem com rolagem zero. Estado do turno, localização opcional e confirmação de audiência seguem nos fluxos existentes. [Recortes e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-prova-integrada/dobra-acoes/README.md)
 
 As demais pendências de composição continuam no aceite da prova 4.3.
+
+## Entrada · redesign do login
+
+[PR #213](https://github.com/Trivia-Growth/Francescapp/pull/213). A versão anterior `c8922023` teve selo local, ativação e CI aprovados. A [L1a em tela inteira](../../../docs/auditoria-visual-2026-12/evidencias-login/tela-inteira/README.md) atende ao novo pedido para o mesmo PR com a variante Oliva. A fotografia ocupa todo o viewport. Os seis recortes, incluindo 320×568 e 390×700, ficaram sem rolagem do documento e do cartão no estado inicial. A prova por Tab confirmou o feedback após recusa no formulário técnico aberto.
+
+A revisão independente `c8922023...ea8afb7c` pediu correção de visibilidade do feedback, navegação real por Tab e preservação do cabeçalho fora do login. O build confirmou Trusted Types, seleção dos WebPs e contraste mínimo de 7,62:1 no título. No ensaio a frio, o LCP mediano foi de 84→92 ms e 104→140 ms, com CLS zero após antecipar a fonte. As duas variações, comparativos e sequência estão nas pranchas. Próximo passo: aceite visual do dono. Os checks do HEAD são registrados no PR.

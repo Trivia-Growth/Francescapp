@@ -1,0 +1,333 @@
+/* O fundo é decorativo e ocupa o viewport sem participar da medida do conteúdo. */
+body:has(#login-view:not([hidden])) {
+  --acesso-recuo: clamp(var(--espaco-4), 6vw, var(--espaco-8));
+  isolation: isolate;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--primary);
+}
+body:has(#login-view:not([hidden])) #conteudo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+body:has(#login-view:not([hidden])) noscript p {
+  background: var(--white);
+}
+
+#topo-acesso {
+  background: var(--primary);
+  color: var(--white);
+  border-block-end: 1px solid var(--ouro-fosco);
+  padding: max(var(--espaco-2), env(safe-area-inset-top))
+    max(var(--espaco-4), env(safe-area-inset-right), calc((100% - 1120px) / 2)) var(--espaco-2)
+    max(var(--espaco-4), env(safe-area-inset-left), calc((100% - 1120px) / 2));
+  min-height: var(--altura-barra-movel);
+}
+body:has(#login-view:not([hidden])) #topo-acesso {
+  background: transparent;
+  border: 0;
+  padding: max(var(--espaco-4), env(safe-area-inset-top))
+    max(var(--acesso-recuo), env(safe-area-inset-right)) var(--espaco-2)
+    max(var(--acesso-recuo), env(safe-area-inset-left));
+}
+.acesso-assinatura {
+  display: block;
+  width: 148px;
+  height: auto;
+}
+.acesso-marca-produto {
+  border-inline-start: 1px solid var(--ouro-fosco);
+  padding-inline-start: var(--espaco-4);
+  font: 500 var(--texto-1) / 1.35 var(--font-body);
+}
+body:has(#login-view:not([hidden])) .acesso-assinatura {
+  width: clamp(11.5rem, 20vw, 17rem);
+}
+
+.acesso-layout {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(var(--espaco-3), 2.5dvh, var(--espaco-6));
+  min-height: 0;
+  padding: var(--espaco-2) max(var(--acesso-recuo), env(safe-area-inset-right))
+    max(var(--espaco-4), env(safe-area-inset-bottom))
+    max(var(--acesso-recuo), env(safe-area-inset-left));
+}
+
+.acesso-imagem {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.acesso-imagem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.acesso-imagem::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background: linear-gradient(
+      166deg,
+      var(--primary),
+      color-mix(in srgb, var(--primary) 87%, transparent) 35%,
+      transparent 67%
+    ), linear-gradient(0deg, color-mix(in srgb, var(--wash) 40%, transparent), transparent 68%);
+}
+
+.acesso-apresentacao {
+  position: relative;
+  min-width: 0;
+  color: var(--white);
+}
+#login-title {
+  color: inherit;
+  font-size: clamp(2.55rem, min(8.3vw, 9.7dvh), 6.5rem);
+  line-height: 0.96;
+  letter-spacing: -0.025em;
+}
+.acesso-apresentacao p {
+  margin-block-start: var(--espaco-3);
+  font-size: clamp(var(--texto-1), 1.7vw, var(--texto-3));
+  line-height: 1.4;
+}
+.acesso-ramo {
+  position: absolute;
+  inset: auto 0 12% auto;
+  width: clamp(3.5rem, 15vw, 8rem);
+  color: var(--ouro-fosco);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.76;
+  pointer-events: none;
+}
+
+.acesso-cartao {
+  min-width: 0;
+  width: min(100%, 27rem);
+  max-block-size: 100%;
+  align-self: end;
+  justify-self: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--espaco-4);
+  border: 1px solid var(--line);
+  padding: clamp(var(--espaco-4), 2.8vw, var(--espaco-6));
+  box-shadow: var(--sombra-modal);
+}
+.acesso-cartao h2 {
+  margin-block-end: var(--espaco-3);
+  font-size: clamp(1.8rem, 3.1vw, 2.65rem);
+  line-height: 1.05;
+  color: var(--primary);
+}
+.acesso-cartao #google-login-submit {
+  width: 100%;
+}
+/* Depois de recusar uma entrada, o foco pode voltar para o e-mail e rolar o cartão.
+   Mantém o anúncio do erro visível sem alterar os eventos ou a região aria-live. */
+.acesso-formas :is(#login-feedback, #interno-feedback):not(:empty) {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: var(--espaco-1);
+  background: var(--white);
+}
+.acesso-cartao:has(:is(#login-feedback, #interno-feedback):not(:empty)) {
+  scroll-padding-block-end: var(--espaco-8);
+}
+.acesso-nota-google {
+  margin-block: var(--espaco-2) var(--espaco-3);
+  color: var(--muted);
+  font-size: var(--texto-1);
+  line-height: 1.5;
+}
+.acesso-formas details {
+  border-block-start: 1px solid var(--line);
+}
+.acesso-formas > details:last-of-type {
+  border-block-end: 1px solid var(--line);
+}
+.acesso-formas details details {
+  margin-block-start: var(--espaco-4);
+}
+.acesso-formas summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--controle-md);
+  gap: var(--espaco-3);
+  padding-block: var(--espaco-2);
+  color: var(--primary);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.acesso-formas summary::-webkit-details-marker {
+  display: none;
+}
+.acesso-formas summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: var(--espaco-1);
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.acesso-formas details[open] > summary::after {
+  transform: rotate(225deg);
+}
+.acesso-formas summary + p {
+  margin-block-end: var(--espaco-4);
+  color: var(--muted);
+  font-size: var(--texto-1);
+}
+
+.acesso-rodape {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-2);
+  margin-block-start: var(--espaco-3);
+  color: var(--muted);
+  font-size: var(--texto-1);
+  line-height: 1.45;
+}
+.acesso-rodape p {
+  margin: 0;
+}
+
+@media (min-width: 700px) {
+  .acesso-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    padding-block-end: max(var(--espaco-7), env(safe-area-inset-bottom));
+  }
+  .acesso-imagem::after {
+    background: linear-gradient(
+        90deg,
+        var(--primary),
+        color-mix(in srgb, var(--primary) 85%, transparent) 43%,
+        transparent 76%
+      ), linear-gradient(0deg, color-mix(in srgb, var(--wash) 27%, transparent), transparent 48%);
+  }
+  .acesso-ramo {
+    position: static;
+    display: block;
+    margin-block-end: var(--espaco-5);
+  }
+  .acesso-cartao {
+    align-self: center;
+    justify-self: end;
+  }
+}
+
+@media (min-width: 860px) {
+  #topo-acesso {
+    min-height: var(--altura-barra);
+  }
+}
+
+@media (max-width: 699px) {
+  .acesso-cartao {
+    width: 100%;
+  }
+  .acesso-rodape p {
+    min-block-size: 2.9em;
+  }
+}
+
+@media (max-width: 360px) {
+  body:has(#login-view:not([hidden])) {
+    --acesso-recuo: var(--espaco-3);
+  }
+  body:has(#login-view:not([hidden])) #topo-acesso {
+    padding-block-start: max(var(--espaco-3), env(safe-area-inset-top));
+  }
+  body:has(#login-view:not([hidden])) .acesso-assinatura {
+    width: 10.5rem;
+  }
+  #login-title {
+    font-size: 2.25rem;
+  }
+  .acesso-apresentacao p {
+    margin-block-start: var(--espaco-2);
+  }
+  .acesso-cartao {
+    padding: var(--espaco-3);
+  }
+  .acesso-cartao h2 {
+    margin-block-end: var(--espaco-2);
+  }
+  .acesso-cartao #google-login-submit {
+    padding-inline: var(--espaco-2);
+  }
+  .acesso-nota-google {
+    margin-block-end: var(--espaco-2);
+  }
+}
+
+@media (max-height: 475px) {
+  /* Em paisagem baixa ou com ampliação, o documento pode crescer para alcançar todos os controles. */
+  body:has(#login-view:not([hidden])) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .acesso-layout {
+    grid-template-rows: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#login-view:not([hidden])) #topo-acesso,
+  .acesso-apresentacao,
+  .acesso-cartao {
+    animation: acesso-revelar 650ms var(--curva-entrada) both;
+  }
+  .acesso-apresentacao {
+    animation-delay: 110ms;
+  }
+  .acesso-cartao {
+    animation-delay: 230ms;
+  }
+  .acesso-imagem img {
+    animation: acesso-enquadrar 9s ease-out both;
+  }
+  .acesso-ramo path {
+    stroke-dasharray: 1;
+    animation: acesso-tracar 1.65s ease-out 360ms both;
+  }
+}
+@keyframes acesso-revelar {
+  from {
+    opacity: 0.85;
+    transform: translateY(12px);
+  }
+}
+@keyframes acesso-enquadrar {
+  from {
+    transform: scale(1.065);
+  }
+}
+@keyframes acesso-tracar {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
