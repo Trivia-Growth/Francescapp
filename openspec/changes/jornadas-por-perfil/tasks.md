@@ -29,7 +29,8 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
   - Evidência: `web/central-administradora.tsx`; testes de componente e de casca verdes; prova conectada `scripts/prova-celular/central-atencao-conectada.sh` → `CENTRAL_CONECTADA_OK` com capturas 390/1440 por perfil.
 - [x] 1.4 Ajuste de X em Configuração (padrão de 7 dias), com versão e auditoria.
   - Evidência: chave no catálogo (faixa 1–90, recusa no banco); na prova conectada a Administradora grava 10 pela tela (versão incrementada no banco) e "Sem registro recente" sai de Gabriel (9 dias).
-- [ ] 1.5 Ativação: roteiro "Como testar" com Administradora, Profissional negado e X alterado.
+- [x] 1.5 Ativação: roteiro "Como testar" com Administradora, Profissional negado e X alterado.
+  - Evidência (05/12/2026): `pnpm run verificar:ativacao` → exit 0 (web 1221/1221, Playwright 263/263, Deno, build); prova SQL 1/1; prova conectada `CENTRAL_CONECTADA_OK`; revisão independente aprovada com ressalvas, correções re-revisadas. Roteiro no PR #220.
 
 **Aceite:** os cenários de FR-100 e FR-101. Nenhum valor financeiro na Central. A falha de um bloco não apaga o outro.
 
@@ -237,8 +238,8 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
   - a recusa é auditada;
   - a resposta não tem nome de paciente.
 - [x] 16.2 Contrato em `packages/contracts/src/central-operacao.ts` e teste de rota (401, 403 e 200).
-- [ ] 16.3 Interface com estados de carregamento, vazio e erro (falha não apaga "Pedem atenção"), em 390 px e 1440 px, com teclado.
-- [ ] 16.4 Ativação: "Como testar" com a Administradora e um CM negado, mais capturas.
+- [x] 16.3 Interface com estados de carregamento, vazio e erro (falha não apaga "Pedem atenção"), em 390 px e 1440 px, com teclado.
+- [x] 16.4 Ativação: "Como testar" com a Administradora e um CM negado, mais capturas.
 
 **Aceite:** cenários de FR-114. Nenhum valor financeiro. O nome do CM vem da fonte já autorizada da equipe.
 
@@ -256,7 +257,7 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
   - relato respondido só para a equipe não conta como retorno;
   - perfis não administradores são recusados.
 - [x] 17.2 Contrato e interface, com o texto do período vazio. Teste de que a resposta não tem texto nem id de registro.
-- [ ] 17.3 Ativação junto com 16.4.
+- [x] 17.3 Ativação junto com 16.4.
 
 **Aceite:** cenários de FR-115.
 
