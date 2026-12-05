@@ -9,6 +9,13 @@ import { contratosBarreiraEquipeHttp } from '../packages/contracts/src/barreira-
 import { contratosBarreiraTarefaHttp } from '../packages/contracts/src/barreira-tarefa-cuidado-servidor.ts';
 import { z } from 'zod';
 import {
+  caminhoAvisosFamilia,
+  listaAvisosFamiliaSchema,
+  marcarAvisoFamiliaSchema,
+  type CursorAvisosFamilia,
+  type MarcarAvisoFamilia,
+} from '../packages/contracts/src/aviso-familia.js';
+import {
   caminhosFichaEquipe,
   relatosEquipeSchema,
   retratoEquipeSchema,
@@ -66,6 +73,13 @@ import {
   filtrosAgendaOperacaoSchema,
   type FiltrosAgendaOperacao,
 } from '../packages/contracts/src/agenda-operacao.js';
+import {
+  atencaoOperacaoSchema,
+  caminhosCentralOperacao,
+  consultaAtencaoSchema,
+  type ConsultaAtencao,
+  indicadoresOperacaoProjetadosSchema,
+} from '../packages/contracts/src/central-operacao.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
@@ -143,6 +157,18 @@ const rotas = {
     caminho: caminhoAgendaOperacao,
     entrada: filtrosAgendaOperacaoSchema,
     saida: agendaOperacaoSchema,
+  },
+  consultarAtencaoOperacao: {
+    metodo: 'GET',
+    caminho: caminhosCentralOperacao.atencao,
+    entrada: consultaAtencaoSchema,
+    saida: atencaoOperacaoSchema,
+  },
+  consultarIndicadoresOperacao: {
+    metodo: 'GET',
+    caminho: caminhosCentralOperacao.indicadores,
+    entrada: z.object({}).strict(),
+    saida: indicadoresOperacaoProjetadosSchema,
   },
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   etapaDaEquipe: {
@@ -279,6 +305,18 @@ const rotas = {
     caminho: caminhoPortalFamilia,
     entrada: z.object({ cursor: z.string().min(1).max(400).optional() }).strict(),
     saida: feedPortalFamiliaSchema,
+  },
+  consultarAvisosFamilia: {
+    metodo: 'GET',
+    caminho: caminhoAvisosFamilia,
+    entrada: z.object({ cursor: z.string().max(200).optional() }).strict(),
+    saida: listaAvisosFamiliaSchema,
+  },
+  marcarAvisoFamilia: {
+    metodo: 'POST',
+    caminho: caminhoAvisosFamilia,
+    entrada: marcarAvisoFamiliaSchema.extend({ cursor: z.string().max(200).optional() }),
+    saida: listaAvisosFamiliaSchema,
   },
   marcarPortalFamilia: {
     metodo: 'POST',
@@ -675,6 +713,8 @@ export class ClienteFFCM {
         rota === 'listarPacientesFamiliar' ||
         rota === 'consultarPacienteFamiliar' ||
         rota === 'consultarPortalFamilia' ||
+        rota === 'consultarAvisosFamilia' ||
+        rota === 'marcarAvisoFamilia' ||
         rota === 'consultarAcompanhamentoFamilia' ||
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
@@ -710,7 +750,11 @@ export class ClienteFFCM {
       url.searchParams.set('corte', validada.data.corte);
     } else {
       headers.set('Content-Type', 'application/json');
-      corpo = JSON.stringify(validada.data);
+      if (rota === 'marcarAvisoFamilia' && 'cursor' in validada.data) {
+        const { cursor, ...aviso } = validada.data;
+        if (typeof cursor === 'string') url.searchParams.set('cursor', cursor);
+        corpo = JSON.stringify(aviso);
+      } else corpo = JSON.stringify(validada.data);
     }
     let resposta: Response;
     let envelope: unknown;
@@ -989,6 +1033,14 @@ export class ClienteFFCM {
     return this.#enviar('listarCasos', entrada, { protegido: true, sinal });
   }
 
+  consultarAtencaoOperacao(consulta: ConsultaAtencao, sinal: AbortSignal) {
+    return this.#enviar('consultarAtencaoOperacao', consulta, { protegido: true, sinal });
+  }
+
+  consultarIndicadoresOperacao(sinal: AbortSignal) {
+    return this.#enviar('consultarIndicadoresOperacao', {}, { protegido: true, sinal });
+  }
+
   consultarDistribuicaoEtapas(sinal: AbortSignal) {
     return this.#enviar('consultarDistribuicaoEtapas', {}, { protegido: true, sinal });
   }
@@ -1184,6 +1236,31 @@ export class ClienteFFCM {
     );
     if (marca.paciente_id !== pacienteId) throw new FalhaApi('servico_indisponivel');
     return marca;
+  }
+
+  consultarAvisosFamilia(
+    pacienteId: string,
+    cursor: CursorAvisosFamilia | null,
+    sinal: AbortSignal,
+  ) {
+    return this.#enviar(
+      'consultarAvisosFamilia',
+      cursor ? { cursor: JSON.stringify(cursor) } : {},
+      { protegido: true, pacienteId, sinal },
+    );
+  }
+
+  marcarAvisoFamilia(
+    pacienteId: string,
+    aviso: MarcarAvisoFamilia,
+    cursor: CursorAvisosFamilia | null,
+    sinal: AbortSignal,
+  ) {
+    return this.#enviar(
+      'marcarAvisoFamilia',
+      { ...aviso, ...(cursor && { cursor: JSON.stringify(cursor) }) },
+      { protegido: true, pacienteId, sinal },
+    );
   }
 
   consultarPaciente(pacienteId: string, sinal?: AbortSignal): Promise<Dados<'consultarPaciente'>> {

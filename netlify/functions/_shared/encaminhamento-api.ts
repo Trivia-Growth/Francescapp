@@ -5,6 +5,7 @@ import {
 } from '../../../packages/contracts/src/portal-familia.ts';
 import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
+import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -34,12 +35,17 @@ import { createHash } from 'node:crypto';
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
 // E12: domínios novos sem uma função legada para reversão por caminho.
-export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'revisao-plano'];
+export const dominiosExclusivosDaApi: readonly string[] = [
+  'agenda',
+  'avisos-familia',
+  'operacao',
+  'revisao-plano',
+];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
-  /** O mesmo padrão declarado em `config.path` da função Netlify e em `caminhos` da Edge. */
+  /** Padrão do encaminhamento declarado nos runtimes do domínio quando existem. */
   padrao: string;
   /** Domínio: Edge Function de domínio (D7), arquivo `netlify/functions/<funcao>.ts` e, na
    * agregadora `api` (E11), o domínio que atende o padrão. */
@@ -247,6 +253,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
+  { padrao: caminhosCentralOperacao.atencao, funcao: 'operacao', destino: 'api' },
+  { padrao: caminhosCentralOperacao.indicadores, funcao: 'operacao', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
@@ -397,6 +405,11 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/acessos', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/avisos', funcao: 'avisos', destino: 'api' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/avisos',
+    funcao: 'avisos-familia',
+    destino: 'api',
+  },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
   {

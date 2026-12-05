@@ -146,14 +146,22 @@ it('limpa a pendência quando a seção React falha e permite abrir a seção no
 });
 
 it('lê só rota com identificador e seção bem formados', () => {
+  const item = 'a0000000-0000-4000-8000-000000000023';
   expect(lerRotaFicha(hashFicha(id, 'plano'))).toEqual({ id, secao: 'plano' });
   expect(lerRotaFicha(`#paciente/${id.toUpperCase()}/visao`)).toEqual({ id, secao: 'visao' });
+  expect(lerRotaFicha(hashFicha(id, 'documentos', item))).toEqual({
+    id,
+    secao: 'documentos',
+    item,
+  });
   for (const hash of [
     '',
     '#paciente/abc/visao',
     `#paciente/${id}`,
     `#paciente/${id}/Visao`,
     `#paciente/${id}/visao/extra`,
+    hashFicha(id, 'visao', item),
+    hashFicha(id, 'diario', 'extra'),
     `#paciente/${id}/../x`,
     `#outro/${id}/visao`,
   ])

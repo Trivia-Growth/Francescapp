@@ -53,7 +53,9 @@ Uma função `operacao.motivos_atencao(p_paciente_ids uuid[])`, `security define
 - X vem de `ffcm.atencao.dias_sem_registro`, inteiro no catálogo administrado, com padrão de 7 dias, editável em Configuração. A exposição é `servidor`.
 - `plano_vencido` só entra quando J9 existir. Antes disso, o motivo fica ausente, não falso.
 - "Família sem retorno" é o relato familiar com pedido de retorno da coordenação ainda sem retorno publicado.
-- "Registro" é qualquer entrada vigente no Diário ou registro de turno do caso.
+- "Registro" é registro da **equipe**: evolução vigente (publicada ou retificada) no Diário ou turno encerrado do caso. O relato da família não zera o contador, porque já tem motivo próprio ("família sem retorno") e um caso em que só a família escreve não pode deixar de pedir atenção com a equipe calada (confirmado pela coordenação em 05/12/2026; levado ao solicitante na revisão de sábado).
+- Casos encerrados e transferidos não pedem atenção. As datas são civis de São Paulo, pelo instante da instrução (`statement_timestamp()`).
+- Ponto de extensão: `operacao.motivos_atencao_extensao` lê `operacao.planos_vencidos(uuid[])` quando J9 a instalar e conceder EXECUTE ao owner da Central, sem reescrever `motivos_atencao`.
 - Não é avaliação clínica. A interface repete o aviso já usado no sinal operacional.
 
 ### 2. Alcance do Case Manager
@@ -100,6 +102,33 @@ Estende o modelo de FR-072 com `audiencia = familia` e quatro tipos: `retorno_re
 - Os avisos são derivados das fontes publicadas, não de uma fila de mensagens.
 - A família vê o sino no Portal.
 - Abrir o sino não registra ciência (regra já vigente em `pwa-e-avisos-no-app`).
+
+Na J8, o sino e a central pertencem ao acompanhamento aberto. A implementação usa o mesmo
+interruptor do Portal e os interruptores do Diário e dos Documentos. O contador parte da
+mesma projeção da lista, paginada por data com desempate estável. Cada marca é vinculada à pessoa
+e à versão da origem em `cadastro.aviso_leitura`. J5 e J9 vão ligar as fontes de compromisso
+e de revisão do plano a essa projeção.
+
+A J5 fornece `operacao.compromissos_avisos_familia(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`. A projeção da J8 usa SQL estático quando a
+assinatura existe e `ffcmapp_portal_familia_owner` tem `EXECUTE`. A própria função da J5
+confere seu interruptor, o vínculo e a audiência da versão vigente.
+
+A J9 fornece `operacao.revisoes_plano_publicadas(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`, respeitando o vínculo e a publicação vigentes.
+A projeção privada da J8 consulta essa assinatura por SQL estático quando o papel
+`ffcmapp_portal_familia_owner` tem `EXECUTE` e enxerga `ffcm.plano.ativo` ligada.
+A migration da J9 concede esse acesso específico ao papel. O restante da RPC familiar
+continua usando a mesma projeção para listar, contar e marcar como lido.
+
+**Fronteiras da J8.** O navegador chama a agregadora `api` com o cookie e a sessão do fluxo.
+A RPC revalida o perfil familiar e trava o vínculo vigente durante a operação. Em acesso direto,
+o perfil da equipe, a sessão de outra pessoa e o caso sem vínculo são recusados. Quem compartilha
+um caso continua recebendo apenas a resposta ao próprio relato. A projeção elege a versão mais
+recente antes de filtrar audiência e situação, para que a retirada de uma publicação também retire
+o aviso. A reabertura do sino relê as fontes autorizadas. A marcação explícita grava a leitura
+individual e a auditoria, sem tocar nas marcas de ciência ou de último visto do Portal. O papel
+do Portal lê apenas referências das origens, deixando o conteúdo para suas rotas autorizadas.
 
 ### 7. Cadência de revisão
 

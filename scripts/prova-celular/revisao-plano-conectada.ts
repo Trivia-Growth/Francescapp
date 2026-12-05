@@ -234,7 +234,15 @@ try {
         item.motivos.some((motivo) => motivo.motivo === 'plano_vencido'),
     );
   };
-  if (admin) assert.equal(await centralHttpTemVencida(), true);
+  if (admin) {
+    assert.equal(await centralHttpTemVencida(), true);
+    const central = await admin.contexto.newPage();
+    await central.goto(`${origem}/#home`);
+    const motivos = central.getByRole('list', { name: `Motivos de atenção de ${nomeCaso}` });
+    await expect(motivos.getByText('Revisão do plano vencida', { exact: true })).toBeVisible();
+    await capturar(central, saida, 'build-central-plano-vencido-1440');
+    await central.close();
+  }
   for (const largura of [390, 1440]) {
     const { contexto, headers } = await contextoDaPessoa(navegador, 2, largura, 'google');
     const direta = await contexto.request.get(origem + apiLembretes, { headers });
