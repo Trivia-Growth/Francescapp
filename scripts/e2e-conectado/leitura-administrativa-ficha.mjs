@@ -162,11 +162,11 @@ commit;`);
 const endereco = (id, caminho) => `/api/pacientes/${id}/${caminho}`;
 const navegador = await chromium.launch();
 try {
-  for (const width of [390, 1440]) {
-    for (const [n, perfil] of [
-      [1, 'administradora'],
-      [2, 'profissional'],
-    ]) {
+  for (const [n, perfil] of [
+    [1, 'administradora'],
+    [2, 'profissional'],
+  ]) {
+    for (const width of [390, 1440]) {
       const conta = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, n, { fluxo });
       const cabecalhos = { Cookie: conta.cabecalhoCookie, 'X-Sessao': sessao(n), 'X-Fluxo': fluxo };
       const contexto = await navegador.newContext({
@@ -241,13 +241,11 @@ try {
       }
       if (n === 2) {
         await pagina.goto(`${origem}/#paciente/${outroCaso}/anamnese`);
+        await expect(pagina).toHaveURL(/#carteira$/);
         await expect(
-          pagina
-            .getByText(
-              /o acesso a este caso não está disponível|confirme seu acesso|sem acesso|operação não permitida|caso indisponível/i,
-            )
-            .first(),
+          pagina.getByText('Não foi possível reabrir a ficha. Escolha o paciente na lista.'),
         ).toBeVisible();
+        await expect(pagina.getByText('Marina fictícia')).toHaveCount(0);
         await pagina.screenshot({ path: join(evidencias, `${perfil}-caso-negado-${width}.png`) });
         console.log(
           `${perfil} ${width}px · outro caso · quatro consultas 403 e Ficha indisponível`,
