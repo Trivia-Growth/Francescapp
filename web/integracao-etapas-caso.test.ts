@@ -117,11 +117,12 @@ function preparar(
     }));
 }
 
-/** Monta a casca e espera as importações dinâmicas que ela dispara (Visão, consultas,
- *  linhas da carteira) antes de qualquer busca com prazo. Sem isto, o primeiro teste do arquivo
- *  pagava a transformação a frio desses módulos dentro do prazo de 1 s do `findBy`, e a CI sob
- *  carga perdia a linha da carteira: a falha intermitente de "Abrir ficha de Ana exemplo".
- *  Também tira a dependência de ordem: cada teste passa a funcionar sozinho, com módulos frios. */
+/** Monta a casca e espera as importações dinâmicas em curso ao fim da montagem (Visão,
+ *  consultas, linhas da carteira; com o fetch dublê imediato, também as que a sessão dispara)
+ *  antes de qualquer busca com prazo. Sem isto, o primeiro teste do arquivo pagava a
+ *  transformação a frio desses módulos dentro do prazo de 1 s do `findBy`, e a CI sob carga
+ *  perdia a linha "Abrir ficha de Ana exemplo". Não espera fetch nem importações iniciadas
+ *  depois; também tira a dependência de ordem entre os testes do arquivo. */
 async function montarCasca() {
   await montarCascaParaTeste();
   await vi.dynamicImportSettled();
