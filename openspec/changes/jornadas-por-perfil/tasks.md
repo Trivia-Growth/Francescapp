@@ -289,7 +289,7 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
 
 **Objetivo:** o CM registra uma ligação ou visita em menos de um minuto, e o próximo passo vira tarefa.
 **Telas:** no registro rápido (J10), o modelo "Contato de coordenação" com:
-- campos obrigatórios: quando, com quem, meio e resumo;
+- data e hora preenchidas e ajustáveis, com três campos obrigatórios para preencher: com quem, meio e resumo;
 - campos recolhidos: duração e próximo passo.
 
 Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos".
@@ -297,14 +297,14 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** campos estruturados do contato no envelope do registro, RPC transacional e grants.
 **Dependências:** J10 (catálogo de modelos).
 
-- [ ] 18.1 Testes SQL:
+- [x] 18.1 Testes SQL:
   - com vínculo grava;
   - sem vínculo e revogado são recusados;
   - a tarefa nasce ligada ao contato;
   - o contato com audiência equipe não aparece na leitura familiar nem no pacote de FR-109;
   - o contato conta como registro em `motivos_atencao`.
-- [ ] 18.2 Modelo, ação na Ficha e filtro na linha do tempo, em 390 px.
-- [ ] 18.3 Ativação.
+- [x] 18.2 Modelo, ação na Ficha e filtro na linha do tempo, em 390 px.
+- [x] 18.3 Ativação.
 
 **Aceite:** cenários de FR-116. O formulário tem no máximo 4 campos obrigatórios.
 
@@ -338,12 +338,12 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** tabela, RLS, RPC, chave de configuração e extensão do indicador de 16.
 **Dependências:** J4 (gate do responsável) e 16.
 
-- [ ] 20.1 Testes SQL:
+- [x] 20.1 Testes SQL:
   - o CM responsável e a Administradora gravam;
   - o CM de outro caso e o Profissional são recusados;
   - a família não lê;
   - a mudança de peso altera a carga ponderada.
-- [ ] 20.2 Telas e ativação.
+- [x] 20.2 Telas e ativação.
 
 **Aceite:** cenários de FR-118.
 

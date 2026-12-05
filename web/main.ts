@@ -2463,6 +2463,17 @@ function secoesDaFicha(
     });
   if (administraCadastro || gereEsteCaso)
     secoes.push({
+      id: 'gestao-caso',
+      rotulo: 'Gestão do caso',
+      compor: async (pendente) =>
+        createElement((await import('./complexidade-caso.js')).PainelComplexidadeCaso, {
+          api,
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
+        }),
+    });
+  if (administraCadastro || gereEsteCaso)
+    secoes.push({
       id: 'exportacao',
       rotulo: 'Exportação',
       compor: async (pendente) =>
@@ -2655,6 +2666,21 @@ function secoesDaFicha(
               retidos:
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
+        ...(usaContaDaEquipe
+          ? {
+              contato: {
+                api,
+                identidadeAtual,
+                acessoPerdido,
+                sugerirResponsavel: () => equipePorSessao.nome(atual.usuario.id),
+                aoConfirmar: (id: string) => {
+                  esquecerGuardado(['diario', id]);
+                  esquecerGuardado(['linha-tempo', id]);
+                  atualizarCarteiraAposGravacao(id);
+                },
+              },
+            }
+          : {}),
         focarEvolucao,
         destacarRegistro: destaque,
         ...(focarEvolucao ? { areasProntas } : {}),
@@ -2801,7 +2827,14 @@ function abrirFicha(
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
   // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
-  if (secao && inicial && inicial !== secao) anunciarSecaoNegada(secao, inicial);
+  if (
+    secao &&
+    inicial &&
+    inicial !== secao &&
+    (secao !== 'gestao-caso' || gestaoDoCaso(atual, paciente.id) !== undefined)
+  ) {
+    anunciarSecaoNegada(secao, inicial);
+  }
   definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
@@ -4221,8 +4254,12 @@ function sondarGestaoDoCaso(
       if (sessao !== atual || abertura !== consultaFicha || fichaPaciente?.id !== paciente.id)
         return;
       registrarGestaoDosCasos(atual, dados.casos, paciente.id);
-      if ((gestaoDoCaso(atual, paciente.id) === true) !== desenhada && !ficha?.pendencia())
-        abrirFicha(paciente, ficha?.secaoAtual() || secao, false);
+      const gere = gestaoDoCaso(atual, paciente.id) === true;
+      const atualDaFicha = ficha?.secaoAtual();
+      const pediuGestao = secao === 'gestao-caso' && atualDaFicha === 'visao';
+      if (pediuGestao && !gere) anunciarSecaoNegada(secao, atualDaFicha);
+      if (gere === desenhada || ficha?.pendencia()) return;
+      abrirFicha(paciente, gere && pediuGestao ? secao : atualDaFicha || secao, false);
     },
     () => undefined,
   );
@@ -4864,6 +4901,17 @@ function mostrarHome(): void {
           true,
           confirmarAbertura ? 'abrir-turno-hoje' : destino,
         );
+      },
+      contato: {
+        api,
+        identidadeAtual,
+        acessoPerdido: homeEditorial.acessoPerdido,
+        sugerirResponsavel: () =>
+          identidade ? equipePorSessao.nome(identidade.usuario_id) : undefined,
+        aoConfirmar: (id) => {
+          esquecerGuardado(['diario', id]);
+          esquecerGuardado(['linha-tempo', id]);
+        },
       },
       aoRegistrar: (id) => {
         esquecerGuardado(['diario', id]);

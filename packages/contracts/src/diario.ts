@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { areaContatoCoordenacao, detalhesContatoSchema } from './contato-coordenacao.ts';
 import { uuidSchema } from './comum.ts';
 import { modeloRegistroSchema } from './registro-rapido.ts';
 import { relatoTextualSchema } from './relato-textual.ts';
@@ -51,8 +52,10 @@ export const conteudoEvolucaoDiarioSchema = z
     orientacao: texto(2000).optional(),
     proximoPasso: texto(2000).optional(),
     objetivoRelacionado: texto(200).optional(),
+    contatoCoordenacao: detalhesContatoSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((valor) => Boolean(valor.contatoCoordenacao) === (valor.area === areaContatoCoordenacao));
 export type ConteudoEvolucaoDiario = z.output<typeof conteudoEvolucaoDiarioSchema>;
 
 export const conteudoDiarioSchema = z.union([
@@ -111,6 +114,15 @@ export const salvarRegistroDiarioSchema = z
     justificativa: justificativaDiarioSchema.optional(),
   })
   .strict()
+  .refine(
+    (valor) =>
+      !('contatoCoordenacao' in valor.conteudo && valor.conteudo.contatoCoordenacao) ||
+      (valor.tipo === 'evolucao_profissional' &&
+        valor.audiencia === 'equipe' &&
+        !valor.retorno_solicitado &&
+        !valor.responde_registro_id),
+    'Contato de coordenação tem audiência interna.',
+  )
   .refine(
     (valor) => (valor.versao_esperada === 0) === (valor.diario_registro_id === undefined),
     'Versão esperada e identificador devem concordar sobre criação ou revisão.',

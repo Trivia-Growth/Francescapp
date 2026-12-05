@@ -49,6 +49,7 @@ const formatoAtual = 1;
 const codificador = new TextEncoder();
 const decodificador = new TextDecoder('utf-8', { fatal: true });
 const tabelasAad = new Set([
+  'cadastro.complexidade_caso',
   'cadastro.paciente',
   'cadastro.etapa_caso_transicao',
   'cadastro.portal_familia_publicacao',
@@ -749,6 +750,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     typeof aad !== 'object' ||
     aad === null ||
     !tabelasAad.has(aad.tabela) ||
+    (aad.tabela === 'cadastro.complexidade_caso' && aad.campo !== 'justificativa') ||
     (aad.tabela === 'cadastro.portal_familia_publicacao' && aad.campo !== 'conteudo') ||
     (aad.tabela === 'cadastro.compromisso_caso_versao' && aad.campo !== 'local') ||
     (aad.tabela === 'cadastro.pedido_remarcacao' &&

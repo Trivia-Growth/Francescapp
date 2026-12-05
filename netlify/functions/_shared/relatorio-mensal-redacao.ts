@@ -20,6 +20,13 @@ export const VERSAO_COMPILACAO = 'compilacao-2';
 const ENDERECO = 'https://openrouter.ai/api/v1/chat/completions';
 const LIMITE_ENTRADA = 24_000;
 
+/** Retenção zero, exigida em toda chamada (documentação do OpenRouter, roteamento por provedor
+ * e ZDR): `zdr: true` só roteia para endpoints Zero Data Retention e `data_collection: 'deny'` só
+ * para provedores que não coletam dados. Sem endpoint compatível o OpenRouter recusa o pedido,
+ * a porta lança e o rascunho sai pela compilação determinística: falha fechada, nunca um
+ * provedor que retenha o conteúdo. O pedido não leva `user` nem identificador do caso. */
+export const RETENCAO_ZERO = Object.freeze({ data_collection: 'deny', zdr: true } as const);
+
 export const MODELO_RELATORIO_PADRAO = 'anthropic/claude-opus-5.5';
 export const MODELOS_RELATORIO_ACEITOS = Object.freeze([
   'anthropic/claude-opus-5.5',
@@ -176,6 +183,7 @@ export function criarPortaRedacaoOpenRouter(
             model: modelo,
             messages: montarMensagens(competencia, itens),
             max_tokens: 2500,
+            provider: RETENCAO_ZERO,
           }),
           redirect: 'error',
           referrerPolicy: 'no-referrer',
