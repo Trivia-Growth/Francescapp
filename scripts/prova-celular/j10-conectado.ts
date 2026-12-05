@@ -90,13 +90,13 @@ from (values
  ('ffcm.turno.ativo','true','booleano'),
  ('ffcm.diario.ativo','true','booleano'),
  ('ffcm.transcricao.ativa','true','booleano'),
- ('ffcm.turno.duracao_padrao_minutos','"480"','texto'),
- ('ffcm.turno.tolerancia_atraso_minutos','"15"','texto'),
+ ('ffcm.turno.duracao_padrao_minutos','480','numero'),
+ ('ffcm.turno.tolerancia_atraso_minutos','15','numero'),
  ('ffcm.turno.tratamento_nao_encerrado','"sinalizar_pendencia"','texto'),
  ('ffcm.diario.areas_sintese','["Psicologia","Fisioterapia"]','lista'),
  ('ffcm.turno.area_passagem','"Psicologia"','texto')
 ) s(chave, valor, tipo)
-on conflict (chave) do update set valor=excluded.valor, exposicao='servidor';
+on conflict (chave) do update set valor=excluded.valor, tipo=excluded.tipo, exposicao='servidor';
 insert into cadastro.turno_escala_versao(escala_id, versao, paciente_id,
   profissional_previsto_usuario_id, inicio_previsto, fim_previsto, tipo, autor_usuario_id)
 values ${[
@@ -174,7 +174,13 @@ try {
         await home.getByRole('button', { name: 'Registrar atendimento' }).click();
         const editor = pagina.getByRole('dialog', { name: 'Registro rápido' });
         await expect(editor).toBeVisible();
-        await editor.getByLabel('Pessoa acompanhada', { exact: true }).selectOption(hoje);
+        const pessoas = editor.getByLabel('Pessoa acompanhada', { exact: true });
+        const familia = editor.getByLabel('Compartilhar este registro com a família');
+        await pessoas.selectOption(hoje);
+        await familia.check();
+        await pessoas.selectOption(amanha);
+        await expect(familia).not.toBeChecked();
+        await pessoas.selectOption(hoje);
         await editor.getByLabel('Tipo de atendimento').selectOption('Psicologia');
         const atividade = editor.getByLabel('Atividade realizada');
         await atividade.fill('Atividade fictícia registrada pela manhã.');

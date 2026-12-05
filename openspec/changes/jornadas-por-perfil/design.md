@@ -228,7 +228,7 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 
 ## J10 · Limites de acesso e retenção
 
-O navegador pede a agenda com filtro do profissional, e `operacao.agenda_periodo` limita a projeção aos vínculos vigentes. A abertura da ficha confirma o vínculo. A confirmação do turno continua pelo ciclo de reserva, mutação e reconhecimento de `web/turno-proprio.tsx`. A indicação de passagem lê o serviço de passagem do turno próprio e conserva somente se há ciência pendente.
+O navegador pede a agenda com filtro do profissional, e `operacao.agenda_periodo` limita a projeção aos vínculos vigentes. A abertura da ficha confirma o vínculo. A confirmação do turno continua pelo ciclo de reserva, mutação e reconhecimento de `web/turno-proprio.tsx`. A indicação de passagem usa somente a existência de ciência pendente na Agenda do próprio turno. Abrir a Home não registra leitura da passagem.
 
 - **Caso ou papel fora do escopo.** Uma sessão válida pode tentar mudar o identificador ou repetir uma operação depois da revogação. O filtro do navegador é só apresentação. As rotas e RPCs existentes revalidam sessão, perfil e vínculo. O Diário de outro caso deve responder com recusa, inclusive quando o vínculo acaba depois da escolha no formulário.
 - **Compartilhamento indevido ou envio repetido.** A síntese rápida usa o contrato de evolução do Diário, mesmo controle de audiência e chave de idempotência. A opção de família começa desmarcada. Uma resposta incerta mantém a mesma entrada e chave para reconciliação. Em uma recusa por vínculo, o formulário retira os dados do caso e conserva em memória o texto digitado pela pessoa.

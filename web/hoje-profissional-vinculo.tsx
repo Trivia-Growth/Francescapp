@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import { HojeProfissional, type PropsHojeProfissional } from './hoje-profissional.js';
 import { RegistroRapido } from './registro-rapido.js';
@@ -29,19 +28,6 @@ export function TelaHoje({
   aoRegistrar,
   ...props
 }: PropsHoje) {
-  const consultarPassagem = useCallback<PropsHojeProfissional['consultarPassagem']>(
-    async (item, sinal) => {
-      const { criarServicoTurnoHttp } = await import('./servico-turno-http.js');
-      sinal.throwIfAborted();
-      const passagem = await criarServicoTurnoHttp(identidadeAtual).consultarPassagem(
-        item.paciente_id,
-        item.id,
-        sinal,
-      );
-      return Boolean(passagem.anterior && !passagem.anterior.ciencia);
-    },
-    [identidadeAtual],
-  );
   return (
     <HojeProfissional
       {...props}
@@ -52,9 +38,9 @@ export function TelaHoje({
           item.tipo === 'previsto',
         )
       }
-      consultarPassagem={consultarPassagem}
-      registro={
+      registro={(aoRecusarCaso) => (
         <RegistroRapido
+          aoRecusarCaso={aoRecusarCaso}
           listarCasos={listarCasos}
           acessoPerdido={props.acessoPerdido}
           aoCompleto={(pessoa) => aoAbrir(pessoa, 'registrar-evolucao')}
@@ -69,7 +55,7 @@ export function TelaHoje({
             return registro;
           }}
         />
-      }
+      )}
     />
   );
 }

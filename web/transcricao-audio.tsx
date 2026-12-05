@@ -55,6 +55,7 @@ type Opcoes = {
   /** Teto de gravação em segundos; o servidor tem o seu e manda sobre este. */
   duracaoMaxima?: number;
   mensagemTranscricaoIndisponivel?: string;
+  aoReterRascunho?(texto: string): void;
   /** Injetável para teste; em produção é sempre `navigator.mediaDevices`. */
   midia?: Pick<MediaDevices, 'getUserMedia'>;
   gravador?: typeof MediaRecorder;
@@ -197,6 +198,8 @@ export function TelaTranscricaoAudio({
    *  de caso atrás dele. */
   function descartarAcesso(erro: unknown): boolean {
     if (!exigeNovoAcesso(erro)) return false;
+    const texto = campoDeTexto(envelope.current)?.value.trim();
+    if (texto) opcoes.aoReterRascunho?.(texto);
     ativaRef.current = false;
     limpar();
     flushSync(() => definirDescartada(true));

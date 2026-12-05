@@ -1,5 +1,5 @@
 import { ArrowRight, CalendarDays, Clock3, Folder, NotebookPen } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type {
   FiltrosAgendaOperacao,
   ItemAgendaOperacao,
@@ -36,9 +36,8 @@ export type PropsHojeProfissional = {
   nome?: string;
   lerAgenda(filtros: FiltrosAgendaOperacao, sinal: AbortSignal): Promise<ItemAgendaOperacao[]>;
   aoTurno(item: ItemAgendaOperacao): Promise<void>;
-  consultarPassagem(item: ItemAgendaOperacao, sinal: AbortSignal): Promise<boolean>;
   acessoPerdido(erro: unknown): void;
-  registro: ReactNode;
+  registro(aoRecusarCaso: () => void): ReactNode;
   compromissos?: readonly CompromissoDoCaso[];
 };
 
@@ -61,7 +60,6 @@ export function HojeProfissional({
   nome,
   lerAgenda,
   aoTurno,
-  consultarPassagem,
   acessoPerdido,
   registro,
   compromissos,
@@ -70,7 +68,10 @@ export function HojeProfissional({
   const [turnos, definirTurnos] = useState<Turnos>();
   const [abrindo, definirAbrindo] = useState(false);
   const [falhaTurno, definirFalhaTurno] = useState('');
-  const [passagemPendente, definirPassagemPendente] = useState<string>();
+  const atualizarTurnos = useCallback(() => {
+    definirTurnos(undefined);
+    definirAgora(new Date());
+  }, []);
 
   useEffect(() => {
     const controle = new AbortController();
@@ -86,6 +87,17 @@ export function HojeProfissional({
     );
     return () => controle.abort();
   }, [acessoPerdido, agora, lerAgenda, usuarioId]);
+
+  useEffect(() => {
+    // A casca remonta a Home ao voltar à aba. Também renova a escala na virada do dia
+    // para quem permanece com o app em primeiro plano.
+    const dia = diaCivil.format(agora);
+    const proximaMeiaNoite = new Date(`${dia}T00:00:00Z`);
+    proximaMeiaNoite.setUTCDate(proximaMeiaNoite.getUTCDate() + 1);
+    const limite = Date.parse(`${proximaMeiaNoite.toISOString().slice(0, 10)}T00:00:00-03:00`);
+    const timer = setTimeout(atualizarTurnos, Math.max(1, limite - Date.now()));
+    return () => clearTimeout(timer);
+  }, [agora, atualizarTurnos]);
 
   const itens = turnos && 'itens' in turnos ? turnos.itens : [];
   const hoje = diaCivil.format(agora);
@@ -104,22 +116,6 @@ export function HojeProfissional({
       ),
   );
 
-  useEffect(() => {
-    if (!emAndamento) return;
-    const controle = new AbortController();
-    void consultarPassagem(emAndamento, controle.signal).then(
-      (pendente) => {
-        if (!controle.signal.aborted)
-          definirPassagemPendente(pendente ? emAndamento.id : undefined);
-      },
-      (erro: unknown) => {
-        if (!controle.signal.aborted && exigeNovoAcesso(erro) && !semPermissao(erro))
-          acessoPerdido(erro);
-      },
-    );
-    return () => controle.abort();
-  }, [acessoPerdido, consultarPassagem, emAndamento]);
-
   async function abrirTurno(item: ItemAgendaOperacao) {
     definirFalhaTurno('');
     definirAbrindo(true);
@@ -129,6 +125,7 @@ export function HojeProfissional({
       const perdeuAcesso = exigeNovoAcesso(erro) && !semPermissao(erro);
       if (perdeuAcesso) acessoPerdido(erro);
       else definirFalhaTurno(mensagemFalha(erro));
+      if (semPermissao(erro)) atualizarTurnos();
       definirAbrindo(false);
     }
   }
@@ -179,13 +176,7 @@ export function HojeProfissional({
           {turnos && 'erro' in turnos ? (
             <div>
               <p role="alert">{mensagemFalha(turnos.erro)}</p>
-              <Botao
-                peso="secundario"
-                aoAtivar={() => {
-                  definirTurnos(undefined);
-                  definirAgora(new Date());
-                }}
-              >
+              <Botao peso="secundario" aoAtivar={atualizarTurnos}>
                 Tentar novamente
               </Botao>
             </div>
@@ -200,7 +191,7 @@ export function HojeProfissional({
                 <p>
                   <HorarioDoTurno item={principal} />
                 </p>
-                {principal.id === passagemPendente ? (
+                {principal.passagem_pendente ? (
                   <p>Passagem anterior com ciência pendente.</p>
                 ) : null}
               </div>
@@ -211,9 +202,9 @@ export function HojeProfissional({
                     ? 'Retomar turno'
                     : 'Abrir turno'}
               </Botao>
-              {falhaTurno ? <p role="alert">{falhaTurno}</p> : null}
             </div>
           ) : null}
+          {falhaTurno ? <p role="alert">{falhaTurno}</p> : null}
         </section>
         <section
           className="francescato-painel hoje-profissional-registro"
@@ -224,7 +215,7 @@ export function HojeProfissional({
               <NotebookPen size={22} aria-hidden /> Registrar atendimento
             </h3>
           </header>
-          {registro}
+          {registro(atualizarTurnos)}
         </section>
         <div
           className="hoje-profissional-turnos"

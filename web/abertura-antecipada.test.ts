@@ -51,7 +51,13 @@ it('prioriza o resumo de Seu dia após confirmar o perfil e compartilha a lista 
   responder.get(sessao)?.(
     envelope({
       session_id: sessionId,
-      usuario: { id: usuarioId, perfil: 'profissional', ativo: true, versao: 1 },
+      usuario: {
+        id: usuarioId,
+        perfil: 'profissional',
+        funcao: 'case_manager',
+        ativo: true,
+        versao: 1,
+      },
       capacidades: [],
     }),
   );

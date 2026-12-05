@@ -11,7 +11,8 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 ### J10 no PR #229
 
 - Candidato em validação: Hoje para Profissional, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
-- O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
+- O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A migration `20261208700001` projeta ciência pendente na Agenda do turno próprio. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
+- Revisão independente de `34e37718` encontrou opt-in herdado ao trocar caso, perda de texto na recusa de áudio, agenda sem atualização na virada e fixtures da Home anterior. As correções no candidato ainda precisam de confirmação.
 - Pendente: prova conectada, SQL de autorização, acessibilidade, capturas e revisão independente. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
 
 ## Última tarefa concluída

@@ -29,6 +29,7 @@ type Props = {
   criarTranscricao(): ServicoTranscricao;
   aoCompleto(pessoa: PacienteLista): Promise<void>;
   acessoPerdido(erro: unknown): void;
+  aoRecusarCaso(): void;
 };
 
 const dataHoje = new Intl.DateTimeFormat('sv-SE', {
@@ -47,6 +48,7 @@ function Editor({
   criarTranscricao,
   aoCompleto,
   acessoPerdido,
+  aoRecusarCaso,
   aoFechar,
 }: Props & { aoFechar(aviso?: string): void }) {
   const controle = useRef<AbortController>(null);
@@ -127,6 +129,21 @@ function Editor({
     }
   }
 
+  function tratarRecusa(erro: unknown) {
+    if (semPermissao(erro)) {
+      definirSemVinculo(true);
+      definirTranscricao(undefined);
+      definirAviso(
+        'O acesso a este caso foi recusado. O texto que você escreveu continua disponível para copiar.',
+      );
+      aoRecusarCaso();
+      return true;
+    }
+    if (!exigeNovoAcesso(erro)) return false;
+    acessoPerdido(erro);
+    return true;
+  }
+
   async function salvar() {
     const sinal = controle.current?.signal;
     if (!sinal || sinal.aborted || enviando.current || !pessoa || semVinculo) return;
@@ -163,15 +180,7 @@ function Editor({
         );
     } catch (erro) {
       if (sinal.aborted) return;
-      if (semPermissao(erro)) {
-        definirSemVinculo(true);
-        definirTranscricao(undefined);
-        definirAviso(
-          'O acesso a este caso foi recusado. O texto que você escreveu continua disponível para copiar.',
-        );
-      } else if (exigeNovoAcesso(erro)) {
-        acessoPerdido(erro);
-      } else {
+      if (!tratarRecusa(erro)) {
         if (!resultadoIncerto(erro)) tentativa.current = null;
         definirAviso(
           resultadoIncerto(erro)
@@ -191,7 +200,8 @@ function Editor({
     try {
       await aoCompleto(pessoa);
     } catch (erro) {
-      if (!controle.current?.signal.aborted) definirAviso(mensagemFalha(erro));
+      if (!controle.current?.signal.aborted && !tratarRecusa(erro))
+        definirAviso(mensagemFalha(erro));
     } finally {
       if (!controle.current?.signal.aborted) definirOcupada(false);
     }
@@ -233,7 +243,11 @@ function Editor({
               rotulo="Pessoa acompanhada"
               value={pacienteId}
               disabled={ocupada || Boolean(texto.trim()) || Boolean(transcricao)}
-              onChange={({ currentTarget }) => definirPacienteId(currentTarget.value)}
+              onChange={({ currentTarget }) => {
+                definirPacienteId(currentTarget.value);
+                definirCompartilhar(false);
+                definirVozRevisada(false);
+              }}
             >
               <option value="">Selecione uma pessoa</option>
               {pessoas?.map((p) => (
@@ -306,15 +320,14 @@ function Editor({
                     <Audio
                       pacienteId={pessoa.id}
                       servico={transcricao}
-                      opcoes={opcoesAudio}
-                      acessoPerdido={(erro) => {
-                        if (semPermissao(erro)) {
-                          definirSemVinculo(true);
-                          definirAviso(
-                            'Seu acesso a este caso foi recusado. Você pode copiar o texto que já escreveu.',
-                          );
-                        } else acessoPerdido(erro);
+                      opcoes={{
+                        ...opcoesAudio,
+                        aoReterRascunho: (rascunho) =>
+                          definirTexto((anterior) =>
+                            anterior ? `${anterior}\n\n${rascunho}` : rascunho,
+                          ),
                       }}
+                      acessoPerdido={tratarRecusa}
                       aoConfirmar={(revisado) => {
                         definirTexto((anterior) =>
                           anterior ? `${anterior}\n\n${revisado}` : revisado,
