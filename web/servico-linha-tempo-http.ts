@@ -19,7 +19,12 @@ export function criarServicoLinhaTempoHttp(
 ): ServicoLinhaTempo {
   const identidade = identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
-  const enviar = async (nome: Nome, filtros: FiltrosLinhaTempo, paciente: string) => {
+  const enviar = async (
+    nome: Nome,
+    filtros: FiltrosLinhaTempo,
+    paciente: string,
+    sinal?: AbortSignal,
+  ) => {
     const rota = linhaTempoHttp[nome];
     const atual = identidadeAtual();
     if (
@@ -70,7 +75,9 @@ export function criarServicoLinhaTempoHttp(
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20_000),
+        signal: sinal
+          ? AbortSignal.any([sinal, AbortSignal.timeout(20_000)])
+          : AbortSignal.timeout(20_000),
       });
       if (!resposta.headers.get('content-type')?.includes('application/json')) throw new Error();
       if (!resposta.body) throw new Error();
@@ -118,7 +125,7 @@ export function criarServicoLinhaTempoHttp(
     }
   };
   return {
-    consultar: async (paciente, filtros = {}) =>
-      (await enviar('consultar', filtros, paciente)) as LinhaTempo,
+    consultar: async (paciente, filtros, sinal) =>
+      (await enviar('consultar', filtros ?? {}, paciente, sinal)) as LinhaTempo,
   };
 }

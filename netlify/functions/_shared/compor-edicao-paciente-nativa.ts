@@ -1,8 +1,8 @@
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
-  uuidSchema,
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/rpc.ts';
 import { projetarPacienteEdicaoExperimental } from '../../../packages/cadastro/src/projetar-paciente-experimental.ts';
 import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
@@ -11,6 +11,7 @@ import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/
 import { operarBarreiraEdicaoPaciente, operarEdicaoPaciente } from './edicao-paciente-operacao.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import {
@@ -74,7 +75,7 @@ export async function comporEdicaoPacienteNativa(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo || (request.method !== 'GET' && request.headers.get('origin') !== contexto.origem))
         return { estado: 'nao_autenticado' as const };
@@ -88,8 +89,9 @@ export async function comporEdicaoPacienteNativa(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -111,7 +113,7 @@ export async function comporEdicaoPacienteNativa(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false, erro: { codigo: inicial.estado }, request_id: crypto.randomUUID() };

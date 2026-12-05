@@ -52,6 +52,29 @@ export const atualizarPacienteSchema = z
  * o pedido fora desse perfil em vez de devolver uma lista que não corresponde ao filtro. */
 export const filtroResponsavelSchema = z.union([uuidSchema, z.literal('nenhum')]);
 export const filtroSituacaoSchema = z.union([situacaoCasoSchema, z.literal('a_completar')]);
+const contagemCarteiraSchema = z.int().nonnegative();
+
+export const resumoCarteiraSchema = z.strictObject({
+  escopo: z.literal('carteira_autorizada'),
+  total_casos: contagemCarteiraSchema,
+  casos_com_pendencia_aberta: contagemCarteiraSchema,
+  cadastros_na_semana: contagemCarteiraSchema,
+  semana: z.strictObject({
+    inicio: z.iso.date(),
+    fim_exclusivo: z.iso.date(),
+    fuso: z.literal('America/Sao_Paulo'),
+  }),
+  casos_aguardando_retorno: contagemCarteiraSchema.nullable(),
+  casos_ativos: contagemCarteiraSchema.nullable(),
+  distribuicao_por_situacao: z
+    .array(z.strictObject({ situacao: filtroSituacaoSchema, quantidade: contagemCarteiraSchema }))
+    .nullable(),
+});
+
+export const vinculoPacienteSchema = z.strictObject({ paciente_id: uuidSchema });
+export type ResumoCarteira = z.infer<typeof resumoCarteiraSchema>;
+export type VinculoPaciente = z.infer<typeof vinculoPacienteSchema>;
+
 export const filtroRevisaoSchema = z.enum(['vencida', 'proxima', 'sem_data']);
 export const filtroPendenciaSchema = z.enum(['abertas', 'nenhuma']);
 

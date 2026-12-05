@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assinarCaminhoLocal } from './assinatura-local.ts';
+import { assinarCaminhoLocal, funcaoPublicada } from './assinatura-local.ts';
 import type { Lote } from './tipos.ts';
 
 const funcao = process.argv[2];
@@ -36,7 +36,7 @@ for (let i = 0; i < 5; i++) {
   anterior.push(await medir(() => antiga(new Request(url, { method: metodo }))));
   nova.push(
     await medir(() =>
-      fetch(`${base}/${funcao}${caminho}`, {
+      fetch(`${base}/${funcaoPublicada(lote.funcao)}${caminho}`, {
         method: metodo,
         headers: { 'x-nf-sign': token },
       }),

@@ -54,6 +54,7 @@ it('exige confirmação, envia versão e reconsulta após resposta incerta sem r
   botao.click();
   await vi.waitFor(() => expect(confirmacoes.chamadas).toHaveLength(1));
   expect(confirmacoes.chamadas[0]).toContain('Revogar o acesso de Pessoa fictícia?');
+  expect(confirmacoes.chamadas[0]).toContain('A pessoa perde o acesso a este caso');
   expect(revogar).not.toHaveBeenCalled();
   confirmacoes.resposta = true;
   botao.click();

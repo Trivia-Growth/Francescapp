@@ -101,7 +101,7 @@ test('Exportação mantém visíveis o aviso, os dados que vão no POST e as aç
   await abrir(page);
   const painel = page.locator('[data-secao=exportacao]');
   const baixar = painel.getByRole('button', { name: 'Baixar índice dos registros', exact: true });
-  await expect(baixar).toHaveCSS('border-radius', '999px');
+  await expect(baixar).toHaveCSS('border-radius', '9px');
   await expect(painel.getByText(/são declaração de quem entregou/)).toBeVisible();
   await expect(
     painel.getByText(/Dados de outras pessoas entraram apenas como papel e primeiro nome/),

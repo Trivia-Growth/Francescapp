@@ -4,7 +4,7 @@ import {
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
   type ResultadoAtestacao,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/rpc.ts';
 
 /** Somente server-side experimental. Não autentica, autoriza ou valida prazo;
  * não conectar a RPC antes da S-02 e da verificação transacional no banco. */

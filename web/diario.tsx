@@ -56,7 +56,11 @@ import { Formulario } from './telas/formulario.js';
 
 export type ServicoDiarioTela = {
   consultar(pacienteId: string): Promise<RegistroDiario[]>;
-  salvar(pacienteId: string, entrada: SalvarRegistroDiario): Promise<RegistroDiario>;
+  salvar(
+    pacienteId: string,
+    entrada: SalvarRegistroDiario,
+    chaveIdempotencia?: string,
+  ): Promise<RegistroDiario>;
 };
 
 /** Compõe a jornada da conversão, cuja gravação atômica é executada pelo servidor. */
@@ -176,13 +180,17 @@ function AudioOuAtalho({
   return <div className="min-w-0">{montar(confirmar)}</div>;
 }
 
-type Gravar = (entrada: SalvarRegistroDiario) => Promise<RegistroDiario>;
+type Gravar = (
+  entrada: SalvarRegistroDiario,
+  chaveIdempotencia?: string,
+) => Promise<RegistroDiario>;
 
 /** FR-008: relato da família. Audiência é sempre "equipe" — é a coordenação/equipe que
  * decide ampliar para "equipe e família" ao responder, não quem relata. Sem atenção
  * sinalizada e sem resposta: isso é vocabulário da equipe, não da família. */
 function FormularioRelatoFamiliar({
   rascunhoExistente,
+  solicitarRetorno = false,
   montarEntradaPorAudio,
   gravar,
   aoConcluir,
@@ -192,6 +200,7 @@ function FormularioRelatoFamiliar({
   descartarAcesso,
 }: {
   rascunhoExistente?: RegistroDiario;
+  solicitarRetorno?: boolean;
   montarEntradaPorAudio?: EntradaPorAudio;
   gravar: Gravar;
   aoConcluir: (aviso: string) => void;
@@ -337,7 +346,7 @@ function FormularioRelatoFamiliar({
             id={idRetorno}
             className="min-h-0"
             rotulo="Gostaria de um retorno da coordenação"
-            defaultChecked={rascunhoExistente?.retorno_solicitado}
+            defaultChecked={rascunhoExistente?.retorno_solicitado ?? solicitarRetorno}
           />
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
@@ -399,6 +408,7 @@ function FormularioEvolucao({
   const [areas] = useState(obterAreas);
   const destinatariosRef = useRef<HTMLParagraphElement>(null);
   const origemAtividadeRef = useRef<OrigemConteudoDiario>('texto');
+  const chaveDaEvolucao = useRef<string | null>(null);
 
   const audienciaForcada = responde?.tipo === 'relato_familiar';
   const audienciaInicial: AudienciaDiario = audienciaForcada ? 'equipe_e_familia' : 'equipe';
@@ -462,17 +472,21 @@ function FormularioEvolucao({
     definirEnviando(estado);
     definirAviso(estado === 'rascunho' ? 'Salvando rascunho…' : 'Publicando…');
     try {
-      await gravar({
-        versao_esperada: 0,
-        tipo: 'evolucao_profissional',
-        estado,
-        audiencia: (audienciaEl?.value ?? audienciaInicial) as AudienciaDiario,
-        atencao: atencaoEl?.checked ?? false,
-        retorno_solicitado: false,
-        origem_conteudo: origemAtividadeRef.current,
-        ...(responde ? { responde_registro_id: responde.diario_registro_id } : {}),
-        conteudo,
-      });
+      chaveDaEvolucao.current ??= crypto.randomUUID();
+      await gravar(
+        {
+          versao_esperada: 0,
+          tipo: 'evolucao_profissional',
+          estado,
+          audiencia: (audienciaEl?.value ?? audienciaInicial) as AudienciaDiario,
+          atencao: atencaoEl?.checked ?? false,
+          retorno_solicitado: false,
+          origem_conteudo: origemAtividadeRef.current,
+          ...(responde ? { responde_registro_id: responde.diario_registro_id } : {}),
+          conteudo,
+        },
+        chaveDaEvolucao.current,
+      );
       onAlterar(false);
       aoConcluir(
         estado === 'rascunho'
@@ -754,7 +768,9 @@ function RegistroArtigo({
   onAlterar,
   onConcluirInline,
   descartarAcesso,
+  destaque = false,
 }: {
+  destaque?: boolean;
   registro: RegistroDiario;
   respostas: number;
   usuarioId: string;
@@ -780,7 +796,19 @@ function RegistroArtigo({
 
   return (
     <li className="border-b border-sistema-divisor last:border-0">
-      <article className="grid min-w-0 gap-sistema-3 border-0 py-sistema-4">
+      <article
+        id={`diario-registro-${registro.diario_registro_id}`}
+        className="grid min-w-0 gap-sistema-3 border-0 py-sistema-4 data-[destaque]:-mx-sistema-2 data-[destaque]:rounded-superficie data-[destaque]:bg-sistema-hoje data-[destaque]:px-sistema-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-sistema-foco"
+        data-destaque={destaque || undefined}
+        tabIndex={destaque ? -1 : undefined}
+        aria-label={
+          destaque
+            ? registro.tipo === 'relato_familiar'
+              ? 'Relato destacado no Diário'
+              : 'Retorno destacado no Diário'
+            : undefined
+        }
+      >
         <h3 className="m-0 font-sans text-item">
           {registro.tipo === 'relato_familiar' ? 'Relato da família' : 'Evolução profissional'}
         </h3>
@@ -934,7 +962,13 @@ export function TelaDiario({
   audio,
   ehFamilia,
   retidos,
+  focarEvolucao = false,
+  solicitarRetorno = false,
+  areasProntas,
+  destacarRegistro,
 }: {
+  /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
+  destacarRegistro?: string;
   pacienteId: string;
   usuarioId: string;
   servico: ServicoDiarioTela;
@@ -948,6 +982,9 @@ export function TelaDiario({
    *  equipe: a família esvazia o diário ao esconder a aba, de propósito, e nunca recebe. A
    *  lista aparece recuada pelo Esqueleto enquanto a releitura não chega. */
   retidos?: readonly RegistroDiario[];
+  focarEvolucao?: boolean;
+  solicitarRetorno?: boolean;
+  areasProntas?: Promise<void>;
 }) {
   const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
@@ -959,6 +996,7 @@ export function TelaDiario({
   const salvandoTopoFamiliarRef = useRef(false);
   const envelopeEditorRef = useRef<HTMLDivElement>(null);
   const primeiraTrocaFamiliarRef = useRef(true);
+  const focoInicialEvolucao = useRef(focarEvolucao);
   // Uma reconsulta em segundo plano mantém a lista e os editores abertos.
   const jaCarregouRef = useRef(guardados !== undefined);
 
@@ -975,6 +1013,43 @@ export function TelaDiario({
   const [chaveEditor, definirChaveEditor] = useState(0);
   const [editorFamiliar, definirEditorFamiliar] = useState<EditorFamiliar>({ tipo: 'novo' });
   const [audioConfirmado, definirAudioConfirmado] = useState<AudioDoDiario | null>(null);
+  const [areasCarregadas, definirAreasCarregadas] = useState(!areasProntas);
+
+  useEffect(() => {
+    if (!areasProntas) return;
+    let ativa = true;
+    void areasProntas.then(() => {
+      if (ativa) definirAreasCarregadas(true);
+    });
+    return () => {
+      ativa = false;
+    };
+  }, [areasProntas]);
+
+  useLayoutEffect(() => {
+    if (
+      ehFamilia ||
+      estadoLeituras !== 'pronto' ||
+      relendo ||
+      !areasCarregadas ||
+      !focoInicialEvolucao.current
+    )
+      return;
+    focoInicialEvolucao.current = false;
+    if (document.activeElement === document.body || document.activeElement?.id === 'ficha-title')
+      envelopeEditorRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
+  }, [ehFamilia, estadoLeituras, relendo, areasCarregadas]);
+
+  const destaquePendente = useRef(destacarRegistro);
+  useLayoutEffect(() => {
+    const alvo = destaquePendente.current;
+    if (!alvo || estadoLeituras !== 'pronto') return;
+    destaquePendente.current = undefined;
+    const no = document.getElementById(`diario-registro-${alvo}`);
+    if (!no) return;
+    no.focus({ preventScroll: true });
+    no.scrollIntoView?.({ block: 'center' });
+  }, [estadoLeituras]);
 
   useEffect(() => {
     if (ehFamilia || !audio) return;
@@ -1006,8 +1081,11 @@ export function TelaDiario({
     return true;
   }
 
-  const gravar: Gravar = async (entrada) => {
-    const salvo = await servico.salvar(pacienteId, entrada);
+  const gravar: Gravar = async (entrada, chaveIdempotencia) => {
+    const salvo =
+      chaveIdempotencia === undefined
+        ? await servico.salvar(pacienteId, entrada)
+        : await servico.salvar(pacienteId, entrada, chaveIdempotencia);
     salvosDuranteConsultaRef.current?.set(salvo.diario_registro_id, salvo);
     definirRegistros((atuais) => [
       salvo,
@@ -1178,6 +1256,7 @@ export function TelaDiario({
               rascunhoExistente={
                 editorFamiliar.tipo === 'retomar' ? editorFamiliar.registro : undefined
               }
+              solicitarRetorno={solicitarRetorno}
               montarEntradaPorAudio={montarEntradaPorAudio}
               gravar={gravar}
               aoConcluir={aoConcluirEdicaoPrincipal}
@@ -1191,7 +1270,7 @@ export function TelaDiario({
               descartarAcesso={descartarAcesso}
             />
           )
-        ) : (
+        ) : areasCarregadas ? (
           <FormularioEvolucao
             key={chaveEditorTexto}
             obterAreas={obterAreas}
@@ -1201,6 +1280,8 @@ export function TelaDiario({
             onAlterar={registrarPendencia}
             descartarAcesso={descartarAcesso}
           />
+        ) : (
+          <output>Preparando o formulário de evolução…</output>
         )}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
@@ -1251,6 +1332,7 @@ export function TelaDiario({
                       if (!ehFamilia) definirChaveEditor((n) => n + 1);
                     }}
                     descartarAcesso={descartarAcesso}
+                    destaque={registro.diario_registro_id === destacarRegistro}
                   />
                 ))}
               </ul>

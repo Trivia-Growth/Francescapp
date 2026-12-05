@@ -1,12 +1,11 @@
 import { processarCarteiraExperimental } from '../../../packages/cadastro/src/carteira-experimental.ts';
 import {
-  contratosRotas,
   criarErroPublicoSemCampos,
   statusErroHttp,
-  type AdaptadorCifra,
   type CodigoErro,
-  type ResultadoAtestacao,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
+import type { AdaptadorCifra, ResultadoAtestacao } from '../../../packages/contracts/src/rpc.ts';
 import { prepararCarteiraNativa } from './carteira-nativa.ts';
 import { lerConsultaCarteira } from './consulta-carteira.ts';
 

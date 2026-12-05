@@ -89,7 +89,11 @@ export type ServicoPlanoCuidado = {
     objetivoId: string,
     cursor?: string,
   ): Promise<Pagina<VersaoHistoricoObjetivo>>;
-  consultarObjetivos(pacienteId: string, cursor?: string): Promise<Pagina<ObjetivoAtual>>;
+  consultarObjetivos(
+    pacienteId: string,
+    cursor?: string,
+    sinal?: AbortSignal,
+  ): Promise<Pagina<ObjetivoAtual>>;
   ciclo: ReturnType<typeof criarCicloPlano>;
   revisarObjetivo(
     pacienteId: string,
@@ -500,6 +504,7 @@ function FormularioObjetivo({
   aoCriacaoIncerta,
   aoGravandoMudou,
   aoAlterado,
+  focarAoAbrir = false,
 }: {
   pacienteId: string;
   atual?: ObjetivoAtual;
@@ -519,8 +524,13 @@ function FormularioObjetivo({
   aoCriacaoIncerta: () => void;
   aoGravandoMudou: (emCurso: boolean) => void;
   aoAlterado: () => void;
+  focarAoAbrir?: boolean;
 }) {
   const id = useId();
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (focarAoAbrir) titulo.current?.focus();
+  }, [focarAoAbrir]);
   const { bloqueios, ativos } = useMemo(
     () => prepararExtras(atual?.objetivo.camposExtras ?? {}, catalogo),
     [atual, catalogo],
@@ -674,7 +684,9 @@ function FormularioObjetivo({
       noValidate
       className="m-0 grid max-w-none min-w-0 gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
     >
-      <h3 className={classeTituloObjetivo}>{atual ? 'Revisar objetivo' : 'Novo objetivo'}</h3>
+      <h3 ref={titulo} tabIndex={-1} className={classeTituloObjetivo}>
+        {atual ? 'Revisar objetivo' : 'Novo objetivo'}
+      </h3>
       <fieldset disabled={camposTravados} className={camposObjetivo}>
         <legend className="mb-sistema-3 p-0 text-controle">Dados do objetivo</legend>
         <CampoObjetivo
@@ -1130,6 +1142,7 @@ export function TelaPlanoCuidado({
   ehFamilia,
   nomeDoUsuario,
   acompanharRevalidacao,
+  abrirCriacao = false,
 }: {
   pacienteId: string;
   servico: ServicoPlanoCuidado;
@@ -1138,6 +1151,7 @@ export function TelaPlanoCuidado({
   ehFamilia: boolean;
   nomeDoUsuario: (usuarioId: string) => string | undefined;
   acompanharRevalidacao?: () => () => void;
+  abrirCriacao?: boolean;
 }) {
   useLayoutEffect(() => acompanharRevalidacao?.(), [acompanharRevalidacao]);
   const [descartada, definirDescartada] = useState(false);
@@ -1148,6 +1162,8 @@ export function TelaPlanoCuidado({
   const [gravando, definirGravando] = useState(false);
   const [ocupadoBarreira, definirOcupadoBarreira] = useState(false);
   const [formAberto, definirFormAberto] = useState<'novo' | ObjetivoAtual | null>(null);
+  const intencaoCriacao = useRef(abrirCriacao ? pacienteId : null);
+  const focarAoAbrir = useRef(false);
   const cursoresAnterioresRef = useRef<(string | undefined)[]>([]);
 
   const servicoAtual = useRef(servico);
@@ -1210,10 +1226,29 @@ export function TelaPlanoCuidado({
 
   // Mesmas quatro condições de `abrir()` na versão imperativa: gravação em curso,
   // trava de escrita, conferência da barreira em curso, ou já há um formulário aberto.
-  function tentarAbrir(alvo: 'novo' | ObjetivoAtual) {
-    if (gravando || bloqueada || ocupadoBarreira || formAberto !== null) return;
-    flushSync(() => definirFormAberto(alvo));
-  }
+  const tentarAbrir = useCallback(
+    (alvo: 'novo' | ObjetivoAtual, peloAtalho = false) => {
+      if (
+        ehFamilia ||
+        (alvo === 'novo' && criacaoIncerta) ||
+        gravando ||
+        bloqueada ||
+        ocupadoBarreira ||
+        formAberto !== null
+      )
+        return false;
+      focarAoAbrir.current = peloAtalho;
+      if (peloAtalho) definirFormAberto(alvo);
+      else flushSync(() => definirFormAberto(alvo));
+      return true;
+    },
+    [ehFamilia, criacaoIncerta, gravando, bloqueada, ocupadoBarreira, formAberto],
+  );
+
+  useEffect(() => {
+    if (intencaoCriacao.current !== pacienteId || fase.fase !== 'pronta' || descartada) return;
+    if (tentarAbrir('novo', true)) intencaoCriacao.current = null;
+  }, [pacienteId, fase.fase, descartada, tentarAbrir]);
 
   // A paginação NÃO confere `bloqueada` — ela trava escrita, não leitura — só formulário
   // aberto, conferência em curso e gravação, como na versão imperativa.
@@ -1377,6 +1412,7 @@ export function TelaPlanoCuidado({
             <FormularioObjetivo
               pacienteId={pacienteId}
               atual={formAberto === 'novo' ? undefined : formAberto}
+              focarAoAbrir={focarAoAbrir.current}
               catalogo={catalogo}
               servico={servicoComumForm}
               descartarAcesso={descartarAcesso}

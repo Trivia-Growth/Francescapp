@@ -1,0 +1,174 @@
+.visao-caso,
+.visao-caso-contexto,
+.visao-caso-conteudo,
+.visao-caso-coluna {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+  align-content: start;
+}
+
+.visao-caso-regiao {
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--sombra-cartao);
+  display: grid;
+  align-content: start;
+  gap: var(--espaco-2);
+  min-width: 0;
+  padding: var(--espaco-3) var(--espaco-4);
+  overflow-wrap: anywhere;
+}
+
+.visao-caso-titulo > a {
+  flex-shrink: 0;
+  white-space: normal;
+}
+
+.visao-caso-lista,
+.visao-caso-linha-tempo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.visao-caso-lista li {
+  display: grid;
+  gap: var(--espaco-1);
+  min-width: 0;
+  padding-block: var(--espaco-2);
+  border-bottom: 1px solid var(--color-sistema-divisor);
+}
+
+.visao-caso-lista li:last-child {
+  border-bottom: 0;
+}
+
+.visao-caso-rede {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: var(--espaco-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.visao-caso-rede li {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  align-content: start;
+  gap: var(--espaco-1);
+  padding: var(--espaco-2);
+  text-align: center;
+}
+
+.visao-caso-pessoa {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--color-sistema-hoje);
+  color: var(--color-sistema-acao);
+}
+
+.visao-caso-linha-tempo li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--espaco-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.visao-caso-linha-tempo li > div {
+  position: relative;
+  padding: 0 0 var(--espaco-3) var(--espaco-3);
+  border-inline-start: 1px solid var(--color-sistema-divisor);
+}
+
+.visao-caso-linha-tempo li > div::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -4px;
+  top: 0.55em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-sistema-marca);
+}
+
+.visao-caso-etapa progress {
+  accent-color: var(--color-sistema-acao);
+}
+
+.visao-caso-data {
+  color: var(--color-sistema-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (min-width: 48rem) {
+  .visao-caso-contexto {
+    align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+
+  .visao-caso-conteudo[data-duas-colunas="true"] {
+    grid-template-columns: minmax(0, 57fr) minmax(0, 43fr);
+  }
+
+  .visao-caso-lista > .visao-caso-objetivo {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--espaco-3);
+  }
+}
+
+@container (max-width: 30rem) {
+  .visao-caso-linha-tempo li + li {
+    display: none;
+  }
+}
+
+.visao-caso-etapa:empty {
+  display: none;
+}
+
+@container (min-width: 64rem) {
+  .visao-caso-contexto {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .visao-caso-contexto > .visao-caso-regiao {
+    flex: 1 1 16rem;
+  }
+
+  .visao-caso-etapa {
+    flex: 2 1 28rem;
+  }
+
+  /* Etapa e Andamento são entregues juntos pelo painel, com controles próprios. */
+  .visao-caso-etapa > div:not([hidden]) > .grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--espaco-3);
+  }
+
+  .visao-caso-etapa > div:not([hidden]) > .grid > :is(p, section:nth-of-type(n + 3)) {
+    grid-column: 1 / -1;
+  }
+
+  .visao-caso-etapa > div:not([hidden]) > .grid:has(form) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .visao-caso-linha-tempo li > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--espaco-2);
+    padding-block-end: var(--espaco-2);
+  }
+}

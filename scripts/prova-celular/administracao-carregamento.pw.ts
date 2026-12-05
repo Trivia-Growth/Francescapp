@@ -35,7 +35,10 @@ test('descarta o painel anterior quando o módulo resolve depois da navegação'
   await page.goto('/web/index.html#administracao/configuracao');
   try {
     await modulo;
-    await page.getByRole('link', { name: 'Equipe', exact: true }).click();
+    await page
+      .locator('#administracao-abas')
+      .getByRole('link', { name: 'Equipe', exact: true })
+      .click();
     await expect(
       page.getByRole('link', { name: 'Convidar alguém', exact: true }).last(),
     ).toBeVisible();
@@ -192,7 +195,10 @@ test('resposta atrasada do Financeiro não pinta a área para onde a pessoa foi'
   await painel.getByRole('button', { name: 'Consultar valores' }).click();
   await expect(painel.getByRole('status').first()).toContainText('Consultando valores');
   expect(valoresPedidos).toBe(1);
-  await page.getByRole('link', { name: 'Equipe', exact: true }).click();
+  await page
+    .locator('#administracao-abas')
+    .getByRole('link', { name: 'Equipe', exact: true })
+    .click();
   await expect(painel).toContainText('Convidar alguém');
   liberarResposta();
   // Dá tempo à resposta atrasada de chegar e, se pudesse, de pintar.
@@ -288,6 +294,21 @@ test('audiência revogada com o Financeiro aberto desmonta o painel e volta à C
   await painel.getByLabel('Profissional (identificador)').fill(id(10, 2));
   await painel.getByRole('button', { name: 'Consultar valores' }).click();
   await expect(painel).toContainText('Valor fictício visível');
+  const lerFiltro = () =>
+    page.evaluate(
+      async ({ caminho, identidade }) => {
+        const { retomadaFinanceiro } = await import(caminho);
+        return retomadaFinanceiro.ler(identidade)?.valores?.profissional ?? null;
+      },
+      {
+        caminho: '/web/retomada-administracao.ts',
+        identidade: {
+          usuario_id: sessaoAdministrador.usuario.id,
+          session_id: sessaoAdministrador.session_id,
+        },
+      },
+    );
+  expect(await lerFiltro()).toBe(id(10, 2));
   const antes = sondagens;
   permitida = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -295,4 +316,5 @@ test('audiência revogada com o Financeiro aberto desmonta o painel e volta à C
   await expect(painel).toBeEmpty();
   await expect(page.getByText('Valor fictício visível')).toHaveCount(0);
   expect(sondagens).toBeGreaterThan(antes);
+  expect(await lerFiltro()).toBeNull();
 });

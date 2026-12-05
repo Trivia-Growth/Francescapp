@@ -68,7 +68,7 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       if (url.hostname !== 'projeto-ficticio.supabase.co') return fetchReal(input, init);
       if (url.pathname === '/auth/v1/user')
         return Response.json({ id: usuario, aud: 'authenticated' });
-      if (url.pathname.endsWith('/consultar_sessao_nativa'))
+      if (url.pathname.endsWith('/consultar_sessao_pedido_nativa'))
         return Response.json({
           session_id: sessao,
           usuario: { id: usuario, perfil: 'profissional', ativo: true, versao: 1 },

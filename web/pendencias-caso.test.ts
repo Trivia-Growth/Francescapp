@@ -305,3 +305,30 @@ it('impede envios concorrentes que substituem o painel e libera após falha', as
   expect(resolver.disabled).toBe(false);
   expect(salvar.disabled).toBe(false);
 });
+
+it('falha de leitura oferece nova tentativa sem afirmar que não há pendências', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const consultar = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('Falha fictícia'))
+    .mockResolvedValue(sinal());
+  const servico = { consultar } as unknown as ComponentProps<typeof TelaPendenciasCaso>['servico'];
+  const desmontar = montarPendenciasCaso(raiz, PACIENTE, servico, vi.fn());
+  const alerta = await vi.waitFor(() => {
+    const no = raiz.querySelector('[role="alert"]');
+    expect(no).not.toBeNull();
+    return no as HTMLElement;
+  });
+  expect(alerta.textContent).toContain('Isto não quer dizer que não existam');
+  expect(raiz.textContent).not.toContain('Revisão acordada');
+  (
+    [...alerta.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Tentar novamente',
+    ) as HTMLElement
+  ).click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Revisão acordada para 01/12/2026.'));
+  expect(consultar).toHaveBeenCalledTimes(2);
+  desmontar();
+  raiz.remove();
+});

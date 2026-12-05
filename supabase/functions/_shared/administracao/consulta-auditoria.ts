@@ -1,4 +1,5 @@
-import { assinaturasRpc, contratosRotas } from '../../../../packages/contracts/src/index.ts';
+import { contratosRotas } from '../../../../packages/contracts/src/rotas.ts';
+import { assinaturasRpc } from '../../../../packages/contracts/src/rpc.ts';
 
 type Consulta = ReturnType<typeof contratosRotas.consultarAuditoria.entrada.parse>;
 

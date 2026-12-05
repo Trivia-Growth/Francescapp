@@ -39,6 +39,13 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 
 /** Preenche tudo o que o caso novo exige. Espera a equipe carregar para poder escolher o responsável. */
 export async function preencherCasoNovo(nome = 'Paciente fictício') {
+  if (el<HTMLSelectElement>('case-manager').options.length <= 1) {
+    await vi.waitFor(() => {
+      expect(el('patients-view').hidden).toBe(false);
+      expect(el('cadastro').hidden).toBe(false);
+    });
+    el('new-patient-link').click();
+  }
   await vi.waitFor(() =>
     expect(el<HTMLSelectElement>('case-manager').options.length).toBeGreaterThan(1),
   );

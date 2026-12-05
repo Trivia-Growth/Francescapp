@@ -83,17 +83,18 @@ test('Equipe alterna entre lista e tabela a 719/720 px e preserva a paginação 
   await expect(registros).toHaveCSS('width', '719px');
   await expect(lista).toBeVisible();
   await expect(tabela).toHaveCount(0);
+  // Conta e concessão são fatos separados, na mesma ordem da tabela (redesign 3.2).
   await expect(linhasLista.first().locator('dt')).toHaveText([
     'Pessoa',
-    'Perfil',
-    'Estado',
+    'Função',
     'Conta',
+    'Concessão',
   ]);
   await expect(linhasLista.first().locator('dd')).toHaveText([
     emailLongo,
     'Profissional',
-    'Convite pendente',
     'Conta ativa',
+    'Convite pendente',
   ]);
   await expect(linhasLista.locator('dd').filter({ hasText: '@exemplo.test' })).toHaveText([
     emailLongo,
@@ -109,9 +110,9 @@ test('Equipe alterna entre lista e tabela a 719/720 px e preserva a paginação 
   await expect(lista).toHaveCount(0);
   await expect(tabela.getByRole('columnheader')).toHaveText([
     'Pessoa',
-    'Perfil',
+    'Função',
     'Conta',
-    'Estado',
+    'Concessão',
   ]);
   await expect(linhasTabela.first().locator('th, td')).toHaveText([
     emailLongo,
@@ -190,9 +191,14 @@ for (const sessao of [
     const cursores = await abrirEquipe(page, sessao);
     if (sessao.usuario.perfil === 'profissional') {
       await expect(page).toHaveURL(/#carteira$/);
-      await expect(page.locator('#patients-body')).toContainText('Ângela Souza Ficcional');
+      await expect(page.locator('#lista-view')).toContainText('Ângela Souza Ficcional');
     } else {
-      await expect(page.locator('#administracao-abas a[aria-current="page"]')).toBeVisible();
+      // O link marcado fica no seletor fechado no estreito; a área aberta é a conferida.
+      await expect(page.locator('#administracao-abas a[aria-current="page"]')).toHaveCount(1);
+      await expect(page.locator('#administracao-abas a[aria-current="page"]')).not.toHaveAttribute(
+        'href',
+        '#administracao/equipe',
+      );
       await expect(page.locator('#administracao-conteudo')).not.toHaveAttribute(
         'aria-busy',
         'true',

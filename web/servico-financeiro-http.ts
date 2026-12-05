@@ -22,6 +22,8 @@ import { FalhaApi } from './api.ts';
 type Identidade = { usuario_id: string; session_id: string };
 
 export type ServicoFinanceiro = {
+  /** Identidade do serviço: chave da retomada de filtros da tela (redesign 3.4). */
+  identidade?: Identidade;
   consultarAudiencia(): Promise<boolean>;
   listarConcessoes(): Promise<ConcessaoFinanceira[]>;
   gravarConcessao(entrada: GravarConcessaoFinanceira, chave: string): Promise<ConcessaoFinanceira>;
@@ -157,6 +159,7 @@ export function criarServicoFinanceiroHttp(
     `${caminhoDespesas(pacienteId)}/${encodeURIComponent(uuidSchema.parse(despesaId))}/comprovante`;
 
   return {
+    identidade,
     consultarAudiencia: async () => {
       const dados = await enviar(
         financeiroHttp.consultarAudiencia,

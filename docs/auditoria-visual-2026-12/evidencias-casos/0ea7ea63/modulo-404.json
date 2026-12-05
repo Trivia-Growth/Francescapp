@@ -1,0 +1,99 @@
+{
+  "sha": "0ea7ea63430a765f141026ed923e3a83350cf665",
+  "node": "v22.23.5",
+  "chromium": "159.0.8154.6",
+  "transporte": "Vite em loopback, API interceptada com dados fictícios",
+  "somenteLista": false,
+  "resultados": [
+    {
+      "nome": "módulo 404",
+      "largura": 390,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/assets/lista-pacientes-uaemEYVD.js",
+          "metodo": "GET",
+          "status": 404
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/conexao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/agenda/google/compromissos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        }
+      ],
+      "trustedTypes": true
+    }
+  ]
+}

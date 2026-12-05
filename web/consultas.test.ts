@@ -30,3 +30,20 @@ it('descartar a leitura de uma identidade antiga não apaga a da atual', async (
   deA.leitura.descartar();
   expect(deB.leitura.retida()).toBe('de B');
 });
+
+/* Item 5 do plano de otimização de 03/12/2026: leitura não clínica com `staleTime` de 30 s.
+ * A mesma conta não volta ao servidor dentro da janela; outra conta nunca recebe o guardado,
+ * mesmo dentro dela, e a primeira volta a consultar depois que a outra passou. */
+it('staleTime poupa a releitura da mesma conta, nunca a de outra', async () => {
+  const lerA = vi.fn().mockResolvedValue('de A');
+  const lerB = vi.fn().mockResolvedValue('de B');
+  const deA = () => leituraPorSessao(contaA, ['equipe'], lerA, 60_000, 30_000);
+  await deA().consultar();
+  await expect(deA().consultar()).resolves.toBe('de A');
+  expect(lerA).toHaveBeenCalledTimes(1);
+  await expect(
+    leituraPorSessao(contaB, ['equipe'], lerB, 60_000, 30_000).consultar(),
+  ).resolves.toBe('de B');
+  await expect(deA().consultar()).resolves.toBe('de A');
+  expect(lerA).toHaveBeenCalledTimes(2);
+});

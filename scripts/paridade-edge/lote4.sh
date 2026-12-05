@@ -11,6 +11,7 @@
 # (Edge primeiro, chaves distintas, repetida na Edge e na Netlify). O banco confere que nada
 # duplicou. Mostra só falhas e o resumo; sai com 1 se qualquer passo falhar.
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 pilha=scripts/local/pilha-edge-local.sh
@@ -38,10 +39,24 @@ delete from identidade.concessao_equipe where id in (
 SQL
 }
 limpar_equipe
+# Migrations posteriores à referência de produção (maiores que versao-maxima.txt), como em
+# plano-rodar.sh e clinico.sh: o resumo da carteira e as etapas do caso dependem delas, e a
+# produção já as tem. Não são idempotentes: só aplicar se a pilha ainda não as recebeu.
+if [ "$(sql -c "select count(*) from pg_policies where policyname = 'orientacao_idempotencia_select'")" = 0 ]; then
+  maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
+  for migration in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
+    sql < "$migration" >/dev/null
+  done
+fi
 $pilha fixture sessao >/dev/null
 sql < scripts/paridade-edge/lote4.sql >/dev/null
+# O enriquecimento da lista decifra o e-mail do responsável pelo caso.
+node --experimental-transform-types --no-warnings scripts/paridade-edge/plano-dados.ts \
+  --so-equipe > "$log/equipe.sql"
+sql < "$log/equipe.sql" >/dev/null
 
 ligados="FFCM_PACIENTES_ATIVADO=true FFCM_EDICAO_PACIENTE_ATIVADA=true FFCM_CONTATO_ATIVADO=true
+FFCM_LISTA_CASOS_RICA=true
 FFCM_ACESSO_PACIENTE_ATIVADO=true FFCM_BARREIRA_ACESSO_ATIVADA=true FFCM_CONSULTA_VINCULOS_ATIVA=true
 FFCM_CRIACAO_EQUIPE_ATIVA=true FFCM_CONSULTA_EQUIPE_ATIVA=true FFCM_BARREIRA_EQUIPE_ATIVADA=true
 FFCM_CONVITE_FAMILIAR_ATIVO=true FFCM_CONTATO_ATIVADO=true
@@ -77,7 +92,7 @@ fase() {
   servir "$funcao" "$estado"
   if [ "$estado" = ligado ]; then extra=$ligados; else extra=; fi
   # shellcheck disable=SC2086
-  if env $extra "$@" node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+  if env $extra "$@" node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
     "scripts/paridade-edge/$arquivo.ts" "$nome" > "$log/$arquivo-$nome.json" 2>&1; then
     echo "ok    $funcao/$nome ($(grep -o '"casos": [0-9]*' "$log/$arquivo-$nome.json"))"
   else
@@ -89,11 +104,12 @@ fase() {
 # outro segredo, a resposta é a de caminho desconhecido (404), nada da composição é alcançado.
 direto() {
   funcao=$1 caminho=$2
-  sem=$(curl -s -o /dev/null -w '%{http_code}' "$FFCM_PROVA_EDGE_BASE/$funcao$caminho")
+  publicada=${FFCM_PROVA_EDGE_FUNCAO:-$funcao}
+  sem=$(curl -s -o /dev/null -w '%{http_code}' "$FFCM_PROVA_EDGE_BASE/$publicada$caminho")
   b64() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
   corpo="$(printf '{"alg":"HS256","typ":"JWT"}' | b64).$(printf '{"iss":"netlify","exp":%s,"deploy_context":"production"}' $(($(date +%s) + 60)) | b64)"
   forjada="$corpo.$(printf '%s' "$corpo" | openssl dgst -sha256 -hmac "segredo-ficticio-errado-com-32-caracteres" -binary | b64)"
-  outra=$(curl -s -o /dev/null -w '%{http_code}' -H "x-nf-sign: $forjada" "$FFCM_PROVA_EDGE_BASE/$funcao$caminho")
+  outra=$(curl -s -o /dev/null -w '%{http_code}' -H "x-nf-sign: $forjada" "$FFCM_PROVA_EDGE_BASE/$publicada$caminho")
   if [ "$sem/$outra" = 404/404 ]; then echo "ok    $funcao/direto (sem assinatura 404, assinatura forjada 404)"
   else falhas=$((falhas + 1)); echo "FALHA $funcao/direto: sem assinatura $sem, forjada $outra"; fi
 }
@@ -107,7 +123,7 @@ conferir() {
 carteira9() {
   servir pacientes ligado
   # shellcheck disable=SC2086
-  env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-carteira.ts 9 2>/dev/null
+  env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-carteira.ts 9 2>/dev/null
 }
 id() { printf '%s-0000-4000-8000-%012d' "$LOTE4_SEMENTE" "$1"; }
 
@@ -121,6 +137,20 @@ paciente=$(sql -c "select paciente_id from operacao.reserva_cadastro where id = 
 conferir "pacientes criados pela reserva" 1 "$(sql -c "select count(*) from cadastro.paciente where id = '$paciente'")"
 conferir "reservas de cadastro da execução" 1 "$(sql -c "select count(*) from operacao.reserva_cadastro where id = '$(id 1)'")"
 fase pacientes ligado lote4-pacientes conferencia
+fase pacientes ligado lote4-pacientes leituras
+direto pacientes /api/pacientes/resumo
+# A referência pode não ter a flag do plano. A prova liga as duas só durante esta fase.
+chaves_etapas="'ffcm.etapas_caso.ativo', 'ffcm.plano.ativo'"
+sql -c "select format('update identidade.configuracao_sistema set valor = %L::jsonb where chave = %L;', valor, chave)
+  from identidade.configuracao_sistema where chave in ($chaves_etapas)" > "$log/flags-etapas.sql"
+sql -c "insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+  select gen_random_uuid(), chave, 'true'::jsonb, 'booleano', 'Fixture local de paridade lote 4', 'servidor'
+  from unnest(array[$chaves_etapas]) as flags(chave)
+  on conflict (chave) do update set valor = excluded.valor" >/dev/null
+fase pacientes ligado lote4-pacientes etapas
+sql -c "delete from identidade.configuracao_sistema where chave in ($chaves_etapas)
+  and rotulo = 'Fixture local de paridade lote 4'" >/dev/null
+sql < "$log/flags-etapas.sql" >/dev/null
 conferir "paciente na carteira da pessoa 9 antes da concessão (netlify edge)" "0 0" "$(carteira9)"
 fase edicao-paciente ligado lote4-edicao-paciente antes
 direto edicao-paciente "/api/pacientes/$paciente"
@@ -155,17 +185,34 @@ direto convites-familiares /api/admin/convites-familiares
 escritas() {
   servir "$1" ligado
   # shellcheck disable=SC2086
-  if env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-escritas-edge.ts "$2" \
+  if env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-escritas-edge.ts "$2" \
     > "$log/escritas-$2.txt" 2>&1; then grep '^ok' "$log/escritas-$2.txt"
   else falhas=$((falhas + 1)); cat "$log/escritas-$2.txt"; fi
 }
 escritas pacientes cadastro
 escritas contato contato
 escritas acesso-paciente conceder
-conferir "paciente Edge na carteira da pessoa 9 com o acesso (netlify edge)" "1 1" "$(servir pacientes ligado; env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
+conferir "paciente Edge na carteira da pessoa 9 com o acesso (netlify edge)" "1 1" "$(servir pacientes ligado; env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
 escritas acesso-paciente revogar
-conferir "paciente Edge na carteira da pessoa 9 logo após a revogação (netlify edge)" "0 0" "$(servir pacientes ligado; env $ligados node --experimental-strip-types scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
+conferir "paciente Edge na carteira da pessoa 9 logo após a revogação (netlify edge)" "0 0" "$(servir pacientes ligado; env $ligados node --experimental-transform-types --no-warnings scripts/paridade-edge/lote4-carteira.ts 9 11 2>/dev/null)"
 escritas concessoes-equipe equipe
+
+if [ "${FFCM_PROVA_EDGE_FUNCAO:-}" = api ]; then
+  # O portal passa a ter rewrite neste corte. A fixture clínica já tem três audiências familiares.
+  limpar_equipe
+  "$pilha" fixture clinico >/dev/null
+  portal_anterior=$(sql -c "select valor from identidade.configuracao_sistema where chave = 'ffcm.portal_familia.ativo'")
+  case "$portal_anterior" in true | false) ;; *) echo 'lote4: flag do portal ausente.' >&2; exit 1 ;; esac
+  portal() {
+    sql -c "update identidade.configuracao_sistema set valor = '$1'::jsonb where chave = 'ffcm.portal_familia.ativo'"
+  }
+  trap 'parar; portal "$portal_anterior"; limpar_equipe' EXIT INT TERM
+  portal false
+  fase pacientes ligado lote4-portal desligada
+  portal true
+  fase pacientes ligado lote4-portal vigente
+  direto pacientes /api/familiar/pacientes/60000000-0000-4000-8000-000000000001/portal
+fi
 
 echo "lote4: semente $LOTE4_SEMENTE, $falhas falha(s); detalhes em $log"
 [ "$falhas" -eq 0 ]

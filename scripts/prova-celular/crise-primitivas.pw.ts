@@ -134,7 +134,7 @@ test('Plano de crise mantém avisos e envia a data de revisão exibida a 320 px'
   }
   await expect(painel.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCSS(
     'border-radius',
-    '999px',
+    '10px',
   );
   await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
   const medidas = await painel.evaluate((no) => ({

@@ -2,13 +2,13 @@ import {
   respostaBarreiraTurnoSchema,
   contratosBarreiraTurnoHttp,
 } from '../../../packages/contracts/src/turno-barreira-servidor.ts';
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
   criarErroPublicoSemCampos,
   statusErroHttp,
-  uuidSchema,
   type CodigoErro,
-  type ResultadoAtestacao,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
+import type { ResultadoAtestacao } from '../../../packages/contracts/src/rpc.ts';
 import { prepararBarreiraTurnoNativa } from './turno-barreira-nativa.ts';
 
 type Identidade = { usuario_id: string; session_id: string };

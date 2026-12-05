@@ -144,6 +144,7 @@ it('limpa senha antes da chamada e cerca resposta perdida sem repetir escrita, i
   await vi.waitFor(() =>
     expect(seguinte.raiz.textContent).toContain('Nenhuma senha foi reenviada'),
   );
+  expect(seguinte.raiz.textContent).toContain('o acesso a cada caso depende de concessão na Ficha');
   expect(seguinte.criar).not.toHaveBeenCalled();
   expect(seguinte.consultar).toHaveBeenCalledWith(id);
 });

@@ -56,8 +56,9 @@ async function conectarPeloSimulador(
   expect(String(resposta.corpo?.url)).toMatch(
     new RegExp(`^${stubUrl}/google-contas/o/oauth2/v2/auth\\?`),
   );
-  await page.goto(resposta.corpo.url);
+  const callback = await page.goto(resposta.corpo.url);
   await page.waitForLoadState('load');
+  return callback;
 }
 
 test('agenda Google pelo simulador: consentimento, troca, id_token e conexão gravada, só pelo stub', async ({
@@ -99,12 +100,14 @@ test('agenda Google: reconectar e desconectar apagam o segredo anterior do Vault
   page,
 }) => {
   test.skip(!stubUrl, 'modo sem simulador (FFCM_INTEGRACOES_STUB=0): roda a contraprova');
-  // Contraprova (FFCM_E2E_AGENDA_SEM_SELECT_ID=1, pnpm run e2e:conectado revoga o grant): sem
-  // SELECT (id) em vault.secrets, o DELETE do segredo anterior é recusado e a reconexão falha.
-  test.fail(semSelectId, 'sem select (id) em vault.secrets a reconexão falha');
   await conectarPeloSimulador(context, page);
   await expect(page).toHaveURL(/\/\?agenda=conectada$/);
-  await conectarPeloSimulador(context, page);
+  const reconexao = await conectarPeloSimulador(context, page);
+  if (semSelectId) {
+    expect(reconexao?.status()).toBe(503);
+    expect(new URL(page.url()).pathname).toBe('/api/agenda/google/callback');
+    return;
+  }
   await expect(page).toHaveURL(/\/\?agenda=conectada$/);
 
   const conexao = await page.evaluate(chamarAgenda, {

@@ -157,6 +157,29 @@ verify_jwt = false
 verify_jwt = false
 
 # ── Lote 5 — conteúdo clínico ──
+[functions.anamnese]
+verify_jwt = false
+
+[functions.diario]
+verify_jwt = false
+
+[functions.saude]
+verify_jwt = false
+
+[functions.linha-tempo]
+verify_jwt = false
+
+[functions.contexto-cuidado]
+verify_jwt = false
+
+[functions.rede-cuidado]
+verify_jwt = false
+
+[functions.pendencias]
+verify_jwt = false
+
+[functions.documentos]
+verify_jwt = false
 
 
 # ── Lote 6 — integrações externas ──
@@ -166,3 +189,45 @@ verify_jwt = false
 
 
 # ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ──
+
+# Lote 8: cada entrada verifica a assinatura da regra antes da composição.
+[functions.acessos]
+verify_jwt = false
+
+[functions.avisos]
+verify_jwt = false
+
+[functions.conversao-diario-tarefa]
+verify_jwt = false
+
+[functions.estado-emocional]
+verify_jwt = false
+
+[functions.ficha-plantao]
+verify_jwt = false
+
+[functions.financeiro]
+verify_jwt = false
+
+[functions.papel-declarado]
+verify_jwt = false
+
+[functions.realizacao-compromisso]
+verify_jwt = false
+
+[functions.segredos-integracoes]
+verify_jwt = false
+
+[functions.substituicao-case-manager]
+verify_jwt = false
+
+[functions.turno-execucao]
+verify_jwt = false
+
+[functions.turnos]
+verify_jwt = false
+
+# ── Agregadora `api` (design E11): os mesmos caminhos das funções de domínio, com a mesma
+# conferência de `x-nf-sign` (chave derivada de `api` + padrão) antes de importar o domínio. ──
+[functions.api]
+verify_jwt = false

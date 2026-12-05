@@ -1,8 +1,5 @@
-import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
-import { criarEntradaConfiguracaoSistemaNativa } from '../../../netlify/functions/_shared/entrada-configuracao-sistema-nativa.ts';
-import { interruptorDeAmbiente } from '../_shared/edge/ambiente-isolate.ts';
-import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
 import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
+import { atender as atenderDominio } from './rota.ts';
 
 /** Edge Function de domínio (D7). Transporte migra, regra não (D3): a composição continua
  * sendo a mesma `criarEntradaConfiguracaoSistemaNativa` de `netlify/functions/_shared`,
@@ -13,26 +10,6 @@ import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
 export const nome = 'configuracao-sistema';
 export const caminhos = ['/api/admin/configuracao-sistema'] as const;
 
-let entrada: ReturnType<typeof criarEntradaConfiguracaoSistemaNativa> | undefined;
-
-export const atender = criarFuncaoEdge({
-  nome,
-  caminhos,
-  async atender(request, { fonte }) {
-    // Esta rota NÃO lê a própria chave no banco, de propósito: é a tela que edita a
-    // configuração. Se ela dependesse do banco, um valor errado gravado pela tela trancaria a
-    // própria tela por fora. Continua em variável de ambiente, como interruptor de última
-    // instância. Administrador-only; autorização real fica no banco. Não "corrija" isto migrando
-    // para `servicoAtivo` (13/11/2026).
-    if (!interruptorDeAmbiente(fonte, 'FFCM_CONFIGURACAO_SISTEMA_ATIVO'))
-      return respostaDeErroEdge('servico_indisponivel');
-    try {
-      entrada ??= criarEntradaConfiguracaoSistemaNativa(configurarDependenciasEdge(fonte));
-    } catch {
-      return respostaDeErroEdge('configuracao_indisponivel');
-    }
-    return entrada.atender(request);
-  },
-});
+export const atender = criarFuncaoEdge({ nome, caminhos, atender: atenderDominio });
 
 Deno.serve(atender);

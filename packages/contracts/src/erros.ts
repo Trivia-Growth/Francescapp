@@ -11,6 +11,7 @@ export const codigosErro = [
   'configuracao_indisponivel',
   'servico_indisponivel',
   'pendencia_externa',
+  'resultado_incerto',
 ] as const;
 
 export type CodigoErro = (typeof codigosErro)[number];
@@ -28,6 +29,8 @@ export const mensagensErro: Readonly<Record<CodigoErro, string>> = Object.freeze
   configuracao_indisponivel: 'Configuração necessária indisponível.',
   servico_indisponivel: 'Serviço temporariamente indisponível.',
   pendencia_externa: 'A operação externa permanece pendente.',
+  resultado_incerto:
+    'A gravação não foi confirmada. Reenvie exatamente a mesma operação com a mesma identificação para consultar o recibo.',
 });
 
 export const statusErroHttp: Readonly<Record<CodigoErro, number>> = Object.freeze({
@@ -43,6 +46,7 @@ export const statusErroHttp: Readonly<Record<CodigoErro, number>> = Object.freez
   configuracao_indisponivel: 503,
   servico_indisponivel: 503,
   pendencia_externa: 503,
+  resultado_incerto: 503,
 });
 
 export type RespostaErroPublica = Readonly<{
