@@ -176,9 +176,9 @@ insert into auth.identities(provider_id,user_id,identity_data,provider,created_a
   from auth.users where id='${pessoa(3)}';
 insert into public.usuario(id,perfil,ativo) values('${pessoa(3)}','financeiro',true);
 insert into identidade.concessao_equipe
-  (id,usuario_id,perfil,metodo,estado,email_cifrado,email_hmac,motivo_cifrado,vinculada_em)
+  (id,usuario_id,perfil,metodo,estado,email_cifrado,email_hmac,motivo_cifrado,criada_em,vinculada_em)
   values('${operacaoFinanceiro}','${pessoa(3)}','financeiro','interno','vinculada',${emailConcessao},
-    identidade.email_auth_hmac_nativo('${pessoa(3)}'),${motivoConcessao},now());
+    identidade.email_auth_hmac_nativo('${pessoa(3)}'),${motivoConcessao},now()-interval '1 minute',now());
 insert into identidade.acesso_gerenciado
   (operacao_id,usuario_id,concessao_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,
    funcao,metodo,estado,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
