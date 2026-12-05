@@ -10,7 +10,10 @@
 \ir ../migrations/20261126200000_financeiro_concessao.sql
 \ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
 \ir ../migrations/20261208400000_meus_casos_gestao_caso.sql
+-- A fixture de Auth não tem o instante de criação da sessão; o GoTrue real tem.
+alter table auth.sessions add column if not exists created_at timestamptz not null default clock_timestamp();
 \ir ../migrations/20261210300000_vinculo_familia_conta.sql
+\ir ../migrations/20261210300100_barreira_sessao_pre_codigo.sql
 
 create function pg_temp.vf(sid uuid, e jsonb, assinar boolean default true)
 returns jsonb language plpgsql as $$
@@ -252,5 +255,30 @@ begin
   perform public.acessos_claims_fixture(prof, sid_prof, 'password');
   if pg_temp.revogar(sid_prof, a, acesso2)->>'repeticao' is distinct from 'false'
   then raise exception 'VF_NOVO_RESPONSAVEL'; end if;
+
+  -- 10. Barreira no banco: a conta pendente confirma o código (RPC direta, sem a rota que
+  -- encerra sessões no Auth); a sessão de senha criada antes da ativação continua recusada.
+  perform public.acessos_claims_fixture(pendente, sid_pend, 'otp');
+  set local role authenticated; r := api.confirmar_email_acesso_interno_nativo(gen_random_uuid()); reset role;
+  if r->>'ok' is distinct from 'true'
+    or (select ativado_em from identidade.acesso_gerenciado where operacao_id = pendente_op) is null
+  then raise exception 'VF_ATIVACAO_SEM_INSTANTE: %', r; end if;
+  perform public.acessos_claims_fixture(pendente, sid_pend, 'password');
+  set local role authenticated; sessao := api.admitir_sessao_interna_nativa(gen_random_uuid()); reset role;
+  if sessao is not null or exists (select 1 from identidade.sessao where session_id = sid_pend)
+    or not exists (select 1 from auditoria.evento x where x.ator_usuario_id = pendente
+      and x.acao = 'admitir_sessao_gerenciada' and x.resultado = 'negado')
+  then raise exception 'VF_SESSAO_PRE_CODIGO_ADMITIDA'; end if;
+  -- Sessão aberta depois da ativação entra; uma segunda confirmação não move a barreira.
+  aud := gen_random_uuid();
+  insert into auth.sessions(id, user_id) values (aud, pendente);
+  perform public.acessos_claims_fixture(pendente, aud, 'password');
+  set local role authenticated; sessao := api.admitir_sessao_interna_nativa(gen_random_uuid()); reset role;
+  if sessao#>>'{usuario,id}' is distinct from pendente::text then raise exception 'VF_SESSAO_POS_CODIGO: %', sessao; end if;
+  antes := extract(epoch from (select ativado_em from identidade.acesso_gerenciado where operacao_id = pendente_op))::bigint;
+  perform public.acessos_claims_fixture(pendente, sid_pend, 'otp');
+  set local role authenticated; r := api.confirmar_email_acesso_interno_nativo(gen_random_uuid()); reset role;
+  if extract(epoch from (select ativado_em from identidade.acesso_gerenciado where operacao_id = pendente_op))::bigint <> antes
+  then raise exception 'VF_BARREIRA_MOVEU'; end if;
 end $$;
 rollback;
