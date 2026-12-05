@@ -5,6 +5,7 @@ import {
   type FiltrosCompromissosCaso,
   rotuloTipoCompromisso,
 } from '../packages/contracts/src/compromisso-caso.js';
+import type { PortasContato } from './contato-coordenacao.js';
 import { HojeProfissional, type PropsHojeProfissional } from './hoje-profissional.js';
 import { RegistroRapido } from './registro-rapido.js';
 import { criarServicoDiarioHttp } from './servico-diario-http.js';
@@ -23,6 +24,7 @@ export type PropsHoje = Pick<
   | 'meusCasos'
   | 'lembretesDeRevisao'
 > & {
+  contato?: PortasContato;
   identidadeAtual(): { usuario_id: string; session_id: string } | null;
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
   aoAbrir(
@@ -67,6 +69,7 @@ export function TelaHoje({
   listarCasos,
   aoAbrir,
   aoRegistrar,
+  contato,
   lerCompromissos,
   ...props
 }: PropsHoje) {
@@ -84,6 +87,7 @@ export function TelaHoje({
       }
       registro={(aoRecusarCaso) => (
         <RegistroRapido
+          {...(contato ? { contato } : {})}
           aoRecusarCaso={aoRecusarCaso}
           listarCasos={listarCasos}
           acessoPerdido={props.acessoPerdido}
