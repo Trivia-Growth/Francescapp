@@ -2,12 +2,12 @@ export { localizarPendencias, validarSecoesAnamnese } from './anamnese.ts';
 export type { RespostaAnamnese, SecaoAnamnese } from './anamnese.ts';
 
 import {
-  assinaturasRpc,
-  contratosRotas,
   erroRespostaSchema,
   sucessoRespostaSchema,
   type RespostaHttp,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/comum.ts';
+import { contratosRotas } from '../../contracts/src/rotas.ts';
+import { assinaturasRpc } from '../../contracts/src/rpc.ts';
 
 type ConsultaPacientes = ReturnType<typeof contratosRotas.listarPacientes.entrada.parse>;
 type CriarPaciente = ReturnType<typeof contratosRotas.criarPaciente.entrada.parse>;

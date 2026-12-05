@@ -1,6 +1,7 @@
 #!/bin/sh
 # Uso: scripts/paridade-edge/lote8.sh (controla a pilha local sob trava e a para ao sair).
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 local=scripts/local
@@ -44,10 +45,7 @@ pnpm run -s pilha subir plano
 pilha="$local/pilha-edge-local.sh"
 eval "$($pilha ambiente)"
 sql() { docker exec -i supabase_db_ffcmapp psql -X -q -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
-# O dump antecede a regra de vínculo vigente. Reproduz a migration do repositório só em local.
-if [ "$(sql -c "select count(*) from pg_policies where policyname = 'financeiro_owner_despesa_vinculo'")" = 0 ]; then
-  sql < supabase/migrations/20261202160000_financeiro_e_aprovacao_exigem_vinculo.sql >/dev/null
-fi
+"$pilha" migrar
 sql -c "update identidade.concessao_equipe set habilitado_financeiro = true where usuario_id = '10000000-0000-4000-8000-000000000002'" >/dev/null
 
 funcoes='acessos avisos conversao-diario-tarefa estado-emocional ficha-plantao financeiro papel-declarado realizacao-compromisso segredos-integracoes substituicao-case-manager turno-execucao turnos'
@@ -62,7 +60,7 @@ fase() {
     FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
     FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= \
     "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read --frozen \
-    --config supabase/functions/deno.json "supabase/functions/$nome/index.ts" \
+    --config supabase/functions/deno.json "supabase/functions/${FFCM_PROVA_EDGE_FUNCAO:-$nome}/index.ts" \
     --porta-local "$FFCM_EDGE_PORTA" > "$trabalho/deno" 2>&1 9>&- &
   servidor=$!
   tentativas=0

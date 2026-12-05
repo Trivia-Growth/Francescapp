@@ -1,16 +1,17 @@
 import type { criarConcessaoEquipeReservadaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { prepararConcessaoEquipe } from '../../../packages/cadastro/src/preparar-concessao-equipe.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import {
   assinaturasRpc,
-  contratosRotas,
   criarTransporteRpcAtestadaSchema,
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/rpc.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { calcularCandidatosConcessao } from './idempotencia-concessao-equipe.ts';
 import type { configurarIdempotenciaConcessao } from './configurar-idempotencia-concessao.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
@@ -51,7 +52,7 @@ export async function comporListagemConcessoesEquipe(
       signal,
     });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       if (signal.aborted) throw new Error();
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
@@ -64,9 +65,10 @@ export async function comporListagemConcessoesEquipe(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente
-        .schema('api')
-        .rpc('consultar_sessao_nativa', { p_request_id: requestId });
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+        p_request_id: requestId,
+        p_rota: rotaDoPedido(request),
+      });
       if (resultado.error || signal.aborted) return { estado: 'servico_indisponivel' as const };
       const sessao = sessaoNativaSchema.safeParse(resultado.data);
       if (
@@ -84,7 +86,7 @@ export async function comporListagemConcessoesEquipe(
         usuarioId: sessao.data.usuario.id.toLowerCase(),
         sessaoId: sessao.data.session_id.toLowerCase(),
       };
-    };
+    });
     // Primeira verificação: antes do cofre e de qualquer acesso ao banco.
     const inicial = await autorizar();
     if (inicial.estado !== 'autorizado') return { ok: false, erro: { codigo: inicial.estado } };
@@ -215,7 +217,7 @@ export async function comporCriacaoConcessaoEquipe(
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
     if (request.headers.get('origin') !== contexto.origem)
       return { ok: false, erro: { codigo: 'entrada_invalida' } };
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
       if (signal.aborted) return { estado: 'servico_indisponivel' as const };
@@ -228,9 +230,10 @@ export async function comporCriacaoConcessaoEquipe(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente
-        .schema('api')
-        .rpc('consultar_sessao_nativa', { p_request_id: requestId });
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+        p_request_id: requestId,
+        p_rota: rotaDoPedido(request),
+      });
       if (resultado.error || signal.aborted) return { estado: 'servico_indisponivel' as const };
       const sessao = sessaoNativaSchema.safeParse(resultado.data);
       if (
@@ -246,7 +249,7 @@ export async function comporCriacaoConcessaoEquipe(
         usuarioId: sessao.data.usuario.id.toLowerCase(),
         sessaoId: sessao.data.session_id.toLowerCase(),
       };
-    };
+    });
     // Primeira verificação: antes do cofre, da idempotência e de qualquer gravação.
     const inicial = await autorizar();
     if (inicial.estado !== 'autorizado') return { ok: false, erro: { codigo: inicial.estado } };

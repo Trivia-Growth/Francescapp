@@ -8,4 +8,7 @@ if (!porta || !/^554(?:2[6-9]|3[0-9])$/.test(porta))
 const servir = Deno.serve;
 Deno.serve = ((atender: Deno.ServeHandler) =>
   servir({ hostname: '127.0.0.1', port: Number(porta) }, atender)) as typeof Deno.serve;
-await import(`../../supabase/functions/${funcao}/index.ts`);
+// Com FFCM_PROVA_EDGE_FUNCAO=api, serve a agregadora no lugar da função de domínio (design E11).
+await import(
+  `../../supabase/functions/${Deno.env.get('FFCM_PROVA_EDGE_FUNCAO') === 'api' ? 'api' : funcao}/index.ts`
+);

@@ -56,17 +56,20 @@ async function conectarPeloSimulador(
   expect(String(resposta.corpo?.url)).toMatch(
     new RegExp(`^${stubUrl}/google-contas/o/oauth2/v2/auth\\?`),
   );
-  await page.goto(resposta.corpo.url);
+  const callback = await page.goto(resposta.corpo.url);
   await page.waitForLoadState('load');
+  return callback;
 }
 
-test('agenda Google pelo simulador: consentimento, troca do código e id_token só pelo stub', async ({
+test('agenda Google pelo simulador: consentimento, troca, id_token e conexão gravada, só pelo stub', async ({
   context,
   page,
 }) => {
   test.skip(!stubUrl, 'modo sem simulador (FFCM_INTEGRACOES_STUB=0): roda a contraprova');
   await conectarPeloSimulador(context, page);
-  // O callback trocou o código (PKCE) e validou o id_token pelo JWKS do stub: nada saiu da máquina.
+  // O callback trocou o código (PKCE), validou o id_token pelo JWKS do stub e gravou a credencial
+  // no Vault (exige 20261202150000, aplicada pela pilha como migration pendente).
+  await expect(page).toHaveURL(/\/\?agenda=conectada$/);
   const chamadas = (await (await fetch(`${stubUrl}/__chamadas`)).json()) as {
     metodo: string;
     caminho: string;
@@ -78,18 +81,57 @@ test('agenda Google pelo simulador: consentimento, troca do código e id_token s
   ]);
 });
 
-test('agenda Google pelo simulador: a conexão é gravada e a casca volta conectada', async ({
+const semSelectId = process.env.FFCM_E2E_AGENDA_SEM_SELECT_ID === '1';
+
+/** GET/POST autenticados na mesma origem, como a casca faz (x-sessao e x-fluxo). */
+const chamarAgenda = (pedido: { caminho: string; sessaoId: string; corpo?: unknown }) =>
+  fetch(pedido.caminho, {
+    method: pedido.corpo === undefined ? 'GET' : 'POST',
+    headers: {
+      'x-sessao': pedido.sessaoId,
+      'x-fluxo': 'E2eConectadoAgendaLoca',
+      ...(pedido.corpo === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(pedido.corpo === undefined ? {} : { body: JSON.stringify(pedido.corpo) }),
+  }).then(async (r) => ({ status: r.status, corpo: await r.json().catch(() => null) }));
+
+test('agenda Google: reconectar e desconectar apagam o segredo anterior do Vault', async ({
   context,
   page,
 }) => {
   test.skip(!stubUrl, 'modo sem simulador (FFCM_INTEGRACOES_STUB=0): roda a contraprova');
-  // Falha esperada nesta base: o esquema de referência (01/12/2026) tem
-  // vault.create_secret(p_refresh, null, null, null), que o supabase_vault 0.3.2 recusa. A
-  // correção é a 20261202150000 (já em produção); a pilha passa a aplicá-la como migration
-  // pendente no PR empilhado (#158), que tira esta marcação.
-  test.fail(true, 'agenda_google_vault grava o segredo com description nula');
   await conectarPeloSimulador(context, page);
   await expect(page).toHaveURL(/\/\?agenda=conectada$/);
+  const reconexao = await conectarPeloSimulador(context, page);
+  if (semSelectId) {
+    expect(reconexao?.status()).toBe(503);
+    expect(new URL(page.url()).pathname).toBe('/api/agenda/google/callback');
+    return;
+  }
+  await expect(page).toHaveURL(/\/\?agenda=conectada$/);
+
+  const conexao = await page.evaluate(chamarAgenda, {
+    caminho: '/api/agenda/google/conexao',
+    sessaoId: sessao(pessoa),
+  });
+  expect(conexao.status).toBe(200);
+  expect(conexao.corpo?.estado).toBe('conectado');
+  const desconexao = await page.evaluate(chamarAgenda, {
+    caminho: '/api/agenda/google/desconectar',
+    sessaoId: sessao(pessoa),
+    corpo: {
+      operacao_id: conexao.corpo.operacao_id,
+      versao: conexao.corpo.versao,
+      autorizacao: conexao.corpo.autorizacao,
+    },
+  });
+  expect(desconexao.status).toBe(200);
+  expect(desconexao.corpo?.estado).toBe('desconectado');
+  const depois = await page.evaluate(chamarAgenda, {
+    caminho: '/api/agenda/google/conexao',
+    sessaoId: sessao(pessoa),
+  });
+  expect(depois.corpo?.estado).toBe('desconectado');
 });
 
 test('contraprova: sem o simulador, conectar falha fechado antes de chamar o Google', async ({

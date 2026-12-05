@@ -4,6 +4,7 @@ import {
 } from '../../../packages/cadastro/src/acesso-paciente-privado.ts';
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
@@ -57,7 +58,7 @@ export async function comporAcessoPacienteNativo(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo || request.headers.get('origin') !== contexto.origem)
         return { estado: 'nao_autenticado' as const };
@@ -71,8 +72,9 @@ export async function comporAcessoPacienteNativo(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: requestId,
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -92,7 +94,7 @@ export async function comporAcessoPacienteNativo(
         usuario_id: sessao.data.usuario.id,
         session_id: sessao.data.session_id,
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false as const, erro: { codigo: inicial.estado }, request_id: requestId };

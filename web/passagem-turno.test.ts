@@ -61,6 +61,36 @@ const aguardar = async () => {
   for (let i = 0; i < 20; i++) await new Promise((resolver) => setTimeout(resolver, 0));
 };
 afterEach(() => vi.restoreAllMocks());
+
+it('uma negativa na consulta retida cancela a atualização solicitada durante a espera', async () => {
+  const servico = criarServicoTurnoHttp(() => ({ usuario_id: usuario, session_id: usuario }));
+  let recusar!: (erro: FalhaApi) => void;
+  const retida = new Promise<PassagemTurno>((_resolver, rejeitar) => {
+    recusar = rejeitar;
+  });
+  const consultas = vi.spyOn(servico, 'consultarPassagem').mockReturnValue(retida);
+  const acessoPerdido = vi.fn();
+  const acompanharRevalidacao = vi.fn(
+    (_revalidar: (sinal: AbortSignal) => Promise<void>) => () => {},
+  );
+  const painel = render(
+    createElement(PassagemTurnoTela, {
+      pacienteId: paciente,
+      turno,
+      servico,
+      opcoes: { acessoPerdido, acompanharRevalidacao, encerrar: async () => {} },
+    }),
+  );
+  const revalidar = acompanharRevalidacao.mock.calls[0]?.[0];
+  if (!revalidar) throw new Error('Revalidação da passagem não registrada.');
+  await revalidar(new AbortController().signal);
+  const negada = new FalhaApi('sem_permissao', 403);
+  recusar(negada);
+  await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledWith(negada));
+  expect(consultas).toHaveBeenCalledOnce();
+  expect(painel.container.textContent).toBe('');
+});
+
 it('consultar passagem anterior não registra ciência; falha da ação mantém pendência', async () => {
   const { raiz, servico } = preparar({
     identidades,

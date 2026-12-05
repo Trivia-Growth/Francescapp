@@ -7,6 +7,7 @@ import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { operarPlanoCuidadoNativo } from './plano-cuidado-nativo.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarPlanoCuidadoNativo } from './executor-plano-cuidado-nativo.ts';
@@ -26,12 +27,14 @@ export function comporPlanoCuidadoNativo(
   comando: Comando,
   dependencias: Dependencias,
 ): Promise<Resultado> {
-  return comporOperacaoPlanoNativa(
-    request,
-    dependencias,
-    (executar) => executar(comando),
-    comando.operacao === 'gravar',
-  );
+  return comporOperacaoPlanoNativa(request, dependencias, (executar) => executar(comando), {
+    mutacao: comando.operacao === 'gravar',
+    aceitarSessaoFamiliar:
+      request.method === 'GET' &&
+      comando.operacao === 'ler' &&
+      comando.registro_id_exportacao === undefined &&
+      comando.versao_exportacao === undefined,
+  });
 }
 
 /** Reusa a mesma autorização, cofre e prazo para todas as páginas do plano. */
@@ -63,7 +66,7 @@ export function comporAndamentoPlanoNativo(
       } while (cursor);
       return { ok: true as const, dados: { andamento: total ? { concluidos, total } : null } };
     },
-    false,
+    { mutacao: false },
   );
 }
 
@@ -72,7 +75,7 @@ async function comporOperacaoPlanoNativa<T>(
   request: Request,
   dependencias: Dependencias,
   consumir: (executar: (comando: Comando) => Promise<Resultado>) => Promise<T>,
-  mutacao: boolean,
+  { mutacao, aceitarSessaoFamiliar = false }: { mutacao: boolean; aceitarSessaoFamiliar?: boolean },
 ) {
   const controle = new AbortController();
   const cancelar = () => controle.abort();
@@ -102,7 +105,7 @@ async function comporOperacaoPlanoNativa<T>(
     verificarCancelamento();
     const pedido = new Request(request, { signal: controle.signal });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo || (mutacao && request.headers.get('origin') !== contexto.origem))
         return { estado: 'nao_autenticado' as const };
@@ -116,8 +119,10 @@ async function comporOperacaoPlanoNativa<T>(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
+        p_aceitar_familiar: aceitarSessaoFamiliar,
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -134,7 +139,7 @@ async function comporOperacaoPlanoNativa<T>(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return {

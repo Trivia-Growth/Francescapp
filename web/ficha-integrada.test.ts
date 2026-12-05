@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const A = '10000000-0000-4000-8000-00000000000a';
@@ -130,6 +131,30 @@ it('não deixa resíduo do paciente anterior ao abrir outro', async () => {
   expect(el('crumb-paciente').textContent).toBe('Bruno Costa');
 });
 
+it.each([true, false])(
+  'reconfirma o vínculo antes de descarregar a ficha após recusa do retrato (%s)',
+  async (vinculado) => {
+    window.history.replaceState(null, '', `/#paciente/${A}/anamnese`);
+    const recusa = () =>
+      Response.json(criarErroPublicoSemCampos('sem_permissao', B), { status: 403 });
+    const caminhos = preparar('profissional', [], (caminho) => {
+      if (caminho === `/api/pacientes/${A}/retrato-equipe`) return recusa();
+      if (caminho === `/api/pacientes/${A}/vinculo`)
+        return vinculado ? envelope({ paciente_id: A }) : recusa();
+      return undefined;
+    });
+    await montarCascaParaTeste();
+    await vi.waitFor(() => expect(caminhos).toContain(`/api/pacientes/${A}/vinculo`));
+    await vi.waitFor(() => expect(el('ficha-view').hidden).toBe(!vinculado));
+    if (vinculado) {
+      expect(el('ficha-title').textContent).toBe('Helena Souza');
+      expect(window.location.hash).toBe(`#paciente/${A}/anamnese`);
+    } else {
+      expect(window.location.hash).toBe('#carteira');
+    }
+  },
+);
+
 it('reabre na mesma seção ao recarregar, revalidando a sessão antes de mostrar dados', async () => {
   window.history.replaceState(null, '', `/#paciente/${A}/anamnese`);
   const caminhos = preparar('profissional', []);
@@ -138,7 +163,7 @@ it('reabre na mesma seção ao recarregar, revalidando a sessão antes de mostra
   // Anamnese fica em "Mais seções" (destinos primários de 3.1): o destaque de quem está
   // ativa ali usa "aria-current", não "aria-selected" (reservado à tablist).
   expect(el('ficha-aba-anamnese').getAttribute('aria-current')).toBe('true');
-  expect(document.querySelector('#ficha-mais-secoes')?.hasAttribute('open')).toBe(true);
+  expect(document.querySelector('#ficha-mais-secoes')?.hasAttribute('open')).toBe(false);
   expect(el('ficha-title').textContent).toBe('Helena Souza');
   await vi.waitFor(() => expect(caminhos).toContain(`/api/pacientes/${A}/anamnese`));
   expect(caminhos.indexOf('/api/sessao')).toBeLessThan(
@@ -271,11 +296,20 @@ it('monta Meu turno no caso atual e desmonta ao sair da seção', async () => {
   await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'), {
     timeout: 3_000,
   });
+  expect(window.location.hash).toBe(`#paciente/${A}/meu-turno`);
   expect(caminhos).toContain(`/api/pacientes/${A}/turnos/atual`);
+  expect(caminhos).toContain(`/api/pacientes/${A}/turnos/ultimo`);
   expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/atual`);
-  expect(painel()).toContain('Encerrar exige síntese de passagem publicada');
+  expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/ultimo`);
+  const secao = within(el('ficha-painel'));
+  const abrir = secao.getByRole('button', { name: 'Abrir meu turno' });
+  expect(abrir).toHaveProperty('disabled', true);
+  secao.getByRole('checkbox', { name: 'Confirmo que desejo abrir meu turno neste caso.' }).click();
+  expect(abrir).toHaveProperty('disabled', false);
   el('ficha-aba-visao').click();
+  expect(window.location.hash).toBe(`#paciente/${A}/visao`);
   expect(document.querySelector('[data-turno-proprio]')).toBeNull();
+  expect(caminhos).not.toContain(`/api/pacientes/${A}/turnos/abrir`);
 });
 
 it('só mostra a seção da visão de tarefas ao profissional', async () => {

@@ -7,6 +7,7 @@ import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.t
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { processarBarreiraEquipeNativa } from './equipe-barreira-handler-nativo.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
@@ -66,7 +67,7 @@ export async function comporBarreiraEquipeNativa(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'entrada_invalida' as const };
       if (request.method !== 'GET' && request.headers.get('origin') !== contexto.origem)
@@ -81,8 +82,9 @@ export async function comporBarreiraEquipeNativa(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -99,7 +101,7 @@ export async function comporBarreiraEquipeNativa(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return Response.json(criarErroPublicoSemCampos(inicial.estado, crypto.randomUUID()), {

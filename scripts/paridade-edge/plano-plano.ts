@@ -1,7 +1,15 @@
-import { de, inexistente, malformado, negativosDeIdentidade, paciente } from './plano-comum.ts';
+import {
+  de,
+  inexistente,
+  malformado,
+  negativosDeIdentidade,
+  outroPaciente,
+  paciente,
+} from './plano-comum.ts';
 import type { Lote } from './tipos.ts';
 
 const base = `/api/pacientes/${paciente}/plano`;
+const outroPlano = `/api/pacientes/${outroPaciente}/plano`;
 const objetivo = '60000000-0000-4000-8000-000000000031';
 const objetivoOutroCaso = '60000000-0000-4000-8000-000000000033';
 const consultarReserva = '/api/plano/reserva/consultar';
@@ -23,6 +31,10 @@ export const lote: Lote = {
       de(2, 'consulta desconhecida', `${base}?x=1`, 422),
       de(6, 'família com acesso lê o plano', base, 200),
       de(7, 'família sem acesso (outro caso)', base, 403),
+      de(8, 'primeira sessão familiar dedicada lê somente a versão pública vigente', base, 200),
+      de(9, 'segunda sessão familiar dedicada lê a mesma projeção', base, 200),
+      de(9, 'sessão familiar dedicada sem vínculo com outro caso', outroPlano, 403),
+      de(8, 'sessão familiar dedicada não lê histórico', `${base}/${objetivo}/historico`, 401),
       de(1, 'paciente inexistente', `/api/pacientes/${inexistente}/plano`, 403),
       de(1, 'paciente malformado', `/api/pacientes/${malformado}/plano`, 422),
       de(1, 'histórico de objetivo inexistente', `${base}/${inexistente}/historico`, 403),
@@ -43,10 +55,20 @@ export const lote: Lote = {
       ...negativosDeIdentidade(base),
       ...negativosDeIdentidade(consultarReserva, consulta),
     ],
-    // Depois de revogar o acesso da família U6 ao paciente (efeito imediato).
+    // Depois de revogar os acessos da família U6 e do profissional U2 ao paciente (efeito
+    // imediato). Desde 20261202140000, ler o plano exige vínculo profissional: U2 também perde.
     revogada: [
       de(6, 'família com acesso revogado', base, 403),
-      de(2, 'profissional segue lendo', base, 200),
+      de(2, 'profissional com acesso revogado', base, 403),
+    ],
+    revogada_dedicada: [
+      de(8, 'vínculo revogado na mesma sessão dedicada', base, 403),
+      de(8, 'sessão dedicada ainda válida para o outro vínculo', outroPlano, 200),
+      de(9, 'vínculo do segundo familiar continua vigente', base, 200),
+    ],
+    encerrada_expirada_dedicada: [
+      de(8, 'sessão dedicada encerrada no banco', outroPlano, 401),
+      de(9, 'sessão Auth expirada no banco', base, 401),
     ],
     // FFCM_PLANO_ATIVADO desligado nos dois lados e ffcm.plano.ativo=false no banco.
     desligada: [de(1, 'interruptor desligado', base, 503)],

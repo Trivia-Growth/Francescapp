@@ -373,7 +373,7 @@ it('separa seções primárias de "Mais seções" e permite acesso a todas as pe
   expect(aoSelecionar).toHaveBeenLastCalledWith('rede');
 });
 
-it('abre "Mais seções" sozinho quando a seção ativa vem do segundo nível (link direto ou troca)', () => {
+it('abre o painel da equipe por link direto com o índice recolhido e a seção marcada', () => {
   const visao = secao('visao');
   const plano = secao('plano');
   const rede = secao('rede');
@@ -382,7 +382,8 @@ it('abre "Mais seções" sozinho quando a seção ativa vem do segundo nível (l
     secaoInicial: 'rede',
   });
   const mais = document.querySelector('#ficha-mais-secoes') as HTMLDetailsElement;
-  expect(mais.open).toBe(true);
+  expect(mais.open).toBe(false);
+  expect(mais.querySelector('summary')?.textContent).toContain('Seções ·');
   expect(aba('rede').getAttribute('aria-current')).toBe('true');
   ficha.selecionar('visao');
   expect(mais.open).toBe(false);
@@ -402,10 +403,8 @@ it('restringe a navegação por seta às abas primárias; as demais seguem a ord
   expect(document.activeElement).toBe(aba('visao'));
 });
 
-it('abre "Mais seções" antes de rolar até a aba secundária, não depois (senão o scroll é inútil)', () => {
+it('não rola até o controle recolhido ao abrir diretamente uma seção da equipe', () => {
   const rolar = vi.fn(function (this: HTMLElement) {
-    // No instante da rolagem, "Mais seções" já precisa estar aberto — rolar até uma aba
-    // dentro de um <details> fechado não leva a nada à vista.
     const mais = this.closest('#ficha-mais-secoes') as HTMLDetailsElement | null;
     if (mais) estadoAoRolar.push(mais.open);
   });
@@ -419,7 +418,7 @@ it('abre "Mais seções" antes de rolar até a aba secundária, não depois (sen
       primarias: ['visao'],
       secaoInicial: 'rede',
     });
-    expect(estadoAoRolar).toEqual([true]);
+    expect(estadoAoRolar).toEqual([]);
   } finally {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   }

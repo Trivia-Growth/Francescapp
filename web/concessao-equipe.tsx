@@ -15,8 +15,8 @@
  * O que NÃO mudou, de propósito (VIS-018): a lista, os rótulos que recusam valor
  * desconhecido e a barreira por linha.
  */
-import { LoaderCircle } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { LoaderCircle, MailOpen, RefreshCw, UserCheck, UserMinus, UserX } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ClienteFFCM } from './api.js';
 import { leituraPorSessao, RECURSO_EQUIPE } from './consultas.js';
 import { Botao, classesBotao } from './componentes/ui/botao.js';
@@ -25,7 +25,6 @@ import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { type ColunaTabela, ListaRotulada, Tabela } from './componentes/ui/tabela.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
-import { Superficie } from './componentes/ui/superficie.js';
 import './estilos/tema.css';
 
 type PaginaEquipe = Awaited<ReturnType<ClienteFFCM['listarProfissionais']>>;
@@ -65,29 +64,93 @@ function traduzir(mapa: Record<string, string>, chave: string, campo: string): s
   return texto;
 }
 
+/** Iniciais a partir do e-mail (a lista não traz nome): só decoração, oculta da leitura. */
+function iniciais(email: string): string {
+  const partes = (email.split('@')[0] ?? '').split(/[._-]+/).filter(Boolean);
+  return (
+    partes
+      .slice(0, 2)
+      .map((parte) => parte[0]?.toLocaleUpperCase('pt-BR'))
+      .join('') || '?'
+  );
+}
+
+/* Conta e concessão são dois fatos (SC-VIS-025-A): cada um tem coluna, rótulo e tom
+   próprios, para que convite pendente, conta desativada e acesso revogado nunca se
+   confundam pela cor nem pela posição. */
 const colunasEquipe = {
-  pessoa: { titulo: 'Pessoa', largura: 'w-2/5', celula: (item) => item.email },
+  pessoa: {
+    titulo: 'Pessoa',
+    largura: 'w-[40%]',
+    celula: (item) => (
+      <span className="administracao-pessoa">
+        {/* Iniciais por CSS: decorativas, fora do texto e da leitura da célula. */}
+        <span
+          className="francescato-avatar administracao-avatar"
+          data-iniciais={iniciais(item.email)}
+          aria-hidden="true"
+        />
+        <span className="administracao-pessoa-email">{item.email}</span>
+      </span>
+    ),
+  },
   perfil: {
-    titulo: 'Perfil',
-    largura: 'w-1/5',
+    titulo: 'Função',
+    largura: 'w-[18%]',
     celula: (item) => traduzir(perfisEquipe, item.perfil, 'perfil'),
   },
   conta: {
     titulo: 'Conta',
-    largura: 'w-[18%]',
-    celula: (item) => (item.ativo === false ? 'Conta desativada' : 'Conta ativa'),
+    largura: 'w-[20%]',
+    celula: (item) =>
+      item.ativo === false ? (
+        <MarcaEstado data-situacao="desativada" tom="contorno">
+          Conta desativada
+        </MarcaEstado>
+      ) : (
+        <MarcaEstado data-situacao="ativa">Conta ativa</MarcaEstado>
+      ),
   },
   estado: {
-    titulo: 'Estado',
+    titulo: 'Concessão',
     largura: 'w-[22%]',
-    celula: (item) => <MarcaEstado>{traduzir(estadosEquipe, item.estado, 'estado')}</MarcaEstado>,
+    celula: (item) => (
+      <MarcaEstado data-situacao={item.estado}>
+        {traduzir(estadosEquipe, item.estado, 'estado')}
+      </MarcaEstado>
+    ),
   },
 } satisfies Record<string, ColunaTabela<ItemEquipe>>;
 
 const { pessoa, perfil, conta, estado } = colunasEquipe;
 const colunasTabela = [pessoa, perfil, conta, estado];
-const camposLista = [pessoa, perfil, estado, conta];
+const camposLista = [pessoa, perfil, conta, estado];
 const tituloRegistros = 'Pessoas com acesso concedido';
+
+type FiltroEquipe = 'todos' | 'vinculada' | 'pendente' | 'revogada' | 'desativada';
+
+const FILTROS: readonly { valor: FiltroEquipe; rotulo: string }[] = [
+  { valor: 'todos', rotulo: 'Todos' },
+  { valor: 'vinculada', rotulo: 'Acesso ativo' },
+  { valor: 'pendente', rotulo: 'Convite pendente' },
+  { valor: 'revogada', rotulo: 'Acesso revogado' },
+  { valor: 'desativada', rotulo: 'Conta desativada' },
+];
+
+function correspondeAoFiltro(item: ItemEquipe, filtro: FiltroEquipe): boolean {
+  if (filtro === 'todos') return true;
+  if (filtro === 'desativada') return item.ativo === false;
+  return item.estado === filtro;
+}
+
+const numero = new Intl.NumberFormat('pt-BR');
+
+const INDICADORES = [
+  { filtro: 'vinculada', rotulo: 'Acesso ativo', Icone: UserCheck },
+  { filtro: 'pendente', rotulo: 'Convite pendente', Icone: MailOpen },
+  { filtro: 'revogada', rotulo: 'Acesso revogado', Icone: UserX },
+  { filtro: 'desativada', rotulo: 'Conta desativada', Icone: UserMinus },
+] as const;
 
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
  *  acessível continua no `role="status"` da tela; isto é só a pintura. */
@@ -118,6 +181,8 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
   const [erroLista, definirErroLista] = useState(false);
   const [carregandoLista, definirCarregandoLista] = useState(true);
   const [temMais, definirTemMais] = useState(Boolean(retida?.proximo_cursor));
+  const [filtro, definirFiltro] = useState<FiltroEquipe>('todos');
+  const idTitulo = useId();
   const consultandoListaRef = useRef(false);
   const cursorListaRef = useRef<string | undefined>(retida?.proximo_cursor ?? undefined);
 
@@ -177,22 +242,30 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
           }
         />
       );
+    const visiveis = itens.filter((item) => correspondeAoFiltro(item, filtro));
+    if (itens.length && !visiveis.length)
+      return (
+        <EstadoVazio
+          titulo="Ninguém nesta situação entre as pessoas carregadas"
+          texto="Escolha outro filtro ou carregue mais registros."
+        />
+      );
     if (itens.length)
       return (
         <div className="@container/equipe min-w-0">
           <ListaRotulada
-            itens={itens}
+            itens={visiveis}
             colunas={camposLista}
             chave={(item) => item.id}
             rotulo={tituloRegistros}
-            className="@tabela/equipe:hidden"
+            className="administracao-registros-lista @tabela/equipe:hidden"
           />
           <Tabela
-            itens={itens}
+            itens={visiveis}
             colunas={colunasTabela}
             chave={(item) => item.id}
             rotulo={tituloRegistros}
-            className="hidden @tabela/equipe:table"
+            className="administracao-registros-tabela hidden @tabela/equipe:table"
           />
         </div>
       );
@@ -205,53 +278,95 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
     );
   }
 
+  const contagem = (alvo: FiltroEquipe) =>
+    itens.filter((item) => correspondeAoFiltro(item, alvo)).length;
+  // Os números contam o que foi lido; com mais páginas, a legenda diz que é parcial.
+  const recorte = temMais ? 'Entre as carregadas' : 'Na equipe';
+  const mostrarIndicadores = itens.length > 0 && !erroLista;
+
   return (
-    // V2: a lista de Equipe é uma tabela de quatro colunas e pede a largura toda do conteúdo;
-    // as demais áreas continuam no limite de leitura de 78ch (`index.html`).
-    <div className="grid gap-6" data-largura="ampla">
-      <Superficie
-        titulo="Equipe"
-        descricao="Quem já tem acesso ao sistema. Conceder e revogar continua sendo decidido no servidor."
-        acao={
-          <div className="flex flex-wrap gap-2">
-            {/* Convidar é página própria (fatia 7): o link só navega; quem concede é o servidor. */}
-            <a
-              href="#administracao/convidar-equipe"
-              className={classesBotao({ peso: 'principal' })}
-            >
-              Convidar alguém
-            </a>
+    // A coleção pede a largura toda do painel (R4); o limite de 78ch é das telas de leitura.
+    <section
+      className="francescato-tela administracao-colecao"
+      data-largura="ampla"
+      aria-labelledby={idTitulo}
+    >
+      <header className="administracao-cabecalho">
+        <div>
+          <h2 id={idTitulo}>Equipe</h2>
+          <p>
+            Contas e concessões de quem acessa o sistema. O acesso a cada caso é concedido na Ficha;
+            conceder e revogar continua sendo decidido no servidor.
+          </p>
+        </div>
+        {/* Convidar é página própria (fatia 7): o link só navega; quem concede é o servidor. */}
+        <a href="#administracao/convidar-equipe" className={classesBotao({ peso: 'principal' })}>
+          Convidar alguém
+        </a>
+      </header>
+
+      {mostrarIndicadores ? (
+        <dl className="francescato-indicadores administracao-indicadores">
+          {INDICADORES.map(({ filtro: alvo, rotulo, Icone }) => (
+            <div key={alvo}>
+              <Icone size={22} aria-hidden="true" />
+              <dt>{rotulo}</dt>
+              <dd>
+                <strong>{numero.format(contagem(alvo))}</strong>
+                <small>{recorte}</small>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      <div className="francescato-painel administracao-registros">
+        <div className="administracao-registros-barra">
+          {itens.length && !erroLista ? (
+            <fieldset className="francescato-filtros-rapidos administracao-filtros">
+              <legend className="sr-only">Filtrar pessoas carregadas por situação</legend>
+              {FILTROS.map(({ valor, rotulo }) => (
+                <Botao
+                  key={valor}
+                  aria-pressed={filtro === valor}
+                  aoAtivar={() => definirFiltro(valor)}
+                >
+                  {rotulo}
+                </Botao>
+              ))}
+            </fieldset>
+          ) : (
+            <span />
+          )}
+          <div className="administracao-registros-utilidade">
+            <output className="text-(length:--texto-1) text-texto-suave" aria-live="polite">
+              {statusLista}
+            </output>
             <Botao
               peso="secundario"
               disabled={carregandoLista}
               aria-busy={carregandoLista || undefined}
               aoAtivar={() => void carregarLista()}
             >
+              {carregandoLista ? <Indicador /> : <RefreshCw size={16} aria-hidden="true" />}
               Atualizar lista
-              {carregandoLista ? <Indicador /> : null}
             </Botao>
           </div>
-        }
-      >
-        <div className="grid gap-4">
-          <output className="m-0 text-(length:--texto-1) text-texto-suave block" aria-live="polite">
-            {statusLista}
-          </output>
-          <Esqueleto ocupado={carregandoLista}>{conteudoDaLista()}</Esqueleto>
-          {temMais ? (
-            <div className="flex justify-end">
-              <Botao
-                peso="secundario"
-                disabled={carregandoLista}
-                aoAtivar={() => void carregarLista(true)}
-              >
-                Carregar mais
-              </Botao>
-            </div>
-          ) : null}
         </div>
-      </Superficie>
-    </div>
+        <Esqueleto ocupado={carregandoLista}>{conteudoDaLista()}</Esqueleto>
+        {temMais ? (
+          <div className="flex justify-end pt-4">
+            <Botao
+              peso="secundario"
+              disabled={carregandoLista}
+              aoAtivar={() => void carregarLista(true)}
+            >
+              Carregar mais
+            </Botao>
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

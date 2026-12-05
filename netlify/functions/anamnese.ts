@@ -3,14 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { listaConfigurada, servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaAnamneseNativa } from './_shared/entrada-anamnese-nativa.ts';
 
-export const config = {
-  path: [
-    '/api/pacientes/:paciente_id/anamnese',
-    '/api/pacientes/:paciente_id/anamnese/historico',
-    '/api/anamnese/historico/disponibilidade',
-  ],
-};
-
 let entrada: ReturnType<typeof criarEntradaAnamneseNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

@@ -43,7 +43,7 @@ SOFTWARE.
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self' https://ndbzhtraromokxjjmoav.supabase.co https://accounts.google.com; object-src 'none'; require-trusted-types-for 'script'; trusted-types ffcm-casca">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self' https://ndbzhtraromokxjjmoav.supabase.co https://accounts.google.com; object-src 'none'; require-trusted-types-for 'script'; trusted-types ffcm-casca">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="referrer" content="same-origin">
     <meta name="color-scheme" content="light">
@@ -54,6 +54,7 @@ SOFTWARE.
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icones/ffcm-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="/icones/ffcm-180.png">
+    <link rel="preload" href="./assets/fonts/cormorant-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="./estilos/tema.css">
     <!-- Abre e fecha o diálogo de cadastro. Carregado antes de main.ts para que o
          diálogo já esteja aberto quando main.ts põe o foco no título do formulário. -->
@@ -63,24 +64,39 @@ SOFTWARE.
   <body>
     <a class="fixed -top-[100px] left-4 z-10 bg-(--white) p-3 focus:top-3" href="#conteudo">Ir para o conteúdo</a>
     <header id="topo-acesso" class="[body:has(#patients-view:not([hidden]))_&]:hidden flex items-center gap-sistema-4">
-      <img class="casca-assinatura" src="/convite-familiar/assets/francescato-assinatura.jpg" width="1280" height="1280" alt="Francescato Family Case Management">
-      <span class="font-serifada text-pagina-barra">FFCMApp</span>
+      <img class="acesso-assinatura" src="./assets/acesso-assinatura.webp" width="448" height="134" alt="Francescato Family Case Management">
+      <span class="acesso-marca-produto [body:has(#login-view:not([hidden]))_&]:hidden">FFCMApp</span>
     </header>
     <div id="casca-barra"></div>
     <main id="conteudo" tabindex="-1">
       <div id="estado-rede-raiz" class="contents"></div>
       <p id="revalidacao-status" class="before:inline-block before:size-[.8em] before:me-[.6em] before:rounded-full before:border-2 before:border-current before:border-r-transparent before:content-[''] before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mb-4 rounded-[7px] bg-(--panel) px-[14px] py-3 text-(length:--texto-2) data-[tone=error]:text-(--error)" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
-      <section id="login-view" class="mx-auto grid max-w-[1180px] gap-6 px-[5%] pt-8 pb-7 max-[760px]:gap-5 max-[760px]:px-5 max-[760px]:pt-7 max-[760px]:pb-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(360px,460px)] min-[900px]:grid-rows-[auto_1fr] min-[900px]:items-start min-[900px]:gap-x-8 min-[900px]:pt-[calc(var(--espaco-8)+var(--espaco-5))] min-[900px]:[grid-template-areas:'apresentacao_caminhos'_'rodape_caminhos']" aria-labelledby="login-title">
-        <div class="grid justify-items-start gap-5 min-[900px]:[grid-area:apresentacao]">
-          <h1 id="login-title" class="mb-0 max-w-[14ch] text-[clamp(2.5rem,5vw,4.5rem)] max-[760px]:max-w-none" tabindex="-1">Estamos aqui com você.</h1>
+      <section id="login-view" class="acesso-layout" aria-labelledby="login-title">
+        <picture class="acesso-imagem">
+          <source media="(max-width: 699px)" srcset="./assets/acesso-poltrona-retrato.webp">
+          <img src="./assets/acesso-poltrona-1120.webp"
+            srcset="./assets/acesso-poltrona-1120.webp 1120w, ./assets/acesso-poltrona-1600.webp 1600w"
+            sizes="100vw" width="1120" height="630" alt="" fetchpriority="high">
+        </picture>
+        <div class="acesso-apresentacao">
+          <svg class="acesso-ramo" viewBox="0 0 144 92" aria-hidden="true" focusable="false">
+            <path pathLength="1" d="M4 85C41 76 85 51 131 12
+              M32 74Q31 50 18 41Q14 61 32 74 M48 67Q65 79 86 72Q70 62 48 67
+              M58 61Q56 34 38 24Q39 47 58 61 M77 50Q98 61 116 50Q96 45 77 50
+              M90 44Q90 22 74 12Q72 30 90 44 M107 31Q127 34 140 22Q123 17 107 31
+              M117 23Q117 10 132 4Q134 15 117 23"/>
+          </svg>
+          <h1 id="login-title" tabindex="-1">Estamos aqui<br>com você.</h1>
+          <p>Acompanhe o cuidado da sua família.</p>
         </div>
-        <section class="casca-painel-acesso w-full max-w-[460px] rounded-dialogo min-[900px]:max-w-none min-[900px]:[grid-area:caminhos]" aria-label="Formas de entrar">
-          <div class="p-5 [&>form:first-child]:mt-0 [&>details]:border-t [&>details]:border-(--line) [&>details:last-of-type]:border-b [&_details>summary+p]:mb-4 [&_details>summary+p]:text-(length:--texto-1) [&_details>summary+p]:text-(--muted) [&_details>details]:mt-4 [&_details>details]:border-t [&_details>details]:border-(--line) [&_summary]:flex [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-3 [&_summary]:py-3 [&_summary]:font-semibold [&_summary]:text-(--primary) [&_summary]:after:content-['▾'] [&_details[open]>summary]:after:content-['▴'] [&_summary::-webkit-details-marker]:hidden">
+        <section class="acesso-cartao casca-painel-acesso rounded-dialogo" aria-labelledby="acesso-formas-titulo">
+          <h2 id="acesso-formas-titulo">Entre na sua conta</h2>
+          <div class="acesso-formas">
             <form id="google-login-form" action="/api/auth/google" method="post">
               <input type="hidden" name="fluxo" id="google-fluxo">
               <button id="google-login-submit" data-peso="principal" type="submit">Entrar com Google da organização</button>
             </form>
-            <p class="mt-3 mb-5 text-(length:--texto-1) text-(--muted)">Entrar não concede acesso automaticamente. A conexão com a agenda será solicitada separadamente.</p>
+            <p class="acesso-nota-google">Entrar não concede acesso automaticamente. A conexão com a agenda será solicitada separadamente.</p>
             <details id="acesso-interno" aria-busy="false">
               <summary>Entrar com e-mail e senha</summary>
             </details>
@@ -124,14 +140,11 @@ SOFTWARE.
             </details>
             <p id="login-feedback" class="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)" role="status" aria-live="polite" aria-atomic="true"></p>
           </div>
+          <div class="acesso-rodape">
+            <p>Acesso restrito a pessoas previamente autorizadas.</p>
+            <span class="rounded-controle bg-(--areia-superficie) px-3 py-1 font-semibold text-(--areia-texto)">Ambiente de teste · dados fictícios</span>
+          </div>
         </section>
-        <!-- O aviso de ambiente e a nota de restrição continuam na tela, por exigência de
-             ambiente e de política, mas depois do bloco de acesso: quem chega procura o
-             caminho de entrada, não o aviso. A política não muda, só o lugar da fala. -->
-        <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 max-[760px]:mt-5 min-[900px]:[grid-area:rodape]">
-          <span class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] flex-none text-start">Ambiente de teste · dados fictícios</span>
-          <p class="m-0 text-(length:--texto-1) text-(--muted)">Acesso restrito a pessoas previamente autorizadas.</p>
-        </div>
       </section>
 
       <section id="patients-view" class="mx-auto" aria-label="Pacientes" hidden>
@@ -235,11 +248,14 @@ SOFTWARE.
           </dialog>
         </div>
         <section id="administracao-view" class="administracao" aria-labelledby="administracao-title" hidden>
-          <div class="mb-9 flex flex-wrap items-center justify-between gap-5 max-[760px]:mb-[20px] max-[760px]:gap-4 [&_p]:mt-3 [&_p]:text-(--muted)">
-            <div><h2 id="administracao-title" class="sr-only" tabindex="-1">Administração</h2><p>Ajustes, autorizações e registros institucionais do acompanhamento.</p></div>
+          <h2 id="administracao-title" class="sr-only" tabindex="-1">Administração</h2>
+          <div class="administracao-grade">
+            <nav id="administracao-abas" class="administracao-indice" aria-label="Áreas da administração"></nav>
+            <div class="administracao-painel">
+              <p id="administracao-caminho" class="administracao-caminho"></p>
+              <div id="administracao-conteudo" class="grid max-w-[78ch] gap-[20px] has-[[data-largura=ampla]]:max-w-none max-[560px]:gap-4 [&>*]:min-w-0"></div>
+            </div>
           </div>
-          <nav id="administracao-abas" aria-label="Áreas da administração"></nav>
-          <div id="administracao-conteudo" class="grid max-w-[78ch] gap-[20px] has-[[data-largura=ampla]]:max-w-none max-[560px]:gap-4 [&>*]:min-w-0"></div>
         </section>
 
         <section id="regras-view" class="regras-view" aria-labelledby="regras-title" hidden>
@@ -260,6 +276,6 @@ SOFTWARE.
       <noscript><p class="mx-auto my-[32px] p-5">Ative JavaScript para entrar e consultar pacientes. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
     </main>
     <div id="raiz-react"></div>
-    <footer id="rodape" class="[body:has(#patients-view:not([hidden]))_&]:ms-(--largura-casca) [body:has(#patients-view:not([hidden]))_&]:me-0 [body:has(#patients-view:not([hidden]))_&]:pl-[4%] max-[760px]:[body:has(#patients-view:not([hidden]))_&]:pl-0 mx-[5%] flex flex-wrap justify-between gap-x-[24px] gap-y-2 py-[22px] text-(length:--texto-1) text-(--muted) max-[760px]:mx-[22px]">FFCMApp <span>Francescato · Family Case Management</span><span id="rodape-ambiente" class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] max-[760px]:order-3 max-[760px]:basis-full max-[760px]:text-center max-[760px]:[body:has(#patients-view:not([hidden]))_&]:px-2 max-[760px]:[body:has(#patients-view:not([hidden]))_&]:py-[3px]">Ambiente de teste · dados fictícios</span></footer>
+    <footer id="rodape" class="[body:has(#login-view:not([hidden]))_&]:hidden [body:has(#patients-view:not([hidden]))_&]:ms-(--largura-casca) [body:has(#patients-view:not([hidden]))_&]:me-0 [body:has(#patients-view:not([hidden]))_&]:pl-[4%] max-[1024px]:[body:has(#patients-view:not([hidden]))_&]:px-(--recuo-casca) mx-[5%] flex flex-wrap justify-between gap-x-[24px] gap-y-2 py-[22px] text-(length:--texto-1) text-(--muted) max-[760px]:mx-[22px]">FFCMApp <span>Francescato · Family Case Management</span><span id="rodape-ambiente" class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] max-[760px]:order-3 max-[760px]:basis-full max-[760px]:text-center max-[760px]:[body:has(#patients-view:not([hidden]))_&]:px-2 max-[760px]:[body:has(#patients-view:not([hidden]))_&]:py-[3px]">Ambiente de teste · dados fictícios</span></footer>
   </body>
 </html>

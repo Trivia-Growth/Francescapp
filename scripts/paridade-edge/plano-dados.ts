@@ -8,6 +8,7 @@ import { outroPaciente, paciente } from './plano-comum.ts';
 assert.equal(process.env.FFCM_VAULT_DB_HOST, 'db.localhost');
 assert.equal(process.env.FFCM_SUPABASE_URL, 'http://127.0.0.1:55421');
 const { pool, referencias, keyIdAtestado } = configurarDependenciasNativas(process.env);
+const soEquipe = process.argv.includes('--so-equipe');
 const comandos = ['begin;'];
 const envelopeSql = (envelope: unknown) =>
   `'${JSON.stringify(envelope).replaceAll("'", "''")}'::jsonb`;
@@ -26,13 +27,15 @@ try {
     );
   }
 
-  for (const [n, paciente_id, visibilidade] of [
-    [31, paciente, 'publica'],
-    [32, paciente, 'interna'],
-    [33, outroPaciente, 'publica'],
-  ] as const) {
+  const objetivos = [
+    [31, paciente, 'publica', 1],
+    [32, paciente, 'publica', 1],
+    [32, paciente, 'interna', 2],
+    [33, outroPaciente, 'publica', 1],
+  ] as const;
+  for (const [n, paciente_id, visibilidade, versao] of soEquipe ? [] : objetivos) {
     const objetivo_id = `60000000-0000-4000-8000-0000000000${n}`;
-    const registro_id = `61000000-0000-4000-8000-0000000000${n}`;
+    const registro_id = `61000000-0000-4000-8000-0000000000${versao === 1 ? n : 34}`;
     const objetivo = {
       descricao: `objetivo fictício ${n}`,
       area: 'saude',
@@ -43,28 +46,35 @@ try {
       estado: 'proposto',
     };
     const envelope = await cifra.cifrar(
-      JSON.stringify({ objetivo, ator_usuario_id: pessoa(1), data: '2026-12-01T12:00:00.000Z' }),
+      JSON.stringify({
+        objetivo,
+        ator_usuario_id: pessoa(1),
+        data: '2026-12-01T12:00:00.000Z',
+        ...(versao === 2 ? { motivo: 'Publicação retirada' } : {}),
+      }),
       {
         tabela: 'cadastro.objetivo_cuidado_versao',
         paciente_id,
         objetivo_id,
         registro_id,
-        versao: 1,
+        versao,
         campo: 'conteudo',
         formato: 1,
       },
     );
-    comandos.push(
-      `insert into cadastro.objetivo_cuidado(id,paciente_id) values ('${objetivo_id}','${paciente_id}');`,
-    );
-    comandos.push(`insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade)
-      values ('${registro_id}','${objetivo_id}',1,${envelopeSql(envelope)},'${pessoa(1)}','${visibilidade}');`);
+    if (versao === 1)
+      comandos.push(
+        `insert into cadastro.objetivo_cuidado(id,paciente_id) values ('${objetivo_id}','${paciente_id}');`,
+      );
+    comandos.push(`insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,versao_esperada,conteudo_cifrado,criado_por_usuario_id,visibilidade)
+      values ('${registro_id}','${objetivo_id}',${versao},${versao === 1 ? 'null' : 1},${envelopeSql(envelope)},'${pessoa(1)}','${visibilidade}');`);
   }
 
-  for (const [n, visibilidade] of [
+  const orientacoes = [
     [31, 'publica'],
     [32, 'interna'],
-  ] as const) {
+  ] as const;
+  for (const [n, visibilidade] of soEquipe ? [] : orientacoes) {
     const orientacao_id = `62000000-0000-4000-8000-0000000000${n}`;
     const registro_id = `63000000-0000-4000-8000-0000000000${n}`;
     const conteudo = {

@@ -101,9 +101,11 @@ it.each([
         expect(atividade.value).toBe('Rascunho fictício');
       }
     }
-    expect(consultasDoCaso).toEqual(
-      atalho ? [`${caminhoCaso}/vinculo`, `${caminhoCaso}/diario`] : [`${caminhoCaso}/diario`],
-    );
+    expect(consultasDoCaso).toEqual([
+      ...(atalho ? [`${caminhoCaso}/vinculo`] : []),
+      `${caminhoCaso}/retrato-equipe`,
+      `${caminhoCaso}/diario`,
+    ]);
   } finally {
     await liberarCatalogo();
   }

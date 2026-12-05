@@ -1,10 +1,9 @@
 import {
-  campoCifradoSchema,
   criarAcessoPacienteSchema,
   revogarAcessoPacienteSchema,
-  uuidSchema,
-  type AdaptadorCifra,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/cadastro.ts';
+import { campoCifradoSchema, uuidSchema } from '../../contracts/src/comum.ts';
+import type { AdaptadorCifra } from '../../contracts/src/rpc.ts';
 
 /** Preparação server-only. Não autentica, autoriza ou comprova perfil do usuário. */
 export async function prepararConcessaoAcessoPaciente(

@@ -261,3 +261,18 @@ describe('cifra autenticada do rascunho de diário (AAD paciente/autor/rascunho/
     );
   });
 });
+
+it('recupera a publicação familiar apenas com a revisão cifrada', async () => {
+  const cifra = criarCifraParaTeste();
+  const aad = {
+    tabela: 'cadastro.portal_familia_publicacao',
+    registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567a',
+    campo: 'conteudo',
+    formato: 1,
+  } as const;
+  const envelope = await cifra.cifrar('Recado fictício', aad);
+  await expect(cifra.decifrar(envelope, aad)).resolves.toBe('Recado fictício');
+  await expect(
+    cifra.decifrar(envelope, { ...aad, registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567b' }),
+  ).rejects.toThrow('Não foi possível processar o campo cifrado.');
+});

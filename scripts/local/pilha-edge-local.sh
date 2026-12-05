@@ -1,6 +1,7 @@
 #!/bin/sh
 # Uso: scripts/local/pilha-edge-local.sh subir <lote>   pilha + esquema de produção + fixture do lote
 #      scripts/local/pilha-edge-local.sh fixture <lote> recarrega só a fixture (zera a anterior)
+#      scripts/local/pilha-edge-local.sh migrar          aplica migrations após a referência descartável
 #      scripts/local/pilha-edge-local.sh cofre          TLS + cofre fictício na pilha de pé (subir já faz)
 #      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 55426)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
@@ -14,6 +15,7 @@
 # Sobe a partir de uma cópia do config.toml sem migrations, sob a trava ffcm-pilha. As chaves
 # impressas por `ambiente` são as de demonstração da pilha local, nunca as de um projeto remoto.
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
 trabalho=${FFCM_PILHA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha-edge}
@@ -21,7 +23,7 @@ banco=supabase_db_ffcmapp
 # Faixa do Francescapp (554xx); nunca a 8000, que outros projetos da VM usam.
 porta_edge=${FFCM_EDGE_PORTA:-55426}
 case "$porta_edge" in *[!0-9]*) echo 'pilha-edge: porta inválida.' >&2; exit 64 ;; esac
-modo=${1:?modo: subir|fixture|servir|ambiente|parar}
+modo=${1:?modo: subir|fixture|migrar|servir|ambiente|parar}
 shift
 
 sql() { docker exec -i "$banco" psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
@@ -115,7 +117,9 @@ case "$modo" in
       grep -vxF -e public -e "$existentes" | while read -r papel; do
         case "$papel" in *_login) atributo=login ;; *) atributo=nologin ;; esac
         echo "create role \"$papel\" $atributo noinherit;"
-      done | sql >/dev/null
+      # Como postgres, como em produção (as migrations os criaram como postgres): no PG16+ o
+      # criador recebe ADMIN automático, que as migrations usam para conceder SET a si mesmas.
+      done | docker exec -i "$banco" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null
     sql < "$referencia/schema.sql" > "$trabalho/restauracao.log" 2>&1 || {
       grep -m5 ERROR "$trabalho/restauracao.log"; exit 1; }
     sql < "$referencia/complemento.sql" >/dev/null
@@ -128,6 +132,23 @@ case "$modo" in
     echo "pilha-edge: de pé (API 127.0.0.1:55421)."
     ;;
   fixture) fixture "${1:?lote}" ;;
+  migrar)
+    if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ]; then
+      exec "$local_dir/com-trava.sh" pilha "$local_dir/guarda-local.sh" "$0" migrar
+    fi
+    # A pilha deste diretório precisa ter sido restaurada da referência nesta execução.
+    if [ "$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.workdir" }}' "$banco")" != "$trabalho" ]; then
+      echo 'pilha-edge: migrations exigem a pilha descartável deste diretório.' >&2
+      exit 75
+    fi
+    maxima=$(cat "$raiz/supabase/referencia/producao/versao-maxima.txt")
+    for arquivo in "$raiz"/supabase/migrations/*.sql; do
+      nome=${arquivo##*/}
+      [ "${nome%%_*}" -gt "$maxima" ] || continue
+      sql < "$arquivo" >/dev/null
+    done
+    sql -c "notify pgrst, 'reload schema'" >/dev/null
+    ;;
   cofre) cofre; echo "pilha-edge: TLS e cofre fictício aplicados." ;;
   ambiente)
     (cd "$trabalho" && supabase status -o env 2>/dev/null) | awk -F= '
@@ -156,6 +177,8 @@ case "$modo" in
     # nome do cookie do Supabase deriva do host. O runtime publicado é provado no deploy preview.
     set -- "$@" nohup "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
       --config supabase/functions/deno.json
+    # FFCM_PROVA_EDGE_FUNCAO=api serve a agregadora no lugar da função de domínio (design E11).
+    [ "${FFCM_PROVA_EDGE_FUNCAO:-}" != api ] || funcao=api
     case "$funcao" in
       barreira-acesso|barreira-contato|barreira-equipe|barreira-tarefa)
         set -- "$@" scripts/paridade-edge/barreiras-servir.ts "$funcao" "$porta_edge" ;;

@@ -1,4 +1,5 @@
-import { assinaturasRpc, uuidSchema } from '../../../../packages/contracts/src/index.ts';
+import { uuidSchema } from '../../../../packages/contracts/src/comum.ts';
+import { assinaturasRpc } from '../../../../packages/contracts/src/rpc.ts';
 import type { criarCifraRefresh } from '../sessao/cifra-refresh.ts';
 import { criarProvaGeracao } from '../sessao/prova-geracao.ts';
 import type { criarEntradaGoogleComProva } from './entrada-google-prova.ts';

@@ -19,7 +19,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
-import { assinarCaminhoLocal } from './paridade-edge/assinatura-local.ts';
+import { assinarCaminhoLocal, funcaoPublicada } from './paridade-edge/assinatura-local.ts';
 import { criarSessaoFicticia, nomeCookieSessao } from './paridade-edge/sessao-ficticia.ts';
 import type { Caso, ChamarCaso, Lote } from './paridade-edge/tipos.ts';
 
@@ -48,8 +48,8 @@ const edgeBase = exigir('FFCM_PROVA_EDGE_BASE');
 const assinaturaMestra = exigir('FFCM_PROXY_ASSINATURA_MESTRA');
 const segredoJwt = exigir('FFCM_PROVA_JWT_SECRET');
 const origem = new URL(exigir('FFCM_APP_ORIGIN')).origin;
-for (const local of [supabaseUrl, edgeBase, origem])
-  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(local)) {
+for (const local of [supabaseUrl, edgeBase, origem.replace(/^https:/, 'http:')])
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(local)) {
     console.error('A prova só roda contra a pilha local.');
     process.exit(2);
   }
@@ -106,14 +106,16 @@ const chamar: ChamarCaso = async (caso, plataforma) => {
   const corpo = plataforma === 'node' ? (caso.corpoNetlify ?? caso.corpo) : caso.corpo;
   const opcoes = {
     method: caso.metodo ?? 'GET',
-    redirect: 'manual' as const,
     headers: cabecalhos,
     ...(corpo === undefined ? {} : { body: corpo }),
   };
   if (plataforma === 'node') return antiga(new Request(url, opcoes));
   const assinatura = await assinarCaminhoLocal(lote.funcao, url, assinaturaMestra);
   if (assinatura) cabecalhos.set('x-nf-sign', assinatura);
-  return fetch(`${edgeBase}/${lote.funcao}${caso.caminho}`, opcoes);
+  return fetch(`${edgeBase}/${funcaoPublicada(lote.funcao)}${caso.caminho}`, {
+    ...opcoes,
+    redirect: 'manual',
+  });
 };
 
 const falhas: unknown[] = [];

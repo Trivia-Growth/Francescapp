@@ -65,7 +65,7 @@ function fornecedor(metodo: 'interno' | 'google_workspace' = 'interno') {
     if (url.pathname === '/auth/v1/user') return Response.json(identidade);
     if (
       url.pathname === '/rest/v1/rpc/admitir_sessao_interna_nativa' ||
-      url.pathname === '/rest/v1/rpc/consultar_sessao_nativa'
+      url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa'
     )
       return Response.json(sessao);
     if (url.pathname === '/rest/v1/rpc/confirmar_email_acesso_interno_nativo')

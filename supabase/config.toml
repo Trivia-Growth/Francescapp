@@ -157,6 +157,29 @@ verify_jwt = false
 verify_jwt = false
 
 # ── Lote 5 — conteúdo clínico ──
+[functions.anamnese]
+verify_jwt = false
+
+[functions.diario]
+verify_jwt = false
+
+[functions.saude]
+verify_jwt = false
+
+[functions.linha-tempo]
+verify_jwt = false
+
+[functions.contexto-cuidado]
+verify_jwt = false
+
+[functions.rede-cuidado]
+verify_jwt = false
+
+[functions.pendencias]
+verify_jwt = false
+
+[functions.documentos]
+verify_jwt = false
 
 
 # ── Lote 6 — integrações externas ──
@@ -211,4 +234,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.turnos]
+verify_jwt = false
+
+# ── Agregadora `api` (design E11): os mesmos caminhos das funções de domínio, com a mesma
+# conferência de `x-nf-sign` (chave derivada de `api` + padrão) antes de importar o domínio. ──
+[functions.api]
 verify_jwt = false

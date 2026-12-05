@@ -9,7 +9,7 @@
  *  O que continua igual: a pendência agregada (consentimento OU turno OU execução) é o que
  *  chega a quem hospeda; o consentimento é o mesmo controlador, entregue ao turno para a
  *  coleta na abertura e no encerramento; e desmontar encerra também o serviço da execução. */
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ServicoTurnoExecucao } from './servico-turno-execucao-http.ts';
 import type { ServicoTurnoHttp } from './servico-turno-http.ts';
 import type { PortasConversaoOcorrencia } from './turno-execucao-conversao.js';
@@ -23,17 +23,20 @@ type Opcoes = {
   administrador: boolean;
   acessoPerdido(erro?: unknown): void;
   alteracaoPendente(valor: boolean): void;
+  acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
   conversao?: PortasConversaoOcorrencia;
   criarServicosFicha?(): ServicosFichaPlantao;
 };
 
 export function TurnoComExecucao({
   pacienteId,
+  nomeCaso,
   turno,
   execucao,
   opcoes,
 }: {
   pacienteId: string;
+  nomeCaso?: string;
   turno: ServicoTurnoHttp;
   execucao: ServicoTurnoExecucao;
   opcoes: Opcoes;
@@ -50,6 +53,7 @@ export function TurnoComExecucao({
   );
   const pendenteLocalizacao = useRef(pendente('localizacao'));
   const pendenteTurno = useRef(pendente('turno'));
+  const [localizacaoAberta, definirLocalizacaoAberta] = useState(false);
   const localizacao = usarConsentimentoTurno(
     {
       consultar: () => execucao.consentimento(),
@@ -62,33 +66,44 @@ export function TurnoComExecucao({
     },
   );
   return (
-    <>
-      <div>
-        <ConsentimentoTurno controle={localizacao} />
-      </div>
-      <div>
-        <TelaTurnoProprio
-          pacienteId={pacienteId}
-          servico={turno}
-          opcoes={{
-            acessoPerdido: () => opcoesRef.current.acessoPerdido(),
-            alteracaoPendente: pendenteTurno.current,
-            localizacao,
-            renderizarExecucao: (atual, alteracaoPendente) => (
-              <ExecucaoTurno
-                pacienteId={pacienteId}
-                turno={atual}
-                servico={execucao}
-                opcoes={{
-                  ...opcoes,
-                  acessoPerdido: (erro) => opcoesRef.current.acessoPerdido(erro),
-                  alteracaoPendente,
-                }}
-              />
-            ),
-          }}
-        />
-      </div>
-    </>
+    <TelaTurnoProprio
+      pacienteId={pacienteId}
+      nomeCaso={nomeCaso}
+      servico={turno}
+      opcoes={{
+        acessoPerdido: (erro) => opcoesRef.current.acessoPerdido(erro),
+        alteracaoPendente: pendenteTurno.current,
+        ...(opcoes.acompanharRevalidacao
+          ? { acompanharRevalidacao: opcoes.acompanharRevalidacao }
+          : {}),
+        localizacao,
+        painelLocalizacao: (
+          <details
+            className="meu-turno-localizacao"
+            onToggle={({ currentTarget }) => {
+              if (!currentTarget.open) return;
+              definirLocalizacaoAberta(true);
+              localizacao.iniciar();
+            }}
+          >
+            <summary>Localização opcional</summary>
+            {localizacaoAberta ? <ConsentimentoTurno controle={localizacao} /> : null}
+          </details>
+        ),
+        renderizarExecucao: (atual, alteracaoPendente, acompanharRevalidacao) => (
+          <ExecucaoTurno
+            pacienteId={pacienteId}
+            turno={atual}
+            servico={execucao}
+            opcoes={{
+              ...opcoes,
+              acessoPerdido: (erro) => opcoesRef.current.acessoPerdido(erro),
+              alteracaoPendente,
+              acompanharRevalidacao,
+            }}
+          />
+        ),
+      }}
+    />
   );
 }

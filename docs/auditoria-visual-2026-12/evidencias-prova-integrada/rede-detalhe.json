@@ -1,0 +1,970 @@
+{
+  "sha": "5363667266e949176107adf22e391507bf93abf6",
+  "recorte": "smoke",
+  "chromium": "159.0.8154.6",
+  "node": "v22.23.5",
+  "amostras": [
+    {
+      "largura": 390,
+      "sondagemRetidaComVisaoAcionavel": true,
+      "retornoComFoco": true,
+      "historicoNativoComFocoNoTitulo": true,
+      "historicoAbriuNovaGuia": true,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 335,
+          "fim": 350
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 354,
+          "fim": 382
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 355,
+          "fim": 383
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 377,
+          "fim": 384
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 393,
+          "fim": 611
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 394,
+          "fim": 399
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 395,
+          "fim": 400
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 426,
+          "fim": 438
+        },
+        {
+          "caminho": "/api/casos/:id/etapa",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 453,
+          "fim": 466
+        },
+        {
+          "caminho": "/api/casos/:id/andamento",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 454,
+          "fim": 469
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 455,
+          "fim": 469
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": null,
+          "estado": "cancelada",
+          "inicio": -1796418007835,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 457,
+          "fim": 470
+        },
+        {
+          "caminho": "/api/pacientes/:id/rede-cuidado",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 458,
+          "fim": 470
+        },
+        {
+          "caminho": "/api/pacientes/:id/documentos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 459,
+          "fim": 470
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 459,
+          "fim": 470
+        },
+        {
+          "caminho": "/api/pacientes/:id/previa-relatos",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 460,
+          "fim": 472
+        },
+        {
+          "caminho": "/api/pacientes/:id",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 620,
+          "fim": 627
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 622,
+          "fim": 629
+        },
+        {
+          "caminho": "/api/casos/:id/etapa/historico",
+          "metodo": "GET",
+          "status": null,
+          "estado": "cancelada",
+          "inicio": -1796418007835,
+          "fim": null
+        },
+        {
+          "caminho": "/api/casos/:id/etapa/historico",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 939,
+          "fim": 946
+        },
+        {
+          "caminho": "/api/diario/disponibilidade",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1018,
+          "fim": 1023
+        },
+        {
+          "caminho": "/api/pacientes/:id/diario",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1031,
+          "fim": 1041
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1152,
+          "fim": 1172
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1155,
+          "fim": 1174
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1157,
+          "fim": 1174
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1236,
+          "fim": 1246
+        },
+        {
+          "caminho": "/api/casos/:id/etapa",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1255,
+          "fim": 1264
+        },
+        {
+          "caminho": "/api/casos/:id/andamento",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1256,
+          "fim": 1268
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1257,
+          "fim": 1268
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1257,
+          "fim": 1268
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1257,
+          "fim": 1268
+        },
+        {
+          "caminho": "/api/pacientes/:id/rede-cuidado",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1258,
+          "fim": 1269
+        },
+        {
+          "caminho": "/api/pacientes/:id/documentos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1258,
+          "fim": 1269
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1258,
+          "fim": 1270
+        },
+        {
+          "caminho": "/api/pacientes/:id/previa-relatos",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1259,
+          "fim": 1270
+        },
+        {
+          "caminho": "/api/pacientes/:id",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1270,
+          "fim": 1274
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1319,
+          "fim": 1340
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1324,
+          "fim": 1341
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1374,
+          "fim": 1382
+        },
+        {
+          "caminho": "/api/casos/:id/etapa",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1405,
+          "fim": 1413
+        },
+        {
+          "caminho": "/api/casos/:id/andamento",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1405,
+          "fim": 1416
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1406,
+          "fim": 1416
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1406,
+          "fim": 1417
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1407,
+          "fim": 1417
+        },
+        {
+          "caminho": "/api/pacientes/:id/rede-cuidado",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1407,
+          "fim": 1418
+        },
+        {
+          "caminho": "/api/pacientes/:id/documentos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1407,
+          "fim": 1418
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1408,
+          "fim": 1419
+        },
+        {
+          "caminho": "/api/pacientes/:id/previa-relatos",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1409,
+          "fim": 1420
+        },
+        {
+          "caminho": "/api/pacientes/:id",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1416,
+          "fim": 1424
+        },
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    },
+    {
+      "largura": 1440,
+      "sondagemRetidaComVisaoAcionavel": true,
+      "retornoComFoco": true,
+      "historicoNativoComFocoNoTitulo": true,
+      "historicoAbriuNovaGuia": true,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 274,
+          "fim": 285
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 289,
+          "fim": 319
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 291,
+          "fim": 319
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 315,
+          "fim": 320
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 341,
+          "fim": 518
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 341,
+          "fim": 348
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 343,
+          "fim": 348
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 375,
+          "fim": 387
+        },
+        {
+          "caminho": "/api/casos/:id/etapa",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 412,
+          "fim": 425
+        },
+        {
+          "caminho": "/api/casos/:id/andamento",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 413,
+          "fim": 425
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 414,
+          "fim": 427
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": null,
+          "estado": "cancelada",
+          "inicio": -1796418010446,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 416,
+          "fim": 427
+        },
+        {
+          "caminho": "/api/pacientes/:id/rede-cuidado",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 417,
+          "fim": 428
+        },
+        {
+          "caminho": "/api/pacientes/:id/documentos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 418,
+          "fim": 428
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 418,
+          "fim": 428
+        },
+        {
+          "caminho": "/api/pacientes/:id/previa-relatos",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 419,
+          "fim": 429
+        },
+        {
+          "caminho": "/api/pacientes/:id",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 524,
+          "fim": 531
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 525,
+          "fim": 532
+        },
+        {
+          "caminho": "/api/casos/:id/etapa/historico",
+          "metodo": "GET",
+          "status": null,
+          "estado": "cancelada",
+          "inicio": -1796418010446,
+          "fim": null
+        },
+        {
+          "caminho": "/api/casos/:id/etapa/historico",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 861,
+          "fim": 868
+        },
+        {
+          "caminho": "/api/diario/disponibilidade",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 941,
+          "fim": 944
+        },
+        {
+          "caminho": "/api/pacientes/:id/diario",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 957,
+          "fim": 963
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1082,
+          "fim": 1096
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1085,
+          "fim": 1098
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1086,
+          "fim": 1098
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1157,
+          "fim": 1166
+        },
+        {
+          "caminho": "/api/casos/:id/etapa",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1175,
+          "fim": 1184
+        },
+        {
+          "caminho": "/api/casos/:id/andamento",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1175,
+          "fim": 1187
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1176,
+          "fim": 1187
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1176,
+          "fim": 1187
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1177,
+          "fim": 1188
+        },
+        {
+          "caminho": "/api/pacientes/:id/rede-cuidado",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1177,
+          "fim": 1188
+        },
+        {
+          "caminho": "/api/pacientes/:id/documentos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1177,
+          "fim": 1188
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1178,
+          "fim": 1188
+        },
+        {
+          "caminho": "/api/pacientes/:id/previa-relatos",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1178,
+          "fim": 1189
+        },
+        {
+          "caminho": "/api/pacientes/:id",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1188,
+          "fim": 1193
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1240,
+          "fim": 1260
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1245,
+          "fim": 1261
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1299,
+          "fim": 1309
+        },
+        {
+          "caminho": "/api/casos/:id/etapa",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1317,
+          "fim": 1325
+        },
+        {
+          "caminho": "/api/casos/:id/andamento",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1318,
+          "fim": 1328
+        },
+        {
+          "caminho": "/api/pacientes/:id/pendencias",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1318,
+          "fim": 1328
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1319,
+          "fim": 1328
+        },
+        {
+          "caminho": "/api/pacientes/:id/plano",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1319,
+          "fim": 1329
+        },
+        {
+          "caminho": "/api/pacientes/:id/rede-cuidado",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1319,
+          "fim": 1329
+        },
+        {
+          "caminho": "/api/pacientes/:id/documentos",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1320,
+          "fim": 1330
+        },
+        {
+          "caminho": "/api/pacientes/:id/anamnese",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1320,
+          "fim": 1331
+        },
+        {
+          "caminho": "/api/pacientes/:id/previa-relatos",
+          "metodo": "GET",
+          "status": 404,
+          "estado": "concluida",
+          "inicio": 1321,
+          "fim": 1331
+        },
+        {
+          "caminho": "/api/pacientes/:id",
+          "metodo": "GET",
+          "status": 200,
+          "estado": "concluida",
+          "inicio": 1334,
+          "fim": 1337
+        },
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/:id/retrato-equipe",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        },
+        {
+          "caminho": "/api/pacientes/:id/linha-tempo",
+          "metodo": "GET",
+          "status": null,
+          "estado": "aberta",
+          "inicio": null,
+          "fim": null
+        }
+      ]
+    }
+  ]
+}

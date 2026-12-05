@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` para a Edge Function `auth` em produção. Essa é a única rota cortada.
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` e, desde então, entraram na Edge os lotes 2, 3, 4, 5, 7 (#195, 04/12/2026) e 8, além dos passos 1 (19 padrões, #204) e 2 (129 caminhos, #211) da `api`. Só o lote 6 (8.4: `agenda-google`, `transcricao`, `exportacoes`) segue na Netlify, à espera da decisão do dono (E2).
 
 ## Última tarefa concluída
 
@@ -29,8 +29,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Próximo passo
 
-- Encaminhar o HEAD do #155 selado e com CI verde. Os 16 caminhos continuam na Netlify até aprovação do corte e cumprimento das dependências de 4.4.
-- O lote da sessão permanece em produção. Os demais caminhos aguardam as provas e autorizações dos respectivos lotes.
+- Lote 6 (8.4) no #186, após a decisão do dono sobre conferir o frontend com o #157. Os demais lotes já estão em produção; esta seção histórica de 02/12 foi atualizada em 04/12/2026.
 
 ## Bloqueadores
 
@@ -52,6 +51,16 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 - As janelas de corte dos próximos lotes seguem pendentes de autorização.
 
+## Lote 7 — identidade
+
+- PR #187, branch `codex/edge-lote7`, base `5c13ec41`. 9.1 concluída em `45d8ed8f` com cookie, CSRF e atestado verificados. Os 11 caminhos novos no inventário continuam na Netlify. Nenhuma migration.
+- 9.2 concluída. `sh scripts/paridade-edge/identidade-rodar.sh` saiu 0 com 132 casos e pilha parada. GoTrue confirmou renovação, recusa de refresh ativo após saída e admissão técnica, familiar e OAuth. A autorização Google foi simulada em fixture local.
+- 9.3 concluída. Entrada, consumo e saída cruzaram Netlify e Edge nos fluxos técnico e familiar. No OAuth os dois destinos iniciaram o fluxo, trocaram o código e consumiram a sessão da outra plataforma. A revisão independente foi feita e os achados tratados na prova que saiu 0.
+- Validação inicial: 8/8 suítes SQL existentes e restauração do esquema passaram. `pnpm run verificar:ativacao` saiu 0, incluindo o Deno check e 191 cenários Playwright. Quatro provas visuais opcionais foram puladas. O selo e a CI são registrados no PR #187.
+- **Corte 9.4 ativo:** #195 na `main` em `ea2fa244`, deploy Netlify `6b12cf0696c063afb66627b7`. A revisão independente de `66109f0d...658055ff` aprovou a preparação. O Google real no Chrome, a leitura na `api` v4, as duas saídas em `auth` v8 e as negativas da sessão revogada passaram, com retorno ao app. A CDN confirmou 303 em entrada e callback, 200 na saída e 401 na sessão revogada. A reversão é `6b12c86a700873aadaab6f5f`.
+- **Repetição local:** no código de `658055ff`, o simulador aprovou os dois testes. O roteiro `identidade-rodar.sh` saiu com 0 em 132 casos após aplicar a migration `20261203100000` na pilha descartável com Supavisor. Incluiu renovação observada no GoTrue, encerramento, revogação, recusa sem assinatura e transição Netlify ↔ Edge nos dois sentidos. O Google foi simulado e a pilha foi parada.
+- **Próximo passo:** 8.4 permanece no #186, à espera da decisão do dono sobre conferir o frontend com o #157. A exceção de ordem está em E2 e 9.4.
+
 ## Lote 8 — rotas fora do inventário inicial
 
 - **Onde está:** branch `codex/edge-lote8` sobre `5c13ec41`. L8.1 concluída. A comparação de `git ls-tree` e E3 encontrou 12 nomes exclusivos da Netlify entre 51 funções Netlify, 39 nomes planejados e 28 entradas Edge.
@@ -63,12 +72,22 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Ativação local:** `pnpm run verificar:ativacao` saiu com 0 no Node 22, com 2.675 testes Vitest e 191 cenários Playwright aprovados. As provas de autorização do lote executaram separadamente na pilha e no banco restaurado.
 - **Próximo passo:** emitir o selo no HEAD do PR e conferir a CI. Para o corte, publicar com autorização, retirar o wildcard legado de `config.path` e confirmar precedência, recusa de caminho desconhecido e reversão na CDN.
 
+
 ## Lote 3 — plano e coordenação
 
 - PR #140, branch `claude/edge-lote3`, base `main` com D8 em `b260d0a`. As nove Edge Functions migradas têm 20 caminhos na tabela, todos com destino `netlify`.
 - 5.1 a 5.3 concluídas. As 11 suítes SQL afetadas passaram. Na pilha descartável com assinatura por regra, `scripts/paridade-edge/plano-rodar.sh` saiu com 0 sob `ffcm-pilha`. Foram 220 comparações HTTP, nove recusas sem assinatura, 20 reversões do gerador e a prova SQL de sessão familiar e grants.
 - As oito sequências gravaram primeiro no Edge. Seis rotas passaram na repetição idempotente e no conflito de chave. Orientação e encaminhamento passaram na criação, na revisão e no conflito de versão. A falta de idempotência na criação dessas duas entidades está registrada no [roteiro de especificações](../../../docs/projeto/roteiro-especificacoes.md#idempotência-ao-criar-orientações-e-encaminhamentos).
 - A revisão independente de `86a9c5a` deu PASS e a prova acima cobre o achado de escrita. 5.4 segue aberta para publicação e corte com autorização explícita, após os gates do PR.
+
+## Lote 5 — conteúdo clínico
+
+- PR #141, branch `claude/edge-lote5`. `origin/main` `4f083862` foi integrada por merge (`76375ad8`), com as regras de vínculo #154/#160/#165 na base. O lote acrescenta oito Edge Functions com D8 e nenhuma migration. Os 17 caminhos continuam com destino `netlify`.
+- Em 03/12, `clinico.sh` saiu com 0 em `76375ad8`: 35 etapas e 267 casos, com oito 404 sem assinatura. P2 sem vínculo recebeu 403 nas oito funções e nas escritas. Passaram a matriz de audiência e a cifra/AAD no isolate.
+- Também passaram 19/19 suítes SQL de autorização existentes, `verificar:rapido` e `verificar:ativacao` (Deno check e 191 cenários Playwright).
+- A revisão independente de `76375ad8` deu PASS nos dois eixos. Os achados médios foram tratados em `262ddb54` ou registrados como limitação em `tasks.md` §7. A reexecução das funções afetadas está em `tasks.md`.
+- Próximo passo: CI verde pelo selo e merge com autorização do dono. O corte (7.4) é de outro worker, após a rotação de chaves. Ele inclui publicar as oito funções, trocar os 17 destinos, fazer paridade e reversão pela CDN, medir o isolate e entregar os bytes do Drive.
+- O histórico de anamnese segue desativado, com entrega própria.
 
 ## Lote 4 — paciente, vínculos e concessões (#139 mergeado em `206dce8`)
 
@@ -81,6 +100,37 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - **Onde está:** PR #186, `codex/edge-lote6`, sobre `5c13ec41`. Tarefas 8.1 e 8.3 concluídas. São três entradas Deno e 18 caminhos sem troca de destino. O Deno check passou e o Vitest focado passou em 12 arquivos com 58 testes. A revisão independente de `cfbab9db` deu PASS para o código de migração. Os ajustes pedidos foram incorporados ao roteiro e ao registro do PR.
 - **Última prova:** `scripts/paridade-edge/lote6.sh` passou com 67 casos no Supavisor em transação. A Agenda confirmou dois eventos por reconsulta após timeout, nenhum segredo órfão e revogação de vínculo. A transcrição confirmou um POST por pedido com a resposta perdida e nenhum áudio adicional. A exportação confirmou uma criação e uma entrega após replay entre runtimes. Nenhuma migration nova.
 - **Sincronização (03/12):** merge normal da `main` (`4f083862`, lote 8) em `6072864d`, sem conflito. A paridade do lote 6 repetiu 67 casos sem divergência; `verificar:rapido` e Deno check passaram.
-- **Próximo passo:** CI verde no HEAD sincronizado. O merge do #186 espera a decisão do dono sobre o #157 (integrar antes ou encerrar como absorvido). A publicação e o corte seguem para a janela autorizada.
-- **Decisões vigentes:** o PR #186 inclui temporariamente o diff de integração do #157, nas cópias `158373c1` e `b4843ccc`, sobre a `main` atual. Na conferência, integrar o #157 primeiro ou encerrá-lo como absorvido, conforme decisão do dono. As correções do Vault já estão na base pelo #164 e #168. A transcrição preserva o fluxo vigente. A deduplicação do reenvio explícito fica para uma change futura.
-- **A confirmar no corte:** tarefa 8.2 segue pendente até a execução com o Google e a conta autorizada `agenda@`. O roteiro local usa Vault e Supavisor reais da pilha e simula o provedor. A publicação e o encaminhamento ficam em 8.4.
+- **Próximo passo:** repetir a paridade após o merge normal da `main` e confirmar a CI do #186. A publicação e o corte seguem na janela autorizada, com SHA exato confirmado pela coordenação.
+- **Decisões vigentes:** o #157 foi integrado em `2dd3d8ad`, seguido de #158 (`cf54550c`) e #161 (`4a271a1f`). As cópias do #157 no histórico do #186 foram conciliadas com esse código. As correções do Vault já estão na base pelo #164 e #168. A transcrição preserva o fluxo vigente. A deduplicação do reenvio explícito fica para uma change futura.
+- **Pendente (8.2):** a prova OAuth real aguarda uma conta Google de teste autorizada e o Chrome do servidor, que está indisponível. O roteiro local usa Vault e Supavisor reais da pilha e simula o provedor. A publicação e o encaminhamento ficam em 8.4.
+
+## Agregadora `api` (E11) — adotada pelo dono em 03/12/2026; medir em produção antes do corte
+
+- **Onde está:** PR #190 (`claude/edge-api-agregadora`) sobre `4f083862`. A.1–A.5 concluídas. Nada publicado, e a tabela não aponta para `api`.
+- **Última tarefa:** A.5. A revisão independente (Opus, troca aprovada pela coordenação com o Sol sem limite) deu PASS/PASS, e os menores foram corrigidos.
+- **A.4, paridade contra a `api`:** depois do merge da `main` (lote 3 pelo #198), em `49866cd3`, todos os lotes da `main` passaram: 4 (64), 3 (40), 5 (48 etapas), 2, 8 e lote 7 + sessão + lote 1.
+- **Medições (A.3, E11):**
+  - Visão a frio: 2.683 → 1.297 ms.
+  - Só a sessão a frio: 620 → 1.086 ms.
+  - Quente: sem mudança.
+  - Concorrência: um worker vivo atende pedidos paralelos. Sem worker vivo, pedidos simultâneos sobem um worker cada.
+- **Corte preparado:** branch `claude/edge-api-corte`, fora do PR. O gerador aceita `destino: 'api'`, e o servidor local respeita a precedência da Netlify. Nenhuma linha da tabela foi trocada.
+- **Decisão do dono (03/12/2026):** E11 adotada, com medição em produção antes de trocar o tráfego.
+- **Bloqueadores do corte (A.6):** decisão do dono; segredos `api` + padrão na Netlify `production` (valor `derivarSegredoDaRegra(mestra, 'api', padrão)`); publicação da `api`; medida na plataforma (3.4). Todos exigem autorização.
+- **Catálogo após o merge da `main`:** 48 domínios. O lote 5 entrou com 6 `rota.ts` e 2 `criarRotaX`, e a `auth` passou a `criarRotaAuth`, que inclui as rotas de identidade do lote 7. A `api` só atende o que a tabela encaminhar a ela.
+
+### Passo 1 do corte (A.6)
+
+- **Onde está:** [PR #204](https://github.com/Trivia-Growth/Francescapp/pull/204), com a base `1993e018` integrada por merge, incluindo #199 e #201. O bloco gerado encaminha 19 padrões a `api`. `resumo` e `casos` vêm antes de `/api/pacientes/:paciente_id`. A função de domínio e a agregadora compartilham a composição de pacientes, incluindo as rotas de #183 e #182.
+- **Evidência:** o simulador passou os dois testes. Na pilha descartável com Supavisor, `FFCM_PROVA_EDGE_FUNCAO=api` e `clinico.sh` compararam 251 casos no código de `82f0ce0d`, com zero falhas. A situação das demais provas e da ativação local fica registrada no PR.
+- **Próximo passo:** após a prova do release do #201 em produção, o responsável pelo corte usa a lista de 19 variáveis no PR para preparar `production`, publica após autorização e confirma paridade, precedência e reversão pela CDN. A.6 continua aberta até a execução do corte.
+
+### Passo 2 do corte (A.6), preparação
+
+- Base `c90a3448`. Mudam 129 padrões dos lotes 2, 3, 4, 5 e 8. O passo 1 e os 11 rewrites de identidade preservam as regras existentes. Agenda Google do lote 6 e a consulta individual familiar, fora do inventário Edge, continuam na Netlify.
+- PR #211 aberto em draft. A revisão independente Codex Sol em `c90a3448...ceeceadc` confirmou escopo, precedência e nomes das variáveis. Os dois achados são tratados pela guarda compatível com reversão pontual e pela matriz positiva e negativa dos cinco padrões que saem da Netlify pela primeira vez.
+- Os ensaios de barreiras, lote 8 e identidade aplicam o delta da referência local antes das requisições. Isso inclui a RPC de sessão do #201 e usa a mesma pilha descartável protegida pela trava.
+- Simulador com zero falhas. Contra `api`, os roteiros dos lotes 2, 3, 4, 5 e 8 saíram com 0 em 75, 224, 117, 251 e 157 casos, respectivamente. Os cinco caminhos que saem da Netlify pela primeira vez tiveram casos autorizados e negativos. A regressão de identidade, sessão e D8 saiu com 0 em 132 casos no roteiro com `auth`; o Google foi simulado. Nenhuma pilha do ensaio ficou ativa.
+- O PR #211 contém o inventário das 129 variáveis Runtime de `production`, os resultados locais e o acompanhamento do selo e da CI no HEAD.
+- A publicação, a provisão de segredos e a troca de tráfego aguardam autorização e medição do passo 1.
+- **Em produção (04/12/2026):** #211 integrado na `main` em `4a2bc138`, deploy Netlify `6b136d38`. Os lotes 2, 3, 4, 5 e 8 estão inteiros na `api` (129 caminhos novos); a identidade segue em `auth` e o lote 6 na Netlify, em preparação por outra frente. Mediana medida de 430 → 65 ms.

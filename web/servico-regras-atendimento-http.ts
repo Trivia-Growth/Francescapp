@@ -1,11 +1,11 @@
 import { contratosRotas } from '../packages/contracts/src/rotas.ts';
-import type { RegraAtendimento } from '../packages/contracts/src/regras-atendimento.ts';
+import type { ItemComoFunciona } from '../packages/contracts/src/regras-atendimento.ts';
 import { erroRespostaSchema, sucessoRespostaSchema } from '../packages/contracts/src/comum.ts';
 import { FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
-export type ServicoRegrasAtendimento = { consultar(): Promise<RegraAtendimento[]> };
+export type ServicoRegrasAtendimento = { consultar(): Promise<ItemComoFunciona[]> };
 
 /** Serviço da tela de regras (FR-041). Leitura para qualquer sessão autenticada; o banco
  * confere sessão e devolve só as chaves de exposição 'publica'. */
@@ -52,7 +52,7 @@ export function criarServicoRegrasAtendimentoHttp(
         throw new FalhaApi('nao_autenticado', 401);
       headers.set('x-fluxo', fluxo);
       try {
-        const resposta = await fetch(rota.caminho, {
+        const resposta = await fetch(`${rota.caminho}?acolhimento=1`, {
           method: 'GET',
           headers,
           credentials: 'same-origin',
@@ -75,7 +75,7 @@ export function criarServicoRegrasAtendimentoHttp(
           if (!erro.success) throw new Error();
           throw new FalhaApi(erro.data.erro.codigo, resposta.status);
         }
-        return sucessoRespostaSchema(rota.saida).parse(envelope).dados as RegraAtendimento[];
+        return sucessoRespostaSchema(rota.saida).parse(envelope).dados;
       } catch (erro) {
         if (erro instanceof FalhaApi) throw erro;
         throw new FalhaApi('servico_indisponivel');

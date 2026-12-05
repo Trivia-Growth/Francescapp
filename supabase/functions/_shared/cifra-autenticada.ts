@@ -51,6 +51,7 @@ const decodificador = new TextDecoder('utf-8', { fatal: true });
 const tabelasAad = new Set([
   'cadastro.paciente',
   'cadastro.etapa_caso_transicao',
+  'cadastro.portal_familia_publicacao',
   'cadastro.contato_paciente',
   'cadastro.pessoa_relacionada',
   'cadastro.relacao_paciente',
@@ -89,6 +90,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       'cadastro.turno_fundamento_familiar_versao',
       'cadastro.turno_exportacao_pdf',
       'cadastro.turno_localizacao_exportacao',
+      'cadastro.turno_registro',
     ].includes(aad.tabela)
   ) {
     const valor = aad as {
@@ -109,6 +111,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
         'motivo_situacao',
         'motivo',
       ],
+      'cadastro.turno_registro': ['descricao', 'descricao_familiar'],
       'cadastro.turno_ocorrencia_versao': ['descricao', 'providencia', 'motivo'],
       'cadastro.turno_fundamento_familiar_versao': ['fundamento'],
       'cadastro.turno_exportacao_pdf': ['destinatario', 'proposito'],
@@ -678,6 +681,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     typeof aad !== 'object' ||
     aad === null ||
     !tabelasAad.has(aad.tabela) ||
+    (aad.tabela === 'cadastro.portal_familia_publicacao' && aad.campo !== 'conteudo') ||
     typeof aad.registro_id !== 'string' ||
     !uuid.test(aad.registro_id) ||
     typeof aad.campo !== 'string' ||

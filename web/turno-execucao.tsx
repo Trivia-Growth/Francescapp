@@ -31,6 +31,8 @@ import {
 import type { Turno } from '../packages/contracts/src/turno.ts';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.ts';
 import { Botao } from './componentes/ui/botao.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { confirmarDescarte } from './confirmacao.js';
 import './estilos/tema.css';
 import { FichaPlantao, type ServicosFichaPlantao } from './ficha-plantao.js';
@@ -61,6 +63,7 @@ type Opcoes = {
   administrador: boolean;
   acessoPerdido(erro: unknown): void;
   alteracaoPendente(valor: boolean): void;
+  acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
   conversao?: PortasConversaoOcorrencia;
   /** FR-073/FR-080. Serviços da ficha de plantão, criados sob demanda para que a seção
    * não faça pedido nenhum enquanto o profissional não a abrir. */
@@ -407,8 +410,14 @@ export function ExecucaoTurno({
     })();
   }
 
+  function permiteGravarNoTurno(classe: ClasseExecucao, turnoId: string | null | undefined) {
+    return classe === 'prescricao' || (turno?.situacao === 'aberto' && turno.turno_id === turnoId);
+  }
+
   function enviarDoEditor(conteudo: ConteudoExecucaoPublico, motivo?: string) {
-    if (e.tentativa || e.ocupada) return;
+    if (!e.ativa || e.tentativa || e.ocupada) return;
+    const turnoId = conteudo.classe === 'prescricao' ? null : conteudo.dados.turno_id;
+    if (!permiteGravarNoTurno(conteudo.classe, turnoId)) return;
     const atual = e.editor?.atual;
     const validado = gravarExecucaoPublicaSchema.safeParse({
       epoca: e.barreira?.epoca,
@@ -661,6 +670,21 @@ export function ExecucaoTurno({
     };
   }, []);
 
+  const acompanharRevalidacao = opcoes.acompanharRevalidacao;
+  useEffect(
+    () =>
+      acompanharRevalidacao?.(async (sinal) => {
+        if (e.ocupada || !e.ativa) throw new FalhaApi('servico_indisponivel');
+        const catalogo = await servico.catalogo(sinal);
+        sinal.throwIfAborted();
+        if (!e.ativa) return;
+        e.catalogo = catalogo;
+        e.catalogoPronto = true;
+        repintar();
+      }),
+    [acompanharRevalidacao, e, repintar, servico],
+  );
+
   const registrarPunho = useCallback((punho: PunhoEditor) => {
     editorPunho.current = punho;
   }, []);
@@ -675,6 +699,8 @@ export function ExecucaoTurno({
   if (perdida) return null;
 
   const turnoAberto = turno?.situacao === 'aberto';
+  const turnoDoEditor = e.editor?.atual?.turno_id ?? turno?.turno_id;
+  const editorSemTurnoAberto = e.editor && !permiteGravarNoTurno(e.editor.classe, turnoDoEditor);
   const travaLeitura = e.ocupada || leituraPendente();
   const travaNovo =
     !e.barreira ||
@@ -686,6 +712,22 @@ export function ExecucaoTurno({
     e.tentativa !== null;
   const recibo = e.barreira?.resultado_pendente;
   const conversao = opcoes.conversao;
+  const acoesDeRegistro = (
+    <div className="flex min-w-0 flex-wrap items-center gap-sistema-3 empty:hidden">
+      {e.catalogoPronto
+        ? (Object.keys(rotulosClasse) as ClasseExecucao[]).map((nome) => (
+            <Botao
+              key={nome}
+              data-exige-turno={String(nome !== 'prescricao')}
+              disabled={travaNovo || (nome !== 'prescricao' && !turnoAberto)}
+              aoAtivar={() => void abrirEditor(nome)}
+            >
+              {`Registrar ${rotulosClasse[nome].toLocaleLowerCase('pt-BR')}`}
+            </Botao>
+          ))
+        : null}
+    </div>
+  );
 
   return (
     <section className="grid min-w-0 justify-items-start gap-sistema-4 wrap-anywhere">
@@ -696,6 +738,13 @@ export function ExecucaoTurno({
           : 'Registros de execução exigem turno próprio aberto. Prescrições externas, séries e relatórios seguem suas permissões de acesso.'}
       </p>
       <EstadoTurno>{e.status}</EstadoTurno>
+      {acompanharRevalidacao ? (
+        e.ocupada && !e.catalogoPronto ? (
+          <Esqueleto ocupado className="w-full" />
+        ) : (
+          acoesDeRegistro
+        )
+      ) : null}
       <div className="grid min-w-0 gap-sistema-2">
         <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden">
           {recibo
@@ -728,20 +777,22 @@ export function ExecucaoTurno({
       >
         Atualizar catálogo
       </Botao>
-      <div className="flex min-w-0 flex-wrap items-center gap-sistema-3 empty:hidden">
-        {e.catalogoPronto
-          ? (Object.keys(rotulosClasse) as ClasseExecucao[]).map((nome) => (
-              <Botao
-                key={nome}
-                data-exige-turno={String(nome !== 'prescricao')}
-                disabled={travaNovo || (nome !== 'prescricao' && !turnoAberto)}
-                aoAtivar={() => void abrirEditor(nome)}
-              >
-                {`Registrar ${rotulosClasse[nome].toLocaleLowerCase('pt-BR')}`}
-              </Botao>
-            ))
-          : null}
-      </div>
+      {acompanharRevalidacao ? null : acoesDeRegistro}
+      {editorSemTurnoAberto ? (
+        <EstadoErro
+          tom="atencao"
+          titulo={
+            turno?.situacao === 'encerrado' && turno.turno_id === turnoDoEditor
+              ? 'O turno deste registro foi encerrado.'
+              : 'O turno deste registro precisa estar aberto.'
+          }
+          texto={
+            e.tentativa
+              ? 'Confira o resultado do envio anterior.'
+              : 'Revise os campos e descarte explicitamente o rascunho.'
+          }
+        />
+      ) : null}
       <div className="w-full min-w-0 empty:hidden">
         {e.editor ? (
           <EditorExecucao
@@ -760,6 +811,7 @@ export function ExecucaoTurno({
             }}
             registrar={registrarPunho}
             travado={
+              Boolean(editorSemTurnoAberto) ||
               e.ocupada ||
               e.tentativa !== null ||
               !e.barreira ||

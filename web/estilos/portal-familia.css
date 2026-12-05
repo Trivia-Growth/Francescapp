@@ -1,0 +1,585 @@
+.portal-familia {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+}
+
+.portal-familia-acolhimento {
+  color: var(--color-sistema-superficie);
+  background: linear-gradient(
+      90deg,
+      #252d1c 8%,
+      #252d1c 47%,
+      rgb(37 45 28 / 40%) 80%,
+      rgb(37 45 28 / 15%)
+    ), url("../../docs/auditoria-visual-2026-12/casos-media/botanica.webp") right center / auto 135%
+    no-repeat, var(--color-francescato-oliva);
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-card);
+  min-width: 0;
+  padding: clamp(1rem, 2.2vw, 1.65rem);
+}
+
+.portal-familia-acolhimento h2 {
+  margin: 0;
+  font: 600 clamp(1.8rem, 4vw, 2.75rem) / 1.02 var(--font-display);
+}
+
+.portal-familia-acolhimento em {
+  color: var(--color-francescato-ouro);
+  font-style: normal;
+}
+
+.portal-familia-acolhimento p {
+  margin: var(--espaco-2) 0 0;
+  max-width: 62ch;
+  color: inherit;
+}
+
+.portal-familia-acolhimento::after {
+  display: block;
+  width: 3rem;
+  height: 0.15rem;
+  margin-top: var(--espaco-3);
+  border-radius: 1rem;
+  background: var(--color-francescato-ouro);
+  content: "";
+}
+
+.portal-familia-atalhos,
+.portal-familia-regioes,
+.portal-familia-apoio {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+}
+
+.portal-familia-atalhos {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.portal-familia-atalhos > a,
+.portal-familia-cartao {
+  color: var(--color-sistema-texto);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--sombra-cartao);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-familia-atalhos > a {
+  display: grid;
+  align-content: start;
+  gap: var(--espaco-2);
+  padding: clamp(0.6rem, 1.4vw, 1rem);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.portal-familia-atalhos > a[href$="/diario"] {
+  color: var(--color-sistema-superficie);
+  background: var(--color-sistema-acao);
+}
+
+.portal-familia-atalhos > a:hover,
+.portal-familia-lista a:hover,
+.portal-familia-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.portal-familia-atalhos > a:focus-visible,
+.portal-familia-lista a:focus-visible,
+.portal-familia-link:focus-visible {
+  outline: 2px solid var(--color-francescato-foco);
+  outline-offset: 2px;
+}
+
+.portal-familia-seta-atalho {
+  justify-self: end;
+}
+
+.portal-familia-regioes {
+  align-items: start;
+}
+
+.portal-familia-cartao {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+.portal-familia-cartao h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0;
+  font: 700 1.35rem / 1.12 var(--font-display);
+}
+
+.portal-familia-cartao h2 svg {
+  flex-shrink: 0;
+  color: var(--color-francescato-dourado);
+}
+
+.portal-familia-cartao p {
+  margin: 0;
+  color: var(--color-sistema-texto-secundario);
+}
+
+.portal-familia-esqueleto[data-forma="vazio"] {
+  min-height: 5rem;
+}
+
+.portal-familia-lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-familia-lista li + li {
+  border-top: 1px solid var(--color-sistema-divisor);
+}
+
+.portal-familia-lista :is(a, .portal-familia-metadado) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-2);
+  min-height: 3rem;
+  padding: var(--espaco-2) 0;
+  color: var(--color-sistema-texto);
+  font-size: 0.875rem;
+  font-weight: 630;
+  text-decoration: none;
+}
+
+.portal-familia-lista :is(a, .portal-familia-metadado) svg {
+  color: var(--color-francescato-dourado);
+}
+
+.portal-familia-lista :is(a, .portal-familia-metadado) time {
+  grid-column: 2;
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.79rem;
+  font-weight: 400;
+}
+
+.portal-familia-lista :is(a, .portal-familia-metadado) small {
+  grid-column: 3;
+  grid-row: 1;
+  padding: 0.12rem 0.45rem;
+  border-radius: 1rem;
+  color: var(--color-sistema-acao);
+  background: var(--color-sistema-hoje);
+}
+
+.portal-familia-objetivos li {
+  display: grid;
+  gap: var(--espaco-1);
+  padding: var(--espaco-2) 0;
+}
+
+.portal-familia-meta {
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.875rem;
+}
+
+.portal-familia-meta strong {
+  color: var(--color-sistema-texto);
+  font-weight: 650;
+}
+
+.portal-familia-link {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-weight: 650;
+  color: var(--color-sistema-acao);
+}
+
+@media (max-width: 36rem) {
+  .portal-familia-atalhos {
+    gap: var(--espaco-1);
+  }
+
+  .portal-familia-atalhos > a {
+    min-height: 4.5rem;
+    justify-items: center;
+    padding-inline: 0.33rem;
+    text-align: center;
+    font-size: 0.75rem;
+  }
+
+  .portal-familia-seta-atalho {
+    display: none;
+  }
+}
+
+@media (max-width: 350px) {
+  .portal-familia-atalhos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .portal-familia-atalhos > a {
+    display: flex;
+    min-height: 3.3rem;
+    align-items: center;
+    padding: 0.5rem;
+    text-align: start;
+  }
+
+  .portal-familia-atalhos > a svg {
+    flex: none;
+  }
+}
+
+@media (min-width: 58rem) {
+  .portal-familia-regioes {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+}
+
+[data-portal-acolhimento]:empty,
+[data-portal-atalhos]:empty {
+  display: none;
+}
+
+[data-portal-acolhimento]:not(:empty) {
+  margin-block-end: var(--espaco-3);
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-identidade] {
+  gap: var(--espaco-2);
+  margin-block-end: var(--espaco-2);
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty))
+  [data-portal-identidade]
+  > div:has(#ficha-title) {
+  align-items: center;
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: var(--sombra-cartao);
+  padding: var(--espaco-2) var(--espaco-3);
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) #ficha-title {
+  font-family: var(--font-display);
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty))
+  [data-portal-identidade]
+  :has(> #ficha-title)
+  ~ div {
+  display: none;
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--espaco-2);
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] #ficha-voltar {
+  flex-shrink: 0;
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] [role="tablist"] {
+  flex: 1;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) [data-portal-indice] [role="tab"] {
+  flex: none;
+  white-space: nowrap;
+}
+
+#ficha-view:has([data-portal-acolhimento]:not(:empty)) #ficha-painel {
+  padding-block-start: var(--espaco-3);
+}
+
+/* R6/R7: com o acompanhamento publicado, a navegação do caso fica na casca (lateral, barra
+   móvel e Mais) e nos atalhos. A faixa de abas volta nas demais seções e no modo anterior. */
+#ficha-view:has(.portal-familia[data-acompanhamento]) [data-portal-indice] {
+  display: none;
+}
+
+#ficha-view:has(.portal-familia[data-acompanhamento]) #ficha-painel {
+  padding-block-start: 0;
+}
+
+body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
+  .casca-contexto:has(> #crumb-paciente:only-child) {
+  display: none;
+}
+
+body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
+  #titulo-casca:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.portal-familia [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--color-francescato-foco);
+  outline-offset: 2px;
+}
+
+@media (max-width: 44rem) {
+  .portal-familia-acolhimento {
+    background-size: auto, auto 112%;
+  }
+}
+
+@media (min-width: 68rem) {
+  #ficha-view:has([data-portal-atalhos]:not(:empty)) [data-portal-identidade] {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.75fr);
+    align-items: stretch;
+  }
+
+  .portal-familia-atalhos {
+    block-size: 100%;
+  }
+}
+
+[data-portal-foto]:not(:has(img)),
+[data-portal-foto]:has(img) + [data-portal-iniciais],
+[data-portal-etiquetas]:not(:has(li)) {
+  display: none;
+}
+
+.portal-familia-foto {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.portal-familia-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-familia-etiquetas li {
+  border-radius: 1rem;
+  color: var(--color-sistema-acao);
+  background: var(--color-sistema-hoje);
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.portal-familia-destaques {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+}
+
+.portal-familia-eventos li,
+.portal-familia-ultimo-turno {
+  display: grid;
+  gap: var(--espaco-1);
+  padding-block: var(--espaco-2);
+  min-width: 0;
+}
+
+.portal-familia-resumo-recado {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+@media (min-width: 58rem) {
+  .portal-familia-destaques {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .portal-familia-turno {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+}
+
+.portal-familia-cabecalho-destaque {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  border-bottom: 1px solid var(--color-sistema-divisor);
+}
+
+.portal-familia-cabecalho-destaque .portal-familia-link {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+}
+
+.portal-familia-compromissos li {
+  grid-template-columns: 2.65rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--espaco-2);
+  padding-block: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.portal-familia-data-compromisso {
+  display: grid;
+  min-height: 2.25rem;
+  place-items: center;
+  color: var(--color-sistema-acao);
+  background: var(--color-sistema-hoje);
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.portal-familia-ultimo-turno > p {
+  margin-top: var(--espaco-2);
+  padding: var(--espaco-2);
+  border-radius: 0.5rem;
+  background: var(--color-sistema-hoje);
+}
+
+@media (max-width: 44rem) {
+  [data-portal-publicacoes] {
+    padding-block: 0.8rem;
+  }
+
+  [data-portal-publicacoes] p {
+    font-size: 0.875rem;
+  }
+
+  [data-portal-publicacoes]::after {
+    margin-top: var(--espaco-2);
+  }
+
+  .portal-familia-destaques .portal-familia-compromissos li:nth-child(n + 3) {
+    display: none;
+  }
+
+  .portal-familia-destaques .portal-familia-cartao {
+    gap: 0.2rem;
+  }
+
+  .portal-familia-cabecalho-destaque h2 {
+    font-size: 1.13rem;
+  }
+
+  .portal-familia-ultimo-turno,
+  .portal-familia-eventos li {
+    padding-block: 0.35rem;
+  }
+
+  /* Título e destino na mesma linha, como na prancha R6. */
+  .portal-familia-cabecalho-destaque h2 {
+    font-size: 1.05rem;
+  }
+
+  .portal-familia-cabecalho-destaque .portal-familia-link svg {
+    display: none;
+  }
+
+  .portal-familia-compromissos li {
+    padding-block: 0.25rem;
+  }
+
+  .portal-familia-ultimo-turno > p {
+    margin-top: var(--espaco-1);
+    padding: var(--espaco-1) var(--espaco-2);
+  }
+
+  [data-portal-publicacoes] h2 {
+    font-size: 1.7rem;
+  }
+
+  .portal-familia-atalhos > a {
+    min-height: 4rem;
+    padding-block: 0.5rem;
+  }
+
+  #ficha-view:has(.portal-familia[data-acompanhamento]) [data-portal-identidade] p {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+
+  #ficha-view:has(.portal-familia[data-acompanhamento]) #ficha-title {
+    font-size: 1.3rem;
+  }
+}
+
+@media (min-width: 58rem) {
+  .portal-familia[data-acompanhamento] {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .portal-familia[data-acompanhamento] > :is(.portal-familia-destaques, .portal-familia-regioes) {
+    display: contents;
+  }
+
+  .portal-familia[data-acompanhamento] .portal-familia-turno {
+    grid-area: 1 / 1;
+    align-self: stretch;
+  }
+
+  .portal-familia[data-acompanhamento] [aria-labelledby="portal-agenda"] {
+    grid-area: 1 / 2;
+  }
+
+  .portal-familia[data-acompanhamento] [aria-labelledby="portal-atualizacoes"] {
+    grid-area: 2 / 1 / span 2;
+  }
+
+  .portal-familia[data-acompanhamento] [aria-labelledby="portal-mensagens"] {
+    grid-area: 2 / 2;
+  }
+
+  .portal-familia[data-acompanhamento] .portal-familia-apoio {
+    grid-area: 3 / 2;
+  }
+
+  .portal-familia-turno {
+    color: var(--color-sistema-superficie);
+    background: linear-gradient(145deg, #454d32, #252d1c);
+    border-color: #947d45;
+    align-content: start;
+  }
+
+  .portal-familia-turno .portal-familia-cabecalho-destaque {
+    border-color: #897750;
+  }
+
+  .portal-familia-turno
+    :is(p, .portal-familia-link, .portal-familia-meta, .portal-familia-meta strong) {
+    color: var(--color-sistema-superficie);
+  }
+
+  .portal-familia-turno .portal-familia-ultimo-turno > p {
+    background: #454d32;
+  }
+
+  .portal-familia-turno .portal-familia-cabecalho-destaque svg {
+    color: #d6bd85;
+  }
+}

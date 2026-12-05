@@ -19,6 +19,7 @@ import { juntar } from './componentes/ui/juntar.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { iniciais, type Ficha, type OpcoesFicha, type SecaoFicha } from './ficha-paciente.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
+import { RetratoEquipe } from './retrato-equipe.js';
 import './estilos/ficha-equipe.css';
 
 const classeAbaFicha = juntar(
@@ -89,6 +90,8 @@ export function TelaFicha({
   confirmar,
   acoesEquipe,
   aoAbrirDestino,
+  consultarRetrato,
+  aoRecusarRetrato,
   aoSelecionar,
   aoVoltar,
   comando,
@@ -104,6 +107,11 @@ export function TelaFicha({
     vazia: true,
   }).current;
   const titulo = useRef<HTMLHeadingElement>(null);
+  const acolhimentoPortal = useRef<HTMLDivElement>(null);
+  const atalhosPortal = useRef<HTMLDivElement>(null);
+  const fotoPortal = useRef<HTMLDivElement>(null);
+  const etiquetasPortal = useRef<HTMLDivElement>(null);
+  const estruturaPortal = secoes.some((secao) => secao.id === selecionada && secao.portalFamiliar);
   const painel = useRef<HTMLDivElement>(null);
   const mais = useRef<HTMLDetailsElement>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
@@ -117,8 +125,9 @@ export function TelaFicha({
   )
     .map((id) => porId.get(id))
     .filter((secao): secao is SecaoFicha => secao !== undefined);
-  const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoes;
-  const secundarias = secoes.filter((secao) => !grupoPrimario.includes(secao));
+  const secoesDoIndice = secoes.filter((secao) => !secao.destinoPortal || secao.id === selecionada);
+  const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoesDoIndice;
+  const secundarias = secoesDoIndice.filter((secao) => !grupoPrimario.includes(secao));
   const atalhosEquipe = (Object.keys(acoesCabecalho) as (keyof typeof acoesCabecalho)[]).filter(
     (acao) => {
       const secao = acoesCabecalho[acao].secao;
@@ -178,7 +187,15 @@ export function TelaFicha({
     };
     if (!secao.compor) return;
     try {
-      void secao.compor(aoAlterarPendencia).then((tela) => {
+      const acolhimento = acolhimentoPortal.current;
+      const atalhosDoPortal = atalhosPortal.current;
+      const foto = fotoPortal.current;
+      const etiquetas = etiquetasPortal.current;
+      const pontos =
+        secao.portalFamiliar && acolhimento && atalhosDoPortal && foto && etiquetas
+          ? { acolhimento, atalhos: atalhosDoPortal, foto, etiquetas }
+          : undefined;
+      void secao.compor(aoAlterarPendencia, pontos).then((tela) => {
         if (estaAtiva()) mostrar('pronta', geracao, tela);
       }, falhar);
     } catch {
@@ -200,8 +217,9 @@ export function TelaFicha({
       definirSelecionada(id);
       definirAbaFocavel(secundaria ? (grupoPrimario[0]?.id ?? '') : id);
     });
-    if (mais.current) mais.current.open = secundaria;
-    botoes.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (mais.current) mais.current.open = secundaria && !equipe;
+    if (!secundaria || !equipe)
+      botoes.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     montarConteudo(secao);
     aoSelecionar(id);
     return true;
@@ -321,20 +339,27 @@ export function TelaFicha({
     })();
   }
 
+  const acaoVoltar = (
+    <Botao
+      id="ficha-voltar"
+      rotuloLeitura={estruturaPortal ? 'Voltar para a lista' : undefined}
+      className="max-w-full justify-self-start"
+      peso="discreto"
+      aoAtivar={voltar}
+    >
+      <ArrowLeft aria-hidden="true" size={16} />
+      {equipe ? 'Voltar aos casos' : estruturaPortal ? 'Voltar' : 'Voltar para a lista'}
+    </Botao>
+  );
+
   return (
     <>
+      {estruturaPortal ? <div ref={acolhimentoPortal} data-portal-acolhimento /> : null}
       <header
         className={equipe ? 'ficha-equipe-cabecalho' : 'mb-sistema-5 grid min-w-0 gap-sistema-3'}
+        data-portal-identidade={estruturaPortal || undefined}
       >
-        <Botao
-          id="ficha-voltar"
-          className="max-w-full justify-self-start"
-          peso="discreto"
-          aoAtivar={voltar}
-        >
-          <ArrowLeft aria-hidden="true" size={16} />
-          {equipe ? 'Voltar aos casos' : 'Voltar para a lista'}
-        </Botao>
+        {!estruturaPortal ? acaoVoltar : null}
         <div
           className={
             equipe
@@ -342,12 +367,23 @@ export function TelaFicha({
               : 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-sistema-3 lateral:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)]'
           }
         >
-          <span
-            className="inline-grid size-10 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao lateral:size-14 lateral:text-item"
-            aria-hidden="true"
-          >
-            {iniciais(paciente.nome)}
-          </span>
+          {estruturaPortal ? <div ref={fotoPortal} data-portal-foto /> : null}
+          {equipe && consultarRetrato ? (
+            <RetratoEquipe
+              key={paciente.id}
+              nome={paciente.nome}
+              consultar={consultarRetrato}
+              aoRecusar={aoRecusarRetrato}
+            />
+          ) : (
+            <span
+              data-portal-iniciais={estruturaPortal || undefined}
+              className="inline-grid size-10 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao lateral:size-14 lateral:text-item"
+              aria-hidden="true"
+            >
+              {iniciais(paciente.nome)}
+            </span>
+          )}
           <div className="grid min-w-0 gap-sistema-1">
             <Titulo
               id="ficha-title"
@@ -369,6 +405,7 @@ export function TelaFicha({
                   : 'Nome de preferência não informado'}
               </p>
             ) : null}
+            {estruturaPortal ? <div ref={etiquetasPortal} data-portal-etiquetas /> : null}
             {paciente.situacao ? (
               <MarcaEstado
                 className="mt-sistema-1 justify-self-start"
@@ -415,8 +452,13 @@ export function TelaFicha({
             </div>
           ) : null}
         </div>
+        {estruturaPortal ? <div ref={atalhosPortal} data-portal-atalhos /> : null}
       </header>
-      <div className={equipe ? 'ficha-equipe-navegacao' : undefined}>
+      <div
+        className={equipe ? 'ficha-equipe-navegacao' : undefined}
+        data-portal-indice={estruturaPortal || undefined}
+      >
+        {estruturaPortal ? acaoVoltar : null}
         <div
           className={
             equipe

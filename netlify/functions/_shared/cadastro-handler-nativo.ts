@@ -1,12 +1,11 @@
 import { executarCriacaoPacienteExperimental } from '../../../packages/cadastro/src/executor-paciente-experimental.ts';
+import { cabecalhosMutacaoSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
-  cabecalhosMutacaoSchema,
-  contratosRotas,
   criarErroPublicoSemCampos,
   statusErroHttp,
-  uuidSchema,
   type CodigoErro,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 type Autorizacao =

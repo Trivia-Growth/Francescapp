@@ -1,0 +1,2162 @@
+[
+  {
+    "tela": "central",
+    "largura": 390,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Abrir menu",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Buscar destinos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Avisos 2 não lidos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Mais",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir casosPessoas acompanhadas",
+        "indicador": true,
+        "altura": 52,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Abrir agendaConsultar compromissos",
+        "indicador": true,
+        "altura": 52,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Consultar documentosSelecionar um caso",
+        "indicador": true,
+        "altura": 52,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Ver fila completa",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "GGelaSem registro há 14 dias.Tarefa de cuidado vencida.",
+        "indicador": true,
+        "altura": 75.4375,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "EFEunice Prado FiccionalPassagem de turno sem ciência há 3 dias.",
+        "indicador": true,
+        "altura": 75.4375,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Ver agenda",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver todos os casos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "GAbrir ficha de Gela",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "BFAbrir ficha de Bruno Costa Ficcional",
+        "indicador": true,
+        "altura": 55.5,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "CAbrir ficha de Cacá",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "DSAbrir ficha de Dagoberto Vilalva Ficcional de Albuquerque Sobrinho",
+        "indicador": true,
+        "altura": 120.75,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 640,
+      "viewport": 390,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": [["#home-saudacao"], [".francescato-hero > div > p"]]
+  },
+  {
+    "tela": "central",
+    "largura": 1440,
+    "teclado": [
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": false,
+        "altura": 42,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver pendências",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Consultar documentos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Anexar documento",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Registrar evolução",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Rede de cuidado",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Meu turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Tarefas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Abrir agenda",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Administração",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Como funciona",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Fechar busca",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Avisos 2 não lidos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Conta",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Compactar navegação",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 1440,
+      "viewport": 1440,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": [["#home-saudacao"], [".francescato-hero > div > p"]]
+  },
+  {
+    "tela": "carteira",
+    "largura": 390,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Todos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Pendências abertas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Revisão vencida",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Buscar",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Filtros",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "GAbrir ficha de GelaCASO-0001Ângela Souza Ficcional",
+        "indicador": true,
+        "altura": 63.96875,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Gela. Atenção operacionalSem registro há 14 dias. · Tarefa de cuidado vencida.Si",
+        "indicador": true,
+        "altura": 66,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "BFAbrir ficha de Bruno Costa FiccionalCASO-0002",
+        "indicador": true,
+        "altura": 46,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "CAbrir ficha de CacáCASO-0003Carla Menezes Ficcional",
+        "indicador": true,
+        "altura": 63.96875,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "DSAbrir ficha de Dagoberto Vilalva Ficcional de Albuquerque SobrinhoCASO-0004",
+        "indicador": true,
+        "altura": 65.375,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "EFAbrir ficha de Eunice Prado FiccionalCASO-0005",
+        "indicador": true,
+        "altura": 46,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Eunice Prado Ficcional. Atenção operacionalPassagem de turno sem ciência há 3 di",
+        "indicador": true,
+        "altura": 46,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Â1Abrir ficha de Ângela Ficcional de Prova 1CASO-0006",
+        "indicador": true,
+        "altura": 46,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Ângela Ficcional de Prova 1. Atenção operacionalSem registro há 14 dias. · Taref",
+        "indicador": true,
+        "altura": 66,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Â2Abrir ficha de Ângela Ficcional de Prova 2CASO-0007",
+        "indicador": true,
+        "altura": 46,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Ângela Ficcional de Prova 2. Atenção operacionalSem registro há 14 dias. · Taref",
+        "indicador": true,
+        "altura": 66,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Â3Abrir ficha de Ângela Ficcional de Prova 3CASO-0008",
+        "indicador": true,
+        "altura": 46,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 640,
+      "viewport": 390,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": []
+  },
+  {
+    "tela": "carteira",
+    "largura": 1440,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Todos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Pendências abertas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Revisão vencida",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Buscar",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Filtros",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "GAbrir ficha de GelaCASO-0001Ângela Souza Ficcional",
+        "indicador": true,
+        "altura": 83.5625,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Gela. Atenção operacionalSem registro há 14 dias. · Tarefa de cuidado vencida.Si",
+        "indicador": true,
+        "altura": 106,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "BFAbrir ficha de Bruno Costa FiccionalCASO-0002",
+        "indicador": true,
+        "altura": 68.1875,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "CAbrir ficha de CacáCASO-0003Carla Menezes Ficcional",
+        "indicador": true,
+        "altura": 83.5625,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "DSAbrir ficha de Dagoberto Vilalva Ficcional de Albuquerque SobrinhoCASO-0004",
+        "indicador": true,
+        "altura": 131.1875,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "EFAbrir ficha de Eunice Prado FiccionalCASO-0005",
+        "indicador": true,
+        "altura": 68.1875,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Eunice Prado Ficcional. Atenção operacionalPassagem de turno sem ciência há 3 di",
+        "indicador": true,
+        "altura": 106,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Â1Abrir ficha de Ângela Ficcional de Prova 1CASO-0006",
+        "indicador": true,
+        "altura": 89.1875,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Ângela Ficcional de Prova 1. Atenção operacionalSem registro há 14 dias. · Taref",
+        "indicador": true,
+        "altura": 106,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Â2Abrir ficha de Ângela Ficcional de Prova 2CASO-0007",
+        "indicador": true,
+        "altura": 89.1875,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir pendências de Ângela Ficcional de Prova 2. Atenção operacionalSem registro há 14 dias. · Taref",
+        "indicador": true,
+        "altura": 106,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Â3Abrir ficha de Ângela Ficcional de Prova 3CASO-0008",
+        "indicador": true,
+        "altura": 89.1875,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 1440,
+      "viewport": 1440,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": [["#_r_3_"], [".francescato-casos-cabecalho > div > p"]]
+  },
+  {
+    "tela": "ficha",
+    "largura": 390,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Registrar evolução",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Mais ações",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Visão do caso",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Seções · Visão do caso",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "div",
+        "rotulo": "Visão do casoPendências e próxima revisãoVer em PendênciasAtenção operacionalSinal operacional: trat",
+        "indicador": true,
+        "altura": 2376.796875,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver em Pendências",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Ver histórico de etapas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Alterar etapa",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver histórico completo",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver plano completo",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Novo objetivo",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver rede completa",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver documentos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver tarefas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver em Anamnese",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Consultar Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir relato no Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 640,
+      "viewport": 390,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": [
+      ["#ficha-aba-pendencias"],
+      ["#ficha-aba-linha-tempo"],
+      ["#ficha-aba-documentos"],
+      ["#ficha-aba-meu-turno"]
+    ]
+  },
+  {
+    "tela": "ficha",
+    "largura": 1440,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Registrar evolução",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Anexar documento",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Verificar disponibilidade para agendar",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Visão do caso",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Seções · Visão do caso",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "div",
+        "rotulo": "Visão do casoPendências e próxima revisãoVer em PendênciasAtenção operacionalSinal operacional: trat",
+        "indicador": true,
+        "altura": 1324,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver em Pendências",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Ver histórico de etapas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Alterar etapa",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver histórico completo",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver plano completo",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Novo objetivo",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver rede completa",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver documentos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver tarefas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver em Anamnese",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Consultar Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir relato no Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 1440,
+      "viewport": 1440,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": []
+  },
+  {
+    "tela": "familia",
+    "largura": 390,
+    "teclado": [
+      {
+        "tipo": "a",
+        "rotulo": "Relatar no Diário",
+        "indicador": true,
+        "altura": 78,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Documentos",
+        "indicador": true,
+        "altura": 78,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Agenda",
+        "indicador": true,
+        "altura": 78,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Falar com a equipe",
+        "indicador": true,
+        "altura": 78,
+        "coberto": false
+      },
+      {
+        "tipo": "div",
+        "rotulo": "Próximos compromissosVer agenda 4 dezTerapia ocupacional14:30 até 15:20 · Ana Fictícia Último turno ",
+        "indicador": true,
+        "altura": 1216.03125,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver agenda",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver relatórios",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver todas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Orientação compartilhadaNovo02/12/2026",
+        "indicador": true,
+        "altura": 62.703125,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Documento disponívelNovo02/12/2026",
+        "indicador": true,
+        "altura": 62.703125,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Registro compartilhado no DiárioNovo01/12/2026",
+        "indicador": true,
+        "altura": 62.703125,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Mostrar mais atualizações",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Marcar como visto",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver Plano de cuidado",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ir para o conteúdo",
+        "indicador": true,
+        "altura": 48,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Abrir menu",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Meu acompanhamento",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 640,
+      "viewport": 390,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": [
+      [".portal-familia-acolhimento > h2"],
+      ["em"],
+      [".portal-familia-acolhimento > p"]
+    ]
+  },
+  {
+    "tela": "familia",
+    "largura": 1440,
+    "teclado": [
+      {
+        "tipo": "a",
+        "rotulo": "Relatar no Diário",
+        "indicador": true,
+        "altura": 105.5,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Documentos",
+        "indicador": true,
+        "altura": 105.5,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Agenda",
+        "indicador": true,
+        "altura": 105.5,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Falar com a equipe",
+        "indicador": true,
+        "altura": 105.5,
+        "coberto": false
+      },
+      {
+        "tipo": "div",
+        "rotulo": "Próximos compromissosVer agenda 4 dezTerapia ocupacional14:30 até 15:20 · Ana Fictícia Último turno ",
+        "indicador": true,
+        "altura": 735.90625,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver agenda",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver relatórios",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver todas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Orientação compartilhadaNovo02/12/2026",
+        "indicador": true,
+        "altura": 62.703125,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Documento disponívelNovo02/12/2026",
+        "indicador": true,
+        "altura": 62.703125,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Registro compartilhado no DiárioNovo01/12/2026",
+        "indicador": true,
+        "altura": 62.703125,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Mostrar mais atualizações",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Marcar como visto",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver Plano de cuidado",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ir para o conteúdo",
+        "indicador": true,
+        "altura": 48,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Conta",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Compactar navegação",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 1440,
+      "viewport": 1440,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": [
+      [".portal-familia-acolhimento > h2"],
+      ["em"],
+      [".portal-familia-acolhimento > p"],
+      ["#portal-turno"],
+      [
+        ".portal-familia-turno > .portal-familia-cabecalho-destaque > .portal-familia-link[data-atalho-do-portal=\"true\"]"
+      ],
+      [".portal-familia-ultimo-turno > .portal-familia-meta"],
+      [".portal-familia-meta > strong"],
+      [
+        ".portal-familia-ultimo-turno > .portal-familia-meta > time[datetime=\"2026-12-04T13:00:00Z\"]"
+      ]
+    ]
+  },
+  {
+    "tela": "turno",
+    "largura": 390,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Registrar evolução",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Mais ações",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Meu turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Seções · Meu turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "div",
+        "rotulo": "Meu turnoAtualizar turnoTurno neste casoAbertoData de abertura4 de dezembro de 2026Início09:00Términ",
+        "indicador": true,
+        "altura": 555.78125,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Atualizar turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Registrar turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Registrar atividade",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Passagem e encerramento",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Localização opcional",
+        "indicador": true,
+        "altura": 48,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ir para o conteúdo",
+        "indicador": true,
+        "altura": 48,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Abrir menu",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Buscar destinos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Avisos 2 não lidos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Mais",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 640,
+      "viewport": 390,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": [["#ficha-aba-pendencias"]]
+  },
+  {
+    "tela": "turno",
+    "largura": 1440,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Registrar evolução",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Anexar documento",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Verificar disponibilidade para agendar",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Meu turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Seções · Meu turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "div",
+        "rotulo": "Meu turnoAtualizar turnoTurno neste casoAbertoData de abertura4 de dezembro de 2026Início09:00Términ",
+        "indicador": true,
+        "altura": 420.59375,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Atualizar turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Registrar turno",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Registrar atividade",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Passagem e encerramento",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Localização opcional",
+        "indicador": true,
+        "altura": 48,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ir para o conteúdo",
+        "indicador": true,
+        "altura": 48,
+        "coberto": false
+      },
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": false,
+        "altura": 42,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Visão do caso",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 1440,
+      "viewport": 1440,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": []
+  },
+  {
+    "tela": "configuracao",
+    "largura": 390,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Abrir menu",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Buscar destinos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Avisos 2 não lidos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Mais",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "SistemaConfiguração",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Recarregar",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "SalvarSalvando…",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "SalvarSalvando…",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "SalvarSalvando…",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "textarea",
+        "rotulo": "Manhã\nTarde\nNoite",
+        "indicador": true,
+        "altura": 120,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "SalvarSalvando…",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "modelo-ficticio-de-conferencia",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "SalvarSalvando…",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 640,
+      "viewport": 390,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": []
+  },
+  {
+    "tela": "configuracao",
+    "largura": 1440,
+    "teclado": [
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": false,
+        "altura": 42,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver pendências",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Consultar documentos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Anexar documento",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Registrar evolução",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Rede de cuidado",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Execução e relatórios",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Novo caso",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Equipe",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Administração",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Como funciona",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Fechar busca",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Avisos 2 não lidos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Conta",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Compactar navegação",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 1440,
+      "viewport": 1440,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": []
+  },
+  {
+    "tela": "equipe",
+    "largura": 390,
+    "teclado": [
+      {
+        "tipo": "button",
+        "rotulo": "Abrir menu",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Buscar destinos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Avisos 2 não lidos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Mais",
+        "indicador": true,
+        "altura": 62,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Pessoas e acessosEquipe",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Convidar alguém",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Todos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Acesso ativo",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Convite pendente",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Acesso revogado",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Conta desativada",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Atualizar lista",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ir para o conteúdo",
+        "indicador": true,
+        "altura": 48,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Abrir menu",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Buscar destinos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 640,
+      "viewport": 390,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": []
+  },
+  {
+    "tela": "equipe",
+    "largura": 1440,
+    "teclado": [
+      {
+        "tipo": "input",
+        "rotulo": "",
+        "indicador": false,
+        "altura": 42,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Seu dia",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Pessoas acompanhadas",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Ver pendências",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Consultar documentos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Anexar documento",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Abrir Diário",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Registrar evolução",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Rede de cuidado",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Execução e relatórios",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Novo caso",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Equipe",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Administração",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "a",
+        "rotulo": "Como funciona",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Fechar busca",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Avisos 2 não lidos",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "summary",
+        "rotulo": "Conta",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      },
+      {
+        "tipo": "button",
+        "rotulo": "Compactar navegação",
+        "indicador": true,
+        "altura": 44,
+        "coberto": false
+      }
+    ],
+    "zoom": {
+      "larguraDocumento": 1440,
+      "viewport": 1440,
+      "movimentoReduzido": true,
+      "animacoesAtivas": 0
+    },
+    "violacoes": [],
+    "contrasteInconclusivo": []
+  },
+  {
+    "tela": "ficha",
+    "largura": 320,
+    "variante": "nome longo",
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 1198,
+      "width": 124,
+      "height": 44
+    }
+  },
+  {
+    "tela": "ficha",
+    "largura": 390,
+    "variante": "nome longo",
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 229,
+      "y": 916,
+      "width": 124,
+      "height": 44
+    }
+  },
+  {
+    "tela": "ficha",
+    "largura": 1440,
+    "variante": "nome longo",
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 890.21875,
+      "y": 524,
+      "width": 124,
+      "height": 44
+    }
+  },
+  {
+    "tela": "familia",
+    "largura": 320,
+    "variante": "nome longo",
+    "viewport": 320,
+    "larguraDocumento": 320,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 485.59375,
+      "width": 142,
+      "height": 64
+    }
+  },
+  {
+    "tela": "familia",
+    "largura": 390,
+    "variante": "nome longo",
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 424.34375,
+      "width": 86.5,
+      "height": 78
+    }
+  },
+  {
+    "tela": "familia",
+    "largura": 1440,
+    "variante": "nome longo",
+    "viewport": 1440,
+    "larguraDocumento": 1440,
+    "areaSeguraPx": 0,
+    "dobra": 900,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 687.546875,
+      "y": 224.046875,
+      "width": 171.1875,
+      "height": 249.96875
+    }
+  }
+]

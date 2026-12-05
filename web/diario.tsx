@@ -190,6 +190,7 @@ type Gravar = (
  * sinalizada e sem resposta: isso é vocabulário da equipe, não da família. */
 function FormularioRelatoFamiliar({
   rascunhoExistente,
+  solicitarRetorno = false,
   montarEntradaPorAudio,
   gravar,
   aoConcluir,
@@ -199,6 +200,7 @@ function FormularioRelatoFamiliar({
   descartarAcesso,
 }: {
   rascunhoExistente?: RegistroDiario;
+  solicitarRetorno?: boolean;
   montarEntradaPorAudio?: EntradaPorAudio;
   gravar: Gravar;
   aoConcluir: (aviso: string) => void;
@@ -344,7 +346,7 @@ function FormularioRelatoFamiliar({
             id={idRetorno}
             className="min-h-0"
             rotulo="Gostaria de um retorno da coordenação"
-            defaultChecked={rascunhoExistente?.retorno_solicitado}
+            defaultChecked={rascunhoExistente?.retorno_solicitado ?? solicitarRetorno}
           />
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
@@ -766,7 +768,9 @@ function RegistroArtigo({
   onAlterar,
   onConcluirInline,
   descartarAcesso,
+  destaque = false,
 }: {
+  destaque?: boolean;
   registro: RegistroDiario;
   respostas: number;
   usuarioId: string;
@@ -792,7 +796,19 @@ function RegistroArtigo({
 
   return (
     <li className="border-b border-sistema-divisor last:border-0">
-      <article className="grid min-w-0 gap-sistema-3 border-0 py-sistema-4">
+      <article
+        id={`diario-registro-${registro.diario_registro_id}`}
+        className="grid min-w-0 gap-sistema-3 border-0 py-sistema-4 data-[destaque]:-mx-sistema-2 data-[destaque]:rounded-superficie data-[destaque]:bg-sistema-hoje data-[destaque]:px-sistema-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-sistema-foco"
+        data-destaque={destaque || undefined}
+        tabIndex={destaque ? -1 : undefined}
+        aria-label={
+          destaque
+            ? registro.tipo === 'relato_familiar'
+              ? 'Relato destacado no Diário'
+              : 'Retorno destacado no Diário'
+            : undefined
+        }
+      >
         <h3 className="m-0 font-sans text-item">
           {registro.tipo === 'relato_familiar' ? 'Relato da família' : 'Evolução profissional'}
         </h3>
@@ -947,8 +963,12 @@ export function TelaDiario({
   ehFamilia,
   retidos,
   focarEvolucao = false,
+  solicitarRetorno = false,
   areasProntas,
+  destacarRegistro,
 }: {
+  /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
+  destacarRegistro?: string;
   pacienteId: string;
   usuarioId: string;
   servico: ServicoDiarioTela;
@@ -963,6 +983,7 @@ export function TelaDiario({
    *  lista aparece recuada pelo Esqueleto enquanto a releitura não chega. */
   retidos?: readonly RegistroDiario[];
   focarEvolucao?: boolean;
+  solicitarRetorno?: boolean;
   areasProntas?: Promise<void>;
 }) {
   const guardados = ehFamilia ? undefined : retidos;
@@ -1018,6 +1039,17 @@ export function TelaDiario({
     if (document.activeElement === document.body || document.activeElement?.id === 'ficha-title')
       envelopeEditorRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
   }, [ehFamilia, estadoLeituras, relendo, areasCarregadas]);
+
+  const destaquePendente = useRef(destacarRegistro);
+  useLayoutEffect(() => {
+    const alvo = destaquePendente.current;
+    if (!alvo || estadoLeituras !== 'pronto') return;
+    destaquePendente.current = undefined;
+    const no = document.getElementById(`diario-registro-${alvo}`);
+    if (!no) return;
+    no.focus({ preventScroll: true });
+    no.scrollIntoView?.({ block: 'center' });
+  }, [estadoLeituras]);
 
   useEffect(() => {
     if (ehFamilia || !audio) return;
@@ -1224,6 +1256,7 @@ export function TelaDiario({
               rascunhoExistente={
                 editorFamiliar.tipo === 'retomar' ? editorFamiliar.registro : undefined
               }
+              solicitarRetorno={solicitarRetorno}
               montarEntradaPorAudio={montarEntradaPorAudio}
               gravar={gravar}
               aoConcluir={aoConcluirEdicaoPrincipal}
@@ -1299,6 +1332,7 @@ export function TelaDiario({
                       if (!ehFamilia) definirChaveEditor((n) => n + 1);
                     }}
                     descartarAcesso={descartarAcesso}
+                    destaque={registro.diario_registro_id === destacarRegistro}
                   />
                 ))}
               </ul>

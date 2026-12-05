@@ -50,7 +50,8 @@ for migration in supabase/migrations/20261202150000_*.sql \
   supabase/migrations/20261202150100_*.sql \
   supabase/migrations/20261202160000_*.sql \
   supabase/migrations/20261202180000_*.sql \
-  supabase/migrations/20261202190000_*.sql
+  supabase/migrations/20261202190000_*.sql \
+  supabase/migrations/20261203100000_*.sql
 do
   sql < "$migration" >/dev/null
   echo "lote6: aplicada à pilha local: $(basename "$migration")"

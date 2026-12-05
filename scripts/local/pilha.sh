@@ -1,7 +1,7 @@
 #!/bin/sh
 # Uso: scripts/local/pilha.sh subir <lote>      pilha + esquema de produção + fixture (pnpm run pilha subir <lote>)
 #      scripts/local/pilha.sh resetar <lote>    volta a fixture ao estado inicial, < 1 s
-#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem (https://localhost:55427) + stub de integrações (:55428)
+#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem (localhost:55427) + stub de integrações (:55428)
 #      scripts/local/pilha.sh provar <lote>     paridade Netlify × Edge do lote
 #      scripts/local/pilha.sh e2e <lote> <funcao> [VAR=valor...]  Playwright e2e-conectado (pnpm run e2e:conectado)
 #      scripts/local/pilha.sh estado            quem é o dono, desde quando, o que está de pé
@@ -54,13 +54,15 @@ case "$modo" in
     shift
     exigir_dono
     porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
+    origem=http://localhost:$porta
+    [ "${FFCM_APP_ORIGIN:-}" != "https://localhost:$porta" ] || origem=https://localhost:$porta
     # Integrações vão ao stub (no processo do servidor local) nos dois runtimes; com
     # FFCM_INTEGRACOES_STUB=0 não há stub e integracao-url.ts as recusa (contraprova).
     stub=
     [ "${FFCM_INTEGRACOES_STUB:-1}" = 0 ] || stub="FFCM_INTEGRACOES_STUB_URL=http://127.0.0.1:${FFCM_STUB_PORTA:-55428}"
-    "$local_dir/pilha-edge-local.sh" servir "$funcao" "FFCM_APP_ORIGIN=https://localhost:$porta" $stub "$@"
+    "$local_dir/pilha-edge-local.sh" servir "$funcao" "FFCM_APP_ORIGIN=$origem" $stub "$@"
     eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
-    exec env "$@" $stub FFCM_APP_ORIGIN="https://localhost:$porta" FFCM_INTEGRACOES_SIMULADAS=1 \
+    exec env "$@" $stub FFCM_APP_ORIGIN="$origem" FFCM_INTEGRACOES_SIMULADAS=1 \
       "$local_dir/guarda-local.sh" node --experimental-transform-types --no-warnings \
       "$local_dir/servidor-local.ts"
     ;;
@@ -73,6 +75,9 @@ case "$modo" in
   e2e)
     # Fixture zerada, build do web (o que a Netlify publica), servidor local em segundo plano,
     # Playwright `e2e-conectado` sob a trava ffcm-testes, servidor derrubado no fim.
+    if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ]; then
+      exec "$local_dir/com-trava.sh" pilha "$local_dir/guarda-local.sh" "$0" e2e "$@"
+    fi
     lote=${1:?lote}
     funcao=${2:?funcao}
     shift 2
@@ -87,11 +92,40 @@ case "$modo" in
     # Identidade Google que o stub devolve: a da pessoa 2 da fixture da sessão (profissional).
     export FFCM_STUB_GOOGLE_SUB="${FFCM_STUB_GOOGLE_SUB:-google-10000000-0000-4000-8000-000000000002}"
     [ -f "$raiz/web/dist/index.html" ] || (cd "$raiz" && pnpm run -s build:web)
+    servidor=
+    log=
+    concedentes=
+    grant_agenda() {
+      docker exec supabase_db_ffcmapp psql -X -q -U "$1" -d postgres -v ON_ERROR_STOP=1 -c "$2" >/dev/null
+    }
+    limpar_e2e() {
+      resultado=$?
+      [ -z "$servidor" ] || kill "$servidor" 2>/dev/null || :
+      [ -z "$log" ] || rm -f -- "$log"
+      for concedente in $concedentes; do
+        grant_agenda "$concedente" 'grant select (id) on vault.secrets to ffcmapp_agenda_vault_owner' || resultado=1
+      done
+      exit "$resultado"
+    }
+    trap limpar_e2e EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
+    if [ "${FFCM_E2E_AGENDA_SEM_SELECT_ID:-}" = 1 ]; then
+      # Revoga apenas os grants locais da coluna id e restaura cada concessão na saída.
+      concedentes=$(docker exec supabase_db_ffcmapp psql -X -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c \
+        "select distinct grantor from information_schema.column_privileges where table_schema = 'vault' and table_name = 'secrets' and column_name = 'id' and grantee = 'ffcmapp_agenda_vault_owner' and privilege_type = 'SELECT'")
+      [ -n "$concedentes" ] || { echo 'pilha: não há grant de id para a contraprova.' >&2; exit 1; }
+      for concedente in $concedentes; do
+        grant_agenda "$concedente" 'revoke select (id) on vault.secrets from ffcmapp_agenda_vault_owner'
+      done
+      [ "$(docker exec supabase_db_ffcmapp psql -X -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c \
+        "select has_column_privilege('ffcmapp_agenda_vault_owner', 'vault.secrets', 'id', 'SELECT')")" = f ] ||
+        { echo 'pilha: contraprova sem efeito (select (id) segue concedido).' >&2; exit 1; }
+    fi
     porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
     log=$(mktemp)
-    "$0" servir "$funcao" "$@" >"$log" 2>&1 &
+    FFCM_APP_ORIGIN="https://localhost:$porta" "$0" servir "$funcao" "$@" >"$log" 2>&1 &
     servidor=$!
-    trap 'kill "$servidor" 2>/dev/null || :; rm -f -- "$log"' EXIT
     for _ in $(seq 1 60); do
       grep -q 'servidor-local:' "$log" && break
       kill -0 "$servidor" 2>/dev/null || { cat "$log"; exit 1; }

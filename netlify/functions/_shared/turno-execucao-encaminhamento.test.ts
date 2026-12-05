@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { it, expect } from 'vitest';
 import { turnoExecucaoHttp } from '../../../packages/contracts/src/turno-execucao-http.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
-import { config } from '../turno-execucao.ts';
+import * as funcao from '../turno-execucao.ts';
 import { tabelaEncaminhamentoApi } from './encaminhamento-api.ts';
 
 it('encaminha todos os subcaminhos de execução publicados no contrato, com chave por padrão', () => {
@@ -20,13 +20,15 @@ it('encaminha todos os subcaminhos de execução publicados no contrato, com cha
   const declarados = Array.from(indice.matchAll(/'(\/api\/pacientes\/[^']+)'/g), (m) => m[1]);
   expect(tabela).toEqual(esperados);
   expect(declarados.sort()).toEqual(esperados);
-  expect(config.path.filter((padrao) => !padrao.endsWith('/*')).sort()).toEqual(
+  // Sem `config` exportado, nenhum caminho fica na Netlify (corte completo).
+  const config = (funcao as { config?: { path: string[] } }).config ?? { path: [] };
+  expect(config.path.filter((padrao: string) => !padrao.endsWith('/*')).sort()).toEqual(
     rotas
       .filter((rota) => rota.destino === 'netlify')
       .map((rota) => rota.padrao)
       .sort(),
   );
-  if (rotas.some((rota) => rota.destino === 'edge'))
+  if (rotas.some((rota) => rota.destino !== 'netlify'))
     expect(config.path).not.toContain('/api/pacientes/:paciente_id/execucao-turno/*');
 });
 

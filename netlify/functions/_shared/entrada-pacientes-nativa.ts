@@ -3,8 +3,13 @@ import {
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
 import { contratosBarreiraHttp } from '../../../packages/contracts/src/barreira-http.ts';
+import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
-import { caminhoPortalFamilia } from '../../../packages/contracts/src/portal-familia.ts';
+import {
+  caminhoAcompanhamentoFamilia,
+  caminhoPortalFamilia,
+  caminhoPublicacoesFamilia,
+} from '../../../packages/contracts/src/portal-familia.ts';
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
@@ -15,9 +20,16 @@ type Rota = Parameters<ReturnType<typeof configurarPacientesNativo>['executar']>
 
 function identificarRota(request: Request): Rota | undefined {
   const caminho = new URL(request.url).pathname;
+  if (request.method === 'GET' && casarCaminho(Object.values(caminhosFichaEquipe), caminho))
+    return 'ficha-equipe';
   if (request.method === 'POST' && caminho === caminhoListaCasos) return 'lista-casos';
   if (casarCaminho([caminhoPortalFamilia], caminho) && ['GET', 'POST'].includes(request.method))
     return 'portal-familia';
+  if (
+    (request.method === 'GET' && casarCaminho([caminhoAcompanhamentoFamilia], caminho)) ||
+    (request.method === 'PUT' && casarCaminho([caminhoPublicacoesFamilia], caminho))
+  )
+    return 'acompanhamento-familia';
   if (request.method === 'GET' && casarCaminho(caminhosLeiturasCarteira, caminho))
     return 'leituras-carteira';
   if (/^\/api\/familiar\/pacientes\/[^/]+$/.test(caminho) && request.method === 'GET')

@@ -3,6 +3,7 @@ import {
   sessaoNativaSchema,
 } from '../../../packages/contracts/src/identidade.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import type { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
 
 /** Consulta server-only desativada: ausência não autoriza repetir a concessão. */
@@ -43,7 +44,7 @@ export async function comporConsultaVinculoFamiliarNativo(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo || request.headers.get('origin') !== contexto.origem)
         return { estado: 'nao_autenticado' as const };
@@ -57,8 +58,9 @@ export async function comporConsultaVinculoFamiliarNativo(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: requestId,
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -78,7 +80,7 @@ export async function comporConsultaVinculoFamiliarNativo(
         usuarioId: sessao.data.usuario.id,
         sessionId: sessao.data.session_id,
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false as const, erro: { codigo: inicial.estado }, request_id: requestId };

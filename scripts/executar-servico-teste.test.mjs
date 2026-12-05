@@ -10,7 +10,13 @@ import { prepararBootstrap } from './preparar-bootstrap-tecnico.mjs';
 test('serviço autoriza, prepara bootstrap e lote, e revoga com auditoria em PostgreSQL', async () => {
   const dir = mkdtempSync('/tmp/ffcm-servico.');
   const data = join(dir, 'data');
+  // Sem PostgreSQL nativo, scripts/local/pg.sh põe no PATH atalhos que executam no contêiner
+  // FFCM_PG_CONTEINER e precisam do Docker do usuário (rootless): repassa só essas variáveis.
+  const repassadas = ['HOME', 'XDG_RUNTIME_DIR', 'DOCKER_HOST', 'FFCM_PG_CONTEINER'].filter(
+    (nome) => process.env[nome] !== undefined,
+  );
   const env = {
+    ...Object.fromEntries(repassadas.map((nome) => [nome, process.env[nome]])),
     PATH: process.env.PATH,
     PGHOST: dir,
     PGPORT: '55392',
