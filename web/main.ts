@@ -134,6 +134,12 @@ const LembretesDeRevisao = lazy(() =>
 );
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
+const lembretesDaSessao = (sessionId: string) =>
+  createElement(
+    Suspense,
+    { fallback: null },
+    createElement(LembretesDeRevisao, { api, key: sessionId }),
+  );
 
 /* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
  * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
@@ -2213,7 +2219,21 @@ function secoesDaFicha(
               : {}),
           },
         };
-        const { TelaPlanoCuidado } = await import('./plano-cuidado.js');
+        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+          pacienteId: aberto.pacienteId,
+          servico: aberto.servico,
+          acessoPerdido,
+          alteracaoPendente: pendente,
+          ehFamilia: false,
+          abrirCriacao,
+          nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
+          acompanharRevalidacao: () => {
+            planoAberto = aberto;
+            return () => {
+              if (planoAberto === aberto) planoAberto = null;
+            };
+          },
+        });
         return createElement(
           'div',
           { className: 'grid min-w-0 gap-sistema-4' },
@@ -2226,21 +2246,7 @@ function secoesDaFicha(
               pacienteId: aberto.pacienteId,
             }),
           ),
-          createElement(TelaPlanoCuidado, {
-            pacienteId: aberto.pacienteId,
-            servico: aberto.servico,
-            acessoPerdido,
-            alteracaoPendente: pendente,
-            ehFamilia: false,
-            abrirCriacao,
-            nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
-            acompanharRevalidacao: () => {
-              planoAberto = aberto;
-              return () => {
-                if (planoAberto === aberto) planoAberto = null;
-              };
-            },
-          }),
+          telaPlano,
         );
       },
     },
@@ -3965,13 +3971,7 @@ function desenharHomeEditorial(): void {
     ...homeEditorial,
     ...agendaAcoes,
     ...(homeEditorial.liberarRecortes && sessao
-      ? {
-          lembretesDeRevisao: createElement(
-            Suspense,
-            { fallback: null },
-            createElement(LembretesDeRevisao, { api, key: sessao.session_id }),
-          ),
-        }
+      ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
       : {}),
     ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
     ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
@@ -4326,13 +4326,7 @@ function desenharCarteiraEditorial(): void {
         : {}),
       pacientes: pacientesDaPagina,
       ...(!selecionando && sessao
-        ? {
-            lembretesDeRevisao: createElement(
-              Suspense,
-              { fallback: null },
-              createElement(LembretesDeRevisao, { api, key: sessao.session_id }),
-            ),
-          }
+        ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
         : {}),
       carregando: carregandoCarteira,
       ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
