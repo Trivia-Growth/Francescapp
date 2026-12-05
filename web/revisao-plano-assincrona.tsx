@@ -8,9 +8,11 @@ type Modulo = typeof import('./revisao-plano.js');
 export function RevisaoPlanoAssincrona({
   api,
   pacienteId,
+  aoConsultar,
 }: {
   api: ClienteFFCM;
   pacienteId?: string;
+  aoConsultar?: (podeAplicar: boolean) => void;
 }) {
   const [modulo, definirModulo] = useState<Modulo | 'erro'>();
   const [tentativa, tentar] = useState(0);
@@ -44,7 +46,7 @@ export function RevisaoPlanoAssincrona({
   return (
     <LimiteErroPainel key={tentativa} aoTentarNovamente={() => tentar((valor) => valor + 1)}>
       {pacienteId ? (
-        <RevisaoDoPlano api={api} pacienteId={pacienteId} />
+        <RevisaoDoPlano api={api} pacienteId={pacienteId} aoConsultar={aoConsultar} />
       ) : (
         <LembretesDeRevisao api={api} />
       )}

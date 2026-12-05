@@ -257,3 +257,10 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
+
+### Controles de B6
+
+- A biblioteca armazena somente conteúdo geral do programa. A Administradora revisa cada versão antes que o CM possa escolhê-la. Os três exemplos começam pendentes.
+- Da mesma origem à agregadora `api`, a Edge verifica o usuário e atesta as escritas. A RPC confere sessão, papel e versão. O papel de execução pode ler e anexar versões com RLS forçada, sem escrita direta pelos papéis da API. A auditoria guarda ação e identificador do modelo.
+- A RPC do rascunho é leitura e exige vínculo vigente e CM atual do caso, inclusive substituição vigente. A gravação ocorre por item, no formulário normal de objetivos ou tarefas, usando os controles de autorização e recuperação existentes.
+- O modelo fornece linha de base, resultado esperado e indicador como sugestões. Prazo específico, responsável e nível GAS pertencem ao caso.

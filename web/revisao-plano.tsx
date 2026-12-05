@@ -113,7 +113,15 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
   );
 }
 
-export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; pacienteId: string }) {
+export function RevisaoDoPlano({
+  api,
+  pacienteId,
+  aoConsultar,
+}: {
+  api: ClienteFFCM;
+  pacienteId: string;
+  aoConsultar?: (podeAplicar: boolean) => void;
+}) {
   const titulo = useId();
   const rotuloDias = useId();
   const [dados, definirDados] = useState<RevisaoPlano | undefined>();
@@ -186,6 +194,9 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
       if (!controle.signal.aborted) definirOcupada(false);
     }
   }
+
+  const podeAplicar = dados?.pode_registrar === true;
+  useEffect(() => aoConsultar?.(podeAplicar), [aoConsultar, podeAplicar]);
 
   if (!carregando && !dados && !aviso) return null;
 

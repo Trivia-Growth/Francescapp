@@ -30,6 +30,10 @@
  *   mesmos campos extras do objetivo público que o servidor já filtrou.
  *
  */
+import type { ReactElement } from 'react';
+import type { ObjetivoSugerido } from '../packages/contracts/src/modelos-plano.js';
+import { AplicarModeloPlano } from './aplicar-modelo-plano.js';
+import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -43,7 +47,13 @@ import {
   type VisibilidadeObjetivo,
 } from '../packages/contracts/src/plano-cuidado.js';
 import type { criarCicloPlano } from './ciclo-plano.js';
-import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
+import {
+  type ClienteFFCM,
+  FalhaApi,
+  exigeNovoAcesso,
+  mensagemFalha,
+  resultadoIncerto,
+} from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
@@ -489,11 +499,15 @@ function HistoricoObjetivo({
 
 /* --- O formulário único (criar OU revisar) — só um pode estar aberto por vez. --- */
 
+type SugestaoObjetivo = { sugestao: ObjetivoSugerido; confirmada: () => void };
+type AlvoObjetivo = 'novo' | ObjetivoAtual | SugestaoObjetivo;
+
 type FaseFormulario = 'editando' | 'enviando' | 'incerto' | 'conflito';
 
 function FormularioObjetivo({
   pacienteId,
   atual,
+  sugestao,
   catalogo,
   servico,
   descartarAcesso,
@@ -508,6 +522,7 @@ function FormularioObjetivo({
 }: {
   pacienteId: string;
   atual?: ObjetivoAtual;
+  sugestao?: ObjetivoSugerido;
   catalogo: readonly CampoExtraCatalogo[];
   servico: Pick<ServicoPlanoCuidado, 'consultarObjetivos' | 'revisarObjetivo' | 'ciclo'>;
   descartarAcesso: (erro: unknown) => boolean;
@@ -693,13 +708,13 @@ function FormularioObjetivo({
           rotulo="Objetivo"
           area
           name="descricao"
-          defaultValue={atual?.objetivo.descricao}
+          defaultValue={atual?.objetivo.descricao ?? sugestao?.descricao}
           onInput={onDirty}
         />
         <CampoObjetivo
           rotulo="Área"
           name="area"
-          defaultValue={atual?.objetivo.area}
+          defaultValue={atual?.objetivo.area ?? sugestao?.area}
           onInput={onDirty}
         />
         <CampoObjetivo
@@ -719,7 +734,7 @@ function FormularioObjetivo({
           rotulo="Como observar o progresso"
           area
           name="observacaoProgresso"
-          defaultValue={atual?.objetivo.observacaoProgresso}
+          defaultValue={atual?.objetivo.observacaoProgresso ?? sugestao?.indicador}
           onInput={onDirty}
         />
         <CampoData
@@ -1143,6 +1158,7 @@ export function TelaPlanoCuidado({
   nomeDoUsuario,
   acompanharRevalidacao,
   abrirCriacao = false,
+  modelos,
 }: {
   pacienteId: string;
   servico: ServicoPlanoCuidado;
@@ -1152,6 +1168,14 @@ export function TelaPlanoCuidado({
   nomeDoUsuario: (usuarioId: string) => string | undefined;
   acompanharRevalidacao?: () => () => void;
   abrirCriacao?: boolean;
+  modelos?: {
+    api: ClienteFFCM;
+    comporTarefa: (
+      descricao: string,
+      confirmada: () => void,
+      cancelar: () => void,
+    ) => Promise<ReactElement>;
+  };
 }) {
   useLayoutEffect(() => acompanharRevalidacao?.(), [acompanharRevalidacao]);
   const [descartada, definirDescartada] = useState(false);
@@ -1161,7 +1185,9 @@ export function TelaPlanoCuidado({
   const [bloqueada, definirBloqueada] = useState(false);
   const [gravando, definirGravando] = useState(false);
   const [ocupadoBarreira, definirOcupadoBarreira] = useState(false);
-  const [formAberto, definirFormAberto] = useState<'novo' | ObjetivoAtual | null>(null);
+  const [formAberto, definirFormAberto] = useState<AlvoObjetivo | null>(null);
+  const [podeAplicar, definirPodeAplicar] = useState(false);
+  const [tarefaAberta, definirTarefaAberta] = useState(false);
   const intencaoCriacao = useRef(abrirCriacao ? pacienteId : null);
   const focarAoAbrir = useRef(false);
   const cursoresAnterioresRef = useRef<(string | undefined)[]>([]);
@@ -1227,10 +1253,11 @@ export function TelaPlanoCuidado({
   // Mesmas quatro condições de `abrir()` na versão imperativa: gravação em curso,
   // trava de escrita, conferência da barreira em curso, ou já há um formulário aberto.
   const tentarAbrir = useCallback(
-    (alvo: 'novo' | ObjetivoAtual, peloAtalho = false) => {
+    (alvo: AlvoObjetivo, peloAtalho = false) => {
       if (
         ehFamilia ||
-        (alvo === 'novo' && criacaoIncerta) ||
+        ((alvo === 'novo' || 'sugestao' in alvo) && criacaoIncerta) ||
+        tarefaAberta ||
         gravando ||
         bloqueada ||
         ocupadoBarreira ||
@@ -1242,7 +1269,7 @@ export function TelaPlanoCuidado({
       else flushSync(() => definirFormAberto(alvo));
       return true;
     },
-    [ehFamilia, criacaoIncerta, gravando, bloqueada, ocupadoBarreira, formAberto],
+    [ehFamilia, criacaoIncerta, gravando, bloqueada, ocupadoBarreira, formAberto, tarefaAberta],
   );
 
   useEffect(() => {
@@ -1302,21 +1329,48 @@ export function TelaPlanoCuidado({
     consultar();
   }, [consultar]);
 
+  function comModelos(conteudo: ReactElement) {
+    return (
+      <div className="grid min-w-0 gap-sistema-4">
+        {modelos ? (
+          <RevisaoPlanoAssincrona
+            api={modelos.api}
+            pacienteId={pacienteId}
+            aoConsultar={definirPodeAplicar}
+          />
+        ) : null}
+        {podeAplicar && modelos ? (
+          <AplicarModeloPlano
+            api={modelos.api}
+            pacienteId={pacienteId}
+            objetivoAberto={formAberto !== null}
+            abrirObjetivo={(sugestao, confirmada) =>
+              fase.fase === 'pronta' && tentarAbrir({ sugestao, confirmada }, true)
+            }
+            aoAlterarTarefa={definirTarefaAberta}
+            comporTarefa={modelos.comporTarefa}
+          />
+        ) : null}
+        {conteudo}
+      </div>
+    );
+  }
+
   if (descartada) return null;
 
   if (fase.fase === 'carregando')
-    return (
+    return comModelos(
       <div className="grid min-w-0 gap-4">
         <Esqueleto ocupado />
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas procuram. */}
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
           Carregando plano de cuidado…
         </p>
-      </div>
+      </div>,
     );
 
   if (fase.fase === 'erro')
-    return (
+    return comModelos(
       <div className="grid min-w-0 justify-items-start gap-4">
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
@@ -1329,7 +1383,7 @@ export function TelaPlanoCuidado({
         >
           Tentar novamente
         </Botao>
-      </div>
+      </div>,
     );
 
   const { pagina } = fase;
@@ -1345,7 +1399,7 @@ export function TelaPlanoCuidado({
     ciclo: servico.ciclo,
   };
 
-  return (
+  return comModelos(
     <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
       <h2 className="m-0 font-sans text-secao">Plano de cuidado</h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
@@ -1403,7 +1457,7 @@ export function TelaPlanoCuidado({
           <Botao
             className="m-0 justify-self-start"
             peso="principal"
-            disabled={criacaoIncerta}
+            disabled={criacaoIncerta || tarefaAberta}
             aoAtivar={() => tentarAbrir('novo')}
           >
             Adicionar objetivo
@@ -1411,14 +1465,25 @@ export function TelaPlanoCuidado({
           {formAberto !== null ? (
             <FormularioObjetivo
               pacienteId={pacienteId}
-              atual={formAberto === 'novo' ? undefined : formAberto}
+              atual={
+                typeof formAberto === 'object' && 'objetivo' in formAberto ? formAberto : undefined
+              }
+              sugestao={
+                typeof formAberto === 'object' && 'sugestao' in formAberto
+                  ? formAberto.sugestao
+                  : undefined
+              }
               focarAoAbrir={focarAoAbrir.current}
               catalogo={catalogo}
               servico={servicoComumForm}
               descartarAcesso={descartarAcesso}
               aoFechar={fecharFormulario}
               aoDescartarEAbrirAtual={descartarEAbrirAtual}
-              aoGravado={aoGravado}
+              aoGravado={(eraNovo) => {
+                if (typeof formAberto === 'object' && 'confirmada' in formAberto)
+                  formAberto.confirmada();
+                aoGravado(eraNovo);
+              }}
               aoBloquear={definirBloqueada}
               aoCriacaoIncerta={() => definirCriacaoIncerta(true)}
               aoGravandoMudou={definirGravando}
@@ -1427,6 +1492,6 @@ export function TelaPlanoCuidado({
           ) : null}
         </>
       )}
-    </section>
+    </section>,
   );
 }

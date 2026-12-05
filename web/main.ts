@@ -1202,6 +1202,7 @@ async function comporSecaoTarefas(
   pacienteId: string,
   pendente: (valor: boolean) => void,
   acessoPerdido: (erro: unknown) => boolean,
+  sugestao?: import('./tarefas-cuidado.js').TarefaSugerida,
 ): Promise<ReactElement> {
   const [
     { TarefasComDisponibilidade },
@@ -1276,6 +1277,7 @@ async function comporSecaoTarefas(
           servico,
           acessoPerdido,
           alteracaoPendente: pendente,
+          sugestao,
         });
       },
     },
@@ -2230,13 +2232,22 @@ function secoesDaFicha(
               : {}),
           },
         };
-        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,
           alteracaoPendente: pendente,
           ehFamilia: false,
           abrirCriacao,
+          modelos: {
+            api,
+            comporTarefa: (descricao, confirmada, cancelar) =>
+              comporSecaoTarefas(aberto.pacienteId, pendente, acessoPerdido, {
+                descricao,
+                confirmada,
+                cancelar,
+              }),
+          },
           nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
           acompanharRevalidacao: () => {
             planoAberto = aberto;
@@ -2245,16 +2256,6 @@ function secoesDaFicha(
             };
           },
         });
-        return createElement(
-          'div',
-          { className: 'grid min-w-0 gap-sistema-4' },
-          createElement(RevisaoPlanoAssincrona, {
-            key: `${sessao?.session_id}:${aberto.pacienteId}`,
-            api,
-            pacienteId: aberto.pacienteId,
-          }),
-          telaPlano,
-        );
       },
     },
     {
@@ -3692,6 +3693,7 @@ const areasAdministracao: AreaAdministracao[] = [
       // A configuração inclui retratos institucionais retirados a qualquer momento.
       // Ler o catálogo diretamente evita guardar bytes de imagens entre montagens.
       return createElement(TelaConfiguracaoSistema, {
+        apiModelos: api,
         servico: {
           ...servico,
           gravar: async (entrada) => {
