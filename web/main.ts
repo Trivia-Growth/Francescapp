@@ -2213,13 +2213,11 @@ function secoesDaFicha(
               : {}),
           },
         };
-        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
-          pacienteId: aberto.pacienteId,
-          servico: aberto.servico,
-          acessoPerdido,
-          alteracaoPendente: pendente,
-          ehFamilia: false,
-          revisaoDoPlano: createElement(
+        const { TelaPlanoCuidado } = await import('./plano-cuidado.js');
+        return createElement(
+          'div',
+          { className: 'grid min-w-0 gap-sistema-4' },
+          createElement(
             Suspense,
             { fallback: null },
             createElement(RevisaoDoPlano, {
@@ -2228,15 +2226,22 @@ function secoesDaFicha(
               pacienteId: aberto.pacienteId,
             }),
           ),
-          abrirCriacao,
-          nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
-          acompanharRevalidacao: () => {
-            planoAberto = aberto;
-            return () => {
-              if (planoAberto === aberto) planoAberto = null;
-            };
-          },
-        });
+          createElement(TelaPlanoCuidado, {
+            pacienteId: aberto.pacienteId,
+            servico: aberto.servico,
+            acessoPerdido,
+            alteracaoPendente: pendente,
+            ehFamilia: false,
+            abrirCriacao,
+            nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
+            acompanharRevalidacao: () => {
+              planoAberto = aberto;
+              return () => {
+                if (planoAberto === aberto) planoAberto = null;
+              };
+            },
+          }),
+        );
       },
     },
     {

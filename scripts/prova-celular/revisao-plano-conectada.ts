@@ -120,7 +120,7 @@ insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposica
 insert into cadastro.objetivo_cuidado(id,paciente_id) values ('${objetivoId}','${caso}');
 insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade)
  values ('${registroId}','${objetivoId}',1,${objetivo},'${pessoa(2)}','publica');
-update identidade.configuracao_sistema set valor='true' where chave='ffcm.pacientes.ativo';
+update identidade.configuracao_sistema set valor='true' where chave in ('ffcm.pacientes.ativo','ffcm.campo_extra_plano.ativo');
 commit;
 `);
 
@@ -218,6 +218,15 @@ try {
       data: { acao: 'registrar', versao: 0 },
     });
     assert.equal(semOrigem.status(), 422);
+
+    const objetivos = await contexto.request.get(`${origem}/api/pacientes/${caso}/plano`, {
+      headers,
+    });
+    assert.equal(objetivos.status(), 200, await objetivos.text());
+    const catalogo = await contexto.request.get(`${origem}/api/admin/campo-extra-plano`, {
+      headers,
+    });
+    assert.ok([200, 403].includes(catalogo.status()), await catalogo.text());
 
     const pagina = await contexto.newPage();
     await pagina.goto(`${origem}/#home`);

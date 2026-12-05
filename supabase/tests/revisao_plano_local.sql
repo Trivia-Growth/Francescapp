@@ -41,6 +41,7 @@ declare
   sid_familia uuid := gen_random_uuid();
   auditoria uuid := gen_random_uuid();
   objetivo uuid := gen_random_uuid();
+  objetivo_b uuid := gen_random_uuid();
   resposta jsonb;
   caso record;
 begin
@@ -70,7 +71,11 @@ begin
     values (gen_random_uuid(),admin,'api.editar_paciente','paciente',caso_b,'permitido',gen_random_uuid())
     returning id into auditoria;
   insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id,criado_em)
-    values (gen_random_uuid(),caso_b,1,'ativo',outro_cm,auditoria,admin,statement_timestamp());
+    values (gen_random_uuid(),caso_b,1,'entrada',outro_cm,auditoria,admin,statement_timestamp());
+  insert into cadastro.objetivo_cuidado(id,paciente_id) values (objetivo_b,caso_b);
+  insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade,criado_em)
+    values (gen_random_uuid(),objetivo_b,1,public.acessos_envelope_fixture(),outro_cm,'interna',
+      (hoje - 12)::timestamp at time zone 'America/Sao_Paulo');
 
   for caso in select * from (values (cm,sid_cm,'password',caso_a),(outro_cm,sid_outro,'oauth',caso_b))
       as c(ator,sid,metodo,paciente) loop
@@ -91,6 +96,11 @@ begin
     or pg_temp.pedir_revisao(sid_outro,'consultar',alvo)#>>'{erro,codigo}' is distinct from negado
     or pg_temp.pedir_revisao(sid_outro,'lembretes','{}') is distinct from '[]'::jsonb then
     raise exception 'CM_DE_OUTRO_CASO_ACESSOU';
+  end if;
+
+  resposta := pg_temp.pedir_revisao(sid_outro,'consultar',jsonb_build_object('paciente_id',caso_b));
+  if resposta->>'proxima_revisao' is distinct from (hoje + 18)::text then
+    raise exception 'PRIMEIRA_REVISAO_NAO_USOU_CRIACAO_DO_PLANO: %', resposta;
   end if;
 
   perform public.acessos_claims_fixture(cm,sid_cm,'password');
@@ -166,6 +176,10 @@ begin
   end if;
   if pg_temp.pedir_revisao(sid_outro,'consultar',alvo)#>>'{erro,codigo}' is distinct from 'nao_autenticado' then
     raise exception 'SESSAO_DIVERGENTE';
+  end if;
+  delete from auth.sessions where id = sid_cm;
+  if pg_temp.pedir_revisao(sid_cm,'lembretes','{}')#>>'{erro,codigo}' is distinct from 'nao_autenticado' then
+    raise exception 'SESSAO_REMOVIDA_AINDA_CONSULTA_LEMBRETES';
   end if;
 end $$;
 rollback;

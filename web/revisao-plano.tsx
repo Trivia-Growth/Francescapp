@@ -21,6 +21,7 @@ function ignoraAusencia(erro: unknown): boolean {
 
 export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
   const titulo = useId();
+  const [expandido, definirExpandido] = useState(false);
   const [lembretes, definirLembretes] = useState<LembreteRevisaoPlano[]>([]);
   const [falhou, definirFalha] = useState(false);
   const [tentativa, tentar] = useState(0);
@@ -40,10 +41,26 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
         }
       },
     );
-    return () => controle.abort();
+    const atualizarAoVoltar = () => {
+      if (document.visibilityState === 'hidden') {
+        controle.abort();
+        definirLembretes([]);
+        definirExpandido(false);
+        definirFalha(false);
+      } else {
+        tentar((valor) => valor + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', atualizarAoVoltar);
+    return () => {
+      controle.abort();
+      document.removeEventListener('visibilitychange', atualizarAoVoltar);
+    };
   }, [api, tentativa]);
 
   if (!lembretes.length && !falhou) return null;
+  const visiveis = expandido ? lembretes : lembretes.slice(0, 3);
+  const restantes = lembretes.length - 3;
 
   return (
     <section className="francescato-painel grid gap-sistema-2" aria-labelledby={titulo}>
@@ -58,8 +75,8 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
           <Botao aoAtivar={() => tentar((valor) => valor + 1)}>Tentar novamente</Botao>
         </div>
       ) : (
-        <ul className="divide-y divide-sistema-divisor">
-          {lembretes.map((item) => (
+        <ul id={`${titulo}-lista`} className="divide-y divide-sistema-divisor">
+          {visiveis.map((item) => (
             <li key={item.paciente_id}>
               <a
                 className="flex min-h-alvo-toque items-center justify-between gap-sistema-3 rounded-sistema-controle p-sistema-2 hover:bg-francescato-areia"
@@ -78,6 +95,20 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
           ))}
         </ul>
       )}
+      {restantes > 0 ? (
+        <div>
+          <Botao
+            peso="discreto"
+            aria-expanded={expandido}
+            aria-controls={`${titulo}-lista`}
+            aoAtivar={() => definirExpandido((aberto) => !aberto)}
+          >
+            {expandido
+              ? 'Mostrar menos'
+              : `Ver mais ${restantes} ${restantes === 1 ? 'revisão' : 'revisões'}`}
+          </Botao>
+        </div>
+      ) : null}
     </section>
   );
 }

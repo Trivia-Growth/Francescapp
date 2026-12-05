@@ -475,7 +475,6 @@ export function TelaHomeProfissional({
       {resumoCarteira ? (
         <PainelResumoCarteira leitura={resumoCarteira} nivelTitulo={nivelSecao} />
       ) : null}
-      {lembretesDeRevisao}
       <nav className="francescato-atalhos" aria-label="Atalhos do seu dia">
         <a className="francescato-atalho francescato-atalho-principal" href="#carteira">
           <span className="francescato-icone">
@@ -513,6 +512,7 @@ export function TelaHomeProfissional({
           />
         ) : null}
       </nav>
+      {lembretesDeRevisao}
       <div className="francescato-home-trabalho" data-tem-agenda={agenda ? '' : undefined}>
         <section className="francescato-painel francescato-home-fila" aria-labelledby="home-fila">
           <header className="francescato-painel-cabecalho">
