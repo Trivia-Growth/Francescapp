@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { chromium, expect, type BrowserContext } from '@playwright/test';
+import { chromium, expect, type Browser, type BrowserContext } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
@@ -129,6 +129,51 @@ async function entrar(contexto: BrowserContext, ator: number) {
   );
 }
 
+async function provarCatalogo(navegador: Browser) {
+  const chave = 'ffcm.registro.modelos';
+  const modelo = {
+    tipo: 'Modelo administrativo fictício',
+    area: 'Psicologia',
+    orientacao: 'Orientação fictícia para o registro.',
+  };
+  const admin = await navegador.newContext();
+  const profissional = await navegador.newContext();
+  try {
+    await entrar(admin, 1);
+    await entrar(profissional, 2);
+    const gravar = (contexto: BrowserContext, ator: number) =>
+      contexto.request.post(`${origem}/api/admin/configuracao-sistema`, {
+        headers: {
+          origin: origem,
+          'x-sessao': sessao(ator),
+          'x-fluxo': fluxo,
+          'x-chave-idempotencia': crypto.randomUUID(),
+        },
+        data: {
+          configuracao_chave: chave,
+          valor: [`${modelo.tipo} | ${modelo.area} | ${modelo.orientacao}`],
+          versao_esperada: 1,
+        },
+      });
+    assert.equal((await gravar(profissional, 2)).status(), 403, 'Profissional não altera modelos');
+    assert.equal((await gravar(admin, 1)).status(), 200, 'Administradora altera modelos');
+    await expect
+      .poll(
+        async () => {
+          const disponibilidade = await profissional.request.get(
+            `${origem}/api/diario/disponibilidade`,
+          );
+          assert.equal(disponibilidade.status(), 200);
+          return (await disponibilidade.json()).dados.modelos;
+        },
+        { timeout: 35_000, intervals: [500, 1_000, 2_000] },
+      )
+      .toEqual([modelo]);
+  } finally {
+    await Promise.all([admin.close(), profissional.close()]);
+  }
+}
+
 const falhasDeVoz: unknown[] = [];
 const navegador = await chromium.launch({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
@@ -169,21 +214,22 @@ try {
         await pagina.screenshot({ path: join(saida, `hoje-${largura}.png`) });
         const headers = { 'x-sessao': sessao(2), 'x-fluxo': fluxo };
         if (largura === 390) {
-          await turno.focus();
-          await pagina.keyboard.press('Enter');
+          await turno.press('Enter');
           const confirmar = pagina.getByRole('button', { name: 'Confirmar abertura do turno' });
           await expect(confirmar).toBeEnabled();
-          await confirmar.focus();
           const abertura = pagina.waitForResponse(
             (r) => r.url().endsWith('/turnos/abrir') && r.request().method() === 'POST',
           );
-          await pagina.keyboard.press('Enter');
+          await confirmar.press('Enter');
           assert.equal((await abertura).status(), 200);
+          const aberto = pagina
+            .locator('[data-turno-proprio]')
+            .getByText('Aberto', { exact: true });
+          // A resposta de abertura é seguida pela reconciliação obrigatória da reserva.
+          await expect(aberto).toBeVisible({ timeout: 20_000 });
           await pagina.goto(origem);
           await home.getByRole('button', { name: 'Retomar turno' }).click();
-          await expect(
-            pagina.locator('[data-turno-proprio]').getByText('Aberto', { exact: true }),
-          ).toBeVisible();
+          await expect(aberto).toBeVisible({ timeout: 20_000 });
           await pagina.goto(origem);
         }
         await home.getByRole('button', { name: 'Registrar atendimento' }).click();
@@ -209,8 +255,10 @@ try {
           editor.getByLabel('Compartilhar este registro com a família'),
         ).not.toBeChecked();
         assert.match(await editor.ariaSnapshot(), /Atividade realizada/);
-        await pagina.screenshot({ path: join(saida, `registro-${largura}.png`) });
         const salvar = editor.getByRole('button', { name: 'Registrar atendimento' });
+        await expect(salvar).toBeEnabled();
+        await expect(salvar).toBeInViewport();
+        await pagina.screenshot({ path: join(saida, `registro-${largura}.png`) });
         if (largura === 390) {
           const diario = `**/api/pacientes/${hoje}/diario`;
           let chaveUsada: string | undefined;
@@ -254,17 +302,23 @@ try {
             1,
           );
 
-          try {
+          const novoRascunho = async () => {
             await home.getByRole('button', { name: 'Registrar atendimento' }).click();
             await escolherCaso(0);
             await escolherModelo();
+          };
+          const ditar = async () => {
             await editor.getByRole('button', { name: 'Ditar registro' }).click();
             await editor.getByRole('button', { name: 'Gravar áudio' }).click();
-            const parar = editor.getByRole('button', { name: 'Parar gravação' });
             await expect(editor.getByText(/Gravando… [1-9]s de 15s/)).toBeVisible();
-            await parar.click();
+            await editor.getByRole('button', { name: 'Parar gravação' }).click();
+          };
+          try {
+            await novoRascunho();
+            await ditar();
             const rascunho = editor.getByLabel('Texto do relato');
             await expect(rascunho).toHaveValue('transcrição fictícia', { timeout: 30_000 });
+            await pagina.screenshot({ path: join(saida, 'voz-390.png') });
             await expect(salvar).toBeDisabled();
             await rascunho.fill('Transcrição fictícia conferida.');
             await editor.getByRole('button', { name: 'Confirmar revisão' }).click();
@@ -277,6 +331,34 @@ try {
             await expect(
               home.getByText('Atendimento registrado para a equipe e a família.'),
             ).toBeVisible();
+            const publicado = await contexto.request.get(`${origem}/api/pacientes/${hoje}/diario`, {
+              headers,
+            });
+            assert.equal(publicado.status(), 200);
+            const relatos = (await publicado.json()).dados as typeof registros;
+            assert.equal(
+              relatos.filter(
+                ({ audiencia, conteudo }) =>
+                  audiencia === 'equipe_e_familia' &&
+                  conteudo.atividade === 'Transcrição fictícia conferida.',
+              ).length,
+              1,
+            );
+
+            await novoRascunho();
+            const rascunhoManual = 'Texto fictício digitado antes da gravação.';
+            await atividade.fill(rascunhoManual);
+            const transcricoes = `**/api/pacientes/${hoje}/transcricoes`;
+            await pagina.route(transcricoes, (rota) => rota.abort('timedout'), { times: 1 });
+            await ditar();
+            await expect(
+              editor.getByText('A transcrição não ficou pronta a tempo.', { exact: false }),
+            ).toBeVisible();
+            await expect(atividade).toHaveValue(rascunhoManual);
+            await expect(salvar).toBeEnabled();
+            await salvar.click();
+            await expect(editor).toBeHidden();
+            await expect(home.getByText('Atendimento registrado para a equipe.')).toBeVisible();
           } catch (erro) {
             falhasDeVoz.push(erro);
             await pagina.screenshot({ path: join(saida, 'falha-voz-390.png') });
@@ -316,6 +398,8 @@ try {
   console.log(
     'J10 conectada: Agenda por vínculo, turno em dois toques, retomada, Diário, reenvio idempotente, transcrição simulada revisada, audiência deliberada e negativa após revogação.',
   );
+  await provarCatalogo(navegador);
+  console.log('Catálogo: Administradora altera, Profissional recebe o modelo e não pode editar.');
 } finally {
   await navegador.close();
 }

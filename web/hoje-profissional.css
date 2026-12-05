@@ -95,12 +95,6 @@
   border: 0;
 }
 
-.hoje-registro-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .hoje-profissional-turnos[hidden] {
   display: none;
 }

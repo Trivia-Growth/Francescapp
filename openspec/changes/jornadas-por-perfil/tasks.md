@@ -116,10 +116,10 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Pendência da J5:** por decisão da coordenação, a J10 avança com turnos e registro. A seção de próximos compromissos só aparece quando a leitura por vínculo de J5 entregar itens. O contrato deve receber apenas os dados autorizados da agenda do caso.
 
 - [x] 8.1 Hoje do Profissional, com testes de alcance por vínculo. Prova conectada no slot 1 a 390 px e matriz local da Agenda.
-- [ ] 8.2 Modelos por tipo, administráveis.
+- [x] 8.2 Modelos por tipo, administráveis. A Administradora atualizou o catálogo na prova local, o Profissional recebeu o modelo atualizado e a tentativa de edição pelo Profissional recebeu 403.
 - [x] 8.3 Registro rápido por texto, gravando o mesmo relato do Diário. O reenvio preservou a chave e a entrada, e a leitura devolveu uma única evolução interna.
-- [ ] 8.4 Voz como rascunho revisável.
-- [ ] 8.5 Ativação em 390 px, com teclado e leitor de tela.
+- [x] 8.4 Voz como rascunho revisável. A prova conectada usou microfone sintético e provedor local. Confirmou revisão, descarte do original, alternativa por escrito diante de timeout e publicação familiar mediante escolha explícita.
+- [x] 8.5 Ativação em 390 px, com teclado e leitor de tela. O Chromium acionou a abertura em dois passos por Enter, validou o formulário completo e testou a retomada. O GNOME Orca anunciou a ação de registro, o diálogo e os campos de pessoa e atividade. Há capturas a 390 e 1440 px.
 
 **Aceite:** cenários de FR-108.
 

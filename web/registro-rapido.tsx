@@ -1,4 +1,4 @@
-import { ArrowRight, Mic, PencilLine } from 'lucide-react';
+import { Mic, PencilLine } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import {
@@ -232,6 +232,36 @@ function Editor({
       aoFechar={fechar}
       titulo="Registro rápido"
       descricao="Registre o atendimento de hoje no Diário do caso."
+      acoes={
+        semVinculo
+          ? []
+          : [
+              {
+                rotulo: ocupada
+                  ? 'Aguarde…'
+                  : tentativa.current
+                    ? 'Confirmar envio'
+                    : 'Registrar atendimento',
+                peso: 'principal',
+                marca: 'registrar-atendimento',
+                desligada:
+                  !disponibilidade?.disponivel ||
+                  !pessoa ||
+                  !texto.trim() ||
+                  ocupada ||
+                  !(escolhido?.area ?? area),
+                fecha: false,
+                aoAtivar: () => void salvar(),
+              },
+              {
+                rotulo: 'Abrir formulário completo',
+                peso: 'discreto',
+                desligada: !pessoa || ocupada || Boolean(texto.trim()) || Boolean(transcricao),
+                fecha: false,
+                aoAtivar: () => void completo(),
+              },
+            ]
+      }
     >
       <Formulario noValidate className="hoje-registro-formulario" aoEnviar={() => void salvar()}>
         {semVinculo ? (
@@ -369,34 +399,6 @@ function Editor({
           </>
         )}
         <output aria-live="polite">{aviso}</output>
-        {!semVinculo ? (
-          <div className="hoje-registro-acoes">
-            <Botao
-              peso="principal"
-              tipo="submit"
-              disabled={
-                !disponibilidade?.disponivel ||
-                !pessoa ||
-                !texto.trim() ||
-                ocupada ||
-                !(escolhido?.area ?? area)
-              }
-            >
-              {ocupada
-                ? 'Aguarde…'
-                : tentativa.current
-                  ? 'Confirmar envio'
-                  : 'Registrar atendimento'}
-            </Botao>
-            <Botao
-              peso="discreto"
-              disabled={!pessoa || ocupada || Boolean(texto.trim()) || Boolean(transcricao)}
-              aoAtivar={() => void completo()}
-            >
-              Abrir formulário completo <ArrowRight size={16} aria-hidden />
-            </Botao>
-          </div>
-        ) : null}
       </Formulario>
     </Dialogo>
   );

@@ -1,6 +1,6 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 04/12/2026 · **Branch:** `claude/jornadas-por-perfil` · **Por:** Claude Code
+**Atualizado em:** 05/12/2026 · **Branch em verificação:** `codex/j10-hoje-profissional` · **Por:** Codex
 
 ## Onde está
 
@@ -10,18 +10,20 @@ A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113)
 
 ### J10 no PR #229
 
-- Candidato em validação: Hoje para Profissional, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
+- Hoje do Profissional provado no servidor, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
 - O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A migration `20261208700001` projeta ciência pendente na Agenda do turno próprio. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
-- Revisão independente de `34e37718` encontrou opt-in herdado ao trocar caso, perda de texto na recusa de áudio, agenda sem atualização na virada e fixtures da Home anterior. As correções no candidato ainda precisam de confirmação.
+- Revisão independente de `34e37718` encontrou opt-in herdado ao trocar caso, perda de texto na recusa de áudio, agenda sem atualização na virada e fixtures da Home anterior. A revisão complementar confirmou as correções.
 - Verificação no servidor: `scripts/local/verificar-banco.sh` com as suítes Agenda, Diário, turno atual e grupo 3 passou 4/4 em 20 s. A restauração descartável aplicou as duas migrations e passou as provas complementares. A agenda projeta ciência pendente no turno próprio, preserva negativas para terceiro caso e vínculo revogado e não registra consulta da passagem.
 - `pnpm exec vitest run web/transcricao-audio.test.ts --reporter=minimal` passou 11 testes, incluindo retenção do texto em recusa de revisão e de exclusão. O pre-push passou lint, TypeScript, consistência das migrations e ambiente para `933054f8`.
 - Revisão independente das correções até `7296bba2` confirmou a projeção SQL, a atualização da data, o reset de audiência e a retenção do texto. A ressalva de duplicação do trecho após revisão e recusa de exclusão foi corrigida em `63f4fdd6`, com contraprova na suíte de áudio.
-- A primeira prova conectada no slot 1 abriu e retomou o turno em 390 px. O laboratório confirmou o reenvio idempotente e uma única evolução interna no Diário. A etapa de voz localizou um limite de roteamento da bancada: disponibilidade e revisão dependem da Edge de domínio. O roteiro passou a servir esse destino junto da agregadora e do POST síncrono em Node.
-- Pendente: confirmação conectada da voz, revogação no formulário a 1440 px, capturas finais, acessibilidade e gate do PR. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
+- `scripts/prova-celular/j10-conectado.sh` passou no slot 1 em 390 e 1440 px. Abriu o turno em dois acionamentos, aguardou a reconciliação e retomou o turno. O reenvio após resposta incerta manteve a chave e a entrada e persistiu uma única evolução interna. A recusa 403 após revogação preservou o texto no rascunho.
+- Na mesma prova, a Administradora alterou o catálogo, o Profissional recebeu o modelo e a tentativa de edição pelo Profissional retornou 403. Com microfone sintético e provedor simulado local, a voz entrou no Diário só após revisão. A prova leu a audiência familiar após consentimento, verificou seu reset na troca de pessoa e enviou apenas texto depois de um erro simulado de timeout. A captura de 390 px mostra o rascunho de voz. A integração com o provedor externo permanece sem verificação nesta fatia.
+- O GNOME Orca 50.3, com Chromium em sessão X11 isolada, anunciou `Registrar atendimento`, `Registro rápido`, `Pessoa acompanhada` e `Atividade realizada`. As duas ações de abertura do turno foram exercitadas por teclado na prova conectada. O PR #229 concentra o gate e as capturas para o solicitante.
+- Compromissos entram pela J5, de acordo com o contrato de projeção registrado em `design.md`. Atribuição de tarefas por conta segue em outra fatia, conforme `tasks.md`.
 
 ## Última tarefa concluída
 
-- J10, tarefas 8.1 e 8.3: prova conectada a 390 px confirmou turno em dois acionamentos e retorno com **Retomar turno**, além de publicação de texto com audiência de equipe e reenvio sem duplicar a evolução. A suíte SQL da Agenda confirmou alcance e revogação.
+- J10, itens 8.1 a 8.5 do FR-108. Provas conectadas, prova de leitor de tela, testes SQL e revisão independente registrados acima. As capturas comparativas aguardam o aceite do solicitante no PR #229.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
 ## J15 e J16 (05/12/2026, branch `claude/pwa-tom-por-perfil`)
