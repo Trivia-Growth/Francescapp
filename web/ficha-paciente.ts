@@ -14,6 +14,7 @@ export type PontosPortalFamiliar = {
   foto: HTMLElement;
   etiquetas: HTMLElement;
   atalhos: HTMLElement;
+  avisos: HTMLElement;
 };
 
 export type SecaoFicha = {
@@ -69,19 +70,56 @@ export type Ficha = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type RotaFicha = { id: string; secao: string };
+export type RotaFicha = { id: string; secao: string; item?: string };
 
 /** O fragmento nunca vai ao servidor; mesmo assim só um identificador opaco entra nele. */
 export function lerRotaFicha(hash: string): RotaFicha | null {
-  const encontrada = /^#paciente\/([^/]+)\/([a-z-]{1,24})$/.exec(hash);
+  const encontrada = /^#paciente\/([^/]+)\/([a-z-]{1,24})(?:\/([^/]+))?$/.exec(hash);
   if (!encontrada) return null;
-  const [, id, secao] = encontrada;
+  const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
-  return { id: id.toLowerCase(), secao };
+  if (item && (!['diario', 'documentos'].includes(secao) || !UUID.test(item))) return null;
+  return { id: id.toLowerCase(), secao, ...(item && { item: item.toLowerCase() }) };
 }
 
-export function hashFicha(id: string, secao: string): string {
-  return `#paciente/${id}/${secao}`;
+/** Todas as seções que a Ficha sabe montar, de qualquer perfil. Endereço com uma delas fora
+ *  do acesso da conta é recusa anunciada; outro texto é só endereço desconhecido. */
+const SECOES_CONHECIDAS = new Set([
+  'visao',
+  'linha-tempo',
+  'diario',
+  'pendencias',
+  'tarefas',
+  'documentos',
+  'plano',
+  'orientacoes',
+  'encaminhamentos',
+  'anamnese',
+  'saude',
+  'crise',
+  'contexto',
+  'rede',
+  'meu-turno',
+  'execucao-cuidado',
+  'escala-turnos',
+  'cadastro',
+  'equipe',
+  'exportacao',
+  'acesso-familia',
+  'dados',
+  'relatorios-turno',
+  'agenda-familiar',
+  'falar-com-equipe',
+  'mensagens-familia',
+]);
+export const ACESSO_NEGADO_SECAO = 'Você não tem acesso a esta seção.';
+
+export function secaoConhecidaDaFicha(secao: string): boolean {
+  return SECOES_CONHECIDAS.has(secao);
+}
+
+export function hashFicha(id: string, secao: string, item?: string): string {
+  return `#paciente/${id}/${secao}${item ? `/${item}` : ''}`;
 }
 
 export function iniciais(nome: string): string {

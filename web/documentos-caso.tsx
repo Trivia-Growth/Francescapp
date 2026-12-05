@@ -563,7 +563,12 @@ function LinhaDocumento({
     .join(' · ');
 
   return (
-    <li className={cartaoDocumento} data-estado={documento.estado}>
+    <li
+      className={cartaoDocumento}
+      data-estado={documento.estado}
+      data-documento-caso={documento.documento_id}
+      tabIndex={-1}
+    >
       <div className="grid min-w-0 justify-items-start gap-sistema-2">
         <p className="m-0 max-w-full font-sans text-item wrap-anywhere">{documento.nome_visivel}</p>
         <MarcaEstado tom={documento.estado === 'disponivel' ? 'padrao' : 'suave'}>
@@ -659,6 +664,7 @@ export function TelaDocumentosCaso({
   alteracaoPendente,
   ehFamilia,
   focarEnvio = false,
+  destacarDocumento,
   categoriasProntas,
 }: {
   pacienteId: string;
@@ -668,6 +674,7 @@ export function TelaDocumentosCaso({
   alteracaoPendente: (pendente: boolean) => void;
   ehFamilia: boolean;
   focarEnvio?: boolean;
+  destacarDocumento?: string;
   categoriasProntas?: Promise<void>;
 }) {
   const [catalogo, definirCatalogo] = useState<{
@@ -687,6 +694,15 @@ export function TelaDocumentosCaso({
   const [tentativaLista, definirTentativaLista] = useState(0);
   const [descartada, definirDescartada] = useState(false);
   const envelopeRef = useRef<HTMLElement>(null);
+  const destaque = useRef(destacarDocumento);
+  useEffect(() => {
+    if (fase !== 'pronta' || !destaque.current) return;
+    const item = envelopeRef.current?.querySelector<HTMLElement>(
+      `[data-documento-caso="${CSS.escape(destaque.current)}"]`,
+    );
+    destaque.current = undefined;
+    item?.focus();
+  }, [fase]);
   const focoInicialEnvio = useRef(focarEnvio);
   const [downloads, definirDownloads] = useState<ReadonlyMap<string, EstadoDownload>>(new Map());
   const ativos = useRef(new Set<string>());

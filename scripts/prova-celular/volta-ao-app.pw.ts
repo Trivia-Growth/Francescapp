@@ -134,7 +134,22 @@ test('volta depois de 60 s: o guardado foi descartado e a tela espera a releitur
   await page.clock.install();
   await entrarComoTecnica(page);
   const api = await montarApi(page, {
-    '/api/pacientes/resumo': () => ({ json: envelope(resumoDaSemana(739)) }),
+    // Recorte do Profissional: sem casos ativos nem distribuição, que são da Administradora.
+    '/api/pacientes/resumo': () => ({
+      json: envelope({
+        ...resumoDaSemana(739),
+        casos_ativos: null,
+        distribuicao_por_situacao: null,
+      }),
+    }),
+    // A Home da Administradora é a Central (J3), sem o resumo; o do Profissional o mostra.
+    '/api/sessao': () => ({
+      json: envelope({
+        ...sessaoAdministrador,
+        capacidades: [],
+        usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+      }),
+    }),
   });
   await page.goto('/web/index.html#home');
   const total = page.locator('#home-view').getByText('739').first();

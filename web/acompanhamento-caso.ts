@@ -24,7 +24,7 @@ export function nomeDeEmail(email: string): string {
 
 type PaginaConcessoes = {
   itens: {
-    perfil: 'administrador' | 'profissional';
+    perfil: 'administrador' | 'profissional' | 'financeiro';
     estado: string;
     usuario_id: string | null;
     email: string;
@@ -45,8 +45,10 @@ export function criarCatalogoResponsaveis(
     let cursor: string | undefined;
     for (let pagina = 0; pagina < LIMITE_PAGINAS; pagina += 1) {
       const resposta = await listar(cursor);
+      // A conta do Financeiro não cuida de caso (fatia 7): fica fora de responsável,
+      // aprovador e filtros de equipe clínica.
       for (const item of resposta.itens)
-        if (item.estado === 'vinculada' && item.usuario_id)
+        if (item.estado === 'vinculada' && item.usuario_id && item.perfil !== 'financeiro')
           opcoes.push({
             usuario_id: item.usuario_id,
             ativo: item.ativo !== false,

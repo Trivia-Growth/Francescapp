@@ -4,6 +4,56 @@
   gap: var(--espaco-3);
 }
 
+.avisos-familia {
+  display: grid;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.avisos-familia-sino {
+  justify-self: end;
+}
+
+.avisos-familia-sino,
+.avisos-familia-central button {
+  border-radius: var(--radius-control);
+}
+
+.avisos-familia-contador {
+  display: inline-grid;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  padding-inline: var(--espaco-1);
+  place-items: center;
+  border-radius: var(--radius-pilula);
+  background: var(--color-francescato-oliva);
+  color: var(--color-sistema-superficie);
+  font-variant-numeric: tabular-nums;
+}
+
+.avisos-familia-central {
+  justify-self: end;
+  width: min(100%, 37rem);
+}
+
+.avisos-familia-central[hidden],
+.avisos-familia-status:empty {
+  display: none;
+}
+
+.avisos-familia-item,
+.avisos-familia-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.avisos-familia-item {
+  justify-content: space-between;
+  padding-block: var(--espaco-2);
+}
+
 .portal-familia-acolhimento {
   color: var(--color-sistema-superficie);
   background: linear-gradient(
@@ -248,7 +298,8 @@
 }
 
 [data-portal-acolhimento]:empty,
-[data-portal-atalhos]:empty {
+[data-portal-atalhos]:empty,
+[data-portal-avisos]:empty {
   display: none;
 }
 
