@@ -25,9 +25,9 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 
 - D1 a D5 e as decisões 1 a 20 de 04/12/2026, listadas em `design.md`.
 - Defaults da coordenação de 04/12/2026 (design): X = 7 dias; agenda local absorvida por J5; avulsos lançados pelo Financeiro com sugestão do realizado; valor por sessão na mesma tabela do turno; passos do tour rascunhados para revisão.
+- Relatório mensal com rascunho escrito por IA, revisado e publicado pelo CM, com prompt restrito ao publicável do caso (decisão complementar de 04/12/2026, design §9).
 - Substituem: "sem periodicidade obrigatória de revisão" (`plano-cuidado-objetivos`), a exclusão de cobrança, mensalidade e contrato (`financeiro-despesa-e-repasse`) e a agenda com origem no Google (`agenda-e-carteira`).
 
 ## Pendente de confirmação do solicitante
 
-- IA na redação do relatório mensal (v1 sem IA; a coordenação vai perguntar).
 - Aprovação dos passos do tour por perfil, depois do rascunho (tarefa 15.1).

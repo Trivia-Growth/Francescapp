@@ -37,7 +37,7 @@ Fatos do código que condicionam o desenho:
 | 13 | "Meus casos" do CM ordenado por atenção | J4 |
 | 14 | O profissional vê os compromissos dos colegas do mesmo caso, só horário e tipo | J5 |
 | 15 | Remarcação pela família com antecedência mínima de 24 h | J6 |
-| 16 | Relatório mensal: rascunho automático que o CM revisa e publica | J11 |
+| 16 | Relatório mensal: rascunho escrito por IA a partir dos registros do mês, que o CM revisa e publica (complemento de 04/12) | J11 |
 | 17 | Tour de 3 a 5 passos no primeiro acesso de cada perfil, mostrando a primeira ação | J13 |
 | 18 | Busca global: caso, pessoa, documento, compromisso, respeitando o acesso | J14 |
 | 19 | App instalável (PWA) | J15 |
@@ -120,9 +120,18 @@ Tela de celular com três toques: pessoa (pré-selecionada pelo turno ou comprom
 
 ### 9. Relatório mensal
 
-A geração é determinística na v1: um job mensal (pg_cron, sem custo adicional) compila o que já foi publicado à família no mês. Entram turnos compartilhados, compromissos realizados, objetivos publicados e retorno de relatos. O resultado é `cadastro.relatorio_mensal_familia` em rascunho.
+Decisão do solicitante (04/12/2026): o rascunho é **escrito por IA** como resumo dos registros do mês, e o CM revisa e publica.
 
-O CM edita e publica, e a publicação gera aviso. O uso de IA (OpenRouter) para redigir é pendência de confirmação. Sem confirmação, não entra.
+- Um job mensal (pg_cron, sem custo adicional) monta, por caso, o conjunto **publicável à família** do mês: turnos compartilhados, compromissos realizados de audiência familiar, objetivos publicados e retornos a relatos.
+- Esse conjunto, e só ele, vai ao modelo via OpenRouter (provedor já confirmado na stack). O texto gerado vira `cadastro.relatorio_mensal_familia` em `rascunho`, com modelo, versão do prompt e instante.
+- Cuidados obrigatórios:
+  - **Só o conteúdo publicável à família entra no prompt.** Nada de audiência somente equipe.
+  - **Nada clínico restrito:** sem Anamnese, Saúde, Plano de crise, ficha de plantão interna ou registros não publicados.
+  - **Sem dados de outros casos:** uma chamada por caso, sem histórico compartilhado entre chamadas.
+  - **Revisão do CM obrigatória:** o banco recusa publicar sem revisão registrada pelo CM responsável vigente (ou substituto), e só o texto revisado fica visível.
+  - O pacote enviado e o texto gerado não vão para log. A chamada é auditada sem conteúdo.
+- Se a IA falhar ou estiver desligada (`ffcm.relatorio_mensal.ia_ativa`), o rascunho é a compilação determinística dos mesmos itens. A publicação gera aviso (J8).
+- Antes do uso com dados reais, conferir a política de retenção e treino do provedor (mesma pendência registrada em `transcricao-audio-relato`).
 
 ### 10. Financeiro de recebimentos e NF
 
@@ -185,4 +194,4 @@ Registrados no PR #218. Valem até decisão diferente do solicitante.
 
 ## Pendente de confirmação do solicitante
 
-- Uso de IA (OpenRouter) na redação do relatório mensal. A v1 é sem IA até a decisão.
+- Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
