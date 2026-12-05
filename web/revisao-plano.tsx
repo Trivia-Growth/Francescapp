@@ -124,12 +124,14 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
 export function RevisaoDoPlano({
   api,
   pacienteId,
+  aoConsultar,
   progresso,
   aoRegistrarProgresso,
 }: {
   api: ClienteFFCM;
   pacienteId: string;
   progresso?: ProgressoObjetivos;
+  aoConsultar?: (podeAplicar: boolean) => void;
   aoRegistrarProgresso?: (progresso: ProgressoObjetivos) => void;
 }) {
   const titulo = useId();
@@ -166,8 +168,10 @@ export function RevisaoDoPlano({
       },
       (erro: unknown) => {
         if (controle.signal.aborted) return;
+        const acessoIndisponivel = ignoraAusencia(erro);
+        if (acessoIndisponivel) aoConsultar?.(false);
         definirDados(undefined);
-        avisar(ignoraAusencia(erro) ? '' : 'Não foi possível consultar a revisão do plano.');
+        avisar(acessoIndisponivel ? '' : 'Não foi possível consultar a revisão do plano.');
         definirCarregando(false);
       },
     );
@@ -175,7 +179,7 @@ export function RevisaoDoPlano({
       controle.abort();
       operacao.current?.abort();
     };
-  }, [api, pacienteId, reler]);
+  }, [api, pacienteId, reler, aoConsultar]);
 
   async function gravar(comando: ComandoRevisaoPlano) {
     if (operacao.current) return;
@@ -232,6 +236,11 @@ export function RevisaoDoPlano({
       if (!controle.signal.aborted) definirOcupada(false);
     }
   }
+
+  const podeAplicar = dados?.pode_registrar;
+  useEffect(() => {
+    if (podeAplicar !== undefined) aoConsultar?.(podeAplicar);
+  }, [aoConsultar, podeAplicar]);
 
   if (!carregando && !dados && !aviso) return null;
 
@@ -400,10 +409,12 @@ export function RevisaoEProgresso({
   api,
   pacienteId,
   nomeDoUsuario,
+  aoConsultar,
 }: {
   api: ClienteFFCM;
   pacienteId: string;
   nomeDoUsuario?: (usuarioId: string) => string | undefined;
+  aoConsultar?: (podeAplicar: boolean) => void;
 }) {
   const { estado, definirEstado, tentarNovamente } = useProgresso(api, pacienteId, false);
   return (
@@ -411,6 +422,7 @@ export function RevisaoEProgresso({
       <RevisaoDoPlano
         api={api}
         pacienteId={pacienteId}
+        aoConsultar={aoConsultar}
         progresso={estado.fase === 'pronto' ? estado.dados : undefined}
         aoRegistrarProgresso={(dados) => definirEstado({ fase: 'pronto', dados })}
       />

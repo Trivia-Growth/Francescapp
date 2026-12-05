@@ -5,8 +5,13 @@ import {
   criarAcessoSchema,
   listaAcessosPrivadaSchema,
   listaAcessosSchema,
+  mudarSituacaoAcessoSchema,
 } from '../../../packages/contracts/src/acessos.ts';
-import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
+import {
+  campoCifradoSchema,
+  chaveIdempotenciaSchema,
+  uuidSchema,
+} from '../../../packages/contracts/src/comum.ts';
 import {
   criarErroPublicoSemCampos,
   statusErroHttp,
@@ -27,7 +32,10 @@ type Autorizacao =
 export type ComandoAcessos =
   | { operacao: 'listar'; cursor_id?: string }
   | { operacao: 'consultar'; operacao_id: string }
-  | { operacao: 'criar'; entrada: unknown };
+  | { operacao: 'criar'; entrada: unknown }
+  | { operacao: 'mudar_situacao'; operacao_id: string; entrada: unknown };
+/** RPC privada de cada operação: criação/consulta/lista na original; revogação na própria. */
+export type FuncaoRpcAcessos = 'acesso_gerenciado_privado' | 'revogacao_acesso_gerenciado_privado';
 export type PortasAcessos = {
   autorizar(): Promise<Autorizacao>;
   cifra: {
@@ -47,11 +55,14 @@ export type PortasAcessos = {
     expira_em: string;
     request_id: string;
   };
-  executar(transporte: {
-    entrada: Record<string, unknown>;
-    entrada_canonica: string;
-    dados_canonicos: string;
-  }): Promise<unknown>;
+  executar(
+    transporte: {
+      entrada: Record<string, unknown>;
+      entrada_canonica: string;
+      dados_canonicos: string;
+    },
+    funcao: FuncaoRpcAcessos,
+  ): Promise<unknown>;
   auth: {
     criar(
       atributos: AdminUserAttributes,
@@ -75,6 +86,28 @@ const respostaRpcSchema = z.discriminatedUnion('ok', [
       request_id: uuidSchema,
     })
     .strict(),
+]);
+const revogacoesPrivadasSchema = z
+  .object({
+    itens: z
+      .array(
+        z
+          .object({
+            operacao_id: uuidSchema,
+            evento_id: uuidSchema,
+            revogado_em: z.string().datetime({ offset: true }),
+            revogado_por_usuario_id: uuidSchema,
+            motivo_cifrado: campoCifradoSchema,
+          })
+          .strict(),
+      )
+      .max(50),
+  })
+  .strict();
+const operacoesRevogacao = new Set([
+  'api.revogar_acesso_gerenciado',
+  'api.reativar_acesso_gerenciado',
+  'api.consultar_revogacoes_acesso',
 ]);
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -130,16 +163,48 @@ export async function operarAcessosNativo(
       )
         throw new Error();
       const resposta = respostaRpcSchema.parse(
-        await portas.executar({
-          entrada: { ...entrada, atestado: { ...dados, mac: prova.atestado.mac } },
-          entrada_canonica: prova.entradaCanonica,
-          dados_canonicos: prova.dadosCanonicos,
-        }),
+        await portas.executar(
+          {
+            entrada: { ...entrada, atestado: { ...dados, mac: prova.atestado.mac } },
+            entrada_canonica: prova.entradaCanonica,
+            dados_canonicos: prova.dadosCanonicos,
+          },
+          operacoesRevogacao.has(operacao)
+            ? 'revogacao_acesso_gerenciado_privado'
+            : 'acesso_gerenciado_privado',
+        ),
       );
       if (resposta.request_id !== requestId || request.signal.aborted) throw new Error();
       return resposta;
     };
-    const abrir = async (valor: z.infer<typeof acessoPrivadoSchema>) => {
+    type Revogacao = z.infer<typeof revogacoesPrivadasSchema>['itens'][number];
+    /** Motivo sob o AAD da linha do histórico: um envelope de outra linha não abre aqui. */
+    const abrirRevogacao = async (r: Revogacao) => ({
+      em: r.revogado_em,
+      por_usuario_id: r.revogado_por_usuario_id,
+      motivo: await portas.cifra.decifrar(r.motivo_cifrado, {
+        tabela: 'identidade.revogacao_acesso_gerenciado',
+        registro_id: r.evento_id,
+        campo: 'motivo',
+        formato: 1,
+      }),
+    });
+    /** Revogação vigente das contas revogadas da página (uma chamada, só se houver alguma). */
+    const revogacoes = async (ids: string[]) => {
+      const mapa = new Map<string, Awaited<ReturnType<typeof abrirRevogacao>>>();
+      if (ids.length === 0) return mapa;
+      const resposta = await executar('api.consultar_revogacoes_acesso', { operacao_ids: ids });
+      if (!resposta.ok) throw new Error();
+      for (const item of revogacoesPrivadasSchema.parse(resposta.dados).itens) {
+        if (!ids.includes(item.operacao_id) || mapa.has(item.operacao_id)) throw new Error();
+        mapa.set(item.operacao_id, await abrirRevogacao(item));
+      }
+      return mapa;
+    };
+    const abrir = async (
+      valor: z.infer<typeof acessoPrivadoSchema>,
+      revogacao?: Awaited<ReturnType<typeof abrirRevogacao>> | null,
+    ) => {
       const aad = {
         tabela: 'identidade.acesso_gerenciado' as const,
         registro_id: valor.operacao_id,
@@ -157,11 +222,16 @@ export async function operarAcessosNativo(
         estado: valor.estado,
         criado_em: valor.criado_em,
         criado_por_usuario_id: valor.criado_por_usuario_id,
+        ...(valor.estado === 'revogado' ? { revogacao: revogacao ?? null } : {}),
+        ...(valor.sessoes_encerradas !== undefined
+          ? { sessoes_encerradas: valor.sessoes_encerradas }
+          : {}),
       });
     };
     const publico = async (valor: z.infer<typeof acessoPrivadoSchema> | null) => {
       if (!(await vigente())) return erro(iniciada ? 'pendencia_externa' : 'nao_autenticado');
-      const dados = valor ? await abrir(valor) : null;
+      const mapa = valor?.estado === 'revogado' ? await revogacoes([valor.operacao_id]) : null;
+      const dados = valor ? await abrir(valor, mapa?.get(valor.operacao_id) ?? null) : null;
       if (!(await vigente())) return erro(iniciada ? 'pendencia_externa' : 'nao_autenticado');
       return Response.json({ dados, request_id: requestId }, { headers });
     };
@@ -180,10 +250,71 @@ export async function operarAcessosNativo(
         !(await vigente())
       )
         return erro('nao_autenticado');
+      const mapa = await revogacoes(
+        pagina.itens.filter((item) => item.estado === 'revogado').map((item) => item.operacao_id),
+      );
       const dados = listaAcessosSchema.parse({
-        itens: await Promise.all(pagina.itens.map(abrir)),
+        itens: await Promise.all(
+          pagina.itens.map((item) => abrir(item, mapa.get(item.operacao_id) ?? null)),
+        ),
         proximo_cursor: pagina.proximo_cursor,
       });
+      if (!(await vigente())) return erro('nao_autenticado');
+      return Response.json({ dados, request_id: requestId }, { headers });
+    }
+    if (comando.operacao === 'mudar_situacao') {
+      const corpo = mudarSituacaoAcessoSchema.safeParse(comando.entrada);
+      const operacaoId = uuidSchema.safeParse(comando.operacao_id);
+      if (!corpo.success || !operacaoId.success) return erro('entrada_invalida');
+      const eventoId = crypto.randomUUID();
+      const cifrarMotivo = (
+        tabela: 'identidade.revogacao_acesso_gerenciado' | 'auditoria.evento',
+      ) =>
+        portas.cifra.cifrar(corpo.data.motivo, {
+          tabela,
+          registro_id: eventoId,
+          campo: 'motivo',
+          formato: 1,
+        });
+      const campos = {
+        operacao_id: operacaoId.data.toLowerCase(),
+        evento_id: eventoId,
+        motivo_cifrado: await cifrarMotivo('identidade.revogacao_acesso_gerenciado'),
+        motivo_evento_cifrado: await cifrarMotivo('auditoria.evento'),
+      };
+      iniciada = true;
+      const resposta = await executar(
+        corpo.data.acao === 'revogar'
+          ? 'api.revogar_acesso_gerenciado'
+          : 'api.reativar_acesso_gerenciado',
+        campos,
+      );
+      if (!resposta.ok) {
+        const codigo = resposta.erro.codigo;
+        return erro(
+          codigo === 'sem_permissao'
+            ? 'sem_permissao'
+            : codigo === 'entrada_invalida'
+              ? 'entrada_invalida'
+              : codigo === 'nao_encontrado'
+                ? 'nao_encontrado'
+                : codigo === 'conflito' ||
+                    codigo === 'ultima_administradora' ||
+                    codigo === 'conta_protegida'
+                  ? 'conflito'
+                  : 'pendencia_externa',
+        );
+      }
+      const alterado = acessoPrivadoSchema.parse(resposta.dados);
+      if (
+        alterado.operacao_id !== campos.operacao_id ||
+        (alterado.estado === 'revogado') !== (corpo.data.acao === 'revogar')
+      )
+        throw new Error();
+      // Quem revoga a própria conta perde a sessão nesta mesma transação: a resposta é a saída.
+      if (!(await vigente())) return erro('nao_autenticado');
+      const mapa = await revogacoes(alterado.estado === 'revogado' ? [alterado.operacao_id] : []);
+      const dados = await abrir(alterado, mapa.get(alterado.operacao_id) ?? null);
       if (!(await vigente())) return erro('nao_autenticado');
       return Response.json({ dados, request_id: requestId }, { headers });
     }
