@@ -417,16 +417,25 @@ type Fase =
   | { fase: 'erro'; erro: unknown };
 
 /** Consulta vinculada ao paciente; o servidor determina o acesso. */
+export type TarefaSugerida = {
+  descricao: string;
+  tarefaId: string;
+  confirmada: () => void;
+  cancelar: () => void;
+};
+
 export function TelaTarefasCuidado({
   pacienteId,
   servico,
   acessoPerdido,
   alteracaoPendente,
+  sugestao,
 }: {
   pacienteId: string;
   servico: ServicoTarefasCuidado;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
+  sugestao?: TarefaSugerida;
 }) {
   const [descartada, definirDescartada] = useState(false);
   const [fase, definirFase] = useState<Fase>({ fase: 'carregando' });
@@ -445,6 +454,7 @@ export function TelaTarefasCuidado({
   const avisarPendente = useRef(alteracaoPendente);
   avisarPendente.current = alteracaoPendente;
   const formulariosAlteradosRef = useRef(new Set<string>());
+  const tarefaDoModelo = useRef<string | null>(null);
 
   const definirStatusDoForm = useCallback((idForm: string, texto: string) => {
     definirStatusPorForm((atual) => ({ ...atual, [idForm]: texto }));
@@ -470,6 +480,15 @@ export function TelaTarefasCuidado({
     servicoAtual.current.consultarTarefas(pacienteId).then(
       (registros) => {
         if (!valida) return;
+        if (
+          sugestao &&
+          tarefaDoModelo.current &&
+          registros.some((registro) => registro.tarefa_id === tarefaDoModelo.current)
+        ) {
+          avisarPendente.current(false);
+          sugestao.confirmada();
+          return;
+        }
         flushSync(() => definirFase({ fase: 'pronta', registros }));
       },
       (erro: unknown) => {
@@ -480,7 +499,7 @@ export function TelaTarefasCuidado({
     return () => {
       valida = false;
     };
-  }, [pacienteId, tentativa, descartarAcesso]);
+  }, [pacienteId, tentativa, descartarAcesso, sugestao]);
 
   const marcarAlterado = useCallback((idForm: string) => {
     formulariosAlteradosRef.current.add(idForm);
@@ -540,6 +559,10 @@ export function TelaTarefasCuidado({
         await chamar();
         formulariosAlteradosRef.current.clear();
         avisarPendente.current(false);
+        if (sugestao) {
+          sugestao.confirmada();
+          return;
+        }
         flushSync(() => {
           definirEnviando(null);
           definirBloqueada(!!servicoAtual.current.ciclo);
@@ -572,7 +595,36 @@ export function TelaTarefasCuidado({
         });
       }
     },
-    [permitirAtualizacao, descartarAcesso, definirStatusDoForm],
+    [permitirAtualizacao, descartarAcesso, definirStatusDoForm, sugestao],
+  );
+
+  const cabecalho = sugestao ? (
+    <div className="flex flex-wrap items-center justify-between gap-sistema-2">
+      <h4 className="m-0 text-item">Tarefa do modelo</h4>
+      <Botao
+        peso="discreto"
+        disabled={
+          enviando !== null ||
+          recuperacaoFormId !== null ||
+          (!!tarefaDoModelo.current && (bloqueada || fase.fase !== 'pronta'))
+        }
+        aoAtivar={() => {
+          void (async () => {
+            if (
+              formulariosAlteradosRef.current.size &&
+              !(await confirmarDescarte('as alterações não salvas desta tarefa'))
+            )
+              return;
+            avisarPendente.current(false);
+            sugestao.cancelar();
+          })();
+        }}
+      >
+        Fechar tarefa
+      </Botao>
+    </div>
+  ) : (
+    <h2 className="m-0 wrap-anywhere text-secao">Tarefas da equipe</h2>
   );
 
   if (descartada) return null;
@@ -580,6 +632,7 @@ export function TelaTarefasCuidado({
   if (fase.fase === 'carregando')
     return (
       <div className="grid min-w-0 gap-4">
+        {sugestao ? cabecalho : null}
         <Esqueleto ocupado />
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram. */}
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
@@ -591,6 +644,7 @@ export function TelaTarefasCuidado({
   if (fase.fase === 'erro')
     return (
       <div className="grid min-w-0 justify-items-start gap-4">
+        {sugestao ? cabecalho : null}
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
           {mensagemFalha(fase.erro)}
@@ -610,7 +664,7 @@ export function TelaTarefasCuidado({
 
   return (
     <section className="grid min-w-0 gap-5">
-      <h2 className="m-0 wrap-anywhere text-secao">Tarefas da equipe</h2>
+      {cabecalho}
 
       {!servico.criarTarefa && !servico.atualizarTarefa ? (
         <p className="m-0 text-(length:--texto-1) text-texto-suave">
@@ -634,7 +688,12 @@ export function TelaTarefasCuidado({
             rotuloSalvar="Criar tarefa"
             mostrarEstado={false}
             validarNativo
-            valoresIniciais={{ descricao: '', responsavel: '', prazo: '', prioridade: 'baixa' }}
+            valoresIniciais={{
+              descricao: sugestao?.descricao ?? '',
+              responsavel: '',
+              prazo: '',
+              prioridade: 'baixa',
+            }}
             travado={enviando !== null}
             meuEnvio={enviando === 'criar'}
             recuperacaoAtiva={recuperacaoFormId !== null}
@@ -645,7 +704,8 @@ export function TelaTarefasCuidado({
             onValidado={(tarefa) => {
               const criar = servicoAtual.current.criarTarefa;
               if (!criar) return;
-              const tarefaId = crypto.randomUUID();
+              const tarefaId = sugestao?.tarefaId ?? crypto.randomUUID();
+              if (sugestao) tarefaDoModelo.current = tarefaId;
               const chave = crypto.randomUUID();
               void salvar(
                 'criar',
@@ -660,7 +720,7 @@ export function TelaTarefasCuidado({
         </div>
       ) : null}
 
-      {!registros.length ? (
+      {sugestao && !recuperacaoFormId ? null : !registros.length ? (
         <EstadoVazio titulo="Nenhuma tarefa encontrada para este paciente." />
       ) : (
         <>
@@ -722,7 +782,7 @@ export function TelaTarefasCuidado({
                 {registro.tarefa.justificativa ? (
                   <p className="m-0">{`Justificativa: ${registro.tarefa.justificativa}`}</p>
                 ) : null}
-                {servico.atualizarTarefa && !bloqueada ? (
+                {!sugestao && servico.atualizarTarefa && !bloqueada ? (
                   <FormularioTarefa
                     idForm={registro.tarefa_id}
                     titulo={`Editar tarefa: ${registro.tarefa.descricao}`}

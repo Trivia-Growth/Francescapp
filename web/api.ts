@@ -8,6 +8,13 @@ import {
   type ComandoRelatorioMensal,
 } from '../packages/contracts/src/relatorio-mensal.ts';
 import {
+  caminhosModelosPlano,
+  comandoModeloPlanoSchema,
+  modeloPlanoSchema,
+  selecionarModeloPlanoSchema,
+  type ComandoModeloPlano,
+} from '../packages/contracts/src/modelos-plano.ts';
+import {
   caminhoBuscaGlobal,
   consultaBuscaSchema,
   respostaBuscaSchema,
@@ -164,6 +171,24 @@ export class FalhaApi extends Error {
 }
 
 const rotas = {
+  listarModelosPlano: {
+    metodo: 'GET',
+    caminho: caminhosModelosPlano.biblioteca,
+    entrada: z.strictObject({}),
+    saida: modeloPlanoSchema.array(),
+  },
+  gravarModeloPlano: {
+    metodo: 'POST',
+    caminho: caminhosModelosPlano.biblioteca,
+    entrada: comandoModeloPlanoSchema,
+    saida: modeloPlanoSchema,
+  },
+  rascunharModeloPlano: {
+    metodo: 'POST',
+    caminho: caminhosModelosPlano.rascunho,
+    entrada: selecionarModeloPlanoSchema,
+    saida: modeloPlanoSchema,
+  },
   buscarGlobal: {
     metodo: 'POST',
     caminho: caminhoBuscaGlobal,
@@ -1756,6 +1781,22 @@ export class ClienteFFCM {
 
   reconhecerBarreira(entrada: { comando_id: string }): Promise<Dados<'reconhecerBarreira'>> {
     return this.#enviar('reconhecerBarreira', entrada, { protegido: true });
+  }
+
+  listarModelosPlano(sinal?: AbortSignal) {
+    return this.#enviar('listarModelosPlano', {}, { protegido: true, sinal });
+  }
+
+  gravarModeloPlano(comando: ComandoModeloPlano) {
+    return this.#enviar('gravarModeloPlano', comando, { protegido: true });
+  }
+
+  rascunharModeloPlano(
+    pacienteId: string,
+    modelo: { id: string; versao: number },
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('rascunharModeloPlano', modelo, { protegido: true, pacienteId, sinal });
   }
 
   buscarGlobal(consulta: ConsultaBusca, sinal: AbortSignal) {
