@@ -783,11 +783,13 @@
   "falhasApi": [
     "administradora GET /api/admin/concessoes-equipe 503",
     "administradora GET /api/admin/configuracao-sistema 503",
+    "administradora GET /api/financeiro/catalogo 503",
     "administradora GET /api/pacientes/:id/anamnese 403",
     "administradora POST /api/pacientes/casos 404",
     "case-manager GET /api/agenda/google/conexao 503",
     "case-manager POST /api/pacientes/casos 404",
     "financeiro GET /api/agenda/google/conexao 503",
+    "financeiro GET /api/financeiro/catalogo 503",
     "financeiro POST /api/pacientes/casos 404",
     "profissional GET /api/agenda/google/conexao 503",
     "profissional POST /api/pacientes/casos 404"

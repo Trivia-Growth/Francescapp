@@ -1,6 +1,6 @@
 # Jornadas · Fatia 1 · Lateral por perfil
 
-Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (VIS-037, SC-VIS-037-A/B). Antes: `origin/main` em `4a2bc138`. Depois: branch `claude/jornadas-fatia1-lateral` em `1abe1ab5`, já com a Agenda da operação (#214) na lateral. Tudo roda na pilha Supabase **local**, com dados fictícios e nada em produção.
+Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (VIS-037, SC-VIS-037-A/B). Antes: `origin/main` em `4a2bc138`. Depois: branch `claude/jornadas-fatia1-lateral` em `f9c33fb7`, já com a Agenda da operação (#214) e o perfil Financeiro (#219). Tudo roda na pilha Supabase **local**, com dados fictícios e nada em produção.
 
 ## Como foi medido
 
@@ -32,7 +32,7 @@ Para cada perfil: `*-1440-entrada` (lateral), `*-390-gaveta-mais`, `*-1440-ficha
 
 ### Financeiro
 
-A escolha de profissional e caso pelo nome é entrega da fatia 7 (#219, perfil Financeiro), com catálogo próprio no servidor. O seletor que esta fatia tinha foi descartado no merge em favor dela. As capturas acima são de antes desse merge, e a conta “Financeiro” é a Profissional com habilitação.
+A escolha de profissional e caso pelo nome é entrega da fatia 7 (#219, perfil Financeiro), com catálogo próprio no servidor. O seletor que esta fatia tinha foi descartado no merge em favor dela. Nas capturas, a conta “Financeiro” é a Profissional com habilitação, como na auditoria; o perfil de conta próprio está provado nos testes da fatia 7 e em `web/navegacao-casca.test.tsx`.
 
 ## Limitações
 
