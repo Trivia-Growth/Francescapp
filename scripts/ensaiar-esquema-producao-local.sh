@@ -73,7 +73,7 @@ psql_como supabase_admin >/dev/null <<'SQL'
 -- Default privileges da restauração concedem a anon/authenticated o que produção não concede.
 revoke all on public.usuario from anon, authenticated;
 alter table auth.users add column email_confirmed_at timestamptz;
-create table auth.sessions(id uuid primary key, user_id uuid not null references auth.users(id), not_after timestamptz);
+create table auth.sessions(id uuid primary key, user_id uuid not null references auth.users(id), not_after timestamptz, created_at timestamptz not null default clock_timestamp());
 create table auth.identities(id uuid primary key default gen_random_uuid(), provider_id text not null, user_id uuid not null references auth.users(id), identity_data jsonb not null, provider text not null, unique(provider_id,provider));
 alter table auth.sessions owner to supabase_auth_admin; alter table auth.identities owner to supabase_auth_admin;
 grant all on auth.sessions, auth.identities to postgres;

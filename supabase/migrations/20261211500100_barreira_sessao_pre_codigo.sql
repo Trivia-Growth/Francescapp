@@ -29,8 +29,8 @@ create function auth_privado.sessao_criada_em() returns timestamptz
 language plpgsql stable security definer set search_path = '' as $$
 begin
   -- `to_jsonb` e não a coluna direta: as fixtures de Auth dos testes nem sempre têm
-  -- `created_at`; o GoTrue real sempre preenche ao abrir a sessão. Sem instante não há o que
-  -- comparar e a barreira não se aplica (só acontece em fixture).
+  -- `created_at` (o GoTrue real sempre preenche). Instante ausente com barreira registrada é
+  -- recusado na admissão.
   return (select (to_jsonb(s)->>'created_at')::timestamptz from auth.sessions s
     where s.user_id = auth.uid() and s.id::text = auth.jwt()->>'session_id');
 end $$;
@@ -114,7 +114,7 @@ begin
   return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
  end if;
  select a.ativado_em into ativado from identidade.ativacao_acesso_interno a where a.operacao_id=g.operacao_id;
- if ativado is not null and auth_privado.sessao_criada_em() < ativado then
+ if ativado is not null and coalesce(auth_privado.sessao_criada_em() >= ativado, false) is false then
   return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
  end if;
  return identidade.sessao_gerenciada_nativa(p_request_id,true);
