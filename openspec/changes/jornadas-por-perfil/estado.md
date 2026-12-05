@@ -58,9 +58,9 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 
 - **2.2 concluída.** Prova conectada isolada da J9 com Auth, PostgREST, Deno e Vault locais passou a 390 e 1440 px. Confirmou lembrete nos dois destinos, cadência ajustável, revisão por teclado, limpeza do lembrete, recusa a outro caso e preservação das telas quando falha o carregamento do módulo. O sino da equipe segue fora deste recorte.
 
-- **Integração local comprovada.** O checkout descartável `c5baaf6f` reuniu J3 `f74b77d6`, J8 `ce812ca9` e a revisão da J9. A Central exibiu e removeu `plano_vencido` após o registro; a família vinculada recebeu `plano_revisado` pelo sino e outro vínculo recebeu 403. A J3 e a J9 usam o `statement_timestamp()` da instrução, inclusive na virada da data civil. A migration da J9 concede acesso às projeções sem redefinir as funções dos consumidores.
-- Capturas comparativas a 390 e 1440 px concluídas. Evidências locais em `francescapp-jornadas-2026-12/evidencias/j9`. O gate inicial identificou a hipótese legada de que todo domínio tem Edge Function própria. O ajuste E12 passou em 23 testes da agregadora, encaminhamento e simulador.
+- **Integração local comprovada.** O checkout descartável `e1c3e219` reuniu J3 `f74b77d6`, J8 `ce812ca9` e a revisão da J9. A Central exibiu e removeu `plano_vencido` após o registro; a família vinculada recebeu `plano_revisado` pelo sino e outro vínculo recebeu 403. A J3 e a J9 usam o `statement_timestamp()` da instrução, inclusive na virada da data civil. A migration da J9 concede acesso às projeções sem redefinir as funções dos consumidores.
+- Capturas comparativas a 390 e 1440 px concluídas com verificação do recuo interno do painel na ficha. Evidências locais em `francescapp-jornadas-2026-12/evidencias/j9`. O gate inicial identificou a hipótese legada de que todo domínio tem Edge Function própria. O ajuste E12 passou em 23 testes da agregadora, encaminhamento e simulador.
 
 ### Próximo passo
 
-Rodar o gate local no HEAD atualizado e acompanhar o CI. O PR segue em draft até o selo e a reconferência dos dois eixos.
+Rodar o gate local no HEAD atualizado e acompanhar o CI. Padrões e Spec passaram na reconferência. O PR segue em draft até o selo local.
