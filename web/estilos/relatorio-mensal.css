@@ -39,8 +39,8 @@
 .relatorio-mensal-texto {
   max-width: 68ch;
   color: var(--color-sistema-texto);
-  font-size: 1.0625rem;
-  line-height: 1.65;
+  font-size: 0.9375rem;
+  line-height: 1.7;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }

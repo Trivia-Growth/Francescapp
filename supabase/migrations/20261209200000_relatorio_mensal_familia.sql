@@ -1,8 +1,8 @@
 -- J11 · FR-109. Relatório mensal à família: rascunho (IA ou compilação), revisão do CM e
 -- publicação. Decisões aplicadas (design §9 e coordenação de 05/12/2026):
--- 1. O pacote enviado ao modelo contém SÓ o publicável à família daquele caso e mês:
---    evoluções vigentes do Diário com audiência `equipe_e_familia`, turnos com registro
---    compartilhado e recados e compromissos publicados no Portal. O papel dono não recebe
+-- 1. O pacote enviado ao modelo contém SÓ o publicável à família daquele caso e mês: objetivos
+--    do plano com versão vigente pública, evoluções vigentes do Diário com audiência
+--    `equipe_e_familia`, turnos com registro compartilhado e recados e compromissos do Portal. O papel dono não recebe
 --    nenhum privilégio em Anamnese, Saúde, Plano de crise, ficha de plantão ou documentos.
 -- 2. O banco recusa publicar sem uma versão revisada pelo CM vigente (titular ou substituto)
 --    imediatamente anterior, e o publicador também precisa ser o CM vigente.
@@ -10,8 +10,8 @@
 --    até nova publicação. A publicação gera aviso no Portal (J8, tipo `relatorio_mensal`).
 -- 4. O texto é cifrado pela aplicação (AAD da versão). O banco não vê pacote nem texto em claro,
 --    e a auditoria registra só operação, caso e resultado.
--- 5. A geração é sob demanda do CM. pg_cron não decifra nem chama o provedor; o lembrete
---    mensal fica fora desta fatia.
+-- 5. pg_cron não decifra nem chama o provedor. No início de cada mês, a operação `lembretes`
+--    oferece ao CM vigente o relatório do mês anterior de cada caso, e um clique gera.
 begin;
 set local lock_timeout = '5s';
 
@@ -117,7 +117,12 @@ grant execute on function identidade.verificar_assinatura_atestado(text, text, j
 select set_config('role', current_setting('ffcmapp.j11_migrador'), true);
 
 grant select (id, ativo, perfil) on public.usuario to ffcmapp_relatorio_mensal_owner;
-grant select (id), update (versao) on cadastro.paciente to ffcmapp_relatorio_mensal_owner;
+grant select (id, nome_cifrado, nome_preferencia_cifrado, versao), update (versao)
+  on cadastro.paciente to ffcmapp_relatorio_mensal_owner;
+grant select (paciente_id, situacao, versao) on cadastro.acompanhamento_caso to ffcmapp_relatorio_mensal_owner;
+grant select (id, paciente_id) on cadastro.objetivo_cuidado to ffcmapp_relatorio_mensal_owner;
+grant select (id, objetivo_id, versao, visibilidade, conteudo_cifrado, criado_em)
+  on cadastro.objetivo_cuidado_versao to ffcmapp_relatorio_mensal_owner;
 grant select (paciente_id, usuario_id, revogada_em), update (revogada_em)
   on cadastro.acesso_paciente to ffcmapp_relatorio_mensal_owner;
 grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_relatorio_mensal_owner;
@@ -147,7 +152,14 @@ create policy j11_paciente on cadastro.paciente for select to ffcmapp_relatorio_
 create policy j11_paciente_lock on cadastro.paciente for update to ffcmapp_relatorio_mensal_owner
   using (true) with check (false);
 create policy j11_flag on identidade.configuracao_sistema for select to ffcmapp_relatorio_mensal_owner
-  using (chave = 'ffcm.relatorio_mensal.ativo');
+  using (chave in ('ffcm.relatorio_mensal.ativo', 'ffcm.plano.ativo'));
+create policy j11_acompanhamento on cadastro.acompanhamento_caso for select to ffcmapp_relatorio_mensal_owner
+  using (exists (select 1 from cadastro.paciente p where p.id = paciente_id));
+-- Objetivos: a versão vigente é escolhida antes do filtro de visibilidade, como na J9.
+create policy j11_objetivo on cadastro.objetivo_cuidado for select to ffcmapp_relatorio_mensal_owner
+  using (exists (select 1 from cadastro.paciente p where p.id = paciente_id));
+create policy j11_objetivo_versao on cadastro.objetivo_cuidado_versao for select to ffcmapp_relatorio_mensal_owner
+  using (exists (select 1 from cadastro.objetivo_cuidado o where o.id = objetivo_id));
 -- Rascunhos nunca. A versão vigente é escolhida antes do filtro de audiência, na RPC.
 create policy j11_diario on cadastro.diario_registro for select to ffcmapp_relatorio_mensal_owner
   using (tipo = 'evolucao_profissional' and exists (select 1 from cadastro.paciente p where p.id = paciente_id));
@@ -174,7 +186,8 @@ create policy j11_versao_gravacao on cadastro.relatorio_mensal_familia_versao fo
       where r.id = relatorio_id and c.usuario_id = autor_usuario_id));
 create policy j11_auditoria on auditoria.evento for insert to ffcmapp_relatorio_mensal_owner
   with check (ator_usuario_id = (select auth_privado.uid()) and tipo_objeto = 'paciente'
-    and acao in ('api.relatorio_mensal.listar', 'api.relatorio_mensal.pacote', 'api.relatorio_mensal.gerar',
+    and acao in ('api.relatorio_mensal.listar', 'api.relatorio_mensal.lembretes',
+                 'api.relatorio_mensal.pacote', 'api.relatorio_mensal.gerar',
                  'api.relatorio_mensal.revisar', 'api.relatorio_mensal.publicar', 'api.relatorio_mensal.familia'));
 
 -- O Portal (J8) lê a flag para listar a nova origem de aviso.
@@ -259,6 +272,20 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
     where t.paciente_id = p_paciente and g.compartilhar_com_familia
       and t.aberto_em >= periodo.inicio and t.aberto_em < periodo.fim
     order by t.aberto_em, t.id limit 120
+  ), objetivos as (
+    -- O coração do relatório: objetivos do plano já publicados à família (vigente pública).
+    select o.id as objetivo_id, v.id as registro_id, v.versao, v.criado_em as instante,
+      v.conteudo_cifrado as conteudo
+    from cadastro.objetivo_cuidado o
+    cross join lateral (
+      select x.id, x.versao, x.visibilidade, x.conteudo_cifrado, x.criado_em
+      from cadastro.objetivo_cuidado_versao x where x.objetivo_id = o.id
+      order by x.versao desc limit 1
+    ) v
+    where o.paciente_id = p_paciente and v.visibilidade = 'publica'
+      and exists (select 1 from identidade.configuracao_sistema
+        where chave = 'ffcm.plano.ativo' and valor = 'true')
+    order by o.id limit 30
   ), publicacoes as (
     select p.id, p.revisao_id, p.tipo, coalesce(p.inicio, p.publicado_em) as instante, p.conteudo
     from cadastro.portal_familia_publicacao p cross join periodo
@@ -271,6 +298,7 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
     'competencia', p_competencia,
     'evolucoes', coalesce((select jsonb_agg(to_jsonb(e) order by e.instante, e.diario_registro_id) from evolucoes e), '[]'),
     'turnos', coalesce((select jsonb_agg(to_jsonb(t) order by t.instante, t.turno_id) from turnos t), '[]'),
+    'objetivos', coalesce((select jsonb_agg(to_jsonb(o) order by o.objetivo_id) from objetivos o), '[]'),
     'publicacoes', coalesce((select jsonb_agg(to_jsonb(p) order by p.instante, p.id) from publicacoes p), '[]')
   );
 $$;
@@ -323,7 +351,7 @@ begin
     or auth_privado.jwt()->>'session_id' is distinct from p_sessao_id::text then
     return '{"erro":{"codigo":"nao_autenticado"}}';
   end if;
-  if p_operacao is null or p_operacao not in ('listar', 'pacote', 'gerar', 'revisar', 'publicar', 'familia')
+  if p_operacao is null or p_operacao not in ('listar', 'pacote', 'gerar', 'revisar', 'publicar', 'familia', 'lembretes')
     or jsonb_typeof(p_comando) is distinct from 'object' or pg_column_size(p_comando) > 65536 then
     return '{"erro":{"codigo":"entrada_invalida"}}';
   end if;
@@ -369,9 +397,11 @@ begin
         end if;
       end if;
     end if;
-    paciente := (entrada->>'paciente_id')::uuid;
-    if paciente is null then return '{"erro":{"codigo":"entrada_invalida"}}'; end if;
-    if p_operacao not in ('listar', 'familia') then
+    if p_operacao <> 'lembretes' then
+      paciente := (entrada->>'paciente_id')::uuid;
+      if paciente is null then return '{"erro":{"codigo":"entrada_invalida"}}'; end if;
+    end if;
+    if p_operacao not in ('listar', 'familia', 'lembretes') then
       mes_pedido := (entrada->>'competencia')::date;
       if mes_pedido is null or extract(day from mes_pedido) <> 1
         or mes_pedido > mes_atual or mes_pedido < date '2020-01-01' then
@@ -384,13 +414,17 @@ begin
   end;
 
   -- Mesma ordem de bloqueio da mudança de responsável e da revogação de acesso.
-  if gravar then
+  -- Os lembretes leem só os casos em que o próprio ator é o CM vigente.
+  if p_operacao = 'lembretes' then
+    null;
+  elsif gravar then
     perform 1 from cadastro.paciente p where p.id = paciente for update;
+    if not found then recusa := 'sem_permissao'; end if;
   else
     perform 1 from cadastro.paciente p where p.id = paciente;
+    if not found then recusa := 'sem_permissao'; end if;
   end if;
-  if not found then recusa := 'sem_permissao'; end if;
-  if recusa is null then
+  if recusa is null and p_operacao <> 'lembretes' then
     if gravar then
       perform 1 from cadastro.acesso_paciente a where a.paciente_id = paciente for share;
     else
@@ -399,7 +433,7 @@ begin
     -- A Administradora lê a lista sem vínculo; tudo o mais exige o vínculo vigente.
     if not found and not (perfil = 'administrador' and p_operacao = 'listar') then recusa := 'sem_permissao'; end if;
   end if;
-  if recusa is null and p_operacao <> 'familia' then
+  if recusa is null and p_operacao not in ('familia', 'lembretes') then
     cm := exists (select 1 from cadastro.case_manager_atual(paciente) c where c.usuario_id = ator)
       and exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = paciente);
     if not cm and not (perfil = 'administrador' and p_operacao = 'listar') then
@@ -435,7 +469,31 @@ begin
   if not found then raise exception using errcode = '55000', message = 'AUDITORIA_INDISPONIVEL'; end if;
   if recusa is not null then return jsonb_build_object('erro', jsonb_build_object('codigo', recusa)); end if;
 
-  if p_operacao = 'listar' then
+  if p_operacao = 'lembretes' then
+    -- No início de cada mês: o relatório do mês anterior pronto para gerar (ou ainda a publicar).
+    return coalesce((select jsonb_agg(jsonb_build_object(
+        'caso', jsonb_build_object('paciente_id', l.id, 'nome', l.nome_cifrado,
+          'nome_preferencia', l.nome_preferencia_cifrado, 'versao', l.versao),
+        'competencia', l.mes, 'estado', l.estado) order by l.id)
+      from (
+        select p.id, p.nome_cifrado, p.nome_preferencia_cifrado, p.versao,
+          (mes_atual - interval '1 month')::date as mes, v.estado
+        from cadastro.acesso_paciente a join cadastro.paciente p on p.id = a.paciente_id
+        left join lateral (
+          select x.estado from cadastro.relatorio_mensal_familia r
+          cross join lateral (
+            select y.estado from cadastro.relatorio_mensal_familia_versao y
+            where y.relatorio_id = r.id order by y.versao desc limit 1
+          ) x
+          where r.paciente_id = p.id and r.competencia = (mes_atual - interval '1 month')::date
+        ) v on true
+        where exists (select 1 from cadastro.case_manager_atual(p.id) c where c.usuario_id = ator)
+          and coalesce((select s.situacao from cadastro.acompanhamento_caso s where s.paciente_id = p.id
+            order by s.versao desc limit 1), 'ativo') not in ('encerrado', 'transferido')
+          and v.estado is distinct from 'publicado'
+        order by p.id limit 200
+      ) l), '[]'::jsonb);
+  elsif p_operacao = 'listar' then
     return jsonb_build_object(
       'pode_gerar', cm,
       'competencia_atual', mes_atual,

@@ -2,6 +2,7 @@ import {
   caminhosRelatorioMensal,
   comandoRelatorioMensalSchema,
   gravacaoRelatorioMensalSchema,
+  lembreteRelatorioMensalSchema,
   listaRelatorioMensalSchema,
   relatorioMensalFamiliaSchema,
   type ComandoRelatorioMensal,
@@ -143,6 +144,12 @@ const rotas = {
     caminho: caminhosRelatorioMensal.equipe,
     entrada: comandoRelatorioMensalSchema,
     saida: gravacaoRelatorioMensalSchema,
+  },
+  lembretesRelatorioMensal: {
+    metodo: 'GET',
+    caminho: caminhosRelatorioMensal.lembretes,
+    entrada: z.strictObject({}),
+    saida: lembreteRelatorioMensalSchema.array(),
   },
   relatorioMensalFamilia: {
     metodo: 'GET',
@@ -1520,6 +1527,10 @@ export class ClienteFFCM {
 
   gravarRelatorioMensal(pacienteId: string, entrada: ComandoRelatorioMensal, sinal?: AbortSignal) {
     return this.#enviar('gravarRelatorioMensal', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  lembretesRelatorioMensal(sinal?: AbortSignal) {
+    return this.#enviar('lembretesRelatorioMensal', {}, { protegido: true, sinal });
   }
 
   relatorioMensalFamilia(pacienteId: string, sinal?: AbortSignal) {

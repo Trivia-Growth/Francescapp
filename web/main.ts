@@ -1,5 +1,6 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
+import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -131,7 +132,12 @@ function elemento<T extends HTMLElement>(id: string): T {
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 const lembretesDaSessao = (sessionId: string) =>
-  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+  createElement(
+    Fragment,
+    { key: sessionId },
+    createElement(RevisaoPlanoAssincrona, { api }),
+    createElement(LembretesRelatorioAssincronos, { api }),
+  );
 const centralDaApi: ServicoCentral = {
   atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
   indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),

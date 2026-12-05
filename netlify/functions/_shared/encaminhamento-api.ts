@@ -144,7 +144,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
-  // J11 · E12, domínio exclusivo da agregadora. Rota da família antes do parâmetro final.
+  // J11 · E12, domínio exclusivo da agregadora. Literais antes do parâmetro final.
+  { padrao: caminhosRelatorioMensal.lembretes, funcao: 'relatorio-mensal', destino: 'api' },
   { padrao: caminhosRelatorioMensal.familia, funcao: 'relatorio-mensal', destino: 'api' },
   { padrao: caminhosRelatorioMensal.equipe, funcao: 'relatorio-mensal', destino: 'api' },
 

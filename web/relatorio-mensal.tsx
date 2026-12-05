@@ -1,13 +1,15 @@
-import { FileText, Send, Sparkles } from 'lucide-react';
+import { ChevronRight, FileText, Send, Sparkles } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   type ComandoRelatorioMensal,
+  type LembreteRelatorioMensal,
   LIMITE_TEXTO_RELATORIO,
   type ListaRelatorioMensal,
   type RelatorioMensalEquipe as Relatorio,
   type RelatorioMensalFamilia as RelatorioPublicado,
 } from '../packages/contracts/src/relatorio-mensal.js';
 import { FalhaApi } from './api.js';
+import { hashFicha } from './ficha-paciente.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
@@ -455,6 +457,120 @@ export function RelatorioMensalFamilia({
           })}
         </ul>
       ) : null}
+    </section>
+  );
+}
+
+export type ServicoLembretesRelatorio = {
+  lembretes(sinal: AbortSignal): Promise<LembreteRelatorioMensal[]>;
+  gravar: ServicoRelatorioMensal['gravar'];
+};
+
+/** Seu dia e Meus casos do CM: no início do mês, o relatório do mês anterior de cada caso. Um
+ * clique gera o rascunho e abre a Ficha para revisar; a família não vê nada até a publicação. */
+export function LembretesRelatorioMensal({
+  servico,
+  navegar = (hash: string) => {
+    window.location.hash = hash;
+  },
+}: {
+  servico: ServicoLembretesRelatorio;
+  navegar?: (hash: string) => void;
+}) {
+  const titulo = useId();
+  const [itens, definirItens] = useState<LembreteRelatorioMensal[]>([]);
+  const [falhou, definirFalha] = useState(false);
+  const [gerando, definirGerando] = useState<string | undefined>();
+  const [aviso, avisar] = useState('');
+  const [tentativa, tentar] = useState(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A contagem aciona uma nova consulta.
+  useEffect(() => {
+    const controle = new AbortController();
+    definirFalha(false);
+    servico.lembretes(controle.signal).then(
+      (dados) => {
+        if (!controle.signal.aborted) definirItens(dados);
+      },
+      (erro: unknown) => {
+        if (controle.signal.aborted) return;
+        definirItens([]);
+        // Recurso desligado ou perfil sem casos: o painel some, sem erro.
+        definirFalha(!(erro instanceof FalhaApi && [401, 403, 404].includes(erro.status)));
+      },
+    );
+    return () => controle.abort();
+  }, [servico, tentativa]);
+
+  async function gerar(item: LembreteRelatorioMensal) {
+    if (gerando) return;
+    definirGerando(item.paciente_id);
+    avisar('');
+    try {
+      await servico.gravar(
+        item.paciente_id,
+        { acao: 'gerar', competencia: item.competencia, versao: 0 },
+        new AbortController().signal,
+      );
+      navegar(hashFicha(item.paciente_id, 'relatorio-mensal'));
+    } catch {
+      avisar('Não foi possível gerar o rascunho. Abra a Ficha do caso para conferir.');
+      tentar((v) => v + 1);
+    } finally {
+      definirGerando(undefined);
+    }
+  }
+
+  if (!itens.length && !falhou) return null;
+  return (
+    <section className="francescato-painel grid gap-sistema-2" aria-labelledby={titulo}>
+      <header className="francescato-painel-cabecalho">
+        <h3 id={titulo}>
+          <FileText size={18} aria-hidden="true" /> Relatórios do mês
+        </h3>
+      </header>
+      {falhou ? (
+        <div className="flex flex-wrap items-center gap-sistema-2">
+          <output>Não foi possível consultar os relatórios do mês.</output>
+          <Botao aoAtivar={() => tentar((v) => v + 1)}>Tentar novamente</Botao>
+        </div>
+      ) : (
+        <ul className="m-0 list-none divide-y divide-sistema-divisor p-0">
+          {itens.map((item) => (
+            <li
+              key={item.paciente_id}
+              className="relatorio-mensal-lembrete flex flex-wrap items-center justify-between gap-sistema-2 py-sistema-2"
+            >
+              <span className="grid gap-sistema-1">
+                <strong>{item.nome}</strong>
+                <span className="text-corpo text-sistema-texto-secundario">
+                  Relatório de {nomeDoMes(item.competencia)}{' '}
+                  {item.estado === null ? 'pronto para gerar' : 'aguardando publicação'}
+                </span>
+              </span>
+              {item.estado === null ? (
+                <Botao
+                  peso="principal"
+                  salvando={gerando === item.paciente_id}
+                  aria-disabled={Boolean(gerando)}
+                  aria-label={`Gerar o relatório de ${nomeDoMes(item.competencia)} de ${item.nome}`}
+                  aoAtivar={() => void gerar(item)}
+                >
+                  <Sparkles size={16} aria-hidden="true" /> Gerar rascunho
+                </Botao>
+              ) : (
+                <a
+                  className="inline-flex min-h-alvo-toque items-center gap-sistema-1 font-semibold"
+                  href={hashFicha(item.paciente_id, 'relatorio-mensal')}
+                >
+                  Revisar e publicar <ChevronRight size={16} aria-hidden="true" />
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {aviso ? <output>{aviso}</output> : null}
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { uuidSchema } from './comum.ts';
 
 /** J11 · FR-109. Relatório mensal à família, escrito como rascunho e publicado pelo CM. */
 export const caminhosRelatorioMensal = {
+  lembretes: '/api/relatorios-mensais/lembretes',
   familia: '/api/relatorios-mensais/:paciente_id/familia',
   equipe: '/api/relatorios-mensais/:paciente_id',
 } as const;
@@ -62,6 +63,17 @@ export const gravacaoRelatorioMensalSchema = z
   })
   .strict();
 
+/** Seu dia e Meus casos do CM: o relatório do mês anterior pronto para gerar ou a publicar. */
+export const lembreteRelatorioMensalSchema = z
+  .object({
+    paciente_id: uuidSchema,
+    nome: z.string().min(1).max(200),
+    competencia: z.iso.date(),
+    estado: z.enum(['rascunho', 'revisado']).nullable(),
+  })
+  .strict();
+
+export type LembreteRelatorioMensal = z.infer<typeof lembreteRelatorioMensalSchema>;
 export type ComandoRelatorioMensal = z.infer<typeof comandoRelatorioMensalSchema>;
 export type RelatorioMensalEquipe = z.infer<typeof relatorioMensalEquipeSchema>;
 export type ListaRelatorioMensal = z.infer<typeof listaRelatorioMensalSchema>;

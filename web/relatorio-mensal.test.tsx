@@ -6,7 +6,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ListaRelatorioMensal } from '../packages/contracts/src/relatorio-mensal.js';
-import { RelatorioMensalEquipe, RelatorioMensalFamilia } from './relatorio-mensal.js';
+import {
+  LembretesRelatorioMensal,
+  RelatorioMensalEquipe,
+  RelatorioMensalFamilia,
+} from './relatorio-mensal.js';
 
 const paciente = '44000000-0000-4000-8000-000000000001';
 const rascunho: ListaRelatorioMensal = {
@@ -73,4 +77,35 @@ it('perfil sem CM vê a explicação, e a família sem relatório vê o estado v
     }),
   );
   expect(await screen.findByText('Ainda não há relatório publicado')).toBeTruthy();
+});
+
+it('lembrete do início do mês gera o rascunho com um clique e abre a Ficha', async () => {
+  const gravar = vi.fn(async () => ({}));
+  const navegar = vi.fn();
+  render(
+    createElement(LembretesRelatorioMensal, {
+      navegar,
+      servico: {
+        lembretes: async () => [
+          {
+            paciente_id: paciente,
+            nome: 'Gabriel Fictício',
+            competencia: '2026-11-01',
+            estado: null,
+          },
+        ],
+        gravar,
+      },
+    }),
+  );
+  expect(await screen.findByText(/Relatório de novembro de 2026 pronto para gerar/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Gerar o relatório de novembro de 2026/ }));
+  await waitFor(() =>
+    expect(navegar).toHaveBeenCalledWith(`#paciente/${paciente}/relatorio-mensal`),
+  );
+  expect(gravar.mock.calls[0]?.[1]).toEqual({
+    acao: 'gerar',
+    competencia: '2026-11-01',
+    versao: 0,
+  });
 });

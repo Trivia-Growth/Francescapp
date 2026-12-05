@@ -72,6 +72,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/relatorios-mensais/lembretes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/relatorios-mensais/lembretes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_BF91A192E9F54642428D6F08"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/relatorios-mensais/:paciente_id/familia"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/relatorios-mensais/:paciente_id/familia"
   status = 200

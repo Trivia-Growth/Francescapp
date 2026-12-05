@@ -33,6 +33,13 @@ describe('redação do relatório mensal', () => {
     expect(texto.startsWith('Relatório de novembro de 2026.')).toBe(true);
     expect(texto.indexOf('03/11')).toBeLessThan(texto.indexOf('12/11'));
     expect(compilarRelatorio('2026-11-01', [])).toContain('não houve registros publicados');
+    const comObjetivo = compilarRelatorio('2026-11-01', [
+      ...itens,
+      { tipo: 'objetivo', data: '2026-09-01', texto: 'Ampliar a autonomia na rotina da manhã' },
+    ]);
+    expect(comObjetivo.indexOf('Objetivos do plano de cuidado')).toBeLessThan(
+      comObjetivo.indexOf('O que foi compartilhado'),
+    );
   });
 
   it('o prompt delimita os itens como dados e não leva nada além deles', () => {

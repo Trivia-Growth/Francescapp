@@ -67,6 +67,11 @@ declare
   turno_interno uuid := gen_random_uuid();
   recado uuid := gen_random_uuid();
   recado_oculto uuid := gen_random_uuid();
+  obj_publico uuid := gen_random_uuid();
+  obj_retirado uuid := gen_random_uuid();
+  obj_interno uuid := gen_random_uuid();
+  obj_outro_caso uuid := gen_random_uuid();
+  mes_anterior date;
   auditoria uuid;
   relatorio uuid;
   resposta jsonb;
@@ -89,7 +94,7 @@ begin
     or has_schema_privilege('ffcmapp_relatorio_mensal_owner', 'cadastro', 'CREATE')
   then raise exception 'ACL_J11_INCORRETA'; end if;
   foreach tabela in array array['cadastro.anamnese_versao', 'cadastro.saude_versao', 'cadastro.plano_crise_versao',
-    'cadastro.contexto_cuidado_versao', 'cadastro.documento_caso_versao', 'cadastro.objetivo_cuidado_versao',
+    'cadastro.contexto_cuidado_versao', 'cadastro.documento_caso_versao',
     'cadastro.turno_plantao_versao', 'cadastro.ficha_plantao_rascunho', 'cadastro.turno_ocorrencia_versao',
     'cadastro.audio_transcricao'] loop
     if to_regclass(tabela) is not null
@@ -133,6 +138,42 @@ begin
   end if;
   update identidade.configuracao_sistema set valor = 'true'
     where chave in ('ffcm.relatorio_mensal.ativo', 'ffcm.portal_familia.ativo', 'ffcm.diario.ativo');
+  insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+    values (gen_random_uuid(), 'ffcm.plano.ativo', 'true', 'booleano', 'Plano fictício', 'servidor')
+    on conflict (chave) do update set valor = excluded.valor;
+  mes_anterior := (mes - interval '1 month')::date;
+
+  -- Lembretes do início do mês: só os casos em que o ator é o CM vigente.
+  perform public.acessos_claims_fixture(cm, sid_cm, 'password');
+  resposta := pg_temp.pedir(sid_cm, 'lembretes', '{}');
+  if jsonb_array_length(resposta) <> 1 or resposta#>>'{0,caso,paciente_id}' <> caso_a::text
+    or resposta#>>'{0,competencia}' <> mes_anterior::text or resposta->0->'estado' <> 'null'::jsonb then
+    raise exception 'LEMBRETE_DO_CM: %', resposta;
+  end if;
+  perform public.acessos_claims_fixture(prof, sid_prof, 'password');
+  if pg_temp.pedir(sid_prof, 'lembretes', '{}') is distinct from '[]'::jsonb then
+    raise exception 'LEMBRETE_PARA_PROFISSIONAL_NAO_CM';
+  end if;
+  perform public.acessos_claims_fixture(outro_cm, sid_outro, 'oauth');
+  resposta := pg_temp.pedir(sid_outro, 'lembretes', '{}');
+  if jsonb_array_length(resposta) <> 1 or resposta#>>'{0,caso,paciente_id}' <> caso_b::text then
+    raise exception 'LEMBRETE_DE_OUTRO_CM: %', resposta;
+  end if;
+  perform public.acessos_claims_fixture(familia, sid_familia, 'password');
+  if pg_temp.pedir(sid_familia, 'lembretes', '{}')#>>'{erro,codigo}' is distinct from 'sem_permissao' then
+    raise exception 'LEMBRETE_PARA_FAMILIA';
+  end if;
+
+  -- Objetivos: só a versão vigente pública entra no pacote.
+  insert into cadastro.objetivo_cuidado (id, paciente_id) values
+    (obj_publico, caso_a), (obj_retirado, caso_a), (obj_interno, caso_a), (obj_outro_caso, caso_b);
+  insert into cadastro.objetivo_cuidado_versao
+    (id, objetivo_id, versao, versao_esperada, conteudo_cifrado, criado_por_usuario_id, visibilidade) values
+    (gen_random_uuid(), obj_publico, 1, null, envelope, cm, 'publica'),
+    (gen_random_uuid(), obj_retirado, 1, null, envelope, cm, 'publica'),
+    (gen_random_uuid(), obj_retirado, 2, 1, envelope, cm, 'interna'),
+    (gen_random_uuid(), obj_interno, 1, null, envelope, cm, 'interna'),
+    (gen_random_uuid(), obj_outro_caso, 1, null, envelope, outro_cm, 'publica');
 
   -- Fontes do mês. Só A, o turno compartilhado e o recado visível são publicáveis.
   insert into cadastro.diario_registro (id, paciente_id, tipo, autor_usuario_id, criado_em) values
@@ -173,7 +214,10 @@ begin
     or position(evo_equipe::text in ids) > 0 or position(evo_retificada::text in ids) > 0
     or position(evo_rascunho::text in ids) > 0 or position(evo_outro_caso::text in ids) > 0
     or position(evo_mes_anterior::text in ids) > 0 or position(turno_interno::text in ids) > 0
-    or position(recado_oculto::text in ids) > 0 then
+    or position(recado_oculto::text in ids) > 0
+    or jsonb_array_length(pacote->'objetivos') <> 1 or pacote#>>'{objetivos,0,objetivo_id}' <> obj_publico::text
+    or position(obj_retirado::text in ids) > 0 or position(obj_interno::text in ids) > 0
+    or position(obj_outro_caso::text in ids) > 0 then
     raise exception 'PACOTE_FORA_DO_PUBLICAVEL: %', pacote;
   end if;
   if pg_temp.pedir(sid_cm, 'pacote', jsonb_build_object('paciente_id', caso_a, 'competencia', mes + interval '1 month'))
@@ -217,6 +261,11 @@ begin
     raise exception 'GERAR_FALHOU: %', resposta;
   end if;
   relatorio := (resposta->>'relatorio_id')::uuid;
+  if pg_temp.pedir(sid_cm, 'gerar', gerar || jsonb_build_object('competencia', mes_anterior,
+      'registro_id', gen_random_uuid()))->>'estado' is distinct from 'rascunho'
+    or pg_temp.pedir(sid_cm, 'lembretes', '{}')#>>'{0,estado}' is distinct from 'rascunho' then
+    raise exception 'LEMBRETE_NAO_ACOMPANHOU_O_RASCUNHO';
+  end if;
   if pg_temp.pedir(sid_cm, 'gerar', gerar)#>>'{erro,codigo}' is distinct from 'conflito_versao'
     or pg_temp.pedir(sid_cm, 'publicar', alvo || '{"versao":1}')#>>'{erro,codigo}' is distinct from 'conflito' then
     raise exception 'PUBLICOU_SEM_REVISAO';
@@ -248,7 +297,7 @@ begin
     raise exception 'REVISAR_PUBLICAR_FALHOU';
   end if;
   resposta := pg_temp.pedir(sid_cm, 'listar', jsonb_build_object('paciente_id', caso_a));
-  if resposta->>'pode_gerar' is distinct from 'true' or jsonb_array_length(resposta->'relatorios') <> 1
+  if resposta->>'pode_gerar' is distinct from 'true' or jsonb_array_length(resposta->'relatorios') <> 2
     or resposta#>>'{relatorios,0,estado}' <> 'publicado' or resposta#>>'{relatorios,0,origem}' <> 'compilacao'
     or (resposta#>>'{relatorios,0,conteudo,versao}')::integer <> 2 then
     raise exception 'LISTA_DO_CM: %', resposta;
@@ -280,7 +329,7 @@ begin
   -- Administradora sem vínculo lê a lista, mas não monta pacote nem grava.
   sid_admin := pg_temp.entrar(admin, 'oauth');
   resposta := pg_temp.pedir(sid_admin, 'listar', jsonb_build_object('paciente_id', caso_a));
-  if resposta->>'pode_gerar' is distinct from 'false' or jsonb_array_length(resposta->'relatorios') <> 1
+  if resposta->>'pode_gerar' is distinct from 'false' or jsonb_array_length(resposta->'relatorios') <> 2
     or pg_temp.pedir(sid_admin, 'pacote', alvo)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.pedir(sid_admin, 'revisar', alvo || jsonb_build_object('versao', 3, 'registro_id', gen_random_uuid(),
       'conteudo', envelope))#>>'{erro,codigo}' is distinct from 'sem_permissao' then

@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import { campoCifradoSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
+import { projetarPacienteBasicoExperimental } from '../../../packages/cadastro/src/projetar-paciente-experimental.ts';
 import { conteudoEvolucaoDiarioSchema } from '../../../packages/contracts/src/diario.ts';
 import { codigosErro } from '../../../packages/contracts/src/erros.ts';
+import { conteudoPlanoSchema } from '../../../packages/contracts/src/plano-cuidado.ts';
 import { dadosPublicacaoFamilia } from '../../../packages/contracts/src/portal-familia.ts';
 import { atividadesTurno } from '../../../packages/contracts/src/registro-turno.ts';
+import { pacienteBasicoRpcSaidaSchema } from '../../../packages/contracts/src/rpc.ts';
 import {
   caminhosRelatorioMensal,
   comandoRelatorioMensalSchema,
   gravacaoRelatorioMensalSchema,
+  lembreteRelatorioMensalSchema,
   listaRelatorioMensalSchema,
   relatorioMensalFamiliaSchema,
 } from '../../../packages/contracts/src/relatorio-mensal.ts';
@@ -90,6 +94,17 @@ const pacoteSchema = z
       .strict()
       .array()
       .max(120),
+    objetivos: z
+      .object({
+        objetivo_id: uuidSchema,
+        registro_id: uuidSchema,
+        versao: z.number().int().positive(),
+        instante,
+        conteudo: campoCifradoSchema,
+      })
+      .strict()
+      .array()
+      .max(30),
     publicacoes: z
       .object({
         id: uuidSchema,
@@ -137,6 +152,29 @@ export async function decifrarPacote(
     }
   };
   const itens = await Promise.all([
+    ...pacote.objetivos.map((o) =>
+      tentar(async () => {
+        const { objetivo } = conteudoPlanoSchema.parse(
+          JSON.parse(
+            await cifra.decifrar(o.conteudo, {
+              tabela: 'cadastro.objetivo_cuidado_versao',
+              paciente_id,
+              objetivo_id: o.objetivo_id,
+              registro_id: o.registro_id,
+              versao: o.versao,
+              campo: 'conteudo',
+              formato: 1,
+            }),
+          ),
+        );
+        // Mesmos campos que a família lê no Plano publicado; sem campos extras do catálogo.
+        return {
+          tipo: 'objetivo' as const,
+          data: civil.format(new Date(o.instante)),
+          texto: `${objetivo.descricao} (${objetivo.area}; situação: ${objetivo.estado}). Progresso: ${objetivo.observacaoProgresso}`,
+        };
+      }),
+    ),
     ...pacote.evolucoes.map((e) =>
       tentar(async () => {
         const claro = conteudoEvolucaoDiarioSchema.parse(
@@ -212,16 +250,17 @@ export function criarRotaRelatorioMensal(
     const erro = (codigo: z.infer<typeof erros>['erro']['codigo']) =>
       respostaDeErroEdge(codigo, requestId);
     const familia = padrao === caminhosRelatorioMensal.familia;
-    const gravar = requisicao.method === 'POST' && !familia;
+    const lembretes = padrao === caminhosRelatorioMensal.lembretes;
+    const gravar = requisicao.method === 'POST' && !familia && !lembretes;
     if (requisicao.method !== 'GET' && !gravar) return erro('nao_encontrado');
     const url = new URL(requisicao.url);
     if (url.search || url.hash) return erro('entrada_invalida');
     const sessao = uuidSchema.safeParse(requisicao.headers.get('x-sessao'));
     if (!sessao.success) return erro('nao_autenticado');
     const paciente = uuidSchema.safeParse(parametros.paciente_id);
-    if (!paciente.success) return erro('entrada_invalida');
+    if (!lembretes && !paciente.success) return erro('entrada_invalida');
     const sessaoId = sessao.data.toLowerCase();
-    const pacienteId = paciente.data.toLowerCase();
+    const pacienteId = paciente.data?.toLowerCase() ?? '';
     // Mais folga que as outras rotas: a geração pode esperar o provedor.
     const signal = AbortSignal.any([requisicao.signal, AbortSignal.timeout(60_000)]);
 
@@ -297,6 +336,35 @@ export function criarRotaRelatorioMensal(
       };
       const responder = (dados: unknown) =>
         Response.json({ dados, request_id: requestId }, { headers: cabecalhosErroEdge });
+
+      if (lembretes) {
+        const lido = await chamar('lembretes', {});
+        if (lido.falha) return lido.falha;
+        const itens = z
+          .object({
+            caso: pacienteBasicoRpcSaidaSchema,
+            competencia: z.iso.date(),
+            estado: z.enum(['rascunho', 'revisado']).nullable(),
+          })
+          .strict()
+          .array()
+          .max(200)
+          .parse(lido.dados);
+        if (!itens.length) return responder([]);
+        const { cifra } = await cofre();
+        return responder(
+          await Promise.all(
+            itens.map(async ({ caso, ...resto }) => {
+              const pessoa = await projetarPacienteBasicoExperimental(caso, cifra);
+              return lembreteRelatorioMensalSchema.parse({
+                ...resto,
+                paciente_id: pessoa.id,
+                nome: pessoa.nome_preferencia ?? pessoa.nome,
+              });
+            }),
+          ),
+        );
+      }
 
       if (!comando) {
         const lido = await chamar(familia ? 'familia' : 'listar', { paciente_id: pacienteId });
