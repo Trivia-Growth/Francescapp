@@ -100,6 +100,8 @@ import {
   TelaHomeProfissional,
 } from './home-profissional.js';
 import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
+import { PainelMeusCasos } from './meus-casos.js';
+import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -2341,7 +2343,9 @@ function secoesDaFicha(
           alteracaoPendente: pendente,
         }),
     });
-  if (administraCadastro)
+  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
+  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
+  if (administraCadastro || gereEsteCaso)
     secoes.push({
       id: 'exportacao',
       rotulo: 'Exportação',
@@ -2354,7 +2358,7 @@ function secoesDaFicha(
           pacienteRotulo: paciente.nome_preferencia ?? paciente.nome,
         }),
     });
-  if (administraConcessoes)
+  if (administraConcessoes || gereEsteCaso)
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
@@ -2735,6 +2739,8 @@ function abrirFicha(
   });
   ficha = comando.current;
   if (inicial) void ficha?.selecionar(inicial, { confirmar: false });
+  if (atual.usuario.perfil === 'profissional')
+    sondarGestaoDoCaso(atual, paciente, secao, gestaoDoCaso(atual, paciente.id) === true);
   // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
   if (!document.activeElement?.closest('#casca-barra .casca-busca')) ficha?.focarTitulo();
 }
@@ -4006,6 +4012,66 @@ function fecharHome(): void {
   homeView.hidden = true;
 }
 
+/** J4a · papel confirmado pelo servidor em cada caso, por sessão: `true` quando a conta é
+ * responsável (titular ou substituto vigente) com vínculo. Só organiza a Ficha (Gestão do
+ * caso); cada operação de gestão é conferida de novo no banco. */
+let gestaoDosCasos: { chave: string; casos: Map<string, boolean> } | null = null;
+
+function registrarGestaoDosCasos(atual: Sessao, casos: MeusCasos['casos'], sobre?: string): void {
+  const chave = `${atual.session_id}:${atual.usuario.id}`;
+  // A leitura completa é um retrato: o que sumiu dela (transferência, revogação) sai do cache.
+  if (gestaoDosCasos?.chave !== chave || !sobre) gestaoDosCasos = { chave, casos: new Map() };
+  for (const caso of casos) gestaoDosCasos.casos.set(caso.paciente_id, gereOCaso(caso));
+  if (sobre && !casos.some((caso) => caso.paciente_id === sobre))
+    gestaoDosCasos.casos.set(sobre, false);
+}
+
+function gestaoDoCaso(atual: Sessao, pacienteId: string): boolean | undefined {
+  if (atual.usuario.perfil !== 'profissional') return false;
+  return gestaoDosCasos?.chave === `${atual.session_id}:${atual.usuario.id}`
+    ? gestaoDosCasos.casos.get(pacienteId)
+    : undefined;
+}
+
+/** A cada abertura da Ficha, confirma o papel no servidor. Se diferir do que foi desenhado
+ * (gestão ganha ou perdida na mesma sessão), remonta a Ficha sem descartar alteração pendente.
+ * Resposta de uma abertura antiga é descartada. */
+function sondarGestaoDoCaso(
+  atual: Sessao,
+  paciente: PacienteFicha,
+  secao: string | undefined,
+  desenhada: boolean,
+): void {
+  const abertura = consultaFicha;
+  const controle = new AbortController();
+  void api.consultarMeusCasos({ paciente_id: paciente.id }, controle.signal).then(
+    (dados) => {
+      // Resposta de outra abertura não grava nada: pode ser anterior a uma transferência.
+      if (sessao !== atual || abertura !== consultaFicha || fichaPaciente?.id !== paciente.id)
+        return;
+      registrarGestaoDosCasos(atual, dados.casos, paciente.id);
+      if ((gestaoDoCaso(atual, paciente.id) === true) !== desenhada && !ficha?.pendencia())
+        abrirFicha(paciente, ficha?.secaoAtual() || secao, false);
+    },
+    () => undefined,
+  );
+}
+
+function painelMeusCasos() {
+  const atual = sessao;
+  if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
+  const { acessoPerdido: perdeuAcesso } = homeEditorial;
+  return createElement(PainelMeusCasos, {
+    ler: (sinal) => api.consultarMeusCasos({}, sinal),
+    acessoPerdido: perdeuAcesso,
+    nivelTitulo: 3,
+    sempreVisivel: atual.usuario.funcao === 'case_manager',
+    aoConfirmar: (dados) => {
+      if (sessao === atual) registrarGestaoDosCasos(atual, dados.casos);
+    },
+  });
+}
+
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
@@ -4033,6 +4099,7 @@ function desenharHomeEditorial(): void {
       : createElement(TelaHomeProfissional, {
           ...homeEditorial,
           ...agendaAcoes,
+          meusCasos: painelMeusCasos(),
           ...(homeEditorial.liberarRecortes && sessao
             ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
             : {}),

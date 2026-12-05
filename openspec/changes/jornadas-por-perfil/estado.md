@@ -45,6 +45,22 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 
 - Benchmark de 05/12/2026 (PR `claude/jornadas-benchmark-specs`): FR-114 a FR-123 e tarefas 16 a 25, só documentação. `openspec validate jornadas-por-perfil --strict` resultou em "Change 'jornadas-por-perfil' is valid" (05/12/2026). B1 e B2 (tarefas 16 e 17) estendem a J3 e são candidatos a domingo, 07/12, só se ficarem prontos com prova e revisão. B3 a B10 seguem nas ondas 2 a 4.
 
+## J4 · Meus casos e gestão do caso (`claude/jornadas-meus-casos`)
+
+- **Onde está:** J4a em implementação (corte J4a/J4b aprovado em 05/12/2026, tasks 6.1 a 6.6).
+- **Última tarefa concluída:** 6.1. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-meus-casos-local.sh` → saída 0 (05/12/2026), com positivos e negativos de "Meus casos" e do Acesso da família (CM de outro caso, profissional comum, família, ex-responsável, substituição caduca, vínculo revogado, Administradora). Ordem de merge provada fora do repositório com as migrations reais de #220 e #223: J3 → J9 → J4 concede os dois EXECUTE ao owner de J4; J4 → J3 → J9 recebe o da J9, e o da J3 depende do grant simétrico combinado com o dono da J3.
+- **Tarefas 6.2 e 6.3 concluídas:** rota e tela verdes nos testes; prova conectada ok (só `main` e integrada com #220/#223), capturas em `docs/auditoria-visual-2026-12/evidencias-meus-casos/`.
+- **Revisão independente (codex, 05/12/2026):** 1 bloqueante e 6 achados, todos corrigidos: cancelar só fecha o acesso que a própria conta familiar materializou (policy e função), replay idempotente revalida sessão e alçada, recusa da conta familiar na pré-autorização auditada, caso em que só atua fora de "Meus casos" (cenário do FR-102), cache de papel como retrato com sondagem a cada Ficha, erro visível antes de confirmar o papel. Evidência: teste SQL → saída 0 com os novos negativos; `web/meus-casos.test.tsx` 5/5; provas conectadas (só `main` e integrada) ok no slot 1.
+- **Reconferência do revisor (05/12/2026):** 4 achados remanescentes corrigidos: pré-autorização recusa id de vínculo existente (`operacao_divergente`), sondagem da Ficha confere abertura e paciente antes de gravar, rollback cobre wrapper, policy e grants novos, positivo com acesso familiar materializado. Teste SQL → saída 0.
+- **Segunda reconferência:** colisão conferida só no caso do próprio convite (sem oráculo entre casos), com teste. Limitação registrada: antes de ligar as rotas familiares (hoje desligadas), reservar o `acesso_id` no servidor; a materialização (20261120400000) ainda audita sucesso numa colisão legada.
+- **Ativação (05/12/2026):** `verificar:ativacao` em d78fa5a6 passou lint, typecheck, Deno e contratos/cadastro/funções/proxy; `test:web` teve 2 falhas em `integracao-resumo-carteira` e o celular 1 em `home-primitivas`, ambas por alertas extras do painel em harness sem a rota nova. Corrigido (jornada simulada responde a rota; painel oculto para quem não é CM antes de confirmar o papel); os dois arquivos repetidos: 9/9 e 6/6. Passos restantes do gate (build, trusted types, configuração, local, migrations, ambiente, celular 262 ok) executados. Teste SQL com o número novo → saída 0. **Prova de autorização positiva e negativa executada** (teste SQL e prova conectada).
+- **Limitação:** sem função de Case Manager, uma falha de leitura antes de confirmar o papel oculta o painel; recarregar repete.
+- **Próximo passo:** pr-pronto e CI; depois J4b. (6.4: `verificar:ativacao` e pr-pronto); depois J4b.
+- **Limite do runner:** no slot 2, até a Agenda da `main` dá 503 (cofre sem configuração); provas rodadas no slot 1.
+- **Bloqueadores:** nenhum para a J4a. A ativação depende da bancada conectada (tarefa 0.2) para a prova de navegador com dados.
+- **Decisões vigentes:** design §2, decisões da coordenação de 05/12/2026 (responsável + vínculo; exportação inalterada; contratos J3/J9; convite familiar segue desligado).
+- **Migration:** `20261208400000_meus_casos_gestao_caso.sql` (faixa 20261208400000–20261208499999, reservada pela coordenação em 05/12/2026; renumerar acima da `main` no merge). Rollback em `supabase/drafts/`. Nada aplicado em ambiente remoto.
+
 ## Bloqueadores
 
 - J5 depende do merge de J2 (#214).
