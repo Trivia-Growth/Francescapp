@@ -4,13 +4,16 @@
 # mesmas contas e o mesmo encaminhamento de todas as rotas à agregadora `api`.
 # Uso: scripts/prova-celular/jornadas-lateral-conectada.sh SAIDA DIST_ANTES DIST_DEPOIS
 # DIST_* são builds de `web/dist` (com VITE_FFCM_LISTA_CASOS_RICA=true) copiados à parte.
-# DIST_ANTES=- pula a fase antes.
+# DIST_ANTES=- pula a fase antes. Em 05/12/2026 as leituras de dados só funcionaram no slot 1;
+# nos slots 2 e 3 responderam 503 (limitação de bancada, não do produto).
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 guard="$raiz/scripts/local/guarda-local.sh"
-if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ]; then
-  FFCM_TRAVA_ESPERA=${FFCM_TRAVA_ESPERA:-7200} exec "$raiz/scripts/local/com-trava.sh" pilha "$guard" "$0" "$@"
+# Pilha descartável num slot livre (docs/processo/pilhas-locais.md): a pilha sobe, o roteiro
+# roda com o ambiente do slot e, ao sair, a pilha para e os temporários somem.
+if [ -z "${FFCM_PILHA_PROJETO:-}" ]; then
+  FFCM_PILHA_SUPAVISOR=1 exec pnpm run -s pilha rodar plano -- "$0" "$@"
 fi
 saida=${1:?saida}
 dist_antes=${2:?dist antes}
@@ -19,11 +22,15 @@ dist_depois=${3:?dist depois}
 test -f "$dist_depois/index.html"
 mkdir -p "$saida"
 saida=$(CDPATH= cd -- "$saida" && pwd)
-dono="${FFCM_PILHA_DONO:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha.dono}"
-if [ -f "$dono" ] || docker ps --format '{{.Names}}' | grep -qx supabase_db_ffcmapp; then
-  echo 'Jornadas: a pilha já está em uso.' >&2
-  exit 75
-fi
+# Portas do slot: a API é a base; o pooler é base+4, a Edge e o servidor vêm do slot, e as
+# duas Edges extras usam base+8 e base+9, livres em todo slot.
+base=${FFCM_SUPABASE_URL##*:}
+porta_pooler=$((base + 4))
+porta_auth=$((base + 8))
+porta_api=$((base + 9))
+origem_local="http://localhost:$FFCM_SERVIDOR_LOCAL_PORTA"
+banco="supabase_db_$FFCM_PILHA_PROJETO"
+export FFCM_JORNADAS_BANCO="$banco" FFCM_JORNADAS_ORIGEM="$origem_local"
 umask 077
 mkdir -p tmp
 prova=$(mktemp -d "$raiz/tmp/jornadas-lateral.XXXXXX")
@@ -47,9 +54,6 @@ encerrar_pilha() {
     fi
   done
   servidor='' edge='' edge_auth='' edge_api=''
-  if grep -Fxq "worktree=$raiz" "$dono" 2>/dev/null; then
-    pnpm run pilha parar >>"$prova/pilha.log" 2>&1
-  fi
 }
 trap 'encerrar_pilha; rm -rf -- "$fontes"; echo "Logs locais: $prova"' EXIT
 trap 'exit 130' INT
@@ -58,19 +62,18 @@ trap 'exit 143' TERM
 # O proxy envia cada função publicada ao seu runtime local, com o rewrite assinado.
 sed -i 's|${edgeBase}/${funcaoPublicada(edge)}|${portasEdge[funcaoPublicada(edge)] ?? edgeBase}/${funcaoPublicada(edge)}|' \
   "$fontes/scripts/local/servidor-local.ts"
-sed -i '/^const edgeBase/a const portasEdge: Record<string, string> = { auth: "http://127.0.0.1:55428", api: "http://127.0.0.1:55429" };' \
+sed -i '/^const edgeBase/a const portasEdge: Record<string, string> = { auth: "http://127.0.0.1:'"$porta_auth"'", api: "http://127.0.0.1:'"$porta_api"'" };' \
   "$fontes/scripts/local/servidor-local.ts"
 grep -Fq 'portasEdge[funcaoPublicada(edge)]' "$fontes/scripts/local/servidor-local.ts"
 # Auditoria: toda rota da Edge vai à agregadora `api`, que cobre todos os domínios (design E11).
-sed -i 's|${portasEdge\[funcaoPublicada(edge)\] ?? edgeBase}/${funcaoPublicada(edge)}|http://127.0.0.1:55429/api|; s|derivarSegredoDaRegra(segredoProxy, funcaoPublicada(edge), edge.padrao)|derivarSegredoDaRegra(segredoProxy, "api", edge.padrao)|' "$fontes/scripts/local/servidor-local.ts"
-grep -Fq '127.0.0.1:55429/api' "$fontes/scripts/local/servidor-local.ts"
+sed -i 's|${portasEdge\[funcaoPublicada(edge)\] ?? edgeBase}/${funcaoPublicada(edge)}|http://127.0.0.1:'"$porta_api"'/api|; s|derivarSegredoDaRegra(segredoProxy, funcaoPublicada(edge), edge.padrao)|derivarSegredoDaRegra(segredoProxy, "api", edge.padrao)|' "$fontes/scripts/local/servidor-local.ts"
+grep -Fq "127.0.0.1:$porta_api/api" "$fontes/scripts/local/servidor-local.ts"
 grep -Fq 'segredoProxy, "api"' "$fontes/scripts/local/servidor-local.ts"
 
 sql() {
-  "$guard" docker exec -i supabase_db_ffcmapp psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
+  "$guard" docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
 }
 subir() {
-  FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano >>"$prova/pilha.log" 2>&1
   sql <supabase/migrations/20261202180000_vault_grants_restaurar.sql >>"$prova/migrations.log" 2>&1
   sql <supabase/migrations/20261203100000_consulta_sessao_por_pedido.sql >>"$prova/migrations.log" 2>&1
 }
@@ -88,12 +91,12 @@ aguardar_postgrest() {
 servir() {
   eval "$(scripts/local/pilha-edge-local.sh ambiente)"
   aguardar_postgrest
-  export FFCM_APP_ORIGIN=http://localhost:55427 FFCM_INTEGRACOES_SIMULADAS=1
+  export FFCM_APP_ORIGIN=$origem_local FFCM_INTEGRACOES_SIMULADAS=1
   cofre_node_host=$FFCM_VAULT_DB_HOST
   cofre_node_porta=$FFCM_VAULT_DB_PORT
   cofre_node_usuario=$FFCM_VAULT_DB_USER
   cofre_node_ca=$FFCM_VAULT_DB_CA
-  export FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425
+  export FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=$porta_pooler
   export FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA=''
   export FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true FFCM_AUTH_FAMILIAR_ATIVADO=true
   export FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_CONSULTA_PACIENTE_FAMILIAR=true
@@ -103,25 +106,26 @@ servir() {
   (
     cd "$fontes"
     exec "$guard" "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
-      --config supabase/functions/deno.json supabase/functions/pacientes/index.ts --porta-local 55426
+      --config supabase/functions/deno.json supabase/functions/pacientes/index.ts --porta-local "$FFCM_EDGE_PORTA"
   ) >"$prova/edge-$1.log" 2>&1 &
   edge=$!
   (
     cd "$fontes"
     exec "$guard" "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
-      --config supabase/functions/deno.json supabase/functions/auth/index.ts --porta-local 55428
+      --config supabase/functions/deno.json supabase/functions/auth/index.ts --porta-local "$porta_auth"
   ) >"$prova/auth-$1.log" 2>&1 &
   edge_auth=$!
   (
     cd "$fontes"
     exec "$guard" "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
-      --config supabase/functions/deno.json supabase/functions/api/index.ts --porta-local 55429
+      --config supabase/functions/deno.json supabase/functions/api/index.ts --porta-local "$porta_api"
   ) >"$prova/api-$1.log" 2>&1 &
   edge_api=$!
   (
     cd "$fontes"
     export FFCM_VAULT_DB_HOST="$cofre_node_host" FFCM_VAULT_DB_PORT="$cofre_node_porta"
     export FFCM_VAULT_DB_USER="$cofre_node_usuario" FFCM_VAULT_DB_CA="$cofre_node_ca"
+    export FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$FFCM_EDGE_PORTA"
     exec "$guard" node --experimental-transform-types --no-warnings scripts/local/servidor-local.ts
   ) >"$prova/servidor-$1.log" 2>&1 &
   servidor=$!

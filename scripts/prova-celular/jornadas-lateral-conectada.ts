@@ -10,9 +10,11 @@ import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-au
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
-const supabaseUrl = 'http://127.0.0.1:55421';
-const origem = 'http://localhost:55427';
-assert.equal(process.env.FFCM_SUPABASE_URL, supabaseUrl);
+// O slot da pilha descartável define portas e contêiner (jornadas-lateral-conectada.sh).
+const supabaseUrl = process.env.FFCM_SUPABASE_URL;
+const origem = process.env.FFCM_JORNADAS_ORIGEM;
+const banco = process.env.FFCM_JORNADAS_BANCO;
+assert.ok(supabaseUrl?.startsWith('http://127.0.0.1:') && origem && banco);
 const anon = process.env.FFCM_SUPABASE_ANON_KEY;
 const segredoJwt = process.env.FFCM_PROVA_JWT_SECRET;
 assert.ok(anon && segredoJwt);
@@ -32,7 +34,7 @@ const sql = (entrada: string) =>
     [
       'exec',
       '-i',
-      'supabase_db_ffcmapp',
+      banco,
       'psql',
       '-XAtq',
       '-U',

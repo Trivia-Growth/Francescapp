@@ -1,10 +1,11 @@
 # Jornadas · Fatia 1 · Lateral por perfil
 
-Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (VIS-037, SC-VIS-037-A/B). Antes: `origin/main` em `4a2bc138`. Depois: branch `claude/jornadas-fatia1-lateral`. Tudo roda na pilha Supabase **local**, com dados fictícios e nada em produção.
+Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (VIS-037, SC-VIS-037-A/B). Antes: `origin/main` em `4a2bc138`. Depois: branch `claude/jornadas-fatia1-lateral` em `1abe1ab5`, já com a Agenda da operação (#214) na lateral. Tudo roda na pilha Supabase **local**, com dados fictícios e nada em produção.
 
 ## Como foi medido
 
 - O roteiro é [`scripts/prova-celular/jornadas-lateral-conectada.sh`](../../../scripts/prova-celular/jornadas-lateral-conectada.sh), com o Playwright em [`.ts`](../../../scripts/prova-celular/jornadas-lateral-conectada.ts). Ele usa a mesma semente, as mesmas cinco contas e o mesmo encaminhamento à agregadora `api` da auditoria de jornadas de 04/12/2026. Os dois builds rodam na mesma pilha.
+- A pilha é descartável (`pnpm run pilha rodar`). No slot 1 as leituras funcionam; nos slots 2 e 3, nesta data, as leituras de dados responderam 503 (limitação de bancada a investigar no roteiro de slots), por isso a rodada final foi feita no slot 1.
 - Para cada perfil, a 1440 px o roteiro clica em cada item da lateral e a 390 px em cada item da barra e da gaveta “Mais”. Cada clique parte da entrada. A **tela** é o endereço com `#carteira/<atalho>` e `#carteira/pendencias` contados como a mesma lista. Diálogo novo conta como tela própria.
 - “Financeiro” é a conta Profissional com habilitação financeira e vínculo a P31, como na auditoria. O perfil de conta `financeiro` (D1) ainda não existe na sessão. A lateral só financeira dele está provada em `web/navegacao-casca.test.tsx`.
 
@@ -15,7 +16,7 @@ Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (
 | Itens que abrem a mesma tela de outro item | 8 a 9 itens na lista “Escolher caso…” em todos os perfis da equipe, nas duas larguras | **nenhum** |
 | Clique sem efeito fora do item atual | 0 | 0 |
 | Seção sem permissão por endereço | volta em silêncio nos 10 casos (5 perfis × 2 larguras) | **anuncia** “Você não tem acesso a esta seção.” nos 10 casos |
-| Itens da lateral (Admin · CM · Fin · Prof · Família) | 13 · 11 · 12 · 11 · 7 | 6 · 3 · 4 · 3 · 7 |
+| Itens da lateral (Admin · CM · Fin · Prof · Família) | 13 · 11 · 12 · 11 · 7 | 7 · 4 · 5 · 4 · 7 (com Agenda, da fatia 2) |
 
 Dados: [lateral-antes.json](lateral-antes.json) · [lateral-depois.json](lateral-depois.json). Na rodada “antes”, o 9º item da Administradora a 390 px (“Novo caso”) foi um falso positivo do classificador: a gaveta fecha quando o diálogo abre. O classificador foi corrigido para comparar diálogos pelo nome antes da rodada “depois”.
 

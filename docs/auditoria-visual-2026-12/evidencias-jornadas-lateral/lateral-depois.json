@@ -16,6 +16,18 @@
       "perfil": "Administradora",
       "largura": 1440,
       "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "administradora-1440-item-agenda.png"
+    },
+    {
+      "perfil": "Administradora",
+      "largura": 1440,
+      "origem": "lateral",
       "item": "Pessoas acompanhadas",
       "hashAntes": "",
       "hashDepois": "#carteira",
@@ -96,6 +108,18 @@
       "efeito": "NADA MUDA",
       "atual": true,
       "captura": "administradora-390-item-seu-dia.png"
+    },
+    {
+      "perfil": "Administradora",
+      "largura": 390,
+      "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "administradora-390-item-agenda.png"
     },
     {
       "perfil": "Administradora",
@@ -186,6 +210,18 @@
       "perfil": "Case Manager",
       "largura": 1440,
       "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "case-manager-1440-item-agenda.png"
+    },
+    {
+      "perfil": "Case Manager",
+      "largura": 1440,
+      "origem": "lateral",
       "item": "Pessoas acompanhadas",
       "hashAntes": "",
       "hashDepois": "#carteira",
@@ -235,6 +271,18 @@
       "perfil": "Case Manager",
       "largura": 390,
       "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "case-manager-390-item-agenda.png"
+    },
+    {
+      "perfil": "Case Manager",
+      "largura": 390,
+      "origem": "lateral",
       "item": "Pessoas acompanhadas",
       "hashAntes": "",
       "hashDepois": "#carteira",
@@ -279,6 +327,18 @@
       "efeito": "NADA MUDA",
       "atual": true,
       "captura": "financeiro-1440-item-seu-dia.png"
+    },
+    {
+      "perfil": "Financeiro",
+      "largura": 1440,
+      "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "financeiro-1440-item-agenda.png"
     },
     {
       "perfil": "Financeiro",
@@ -345,6 +405,18 @@
       "perfil": "Financeiro",
       "largura": 390,
       "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "financeiro-390-item-agenda.png"
+    },
+    {
+      "perfil": "Financeiro",
+      "largura": 390,
+      "origem": "lateral",
       "item": "Pessoas acompanhadas",
       "hashAntes": "",
       "hashDepois": "#carteira",
@@ -406,6 +478,18 @@
       "perfil": "Profissional",
       "largura": 1440,
       "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "profissional-1440-item-agenda.png"
+    },
+    {
+      "perfil": "Profissional",
+      "largura": 1440,
+      "origem": "lateral",
       "item": "Pessoas acompanhadas",
       "hashAntes": "",
       "hashDepois": "#carteira",
@@ -450,6 +534,18 @@
       "efeito": "NADA MUDA",
       "atual": true,
       "captura": "profissional-390-item-seu-dia.png"
+    },
+    {
+      "perfil": "Profissional",
+      "largura": 390,
+      "origem": "lateral",
+      "item": "Agenda",
+      "hashAntes": "",
+      "hashDepois": "#agenda",
+      "tela": "#agenda",
+      "efeito": "navega",
+      "atual": false,
+      "captura": "profissional-390-item-agenda.png"
     },
     {
       "perfil": "Profissional",
