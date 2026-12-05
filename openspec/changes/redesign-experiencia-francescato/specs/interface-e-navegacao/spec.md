@@ -392,3 +392,17 @@ A Ficha SHALL permitir à Administradora admitida consultar a versão atual da A
 
 - **WHEN** um profissional sem vínculo vigente tenta consultar essas seções ou a Administradora sem vínculo tenta gravar onde o vínculo é obrigatório
 - **THEN** a operação é negada. Uma consulta direta às tabelas, sem passar pelas RPCs atestadas, não obtém o conteúdo.
+
+### Requirement: VIS-038 — Lateral por perfil com destinos próprios
+
+Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, distinta da tela de outro item. Atalhos que abrem a lista “Escolher caso para…” SHALL ficar fora da lateral, da gaveta e de Seu dia; as ações de caso ficam no cabeçalho da Ficha. A busca do topo SHALL encontrar pessoas da carteira já autorizada, sem contrato novo. Endereço de seção da Ficha fora do acesso da conta SHALL anunciar “Você não tem acesso a esta seção.” em vez de voltar em silêncio. O perfil de conta `financeiro` SHALL receber somente destinos financeiros (as abas da fatia 7), além da ajuda institucional (Como funciona), sem busca de pessoas nem seções de caso.
+
+#### Scenario: SC-VIS-038-A — Nenhum item repete a tela de outro
+
+- **WHEN** cada perfil (Administradora, Case Manager, Financeiro, Profissional e Família) aciona cada item da lateral a 1440 e a 390 px
+- **THEN** nenhum item abre a mesma tela de outro, nenhum leva a `#carteira/<atalho>`, e só o item da tela atual pode não mudar nada.
+
+#### Scenario: SC-VIS-038-B — Seção negada é anunciada
+
+- **WHEN** um profissional abre por endereço uma seção que a Ficha não oferece a ele, como Cadastro
+- **THEN** ao abrir a Ficha pelo endereço, ela mostra a Visão e anuncia a recusa numa região viva; com a Ficha já aberta, permanece na seção atual (preservando o que estiver em edição) e anuncia a mesma recusa. Um endereço desconhecido não anuncia recusa, e escolher outra seção retira o aviso.
