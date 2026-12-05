@@ -43,6 +43,7 @@ import {
   criarServicoPapelDeclaradoHttp,
 } from './servico-catalogo-administrado-http.js';
 import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
+import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
@@ -2344,7 +2345,9 @@ function secoesDaFicha(
         return comporSecaoCadastro(paciente.id, pendente, acessoPerdido, catalogoResponsaveis);
       },
     });
-  if (administraConcessoes)
+  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
+  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
+  if (administraConcessoes || gereEsteCaso)
     secoes.push({
       id: 'equipe',
       rotulo: 'Equipe com acesso',
@@ -2355,10 +2358,15 @@ function secoesDaFicha(
           api,
           acessoPerdido,
           alteracaoPendente: pendente,
+          // J4b: o CM escolhe pelo catálogo do caso (a alçada é conferida no banco).
+          ...(administraConcessoes
+            ? {}
+            : {
+                catalogo: catalogoEquipeDoCaso(paciente.id, atual),
+                derivarId: (await import('./id-equipe-caso.js')).derivarIdEquipeCaso,
+              }),
         }),
     });
-  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
-  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
   if (administraCadastro || gereEsteCaso)
     secoes.push({
       id: 'exportacao',
@@ -4035,6 +4043,33 @@ function fecharHome(): void {
     flushSync(() => arvoreHome.render(null));
   }
   homeView.hidden = true;
+}
+
+/** J4b · catálogo da Equipe do caso para o CM responsável: só quem tem nome identificável
+ * entra (sem nome, a lista mostra a identificação como indisponível, nunca o id); o próprio CM
+ * não é opção de concessão, e o vínculo de quem gere o caso não é oferecido para revogação
+ * (o banco recusa os dois de qualquer forma). */
+function catalogoEquipeDoCaso(pacienteId: string, atual: Sessao): CatalogoEquipe {
+  return async () => {
+    const { profissionais } = await api.listarEquipeCatalogo(pacienteId);
+    return {
+      proximo_cursor: null,
+      // Sem nome, o profissional não é identificado nem oferecido; quem gere o caso continua
+      // marcado como não revogável mesmo assim.
+      itens: profissionais.flatMap(({ id, nome, elegivel, gestor }) =>
+        nome || gestor
+          ? [
+              {
+                usuarioId: id,
+                rotulo: nome ?? '',
+                elegivel: Boolean(nome) && elegivel && id !== atual.usuario.id,
+                revogavel: !gestor,
+              },
+            ]
+          : [],
+      ),
+    };
+  };
 }
 
 /** J4a · papel confirmado pelo servidor em cada caso, por sessão: `true` quando a conta é
