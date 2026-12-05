@@ -18,7 +18,7 @@ const tipoPasta = 'application/vnd.google-apps.folder';
 
 async function servirDrive() {
   const gravados = new Map<string, { mimeType: string; conteudo: Buffer }>();
-  let perderPrimeiraResposta = true;
+  let falharPrimeiraResposta = true;
   const servidor = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const responder = (status: number, dados: unknown) => {
@@ -46,10 +46,9 @@ async function servirDrive() {
         mimeType: mime?.replace('content-type: ', '') ?? '',
         conteudo: Buffer.from(corpo, 'latin1'),
       });
-      if (perderPrimeiraResposta) {
-        perderPrimeiraResposta = false;
-        req.socket.destroy();
-        return;
+      if (falharPrimeiraResposta) {
+        falharPrimeiraResposta = false;
+        return responder(503, { erro: 'resposta_ficticia_indisponivel' });
       }
       return responder(200, { id: ids.id });
     }
@@ -307,12 +306,19 @@ async function provar() {
           );
           const interrompida = await gravar(corpo, chave);
           const falha = await interrompida.json();
-          assert.equal(interrompida.status(), statusErroHttp.pendencia_externa);
-          assert.equal(falha.erro?.codigo, 'pendencia_externa', JSON.stringify(falha));
+          // O runtime pode reexecutar o envio. Em ambos os casos o arquivo fica único
+          // e a repetição do pedido precisa devolver a mesma nota.
+          assert.ok(
+            [200, statusErroHttp.pendencia_externa].includes(interrompida.status()),
+            JSON.stringify(falha),
+          );
+          if (interrompida.status() !== 200)
+            assert.equal(falha.erro?.codigo, 'pendencia_externa', JSON.stringify(falha));
           assert.equal(await (await fetch(`${drive}/contagem`)).json(), 1);
           const segunda = await gravar(corpo, chave);
           assert.equal(segunda.status(), 200, JSON.stringify(await segunda.json()));
           nota = (await segunda.json()).dados.id;
+          if (interrompida.status() === 200) assert.equal(falha.dados?.id, nota);
           assert.match(nota, /^[0-9a-f-]{36}$/);
           assert.equal(await (await fetch(`${drive}/contagem`)).json(), 1);
         }
