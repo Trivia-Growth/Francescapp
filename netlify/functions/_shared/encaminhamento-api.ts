@@ -32,6 +32,9 @@ import { createHash } from 'node:crypto';
 
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
+// E12: domínios novos sem uma função legada para reversão por caminho.
+export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'avisos-familia'];
+
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
@@ -41,8 +44,6 @@ export type RotaEncaminhada = Readonly<{
    * agregadora `api` (E11), o domínio que atende o padrão. */
   funcao: string;
   destino: DestinoDeCaminho;
-  /** E12: domínio novo que existe somente dentro de `api`. */
-  exclusivaDaApi?: true;
 }>;
 
 /** Projeto de produção (`config/ambientes.json`). Endereço público, não é segredo. */
@@ -240,6 +241,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api' as const,
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
@@ -358,31 +360,31 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/documentos/disponibilidade', funcao: 'documentos', destino: 'api' },
 
   // ── Lote 6 — integrações externas ───────────────────────────────────────────────────────────
-  { padrao: '/api/agenda/google/conectar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/desconectar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/desconexao/recibo', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/desconexao/cancelar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/conexao', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/callback', funcao: 'agenda-google', destino: 'netlify' },
+  { padrao: '/api/agenda/google/conectar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/desconectar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/desconexao/recibo', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/desconexao/cancelar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/conexao', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/callback', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/compromissos', funcao: 'agenda-google', destino: 'netlify' },
   { padrao: '/api/agenda/google/operacoes', funcao: 'agenda-google', destino: 'netlify' },
   { padrao: '/api/agenda/google/vinculos', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/vinculos/retirar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/vinculos/consulta', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/pendencia', funcao: 'agenda-google', destino: 'netlify' },
+  { padrao: '/api/agenda/google/vinculos/retirar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/vinculos/consulta', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/pendencia', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/reconciliar', funcao: 'agenda-google', destino: 'netlify' },
   { padrao: '/api/pacientes/:paciente_id/transcricoes', funcao: 'transcricao', destino: 'netlify' },
   {
     padrao: '/api/pacientes/:paciente_id/transcricoes/:audio_id',
     funcao: 'transcricao',
-    destino: 'netlify',
+    destino: 'edge',
   },
-  { padrao: '/api/transcricao/disponibilidade', funcao: 'transcricao', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/exportacoes', funcao: 'exportacoes', destino: 'netlify' },
+  { padrao: '/api/transcricao/disponibilidade', funcao: 'transcricao', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/exportacoes', funcao: 'exportacoes', destino: 'edge' },
   {
     padrao: '/api/pacientes/:paciente_id/exportacoes/entrega',
     funcao: 'exportacoes',
-    destino: 'netlify',
+    destino: 'edge',
   },
 
   // ── Lote 8 — rotas fora dos lotes de 17/11 ─────────────────────────────────────────────────
@@ -393,7 +395,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     padrao: '/api/familiar/pacientes/:paciente_id/avisos',
     funcao: 'avisos-familia',
     destino: 'api',
-    exclusivaDaApi: true,
   },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },

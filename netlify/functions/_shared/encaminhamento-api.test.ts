@@ -7,6 +7,7 @@ import { config as pacientes } from '../pacientes.ts';
 import {
   aplicarBlocoNetlifyToml,
   cabecalhosApiDeclarados,
+  dominiosExclusivosDaApi,
   gerarBlocoNetlifyToml,
   type RotaEncaminhada,
   regraNetlify,
@@ -78,9 +79,9 @@ it('caminho em edge sai do config.path da função Netlify; caminho em netlify c
   const funcoes = caminhosDasFuncoesNetlify();
   for (const rota of tabelaEncaminhamentoApi) {
     const declarados = funcoes.get(rota.funcao);
-    if (rota.exclusivaDaApi) {
-      expect(rota.destino, rota.padrao).toBe('api');
-      expect(declarados, rota.funcao).toBeUndefined();
+    if (dominiosExclusivosDaApi.includes(rota.funcao)) {
+      expect(rota.destino).toBe('api');
+      expect(declarados).toBeUndefined();
       continue;
     }
     expect(declarados, `netlify/functions/${rota.funcao}.ts`).toBeDefined();
@@ -95,13 +96,13 @@ it('a função legada mantém a consulta familiar individual sem um wildcard', (
   expect(pacientes.path).not.toContain('/api/familiar/pacientes/*');
 });
 
-it('todo caminho encaminhado tem Edge Function própria ou domínio exclusivo da api (E12)', () => {
+it('todo caminho encaminhado tem Edge Function publicável que o declara', () => {
   for (const rota of tabelaEncaminhamentoApi) {
     const indice = `supabase/functions/${rota.funcao}/index.ts`;
-    if (rota.exclusivaDaApi) {
-      expect(rota.destino, rota.padrao).toBe('api');
-      expect(existsSync(new URL(indice, raiz)), indice).toBe(false);
-      expect(Object.hasOwn(dominiosDaApi, rota.funcao), rota.funcao).toBe(true);
+    if (dominiosExclusivosDaApi.includes(rota.funcao)) {
+      expect(rota.destino).toBe('api');
+      expect(existsSync(new URL(indice, raiz))).toBe(false);
+      expect(Object.hasOwn(dominiosDaApi, rota.funcao)).toBe(true);
       continue;
     }
     expect(existsSync(new URL(indice, raiz)), indice).toBe(true);
