@@ -83,6 +83,8 @@ update cadastro.paciente set nome_cifrado=${literal(JSON.stringify(nomeA))}, nom
 update cadastro.paciente set nome_cifrado=${literal(JSON.stringify(nomeB))}, nome_preferencia_cifrado=null where id='${p32}';
 ${equipe.join('\n')}
 set local session_replication_role = origin;
+update identidade.configuracao_sistema set valor='true', exposicao='servidor'
+  where chave in ('ffcm.portal_familia.ativo', 'ffcm.pacientes.ativo');
 update identidade.sessao set encerrada_em=null where session_id in ('${sessao(4)}','${sessao(5)}');
 update public.usuario set ativo=true, perfil='profissional' where id='${pessoa(5)}';
 update identidade.concessao_equipe set habilitado_financeiro=true, habilitacao_financeira_versao=1,
@@ -96,7 +98,8 @@ insert into cadastro.turno_escala_versao(escala_id,versao,paciente_id,profission
   inicio_previsto,fim_previsto,tipo,autor_usuario_id) values
   (gen_random_uuid(),1,'${p31}','${pessoa(2)}','2026-12-01 09:00-03','2026-12-01 11:00-03','previsto','${pessoa(1)}'),
   (gen_random_uuid(),1,'${p32}','${pessoa(4)}','2026-12-03 14:00-03','2026-12-03 16:00-03','previsto','${pessoa(1)}'),
-  (gen_random_uuid(),1,'${p31}','${pessoa(2)}','2026-12-05 09:00-03','2026-12-05 10:30-03','previsto','${pessoa(1)}');
+  (gen_random_uuid(),1,'${p31}','${pessoa(4)}','2026-12-05 09:00-03','2026-12-05 10:30-03','previsto','${pessoa(1)}'),
+  (gen_random_uuid(),1,'${p32}','${pessoa(5)}','2026-12-04 09:00-03','2026-12-04 10:30-03','previsto','${pessoa(1)}');
 insert into cadastro.turno(id,paciente_id,profissional_usuario_id,aberto_em,encerrado_em,situacao,parametros)
   values (gen_random_uuid(),'${p31}','${pessoa(2)}','2026-12-03 22:00-03',null,'aberto','{}'),
          (gen_random_uuid(),'${p32}','${pessoa(4)}','2026-12-02 12:00-03','2026-12-02 14:00-03','encerrado','{}');
@@ -153,8 +156,11 @@ try {
         assert.ok([401, 403].includes(resposta.status()), JSON.stringify(corpo));
         await pagina.goto(`${origem}/#agenda`);
         await expect(pagina).not.toHaveURL(/#agenda$/);
-        await expect(pagina.getByRole('heading', { name: 'Agenda', exact: true })).toHaveCount(0);
+        await expect(
+          pagina.getByRole('heading', { name: 'Agenda', level: 2, exact: true }),
+        ).toHaveCount(0);
         await expect(pagina.locator('#patients-view')).toBeVisible();
+        await expect(pagina.getByText('Gabriel fictício', { exact: true }).first()).toBeVisible();
       } else {
         assert.equal(resposta.status(), 200, JSON.stringify(corpo));
         assert.match(resposta.headers()['cache-control'] ?? '', /no-store/);
@@ -163,7 +169,22 @@ try {
           perfil.casos,
         );
         if (perfil.n === 2) {
-          const excluido = await direto(`${consulta}&profissional_id=${pessoa(4)}`);
+          const outroNoMesmoCaso = corpo.dados.find(
+            (item: { profissional_id: string }) => item.profissional_id === pessoa(4),
+          );
+          // A leitura de outro profissional do mesmo caso contém somente metadados operacionais.
+          assert.equal(outroNoMesmoCaso?.paciente_id, p31);
+          assert.deepEqual(Object.keys(outroNoMesmoCaso).sort(), [
+            'fim',
+            'id',
+            'inicio',
+            'paciente_id',
+            'paciente_nome',
+            'profissional_id',
+            'profissional_nome',
+            'tipo',
+          ]);
+          const excluido = await direto(`${consulta}&profissional_id=${pessoa(5)}`);
           assert.equal(excluido.status(), 200);
           assert.deepEqual((await excluido.json()).dados, []);
         }
@@ -177,7 +198,9 @@ try {
           await expect(pagina.getByRole('link', { name: 'Marina fictícia' }).first()).toBeVisible();
           assert.equal((await direto(`${consulta}&profissional_id=${pessoa(4)}`)).status(), 200);
         }
-        await expect(pagina.getByRole('heading', { name: 'Agenda', exact: true })).toBeFocused();
+        await expect(
+          pagina.getByRole('heading', { name: 'Agenda', level: 2, exact: true }),
+        ).toBeFocused();
         assert.ok(
           await pagina.evaluate(async () => {
             await document.fonts.ready;

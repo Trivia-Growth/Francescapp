@@ -342,4 +342,6 @@ Base `4a2bc138`, branch `codex/jornadas-agenda-operacao`. A coordenação confir
 
 Fronteiras da fatia: o cookie e a sessão são confirmados no Auth e no banco. O filtro direto para outro caso recebe a mesma recusa que um caso inexistente para um profissional sem vínculo. A função privilegiada limita a projeção a metadados, fecha a leitura a outras audiências e requer atestado antes de devolver envelopes de nome. Nenhuma resposta com dados fica em cache. Período e volume limitados protegem a leitura contra pedidos excessivos. As provas devem verificar SQL direto, recusa por audiência, revogação e ausência de conteúdo.
 
+A rodada 4 confirmou a leitura de horários e tipos dos compromissos de outros profissionais do mesmo caso, sem conteúdo. A Agenda desta fatia já consulta os turnos dos demais profissionais por vínculo com o caso e devolve a identificação operacional prevista para a navegação e os filtros. O recorte de compromissos será aplicado na fatia 6.
+
 A publicação futura de `GET /api/agenda` exige `NETLIFY_ASSINATURA_ROTA_6B1382B2425EC6F8D4314039` no contexto production da Netlify. A provisão fica para o release autorizado.
