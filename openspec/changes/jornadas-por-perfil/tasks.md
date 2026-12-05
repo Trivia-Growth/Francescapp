@@ -53,7 +53,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 - [x] 3.1 Migration e testes SQL: familiar com acesso vê; outro caso é negado; revogação retira; abrir não registra ciência.
 - [x] 3.2 Tipos `retorno_relato` e `documento_publicado` primeiro, porque as fontes já existem.
-- [ ] 3.3 Sino no Portal e ativação.
+- [x] 3.3 Sino no Portal e ativação.
 
 **Aceite:** cenários de FR-106. Prova de que nenhuma chamada externa de envio existe.
 
