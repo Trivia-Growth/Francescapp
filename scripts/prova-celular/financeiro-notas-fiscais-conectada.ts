@@ -196,7 +196,13 @@ async function provar() {
     update identidade.configuracao_sistema set valor='true'
       where chave in ('ffcm.financeiro.ativo','ffcm.pacientes.ativo','ffcm.portal_familia.ativo');
     update identidade.configuracao_sistema set valor=to_jsonb('${raiz}'::text) where chave='ffcm.financeiro.drive_pasta_raiz';
-    update identidade.configuracao_sistema set valor=to_jsonb('${pastaClinica}'::text) where chave='ffcm.documentos.drive_pasta_raiz';
+    insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,descricao,exposicao)
+      values(gen_random_uuid(),'ffcm.documentos.drive_pasta_raiz',to_jsonb('${pastaClinica}'::text),
+        'texto','Raiz clínica fictícia','Fixture de isolamento fiscal','servidor')
+      on conflict (chave) do update set valor=excluded.valor;
+    -- A restauração local é só de esquema. Cadastre a referência junto do valor fictício.
+    insert into identidade.referencias_integracao_vault(referencia,formato)
+      values('ffcmapp.integracao.google_drive','json') on conflict (referencia) do nothing;
     select vault.create_secret(${jsonCredencial}, 'ffcmapp.integracao.google_drive', 'fixture fiscal');
     insert into financeiro.cobranca (id,cobranca_id,versao,paciente_id,competencia,tipo,valor_centavos,vencimento,autor_usuario_id)
       values(gen_random_uuid(),'${cobranca}',1,'${caso}','${mes}','avulso',45000,'${dia}','${pessoa(5)}');
@@ -209,6 +215,20 @@ async function provar() {
         '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}','${pessoa(1)}');
     commit;
   `);
+  assert.equal(
+    sql(`begin; set local role ffcmapp_segredo_integracao_executor;
+    select length(identidade.ler_segredo_integracao_vault('ffcmapp.integracao.google_drive')) > 0;
+    rollback;`),
+    't',
+    'A referência do Drive deve estar acessível ao executor do Vault',
+  );
+  assert.equal(
+    sql(`begin; set local role ffcmapp_configuracao_leitor_executor;
+    select identidade.ler_configuracao_sistema_publica()#>>'{ffcm.financeiro.drive_pasta_raiz,valor}';
+    rollback;`),
+    raiz,
+    'A configuração do servidor deve expor a raiz fiscal',
+  );
   const navegador = await chromium.launch();
   const corpo = {
     vinculo: { tipo: 'nf_familia', cobranca_id: cobranca, recebimento_id: recebimento },
@@ -285,7 +305,11 @@ async function provar() {
             (await gravar(metaInvalida({ tamanho_bytes: 5_242_881 }), chave)).status(),
             statusErroHttp.entrada_invalida,
           );
-          assert.equal((await gravar(corpo, chave)).status(), statusErroHttp.pendencia_externa);
+          const interrompida = await gravar(corpo, chave);
+          const falha = await interrompida.json();
+          assert.equal(interrompida.status(), statusErroHttp.pendencia_externa);
+          assert.equal(falha.erro?.codigo, 'pendencia_externa', JSON.stringify(falha));
+          assert.equal(await (await fetch(`${drive}/contagem`)).json(), 1);
           const segunda = await gravar(corpo, chave);
           assert.equal(segunda.status(), 200, JSON.stringify(await segunda.json()));
           nota = (await segunda.json()).dados.id;
