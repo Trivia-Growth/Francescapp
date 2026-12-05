@@ -151,7 +151,7 @@ um um `rodar` com uma suíte diferente, ao mesmo tempo, enquanto outra frente oc
   teria subido.
 - Limpeza: no fim, nenhum contêiner `ffcmapp-*`, nenhum dono dos slots 2 e 3 e nenhum `rodar.*`.
 
-**Guarda em ação (critério antigo, 05/12/2026, 23:53–00:08).** Com swap em 94–95 % e 6 a 10 GB de
+**Guarda em ação (critério antigo, de 23:53 de 04/12 a 00:08 de 05/12/2026).** Com swap em 94–95 % e 6 a 10 GB de
 `MemAvailable`, as duas rodadas esperaram a vez por 900 s e saíram com 75 sem subir nada. Esse caso
 motivou a troca para PSI.
 
