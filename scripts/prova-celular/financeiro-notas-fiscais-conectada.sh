@@ -7,7 +7,7 @@ FFCM_J12B_CAPTURAS=$(CDPATH= cd -- "$1" && pwd)
 export FFCM_J12B_CAPTURAS FFCM_PILHA_SUPAVISOR=1 FFCM_PILHA_COFRE=pooler
 log=$(mktemp -d)
 echo "J12b conectada: logs em $log"
-scripts/local/com-trava.sh testes scripts/local/guarda-local.sh pnpm run build:web >"$log/build.log" 2>&1
+scripts/local/com-vez-js.sh scripts/local/guarda-local.sh pnpm run build:web >"$log/build.log" 2>&1
 # shellcheck disable=SC2016
 exec scripts/local/pilha.sh rodar plano -- sh -c '
   set -eu
