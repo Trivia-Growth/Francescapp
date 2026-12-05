@@ -9,9 +9,9 @@
  * tabulação. A lista agrupada logo abaixo é a alternativa para teclado e leitor de tela, e
  * é ela quem abre o detalhe; o foco num item destaca a pessoa no desenho. Clicar na pessoa
  * no desenho também abre o detalhe. No celular os nomes saem do desenho (só iniciais) e a
- * lista vira a leitura principal. */
+ * lista vira a leitura principal; o grupo fica na cor do nó e nos títulos da lista. */
 import { X } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   GRUPOS_REDE,
   ROTULOS_GRUPO,
@@ -73,8 +73,8 @@ export function posicionar(pessoas: readonly PessoaEcomapa[]): { nos: No[]; seto
   grupos.forEach(({ grupo, itens }, indice) => {
     const largura = larguras[indice] ?? 0;
     setores.push({ grupo, meio: inicio + largura / 2 });
-    // Cabem ~1 nó a cada 64 px de arco no anel interno; acima disso alterna os anéis.
-    const cabem = Math.max(1, Math.floor((rad(largura) * ANEL[0]) / 64));
+    // Cabem ~1 nó a cada 84 unidades de arco (folga para o nó maior do celular) no anel interno; acima disso alterna os anéis.
+    const cabem = Math.max(1, Math.floor((rad(largura) * ANEL[0]) / 84));
     const doisAneis = itens.length > cabem;
     itens.forEach((pessoa, posicao) => {
       const angulo = inicio + (largura * (posicao + 0.5)) / itens.length;
@@ -146,7 +146,12 @@ export function EcomapaRede({ centro, pessoas, mostrarNatureza }: Props) {
   const [aberta, definirAberta] = useState<string | null>(null);
   const tituloDetalhe = useRef<HTMLHeadingElement>(null);
   const origemFoco = useRef<HTMLButtonElement | null>(null);
+  const raiz = useRef<HTMLDivElement>(null);
   const selecionada = nos.find((no) => no.id === aberta);
+  // Pessoa removida depois de salvar: o detalhe fecha em vez de mostrar dado velho.
+  useEffect(() => {
+    if (aberta && !selecionada) definirAberta(null);
+  }, [aberta, selecionada]);
 
   const abrir = (id: string, origem: HTMLButtonElement | null) => {
     origemFoco.current = origem;
@@ -157,7 +162,7 @@ export function EcomapaRede({ centro, pessoas, mostrarNatureza }: Props) {
     definirAberta(null);
     const origem =
       origemFoco.current ??
-      document.querySelector<HTMLButtonElement>(`[data-ecomapa-item="${aberta}"]`);
+      raiz.current?.querySelector<HTMLButtonElement>(`[data-ecomapa-item="${aberta}"]`);
     origem?.focus();
   };
   const aoTeclar = (evento: KeyboardEvent) => {
@@ -177,7 +182,7 @@ export function EcomapaRede({ centro, pessoas, mostrarNatureza }: Props) {
     : new Set<NaturezaVinculo | null>();
 
   return (
-    <div className="ecomapa" onKeyDown={aoTeclar}>
+    <div ref={raiz} className="ecomapa" onKeyDown={aoTeclar}>
       <figure className="ecomapa-figura">
         <svg
           viewBox={`0 0 ${LARGURA} ${ALTURA}`}

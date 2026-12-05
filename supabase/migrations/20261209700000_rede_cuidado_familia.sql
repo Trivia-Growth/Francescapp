@@ -10,7 +10,8 @@
 -- esta RPC entrega o envelope da versão vigente SOMENTE a familiar ativo com acesso vigente
 -- ao caso, com sessão confirmada e o Portal e a Rede ligados. A rota da agregadora `api`
 -- (E12) decifra no servidor e devolve ao navegador só a projeção publicada; o envelope nunca
--- chega ao navegador. Toda chamada é auditada, permitida ou negada.
+-- chega ao navegador. Toda chamada que passa da validação de entrada e dos interruptores é
+-- auditada, permitida ou negada (mesmo comportamento de `api.avisos_familia`).
 begin;
 set local lock_timeout = '5s';
 

@@ -81,7 +81,9 @@ export function pessoasEcomapaEquipe(pessoas: readonly PessoaRede[]): PessoaEcom
           ...(pessoa.observacao ? [{ rotulo: 'Observação', valor: pessoa.observacao }] : []),
           {
             rotulo: 'Família',
-            valor: pessoa.publicar_familia ? 'Publicado (nome e grupo)' : 'Não publicado',
+            valor: pessoa.publicar_familia
+              ? 'Publicado (nome, grupo e tipo de serviço)'
+              : 'Não publicado',
           },
         ],
       },

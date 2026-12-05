@@ -20,6 +20,7 @@ declare
   sid_gerenciado uuid := gen_random_uuid();
   profissional uuid;
   sid_profissional uuid;
+  sid_prof_valida uuid := gen_random_uuid();
   v1 uuid := gen_random_uuid();
   v2 uuid := gen_random_uuid();
   resultado jsonb;
@@ -131,12 +132,35 @@ begin
   if api.rede_cuidado_familia(sid_admin, gen_random_uuid(), caso)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     then raise exception 'ADMINISTRADORA_ENTROU_NA_RPC_FAMILIAR'; end if;
   reset role;
-  perform public.acessos_claims_fixture(profissional, sid_profissional, 'password');
+  -- Profissional com vínculo e sessão VÁLIDA (para a recusa vir do perfil, não da sessão).
+  insert into auth.sessions values (sid_prof_valida, profissional, null);
+  perform public.acessos_claims_fixture(profissional, sid_prof_valida, 'password');
   set local role authenticated;
-  if api.rede_cuidado_familia(sid_profissional, gen_random_uuid(), caso)#>>'{erro,codigo}'
-      not in ('sem_permissao', 'nao_autenticado')
+  if api.rede_cuidado_familia(sid_prof_valida, gen_random_uuid(), caso)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     then raise exception 'PROFISSIONAL_ENTROU_NA_RPC_FAMILIAR'; end if;
   reset role;
+
+  -- Sessão vencida (not_after no passado) do familiar gerenciado: não autenticado.
+  update auth.sessions set not_after = clock_timestamp() - interval '1 minute' where id = sid_gerenciado;
+  perform public.acessos_claims_fixture(gerenciado, sid_gerenciado, 'password');
+  set local role authenticated;
+  if api.rede_cuidado_familia(sid_gerenciado, gen_random_uuid(), caso)#>>'{erro,codigo}' is distinct from 'nao_autenticado'
+    then raise exception 'SESSAO_VENCIDA_LEU'; end if;
+  reset role;
+  update auth.sessions set not_after = null where id = sid_gerenciado;
+
+  -- Familiar desativado, com acesso e sessão vigentes: recusado.
+  update public.usuario set ativo = false where id = legado;
+  perform public.acessos_claims_fixture(legado, sid_legado, 'password');
+  set local role authenticated;
+  if api.rede_cuidado_familia(sid_legado, gen_random_uuid(), caso)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    then raise exception 'FAMILIAR_INATIVO_LEU'; end if;
+  reset role;
+  set local role ffcmapp_portal_familia_owner;
+  if exists (select 1 from cadastro.rede_cuidado_versao)
+    then raise exception 'POLICY_VAZOU_PARA_INATIVO'; end if;
+  reset role;
+  update public.usuario set ativo = true where id = legado;
 
   -- Policy de defesa, positivo: com o JWT do familiar vigente, o dono do Portal só enxerga as
   -- versões do próprio caso (nunca as do outro caso).
@@ -165,7 +189,7 @@ begin
 
   -- Auditoria: toda chamada deixou evento, permitido ou negado, sem objeto nas negadas.
   select count(*) into eventos from auditoria.evento where acao = 'api.ler_rede_familia';
-  if eventos < 9
+  if eventos < 11
     or (select count(*) from auditoria.evento e where e.acao = 'api.ler_rede_familia'
       and e.ator_usuario_id = legado and e.resultado = 'permitido' and e.objeto_id = caso) <> 2
     or exists (select 1 from auditoria.evento e where e.acao = 'api.ler_rede_familia'

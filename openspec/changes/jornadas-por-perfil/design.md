@@ -270,7 +270,7 @@ Decisões confirmadas pela coordenação em 05/12/2026, a partir do pedido do do
 - **Registros antigos:** sem os campos, aparecem só com o tipo e traço neutro "vínculo não informado", e não são publicados.
 - **Audiência:** o mapa da equipe usa a leitura atual (Administradora; Profissional com vínculo). A família só vê pessoas publicadas (`publicar_familia`, padrão falso), com **nome, grupo e tipo de serviço**. **A natureza do vínculo nunca vai para a família**: marcar "tensão" entre familiares e mostrar isso à própria família pode ferir. Contato e observação também ficam com a equipe.
 - **Fronteira:** a chave de cifra está na aplicação, então a RPC `api.rede_cuidado_familia` (security definer, dono `ffcmapp_portal_familia_owner`) só entrega o envelope a familiar autorizado e audita. A rota da agregadora `api` (domínio exclusivo `rede-familia`, E12) decifra e projeta no servidor; o envelope e os campos da equipe nunca chegam ao navegador.
-- **Acessibilidade e movimento:** SVG com resumo (`role="img"`) e lista agrupada equivalente para teclado e leitor de tela, que abre o mesmo detalhe. No celular, o desenho perde os nomes (iniciais e grupos) e a lista é a leitura principal. Entrada sutil só sem `prefers-reduced-motion` (VIS-013 reaberta).
+- **Acessibilidade e movimento:** SVG com resumo (`role="img"`) e lista agrupada equivalente para teclado e leitor de tela, que abre o mesmo detalhe. No celular, o desenho fica só com as iniciais (o grupo aparece na cor do nó e nos títulos da lista), e a lista é a leitura principal. Entrada sutil só sem `prefers-reduced-motion` (VIS-013 reaberta).
 
 ## Pendente de confirmação do solicitante
 

@@ -319,7 +319,7 @@
   white-space: pre-line;
 }
 
-/* Celular: mapa simplificado (iniciais e grupos, sem nomes); a lista é a leitura principal.
+/* Celular: mapa simplificado (só iniciais; o grupo fica na cor do nó e nos títulos da lista).
  * O desenho encolhe ~0,45×; nós e textos crescem em unidades do viewBox para continuar
  * legíveis (`r` como propriedade CSS de geometria, SVG 2). */
 @media (max-width: 39.99rem) {
@@ -330,7 +330,7 @@
     display: none;
   }
   .ecomapa-no circle {
-    r: 40px;
+    r: 36px;
   }
   .ecomapa-centro circle {
     r: 70px;

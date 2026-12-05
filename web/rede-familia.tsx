@@ -23,7 +23,11 @@ export type AcessoRedeFamilia = {
 
 type Estado = { fase: 'lendo' | 'erro' | 'ausente' } | { fase: 'pronta'; dados: RedeFamilia };
 
-const TIPO_GRUPO = { familia: 'Família', profissionais: 'Profissional', servicos: 'Serviço' };
+const TIPO_GRUPO = {
+  familia: 'Família',
+  profissionais: 'Cuidador ou profissional',
+  servicos: 'Serviço',
+};
 
 export function pessoasEcomapaFamilia(rede: RedeFamilia): PessoaEcomapa[] {
   return rede.pessoas.map((pessoa) => ({
