@@ -233,7 +233,6 @@ it.each([
       'Orientações',
       'Rotina e recursos',
       'Rede de cuidado',
-      'Relatório à família',
     ],
   },
   {

@@ -2348,21 +2348,6 @@ function secoesDaFicha(
       },
     },
     {
-      // J11: o servidor decide se é o CM vigente; os demais perfis veem o estado explicado.
-      id: 'relatorio-mensal',
-      rotulo: 'Relatório à família',
-      descarte: 'Descartar a edição do relatório?',
-      compor: async (pendente) =>
-        createElement((await import('./relatorio-mensal.js')).RelatorioMensalEquipe, {
-          pacienteId: paciente.id,
-          alteracaoPendente: pendente,
-          servico: {
-            listar: (id, sinal) => api.listarRelatorioMensal(id, sinal),
-            gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
-          },
-        }),
-    },
-    {
       id: 'crise',
       rotulo: 'Plano de crise',
       descarte: descarteCrise,
@@ -2439,6 +2424,22 @@ function secoesDaFicha(
     });
   // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
   const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
+  // J11: a mesma leitura de papel já usada na gestão distingue o CM responsável.
+  if (atual.usuario.perfil === 'administrador' || gereEsteCaso)
+    secoes.push({
+      id: 'relatorio-mensal',
+      rotulo: 'Relatório à família',
+      descarte: 'Descartar a edição do relatório?',
+      compor: async (pendente) =>
+        createElement((await import('./relatorio-mensal.js')).RelatorioMensalEquipe, {
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
+          servico: {
+            listar: (id, sinal) => api.listarRelatorioMensal(id, sinal),
+            gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
+          },
+        }),
+    });
   if (administraConcessoes || gereEsteCaso)
     secoes.push({
       id: 'equipe',
@@ -2833,7 +2834,8 @@ function abrirFicha(
     secao &&
     inicial &&
     inicial !== secao &&
-    (secao !== 'gestao-caso' || gestaoDoCaso(atual, paciente.id) !== undefined)
+    ((secao !== 'gestao-caso' && secao !== 'relatorio-mensal') ||
+      gestaoDoCaso(atual, paciente.id) !== undefined)
   ) {
     anunciarSecaoNegada(secao, inicial);
   }
@@ -4259,10 +4261,11 @@ function sondarGestaoDoCaso(
       registrarGestaoDosCasos(atual, dados.casos, paciente.id);
       const gere = gestaoDoCaso(atual, paciente.id) === true;
       const atualDaFicha = ficha?.secaoAtual();
-      const pediuGestao = secao === 'gestao-caso' && atualDaFicha === 'visao';
-      if (pediuGestao && !gere) anunciarSecaoNegada(secao, atualDaFicha);
+      const pediuSecaoDoCM =
+        (secao === 'gestao-caso' || secao === 'relatorio-mensal') && atualDaFicha === 'visao';
+      if (pediuSecaoDoCM && !gere) anunciarSecaoNegada(secao, atualDaFicha);
       if (gere === desenhada || ficha?.pendencia()) return;
-      abrirFicha(paciente, gere && pediuGestao ? secao : atualDaFicha || secao, false);
+      abrirFicha(paciente, gere && pediuSecaoDoCM ? secao : atualDaFicha || secao, false);
     },
     () => undefined,
   );
@@ -4929,21 +4932,25 @@ function mostrarHome(): void {
   atualizarAgenda();
 }
 
+const ACESSO_NEGADO_ADMINISTRACAO = 'Você não tem acesso a esta área da Administração.';
+
 function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const atual = sessao;
   if (!atual) return;
   const focoAntesDaTroca = document.activeElement;
   const disponiveis = areasDisponiveis(atual);
   const entradaGeral = areaId === '';
+  const solicitada = disponiveis.find((item) => item.id === areaId);
+  const areaConhecida = areasAdministracao.some((item) => item.id === areaId);
   const area =
-    disponiveis.find((item) => item.id === areaId) ??
+    solicitada ??
     (entradaGeral ? disponiveis.find((item) => item.id === 'configuracao') : undefined) ??
     disponiveis[0];
   if (!area) {
-    // Sem nenhuma área autorizada a administração não existe para esta conta.
     trocarRota('#carteira');
     fecharFicha();
     mostrarCarteira();
+    aviso('workspace-feedback', ACESSO_NEGADO_ADMINISTRACAO, 'error');
     focarDestinoDaCasca();
     return;
   }
@@ -4959,8 +4966,10 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const vista = elemento('administracao-view');
   vista.hidden = false;
   marcarNavegacao('administracao', area.rotulo, area.id);
-  // A entrada geral fica no endereço exato da área mostrada e abre o índice compacto.
-  if (entradaGeral && area) trocarRota(`#administracao/${area.id}`);
+  // O endereço acompanha a área mostrada também quando a área pedida foi recusada.
+  const solicitacaoNegada = areaConhecida && !solicitada;
+  if (entradaGeral || solicitacaoNegada) trocarRota(`#administracao/${area.id}`);
+  if (solicitacaoNegada) aviso('workspace-feedback', ACESSO_NEGADO_ADMINISTRACAO, 'error');
   desenharIndiceAdministracao(
     elemento('administracao-abas'),
     elemento('administracao-caminho'),
@@ -5156,8 +5165,15 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
 }
 
 function navegarPelaRota(focarTitulo: boolean | Element = false): void {
-  if (!sessao || patientsView.hidden || desviarFinanceiro()) return;
+  if (!sessao || patientsView.hidden) return;
+  if (elemento('workspace-feedback').textContent === ACESSO_NEGADO_ADMINISTRACAO)
+    aviso('workspace-feedback', '');
   const rota = lerRota();
+  if (desviarFinanceiro()) {
+    if (rota.tipo === 'administracao')
+      aviso('workspace-feedback', ACESSO_NEGADO_ADMINISTRACAO, 'error');
+    return;
+  }
   if (rota.tipo !== 'agenda') fecharAgendaOperacao();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
     consultaFicha += 1;

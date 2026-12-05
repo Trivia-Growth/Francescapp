@@ -127,32 +127,40 @@ it('mantém os turnos quando os compromissos falham e cala o interruptor desliga
   expect(screen.queryByRole('button', { name: /Novo compromisso/ })).toBeNull();
 });
 
-it('cria para a própria pessoa quando não gere o caso, visível à família por padrão', async () => {
-  const s = servico(dados);
-  render(
-    <AgendaOperacao
-      ler={vi.fn().mockResolvedValue([])}
-      revalidacao={0}
-      compromissos={s}
-      usuarioId={eu}
-    />,
-  );
-  fireEvent.click(await screen.findByRole('button', { name: /Novo compromisso/ }));
-  fireEvent.change(await screen.findByLabelText(/^Local/), {
-    target: { value: 'Consultório fictício' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Criar compromisso' }));
-  await waitFor(() => expect(s.criar).toHaveBeenCalledTimes(1));
-  const entrada = s.criar.mock.calls[0]?.[0];
-  expect(entrada).toMatchObject({
-    paciente_id: caso,
-    profissional_id: eu,
-    audiencia: 'equipe_e_familia',
-    local: 'Consultório fictício',
-    tipo: 'sessao',
-  });
-  expect(Date.parse(entrada.fim) - Date.parse(entrada.inicio)).toBe(60 * 60 * 1000);
-});
+it.each([false, true])(
+  'cria para a própria pessoa e só publica após escolha explícita (%s)',
+  async (publicar) => {
+    const s = servico(dados);
+    render(
+      <AgendaOperacao
+        ler={vi.fn().mockResolvedValue([])}
+        revalidacao={0}
+        compromissos={s}
+        usuarioId={eu}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Novo compromisso/ }));
+    const familia = await screen.findByRole<HTMLInputElement>('checkbox', {
+      name: /Mostrar à família/,
+    });
+    expect(familia.checked).toBe(false);
+    if (publicar) fireEvent.click(familia);
+    fireEvent.change(await screen.findByLabelText(/^Local/), {
+      target: { value: 'Consultório fictício' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar compromisso' }));
+    await waitFor(() => expect(s.criar).toHaveBeenCalledTimes(1));
+    const entrada = s.criar.mock.calls[0]?.[0];
+    expect(entrada).toMatchObject({
+      paciente_id: caso,
+      profissional_id: eu,
+      audiencia: publicar ? 'equipe_e_familia' : 'equipe',
+      local: 'Consultório fictício',
+      tipo: 'sessao',
+    });
+    expect(Date.parse(entrada.fim) - Date.parse(entrada.inicio)).toBe(60 * 60 * 1000);
+  },
+);
 
 const familiar: CompromissoFamilia = {
   id: '20000000-0000-4000-8000-000000000001',

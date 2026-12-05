@@ -209,7 +209,7 @@ export function FormularioCompromisso({
       fim: '10:00',
       modalidade: 'presencial',
       local: '',
-      familia: true,
+      familia: false,
       cancelar: false,
     };
   };

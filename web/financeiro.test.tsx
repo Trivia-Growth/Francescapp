@@ -295,7 +295,7 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
     expect(raiz.textContent).not.toMatch(/R\$/);
   });
 
-  it('a apuração não mostra total antes da consulta e mostra o instante depois', async () => {
+  it('a apuração não mostra total antes da consulta e identifica os turnos pela situação ou horário de encerramento', async () => {
     const raiz = document.createElement('div');
     const consultarApuracao = vi.fn(async () => ({
       origem: 'consulta_aberta' as const,
@@ -303,9 +303,26 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
       profissional_usuario_id: profissional,
       periodo_inicio: '2026-11-01',
       periodo_fim: '2026-11-30',
-      linhas: [],
+      linhas: [
+        {
+          turno_id: '00000000-0000-4000-8000-000000000010',
+          profissional_usuario_id: profissional,
+          situacao: 'pendente_valor' as const,
+          data: '2026-11-19T01:15:00Z',
+          valor_centavos: null,
+          vigencia_id: null,
+        },
+        {
+          turno_id: '00000000-0000-4000-8000-000000000011',
+          profissional_usuario_id: profissional,
+          situacao: 'pendente_resolucao' as const,
+          data: null,
+          valor_centavos: null,
+          vigencia_id: null,
+        },
+      ],
       total_centavos: 0,
-      pendentes: 0,
+      pendentes: 2,
     }));
     montarFinanceiro(raiz, servicoFalso({ consultarApuracao } as Partial<ServicoFinanceiro>), {
       profissionalPadrao: profissional,
@@ -314,7 +331,9 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
     expect(raiz.textContent).not.toMatch(/R\$/);
     botao(raiz, 'Apurar período').click();
     await vi.waitFor(() => expect(raiz.textContent).toContain('19/11/2026 às 09:00:10'));
-    expect(raiz.textContent).toContain('Nenhum turno no período consultado.');
+    expect(raiz.textContent).toContain('18/11/2026 às 22:15:00');
+    expect(raiz.textContent).toContain('Em andamento');
+    expect(raiz.textContent).not.toContain('00000000-0000-4000-8000-00000000001');
   });
 });
 
