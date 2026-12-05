@@ -1,6 +1,11 @@
 -- FR-106: usa as duas formas de admissão de família com JWTs e dados fictícios.
 \ir acompanhamento_familia_local.sql
 \ir ../migrations/20261126300000_avisos_no_app.sql
+-- Instala a Central antes dos avisos para provar a convivência dos dois papéis.
+\ir ../migrations/20261128100000_configuracao_sistema_faixa.sql
+\ir ../migrations/20261202210000_etapas_e_andamento.sql
+\ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
+\ir ../migrations/20261208100000_central_atencao.sql
 \ir ../migrations/20261208200000_avisos_familia.sql
 
 begin;
@@ -65,6 +70,8 @@ declare
 begin
   if has_function_privilege('anon', assinatura, 'execute')
     or has_function_privilege('service_role', assinatura, 'execute')
+    or has_function_privilege('ffcmapp_central_atencao_owner', assinatura, 'execute')
+    or has_function_privilege('ffcmapp_portal_familia_owner', 'operacao.motivos_atencao(uuid[])', 'execute')
     or has_function_privilege('authenticated', 'api.origens_avisos_familia(uuid,text[])', 'execute')
     or has_function_privilege('authenticated', 'api.origens_avisos_plano_familia(uuid)', 'execute')
     or has_function_privilege('authenticated', 'api.origens_avisos_compromisso_familia(uuid)', 'execute')
@@ -239,4 +246,4 @@ begin
   reset role;
 end $$;
 rollback;
-\echo 'FR-106: sessão, audiência, vínculo, revogação, leitura individual, auditoria, paginação e origem de compromisso passaram.'
+\echo 'FR-106 com J3 instalada: sessão, audiência, vínculo, revogação, leitura individual, auditoria, paginação e origem de compromisso passaram.'

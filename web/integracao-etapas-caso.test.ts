@@ -117,6 +117,17 @@ function preparar(
     }));
 }
 
+/** Monta a casca e espera as importações dinâmicas em curso ao fim da montagem (Visão,
+ *  consultas, linhas da carteira; com o fetch dublê imediato, também as que a sessão dispara)
+ *  antes de qualquer busca com prazo. Sem isto, o primeiro teste do arquivo pagava a
+ *  transformação a frio desses módulos dentro do prazo de 1 s do `findBy`, e a CI sob carga
+ *  perdia a linha "Abrir ficha de Ana exemplo". Não espera fetch nem importações iniciadas
+ *  depois; também tira a dependência de ordem entre os testes do arquivo. */
+async function montarCasca() {
+  await montarCascaParaTeste();
+  await vi.dynamicImportSettled();
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
@@ -132,13 +143,10 @@ it('lê só na Visão, publica o estágio antes do andamento, esconde a flag fec
     if (pathname === caminho(ana, 'andamento'))
       return ligado ? andamento.promessa : falha('nao_encontrado', 404);
   });
-  await montarCascaParaTeste();
-  await vi.dynamicImportSettled();
-  const linha = await within(document.body).findByRole(
-    'button',
-    { name: 'Abrir ficha de Ana exemplo' },
-    { timeout: 5_000 },
-  );
+  await montarCasca();
+  const linha = await within(document.body).findByRole('button', {
+    name: 'Abrir ficha de Ana exemplo',
+  });
   const ponteiro = new Event('pointerover', { bubbles: true });
   Object.defineProperty(ponteiro, 'pointerType', { value: 'mouse' });
   fireEvent(linha, ponteiro);
@@ -189,7 +197,7 @@ it('lê só na Visão, publica o estágio antes do andamento, esconde a flag fec
 
 it('não monta o caminho de equipe ao abrir a ficha como família', async () => {
   const chamadas = preparar(() => undefined, 'familia');
-  await montarCascaParaTeste();
+  await montarCasca();
   await vi.waitFor(() =>
     expect(chamadas().some(({ url }) => url.pathname === '/api/familiar/pacientes')).toBe(true),
   );
@@ -210,7 +218,7 @@ it('reaproveita dados do caso na volta à Visão e cancela respostas tardias ao 
     if (pathname === caminho(bia)) return envelope({ ...etapa, etapa: 'monitoramento' });
     if (pathname.endsWith('/andamento')) return progresso();
   });
-  await montarCascaParaTeste();
+  await montarCasca();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
@@ -244,7 +252,7 @@ it('mantém a ficha na negativa de seção e descarta o caso na recusa de víncu
       return checagens === 1 ? envelope({ paciente_id: ana }) : conferir.promessa;
     }
   });
-  await montarCascaParaTeste();
+  await montarCasca();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
@@ -281,7 +289,7 @@ it('reenvia a mesma intenção após 503 e resolve 409 com leitura da etapa e se
     if (pathname === caminho(ana, 'etapa/historico'))
       return envelope({ itens: [], proxima_versao: null });
   });
-  await montarCascaParaTeste();
+  await montarCasca();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
@@ -324,7 +332,7 @@ it.each([
     if (pathname === caminho()) return envelope(etapa);
     if (pathname === caminho(ana, 'andamento')) return progresso();
   });
-  await montarCascaParaTeste();
+  await montarCasca();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
@@ -369,7 +377,7 @@ it('consulta histórico para a equipe sem alçada, só nas páginas solicitadas'
       proxima_versao: versao === 21 ? 2 : null,
     });
   });
-  await montarCascaParaTeste();
+  await montarCasca();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
@@ -416,7 +424,7 @@ it('o atalho do Plano usa o caso aberto, espera a barreira e foca um único edit
     'profissional',
     'interno',
   );
-  await montarCascaParaTeste();
+  await montarCasca();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
@@ -475,7 +483,7 @@ it('verifica Agenda por intenção na Ficha, aguarda a permissão e cancela ao s
   sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
   sessionStorage.setItem('sessao-google', sessao);
   window.history.replaceState(null, '', `#paciente/${ana}/visao`);
-  await montarCascaParaTeste();
+  await montarCasca();
   const verificar = await vi.waitFor(() => {
     // O jsdom não aplica a consulta de contêiner que alterna as ações por largura.
     const acoesDesktop = document.querySelector<HTMLElement>(
@@ -515,7 +523,7 @@ it('publica cabeçalho e Etapa do administrador antes da sondagem de edição e 
     'administrador',
     'interno',
   );
-  await montarCascaParaTeste();
+  await montarCasca();
   (
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();

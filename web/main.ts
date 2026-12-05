@@ -98,6 +98,7 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
+import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -128,6 +129,10 @@ function elemento<T extends HTMLElement>(id: string): T {
 }
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
+const centralDaApi: ServicoCentral = {
+  atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
+  indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),
+};
 
 /* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
  * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
@@ -3990,7 +3995,12 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
+  // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
+  const central = sessao?.usuario.perfil === 'administrador';
+  if (
+    revisaoAvisosConcluida === revisaoAvisos &&
+    (central || (resumoCarteira && !resumoCarteira.emVoo))
+  )
     homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
@@ -3998,12 +4008,21 @@ function desenharHomeEditorial(): void {
     agendaEditorial?.aoAbrir && !agendaEscritaNegada
       ? { aoAgendarCompromisso: () => abrirAgendaDetalhada(true) }
       : {};
-  const tela = createElement(TelaHomeProfissional, {
-    ...homeEditorial,
-    ...agendaAcoes,
-    ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
-    ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
-  });
+  // J3: a primeira tela da Administradora é a Central (atenção + operação, sem financeiro).
+  const tela =
+    sessao?.usuario.perfil === 'administrador'
+      ? createElement(TelaCentralAdministradora, {
+          ...homeEditorial,
+          central: centralDaApi,
+          aoAbrirCarteiraResponsavel: abrirCarteiraDoResponsavel,
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        })
+      : createElement(TelaHomeProfissional, {
+          ...homeEditorial,
+          ...agendaAcoes,
+          ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        });
   flushSync(() => arvoreHome.render(tela));
 }
 
@@ -4117,6 +4136,16 @@ function voltarDoSeletor(): void {
   alvo?.focus({ preventScroll: true });
   if (!alvo || document.activeElement !== alvo) focarDestinoDaCasca();
   if (retorno) window.scrollTo(retorno.posicao.x, retorno.posicao.y);
+}
+
+/** J3 · FR-114: a linha do Case Manager na Central abre a carteira filtrada por ele. */
+function abrirCarteiraDoResponsavel(responsavel: string): void {
+  filtrosCarteira = { responsavel };
+  buscaTexto = buscaCampo.value = '';
+  buscaAplicada = '';
+  reiniciarPaginacaoCarteira();
+  fecharCarteiraEditorial();
+  irPara('#carteira');
 }
 
 function abrirPendenciasDaCarteira(): void {
@@ -4516,7 +4545,7 @@ function mostrarHome(): void {
     ...comandos,
     ...(!registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
   };
-  atualizarResumoCarteira(false);
+  if (sessao.usuario.perfil !== 'administrador') atualizarResumoCarteira(false);
   desenharHomeEditorial();
   atualizarAgenda();
 }
