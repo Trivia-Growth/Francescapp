@@ -61,15 +61,15 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 **Objetivo:** concluir `pwa-e-avisos-no-app` (FR-071): ícone na tela inicial, tela cheia e casca offline.
 
-- [ ] 4.1 Executar as tarefas 4.1 a 4.5 de `pwa-e-avisos-no-app` (iPhone, Android, ativação, revisão). Evidência registrada lá, não aqui.
+- [ ] 4.1 Executar as tarefas 4.1 a 4.5 de `pwa-e-avisos-no-app` (iPhone, Android, ativação, revisão). Evidência registrada lá, não aqui. **(05/12/2026) Parcial:** casca, manifesto, ícones, cores e prova de navegador feitos; falta só a instalação em iPhone e Android reais (bloqueador de aparelho). Ver `pwa-e-avisos-no-app/tasks.md`, grupo 4.
 
 ## 5. J16 · Tom por perfil (FR-113) · P/M · onda 1 (guia) + contínuo
 
 **Objetivo:** linguagem acolhedora na família e objetiva na equipe.
 **Telas:** todas, por audiência. A saudação usa o nome exibível quando a fonte for autorizada.
 
-- [ ] 5.1 Escrever `docs/projeto/tom-por-perfil.md`, com exemplos de vazio, erro, sucesso e confirmação por audiência.
-- [ ] 5.2 Revisar os textos do Portal da família (portal, Diário, Agenda, Documentos), preservando os textos obrigatórios.
+- [x] 5.1 (05/12/2026) Escrever `docs/projeto/tom-por-perfil.md`, com exemplos de vazio, erro, sucesso e confirmação por audiência.
+- [x] 5.2 (05/12/2026) Revisar os textos do Portal da família (portal, Diário, Agenda, Documentos), preservando os textos obrigatórios.
 - [ ] 5.3 Cada fatia seguinte aplica o guia às suas telas. Revisão de texto no checklist do PR.
 
 **Aceite:** cenário de FR-113. Os testes de textos obrigatórios continuam verdes.

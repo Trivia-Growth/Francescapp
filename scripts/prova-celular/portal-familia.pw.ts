@@ -47,8 +47,12 @@ test('zero vínculos orienta e vários exigem uma escolha antes de qualquer GET 
   expect(estado.pedidos.map(({ pathname }) => pathname)).toEqual([sessoes.interno, vinculos]);
   await page.getByText(marina.nome, { exact: true }).click();
   await expect(page.locator('#ficha-title')).toHaveText(marina.nome);
-  await expect(page.getByText('Nenhuma atualização compartilhada por enquanto.')).toBeVisible();
-  await expect(page.getByText('Nenhum objetivo publicado para a família.')).toBeVisible();
+  await expect(
+    page.getByText('Quando a equipe compartilhar uma novidade, ela aparece aqui.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Os objetivos do cuidado aparecem aqui quando a equipe os compartilhar.'),
+  ).toBeVisible();
   expect(estado.pedidos.some(({ pathname }) => pathname.includes(gabriel.id))).toBe(false);
   expect(estado.pedidos.filter(({ pathname }) => pathname === portalDe(marina.id))).toHaveLength(1);
 });
@@ -88,7 +92,7 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
   await expect(page.getByText(tituloObjetivo)).toBeVisible();
   await expect(page.getByText('15/12/2026')).toBeVisible();
   await expect(page.getByText('Anotação fictícia restrita')).toHaveCount(0);
-  await expect(page.getByText(/equipe ainda não tem informações publicadas/)).toBeVisible();
+  await expect(page.getByText(/equipe ainda não compartilhou informações/)).toBeVisible();
   const atualizacoes = page.getByRole('region', { name: 'Atualizações do caso' });
   expect(estado.posts).toHaveLength(0);
   await atualizacoes.getByRole('button', { name: 'Mostrar mais atualizações' }).click();
@@ -101,7 +105,9 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
 
   estado.perderMarca = true;
   await atualizacoes.getByRole('button', { name: 'Marcar como visto', exact: true }).click();
-  await expect(atualizacoes.getByRole('alert')).toHaveText('Não foi possível confirmar a marca.');
+  await expect(atualizacoes.getByRole('alert')).toHaveText(
+    'Não conseguimos marcar como visto agora. Tente de novo.',
+  );
   await expect(atualizacoes.getByText('Novo', { exact: true })).toHaveCount(4);
   // Remontagem lê novo corte e confirma os dados da primeira marca,
   // mas a intenção explícita em memória ainda é a anterior.
@@ -153,11 +159,11 @@ test('navegação por teclado chega ao relato textual, preserva rascunho e abre 
   await expect(descricao).toHaveValue(relato);
   await page.getByLabel('Quando aconteceu? (obrigatória)').fill('02/12/2026');
   await page.getByRole('button', { name: 'Salvar rascunho' }).click();
-  await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+  await expect(page.getByText('Rascunho guardado. Você pode continuar depois.')).toBeVisible();
   await page.getByRole('button', { name: 'Retomar rascunho' }).click();
   await expect(descricao).toHaveValue(relato);
   await page.getByRole('button', { name: 'Publicar', exact: true }).click();
-  await expect(page.getByText('Relato enviado à coordenação.')).toBeVisible();
+  await expect(page.getByText('Recebemos seu relato. A coordenação vai ler.')).toBeVisible();
   expect(estado.registros[0]).toMatchObject({
     estado: 'publicado',
     tipo: 'relato_familiar',
@@ -198,7 +204,9 @@ test('recupera 503 por região, 401 isolado do Plano e 404 da flag pelo percurso
   estado.feedFalha = true;
   await page.goto('/web/index.html');
   await expect(page.getByText(tituloObjetivo)).toBeVisible();
-  await expect(page.getByText('Não foi possível consultar as atualizações.')).toBeVisible();
+  await expect(
+    page.getByText('Não conseguimos abrir as atualizações agora. Tente de novo em instantes.'),
+  ).toBeVisible();
   estado.feedFalha = false;
   await page.getByRole('button', { name: 'Tentar atualizações novamente' }).click();
   await expect(page.getByRole('link', { name: /Orientação compartilhada/ })).toBeVisible();
@@ -206,7 +214,9 @@ test('recupera 503 por região, 401 isolado do Plano e 404 da flag pelo percurso
 
   estado.planoFalha = 'servico_indisponivel';
   await page.reload();
-  await expect(page.getByText('Não foi possível consultar os objetivos.')).toBeVisible();
+  await expect(
+    page.getByText('Não conseguimos abrir os objetivos agora. Tente de novo em instantes.'),
+  ).toBeVisible();
   await expect(page.getByRole('link', { name: /Orientação compartilhada/ })).toBeVisible();
   const consultasFeed = () =>
     estado.pedidos.filter(({ pathname }) => pathname === portalGabriel).length;
@@ -218,7 +228,9 @@ test('recupera 503 por região, 401 isolado do Plano e 404 da flag pelo percurso
 
   estado.planoFalha = 'nao_autenticado';
   await page.reload();
-  await expect(page.getByText('Objetivos indisponíveis para este acesso.')).toBeVisible();
+  await expect(
+    page.getByText('Os objetivos não estão disponíveis para o seu acesso.'),
+  ).toBeVisible();
   await expect(page.getByRole('link', { name: /Orientação compartilhada/ })).toBeVisible();
   expect(
     estado.pedidos.filter(({ pathname }) => pathname === `${vinculos}/${gabriel.id}`),
@@ -228,7 +240,9 @@ test('recupera 503 por região, 401 isolado do Plano e 404 da flag pelo percurso
   estado.planoFalha = undefined;
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Dados do paciente' })).toBeVisible();
-  await expect(page.getByText('Não foi possível consultar as atualizações.')).toHaveCount(0);
+  await expect(
+    page.getByText('Não conseguimos abrir as atualizações agora. Tente de novo em instantes.'),
+  ).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Diário' })).toBeVisible();
   await expect(page.locator('[data-portal-familia]')).toHaveCount(0);
   expect(estado.pedidos.filter(({ metodo }) => metodo !== 'GET')).toHaveLength(0);
@@ -248,7 +262,9 @@ test('descarte em troca de caso, resposta tardia e revogação do vínculo', asy
     .toBe(true);
   await page.getByRole('button', { name: 'Voltar para a lista' }).click();
   await page.getByText(marina.nome, { exact: true }).click();
-  await expect(page.getByText('Nenhuma atualização compartilhada por enquanto.')).toBeVisible();
+  await expect(
+    page.getByText('Quando a equipe compartilhar uma novidade, ela aparece aqui.'),
+  ).toBeVisible();
   liberar();
   await expect(page.locator('#ficha-title')).toHaveText(marina.nome);
   await expect(page.getByRole('link', { name: /Orientação compartilhada/ })).toHaveCount(0);
@@ -397,7 +413,9 @@ test('negações do Plano e do Diário removem também a prévia e as ações co
   await painel.getByRole('link', { name: 'Ver Plano de cuidado' }).press('Enter');
   await expect(page.locator('#workspace-feedback')).toContainText('Esta área não está liberada');
   await dados.click();
-  await expect(painel.getByText('Objetivos indisponíveis para este acesso.')).toBeVisible();
+  await expect(
+    painel.getByText('Os objetivos não estão disponíveis para o seu acesso.'),
+  ).toBeVisible();
   await expect(painel.getByText(tituloObjetivo)).toHaveCount(0);
   await expect(painel.getByRole('link', { name: /Ver Plano/ })).toHaveCount(0);
   await expect(painel.getByRole('tab', { name: 'Plano de cuidado' })).toHaveCount(0);
@@ -507,7 +525,9 @@ test('confirmação antiga da marca não grava nem muda a outra pessoa seleciona
     await expect.poll(() => estado.posts.length).toBe(1);
     await page.getByRole('button', { name: 'Voltar para a lista' }).click();
     await page.getByText(marina.nome, { exact: true }).click();
-    await expect(page.getByText('Nenhuma atualização compartilhada por enquanto.')).toBeVisible();
+    await expect(
+      page.getByText('Quando a equipe compartilhar uma novidade, ela aparece aqui.'),
+    ).toBeVisible();
   } finally {
     liberar();
   }
