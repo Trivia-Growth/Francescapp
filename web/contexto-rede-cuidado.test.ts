@@ -243,7 +243,7 @@ describe('tela de rede de cuidado (FR-002)', () => {
     }));
     const raiz = document.createElement('div');
     document.body.append(raiz);
-    montarRedeCuidado(
+    const desmontar = montarRedeCuidado(
       raiz,
       paciente,
       {
@@ -280,6 +280,10 @@ describe('tela de rede de cuidado (FR-002)', () => {
       natureza: 'fraco',
       publicar_familia: true,
     });
+    // O mapa chega por import sob demanda: espera montar antes de desmontar, para nenhum
+    // trabalho do React sobrar depois do fim do ambiente.
+    await vi.waitFor(() => expect(raiz.querySelector('.ecomapa-svg')).toBeTruthy());
+    desmontar();
     raiz.remove();
   });
 });
