@@ -1,6 +1,6 @@
 {
   "resumo": {
-    "paginas": 128,
+    "paginas": 132,
     "violacoes": 0,
     "toleradas": 0
   },
@@ -427,6 +427,26 @@
     },
     {
       "rotulo": "Documentos — 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Ecomapa equipe — 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Ecomapa equipe — 390 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Ecomapa família — 1440 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Ecomapa família — 390 px",
       "violacoes": [],
       "toleradas": []
     },
