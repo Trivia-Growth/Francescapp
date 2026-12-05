@@ -56,6 +56,7 @@ import {
   erroRespostaSchema,
   sucessoRespostaSchema,
   chaveIdempotenciaSchema,
+  uuidSchema,
 } from '../packages/contracts/src/comum.js';
 import {
   andamentoCasoSchema,
@@ -74,11 +75,33 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import {
+  caminhoEquipeCatalogo,
+  equipeCatalogoSchema,
+} from '../packages/contracts/src/equipe-caso.js';
+import {
   agendaOperacaoSchema,
   caminhoAgendaOperacao,
   filtrosAgendaOperacaoSchema,
   type FiltrosAgendaOperacao,
 } from '../packages/contracts/src/agenda-operacao.js';
+import {
+  type AlterarCompromissoCaso,
+  alterarCompromissoCasoSchema,
+  caminhosCompromissosCaso,
+  compromissosCasoSchema,
+  confirmacaoCompromissoSchema,
+  confirmacaoDecisaoSchema,
+  confirmacaoPedidoSchema,
+  type CriarCompromissoCaso,
+  criarCompromissoCasoSchema,
+  type DecidirRemarcacao,
+  decidirRemarcacaoSchema,
+  type FiltrosCompromissosCaso,
+  filtrosCompromissosCasoSchema,
+  type PedirRemarcacao,
+  pedirRemarcacaoSchema,
+  remarcacoesCasoSchema,
+} from '../packages/contracts/src/compromisso-caso.js';
 import {
   type ConsultaMeusCasos,
   caminhoMeusCasos,
@@ -175,6 +198,42 @@ const rotas = {
     caminho: caminhoAgendaOperacao,
     entrada: filtrosAgendaOperacaoSchema,
     saida: agendaOperacaoSchema,
+  },
+  consultarCompromissosCaso: {
+    metodo: 'GET',
+    caminho: caminhosCompromissosCaso.lista,
+    entrada: filtrosCompromissosCasoSchema,
+    saida: compromissosCasoSchema,
+  },
+  criarCompromissoCaso: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.lista,
+    entrada: criarCompromissoCasoSchema,
+    saida: confirmacaoCompromissoSchema,
+  },
+  alterarCompromissoCaso: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.item,
+    entrada: alterarCompromissoCasoSchema,
+    saida: confirmacaoCompromissoSchema,
+  },
+  consultarRemarcacoes: {
+    metodo: 'GET',
+    caminho: caminhosCompromissosCaso.remarcacoes,
+    entrada: z.object({}).strict(),
+    saida: remarcacoesCasoSchema,
+  },
+  decidirRemarcacao: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.decisao,
+    entrada: decidirRemarcacaoSchema,
+    saida: confirmacaoDecisaoSchema,
+  },
+  pedirRemarcacaoFamilia: {
+    metodo: 'POST',
+    caminho: caminhosCompromissosCaso.pedidoFamilia,
+    entrada: pedirRemarcacaoSchema,
+    saida: confirmacaoPedidoSchema,
   },
   consultarAtencaoOperacao: {
     metodo: 'GET',
@@ -289,6 +348,12 @@ const rotas = {
     caminho: '/api/pacientes/:paciente_id/vinculos-profissionais',
     entrada: consultaVinculosProfissionaisSchema,
     saida: paginaVinculosProfissionaisSchema,
+  },
+  listarEquipeCatalogo: {
+    metodo: 'GET',
+    caminho: caminhoEquipeCatalogo,
+    entrada: z.object({}).strict(),
+    saida: equipeCatalogoSchema,
   },
   listarPacientesFamiliar: {
     ...contratosRotas.listarPacientes,
@@ -640,6 +705,7 @@ export class ClienteFFCM {
       encerramento?: boolean;
       pacienteId?: string;
       acessoId?: string;
+      parametros?: Readonly<Record<string, string>>;
       fluxoEntrada?: string;
       sinal?: AbortSignal | undefined;
       respostaDireta?: boolean;
@@ -698,6 +764,10 @@ export class ClienteFFCM {
       if (!parametros.success) throw new FalhaApi('entrada_invalida', 422);
       caminho = caminho.replace(':acesso_id', encodeURIComponent(parametros.data.acesso_id));
     }
+    for (const [nome, valor] of Object.entries(opcoes.parametros ?? {})) {
+      if (!uuidSchema.safeParse(valor).success) throw new FalhaApi('entrada_invalida', 422);
+      caminho = caminho.replace(`:${nome}`, encodeURIComponent(valor));
+    }
     // Rota com marcador nunca sai literal: parâmetro novo sem substituição falha aqui,
     // em vez de pedir `/:paciente_id/...` ao servidor.
     if (/\/:[a-z_]+/.test(caminho)) throw new FalhaApi('entrada_invalida', 422);
@@ -743,6 +813,7 @@ export class ClienteFFCM {
         rota === 'consultarAvisosFamilia' ||
         rota === 'marcarAvisoFamilia' ||
         rota === 'consultarAcompanhamentoFamilia' ||
+        rota === 'pedirRemarcacaoFamilia' ||
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
       if (familiar && !rotaFamiliar && rota !== 'buscarGlobal')
@@ -1077,6 +1148,40 @@ export class ClienteFFCM {
     return this.#enviar('consultarAgendaOperacao', filtros, { protegido: true, sinal });
   }
 
+  consultarCompromissosCaso(filtros: FiltrosCompromissosCaso, sinal: AbortSignal) {
+    return this.#enviar('consultarCompromissosCaso', filtros, { protegido: true, sinal });
+  }
+
+  criarCompromissoCaso(entrada: CriarCompromissoCaso) {
+    return this.#enviar('criarCompromissoCaso', entrada, { protegido: true });
+  }
+
+  alterarCompromissoCaso(compromissoId: string, entrada: AlterarCompromissoCaso) {
+    return this.#enviar('alterarCompromissoCaso', entrada, {
+      protegido: true,
+      parametros: { compromisso_id: compromissoId },
+    });
+  }
+
+  consultarRemarcacoes(sinal: AbortSignal) {
+    return this.#enviar('consultarRemarcacoes', {}, { protegido: true, sinal });
+  }
+
+  decidirRemarcacao(pedidoId: string, entrada: DecidirRemarcacao) {
+    return this.#enviar('decidirRemarcacao', entrada, {
+      protegido: true,
+      parametros: { pedido_id: pedidoId },
+    });
+  }
+
+  pedirRemarcacaoFamilia(pacienteId: string, compromissoId: string, entrada: PedirRemarcacao) {
+    return this.#enviar('pedirRemarcacaoFamilia', entrada, {
+      protegido: true,
+      pacienteId,
+      parametros: { compromisso_id: compromissoId },
+    });
+  }
+
   /** J4a: casos do Case Manager por atenção; com `paciente_id`, só o papel naquele caso. */
   consultarMeusCasos(consulta: ConsultaMeusCasos, sinal: AbortSignal) {
     return this.#enviar('consultarMeusCasos', consulta, { protegido: true, sinal });
@@ -1147,6 +1252,11 @@ export class ClienteFFCM {
       protegido: true,
       pacienteId,
     });
+  }
+
+  /** J4b: profissionais ativos para o CM responsável escolher; o banco confere a alçada. */
+  listarEquipeCatalogo(pacienteId: string) {
+    return this.#enviar('listarEquipeCatalogo', {}, { protegido: true, pacienteId });
   }
 
   disponibilidadeEdicao(sinal?: AbortSignal) {

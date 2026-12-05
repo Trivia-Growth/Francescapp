@@ -41,6 +41,8 @@ type VinculoExibido = {
 type EstadoVinculos = {
   itens: readonly VinculoExibido[];
   nomes: ReadonlyMap<string, string>;
+  /** Vínculos que esta conta não pode revogar (J4b: quem gere o caso, para o CM). */
+  fixos: ReadonlySet<string>;
   consultando: boolean;
 };
 
@@ -126,7 +128,7 @@ function ListaVinculos({
       titulo: 'Alteração',
       semTruncamento: true,
       celula: (vinculo) => {
-        if (vinculo.revogado) return null;
+        if (vinculo.revogado || estado.fixos.has(vinculo.usuarioId.toLowerCase())) return null;
         const nome = estado.nomes.get(vinculo.usuarioId.toLowerCase());
         return (
           <Botao
@@ -156,6 +158,40 @@ function ListaVinculos({
 }
 
 type Opcao = { valor: string; rotulo: string };
+
+/** Um profissional do catálogo de escolha. `elegivel` diz se pode receber acesso agora; os
+ *  demais servem só para identificar vínculos já existentes na lista. */
+export type ProfissionalCatalogo = {
+  usuarioId: string;
+  rotulo: string;
+  elegivel: boolean;
+  /** Ausente: revogável (a Administradora alcança todos). */
+  revogavel?: boolean;
+};
+export type CatalogoEquipe = (
+  cursor?: string,
+) => Promise<{ itens: readonly ProfissionalCatalogo[]; proximo_cursor: string | null }>;
+
+/** O catálogo da Administradora: as concessões de equipe, identificadas pelo e-mail. */
+function catalogoDaAdministracao(api: ClienteFFCM): CatalogoEquipe {
+  return async (cursor) => {
+    const pagina = await api.listarProfissionais(cursor);
+    return {
+      proximo_cursor: pagina.proximo_cursor,
+      itens: pagina.itens.flatMap((item) =>
+        item.perfil === 'profissional' && item.usuario_id
+          ? [
+              {
+                usuarioId: item.usuario_id,
+                rotulo: item.email,
+                elegivel: item.estado === 'vinculada' && item.ativo === true,
+              },
+            ]
+          : [],
+      ),
+    };
+  };
+}
 
 /** O estado do protocolo, com os nomes da versão imperativa. */
 type Estado = {
@@ -243,12 +279,18 @@ export function TelaSelecaoProfissional({
   api,
   acessoPerdido,
   alteracaoPendente,
+  catalogo,
+  derivarId,
 }: {
   pacienteId: string;
   destacarVinculo?: string | undefined;
   api: ClienteFFCM;
   acessoPerdido: (erro: unknown) => boolean;
   alteracaoPendente: (pendente: boolean) => void;
+  /** J4b: o CM responsável escolhe pelo catálogo do caso; sem ele, o da Administradora. */
+  catalogo?: CatalogoEquipe;
+  /** J4b: ids derivados que o banco confere no caminho do CM (vínculo, reserva e comando). */
+  derivarId?: (partes: readonly string[]) => Promise<string>;
 }) {
   const estado = useRef<Estado | null>(null);
   estado.current ??= estadoInicial();
@@ -268,6 +310,7 @@ export function TelaSelecaoProfissional({
       if (e.ativa) flushSync(() => marcar((n) => n + 1));
     };
     const informarPendencia = () => alteracaoPendente(e.pendenciaConcessao || e.pendenciaRevogacao);
+    const listarProfissionais = catalogo ?? catalogoDaAdministracao(api);
     const valorSelecionado = () => selecaoRef.current?.value ?? '';
 
     const ciclo = criarCicloAcesso({
@@ -283,6 +326,7 @@ export function TelaSelecaoProfissional({
         }),
       encerrar: async (entrada) => (await api.encerrarBarreiraAcesso(entrada)).estado,
       reconhecer: async (entrada) => (await api.reconhecerBarreiraAcesso(entrada)).estado,
+      ...(derivarId ? { derivarId } : {}),
     });
 
     const revogacao = {
@@ -298,14 +342,24 @@ export function TelaSelecaoProfissional({
       reconciliar: () => punhoRevogacao.current?.reconciliar(),
     };
 
-    const vitrine = criarVitrine({ itens: [], nomes: new Map(), consultando: true });
+    const vitrine = criarVitrine({
+      itens: [],
+      nomes: new Map(),
+      fixos: new Set(),
+      consultando: true,
+    });
+    const fixosProfissionais = new Set<string>();
     const nomesProfissionais = new Map<string, string>();
     let identificacoesCompletas = false;
     let geracaoIdentificacoes = 0;
     let consultaIdentificacoes: Promise<void> | undefined;
     const vinculosExibidos: VinculoExibido[] = [];
     const atualizarIdentificacoes = () => {
-      vitrine.definir({ itens: [...vinculosExibidos], nomes: new Map(nomesProfissionais) });
+      vitrine.definir({
+        itens: [...vinculosExibidos],
+        nomes: new Map(nomesProfissionais),
+        fixos: new Set(fixosProfissionais),
+      });
     };
     let cursorVinculos: string | undefined;
     let consultaVinculos: Promise<boolean> | undefined;
@@ -318,17 +372,18 @@ export function TelaSelecaoProfissional({
       const geracao = geracaoIdentificacoes;
       const executar = async () => {
         const nomes = new Map<string, string[]>();
+        const fixos = new Set<string>();
         const vistos = new Set<string>();
         let cursor: string | undefined;
         do {
-          const pagina = await api.listarProfissionais(cursor);
+          const pagina = await listarProfissionais(cursor);
           if (!e.ativa) return;
           for (const item of pagina.itens) {
-            if (item.perfil !== 'profissional' || !item.usuario_id) continue;
-            const id = item.usuario_id.toLowerCase();
-            const emails = nomes.get(id) ?? [];
-            emails.push(item.email);
-            nomes.set(id, emails);
+            const id = item.usuarioId.toLowerCase();
+            if (item.revogavel === false) fixos.add(id);
+            const rotulos = nomes.get(id) ?? [];
+            rotulos.push(item.rotulo);
+            nomes.set(id, rotulos);
           }
           cursor = pagina.proximo_cursor ?? undefined;
           if (cursor && vistos.has(cursor)) throw new Error('Cursor repetido');
@@ -336,9 +391,11 @@ export function TelaSelecaoProfissional({
         } while (cursor);
         if (geracao !== geracaoIdentificacoes) return;
         nomesProfissionais.clear();
-        for (const [id, emails] of nomes) {
-          const email = emails[0];
-          if (emails.length === 1 && email) nomesProfissionais.set(id, email);
+        fixosProfissionais.clear();
+        for (const id of fixos) fixosProfissionais.add(id);
+        for (const [id, rotulos] of nomes) {
+          const rotulo = rotulos[0];
+          if (rotulos.length === 1 && rotulo) nomesProfissionais.set(id, rotulo);
         }
         identificacoesCompletas = true;
         atualizarIdentificacoes();
@@ -603,26 +660,17 @@ export function TelaSelecaoProfissional({
       e.vazio = '';
       repintar();
       try {
-        const resultado = await api.listarProfissionais(e.cursores[e.pagina]);
+        const resultado = await listarProfissionais(e.cursores[e.pagina]);
         if (!e.ativa || atual !== e.consulta) return;
         e.proximo = resultado.proximo_cursor;
-        const profissionais = resultado.itens.filter(
-          (item) =>
-            item.perfil === 'profissional' &&
-            item.estado === 'vinculada' &&
-            item.ativo === true &&
-            item.usuario_id !== null,
-        );
+        const profissionais = resultado.itens.filter((item) => item.elegivel);
         const unicaPagina = e.pagina === 0 && !e.proximo;
         e.vazio = profissionais.length
           ? 'Selecione um profissional'
           : unicaPagina
             ? 'Nenhum profissional elegível'
             : 'Nenhum profissional elegível nesta página';
-        e.opcoes = profissionais.map((item) => ({
-          valor: item.usuario_id ?? '',
-          rotulo: item.email,
-        }));
+        e.opcoes = profissionais.map((item) => ({ valor: item.usuarioId, rotulo: item.rotulo }));
         e.selecaoDesabilitada = profissionais.length === 0;
         e.anteriorDesabilitado = e.pagina === 0;
         e.seguinteDesabilitado = !e.proximo;

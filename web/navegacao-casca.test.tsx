@@ -425,7 +425,13 @@ it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu di
     within(lateral)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Valor por turno', 'Despesas do caso', 'Apuração']);
+  ).toEqual([
+    'Cobranças do mês',
+    'Extrato da família',
+    'Valor por turno',
+    'Despesas do caso',
+    'Apuração',
+  ]);
   expect(
     within(lateral).getByRole('link', { name: 'Despesas do caso' }).getAttribute('aria-current'),
   ).toBe('page');

@@ -48,6 +48,7 @@ export * from './realizacao-compromisso-http.ts';
 
 export * from './financeiro.ts';
 export * from './financeiro-http.ts';
+export * from './financeiro-receita.ts';
 
 export * from './aviso.ts';
 export * from './aviso-http.ts';

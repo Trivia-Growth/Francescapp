@@ -55,8 +55,8 @@ export function criarRotaVinculosProfissionais(
     // aparecia na tela de Administração. Alternar na tela não fazia nada, em silêncio — o
     // interruptor mentia. É o mesmo defeito corrigido em `acessos.ts`, e a correção é a mesma.
     //
-    // Não é autorização: mesmo ligada, a rota segue exigindo sessão, atestado e perfil
-    // administrador no banco, logo abaixo.
+    // Não é autorização: mesmo ligada, a rota segue exigindo sessão e a alçada no caso
+    // (Administradora ou CM responsável, J4b) conferidas no banco, logo abaixo.
     try {
       dependencias ??= configurar(ambiente);
     } catch {
@@ -102,7 +102,7 @@ export function criarRotaVinculosProfissionais(
           !contexto.cookiesAlterados &&
           sessao.success &&
           sessao.data.usuario.ativo &&
-          sessao.data.usuario.perfil === 'administrador' &&
+          // J4b: sem filtro de perfil; o banco confere a alçada no caso e audita a recusa.
           sessao.data.usuario.id === usuario.data.user.id &&
           sessao.data.session_id.toLowerCase() === alvo?.toLowerCase()
         );
