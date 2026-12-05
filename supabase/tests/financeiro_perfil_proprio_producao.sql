@@ -100,8 +100,10 @@ begin
   'comprovante',jsonb_build_object('objeto_nome','fp-'||nova,'mime_type','application/pdf','tamanho_bytes',10,'digest',repeat('d',43)),
   'chave_idempotencia','fp-'||nova,'digest_idempotencia',repeat('c',43),'auditoria_id',gen_random_uuid()));
 end $$;
-create function pg_temp.fp_catalogo(ator uuid,sid uuid) returns jsonb language sql as $$
- select pg_temp.fp_rpc(ator,sid,'financeiro_catalogo_privado','api.listar_catalogo_financeiro','{}'::jsonb) $$;
+create function pg_temp.fp_catalogo(ator uuid,sid uuid,incluir_historico boolean default true)
+returns jsonb language sql as $$
+ select pg_temp.fp_rpc(ator,sid,'financeiro_catalogo_privado','api.listar_catalogo_financeiro',
+   case when incluir_historico then '{"incluir_historico_profissional":true}'::jsonb else '{}'::jsonb end) $$;
 create function pg_temp.fp_converter(ator uuid,sid uuid,concessao uuid,versao integer,chave text) returns jsonb language sql as $$
  select pg_temp.fp_rpc(ator,sid,'financeiro_conversao_privado','api.converter_conta_financeiro',jsonb_build_object(
   'concessao_id',concessao,'versao_esperada',versao,'chave_idempotencia',chave,'digest_idempotencia',repeat('k',43),
@@ -213,6 +215,11 @@ begin
  end if;
  if not exists(select 1 from auditoria.evento where request_id=(r->>'fp_req')::uuid and resultado='permitido' and tipo_objeto='catalogo_financeiro') then
   raise exception 'A_CATALOGO_SEM_AUDITORIA';
+ end if;
+ r:=pg_temp.fp_ok(pg_temp.fp_catalogo(f,sf,false),'A_CATALOGO_LEGADO');
+ if exists (select 1 from jsonb_array_elements(r#>'{dados,equipe}') x
+   where x ? 'tem_historico_profissional') then
+  raise exception 'A_CATALOGO_LEGADO_MUDOU_FORMATO';
  end if;
  raise notice 'FASE_A_FINANCEIRO_TODOS_OS_CASOS_OK';
 end $$;
@@ -366,7 +373,7 @@ end $$;
 -- FASE E ------------------------------------------------------------------------------------
 -- O catálogo será removido pela reversão do #219. Desfaça antes sua extensão de histórico.
 set local role postgres;
-\i /repo/supabase/drafts/20261213300000_financeiro_historico_profissional_rollback.sql
+\i /repo/supabase/drafts/20261213700000_financeiro_historico_profissional_rollback.sql
 reset role;
 \i /repo/supabase/drafts/impacto_financeiro_perfil_proprio.sql
 -- A reversão do login interno do Financeiro (20261210100000) vem antes: com o caminho interno

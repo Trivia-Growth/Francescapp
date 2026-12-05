@@ -2,11 +2,11 @@
 
 ## Ajuste do catálogo de profissionais
 
-- A conta Financeiro criada diretamente aparecia nos seletores como histórico. A migration `20261213300000` acrescenta ao catálogo um booleano calculado a partir da existência de turno encerrado ou valor por turno registrado. O catálogo obtém a marca de uma função privada do papel de apuração e não recebe acesso às tabelas de turno ou valor.
+- A conta Financeiro criada diretamente aparecia nos seletores como histórico. A migration `20261213700000` acrescenta ao catálogo um booleano calculado a partir da existência de turno encerrado ou valor por turno registrado. O catálogo obtém a marca de uma função privada do papel de apuração e não recebe acesso às tabelas de turno ou valor.
 - O seletor mantém profissionais ativos, profissionais inativos e contas Financeiro com histórico comprovado. A conta Financeiro ativa segue disponível para indicar o responsável pela despesa. A lista de Notas fiscais reutiliza o mesmo seletor.
 - Passaram 38 testes focados de tela e composição de API. `scripts/local/com-trava.sh banco scripts/testar-financeiro-perfil-proprio-producao-local.sh` passou as fases A–E e as provas de concorrência, incluindo catálogo sem histórico, profissional ativo, convertido com turno e ausência de EXECUTE direto. O Chromium conferiu os seletores a 390 e 1440 px com catálogo simulado.
 - Revisão independente de `b74207e2...cbbb9a2a` aprovou o isolamento da RPC e dos grants. A prova foi ampliada para cobrir valor sem turno encerrado, turno aberto e conta inativa. Notas fiscais reutiliza o filtro testado nas outras duas abas. A reversão do catálogo e do auxiliar é provada antes da reversão do #219.
-- Ordem do release autorizado: Edge `api`, migration e frontend. A Edge nova aceita a resposta anterior do banco e só envia a marca a versões do frontend que solicitam o campo por cabeçalho. Abas antigas continuam recebendo o catálogo sem a chave nova.
+- Ordem do release autorizado: migration, Edge `api` e site. A migration preserva o formato anterior quando a Edge não pede o histórico. A Edge nova só pede e envia a marca a versões do frontend que solicitam o campo por cabeçalho. Na reversão, publique a Edge compatível com a RPC anterior antes de revertê-la.
 
 **Onde está:** todas as tarefas concluídas no PR #219 (fora de draft), branch `claude/financeiro-perfil-proprio`, base `origin/main` sincronizada por merge normal (Agenda #214 e pilhas #216 incluídas). Migrations renumeradas para `20261206400000` e `20261206400100` (faixa da fatia 7, acima da maior da main). Aguarda aprovação visual e de merge do dono.
 

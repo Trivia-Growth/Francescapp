@@ -11,11 +11,18 @@ declare
   pode_criar boolean;
   definicao text := pg_get_functiondef('api.financeiro_catalogo_privado(jsonb)'::regprocedure);
   anterior constant text := $trecho$'perfil', q.perfil, 'ativo', q.ativo, 'email_cifrado', q.email_cifrado)$trecho$;
-  novo constant text := $trecho$'perfil', q.perfil, 'ativo', q.ativo, 'email_cifrado', q.email_cifrado,
-      'tem_historico_profissional', case when q.perfil = 'financeiro'
-        then operacao.financeiro_tem_historico_profissional(q.usuario_id) else false end)$trecho$;
+  novo constant text := $trecho$'perfil', q.perfil, 'ativo', q.ativo, 'email_cifrado', q.email_cifrado)
+      || case when e->'incluir_historico_profissional' = 'true'::jsonb
+        then jsonb_build_object('tem_historico_profissional', case when q.perfil = 'financeiro'
+          then operacao.financeiro_tem_historico_profissional(q.usuario_id) else false end)
+        else '{}'::jsonb end$trecho$;
+  entrada_anterior constant text := $trecho$if e - array['request_id', 'atestado'] <> '{}'::jsonb then$trecho$;
+  entrada_nova constant text := $trecho$if e - array['request_id', 'atestado', 'incluir_historico_profissional'] <> '{}'::jsonb
+    or (e ? 'incluir_historico_profissional'
+      and jsonb_typeof(e->'incluir_historico_profissional') is distinct from 'boolean') then$trecho$;
 begin
-  if (length(definicao) - length(replace(definicao, anterior, ''))) <> length(anterior) then
+  if (length(definicao) - length(replace(definicao, anterior, ''))) <> length(anterior)
+    or (length(definicao) - length(replace(definicao, entrada_anterior, ''))) <> length(entrada_anterior) then
     raise exception 'CATALOGO_FINANCEIRO_DIVERGENTE';
   end if;
   foreach dono in array array['ffcmapp_financeiro_apuracao_owner', 'ffcmapp_financeiro_catalogo_owner'] loop
@@ -47,7 +54,7 @@ begin
       grant execute on function operacao.financeiro_tem_historico_profissional(uuid)
         to ffcmapp_financeiro_catalogo_owner;
     else
-      execute replace(definicao, anterior, novo);
+      execute replace(replace(definicao, anterior, novo), entrada_anterior, entrada_nova);
     end if;
     perform set_config('role', migrador, true);
     if not pode_criar then execute format('revoke create on schema %I from %I', esquema, dono); end if;
