@@ -15,6 +15,7 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - `scripts/local/base-producao.sh supabase/migrations/20261212700000_avisos_contas_gerenciadas.sql` saiu com código 0 após restaurar a referência de produção e aplicar a migration como `postgres` no ambiente descartável.
 - Revisão independente em `8606ca32...8ea7670e`, sem achados bloqueantes de autorização, padrões ou aderência. A revisão confirmou os grants restritos ao papel dono e a preservação de sessão, atestado, auditoria e audiência. A contraprova foi ampliada com Administradora sem vínculo e conta desativada. O texto da busca fica fora do cenário vazio porque o campo está oculto nesse estado.
 - Limite: uma falha interna no helper de identidade (por exemplo, erro no HMAC do Vault) interrompe a RPC e a rota retorna indisponibilidade. A falha aborta a transação e não registra negação de regra de negócio.
+- O selo local do `7994b32b` passou com 287 testes afetados, 266 cenários do Chromium (14 pulos condicionais) e banco. A primeira ativação do PR #257 passou em `verificar-banco` e encontrou uma corrida na fixture de reconfirmação do Plano. A fixture passou a simular a leitura auxiliar de progresso de objetivos, mantendo a ordem exata das chamadas de reconfirmação. Os cinco testes do arquivo passaram localmente após a correção.
 - Próximo passo: CI do PR. Nenhuma configuração ou migration remota foi alterada.
 
 ### J8 · Avisos familiares
