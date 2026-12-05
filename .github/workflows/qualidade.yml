@@ -92,3 +92,9 @@ jobs:
         run: |
           node --test scripts/test-tls-cofre.mjs
           node --test scripts/test-saida-prova-experimento.mjs
+      # Integrações no runtime das Edge (Deno): os módulos compartilhados reais contra o stub local e
+      # a recusa antes do fetch sem stub (supabase/functions/_shared/integracao-url.ts).
+      - name: Contrato das integrações no Deno
+        run: >-
+          deno test --allow-net=127.0.0.1 --allow-env --allow-read
+          --config supabase/functions/deno.json scripts/local/integracoes-contrato.deno.ts

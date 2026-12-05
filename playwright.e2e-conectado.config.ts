@@ -14,8 +14,10 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
-    baseURL: `http://localhost:${process.env.FFCM_SERVIDOR_LOCAL_PORTA ?? 55427}`,
+    baseURL: `https://localhost:${process.env.FFCM_SERVIDOR_LOCAL_PORTA ?? 55427}`,
     // O cache da casca offline não entra na prova de sessão.
     serviceWorkers: 'block',
+    // Certificado autoassinado do servidor local (scripts/local/servidor-local.ts).
+    ignoreHTTPSErrors: true,
   },
 });
