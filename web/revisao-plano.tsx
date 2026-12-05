@@ -75,11 +75,11 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
           <Botao aoAtivar={() => tentar((valor) => valor + 1)}>Tentar novamente</Botao>
         </div>
       ) : (
-        <ul id={`${titulo}-lista`} className="divide-y divide-sistema-divisor">
+        <ul id={`${titulo}-lista`} className="m-0 list-none divide-y divide-sistema-divisor p-0">
           {visiveis.map((item) => (
             <li key={item.paciente_id}>
               <a
-                className="flex min-h-alvo-toque items-center justify-between gap-sistema-3 rounded-sistema-controle p-sistema-2 hover:bg-francescato-areia"
+                className="flex min-h-alvo-toque items-center justify-between gap-sistema-3 rounded-sistema-controle p-sistema-2 no-underline hover:bg-francescato-areia"
                 href={hashFicha(item.paciente_id, 'plano')}
               >
                 <span className="grid gap-sistema-1">
