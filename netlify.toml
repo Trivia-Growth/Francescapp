@@ -192,14 +192,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/auth/familiar/ativar"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/auth/api/auth/familiar/ativar"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_81F5643955C2F4A81A4F86EA"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/auth/callback"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/auth/api/auth/callback"
   status = 200
@@ -464,14 +456,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/plano-crise/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/plano-crise/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_B3E76240090097A5E101EE14"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/pacientes/:paciente_id/orientacoes"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/orientacoes"
   status = 200
@@ -480,27 +464,11 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/orientacoes/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/orientacoes/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_F97F2177E739861656287D6A"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/pacientes/:paciente_id/encaminhamentos"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/encaminhamentos"
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_C5371E9D0E68B150DE243FDE"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
-  from = "/api/encaminhamentos/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/encaminhamentos/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_3FA858D1CE00AB15F3B89A1C"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -840,30 +808,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/admin/convites-familiares"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/convites-familiares"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_D15844D75A902D29AEC49A20"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
-  from = "/api/admin/convites-familiares/cancelamento"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/convites-familiares/cancelamento"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_06E9772601E1D83774572D24"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
-  from = "/api/admin/convites-familiares/consulta"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/convites-familiares/consulta"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_F82AEC7BA8B6910302D5B987"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/pacientes/:paciente_id/anamnese"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/anamnese"
   status = 200
@@ -912,14 +856,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/saude/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/saude/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_9A0102BF7DE7895733428FAD"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/pacientes/:paciente_id/linha-tempo"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/linha-tempo"
   status = 200
@@ -965,14 +901,6 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_6CF1B0FFC10CDA13C6C08057"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
-  from = "/api/pendencias/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pendencias/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_2C51FD4F5174555A0F75E0ED"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -1160,14 +1088,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/avisos/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/avisos/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_A697F59FA15F0878202BF085"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/pacientes/:paciente_id/diario/:origem_id/conversao-tarefa"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/diario/:origem_id/conversao-tarefa"
   status = 200
@@ -1325,14 +1245,6 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_D1B88089C9C3611B4A545C79"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
-  from = "/api/financeiro/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_1D09FB437A1305855063BFEC"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -1536,14 +1448,6 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
-  from = "/api/agenda/realizacao/disponibilidade"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/agenda/realizacao/disponibilidade"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_D7A993229D8713B324C988C1"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
   from = "/api/admin/segredos-integracoes"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/segredos-integracoes"
   status = 200
@@ -1709,14 +1613,6 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_8ED5DD4227F41C2CF9EA2151"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
-  from = "/api/complexidade-caso/:paciente_id"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/complexidade-caso/:paciente_id"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_EEAFE124A5237D77F8D35771"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]

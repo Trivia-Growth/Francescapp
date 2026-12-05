@@ -131,6 +131,31 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
   ].join('\n');
 }
 
+/** Rotas da tabela que ficam SEM regra no `netlify.toml` (05/12/2026). A publicação de produção
+ * da Netlify falha com 500 em `updateSiteDeploy` acima de ~200 regras assinadas (199 publicou;
+ * 212 falhou, com CLI 17 e 27, enquanto o rascunho, que não resolve as assinaturas, passa).
+ * Sem regra, o caminho responde 404 na Netlify; a Edge e a tabela não mudam. Entram aqui:
+ * - sondagens `/disponibilidade` que o web não chama (nenhum cliente em `web/` ou nos contratos);
+ * - convites familiares pelo app e a ativação do convite, sem cliente e travados por
+ *   `FFCM_CONVITE_FAMILIAR_ATIVO` (só respondem 503);
+ * - complexidade do caso (B5), fora do caderno de 07/12: o painel se omite no 404. Volta com
+ *   a regra por prefixo. */
+export const rotasSemRegraNetlify: ReadonlySet<string> = new Set([
+  '/api/plano-crise/disponibilidade',
+  '/api/orientacoes/disponibilidade',
+  '/api/encaminhamentos/disponibilidade',
+  '/api/saude/disponibilidade',
+  '/api/pendencias/disponibilidade',
+  '/api/avisos/disponibilidade',
+  '/api/financeiro/disponibilidade',
+  '/api/agenda/realizacao/disponibilidade',
+  '/api/admin/convites-familiares',
+  '/api/admin/convites-familiares/cancelamento',
+  '/api/admin/convites-familiares/consulta',
+  '/api/auth/familiar/ativar',
+  caminhoComplexidadeCaso,
+]);
+
 /** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` ou `api` geram regra:
  * caminho em `netlify` continua atendido pela função que o declara em `config.path`. */
 export function gerarBlocoNetlifyToml(
@@ -143,7 +168,7 @@ export function gerarBlocoNetlifyToml(
     vistos.add(rota.padrao);
   }
   const regras = tabela
-    .filter((rota) => rota.destino !== 'netlify')
+    .filter((rota) => rota.destino !== 'netlify' && !rotasSemRegraNetlify.has(rota.padrao))
     .map((rota) => regraNetlify(rota, base));
   return [marcadorInicio, ...regras.flatMap((regra) => ['', regra]), '', marcadorFim].join('\n');
 }
