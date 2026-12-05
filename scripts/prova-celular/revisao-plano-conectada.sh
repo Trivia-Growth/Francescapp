@@ -40,7 +40,8 @@ done
 scripts/local/pilha.sh servir api \
   FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev \
   FFCM_VAULT_DB_CA='' FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true \
-  FFCM_PACIENTES_ATIVADO=true FFCM_PLANO_ATIVADO=true FFCM_CAMPO_EXTRA_PLANO_ATIVO=true >"$log/servidor.log" 2>&1 &
+  FFCM_PACIENTES_ATIVADO=true FFCM_PLANO_ATIVADO=true FFCM_CAMPO_EXTRA_PLANO_ATIVO=true \
+  FFCM_AUTH_FAMILIAR_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_CONSULTA_PACIENTE_FAMILIAR=true >"$log/servidor.log" 2>&1 &
 servidor=$!
 for tentativa in $(seq 1 60); do
   grep -q 'servidor-local:' "$log/servidor.log" && break

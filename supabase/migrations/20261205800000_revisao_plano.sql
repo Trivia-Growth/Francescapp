@@ -114,6 +114,16 @@ create policy j9_auditoria on auditoria.evento for insert to ffcmapp_revisao_pla
     and acao in ('api.revisao_plano.consultar', 'api.revisao_plano.lembretes',
                  'api.revisao_plano.ajustar', 'api.revisao_plano.registrar'));
 
+-- J8 fornece a origem do Portal, com a mesma flag já usada para a equipe.
+do $$
+begin
+  if to_regprocedure('api.origens_avisos_familia(uuid,text[])') is not null then
+    grant usage on schema operacao to ffcmapp_portal_familia_owner;
+    create policy j9_flag_plano_portal on identidade.configuracao_sistema for select to ffcmapp_portal_familia_owner
+      using (chave = 'ffcm.plano.ativo');
+  end if;
+end $$;
+
 set local role ffcmapp_revisao_plano_owner;
 
 -- A mesma data civil vale para o Plano, o lembrete e a Central.
@@ -144,7 +154,14 @@ language sql stable security invoker set search_path = '' as $$
   cross join lateral (
     select (r.registrada_em at time zone 'America/Sao_Paulo')::date as revisada,
       (coalesce(r.registrada_em,
-        (select min(a.criado_em) from cadastro.acompanhamento_caso a where a.paciente_id = p.id and a.situacao = 'ativo'),
+        (select a.criado_em
+          from (
+            select x.criado_em, x.versao, x.situacao,
+              lag(x.situacao) over (order by x.versao) as anterior
+            from cadastro.acompanhamento_caso x where x.paciente_id = p.id
+          ) a
+          where a.situacao = 'ativo' and a.anterior is distinct from 'ativo'
+          order by a.versao desc limit 1),
         (select min(v.criado_em) from cadastro.objetivo_cuidado o join cadastro.objetivo_cuidado_versao v
           on v.objetivo_id = o.id and v.versao = 1 where o.paciente_id = p.id),
         p.criado_em) at time zone 'America/Sao_Paulo')::date as data_base
@@ -182,7 +199,7 @@ revoke all on function operacao.plano_tem_objetivo_publico(uuid), operacao.revis
 create function operacao.planos_vencidos(p_paciente_ids uuid[])
 returns table (paciente_id uuid, desde date)
 language sql stable security definer set search_path = '' set row_security = on as $$
-  select p.id, x.proxima_revisao
+  select p.id, x.proxima_revisao + 1
   from cadastro.paciente p cross join lateral operacao.prazo_revisao_plano(p.id) x
   where cardinality(p_paciente_ids) <= 2000 and p.id = any(p_paciente_ids)
     and exists (select 1 from public.usuario u where u.perfil in ('administrador', 'profissional'))

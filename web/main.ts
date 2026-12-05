@@ -1,12 +1,11 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
+import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
   createElement,
   createRef,
   Fragment,
-  lazy,
-  Suspense,
   type ReactElement,
   type ComponentProps,
   useLayoutEffect,
@@ -126,20 +125,9 @@ function elemento<T extends HTMLElement>(id: string): T {
   return encontrado as T;
 }
 
-const RevisaoDoPlano = lazy(() =>
-  import('./revisao-plano.js').then((m) => ({ default: m.RevisaoDoPlano })),
-);
-const LembretesDeRevisao = lazy(() =>
-  import('./revisao-plano.js').then((m) => ({ default: m.LembretesDeRevisao })),
-);
-
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 const lembretesDaSessao = (sessionId: string) =>
-  createElement(
-    Suspense,
-    { fallback: null },
-    createElement(LembretesDeRevisao, { api, key: sessionId }),
-  );
+  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
 
 /* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
  * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
@@ -2237,15 +2225,11 @@ function secoesDaFicha(
         return createElement(
           'div',
           { className: 'grid min-w-0 gap-sistema-4' },
-          createElement(
-            Suspense,
-            { fallback: null },
-            createElement(RevisaoDoPlano, {
-              key: `${sessao?.session_id}:${aberto.pacienteId}`,
-              api,
-              pacienteId: aberto.pacienteId,
-            }),
-          ),
+          createElement(RevisaoPlanoAssincrona, {
+            key: `${sessao?.session_id}:${aberto.pacienteId}`,
+            api,
+            pacienteId: aberto.pacienteId,
+          }),
           telaPlano,
         );
       },

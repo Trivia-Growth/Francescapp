@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { chromium, expect, type Page } from '@playwright/test';
+import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
@@ -120,7 +120,7 @@ insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposica
 insert into cadastro.objetivo_cuidado(id,paciente_id) values ('${objetivoId}','${caso}');
 insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade)
  values ('${registroId}','${objetivoId}',1,${objetivo},'${pessoa(2)}','publica');
-update identidade.configuracao_sistema set valor='true' where chave in ('ffcm.pacientes.ativo','ffcm.campo_extra_plano.ativo');
+update identidade.configuracao_sistema set valor='true' where chave in ('ffcm.pacientes.ativo','ffcm.campo_extra_plano.ativo','ffcm.portal_familia.ativo');
 commit;
 `);
 
@@ -177,31 +177,57 @@ async function capturar(pagina: Page, diretorio: string, nome: string) {
   });
 }
 
+async function contextoDaPessoa(
+  navegador: Browser,
+  n: number,
+  largura: number,
+  modo: 'google' | 'interno',
+) {
+  const conta = await criarSessaoFicticia(ambiente, n, {
+    fluxo,
+    ...(modo === 'interno' ? { metodoAuth: 'password' } : {}),
+  });
+  const contexto = await navegador.newContext({
+    viewport: { width: largura, height: largura === 390 ? 844 : 900 },
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    serviceWorkers: 'block',
+  });
+  await contexto.route('**/*', (rota) =>
+    new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
+  );
+  await contexto.addCookies(
+    [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+  );
+  await contexto.addInitScript(
+    ({ sid, fluxo, modo }) => {
+      sessionStorage.setItem('modo-acesso', modo);
+      sessionStorage.setItem(`fluxo-${modo}`, fluxo);
+      sessionStorage.setItem(`sessao-${modo}`, sid);
+    },
+    { sid: sessao(n), fluxo, modo },
+  );
+  return { contexto, headers: { 'x-sessao': sessao(n), 'x-fluxo': fluxo } };
+}
+
 const navegador = await chromium.launch();
 try {
-  const conta = await criarSessaoFicticia(ambiente, 2, { fluxo });
+  const admin = integradaCentral ? await contextoDaPessoa(navegador, 1, 1440, 'google') : null;
+  const caminhoCentral = `${origem}/api/operacao/atencao`;
+  const centralHttpTemVencida = async () => {
+    if (!admin) return false;
+    const resposta = await admin.contexto.request.get(caminhoCentral, { headers: admin.headers });
+    assert.equal(resposta.status(), 200, await resposta.text());
+    const dados = (await resposta.json()).dados;
+    return dados.casos.some(
+      (item: { paciente_id: string; motivos: { motivo: string }[] }) =>
+        item.paciente_id === caso &&
+        item.motivos.some((motivo) => motivo.motivo === 'plano_vencido'),
+    );
+  };
+  if (admin) assert.equal(await centralHttpTemVencida(), true);
   for (const largura of [390, 1440]) {
-    const contexto = await navegador.newContext({
-      viewport: { width: largura, height: largura === 390 ? 844 : 900 },
-      locale: 'pt-BR',
-      timezoneId: 'America/Sao_Paulo',
-      serviceWorkers: 'block',
-    });
-    await contexto.route('**/*', (rota) =>
-      new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
-    );
-    await contexto.addCookies(
-      [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
-    );
-    await contexto.addInitScript(
-      ({ sid, fluxo }) => {
-        sessionStorage.setItem('modo-acesso', 'google');
-        sessionStorage.setItem('fluxo-google', fluxo);
-        sessionStorage.setItem('sessao-google', sid);
-      },
-      { sid: sessao(2), fluxo },
-    );
-    const headers = { 'x-sessao': sessao(2), 'x-fluxo': fluxo };
+    const { contexto, headers } = await contextoDaPessoa(navegador, 2, largura, 'google');
     const direta = await contexto.request.get(origem + apiLembretes, { headers });
     assert.equal(direta.status(), 200, await direta.text());
     assert.match(direta.headers()['cache-control'] ?? '', /no-store/);
@@ -257,7 +283,12 @@ try {
       assert.equal(atual.status(), 200, await atual.text());
       assert.deepEqual((await atual.json()).dados, []);
       await expect(lembretes).toHaveCount(0);
-      if (integradaCentral) assert.equal(centralTemVencida(), 'f');
+      if (integradaCentral) {
+        assert.equal(centralTemVencida(), 'f');
+        assert.equal(await centralHttpTemVencida(), false);
+        const centralProfissional = await contexto.request.get(caminhoCentral, { headers });
+        assert.equal(centralProfissional.status(), 403);
+      }
       if (integradoPortal) {
         assert.equal(avisosDaFamilia(8), '1');
         assert.equal(avisosDaFamilia(7), '0');
@@ -265,11 +296,61 @@ try {
     }
     await contexto.close();
   }
+  await admin?.contexto.close();
+  if (integradoPortal) {
+    const caminho = `${origem}/api/familiar/pacientes/${caso}/avisos`;
+    const familia = await contextoDaPessoa(navegador, 6, 390, 'interno');
+    const outraFamilia = await contextoDaPessoa(navegador, 7, 390, 'interno');
+    const proprio = await familia.contexto.request.get(caminho, { headers: familia.headers });
+    assert.equal(proprio.status(), 200, await proprio.text());
+    assert.ok(
+      (await proprio.json()).dados.itens.some(
+        (item: { tipo: string }) => item.tipo === 'plano_revisado',
+      ),
+    );
+    const indevido = await outraFamilia.contexto.request.get(caminho, {
+      headers: outraFamilia.headers,
+    });
+    assert.equal(indevido.status(), 403, await indevido.text());
+
+    const portal = await familia.contexto.newPage();
+    await portal.goto(`${origem}/#paciente/${caso}/dados`);
+    await portal.getByRole('button', { name: /Avisos 1 não lido/ }).click();
+    const sino = portal.getByRole('region', { name: 'Central de avisos' });
+    await expect(sino.getByRole('link', { name: 'Ver plano' })).toBeVisible();
+    await capturar(portal, saida, 'build-portal-plano-revisado-390');
+    await familia.contexto.close();
+    await outraFamilia.contexto.close();
+  }
+
+  const semChunk = await contextoDaPessoa(navegador, 2, 390, 'google');
+  let tentativas = 0;
+  await semChunk.contexto.route(/\/assets\/revisao-plano-[\w-]+\.js$/, (rota) => {
+    tentativas += 1;
+    return rota.abort();
+  });
+  const pagina = await semChunk.contexto.newPage();
+  const erroLocal = pagina.getByText('Não foi possível mostrar a revisão do plano', {
+    exact: true,
+  });
+  await pagina.goto(`${origem}/#home`);
+  await expect(erroLocal).toBeVisible();
+  await expect(pagina.getByRole('link', { name: /Abrir casos/ })).toBeVisible();
+  await pagina.goto(`${origem}/#carteira`);
+  await expect(erroLocal).toBeVisible();
+  await expect(pagina.getByRole('heading', { name: 'Casos', exact: true })).toBeVisible();
+  await pagina.goto(`${origem}/#paciente/${caso}/plano`);
+  await expect(erroLocal).toBeVisible();
+  await expect(
+    pagina.getByText('Ampliar a autonomia na rotina da manhã', { exact: true }),
+  ).toBeVisible();
+  assert.ok(tentativas > 0);
+  await semChunk.contexto.close();
 } finally {
   await navegador.close();
 }
 console.log(
-  'J9: caminho conectado a 390/1440 px, outro caso recusado e lembrete limpo após gravar.',
+  'J9: caminho conectado a 390/1440 px, outro caso recusado, lembrete limpo após gravar e falha de chunk isolada.',
 );
 
 if (integradaCentral && integradoPortal)

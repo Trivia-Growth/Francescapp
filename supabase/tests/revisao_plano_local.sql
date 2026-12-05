@@ -5,7 +5,6 @@
 create role ffcmapp_central_atencao_owner nologin nobypassrls;
 grant usage on schema operacao to ffcmapp_central_atencao_owner;
 \ir ../migrations/20261205800000_revisao_plano.sql
-\ir ../migrations/20261205800100_integrar_revisao_plano_avisos.sql
 
 begin;
 create function pg_temp.pedir_revisao(sid uuid, operacao text, entrada jsonb, assinar boolean default true)
@@ -102,6 +101,20 @@ begin
   if resposta->>'proxima_revisao' is distinct from (hoje + 18)::text then
     raise exception 'PRIMEIRA_REVISAO_NAO_USOU_CRIACAO_DO_PLANO: %', resposta;
   end if;
+  -- O prazo de uma reabertura nasce na transição para ativo, sem reiniciar na edição seguinte.
+  for caso in select * from (values (2,'ativo',50),(3,'encerrado',18),(4,'ativo',5),(5,'ativo',3))
+      as c(versao,situacao,dias) loop
+    insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+      values (gen_random_uuid(),admin,'api.editar_paciente','paciente',caso_b,'permitido',gen_random_uuid())
+      returning id into auditoria;
+    insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id,criado_em)
+      values (gen_random_uuid(),caso_b,caso.versao,caso.situacao,outro_cm,auditoria,admin,
+        (hoje - caso.dias)::timestamp at time zone 'America/Sao_Paulo');
+  end loop;
+  resposta := pg_temp.pedir_revisao(sid_outro,'consultar',jsonb_build_object('paciente_id',caso_b));
+  if resposta->>'proxima_revisao' is distinct from (hoje + 25)::text then
+    raise exception 'REABERTURA_NAO_USOU_INICIO_DO_PERIODO_ATIVO: %', resposta;
+  end if;
 
   perform public.acessos_claims_fixture(cm,sid_cm,'password');
   resposta := pg_temp.pedir_revisao(sid_cm,'consultar',alvo);
@@ -116,6 +129,9 @@ begin
   set local role ffcmapp_central_atencao_owner;
   if (select array_agg(paciente_id) from operacao.planos_vencidos(array[caso_a,caso_b]))
     is distinct from array[caso_a] then raise exception 'CENTRAL_SEM_MOTIVO'; end if;
+  if (select desde from operacao.planos_vencidos(array[caso_a])) is distinct from hoje then
+    raise exception 'CENTRAL_DESDE_DEVE_SER_O_PRIMEIRO_DIA_VENCIDO';
+  end if;
   reset role;
 
   if pg_temp.pedir_revisao(sid_cm,'registrar',alvo || '{"versao":0}',false)#>>'{erro,codigo}' is distinct from negado then

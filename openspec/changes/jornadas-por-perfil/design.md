@@ -105,10 +105,11 @@ Estende o modelo de FR-072 com `audiencia = familia` e quatro tipos: `retorno_re
 
 `cadastro.cadencia_revisao_plano` guarda caso, intervalo em dias (padrão 30) e vigência versionada.
 
-- A próxima revisão é a última revisão registrada do plano mais o intervalo. Sem registro, a primeira previsão usa o início do acompanhamento e, na falta dele, a criação do plano. Para casos legados sem nenhum desses marcos, usa a data de cadastro do caso.
+- A próxima revisão é a última revisão registrada do plano mais o intervalo. Sem registro, a primeira previsão usa o início do período ativo mais recente do acompanhamento e, na falta dele, a criação do plano. Para casos legados sem nenhum desses marcos, usa a data de cadastro do caso.
 - A Administradora e o CM vigente podem ajustar a cadência. Somente o CM vigente com vínculo atual registra a revisão, conforme a regra de substituição em vigor.
 - Seu dia e Casos mostram o lembrete ao CM a partir de sete dias antes do prazo, incluindo o dia do prazo. O vencimento começa no dia seguinte, na data civil de São Paulo.
-- Vencida, ela gera o motivo `plano_vencido` (J3) e um aviso ao CM responsável (FR-072, audiência equipe).
+- A Central (J3) consome `operacao.planos_vencidos(uuid[])`. O campo `desde` é o primeiro dia vencido.
+- A J9 entrega os lembretes projetados em Seu dia e Casos. O aviso no sino da equipe de FR-072 fica para uma integração posterior entre J8 e J9.
 - Registrar a revisão gera o aviso `plano_revisado` à família somente quando houver item do plano publicado para ela.
 
 ### 8. Registro rápido
