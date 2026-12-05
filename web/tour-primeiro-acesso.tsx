@@ -26,12 +26,21 @@ export function TourPrimeiroAcesso({ definicao, aoEncerrar, revisao = false }: P
   const corpo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // O botão principal é trocado no último passo e some da árvore: o foco volta a ele em cada
-    // passo, para Enter seguir avançando sem a pessoa procurar o botão. O leitor de tela lê o
-    // passo novo pela região `aria-live`, que não muda de lugar.
+    // O botão principal é trocado no último passo e o Voltar some no primeiro: se o foco estava
+    // num botão que saiu da árvore, volta ao principal e Enter segue avançando. Foco que
+    // continua num botão do tour não é mexido, para o leitor de tela terminar de anunciar o
+    // passo pela região `aria-live`.
     if (posicao === 0) return;
-    corpo.current
-      ?.closest('[role="dialog"]')
+    const dialogo = corpo.current?.closest('[role="dialog"]');
+    const ativo = document.activeElement;
+    if (
+      ativo instanceof HTMLElement &&
+      ativo.isConnected &&
+      ativo.hasAttribute('data-acao') &&
+      dialogo?.contains(ativo)
+    )
+      return;
+    dialogo
       ?.querySelector<HTMLElement>('[data-acao="tour-proximo"], [data-acao="tour-concluir"]')
       ?.focus();
   }, [posicao]);

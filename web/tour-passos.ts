@@ -37,7 +37,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       {
         titulo: 'Ajustes ficam em Administração',
         texto:
-          'Acessos, equipe, valores e o prazo de "sem registro" ficam em "Administração". Este tour pode ser revisto em "Como funciona".',
+          'Acessos, equipe e o prazo de "sem registro" ficam em "Administração". Este tour pode ser revisto em "Como funciona".',
       },
     ],
     primeiraAcao: { rotulo: 'Ver os casos em atenção', hash: '#home' },
@@ -121,7 +121,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       {
         titulo: 'Conte o que você observa',
         texto:
-          'Em "Relatar no Diário" você conta quando e o que aconteceu, e a coordenação lê. Não é um canal de urgência.',
+          'Em "Relatar no Diário" você conta quando e o que aconteceu, e a coordenação vai ler.',
       },
       {
         titulo: 'Dúvidas? Estamos por perto',
