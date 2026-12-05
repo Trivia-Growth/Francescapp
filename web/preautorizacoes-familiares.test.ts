@@ -318,10 +318,12 @@ describe('quem alcança a seção de acesso da família', () => {
     await montarCascaParaTeste();
     await vi.waitFor(() =>
       expect(document.getElementById('ficha-painel')?.textContent).toContain(
-        'Quem a equipe autorizou a acompanhar este caso',
+        'Quem da família acompanha este caso pelo aplicativo',
       ),
     );
-    expect(caminhos).toContain('/api/admin/preautorizacoes-familiares');
+    // Orca 27: a seção consulta o vínculo de conta Família, não o convite (ainda desligado).
+    expect(caminhos).toContain('/api/vinculo-familia');
+    expect(caminhos).not.toContain('/api/admin/preautorizacoes-familiares');
   });
 
   it('sem a capacidade de administrar concessões a seção não existe nem é consultada', async () => {
@@ -332,8 +334,9 @@ describe('quem alcança a seção de acesso da família', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.getElementById('ficha-aba-acesso-familia')).toBeNull();
     expect(document.getElementById('ficha-painel')?.textContent).not.toContain(
-      'Quem a equipe autorizou a acompanhar este caso',
+      'Quem da família acompanha este caso pelo aplicativo',
     );
+    expect(caminhos).not.toContain('/api/vinculo-familia');
     expect(caminhos).not.toContain('/api/admin/preautorizacoes-familiares');
   });
 });
