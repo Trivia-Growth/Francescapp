@@ -21,6 +21,7 @@ servidor=
 limpar() {
   status=$?
   [ -z "$servidor" ] || kill "$servidor" 2>/dev/null || :
+  [ -z "${FFCM_E2E_AUTH_PORTA:-}" ] || FFCM_EDGE_PORTA=$FFCM_E2E_AUTH_PORTA "$local/pilha-edge-local.sh" parar >/dev/null 2>&1 || :
   if [ "$status" != 0 ]; then
     tail -n 30 "$log" >&2
     for deno in "$FFCM_PILHA_DIR"/deno-*.log; do [ ! -f "$deno" ] || tail -n 40 "$deno" >&2; done
@@ -35,8 +36,16 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 FFCM_PROVA_EDGE_FUNCAO=api FFCM_PILHA_COFRE=pooler "$local/pilha.sh" servir api \
   FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true FFCM_ACESSOS_ATIVADOS=true \
-  FFCM_PACIENTES_ATIVADO=true FFCM_SUPABASE_AUTH_SECRET_KEY="$segredo" >"$log" 2>&1 9>&- &
+  FFCM_PACIENTES_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_SUPABASE_AUTH_SECRET_KEY="$segredo" >"$log" 2>&1 9>&- &
 servidor=$!
+# As rotas /api/auth/* têm destino `edge` (função `auth`), que a agregadora não atende: a função
+# `auth` sobe numa porta livre do slot (+3) e a prova assina esses pedidos como a Netlify.
+desloc=$(( (${FFCM_PILHA_SLOT:-1} - 1) * 20 ))
+export FFCM_E2E_AUTH_PORTA=$((55429 + desloc))
+FFCM_EDGE_PORTA=$FFCM_E2E_AUTH_PORTA "$local/pilha-edge-local.sh" servir auth \
+  FFCM_APP_ORIGIN="http://localhost:$FFCM_SERVIDOR_LOCAL_PORTA" FFCM_AUTH_ATIVADO=true \
+  FFCM_AUTH_INTERNO_ATIVADO=true FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=$((55425 + desloc)) \
+  FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= >>"$log" 2>&1
 for _ in $(seq 1 60); do
   grep -q 'servidor-local:' "$log" && break
   kill -0 "$servidor" 2>/dev/null || { cat "$log" >&2; exit 1; }

@@ -14,6 +14,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
+import { derivarSegredoDaRegra } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
@@ -82,7 +84,8 @@ begin;
 set local session_replication_role=replica;
 update cadastro.paciente set nome_cifrado=${textoSql(JSON.stringify(nome))} where id='${caso}';
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
-values (gen_random_uuid(),'ffcm.acessos.ativo','true','booleano','Prova Orca 27','servidor')
+select gen_random_uuid(),chave,'true','booleano','Prova Orca 27','servidor'
+from unnest(array['ffcm.acessos.ativo','ffcm.pacientes.ativo']) chave
 on conflict (chave) do update set valor='true';
 insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
 values ('60000000-0000-4000-8000-000000000001','${pessoa(1)}','api.editar_paciente','paciente','${caso}','permitido',gen_random_uuid());
@@ -137,8 +140,41 @@ const codigoDe = async (alvo) => {
   assert.match(codigo, /^[0-9]{6,10}$/);
   return codigo;
 };
+// /api/auth/* vai à função `auth` (destino `edge`), com o rewrite assinado como a Netlify faz.
+const portaAuth = process.env.FFCM_E2E_AUTH_PORTA;
+const mestra = process.env.FFCM_PROXY_ASSINATURA_MESTRA;
+assert.ok(portaAuth && mestra);
+const pedirAuth = async (caminho, headers, corpo) => {
+  const assinatura = await assinarComoNetlify(
+    { site_url: origem },
+    { segredo: await derivarSegredoDaRegra(mestra, 'auth', caminho) },
+  );
+  const resposta = await fetch(`http://127.0.0.1:${portaAuth}/auth${caminho}`, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+      'x-nf-sign': assinatura,
+      'x-region': 'sa-east-1',
+    },
+    body: JSON.stringify(corpo),
+    redirect: 'manual',
+  });
+  const texto = await resposta.text();
+  let json;
+  try {
+    json = JSON.parse(texto);
+  } catch {
+    json = texto;
+  }
+  return { status: resposta.status, json, resposta };
+};
 const entrarComSenha = (alvo, senhaAlvo, f) =>
-  pedir('/api/auth/interno', { Origin: origem, 'X-Fluxo': f }, { email: alvo, senha: senhaAlvo });
+  pedirAuth(
+    '/api/auth/interno',
+    { Origin: origem, 'X-Fluxo': f },
+    { email: alvo, senha: senhaAlvo },
+  );
 
 const admin = await equipe(1);
 
@@ -229,7 +265,7 @@ assert.equal(
 console.log('2b. JWT do GoTrue antes do código: admissão nula, nenhuma sessão de aplicação');
 
 // 3. Código pela rota real e entrada com a MESMA senha.
-const verificado = await pedir(
+const verificado = await pedirAuth(
   '/api/auth/interno/confirmacao/verificar',
   { Origin: origem },
   { email, codigo: await codigoDe(email) },
@@ -341,19 +377,14 @@ const negar = async (rotulo, headers, caminho, corpo, esperado = 403) => {
   const r = await pedir(caminho, headers, corpo);
   assert.equal(r.status, esperado, `${rotulo}: ${JSON.stringify(r.json)}`);
 };
-const prof5 = await equipe(5);
 await negar('família lista', familia, `/api/vinculo-familia?paciente_id=${caso}`);
 await negar('família revoga', familia, '/api/vinculo-familia/revogacao', {
   paciente_id: caso,
   acesso_id: acesso,
   motivo: 'x',
 });
-await negar('profissional sem alçada vincula', prof5.headers, '/api/vinculo-familia', {
-  paciente_id: caso,
-  acesso_id: crypto.randomUUID(),
-  email,
-  motivo: 'x',
-});
+// Profissional comum com vínculo e sem responsabilidade: coberto em vinculo_familia_local.sql
+// (a pessoa 5 da fixture `plano` não tem sessão vigente).
 const cm = await equipe(2);
 await negar('CM em outro caso', cm.headers, '/api/vinculo-familia', {
   paciente_id: outroCaso,
@@ -390,7 +421,7 @@ assert.equal(
   't',
 );
 console.log(
-  '6. negativos: família 403, profissional sem alçada 403, CM em outro caso 403, sem sessão 401, origem alheia 403, e-mail sem conta 404; nada mudou',
+  '6. negativos: família 403, CM em outro caso 403, sem sessão 401, origem alheia 403, e-mail sem conta 404; nada mudou',
 );
 
 // Capturas da Ficha (Administradora) a 390 e 1440 px, com a conta vinculada.
@@ -423,10 +454,20 @@ if (evidencias) {
       const erros = [];
       pagina.on('pageerror', (e) => erros.push(String(e)));
       await pagina.goto(`${origem}/#paciente/${caso}/acesso-familia`);
-      await expect(
-        pagina.getByRole('heading', { name: 'Acesso da família', level: 2 }),
-      ).toBeVisible();
-      await expect(pagina.getByText('Helena Família Fictícia')).toBeVisible();
+      try {
+        await expect(
+          pagina.getByRole('heading', { name: 'Acesso da família', level: 2 }),
+        ).toBeVisible({ timeout: 20_000 });
+        await expect(pagina.getByText('Helena Família Fictícia')).toBeVisible();
+      } catch (erro) {
+        await pagina.screenshot({ path: join(evidencias, `falha-${width}.png`), fullPage: true });
+        console.error('URL na falha:', pagina.url(), erros);
+        for (const c of [`/api/pacientes/${caso}`, '/api/pacientes', '/api/sessao']) {
+          const r = await pedir(c, sessaoAdmin.headers);
+          console.error('diagnostico', c, r.status, JSON.stringify(r.json).slice(0, 200));
+        }
+        throw erro;
+      }
       await pagina.evaluate(() => document.fonts.ready);
       assert.ok(
         await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

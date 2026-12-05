@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Tarefas 1 a 5 implementadas: conta interna nasce confirmada no Auth com o código como prova de posse; `api.vinculo_familia` (migration `20261210300000`), domínio `vinculo-familia` na agregadora e a seção "Acesso da família" da Ficha dão, listam e encerram acesso de conta Família. Prova conectada em execução.
+Tarefas 1 a 5 implementadas: conta interna nasce confirmada no Auth com o código como prova de posse; `api.vinculo_familia` (migration `20261211500000`), domínio `vinculo-familia` na agregadora e a seção "Acesso da família" da Ficha dão, listam e encerram acesso de conta Família. Prova conectada em execução.
 
 ## Última tarefa concluída
 
@@ -18,7 +18,7 @@ Tarefas 1 a 5 implementadas: conta interna nasce confirmada no Auth com o códig
 
 ## Bloqueadores
 
-- Publicação (fora desta fatia, exige autorização): migrations remotas `20261210300000` e `20261210300100`, publicação da agregadora `api` e as variáveis `NETLIFY_ASSINATURA_ROTA_B283FEA1EDAA30690D6DE4E3` (`/api/vinculo-familia/revogacao`) e `NETLIFY_ASSINATURA_ROTA_6064A00724D3C9301A79665C` (`/api/vinculo-familia`) no contexto production da Netlify.
+- Publicação (fora desta fatia, exige autorização): migrations remotas `20261211500000` e `20261211500100`, publicação da agregadora `api` e as variáveis `NETLIFY_ASSINATURA_ROTA_B283FEA1EDAA30690D6DE4E3` (`/api/vinculo-familia/revogacao`) e `NETLIFY_ASSINATURA_ROTA_6064A00724D3C9301A79665C` (`/api/vinculo-familia`) no contexto production da Netlify.
 - Contas internas já criadas em produção sem senha não são reparadas por esta fatia.
 - Fora desta fatia (pedido da coordenação em 05/12/2026): revogar e reativar conta interna em Configuração › Acessos, com auditoria e queda da sessão ativa. Não há RPC nem estado para isso hoje (`identidade.acesso_gerenciado` não tem estado revogado); precisa de fatia própria.
 
