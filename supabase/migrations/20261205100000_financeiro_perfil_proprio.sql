@@ -24,7 +24,8 @@ set local lock_timeout = '5s';
 --      vigente. Fecha, no dado, todo caminho clínico que autoriza só por vínculo (turno,
 --      anexos, recibos) e a corrida entre conceder vínculo e converter a conta.
 --
--- O que NÃO muda: nenhuma função clínica é tocada. Diário, Anamnese, Plano, Saúde, Turno,
+-- O que NÃO muda: nenhuma função clínica é reescrita; só o gate comum de turno ganha a recusa
+-- explícita do perfil (ver abaixo). Diário, Anamnese, Plano, Saúde, Turno,
 -- Tarefas e a Carteira autorizam por lista fechada de perfis (`administrador`, `profissional`
 -- ou só `profissional`), então o perfil novo fica fora delas por ausência, provado em
 -- supabase/tests/financeiro_perfil_proprio_producao.sql. A concessão de vínculo de caso
@@ -87,6 +88,13 @@ select pg_temp.fp_trocar('operacao.criar_concessao_equipe_privado(jsonb)',
 select pg_temp.fp_trocar('operacao.financeiro_audiencia_privada(uuid,uuid)',
   $a$and (c.perfil = 'administrador' or c.habilitado_financeiro) for share;$a$,
   $d$and (c.perfil in ('administrador', 'financeiro') or c.habilitado_financeiro) for share;$d$, 2);
+
+-- Gate comum das operações de turno (execução, anexos, ficha de plantão, localização,
+-- relatório, recibo de exportação): autoriza por vínculo, sem lista de perfil. A conta
+-- Financeiro é recusada aqui também, além do gatilho que a impede de ter vínculo.
+select pg_temp.fp_trocar('operacao.autorizar_execucao_turno(jsonb,text[])',
+  $a$if ctx is null then raise insufficient_privilege;end if;$a$,
+  $d$if ctx is null or ctx->>'perfil' = 'financeiro' then raise insufficient_privilege;end if;$d$, 1);
 
 -- 3. Despesa: o perfil financeiro alcança todos os casos, sem vínculo.
 select pg_temp.fp_trocar('operacao.financeiro_despesa_privada(jsonb)',

@@ -68,7 +68,7 @@ function ConverterConta({
         const codigo = codigoDe(erro);
         definirAviso(
           codigo === 'conflito' || codigo === 'conflito_idempotencia'
-            ? 'Não deu para converter. Confira se a pessoa ainda está vinculada a algum caso (revogue na Equipe do caso) e recarregue a lista.'
+            ? 'Não deu para converter. Confira se a pessoa ainda está vinculada a algum caso (revogue na Equipe do caso) e recarregue a lista. Conta criada em Acessos (login por senha) e conta com marca de crise não são convertidas: convide uma conta nova com o perfil Financeiro em Equipe.'
             : codigo === 'sem_permissao'
               ? 'Sua conta não pode converter contas.'
               : 'Não foi possível converter agora. Tente de novo.',
@@ -84,7 +84,7 @@ function ConverterConta({
       <p id={`${id}-texto`} className="m-0 text-(length:--texto-1) text-texto-suave">
         {confirmando
           ? 'Ao converter, a pessoa deixa de ver casos, Diário, Anamnese, Plano, Saúde, Meu turno e Tarefas, passa a ver o financeiro de todos os casos e precisa entrar de novo. Os vínculos de caso precisam estar revogados.'
-          : 'Esta conta é de profissional com a marca do financeiro. Para separar dinheiro de prontuário, converta-a em conta do Financeiro.'}
+          : 'Esta conta é de profissional com a marca do financeiro. Para separar dinheiro de prontuário, converta-a em conta do Financeiro (contas criadas em Acessos não são convertidas; nesse caso, convide uma conta nova com o perfil Financeiro).'}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {confirmando ? (

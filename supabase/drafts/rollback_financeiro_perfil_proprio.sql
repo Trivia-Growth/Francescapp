@@ -41,6 +41,9 @@ end $f$;
 select pg_temp.fp_desfazer('operacao.criar_concessao_equipe_privado(jsonb)',
   $a$coalesce(e->>'perfil','') not in ('administrador','profissional','financeiro')$a$,
   $d$coalesce(e->>'perfil','') not in ('administrador','profissional')$d$, 1);
+select pg_temp.fp_desfazer('operacao.autorizar_execucao_turno(jsonb,text[])',
+  $a$if ctx is null or ctx->>'perfil' = 'financeiro' then raise insufficient_privilege;end if;$a$,
+  $d$if ctx is null then raise insufficient_privilege;end if;$d$, 1);
 select pg_temp.fp_desfazer('operacao.financeiro_audiencia_privada(uuid,uuid)',
   $a$and (c.perfil in ('administrador', 'financeiro') or c.habilitado_financeiro) for share;$a$,
   $d$and (c.perfil = 'administrador' or c.habilitado_financeiro) for share;$d$, 2);

@@ -116,7 +116,11 @@ begin
   'plano',pg_temp.fp_rpc(ator,sid,'plano_cuidado_privado','api.ler_plano_cuidado',e||jsonb_build_object('limite',20,'cursor',null)),
   'saude',pg_temp.fp_rpc(ator,sid,'saude_operacao_privada','api.ler_saude',e),
   'tarefas',pg_temp.fp_rpc(ator,sid,'tarefa_cuidado_privado','api.ler_tarefas_cuidado',e),
-  'turno',pg_temp.fp_rpc(ator,sid,'turno_privado','api.consultar_turno',e));
+  'turno',pg_temp.fp_rpc(ator,sid,'turno_privado','api.consultar_turno',e),
+  -- Operações auxiliares de Meu turno pelo gate comum (catálogo da execução, recibo de exportação).
+  'turno_catalogo',pg_temp.fp_rpc(ator,sid,'turno_execucao','api.consultar_catalogo_turno',e),
+  'turno_exportacao',pg_temp.fp_rpc(ator,sid,'turno_relatorio','api.consultar_exportacao_turno',
+   e||jsonb_build_object('exportacao_id',gen_random_uuid())));
 end $$;
 
 -- Atores: administrador A; financeiro F (perfil próprio, sem marca); profissional P (marcado no
@@ -178,6 +182,11 @@ begin
  if operacao.objeto_comprovante_autorizado('financeiro-comprovantes','fp-d2',false) is not true then raise exception 'A_COMPROVANTE'; end if;
  perform pg_temp.fp_ok(pg_temp.fp_rpc(f,sf,'financeiro_valor_privado','api.consultar_valor_acordado',
   jsonb_build_object('profissional_usuario_id',p)),'A_VALOR');
+ r:=pg_temp.fp_ok(pg_temp.fp_rpc(f,sf,'financeiro_apuracao_privado','api.consultar_apuracao_repasse',
+  jsonb_build_object('profissional_usuario_id',p,'periodo_inicio','2026-11-01','periodo_fim','2026-11-30')),'A_APURACAO');
+ if not exists(select 1 from auditoria.evento where request_id=(r->>'fp_req')::uuid and resultado='permitido') then
+  raise exception 'A_APURACAO_SEM_AUDITORIA';
+ end if;
  r:=pg_temp.fp_ok(pg_temp.fp_catalogo(f,sf),'A_CATALOGO');
  if jsonb_array_length(r#>'{dados,casos}')<>3 then raise exception 'A_CATALOGO_CASOS %',r; end if;
  for caso in select value from jsonb_array_elements(r#>'{dados,casos}') loop
@@ -325,6 +334,7 @@ begin
   or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.financeiro_audiencia_privada(uuid,uuid)'::regprocedure))>0
   or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.financeiro_despesa_privada(jsonb)'::regprocedure))>0
   or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.criar_concessao_equipe_privado(jsonb)'::regprocedure))>0
+  or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.autorizar_execucao_turno(jsonb,text[])'::regprocedure))>0
   or exists(select 1 from pg_policies where policyname='financeiro_owner_despesa_vinculo' and qual like '%financeiro''%')
   or exists(select 1 from pg_trigger where tgname='acesso_paciente_sem_conta_financeira') then
   raise exception 'E_REVERSAO_INCOMPLETA';

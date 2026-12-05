@@ -29,6 +29,15 @@ Três bloqueantes e cinco importantes sobre `7af2ae44`. Tratados:
 8. Limite do catálogo: documentado em `design.md` (P7), sem paginação nesta fatia.
 Também acrescentadas: autoconversão do Administrador e conversão de outro Administrador recusadas. Prova SQL A–E verde depois das correções.
 
+### Rerrevisão (`revisao-independente-2.md`, sobre `58963d64`)
+
+1. Bloqueante, gate comum de turno só por vínculo: `operacao.autorizar_execucao_turno` passa a recusar o perfil `financeiro` (troca por âncora; reversão correspondente). Prova B ampliada com catálogo da execução e recibo de exportação de turno: negados ao Financeiro com vínculo forçado, contraprova do profissional vinculado ok.
+2. Limite do catálogo: recorte registrado em P7 (sem paginação nesta fatia).
+3. Conta gerenciada: tela explica que conta de Acessos e conta com marca de crise não são convertidas e indica o convite novo.
+4. Valor novo para inativo: registrado em P7 como orientação de interface, não regra; o banco segue como antes.
+5. Fase A ganhou a apuração com auditoria. Disputa com duas transações e Carteira em SQL seguem sem prova executada (limitação registrada).
+Prova SQL A–E verde após esta rodada.
+
 ## Próximo passo
 
 `verificar:ativacao`, revisão independente, `scripts/pr-pronto.sh`, CI verde e aprovação visual do dono.
