@@ -149,9 +149,14 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Migrations:** tabelas, RLS do perfil Financeiro e Administradora, retificação versionada.
 **Dependências:** J7 provada.
 
-- [ ] 9.1 Testes SQL: Financeiro e Administradora leem e escrevem; Família, CM e Profissional são negados; retificação preserva o histórico.
-- [ ] 9.2 Telas e extrato.
-- [ ] 9.3 Ativação.
+- [x] 9.1 Testes SQL: Financeiro e Administradora leem e escrevem; Família, CM e Profissional são negados; retificação preserva o histórico.
+  - Evidência (05/12/2026): `scripts/local/verificar-banco.sh scripts/testar-financeiro-receita-producao-local.sh` sobre o esquema de produção restaurado + migrations novas → FASE_A_FINANCEIRO_REGISTRA_OK, FASE_B_RETIFICACAO_HISTORICO_OK, FASE_C_NEGATIVAS_OK (profissional marcado, profissional, CM responsável e família, pela RPC com auditoria e por leitura direta) e FASE_D_PRIVILEGIOS_OK.
+- [x] 9.2 Telas e extrato.
+  - Evidência (05/12/2026): rotas `/api/financeiro/{extrato,contratos,cobrancas,recebimentos,casos/:id/receita,casos/:id/avulsos-sugeridos}` na agregadora (domínio `financeiro`), abas "Cobranças do mês" e "Extrato da família" (carregadas sob demanda). `vitest` de `netlify/functions/_shared/financeiro-receita-nativa.test.ts` (3), `web/financeiro-receita.test.tsx` (3), `web/financeiro.test.tsx` e `web/navegacao-casca.test.tsx` passaram; `scripts/prova-celular/financeiro-receita-capturas.mjs` e `financeiro-perfil-capturas.mjs` passaram a 390 e 1440 px (fontes, sem rolagem horizontal, sem erro de página, nenhuma leitura clínica).
+- [x] 9.3 Ativação.
+  - Evidência (05/12/2026): `pnpm run verificar:ativacao` no servidor, rc=0 (Vitest: 1220, 856, 372, 210 e 137 testes passaram; prova de celular: 263 passaram, 14 pulados por configuração). Prova SQL com as fases C2 (atestado vencido com assinatura válida, Financeiro e Administradora inativos, sessão revogada, profissional marcado com audiência mas sem perfil) e C3 (avulso de outro mês, vigência que deixaria mensalidade fora, reajuste por contrato novo). Revisão independente feita e rerrevisada: achados importantes corrigidos; limitações: mensalidade cancelada não volta a ser lançada pelo botão (corrigir a cancelada), leituras truncam acima de 2.000 lançamentos por caso.
+  - 05/12/2026, pedido da coordenação: uma mensalidade por CASO e competência (índice único `cobranca_mensalidade_unica (paciente_id, competencia)`), mesmo com dois contratos no mês. Prova: fase C3 recusa a segunda mensalidade pelo outro contrato (RPC e escrita direta) e o extrato a dá como lançada.
+  - Pendente fora deste gate: teste do solicitante pelo roteiro do PR e CI.
 
 **Aceite:** cenário "Extrato da família" e negativas de FR-110.
 

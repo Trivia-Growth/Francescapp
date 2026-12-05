@@ -17,6 +17,15 @@ export const caminhos = [
   '/api/financeiro/casos/:paciente_id/despesas',
   '/api/financeiro/casos/:paciente_id/despesas/:despesa_id/comprovante',
   '/api/financeiro/apuracoes',
+  '/api/financeiro/casos/:paciente_id/receita',
+  '/api/financeiro/casos/:paciente_id/avulsos-sugeridos',
+  '/api/financeiro/extrato',
+  '/api/financeiro/contratos',
+  '/api/financeiro/contratos/:contrato_id/retificacoes',
+  '/api/financeiro/cobrancas',
+  '/api/financeiro/cobrancas/:cobranca_id/retificacoes',
+  '/api/financeiro/recebimentos',
+  '/api/financeiro/recebimentos/:recebimento_id/retificacoes',
 ] as const;
 
 const fonte = lerAmbienteDoIsolate();
