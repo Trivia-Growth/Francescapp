@@ -38,7 +38,7 @@
 
 ## Fatia 2 · Ficha/Visão
 
-**Onde está:** branch `claude/carregamento-progressivo-ficha`, base `origin/main` (com a fatia 1). Última tarefa concluída: 3.1.
+**Onde está:** branch `claude/carregamento-progressivo-ficha`, base `origin/main` (com a fatia 1). Última tarefa concluída: 3.1, com revisão.
 
 - `Bloco` da Visão lê sob demanda (design, seção "Fatia 2"). `visao-caso.test.ts` 23 de 23, com dois casos novos: bloco abaixo da dobra só lê quando o observador avisa (falha com o código anterior, conferido) e bloco que nasce na vista lê sem esperar o observador. Com `integracao-visao-acesso` e `ficha-integrada`: 57 de 57.
 - Comparação, antes (`origin/main`) × depois, rodadas alternadas, mediana de 5, CPU 4×, Case manager a 390 px:
@@ -50,4 +50,7 @@
   As seis leituras que saem do caminho da abertura são plano, rede, documentos, tarefas, anamnese e prévia dos relatos; elas saem quando a pessoa rola. A primeira dobra (etapa, andamento, pendências, linha do tempo) sai no mesmo instante de antes (1.838–1.856 ms contra 1.828–1.846 ms). O ganho em tempo não aparece com dublês de latência fixa: menos leituras em paralelo pesam na Edge e na rede do celular, a medir em produção depois da publicação. "Completa" deixa de existir na abertura, de propósito: os blocos abaixo da dobra ficam em espera até a rolagem.
 - Uma primeira versão esperava o observador também para os blocos já visíveis (mediana 2.222 → 2.475 ms); corrigido com a conferência de posição na montagem.
 
-**Próximo passo:** revisão independente, `verificar:pr`, CI e PR pronto.
+- Revisão independente (subagente, diff `origin/main..c2fb86a5`): nenhum defeito de produto. Tratados: Documentos volta a ler na abertura (`imediato`), porque a recusa dele tira a aba da Ficha e isso não pode depender da rolagem; três provas locais que esperavam conteúdo abaixo da dobra sem rolar agora rolam até o bloco; texto do design. Rolagem: a página rola no documento, então o observador com a raiz padrão vale.
+- Provas locais: `detalhe-francescato.mjs … smoke` passou (390 e 1440). `francescato.mjs` falha em `medirFase` (linha 350, espera da marca de ação) também na `origin/main`, sem relação com esta fatia; fica registrado como pré-existente. `vinculo-caso-integrado.mjs` exige a pilha conectada e não foi executado (bloqueio desta verificação, não sucesso).
+
+**Próximo passo:** `verificar:pr`, CI e PR pronto.

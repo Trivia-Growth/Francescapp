@@ -229,6 +229,7 @@ function Bloco<T>({
   confirmarVinculoFonte,
   aoRecusarFonte,
   guardadas,
+  imediato = false,
 }: {
   id: string;
   titulo: string;
@@ -242,6 +243,8 @@ function Bloco<T>({
   confirmarVinculoFonte?: (sinal: AbortSignal) => Promise<unknown>;
   aoRecusarFonte?: () => void;
   guardadas?: LeiturasGuardadas;
+  /** Lê na montagem, mesmo fora da vista: a recusa dele tem efeito na Ficha inteira. */
+  imediato?: boolean;
 }) {
   const [tentativa, definirTentativa] = useState(0);
   const [recurso] = useState(() => ['visao', pacienteId, id] as const);
@@ -256,7 +259,7 @@ function Bloco<T>({
      só de passagem não lê o que não foi mostrado. Com o guardado à vista (volta em até 60 s)
      ele relê já, como antes; sem `IntersectionObserver` (e nos testes em jsdom), também. */
   const [naVista, definirNaVista] = useState(
-    () => typeof IntersectionObserver === 'undefined' || estado.fase === 'pronto',
+    () => imediato || typeof IntersectionObserver === 'undefined' || estado.fase === 'pronto',
   );
   const sentinela = useRef<HTMLDivElement>(null);
   // O bloco que já nasce na vista lê antes da primeira pintura, sem esperar o observador.
@@ -791,6 +794,8 @@ export function TelaVisaoCaso({
               ) : null}
               {documentos ? (
                 <Bloco
+                  // A recusa de Documentos tira a aba da Ficha (`aoRecusarFonte`): lê na abertura.
+                  imediato
                   {...comum}
                   id="documentos"
                   aoRecusarFonte={aoRecusarDocumentos}

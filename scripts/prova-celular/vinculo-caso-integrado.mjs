@@ -140,6 +140,7 @@ try {
     await conferirNegacao(caso);
     await admin.goto(`${origem.origin}/?prova=admin#carteira`);
     await abrirFicha(admin);
+    await admin.locator('[data-bloco="anamnese"]').scrollIntoViewIfNeeded();
     await expect(
       admin.locator('[data-bloco="anamnese"]').getByText('Este bloco não foi carregado.'),
     ).toBeVisible();
