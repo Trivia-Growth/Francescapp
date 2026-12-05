@@ -48,6 +48,9 @@ const LEITURAS = new Set<ComandoFinanceiro['operacao']>([
   'consultarDespesas',
   'consultarApuracao',
   'lerComprovante',
+  'consultarReceitaCaso',
+  'sugerirAvulsos',
+  'consultarExtratoReceita',
 ]);
 
 /** Composição server-only do financeiro do cuidado (FR-068, FR-069, FR-070); sem rota própria

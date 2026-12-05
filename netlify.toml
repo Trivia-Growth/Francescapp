@@ -1264,6 +1264,78 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/financeiro/casos/:paciente_id/receita"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/casos/:paciente_id/receita"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_5ACED31A08EAAB163A8C4801"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/casos/:paciente_id/avulsos-sugeridos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/casos/:paciente_id/avulsos-sugeridos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_D6AD66D16FCE2FCE06B792AD"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/extrato"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/extrato"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_840F755BCC94CD852F0149A8"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/contratos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/contratos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_B51CAC8B06FF8D605C5EACE4"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/contratos/:contrato_id/retificacoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/contratos/:contrato_id/retificacoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_FC606A05B374DD94600D53D2"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/cobrancas"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/cobrancas"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_D280118CFA703F8732C802D4"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/cobrancas/:cobranca_id/retificacoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/cobrancas/:cobranca_id/retificacoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_1576CD83DF4CD5D03F5E0D38"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/recebimentos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/recebimentos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_8E7DD9044FD4E03E6444552F"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/recebimentos/:recebimento_id/retificacoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/recebimentos/:recebimento_id/retificacoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_CAB6B2D048512C1AFCDAEC9D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/admin/papel-declarado"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/papel-declarado"
   status = 200
