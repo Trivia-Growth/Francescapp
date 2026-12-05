@@ -115,9 +115,9 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 **Pendência da J5:** por decisão da coordenação, a J10 avança com turnos e registro. A seção de próximos compromissos só aparece quando a leitura por vínculo de J5 entregar itens. O contrato deve receber apenas os dados autorizados da agenda do caso.
 
-- [ ] 8.1 Hoje do Profissional, com testes de alcance por vínculo.
+- [x] 8.1 Hoje do Profissional, com testes de alcance por vínculo. Prova conectada no slot 1 a 390 px e matriz local da Agenda.
 - [ ] 8.2 Modelos por tipo, administráveis.
-- [ ] 8.3 Registro rápido por texto, gravando o mesmo relato do Diário.
+- [x] 8.3 Registro rápido por texto, gravando o mesmo relato do Diário. O reenvio preservou a chave e a entrada, e a leitura devolveu uma única evolução interna.
 - [ ] 8.4 Voz como rascunho revisável.
 - [ ] 8.5 Ativação em 390 px, com teclado e leitor de tela.
 

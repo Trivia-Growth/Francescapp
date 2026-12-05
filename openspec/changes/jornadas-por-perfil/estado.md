@@ -17,11 +17,11 @@ A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113)
 - `pnpm exec vitest run web/transcricao-audio.test.ts --reporter=minimal` passou 11 testes, incluindo retenção do texto em recusa de revisão e de exclusão. O pre-push passou lint, TypeScript, consistência das migrations e ambiente para `933054f8`.
 - Revisão independente das correções até `7296bba2` confirmou a projeção SQL, a atualização da data, o reset de audiência e a retenção do texto. A ressalva de duplicação do trecho após revisão e recusa de exclusão foi corrigida em `63f4fdd6`, com contraprova na suíte de áudio.
 - A primeira prova conectada no slot 1 abriu e retomou o turno em 390 px. O laboratório confirmou o reenvio idempotente e uma única evolução interna no Diário. A etapa de voz localizou um limite de roteamento da bancada: disponibilidade e revisão dependem da Edge de domínio. O roteiro passou a servir esse destino junto da agregadora e do POST síncrono em Node.
-- Pendente: prova conectada, acessibilidade, capturas e gate do PR. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
+- Pendente: confirmação conectada da voz, revogação no formulário a 1440 px, capturas finais, acessibilidade e gate do PR. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
 
 ## Última tarefa concluída
 
-- Nenhuma tarefa de `tasks.md` concluída.
+- J10, tarefas 8.1 e 8.3: prova conectada a 390 px confirmou turno em dois acionamentos e retorno com **Retomar turno**, além de publicação de texto com audiência de equipe e reenvio sem duplicar a evolução. A suíte SQL da Agenda confirmou alcance e revogação.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
 ## J15 e J16 (05/12/2026, branch `claude/pwa-tom-por-perfil`)
