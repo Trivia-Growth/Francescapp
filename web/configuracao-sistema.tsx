@@ -1,3 +1,5 @@
+import { BibliotecaModelosPlano } from './biblioteca-modelos-plano.js';
+import type { ClienteFFCM } from './api.js';
 import {
   chaveMembroAcolhimento,
   chaveTextoAcolhimento,
@@ -97,7 +99,11 @@ export function TelaConfiguracaoSistema({
   servico,
   nomeDoUsuario,
   retidos,
+  apiModelos,
+  aoAlterarModelo,
 }: {
+  apiModelos?: ClienteFFCM;
+  aoAlterarModelo?: (pendente: boolean) => void;
   servico: ServicoConfiguracaoSistema;
   nomeDoUsuario?: (usuarioId: string) => string | undefined;
   /** O que esta sessão já leu (até 60 s, `lerGuardado` em `main.ts`): aparece recuado e
@@ -239,6 +245,11 @@ export function TelaConfiguracaoSistema({
         }
         status={tela.status}
         ocupado={tela.carregando}
+        antes={
+          apiModelos ? (
+            <BibliotecaModelosPlano api={apiModelos} aoAlterar={aoAlterarModelo} />
+          ) : null
+        }
       >
         {tela.itens.length === 0 ? (
           tela.carregando || tela.falhou ? null : (

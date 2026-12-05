@@ -126,7 +126,12 @@ export function criarCicloPlano(
           throw erro;
         }
       }),
-    criar: (pacienteId: string, dados: Objetivo, visibilidade: VisibilidadeObjetivo) =>
+    criar: (
+      pacienteId: string,
+      dados: Objetivo,
+      visibilidade: VisibilidadeObjetivo,
+      aoReservar?: (reservaId: string) => void,
+    ) =>
       executar(async () => {
         const entrada = objetivoSchema.parse(dados);
         const audiencia = visibilidadeObjetivoSchema.parse(visibilidade);
@@ -143,6 +148,7 @@ export function criarCicloPlano(
         const epoca = consulta.epoca;
         const reserva_id = id();
         const chave = id();
+        aoReservar?.(reserva_id);
         // A chamada pode chegar ao servidor mesmo quando sua resposta se perde.
         inseguro = true;
         cercado = false;
