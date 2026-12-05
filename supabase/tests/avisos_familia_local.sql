@@ -97,8 +97,8 @@ begin
   if (select count(*) from cadastro.diario_ciencia_turno) <> ciencias
     or (select count(*) from cadastro.portal_familia_visto) <> vistos
     or (select count(*) from cadastro.aviso_leitura where usuario_id = legado) <> 1
-    or (select count(*) from auditoria.evento where ator_usuario_id = legado
-      and acao = 'api.marcar_aviso_familia_lido' and objeto_id = caso and resultado = 'permitido') <> 1
+    or (select count(*) from auditoria.evento e where e.ator_usuario_id = legado
+      and e.acao = 'api.marcar_aviso_familia_lido' and e.objeto_id = caso and e.resultado = 'permitido') <> 1
   then raise exception 'LEITURA_COM_EFEITO_COLATERAL'; end if;
 
   perform public.acessos_claims_fixture(gerenciado, sid_gerenciado, 'password');
@@ -178,3 +178,4 @@ begin
   reset role;
 end $$;
 rollback;
+\echo 'FR-106: sessão, audiência, vínculo, revogação, leitura individual, auditoria e paginação passaram.'
