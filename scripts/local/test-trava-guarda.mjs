@@ -125,7 +125,7 @@ const AMBIENTE_TESTES = {
 
 test('duas vagas de testes isolam portas e saídas, mantêm a trava antiga e recusam o terceiro', async () => {
   const comando =
-    'printf "%s|%s|%s\\n" "$FFCM_TESTES_SLOT" "$FFCM_PROVA_CELULAR_PORTA" "$FFCM_TESTES_SAIDA"';
+    'printf "%s|%s|%s|%s\\n" "$FFCM_TESTES_SLOT" "$FFCM_PROVA_CELULAR_PORTA" "$FFCM_PROVA_DEMONSTRACAO_PORTA" "$FFCM_TESTES_SAIDA"';
   const processos = [];
   try {
     for (const slot of [1, 2]) {
@@ -139,7 +139,7 @@ test('duas vagas de testes isolam portas e saídas, mantêm a trava antiga e rec
         once(processo.stdout, 'data').then(([dados]) => dados.toString().trim()),
         once(processo, 'exit').then(([codigo]) => `saiu com ${codigo}`),
       ]);
-      assert.equal(saida, `${slot}|${26000 + slot}|test-results/slot-${slot}`);
+      assert.equal(saida, `${slot}|${26000 + slot}|${27000 + slot}|test-results/slot-${slot}`);
     }
     const legado = spawnSync('flock', ['-n', join(runtime, 'ffcm-testes.lock'), 'true']);
     assert.equal(legado.status, 1, 'a vaga 1 conta na trava dos worktrees antigos');

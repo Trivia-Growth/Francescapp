@@ -79,10 +79,12 @@ if [ "$recurso" = testes ]; then
   FFCM_TESTES_SLOT=$slot
   FFCM_TRAVA_DETIDA_TESTES=1
   FFCM_PROVA_CELULAR_PORTA=$((26000 + slot))
+  FFCM_PROVA_DEMONSTRACAO_PORTA=$((27000 + slot))
   FFCM_TESTES_SAIDA="test-results/slot-$slot"
-  export FFCM_TESTES_SLOT FFCM_TRAVA_DETIDA_TESTES FFCM_PROVA_CELULAR_PORTA FFCM_TESTES_SAIDA
+  export FFCM_TESTES_SLOT FFCM_TRAVA_DETIDA_TESTES FFCM_TESTES_SAIDA
+  export FFCM_PROVA_CELULAR_PORTA FFCM_PROVA_DEMONSTRACAO_PORTA
   [ "$detida" != 1 ] || exec "$@"
-  echo "com-trava: ffcm-testes: vaga $slot, porta de celular $FFCM_PROVA_CELULAR_PORTA ($PWD)." >&2
+  echo "com-trava: ffcm-testes: vaga $slot, portas $FFCM_PROVA_CELULAR_PORTA (celular) e $FFCM_PROVA_DEMONSTRACAO_PORTA (demonstração), $PWD." >&2
 elif [ "$detida" != 1 ]; then
   # O descritor 9 fica aberto no comando executado: a trava dura até ele terminar.
   exec 9>>"$trava"

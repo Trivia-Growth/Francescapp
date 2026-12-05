@@ -114,7 +114,8 @@ O gate só entra se houver vaga, PSI de CPU dentro de `FFCM_CPU_PSI_MAX` (40) e 
 segundo a mesma guarda da pilha (4 GiB disponíveis e PSI de memória até 10 por padrão). A guarda
 de CPU de `ffcm-testes` vale até a admissão. Se o prazo `FFCM_TRAVA_ESPERA` (900 s) expirar, o
 comando sai com 75 sem entrar. As etapas aninhadas herdam a vaga. A prova de celular recebe as
-portas 26001, 26002 etc. O E2E conectado usa a porta da sua pilha Supabase; os previews PWA e
+portas 26001, 26002 etc. A demonstração recebe 27001, 27002 etc. O E2E conectado usa a porta da
+sua pilha Supabase; os previews PWA e
 Trusted Types recebem portas efêmeras do sistema operacional. Playwright guarda saídas,
 incluindo o relatório axe do gate, em `test-results/slot-<vaga>` no próprio worktree.
 O build em `web/dist`, os caches do Vite/Vitest em `node_modules` e o selo do PR também são

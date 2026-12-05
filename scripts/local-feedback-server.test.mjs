@@ -6,6 +6,42 @@ import { join, relative, isAbsolute } from 'node:path';
 import { test } from 'node:test';
 import { createLocalFeedbackServer, defaultFeedbackDirectory } from './local-feedback-server.mjs';
 
+test('servidor de feedback aceita somente o Host e a Origin do proxy da sua prova', async () => {
+  const server = createLocalFeedbackServer({
+    password: 'senha-ficticia-segura',
+    directory: defaultFeedbackDirectory,
+    vitePort: 27001,
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    for (const [host, origin, status] of [
+      ['localhost:27001', 'http://localhost:27001', 200],
+      ['localhost:27002', 'http://localhost:27001', 403],
+      ['localhost:27001', 'http://localhost:27002', 403],
+    ]) {
+      const recebido = await new Promise((resolve, reject) => {
+        const req = httpRequest(
+          {
+            hostname: '127.0.0.1',
+            port: server.address().port,
+            path: '/api/local-feedback/session',
+            headers: { host, origin },
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      assert.equal(recebido, status);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('sessão local, proteção de origem e persistência de pacientes fictícios', async () => {
   const fromWorkspace = relative(process.cwd(), defaultFeedbackDirectory);
   assert.ok(fromWorkspace.startsWith('..') || isAbsolute(fromWorkspace));
