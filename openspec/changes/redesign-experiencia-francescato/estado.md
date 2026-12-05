@@ -332,4 +332,6 @@ As demais pendências de composição continuam no aceite da prova 4.3.
 
 ## Entrada · redesign do login
 
-Base `c90a3448`, frente `codex/redesign-login`. Decisão do dono em 04/12 registrada em L1. As referências R8/R9 orientam acolhimento, assinatura e acabamento, pois não há um gabarito para login. Próximo passo: compor a entrada e comparar os builds locais. Contratos de autenticação permanecem os vigentes.
+Base `c90a3448`, [PR #213](https://github.com/Trivia-Growth/Francescapp/pull/213). A composição escolhida reaproveita a fotografia da Central e a marca fornecida. As [pranchas](../../../docs/auditoria-visual-2026-12/evidencias-login/README.md) trazem as duas variações, comparativos em 390/1440, movimento e LCP mediano local de 444→88 ms e 436→92 ms. O percurso por teclado, redução de movimento, contraste e recusa por senha fictícia passaram em Chromium.
+
+Revisão independente de Padrões e Spec em `c90a3448...79e34070`: corrigidos o acoplamento da assinatura à casca e a rastreabilidade da L1. `verificar:ativacao` passou pelo build, Trusted Types, 2.760 Vitest e oito cenários da entrada. A suíte Chromium reportou 254 aprovados, 14 pulados e um timeout no carregamento de Diário. Próximos passos operacionais: repetir o cenário focal, concluir o selo, as provas locais de autorização e CI. Registrar as saídas no PR. O aceite visual é do dono.

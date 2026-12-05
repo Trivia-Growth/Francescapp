@@ -1,6 +1,7 @@
 /* A entrada é montada pelo HTML inicial. As imagens têm espaço reservado desde o primeiro paint. */
 #topo-acesso {
   background: var(--primary);
+  color: var(--white);
   border-block-end: 1px solid var(--ouro-fosco);
   padding: max(var(--espaco-2), env(safe-area-inset-top))
     max(var(--espaco-4), env(safe-area-inset-right), calc((100% - 1120px) / 2)) var(--espaco-2)
@@ -8,8 +9,10 @@
   min-height: var(--altura-barra-movel);
 }
 
-#topo-acesso .casca-assinatura {
+.acesso-assinatura {
+  display: block;
   width: 148px;
+  height: auto;
 }
 
 .acesso-marca-produto {

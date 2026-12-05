@@ -16,9 +16,6 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 #workspace-feedback:empty {
   display: none;
 }
-#topo-acesso {
-  color: var(--color-francescato-claro);
-}
 #login-view {
   color: var(--color-francescato-tinta);
 }
