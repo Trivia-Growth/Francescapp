@@ -104,8 +104,14 @@ for (const perfil of ['profissional', 'administrador'] as const) {
     const conteudo = page.locator('#regras-conteudo');
     await expect(conteudo).not.toContainText('Preencha aqui');
     await expect(conteudo.getByText('A equipe ainda não publicou este texto.')).toHaveCount(4);
+    const administrador = perfil === 'administrador';
     const atalho = conteudo.getByRole('link', { name: 'Administração → Configuração' });
-    await expect(atalho).toHaveCount(perfil === 'administrador' ? 4 : 0);
+    const avisoAcolhimento = conteudo.locator('p').filter({ hasText: 'Acolhimento a preencher.' });
+    await expect(avisoAcolhimento).toHaveCount(administrador ? 1 : 0);
+    await expect(
+      avisoAcolhimento.getByRole('link', { name: 'Administração → Configuração' }),
+    ).toHaveCount(administrador ? 1 : 0);
+    await expect(atalho).toHaveCount(administrador ? 5 : 0);
     for (const largura of [320, 390, 1440]) {
       await page.setViewportSize({ width: largura, height: 900 });
       const medida = await page.evaluate(() => [

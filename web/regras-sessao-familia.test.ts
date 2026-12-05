@@ -52,6 +52,6 @@ it('família com "Como funciona" aberto não perde a tela ao revalidar sem troca
   for (let volta = 0; volta < 5; volta += 1) await new Promise((r) => setTimeout(r, 0));
 
   expect(document.getElementById('regras-view')?.hidden).toBe(false);
-  expect(consultasRegras).toBe(1);
+  expect(consultasRegras).toBe(2);
   Reflect.deleteProperty(document, 'hidden');
 });

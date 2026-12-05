@@ -1,0 +1,230 @@
+.acolhimento-institucional {
+  display: grid;
+  gap: 1rem;
+}
+
+.acolhimento-faixa {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--color-francescato-oliva);
+  color: var(--color-francescato-marfim);
+}
+
+.acolhimento-faixa::before {
+  content: "";
+  background: url("../assets/poltrona.webp") center 61% / cover no-repeat;
+}
+
+.acolhimento-faixa-texto {
+  align-content: center;
+  padding: clamp(1.25rem, 4%, 2.5rem);
+  overflow-wrap: anywhere;
+}
+
+.acolhimento-faixa h3 {
+  margin: 0.5rem 0;
+  font: 600 italic clamp(1.75rem, 3vw, 2.5rem) / 1.06 var(--font-display);
+}
+
+.acolhimento-faixa p {
+  max-width: 54ch;
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.acolhimento-faixa .acolhimento-faixa-servico {
+  display: inline-block;
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--color-francescato-dourado);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.75rem;
+}
+
+.acolhimento-paineis {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+.acolhimento-painel {
+  min-width: 0;
+  border: 1px solid var(--borda);
+  border-radius: 1rem;
+  background: var(--color-francescato-papel);
+  box-shadow: var(--shadow-francescato-superficie);
+  overflow-wrap: anywhere;
+}
+
+.acolhimento-painel h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--borda);
+  color: var(--color-francescato-oliva);
+  font: 700 1.5rem / 1.16 var(--font-display);
+}
+
+.acolhimento-painel h3 svg {
+  flex: none;
+}
+
+.acolhimento-etapas,
+.acolhimento-equipe {
+  display: grid;
+  list-style: none;
+  padding: 1rem;
+  margin: 0;
+}
+
+.acolhimento-painel h4,
+.acolhimento-painel p {
+  margin: 0;
+  font-size: 0.875rem;
+  white-space: pre-line;
+}
+
+.acolhimento-painel p {
+  margin-top: 0.25rem;
+  color: var(--color-sistema-texto-secundario);
+}
+
+.acolhimento-etapas {
+  gap: 0.875rem;
+}
+
+.acolhimento-etapas li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  position: relative;
+}
+
+.acolhimento-icone-etapa,
+.acolhimento-moldura-foto {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  background: var(--color-francescato-areia);
+  color: var(--color-francescato-oliva);
+}
+
+.acolhimento-etapas li:not(:last-child)::after {
+  position: absolute;
+  content: "";
+  height: 0.875rem;
+  width: 1px;
+  top: 3.25rem;
+  left: 1.625rem;
+  background: var(--color-francescato-dourado);
+}
+
+.acolhimento-equipe {
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: 1rem 0;
+  text-align: center;
+}
+
+.acolhimento-equipe li {
+  padding-inline: 0.5rem;
+}
+
+.acolhimento-equipe li + li {
+  border-inline-start: 1px solid var(--borda);
+}
+
+.acolhimento-moldura-foto {
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto 0.5rem;
+  overflow: hidden;
+}
+
+.acolhimento-retrato {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.acolhimento-aviso {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--color-francescato-areia);
+  color: var(--color-francescato-oliva);
+}
+
+@media (max-width: 39.99rem) {
+  .acolhimento-faixa {
+    grid-template-columns: 1fr;
+  }
+
+  .acolhimento-faixa::before {
+    min-height: 8rem;
+  }
+}
+
+@media (min-width: 75rem) {
+  .acolhimento-paineis {
+    grid-template-columns: 1.2fr 1fr;
+    align-items: stretch;
+  }
+
+  .acolhimento-painel:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .acolhimento-etapas {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    text-align: center;
+    gap: 0.5rem;
+  }
+
+  .acolhimento-etapas p {
+    hyphens: auto;
+  }
+
+  .acolhimento-etapas li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .acolhimento-etapas li:not(:last-child)::after {
+    width: calc(100% + 0.5rem - 3.55rem);
+    height: 1px;
+    top: 1.625rem;
+    left: calc(50% + 1.8rem);
+  }
+
+  .acolhimento-equipe {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+}
+
+#regras-conteudo:has(.acolhimento-faixa, .acolhimento-painel) {
+  max-width: 80rem;
+}
+
+@media (min-width: 40rem) {
+  .acolhimento-faixa {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+
+  .acolhimento-faixa::before {
+    mask-image: linear-gradient(to right, black 80%, transparent);
+  }
+}

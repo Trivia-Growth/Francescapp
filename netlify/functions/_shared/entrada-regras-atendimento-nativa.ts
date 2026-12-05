@@ -15,8 +15,7 @@ const headers = {
 };
 type Dependencias = Parameters<typeof comporRegrasAtendimentoNativa>[1];
 
-/** Entrada interna; não registra rota nem concede privilégios. Sem parâmetro: a consulta não
- * aceita filtro, então qualquer query string é entrada inválida. */
+/** Entrada interna; não registra rota nem concede privilégios. A opção de acolhimento mantém a projeção legada para clientes antigos. */
 export function criarEntradaRegrasAtendimentoNativa(dependencias: Dependencias) {
   return {
     async atender(request: Request): Promise<Response> {
@@ -30,7 +29,7 @@ export function criarEntradaRegrasAtendimentoNativa(dependencias: Dependencias) 
         url.pathname !== '/api/regras-atendimento' ||
         request.method !== 'GET' ||
         url.hash ||
-        url.search
+        (url.search !== '' && url.search !== '?acolhimento=1')
       )
         return erro('nao_encontrado');
       if (!uuidSchema.safeParse(request.headers.get('x-sessao')).success)
