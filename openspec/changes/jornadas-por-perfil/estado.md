@@ -108,3 +108,10 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 ### Próximo passo
 
 As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.
+
+### J12b · Notas fiscais
+
+- PR #241 em draft, empilhado sobre #230 (base `6f8b292f`). As duas rotas fiscais são exclusivas da agregadora (E12). A aba registra NF da família com cobrança e recebimento opcional da mesma cobrança, e NF ou recibo do profissional com turno apurado. Sessões entram com J12c.
+- `scripts/local/com-trava.sh banco scripts/local/guarda-local.sh scripts/testar-financeiro-receita-producao-local.sh` passou com `J12B_SQL_OK` sobre o esquema de produção restaurado localmente em PostgreSQL 17. Conferiu acesso por Financeiro e Administradora, negativa para família, profissional marcado e CM, revogação, ausência de grant direto, auditoria, vínculos e retomada pelo mesmo ID reservado. Vitest passou nos testes do adaptador Drive (18), do fluxo fiscal (5) e do inventário E12 (12). OpenSpec passou em validação estrita.
+- Revisões independentes de Padrões e Spec pela Orca. O código corrigido exige raiz de Drive compartilhado dedicada, compara com o Drive clínico, verifica a ACL exclusiva da conta de serviço e reserva o ID antes de enviar. Padrões aprovou os ajustes. Spec pediu confirmar o encaminhamento para o dublê fiscal e as negativas HTTP.
+- Verificação pendente nesta etapa: roteiro conectado, capturas a 390 e 1440 px, selo local, retirada do draft e CI. A pilha local usa dados fictícios e o Vault e o banco descartáveis. O Drive real precisa de raiz fiscal e verificação da ACL pela Administradora em Configuração na liberação, junto da assinatura das duas rotas na Netlify. A migration `20261209300000` deve ser conferida acima da main na integração.
