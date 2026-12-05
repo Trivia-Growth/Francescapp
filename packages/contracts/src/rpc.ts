@@ -978,6 +978,7 @@ export const financeiroCatalogoSaidaSchema = z
             concessao_id: uuidSchema,
             perfil: z.enum(['administrador', 'profissional', 'financeiro']),
             ativo: z.boolean(),
+            tem_historico_profissional: z.boolean().optional(),
             email_cifrado: campoCifradoSchema,
           })
           .strict(),

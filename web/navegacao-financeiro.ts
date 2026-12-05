@@ -37,13 +37,13 @@ export const destinosFinanceiro: readonly {
     rotulo: 'Despesas do caso',
     hash: `${ROTA_FINANCEIRO}/despesas`,
   },
+  { aba: 'apuracao', curto: 'Apurar', rotulo: 'Apuração', hash: `${ROTA_FINANCEIRO}/apuracao` },
   {
     aba: 'notas-fiscais',
     curto: 'Notas',
     rotulo: 'Notas fiscais',
     hash: `${ROTA_FINANCEIRO}/notas-fiscais`,
   },
-  { aba: 'apuracao', curto: 'Apurar', rotulo: 'Apuração', hash: `${ROTA_FINANCEIRO}/apuracao` },
 ];
 
 const ROTA =

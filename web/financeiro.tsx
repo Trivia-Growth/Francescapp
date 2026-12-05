@@ -433,13 +433,15 @@ const PERFIS_EQUIPE: Record<CatalogoFinanceiro['equipe'][number]['perfil'], stri
   financeiro: 'Financeiro',
 };
 
-/** Quem pode ter valor e turno: profissionais, inclusive quem saiu ou virou conta do
- *  Financeiro, para o histórico continuar consultável. A marca no rótulo diz quem não recebe
- *  lançamento novo. */
+/** Profissionais inativos e contas Financeiro com atuação comprovada aparecem como histórico. */
 export function opcoesProfissionais(catalogo?: EstadoCatalogo) {
   return catalogo?.ciclo.fase === 'ok'
     ? catalogo.ciclo.dados.equipe
-        .filter((pessoa) => pessoa.perfil !== 'administrador')
+        .filter(
+          (pessoa) =>
+            pessoa.perfil === 'profissional' ||
+            (pessoa.perfil === 'financeiro' && pessoa.tem_historico_profissional === true),
+        )
         .map((pessoa) => ({
           valor: pessoa.usuario_id,
           rotulo:
