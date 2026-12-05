@@ -133,7 +133,13 @@ insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposica
 insert into cadastro.objetivo_cuidado(id,paciente_id) values ('${objetivoId}','${caso}');
 insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade)
  values ('${registroId}','${objetivoId}',1,${objetivo},'${pessoa(2)}','publica');
-update identidade.configuracao_sistema set valor='true' where chave in ('ffcm.pacientes.ativo','ffcm.campo_extra_plano.ativo','ffcm.portal_familia.ativo','ffcm.tarefas.ativas','ffcm.tarefas.escrita_ativa','ffcm.tarefas.barreira_ativa');
+-- O dump de esquema da bancada não traz as linhas do catálogo de produção.
+insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+select gen_random_uuid(), chave, 'true'::jsonb, 'booleano', 'Chave da prova B6', 'servidor'
+from unnest(array['ffcm.tarefas.ativas','ffcm.tarefas.escrita_ativa','ffcm.tarefas.barreira_ativa']) chave
+on conflict (chave) do update set valor = excluded.valor;
+update identidade.configuracao_sistema set valor='true' where chave in
+  ('ffcm.pacientes.ativo','ffcm.campo_extra_plano.ativo','ffcm.portal_familia.ativo');
 commit;
 `);
 
