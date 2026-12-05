@@ -30,7 +30,7 @@ const dados: MeusCasos = {
   ],
 };
 
-it('mostra primeiro os casos sob responsabilidade, na ordem do servidor, e os de atuação à parte', async () => {
+it('mostra só os casos sob responsabilidade, na ordem do servidor; os de atuação ficam na carteira', async () => {
   const aoConfirmar = vi.fn();
   render(
     <PainelMeusCasos
@@ -55,10 +55,9 @@ it('mostra primeiro os casos sob responsabilidade, na ordem do servidor, e os de
       .getByRole('link', { name: /Pendência vencida/ })
       .getAttribute('href'),
   ).toContain('pendencias');
-  // Atuação não se mistura com responsabilidade e não oferece acordar periodicidade.
-  const atuo = screen.getByRole('list', { name: 'Casos em que atuo' });
-  expect(within(atuo).getByText('Eva fictícia')).toBeTruthy();
-  expect(within(atuo).queryByRole('link', { name: /Acordar periodicidade/ })).toBeNull();
+  // FR-102: o caso de outro responsável não entra em "Meus casos"; fica na carteira.
+  expect(screen.queryByText('Eva fictícia')).toBeNull();
+  expect(screen.getByText(/também atua em 1 caso de outro responsável/)).toBeTruthy();
   expect(aoConfirmar).toHaveBeenCalledWith(dados);
 });
 
@@ -112,4 +111,14 @@ it('sem a regra de atenção não afirma que nenhum caso pede atenção', async 
   render(<PainelMeusCasos ler={async () => semRegra} acessoPerdido={vi.fn()} sempreVisivel />);
   expect(await screen.findByText(/regra de atenção ainda não está disponível/)).toBeTruthy();
   expect(screen.queryByText(/pede atenção agora/)).toBeNull();
+});
+
+it('quem não é Case Manager vê a falha e pode tentar de novo antes de o papel ser confirmado', async () => {
+  const ler = vi
+    .fn()
+    .mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503))
+    .mockResolvedValueOnce(dados);
+  render(<PainelMeusCasos ler={ler} acessoPerdido={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText('Clara fictícia')).toBeTruthy();
 });

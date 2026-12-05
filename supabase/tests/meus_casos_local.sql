@@ -55,11 +55,11 @@ create function pg_temp.papeis(resposta jsonb) returns text language sql as $$
   from jsonb_array_elements(resposta->'casos') with ordinality x(c, o)
 $$;
 
-create function pg_temp.preautorizar(convite uuid) returns jsonb language plpgsql as $$
+create function pg_temp.preautorizar(convite uuid, acesso uuid default gen_random_uuid()) returns jsonb language plpgsql as $$
 declare pedido uuid := gen_random_uuid(); resposta jsonb; t jsonb;
 begin
   t := public.acessos_assinar_fixture(jsonb_build_object(
-    'request_id', pedido, 'convite_id', convite, 'acesso_id', gen_random_uuid(),
+    'request_id', pedido, 'convite_id', convite, 'acesso_id', acesso,
     'motivo_cifrado', public.acessos_envelope_fixture(), 'digest_autorizacao', 'dg-' || convite),
     'api.preautorizar_acesso_familiar');
   set local role authenticated;
@@ -77,12 +77,12 @@ begin
   return resposta;
 end $$;
 
-create function pg_temp.cancelar(convite uuid) returns jsonb language plpgsql as $$
+create function pg_temp.cancelar(convite uuid, chave text default null) returns jsonb language plpgsql as $$
 declare pedido uuid := gen_random_uuid(); resposta jsonb; t jsonb;
 begin
   t := public.acessos_assinar_fixture(jsonb_build_object(
     'request_id', pedido, 'convite_id', convite, 'motivo_cifrado', public.acessos_envelope_fixture(),
-    'chave_idempotencia', pedido::text, 'digest_idempotencia', repeat('d', 43)),
+    'chave_idempotencia', coalesce(chave, pedido::text), 'digest_idempotencia', repeat('d', 43)),
     'api.cancelar_preautorizacao_familiar');
   set local role authenticated;
   resposta := api.cancelar_preautorizacao_familiar_privado(t);
@@ -112,7 +112,8 @@ declare
   env jsonb := public.acessos_envelope_fixture();
   convite_a1 uuid := gen_random_uuid(); convite_a2 uuid := gen_random_uuid();
   convite_a3 uuid := gen_random_uuid(); convite_b uuid := gen_random_uuid();
-  convite_c uuid := gen_random_uuid();
+  convite_c uuid := gen_random_uuid(); convite_v uuid := gen_random_uuid();
+  vinculo_prof uuid;
   r jsonb;
   antes bigint;
   aud uuid;
@@ -223,7 +224,7 @@ begin
   insert into identidade.convite_familiar(id, paciente_id, email_hmac, digest_entrada, email_cifrado,
       motivo_cifrado, criado_por_usuario_id)
     select x.id, x.p, 'hmac-' || x.id, 'dig-' || x.id, env, env, admin
-    from (values (convite_a1, a), (convite_a2, a), (convite_a3, a), (convite_b, b), (convite_c, c)) x(id, p);
+    from (values (convite_a1, a), (convite_a2, a), (convite_a3, a), (convite_b, b), (convite_c, c), (convite_v, a)) x(id, p);
 
   -- CM titular pré-autoriza no próprio caso, com auditoria de autor e caso.
   perform pg_temp.entrar(cm, sid_cm, 'password');
@@ -235,7 +236,7 @@ begin
       and x.acao = 'preautorizar_acesso_familiar' and x.objeto_id = convite_a1 and x.resultado = 'permitido')
   then raise exception 'FAMILIA_CM_TITULAR_PREAUTORIZA: %', r; end if;
   r := pg_temp.listar(a);
-  if r->>'ok' is distinct from 'true' or jsonb_array_length(r#>'{dados,itens}') is distinct from 3
+  if r->>'ok' is distinct from 'true' or jsonb_array_length(r#>'{dados,itens}') is distinct from 4
   then raise exception 'FAMILIA_CM_TITULAR_LISTA: %', r; end if;
 
   -- CM de outro caso (B: sem vínculo nem responsabilidade): recusa sem efeito, auditada.
@@ -260,7 +261,16 @@ begin
   -- Família: recusada.
   perform pg_temp.entrar(familiar, sid_fam, 'password');
   if pg_temp.listar(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.preautorizar(convite_a2)->>'codigo' is distinct from 'sem_permissao'
+    or pg_temp.cancelar(convite_a1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or exists (select 1 from identidade.convite_familiar x where x.id = convite_a2 and x.acesso_preautorizado_id is not null)
+    or exists (select 1 from identidade.convite_familiar x where x.id = convite_a1 and x.acesso_revogado_em is not null)
   then raise exception 'FAMILIA_CONTA_FAMILIAR'; end if;
+  -- As três recusas ficam auditadas com a ação de cada operação.
+  if (select count(distinct x.acao) from auditoria.evento x where x.ator_usuario_id = familiar and x.resultado = 'negado'
+      and x.acao in ('api.listar_preautorizacoes_familiares', 'preautorizar_acesso_familiar',
+        'api.cancelar_preautorizacao_familiar')) is distinct from 3::bigint
+  then raise exception 'FAMILIA_CONTA_FAMILIAR_SEM_AUDITORIA'; end if;
 
   -- Substituto vigente: aceito no caso substituído.
   perform pg_temp.entrar(cm2, sid_cm2, 'oauth');
@@ -275,10 +285,19 @@ begin
 
   -- CM titular cancela a própria pré-autorização.
   perform pg_temp.entrar(cm, sid_cm, 'password');
-  r := pg_temp.cancelar(convite_a1);
+  r := pg_temp.cancelar(convite_a1, 'chave-j4a-a1');
   if r->>'ok' is distinct from 'true'
     or not exists (select 1 from identidade.convite_familiar x where x.id = convite_a1 and x.acesso_revogado_por = cm)
   then raise exception 'FAMILIA_CM_CANCELA: %', r; end if;
+
+  -- Pré-autorização apontada para o vínculo de um profissional do mesmo caso: cancelar não
+  -- fecha esse vínculo (só o acesso materializado pela própria conta familiar).
+  select x.id into strict vinculo_prof from cadastro.acesso_paciente x
+    where x.paciente_id = a and x.usuario_id = prof and x.revogada_em is null;
+  if pg_temp.preautorizar(convite_v, vinculo_prof)->>'ok' is distinct from 'true'
+    or pg_temp.cancelar(convite_v)->>'ok' is distinct from 'true'
+    or exists (select 1 from cadastro.acesso_paciente x where x.id = vinculo_prof and x.revogada_em is not null)
+  then raise exception 'FAMILIA_CANCELAR_FECHOU_VINCULO_PROFISSIONAL'; end if;
 
   -- Revogação do vínculo do responsável: perde a alçada e o caso sai de "Meus casos".
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,
@@ -307,6 +326,10 @@ begin
   then raise exception 'FAMILIA_EX_RESPONSAVEL_LISTA: %', pg_temp.meus_casos(sid_cm); end if;
   if (select count(*) from auditoria.evento x where x.ator_usuario_id = cm and x.resultado = 'negado') < antes + 3
   then raise exception 'FAMILIA_EX_RESPONSAVEL_AUDITORIA'; end if;
+  -- A mesma chave do cancelamento já feito não responde "permitido" depois da perda da alçada.
+  r := pg_temp.cancelar(convite_a1, 'chave-j4a-a1');
+  if r#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'FAMILIA_REPETICAO_SEM_ALCADA: %', r; end if;
   perform pg_temp.entrar(cm2, sid_cm2, 'oauth');
   if pg_temp.listar(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.papeis(pg_temp.meus_casos(sid_cm2)) is distinct from '2:titular,1:atuo'

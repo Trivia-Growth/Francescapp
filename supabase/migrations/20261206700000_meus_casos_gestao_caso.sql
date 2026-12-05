@@ -49,9 +49,14 @@ begin
     raise exception using errcode = '22004', message = 'PARAMETRO_OBRIGATORIO';
   end if;
   v_sessao := api.consultar_sessao_nativa(p_request_id);
-  if v_sessao is null or coalesce(v_sessao #>> '{usuario,perfil}', '') not in ('administrador', 'profissional')
-    or v_sessao #>> '{usuario,id}' is distinct from v_ator::text
+  if v_sessao is null or v_sessao #>> '{usuario,id}' is distinct from v_ator::text
     or v_sessao #>> '{usuario,ativo}' is distinct from 'true' then
+    return jsonb_build_object('ok', false, 'codigo', 'sem_permissao');
+  end if;
+  -- Conta autenticada fora da equipe (família): recusa auditada, sem ler o convite.
+  if coalesce(v_sessao #>> '{usuario,perfil}', '') not in ('administrador', 'profissional') then
+    insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+      values (gen_random_uuid(), v_ator, 'preautorizar_acesso_familiar', 'convite_familiar', p_convite_id, 'negado', p_request_id);
     return jsonb_build_object('ok', false, 'codigo', 'sem_permissao');
   end if;
   select paciente_id, estado, acesso_preautorizado_id, acesso_autorizado_por, digest_autorizacao, acesso_revogado_em
@@ -98,7 +103,7 @@ begin
     or v_sessao #>> '{usuario,ativo}' is distinct from 'true' then
     return jsonb_build_object('ok', false, 'codigo', 'sem_permissao');
   end if;
-  select paciente_id, estado, acesso_preautorizado_id, acesso_revogado_em into v_convite
+  select paciente_id, estado, usuario_id, acesso_preautorizado_id, acesso_revogado_em into v_convite
     from identidade.convite_familiar where id = p_convite_id for update;
   if not found or not cadastro.gere_caso(v_ator, v_convite.paciente_id) then
     return jsonb_build_object('ok', false, 'codigo',
@@ -115,17 +120,116 @@ begin
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(),
       revogado_por_usuario_id = v_ator, motivo_revogacao_cifrado = p_motivo_revogacao,
       versao = versao + 1
-    where id = v_convite.acesso_preautorizado_id and revogada_em is null;
+    -- Só o acesso que a própria conta familiar materializou: um id apontado para o vínculo de
+    -- um profissional do mesmo caso nunca é fechado por aqui (Equipe do caso é a J4b).
+    where id = v_convite.acesso_preautorizado_id and revogada_em is null
+      and v_convite.usuario_id is not null and usuario_id = v_convite.usuario_id;
   get diagnostics v_fechados = row_count;
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
     values (gen_random_uuid(), v_ator, 'cancelar_preautorizacao_familiar', 'convite_familiar', p_convite_id, 'permitido', p_request_id);
   return jsonb_build_object('ok', true, 'convite_id', p_convite_id, 'acessos_fechados', v_fechados);
 end $$;
 
+grant select (usuario_id) on identidade.convite_familiar to ffcmapp_cancelar_preautorizacao_owner;
+drop policy cancelar_preaut_acesso_update on cadastro.acesso_paciente;
+create policy cancelar_preaut_acesso_update on cadastro.acesso_paciente for update
+  to ffcmapp_cancelar_preautorizacao_owner
+  using (exists (select 1 from identidade.convite_familiar c
+    where c.acesso_preautorizado_id = acesso_paciente.id and c.paciente_id = acesso_paciente.paciente_id
+      and c.usuario_id = acesso_paciente.usuario_id))
+  with check (revogada_em is not null and revogado_por_usuario_id is not null
+    and motivo_revogacao_cifrado is not null);
+
 -- Listar: o wrapper pertence ao owner do cancelamento; a troca acontece sob ele.
 grant ffcmapp_cancelar_preautorizacao_owner to current_user with inherit false, set true;
 grant create on schema api to ffcmapp_cancelar_preautorizacao_owner;
 set local role ffcmapp_cancelar_preautorizacao_owner;
+-- Cancelar (wrapper): a repetição idempotente também passa pelo gate atual.
+create or replace function api.cancelar_preautorizacao_familiar_privado(p_transporte jsonb) returns jsonb
+language plpgsql security definer set search_path = '' set row_security = on as $$
+declare
+  e jsonb := p_transporte -> 'entrada'; a jsonb := e -> 'atestado';
+  ator uuid; sessao uuid; req uuid; convite uuid;
+  inicio timestamptz; fim timestamptz; anterior operacao.requisicao; resultado jsonb;
+  sessao_atual jsonb;
+begin
+  if jsonb_typeof(p_transporte) is distinct from 'object'
+    or p_transporte - array['entrada', 'entrada_canonica', 'dados_canonicos'] <> '{}'::jsonb
+    or jsonb_typeof(e) is distinct from 'object'
+    or e - array['request_id', 'convite_id', 'motivo_cifrado', 'chave_idempotencia',
+      'digest_idempotencia', 'atestado'] <> '{}'::jsonb
+    or jsonb_typeof(a) is distinct from 'object'
+    or jsonb_typeof(e -> 'motivo_cifrado') is distinct from 'object'
+    or jsonb_typeof(e -> 'chave_idempotencia') is distinct from 'string'
+    or jsonb_typeof(e -> 'digest_idempotencia') is distinct from 'string'
+    or nullif(btrim(e ->> 'chave_idempotencia'), '') is null
+    or nullif(btrim(e ->> 'digest_idempotencia'), '') is null then
+    raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
+  end if;
+  begin
+    ator := auth_privado.uid(); sessao := (auth_privado.jwt() ->> 'session_id')::uuid;
+    req := (e ->> 'request_id')::uuid; convite := (e ->> 'convite_id')::uuid;
+    inicio := (a ->> 'emitido_em')::timestamptz; fim := (a ->> 'expira_em')::timestamptz;
+  exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow then
+    raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
+  end;
+  -- Atestado conferido antes de qualquer leitura da pré-autorização.
+  if ator is null or sessao is null or req is null or convite is null or inicio is null or fim is null
+    or inicio > clock_timestamp() or fim <= clock_timestamp() or fim <= inicio
+    or fim - inicio > interval '30 seconds'
+    or a ->> 'usuario_id' is distinct from ator::text or a ->> 'session_id' is distinct from sessao::text
+    or a ->> 'request_id' is distinct from req::text
+    or a ->> 'operacao' is distinct from 'api.cancelar_preautorizacao_familiar'
+    or identidade.verificar_assinatura_atestado(p_transporte ->> 'entrada_canonica',
+      p_transporte ->> 'dados_canonicos', e - 'atestado', a - 'mac', a ->> 'mac') is distinct from true then
+    raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
+  end if;
+  -- Ledger de idempotência: mesma chave com entrada diferente é conflito, não repetição.
+  insert into operacao.requisicao(id, ator_usuario_id, operacao, chave_idempotencia, digest_entrada, estado, resultado_id)
+    values (gen_random_uuid(), ator, 'api.cancelar_preautorizacao_familiar',
+      e ->> 'chave_idempotencia', e ->> 'digest_idempotencia', 'concluida', convite)
+    on conflict (ator_usuario_id, operacao, chave_idempotencia) do nothing returning * into anterior;
+  if not found then
+    select * into anterior from operacao.requisicao r
+      where r.ator_usuario_id = ator and r.operacao = 'api.cancelar_preautorizacao_familiar'
+        and r.chave_idempotencia = e ->> 'chave_idempotencia';
+    if anterior.digest_entrada is distinct from e ->> 'digest_idempotencia'
+      or anterior.estado is distinct from 'concluida' or anterior.resultado_id is distinct from convite then
+      insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+        values (gen_random_uuid(), ator, 'api.cancelar_preautorizacao_familiar', 'convite_familiar', convite, 'negado', req);
+      return jsonb_build_object('ok', false, 'erro', jsonb_build_object('codigo', 'conflito_idempotencia'), 'request_id', req);
+    end if;
+    -- Repetição só responde a quem ainda tem sessão e alçada no caso agora (J4a): perder a
+    -- responsabilidade ou o vínculo não deixa a chave antiga continuar dizendo "permitido".
+    sessao_atual := api.consultar_sessao_nativa(req);
+    if sessao_atual is null or sessao_atual #>> '{usuario,id}' is distinct from ator::text
+      or sessao_atual #>> '{usuario,ativo}' is distinct from 'true'
+      or coalesce(sessao_atual #>> '{usuario,perfil}', '') not in ('administrador', 'profissional')
+      or not exists (select 1 from identidade.convite_familiar c
+        where c.id = convite and cadastro.gere_caso(ator, c.paciente_id)) then
+      insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+        values (gen_random_uuid(), ator, 'api.cancelar_preautorizacao_familiar', 'convite_familiar', convite, 'negado', req);
+      return jsonb_build_object('ok', false, 'erro', jsonb_build_object('codigo', 'sem_permissao'), 'request_id', req);
+    end if;
+    -- Repetição legítima da mesma operação: já está cancelado, nada muda.
+    insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+      values (gen_random_uuid(), ator, 'api.cancelar_preautorizacao_familiar', 'convite_familiar', convite, 'permitido', req);
+    return jsonb_build_object('ok', true, 'repeticao', true, 'convite_id', convite, 'request_id', req);
+  end if;
+  resultado := identidade.cancelar_preautorizacao_familiar_privado(convite, req, e -> 'motivo_cifrado');
+  if resultado ->> 'ok' is distinct from 'true' then
+    -- Recusa não consome a chave: a equipe pode corrigir e repetir.
+    delete from operacao.requisicao where id = anterior.id;
+    insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+      values (gen_random_uuid(), ator, 'api.cancelar_preautorizacao_familiar', 'convite_familiar', convite, 'negado', req);
+    return jsonb_build_object('ok', false, 'erro', jsonb_build_object('codigo', coalesce(resultado ->> 'codigo', 'sem_permissao')), 'request_id', req);
+  end if;
+  insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+    values (gen_random_uuid(), ator, 'api.cancelar_preautorizacao_familiar', 'convite_familiar', convite, 'permitido', req);
+  if fim <= clock_timestamp() then raise exception using errcode = 'PZ001', message = 'EXPIRACAO_INTERNA'; end if;
+  return jsonb_build_object('ok', true, 'repeticao', false, 'convite_id', convite,
+    'acessos_fechados', resultado -> 'acessos_fechados', 'request_id', req);
+end $$;
 create or replace function api.listar_preautorizacoes_familiares_privado(p_request_id uuid, p_paciente_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' set row_security = on as $$
 declare

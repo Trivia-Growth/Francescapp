@@ -3,7 +3,6 @@ import {
   BellRing,
   CalendarClock,
   CalendarCog,
-  ChevronDown,
   ChevronRight,
   FolderHeart,
 } from 'lucide-react';
@@ -260,7 +259,8 @@ export function PainelMeusCasos({
   const dados = leitura.estado === 'pronto' ? leitura.dados : null;
   const responsaveis = dados?.casos.filter((caso) => caso.papel !== 'atuo') ?? [];
   const atuo = dados?.casos.filter((caso) => caso.papel === 'atuo') ?? [];
-  if (!sempreVisivel && !responsaveis.length) return null;
+  // A falha aparece mesmo antes de confirmar o papel: senão não haveria como tentar de novo.
+  if (!sempreVisivel && leitura.estado !== 'erro' && !responsaveis.length) return null;
 
   const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
   const emAtencao = responsaveis.filter((caso) => caso.motivos?.length).length;
@@ -328,14 +328,15 @@ export function PainelMeusCasos({
             <p className="francescato-escopo">{avisoRegraAtencao}</p>
           ) : null}
           {atuo.length ? (
-            <details className="meus-casos-atuo">
-              <summary>
-                <CalendarClock size={16} aria-hidden="true" />
-                Casos em que atuo <span className="meus-casos-contagem">{atuo.length}</span>
-                <ChevronDown className="meus-casos-abrir" size={16} aria-hidden="true" />
-              </summary>
-              <Lista casos={atuo} dados={dados} rotulo="Casos em que atuo" />
-            </details>
+            // FR-102: o caso de outro responsável não entra em "Meus casos"; segue na carteira.
+            <p className="francescato-escopo meus-casos-atuo">
+              <CalendarClock size={15} aria-hidden="true" />
+              Você também atua em {atuo.length}{' '}
+              {atuo.length === 1 ? 'caso de outro responsável' : 'casos de outros responsáveis'}.{' '}
+              <a className="francescato-link" href="#carteira">
+                Ver na carteira
+              </a>
+            </p>
           ) : null}
         </>
       ) : null}

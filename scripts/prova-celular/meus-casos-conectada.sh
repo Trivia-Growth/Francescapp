@@ -48,7 +48,8 @@ scripts/local/pilha.sh servir api \
   FFCM_EXPORTACAO_ATIVA=true \
   >"$log/servidor.log" 2>&1 &
 servidor=$!
-trap 'kill "$servidor" 2>/dev/null || :' EXIT
+# O log do Deno fica no diretório da pilha, apagado pelo `rodar`: guarda uma cópia.
+trap 'kill "$servidor" 2>/dev/null || :; cp "$FFCM_PILHA_DIR"/../deno-*.log "$FFCM_PILHA_DIR"/deno-*.log "$log/" 2>/dev/null || :' EXIT
 for tentativa in $(seq 1 60); do
   grep -q 'servidor-local:' "$log/servidor.log" && break
   kill -0 "$servidor"

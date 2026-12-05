@@ -268,8 +268,9 @@ try {
         fullPage: true,
         animations: 'disabled',
       });
-      await painel.locator('summary').click();
-      await expect(painel.getByText('Otávio Fictício', { exact: true })).toBeVisible();
+      // FR-102: o caso em que só atua fica fora de "Meus casos" (segue na carteira).
+      await expect(painel.getByText('Otávio Fictício', { exact: true })).toHaveCount(0);
+      await expect(painel.getByText(/também atua em 1 caso de outro responsável/)).toBeVisible();
       await pagina.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       // No celular o cabeçalho é fixo: a página inteira mostra o painel sem sobreposição.
       if (largura === 390)

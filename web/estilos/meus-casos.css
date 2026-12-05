@@ -237,37 +237,17 @@
 }
 
 .meus-casos-atuo {
-  margin-block-start: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 12px;
+  padding-block-start: 12px;
   border-block-start: 1px solid var(--francescato-divisor);
 }
 
-.meus-casos-atuo summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 48px;
-  color: var(--color-francescato-oliva);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.meus-casos-atuo summary::-webkit-details-marker {
-  display: none;
-}
-
-.meus-casos-atuo summary svg:first-child {
+.meus-casos-atuo svg {
   color: var(--color-francescato-dourado);
-}
-
-.meus-casos-abrir {
-  margin-inline-start: auto;
-  transition: transform 160ms ease;
-}
-
-.meus-casos-atuo[open] .meus-casos-abrir {
-  transform: rotate(180deg);
 }
 
 .meus-casos-esqueleto {

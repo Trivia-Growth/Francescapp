@@ -2683,7 +2683,8 @@ function abrirFicha(
   });
   ficha = comando.current;
   if (inicial) void ficha?.selecionar(inicial, { confirmar: false });
-  if (gestaoDoCaso(atual, paciente.id) === undefined) sondarGestaoDoCaso(atual, paciente, secao);
+  if (atual.usuario.perfil === 'profissional')
+    sondarGestaoDoCaso(atual, paciente, secao, gestaoDoCaso(atual, paciente.id) === true);
   // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
   if (!document.activeElement?.closest('#casca-barra .casca-busca')) ficha?.focarTitulo();
 }
@@ -3942,7 +3943,8 @@ let gestaoDosCasos: { chave: string; casos: Map<string, boolean> } | null = null
 
 function registrarGestaoDosCasos(atual: Sessao, casos: MeusCasos['casos'], sobre?: string): void {
   const chave = `${atual.session_id}:${atual.usuario.id}`;
-  if (gestaoDosCasos?.chave !== chave) gestaoDosCasos = { chave, casos: new Map() };
+  // A leitura completa é um retrato: o que sumiu dela (transferência, revogação) sai do cache.
+  if (gestaoDosCasos?.chave !== chave || !sobre) gestaoDosCasos = { chave, casos: new Map() };
   for (const caso of casos) gestaoDosCasos.casos.set(caso.paciente_id, gereOCaso(caso));
   if (sobre && !casos.some((caso) => caso.paciente_id === sobre))
     gestaoDosCasos.casos.set(sobre, false);
@@ -3955,12 +3957,14 @@ function gestaoDoCaso(atual: Sessao, pacienteId: string): boolean | undefined {
     : undefined;
 }
 
-/** Ficha aberta direto (sem passar pelo Início): confirma o papel e, se a gestão for liberada,
- * remonta a Ficha com o grupo "Gestão do caso", sem descartar alteração pendente. */
+/** A cada abertura da Ficha, confirma o papel no servidor. Se diferir do que foi desenhado
+ * (gestão ganha ou perdida na mesma sessão), remonta a Ficha sem descartar alteração pendente.
+ * Resposta de uma abertura antiga é descartada. */
 function sondarGestaoDoCaso(
   atual: Sessao,
   paciente: PacienteFicha,
   secao: string | undefined,
+  desenhada: boolean,
 ): void {
   const abertura = consultaFicha;
   const controle = new AbortController();
@@ -3969,7 +3973,7 @@ function sondarGestaoDoCaso(
       if (sessao !== atual) return;
       registrarGestaoDosCasos(atual, dados.casos, paciente.id);
       if (
-        gestaoDoCaso(atual, paciente.id) &&
+        (gestaoDoCaso(atual, paciente.id) === true) !== desenhada &&
         abertura === consultaFicha &&
         fichaPaciente?.id === paciente.id &&
         !ficha?.pendencia()
