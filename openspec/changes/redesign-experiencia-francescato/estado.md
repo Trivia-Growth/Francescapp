@@ -330,9 +330,15 @@ Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` d
 
 As demais pendências de composição continuam no aceite da prova 4.3.
 
+## Entrada · redesign do login
+
+[PR #213](https://github.com/Trivia-Growth/Francescapp/pull/213). A versão anterior `c8922023` teve selo local, ativação e CI aprovados. A [L1a em tela inteira](../../../docs/auditoria-visual-2026-12/evidencias-login/tela-inteira/README.md) atende ao novo pedido para o mesmo PR com a variante Oliva. A fotografia ocupa todo o viewport. Os seis recortes, incluindo 320×568 e 390×700, ficaram sem rolagem do documento e do cartão no estado inicial. A prova por Tab confirmou o feedback após recusa no formulário técnico aberto.
+
+A revisão independente `c8922023...ea8afb7c` pediu correção de visibilidade do feedback, navegação real por Tab e preservação do cabeçalho fora do login. O build confirmou Trusted Types, seleção dos WebPs e contraste mínimo de 7,62:1 no título. No ensaio a frio, o LCP mediano foi de 84→92 ms e 104→140 ms, com CLS zero após antecipar a fonte. As duas variações, comparativos e sequência estão nas pranchas. Próximo passo: aceite visual do dono. Os checks do HEAD são registrados no PR.
+
 ## Jornadas · Fatia 2 · Agenda da operação
 
-Base `4a2bc138`, branch `codex/jornadas-agenda-operacao`. A coordenação confirmou leitura de escala e turnos para administrador e profissionais vinculados, inclusive Case Manager e habilitação financeira. A realização de compromisso não contém horário do evento. Sua projeção fica para a fatia 6 das jornadas, quando o cadastro interno de compromissos for entregue. O dono decidiu que a agenda tem origem interna, com Google como espelho opcional. Próximo passo: conectar banco, Edge e tela e comprovar o recorte na pilha local.
+Base `4a2bc138`, branch `codex/jornadas-agenda-operacao`. A coordenação confirmou leitura de escala e turnos para administrador e profissionais vinculados, inclusive Case Manager e habilitação financeira. A realização de compromisso não contém horário do evento. Sua projeção fica para a fatia 6 das jornadas, quando o cadastro interno de compromissos for entregue. O dono decidiu que a agenda tem origem interna, com Google como espelho opcional. A fatia está conectada no código. A prova SQL focal passou com o recorte por vínculo e a revisão do turno aberto que cruza o dia. Prova HTTP no servidor, capturas e ativação seguem pendentes.
 
 Fronteiras da fatia: o cookie e a sessão são confirmados no Auth e no banco. O filtro direto para outro caso recebe a mesma recusa que um caso inexistente para um profissional sem vínculo. A função privilegiada limita a projeção a metadados, fecha a leitura a outras audiências e requer atestado antes de devolver envelopes de nome. Nenhuma resposta com dados fica em cache. Período e volume limitados protegem a leitura contra pedidos excessivos. As provas devem verificar SQL direto, recusa por audiência, revogação e ausência de conteúdo.
 

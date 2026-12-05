@@ -12,6 +12,7 @@
 @import "../public/convite-familiar/fundamentos.css" layer(legado);
 @import "../styles.css" layer(legado);
 @import "./casca.css" layer(components);
+@import "./acesso.css" layer(components);
 @import "./francescato-telas.css";
 @import "./administracao.css";
 @import "tailwindcss/theme.css" layer(legado);
