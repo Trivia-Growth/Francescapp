@@ -237,7 +237,9 @@ try {
       await plano.getByRole('button', { name: 'Salvar cadência' }).click();
       await expect(plano.getByText('Cadência atualizada.')).toBeVisible();
       await plano.getByRole('button', { name: 'Registrar revisão' }).click();
-      await plano.getByRole('button', { name: 'Confirmar revisão' }).click();
+      const confirmar = plano.getByRole('button', { name: 'Confirmar revisão' });
+      await expect(confirmar).toBeFocused();
+      await confirmar.press('Enter');
       await expect(plano.getByText('Revisão registrada.')).toBeVisible();
       await expect(plano.getByText(/Próxima revisão em/)).toBeVisible();
       await capturar(pagina, saida, 'build-plano-registrado-1440');

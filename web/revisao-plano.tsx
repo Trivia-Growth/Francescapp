@@ -68,7 +68,7 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
                 <span className="grid gap-sistema-1">
                   <strong>{item.nome}</strong>
                   <span className="text-corpo text-sistema-texto-secundario">
-                    {item.estado === 'vencida' ? 'Vencida desde ' : 'Prevista para '}
+                    {item.estado === 'vencida' ? 'Vencida. Prazo em ' : 'Prevista para '}
                     <time dateTime={item.proxima_revisao}>{dataCurta(item.proxima_revisao)}</time>
                   </span>
                 </span>
@@ -93,6 +93,15 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
   const [ocupada, definirOcupada] = useState(false);
   const [confirmar, definirConfirmacao] = useState(false);
   const operacao = useRef<AbortController | null>(null);
+  const botaoRegistro = useRef<HTMLButtonElement>(null);
+  const botaoConfirmar = useRef<HTMLButtonElement>(null);
+  const voltandoDaConfirmacao = useRef(false);
+
+  useEffect(() => {
+    if (confirmar) botaoConfirmar.current?.focus();
+    else if (voltandoDaConfirmacao.current) botaoRegistro.current?.focus();
+    voltandoDaConfirmacao.current = confirmar;
+  }, [confirmar]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A contagem aciona uma nova consulta.
   useEffect(() => {
@@ -191,6 +200,7 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
               className="flex flex-wrap items-end gap-sistema-2"
               onSubmit={(evento) => {
                 evento.preventDefault();
+                if (Number(dias) === dados.intervalo_dias) return;
                 void gravar({
                   acao: 'ajustar',
                   versao: dados.cadencia_versao,
@@ -223,6 +233,7 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
                 <div className="flex flex-wrap gap-sistema-2">
                   <Botao
                     peso="principal"
+                    ref={botaoConfirmar}
                     salvando={ocupada}
                     aoAtivar={() =>
                       void gravar({ acao: 'registrar', versao: dados.revisao_versao })
@@ -238,6 +249,7 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
             ) : (
               <div>
                 <Botao
+                  ref={botaoRegistro}
                   peso="principal"
                   aria-disabled={ocupada}
                   aoAtivar={() => definirConfirmacao(true)}

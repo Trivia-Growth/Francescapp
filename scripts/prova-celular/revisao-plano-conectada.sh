@@ -31,6 +31,12 @@ FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano >"$log/pilha.log" 2>&1
 scripts/local/pilha-edge-local.sh migrar >"$log/migrations.log" 2>&1
 eval "$(scripts/local/pilha-edge-local.sh ambiente)"
 
+for tentativa in $(seq 1 90); do
+  estado=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $FFCM_SUPABASE_ANON_KEY" \
+    "$FFCM_SUPABASE_URL/rest/v1/" || :)
+  case "$estado" in 000 | 503) sleep 1 ;; *) break ;; esac
+done
+
 scripts/local/pilha.sh servir api \
   FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev \
   FFCM_VAULT_DB_CA='' FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true \
