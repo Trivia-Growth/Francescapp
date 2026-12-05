@@ -111,7 +111,9 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Telas:** Início do Profissional (próximo turno ou compromisso, Abrir turno, passagem pendente, minhas tarefas). Registro rápido (pessoa, modelo, texto ou voz) e acesso ao formulário completo.
 **Servidor:** reaproveita `/turnos/atual`, `/turnos/abrir`, escala e a leitura de J2. RPC "minhas tarefas" entre casos. Catálogo `ffcm.registro.modelos`. A voz usa `transcricao-audio-relato`.
 **Migrations:** RPC de tarefas e catálogo de modelos.
-**Dependências:** J2. A transcrição exige seu interruptor e as decisões já registradas naquela mudança.
+**Dependências:** J2 (#214) para escala e turnos. A transcrição exige seu interruptor e as decisões já registradas naquela mudança.
+
+**Pendência da J5:** por decisão da coordenação, a J10 avança com turnos e registro. A seção de próximos compromissos só aparece quando a leitura por vínculo de J5 entregar itens. O contrato deve receber apenas os dados autorizados da agenda do caso.
 
 - [ ] 8.1 Hoje do Profissional, com testes de alcance por vínculo.
 - [ ] 8.2 Modelos por tipo, administráveis.
