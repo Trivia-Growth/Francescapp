@@ -345,6 +345,34 @@ export const metadadosAadFinanceiroDespesaSchema = z
   })
   .strict();
 
+/** J12a (FR-110). Receita da família: as três tabelas append-only usam a mesma forma genérica,
+ * com `registro_id` no `id` da LINHA (uma por versão), como a despesa. `campo` entra na
+ * ligação porque a cobrança e o recebimento têm dois textos cifrados na mesma linha. */
+export const metadadosAadFinanceiroContratoSchema = z
+  .object({
+    tabela: z.literal('financeiro.contrato_familia'),
+    registro_id: uuidSchema,
+    campo: z.literal('motivo_retificacao'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+export const metadadosAadFinanceiroCobrancaSchema = z
+  .object({
+    tabela: z.literal('financeiro.cobranca'),
+    registro_id: uuidSchema,
+    campo: z.enum(['descricao', 'motivo_retificacao']),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+export const metadadosAadFinanceiroRecebimentoSchema = z
+  .object({
+    tabela: z.literal('financeiro.recebimento'),
+    registro_id: uuidSchema,
+    campo: z.enum(['referencia', 'motivo_retificacao']),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 /** Recorte do AAD financeiro: os MESMOS membros que `metadadosAadSchema` carrega, reunidos
  * para que a composição do financeiro (`compor-financeiro-nativo.ts`) possa recusar na
  * fronteira qualquer AAD de tabela de cuidado. Não é uma segunda convenção — é um
@@ -401,6 +429,9 @@ export const metadadosAadFichaPlantaoRascunhoSchema = z
 export const metadadosAadFinanceiroSchema = z.union([
   metadadosAadFinanceiroValorSchema,
   metadadosAadFinanceiroDespesaSchema,
+  metadadosAadFinanceiroContratoSchema,
+  metadadosAadFinanceiroCobrancaSchema,
+  metadadosAadFinanceiroRecebimentoSchema,
 ]);
 export type MetadadosAadFinanceiro = z.infer<typeof metadadosAadFinanceiroSchema>;
 
@@ -446,6 +477,9 @@ export const metadadosAadSchema = z.union([
   metadadosAadEtapaCasoSchema,
   metadadosAadFinanceiroValorSchema,
   metadadosAadFinanceiroDespesaSchema,
+  metadadosAadFinanceiroContratoSchema,
+  metadadosAadFinanceiroCobrancaSchema,
+  metadadosAadFinanceiroRecebimentoSchema,
   metadadosAadRealizacaoCompromissoSchema,
   metadadosAadSubstituicaoCmSchema,
   metadadosAadPlantaoVersaoSchema,
@@ -1016,6 +1050,16 @@ export const wrapperFinanceiro = Object.freeze({
   'api.exportar_apuracao_repasse': 'financeiro_apuracao_privado',
   'api.listar_catalogo_financeiro': 'financeiro_catalogo_privado',
   'api.converter_conta_financeiro': 'financeiro_conversao_privado',
+  // J12a: contrato, cobrança e recebimento da família, num wrapper só.
+  'api.consultar_receita_caso': 'financeiro_receita_privado',
+  'api.consultar_extrato_receita': 'financeiro_receita_privado',
+  'api.sugerir_avulsos': 'financeiro_receita_privado',
+  'api.registrar_contrato_familia': 'financeiro_receita_privado',
+  'api.retificar_contrato_familia': 'financeiro_receita_privado',
+  'api.registrar_cobranca': 'financeiro_receita_privado',
+  'api.retificar_cobranca': 'financeiro_receita_privado',
+  'api.registrar_recebimento': 'financeiro_receita_privado',
+  'api.retificar_recebimento': 'financeiro_receita_privado',
 } as const);
 export type AcaoFinanceira = keyof typeof wrapperFinanceiro;
 

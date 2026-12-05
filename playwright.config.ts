@@ -9,16 +9,20 @@ import { defineConfig } from '@playwright/test';
  * `scripts/prova-celular-vite.config.mjs`. Nenhum serviço remoto é chamado: o teste recusa
  * qualquer requisição que não seja do servidor local e usa dublês para a API.
  */
-// Porta configurável para que dois worktrees da mesma VM rodem a prova sem disputar a 5174;
-// `scripts/local/verificar-pr.sh` escolhe uma livre.
+// Os gates recebem a porta da vaga de ffcm-testes. A chamada direta pode escolher outra.
 const porta = Number(process.env.FFCM_PROVA_CELULAR_PORTA ?? 5174);
+const saida = `${process.env.FFCM_TESTES_SAIDA ?? 'test-results/avulso'}/celular`;
 
 export default defineConfig({
   testDir: './scripts/prova-celular',
   testMatch: '**/*.pw.ts',
   fullyParallel: false,
   workers: 1,
-  reporter: [['list'], ['./scripts/prova-celular/axe-relatorio.ts']],
+  outputDir: saida,
+  reporter: [
+    ['list'],
+    ['./scripts/prova-celular/axe-relatorio.ts', { pasta: process.env.FFCM_TESTES_SAIDA && saida }],
+  ],
   use: {
     baseURL: `http://127.0.0.1:${porta}`,
     // Sem permissão de câmera, microfone ou localização: a prova é de layout.

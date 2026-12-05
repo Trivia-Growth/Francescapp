@@ -70,6 +70,19 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // J4b (E12): catálogo da Equipe do caso para o CM responsável, sem função legada.
+  'equipe-caso': async (fonte) => {
+    const [{ atenderEquipeCaso }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/equipe-caso.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderEquipeCaso(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // E12: J5 e J6, servido somente pela agregadora.
   compromissos: async (fonte) => {
     const [{ atenderCompromissosCaso }, { configurarDependenciasEdge }] = await Promise.all([
