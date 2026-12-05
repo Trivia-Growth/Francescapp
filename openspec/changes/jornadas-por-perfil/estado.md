@@ -98,3 +98,11 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 ### Próximo passo
 
 As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.
+
+## B6 · Modelos de plano por programa (FR-119)
+
+- Em implementação na branch `codex/b6-modelos-plano`, base `65917603`.
+- Entrega observável: biblioteca em Configuração e seleção manual de sugestões no Plano existente.
+- Próximo passo: provar criação, aplicação sem gravação, edição e negativas de audiência.
+- FR-117 em paralelo: a medida opcional compõe o objetivo, e o nível GAS só é registrado na revisão.
+- Conteúdo inicial fictício com revisão da Edilaine pendente.
