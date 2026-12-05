@@ -15,7 +15,9 @@
 # próprio (slot 1: ffcmapp, a pilha histórica; demais: ffcmapp-<slug do worktree>) e diretório
 # próprio. Um slot está ocupado enquanto alguém detém a trava dele (ffcm-pilha para o slot 1,
 # ffcm-pilha-<k> para os demais) ou enquanto há um dono registrado com a pilha de pé. Pilha nova
-# só sobe com MemAvailable >= FFCM_PILHA_MEM_MIN_MB (4096) e swap <= FFCM_PILHA_SWAP_MAX % (80);
+# só sobe com MemAvailable >= FFCM_PILHA_MEM_MIN_MB (4096) e pressão de memória PSI (some avg10)
+# <= FFCM_PILHA_PSI_MAX (10); swap ocupado sozinho não bloqueia (sem PSI: swap > 80 % junto com
+# MemAvailable < 8 GB);
 # sem slot ou sem memória, espera a vez até FFCM_TRAVA_ESPERA segundos (900) e sai com 75.
 # O worktree que já tem pilha volta sempre para o mesmo slot; outro worktree não reseta nem
 # derruba a pilha alheia sem FFCM_PILHA_FORCAR=1 com FFCM_PILHA_SLOT (combinado antes com o dono).
@@ -71,13 +73,25 @@ portas_livres() {
   [ -z "$(ss -Hltn "( sport >= :$inicio and sport <= :$((inicio + 6)) )" 2>/dev/null)" ]
 }
 
+# "<MemAvailable MB> <swap usado %> <PSI some avg10, ou - sem /proc/pressure>"
 memoria() {
-  awk '/^MemAvailable:/{d = int($2 / 1024)} /^SwapTotal:/{t = $2} /^SwapFree:/{f = $2}
-    END {printf "%d %d\n", d, (t > 0) ? int((t - f) * 100 / t) : 0}' "${FFCM_MEMINFO:-/proc/meminfo}"
+  psi=$(sed -n 's/^some avg10=\([0-9.]*\).*/\1/p' "${FFCM_PSI:-/proc/pressure/memory}" 2>/dev/null || :)
+  awk -v psi="${psi:--}" '/^MemAvailable:/{d = int($2 / 1024)} /^SwapTotal:/{t = $2} /^SwapFree:/{f = $2}
+    END {printf "%d %d %s\n", d, (t > 0) ? int((t - f) * 100 / t) : 0, psi}' "${FFCM_MEMINFO:-/proc/meminfo}"
 }
+memoria_texto() { memoria | awk '{print "MemAvailable " $1 " MB, swap " $2 "%, PSI some avg10 " $3}'; }
+# Pilha nova sobe com MemAvailable >= FFCM_PILHA_MEM_MIN_MB e pressão de memória (PSI some avg10)
+# <= FFCM_PILHA_PSI_MAX. Swap ocupado sozinho não bloqueia: o Linux deixa páginas velhas no swap
+# com RAM sobrando. Sem /proc/pressure, swap > FFCM_PILHA_SWAP_MAX % só bloqueia junto com
+# MemAvailable < FFCM_PILHA_MEM_FOLGA_MB.
 memoria_ok() {
   set -- $(memoria)
-  [ "$1" -ge "${FFCM_PILHA_MEM_MIN_MB:-4096}" ] && [ "$2" -le "${FFCM_PILHA_SWAP_MAX:-80}" ]
+  [ "$1" -ge "${FFCM_PILHA_MEM_MIN_MB:-4096}" ] || return 1
+  if [ "$3" != - ]; then
+    awk -v p="$3" -v m="${FFCM_PILHA_PSI_MAX:-10}" 'BEGIN {exit !(p <= m)}'
+  else
+    [ "$2" -le "${FFCM_PILHA_SWAP_MAX:-80}" ] || [ "$1" -ge "${FFCM_PILHA_MEM_FOLGA_MB:-8192}" ]
+  fi
 }
 
 # Slot com dono deste worktree, salvo `rodar` morto (esse é limpo como abandonado).
@@ -127,6 +141,7 @@ dono_alheio_persistente() {
 reservar() {
   limite=$(( $(date +%s) + ${FFCM_TRAVA_ESPERA:-900} ))
   avisado=
+  decisao="sem checagem (slot já de pé ou assumido)"
   proprio=$(meu_slot)
   # Quem chama já detendo a trava de um slot (ex.: provas que seguram ffcm-pilha e chamam
   # `pnpm run pilha subir`) quer exatamente aquele slot.
@@ -169,9 +184,9 @@ reservar() {
           if ! portas_livres "$k"; then
             motivo="portas do slot $k em uso fora do registro"
           elif memoria_ok; then
-            slot=$k; break 3
+            decisao=$(memoria_texto); slot=$k; break 3
           else
-            motivo="memória insuficiente para outra pilha (MemAvailable/swap: $(memoria | awk '{print $1 " MB/" $2 "%"}'))"
+            motivo="memória insuficiente para outra pilha ($(memoria_texto))"
           fi
         fi
         [ "$detida" = 1 ] || exec 9>&-
@@ -266,7 +281,7 @@ case "$modo" in
       tail -n 20 "$TMPDIR/subida.log" >&2; exit 1; }
     eval "$("$edge" ambiente)"
     export FFCM_SERVIDOR_LOCAL_PORTA="$porta"
-    echo "pilha: slot $slot ($FFCM_PILHA_PROJETO, API $FFCM_SUPABASE_URL) de pé em $(( $(date +%s) - inicio ))s." >&2
+    echo "pilha: slot $slot ($FFCM_PILHA_PROJETO, API $FFCM_SUPABASE_URL) de pé em $(( $(date +%s) - inicio ))s; memória na decisão: $decisao." >&2
     # Em segundo plano para o sinal chegar ao trap sem esperar o comando terminar.
     # Sessão própria: o trap (ou quem limpar um `rodar` morto) encerra o grupo inteiro.
     setsid "$local_dir/guarda-local.sh" "$@" 9>&- &
@@ -369,7 +384,7 @@ case "$modo" in
     echo "export FFCM_EDGE_PORTA=$FFCM_EDGE_PORTA FFCM_SERVIDOR_LOCAL_PORTA=$porta"
     ;;
   estado)
-    echo "pilha: até $maximo slots; memória disponível/swap: $(memoria | awk '{print $1 " MB/" $2 "%"}')."
+    echo "pilha: até $maximo slots; $(memoria_texto)."
     for k in 1 2 3 4; do
       arquivo=$(dono_de "$k")
       [ "$k" -le "$maximo" ] || [ -f "$arquivo" ] || continue

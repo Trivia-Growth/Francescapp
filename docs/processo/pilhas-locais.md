@@ -70,8 +70,13 @@ mesmo slot e não pode abrir um `rodar` ao mesmo tempo.
    (`flock -n`), não haja dono alheio com pilha de pé (ou `rodar` vivo) e as portas do slot estejam
    livres. Slots com dono alheio parado só entram depois dos slots sem dono, para não atropelar a
    frente que está entre um `parar` e o próximo `subir`.
-3. Uma pilha **nova** só sobe com `MemAvailable` ≥ `FFCM_PILHA_MEM_MIN_MB` (padrão 4096) e swap
-   ≤ `FFCM_PILHA_SWAP_MAX` % (padrão 80).
+3. Uma pilha **nova** só sobe com `MemAvailable` ≥ `FFCM_PILHA_MEM_MIN_MB` (padrão 4096) e
+   pressão de memória PSI (`/proc/pressure/memory`, `some avg10`) ≤ `FFCM_PILHA_PSI_MAX` (padrão
+   10). O swap ocupado sozinho não bloqueia: em 05/12/2026 a VM passou mais de 15 minutos com swap
+   em 94–95 % e 6 a 10 GB de `MemAvailable`, e o critério antigo (swap > 80 %) segurava todas as
+   pilhas sem necessidade. O percentual de swap continua no log da decisão. Sem `/proc/pressure`,
+   swap > `FFCM_PILHA_SWAP_MAX` % (80) só bloqueia junto com `MemAvailable` <
+   `FFCM_PILHA_MEM_FOLGA_MB` (8192).
 4. Sem slot ou sem memória, espera a vez, consultando a cada `FFCM_PILHA_INTERVALO` segundos
    (padrão 10), até `FFCM_TRAVA_ESPERA` (padrão 900), e sai com 75, como `com-trava.sh`.
 

@@ -27,6 +27,7 @@ let runtime;
 let casa;
 let falso;
 let meminfo;
+let psi;
 
 function executavel(caminho, corpo) {
   writeFileSync(caminho, `#!/bin/sh\n${corpo}\n`);
@@ -61,12 +62,21 @@ esac`,
   );
   meminfo = join(dir, 'meminfo');
   memoria(8 * 1024 * 1024, 8 * 1024 * 1024, 7 * 1024 * 1024);
+  psi = join(dir, 'psi');
+  pressao('0.24');
 });
 
 function memoria(disponivelKb, swapTotalKb, swapLivreKb) {
   writeFileSync(
     meminfo,
     `MemTotal: 23000000 kB\nMemAvailable: ${disponivelKb} kB\nSwapTotal: ${swapTotalKb} kB\nSwapFree: ${swapLivreKb} kB\n`,
+  );
+}
+
+function pressao(avg10) {
+  writeFileSync(
+    psi,
+    `some avg10=${avg10} avg60=0.00 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n`,
   );
 }
 
@@ -77,6 +87,7 @@ function ambiente(extra = {}) {
     XDG_RUNTIME_DIR: runtime,
     FFCM_PILHA_EDGE_SCRIPT: join(falso, 'edge.sh'),
     FFCM_MEMINFO: meminfo,
+    FFCM_PSI: psi,
     FFCM_TRAVA_ESPERA: '0',
     ...extra,
   };
@@ -165,16 +176,38 @@ test('contraprova: teto atingido espera a vez e desiste com 75, sem subir nada',
   }
 });
 
-test('contraprova: guarda de memória segura pilha nova com pouca RAM ou swap acima de 80%', () => {
+test('contraprova: guarda de memória segura pilha nova com pouca RAM ou pressão PSI alta', () => {
   memoria(2 * 1024 * 1024, 8 * 1024 * 1024, 7 * 1024 * 1024);
   const poucaRam = rodar(['rodar', 'sessao', 'true']);
   assert.equal(poucaRam.status, 75);
-  assert.match(poucaRam.stderr, /memória insuficiente/);
-  memoria(8 * 1024 * 1024, 8 * 1024 * 1024, 1024 * 1024);
-  const swapAlto = rodar(['rodar', 'sessao', 'true']);
-  assert.equal(swapAlto.status, 75);
-  assert.match(swapAlto.stderr, /memória insuficiente .*87%/);
+  assert.match(poucaRam.stderr, /memória insuficiente para outra pilha \(MemAvailable 2048 MB/);
+  memoria(8 * 1024 * 1024, 8 * 1024 * 1024, 7 * 1024 * 1024);
+  pressao('25.10');
+  const pressionada = rodar(['rodar', 'sessao', 'true']);
+  assert.equal(pressionada.status, 75);
+  assert.match(pressionada.stderr, /PSI some avg10 25\.10/);
   assert.doesNotMatch(chamadas(), /subir/);
+});
+
+test('swap quase cheio com RAM e PSI folgados não bloqueia, e o swap fica no log da decisão', () => {
+  memoria(6 * 1024 * 1024, 8 * 1024 * 1024, 400 * 1024);
+  pressao('0.30');
+  const resultado = rodar(['rodar', 'sessao', 'true']);
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.match(
+    resultado.stderr,
+    /memória na decisão: MemAvailable 6144 MB, swap 95%, PSI some avg10 0\.30/,
+  );
+});
+
+test('sem /proc/pressure, swap alto só bloqueia junto com MemAvailable abaixo de 8 GB', () => {
+  memoria(6 * 1024 * 1024, 8 * 1024 * 1024, 400 * 1024);
+  const semPsi = { FFCM_PSI: join(casa, 'inexistente') };
+  const apertado = rodar(['rodar', 'sessao', 'true'], semPsi);
+  assert.equal(apertado.status, 75);
+  assert.match(apertado.stderr, /swap 95%, PSI some avg10 -/);
+  memoria(9 * 1024 * 1024, 8 * 1024 * 1024, 400 * 1024);
+  assert.equal(rodar(['rodar', 'sessao', 'true'], semPsi).status, 0);
 });
 
 test('slot de um rodar morto (pid inexistente) é limpo e reaproveitado', () => {
