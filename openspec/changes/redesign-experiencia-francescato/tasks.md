@@ -119,5 +119,5 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 ## Acolhimento institucional · R2/R3
 
-- [ ] 4.3.1 Compor a faixa institucional, as cinco etapas ilustradas e a galeria em Como funciona. Usar Configuração (FR-041) para textos e publicação voluntária pelo Administrador, com confirmação explícita da autorização externa, autoria, data, auditoria e retirada. Ocultar conteúdo ausente; mostrar indicação a preencher ao Administrador. Comprovar autenticação, alçada de gravação e retirada em nova leitura, e comparar a composição em 390 e 1440 px com R2/R3. **SC-VIS-028-A/B/C, FR-041.**
+- [x] 4.3.1 Compor a faixa institucional, as cinco etapas ilustradas e a galeria em Como funciona. Usar Configuração (FR-041) para textos e publicação voluntária pelo Administrador, com confirmação explícita da autorização externa, autoria, data, auditoria e retirada. Ocultar conteúdo ausente; mostrar indicação a preencher ao Administrador. Comprovar autenticação, alçada de gravação e retirada em nova leitura, e comparar a composição em 390 e 1440 px com R2/R3. **SC-VIS-028-A/B/C, FR-041.**
 - Evolução a confirmar: aceite da publicação de imagem pelo próprio integrante em seu login.

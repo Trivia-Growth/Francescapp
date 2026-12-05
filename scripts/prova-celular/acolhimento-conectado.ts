@@ -26,15 +26,15 @@ const ficha = [
   ...(foto.match(/.{1,200}/g) ?? []),
 ];
 const sessoes = await Promise.all(
-  [1, 8].map(async (numero) => {
+  [1, 2, 8].map(async (numero) => {
     const conta = await criarSessaoFicticia(ambiente, numero, {
       fluxo,
-      metodoAuth: numero === 1 ? 'oauth' : 'password',
+      metodoAuth: numero === 8 ? 'password' : 'oauth',
     });
     return { cookie: conta.cabecalhoCookie, 'x-fluxo': fluxo, 'x-sessao': sessao(numero) };
   }),
 );
-const [admin, familia] = sessoes;
+const [admin, profissional, familia] = sessoes;
 
 const leitura = (parametro: string, headers?: HeadersInit) =>
   regras(new Request(`${origem}/api/regras-atendimento${parametro}`, { headers }));
@@ -65,12 +65,15 @@ assert.ok(
     chave.startsWith('ffcm.acolhimento.'),
   ),
 );
-assert.equal((await gravar(familia, ficha, 1)).status, 403, 'Família não publica');
 assert.equal(
-  (await gravar(admin, ['retirado', ...ficha.slice(1)], 1)).status,
-  400,
-  'sem confirmação ou retirada válida',
+  (await gravar(familia, ficha, 1)).status,
+  401,
+  'sessão familiar dedicada fora da rota administrativa',
 );
+assert.equal((await gravar(profissional, ficha, 1)).status, 403, 'Profissional não publica');
+const entradaInvalida = await gravar(admin, ['retirado', ...ficha.slice(1)], 1);
+assert.equal(entradaInvalida.status, 422, 'sem confirmação ou retirada válida');
+assert.equal((await entradaInvalida.json()).erro.codigo, 'entrada_invalida');
 const publicacao = await gravar(admin, ficha, 1);
 assert.equal(publicacao.status, 200, 'Administrador publica');
 assert.equal(

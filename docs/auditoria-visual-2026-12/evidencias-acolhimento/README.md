@@ -26,6 +26,10 @@ scripts/prova-celular/acolhimento-conectado.sh
 
 A prova de banco usa as RPCs reais, um retrato WebP fictício e sessões de Administrador, Profissional e Familiar. Cobre publicação sem autorização, imagem inválida, acesso direto, marcador editorial, autoria, auditoria e retirada. A prova conectada usa os handlers HTTP da Netlify, o Auth e o PostgREST locais sobre o esquema versionado. A projeção legada continua sem a galeria. A resposta com opt-in é `private, no-store`. A leitura seguinte à retirada omite os dados do integrante. Uma aba que permanece continuamente visível só atualiza a projeção ao recarregar ou voltar a ganhar visibilidade.
 
+## Resultados
+
+O PostgreSQL nativo passou com uma suíte focal e a aplicação das migrations sobre a restauração descartável do esquema versionado. O gate em `e40a4c32` registrou 1.468 Vitest afetados, 259 cenários Chromium e typecheck Deno. O ensaio conectado confirmou leitura Familiar com sessão dedicada, recusa de sessão ausente e escrita negada a Família (401) e Profissional (403). A entrada fora do formato recebeu 422. Publicar e retirar um retrato WebP fictício como Administrador deu 200, com autoria, resposta legada preservada, resposta sem cache e retrato ausente na próxima consulta. A pilha de prova foi encerrada.
+
 ## Roteiro manual
 
 1. Entre como Administrador fictício e abra **Administração → Configuração**. Confira os campos **A preencher**. Edite a faixa e ao menos uma etapa.

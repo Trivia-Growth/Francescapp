@@ -38,6 +38,9 @@ if [ "${1:-}" = sob-trava ]; then
   executar
 else
   # Não espere a pilha segurando a trava de testes de quem estiver usando a pilha.
-  exec scripts/local/com-trava.sh testes env FFCM_TRAVA_ESPERA=0 \
-    scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh "$0" sob-trava
+  # O shell pai mantém seu descritor 9 aberto enquanto o filho usa o dele para a pilha.
+  exec scripts/local/com-trava.sh testes sh -c '
+    FFCM_TRAVA_ESPERA=0 "$1" pilha "$2" "$3" sob-trava || exit "$?"
+    exit 0
+  ' -- scripts/local/com-trava.sh scripts/local/guarda-local.sh "$0"
 fi
