@@ -28,6 +28,8 @@ import {
   UsersRound,
   Wallet,
   X,
+  CalendarRange,
+  BookUser,
 } from 'lucide-react';
 import {
   type KeyboardEvent as EventoTecladoReact,
@@ -92,6 +94,8 @@ type LinkCasca = {
   Icone: LucideIcon;
   ativo?: boolean;
   contextual?: boolean;
+  /** Rótulo visível na barra do celular, quando o completo não cabe. */
+  curto?: string;
 } & ({ hash: string; executar?: never } | { hash?: never; executar: () => void });
 
 type SeguirLink = (
@@ -132,7 +136,13 @@ export type EstadoNavegacao = {
   financeiro?: boolean;
 };
 
-const iconesFinanceiro = { valores: Wallet, despesas: ReceiptText, apuracao: HandCoins } as const;
+const iconesFinanceiro = {
+  mensal: CalendarRange,
+  familias: BookUser,
+  valores: Wallet,
+  despesas: ReceiptText,
+  apuracao: HandCoins,
+} as const;
 export type ComandoGaveta = { fechar(): void; origem(): HTMLButtonElement | null };
 
 const CHAVE_RECOLHIDA = 'navegacao-recolhida';
@@ -644,9 +654,10 @@ export function NavegacaoCasca({
     : doCaso(secoesGestao).map((link) => ({ ...link, id: `caso-${link.id}` }));
   const abaFinanceira = abaDaRotaFinanceira(enderecoAtual) ?? 'valores';
   const principais: LinkCasca[] = somenteFinanceiro
-    ? destinosFinanceiro.map(({ aba, rotulo, hash }) => ({
+    ? destinosFinanceiro.map(({ aba, rotulo, curto, hash }) => ({
         id: `financeiro-${aba}`,
         rotulo,
+        curto,
         hash,
         Icone: iconesFinanceiro[aba],
         ativo: estado.destino === 'administracao' && abaFinanceira === aba,
@@ -772,7 +783,9 @@ export function NavegacaoCasca({
         link={link}
         seguir={seguir}
         trilho={trilho}
-        rotuloVisivel={compacto && !familia && link.id === 'carteira' ? 'Pessoas' : undefined}
+        rotuloVisivel={
+          compacto ? (!familia && link.id === 'carteira' ? 'Pessoas' : link.curto) : undefined
+        }
       />
     ));
   const lista = (rotulo: string, grupo: readonly LinkCasca[]) => (

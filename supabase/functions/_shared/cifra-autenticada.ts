@@ -696,6 +696,35 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       }),
     );
   }
+  // FR-110 (J12a). Receita da família: contrato, cobrança e recebimento, append-only como a
+  // despesa, com `registro_id` no `id` da LINHA e lista fechada de campos por tabela.
+  if (typeof aad === 'object' && aad !== null && typeof aad.tabela === 'string') {
+    const camposReceita: Record<string, readonly string[]> = {
+      'financeiro.contrato_familia': ['motivo_retificacao'],
+      'financeiro.cobranca': ['descricao', 'motivo_retificacao'],
+      'financeiro.recebimento': ['referencia', 'motivo_retificacao'],
+    };
+    const campos = camposReceita[aad.tabela];
+    if (campos) {
+      if (
+        typeof aad.registro_id !== 'string' ||
+        !uuid.test(aad.registro_id) ||
+        typeof aad.campo !== 'string' ||
+        !campos.includes(aad.campo) ||
+        aad.formato !== formatoAtual
+      ) {
+        throw new ErroCifraAutenticada();
+      }
+      return codificador.encode(
+        JSON.stringify({
+          tabela: aad.tabela,
+          registro_id: aad.registro_id,
+          campo: aad.campo,
+          formato: aad.formato,
+        }),
+      );
+    }
+  }
   if (
     typeof aad !== 'object' ||
     aad === null ||

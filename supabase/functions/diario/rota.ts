@@ -1,3 +1,4 @@
+import { modelosDoCatalogo } from '../../../packages/contracts/src/registro-rapido.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { listaConfigurada } from '../../../netlify/functions/_shared/configuracao-servidor.ts';
 import { criarEntradaDiarioNativa } from '../../../netlify/functions/_shared/entrada-diario-nativa.ts';
@@ -33,11 +34,15 @@ export async function atender(
     if (request.method !== 'GET' || url.search || url.hash)
       return respostaDeErroEdge('servico_indisponivel');
     // Áreas da síntese (FR-009): metadado organizacional, sem dado pessoal.
-    const areas = disponivel
-      ? await listaConfigurada(dependencias.pool, 'ffcm.diario.areas_sintese', [])
-      : [];
+    const [areas, catalogo] = disponivel
+      ? await Promise.all([
+          listaConfigurada(dependencias.pool, 'ffcm.diario.areas_sintese', []),
+          listaConfigurada(dependencias.pool, 'ffcm.registro.modelos', []),
+        ])
+      : [[], []];
+    const modelos = modelosDoCatalogo(catalogo, areas);
     return Response.json(
-      { dados: { disponivel, areas }, request_id: crypto.randomUUID() },
+      { dados: { disponivel, areas, modelos }, request_id: crypto.randomUUID() },
       { headers: cabecalhosErroEdge },
     );
   }

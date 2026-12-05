@@ -9,10 +9,11 @@ import { conferirAxe } from './axe.js';
 
 /* Prova da fatia 10t: a demonstração local passa às primitivas e aos tokens do Sistema.
  * Usa o servidor local de feedback de verdade, numa pasta temporária, com dados fictícios.
- * O servidor só aceita o Host `localhost:5173` vindo do proxy, por isso a porta é fixa. */
+ * O servidor só aceita o Host da porta local atribuída ao proxy. */
 
 const SENHA = 'senha-ficticia-da-prova';
-const ORIGEM = 'http://localhost:5173';
+const PORTA = Number(process.env.FFCM_PROVA_DEMONSTRACAO_PORTA ?? 5173);
+const ORIGEM = `http://localhost:${PORTA}`;
 const CAPTURAS = process.env.CAPTURAS_DEMONSTRACAO;
 /** Classes do CSS legado que a demonstração usava; nenhuma pode sobrar no DOM. */
 const LEGADAS = [
@@ -71,7 +72,11 @@ test.use({
 
 test.beforeAll(async () => {
   pasta = await mkdtemp(join(tmpdir(), 'demonstracao-'));
-  const servidor = createLocalFeedbackServer({ password: SENHA, directory: pasta });
+  const servidor = createLocalFeedbackServer({
+    password: SENHA,
+    directory: pasta,
+    vitePort: PORTA,
+  });
   await new Promise<void>((pronto) => servidor.listen(0, '127.0.0.1', pronto));
   feedback = servidor;
   const endereco = servidor.address();
@@ -81,7 +86,7 @@ test.beforeAll(async () => {
     configFile: resolve('web/vite.config.ts'),
     server: {
       host: 'localhost',
-      port: 5173,
+      port: PORTA,
       strictPort: true,
       proxy: {
         '/api/local-feedback': { target: `http://127.0.0.1:${endereco.port}`, changeOrigin: false },

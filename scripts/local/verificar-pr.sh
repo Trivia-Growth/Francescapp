@@ -4,13 +4,13 @@
 # Testes afetados pelo diff contra origin/main, rodados neste servidor antes de ativar o PR:
 #   1. Vitest `related` sobre os arquivos alterados (maxWorkers 4 do vitest.config.ts);
 #   2. Playwright: os .pw.ts alterados, ou todos quando muda web/, a prova de celular ou a
-#      configuração do Vite/Playwright, numa porta livre (outro worktree pode estar na 5174);
+#      configuração do Vite/Playwright, na porta reservada para a vaga;
 #   3. typecheck do Deno quando muda supabase/functions (Edge Functions) ou código compartilhado;
 #   4. provas SQL afetadas (scripts/local/verificar-banco.sh), cada uma no próprio cluster;
 #   5. provas afetadas de TLS e persistência, com PostgreSQL nativo no PATH.
 # Vitest e typecheck do Deno passam pelo semáforo de JS pesado (com-vez-js.sh: até 2 juntos na
 # VM, espera com a CPU pressionada, Vitest com 4 workers);
-# Playwright (navegador pesado) roda sob a trava ffcm-testes; o banco, sob ffcm-banco. Tudo passa pela
+# Playwright (navegador pesado) roda nas vagas ffcm-testes; o banco, sob ffcm-banco. Tudo passa pela
 # guarda anti-produção. Se tudo passar, grava o selo do HEAD em $(git rev-parse --git-path
 # ffcm-selo), que scripts/pr-pronto.sh exige antes de `gh pr ready`.
 #
@@ -52,8 +52,6 @@ etapa vitest "$local_dir/com-vez-js.sh" "$local_dir/guarda-local.sh" \
   --exclude scripts/test-tls-cofre.test.ts \
   --exclude scripts/test-persistencia-postgres-experimento.test.ts $alterados
 
-FFCM_PROVA_CELULAR_PORTA=$(node -e "const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
-export FFCM_PROVA_CELULAR_PORTA
 # Só cenários da prova de celular (dublês de API). Os de scripts/e2e-conectado dependem da pilha
 # Supabase compartilhada e rodam por `pnpm run e2e:conectado`, com o dono da pilha.
 pw=$(printf '%s\n' $alterados | grep '^scripts/prova-celular/.*\.pw\.ts$' || :)
