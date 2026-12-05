@@ -1,6 +1,33 @@
 \set ON_ERROR_STOP on
 \ir lista_casos_rica_local.sql
+
+-- Primeira ordem: o fornecedor já existe quando a migration J14 roda.
+create role ffcmapp_compromissos_caso_owner nologin nobypassrls;
+grant usage, create on schema operacao to ffcmapp_compromissos_caso_owner;
+set role ffcmapp_compromissos_caso_owner;
+create function operacao.compromissos_busca(integer)
+returns table (compromisso_id uuid, paciente_id uuid, inicio timestamptz, fim timestamptz,
+  tipo text, situacao text, completo boolean)
+language sql stable security definer set search_path = '' as $$
+  select null::uuid, null::uuid, null::timestamptz, null::timestamptz,
+    null::text, null::text, null::boolean where false
+$$;
+revoke all on function operacao.compromissos_busca(integer) from public,anon,authenticated,service_role;
+reset role;
 \ir ../migrations/20261209400000_busca_global.sql
+
+do $$
+begin
+  if not has_function_privilege('ffcmapp_busca_owner','operacao.compromissos_busca(integer)','EXECUTE')
+    or has_function_privilege('anon','operacao.compromissos_busca(integer)','EXECUTE')
+    or has_function_privilege('authenticated','operacao.compromissos_busca(integer)','EXECUTE')
+    or has_function_privilege('service_role','operacao.compromissos_busca(integer)','EXECUTE') then
+    raise exception 'GRANT_DE_J5_PREEXISTENTE_INCORRETO';
+  end if;
+end $$;
+
+-- Segunda ordem: a busca já existe, o ponto opcional será instalado adiante.
+drop function operacao.compromissos_busca(integer);
 
 create function pg_temp.pedir_busca(sid uuid, entrada jsonb default '{}', assinar boolean default true)
 returns jsonb language plpgsql as $$

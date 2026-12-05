@@ -296,10 +296,12 @@ try {
         );
         const resposta = await buscarCompromisso();
         assert.equal(resposta.compromissosDisponiveis, true);
-        assert.deepEqual(
-          resposta.itens.map(({ rotulo }) => rotulo),
-          ['Consulta fictícia'],
-        );
+        assert.equal(resposta.itens.length, 1);
+        const item = resposta.itens[0];
+        assert.ok(item?.tipo === 'compromisso');
+        assert.equal(item.id, '54000000-0000-4000-8000-000000000001');
+        assert.equal(item.dia, '2026-12-02');
+        assert.match(item.rotulo, /^Consulta · Auróra Fictícia/);
       }
       await contexto.close();
     }

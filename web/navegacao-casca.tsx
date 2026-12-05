@@ -1,8 +1,9 @@
 import { uuidSchema } from '../packages/contracts/src/comum.js';
-import type {
-  ConsultaBusca,
-  RespostaBusca,
-  TipoBusca,
+import {
+  normalizarTermoBusca,
+  type ConsultaBusca,
+  type RespostaBusca,
+  type TipoBusca,
 } from '../packages/contracts/src/busca-global.js';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
