@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 \ir acessos_gerenciados_local.sql
-\ir ../migrations/20261209900000_tour_primeiro_acesso.sql
+\ir ../migrations/20261211100000_tour_primeiro_acesso.sql
 
 -- A cadeia desta fixture não instala o perfil Financeiro (J7); só a restrição de perfil é
 -- reproduzida aqui para provar o tour dele.

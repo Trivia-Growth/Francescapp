@@ -231,7 +231,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 
 - [x] 15.1 Rascunhar os passos do tour por perfil e submeter ao solicitante. Implementar só após a revisão. **(06/12/2026)** O pedido da coordenação do item Orca 27 autorizou implementar direto; os passos estão em `web/tour-passos.ts` e entram no PR para o solicitante aprovar com as capturas. Cada passo nomeia só o que existe na `main`.
 - [x] 15.2 Implementação acessível, pular e reabrir. Ativação.
-  - Migration `20261209900000_tour_primeiro_acesso.sql` (faixa reservada, renumerar acima da `main` no merge) e prova SQL `supabase/tests/tour_primeiro_acesso_local.sql`, positiva e negativa de audiência (ver `estado.md`).
+  - Migration `20261211100000_tour_primeiro_acesso.sql` (faixa reservada, renumerar acima da `main` no merge) e prova SQL `supabase/tests/tour_primeiro_acesso_local.sql`, positiva e negativa de audiência (ver `estado.md`).
   - `Dialogo` (Radix) com foco, Esc e leitor de tela; `web/tour-primeiro-acesso.tsx`, `web/tour-montagem.tsx`; "Rever o tour" em "Como funciona". Sem biblioteca de tour.
 - [ ] 15.3 Ligar `ffcm.tour.ativo` em produção depois da aprovação do solicitante. Operação remota: fora desta mudança, exige autorização.
 

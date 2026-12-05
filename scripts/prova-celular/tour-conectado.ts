@@ -175,6 +175,18 @@ try {
     assert.deepEqual(falhas, []);
     await contexto.close();
   }
+  // Com o interruptor desligado, a Família já mostra o aviso de serviço ao fundo: é da bancada
+  // (conta fictícia sem caso vinculado), não do tour.
+  {
+    const { contexto, pagina, direto } = await abrir(6, 'interno', 1440);
+    const lista = await direto('/api/familiar/pacientes');
+    assert.ok(lista.status() >= 400, `lista familiar ${lista.status()}`);
+    await pagina.goto(`${origem}/`);
+    await expect(pagina.getByText('Serviço temporariamente indisponível')).toBeVisible();
+    await expect(pagina.getByRole('dialog')).toHaveCount(0);
+    console.log(`FUNDO_FAMILIA_SEM_TOUR status=${lista.status()}`);
+    await contexto.close();
+  }
   sql(`update identidade.configuracao_sistema set valor='true' where chave='ffcm.tour.ativo'`);
 
   // Negativas na borda: sem sessão, sessão de outra pessoa, ação inventada, tour imposto.
