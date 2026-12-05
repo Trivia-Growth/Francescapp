@@ -116,3 +116,7 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 ## Portal da família · complementos da decisão de 02/12
 
 - [x] C4.4 Validar o complemento de #182 para R6/R7 com identidade publicada, próximos compromissos, último turno da #183, mensagens e retorno pelo Diário. **SC-VIS-032-D/E.** Provar gravação e leitura por audiência, sessão dedicada e gerenciada, legado, caso alheio, retirada e revogação. Conferir teclado, alvos e as duas pranchas. As correções das revisões Spec (S1–S4) e Padrões (P1–P4) de 03/12 têm prova SQL, concorrência em duas conexões, Vitest focal, Chromium e pranchas novas de `2329eab4`. A rodada final de 03/12 restringe a identidade ao Administrador e devolve a versão vigente no 409 com alçada, com a prova conectada sobre `891cc772`. O selo do `verificar:pr` e o aceite visual seguem. [Pranchas, roteiro e resultados](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).
+
+## Jornadas · Fatia 2
+
+- [ ] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.

@@ -329,3 +329,9 @@ Próximo passo operacional: concluir o gate local e acompanhar os jobs obrigató
 Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` do roteiro integrado reproduziu as duas oclusões a 390 × 844 px. A barra começa em y=773 px. Reduzido o espaçamento vertical da Ficha da equipe quando a largura útil está até 30 rem, “Alterar etapa” termina em y=766 e “Passagem e encerramento” em y=760,59. Ambos medem 44 px e aparecem com rolagem zero. Estado do turno, localização opcional e confirmação de audiência seguem nos fluxos existentes. [Recortes e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-prova-integrada/dobra-acoes/README.md)
 
 As demais pendências de composição continuam no aceite da prova 4.3.
+
+## Jornadas · Fatia 2 · Agenda da operação
+
+Base `4a2bc138`, branch `codex/jornadas-agenda-operacao`. A coordenação confirmou leitura de escala e turnos para administrador e profissionais vinculados, inclusive Case Manager e habilitação financeira. A realização de compromisso não contém horário do evento. Sua projeção fica para a fatia 6 das jornadas, pendente da decisão sobre a origem. Próximo passo: conectar banco, Edge e tela e comprovar o recorte na pilha local.
+
+Fronteiras da fatia: o cookie e a sessão são confirmados no Auth e no banco. O filtro direto para outro caso recebe a mesma recusa que um caso inexistente para um profissional sem vínculo. A função privilegiada limita a projeção a metadados, fecha a leitura a outras audiências e requer atestado antes de devolver envelopes de nome. Nenhuma resposta com dados fica em cache. Período e volume limitados protegem a leitura contra pedidos excessivos. As provas devem verificar SQL direto, recusa por audiência, revogação e ausência de conteúdo.
