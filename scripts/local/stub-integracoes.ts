@@ -188,7 +188,8 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
             message: {
               role: 'assistant',
               content:
-                'Rascunho fictício do relatório do mês, escrito pelo simulador local a partir dos registros publicados à família.',
+                // As notas imitam o modelo real em produção (05/12): o servidor as tira do texto.
+                'Rascunho fictício do relatório do mês, escrito pelo simulador local a partir dos registros publicados à família.\n\n---\n\n**Notas para revisão (não fazem parte do relatório)**\n- Nota fictícia só para quem revisa.',
             },
           },
         ],

@@ -178,6 +178,14 @@ O produto SHALL oferecer mensalmente ao Case Manager responsável, por caso, um 
 - **WHEN** o rascunho gerado por IA é enviado para publicação sem revisão registrada do CM responsável, inclusive pela API
 - **THEN** a publicação é recusada e a família não vê o relatório
 
+#### Scenario: Rascunho só com o mês de competência
+- **WHEN** o caso tem registros publicados à família um instante antes e um instante depois do mês de competência, no fuso de São Paulo, ou um objetivo publicado só depois do fim do mês
+- **THEN** nem o pacote enviado à IA nem a compilação determinística usam esses itens; os objetivos publicados até o fim do mês entram como plano vigente, sem data de acontecimento
+
+#### Scenario: Notas para quem revisa ficam fora do texto
+- **WHEN** o modelo devolve, junto com o relatório, notas, separadores ou observações dirigidas a quem revisa
+- **THEN** o texto salvo como rascunho, e portanto o que pode ser publicado à família, não contém essas notas; resposta que é só nota cai na compilação determinística
+
 ### Requirement: FR-110 — Recebimentos da família, repasse e notas fiscais
 
 **Fase de origem**: Evolução.

@@ -85,7 +85,11 @@ const ids = {
   recadoRevisao: '66000000-0000-4000-8000-000000000031',
   objetivo: '60000000-0000-4000-8000-000000000041',
   objetivoVersao: '61000000-0000-4000-8000-000000000041',
+  // Publicado no mês corrente: não pode entrar no relatório do mês anterior (produção, 05/12).
+  objetivoPosterior: '60000000-0000-4000-8000-000000000042',
+  objetivoPosteriorVersao: '61000000-0000-4000-8000-000000000042',
 };
+const OBJETIVO_POSTERIOR = 'Objetivo fictício publicado depois do mês';
 const evolucao = (texto: string) => ({
   data: new Date().toISOString().slice(0, 10),
   area: 'Rotina',
@@ -101,27 +105,16 @@ const aadDiario = (registro: string, versao: string) =>
     campo: 'conteudo',
     formato: 1,
   }) as const;
-const [nomeA, nomeB, conteudoFamilia, conteudoEquipe, recado, objetivo] = await Promise.all([
-  nome(caso, nomeCaso),
-  nome(outroCaso, 'Marina Fictícia'),
-  json(
-    evolucao('Caminhou no jardim com apoio e escolheu a música da tarde.'),
-    aadDiario(ids.evoFamilia, ids.evoFamiliaVersao),
-  ),
-  json(evolucao(TEXTO_EQUIPE), aadDiario(ids.evoEquipe, ids.evoEquipeVersao)),
-  json(
-    { texto: 'Lembrete: a reunião com a família será na próxima semana.' },
-    {
-      tabela: 'cadastro.portal_familia_publicacao',
-      registro_id: ids.recadoRevisao,
-      campo: 'conteudo',
-      formato: 1,
-    },
-  ),
+const conteudoObjetivo = (
+  descricao: string,
+  objetivo_id: string,
+  registro_id: string,
+  data: string,
+) =>
   json(
     {
       objetivo: {
-        descricao: 'Ampliar a autonomia na rotina da manhã',
+        descricao,
         area: 'Rotina',
         responsavel: 'Equipe fictícia',
         situacaoInicial: 'Realiza parte da rotina com apoio.',
@@ -130,19 +123,49 @@ const [nomeA, nomeB, conteudoFamilia, conteudoEquipe, recado, objetivo] = await 
         estado: 'em andamento',
       },
       ator_usuario_id: pessoa(2),
-      data: '2026-10-01T12:00:00.000Z',
+      data,
     },
     {
       tabela: 'cadastro.objetivo_cuidado_versao',
       paciente_id: caso,
-      objetivo_id: ids.objetivo,
-      registro_id: ids.objetivoVersao,
+      objetivo_id,
+      registro_id,
       versao: 1,
       campo: 'conteudo',
       formato: 1,
     },
-  ),
-]);
+  );
+const [nomeA, nomeB, conteudoFamilia, conteudoEquipe, recado, objetivo, objetivoPosterior] =
+  await Promise.all([
+    nome(caso, nomeCaso),
+    nome(outroCaso, 'Marina Fictícia'),
+    json(
+      evolucao('Caminhou no jardim com apoio e escolheu a música da tarde.'),
+      aadDiario(ids.evoFamilia, ids.evoFamiliaVersao),
+    ),
+    json(evolucao(TEXTO_EQUIPE), aadDiario(ids.evoEquipe, ids.evoEquipeVersao)),
+    json(
+      { texto: 'Lembrete: a reunião com a família será na próxima semana.' },
+      {
+        tabela: 'cadastro.portal_familia_publicacao',
+        registro_id: ids.recadoRevisao,
+        campo: 'conteudo',
+        formato: 1,
+      },
+    ),
+    conteudoObjetivo(
+      'Ampliar a autonomia na rotina da manhã',
+      ids.objetivo,
+      ids.objetivoVersao,
+      '2026-10-01T12:00:00.000Z',
+    ),
+    conteudoObjetivo(
+      OBJETIVO_POSTERIOR,
+      ids.objetivoPosterior,
+      ids.objetivoPosteriorVersao,
+      new Date().toISOString(),
+    ),
+  ]);
 // Os registros caem no mês anterior: é o mês que o lembrete do início do mês oferece.
 const mesAnterior = `(date_trunc('month', now() at time zone 'America/Sao_Paulo') - interval '15 days') at time zone 'America/Sao_Paulo'`;
 
@@ -165,9 +188,11 @@ insert into cadastro.diario_registro_versao(id,diario_registro_id,versao,estado,
  ('${ids.evoEquipeVersao}','${ids.evoEquipe}',1,'publicado','equipe',${conteudoEquipe},'${pessoa(2)}');
 insert into cadastro.portal_familia_publicacao(id,paciente_id,revisao_id,versao,autor_id,tipo,visivel,publicado_em,conteudo)
  values ('${ids.recado}','${caso}','${ids.recadoRevisao}',1,'${pessoa(2)}','recado',true,${mesAnterior},${recado});
-insert into cadastro.objetivo_cuidado(id,paciente_id) values ('${ids.objetivo}','${caso}');
-insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade)
- values ('${ids.objetivoVersao}','${ids.objetivo}',1,${objetivo},'${pessoa(2)}','publica');
+insert into cadastro.objetivo_cuidado(id,paciente_id) values ('${ids.objetivo}','${caso}'),
+ ('${ids.objetivoPosterior}','${caso}');
+insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,conteudo_cifrado,criado_por_usuario_id,visibilidade,criado_em)
+ values ('${ids.objetivoVersao}','${ids.objetivo}',1,${objetivo},'${pessoa(2)}','publica',${mesAnterior}),
+ ('${ids.objetivoPosteriorVersao}','${ids.objetivoPosterior}',1,${objetivoPosterior},'${pessoa(2)}','publica',now());
 insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
  values (gen_random_uuid(),'ffcm.plano.ativo','true','booleano','Plano fictício','servidor')
  on conflict (chave) do update set valor = excluded.valor;
@@ -333,6 +358,8 @@ try {
   await pagina.waitForURL(`**/#paciente/${caso}/relatorio-mensal`);
   const campo = painel.getByLabel(/Texto do relatório de/);
   await expect(campo).toHaveValue(/Rascunho fictício do relatório do mês/);
+  // As notas do modelo para quem revisa nunca chegam ao texto salvo (produção, 05/12).
+  expect(await campo.inputValue()).not.toMatch(/Notas para revisão|Nota fictícia|---/);
   await expect(painel.getByText(/escrito por IA a partir de 3 itens publicados/)).toBeVisible();
   await expect(painel.getByRole('button', { name: /Publicar para a família/ })).toHaveCount(0);
   const chamadas = (await (await fetch(`http://127.0.0.1:${portaStub}/__chamadas`)).json()) as {
@@ -342,6 +369,9 @@ try {
   const rascunho = (await (await get(cm, apiEquipe)).json()).dados.relatorios[0];
   assert.equal(rascunho.estado, 'rascunho');
   assert.ok(!rascunho.texto.includes(TEXTO_EQUIPE));
+  assert.ok(!/Notas para revisão|Nota fictícia/.test(rascunho.texto));
+  // 3 itens do mês anterior; o objetivo publicado neste mês ficou fora.
+  assert.equal(rascunho.itens, 3);
   await capturar(pagina, 'build-equipe-rascunho-1440');
   await campo.fill(
     'Em dezembro, Gabriel caminhou no jardim com apoio e escolheu a música da tarde.\n\nA equipe lembra que a reunião com a família será na próxima semana.',
