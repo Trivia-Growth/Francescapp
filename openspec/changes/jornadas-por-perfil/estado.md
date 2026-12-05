@@ -53,6 +53,8 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 - Revisão independente do diff `a806254f...5867b15d`: Spec aprovou com quatro ajustes, Padrões pediu isolamento da falha de chunk, composição sem duplicar consultas dos consumidores e uso do mesmo instante na Central. A nova rodada confere as correções.
 - **2.1 concluída.** Prova SQL focal passou no PostgreSQL descartável com `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-revisao-plano-local.sh`. Cobriu prazo padrão e fronteiras de data, ajuste por CM e Administradora, recalcular e limpar lembrete, negar outro caso, negar acesso sem atestado, negar vínculo revogado filtrar projeção para a família e conferir a reabertura e o primeiro dia vencido. `pnpm run verificar:banco` confirmou 1/1 e aplicou a migration sobre o esquema descartável restaurado da referência de produção.
 
+- **2.2 concluída.** Prova conectada isolada da J9 com Auth, PostgREST, Deno e Vault locais passou a 390 e 1440 px. Confirmou lembrete nos dois destinos, cadência ajustável, revisão por teclado, limpeza do lembrete, recusa a outro caso e preservação das telas quando falha o carregamento do módulo. O sino da equipe segue fora deste recorte.
+
 ### Próximo passo
 
 Conferir J3 e J8 com os pontos de extensão na mesma pilha da J9, registrar as comparações a 390 e 1440 px e obter reconferência independente. A ativação depende do selo local e do CI verde.

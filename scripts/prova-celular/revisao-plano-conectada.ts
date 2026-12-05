@@ -171,7 +171,8 @@ async function capturar(pagina: Page, diretorio: string, nome: string) {
       .filter((fonte) => fonte.status === 'loaded')
       .map((fonte) => fonte.family);
   });
-  assert.ok(fontes.includes('Cormorant Garamond') && fontes.includes('DM Sans'), fontes.join(', '));
+  assert.match(fontes.join(', '), /Cormorant Garamond/);
+  assert.match(fontes.join(', '), /DM Sans/);
   assert.equal(
     await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     true,
@@ -272,15 +273,28 @@ try {
     const plano = pagina.getByRole('region', { name: 'Revisão do plano', exact: true });
     await expect(plano.getByText(/Primeira revisão prevista/)).toBeVisible();
     await expect(plano.getByText(/Revisão vencida/)).toBeVisible();
+    await expect(
+      pagina.getByText('Ampliar a autonomia na rotina da manhã', { exact: true }),
+    ).toBeVisible();
     await capturar(pagina, saida, `build-plano-${largura}`);
     if (largura === 1440) {
+      const aguardarGravacao = () =>
+        pagina.waitForResponse(
+          (resposta) =>
+            new URL(resposta.url()).pathname === apiPlano && resposta.request().method() === 'POST',
+        );
       await plano.getByLabel('Intervalo em dias').fill('31');
-      await plano.getByRole('button', { name: 'Salvar cadência' }).click();
+      const [ajuste] = await Promise.all([
+        aguardarGravacao(),
+        plano.getByRole('button', { name: 'Salvar cadência' }).click(),
+      ]);
+      assert.equal(ajuste.status(), 200, await ajuste.text());
       await expect(plano.getByText('Cadência atualizada.')).toBeVisible();
       await plano.getByRole('button', { name: 'Registrar revisão' }).click();
       const confirmar = plano.getByRole('button', { name: 'Confirmar revisão' });
       await expect(confirmar).toBeFocused();
-      await confirmar.press('Enter');
+      const [registro] = await Promise.all([aguardarGravacao(), confirmar.press('Enter')]);
+      assert.equal(registro.status(), 200, await registro.text());
       await expect(plano.getByText('Revisão registrada.')).toBeVisible();
       await expect(plano.getByText(/Próxima revisão em/)).toBeVisible();
       await capturar(pagina, saida, 'build-plano-registrado-1440');
