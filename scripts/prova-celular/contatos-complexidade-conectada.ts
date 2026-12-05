@@ -368,6 +368,30 @@ try {
     const registroRapido = hoje.getByRole('dialog', { name: 'Contato de coordenação' });
     await expect(registroRapido.getByLabel('Com quem')).toBeVisible();
     await capturar(hoje, `profissional-j10-contato-${largura}`, { dialogo: true });
+    const contatoSemTarefa = {
+      quando: new Date().toISOString(),
+      comQuem: 'Escola fictícia',
+      meio: 'ligacao',
+      resumo: 'Contato fictício',
+    };
+    const cabecalhosContato = (headers: typeof profissional.headers) => ({
+      ...headers,
+      origin: origem,
+      'x-chave-idempotencia': crypto.randomUUID(),
+    });
+    if (largura === 390) {
+      const permitido = await profissional.contexto.request.post(origem + contato, {
+        headers: cabecalhosContato(profissional.headers),
+        data: contatoSemTarefa,
+      });
+      assert.equal(permitido.status(), 200, await permitido.text());
+      assert.equal((await permitido.json()).dados.tarefa_id, null);
+      const outroCaso = await profissional.contexto.request.post(
+        `${origem}/api/contatos-coordenacao/${outro}`,
+        { headers: cabecalhosContato(profissional.headers), data: contatoSemTarefa },
+      );
+      assert.equal(outroCaso.status(), 403, await outroCaso.text());
+    }
     if (largura === 1440) {
       await central.goto(`${origem}/#administracao/configuracao`);
       const peso = central.getByLabel('Peso da complexidade intensiva');
@@ -403,23 +427,17 @@ try {
       ).status(),
       403,
     );
+    const recusado = await familia.contexto.request.post(origem + contato, {
+      headers: cabecalhosContato(familia.headers),
+      data: contatoSemTarefa,
+    });
+    // O Diário devolve entrada_invalida quando uma conta familiar tenta gravar evolução.
+    assert.equal(recusado.status(), 422, await recusado.text());
+    assert.equal((await recusado.json()).erro.codigo, 'entrada_invalida');
     assert.equal(
-      (
-        await familia.contexto.request.post(origem + contato, {
-          headers: {
-            ...familia.headers,
-            Origin: origem,
-            'x-chave-idempotencia': crypto.randomUUID(),
-          },
-          data: {
-            quando: new Date().toISOString(),
-            comQuem: 'Escola fictícia',
-            meio: 'ligacao',
-            resumo: 'Contato fictício',
-          },
-        })
-      ).status(),
-      403,
+      sql(`select count(*) from cadastro.diario_registro
+        where paciente_id='${caso}' and autor_usuario_id='${pessoa(6)}'`),
+      '0',
     );
     await capturar(familiaPagina, `familia-audiencia-${largura}`);
     await familia.contexto.close();
