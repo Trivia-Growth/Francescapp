@@ -230,16 +230,11 @@ function Casca({
       {destinoOrientacaoFamiliar &&
       navegacao.estado.visivel &&
       navegacaoFamiliar(navegacao.estado) &&
-      navegacao.estado.entradaFamiliar &&
-      typeof navegacao.estado.entradaFamiliar === 'string'
+      navegacao.estado.entradaFamiliar === 'escolher'
         ? createPortal(
-            navegacao.estado.entradaFamiliar === 'escolher' ? (
-              <p data-escolha-familiar>
-                Escolha quem você acompanha para ver o que a equipe compartilhou.
-              </p>
-            ) : (
-              <p>Se você esperava ver um acompanhamento, procure a equipe pelo canal que já usa.</p>
-            ),
+            <p data-escolha-familiar>
+              Escolha quem você acompanha para ver o que a equipe compartilhou.
+            </p>,
             destinoOrientacaoFamiliar,
           )
         : null}

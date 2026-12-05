@@ -5613,11 +5613,18 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
     entradaFamiliar = resolverEntradaFamiliar(resultado);
     casca.atualizarNavegacao({ entradaFamiliar });
   }
+  const semAcompanhamento = familia && pagina === 0 && entradaFamiliar === 'sem-vinculo';
   listEmpty.hidden = resultado.itens.length !== 0;
+  listEmpty.toggleAttribute('data-sem-acompanhamento', semAcompanhamento);
+  elemento('list-empty-title').textContent = semAcompanhamento
+    ? 'Meu acompanhamento'
+    : familia
+      ? 'Nenhum acompanhamento nesta página'
+      : 'Nenhum paciente nesta lista';
   elemento('empty-description').textContent = familia
-    ? pagina > 0 || resultado.proximo_cursor
-      ? 'Use os botões da lista para escolher outra página.'
-      : 'Quando a equipe liberar um acompanhamento, ele aparece aqui.'
+    ? semAcompanhamento
+      ? 'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.'
+      : 'Use os botões da lista para escolher outra página.'
     : pagina > 0 && resultado.proximo_cursor
       ? 'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.'
       : pagina > 0
@@ -5635,7 +5642,7 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
     : quantidade === 1
       ? 'paciente'
       : 'pacientes';
-  aviso('list-status', `${quantidade} ${rotulo} nesta página.`);
+  aviso('list-status', semAcompanhamento ? '' : `${quantidade} ${rotulo} nesta página.`);
   elemento('page-number').textContent = `Página ${pagina + 1}`;
   const semAnterior = pagina === 0;
   const semProximo = proximoCursor === null;
@@ -5779,6 +5786,7 @@ async function carregarPacientes(): Promise<boolean> {
       erroCarteira = { mensagem, paginaConfirmada };
       if (paginaConfirmada) {
         renderizarLista();
+        if (listEmpty.hasAttribute('data-sem-acompanhamento')) listEmpty.hidden = true;
         aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
         return false;
       }

@@ -45,7 +45,9 @@ it('orienta família sem vínculo, abre a pessoa única após confirmação e ma
   });
   const orientacao = () => document.getElementById('casca-orientacao-familiar')?.textContent;
   await montarCascaParaTeste();
-  await vi.waitFor(() => expect(orientacao()).toContain('procure a equipe'));
+  await vi.waitFor(() =>
+    expect(document.getElementById('list-empty')?.textContent).toContain('fale com a equipe'),
+  );
   expect(pedidos).not.toContain(`/api/familiar/pacientes/${id}`);
   expect(pedidos).not.toContain('/api/pacientes');
 

@@ -224,16 +224,15 @@ it('orienta a família sem vínculo na própria lista', async () => {
   );
   const lista = within(document.getElementById('lista-view') as HTMLElement);
   await vi.waitFor(() =>
-    expect(
-      lista.getByRole('heading', { name: 'Nenhum acompanhamento por enquanto' }),
-    ).toBeDefined(),
+    expect(lista.getByRole('heading', { name: 'Meu acompanhamento' })).toBeDefined(),
   );
   expect(lista.getByRole('region', { name: 'Quem você acompanha' })).toBeDefined();
-  expect(lista.getByRole('status').textContent).toBe('0 pessoas nesta página.');
+  expect(lista.getByRole('status').textContent).toBe('');
+  expect(lista.getByRole('button', { name: 'Atualizar lista' })).toBeDefined();
   await vi.waitFor(() =>
     expect(
       lista.getByText(
-        'Se você esperava ver um acompanhamento, procure a equipe pelo canal que já usa.',
+        'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.',
       ),
     ).toBeDefined(),
   );
