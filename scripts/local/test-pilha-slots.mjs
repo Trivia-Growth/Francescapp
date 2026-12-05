@@ -1,0 +1,210 @@
+// Contraprovas da escolha de slot de scripts/local/pilha.sh: trava por slot, teto, guarda de
+// memória, slot abandonado e limpeza no fim. Rodam o pilha.sh de verdade com docker, ss e
+// supabase fictícios no PATH e um pilha-edge-local.sh fictício: nenhuma pilha real é tocada.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, beforeEach, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const pasta = fileURLToPath(new URL('.', import.meta.url));
+const pilha = join(pasta, 'pilha.sh');
+const trava = join(pasta, 'com-trava.sh');
+const base = mkdtempSync(join(tmpdir(), 'ffcm-slots-'));
+after(() => rmSync(base, { recursive: true, force: true }));
+
+let runtime;
+let casa;
+let falso;
+let meminfo;
+
+function executavel(caminho, corpo) {
+  writeFileSync(caminho, `#!/bin/sh\n${corpo}\n`);
+  chmodSync(caminho, 0o755);
+}
+
+beforeEach(() => {
+  const dir = mkdtempSync(join(base, 'caso-'));
+  runtime = join(dir, 'runtime');
+  casa = join(dir, 'casa');
+  falso = join(dir, 'falso');
+  for (const d of [runtime, casa, join(falso, 'bin'), join(falso, 'de-pe')])
+    mkdirSync(d, { recursive: true });
+  // docker ps lista os bancos "de pé" (arquivos em de-pe/); o resto só registra a chamada.
+  executavel(join(falso, 'bin', 'docker'), `[ "$1" = ps ] && ls "${falso}/de-pe"; exit 0`);
+  executavel(join(falso, 'bin', 'ss'), 'exit 0');
+  executavel(join(falso, 'bin', 'supabase'), `echo "supabase $*" >> "${falso}/chamadas"`);
+  executavel(
+    join(falso, 'edge.sh'),
+    `case "$1" in
+  subir) echo "subir slot=$FFCM_PILHA_SLOT projeto=$FFCM_PILHA_PROJETO dir=$FFCM_PILHA_DIR" >> "${falso}/chamadas"
+         mkdir -p "$FFCM_PILHA_DIR"; touch "${falso}/de-pe/supabase_db_$FFCM_PILHA_PROJETO" ;;
+  ambiente) echo "export FFCM_SUPABASE_URL=http://127.0.0.1:$((55421 + (FFCM_PILHA_SLOT - 1) * 20))" ;;
+  parar) echo "parar slot=$FFCM_PILHA_SLOT" >> "${falso}/chamadas"; rm -f "${falso}/de-pe/supabase_db_$FFCM_PILHA_PROJETO" ;;
+  fixture) echo "fixture slot=$FFCM_PILHA_SLOT" >> "${falso}/chamadas" ;;
+esac`,
+  );
+  meminfo = join(dir, 'meminfo');
+  memoria(8 * 1024 * 1024, 8 * 1024 * 1024, 7 * 1024 * 1024);
+});
+
+function memoria(disponivelKb, swapTotalKb, swapLivreKb) {
+  writeFileSync(
+    meminfo,
+    `MemTotal: 23000000 kB\nMemAvailable: ${disponivelKb} kB\nSwapTotal: ${swapTotalKb} kB\nSwapFree: ${swapLivreKb} kB\n`,
+  );
+}
+
+function ambiente(extra = {}) {
+  return {
+    PATH: `${join(falso, 'bin')}:${process.env.PATH}`,
+    HOME: casa,
+    XDG_RUNTIME_DIR: runtime,
+    FFCM_PILHA_EDGE_SCRIPT: join(falso, 'edge.sh'),
+    FFCM_MEMINFO: meminfo,
+    FFCM_TRAVA_ESPERA: '0',
+    ...extra,
+  };
+}
+
+const mostrar =
+  'printf "%s|%s|%s|%s|%s|%s" "$FFCM_PILHA_SLOT" "$FFCM_PILHA_PROJETO" "$FFCM_SUPABASE_URL" "$FFCM_EDGE_PORTA" "$FFCM_SERVIDOR_LOCAL_PORTA" "$TMPDIR"';
+
+function rodar(argumentos, extra) {
+  return spawnSync(pilha, argumentos, { env: ambiente(extra), encoding: 'utf8' });
+}
+
+function chamadas() {
+  return existsSync(join(falso, 'chamadas')) ? readFileSync(join(falso, 'chamadas'), 'utf8') : '';
+}
+
+function donoAlheio(slot, campos) {
+  const nome = slot === 1 ? 'ffcm-pilha.dono' : `ffcm-pilha-${slot}.dono`;
+  writeFileSync(
+    join(runtime, nome),
+    Object.entries({ worktree: '/outro/worktree', lote: 'plano', desde: 'ontem', ...campos })
+      .map(([chave, valor]) => `${chave}=${valor}\n`)
+      .join(''),
+  );
+}
+
+async function segurar(recurso) {
+  const filho = spawn(trava, [recurso, 'sh', '-c', 'echo pronto; exec sleep 30'], {
+    env: { PATH: process.env.PATH, XDG_RUNTIME_DIR: runtime },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  await new Promise((resolver) => filho.stdout.once('data', resolver));
+  return async () => {
+    filho.kill();
+    await new Promise((resolver) => filho.once('exit', resolver));
+  };
+}
+
+test('rodar com a VM livre usa o slot 1, entrega o ambiente e limpa tudo no fim', () => {
+  const resultado = rodar(['rodar', 'sessao', '--', 'sh', '-c', `${mostrar}; exit 3`]);
+  assert.equal(resultado.status, 3, resultado.stderr);
+  const [slot, projeto, url, edge, servidor, temporario] = resultado.stdout.split('|');
+  assert.deepEqual(
+    [slot, projeto, url, edge, servidor],
+    ['1', 'ffcmapp', 'http://127.0.0.1:55421', '55426', '55427'],
+  );
+  assert.ok(temporario.startsWith(join(casa, '.cache', 'ffcm-tmp')), temporario);
+  assert.equal(existsSync(temporario), false, 'TMPDIR do rodar deve sumir');
+  assert.equal(existsSync(join(runtime, 'ffcm-pilha.dono')), false);
+  assert.match(chamadas(), /subir slot=1 projeto=ffcmapp[\s\S]*parar slot=1/);
+});
+
+test('slot 1 travado por outra frente: o próximo sobe no slot 2, com projeto e portas próprios', async () => {
+  const soltar = await segurar('pilha');
+  try {
+    const resultado = rodar(['rodar', 'sessao', 'sh', '-c', mostrar]);
+    assert.equal(resultado.status, 0, resultado.stderr);
+    const [slot, projeto, url, edge, servidor] = resultado.stdout.split('|');
+    assert.equal(slot, '2');
+    assert.match(projeto, /^ffcmapp-[a-z0-9-]+-[0-9a-f]{4}$/);
+    assert.deepEqual([url, edge, servidor], ['http://127.0.0.1:55441', '55446', '55447']);
+  } finally {
+    await soltar();
+  }
+});
+
+test('pilha persistente de outro worktree no slot 1 é respeitada; slot 1 nunca é parado', () => {
+  donoAlheio(1, {});
+  writeFileSync(join(falso, 'de-pe', 'supabase_db_ffcmapp'), '');
+  const resultado = rodar(['rodar', 'sessao', 'sh', '-c', mostrar]);
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.equal(resultado.stdout.split('|')[0], '2');
+  assert.doesNotMatch(chamadas(), /parar slot=1|--project-id ffcmapp /);
+  assert.ok(existsSync(join(runtime, 'ffcm-pilha.dono')), 'o dono alheio continua registrado');
+});
+
+test('contraprova: teto atingido espera a vez e desiste com 75, sem subir nada', async () => {
+  const soltar = await segurar('pilha');
+  try {
+    const resultado = rodar(['rodar', 'sessao', 'true'], { FFCM_PILHAS_MAX: '1' });
+    assert.equal(resultado.status, 75);
+    assert.match(resultado.stderr, /os 1 slots estão ocupados/);
+    assert.doesNotMatch(chamadas(), /subir/);
+  } finally {
+    await soltar();
+  }
+});
+
+test('contraprova: guarda de memória segura pilha nova com pouca RAM ou swap acima de 80%', () => {
+  memoria(2 * 1024 * 1024, 8 * 1024 * 1024, 7 * 1024 * 1024);
+  const poucaRam = rodar(['rodar', 'sessao', 'true']);
+  assert.equal(poucaRam.status, 75);
+  assert.match(poucaRam.stderr, /memória insuficiente/);
+  memoria(8 * 1024 * 1024, 8 * 1024 * 1024, 1024 * 1024);
+  const swapAlto = rodar(['rodar', 'sessao', 'true']);
+  assert.equal(swapAlto.status, 75);
+  assert.match(swapAlto.stderr, /memória insuficiente .*87%/);
+  assert.doesNotMatch(chamadas(), /subir/);
+});
+
+test('slot de um rodar morto (pid inexistente) é limpo e reaproveitado', () => {
+  donoAlheio(1, { projeto: 'ffcmapp', pid: '999999' });
+  writeFileSync(join(falso, 'de-pe', 'supabase_db_ffcmapp'), '');
+  const resultado = rodar(['rodar', 'sessao', 'sh', '-c', mostrar]);
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.equal(resultado.stdout.split('|')[0], '1');
+  assert.match(resultado.stderr, /slot 1 abandonado/);
+  assert.match(chamadas(), /supabase stop --project-id ffcmapp --no-backup/);
+});
+
+test('SIGTERM no meio do comando ainda para a pilha e apaga dono e temporários', async () => {
+  const filho = spawn(pilha, ['rodar', 'sessao', 'sh', '-c', 'echo "$TMPDIR"; exec sleep 30'], {
+    env: ambiente(),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const temporario = (await new Promise((resolver) => filho.stdout.once('data', resolver)))
+    .toString()
+    .trim();
+  assert.ok(existsSync(join(runtime, 'ffcm-pilha.dono')));
+  filho.kill('SIGTERM');
+  const status = await new Promise((resolver) => filho.once('exit', resolver));
+  assert.equal(status, 143);
+  assert.equal(existsSync(temporario), false);
+  assert.equal(existsSync(join(runtime, 'ffcm-pilha.dono')), false);
+  assert.match(chamadas(), /parar slot=1/);
+});
+
+test('prova legada que já segura ffcm-pilha continua no slot 1 ao chamar pilha subir', () => {
+  const resultado = spawnSync(trava, ['pilha', pilha, 'subir', 'plano'], {
+    env: ambiente(),
+    encoding: 'utf8',
+  });
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.match(chamadas(), /subir slot=1 projeto=ffcmapp/);
+  assert.match(readFileSync(join(runtime, 'ffcm-pilha.dono'), 'utf8'), /^slot=1$/m);
+});

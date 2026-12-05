@@ -8,7 +8,8 @@
 #   3. typecheck do Deno quando muda supabase/functions (Edge Functions) ou código compartilhado;
 #   4. provas SQL afetadas (scripts/local/verificar-banco.sh), cada uma no próprio cluster;
 #   5. provas afetadas de TLS e persistência, com PostgreSQL nativo no PATH.
-# Vitest e Playwright rodam sob a trava ffcm-testes; o banco, sob ffcm-banco. Tudo passa pela
+# Vitest e typecheck do Deno são leves e não entram em fila (só prioridade baixa de CPU/disco);
+# Playwright (navegador pesado) roda sob a trava ffcm-testes; o banco, sob ffcm-banco. Tudo passa pela
 # guarda anti-produção. Se tudo passar, grava o selo do HEAD em $(git rev-parse --git-path
 # ffcm-selo), que scripts/pr-pronto.sh exige antes de `gh pr ready`.
 #
@@ -45,7 +46,7 @@ echo "verificar:pr: Vitest dos arquivos afetados."
 # (test-tls-cofre.mjs e test-saida-prova-experimento.mjs) preparam as fixtures antes de
 # chamar o Vitest; a coleta geral disparada por package.json não tem essas fixtures.
 # shellcheck disable=SC2086
-etapa vitest "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
+etapa vitest nice -n 10 "$local_dir/guarda-local.sh" \
   pnpm exec vitest related --run --passWithNoTests \
   --exclude scripts/test-tls-cofre.test.ts \
   --exclude scripts/test-persistencia-postgres-experimento.test.ts $alterados

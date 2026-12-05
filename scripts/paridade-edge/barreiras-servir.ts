@@ -2,8 +2,11 @@
 const [funcao, porta] = Deno.args;
 if (!funcao || !/^barreira-(acesso|contato|equipe|tarefa)$/.test(funcao))
   throw new Error('Informe uma das quatro funções de barreira.');
-if (!porta || !/^554(?:2[6-9]|3[0-9])$/.test(porta))
-  throw new Error('Escolha uma porta local do Francescapp entre 55426 e 55439.');
+// Faixa Edge de cada slot da pilha local (55426-55439, +20 por slot; docs/processo/pilhas-locais.md).
+if (!porta || !/^554(?:[2468][6-9]|[3579][0-9])$/.test(porta))
+  throw new Error(
+    'Escolha uma porta Edge de um slot da pilha local (5542[6-9]/5543x, +20 por slot).',
+  );
 
 const servir = Deno.serve;
 Deno.serve = ((atender: Deno.ServeHandler) =>

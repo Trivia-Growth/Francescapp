@@ -1,83 +1,286 @@
 #!/bin/sh
-# Uso: scripts/local/pilha.sh subir <lote>      pilha + esquema de produção + fixture (pnpm run pilha subir <lote>)
+# Uso: scripts/local/pilha.sh rodar <lote> [--] <comando...>  pilha DESCARTÁVEL num slot livre:
+#                                         sobe, roda o comando com o ambiente da pilha, para e limpa
+#      scripts/local/pilha.sh subir <lote>      pilha persistente + esquema de produção + fixture
 #      scripts/local/pilha.sh resetar <lote>    volta a fixture ao estado inicial, < 1 s
-#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem (:55427)
+#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem
 #      scripts/local/pilha.sh provar <lote>     paridade Netlify × Edge do lote
 #      scripts/local/pilha.sh e2e <lote> <funcao> [VAR=valor...]  Playwright e2e-conectado (pnpm run e2e:conectado)
-#      scripts/local/pilha.sh estado            quem é o dono, desde quando, o que está de pé
+#      scripts/local/pilha.sh ambiente          os `export` da pilha deste worktree (eval "$(...)")
+#      scripts/local/pilha.sh estado            slots, donos, o que está de pé e a memória
 #      scripts/local/pilha.sh parar
 #
-# A pilha Supabase local é UMA por projeto na VM (project_id ffcmapp) e persistente. O trabalho
-# pesado é de scripts/local/pilha-edge-local.sh; aqui ficam o dono e a trava: quem sobe registra
-# worktree, lote e hora em $FFCM_PILHA_DONO, e outro worktree não reseta nem derruba a pilha
-# sem FFCM_PILHA_FORCAR=1 (combinado antes com o dono). As operações que mudam a pilha rodam sob
-# a trava ffcm-pilha.
+# A VM sustenta até FFCM_PILHAS_MAX pilhas Supabase locais ao mesmo tempo (padrão 3, máximo 4),
+# uma por worktree, cada uma num SLOT: portas deslocadas em (slot-1)*20 na faixa 554xx, project_id
+# próprio (slot 1: ffcmapp, a pilha histórica; demais: ffcmapp-<slug do worktree>) e diretório
+# próprio. Um slot está ocupado enquanto alguém detém a trava dele (ffcm-pilha para o slot 1,
+# ffcm-pilha-<k> para os demais) ou enquanto há um dono registrado com a pilha de pé. Pilha nova
+# só sobe com MemAvailable >= FFCM_PILHA_MEM_MIN_MB (4096) e swap <= FFCM_PILHA_SWAP_MAX % (80);
+# sem slot ou sem memória, espera a vez até FFCM_TRAVA_ESPERA segundos (900) e sai com 75.
+# O worktree que já tem pilha volta sempre para o mesmo slot; outro worktree não reseta nem
+# derruba a pilha alheia sem FFCM_PILHA_FORCAR=1 com FFCM_PILHA_SLOT (combinado antes com o dono).
+# Guia: docs/processo/pilhas-locais.md.
 set -eu
 local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
-dono_arquivo=${FFCM_PILHA_DONO:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha.dono}
-modo=${1:?modo: subir|resetar|servir|provar|e2e|estado|parar}
+runtime=${XDG_RUNTIME_DIR:-/tmp}
+# Ponto de troca só para as contraprovas (scripts/local/test-pilha-slots.mjs).
+edge=${FFCM_PILHA_EDGE_SCRIPT:-$local_dir/pilha-edge-local.sh}
+maximo=${FFCM_PILHAS_MAX:-3}
+case "$maximo" in [1-4]) ;; *) echo "pilha: FFCM_PILHAS_MAX vai de 1 a 4 (20 portas por slot na faixa 554xx)." >&2; exit 64 ;; esac
+case "${FFCM_PILHA_SLOT:-1}" in [1-4]) ;; *) echo "pilha: FFCM_PILHA_SLOT vai de 1 a 4." >&2; exit 64 ;; esac
+slug=$(basename "$raiz" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g' | cut -c1-20)-$(printf '%s' "$raiz" | cksum | awk '{printf "%04x", $1 % 65536}')
+# Temporários em disco: /tmp e $XDG_RUNTIME_DIR são tmpfs e gastam RAM.
+tmp_base=$HOME/.cache/ffcm-tmp/$slug
+modo=${1:?modo: rodar|subir|resetar|servir|provar|e2e|ambiente|estado|parar}
 shift
 
-de_pe() { docker ps --format '{{.Names}}' | grep -qx supabase_db_ffcmapp; }
+trava_de() { if [ "$1" = 1 ]; then echo pilha; else echo "pilha-$1"; fi; }
+marcador_de() { printf 'FFCM_TRAVA_DETIDA_%s' "$(trava_de "$1" | tr 'a-z-' 'A-Z_')"; }
+dono_de() { if [ "$1" = 1 ]; then echo "${FFCM_PILHA_DONO:-$runtime/ffcm-pilha.dono}"; else echo "$runtime/ffcm-pilha-$1.dono"; fi; }
+campo() { sed -n "s/^$1=//p" "$2" 2>/dev/null || :; }
+projeto_novo() { if [ "$1" = 1 ]; then echo ffcmapp; else echo "ffcmapp-$slug"; fi; }
+desloc_de() { echo $(( ($1 - 1) * 20 )); }
+
+# Projeto e diretório da pilha registrada no slot (o dono do slot 1 de antes não gravava).
+projeto_de() { p=$(campo projeto "$(dono_de "$1")"); [ -n "$p" ] || p=$(projeto_novo "$1"); echo "$p"; }
+dir_de() {
+  d=$(campo dir "$(dono_de "$1")")
+  [ -n "$d" ] || d=${FFCM_PILHA_DIR:-$runtime/ffcm-pilha-edge}
+  echo "$d"
+}
+de_pe() { docker ps --format '{{.Names}}' | grep -qx "supabase_db_$(projeto_de "$1")"; }
+
+# 0 = ocupado por outro worktree; 1 = livre; 2 = abandonado (dono de `rodar` morto) a limpar.
+estado_do_slot() {
+  arquivo=$(dono_de "$1")
+  [ -f "$arquivo" ] || return 1
+  [ "$(campo worktree "$arquivo")" != "$raiz" ] || return 1
+  if [ "${FFCM_PILHA_FORCAR:-}" = 1 ] && [ "${FFCM_PILHA_SLOT:-}" = "$1" ]; then return 1; fi
+  pid=$(campo pid "$arquivo")
+  if [ -n "$pid" ]; then
+    kill -0 "$pid" 2>/dev/null && return 0
+    return 2
+  fi
+  de_pe "$1" && return 0
+  return 1
+}
+
+portas_livres() {
+  inicio=$((55421 + $(desloc_de "$1")))
+  [ -z "$(ss -Hltn "( sport >= :$inicio and sport <= :$((inicio + 6)) )" 2>/dev/null)" ]
+}
+
+memoria() {
+  awk '/^MemAvailable:/{d = int($2 / 1024)} /^SwapTotal:/{t = $2} /^SwapFree:/{f = $2}
+    END {printf "%d %d\n", d, (t > 0) ? int((t - f) * 100 / t) : 0}' "${FFCM_MEMINFO:-/proc/meminfo}"
+}
+memoria_ok() {
+  set -- $(memoria)
+  [ "$1" -ge "${FFCM_PILHA_MEM_MIN_MB:-4096}" ] && [ "$2" -le "${FFCM_PILHA_SWAP_MAX:-80}" ]
+}
+
+meu_slot() {
+  for k in 1 2 3 4; do
+    [ "$(campo worktree "$(dono_de "$k")")" != "$raiz" ] || { echo "$k"; return 0; }
+  done
+}
+
+# Pilha de `rodar` cujo processo morreu (SIGKILL, VM reiniciada) não segura o slot para sempre.
+limpar_abandonada() {
+  arquivo=$(dono_de "$1")
+  echo "pilha: slot $1 abandonado por $(campo worktree "$arquivo") (pid $(campo pid "$arquivo") morto); limpando." >&2
+  "$local_dir/guarda-local.sh" supabase stop --project-id "$(projeto_de "$1")" --no-backup >/dev/null 2>&1 || :
+  d=$(campo dir "$arquivo")
+  case "$d" in "$HOME"/.cache/ffcm-tmp/*) rm -rf -- "$d" ;; esac
+  rm -f -- "$arquivo"
+}
+
+# Escolhe e TRAVA um slot (descritor 9, herdado pelo que rodar depois): o deste worktree, senão o
+# primeiro livre com portas livres e memória para mais uma pilha. Espera a vez como com-trava.sh.
+reservar() {
+  limite=$(( $(date +%s) + ${FFCM_TRAVA_ESPERA:-900} ))
+  avisado=
+  proprio=$(meu_slot)
+  # Quem chama já detendo a trava de um slot (ex.: provas que seguram ffcm-pilha e chamam
+  # `pnpm run pilha subir`) quer exatamente aquele slot.
+  fixo=${FFCM_PILHA_SLOT:-}
+  for k in 1 2 3 4; do
+    eval "detida=\${$(marcador_de "$k"):-}"
+    [ -n "$fixo" ] || [ "$detida" != 1 ] || fixo=$k
+  done
+  while :; do
+    motivo="os $maximo slots estão ocupados"
+    for k in 1 2 3 4; do
+      [ "$k" -le "$maximo" ] || [ "$k" = "$proprio" ] || continue
+      [ -z "$fixo" ] || [ "$k" = "$fixo" ] || continue
+      [ -z "$proprio" ] || [ "$k" = "$proprio" ] || continue
+      eval "detida=\${$(marcador_de "$k"):-}"
+      if [ "$detida" != 1 ]; then
+        exec 9>>"$runtime/ffcm-$(trava_de "$k").lock"
+        flock -n 9 || { exec 9>&-; continue; }
+      fi
+      livre=0
+      estado_do_slot "$k" || livre=$?
+      if [ "$livre" = 2 ]; then limpar_abandonada "$k"; livre=1; fi
+      if [ "$livre" = 1 ]; then
+        if [ "$k" = "$proprio" ] && de_pe "$k"; then slot=$k; break 2; fi
+        if ! portas_livres "$k"; then
+          motivo="portas do slot $k em uso fora do registro"
+        elif memoria_ok; then
+          slot=$k; break 2
+        else
+          motivo="memória insuficiente para outra pilha (MemAvailable/swap: $(memoria | awk '{print $1 " MB/" $2 "%"}'))"
+        fi
+      fi
+      [ "$detida" = 1 ] || exec 9>&-
+    done
+    if [ "$(date +%s)" -ge "$limite" ]; then
+      echo "pilha: OCUPADO: $motivo; desisti após ${FFCM_TRAVA_ESPERA:-900}s. Veja pnpm run pilha estado." >&2
+      exit 75
+    fi
+    [ -n "$avisado" ] || { echo "pilha: $motivo; esperando a vez." >&2; avisado=1; }
+    sleep "${FFCM_PILHA_INTERVALO:-10}"
+  done
+  eval "$(marcador_de "$slot")=1; export $(marcador_de "$slot")"
+}
+
+# Ambiente que pilha-edge-local.sh e os filhos usam para falar com a pilha do slot.
+usar_slot() {
+  slot=$1
+  desloc=$(desloc_de "$slot")
+  FFCM_PILHA_SLOT=$slot
+  FFCM_PILHA_PROJETO=${2:-$(projeto_de "$slot")}
+  FFCM_PILHA_DIR=${3:-$(dir_de "$slot")}
+  FFCM_EDGE_PORTA=${FFCM_EDGE_PORTA:-$((55426 + desloc))}
+  porta=${FFCM_SERVIDOR_LOCAL_PORTA:-$((55427 + desloc))}
+  export FFCM_PILHA_SLOT FFCM_PILHA_PROJETO FFCM_PILHA_DIR FFCM_EDGE_PORTA
+}
+
+slot_atual() {
+  if [ -n "${FFCM_PILHA_SLOT:-}" ]; then echo "$FFCM_PILHA_SLOT"; return; fi
+  k=$(meu_slot)
+  echo "${k:-1}"
+}
 
 exigir_dono() {
-  [ -f "$dono_arquivo" ] && de_pe || return 0
-  dono=$(sed -n 's/^worktree=//p' "$dono_arquivo")
+  arquivo=$(dono_de "$slot")
+  [ -f "$arquivo" ] && de_pe "$slot" || return 0
+  dono=$(campo worktree "$arquivo")
   [ "$dono" = "$raiz" ] || [ "${FFCM_PILHA_FORCAR:-}" = 1 ] || {
-    echo "pilha: em uso por $dono ($(sed -n 's/^desde=//p' "$dono_arquivo"), lote $(sed -n 's/^lote=//p' "$dono_arquivo"))." >&2
-    echo "pilha: combine com o dono; FFCM_PILHA_FORCAR=1 assume a pilha." >&2
+    echo "pilha: slot $slot em uso por $dono ($(campo desde "$arquivo"), lote $(campo lote "$arquivo"))." >&2
+    echo "pilha: combine com o dono; FFCM_PILHA_FORCAR=1 FFCM_PILHA_SLOT=$slot assume a pilha." >&2
     exit 75
   }
 }
 
 registrar() {
-  printf 'worktree=%s\nlote=%s\ndesde=%s\n' "$raiz" "$1" "$(date -Iseconds)" >"$dono_arquivo"
+  printf 'worktree=%s\nlote=%s\ndesde=%s\nslot=%s\nprojeto=%s\ndir=%s\n%s' "$raiz" "$1" \
+    "$(date -Iseconds)" "$slot" "$FFCM_PILHA_PROJETO" "$FFCM_PILHA_DIR" "${2:+pid=$2
+}" >"$(dono_de "$slot")"
 }
 
 case "$modo" in
+  rodar)
+    lote=${1:?lote}
+    shift
+    [ "${1:-}" != -- ] || shift
+    [ "$#" -gt 0 ] || { echo "pilha: rodar <lote> [--] <comando...>" >&2; exit 64; }
+    if [ -n "$(meu_slot)" ]; then
+      echo "pilha: este worktree já tem pilha persistente no slot $(meu_slot); use-a (resetar/e2e) ou pare-a." >&2
+      exit 64
+    fi
+    reservar
+    mkdir -p "$tmp_base"
+    TMPDIR=$(mktemp -d "$tmp_base/rodar.XXXXXXXX")
+    export TMPDIR
+    usar_slot "$slot" "$(projeto_novo "$slot")" "$TMPDIR/pilha"
+    filho=
+    limpar() {
+      status=$?
+      trap - EXIT INT TERM
+      [ -z "$filho" ] || kill "$filho" 2>/dev/null || :
+      "$edge" parar >/dev/null 2>&1 || :
+      # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
+      if de_pe "$slot"; then
+        "$local_dir/guarda-local.sh" supabase stop --project-id "$FFCM_PILHA_PROJETO" --no-backup >/dev/null 2>&1 || :
+      fi
+      rm -f -- "$(dono_de "$slot")"
+      rm -rf -- "$TMPDIR"
+      exit "$status"
+    }
+    trap limpar EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    # Registrado antes de subir: se este processo morrer, o próximo vê o pid morto e limpa.
+    registrar "$lote" "$$"
+    inicio=$(date +%s)
+    "$local_dir/guarda-local.sh" "$edge" subir "$lote" >"$TMPDIR/subida.log" 2>&1 || {
+      tail -n 20 "$TMPDIR/subida.log" >&2; exit 1; }
+    eval "$("$edge" ambiente)"
+    export FFCM_SERVIDOR_LOCAL_PORTA="$porta"
+    echo "pilha: slot $slot ($FFCM_PILHA_PROJETO, API $FFCM_SUPABASE_URL) de pé em $(( $(date +%s) - inicio ))s." >&2
+    # Em segundo plano para o sinal chegar ao trap sem esperar o comando terminar.
+    "$local_dir/guarda-local.sh" "$@" 9>&- &
+    filho=$!
+    status=0
+    wait "$filho" || status=$?
+    filho=
+    exit "$status"
+    ;;
   subir)
     lote=${1:?lote}
-    exigir_dono
-    "$local_dir/com-trava.sh" pilha "$local_dir/guarda-local.sh" "$local_dir/pilha-edge-local.sh" subir "$lote"
+    reservar
+    if [ "$(campo worktree "$(dono_de "$slot")")" = "$raiz" ]; then
+      usar_slot "$slot"
+    elif [ "$slot" = 1 ]; then
+      usar_slot 1 ffcmapp "${FFCM_PILHA_DIR:-$runtime/ffcm-pilha-edge}"
+    else
+      usar_slot "$slot" "$(projeto_novo "$slot")" "${FFCM_PILHA_DIR:-$tmp_base/pilha}"
+    fi
+    "$local_dir/guarda-local.sh" "$edge" subir "$lote"
     registrar "$lote"
+    echo "pilha: slot $slot registrado para $raiz."
     ;;
   resetar)
     lote=${1:?lote}
+    usar_slot "$(slot_atual)"
     exigir_dono
-    "$local_dir/com-trava.sh" pilha "$local_dir/pilha-edge-local.sh" fixture "$lote"
+    "$local_dir/com-trava.sh" "$(trava_de "$slot")" "$edge" fixture "$lote"
     ;;
   servir)
     # Uso: servir <funcao> [VAR=valor...]  as variáveis (interruptores fictícios) valem para o
     # Deno e para o servidor local, como na produção valem para os dois lados.
     funcao=${1:?funcao}
     shift
+    usar_slot "$(slot_atual)"
     exigir_dono
-    porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
-    "$local_dir/pilha-edge-local.sh" servir "$funcao" "FFCM_APP_ORIGIN=http://localhost:$porta" "$@"
-    eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
-    exec env "$@" FFCM_APP_ORIGIN="http://localhost:$porta" FFCM_INTEGRACOES_SIMULADAS=1 \
-      "$local_dir/guarda-local.sh" node --experimental-transform-types --no-warnings \
-      "$local_dir/servidor-local.ts"
+    "$edge" servir "$funcao" "FFCM_APP_ORIGIN=http://localhost:$porta" "$@"
+    eval "$("$edge" ambiente)"
+    exec env "$@" FFCM_APP_ORIGIN="http://localhost:$porta" FFCM_SERVIDOR_LOCAL_PORTA="$porta" \
+      FFCM_INTEGRACOES_SIMULADAS=1 "$local_dir/guarda-local.sh" node --experimental-transform-types \
+      --no-warnings "$local_dir/servidor-local.ts"
     ;;
   provar)
     lote=${1:?lote}
-    eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
+    usar_slot "$(slot_atual)"
+    eval "$("$edge" ambiente)"
     exec "$local_dir/guarda-local.sh" node --experimental-transform-types --no-warnings \
       "$raiz/scripts/prova-paridade-edge-local.ts" "$raiz/scripts/paridade-edge/$lote.ts" "${2:-vigente}"
     ;;
   e2e)
     # Fixture zerada, build do web (o que a Netlify publica), servidor local em segundo plano,
-    # Playwright `e2e-conectado` sob a trava ffcm-testes, servidor derrubado no fim.
+    # Playwright `e2e-conectado` sob a trava ffcm-testes (navegador pesado), servidor derrubado.
     lote=${1:?lote}
     funcao=${2:?funcao}
     shift 2
+    usar_slot "$(slot_atual)"
     exigir_dono
-    "$local_dir/com-trava.sh" pilha "$local_dir/pilha-edge-local.sh" fixture "$lote"
+    "$local_dir/com-trava.sh" "$(trava_de "$slot")" "$edge" fixture "$lote"
     [ -f "$raiz/web/dist/index.html" ] || (cd "$raiz" && pnpm run -s build:web)
-    porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
-    log=$(mktemp)
-    "$0" servir "$funcao" "$@" >"$log" 2>&1 &
+    mkdir -p "$tmp_base"
+    log=$(mktemp "$tmp_base/servidor.XXXXXXXX")
+    FFCM_SERVIDOR_LOCAL_PORTA=$porta "$0" servir "$funcao" "$@" >"$log" 2>&1 9>&- &
     servidor=$!
     trap 'kill "$servidor" 2>/dev/null || :; rm -f -- "$log"' EXIT
     for _ in $(seq 1 60); do
@@ -85,19 +288,38 @@ case "$modo" in
       kill -0 "$servidor" 2>/dev/null || { cat "$log"; exit 1; }
       sleep 1
     done
-    eval "$("$local_dir/pilha-edge-local.sh" ambiente)"
+    eval "$("$edge" ambiente)"
     cd "$raiz"
     FFCM_SERVIDOR_LOCAL_PORTA=$porta "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
       pnpm exec playwright test --config playwright.e2e-conectado.config.ts
     ;;
+  ambiente)
+    usar_slot "$(slot_atual)"
+    "$edge" ambiente
+    echo "export FFCM_PILHA_SLOT=$slot FFCM_PILHA_PROJETO=$FFCM_PILHA_PROJETO FFCM_PILHA_DIR='$FFCM_PILHA_DIR'"
+    echo "export FFCM_EDGE_PORTA=$FFCM_EDGE_PORTA FFCM_SERVIDOR_LOCAL_PORTA=$porta"
+    ;;
   estado)
-    if [ -f "$dono_arquivo" ]; then cat "$dono_arquivo"; else echo "pilha: sem dono registrado."; fi
-    docker ps --format '{{.Names}}\t{{.Status}}' | grep '_ffcmapp' || echo "pilha: nada de pé."
+    echo "pilha: até $maximo slots; memória disponível/swap: $(memoria | awk '{print $1 " MB/" $2 "%"}')."
+    for k in 1 2 3 4; do
+      arquivo=$(dono_de "$k")
+      [ "$k" -le "$maximo" ] || [ -f "$arquivo" ] || continue
+      if [ -f "$arquivo" ]; then
+        situacao=parada
+        de_pe "$k" && situacao="de pé"
+        echo "slot $k (API :$((55421 + $(desloc_de "$k")))): $(campo worktree "$arquivo"), lote $(campo lote "$arquivo"), desde $(campo desde "$arquivo"), $situacao$(p=$(campo pid "$arquivo"); [ -z "$p" ] || echo ", descartável (pid $p)")"
+      else
+        echo "slot $k (API :$((55421 + $(desloc_de "$k")))): livre"
+      fi
+    done
+    docker ps --format '{{.Names}}\t{{.Status}}' | grep '_ffcmapp' || echo "pilha: nenhum contêiner ffcmapp de pé."
     ;;
   parar)
+    usar_slot "$(slot_atual)"
     exigir_dono
-    "$local_dir/com-trava.sh" pilha "$local_dir/pilha-edge-local.sh" parar
-    rm -f -- "$dono_arquivo"
+    "$local_dir/com-trava.sh" "$(trava_de "$slot")" "$edge" parar
+    rm -f -- "$(dono_de "$slot")"
+    case "$FFCM_PILHA_DIR" in "$HOME"/.cache/ffcm-tmp/*) rm -rf -- "$FFCM_PILHA_DIR" ;; esac
     ;;
   *) echo "pilha: modo inválido: $modo" >&2; exit 64 ;;
 esac
