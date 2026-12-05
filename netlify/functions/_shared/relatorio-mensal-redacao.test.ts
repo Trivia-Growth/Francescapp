@@ -54,6 +54,9 @@ describe('redação do relatório mensal', () => {
     const buscar = vi.fn(async (_url: unknown, init?: RequestInit) => {
       const corpo = JSON.parse(String(init?.body));
       expect(corpo.model).toBe('anthropic/claude-opus-5.5');
+      // Retenção zero em toda chamada; nenhum identificador de pessoa ou caso no pedido.
+      expect(corpo.provider).toEqual({ data_collection: 'deny', zdr: true });
+      expect(Object.keys(corpo).sort()).toEqual(['max_tokens', 'messages', 'model', 'provider']);
       expect(JSON.stringify(corpo.messages)).toContain(MARCA);
       return Response.json({
         choices: [{ finish_reason: 'stop', message: { content: `Resumo ${MARCA}` } }],
@@ -76,6 +79,15 @@ describe('redação do relatório mensal', () => {
 
   it.each([
     ['erro HTTP', async () => new Response('falha com detalhe do provedor', { status: 500 })],
+    // Sem endpoint ZDR para o modelo, o OpenRouter recusa o pedido em vez de usar outro provedor.
+    [
+      'sem endpoint de retenção zero',
+      async () =>
+        Response.json(
+          { error: { message: 'No endpoints found matching your data policy' } },
+          { status: 404 },
+        ),
+    ],
     [
       'texto cortado',
       async () =>

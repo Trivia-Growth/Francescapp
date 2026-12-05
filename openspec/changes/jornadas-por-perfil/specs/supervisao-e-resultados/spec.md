@@ -100,6 +100,14 @@ O Case Manager responsável e a Administradora SHALL classificar cada caso ativo
 - **WHEN** o CM responsável marca um caso como intensivo, com justificativa
 - **THEN** a classificação fica versionada e a carga ponderada desse CM na Central sobe de acordo com o peso configurado
 
+#### Scenario: Caso ativo sem classificação mantém o nível vazio
+- **WHEN** a Administradora altera o peso de Baixa e há casos ativos sem classificação
+- **THEN** a Central mostra os pesos vigentes e recalcula a carga com o novo peso sem gravar uma classificação, e a Gestão do caso mostra “Sem classificação”
+
+#### Scenario: Acesso auditado da Administradora a qualquer caso ativo
+- **WHEN** a Administradora consulta e classifica um caso ativo sem vínculo
+- **THEN** ela pode ler e gravar a justificativa, e ambas as ações são auditadas
+
 #### Scenario: CM de outro caso é negado
 - **WHEN** um CM que não é responsável vigente nem substituto tenta classificar o caso, inclusive pela API
 - **THEN** a gravação é recusada
