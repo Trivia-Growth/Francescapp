@@ -115,6 +115,13 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
     const { pathname, search } = url;
     if (!pathname.startsWith('/api/')) return rota.continue();
     const metodo = requisicao.method();
+    // O tour (J13) só lê a marca da própria pessoa e tem prova própria (`tour-conectado.ts`);
+    // fica fora da lista que guarda "a família lê apenas a própria projeção".
+    if (pathname === '/api/tour')
+      return rota.fulfill({
+        status: 200,
+        json: { dados: { ativo: false, tour: 'familia', estado: null }, request_id: id(99, 1) },
+      });
     const pedido = {
       pathname,
       metodo,

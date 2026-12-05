@@ -5,6 +5,7 @@ import type { ServicoRegrasAtendimento } from './servico-regras-atendimento-http
 import { Botao } from './componentes/ui/botao.js';
 import { Superficie } from './componentes/ui/superficie.js';
 import { MolduraTela } from './telas/moldura-tela.js';
+import { pedirReaberturaDoTour, useTourDisponivel } from './tour-estado.js';
 
 const formatadorData = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'long',
@@ -113,6 +114,8 @@ export function TelaRegrasAtendimento({
   );
   const acolhimento = tela.itens.filter((item) => item.chave.startsWith('ffcm.acolhimento.'));
   const ajuda = useRef<HTMLDivElement>(null);
+  // J13: o tour de primeiro acesso pode ser revisto aqui; só aparece com o interruptor ligado.
+  const tourDisponivel = useTourDisponivel();
 
   return (
     <MolduraTela
@@ -123,6 +126,11 @@ export function TelaRegrasAtendimento({
         <div className="flex flex-wrap gap-2">
           {acolhimento.length > 0 && regras.length > 0 ? (
             <Botao aoAtivar={() => ajuda.current?.focus()}>Ir para regras e canais de ajuda</Botao>
+          ) : null}
+          {tourDisponivel ? (
+            <Botao marca="rever-tour" aoAtivar={pedirReaberturaDoTour}>
+              Rever o tour
+            </Botao>
           ) : null}
           <Botao disabled={tela.carregando} aoAtivar={() => void carregar()}>
             Recarregar
