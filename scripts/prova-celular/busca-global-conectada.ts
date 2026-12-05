@@ -226,8 +226,11 @@ try {
       }
       const pagina = await contexto.newPage();
       await pagina.goto(
-        `${origem}/${financeiro ? '#administracao/financeiro' : familia ? `#paciente/${caso}/dados` : '#home'}`,
+        `${origem}/${financeiro ? '#administracao/financeiro/valores' : familia ? `#paciente/${caso}/dados` : '#home'}`,
       );
+      if (financeiro) {
+        await expect(pagina.getByRole('heading', { name: 'Financeiro do cuidado' })).toBeVisible();
+      }
       const rotulo = financeiro ? 'Buscar destinos' : 'Buscar no Francescato';
       if (largura === 390) await expect(pagina.getByRole('button', { name: rotulo })).toBeVisible();
       else await expect(pagina.getByRole('searchbox', { name: rotulo })).toBeVisible();
