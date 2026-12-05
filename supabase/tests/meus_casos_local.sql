@@ -34,7 +34,7 @@ $$;
 revoke all on function operacao.motivos_atencao(uuid[]), operacao.proximas_revisoes_plano(uuid[])
   from public, anon, authenticated, service_role;
 
-\ir ../migrations/20261206700000_meus_casos_gestao_caso.sql
+\ir ../migrations/20261208400000_meus_casos_gestao_caso.sql
 
 create function pg_temp.meus_casos(sid uuid, caso uuid default null, assinar boolean default true)
 returns jsonb language plpgsql as $$

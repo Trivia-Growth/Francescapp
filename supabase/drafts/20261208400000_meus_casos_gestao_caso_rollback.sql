@@ -1,4 +1,4 @@
--- Rollback de 20261206700000_meus_casos_gestao_caso.sql (J4a). Rascunho: não é migration,
+-- Rollback de 20261208400000_meus_casos_gestao_caso.sql (J4a). Rascunho: não é migration,
 -- não roda sozinho e só deve ser aplicado com autorização explícita do solicitante.
 -- Restaura o gate só da Administradora no Acesso da família e remove "Meus casos".
 -- O histórico de auditoria gravado não é apagado.

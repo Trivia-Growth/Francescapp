@@ -113,12 +113,10 @@ it('sem a regra de atenção não afirma que nenhum caso pede atenção', async 
   expect(screen.queryByText(/pede atenção agora/)).toBeNull();
 });
 
-it('quem não é Case Manager vê a falha e pode tentar de novo antes de o papel ser confirmado', async () => {
-  const ler = vi
-    .fn()
-    .mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503))
-    .mockResolvedValueOnce(dados);
-  render(<PainelMeusCasos ler={ler} acessoPerdido={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
-  expect(await screen.findByText('Clara fictícia')).toBeTruthy();
+it('sem função de Case Manager, uma falha antes de confirmar o papel não aparece no Início', async () => {
+  const ler = vi.fn().mockRejectedValue(new FalhaApi('servico_indisponivel', 503));
+  const { container } = render(<PainelMeusCasos ler={ler} acessoPerdido={vi.fn()} />);
+  await vi.waitFor(() => expect(ler).toHaveBeenCalled());
+  await Promise.resolve();
+  expect(container.textContent).toBe('');
 });

@@ -89,7 +89,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 - [x] 6.1 Gate único `cadastro.gere_caso` e testes SQL (`supabase/tests/meus_casos_local.sql`): CM responsável pré-autoriza, lista e cancela o acesso da família; CM de outro caso, profissional comum e família são negados, sem efeito e com a recusa auditada; substituto vigente é aceito; responsabilidade transferida tira a alçada do ex-titular e do substituto dele; vínculo revogado tira a alçada; Administradora alcança todos. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-meus-casos-local.sh` → saída 0 (05/12/2026).
 - [x] 6.2 "Meus casos" ordenado pela regra de J3, com próxima revisão (J9) e turnos da Agenda, e os casos em que só atua fora da lista (ficam na carteira geral, com aviso no painel; cenário do FR-102). Rota `GET /api/meus-casos` no domínio `meus-casos` da agregadora. Evidência: `meus-casos.test.ts` (4) e `web/meus-casos.test.tsx` (4) verdes; prova conectada `scripts/prova-celular/meus-casos-conectada.sh` → ok, só `main` e integrada com #220/#223 (05/12/2026), capturas em `docs/auditoria-visual-2026-12/evidencias-meus-casos/`.
 - [x] 6.3 Gestão do caso na Ficha liberada pelo servidor: Acesso da família e Exportação para o CM responsável. Evidência: na mesma prova conectada, a Ficha de P31 (responsável) tem as duas seções e a de P34 (só atua) não tem nenhuma.
-- [ ] 6.4 Ativação da J4a.
+- [x] 6.4 Ativação da J4a. Evidência no `estado.md` (05/12/2026): gate de ativação, teste SQL de autorização positivo e negativo, prova conectada; revisão independente PASS.
 
 **J4b · Equipe do caso pelo CM** (PR seguinte)
 

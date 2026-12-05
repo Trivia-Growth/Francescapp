@@ -15,7 +15,7 @@
 --
 -- A exportação não muda: qualquer profissional com vínculo vigente já exporta (decisão de
 -- 12/11/2026, mantida pela coordenação em 05/12/2026).
--- Rollback em supabase/drafts/20261206700000_meus_casos_gestao_caso_rollback.sql.
+-- Rollback em supabase/drafts/20261208400000_meus_casos_gestao_caso_rollback.sql.
 begin;
 set local lock_timeout = '5s';
 select set_config('ffcmapp.meus_casos_migrador', current_user, true);

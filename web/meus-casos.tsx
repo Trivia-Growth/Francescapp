@@ -259,8 +259,9 @@ export function PainelMeusCasos({
   const dados = leitura.estado === 'pronto' ? leitura.dados : null;
   const responsaveis = dados?.casos.filter((caso) => caso.papel !== 'atuo') ?? [];
   const atuo = dados?.casos.filter((caso) => caso.papel === 'atuo') ?? [];
-  // A falha aparece mesmo antes de confirmar o papel: senão não haveria como tentar de novo.
-  if (!sempreVisivel && leitura.estado !== 'erro' && !responsaveis.length) return null;
+  // Sem função de Case Manager, o painel só aparece com casos confirmados: uma falha antes de
+  // confirmar o papel não polui o Início de todo profissional (recarregar repete a leitura).
+  if (!sempreVisivel && !responsaveis.length) return null;
 
   const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
   const emAtencao = responsaveis.filter((caso) => caso.motivos?.length).length;
