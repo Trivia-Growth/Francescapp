@@ -51,18 +51,33 @@ begin
   end if;
 end $$;
 
--- Os remendos ao contrário: o ramo do CM sai, o resto do corpo fica como está.
-select pg_temp.remendar('operacao.acesso_barreira_composicao_privada(jsonb)',
+-- Os remendos ao contrário e na ordem inversa: o ramo do CM sai, o resto do corpo fica.
+select pg_temp.remendar('api.listar_vinculos_profissionais_privado(uuid,uuid,uuid)',
+$d$(sessao#>>'{usuario,perfil}' is distinct from 'administrador'
+  and not (sessao#>>'{usuario,perfil}'='profissional' and cadastro.cm_gere_equipe(ator,p_paciente_id))) then$d$,
+$a$sessao#>>'{usuario,perfil}' is distinct from 'administrador' then$a$);
+select pg_temp.remendar('operacao.conceder_acesso_paciente_privado(jsonb)',
+$d$  begin
+   insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+    values(acesso,paciente,destinatario,ator,e->'motivo');
+  exception when unique_violation then
+   if not cadastro.cm_gere_equipe(ator,paciente) then raise; end if;
+   delete from operacao.requisicao where id=anterior.id;
+   insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+    values(gen_random_uuid(),ator,'api.conceder_acesso_paciente','acesso_paciente',acesso,'negado',req);
+   if not found then raise exception using errcode='P0002',message='AUDITORIA_NAO_INSERIDA'; end if;
+   return jsonb_build_object('ok',false,'erro',jsonb_build_object('codigo','conflito'),'request_id',req);
+  end;
+ end if;$d$,
+$a$  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+   values(acesso,paciente,destinatario,ator,e->'motivo');
+ end if;$a$);
+select pg_temp.remendar('operacao.revogar_acesso_paciente_privado(jsonb)',
 $d$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
-  -- J4b: o CM responsável reserva só no caso que gere; consultar, encerrar e reconhecer valem
-  -- para quem gere algum caso ou já tem a própria barreira (encerrar o que abriu).
-  elsif contexto_gerenciado->>'perfil'='profissional' and (
-   (acao='api.reservar_concessao_acesso_profissional' and (case when acao_alvo='revogar'
-     then cadastro.cm_pode_revogar(ator,paciente,acesso_alvo) else cadastro.cm_gere_equipe(ator,paciente) end))
-   or (acao<>'api.reservar_concessao_acesso_profissional' and (cadastro.cm_gere_algum_caso(ator)
-     or exists(select 1 from operacao.barreira_concessao_acesso_profissional x where x.ator_usuario_id=ator)))) then
+  -- J4b: o CM responsável revoga no caso que gere, exceto o vínculo de quem gere o caso.
+  elsif contexto_gerenciado->>'perfil'='profissional' and cadastro.cm_pode_revogar(ator,paciente,acesso) then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
   end if;$d$,
@@ -83,12 +98,17 @@ $a$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
   end if;$a$);
-select pg_temp.remendar('operacao.revogar_acesso_paciente_privado(jsonb)',
+select pg_temp.remendar('operacao.acesso_barreira_composicao_privada(jsonb)',
 $d$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
-  -- J4b: o CM responsável revoga no caso que gere, exceto o vínculo de quem gere o caso.
-  elsif contexto_gerenciado->>'perfil'='profissional' and cadastro.cm_pode_revogar(ator,paciente,acesso) then
+  -- J4b: o CM responsável reserva só no caso que gere; consultar, encerrar e reconhecer valem
+  -- para quem gere algum caso ou já tem a própria barreira (encerrar o que abriu).
+  elsif contexto_gerenciado->>'perfil'='profissional' and (
+   (acao='api.reservar_concessao_acesso_profissional' and (case when acao_alvo='revogar'
+     then cadastro.cm_pode_revogar(ator,paciente,acesso_alvo) else cadastro.cm_gere_equipe(ator,paciente) end))
+   or (acao<>'api.reservar_concessao_acesso_profissional' and (cadastro.cm_gere_algum_caso(ator)
+     or exists(select 1 from operacao.barreira_concessao_acesso_profissional x where x.ator_usuario_id=ator)))) then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
   end if;$d$,
@@ -96,10 +116,6 @@ $a$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
   end if;$a$);
-select pg_temp.remendar('api.listar_vinculos_profissionais_privado(uuid,uuid,uuid)',
-$d$(sessao#>>'{usuario,perfil}' is distinct from 'administrador'
-  and not (sessao#>>'{usuario,perfil}'='profissional' and cadastro.cm_gere_equipe(ator,p_paciente_id))) then$d$,
-$a$sessao#>>'{usuario,perfil}' is distinct from 'administrador' then$a$);
 drop function pg_temp.remendar(text, text, text);
 
 drop policy equipe_caso_cm_conceder_paciente on cadastro.paciente;

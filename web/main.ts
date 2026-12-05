@@ -3948,13 +3948,15 @@ function catalogoEquipeDoCaso(pacienteId: string, atual: Sessao): CatalogoEquipe
     const { profissionais } = await api.listarEquipeCatalogo(pacienteId);
     return {
       proximo_cursor: null,
+      // Sem nome, o profissional não é identificado nem oferecido; quem gere o caso continua
+      // marcado como não revogável mesmo assim.
       itens: profissionais.flatMap(({ id, nome, elegivel, gestor }) =>
-        nome
+        nome || gestor
           ? [
               {
                 usuarioId: id,
-                rotulo: nome,
-                elegivel: elegivel && id !== atual.usuario.id,
+                rotulo: nome ?? '',
+                elegivel: Boolean(nome) && elegivel && id !== atual.usuario.id,
                 revogavel: !gestor,
               },
             ]

@@ -65,8 +65,8 @@ revoke all on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_con
   cadastro.cm_gere_algum_caso(uuid) from public, anon, authenticated, service_role;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_gere_algum_caso(uuid),
   cadastro.cm_pode_revogar(uuid, uuid, uuid) to ffcmapp_acesso_barreira_owner;
-grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_conceder(uuid, uuid, uuid),
-  cadastro.cm_gere_algum_caso(uuid) to ffcmapp_conceder_acesso_owner;
+grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_conceder(uuid, uuid, uuid)
+  to ffcmapp_conceder_acesso_owner;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_revogar(uuid, uuid, uuid)
   to ffcmapp_revogar_acesso_owner;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_ve_vinculo(uuid, uuid, uuid)
@@ -161,6 +161,27 @@ $d$  if contexto_gerenciado->>'perfil' in ('administrador') then
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
   end if;$d$);
 
+-- Gravação da concessão pelo CM: a chave primária é global e o CM não enxerga vínculos de
+-- outros casos, então a colisão (inclusive a concorrente, entre a conferência e o insert) vira
+-- `conflito` auditado, sem gravar nada e sem consumir a chave de idempotência. Para a
+-- Administradora nada muda: a exceção segue como antes.
+select pg_temp.remendar('operacao.conceder_acesso_paciente_privado(jsonb)',
+$a$  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+   values(acesso,paciente,destinatario,ator,e->'motivo');
+ end if;$a$,
+$d$  begin
+   insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+    values(acesso,paciente,destinatario,ator,e->'motivo');
+  exception when unique_violation then
+   if not cadastro.cm_gere_equipe(ator,paciente) then raise; end if;
+   delete from operacao.requisicao where id=anterior.id;
+   insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+    values(gen_random_uuid(),ator,'api.conceder_acesso_paciente','acesso_paciente',acesso,'negado',req);
+   if not found then raise exception using errcode='P0002',message='AUDITORIA_NAO_INSERIDA'; end if;
+   return jsonb_build_object('ok',false,'erro',jsonb_build_object('codigo','conflito'),'request_id',req);
+  end;
+ end if;$d$);
+
 -- Lista de vínculos (SECURITY DEFINER do owner da leitura): a recusa continua auditada.
 select pg_temp.remendar('api.listar_vinculos_profissionais_privado(uuid,uuid,uuid)',
 $a$sessao#>>'{usuario,perfil}' is distinct from 'administrador' then$a$,
@@ -174,12 +195,10 @@ create policy equipe_caso_cm_conceder_paciente on cadastro.paciente for select
   to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_equipe((select auth_privado.uid()), id));
 create policy equipe_caso_cm_conceder_paciente_lock on cadastro.paciente for update
   to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_equipe((select auth_privado.uid()), id)) with check (false);
--- Leitura de existência para o CM que gere algum caso: a concessão confere colisão de id em
--- toda a tabela (como faz para a Administradora) e responde `conflito` auditado, em vez de
--- estourar a chave primária. O papel só executa a função de concessão, que não devolve linhas;
--- a gravação continua restrita ao caso que o CM gere (policy de insert abaixo).
+-- O CM só enxerga os vínculos do caso que gere; colisão de id com vínculo de outro caso é
+-- tratada na gravação (ramo abaixo), como `conflito` auditado e atômico.
 create policy equipe_caso_cm_conceder_select on cadastro.acesso_paciente for select
-  to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_algum_caso((select auth_privado.uid())));
+  to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_equipe((select auth_privado.uid()), paciente_id));
 create policy equipe_caso_cm_conceder_insert on cadastro.acesso_paciente for insert
   to ffcmapp_conceder_acesso_owner with check (
     concedido_por_usuario_id = (select auth_privado.uid())
@@ -286,7 +305,7 @@ begin
       into total, itens
     from (
       select u.id, g.operacao_id, g.nome_cifrado, c.id as concessao_id, c.email_cifrado,
-        u.ativo and c.estado = 'vinculada' as elegivel
+        coalesce(u.ativo and c.estado = 'vinculada', false) as elegivel
       from public.usuario u
       left join lateral (select y.id, y.email_cifrado, y.estado from identidade.concessao_equipe y
         where y.usuario_id = u.id and y.perfil = 'profissional'

@@ -150,7 +150,7 @@ declare
   sid_prof uuid := gen_random_uuid();
   sid_fam uuid := gen_random_uuid();
   env jsonb := public.acessos_envelope_fixture();
-  r jsonb; res jsonb; aud uuid; acesso uuid; antes bigint; repetida uuid;
+  r jsonb; res jsonb; original jsonb; aud uuid; acesso uuid; antes bigint; repetida uuid;
 begin
   -- Fronteiras de privilégio: a aplicação só alcança as RPCs; o papel do catálogo é estreito.
   if has_function_privilege('authenticated', 'cadastro.cm_gere_equipe(uuid,uuid)', 'execute')
@@ -250,6 +250,16 @@ begin
     or not exists (select 1 from auditoria.evento x where x.ator_usuario_id = cm and x.acao = 'api.conceder_acesso_paciente'
       and x.objeto_id = pg_temp.vinculo(b, cm2) and x.resultado = 'negado')
   then raise exception 'EQUIPE_CM_COLISAO_ENTRE_CASOS: %', r; end if;
+
+  -- Profissional ativo com vínculo e sem concessão profissional (dado legado): o catálogo segue
+  -- válido, com o profissional não elegível.
+  update identidade.concessao_equipe set perfil = 'administrador' where usuario_id = prof;
+  r := pg_temp.catalogo(a);
+  update identidade.concessao_equipe set perfil = 'profissional' where usuario_id = prof;
+  if r->>'ok' is distinct from 'true'
+    or not (r#>'{dados,profissionais}' @> jsonb_build_array(jsonb_build_object('id', prof, 'elegivel', false)))
+    or exists (select 1 from jsonb_array_elements(r#>'{dados,profissionais}') x where jsonb_typeof(x->'elegivel') <> 'boolean')
+  then raise exception 'EQUIPE_CM_CATALOGO_LEGADO: %', r; end if;
 
   -- Profissional inativo com vínculo vigente: identificado na lista, mas não elegível.
   update public.usuario set ativo = false where id = prof;
@@ -363,10 +373,18 @@ begin
   -- 7. Transferência de A para prof: o ex-titular e o substituto do titular anterior perdem a
   -- alçada, inclusive com uma reserva aberta antes; o novo titular (com vínculo) ganha.
   perform public.acessos_claims_fixture(cm2, sid_cm2, 'oauth');
+  -- Concessão confirmada com a reserva ainda aberta: a repetição depois da transferência usa a
+  -- mesma chave, a mesma reserva e a mesma época.
   repetida := gen_random_uuid();
-  if pg_temp.conceder(a, prof2, repetida)->>'ok' is distinct from 'true'
-    or pg_temp.revogar(a, repetida, 'j4b-rev-repetida')->>'ok' is distinct from 'true'
+  res := pg_temp.reservar(a);
+  if pg_temp.chamar_conceder(a, prof2, repetida, (res->>'reserva')::uuid, (res->>'epoca')::bigint)->>'ok' is distinct from 'true'
+    or pg_temp.chamar_conceder(a, prof2, repetida, (res->>'reserva')::uuid, (res->>'epoca')::bigint)->>'ok' is distinct from 'true'
   then raise exception 'EQUIPE_ANTES_DA_TRANSFERENCIA'; end if;
+  original := res;
+  if pg_temp.fechar((res->>'epoca')::bigint, (res->>'reserva')::uuid) is distinct from 'confirmada'
+  then raise exception 'EQUIPE_ANTES_DA_TRANSFERENCIA_FECHAR'; end if;
+  if pg_temp.revogar(a, repetida, 'j4b-rev-repetida')->>'ok' is distinct from 'true'
+  then raise exception 'EQUIPE_ANTES_DA_TRANSFERENCIA_REVOGA'; end if;
   res := pg_temp.reservar(a);
   if res#>>'{dados,estado}' is distinct from 'aberta' then raise exception 'EQUIPE_RESERVA_ANTES: %', res; end if;
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
@@ -379,8 +397,11 @@ begin
   if r#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or exists (select 1 from cadastro.acesso_paciente x where x.id = acesso)
   then raise exception 'EQUIPE_SUBSTITUTO_CADUCO_CONCEDE: %', r; end if;
-  -- A repetição de operações já confirmadas não responde "permitido" depois da perda da alçada.
-  if pg_temp.chamar_conceder(a, prof2, repetida, gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  -- A repetição de operações já confirmadas não responde "permitido" depois da perda da alçada:
+  -- nem a concessão com a mesma chave, reserva e época originais, nem a revogação.
+  if pg_temp.chamar_conceder(a, prof2, repetida, (original->>'reserva')::uuid, (original->>'epoca')::bigint)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'EQUIPE_REPETICAO_ORIGINAL_SEM_ALCADA'; end if;
+  if pg_temp.chamar_conceder(a, prof2, gen_random_uuid(), (res->>'reserva')::uuid, (res->>'epoca')::bigint)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.chamar_revogar(a, repetida, 2, gen_random_uuid(), 1, 'j4b-rev-repetida')#>>'{erro,codigo}' is distinct from 'sem_permissao'
   then raise exception 'EQUIPE_REPETICAO_SEM_ALCADA'; end if;
   -- A própria reserva aberta ainda pode ser encerrada (limpeza, sem efeito no caso).
