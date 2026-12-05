@@ -903,7 +903,9 @@ function DadosObjetivo({
             ? [['Prazo do resultado', mostrarDataDeRevisao(objetivo.medida.prazo)]]
             : []),
         ]
-      : [['Medida', 'Sem medida definida']]),
+      : mostrarVisibilidade
+        ? [['Medida', 'Sem medida definida']]
+        : []),
     ...(mostrarVisibilidade
       ? [['Visibilidade', registro.visibilidade === 'publica' ? 'Pública' : 'Interna']]
       : []),

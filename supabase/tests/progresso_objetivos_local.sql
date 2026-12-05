@@ -55,6 +55,8 @@ declare
   cm uuid;
   outro_cm uuid;
   familia uuid;
+  profissional uuid;
+  sid_profissional uuid := gen_random_uuid();
   legado uuid := gen_random_uuid();
   sid_cm uuid := gen_random_uuid();
   sid_outro uuid := gen_random_uuid();
@@ -85,6 +87,7 @@ begin
   select usuario_id into strict cm from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'interno';
   select usuario_id into strict outro_cm from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'google_workspace';
   select usuario_id into strict familia from acessos_contas_fixture where funcao = 'familia' and metodo = 'interno';
+  select usuario_id into strict profissional from acessos_contas_fixture where funcao = 'profissional' and metodo = 'interno';
 
   insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
     values (auditoria, admin, 'api.editar_paciente', 'paciente', caso_a, 'permitido', gen_random_uuid());
@@ -105,11 +108,12 @@ begin
   insert into public.usuario (id, perfil) values (legado, 'familia');
   insert into cadastro.acesso_paciente (id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
     select gen_random_uuid(),v.caso,v.ator,admin,envelope
-    from (values (caso_a,cm),(caso_a,familia),(caso_b,outro_cm),(caso_b,legado)) v(caso,ator)
+    from (values (caso_a,cm),(caso_a,familia),(caso_a,profissional),(caso_b,outro_cm),(caso_b,legado)) v(caso,ator)
     where not exists (select 1 from cadastro.acesso_paciente a
       where a.paciente_id = v.caso and a.usuario_id = v.ator and a.revogada_em is null);
   insert into auth.sessions values (sid_legado, legado, null);
-  for caso in select * from (values (cm,sid_cm,'password'),(outro_cm,sid_outro,'oauth'),(familia,sid_familia,'password'))
+  for caso in select * from (values (cm,sid_cm,'password'),(outro_cm,sid_outro,'oauth'),(familia,sid_familia,'password'),
+      (profissional,sid_profissional,'password'))
       as c(ator,sid,metodo) loop
     insert into auth.sessions values (caso.sid,caso.ator,null);
     perform public.acessos_claims_fixture(caso.ator,caso.sid,caso.metodo);
@@ -218,7 +222,15 @@ begin
     raise exception 'FAMILIA_LEGADA: %', resposta;
   end if;
 
-  -- Sem acesso ao plano: CM de outro caso não lê nem registra; profissional com vínculo que não é CM não registra.
+  -- Vínculo sem ser o CM vigente: lê o progresso, mas não registra nível nem revisão.
+  perform public.acessos_claims_fixture(profissional,sid_profissional,'password');
+  if jsonb_array_length(pg_temp.ler(sid_profissional, caso_a)->'objetivos') <> 3
+    or pg_temp.registrar(sid_profissional, caso_a, 2, jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'objetivo_id',publico,'nivel',2)))#>>'{erro,codigo}' is distinct from negado
+    or (select count(*) from cadastro.revisao_plano where paciente_id = caso_a) <> 2
+    or (select count(*) from cadastro.nivel_objetivo) <> 4 then
+    raise exception 'VINCULO_SEM_CM_REGISTROU';
+  end if;
+  -- Sem acesso ao plano: CM de outro caso não registra no caso A nem lê pela rota familiar.
   perform public.acessos_claims_fixture(outro_cm,sid_outro,'oauth');
   if pg_temp.ler(sid_outro, caso_b)#>>'{objetivos,0,objetivo_id}' is distinct from alheio::text
     or pg_temp.registrar(sid_outro, caso_a, 2, jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'objetivo_id',publico,'nivel',2)))#>>'{erro,codigo}' is distinct from negado

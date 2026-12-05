@@ -15,6 +15,7 @@ import {
   type EscolhaNivel,
   type EstadoProgresso,
   NiveisDaRevisao,
+  objetivosAvaliaveis,
   ProgressoDosObjetivos,
 } from './progresso-objetivos.js';
 
@@ -184,11 +185,16 @@ export function RevisaoDoPlano({
     operacao.current = controle;
     definirOcupada(true);
     avisar('');
-    const niveis = Object.entries(escolhas).map(([objetivo_id, { nivel, observacao }]) => ({
-      objetivo_id,
-      nivel,
-      ...(observacao.trim() ? { observacao: observacao.trim() } : {}),
-    }));
+    const avaliaveis = new Set(
+      objetivosAvaliaveis(progresso?.objetivos ?? []).map((o) => o.objetivo_id),
+    );
+    const niveis = Object.entries(escolhas)
+      .filter(([objetivoId]) => avaliaveis.has(objetivoId))
+      .map(([objetivo_id, { nivel, observacao }]) => ({
+        objetivo_id,
+        nivel,
+        ...(observacao.trim() ? { observacao: observacao.trim() } : {}),
+      }));
     try {
       let resultado: RevisaoPlano;
       if (comando.acao === 'registrar' && niveis.length) {

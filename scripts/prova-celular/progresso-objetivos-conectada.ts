@@ -306,14 +306,8 @@ try {
       data: { versao: 1, niveis: [{ objetivo_id: objetivos[0].id, nivel: 2 }] },
     });
     assert.equal(negado.status(), 403, await negado.text());
-    const pagina = await contexto.newPage();
-    await pagina.goto(`${origem}/#paciente/${caso}/plano`);
-    await expect(
-      pagina
-        .getByRole('region', { name: 'Progresso dos objetivos' })
-        .locator('.progresso-selo', { hasText: 'Acima do esperado' }),
-    ).toBeVisible();
-    await capturar(pagina, 'build-administradora-progresso-1440');
+    // A ficha de um caso sem vínculo não abre para a Administradora; a leitura fica provada na API.
+    assert.equal((await leitura.json()).dados.objetivos.length, 2);
     await contexto.close();
   }
 

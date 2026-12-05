@@ -106,3 +106,41 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 - Revisão independente nos commits `61bca5b5`, `dbd6b9b4` e `79f4d8bd`. A última inspeção confirmou a recuperação por identificador original da tarefa/reserva e o isolamento da resposta de uma biblioteca desmontada.
 - **Próximo passo:** concluir navegador conectado em 390/1440, selar o HEAD e ativar o PR após a prova. Três modelos iniciais fictícios aguardam revisão da Edilaine. O nível GAS é registrado na revisão do caso.
 - Escopo local. Migration reservada `20261209800000`, a conferir e renumerar acima da main no merge. A release depende da integração do FR-117 e das operações autorizadas à parte.
+
+## B4 · Objetivos mensuráveis com escala de progresso (FR-117, tarefa 19)
+
+**Branch** `claude/b4-objetivos-gas` · [PR #243](https://github.com/Trivia-Growth/Francescapp/pull/243) (draft) · migration `20261209500000` (faixa 20261209500000–20261209599999; renumerar acima da `main` no merge).
+
+### Onde está
+
+- 19.1 concluída. 19.2 implementada, com prova conectada. 19.3 (ativação) pendente do gate local, do `pr-pronto` e da CI.
+- Medida opcional no envelope do objetivo (linha de base, resultado esperado e prazo). O nível de −2 a +2 é gravado na confirmação da revisão da J9, junto com ela, em `cadastro.nivel_objetivo`. A RPC `api.progresso_objetivos` (security definer) chama `api.revisao_plano` na mesma transação. As rotas são exclusivas da agregadora (E12): `/api/progresso-objetivos/:paciente_id` e `/api/familiar/pacientes/:paciente_id/progresso-objetivos`.
+- O Plano da equipe mostra o painel "Progresso dos objetivos" com o último nível, um mini-gráfico e o histórico em tabela. No Plano da família aparecem só os objetivos publicados e os níveis registrados enquanto o objetivo era público, sem observação nem autor.
+
+### Evidências
+
+- Prova SQL `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local em 05/12/2026, também após os ajustes da revisão. Cobriu:
+  - faixa no banco e na RPC: 3, −3, 0,5 e texto recusados;
+  - objetivo sem medida lido normalmente;
+  - objetivo de outro caso e revisão assinada para outro caso recusados;
+  - chamada sem atestado e repetição da mesma versão (`conflito_versao`) recusadas;
+  - histórico com duas revisões preservado;
+  - família só com o publicado, retirada da publicação e nível interno não vazando após publicar;
+  - sessão familiar legada;
+  - profissional com vínculo, sem ser o CM, lê mas não registra;
+  - CM sem vínculo no caso, Administradora sem registro e revogação do vínculo;
+  - flag desligada.
+- Vitest: `web/progresso-objetivos.test.tsx` (3), PDF com medida e os 85 testes de encaminhamento, agregadora, ficha e plano afetados.
+- A prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` roda numa pilha descartável. Ela registra pela tela, confere as recusas HTTP (outro caso 403, família de outro caso 403, família na rota da equipe, sem origem 422, fora da faixa 422, repetição 409 e Administradora 403 ao registrar) e gera capturas a 390 e 1440 px por perfil. Evidência em `francescapp-jornadas-2026-12/evidencias/b4/`.
+
+### Decisões vigentes
+
+- Poucos campos: a medida tem três campos opcionais. O indicador observável é o campo obrigatório existente "Como observar o progresso". O nível é o único campo obrigatório quando alguém decide avaliar um objetivo. A observação é opcional.
+- O nível é registrado só na revisão, nunca em cada registro, e só pelo CM vigente com vínculo (regra da J9). Nada muda o estado do objetivo automaticamente, e não há IA no fluxo.
+- A família vê o nível se ele foi registrado com o objetivo público e se a versão vigente continua pública.
+
+### Pendências e notas
+
+- **A confirmar com o solicitante:** "Linha de base" (opcional, mensurável) coexiste com "Situação inicial" (obrigatória, descritiva). O spec FR-117 e a tarefa 19 pedem o campo. Mantido até decisão diferente.
+- Produção precisará das variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos novos. Alterar secrets exige autorização, e não há publicação nesta fatia.
+- Notas da revisão: quando a J9 recusa dentro do registro com níveis, fica só o evento `negado` do B4, porque o da J9 é desfeito junto. No sucesso há dois eventos `permitido` com o mesmo `request_id` (B4 e J9). O painel de progresso só se atualiza depois de editar um objetivo quando a página é recarregada.
