@@ -14,6 +14,7 @@ export const pessoas = [
 export const sessoes = { familiar: '/api/familiar/sessao', interno: '/api/sessao' };
 export const vinculos = '/api/familiar/pacientes';
 export const portalDe = (id) => `${vinculos}/${id}/portal`;
+export const avisosDe = (id) => `${vinculos}/${id}/avisos`;
 export const secaoDe = (id, secao) => `/api/pacientes/${id}/${secao}`;
 export const corte = '2026-12-02T21:00:00.000000Z';
 export const corteNovo = '2026-12-02T22:00:00.000000Z';
@@ -145,6 +146,10 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
       resposta = erro('sem_permissao');
     } else if (pathname === `${vinculos}/${selecionada.id}`) {
       resposta = sucesso(selecionada);
+    } else if (pathname === avisosDe(selecionada.id) && metodo === 'GET') {
+      if (estado.sessaoExpirou) resposta = erro('nao_autenticado');
+      else if (estado.fecharFlag) resposta = erro('nao_encontrado');
+      else resposta = sucesso({ itens: [], nao_lidos: 0, proximo_cursor: null });
     } else if (pathname === portalDe(selecionada.id)) {
       if (estado.sessaoExpirou) resposta = erro('nao_autenticado');
       else if (estado.fecharFlag) resposta = erro('nao_encontrado');

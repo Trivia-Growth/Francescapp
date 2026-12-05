@@ -1,9 +1,12 @@
+import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
 } from '../../../packages/contracts/src/portal-familia.ts';
 import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
+import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
+import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -33,12 +36,18 @@ import { createHash } from 'node:crypto';
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
 // E12: domínios novos sem uma função legada para reversão por caminho.
-export const dominiosExclusivosDaApi: readonly string[] = ['agenda'];
+export const dominiosExclusivosDaApi: readonly string[] = [
+  'agenda',
+  'avisos-familia',
+  'meus-casos',
+  'operacao',
+  'revisao-plano',
+];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
-  /** O mesmo padrão declarado em `config.path` da função Netlify e em `caminhos` da Edge. */
+  /** Padrão do encaminhamento declarado nos runtimes do domínio quando existem. */
   padrao: string;
   /** Domínio: Edge Function de domínio (D7), arquivo `netlify/functions/<funcao>.ts` e, na
    * agregadora `api` (E11), o domínio que atende o padrão. */
@@ -132,6 +141,10 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
+  // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
+  { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
+  { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.
 
@@ -242,6 +255,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
+  { padrao: caminhosCentralOperacao.atencao, funcao: 'operacao', destino: 'api' },
+  { padrao: caminhosCentralOperacao.indicadores, funcao: 'operacao', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
@@ -392,6 +407,11 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/acessos', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/avisos', funcao: 'avisos', destino: 'api' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/avisos',
+    funcao: 'avisos-familia',
+    destino: 'api',
+  },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
   {
@@ -617,4 +637,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'turno-execucao',
     destino: 'api',
   },
+  // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
+  { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
 ] as const);

@@ -47,6 +47,13 @@ test('a entrada interna limpa a senha e mantém a área privada oculta após rec
   await expect(page.locator('#administracao-view')).toBeHidden();
 });
 
+/** A Home da Administradora é a Central (J3); fila e atalhos de Seu dia são do Profissional. */
+const sessaoProfissional = envelope({
+  ...sessaoAdministrador,
+  capacidades: [],
+  usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+});
+
 async function prepararSessao(pagina: Page, modo: 'tecnica' | 'google' | 'familiar') {
   await pagina.addInitScript(
     ({ modo, id }) => {
@@ -550,6 +557,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   });
   await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
+    if (url.pathname === '/api/sessao') return rota.fulfill({ json: sessaoProfissional });
     // O resumo da Home é agregado. Só as consultas a um UUID identificam um caso.
     if (/^\/api\/pacientes\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.pathname))
       leituras.push(url.pathname);
@@ -569,7 +577,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
       });
     if (adiarResumo && url.pathname === '/api/pacientes/resumo') {
       await resumoAtrasado;
-      const resumo = obterResposta(url, 'GET', { perfil: 'administrador' });
+      const resumo = obterResposta(url, 'GET', { perfil: 'profissional' });
       return rota.fulfill({ status: resumo?.status ?? 404, json: resumo?.corpo ?? {} });
     }
     const fixture = responder(url.href);
@@ -603,7 +611,9 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   await pedidoResumo;
   await expect(recente).toBeFocused();
   liberarResumo();
-  await expect(page.locator('#home-view').getByText('Casos ativos', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('#home-view').getByText('Total de casos na carteira', { exact: true }),
+  ).toBeVisible();
   await expect
     .poll(() =>
       recente.evaluate(
@@ -871,6 +881,9 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
 test('Ver fila completa do Seu dia abre a carteira com o filtro do servidor', async ({ page }) => {
   await prepararSessao(page, 'tecnica');
   await page.route('**/api/**', (rota) => {
+    // A fila de Seu dia é do Profissional; a Home da Administradora é a Central (J3).
+    if (new URL(rota.request().url()).pathname === '/api/sessao')
+      return rota.fulfill({ json: sessaoProfissional });
     const fixture = responder(rota.request().url());
     return rota.fulfill({ status: fixture ? 200 : 404, json: fixture ?? {} });
   });
@@ -884,7 +897,7 @@ test('Ver fila completa do Seu dia abre a carteira com o filtro do servidor', as
 });
 
 for (const negarEscrita of [false, true]) {
-  test(`Verificar disponibilidade para agendar na Home ${negarEscrita ? 'aguarda recusa do serviço' : 'abre o editor após confirmar a conexão e grava pela operação existente'}`, async ({
+  test(`Verificar disponibilidade para agendar na Home do Case Manager ${negarEscrita ? 'aguarda recusa do serviço' : 'abre o editor após confirmar a conexão e grava pela operação existente'}`, async ({
     page,
   }) => {
     await prepararSessao(page, 'google');
@@ -906,7 +919,10 @@ for (const negarEscrita of [false, true]) {
         operacoes.push(pedido.postDataJSON());
         return rota.fulfill({ json: { estado: 'confirmado' } });
       }
-      const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+      const fixture = obterResposta(url, pedido.method(), {
+        perfil: 'profissional',
+        funcao: 'case_manager',
+      });
       return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
     });
     await page.goto('/web/index.html');
@@ -972,7 +988,10 @@ test('reconcilia operação da Agenda quando a lista de 30 dias está indisponí
       pendente = false;
       return rota.fulfill({ json: { estado: 'confirmado' } });
     }
-    const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+    const fixture = obterResposta(url, pedido.method(), {
+      perfil: 'profissional',
+      funcao: 'case_manager',
+    });
     return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
   });
   await page.goto('/web/index.html');
@@ -1061,7 +1080,11 @@ test('seletor de Documentos não consulta Agenda ao entrar nem ao voltar da Fich
         json: envelope({
           ...sessaoAdministrador,
           capacidades: [],
-          usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+          usuario: {
+            ...sessaoAdministrador.usuario,
+            perfil: 'profissional',
+            funcao: 'case_manager',
+          },
         }),
       });
     if (url.pathname === `/api/pacientes/${PACIENTE_IDS[1]}/vinculo`)
