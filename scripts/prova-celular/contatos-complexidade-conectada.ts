@@ -252,7 +252,12 @@ try {
       await pagina
         .getByLabel('Justificativa')
         .fill('A equipe precisa de alinhamento semanal com a escola.');
+      const resposta = pagina.waitForResponse(
+        (r) => r.url().endsWith(complexidade) && r.request().method() === 'POST',
+      );
       await pagina.getByRole('button', { name: 'Salvar classificação' }).click();
+      const classificado = await resposta;
+      assert.equal(classificado.status(), 200, await classificado.text());
       await expect(pagina.getByText('Classificação salva.')).toBeVisible();
     }
     await expect(pagina.getByText('Nível atual: Intensiva')).toBeVisible();
