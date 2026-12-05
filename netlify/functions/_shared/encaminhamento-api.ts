@@ -5,6 +5,7 @@ import {
 } from '../../../packages/contracts/src/portal-familia.ts';
 import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
+import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
 import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
@@ -38,6 +39,7 @@ import { createHash } from 'node:crypto';
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
+  'meus-casos',
   'operacao',
   'revisao-plano',
 ];
@@ -610,4 +612,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'turno-execucao',
     destino: 'api',
   },
+  // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
+  { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
 ] as const);

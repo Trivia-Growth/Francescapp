@@ -53,6 +53,9 @@ function respostaDaJornada(caminho: string) {
       itens: [{ id, nome: 'Pessoa fictícia', nome_preferencia: null, versao: 1 }],
       proximo_cursor: 'outra-pagina',
     });
+  // J4a: profissional sem caso sob responsabilidade (o painel "Meus casos" não aparece).
+  if (caminho === '/api/meus-casos')
+    return envelope({ motivos_disponiveis: false, revisao_disponivel: false, casos: [] });
   return new Response(null, { status: 503 });
 }
 
