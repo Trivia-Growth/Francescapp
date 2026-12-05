@@ -41,6 +41,15 @@ for each row execute function cadastro.guardar_audiencia_contato_coordenacao();
 create role ffcmapp_contato_coordenacao_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_contato_coordenacao_owner to current_user with inherit false, set true;
 grant usage, create on schema api to ffcmapp_contato_coordenacao_owner;
+grant usage on schema auth_privado, bloqueios_auth, cadastro to ffcmapp_contato_coordenacao_owner;
+grant execute on function auth_privado.uid(), auth_privado.jwt(), bloqueios_auth.travar(uuid,uuid)
+  to ffcmapp_contato_coordenacao_owner;
+grant select (paciente_id, usuario_id, revogada_em), update (revogada_em)
+  on cadastro.acesso_paciente to ffcmapp_contato_coordenacao_owner;
+create policy contato_vinculo on cadastro.acesso_paciente for select to ffcmapp_contato_coordenacao_owner
+  using (usuario_id = (select auth_privado.uid()) and revogada_em is null);
+create policy contato_vinculo_trava on cadastro.acesso_paciente for update to ffcmapp_contato_coordenacao_owner
+  using (usuario_id = (select auth_privado.uid()) and revogada_em is null) with check (false);
 
 do $$
 declare alvo record; migrador text := current_user; tinha_set boolean;
@@ -78,6 +87,9 @@ declare
   resposta jsonb;
   tarefa_id jsonb := diario->'tarefa_id';
   codigo text;
+  ator uuid := auth_privado.uid();
+  sessao uuid;
+  paciente uuid;
 begin
   if jsonb_typeof(diario) is distinct from 'object'
     or diario#>>'{atestado,operacao}' is distinct from 'api.gravar_diario'
@@ -101,6 +113,21 @@ begin
     or tarefa->'request_id' is distinct from diario->'request_id'
     or tarefa->'chave_idempotencia' is distinct from diario->'chave_idempotencia'
   ) then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+
+  begin
+    sessao := (auth_privado.jwt()->>'session_id')::uuid;
+    paciente := (diario->>'paciente_id')::uuid;
+  exception when invalid_text_representation then
+    return '{"erro":{"codigo":"sem_permissao"}}';
+  end;
+  if ator is null or sessao is null or paciente is null
+    or bloqueios_auth.travar(ator, sessao) is distinct from true then
+    return '{"erro":{"codigo":"sem_permissao"}}';
+  end if;
+  -- A ordem Auth → vínculo é a mesma da operação de tarefa. A concessão
+  -- permanece vigente até o fim da composição ou a criação inteira falha.
+  perform 1 from cadastro.acesso_paciente a where a.paciente_id = paciente for share;
+  if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
 
   begin
     if p_tarefa is not null then
