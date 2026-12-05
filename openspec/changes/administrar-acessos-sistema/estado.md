@@ -13,6 +13,8 @@ Tarefa 4.4 implementada no PR desta branch. 4.3 (ativação em produção) segue
 - **Fora do escopo, de propósito:** o convite familiar calcula e confere o próprio `email_hmac` com a chave geral nos dois lados (`registrar`/`ativar`), coerente entre si e travado no código.
 - **Evidência:** `scripts/local/base-producao.sh supabase/tests/hmac_email_concessao_producao.sql` saiu 0 (`HM_FASE_A_REPARO_OK`, `HM_FASE_B_PRIVILEGIO_OK`, `HM_FASE_C_PONTA_A_PONTA_OK`). Vitest: `acessos-nativo`, `compor-acessos-nativo` e `preparar-concessao-equipe` com 17/17. `verificar:rapido` registrado no PR.
 
+- **Revisão independente (segurança), 05/12/2026:** PASS, sem achado crítico/alto/médio. Baixos tratados: falha de decode da chave não sai mais como 22023 com fragmento do segredo (mensagem fixa 55000); comentário de privilégio corrigido (o oráculo sob a chave de e-mail é capacidade nova de `ffcmapp_vault_executor`, sem acesso à chave); operações reparadas listadas no NOTICE; prova cobre Google `aguardando_google` e interno além de `reservado` intocados. Limite aceito: nas linhas reparadas a conferência do banco não é independente do e-mail do Auth; o vínculo com o e-mail aprovado fica no servidor (decifra e compara antes de confirmar). Concessões Google `pendente` antigas falham fechado e devem ser revogadas e recriadas (produção não tem nenhuma). Sem teste de integração TS↔SQL real do cliente `calcularHmacEmailConcessao`; a prova real é a criação em produção após a publicação.
+
 ## Próximo passo
 
 Revisão independente com foco em segurança, `pr-pronto`, CI e merge pelo dono. Depois, aplicar a migration e publicar a Edge `api` em produção (autorizado pela coordenação para o Orca 27) e retomar as quatro `operacao_id` de teste por `GET /api/acessos/operacoes/:id`.

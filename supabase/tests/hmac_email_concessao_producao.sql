@@ -43,7 +43,9 @@ create table hm_teste.hm_ids as select
   'a1000000-0000-4000-8000-000000000001'::uuid as adm, 'a1000000-0000-4000-8000-0000000000a1'::uuid as sid,
   'a1000000-0000-4000-8000-0000000000c1'::uuid as conc,
   'b1000000-0000-4000-8000-000000000001'::uuid as op_presa, 'b1000000-0000-4000-8000-000000000011'::uuid as u_presa,
-  'b1000000-0000-4000-8000-000000000002'::uuid as op_alheia, 'b1000000-0000-4000-8000-000000000012'::uuid as u_alheia;
+  'b1000000-0000-4000-8000-000000000002'::uuid as op_alheia, 'b1000000-0000-4000-8000-000000000012'::uuid as u_alheia,
+  'b1000000-0000-4000-8000-000000000005'::uuid as op_google, 'b1000000-0000-4000-8000-000000000006'::uuid as op_adiante,
+  'b1000000-0000-4000-8000-000000000016'::uuid as u_adiante;
 insert into auth.users(id, email, email_confirmed_at, aud, role)
   select adm, 'adm-hm@example.test', clock_timestamp(), 'authenticated', 'authenticated' from hm_teste.hm_ids;
 insert into auth.sessions(id, user_id) select sid, adm from hm_teste.hm_ids;
@@ -66,6 +68,16 @@ insert into identidade.acesso_gerenciado(operacao_id, usuario_id, nome_cifrado, 
     hm_teste.hm_hmac(email, hm_teste.hm_chave_geral()), 'profissional', 'interno', 'reservado', adm, 'chave-hm-' || op, repeat('d', 43)
   from hm_teste.hm_ids, lateral (values (op_presa, u_presa, 'presa@example.test'), (op_alheia, u_alheia, 'alheia@example.test')) v(op, u, email);
 
+-- Fora do recorte: Google aguardando login e interno já além de `reservado` (mesmo com id de
+-- provisionamento coincidente) mantêm o HMAC gravado.
+select hm_teste.hm_auth(u_adiante, 'adiante@example.test', op_adiante) from hm_teste.hm_ids;
+insert into identidade.acesso_gerenciado(operacao_id, usuario_id, nome_cifrado, email_cifrado, motivo_cifrado, email_concessao_cifrado,
+    motivo_concessao_cifrado, email_hmac, funcao, metodo, estado, criado_por_usuario_id, chave_idempotencia, digest_idempotencia)
+  select op, u, hm_teste.hm_env(), hm_teste.hm_env(), hm_teste.hm_env(), hm_teste.hm_env(), hm_teste.hm_env(),
+    hm_teste.hm_hmac(email, hm_teste.hm_chave_geral()), 'profissional', metodo, estado, adm, 'chave-hm-' || op, repeat('d', 43)
+  from hm_teste.hm_ids, lateral (values (op_google, null::uuid, 'google@example.test', 'google_workspace', 'aguardando_google'),
+    (op_adiante, u_adiante, 'adiante@example.test', 'interno', 'aguardando_confirmacao_email')) v(op, u, email, metodo, estado);
+
 \c - postgres
 \ir ../migrations/20261208800000_hmac_email_concessao_vault.sql
 \c - supabase_admin
@@ -81,6 +93,12 @@ begin
   if (select email_hmac from identidade.acesso_gerenciado where operacao_id = i.op_alheia)
        is distinct from hm_teste.hm_hmac('alheia@example.test', hm_teste.hm_chave_geral()) then
     raise exception 'HM_RESERVA_ALHEIA_ALTERADA';
+  end if;
+  if (select email_hmac from identidade.acesso_gerenciado where operacao_id = i.op_google)
+       is distinct from hm_teste.hm_hmac('google@example.test', hm_teste.hm_chave_geral())
+     or (select email_hmac from identidade.acesso_gerenciado where operacao_id = i.op_adiante)
+       is distinct from hm_teste.hm_hmac('adiante@example.test', hm_teste.hm_chave_geral()) then
+    raise exception 'HM_RESERVA_FORA_DO_RECORTE_ALTERADA';
   end if;
   raise notice 'HM_FASE_A_REPARO_OK';
 end $$;
@@ -200,13 +218,13 @@ end $$;
 rollback;
 
 -- Limpeza das fixtures persistentes (nada da fase C sobrevive ao rollback).
-delete from identidade.acesso_gerenciado where operacao_id in (select op_presa from hm_teste.hm_ids union all select op_alheia from hm_teste.hm_ids);
+delete from identidade.acesso_gerenciado where operacao_id in (select unnest(array[op_presa, op_alheia, op_google, op_adiante]) from hm_teste.hm_ids);
 delete from identidade.sessao where session_id in (select sid from hm_teste.hm_ids);
 delete from identidade.concessao_equipe where id in (select conc from hm_teste.hm_ids);
 delete from public.usuario where id in (select adm from hm_teste.hm_ids);
 delete from auth.identities where user_id in (select adm from hm_teste.hm_ids);
 delete from auth.sessions where id in (select sid from hm_teste.hm_ids);
-delete from auth.users where id in (select adm from hm_teste.hm_ids union all select u_presa from hm_teste.hm_ids union all select u_alheia from hm_teste.hm_ids);
+delete from auth.users where id in (select unnest(array[adm, u_presa, u_alheia, u_adiante]) from hm_teste.hm_ids);
 delete from vault.secrets where description = 'fixture hm';
 delete from identidade.referencias_atestado_vault where referencia = 'ffcmapp.atestado.hm';
 drop schema hm_teste cascade;

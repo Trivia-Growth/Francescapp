@@ -16,8 +16,10 @@ set local lock_timeout = '5s';
 -- foram calculadas com essa mesma chave e não mudam; nenhum segredo do Vault é alterado.
 --
 -- Privilégio: EXECUTE só para `ffcmapp_vault_executor`, o papel que o servidor já assume para ler
--- as chaves de cifra (inclusive a chave HMAC geral inteira). Um oráculo de HMAC de e-mail é
--- estritamente menos que isso. Nenhum papel de cliente (anon, authenticated, service_role) recebe.
+-- as chaves de cifra (`ffcmapp.cifra.*`, com as quais já decifra o próprio e-mail). É uma
+-- capacidade NOVA para esse papel: um oráculo de HMAC sob a chave de e-mail, sem acesso à chave
+-- (`ler_chave_cifra_vault` recusa referências fora de `ffcmapp.cifra.*`). Não revela e-mail que o
+-- papel já não leia. Nenhum papel de cliente (anon, authenticated, service_role) recebe.
 do $migracao$
 declare
   migrador text := current_user;
@@ -47,19 +49,21 @@ begin
       if email is null or email !~ '^[!-~]+@[!-~]+$' or length(email) > 254 then
         raise exception using errcode = '22023', message = 'ENTRADA_INVALIDA';
       end if;
-      select referencia_hmac_email into strict referencia from identidade.configuracao_auth_nativo;
-      select decrypted_secret into strict segredo from vault.decrypted_secrets where name = referencia;
-      chave := decode(segredo, 'base64');
-      if octet_length(chave) <> 32 or encode(chave, 'base64') <> segredo then
-        raise exception 'CHAVE_INVALIDA';
-      end if;
-      return rtrim(translate(encode(extensions.hmac(
-        convert_to('ffcmapp:hmac:v1:email-concessao:' || email, 'UTF8'), chave, 'sha256'),
-        'base64'), '+/', '-_'), '=');
-    exception
-      when sqlstate '22023' then raise;
-      when others then
+      -- Toda falha daqui em diante vira mensagem fixa: um erro de decode não pode levar
+      -- fragmento do segredo ao chamador ou ao log como se fosse entrada inválida.
+      begin
+        select referencia_hmac_email into strict referencia from identidade.configuracao_auth_nativo;
+        select decrypted_secret into strict segredo from vault.decrypted_secrets where name = referencia;
+        chave := decode(segredo, 'base64');
+        if octet_length(chave) <> 32 or encode(chave, 'base64') <> segredo then
+          raise exception 'CHAVE_INVALIDA';
+        end if;
+        return rtrim(translate(encode(extensions.hmac(
+          convert_to('ffcmapp:hmac:v1:email-concessao:' || email, 'UTF8'), chave, 'sha256'),
+          'base64'), '+/', '-_'), '=');
+      exception when others then
         raise exception using errcode = '55000', message = 'CONFIGURACAO_HMAC_EMAIL_INDISPONIVEL';
+      end;
     end $corpo$
   $ddl$;
   revoke all on function identidade.hmac_email_concessao_vault(text)
@@ -76,11 +80,15 @@ end $migracao$;
 -- usuário Auth já foi criado com o mesmo `ffcm_provisionamento_id`. O `email_hmac` gravado com a
 -- chave geral é recalculado com a chave de e-mail a partir do e-mail desse usuário Auth, para que
 -- a reconciliação da própria operação (`GET /api/acessos/operacoes/:id`) conclua a confirmação.
--- Não amplia a confiança: antes de confirmar, o servidor ainda decifra o e-mail reservado e exige
--- igualdade com o do Auth, e o banco exige o mesmo id de provisionamento. Concessões, acessos em
--- outro estado e o convite familiar não são tocados.
+-- Limite aceito: nas linhas reparadas, a conferência `email_auth_hmac_nativo = email_hmac` do banco
+-- deixa de ser independente do e-mail do Auth. O vínculo com o e-mail aprovado pela Administradora
+-- continua garantido pelo servidor, que decifra o e-mail reservado e exige igualdade com o do Auth
+-- antes de confirmar (acessos-nativo.ts); o banco ainda exige o mesmo id de provisionamento, que só
+-- o servidor grava ao criar o usuário. As operações reparadas saem listadas no NOTICE. Concessões,
+-- acessos em outro estado (inclusive Google `aguardando_google`/`pendente`, que falham fechado e
+-- devem ser revogados e recriados) e o convite familiar não são tocados.
 do $reparo$
-declare referencia text; segredo text; chave bytea; reparadas integer;
+declare referencia text; segredo text; chave bytea; reparadas text[];
 begin
   if not exists(
     select 1 from identidade.acesso_gerenciado g join auth.users u on u.id = g.usuario_id
@@ -88,12 +96,14 @@ begin
       and u.raw_app_meta_data->>'ffcm_provisionamento_id' = g.operacao_id::text) then
     return;
   end if;
-  select referencia_hmac_email into strict referencia from identidade.configuracao_auth_nativo;
-  select decrypted_secret into strict segredo from vault.decrypted_secrets where name = referencia;
-  chave := decode(segredo, 'base64');
-  if octet_length(chave) <> 32 or encode(chave, 'base64') <> segredo then
-    raise exception 'HMAC_EMAIL_CHAVE_INVALIDA';
-  end if;
+  begin
+    select referencia_hmac_email into strict referencia from identidade.configuracao_auth_nativo;
+    select decrypted_secret into strict segredo from vault.decrypted_secrets where name = referencia;
+    chave := decode(segredo, 'base64');
+    if octet_length(chave) <> 32 or encode(chave, 'base64') <> segredo then raise exception 'x'; end if;
+  exception when others then
+    raise exception using errcode = '55000', message = 'HMAC_EMAIL_CHAVE_INDISPONIVEL';
+  end;
   update identidade.acesso_gerenciado g
      set email_hmac = rtrim(translate(encode(extensions.hmac(
            convert_to('ffcmapp:hmac:v1:email-concessao:' || lower(btrim(u.email)), 'UTF8'),
@@ -103,7 +113,10 @@ begin
      and g.concessao_id is null
      and u.raw_app_meta_data->>'ffcm_provisionamento_id' = g.operacao_id::text
      and lower(btrim(u.email)) ~ '^[!-~]+@[!-~]+$' and length(btrim(u.email)) <= 254;
-  get diagnostics reparadas = row_count;
-  raise notice 'HMAC_EMAIL_RESERVAS_REPARADAS %', reparadas;
+  select coalesce(array_agg(g.operacao_id::text order by g.operacao_id), '{}') into reparadas
+    from identidade.acesso_gerenciado g join auth.users u on u.id = g.usuario_id
+   where g.estado = 'reservado' and g.metodo = 'interno' and g.concessao_id is null
+     and u.raw_app_meta_data->>'ffcm_provisionamento_id' = g.operacao_id::text;
+  raise notice 'HMAC_EMAIL_RESERVAS_REPARADAS % %', cardinality(reparadas), reparadas;
 end $reparo$;
 commit;
