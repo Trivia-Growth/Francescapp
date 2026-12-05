@@ -32,7 +32,7 @@ drop role ffcmapp_meus_casos_owner;
 -- e revogar o que a J4a concedeu:
 --   revoke select (usuario_id) on identidade.convite_familiar from ffcmapp_cancelar_preautorizacao_owner;
 --   drop policy meus_casos_preaut_colisao on cadastro.acesso_paciente;
---   revoke select (id) on cadastro.acesso_paciente from ffcmapp_convite_familiar_owner;
+--   revoke select (id, paciente_id) on cadastro.acesso_paciente from ffcmapp_convite_familiar_owner;
 -- copiando os corpos daqueles arquivos com `create or replace`, e só então:
 -- drop function cadastro.gere_caso(uuid, uuid);
 rollback;

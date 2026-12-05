@@ -300,6 +300,13 @@ begin
   if pg_temp.preautorizar(convite_v, vinculo_prof)->>'codigo' is distinct from 'operacao_divergente'
     or exists (select 1 from identidade.convite_familiar x where x.id = convite_v and x.acesso_preautorizado_id is not null)
   then raise exception 'FAMILIA_PREAUTORIZOU_ID_DE_VINCULO'; end if;
+  -- Id de vínculo de outro caso não vira oráculo: a resposta é a mesma de um id livre.
+  select x.id into strict acesso_familia from cadastro.acesso_paciente x
+    where x.paciente_id = b and x.revogada_em is null limit 1;
+  if pg_temp.preautorizar(convite_v, acesso_familia)->>'ok' is distinct from 'true'
+  then raise exception 'FAMILIA_ORACULO_ENTRE_CASOS'; end if;
+  update identidade.convite_familiar set acesso_preautorizado_id = null, acesso_autorizado_por = null,
+    acesso_autorizado_em = null, motivo_acesso_cifrado = null, digest_autorizacao = null where id = convite_v;
   -- Mesmo com o id forçado fora da API (dado legado), cancelar não fecha o vínculo profissional.
   update identidade.convite_familiar set acesso_preautorizado_id = vinculo_prof, acesso_autorizado_por = cm,
     acesso_autorizado_em = clock_timestamp(), motivo_acesso_cifrado = env, digest_autorizacao = 'legado'
