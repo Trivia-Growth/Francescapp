@@ -23,12 +23,17 @@ export function TourPrimeiroAcesso({ definicao, aoEncerrar, revisao = false }: P
   const passo = definicao.passos[posicao];
   const ultimo = posicao === total - 1;
   const encerrado = useRef(false);
-  const titulo = useRef<HTMLHeadingElement>(null);
+  const corpo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Em cada passo o foco volta ao título do passo: o leitor de tela lê o conteúdo novo e a
-    // pessoa de teclado continua no diálogo, sem perder o lugar.
-    if (posicao > 0) titulo.current?.focus();
+    // O botão principal é trocado no último passo e some da árvore: o foco volta a ele em cada
+    // passo, para Enter seguir avançando sem a pessoa procurar o botão. O leitor de tela lê o
+    // passo novo pela região `aria-live`, que não muda de lugar.
+    if (posicao === 0) return;
+    corpo.current
+      ?.closest('[role="dialog"]')
+      ?.querySelector<HTMLElement>('[data-acao="tour-proximo"], [data-acao="tour-concluir"]')
+      ?.focus();
   }, [posicao]);
 
   if (!passo) return null;
@@ -98,7 +103,7 @@ export function TourPrimeiroAcesso({ definicao, aoEncerrar, revisao = false }: P
       acoes={acoes}
       classe="tour"
     >
-      <div className="tour-corpo" data-passo={posicao}>
+      <div ref={corpo} className="tour-corpo" data-passo={posicao}>
         <p className="tour-contagem">
           Passo {posicao + 1} de {total}
         </p>
@@ -110,12 +115,12 @@ export function TourPrimeiroAcesso({ definicao, aoEncerrar, revisao = false }: P
             />
           ))}
         </ol>
-        {/* A chave refaz o elemento a cada passo, e é isso que dispara a transição de entrada. */}
-        <div key={posicao} className="tour-passo" aria-live="polite">
-          <h3 ref={titulo} tabIndex={-1} className="tour-titulo">
-            {passo.titulo}
-          </h3>
-          <p className="tour-texto">{passo.texto}</p>
+        {/* A região é fixa (anuncia a troca); a chave refaz só o passo e dispara a transição. */}
+        <div aria-live="polite" aria-atomic="true">
+          <div key={posicao} className="tour-passo">
+            <h3 className="tour-titulo">{passo.titulo}</h3>
+            <p className="tour-texto">{passo.texto}</p>
+          </div>
         </div>
       </div>
     </Dialogo>

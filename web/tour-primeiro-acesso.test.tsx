@@ -37,9 +37,12 @@ it('é um diálogo nomeado que anuncia o passo e avança e volta pelo teclado', 
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Próximo' }));
   await usuario.keyboard('{Enter}');
   expect(screen.getByText(`Passo 2 de ${total}`)).toBeTruthy();
-  expect(document.activeElement).toBe(
-    screen.getByRole('heading', { name: tours.administrador.passos[1]?.titulo }),
-  );
+  expect(screen.getByRole('heading', { name: tours.administrador.passos[1]?.titulo })).toBeTruthy();
+  // O foco continua no botão principal: Enter segue avançando sem procurar o botão.
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Próximo' }));
+  await usuario.keyboard('{Enter}');
+  expect(screen.getByText(`Passo 3 de ${total}`)).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Voltar' }));
   await usuario.click(screen.getByRole('button', { name: 'Voltar' }));
   expect(screen.getByText(`Passo 1 de ${total}`)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Voltar' })).toBeNull();
