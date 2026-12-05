@@ -897,7 +897,7 @@ test('Ver fila completa do Seu dia abre a carteira com o filtro do servidor', as
 });
 
 for (const negarEscrita of [false, true]) {
-  test(`Verificar disponibilidade para agendar na Home ${negarEscrita ? 'aguarda recusa do serviço' : 'abre o editor após confirmar a conexão e grava pela operação existente'}`, async ({
+  test(`Verificar disponibilidade para agendar na Home do Case Manager ${negarEscrita ? 'aguarda recusa do serviço' : 'abre o editor após confirmar a conexão e grava pela operação existente'}`, async ({
     page,
   }) => {
     await prepararSessao(page, 'google');
@@ -919,7 +919,10 @@ for (const negarEscrita of [false, true]) {
         operacoes.push(pedido.postDataJSON());
         return rota.fulfill({ json: { estado: 'confirmado' } });
       }
-      const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+      const fixture = obterResposta(url, pedido.method(), {
+        perfil: 'profissional',
+        funcao: 'case_manager',
+      });
       return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
     });
     await page.goto('/web/index.html');
@@ -985,7 +988,10 @@ test('reconcilia operação da Agenda quando a lista de 30 dias está indisponí
       pendente = false;
       return rota.fulfill({ json: { estado: 'confirmado' } });
     }
-    const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+    const fixture = obterResposta(url, pedido.method(), {
+      perfil: 'profissional',
+      funcao: 'case_manager',
+    });
     return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
   });
   await page.goto('/web/index.html');
@@ -1074,7 +1080,11 @@ test('seletor de Documentos não consulta Agenda ao entrar nem ao voltar da Fich
         json: envelope({
           ...sessaoAdministrador,
           capacidades: [],
-          usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+          usuario: {
+            ...sessaoAdministrador.usuario,
+            perfil: 'profissional',
+            funcao: 'case_manager',
+          },
         }),
       });
     if (url.pathname === `/api/pacientes/${PACIENTE_IDS[1]}/vinculo`)
