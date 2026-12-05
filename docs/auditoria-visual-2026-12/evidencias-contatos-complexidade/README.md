@@ -13,3 +13,5 @@ Prova com Gabriel Fictício e contas fictícias no Supabase descartável do serv
 As referências orientam a linguagem visual e a organização por perfil. Os comparativos da Gestão do caso e da Central destacam os painéis alterados. Os arquivos `build-*.webp` guardam a captura do navegador sem montagem.
 
 O formulário abre com data e hora ajustáveis e três campos para preencher. Os campos opcionais aparecem ao abrir [Duração e próximo passo a 390 px](build-equipe-proximo-passo-390.webp) ou [a 1440 px](build-equipe-proximo-passo-1440.webp). O Case Manager vê [Sem classificação](build-cm-sem-classificacao-390.webp) até confirmar o nível e a justificativa.
+
+A Central exibe os pesos vigentes e explica como casos sem classificação entram na carga de trabalho. A prova também alterou o peso de Intensiva de 3 para 5 e conferiu o novo valor na legenda e na linha da responsável.
