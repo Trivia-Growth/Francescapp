@@ -1616,6 +1616,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/complexidade-caso/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/complexidade-caso/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_EEAFE124A5237D77F8D35771"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/meus-casos"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/meus-casos"
   status = 200
