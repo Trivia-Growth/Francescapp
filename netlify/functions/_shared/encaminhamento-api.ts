@@ -125,6 +125,9 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
   return conteudo.slice(0, inicio) + bloco + conteudo.slice(fim + marcadorFim.length);
 }
 
+/** Domínios E12 têm rota na agregadora sem função própria da Netlify ou da Edge. */
+export const dominiosExclusivosDaApi: ReadonlySet<string> = new Set(['revisao-plano']);
+
 /** Estado do encaminhamento de produção, caminho a caminho (design E1/E4).
  *
  * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
