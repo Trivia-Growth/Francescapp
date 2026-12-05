@@ -324,6 +324,9 @@ end $$;
 
 -- FASE E ------------------------------------------------------------------------------------
 \i /repo/supabase/drafts/impacto_financeiro_perfil_proprio.sql
+-- A reversão do login interno do Financeiro (20261210100000) vem antes: com o caminho interno
+-- da audiência presente, a reversão do #219 aborta (âncora divergente), como deve.
+\i /repo/supabase/drafts/20261210100000_financeiro_acesso_interno_rollback.sql
 \i /repo/supabase/drafts/rollback_financeiro_perfil_proprio.sql
 do $$
 declare p uuid:='51000000-0000-4000-8000-00000000000b'; f uuid:='51000000-0000-4000-8000-00000000000f';
