@@ -208,3 +208,14 @@ test('prova legada que já segura ffcm-pilha continua no slot 1 ao chamar pilha 
   assert.match(chamadas(), /subir slot=1 projeto=ffcmapp/);
   assert.match(readFileSync(join(runtime, 'ffcm-pilha.dono'), 'utf8'), /^slot=1$/m);
 });
+
+test('dono alheio parado no slot 1: prefere o slot 2 livre e não sobrescreve o registro', () => {
+  donoAlheio(1, {});
+  const resultado = rodar(['rodar', 'sessao', 'sh', '-c', mostrar]);
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.equal(resultado.stdout.split('|')[0], '2');
+  assert.match(
+    readFileSync(join(runtime, 'ffcm-pilha.dono'), 'utf8'),
+    /^worktree=\/outro\/worktree$/m,
+  );
+});

@@ -96,6 +96,14 @@ limpar_abandonada() {
   rm -f -- "$arquivo"
 }
 
+# Dono de outro worktree que não é um `rodar` comprovadamente morto (pid ausente ou vivo).
+dono_alheio_persistente() {
+  arquivo=$(dono_de "$1")
+  [ -f "$arquivo" ] && [ "$(campo worktree "$arquivo")" != "$raiz" ] || return 1
+  pid=$(campo pid "$arquivo")
+  [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null
+}
+
 # Escolhe e TRAVA um slot (descritor 9, herdado pelo que rodar depois): o deste worktree, senão o
 # primeiro livre com portas livres e memória para mais uma pilha. Espera a vez como com-trava.sh.
 reservar() {
@@ -111,29 +119,34 @@ reservar() {
   done
   while :; do
     motivo="os $maximo slots estão ocupados"
-    for k in 1 2 3 4; do
-      [ "$k" -le "$maximo" ] || [ "$k" = "$proprio" ] || continue
-      [ -z "$fixo" ] || [ "$k" = "$fixo" ] || continue
-      [ -z "$proprio" ] || [ "$k" = "$proprio" ] || continue
-      eval "detida=\${$(marcador_de "$k"):-}"
-      if [ "$detida" != 1 ]; then
-        exec 9>>"$runtime/ffcm-$(trava_de "$k").lock"
-        flock -n 9 || { exec 9>&-; continue; }
-      fi
-      livre=0
-      estado_do_slot "$k" || livre=$?
-      if [ "$livre" = 2 ]; then limpar_abandonada "$k"; livre=1; fi
-      if [ "$livre" = 1 ]; then
-        if [ "$k" = "$proprio" ] && de_pe "$k"; then slot=$k; break 2; fi
-        if ! portas_livres "$k"; then
-          motivo="portas do slot $k em uso fora do registro"
-        elif memoria_ok; then
-          slot=$k; break 2
-        else
-          motivo="memória insuficiente para outra pilha (MemAvailable/swap: $(memoria | awk '{print $1 " MB/" $2 "%"}'))"
+    # Primeiro os slots sem dono alheio registrado; só depois os de dono parado ou abandonado,
+    # para não atropelar a frente que está entre um `parar` e o próximo `subir`.
+    for passe in 1 2; do
+      for k in 1 2 3 4; do
+        [ "$k" -le "$maximo" ] || [ "$k" = "$proprio" ] || continue
+        [ "$passe" = 2 ] || ! dono_alheio_persistente "$k" || continue
+        [ -z "$fixo" ] || [ "$k" = "$fixo" ] || continue
+        [ -z "$proprio" ] || [ "$k" = "$proprio" ] || continue
+        eval "detida=\${$(marcador_de "$k"):-}"
+        if [ "$detida" != 1 ]; then
+          exec 9>>"$runtime/ffcm-$(trava_de "$k").lock"
+          flock -n 9 || { exec 9>&-; continue; }
         fi
-      fi
-      [ "$detida" = 1 ] || exec 9>&-
+        livre=0
+        estado_do_slot "$k" || livre=$?
+        if [ "$livre" = 2 ]; then limpar_abandonada "$k"; livre=1; fi
+        if [ "$livre" = 1 ]; then
+          if [ "$k" = "$proprio" ] && de_pe "$k"; then slot=$k; break 3; fi
+          if ! portas_livres "$k"; then
+            motivo="portas do slot $k em uso fora do registro"
+          elif memoria_ok; then
+            slot=$k; break 3
+          else
+            motivo="memória insuficiente para outra pilha (MemAvailable/swap: $(memoria | awk '{print $1 " MB/" $2 "%"}'))"
+          fi
+        fi
+        [ "$detida" = 1 ] || exec 9>&-
+      done
     done
     if [ "$(date +%s)" -ge "$limite" ]; then
       echo "pilha: OCUPADO: $motivo; desisti após ${FFCM_TRAVA_ESPERA:-900}s. Veja pnpm run pilha estado." >&2
