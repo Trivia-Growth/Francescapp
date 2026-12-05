@@ -99,18 +99,31 @@ Um roteiro legado que já segura `ffcm-pilha` num worktree com pilha em outro sl
 com 64, em vez de esperar o prazo. No `rodar`, `FFCM_EDGE_PORTA` e `FFCM_SERVIDOR_LOCAL_PORTA`
 herdados do shell são ignorados: valem as portas do slot.
 
-## Filas que continuam globais
+## Filas da VM
 
-Só entra em fila o que usa banco ou navegador pesado:
+Entram em fila global o que usa banco ou navegador pesado:
 
 - `ffcm-pilha*`: a pilha Supabase, por slot, como descrito acima.
 - `ffcm-banco`: provas SQL (`verificar:banco`, `pg.sh`).
 - `ffcm-testes`: Playwright (`verificar:pr` e `pilha e2e`).
 
-Vitest e o typecheck do Deno **não** entram em fila; rodam só com `nice`/`ionice`. Risco
-conhecido: o `vitest.config.ts` registra instabilidade acima de 4 workers por disputa de CPU, e
-três worktrees juntos chegam a 12. Se aparecer timeout de Vitest com a VM carregada, confira a
-carga com `uptime` antes de culpar o código (load de 1 min acima de ~12 já derrubou Vitest por timeout).
+O trabalho JS pesado (Vitest, `tsc`/typecheck e `deno check`) passa por um semáforo leve,
+`scripts/local/com-vez-js.sh`. Ele foi criado depois de 05/12/2026: com o Vitest fora da fila, a
+VM chegou a load ~100 em 16 núcleos, com vários workers rodando Vitest e `tsc` ao mesmo tempo, e
+testes de Ficha e Casos falharam por tempo. O semáforo funciona assim:
+
+- No máximo `FFCM_JS_MAX` comandos juntos (padrão 2), nas travas `ffcm-js-1..N`.
+- Com pressão de CPU PSI (`/proc/pressure/cpu`, `some avg10`) acima de `FFCM_CPU_PSI_MAX` (padrão
+  40), o comando ainda não começa. Sem `/proc/pressure`, vale só o teto de lugares.
+- Espera a vez até `FFCM_TRAVA_ESPERA` (900 s) e sai com 75, sem rodar nada.
+- Exporta `VITEST_MAX_WORKERS=4` se não houver valor. O Vitest 4 aplica a variável por cima do
+  config; `packages/cadastro`, que usava um worker por núcleo, também passou a ter teto 4.
+- Passa direto na CI, sem `flock` (macOS) e em comando aninhado (`FFCM_JS_VEZ_DETIDA=1`).
+
+O semáforo já envolve `pnpm run typecheck` (portanto o pre-push), `typecheck:deno`,
+`test:web|funcoes|proxy|configuracao|contratos|cadastro` e o Vitest do `verificar:pr`. Quem
+chamar `pnpm exec vitest` ou `tsc` diretamente fica fora: para rodar um arquivo de teste, use
+`scripts/local/com-vez-js.sh pnpm exec vitest run <arquivo>`.
 
 ## Compatibilidade
 
