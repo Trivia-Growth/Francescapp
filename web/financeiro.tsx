@@ -1030,19 +1030,11 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
                 </MarcaEstado>
               }
             >
-              {/* Pares rotulados (SC-VIS-025-B): turno e data continuam distinguíveis no
-                  estreito, sem depender de texto corrido. */}
               <dl className="financeiro-pares">
                 <div>
-                  <dt>Turno</dt>
-                  <dd>{linha.turno_id}</dd>
+                  <dt>{linha.data ? 'Encerramento do turno' : 'Turno'}</dt>
+                  <dd>{linha.data ? instanteLegivel(linha.data, true) : 'Em andamento'}</dd>
                 </div>
-                {linha.data ? (
-                  <div>
-                    <dt>Data</dt>
-                    <dd>{instanteLegivel(linha.data)}</dd>
-                  </div>
-                ) : null}
               </dl>
             </Linha>
           ))

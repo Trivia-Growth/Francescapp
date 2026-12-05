@@ -1333,6 +1333,73 @@ for (const { largura, origem } of [
   });
 }
 
+test('Administração aberta pelo endereço informa a recusa ao profissional', async ({ page }) => {
+  await prepararSessao(page, 'tecnica');
+  await page.route('**/api/**', (rota) => {
+    const pedido = rota.request();
+    const url = new URL(pedido.url());
+    if (url.pathname === '/api/financeiro/audiencia')
+      return rota.fulfill({ json: envelope({ permitida: false }) });
+    const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+    return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
+  });
+
+  await page.goto('/web/index.html#administracao/configuracao');
+  await expect(page).toHaveURL(/#carteira$/);
+  await expect(page.locator('#administracao-view')).toBeHidden();
+  await expect(page.locator('#workspace-feedback')).toHaveText(
+    'Você não tem acesso a esta área da Administração.',
+  );
+});
+
+for (const papel of ['atuo', 'titular', 'substituto'] as const) {
+  test(`Relatório mensal pelo endereço com papel ${papel}`, async ({ page }) => {
+    await prepararSessao(page, 'tecnica');
+    const id = PACIENTE_IDS[0];
+    let consultas = 0;
+    await page.route('**/api/**', (rota) => {
+      const pedido = rota.request();
+      const url = new URL(pedido.url());
+      if (url.pathname === '/api/meus-casos')
+        return rota.fulfill({
+          json: envelope({
+            casos: [{ paciente_id: id, paciente_nome: 'Pessoa fictícia', papel }],
+            motivos_disponiveis: false,
+            revisao_disponivel: false,
+          }),
+        });
+      if (url.pathname === `/api/relatorios-mensais/${id}`) {
+        consultas += 1;
+        return rota.fulfill({
+          json: envelope({ pode_gerar: true, competencia_atual: '2026-12-01', relatorios: [] }),
+        });
+      }
+      const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+      return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
+    });
+
+    const enderecoCaso = `#paciente/${id}/`;
+    await page.goto(`/web/index.html${enderecoCaso}relatorio-mensal`);
+    const aviso = page.locator('#workspace-feedback');
+    if (papel === 'atuo') {
+      await expect(page).toHaveURL(new RegExp(`${enderecoCaso}visao$`));
+      await expect(aviso).toHaveText('Você não tem acesso a esta seção.');
+    } else {
+      await expect.poll(() => consultas).toBeGreaterThan(0);
+      await expect(page).toHaveURL(new RegExp(`${enderecoCaso}relatorio-mensal$`));
+      await expect(aviso).toBeEmpty();
+    }
+    await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+    const link = page.getByRole('link', { name: 'Relatório mensal', exact: true });
+    if (papel === 'atuo') {
+      await expect(link).toHaveCount(0);
+      expect(consultas).toBe(0);
+    } else {
+      await expect(link).toBeVisible();
+    }
+  });
+}
+
 // Jornadas, fatia 1: seção sem permissão, aberta por endereço, é recusa anunciada.
 for (const secao of ['cadastro', 'xyz']) {
   test(`endereço da seção ${secao} ${secao === 'xyz' ? 'desconhecida volta à Visão sem anunciar recusa' : 'fora do acesso anuncia a recusa'}`, async ({
