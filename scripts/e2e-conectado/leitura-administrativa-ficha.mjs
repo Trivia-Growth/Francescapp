@@ -253,6 +253,54 @@ try {
           `${perfil} ${width}px · outro caso · quatro consultas 403 e Ficha indisponível`,
         );
       }
+      if (n === 1 && width === 390) {
+        const escritas = [
+          ['PATCH', 'anamnese', { versao_esperada: 1, secoes: [] }],
+          [
+            'POST',
+            'turnos/escala',
+            {
+              escala_id: crypto.randomUUID(),
+              profissional_previsto_usuario_id: pessoa(2),
+              inicio_previsto: '2026-12-05T09:00:00-03:00',
+              fim_previsto: '2026-12-05T13:00:00-03:00',
+            },
+          ],
+          [
+            'POST',
+            'ficha-plantao/pendencias/resolucao',
+            {
+              pendencia_id: pendencia,
+              versao_esperada: 1,
+              motivo: 'Justificativa fictícia.',
+            },
+          ],
+          [
+            'POST',
+            'execucao-turno/catalogo',
+            {
+              tipo: 'temperatura',
+              ativo: false,
+              referencia_informativa: null,
+            },
+          ],
+        ];
+        for (const [method, path, corpo] of escritas) {
+          const resposta = await fetch(`${origem}${endereco(caso, path)}`, {
+            method,
+            headers: {
+              ...cabecalhos,
+              Origin: origem,
+              'Content-Type': 'application/json',
+              'X-Chave-Idempotencia': crypto.randomUUID(),
+            },
+            body: JSON.stringify(corpo),
+          });
+          assert.equal(resposta.status, 403, `Escrita administrativa sem vínculo · ${path}`);
+          assert.equal((await resposta.json()).erro?.codigo, 'sem_permissao');
+        }
+        console.log('administradora · quatro escritas recusadas com HTTP 403');
+      }
       await contexto.close();
     }
   }
