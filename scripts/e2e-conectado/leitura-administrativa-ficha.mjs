@@ -223,6 +223,12 @@ try {
         await item.scrollIntoViewIfNeeded();
         if (aba === 'anamnese')
           await expect(pagina.getByRole('button', { name: 'Salvar anamnese' })).toHaveCount(0);
+        if (aba === 'escala-turnos') {
+          await expect(pagina.getByText('Planejar turno', { exact: true })).toHaveCount(0);
+        }
+        if (aba === 'pendencias') {
+          await expect(pagina.getByRole('button', { name: 'Resolver pendência' })).toHaveCount(0);
+        }
         if (aba === 'execucao-cuidado') {
           await expect(pagina.getByText('Termômetro digital do plantão.')).toBeVisible();
           await expect(
@@ -240,7 +246,9 @@ try {
         await pagina.goto(`${origem}/#paciente/${outroCaso}/anamnese`);
         await expect(
           pagina
-            .getByText(/confirme seu acesso|sem acesso|operação não permitida|caso indisponível/i)
+            .getByText(
+              /o acesso a este caso não está disponível|confirme seu acesso|sem acesso|operação não permitida|caso indisponível/i,
+            )
             .first(),
         ).toBeVisible();
         await pagina.screenshot({ path: join(evidencias, `${perfil}-caso-negado-${width}.png`) });

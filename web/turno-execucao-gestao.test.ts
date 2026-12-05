@@ -113,3 +113,33 @@ it('concessão incerta bloqueia novas alterações e só se repete igual depois 
   const [primeira, segunda] = api.concederMedicacao.mock.calls;
   expect(segunda).toEqual(primeira);
 });
+
+it.each([new FalhaApi('sem_permissao', 403), new FalhaApi('servico_indisponivel', 503)])(
+  'exibe catálogo consultado mesmo quando gestão retorna $status',
+  async (erro) => {
+    const raiz = document.createElement('div');
+    const api = {
+      candidatosMedicacao: vi.fn().mockRejectedValue(erro),
+      familiares: vi.fn(),
+      catalogo: vi.fn().mockResolvedValue([
+        {
+          tipo: 'temperatura',
+          unidade: '°C',
+          ativo: true,
+          observacao: false,
+          referencia_informativa: 'Termômetro digital fictício',
+        },
+      ]),
+    };
+    const acessoPerdido = vi.fn();
+    const desmontar = renderizarTela(raiz, api as unknown as ServicoTurnoExecucao, {
+      administrador: true,
+      acessoPerdido,
+    });
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Termômetro digital fictício'));
+    expect(raiz.textContent).not.toContain('Salvar configuração do tipo');
+    expect(api.familiares).not.toHaveBeenCalled();
+    expect(acessoPerdido).not.toHaveBeenCalled();
+    desmontar();
+  },
+);

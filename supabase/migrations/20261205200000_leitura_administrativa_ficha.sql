@@ -49,6 +49,13 @@ declare
  tinha_create boolean := has_schema_privilege('ffcmapp_anamnese_owner', 'api', 'CREATE');
 begin
  if not tinha_set then
+  if exists (
+   select 1 from pg_auth_members
+   where roleid = 'ffcmapp_anamnese_owner'::regrole and member = migrador::regrole
+    and grantor = migrador::regrole
+  ) then
+   raise exception 'D5_MEMBERSHIP_EXISTENTE_SEM_SET';
+  end if;
   execute format('grant ffcmapp_anamnese_owner to %I with inherit false, set true granted by %I', migrador, migrador);
  end if;
  if not tinha_create then grant create on schema api to ffcmapp_anamnese_owner; end if;

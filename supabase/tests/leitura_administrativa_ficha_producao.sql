@@ -20,6 +20,8 @@ insert into atores_d5 values
   'd5200000-0000-4000-8000-000000000002','profissional');
 create temporary table casos_d5 (id uuid);
 insert into casos_d5 values ('d5300000-0000-4000-8000-000000000001'), ('d5300000-0000-4000-8000-000000000002');
+-- Também submete o identificador de um caso ausente, sem inseri-lo no cadastro.
+
 
 insert into auth.users(id,email_confirmed_at) select id, now() from atores_d5;
 insert into auth.sessions(id,user_id) select sid,id from atores_d5;
@@ -74,6 +76,7 @@ declare
  resposta jsonb;
  permitido boolean;
  primeiro_caso constant uuid := 'd5300000-0000-4000-8000-000000000001';
+ ausente constant uuid := 'd5300000-0000-4000-8000-000000000003';
  revogada boolean;
  papel text;
  tabela text;
@@ -82,22 +85,29 @@ begin
   for ator in select * from atores_d5 loop
    perform set_config('request.jwt.claims',jsonb_build_object('sub',ator.id,'session_id',ator.sid,
     'amr',jsonb_build_array(jsonb_build_object('method','oauth')))::text,true);
-   for caso in select id from casos_d5 loop
+   for caso in select id from casos_d5 union all select ausente loop
     for pedido in select * from (values
      ('anamnese_privada','api.ler_anamnese','{}'::jsonb,true),
      ('historico_anamnese_privada','api.ler_anamnese','{}',true),
      ('turno_grupo3_privado','api.consultar_escala_turno','{}',true),
      ('ficha_plantao_privado','api.consultar_ficha_plantao','{}',true),
      ('turno_execucao','api.consultar_catalogo_turno','{}',true),
+     ('turno_grupo3_privado','api.criar_escala_turno',
+      '{"escala_id":"d5500000-0000-4000-8000-000000000001","profissional_previsto_usuario_id":"d5000000-0000-4000-8000-000000000002",
+        "inicio_previsto":"2026-12-05T09:00:00-03","fim_previsto":"2026-12-05T13:00:00-03","chave_idempotencia":"d5-escala"}',false),
      ('turno_execucao','api.configurar_catalogo_turno','{"tipo":"temperatura","ativo":false}',false),
      ('ficha_plantao_privado','api.consultar_ficha_plantao','{"turno_id":null}',false),
      ('turno_execucao','api.consultar_concessoes_medicacao_turno','{}',false),
      ('anamnese_privada','api.gravar_anamnese','{}',false)
     ) operacoes(rpc,acao,campos,d5) loop
      if not pedido.d5 and ator.perfil <> 'administrador' then continue; end if;
-     permitido := pedido.d5 and (ator.perfil = 'administrador' or (caso = primeiro_caso and not revogada));
+     permitido := pedido.d5 and caso <> ausente and
+      (ator.perfil = 'administrador' or (caso = primeiro_caso and not revogada));
      req := gen_random_uuid();
      entrada := pedido.campos || jsonb_build_object('paciente_id',caso,'request_id',req);
+     if pedido.acao = 'api.criar_escala_turno' then
+      entrada := entrada || jsonb_build_object('digest_idempotencia',repeat('a',43));
+     end if;
      transporte := pg_temp.assinar_d5(entrada,pedido.acao,ator.id,ator.sid);
      set local role authenticated;
      execute format('select api.%I($1)',pedido.rpc) into resposta using transporte;
@@ -114,7 +124,7 @@ begin
       and resposta#>'{dados,pode_gerir}' is distinct from 'false'::jsonb then
        raise exception 'D5_ESCALA_GESTAO';
      end if;
-     if (select count(*) from auditoria.evento where request_id=req and ator_usuario_id=ator.id
+     if caso <> ausente and (select count(*) from auditoria.evento where request_id=req and ator_usuario_id=ator.id
        and objeto_id=caso and tipo_objeto='paciente' and acao=pedido.acao and instante is not null
        and resultado=case when permitido then 'permitido' else 'negado' end) <> 1 then
        raise exception 'D5_AUDITORIA: %, %',pedido.acao,ator.perfil;
@@ -129,9 +139,29 @@ begin
   end if;
  end loop;
 
+ -- Administradora ativa em caso existente, sem transporte atestado.
+ select * into ator from atores_d5 where perfil = 'administrador';
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',ator.id,'session_id',ator.sid,
+  'amr',jsonb_build_array(jsonb_build_object('method','oauth')))::text,true);
+ entrada := jsonb_build_object('paciente_id',primeiro_caso,'request_id',gen_random_uuid());
+ foreach papel in array array['anamnese_privada','historico_anamnese_privada',
+  'turno_grupo3_privado','ficha_plantao_privado','turno_execucao'] loop
+  begin
+   set local role authenticated;
+   execute format('select api.%I($1)',papel) into resposta using jsonb_build_object('entrada',entrada);
+   reset role;
+   if resposta->'ok' is distinct from 'false'::jsonb or resposta ? 'dados' then
+    raise exception 'D5_SEM_ATESTADO: %', papel;
+   end if;
+  exception when insufficient_privilege then
+   reset role;
+  end;
+ end loop;
+
  foreach papel in array array['anon','authenticated','service_role'] loop
   foreach tabela in array array['anamnese_versao','turno_escala_versao','turno_plantao_pendencia_versao','turno_catalogo_medida'] loop
-   if has_any_column_privilege(papel,'cadastro.'||tabela,'SELECT') then
+   if not (select relrowsecurity from pg_class where oid=to_regclass('cadastro.'||tabela))
+    or has_any_column_privilege(papel,'cadastro.'||tabela,'SELECT') then
     raise exception 'D5_LEITURA_DIRETA: %, %',papel,tabela;
    end if;
   end loop;

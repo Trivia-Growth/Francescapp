@@ -13,7 +13,7 @@ import type {
   CandidatoTurnoPublico,
   CatalogoTurnoPublico,
 } from '../packages/contracts/src/turno-execucao-http.ts';
-import { resultadoIncerto, semPermissao } from './api.ts';
+import { exigeNovoAcesso, resultadoIncerto, semPermissao } from './api.ts';
 import { Botao } from './componentes/ui/botao.js';
 import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 import { confirmarDescarte } from './confirmacao.js';
@@ -77,7 +77,8 @@ export function GestaoExecucaoTurno({
   const [familiares, definirFamiliares] = useState<CandidatoTurnoPublico[]>([]);
   const [cursorProfissional, definirCursorProfissional] = useState<string | null>(null);
   const [cursorFamiliar, definirCursorFamiliar] = useState<string | null>(null);
-  const [catalogo, definirCatalogo] = useState<CatalogoTurnoPublico[]>([]);
+  const [catalogo, definirCatalogo] = useState<CatalogoTurnoPublico[] | null>(null);
+  const [erroCatalogo, definirErroCatalogo] = useState(false);
   /** Familiar cujo fundamento está na tela. A gravação só vale contra ele. */
   const consultadoRef = useRef<{ id: string; versao: number } | null>(null);
   const [fundamento, definirFundamento] = useState<{ id: string; registro: Fundamento } | null>(
@@ -108,14 +109,28 @@ export function GestaoExecucaoTurno({
   const carregar = useCallback(async () => {
     if (!viva() || ocupadaRef.current || tentativaRef.current || !(await podeRedesenhar())) return;
     definirOcupada(true);
+    definirErroCatalogo(false);
+    const catalogoPedido = administrador
+      ? servico.catalogo().then(
+          (tipos) => {
+            if (viva()) definirCatalogo(tipos);
+          },
+          (erro: unknown) => {
+            if (!viva()) return;
+            if (exigeNovoAcesso(erro) && !semPermissao(erro)) {
+              falha(erro);
+              return;
+            }
+            definirCatalogo(null);
+            definirErroCatalogo(true);
+          },
+        )
+      : undefined;
     try {
-      const [pagina, tipos] = await Promise.all([
-        servico.candidatosMedicacao({}).catch((erro: unknown) => {
-          if (administrador && semPermissao(erro)) return null;
-          throw erro;
-        }),
-        administrador ? servico.catalogo() : Promise.resolve([]),
-      ]);
+      const pagina = await servico.candidatosMedicacao({}).catch((erro: unknown) => {
+        if (administrador && semPermissao(erro)) return null;
+        throw erro;
+      });
       if (!viva()) return;
       const familia = pagina?.pode_gerir ? await servico.familiares({}) : null;
       if (!viva()) return;
@@ -124,13 +139,14 @@ export function GestaoExecucaoTurno({
       definirPodeGerir(pagina?.pode_gerir === true);
       definirFamiliares(familia?.itens ?? []);
       definirCursorFamiliar(familia?.proximo_cursor ?? null);
-      definirCatalogo(tipos);
       redesenhar();
       definirCarregado(true);
       definirStatus('Permissões e configuração consultadas.');
     } catch (erro) {
+      definirPodeGerir(false);
       falha(erro);
     } finally {
+      await catalogoPedido;
       definirOcupada(false);
     }
   }, [
@@ -388,41 +404,10 @@ export function GestaoExecucaoTurno({
         </Botao>
       </div>
       {!carregado ? null : !podeGerir ? (
-        <>
-          <p className="m-0">
-            A gestão de fundamentos, concessões e ajustes do catálogo exige vínculo ativo e
-            permissão no caso.
-          </p>
-          {administrador ? (
-            <section className={classeCartao} aria-label="Catálogo de medidas e observações">
-              <h3 className="m-0 mb-sistema-3 text-item">Catálogo de medidas e observações</h3>
-              {catalogo.length ? (
-                <ul className="m-0 grid list-none gap-sistema-3 p-0">
-                  {catalogo.map((campo) => (
-                    <li
-                      key={campo.tipo}
-                      className="grid min-w-0 gap-1 border-b border-sistema-divisor pb-sistema-3 last:border-0 last:pb-0"
-                    >
-                      <strong>{rotuloTipo(campo)}</strong>
-                      <span className="text-sistema-texto-secundario">
-                        {campo.ativo
-                          ? 'Disponível para novos registros'
-                          : 'Indisponível para novos registros'}
-                      </span>
-                      {campo.referencia_informativa ? (
-                        <p className="m-0 whitespace-pre-wrap wrap-anywhere">
-                          {campo.referencia_informativa}
-                        </p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="m-0">Nenhum tipo no catálogo.</p>
-              )}
-            </section>
-          ) : null}
-        </>
+        <p className="m-0">
+          Gestão de fundamentos e concessões disponível ao Administrador ou case manager atual com
+          vínculo no caso.
+        </p>
       ) : (
         <div key={geracao} className="grid min-w-0 gap-4">
           <div className={classeCartao}>
@@ -558,7 +543,7 @@ export function GestaoExecucaoTurno({
               </fieldset>
             </div>
           </Formulario>
-          {administrador ? (
+          {administrador && catalogo !== null ? (
             <div className={classeCartao}>
               <fieldset disabled={travado} className={classeGrupo}>
                 <legend className={classeLegenda}>Catálogo de medidas e observações</legend>
@@ -599,6 +584,40 @@ export function GestaoExecucaoTurno({
           ) : null}
         </div>
       )}
+      {erroCatalogo ? (
+        <p className="m-0 text-sistema-texto-secundario">
+          Não foi possível consultar o catálogo. Atualize a gestão do turno para tentar de novo.
+        </p>
+      ) : null}
+      {administrador && !podeGerir && catalogo !== null ? (
+        <section className={classeCartao} aria-label="Catálogo de medidas e observações">
+          <h3 className="m-0 mb-sistema-3 text-item">Catálogo de medidas e observações</h3>
+          {catalogo.length ? (
+            <ul className="m-0 grid list-none gap-sistema-3 p-0">
+              {catalogo.map((campo) => (
+                <li
+                  key={campo.tipo}
+                  className="grid min-w-0 gap-1 border-b border-sistema-divisor pb-sistema-3 last:border-0 last:pb-0"
+                >
+                  <strong>{rotuloTipo(campo)}</strong>
+                  <span className="text-sistema-texto-secundario">
+                    {campo.ativo
+                      ? 'Disponível para novos registros'
+                      : 'Indisponível para novos registros'}
+                  </span>
+                  {campo.referencia_informativa ? (
+                    <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                      {campo.referencia_informativa}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0">Nenhum tipo no catálogo.</p>
+          )}
+        </section>
+      ) : null}
     </section>
   );
 }
