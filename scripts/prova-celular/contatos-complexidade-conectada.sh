@@ -6,7 +6,6 @@ cd "$raiz"
 mkdir -p "${1:?Diretório das capturas}"
 FFCM_SUPERVISAO_CAPTURAS=$(CDPATH= cd -- "$1" && pwd)
 export FFCM_SUPERVISAO_CAPTURAS FFCM_PILHA_SUPAVISOR=1 FFCM_PILHA_COFRE=pooler
-export FFCM_LOCAL_EDGE=/api/admin/configuracao-sistema
 scripts/local/com-vez-js.sh pnpm run -s build:web >"$FFCM_SUPERVISAO_CAPTURAS/build.log" 2>&1
 
 exec scripts/local/pilha.sh rodar clinico -- sh -c '

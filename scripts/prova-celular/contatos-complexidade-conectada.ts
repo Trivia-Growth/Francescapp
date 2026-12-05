@@ -3,6 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { chromium, expect, type Locator, type Page } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
+import {
+  cabecalhoAssinaturaProxy,
+  derivarSegredoDaRegra,
+  variavelAssinaturaProxy,
+} from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
@@ -25,6 +31,38 @@ const outro = '60000000-0000-4000-8000-000000000002';
 const nome = 'Gabriel Fictício';
 const contato = `/api/contatos-coordenacao/${caso}`;
 const complexidade = `/api/complexidade-caso/${caso}`;
+const caminhoConfiguracao = '/api/admin/configuracao-sistema';
+
+// A tabela ainda aponta este caminho para a Netlify. A pilha serve a mesma composição
+// pela agregadora, com o rewrite local assinado como na prova conectada da Central.
+async function encaminharConfiguracaoLocal(pagina: Page) {
+  const edge = process.env.FFCM_PROVA_EDGE_BASE;
+  const segredo = process.env[variavelAssinaturaProxy];
+  assert.ok(edge && segredo);
+  assert.equal(edge, `http://127.0.0.1:${Number(porta) - 1}`);
+  const regra = await derivarSegredoDaRegra(segredo, 'api', caminhoConfiguracao);
+  await pagina.route(origem + caminhoConfiguracao, async (rota) => {
+    const pedido = rota.request();
+    const headers = new Headers(await pedido.allHeaders());
+    headers.delete('host');
+    headers.set(
+      cabecalhoAssinaturaProxy,
+      await assinarComoNetlify({ site_url: origem }, { segredo: regra }),
+    );
+    headers.set('x-region', 'sa-east-1');
+    const corpo = pedido.postDataBuffer();
+    const resposta = await fetch(`${edge}/api${caminhoConfiguracao}`, {
+      method: pedido.method(),
+      headers,
+      ...(corpo ? { body: corpo } : {}),
+    });
+    await rota.fulfill({
+      status: resposta.status,
+      headers: Object.fromEntries(resposta.headers),
+      body: Buffer.from(await resposta.arrayBuffer()),
+    });
+  });
+}
 
 const sql = (entrada: string) =>
   execFileSync(
@@ -392,23 +430,8 @@ try {
       );
       assert.equal(outroCaso.status(), 403, await outroCaso.text());
     }
-    if (largura === 1440) {
-      await central.goto(`${origem}/#administracao/configuracao`);
-      const peso = central.getByLabel('Peso da complexidade intensiva');
-      await expect(peso).toHaveValue('3');
-      await peso.fill('5');
-      const ajuste = central.locator('form', { has: peso });
-      await ajuste.getByRole('button', { name: 'Salvar', exact: true }).click();
-      await expect(ajuste.getByText('Salvo.', { exact: true })).toBeVisible();
-      await central.goto(`${origem}/#home`);
-      const linha = central
-        .getByRole('table', { name: 'Carga por Case Manager' })
-        .getByRole('row', { name: /lia coordenacao/i });
-      await expect(linha.locator('[data-rotulo="Carga ponderada"]')).toHaveText('5');
-    }
     await profissional.contexto.close();
     await equipe.contexto.close();
-    await admin.contexto.close();
 
     const familia = await entrar(6, largura);
     const familiaPagina = await familia.contexto.newPage();
@@ -441,6 +464,27 @@ try {
     );
     await capturar(familiaPagina, `familia-audiencia-${largura}`);
     await familia.contexto.close();
+    if (largura === 1440) {
+      await encaminharConfiguracaoLocal(central);
+      const listar = central.waitForResponse(
+        (r) => r.url().endsWith(caminhoConfiguracao) && r.request().method() === 'GET',
+      );
+      await central.goto(`${origem}/#administracao/configuracao`);
+      const resposta = await listar;
+      assert.equal(resposta.status(), 200, await resposta.text());
+      const peso = central.getByLabel('Peso da complexidade intensiva');
+      await expect(peso).toHaveValue('3');
+      await peso.fill('5');
+      const ajuste = central.locator('form', { has: peso });
+      await ajuste.getByRole('button', { name: 'Salvar', exact: true }).click();
+      await expect(ajuste.getByText('Salvo.', { exact: true })).toBeVisible();
+      await central.goto(`${origem}/#home`);
+      const linha = central
+        .getByRole('table', { name: 'Carga por Case Manager' })
+        .getByRole('row', { name: /lia coordenacao/i });
+      await expect(linha.locator('[data-rotulo="Carga ponderada"]')).toHaveText('5');
+    }
+    await admin.contexto.close();
   }
   console.log('CONTATOS_COMPLEXIDADE_CONECTADOS_OK');
 } finally {
