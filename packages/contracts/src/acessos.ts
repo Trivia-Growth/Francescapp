@@ -6,6 +6,7 @@ export const funcaoContaSchema = z.enum([
   'case_manager',
   'familia',
   'profissional',
+  'financeiro',
 ]);
 export const metodoAcessoSchema = z.enum(['google_workspace', 'interno']);
 export const estadoAcessoSchema = z.enum([

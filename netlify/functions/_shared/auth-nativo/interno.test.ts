@@ -80,6 +80,20 @@ it('admite familiar interno sem vínculo pela RPC normal e publica somente cooki
   expect(mocks.rpc).toHaveBeenCalledWith('admitir_sessao_interna_nativa', expect.any(Object));
   expect(mocks.responder).toHaveBeenCalledOnce();
 });
+// Orca 27: a conta interna do Financeiro volta da admissão com função `financeiro`. Antes desta
+// fatia o contrato da sessão não conhecia a função e a entrada virava 401 mesmo admitida no banco.
+it('admite conta interna do Financeiro com perfil e função próprios', async () => {
+  const financeiro = {
+    ...sessao,
+    usuario: { id, perfil: 'financeiro', funcao: 'financeiro', ativo: true, versao: 1 },
+    capacidades: ['consultar_pacientes_vinculados'],
+  };
+  mocks.rpc.mockResolvedValue({ error: null, data: financeiro });
+  const resposta = await entrarInternoNativo(pedido(), {});
+  expect(resposta.status).toBe(200);
+  expect((await resposta.json()).dados).toEqual(financeiro);
+  expect(mocks.responder).toHaveBeenCalledOnce();
+});
 it.each([null, { ...sessao, usuario: { ...sessao.usuario, ativo: false } }])(
   'não publica cookies quando DB recusa método/cadastro/revogação',
   async (dados) => {

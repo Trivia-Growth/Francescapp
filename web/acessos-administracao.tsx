@@ -44,6 +44,7 @@ const funcoes: Record<FuncaoConta, string> = {
   case_manager: 'Case Manager',
   familia: 'Familiar',
   profissional: 'Profissional',
+  financeiro: 'Financeiro',
 };
 const estados: Record<Acesso['estado'], string> = {
   reservado: 'Criação ainda não confirmada',
@@ -56,13 +57,18 @@ const estados: Record<Acesso['estado'], string> = {
 };
 const escopoDaConta =
   'A conta vale para entrar no sistema; o acesso a cada caso depende de concessão na Ficha.';
+// O perfil Financeiro não recebe concessão de caso (o banco recusa o vínculo): dizer que ele
+// "depende de concessão na Ficha" mandaria a Administradora procurar um passo que não existe.
+const escopoFinanceiro =
+  'Acesso só ao financeiro de todos os casos, sem conteúdo clínico e sem concessão na Ficha.';
 
-function resultadoDaConta(estado: Acesso['estado']): string {
+function resultadoDaConta(estado: Acesso['estado'], funcao: FuncaoConta): string {
   const contaCriada =
     estado === 'ativo' ||
     estado === 'aguardando_google' ||
     estado === 'aguardando_confirmacao_email';
-  return contaCriada ? `${estados[estado]}. ${escopoDaConta}` : `${estados[estado]}.`;
+  const escopo = funcao === 'financeiro' ? escopoFinanceiro : escopoDaConta;
+  return contaCriada ? `${estados[estado]}. ${escopo}` : `${estados[estado]}.`;
 }
 
 /** Traduz e RECUSA o que não conhece: devolver vazio deixaria a coluna em branco sem que
@@ -232,7 +238,8 @@ export function TelaAcessos({
     guardarOperacao(null);
     limparFormulario();
     await carregar();
-    if (atual()) definirStatus(`${resultadoDaConta(item.estado)} Nenhuma senha foi reenviada.`);
+    if (atual())
+      definirStatus(`${resultadoDaConta(item.estado, item.funcao)} Nenhuma senha foi reenviada.`);
   }, [servico, atual, guardarOperacao, limparFormulario, carregar]);
 
   const conferirLinha = useCallback(
@@ -347,7 +354,7 @@ export function TelaAcessos({
       await carregar();
       // Escopo confirmado (SC-VIS-025-A): a conta dá entrada no sistema; casos e permissões
       // clínicas dependem de concessão na Ficha.
-      if (atual()) definirStatus(resultadoDaConta(resultado.estado));
+      if (atual()) definirStatus(resultadoDaConta(resultado.estado, resultado.funcao));
     });
   }
 
@@ -543,6 +550,7 @@ export function TelaAcessos({
                 id="acesso-funcao"
                 rotulo="Função"
                 marcaRotulo="obrigatório"
+                dica={funcao === 'financeiro' ? escopoFinanceiro : undefined}
                 required
                 value={funcao}
                 onChange={(evento) => definirFuncao(evento.currentTarget.value)}

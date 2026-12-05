@@ -148,6 +148,37 @@ it('limpa senha antes da chamada e cerca resposta perdida sem repetir escrita, i
   expect(seguinte.criar).not.toHaveBeenCalled();
   expect(seguinte.consultar).toHaveBeenCalledWith(id);
 });
+// Orca 27: a conta interna do Financeiro sai pelo mesmo formulário, com o escopo dela dito na
+// tela. Sem a dica, a Administradora leria que o acesso "depende de concessão na Ficha", um
+// passo que o perfil Financeiro não tem (o banco recusa vínculo de caso a ele).
+it('cria conta interna do Financeiro com o escopo próprio, sem mandar conceder caso', async () => {
+  const p = preparar();
+  await vi.waitFor(() => expect(p.raiz.textContent).toContain('Acessos consultados'));
+  preencher(p.raiz, 'Função', 'financeiro');
+  const dica = 'Acesso só ao financeiro de todos os casos, sem conteúdo clínico';
+  expect(p.raiz.textContent).toContain(dica);
+  for (const [nome, valor] of [
+    ['Nome', 'Financeiro fictício'],
+    ['E-mail', 'financeiro@example.test'],
+    ['Como', 'interno'],
+    ['Motivo', 'Teste fictício'],
+  ])
+    preencher(p.raiz, nome, valor);
+  preencher(p.raiz, 'Senha', 'senha-ficticia-sem-valor');
+  p.criar.mockImplementation(async (entrada) => ({
+    ...acesso,
+    operacao_id: entrada.operacao_id,
+    funcao: 'financeiro',
+    email: 'financeiro@example.test',
+  }));
+  enviarFormulario(p.raiz);
+  // Sucesso limpa o formulário: a dica do campo some e o escopo fica na mensagem de resultado.
+  await vi.waitFor(() => expect(campo(p.raiz, 'Função').value).toBe(''));
+  expect(p.criar).toHaveBeenCalledOnce();
+  expect(p.criar.mock.calls[0]?.[0]).toMatchObject({ funcao: 'financeiro', metodo: 'interno' });
+  expect(regiao(p.raiz).textContent).toContain(dica);
+  expect(regiao(p.raiz).textContent).not.toContain('depende de concessão na Ficha');
+});
 it('Google não envia senha e função não ganha valor padrão', async () => {
   const p = preparar();
   await vi.waitFor(() => expect(p.raiz.textContent).toContain('Acessos consultados'));
