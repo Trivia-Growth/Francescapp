@@ -315,13 +315,13 @@ it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu di
     within(lateral)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Valores por turno', 'Despesas', 'Repasses']);
-  expect(within(lateral).getByRole('link', { name: 'Despesas' }).getAttribute('aria-current')).toBe(
-    'page',
-  );
+  ).toEqual(['Valor por turno', 'Despesas do caso', 'Apuração']);
+  expect(
+    within(lateral).getByRole('link', { name: 'Despesas do caso' }).getAttribute('aria-current'),
+  ).toBe('page');
   for (const nome of ['Seu dia', 'Pessoas acompanhadas', 'Administração', 'Ver pendências'])
     expect(screen.queryByRole('link', { name: nome })).toBeNull();
-  fireEvent.click(within(lateral).getByRole('link', { name: 'Repasses' }), { button: 0 });
+  fireEvent.click(within(lateral).getByRole('link', { name: 'Apuração' }), { button: 0 });
   expect(aoNavegar).toHaveBeenCalledWith('#administracao/financeiro/apuracao');
   window.history.replaceState(null, '', '#');
 });

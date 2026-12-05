@@ -329,9 +329,9 @@ try {
       expect(leiturasAgenda(rede)).toEqual([]);
       expect(rede.filter(({ caminho }) => caminho === valores)).toEqual([]);
       await pagina
-        .getByLabel('Profissional (identificador)', { exact: true })
+        .getByRole('combobox', { name: 'Profissional', exact: true })
         .first()
-        .fill(USUARIO_ID);
+        .selectOption(USUARIO_ID);
       estado.falhaFinanceira = true;
       await consultar.click();
       await expect(pagina.getByText('Não foi possível consultar os valores.')).toBeVisible();

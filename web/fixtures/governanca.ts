@@ -98,3 +98,20 @@ export const habilitacaoPlanoCrise = CONCESSOES.map((item, indice) => ({
 }));
 
 export const audienciaFinanceira = { permitida: true };
+
+/** Equipe e casos por nome para as listas do Financeiro (fatia 7). Inclui os identificadores
+ *  que as provas de navegador usam como profissional e como caso. */
+export const catalogoFinanceiro = {
+  equipe: [
+    { usuario_id: USUARIO_ID, nome: 'Lia Ficcional', perfil: 'profissional' as const },
+    { usuario_id: id(10, 2), nome: 'Ana Souza Ficcional', perfil: 'profissional' as const },
+    { usuario_id: id(12, 1), nome: 'Bruno Ficcional', perfil: 'profissional' as const },
+  ],
+  casos: [
+    { paciente_id: id(10, 3), nome: 'Caso de Prova Ficcional' },
+    ...PACIENTE_IDS.slice(0, 2).map((paciente_id, indice) => ({
+      paciente_id,
+      nome: `Pessoa Ficcional ${indice + 1}`,
+    })),
+  ],
+};

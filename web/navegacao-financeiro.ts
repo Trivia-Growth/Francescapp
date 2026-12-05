@@ -10,9 +10,9 @@ export type AbaFinanceiro = 'valores' | 'despesas' | 'apuracao';
 export const ROTA_FINANCEIRO = '#administracao/financeiro';
 
 export const destinosFinanceiro: readonly { aba: AbaFinanceiro; rotulo: string; hash: string }[] = [
-  { aba: 'valores', rotulo: 'Valores por turno', hash: `${ROTA_FINANCEIRO}/valores` },
-  { aba: 'despesas', rotulo: 'Despesas', hash: `${ROTA_FINANCEIRO}/despesas` },
-  { aba: 'apuracao', rotulo: 'Repasses', hash: `${ROTA_FINANCEIRO}/apuracao` },
+  { aba: 'valores', rotulo: 'Valor por turno', hash: `${ROTA_FINANCEIRO}/valores` },
+  { aba: 'despesas', rotulo: 'Despesas do caso', hash: `${ROTA_FINANCEIRO}/despesas` },
+  { aba: 'apuracao', rotulo: 'Apuração', hash: `${ROTA_FINANCEIRO}/apuracao` },
 ];
 
 const ROTA = /^#administracao\/financeiro(?:\/(valores|despesas|apuracao))?$/;
