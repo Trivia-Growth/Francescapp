@@ -314,9 +314,8 @@ try {
           });
 
           // Falha de um bloco não apaga o outro.
-          await pagina.route('**/api/operacao/indicadores', (rota) => rota.abort(), {
-            times: 1,
-          });
+          const derrubar = (rota: { abort: () => Promise<void> }) => rota.abort();
+          await pagina.route('**/api/operacao/indicadores', derrubar);
           await pagina.goto(`${origem}/#home`);
           await pagina.reload();
           await expect(
@@ -327,6 +326,7 @@ try {
             path: join(saida, 'depois-administradora-falha-indicadores-1440.png'),
             animations: 'disabled',
           });
+          await pagina.unroute('**/api/operacao/indicadores', derrubar);
           await pagina.getByRole('button', { name: 'Tentar novamente' }).click();
           await expect(pagina.getByText('Casos cadastrados')).toBeVisible();
 
