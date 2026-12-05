@@ -23,6 +23,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { ConcessaoFinanceira } from '../packages/contracts/src/financeiro.js';
 import { Botao } from './componentes/ui/botao.js';
+import { ConfirmacaoGravacao } from './componentes/ui/confirmacao-gravacao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import './estilos/tema.css';
@@ -208,9 +209,12 @@ function LinhaConcessao({
         <Botao peso="principal" tipo="submit" disabled={desligada || enviando}>
           Salvar
         </Botao>
-        <output className="m-0 text-(length:--texto-1) text-texto-suave block" aria-live="polite">
+        <ConfirmacaoGravacao
+          salvo={aviso === 'Salvo.'}
+          className="block text-(length:--texto-1) text-texto-suave"
+        >
           {aviso}
-        </output>
+        </ConfirmacaoGravacao>
       </div>
       {item.perfil === 'profissional' && item.estado === 'vinculada' && item.habilitado ? (
         <ConverterConta item={item} aoConverter={aoConverter} />

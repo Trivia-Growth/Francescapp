@@ -1681,3 +1681,47 @@
     gap: 4px;
   }
 }
+
+/* Fica aqui, e não em `web/styles.css` (camada `legado`): as regras de `.francescato-atalho`
+   acima são sem camada e venceriam as de lá, inclusive a sombra e a transição. */
+/* Cartões de ação: sobem 2 px com sombra suave e quente no hover e no foco por teclado
+   (VIS-013 reaberta em 05/12/2026). Só o que é acionável; superfície estática continua em
+   repouso. O hover só vale onde existe ponteiro fino, para o toque não deixar o cartão
+   "preso" no alto. O movimento reduzido zera a transição e o deslocamento. */
+.francescato-atalho.francescato-atalho,
+.portal-familia-atalhos a {
+  transition: background-color var(--mov-estado) ease-out, transform var(--mov-estado)
+    var(--curva-entrada), box-shadow var(--mov-estado) var(--curva-entrada);
+}
+.francescato-atalho.francescato-atalho:focus-visible,
+.portal-familia-atalhos a:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgb(45 39 25 / 10%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .francescato-atalho.francescato-atalho:hover,
+  .portal-familia-atalhos a:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgb(45 39 25 / 10%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .francescato-atalho.francescato-atalho:focus-visible,
+  .portal-familia-atalhos a:focus-visible,
+  .francescato-atalho.francescato-atalho:hover,
+  .portal-familia-atalhos a:hover {
+    transform: none;
+  }
+}
+
+/* Fora de `web/styles.css` (camada `legado`) para a cor e o filete vencerem os utilitários e as
+   classes das telas que usam a peça. */
+/* Confirmação de gravação (`ConfirmacaoGravacao`): filete oliva e a mesma entrada de troca.
+   Só o sucesso confirmado leva o filete; a mensagem neutra e o erro seguem sem enfeite. */
+[data-confirmacao="salvo"]:not(:empty) {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--primary);
+  color: var(--primary-texto-suave);
+  animation: mov-entrada-troca var(--mov-troca) var(--curva-entrada);
+}

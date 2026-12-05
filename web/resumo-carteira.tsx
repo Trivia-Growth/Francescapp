@@ -1,3 +1,4 @@
+import { NumeroContado } from './componentes/ui/numero-contado.js';
 import { CalendarDays, ClipboardList, Folder, Layers3, RotateCw } from 'lucide-react';
 import { useId, useRef } from 'react';
 import type { ResumoCarteira } from '../packages/contracts/src/cadastro.js';
@@ -57,7 +58,13 @@ function Indicadores({ dados }: { dados: ResumoCarteira }) {
             <Icone size={22} aria-hidden="true" />
             <dt>{rotulo}</dt>
             <dd>
-              <strong>{numero.format(quantidade)}</strong>
+              <strong>
+                <NumeroContado
+                  chave={`resumo-${rotulo}`}
+                  valor={quantidade}
+                  formatar={numero.format}
+                />
+              </strong>
               {periodo ? <small>{periodo}</small> : null}
             </dd>
           </div>
