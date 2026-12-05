@@ -105,6 +105,11 @@ values ${[
   escala(amanha, diaSeguinte, '08:00', '12:00'),
   escala(quartoCaso, diaSeguinte, '16:00', '20:00'),
 ].join(',\n')};
+insert into identidade.referencias_integracao_vault(referencia, formato)
+  values ('ffcmapp.integracao.openrouter', 'token') on conflict(referencia) do update set ativa=true;
+select vault.create_secret(
+  'chave-ficticia-local-openrouter', 'ffcmapp.integracao.openrouter', 'fixture local fictícia'
+);
 commit;
 `);
 
@@ -124,7 +129,9 @@ async function entrar(contexto: BrowserContext, ator: number) {
   );
 }
 
-const navegador = await chromium.launch();
+const navegador = await chromium.launch({
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+});
 try {
   for (const largura of [390, 1440]) {
     for (const ator of [1, 6, 2]) {
@@ -139,6 +146,7 @@ try {
           new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
         );
         await entrar(contexto, ator);
+        if (ator === 2) await contexto.grantPermissions(['microphone'], { origin: origem });
         const pagina = await contexto.newPage();
         await pagina.goto(origem);
         await expect(pagina.locator('#patients-view')).toBeVisible();
@@ -174,14 +182,20 @@ try {
         await home.getByRole('button', { name: 'Registrar atendimento' }).click();
         const editor = pagina.getByRole('dialog', { name: 'Registro rápido' });
         await expect(editor).toBeVisible();
-        const pessoas = editor.getByLabel('Pessoa acompanhada', { exact: true });
+        const escolher = async (campo: string, opcao: string) => {
+          await editor.getByRole('combobox', { name: campo, exact: true }).click();
+          await editor.getByRole('option', { name: opcao, exact: true }).click();
+        };
+        const escolherCaso = (indice: number) =>
+          escolher('Pessoa acompanhada', rotulos[indice] ?? '');
+        const escolherModelo = () => escolher('Tipo de atendimento', 'Psicologia');
         const familia = editor.getByLabel('Compartilhar este registro com a família');
-        await pessoas.selectOption(hoje);
+        await escolherCaso(0);
         await familia.check();
-        await pessoas.selectOption(amanha);
+        await escolherCaso(2);
         await expect(familia).not.toBeChecked();
-        await pessoas.selectOption(hoje);
-        await editor.getByLabel('Tipo de atendimento').selectOption('Psicologia');
+        await escolherCaso(0);
+        await escolherModelo();
         const atividade = editor.getByLabel('Atividade realizada');
         await atividade.fill('Atividade fictícia registrada pela manhã.');
         await expect(
@@ -191,25 +205,72 @@ try {
         await pagina.screenshot({ path: join(saida, `registro-${largura}.png`) });
         const salvar = editor.getByRole('button', { name: 'Registrar atendimento' });
         if (largura === 390) {
-          const publicacao = pagina.waitForResponse(
-            (r) => r.url().endsWith('/diario') && r.request().method() === 'POST',
-          );
+          const diario = `**/api/pacientes/${hoje}/diario`;
+          let chaveUsada: string | undefined;
+          let corpoUsado: string | null = null;
+          await pagina.route(diario, async (rota) => {
+            if (rota.request().method() !== 'POST') return rota.continue();
+            const chave = rota.request().headers()['x-chave-idempotencia'];
+            assert.ok(chave);
+            if (chaveUsada) {
+              assert.equal(chave, chaveUsada);
+              assert.equal(rota.request().postData(), corpoUsado);
+              return rota.continue();
+            }
+            chaveUsada = chave;
+            corpoUsado = rota.request().postData();
+            const real = await rota.fetch();
+            assert.equal(real.status(), 200);
+            await rota.fulfill({ status: 504, body: 'Resposta omitida pela prova.' });
+          });
           await salvar.click();
-          assert.equal((await publicacao).status(), 200);
+          await expect(
+            editor.getByText('O registro ficou sem confirmação.', { exact: false }),
+          ).toBeVisible();
+          await editor.getByRole('button', { name: 'Confirmar envio' }).click();
           await expect(home.getByText('Atendimento registrado para a equipe.')).toBeVisible();
+          await pagina.unroute(diario);
           const leitura = await contexto.request.get(`${origem}/api/pacientes/${hoje}/diario`, {
             headers,
           });
           assert.equal(leitura.status(), 200);
-          assert.ok(
-            (await leitura.json()).dados.some(
-              (r: { audiencia: string; conteudo: { atividade: string } }) =>
+          const registros = (await leitura.json()).dados as {
+            audiencia: string;
+            conteudo: { atividade: string };
+          }[];
+          assert.equal(
+            registros.filter(
+              (r) =>
                 r.audiencia === 'equipe' &&
                 r.conteudo.atividade === 'Atividade fictícia registrada pela manhã.',
-            ),
+            ).length,
+            1,
           );
+
           await home.getByRole('button', { name: 'Registrar atendimento' }).click();
-          await editor.getByLabel('Pessoa acompanhada', { exact: true }).selectOption(hoje);
+          await escolherCaso(0);
+          await escolherModelo();
+          await editor.getByRole('button', { name: 'Ditar registro' }).click();
+          await editor.getByRole('button', { name: 'Gravar áudio' }).click();
+          const parar = editor.getByRole('button', { name: 'Parar gravação' });
+          await expect(editor.getByText(/Gravando… [1-9]s de 15s/)).toBeVisible();
+          await parar.click();
+          const rascunho = editor.getByLabel('Texto do relato');
+          await expect(rascunho).toHaveValue('transcrição fictícia', { timeout: 30_000 });
+          await expect(salvar).toBeDisabled();
+          await rascunho.fill('Transcrição fictícia conferida.');
+          await editor.getByRole('button', { name: 'Confirmar revisão' }).click();
+          await expect(atividade).toHaveValue('Transcrição fictícia conferida.');
+          await expect(
+            editor.getByText('Revisão confirmada e áudio original excluído.', { exact: false }),
+          ).toBeVisible();
+          await familia.check();
+          await salvar.click();
+          await expect(
+            home.getByText('Atendimento registrado para a equipe e a família.'),
+          ).toBeVisible();
+          await home.getByRole('button', { name: 'Registrar atendimento' }).click();
+          await escolherCaso(0);
           await editor.getByRole('button', { name: 'Abrir formulário completo' }).click();
           await expect(
             pagina.getByRole('heading', { name: 'Registrar evolução profissional' }),
@@ -238,7 +299,7 @@ try {
     }
   }
   console.log(
-    'J10 conectada: Agenda por vínculo, turno em dois toques, retomada, Diário, audiência interna e negativa após revogação.',
+    'J10 conectada: Agenda por vínculo, turno em dois toques, retomada, Diário, reenvio idempotente, transcrição simulada revisada, audiência deliberada e negativa após revogação.',
   );
 } finally {
   await navegador.close();
