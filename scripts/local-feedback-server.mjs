@@ -6,7 +6,6 @@ import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 const PREFIX = '/api/local-feedback';
-const ORIGIN = 'http://localhost:5173';
 const COOKIE = 'local_feedback_session';
 const MAX_BODY = 8 * 1024 * 1024;
 export const defaultFeedbackDirectory = join(
@@ -16,10 +15,15 @@ export const defaultFeedbackDirectory = join(
   'FFCMApp Feedback',
 );
 
-export function createLocalFeedbackServer({ password, directory }) {
+export function createLocalFeedbackServer({ password, directory, vitePort = 5173 }) {
   if (typeof password !== 'string' || password.length < 12) {
     throw new Error('LOCAL_FEEDBACK_PASSWORD deve ter pelo menos 12 caracteres.');
   }
+  if (!Number.isInteger(vitePort) || vitePort < 1 || vitePort > 65535) {
+    throw new Error('A porta do servidor Vite deve ser um inteiro válido.');
+  }
+  const viteHost = `localhost:${vitePort}`;
+  const origin = `http://${viteHost}`;
   const passwordHash = createHash('sha256').update(password).digest();
   const sessions = new Map();
   const attempts = [];
@@ -257,7 +261,7 @@ export function createLocalFeedbackServer({ password, directory }) {
     try {
       // Accept only literal loopback hosts, including the Vite proxy host.
       if (
-        !['127.0.0.1:4174', 'localhost:5173'].includes(req.headers.host) ||
+        !['127.0.0.1:4174', viteHost].includes(req.headers.host) ||
         req.socket.remoteAddress !== '127.0.0.1'
       )
         return respond(res, 403);
@@ -265,10 +269,10 @@ export function createLocalFeedbackServer({ password, directory }) {
       if (!path.startsWith(`${PREFIX}/`)) return respond(res, 404);
       if (
         req.method !== 'GET' &&
-        (req.headers.origin !== ORIGIN || req.headers['content-type'] !== 'application/json')
+        (req.headers.origin !== origin || req.headers['content-type'] !== 'application/json')
       )
         return respond(res, 403);
-      if (req.method === 'GET' && req.headers.origin && req.headers.origin !== ORIGIN)
+      if (req.method === 'GET' && req.headers.origin && req.headers.origin !== origin)
         return respond(res, 403);
       if (path === `${PREFIX}/session` && req.method === 'GET') {
         const current = session(req);
