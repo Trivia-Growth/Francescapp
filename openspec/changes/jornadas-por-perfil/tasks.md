@@ -202,7 +202,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Servidor:** `financeiro.nota_fiscal`, com anexo no padrão do comprovante de despesa e ligação a cobrança ou linha de repasse.
 **Dependências:** J12a.
 
-- [ ] 12.1 Testes SQL e de anexo: sem arquivo é recusado; negativas por perfil.
+- [x] 12.1 Testes SQL e de anexo: sem arquivo é recusado; negativas por perfil.
 - [ ] 12.2 Telas e ativação.
 
 ## 13. J12c · Repasse legível e por sessão (FR-110) · M · onda 3
