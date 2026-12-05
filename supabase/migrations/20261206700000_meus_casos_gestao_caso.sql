@@ -397,12 +397,16 @@ begin
     select jsonb_build_object(
       'motivos_disponiveis', com_motivos,
       'revisao_disponivel', com_revisao,
-      'casos', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-          'paciente_id', o.paciente_id, 'papel', o.papel,
-          'motivos', case when com_motivos then coalesce(o.motivos, '[]'::jsonb) end,
-          'proxima_revisao', o.revisao,
-          'proximo_turno', o.proximo_turno,
-          'turno_aberto', o.turno_aberto)) order by o.posicao), '[]'::jsonb) from ordenados o),
+      -- Só os campos ausentes do nível do caso saem; `desde` nulo de um motivo é dado.
+      'casos', (select coalesce(jsonb_agg((
+          select jsonb_object_agg(campo.chave, campo.valor)
+          from jsonb_each(jsonb_build_object(
+            'paciente_id', o.paciente_id, 'papel', o.papel,
+            'motivos', case when com_motivos then coalesce(o.motivos, '[]'::jsonb) end,
+            'proxima_revisao', o.revisao,
+            'proximo_turno', o.proximo_turno,
+            'turno_aberto', o.turno_aberto)) campo(chave, valor)
+          where campo.valor <> 'null'::jsonb) order by o.posicao), '[]'::jsonb) from ordenados o),
       'pacientes', (select coalesce(jsonb_agg(jsonb_build_object(
           'paciente_id', p.id, 'nome', p.nome_cifrado,
           'nome_preferencia', p.nome_preferencia_cifrado, 'versao', p.versao)), '[]'::jsonb)

@@ -59,6 +59,12 @@ import {
   filtrosAgendaOperacaoSchema,
   type FiltrosAgendaOperacao,
 } from '../packages/contracts/src/agenda-operacao.js';
+import {
+  type ConsultaMeusCasos,
+  caminhoMeusCasos,
+  consultaMeusCasosSchema,
+  meusCasosSchema,
+} from '../packages/contracts/src/meus-casos.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
@@ -119,6 +125,12 @@ const rotas = {
     saida: agendaOperacaoSchema,
   },
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
+  consultarMeusCasos: {
+    metodo: 'GET',
+    caminho: caminhoMeusCasos,
+    entrada: consultaMeusCasosSchema,
+    saida: meusCasosSchema,
+  },
   etapaDaEquipe: {
     metodo: 'GET',
     caminho: caminhosEtapasCaso.etapa,
@@ -967,6 +979,11 @@ export class ClienteFFCM {
 
   consultarAgendaOperacao(filtros: FiltrosAgendaOperacao, sinal: AbortSignal) {
     return this.#enviar('consultarAgendaOperacao', filtros, { protegido: true, sinal });
+  }
+
+  /** J4a: casos do Case Manager por atenção; com `paciente_id`, só o papel naquele caso. */
+  consultarMeusCasos(consulta: ConsultaMeusCasos, sinal: AbortSignal) {
+    return this.#enviar('consultarMeusCasos', consulta, { protegido: true, sinal });
   }
 
   async consultarResumoCarteira(sinal: AbortSignal) {

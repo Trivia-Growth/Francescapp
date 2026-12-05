@@ -21,7 +21,8 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 
 - **Onde está:** J4a em implementação (corte J4a/J4b aprovado em 05/12/2026, tasks 6.1 a 6.6).
 - **Última tarefa concluída:** 6.1. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-meus-casos-local.sh` → saída 0 (05/12/2026), com positivos e negativos de "Meus casos" e do Acesso da família (CM de outro caso, profissional comum, família, ex-responsável, substituição caduca, vínculo revogado, Administradora). Ordem de merge provada fora do repositório com as migrations reais de #220 e #223: J3 → J9 → J4 concede os dois EXECUTE ao owner de J4; J4 → J3 → J9 recebe o da J9, e o da J3 depende do grant simétrico combinado com o dono da J3.
-- **Próximo passo:** 6.2 e 6.3 (rota, tela e Ficha), capturas e PR draft; depois J4b.
+- **Tarefas 6.2 e 6.3 concluídas:** rota e tela verdes nos testes; prova conectada ok (só `main` e integrada com #220/#223), capturas em `docs/auditoria-visual-2026-12/evidencias-meus-casos/`.
+- **Próximo passo:** revisão independente, ativação (6.4: `verificar:ativacao` e pr-pronto); depois J4b.
 - **Bloqueadores:** nenhum para a J4a. A ativação depende da bancada conectada (tarefa 0.2) para a prova de navegador com dados.
 - **Decisões vigentes:** design §2, decisões da coordenação de 05/12/2026 (responsável + vínculo; exportação inalterada; contratos J3/J9; convite familiar segue desligado).
 - **Migration:** `20261206700000_meus_casos_gestao_caso.sql` (faixa 20261206700000–20261206799999; renumerar acima da `main` no merge). Rollback em `supabase/drafts/`. Nada aplicado em ambiente remoto.

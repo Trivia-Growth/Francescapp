@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { MeusCasos } from '../packages/contracts/src/meus-casos.js';
+import { FalhaApi } from './api.js';
+import { PainelMeusCasos } from './meus-casos.js';
+
+afterEach(cleanup);
+
+const caso = (id: string, papel: 'titular' | 'substituto' | 'atuo', nome: string) => ({
+  paciente_id: `10000000-0000-4000-8000-00000000000${id}`,
+  papel,
+  paciente_nome: nome,
+  motivos: [],
+});
+
+const dados: MeusCasos = {
+  motivos_disponiveis: true,
+  revisao_disponivel: true,
+  casos: [
+    {
+      ...caso('1', 'titular', 'Clara fictícia'),
+      motivos: [{ motivo: 'pendencia_vencida', desde: '2026-11-01' }],
+    },
+    {
+      ...caso('2', 'substituto', 'Davi fictício'),
+      proxima_revisao: { data: '2026-12-20', estado: 'em_dia' },
+    },
+    caso('3', 'atuo', 'Eva fictícia'),
+  ],
+};
+
+it('mostra primeiro os casos sob responsabilidade, na ordem do servidor, e os de atuação à parte', async () => {
+  const aoConfirmar = vi.fn();
+  render(
+    <PainelMeusCasos
+      ler={async () => dados}
+      acessoPerdido={vi.fn()}
+      sempreVisivel
+      aoConfirmar={aoConfirmar}
+    />,
+  );
+  const responsaveis = await screen.findByRole('list', { name: 'Casos sob sua responsabilidade' });
+  const nomes = within(responsaveis)
+    .getAllByRole('link', { name: /Abrir ficha de/ })
+    .map((link) => link.textContent);
+  expect(nomes).toEqual([
+    expect.stringContaining('Clara fictícia'),
+    expect.stringContaining('Davi fictício'),
+  ]);
+  expect(within(responsaveis).getByText('Substituição temporária')).toBeTruthy();
+  // O motivo leva ao ponto do caso que o resolve.
+  expect(
+    within(responsaveis)
+      .getByRole('link', { name: /Pendência vencida/ })
+      .getAttribute('href'),
+  ).toContain('pendencias');
+  // Atuação não se mistura com responsabilidade e não oferece acordar periodicidade.
+  const atuo = screen.getByRole('list', { name: 'Casos em que atuo' });
+  expect(within(atuo).getByText('Eva fictícia')).toBeTruthy();
+  expect(within(atuo).queryByRole('link', { name: /Acordar periodicidade/ })).toBeNull();
+  expect(aoConfirmar).toHaveBeenCalledWith(dados);
+});
+
+it('some para quem não é responsável por nenhum caso, mas o Case Manager vê o vazio explicado', async () => {
+  const soAtua: MeusCasos = { ...dados, casos: [caso('3', 'atuo', 'Eva fictícia')] };
+  const { container } = render(
+    <PainelMeusCasos ler={async () => soAtua} acessoPerdido={vi.fn()} />,
+  );
+  await Promise.resolve();
+  expect(container.textContent).toBe('');
+  cleanup();
+  render(<PainelMeusCasos ler={async () => soAtua} acessoPerdido={vi.fn()} sempreVisivel />);
+  expect(await screen.findByText(/Nenhum caso sob sua responsabilidade agora/)).toBeTruthy();
+});
+
+it('falha comum oferece nova tentativa; perda de sessão vai para a casca', async () => {
+  const ler = vi
+    .fn()
+    .mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503))
+    .mockResolvedValueOnce(dados);
+  render(<PainelMeusCasos ler={ler} acessoPerdido={vi.fn()} sempreVisivel />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText('Clara fictícia')).toBeTruthy();
+  expect(ler).toHaveBeenCalledTimes(2);
+
+  cleanup();
+  const acessoPerdido = vi.fn();
+  render(
+    <PainelMeusCasos
+      ler={() => Promise.reject(new FalhaApi('nao_autenticado', 401))}
+      acessoPerdido={acessoPerdido}
+      sempreVisivel
+    />,
+  );
+  await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
+});
+
+it('sem a regra de atenção não afirma que nenhum caso pede atenção', async () => {
+  const semRegra: MeusCasos = {
+    motivos_disponiveis: false,
+    revisao_disponivel: false,
+    casos: [
+      {
+        paciente_id: '10000000-0000-4000-8000-000000000001',
+        papel: 'titular',
+        paciente_nome: 'Clara fictícia',
+      },
+    ],
+  };
+  render(<PainelMeusCasos ler={async () => semRegra} acessoPerdido={vi.fn()} sempreVisivel />);
+  expect(await screen.findByText(/regra de atenção ainda não está disponível/)).toBeTruthy();
+  expect(screen.queryByText(/pede atenção agora/)).toBeNull();
+});

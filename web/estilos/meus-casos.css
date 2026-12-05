@@ -1,0 +1,337 @@
+/* J4a · "Meus casos" do Case Manager. Herda painel, cabeçalho, avatar e escopo da Home
+   (francescato-telas.css) e segue a tabela "Casos recentes" da referência R8: colunas finas,
+   divisores suaves e a seta à direita. No celular, cada caso vira um cartão. */
+
+.meus-casos .francescato-painel-cabecalho :is(h2, h3) {
+  flex-wrap: wrap;
+}
+
+.meus-casos .francescato-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+}
+
+.meus-casos-contagem {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 26px;
+  block-size: 26px;
+  padding-inline: 8px;
+  border-radius: var(--radius-pilula);
+  background: var(--color-francescato-areia);
+  color: var(--color-francescato-oliva);
+  font: 700 0.8125rem / 1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.meus-casos-resumo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 0 8px;
+}
+
+.meus-casos-resumo svg {
+  flex: none;
+  color: var(--color-francescato-dourado);
+}
+
+.meus-casos-tabela ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meus-casos-cabecalho,
+.meus-casos-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: center;
+}
+
+.meus-casos-cabecalho {
+  padding-block: 8px;
+  color: var(--color-sistema-texto);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.meus-casos-linha {
+  min-block-size: 64px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--francescato-divisor);
+}
+
+.meus-casos-linha:last-child {
+  border-block-end: 1px solid var(--francescato-divisor);
+}
+
+.meus-casos-pessoa {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  margin-inline: -6px;
+  padding: 6px;
+  border-radius: var(--radius-sistema-controle);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+.meus-casos-pessoa:is(:hover, :active) {
+  background: var(--color-francescato-areia);
+}
+
+.meus-casos-pessoa strong {
+  display: block;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meus-casos-pessoa small,
+.meus-casos-agenda small,
+.meus-casos-sem-dado {
+  display: block;
+  color: var(--francescato-texto-suave);
+  font-size: 0.8125rem;
+}
+
+.meus-casos-linha[data-papel="substituto"] .meus-casos-pessoa small {
+  color: var(--color-francescato-dourado);
+  font-weight: 600;
+}
+
+.meus-casos-seta {
+  color: var(--color-francescato-dourado);
+}
+
+/* O rótulo da coluna só aparece no cartão do celular. */
+.meus-casos-rotulo {
+  display: none;
+}
+
+.meus-casos-celula {
+  min-inline-size: 0;
+}
+
+.meus-casos-em-dia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-francescato-oliva);
+  font-size: 0.875rem;
+}
+
+.meus-casos-em-dia::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: var(--radius-pilula);
+  background: var(--color-francescato-oliva);
+  opacity: 0.55;
+}
+
+.meus-casos-motivos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meus-casos-motivos a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pilula);
+  background: var(--color-sistema-fundo-aviso);
+  color: var(--color-sistema-aviso);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: filter 160ms ease;
+}
+
+.meus-casos-motivos a:hover {
+  filter: brightness(0.97);
+  text-decoration: underline;
+}
+
+.meus-casos-motivos small {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.meus-casos-revisao {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.meus-casos-revisao > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meus-casos-chip {
+  padding: 2px 8px;
+  border-radius: var(--radius-pilula);
+  background: var(--color-francescato-areia);
+  color: var(--color-francescato-oliva);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.meus-casos-chip[data-estado="proxima"] {
+  background: color-mix(in srgb, var(--color-francescato-ouro) 22%, var(--color-francescato-papel));
+  color: var(--color-francescato-dourado);
+}
+
+.meus-casos-chip[data-estado="vencida"] {
+  background: var(--color-sistema-fundo-aviso);
+  color: var(--color-sistema-aviso);
+}
+
+.meus-casos-acao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  color: var(--color-francescato-dourado);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.meus-casos-acao:hover {
+  text-decoration: underline;
+}
+
+.meus-casos-agenda strong {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.meus-casos-agenda strong::first-letter {
+  text-transform: uppercase;
+}
+
+.meus-casos-agenda[data-estado="aberto"] strong {
+  color: var(--color-francescato-oliva);
+}
+
+.meus-casos-atuo {
+  margin-block-start: 16px;
+  border-block-start: 1px solid var(--francescato-divisor);
+}
+
+.meus-casos-atuo summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  color: var(--color-francescato-oliva);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.meus-casos-atuo summary::-webkit-details-marker {
+  display: none;
+}
+
+.meus-casos-atuo summary svg:first-child {
+  color: var(--color-francescato-dourado);
+}
+
+.meus-casos-abrir {
+  margin-inline-start: auto;
+  transition: transform 160ms ease;
+}
+
+.meus-casos-atuo[open] .meus-casos-abrir {
+  transform: rotate(180deg);
+}
+
+.meus-casos-esqueleto {
+  display: grid;
+  gap: 10px;
+  padding-block: 8px;
+}
+
+.meus-casos-esqueleto span {
+  block-size: 52px;
+  border-radius: var(--radius-sistema-controle);
+  background: linear-gradient(
+    90deg,
+    var(--color-francescato-areia) 0%,
+    var(--color-francescato-marfim) 50%,
+    var(--color-francescato-areia) 100%
+  );
+  background-size: 200% 100%;
+  animation: meus-casos-brilho 1.4s ease-in-out infinite;
+}
+
+@keyframes meus-casos-brilho {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meus-casos-esqueleto span {
+    animation: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .meus-casos-cabecalho {
+    display: none;
+  }
+
+  .meus-casos-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 16px;
+    align-items: start;
+    padding-block: 14px;
+  }
+
+  .meus-casos-pessoa {
+    grid-column: 1 / -1;
+  }
+
+  .meus-casos-celula[data-coluna="Atenção"] {
+    grid-column: 1 / -1;
+  }
+
+  .meus-casos-rotulo {
+    display: block;
+    margin-block-end: 4px;
+    color: var(--francescato-texto-suave);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+}

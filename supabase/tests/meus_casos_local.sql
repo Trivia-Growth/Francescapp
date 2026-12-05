@@ -18,7 +18,7 @@ language sql stable security definer set search_path = '' as $$
     (1, '44000000-0000-4000-8000-000000000003'::uuid, jsonb_build_object(
       'paciente_id', '44000000-0000-4000-8000-000000000003', 'motivos', jsonb_build_array(
         jsonb_build_object('motivo', 'pendencia_vencida', 'desde', '2020-11-01'),
-        jsonb_build_object('motivo', 'sem_registro', 'desde', '2020-11-20')))),
+        jsonb_build_object('motivo', 'sem_registro', 'desde', null)))),
     (2, '44000000-0000-4000-8000-000000000004'::uuid, jsonb_build_object(
       'paciente_id', '44000000-0000-4000-8000-000000000004', 'motivos', jsonb_build_array(
         jsonb_build_object('motivo', 'familia_sem_retorno', 'desde', '2020-11-15'))))
@@ -184,6 +184,7 @@ begin
   if pg_temp.papeis(r) is distinct from '3:titular,4:titular,1:titular,5:atuo'
     or r->>'motivos_disponiveis' is distinct from 'true' or r->>'revisao_disponivel' is distinct from 'true'
     or jsonb_array_length(r#>'{casos,0,motivos}') is distinct from 2
+    or not (r#>'{casos,0,motivos,1}' ? 'desde') or r#>>'{casos,0,motivos,1,desde}' is not null
     or jsonb_array_length(r#>'{casos,2,motivos}') is distinct from 0
     or r#>>'{casos,2,proxima_revisao,data}' is distinct from '2020-12-10'
     or r#>>'{casos,2,proximo_turno,profissional_id}' is distinct from prof::text

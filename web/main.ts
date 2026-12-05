@@ -96,6 +96,8 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
+import { PainelMeusCasos } from './meus-casos.js';
+import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -2306,7 +2308,9 @@ function secoesDaFicha(
           alteracaoPendente: pendente,
         }),
     });
-  if (administraCadastro)
+  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
+  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
+  if (administraCadastro || gereEsteCaso)
     secoes.push({
       id: 'exportacao',
       rotulo: 'Exportação',
@@ -2319,7 +2323,7 @@ function secoesDaFicha(
           pacienteRotulo: paciente.nome_preferencia ?? paciente.nome,
         }),
     });
-  if (administraConcessoes)
+  if (administraConcessoes || gereEsteCaso)
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
@@ -2679,6 +2683,7 @@ function abrirFicha(
   });
   ficha = comando.current;
   if (inicial) void ficha?.selecionar(inicial, { confirmar: false });
+  if (gestaoDoCaso(atual, paciente.id) === undefined) sondarGestaoDoCaso(atual, paciente, secao);
   // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
   if (!document.activeElement?.closest('#casca-barra .casca-busca')) ficha?.focarTitulo();
 }
@@ -3930,6 +3935,66 @@ function fecharHome(): void {
   homeView.hidden = true;
 }
 
+/** J4a · papel confirmado pelo servidor em cada caso, por sessão: `true` quando a conta é
+ * responsável (titular ou substituto vigente) com vínculo. Só organiza a Ficha (Gestão do
+ * caso); cada operação de gestão é conferida de novo no banco. */
+let gestaoDosCasos: { chave: string; casos: Map<string, boolean> } | null = null;
+
+function registrarGestaoDosCasos(atual: Sessao, casos: MeusCasos['casos'], sobre?: string): void {
+  const chave = `${atual.session_id}:${atual.usuario.id}`;
+  if (gestaoDosCasos?.chave !== chave) gestaoDosCasos = { chave, casos: new Map() };
+  for (const caso of casos) gestaoDosCasos.casos.set(caso.paciente_id, gereOCaso(caso));
+  if (sobre && !casos.some((caso) => caso.paciente_id === sobre))
+    gestaoDosCasos.casos.set(sobre, false);
+}
+
+function gestaoDoCaso(atual: Sessao, pacienteId: string): boolean | undefined {
+  if (atual.usuario.perfil !== 'profissional') return false;
+  return gestaoDosCasos?.chave === `${atual.session_id}:${atual.usuario.id}`
+    ? gestaoDosCasos.casos.get(pacienteId)
+    : undefined;
+}
+
+/** Ficha aberta direto (sem passar pelo Início): confirma o papel e, se a gestão for liberada,
+ * remonta a Ficha com o grupo "Gestão do caso", sem descartar alteração pendente. */
+function sondarGestaoDoCaso(
+  atual: Sessao,
+  paciente: PacienteFicha,
+  secao: string | undefined,
+): void {
+  const abertura = consultaFicha;
+  const controle = new AbortController();
+  void api.consultarMeusCasos({ paciente_id: paciente.id }, controle.signal).then(
+    (dados) => {
+      if (sessao !== atual) return;
+      registrarGestaoDosCasos(atual, dados.casos, paciente.id);
+      if (
+        gestaoDoCaso(atual, paciente.id) &&
+        abertura === consultaFicha &&
+        fichaPaciente?.id === paciente.id &&
+        !ficha?.pendencia()
+      )
+        abrirFicha(paciente, ficha?.secaoAtual() || secao, false);
+    },
+    () => undefined,
+  );
+}
+
+function painelMeusCasos() {
+  const atual = sessao;
+  if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
+  const { acessoPerdido: perdeuAcesso } = homeEditorial;
+  return createElement(PainelMeusCasos, {
+    ler: (sinal) => api.consultarMeusCasos({}, sinal),
+    acessoPerdido: perdeuAcesso,
+    nivelTitulo: 3,
+    sempreVisivel: atual.usuario.funcao === 'case_manager',
+    aoConfirmar: (dados) => {
+      if (sessao === atual) registrarGestaoDosCasos(atual, dados.casos);
+    },
+  });
+}
+
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
@@ -3945,6 +4010,7 @@ function desenharHomeEditorial(): void {
     ...agendaAcoes,
     ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
     ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+    meusCasos: painelMeusCasos(),
   });
   flushSync(() => arvoreHome.render(tela));
 }
