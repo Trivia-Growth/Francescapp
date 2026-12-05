@@ -359,3 +359,17 @@ O sistema SHALL distinguir pré-carga de módulo estático e leitura de dados pr
 
 - **WHEN** a equipe compara a mesma jornada fria e quente com 0, 300 e 1.200 ms de latência simulada, inclusive desistência da navegação antecipada
 - **THEN** registra chamadas por chave, bytes, primeiro quadro útil e primeira ação. Abrir a carteira não gera leitura de uma ficha por pessoa, varredura de páginas para contar, pré-carga de documentos ou consulta de agenda sem consumidor. No cenário auxiliar lento, a captura mostra a linha acionável enquanto o painel ainda aguarda.
+
+### Requirement: VIS-036 — Consulta administrativa auditada na Ficha
+
+A Ficha SHALL permitir à Administradora admitida consultar Anamnese, escala de turnos, pendências escritas do plantão e catálogo de execução de qualquer caso. O servidor SHALL conferir a sessão e o banco SHALL confirmar perfil e operação e auditar cada leitura permitida, com ator, instante, caso e seção.
+
+#### Scenario: SC-VIS-036-A — Consulta administrativa sem vínculo
+
+- **WHEN** a Administradora sem vínculo abre uma dessas seções de um caso existente
+- **THEN** a consulta mostra os dados autorizados ou o estado vazio. O retorno válido tem um evento de auditoria correspondente. As permissões de escrita continuam sujeitas às condições anteriores.
+
+#### Scenario: SC-VIS-036-B — Acesso negado fora da alçada
+
+- **WHEN** um profissional sem vínculo vigente tenta consultar essas seções ou a Administradora sem vínculo tenta gravar onde o vínculo é obrigatório
+- **THEN** a operação é negada. Uma consulta direta às tabelas, sem passar pelas RPCs atestadas, não obtém o conteúdo.

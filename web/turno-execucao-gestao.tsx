@@ -1,7 +1,7 @@
 /** Autorizações e configuração do turno, em React (VIS-018).
  *
  *  Controles de coordenação aparecem somente depois da capacidade recebida do servidor
- *  (`pode_gerir`); familiares e catálogo nem são consultados sem ela. Cada alteração —
+ *  (`pode_gerir`). A Administradora tem consulta própria do catálogo. Cada alteração —
  *  concessão de medicação, fundamento familiar, configuração do catálogo — é uma
  *  tentativa com chave própria: resultado incerto bloqueia novas alterações até conferir,
  *  e repetir é repetir exatamente o envio conferido.
@@ -13,7 +13,7 @@ import type {
   CandidatoTurnoPublico,
   CatalogoTurnoPublico,
 } from '../packages/contracts/src/turno-execucao-http.ts';
-import { resultadoIncerto } from './api.ts';
+import { resultadoIncerto, semPermissao } from './api.ts';
 import { Botao } from './componentes/ui/botao.js';
 import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 import { confirmarDescarte } from './confirmacao.js';
@@ -50,6 +50,11 @@ const classeCartao =
   'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
 const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
 const ID_FAMILIAR = 'turno-gestao-familiar';
+
+function rotuloTipo(campo: CatalogoTurnoPublico): string {
+  const unidade = campo.unidade ? ` (${campo.unidade})` : '';
+  return `${rotuloSinal(campo.tipo)}${campo.observacao ? ' — observação de rotina' : unidade}`;
+}
 
 export function GestaoExecucaoTurno({
   servico,
@@ -104,25 +109,22 @@ export function GestaoExecucaoTurno({
     if (!viva() || ocupadaRef.current || tentativaRef.current || !(await podeRedesenhar())) return;
     definirOcupada(true);
     try {
-      const pagina = await servico.candidatosMedicacao({});
+      const [pagina, tipos] = await Promise.all([
+        servico.candidatosMedicacao({}).catch((erro: unknown) => {
+          if (administrador && semPermissao(erro)) return null;
+          throw erro;
+        }),
+        administrador ? servico.catalogo() : Promise.resolve([]),
+      ]);
       if (!viva()) return;
-      let familia: Awaited<ReturnType<ServicoTurnoExecucao['familiares']>> | null = null;
-      let tipos: CatalogoTurnoPublico[] = [];
-      if (pagina.pode_gerir) {
-        [familia, tipos] = await Promise.all([
-          servico.familiares({}),
-          administrador ? servico.catalogo() : Promise.resolve([]),
-        ]);
-        if (!viva()) return;
-      }
-      definirProfissionais(pagina.itens);
-      definirCursorProfissional(pagina.proximo_cursor);
-      definirPodeGerir(pagina.pode_gerir);
-      if (familia) {
-        definirFamiliares(familia.itens);
-        definirCursorFamiliar(familia.proximo_cursor);
-        definirCatalogo(tipos);
-      }
+      const familia = pagina?.pode_gerir ? await servico.familiares({}) : null;
+      if (!viva()) return;
+      definirProfissionais(pagina?.itens ?? []);
+      definirCursorProfissional(pagina?.proximo_cursor ?? null);
+      definirPodeGerir(pagina?.pode_gerir === true);
+      definirFamiliares(familia?.itens ?? []);
+      definirCursorFamiliar(familia?.proximo_cursor ?? null);
+      definirCatalogo(tipos);
       redesenhar();
       definirCarregado(true);
       definirStatus('Permissões e configuração consultadas.');
@@ -386,10 +388,41 @@ export function GestaoExecucaoTurno({
         </Botao>
       </div>
       {!carregado ? null : !podeGerir ? (
-        <p className="m-0">
-          Gestão de fundamentos e concessões disponível ao Administrador ou case manager atual com
-          vínculo no caso.
-        </p>
+        <>
+          <p className="m-0">
+            A gestão de fundamentos, concessões e ajustes do catálogo exige vínculo ativo e
+            permissão no caso.
+          </p>
+          {administrador ? (
+            <section className={classeCartao} aria-label="Catálogo de medidas e observações">
+              <h3 className="m-0 mb-sistema-3 text-item">Catálogo de medidas e observações</h3>
+              {catalogo.length ? (
+                <ul className="m-0 grid list-none gap-sistema-3 p-0">
+                  {catalogo.map((campo) => (
+                    <li
+                      key={campo.tipo}
+                      className="grid min-w-0 gap-1 border-b border-sistema-divisor pb-sistema-3 last:border-0 last:pb-0"
+                    >
+                      <strong>{rotuloTipo(campo)}</strong>
+                      <span className="text-sistema-texto-secundario">
+                        {campo.ativo
+                          ? 'Disponível para novos registros'
+                          : 'Indisponível para novos registros'}
+                      </span>
+                      {campo.referencia_informativa ? (
+                        <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                          {campo.referencia_informativa}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="m-0">Nenhum tipo no catálogo.</p>
+              )}
+            </section>
+          ) : null}
+        </>
       ) : (
         <div key={geracao} className="grid min-w-0 gap-4">
           <div className={classeCartao}>
@@ -537,7 +570,7 @@ export function GestaoExecucaoTurno({
                     onInput={() => marcarRascunho(true)}
                   >
                     <h4 className="m-0 text-(length:--texto-2) font-semibold">
-                      {`${rotuloSinal(campo.tipo)}${campo.observacao ? ' — observação de rotina' : campo.unidade ? ` (${campo.unidade})` : ''}`}
+                      {rotuloTipo(campo)}
                     </h4>
                     <CaixaDeMarcacao
                       id={`turno-gestao-ativo-${campo.tipo}`}

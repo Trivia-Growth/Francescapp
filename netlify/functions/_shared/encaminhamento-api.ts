@@ -311,6 +311,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
 
+  // D5 mantém Anamnese no domínio existente, com a mesma rota e o gate atestado no banco.
   // ── Lote 5 — conteúdo clínico ───────────────────────────────────────────────────────────────
 
   { padrao: '/api/pacientes/:paciente_id/anamnese', funcao: 'anamnese', destino: 'api' },
@@ -370,6 +371,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
   { padrao: '/api/admin/estado-emocional', funcao: 'estado-emocional', destino: 'api' },
   // Os caminhos com segmento literal de escala precedem o parâmetro :turno_id.
+  // D5 reutiliza os domínios assinados turnos, ficha-plantao e turno-execucao.
   { padrao: '/api/pacientes/:paciente_id/turnos/abrir', funcao: 'turnos', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/turnos/encerrar', funcao: 'turnos', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/turnos/atual', funcao: 'turnos', destino: 'api' },
