@@ -30,3 +30,9 @@ Hipótese a confirmar com o solicitante: nenhuma nova. A mudança antecipa o mes
 ## Medição
 
 Bancada `scripts/prova-celular/carregamento-progressivo.mjs` (Chromium, 390×844, CPU 4×, mediana de 3). Primeira pintura útil = vista da rota com título e sem região ocupada nem frase de espera na primeira dobra. Números no `estado.md`.
+
+## Fatia 2 · Ficha/Visão
+
+- **Bloco sob demanda.** Cada bloco da Visão (`Bloco` em `web/visao-caso.tsx`) só lê quando a sua espera com forma chega a 300 px da vista (`IntersectionObserver`). Os blocos da primeira dobra disparam no primeiro quadro; os de baixo (plano, rede, documentos, tarefas, anamnese, prévia dos relatos, no celular) só quando a pessoa rola. Com dado guardado à vista (volta em até 60 s), a releitura segue imediata; sem `IntersectionObserver`, tudo lê na montagem, como antes. Cada bloco continua com consulta, cancelamento, erro e repetição próprios, e a recusa de acesso continua derrubando a Visão inteira.
+- **Efeito de segurança e privacidade:** menos leituras clínicas registradas para um caso aberto só de passagem; nenhuma leitura nova, nenhuma leitura antecipada.
+- **Fora desta fatia:** o terceiro nível da Visão ainda espera a primeira página da carteira (`abrirFichaPelaRota` procura o caso nela). Trocar por uma leitura do próprio caso muda o contrato de abertura e fica para proposta própria.

@@ -33,3 +33,21 @@
 **Bloqueadores:** nenhum. Pendente: prova conectada (pilha local) não executada nesta fatia; os tempos são de dublês.
 
 **Decisões vigentes:** design.md, decisões 1 a 7. Nenhuma pendência de confirmação nova.
+
+---
+
+## Fatia 2 · Ficha/Visão
+
+**Onde está:** branch `claude/carregamento-progressivo-ficha`, base `origin/main` (com a fatia 1). Última tarefa concluída: 3.1.
+
+- `Bloco` da Visão lê sob demanda (design, seção "Fatia 2"). `visao-caso.test.ts` 23 de 23, com dois casos novos: bloco abaixo da dobra só lê quando o observador avisa (falha com o código anterior, conferido) e bloco que nasce na vista lê sem esperar o observador. Com `integracao-visao-acesso` e `ficha-integrada`: 57 de 57.
+- Comparação, antes (`origin/main`) × depois, rodadas alternadas, mediana de 5, CPU 4×, Case manager a 390 px:
+
+| | Útil | FP | LCP | CLS | INP | Leituras na abertura |
+|---|---|---|---|---|---|---|
+| Ficha/Visão | 2.207 → 2.250 | 248 → 232 | 2.260 → 2.288 | 0,006 → 0,006 | 136 → 128 | 17 → 11 |
+
+  As seis leituras que saem do caminho da abertura são plano, rede, documentos, tarefas, anamnese e prévia dos relatos; elas saem quando a pessoa rola. A primeira dobra (etapa, andamento, pendências, linha do tempo) sai no mesmo instante de antes (1.838–1.856 ms contra 1.828–1.846 ms). O ganho em tempo não aparece com dublês de latência fixa: menos leituras em paralelo pesam na Edge e na rede do celular, a medir em produção depois da publicação. "Completa" deixa de existir na abertura, de propósito: os blocos abaixo da dobra ficam em espera até a rolagem.
+- Uma primeira versão esperava o observador também para os blocos já visíveis (mediana 2.222 → 2.475 ms); corrigido com a conferência de posição na montagem.
+
+**Próximo passo:** revisão independente, `verificar:pr`, CI e PR pronto.
