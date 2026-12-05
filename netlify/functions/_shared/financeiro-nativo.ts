@@ -199,6 +199,11 @@ export function nomeObjetoComprovante(despesaId: string): string {
   return `${despesaId.toLowerCase()}/comprovante`;
 }
 
+/** O PostgreSQL serializa `timestamptz` como `2026-12-05T21:59:08.840393+00:00`, e o contrato
+ * HTTP do valor e da despesa (o mesmo que a tela valida) aceita só o instante em UTC com `Z`.
+ * Sem esta conversão a gravação comitava e a borda respondia 503 `pendencia_externa`. */
+const instanteUtc = (instante: string) => new Date(instante).toISOString();
+
 const digestBytes = async (bytes: Uint8Array) =>
   btoa(
     String.fromCharCode(
@@ -368,7 +373,7 @@ export async function operarFinanceiroNativo(
           campo: 'autorizacao',
         }),
         autor_usuario_id: linha.autor_usuario_id,
-        registrado_em: linha.registrado_em,
+        registrado_em: instanteUtc(linha.registrado_em),
         versao: linha.versao,
         retificacao_de_versao: linha.versao > 1 ? linha.versao - 1 : null,
         motivo_retificacao: linha.motivo_retificacao_cifrado
@@ -568,7 +573,7 @@ export async function operarFinanceiroNativo(
                 formato: 1,
               }),
               autor_usuario_id: linha.autor_usuario_id,
-              registrado_em: linha.registrado_em,
+              registrado_em: instanteUtc(linha.registrado_em),
             })),
           );
           break;
@@ -614,7 +619,7 @@ export async function operarFinanceiroNativo(
             vigencia: r.dados.vigencia,
             motivo: dados.motivo,
             autor_usuario_id: r.dados.autor_usuario_id,
-            registrado_em: r.dados.registrado_em,
+            registrado_em: instanteUtc(r.dados.registrado_em),
           };
           break;
         }
@@ -691,7 +696,7 @@ export async function operarFinanceiroNativo(
             autorizacao: dados.autorizacao,
             comprovante: dados.comprovante,
             autor_usuario_id: r.dados.autor_usuario_id,
-            registrado_em: r.dados.registrado_em,
+            registrado_em: instanteUtc(r.dados.registrado_em),
             versao: 1,
             retificacao_de_versao: null,
             motivo_retificacao: null,
