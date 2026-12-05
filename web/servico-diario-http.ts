@@ -1,3 +1,4 @@
+import { disponibilidadeDiarioSchema } from '../packages/contracts/src/diario.ts';
 import { diarioHttp } from '../packages/contracts/src/diario-http.ts';
 import type { RegistroDiario, SalvarRegistroDiario } from '../packages/contracts/src/diario.ts';
 import {
@@ -113,10 +114,8 @@ export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null)
 
 /** Disponibilidade e áreas configuradas (FR-009). Devolve lista vazia quando a rota está
  * desligada ou a leitura falha: a tela mostra o campo livre, nunca uma lista inventada. */
-export async function consultarDisponibilidadeDiario(): Promise<{
-  disponivel: boolean;
-  areas: string[];
-}> {
+export async function consultarDisponibilidadeDiario(sinal?: AbortSignal) {
+  const indisponivel = { disponivel: false, areas: [], modelos: [] };
   try {
     const resposta = await fetch('/api/diario/disponibilidade', {
       headers: { Accept: 'application/json' },
@@ -124,18 +123,16 @@ export async function consultarDisponibilidadeDiario(): Promise<{
       cache: 'no-store',
       redirect: 'error',
       referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(10_000),
+      signal: sinal
+        ? AbortSignal.any([sinal, AbortSignal.timeout(10_000)])
+        : AbortSignal.timeout(10_000),
     });
-    if (!resposta.ok) return { disponivel: false, areas: [] };
-    const envelope: unknown = await resposta.json();
-    const dados = (envelope as { dados?: { disponivel?: unknown; areas?: unknown } }).dados;
-    return {
-      disponivel: dados?.disponivel === true,
-      areas: Array.isArray(dados?.areas)
-        ? dados.areas.filter((area): area is string => typeof area === 'string')
-        : [],
-    };
+    if (!resposta.ok) return indisponivel;
+    const respostaValidada = sucessoRespostaSchema(disponibilidadeDiarioSchema).safeParse(
+      await resposta.json(),
+    );
+    return respostaValidada.success ? respostaValidada.data.dados : indisponivel;
   } catch {
-    return { disponivel: false, areas: [] };
+    return indisponivel;
   }
 }

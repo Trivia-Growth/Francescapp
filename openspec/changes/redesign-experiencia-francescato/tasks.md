@@ -143,3 +143,11 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 ## Jornadas · Fatia 1
 
 - [ ] J1.1 Lateral por perfil e menus honestos. **VIS-038, SC-VIS-038-A/B.** Tirar os atalhos “Escolher caso para…” da lateral, da gaveta e de Seu dia; busca do topo com pessoas da carteira; recusa anunciada de seção por endereço; lateral sem destino clínico para o perfil `financeiro` (D1, integrada à fatia 7 #219, que também entregou a escolha por nome no Financeiro) e grupo “Gestão do caso” na Ficha (D3). Provar por roteiro Playwright clique a clique por perfil, teclado e 390 px, com capturas antes × depois.
+
+## Item Orca 27 · bibliotecas de UI (PR A, B, C')
+
+- [ ] U1 PR A: peça `ConfirmacaoGravacao` (`role="status"`, sem foco, filete oliva, entrada de 180 ms, movimento reduzido) aplicada à Configuração do sistema, ao Contexto do cuidado e à concessão do Financeiro; algarismos de largura fixa nos indicadores; script `scripts/prova-celular/medir-lcp-inp.mjs` e medição de base em `medicao/`. Provas: `confirmacao-gravacao.test.tsx` e `scripts/prova-celular/confirmacao-salvo.mjs` no build. Revisão independente e gate antes de sair de draft.
+
+- [ ] U2 PR B: View Transitions nativas na troca Home ↔ Casos ↔ Ficha (`web/transicao-telas.ts`, regras em `web/styles.css`, 6 pontos em `web/main.ts`). Só navegação pedida; sair/perder acesso chama `cancelarTransicao`. Prova: `transicao-telas.test.ts` e `scripts/prova-celular/transicoes-telas.mjs` na casca real. Revisão independente e gate antes de sair de draft.
+
+- [ ] U3 PR C': VIS-039 (reabre VIS-013): contagem de 500 ms nos indicadores inteiros da Central e do resumo da carteira na primeira exibição (`NumeroContado`), cartão de ação que sobe 2 px com sombra suave, ramo de oliveira no estado vazio, entrada em sequência na Central e no Portal. Valor monetário do Financeiro NÃO conta (decisão registrada no estado). Prova: `scripts/prova-celular/impacto-visual.mjs` e testes da peça. Revisão independente e gate antes de sair de draft.

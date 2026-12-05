@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { compromissoFamiliaSchema } from './compromisso-caso.ts';
 import { campoCifradoSchema, uuidSchema } from './comum.ts';
 
 export const caminhoPortalFamilia = '/api/familiar/pacientes/:paciente_id/portal';
@@ -156,7 +157,10 @@ export const acompanhamentoFamiliaSchema = z
         idade: z.number().int().min(0).max(130).nullable(),
       })
       .nullable(),
-    compromissos: z.array(compromisso.extend({ id: uuidSchema })).max(60),
+    // J5: os compromissos do caso visíveis à família entram junto das publicações manuais antigas.
+    compromissos: z
+      .array(compromisso.extend({ id: uuidSchema, caso: compromissoFamiliaSchema.optional() }))
+      .max(120),
     recados: z
       .array(recado.extend({ id: uuidSchema, instante: instantePortalFamiliaSchema }))
       .max(35),

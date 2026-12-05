@@ -1,6 +1,6 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 05/12/2026 · **Branch:** `codex/jornadas-avisos-familia` · **Por:** Codex
+**Atualizado em:** 05/12/2026 · **Branch em verificação:** `codex/j10-hoje-profissional` · **Por:** Codex
 
 ## Onde está
 
@@ -21,9 +21,25 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - No commit integrado `d406d1cd`, a suíte SQL da J8 passou sem pulos, e a migration renumerada foi aplicada depois das migrations do Financeiro no ensaio local sobre a referência de produção. `verificar-ativacao` e `verificar-banco` passaram na [CI de `d406d1cd`](https://github.com/Trivia-Growth/Francescapp/actions/runs/47488455967).
 - Comparativos a 390 e 1440 px por perfil em `francescapp-jornadas-2026-12/evidencias/j8/README.md`. A prova em Chromium, a inspeção do diff e as revisões independentes confirmaram que a central só consulta e atualiza os avisos no aplicativo.
 
-## Última tarefa concluída
+### J10 no PR #229
 
-- 3.1, 3.2 e 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
+- Hoje do Profissional provado no servidor, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
+- O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A migration `20261208700001` projeta ciência pendente na Agenda do turno próprio. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
+- Revisão independente de `34e37718` encontrou opt-in herdado ao trocar caso, perda de texto na recusa de áudio, agenda sem atualização na virada e fixtures da Home anterior. A revisão complementar confirmou as correções.
+- Verificação no servidor: `scripts/local/verificar-banco.sh` com as suítes Agenda, Diário, turno atual e grupo 3 passou 4/4 em 20 s. A restauração descartável aplicou as duas migrations e passou as provas complementares. A agenda projeta ciência pendente no turno próprio, preserva negativas para terceiro caso e vínculo revogado e não registra consulta da passagem.
+- `pnpm exec vitest run web/transcricao-audio.test.ts --reporter=minimal` passou 11 testes, incluindo retenção do texto em recusa de revisão e de exclusão. O pre-push passou lint, TypeScript, consistência das migrations e ambiente para `933054f8`.
+- Revisão independente das correções até `7296bba2` confirmou a projeção SQL, a atualização da data, o reset de audiência e a retenção do texto. A ressalva de duplicação do trecho após revisão e recusa de exclusão foi corrigida em `63f4fdd6`, com contraprova na suíte de áudio.
+- `scripts/prova-celular/j10-conectado.sh` passou nos slots 1 e 2 em 390 e 1440 px. A segunda prova incluiu a lateral por perfil (#217) e o pooler do slot alocado (#232). Abriu o turno em dois acionamentos, aguardou a reconciliação e retomou o turno. O reenvio após resposta incerta manteve a chave e a entrada e persistiu uma única evolução interna. A recusa 403 após revogação preservou o texto no rascunho.
+- Na mesma prova, a Administradora alterou o catálogo, o Profissional recebeu o modelo e a tentativa de edição pelo Profissional retornou 403. Com microfone sintético e provedor simulado local, a voz entrou no Diário só após revisão. A prova leu a audiência familiar após consentimento, verificou seu reset na troca de pessoa e enviou apenas texto depois de um erro simulado de timeout. A captura de 390 px mostra o rascunho de voz. A integração com o provedor externo permanece sem verificação nesta fatia.
+- O GNOME Orca 50.3, com Chromium em sessão X11 isolada, anunciou `Registrar atendimento`, `Registro rápido`, `Pessoa acompanhada` e `Atividade realizada`. As duas ações de abertura do turno foram exercitadas por teclado na prova conectada. O PR #229 concentra o gate e as capturas para o solicitante.
+- A primeira ativação na CI aprovou o banco e apontou `ffcm.registro.modelos` na varredura do catálogo. A chave passou a constar diretamente nas leituras das duas rotas do Diário, como nas outras chaves catalogadas. O arquivo `netlify/functions/_shared/configuracao-catalogo-integridade.test.ts` passou em execução direcionada no servidor.
+- Compromissos entram pela J5, de acordo com o contrato de projeção registrado em `design.md`. Atribuição de tarefas por conta segue em outra fatia, conforme `tasks.md`.
+- Integração com `origin/main` em `dabc8c1e`: o Hoje preserva os painéis de Meus casos e lembretes de revisão para contas autorizadas. As migrations `20261208700000` e `20261208700001` seguem acima de `20261208400000`, a maior versão da base.
+
+## Últimas tarefas concluídas
+
+- J10, itens 8.1 a 8.5 do FR-108. Provas conectadas, leitor de tela, testes SQL e revisão independente registrados acima.
+- J8, itens 3.1 a 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
 ## J3 · Central da Edilaine (PR #220, branch `claude/jornadas-central-atencao`)
@@ -38,6 +54,26 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 
 - J16 5.1 e 5.2: guia `docs/projeto/tom-por-perfil.md` e textos da família (Portal, agenda e recados, relatórios, atualizações, objetivos, dados do paciente, relato do Diário, erros por `web/tom-familia.ts`). Textos obrigatórios intocados. Regra de negócio inalterada. 5.3 segue contínua.
 - J15: casca, manifesto, cores e imagens da casca offline provados em Chromium (`scripts/prova-celular/pwa-instalavel.mjs`). 4.1 (instalar em iPhone e Android reais) continua bloqueada por falta de aparelho.
+
+## J5 e J6 · compromissos do caso e remarcação (05/12/2026, branch `claude/jornadas-compromissos-caso`, PR #233 draft)
+
+- **Onde está:** banco, rotas, contratos e telas feitos (7.1, 7.2, 7.3, 10.1); 7.0 parcial. Revisão independente feita (1 achado importante, local perdido no aceite, e 9 menores; todos corrigidos e conferidos na re-revisão). Ativação (7.4, 10.2) depende do `verificar:pr`, da CI e do teste do solicitante.
+- **Evidência:** migration `20261209100000_compromissos_caso.sql` (interruptor `ffcm.agenda_caso.ativo`, desligado por padrão). Prova SQL `scripts/testar-compromissos-caso-local.sh` em banco efêmero com trava: passou (positivos e negativos de vínculo, colega, família, 24 h, aceite, recusa, revogação e auditoria). `web/compromissos-caso.test.tsx` (5) e `netlify/functions/_shared/compromissos-caso.test.ts` (7) passaram; `agenda-operacao`, `acompanhamento-familia`, `portal-familia-acompanhamento`, `cifra-autenticada`, `encaminhamento-api` e `agregadora` seguem verdes. `verificar:rapido` com typecheck e lint verdes. Prova conectada `scripts/prova-celular/compromissos-caso-conectado.sh` na pilha local: 21 verificações passaram após as correções (`docs/auditoria-visual-2026-12/evidencias-compromissos-caso/`). J8 já publicou o wrapper que chama `operacao.compromissos_avisos_familia`; a ordem de merge não importa.
+- **Integrações combinadas:** J10 (#229) recebe `{ id, tipo, inicio }` dos compromissos previstos dos casos em que o profissional atua (com a visão mínima); quem mergear por último liga em `main.ts`. J8 (#222) já chama `operacao.compromissos_avisos_familia(uuid)` por wrapper estático (EXECUTE ao owner do Portal provado na SQL desta fatia).
+- **J14 (#235), pedido da coordenação:** `operacao.compromissos_busca(integer)` (migration `20261209100100`) devolve id, caso, início, fim, tipo, situação e `completo` com o mesmo alcance da J5, limite de 1 a 101 e janela a partir de 30 dias atrás; EXECUTE ao `ffcmapp_busca_owner` só se o papel já existir (o #235 repete o grant na migration dele). Destinos: `#agenda/compromisso/<id>/<dia>` (Agenda no dia, cartão em destaque e focado) e `#paciente/<caso>/agenda-familiar/<id>` (destaque na Agenda da família). Prova SQL ampliada (colega, família, sem vínculo, limites, interruptor, grants) passou; `web/compromissos-caso.test.tsx` com 8 testes passou; `vitest related` dos arquivos de rota: 390 de 391, e a falha (`integracao-etapas-caso`) passou sozinha 12/12, sob carga 19.
+- **Próximo passo:** `verificar:pr` do novo HEAD, CI verde e teste do solicitante pelo roteiro do PR.
+- **Bloqueadores:** nenhum para a fatia. Em produção, as regras novas do `netlify.toml` exigem as variáveis de assinatura correspondentes (operação de release, não autorizada aqui).
+- **Pendente de confirmação do solicitante:** catálogo fixo de tipos e modalidades; profissional sem gestão do caso agenda só para si; família não vê o nome do profissional; cancelamento visível à família; criação pela Ficha ficou para depois (parte da Agenda); lembretes declarados pela pessoa (resto da FR-089) não entraram.
+
+## J12a (05/12/2026, branch `claude/j12a-contrato-recebimentos`)
+
+- 9.1 concluída: migrations `20261208800000_financeiro_receita_familia.sql` (tabelas `financeiro.contrato_familia`, `financeiro.cobranca`, `financeiro.recebimento`, append-only, e RPC `api.financeiro_receita_privado`) e `20261208800100_grant_financeiro_receita.sql`. Prova: `scripts/testar-financeiro-receita-producao-local.sh`, fases A a D verdes no servidor (comando e marcas em `tasks.md`).
+- Decisões de desenho: só Financeiro e Administradora (o profissional marcado com `habilitado_financeiro` é negado aqui); um contrato vigente por caso; uma mensalidade por contrato e competência; um avulso por turno; avulso sugerido de turno encerrado no mês (fuso de São Paulo); origem `compromisso` reservada para J5/J12c; cancelar é retificar.
+- 9.2 concluída: rotas na agregadora `api` e telas "Cobranças do mês" (todas as famílias: cobrado, recebido, em aberto, lançar mensalidade, turnos sem cobrança) e "Extrato da família" (contrato, avulsos sugeridos, cobranças, recebimentos, quanto pagou mês a mês, correção por versão). Evidência em `tasks.md`; capturas em `~/.orca/bots/devinho/reports/francescapp-jornadas-2026-12/evidencias/j12a/`.
+- Sem imagem de referência para o Financeiro: a comparação é com o build anterior (`antes-financeiro-*`).
+- 9.3: revisão independente (com rerrevisão) e `verificar:ativacao` verde no servidor; evidência em `tasks.md`.
+- Próximo: CI verde no PR #230 e teste do solicitante pelo roteiro "Como testar". J12b (NF ligada a `cobranca_id`) e J12c (repasse por turno ou sessão) usam este modelo.
+- Limitações registradas: sem imagem de referência do Financeiro; mensalidade cancelada só volta por correção; leituras limitadas a 2.000 lançamentos por caso.
 
 ## Próximo passo
 
@@ -61,6 +97,18 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - **Bloqueadores:** nenhum para a J4a. A ativação depende da bancada conectada (tarefa 0.2) para a prova de navegador com dados.
 - **Decisões vigentes:** design §2, decisões da coordenação de 05/12/2026 (responsável + vínculo; exportação inalterada; contratos J3/J9; convite familiar segue desligado).
 - **Migration:** `20261208400000_meus_casos_gestao_caso.sql` (faixa 20261208400000–20261208499999, reservada pela coordenação em 05/12/2026; renumerar acima da `main` no merge). Rollback em `supabase/drafts/`. Nada aplicado em ambiente remoto.
+
+## J4b · Equipe do caso pelo CM (`claude/jornadas-equipe-caso`, PR #231, base `main` desde o merge do #228)
+
+- **Onde está:** 6.5 e 6.6 implementadas; revisão independente PASS (Codex, 3 rodadas); ativação em andamento (pr-pronto e CI pendentes). PR empilhado sobre o #228 (J4a), com a base declarada.
+- **Última tarefa concluída:** 6.5. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-equipe-caso-local.sh` → saída 0 (05/12/2026), com titular e substituto aceitos; CM de outro caso, responsável sem vínculo, profissional comum, família, ex-responsável, substituição caduca (por transferência e pelo relógio), vínculo revogado e repetição com a reserva original após perder a alçada recusados sem efeito e auditados; colisão de id com vínculo de outro caso → `conflito` auditado; Administradora inalterada. Rollback aplicado localmente depois da migration: corpos das quatro funções e ACL de volta ao md5 anterior, policies e papel removidos.
+- **6.6 (tela):** prova conectada `scripts/prova-celular/equipe-caso-conectada.sh` (slot 1) → ok: o CM concede e revoga pela tela; caso alheio e família → 403 auditados; caso em que só atua sem a seção. Capturas e comparativos em `docs/auditoria-visual-2026-12/evidencias-equipe-caso/`.
+- **Revisão independente:** rodada 1 FAIL (1 bloqueante, 5 importantes, 2 menores), rodada 2 FAIL (1 bloqueante, 1 importante, 2 menores), rodada 3 **PASS**. Corrigidos: colisão de id atômica e auditada no caso do CM, recusa de qualquer perfil decidida e auditada no banco, catálogo com inativos que têm vínculo e `elegivel` sempre booleano, proteção de membership da DF-023, botão de revogação oculto para quem gere o caso, testes de repetição e substituição vencida.
+- **Gate de ativação (05/12/2026, HEAD bec124d6):** lint, typecheck, Deno, contratos 210, cadastro 137, funções 372, proxy 853 ok. `test:web` 19 falhas por timeout com load 33 na VM; os 15 arquivos repetidos com load ~9 → 15/15 (79 testes). Passos seguintes do gate (build, trusted types, configuração, local, migrations, ambiente, celular 263 ok) → saída 0. Teste SQL de autorização positivo e negativo → saída 0.
+- **Decisões aplicadas (conservadoras, a confirmar com o dono):** o CM concede só a profissional ativo (nunca a si, à Administradora ou à família) e não revoga o vínculo de quem gere o caso (titular ou substituto vigente, inclusive o próprio). A barreira sem paciente vale para quem gere algum caso ou já tem a própria barreira.
+- **Riscos residuais fechados (pedido da coordenação de 05/12/2026, antes do merge):** no caminho do CM nenhum id vem confiado do cliente. O banco confere `cadastro.cm_id_derivado` (SHA-256): o vínculo concedido = (ator, caso, profissional, chave de idempotência); a reserva da barreira = (ator, caso, época, ação, vínculo alvo); o comando de encerramento = (ator, época, reserva). Id de vínculo de outro caso, id qualquer, reserva derivada de outro caso e comando qualquer são recusados e auditados; reserva aberta num caso não serve para conceder em outro (`conflito`); revogar no próprio caso com o vínculo de outro caso é recusado. A tela do CM deriva os mesmos ids (`web/id-equipe-caso.ts`, vetor fixo conferido no teste SQL e no Vitest), sem mudar o contrato HTTP; o caminho da Administradora segue com ids aleatórios, como antes. Revisão independente desta rodada (caffca1e): PASS; os dois menores viraram testes (duas abas na mesma reserva derivada: só uma escrita confirma, a outra recebe `conflito_idempotencia`; encerramento repetido após resposta perdida devolve o mesmo recibo sem avançar a época). Decisões da coordenação: as duas regras conservadoras ficam (vão ao dono no sábado); cartões da R5 depois.
+- **Visual:** a seção reaproveita o componente da Administradora nos tokens do Design System; os cartões "Equipe Envolvida" da R5 ficam como proposta para o dono (mudariam também a tela da Administradora).
+- **Migration:** `20261208900000_equipe_caso_cm.sql` (faixa 20261208900000–20261208999999). Nada aplicado em ambiente remoto. A rota nova exige o segredo `NETLIFY_ASSINATURA_ROTA_328F662A1667074CDFE49C51` no deploy.
 
 ## Bloqueadores
 
