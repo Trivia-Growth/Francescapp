@@ -37,5 +37,7 @@ executar() {
 if [ "${1:-}" = sob-trava ]; then
   executar
 else
-  exec scripts/local/com-trava.sh testes scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh "$0" sob-trava
+  # Não espere a pilha segurando a trava de testes de quem estiver usando a pilha.
+  exec scripts/local/com-trava.sh testes env FFCM_TRAVA_ESPERA=0 \
+    scripts/local/com-trava.sh pilha scripts/local/guarda-local.sh "$0" sob-trava
 fi

@@ -34,7 +34,7 @@ const material = [
   ...[
     ['Escuta inicial', 'Conhecemos a família e suas necessidades.'],
     ['Planejamento', 'Combinamos objetivos e responsáveis.'],
-    ['Implementação', 'Acompanhamos os primeiros encaminhamentos.'],
+    ['Implementação', 'Apoiamos o início das ações.'],
     ['Coordenação', 'Articulamos as pessoas envolvidas.'],
     ['Monitoramento', 'Revisamos os combinados ao longo do tempo.'],
   ].flatMap(([titulo, descricao], indice) => [

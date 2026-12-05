@@ -177,6 +177,7 @@
 @media (min-width: 75rem) {
   .acolhimento-paineis {
     grid-template-columns: 1.2fr 1fr;
+    align-items: stretch;
   }
 
   .acolhimento-painel:only-child {
@@ -188,6 +189,10 @@
     grid-auto-flow: column;
     text-align: center;
     gap: 0.5rem;
+  }
+
+  .acolhimento-etapas p {
+    hyphens: auto;
   }
 
   .acolhimento-etapas li {
