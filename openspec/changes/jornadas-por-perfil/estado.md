@@ -8,6 +8,12 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 
 - J10 iniciada na branch `codex/j10-hoje-profissional` a partir de `24f568fe`. A Agenda #214 fornece escala e turnos por vínculo. A coordenação liberou turnos e registro nesta frente e confirmou a dependência de J5 para os compromissos.
 
+### J10 no PR #229
+
+- Candidato em validação: Hoje para Profissional, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
+- O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
+- Pendente: prova conectada, SQL de autorização, acessibilidade, capturas e revisão independente. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
+
 ## Última tarefa concluída
 
 - Nenhuma tarefa de `tasks.md` concluída.

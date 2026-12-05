@@ -1,0 +1,106 @@
+.hoje-profissional-atalhos,
+.hoje-profissional-paineis,
+.hoje-profissional-turnos {
+  display: grid;
+  align-items: start;
+  gap: var(--francescato-espaco);
+  min-width: 0;
+}
+
+.hoje-profissional-atalhos {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hoje-profissional-turno-principal,
+.hoje-profissional-escala > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.hoje-profissional-turno-principal strong {
+  font-size: 1.125rem;
+}
+
+.hoje-profissional-data {
+  text-transform: capitalize;
+}
+
+.hoje-profissional-escala {
+  list-style: none;
+  padding: 0;
+}
+
+.hoje-profissional-escala > li {
+  padding-block: 12px;
+  border-top: 1px solid var(--francescato-divisor);
+}
+
+.hoje-profissional-escala time,
+.hoje-profissional-turno-principal time {
+  color: var(--francescato-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.hoje-profissional-escala strong {
+  flex: 1;
+}
+
+.hoje-profissional-destaque {
+  border-top: 2px solid var(--color-francescato-ouro);
+}
+
+@container francescato (min-width: 740px) {
+  .hoje-profissional-paineis {
+    grid-template:
+      "turno registro" auto
+      "proximos registro" 1fr / minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .hoje-profissional-destaque {
+    grid-area: turno;
+  }
+  .hoje-profissional-registro {
+    grid-area: registro;
+  }
+  .hoje-profissional-turnos {
+    grid-area: proximos;
+  }
+}
+
+@container francescato (max-width: 520px) {
+  .hoje-profissional-atalhos .francescato-atalho {
+    padding-inline: 10px;
+  }
+
+  .hoje-profissional-atalhos .francescato-atalho-seta {
+    display: none;
+  }
+}
+
+.hoje-profissional-registro > button {
+  margin-block-start: 16px;
+}
+
+.hoje-registro-formulario {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.hoje-registro-formulario fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hoje-registro-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hoje-profissional-turnos[hidden] {
+  display: none;
+}

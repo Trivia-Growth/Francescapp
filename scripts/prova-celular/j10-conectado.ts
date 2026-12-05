@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { chromium, expect, type BrowserContext } from '@playwright/test';
+import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
+import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
+import { pessoa, sessao } from '../paridade-edge/tipos.ts';
+
+const {
+  FFCM_PILHA_PROJETO: projeto,
+  FFCM_PROVA_JWT_SECRET: segredoJwt,
+  FFCM_SUPABASE_ANON_KEY: anon,
+  FFCM_SUPABASE_URL: supabaseUrl,
+  FFCM_J10_CAPTURAS: saida,
+  FFCM_SERVIDOR_LOCAL_PORTA: porta,
+} = process.env;
+assert.ok(
+  projeto && /^ffcmapp-j10-hoje-profissiona-[a-f0-9]+-s[234]$/.test(projeto),
+  'A prova exige o slot descartável da J10.',
+);
+assert.ok(anon && segredoJwt && saida && supabaseUrl && porta);
+assert.match(supabaseUrl, /^http:\/\/127\.0\.0\.1:554[468]1$/);
+const origem = `http://localhost:${porta}`;
+const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
+const casos = Array.from({ length: 4 }, (_, i) => `60000000-0000-4000-8000-00000000000${i + 1}`);
+const [hoje, outroCaso, amanha, quartoCaso] = casos as [string, string, string, string];
+const sql = (entrada: string) =>
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      `supabase_db_${projeto}`,
+      'psql',
+      '-XAtq',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { input: entrada, encoding: 'utf8' },
+  ).trim();
+const chave = (nome: string) =>
+  new Uint8Array(
+    Buffer.from(
+      sql(`select decrypted_secret from vault.decrypted_secrets where name = '${nome}';`),
+      'base64',
+    ),
+  );
+const cifra = criarCifraAutenticada({
+  keyIdAtiva: 'fixture-v1',
+  chavesDeCifra: { 'fixture-v1': chave('ffcmapp.cifra.fixture-v1') },
+  chaveHmac: chave('ffcmapp.cifra.fixture-hmac'),
+});
+const rotulos = ['Gabriel fictício', 'Caso reservado fictício', 'Marina fictícia', 'Caio fictício'];
+const nomes = await Promise.all(
+  casos.map(async (id, i) => {
+    const envelope = await cifra.cifrar(rotulos[i] ?? 'Caso fictício', {
+      tabela: 'cadastro.paciente',
+      registro_id: id,
+      campo: 'nome',
+      formato: 1,
+    });
+    return `update cadastro.paciente set nome_cifrado = '${JSON.stringify(envelope)}' where id = '${id}';`;
+  }),
+);
+const data = new Intl.DateTimeFormat('sv-SE', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+const agora = new Date();
+const dataDoTurno = data.format(agora);
+const seguinte = new Date(`${dataDoTurno}T00:00:00Z`);
+seguinte.setUTCDate(seguinte.getUTCDate() + 1);
+const diaSeguinte = seguinte.toISOString().slice(0, 10);
+const [pro, admin] = [pessoa(2), pessoa(1)];
+const escala = (id: string, dia: string, hora: string, fim: string) =>
+  `(gen_random_uuid(), 1, '${id}', '${pro}', '${dia} ${hora}-03', '${dia} ${fim}-03', 'previsto', '${admin}')`;
+sql(`
+begin;
+set local session_replication_role = replica;
+${nomes.join('\n')}
+set local session_replication_role = origin;
+insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+select gen_random_uuid(), chave, valor::jsonb, tipo, 'Fixture J10', 'servidor'
+from (values
+ ('ffcm.pacientes.ativo','true','booleano'),
+ ('ffcm.turno.ativo','true','booleano'),
+ ('ffcm.diario.ativo','true','booleano'),
+ ('ffcm.transcricao.ativa','true','booleano'),
+ ('ffcm.turno.duracao_padrao_minutos','"480"','texto'),
+ ('ffcm.turno.tolerancia_atraso_minutos','"15"','texto'),
+ ('ffcm.turno.tratamento_nao_encerrado','"sinalizar_pendencia"','texto'),
+ ('ffcm.diario.areas_sintese','["Psicologia","Fisioterapia"]','lista'),
+ ('ffcm.turno.area_passagem','"Psicologia"','texto')
+) s(chave, valor, tipo)
+on conflict (chave) do update set valor=excluded.valor, exposicao='servidor';
+insert into cadastro.turno_escala_versao(escala_id, versao, paciente_id,
+  profissional_previsto_usuario_id, inicio_previsto, fim_previsto, tipo, autor_usuario_id)
+values ${[
+  escala(hoje, dataDoTurno, '00:00', '23:59'),
+  escala(outroCaso, diaSeguinte, '09:00', '12:00'),
+  escala(amanha, diaSeguinte, '08:00', '12:00'),
+  escala(quartoCaso, diaSeguinte, '16:00', '20:00'),
+].join(',\n')};
+commit;
+`);
+
+async function entrar(contexto: BrowserContext, ator: number) {
+  assert.ok(anon && segredoJwt && supabaseUrl);
+  const conta = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, ator, { fluxo });
+  await contexto.addCookies(
+    [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+  );
+  await contexto.addInitScript(
+    ({ sid, fluxo }) => {
+      sessionStorage.setItem('modo-acesso', 'google');
+      sessionStorage.setItem('fluxo-google', fluxo);
+      sessionStorage.setItem('sessao-google', sid);
+    },
+    { sid: sessao(ator), fluxo },
+  );
+}
+
+const navegador = await chromium.launch();
+try {
+  for (const largura of [390, 1440]) {
+    for (const ator of [1, 6, 2]) {
+      const contexto = await navegador.newContext({
+        serviceWorkers: 'block',
+        viewport: { width: largura, height: largura === 390 ? 844 : 900 },
+        locale: 'pt-BR',
+        timezoneId: 'America/Sao_Paulo',
+      });
+      try {
+        await contexto.route('**/*', (rota) =>
+          new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
+        );
+        await entrar(contexto, ator);
+        const pagina = await contexto.newPage();
+        await pagina.goto(origem);
+        await expect(pagina.locator('#patients-view')).toBeVisible();
+        const home = pagina.locator('.hoje-profissional');
+        if (ator !== 2) {
+          await expect(home).toHaveCount(0);
+          await pagina.screenshot({ path: join(saida, `perfil-${ator}-${largura}.png`) });
+          continue;
+        }
+        const turno = home.getByRole('button', {
+          name: largura === 390 ? 'Abrir turno' : 'Retomar turno',
+        });
+        await expect(turno).toBeVisible();
+        await expect(home.getByText('Caso reservado fictício')).toHaveCount(0);
+        assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await pagina.evaluate(() => document.fonts.ready.then(() => {}));
+        await pagina.screenshot({ path: join(saida, `hoje-${largura}.png`) });
+        const headers = { 'x-sessao': sessao(2), 'x-fluxo': fluxo };
+        if (largura === 390) {
+          await turno.focus();
+          await pagina.keyboard.press('Enter');
+          const confirmar = pagina.getByRole('button', { name: 'Confirmar abertura do turno' });
+          await expect(confirmar).toBeEnabled();
+          await confirmar.focus();
+          const abertura = pagina.waitForResponse(
+            (r) => r.url().endsWith('/turnos/abrir') && r.request().method() === 'POST',
+          );
+          await pagina.keyboard.press('Enter');
+          assert.equal((await abertura).status(), 200);
+          await pagina.goto(origem);
+          await expect(home.getByRole('button', { name: 'Retomar turno' })).toBeVisible();
+        }
+        await home.getByRole('button', { name: 'Registrar atendimento' }).click();
+        const editor = pagina.getByRole('dialog', { name: 'Registro rápido' });
+        await expect(editor).toBeVisible();
+        await editor.getByLabel('Pessoa acompanhada', { exact: true }).selectOption(hoje);
+        await editor.getByLabel('Tipo de atendimento').selectOption('Psicologia');
+        const atividade = editor.getByLabel('Atividade realizada');
+        await atividade.fill('Atividade fictícia registrada pela manhã.');
+        await expect(
+          editor.getByLabel('Compartilhar este registro com a família'),
+        ).not.toBeChecked();
+        assert.match(await editor.ariaSnapshot(), /Atividade realizada/);
+        await pagina.screenshot({ path: join(saida, `registro-${largura}.png`) });
+        const salvar = editor.getByRole('button', { name: 'Registrar atendimento' });
+        if (largura === 390) {
+          const publicacao = pagina.waitForResponse(
+            (r) => r.url().endsWith('/diario') && r.request().method() === 'POST',
+          );
+          await salvar.click();
+          assert.equal((await publicacao).status(), 200);
+          await expect(home.getByText('Atendimento registrado para a equipe.')).toBeVisible();
+          const leitura = await contexto.request.get(`${origem}/api/pacientes/${hoje}/diario`, {
+            headers,
+          });
+          assert.equal(leitura.status(), 200);
+          assert.ok(
+            (await leitura.json()).dados.some(
+              (r: { audiencia: string; conteudo: { atividade: string } }) =>
+                r.audiencia === 'equipe' &&
+                r.conteudo.atividade === 'Atividade fictícia registrada pela manhã.',
+            ),
+          );
+          await home.getByRole('button', { name: 'Registrar atendimento' }).click();
+          await editor.getByLabel('Pessoa acompanhada', { exact: true }).selectOption(hoje);
+          await editor.getByRole('button', { name: 'Abrir formulário completo' }).click();
+          await expect(
+            pagina.getByRole('heading', { name: 'Registrar evolução profissional' }),
+          ).toBeVisible();
+          await pagina.screenshot({ path: join(saida, 'completo-390.png') });
+        } else {
+          sql(`update cadastro.acesso_paciente
+            set revogada_em=clock_timestamp(), revogado_por_usuario_id='${admin}',
+              motivo_revogacao_cifrado=motivo_concessao_cifrado, versao=versao+1
+            where paciente_id='${hoje}' and usuario_id='${pro}' and revogada_em is null;`);
+          const negada = pagina.waitForResponse(
+            (r) => r.url().endsWith('/diario') && r.request().method() === 'POST',
+          );
+          await salvar.click();
+          assert.equal((await negada).status(), 403);
+          await expect(editor.getByLabel('Seu rascunho')).toHaveValue(
+            'Atividade fictícia registrada pela manhã.',
+          );
+          await expect(
+            editor.getByText('O acesso a este caso foi recusado.', { exact: false }),
+          ).toBeVisible();
+        }
+      } finally {
+        await contexto.close();
+      }
+    }
+  }
+  console.log(
+    'J10 conectada: Agenda por vínculo, turno em dois toques, retomada, Diário, audiência interna e negativa após revogação.',
+  );
+} finally {
+  await navegador.close();
+}

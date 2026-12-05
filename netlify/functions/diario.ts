@@ -1,3 +1,7 @@
+import {
+  chaveModelosRegistro,
+  modelosDoCatalogo,
+} from '../../packages/contracts/src/registro-rapido.ts';
 import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
 import { configurarDependenciasNativas } from './_shared/configurar-dependencias-nativas.ts';
 import { listaConfigurada, servicoAtivo } from './_shared/configuracao-servidor.ts';
@@ -26,11 +30,15 @@ export default async function diario(request: Request): Promise<Response> {
     // As áreas da síntese (FR-009) são metadado organizacional configurado pela equipe, sem
     // dado pessoal; vão junto da disponibilidade para a tela montar o modelo sem uma segunda
     // chamada. Conteúdo do diário jamais passa por aqui.
-    const areas = disponivel
-      ? await listaConfigurada(dependencias.pool, 'ffcm.diario.areas_sintese', [])
-      : [];
+    const [areas, catalogo] = disponivel
+      ? await Promise.all([
+          listaConfigurada(dependencias.pool, 'ffcm.diario.areas_sintese', []),
+          listaConfigurada(dependencias.pool, chaveModelosRegistro, []),
+        ])
+      : [[], []];
+    const modelos = modelosDoCatalogo(catalogo, areas);
     return Response.json(
-      { dados: { disponivel, areas }, request_id: crypto.randomUUID() },
+      { dados: { disponivel, areas, modelos }, request_id: crypto.randomUUID() },
       {
         headers: {
           'Cache-Control': 'private, no-store',

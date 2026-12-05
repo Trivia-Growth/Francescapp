@@ -108,9 +108,9 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 ## 8. J10 · Hoje do Profissional e registro rápido (FR-108) · M + M · onda 2
 
 **Objetivo:** turno a dois toques e registro em menos de um minuto no celular.
-**Telas:** Início do Profissional (próximo turno ou compromisso, Abrir turno, passagem pendente, minhas tarefas). Registro rápido (pessoa, modelo, texto ou voz) e acesso ao formulário completo.
-**Servidor:** reaproveita `/turnos/atual`, `/turnos/abrir`, escala e a leitura de J2. RPC "minhas tarefas" entre casos. Catálogo `ffcm.registro.modelos`. A voz usa `transcricao-audio-relato`.
-**Migrations:** RPC de tarefas e catálogo de modelos.
+**Telas:** Início do Profissional (próximo turno ou compromisso, Abrir turno, passagem pendente). Registro rápido (pessoa, modelo, texto ou voz) e acesso ao formulário completo.
+**Servidor:** reaproveita `/turnos/atual`, `/turnos/abrir`, escala e a leitura de J2. Catálogo `ffcm.registro.modelos`. A voz usa `transcricao-audio-relato`.
+**Migrations:** catálogo de modelos.
 **Dependências:** J2 (#214) para escala e turnos. A transcrição exige seu interruptor e as decisões já registradas naquela mudança.
 
 **Pendência da J5:** por decisão da coordenação, a J10 avança com turnos e registro. A seção de próximos compromissos só aparece quando a leitura por vínculo de J5 entregar itens. O contrato deve receber apenas os dados autorizados da agenda do caso.
@@ -122,6 +122,10 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 - [ ] 8.5 Ativação em 390 px, com teclado e leitor de tela.
 
 **Aceite:** cenários de FR-108.
+
+### Fatia posterior · Atribuição de tarefas a uma conta
+
+- [ ] Definir e implementar a atribuição de tarefa a uma conta vinculada, com regra para tarefas existentes, auditoria e alçadas. Proposta a confirmar: CM responsável e Administradora podem atribuir. A partir dessa atribuição, habilitar a leitura "Minhas tarefas" entre casos. O responsável em texto livre não identifica uma conta.
 
 ## 9. J12a · Contrato e recebimentos (FR-110) · G · onda 2
 
