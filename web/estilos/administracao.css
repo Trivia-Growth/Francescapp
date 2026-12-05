@@ -327,37 +327,43 @@
   border-top: 1px solid var(--color-sistema-divisor);
 }
 
-/* Modo amplo (decidido pela largura útil em `indice-administracao.ts`). */
-.administracao-grade:has(> .administracao-indice[data-modo="amplo"]:not([hidden])) {
-  grid-template-columns: 224px minmax(0, 1fr);
-  gap: 32px;
-  align-items: start;
-}
+/* Modo amplo (decidido pela largura útil em `indice-administracao.ts`). O ResizeObserver só
+   avisa depois do layout: ao estreitar a janela (celular girando, 1440 → 320 px), o
+   `data-modo="amplo"` antigo ainda valia por um quadro e a grade de duas colunas estourava a
+   página (scrollWidth 445 a 320 px, CI da main dd2095de). Abaixo de 920 px de janela o painel
+   nunca alcança LARGURA_INDICE_AMPLO, então a grade ampla não pode valer ali. */
+@media (min-width: 920px) {
+  .administracao-grade:has(> .administracao-indice[data-modo="amplo"]:not([hidden])) {
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
 
-.administracao-indice[data-modo="amplo"] {
-  position: sticky;
-  top: 24px;
-}
+  .administracao-indice[data-modo="amplo"] {
+    position: sticky;
+    top: 24px;
+  }
 
-.administracao-indice[data-modo="amplo"] .administracao-indice-seletor {
-  padding: 20px 8px;
-  border-radius: 14px;
-}
+  .administracao-indice[data-modo="amplo"] .administracao-indice-seletor {
+    padding: 20px 8px;
+    border-radius: 14px;
+  }
 
-.administracao-indice[data-modo="amplo"] .administracao-indice-botao {
-  display: none;
-}
+  .administracao-indice[data-modo="amplo"] .administracao-indice-botao {
+    display: none;
+  }
 
-.administracao-indice[data-modo="amplo"] .administracao-indice-painel {
-  padding: 0;
-  border-top: 0;
-}
+  .administracao-indice[data-modo="amplo"] .administracao-indice-painel {
+    padding: 0;
+    border-top: 0;
+  }
 
-/* No seletor compacto grupo e área já estão no botão; o caminho só aparece ao lado do
-   índice amplo. */
-.administracao-grade:has(> .administracao-indice[data-modo="amplo"])
-  .administracao-caminho:not(:empty) {
-  display: flex;
+  /* No seletor compacto grupo e área já estão no botão; o caminho só aparece ao lado do
+     índice amplo. */
+  .administracao-grade:has(> .administracao-indice[data-modo="amplo"])
+    .administracao-caminho:not(:empty) {
+    display: flex;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
