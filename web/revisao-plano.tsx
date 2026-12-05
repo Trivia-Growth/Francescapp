@@ -7,6 +7,8 @@ import type {
 } from '../packages/contracts/src/revisao-plano.js';
 import { type ClienteFFCM, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Campo } from './componentes/ui/campo.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { hashFicha } from './ficha-paciente.js';
 
 function dataCurta(iso: string): string {
@@ -56,11 +58,11 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
           <Botao aoAtivar={() => tentar((valor) => valor + 1)}>Tentar novamente</Botao>
         </div>
       ) : (
-        <ul className="grid gap-sistema-2">
+        <ul className="divide-y divide-sistema-divisor">
           {lembretes.map((item) => (
             <li key={item.paciente_id}>
               <a
-                className="flex min-h-11 items-center justify-between gap-sistema-3 rounded-controle p-sistema-2 hover:bg-sistema-painel-interno"
+                className="flex min-h-alvo-toque items-center justify-between gap-sistema-3 rounded-sistema-controle p-sistema-2 hover:bg-francescato-areia"
                 href={hashFicha(item.paciente_id, 'plano')}
               >
                 <span className="grid gap-sistema-1">
@@ -166,14 +168,23 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
               {dados.ultima_revisao ? 'Próxima revisão em ' : 'Primeira revisão prevista para '}
               <time dateTime={dados.proxima_revisao}>{dataCurta(dados.proxima_revisao)}</time>
             </p>
-            <p className="text-corpo text-sistema-texto-secundario">
-              {dados.estado === 'vencida'
-                ? 'Revisão vencida. '
-                : dados.estado === 'proxima'
-                  ? 'Revisão se aproximando. '
-                  : ''}
-              A cada {dados.intervalo_dias} {dados.intervalo_dias === 1 ? 'dia' : 'dias'}.
-            </p>
+            <div className="flex flex-wrap items-center gap-sistema-2">
+              {dados.estado !== 'em_dia' ? (
+                <MarcaEstado
+                  tom="suave"
+                  className={
+                    dados.estado === 'vencida'
+                      ? 'bg-sistema-fundo-aviso text-sistema-aviso'
+                      : undefined
+                  }
+                >
+                  {dados.estado === 'vencida' ? 'Revisão vencida' : 'Revisão se aproximando'}
+                </MarcaEstado>
+              ) : null}
+              <p className="text-corpo text-sistema-texto-secundario">
+                A cada {dados.intervalo_dias} {dados.intervalo_dias === 1 ? 'dia' : 'dias'}.
+              </p>
+            </div>
           </div>
           {dados.pode_ajustar ? (
             <form
@@ -187,20 +198,19 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
                 });
               }}
             >
-              <div className="grid gap-sistema-1">
-                <label htmlFor={rotuloDias}>Intervalo em dias</label>
-                <input
-                  id={rotuloDias}
-                  className="min-h-11 w-32 rounded-controle border border-sistema-borda bg-sistema-superficie px-sistema-2"
-                  type="number"
-                  min={1}
-                  max={36500}
-                  required
-                  value={dias}
-                  disabled={ocupada}
-                  onChange={(evento) => definirDias(evento.currentTarget.value)}
-                />
-              </div>
+              <Campo
+                id={rotuloDias}
+                rotulo="Intervalo em dias"
+                tipo="number"
+                min={1}
+                max={36500}
+                required
+                value={dias}
+                disabled={ocupada}
+                classeEnvelope="mb-0"
+                className="w-36 rounded-sistema-controle"
+                onChange={(evento) => definirDias(evento.currentTarget.value)}
+              />
               <Botao tipo="submit" aria-disabled={ocupada || Number(dias) === dados.intervalo_dias}>
                 Salvar cadência
               </Botao>

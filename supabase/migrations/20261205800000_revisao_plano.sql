@@ -275,7 +275,7 @@ begin
       where x.estado in ('proxima','vencida')
         and coalesce(x.situacao, 'ativo') not in ('encerrado','transferido')
         and exists (select 1 from cadastro.case_manager_atual(p.id) c where c.usuario_id = ator)
-      order by x.proxima_revisao, p.id limit 100
+      order by x.proxima_revisao, p.id
     ) l;
   else
     -- Mesma ordem de bloqueio da mudança de responsável e da revogação de acesso.
@@ -304,7 +304,7 @@ begin
     end if;
     if recusa is null then
       select * into prazo from operacao.prazo_revisao_plano(paciente);
-      if gravar and coalesce(prazo.situacao, 'ativo') in ('encerrado','transferido') then
+      if gravar and (expira <= clock_timestamp() or coalesce(prazo.situacao, 'ativo') in ('encerrado','transferido')) then
         recusa := 'sem_permissao';
       elsif (p_operacao = 'ajustar' and versao <> prazo.cadencia_versao)
         or (p_operacao = 'registrar' and versao <> prazo.revisao_versao) then

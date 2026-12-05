@@ -102,7 +102,7 @@ const rotas = {
     metodo: 'GET',
     caminho: caminhosRevisaoPlano.lembretes,
     entrada: z.strictObject({}),
-    saida: lembreteRevisaoPlanoSchema.array().max(100),
+    saida: lembreteRevisaoPlanoSchema.array(),
   },
 
   sessaoAtual: { ...contratosRotas.sessaoAtual, saida: sessaoNativaSchema },

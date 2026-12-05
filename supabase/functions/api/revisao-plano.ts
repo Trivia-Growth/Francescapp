@@ -24,8 +24,7 @@ const erros = z.object({ erro: z.object({ codigo: z.enum(codigosErro) }).strict(
 const lembretesPrivados = lembreteRevisaoPlanoSchema
   .omit({ paciente_id: true, nome: true })
   .extend({ caso: pacienteBasicoRpcSaidaSchema })
-  .array()
-  .max(100);
+  .array();
 
 export function criarRotaRevisaoPlano(fonte: FonteDeConfiguracao): AtenderDominio {
   const deps = configurarDependenciasEdge(fonte);
