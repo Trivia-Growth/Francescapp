@@ -7,7 +7,7 @@
 - [x] 2.1 Sessão antecipada em `abertura.ts` com adoção única em `ClienteFFCM`; forma da casca sem dado; lugar da barra, lateral e rodapé reservados.
 - [x] 2.2 Espera com forma em Seu dia, Central, resumo e lista de Casos; Central sem espera de avisos; pré-carga de código da Agenda e da Administração.
 - [x] 2.3 Testes de adoção, sessão expirada, troca de conta, fluxo divergente, aba sem acesso e falha isolada de região.
-- [ ] 2.4 Medição de depois, revisão independente, `verificar:pr`, CI e PR pronto.
+- [x] 2.4 Medição de depois, revisão independente, `verificar:pr`, CI e PR pronto.
 
 ## 3. Fatia 2 · Ficha/Visão
 

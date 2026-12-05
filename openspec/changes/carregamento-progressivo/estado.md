@@ -2,7 +2,7 @@
 
 **Onde está:** fatia 1 (abertura e telas da equipe e do Financeiro) implementada na branch `claude/carregamento-progressivo`, base `origin/main` @ `65917603`. PR em draft. Sem migration, sem publicação.
 
-**Última tarefa concluída:** 2.3; 2.4 em andamento (medição e revisão feitas). Evidência:
+**Última tarefa concluída:** 2.4 (falta só a CI de ativação, que roda ao sair de draft). Evidência:
 
 - `pnpm run verificar:rapido`: typecheck passou; lint passou depois de um ajuste (chave por índice justificada em `espera-com-forma.tsx`).
 - `pnpm run test:web` (182 arquivos) antes dos ajustes: 2 falhas, ambas tratadas. `integracao-resumo-audiencia` codificava a espera de avisos da Central (removida de propósito; o teste agora prova que os avisos da audiência anterior não liberam os recortes dela). `integracao-lista-casos-rica` quebrava com a pré-carga de `#carteira` (retirada: Casos já tem a sua intenção). Os dois arquivos passaram sozinhos depois.
@@ -25,7 +25,10 @@
 - Revisão independente (subagente, eixo padrões e spec, diff `65917603..13f071ed`): nenhum caminho de adoção indevida. Achados tratados em seguida: barras da espera de Casos sumiam (`::before` com `height: 100%`); teste de audiência enfraquecido (agora Central → Seu dia, e falha se a trava de avisos for retirada — conferido); cenário da spec impreciso sobre antecipações existentes; marca da abertura presa durante a saída (agora sai ao mostrar a casca e em `sair()`); casca recolhida (a forma reserva o trilho); script inserido antes da CSP (agora logo depois do meta da CSP); testes de outra conta, prazo de 15 s e `limpar()` reforçados. 10 de 10 nos dois arquivos.
 - Produção anônima (CPU 4×, sem login): com modo de acesso guardado e sem cookie, `/api/sessao` sai entre 1.013 e 1.288 ms hoje; a tela de entrada pinta entre 268 e 1.012 ms. Depois do deploy, a sessão deve sair junto com o HTML; não medido em produção (sem publicação).
 
-**Próximo passo:** registrar a comparação final, revisão independente, `verificar:pr`, CI e PR pronto (tarefa 2.4). Depois, fatias 2 (Ficha/Visão) e 3 (Portal da família).
+- `verificar:pr` em `a8574617`: Vitest relacionado 954 de 954; Playwright completo 265 passados, 14 skipped (os do próprio repositório), 0 falhas. A execução anterior (`91149691`) achou 12 falhas em páginas de bancada sem CSP, que o plugin recusava no servidor de desenvolvimento; corrigido restringindo-o a `web/index.html`.
+- CI: o deploy preview `ffcmapp-old` da Netlify falha em todos os PRs recentes (#244 a #248), independente desta mudança.
+
+**Próximo passo:** PR pronto (pr-pronto) e CI de ativação verde. Depois, fatias 2 (Ficha/Visão: dez leituras de terceiro nível, quase todas abaixo da dobra, sob demanda) e 3 (Portal da família: casca familiar com altura variável, CLS 0,61).
 
 **Bloqueadores:** nenhum. Pendente: prova conectada (pilha local) não executada nesta fatia; os tempos são de dublês.
 
