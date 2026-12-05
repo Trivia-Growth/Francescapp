@@ -434,3 +434,10 @@
     justify-content: flex-start;
   }
 }
+
+/* J14: compromisso aberto pela busca global. */
+.agenda-compromisso[data-destaque] {
+  outline: 2px solid var(--color-francescato-ouro);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--color-francescato-ouro) 10%, var(--superficie));
+}

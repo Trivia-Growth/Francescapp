@@ -5,6 +5,10 @@
 \ir ../migrations/20261202221000_publicacoes_acompanhamento_familia.sql
 \ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
 \ir ../migrations/20261209100000_compromissos_caso.sql
+-- O owner da J14 (#235) nasce depois; aqui ele existe antes para provar o grant condicional.
+create role ffcmapp_busca_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+grant usage on schema auth_privado to ffcmapp_busca_owner;
+\ir ../migrations/20261209100100_compromissos_busca.sql
 
 begin;
 -- Entra com a conta e devolve a sessão admitida.
@@ -35,6 +39,18 @@ begin
     else jsonb_build_object('entrada', entrada) end;
   set local role authenticated;
   r := api.compromissos_caso(sid, pedido, transporte);
+  reset role;
+  return r;
+end $$;
+
+-- Busca global (J14): chamada pelo owner da J14 com a identidade de quem pede.
+create function pg_temp.buscar(usuario uuid, limite integer default 20) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform public.acessos_claims_fixture(usuario, gen_random_uuid(), 'password');
+  set local role ffcmapp_busca_owner;
+  select coalesce(jsonb_agg(to_jsonb(b) order by b.inicio, b.compromisso_id), '[]') into r
+    from operacao.compromissos_busca(limite) b;
   reset role;
   return r;
 end $$;
@@ -169,6 +185,33 @@ begin
     or pg_temp.equipe(prof, sid_prof, jsonb_build_object('acao', 'listar', 'inicio', amanha,
       'fim', amanha + interval '40 days'))#>>'{erro,codigo}' is distinct from 'entrada_invalida'
   then raise exception 'LEITURA_CM_OU_FILTRO: %', r; end if;
+
+  -- Busca global: mesmo alcance (colega sem conteúdo, família só o familiar, sem vínculo nada).
+  declare sem_vinculo uuid := gen_random_uuid(); achados jsonb;
+  begin
+    insert into auth.users (id, email) values (sem_vinculo, 'busca-sem-vinculo@example.test');
+    insert into public.usuario (id, perfil) values (sem_vinculo, 'profissional');
+    achados := pg_temp.buscar(colega);
+    if not (achados @> jsonb_build_array(jsonb_build_object('compromisso_id', c1, 'completo', false),
+        jsonb_build_object('compromisso_id', c2, 'completo', true)))
+      or achados::text like '%' || outro::text || '%'
+    then raise exception 'BUSCA_COLEGA: %', achados; end if;
+    achados := pg_temp.buscar(legado);
+    if jsonb_array_length(achados) <> 1 or achados#>>'{0,compromisso_id}' is distinct from c1::text
+      or achados#>>'{0,completo}' is distinct from 'false'
+    then raise exception 'BUSCA_FAMILIA: %', achados; end if;
+    if pg_temp.buscar(sem_vinculo) <> '[]'::jsonb or pg_temp.buscar(cm, 0) <> '[]'::jsonb
+      or pg_temp.buscar(cm, 102) <> '[]'::jsonb or jsonb_array_length(pg_temp.buscar(cm, 1)) <> 1
+      or jsonb_array_length(pg_temp.buscar(admin, 101)) <> 2
+    then raise exception 'BUSCA_LIMITES_OU_SEM_VINCULO'; end if;
+    update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.agenda_caso.ativo';
+    if pg_temp.buscar(admin) <> '[]'::jsonb then raise exception 'BUSCA_INTERRUPTOR'; end if;
+    update identidade.configuracao_sistema set valor = 'true' where chave = 'ffcm.agenda_caso.ativo';
+    if has_function_privilege('authenticated', 'operacao.compromissos_busca(integer)', 'execute')
+      or has_function_privilege('ffcmapp_portal_familia_owner', 'operacao.compromissos_busca(integer)', 'execute')
+      or not has_function_privilege('ffcmapp_busca_owner', 'operacao.compromissos_busca(integer)', 'execute')
+    then raise exception 'BUSCA_GRANTS'; end if;
+  end;
 
   -- Família: vê só o de audiência familiar, sem a publicação manual; a RPC da família recusa a equipe.
   r := pg_temp.familia(legado, sid_leg, caso, '{"acao":"listar"}');

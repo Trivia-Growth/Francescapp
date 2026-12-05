@@ -195,7 +195,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Servidor:** `GET /api/busca`, chamando as leituras autorizadas de cada domínio. Medição antes de qualquer índice.
 **Dependências:** J5, e J1 para o lugar da busca no topo.
 
-- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza.
+- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. **(05/12/2026, J5 #233)** A fonte de compromissos `operacao.compromissos_busca(integer)` já tem a prova SQL por perfil (sem vínculo vazio, família só o familiar, colega sem conteúdo); a prova da busca em si segue com a J14.
 - [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4

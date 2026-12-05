@@ -10,11 +10,15 @@ import type {
 import { CompromissosFamilia, SecaoAcompanhamentoFamilia } from './acompanhamento-familia.js';
 import { AgendaOperacao } from './agenda-operacao.js';
 import { FalhaApi } from './api.js';
+import { lerRota } from './casca-react.js';
 import type { ServicoCompromissos } from './compromissos-caso.js';
+import { hashCompromissoFamilia, lerRotaFicha } from './ficha-paciente.js';
+import { hashCompromissoAgenda, lerDestaqueAgenda } from './rota-compromisso.js';
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  window.location.hash = '';
 });
 
 const caso = '10000000-0000-4000-8000-000000000002';
@@ -228,4 +232,74 @@ it('envia o pedido com a versão vista e orienta o Diário quando o prazo já pa
     familiar.id,
     expect.objectContaining({ versao: 2, motivo: 'Viagem da família.', sugestao_inicio: null }),
   );
+});
+
+// J14: destinos da busca global. O dia vem do fuso de São Paulo, não do UTC.
+it('monta e lê o endereço de um compromisso na Agenda e na Agenda da família', () => {
+  const id = '20000000-0000-4000-8000-000000000001';
+  const hash = hashCompromissoAgenda(id, '2026-12-08T02:00:00Z');
+  expect(hash).toBe(`#agenda/compromisso/${id}/2026-12-07`);
+  expect(lerDestaqueAgenda(hash)).toEqual({ id, dia: '2026-12-07' });
+  expect(lerRota(hash)).toEqual({ tipo: 'agenda' });
+  expect(lerDestaqueAgenda('#agenda/compromisso/nao-uuid/2026-12-07')).toBeNull();
+  expect(lerRota('#agenda/compromisso/nao-uuid/2026-12-07').tipo).toBe('carteira');
+
+  expect(lerRotaFicha(hashCompromissoFamilia(caso, id))).toEqual({
+    id: caso,
+    secao: 'agenda-familiar',
+    item: id,
+  });
+  expect(lerRotaFicha(`#paciente/${caso}/diario/${id}`)).toBeNull();
+  expect(lerRotaFicha(`#paciente/${caso}/agenda-familiar/x`)).toBeNull();
+});
+
+it('abre a Agenda no dia do compromisso da busca, com o cartão em destaque e focado', async () => {
+  const destino = dados.itens[0];
+  window.location.hash = hashCompromissoAgenda(destino?.id ?? '', destino?.inicio ?? '');
+  const s = servico(dados);
+  render(
+    <AgendaOperacao
+      ler={vi.fn().mockResolvedValue([])}
+      revalidacao={0}
+      compromissos={s}
+      usuarioId={eu}
+    />,
+  );
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute('data-compromisso-id')).toBe(destino?.id),
+  );
+  expect(document.activeElement?.getAttribute('data-destaque')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Dia' }).getAttribute('aria-pressed')).toBe('true');
+  const pedido = s.ler.mock.calls[0]?.[0] as { inicio: string; fim: string };
+  expect(Date.parse(pedido.fim) - Date.parse(pedido.inicio)).toBeLessThanOrEqual(25 * 3_600_000);
+});
+
+it('destaca na Agenda da família o compromisso vindo da busca', async () => {
+  window.location.hash = hashCompromissoFamilia(caso, familiar.id);
+  render(
+    <SecaoAcompanhamentoFamilia
+      tipo="agenda-familiar"
+      pacienteId={caso}
+      diarioLiberado
+      aoPerderAcesso={vi.fn()}
+      consultar={vi.fn().mockResolvedValue({
+        paciente_id: caso,
+        identidade: null,
+        recados: [],
+        retorno: null,
+        compromissos: [
+          {
+            id: familiar.id,
+            titulo: 'Sessão',
+            inicio: familiar.inicio,
+            fim: familiar.fim,
+            profissional: null,
+            caso: familiar,
+          },
+        ],
+      })}
+    />,
+  );
+  await waitFor(() => expect(document.activeElement?.getAttribute('data-destaque')).toBe('true'));
+  expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
 });

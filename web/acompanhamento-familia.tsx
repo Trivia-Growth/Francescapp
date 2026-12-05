@@ -14,7 +14,7 @@ import type { AcompanhamentoFamilia } from '../packages/contracts/src/portal-fam
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
-import { hashFicha } from './ficha-paciente.js';
+import { hashFicha, lerRotaFicha, tomarDestaqueAgendaFamilia } from './ficha-paciente.js';
 import './estilos/portal-familia.css';
 
 const dataHora = new Intl.DateTimeFormat('pt-BR', {
@@ -207,16 +207,30 @@ export function CompromissosFamilia({
   itens,
   resumo = false,
   aoPedir,
+  destaque,
 }: {
   itens: AcompanhamentoFamilia['compromissos'];
   resumo?: boolean;
   aoPedir?: (caso: CompromissoFamilia) => void;
+  /** J14: compromisso vindo da busca global, destacado e focado. */
+  destaque?: string;
 }) {
+  const marcado = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (destaque) marcado.current?.focus();
+  }, [destaque]);
   if (!itens.length) return <p>Não há compromissos marcados por enquanto.</p>;
   return (
     <ul className="portal-familia-lista portal-familia-eventos portal-familia-compromissos">
       {itens.map(({ id, titulo, inicio, fim, profissional, caso }) => (
-        <li key={id} data-cancelado={caso?.situacao === 'cancelado' || undefined}>
+        <li
+          key={id}
+          ref={id === destaque ? marcado : undefined}
+          tabIndex={id === destaque ? -1 : undefined}
+          data-destaque={id === destaque || undefined}
+          aria-current={id === destaque ? 'true' : undefined}
+          data-cancelado={caso?.situacao === 'cancelado' || undefined}
+        >
           <time className="portal-familia-data-compromisso" dateTime={inicio}>
             {diaDoCompromisso.format(new Date(inicio)).replace(' de ', ' ').replace('.', '')}
             {resumo ? null : <small>{anoDoCompromisso.format(new Date(inicio))}</small>}
@@ -339,6 +353,19 @@ export function SecaoAcompanhamentoFamilia({
   pedirRemarcacao?: (compromissoId: string, entrada: PedirRemarcacao) => Promise<unknown>;
 }) {
   const [pedindo, definirPedindo] = useState<CompromissoFamilia>();
+  const [destaque, definirDestaque] = useState(() => {
+    lerRotaFicha(window.location.hash);
+    return tomarDestaqueAgendaFamilia(pacienteId);
+  });
+  useEffect(() => {
+    const aoMudar = () => {
+      lerRotaFicha(window.location.hash);
+      const novo = tomarDestaqueAgendaFamilia(pacienteId);
+      if (novo) definirDestaque(novo);
+    };
+    window.addEventListener('hashchange', aoMudar);
+    return () => window.removeEventListener('hashchange', aoMudar);
+  }, [pacienteId]);
   const [dados, definirDados] = useState<AcompanhamentoFamilia>();
   const [estado, definirEstado] = useState<'lendo' | 'erro' | 'indisponivel' | 'pronta'>('lendo');
   const [tentativa, definirTentativa] = useState(0);
@@ -380,6 +407,7 @@ export function SecaoAcompanhamentoFamilia({
           agenda ? (
             <CompromissosFamilia
               itens={dados.compromissos}
+              destaque={destaque}
               aoPedir={pedirRemarcacao ? definirPedindo : undefined}
             />
           ) : (

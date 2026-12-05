@@ -623,3 +623,10 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
 .portal-familia-erro-pedido:empty {
   display: none;
 }
+
+/* J14: compromisso aberto pela busca global. */
+.portal-familia-compromissos li[data-destaque] {
+  border-radius: var(--radius-field);
+  outline: 2px solid var(--color-francescato-ouro);
+  outline-offset: 4px;
+}

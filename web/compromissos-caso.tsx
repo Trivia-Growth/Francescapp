@@ -2,7 +2,7 @@
  *  de pedidos de remarcação de quem gere o caso. O servidor decide o alcance; a tela só
  *  apresenta o que a projeção autorizada devolveu. */
 import { CalendarClock, Plus } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   type AlterarCompromissoCaso,
   type CompromissosCaso,
@@ -65,6 +65,8 @@ export function instanteSaoPaulo(data: string, horario: string): string {
 const horaCampo = (instante: string) => hora.format(new Date(instante));
 export const formatarDataHora = (instante: string) => dataHora.format(new Date(instante));
 
+export { hashCompromissoAgenda } from './rota-compromisso.js';
+
 export function rotuloHorarioCompromisso({ inicio, fim }: { inicio: string; fim: string }) {
   return `${horaCampo(inicio)} – ${horaCampo(fim)}`;
 }
@@ -93,13 +95,24 @@ function mensagemFalha(erro: unknown): string {
 export function CompromissoAgenda({
   item,
   aoAlterar,
+  destacado = false,
 }: {
   item: ItemCompromissoCaso;
   aoAlterar?: (item: ItemCompromissoCaso) => void;
+  /** Destino da busca global: recebe o foco ao aparecer. */
+  destacado?: boolean;
 }) {
   const cancelado = item.situacao === 'cancelado';
+  const marcado = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (destacado) marcado.current?.focus({ preventScroll: false });
+  }, [destacado]);
   return (
     <li
+      ref={marcado}
+      tabIndex={destacado ? -1 : undefined}
+      data-destaque={destacado || undefined}
+      aria-current={destacado ? 'true' : undefined}
       className="agenda-operacao-turno agenda-compromisso"
       data-tipo="compromisso"
       data-compromisso-id={item.id}

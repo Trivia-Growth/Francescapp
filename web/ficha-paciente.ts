@@ -69,15 +69,30 @@ export type Ficha = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type RotaFicha = { id: string; secao: string };
+export type RotaFicha = { id: string; secao: string; item?: string };
 
 /** O fragmento nunca vai ao servidor; mesmo assim só um identificador opaco entra nele. */
 export function lerRotaFicha(hash: string): RotaFicha | null {
-  const encontrada = /^#paciente\/([^/]+)\/([a-z-]{1,24})$/.exec(hash);
+  const encontrada = /^#paciente\/([^/]+)\/([a-z-]{1,24})(?:\/([^/]+))?$/.exec(hash);
   if (!encontrada) return null;
-  const [, id, secao] = encontrada;
+  const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
-  return { id: id.toLowerCase(), secao };
+  // J14: só a Agenda da família aceita um compromisso em destaque.
+  if (item !== undefined && (secao !== 'agenda-familiar' || !UUID.test(item))) return null;
+  if (!item) return { id: id.toLowerCase(), secao };
+  // A Ficha regrava o endereço sem o item antes de a seção montar: o destaque espera aqui.
+  destaquePendente = { id: id.toLowerCase(), item: item.toLowerCase() };
+  return { id: id.toLowerCase(), secao, item: item.toLowerCase() };
+}
+
+let destaquePendente: { id: string; item: string } | null = null;
+
+/** Entrega uma vez o compromisso em destaque pedido para este paciente. */
+export function tomarDestaqueAgendaFamilia(pacienteId: string): string | undefined {
+  if (destaquePendente?.id !== pacienteId.toLowerCase()) return undefined;
+  const { item } = destaquePendente;
+  destaquePendente = null;
+  return item;
 }
 
 /** Todas as seções que a Ficha sabe montar, de qualquer perfil. Endereço com uma delas fora
@@ -118,6 +133,11 @@ export function secaoConhecidaDaFicha(secao: string): boolean {
 
 export function hashFicha(id: string, secao: string): string {
   return `#paciente/${id}/${secao}`;
+}
+
+/** Destino da busca global (J14) para a família: a Agenda com o compromisso em destaque. */
+export function hashCompromissoFamilia(pacienteId: string, compromissoId: string): string {
+  return `#paciente/${pacienteId}/agenda-familiar/${compromissoId}`;
 }
 
 export function iniciais(nome: string): string {

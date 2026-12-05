@@ -31,3 +31,5 @@ revoke execute on all functions in schema api, identidade, auth_privado, cadastr
 drop role ffcmapp_compromissos_caso_owner;
 delete from identidade.configuracao_sistema where chave = 'ffcm.agenda_caso.ativo';
 commit;
+-- 20261209100100_compromissos_busca.sql: executar antes do bloco acima.
+-- drop function operacao.compromissos_busca(integer);

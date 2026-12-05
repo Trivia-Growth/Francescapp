@@ -15,6 +15,7 @@ import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { hashFicha } from './ficha-paciente.js';
 import type { ServicoCompromissos } from './compromissos-caso.js';
+import { lerDestaqueAgenda } from './rota-compromisso.js';
 import './agenda-operacao.css';
 
 // J5: a parte de compromissos só carrega quando o serviço existe (interruptor ligado na casca).
@@ -138,8 +139,21 @@ export function AgendaOperacao({
   usuarioId?: string;
 }) {
   const hoje = formatoDia.format(new Date());
-  const [dia, definirDia] = useState(hoje);
-  const [visao, definirVisao] = useState<Visao>('Semana');
+  // J14: `#agenda/compromisso/<id>/<dia>` abre a Agenda no dia, com o compromisso em destaque.
+  const [destaque, definirDestaque] = useState(() => lerDestaqueAgenda(window.location.hash));
+  const [dia, definirDia] = useState(destaque?.dia ?? hoje);
+  const [visao, definirVisao] = useState<Visao>(destaque ? 'Dia' : 'Semana');
+  useEffect(() => {
+    const aoMudar = () => {
+      const novo = lerDestaqueAgenda(window.location.hash);
+      if (!novo) return;
+      definirDestaque(novo);
+      definirDia(novo.dia);
+      definirVisao('Dia');
+    };
+    window.addEventListener('hashchange', aoMudar);
+    return () => window.removeEventListener('hashchange', aoMudar);
+  }, []);
   const [paciente, definirPaciente] = useState('');
   const [profissional, definirProfissional] = useState('');
   const [tentativa, definirTentativa] = useState(0);
@@ -426,6 +440,7 @@ export function AgendaOperacao({
                           <Suspense fallback={null} key={`compromisso:${entrada.item.id}`}>
                             <Compromissos.Cartao
                               item={entrada.item}
+                              destacado={entrada.item.id === destaque?.id}
                               aoAlterar={(item) => item.completo && definirFormulario({ item })}
                             />
                           </Suspense>
