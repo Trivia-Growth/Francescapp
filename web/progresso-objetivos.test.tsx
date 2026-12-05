@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+// FR-117: o nível é gravado junto da revisão (nunca solto), e a família não recebe observação.
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { ProgressoObjetivos } from '../packages/contracts/src/progresso-objetivos.js';
+import type { RevisaoPlano } from '../packages/contracts/src/revisao-plano.js';
+import type { ClienteFFCM } from './api.js';
+import { ProgressoFamilia, RevisaoEProgresso } from './revisao-plano.js';
+
+afterEach(cleanup);
+
+const paciente = '44000000-0000-4000-8000-000000000001';
+const objetivo = '60000000-0000-4000-8000-000000000001';
+const revisao: RevisaoPlano = {
+  intervalo_dias: 30,
+  cadencia_versao: 0,
+  revisao_versao: 3,
+  ultima_revisao: null,
+  proxima_revisao: '2026-12-01',
+  estado: 'vencida',
+  pode_ajustar: true,
+  pode_registrar: true,
+};
+const progresso: ProgressoObjetivos = {
+  objetivos: [
+    {
+      objetivo_id: objetivo,
+      descricao: 'Sair de casa com autonomia',
+      estado: 'em andamento',
+      medida: { linhaBase: '0 vezes por semana', resultadoEsperado: '2 vezes por semana' },
+      publico: true,
+      niveis: [
+        {
+          revisao_versao: 3,
+          nivel: -1,
+          registrado_em: '2026-11-01T12:00:00Z',
+          autor_usuario_id: '11000000-0000-4000-8000-000000000002',
+          observacao: 'Observação interna da equipe',
+        },
+      ],
+    },
+  ],
+};
+
+function cliente(extra: Partial<ClienteFFCM> = {}) {
+  return {
+    consultarRevisaoPlano: vi.fn(async () => revisao),
+    consultarProgressoObjetivos: vi.fn(async () => progresso),
+    gravarRevisaoPlano: vi.fn(async () => ({ ...revisao, revisao_versao: 4 })),
+    registrarProgressoObjetivos: vi.fn(async () => ({
+      revisao: { ...revisao, revisao_versao: 4, estado: 'em_dia' as const },
+      progresso,
+    })),
+    ...extra,
+  } as unknown as ClienteFFCM;
+}
+
+it('com nível escolhido, registra revisão e nível numa só chamada', async () => {
+  const api = cliente();
+  render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar revisão' }));
+  fireEvent.click(await screen.findByRole('radio', { name: /Acima do esperado/ }));
+  fireEvent.change(screen.getByLabelText('Observação (opcional)'), {
+    target: { value: ' Saiu duas vezes ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar revisão' }));
+  await screen.findByText('Revisão registrada com 1 nível de alcance.');
+  expect(api.registrarProgressoObjetivos).toHaveBeenCalledWith(
+    paciente,
+    { versao: 3, niveis: [{ objetivo_id: objetivo, nivel: 1, observacao: 'Saiu duas vezes' }] },
+    expect.any(AbortSignal),
+  );
+  expect(api.gravarRevisaoPlano).not.toHaveBeenCalled();
+});
+
+it('sem nível, a revisão segue pela rota da J9', async () => {
+  const api = cliente();
+  render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar revisão' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar revisão' }));
+  await screen.findByText('Revisão registrada.');
+  expect(api.gravarRevisaoPlano).toHaveBeenCalledOnce();
+  expect(api.registrarProgressoObjetivos).not.toHaveBeenCalled();
+});
+
+it('a família lê a rota familiar e não vê observação nem autor', async () => {
+  const familia = structuredClone(progresso);
+  // Defesa em profundidade: mesmo que a resposta trouxesse a observação, a tela não a mostra.
+  const api = cliente({ consultarProgressoObjetivos: vi.fn(async () => familia) } as never);
+  render(<ProgressoFamilia api={api} pacienteId={paciente} />);
+  await screen.findByText('Abaixo do esperado');
+  await waitFor(() =>
+    expect(api.consultarProgressoObjetivos).toHaveBeenCalledWith(
+      paciente,
+      true,
+      expect.any(AbortSignal),
+    ),
+  );
+  expect(screen.queryByText('Observação interna da equipe')).toBeNull();
+  expect(screen.getByText('Aonde queremos chegar')).toBeTruthy();
+});

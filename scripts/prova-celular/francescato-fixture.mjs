@@ -177,6 +177,11 @@ export function recorte(url) {
 }
 
 export function obterResposta(url, metodo, cenario) {
+  if (url.pathname === '/api/busca' && metodo === 'POST')
+    return {
+      status: 200,
+      corpo: envelope({ itens: [], parcial: [], compromissosDisponiveis: false }),
+    };
   const caminho = url.pathname;
   const perfil = cenario.perfil ?? 'profissional';
   const administrador = perfil === 'administrador';
