@@ -114,7 +114,10 @@ export function PainelComplexidadeCaso({
   }
 
   return (
-    <section className="francescato-painel grid gap-sistema-3" aria-labelledby={id}>
+    <section
+      className="francescato-painel grid gap-sistema-3 [--francescato-recuo:var(--espaco-4)] lateral:[--francescato-recuo:var(--espaco-5)]"
+      aria-labelledby={id}
+    >
       <header className="francescato-painel-cabecalho">
         <h3 id={id}>
           <Layers3 size={18} aria-hidden="true" /> Complexidade operacional
