@@ -117,7 +117,9 @@ case "$modo" in
       grep -vxF -e public -e "$existentes" | while read -r papel; do
         case "$papel" in *_login) atributo=login ;; *) atributo=nologin ;; esac
         echo "create role \"$papel\" $atributo noinherit;"
-      done | sql >/dev/null
+      # Como postgres, como em produção (as migrations os criaram como postgres): no PG16+ o
+      # criador recebe ADMIN automático, que as migrations usam para conceder SET a si mesmas.
+      done | docker exec -i "$banco" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null
     sql < "$referencia/schema.sql" > "$trabalho/restauracao.log" 2>&1 || {
       grep -m5 ERROR "$trabalho/restauracao.log"; exit 1; }
     sql < "$referencia/complemento.sql" >/dev/null

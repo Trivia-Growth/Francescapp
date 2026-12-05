@@ -1,5 +1,7 @@
 import { ArrowRight, CalendarDays, MessageSquareText } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { FotoPublicada } from './foto-publicada.tsx';
+export { FotoPublicada };
 import type { AcompanhamentoFamilia } from '../packages/contracts/src/portal-familia.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -137,27 +139,6 @@ export function MensagensFamilia({
       )}
     </ul>
   );
-}
-
-export function FotoPublicada({ base64 }: { base64: string }) {
-  const [origem, definirOrigem] = useState<string>();
-  const [falhou, definirFalhou] = useState(false);
-  useEffect(() => {
-    const bytes = Uint8Array.from(atob(base64), (letra) => letra.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
-    definirOrigem(url);
-    return () => URL.revokeObjectURL(url);
-  }, [base64]);
-  return origem && !falhou ? (
-    <img
-      className="portal-familia-foto"
-      width="56"
-      height="56"
-      src={origem}
-      alt=""
-      onError={() => definirFalhou(true)}
-    />
-  ) : null;
 }
 
 export function EtiquetasFamilia({

@@ -3616,43 +3616,24 @@ const areasAdministracao: AreaAdministracao[] = [
           import('./servico-configuracao-sistema-http.js'),
         ]);
       const servico = criarServicoConfiguracaoSistemaHttp(identidadeAtual);
-      const recurso = ['admin', 'configuracao'];
-      let montagem = true;
-      // F5 (01/12/2026): a volta mostra o que já foi lido, recuado, enquanto relê.
+      // A configuração inclui retratos institucionais retirados a qualquer momento.
+      // Ler o catálogo diretamente evita guardar bytes de imagens entre montagens.
       return createElement(TelaConfiguracaoSistema, {
         servico: {
           ...servico,
-          // Nem a volta ao painel pode conferir uma escrita incerta com catálogo em cache.
           gravar: async (entrada) => {
-            esquecerGuardado(recurso);
             const revisaoDaGravacao = revisao;
             try {
               return await servico.gravar(entrada);
             } finally {
               if (revisaoDaGravacao === revisao) {
-                esquecerGuardado(recurso);
                 esquecerGuardado(['sondagem', 'edicao']);
                 esquecerGuardado(['sondagem', 'substituicao']);
               }
             }
           },
-          // Só a leitura da montagem aceita o lido há menos de 30 s; Recarregar e a releitura
-          // depois de salvar vão sempre ao servidor.
-          listar: () => {
-            const novidade = montagem ? NOVIDADE_NAO_CLINICA_MS : 0;
-            montagem = false;
-            return lerGuardado(
-              recurso,
-              () => servico.listar(),
-              RETENCAO_LEITURA_MS,
-              undefined,
-              false,
-              novidade,
-            );
-          },
         },
         nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
-        retidos: lidoGuardado<Awaited<ReturnType<typeof servico.listar>>>(recurso),
       });
     },
   },
