@@ -5285,6 +5285,7 @@ function aplicarSessao(atual: Sessao): void {
   registration.hidden = !podeCadastrar;
   newPatientLink.hidden = !podeCadastrar;
   const familia = atual.usuario.perfil === 'familia';
+  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Pacientes');
   elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de pacientes';
   elemento('list-empty-title').textContent = familia
     ? 'Nenhum acompanhamento por enquanto'
@@ -5617,11 +5618,6 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
   const semAcompanhamento = familia && pagina === 0 && entradaFamiliar === 'sem-vinculo';
   listEmpty.hidden = resultado.itens.length !== 0;
   listEmpty.toggleAttribute('data-sem-acompanhamento', semAcompanhamento);
-  elemento('list-empty-title').textContent = semAcompanhamento
-    ? 'Meu acompanhamento'
-    : familia
-      ? 'Nenhum acompanhamento nesta página'
-      : 'Nenhum paciente nesta lista';
   elemento('empty-description').textContent = familia
     ? semAcompanhamento
       ? 'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.'

@@ -75,6 +75,9 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   order: -1;
   margin-block-end: var(--spacing-sistema-4);
 }
+#list-empty[data-sem-acompanhamento] #list-empty-title {
+  display: none;
+}
 #workspace:has([data-sem-acompanhamento]:not([hidden])) #list-status:empty {
   margin: 0;
 }
