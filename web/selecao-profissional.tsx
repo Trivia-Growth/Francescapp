@@ -77,17 +77,40 @@ const NOME_INDISPONIVEL = 'Identificação indisponível nesta página';
 function ListaVinculos({
   vitrine,
   aoSelecionar,
+  destacarVinculo,
 }: {
+  destacarVinculo?: string | undefined;
   vitrine: ReturnType<typeof criarVitrine>;
   aoSelecionar: (vinculo: VinculoExibido, nome: string) => void;
 }) {
   const estado = useSyncExternalStore(vitrine.assinar, vitrine.ler);
+  const destacar = useRef(destacarVinculo);
+
   const nomeDe = (vinculo: VinculoExibido) =>
     estado.nomes.get(vinculo.usuarioId.toLowerCase()) ?? NOME_INDISPONIVEL;
   const colunas: ReadonlyArray<Coluna<VinculoExibido>> = [
     // Sem truncamento: numa ação de revogação, quem decide precisa ler o identificador
     // inteiro, não um prefixo cortado por reticência.
-    { titulo: 'Profissional', celula: nomeDe, semTruncamento: true },
+    {
+      titulo: 'Profissional',
+      semTruncamento: true,
+      celula: (vinculo) =>
+        vinculo.id === destacarVinculo ? (
+          <span
+            tabIndex={-1}
+            ref={(elemento) => {
+              if (elemento && destacar.current === vinculo.id) {
+                destacar.current = undefined;
+                elemento.focus();
+              }
+            }}
+          >
+            {nomeDe(vinculo)}
+          </span>
+        ) : (
+          nomeDe(vinculo)
+        ),
+    },
     {
       titulo: 'Situação do vínculo',
       celula: (vinculo) => (
@@ -252,6 +275,7 @@ function Indicador() {
 
 export function TelaSelecaoProfissional({
   pacienteId,
+  destacarVinculo,
   api,
   acessoPerdido,
   alteracaoPendente,
@@ -259,6 +283,7 @@ export function TelaSelecaoProfissional({
   derivarId,
 }: {
   pacienteId: string;
+  destacarVinculo?: string | undefined;
   api: ClienteFFCM;
   acessoPerdido: (erro: unknown) => boolean;
   alteracaoPendente: (pendente: boolean) => void;
@@ -458,6 +483,21 @@ export function TelaSelecaoProfissional({
         if (consultaVinculos === pendente) consultaVinculos = undefined;
       });
       return pendente;
+    }
+
+    async function carregarAteDestaque(): Promise<void> {
+      const cursoresVisitados = new Set<string>();
+      while (e.ativa) {
+        if (
+          !(await carregarVinculos()) ||
+          !destacarVinculo ||
+          vinculosExibidos.some((item) => item.id === destacarVinculo) ||
+          !cursorVinculos ||
+          cursoresVisitados.has(cursorVinculos)
+        )
+          return;
+        cursoresVisitados.add(cursorVinculos);
+      }
     }
 
     async function verificarPendente() {
@@ -675,7 +715,7 @@ export function TelaSelecaoProfissional({
     function iniciar() {
       // A ordem é a da versão imperativa: conferência, vínculos, equipe.
       void verificarPendente();
-      void carregarVinculos();
+      void carregarAteDestaque();
       void carregar();
     }
 
@@ -745,7 +785,11 @@ export function TelaSelecaoProfissional({
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que a tela já tinha. */}
         <p role="status">{e.estadoVinculos}</p>
         <div>
-          <ListaVinculos vitrine={p.vitrine} aoSelecionar={p.selecionarParaRevogacao} />
+          <ListaVinculos
+            vitrine={p.vitrine}
+            aoSelecionar={p.selecionarParaRevogacao}
+            destacarVinculo={destacarVinculo}
+          />
         </div>
         <Botao
           hidden={e.maisOculto}
