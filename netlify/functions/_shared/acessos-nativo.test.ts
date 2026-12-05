@@ -105,7 +105,7 @@ it('reserva auditada antecede Auth e senha só cruza fronteira Auth, sem derivad
     expect.objectContaining({
       id: registro.usuario_id,
       password: entrada.senha,
-      email_confirm: false,
+      email_confirm: true,
       app_metadata: { ffcm_provisionamento_id: operacaoId },
     }),
   );

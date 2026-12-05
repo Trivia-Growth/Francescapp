@@ -108,7 +108,7 @@ it.each([400, 422])(
       expect(JSON.parse(String(init?.body))).toMatchObject({
         id: registro.usuario_id,
         password: entrada.senha,
-        email_confirm: false,
+        email_confirm: true,
         app_metadata: { ffcm_provisionamento_id: operacaoId },
       });
       return Response.json(
