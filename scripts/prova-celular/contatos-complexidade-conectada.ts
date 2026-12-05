@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { chromium, expect, type Page } from '@playwright/test';
+import { chromium, expect, type Locator, type Page } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
@@ -135,7 +135,7 @@ async function entrar(numero: number, largura: number) {
   return { contexto, headers: { 'x-sessao': sessao(numero), 'x-fluxo': fluxo } };
 }
 
-async function capturar(pagina: Page, arquivo: string) {
+async function capturar(pagina: Page, arquivo: string, destaque?: Locator) {
   const familias = await pagina.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts]
@@ -150,6 +150,13 @@ async function capturar(pagina: Page, arquivo: string) {
     fullPage: true,
     animations: 'disabled',
   });
+  if (destaque) {
+    await destaque.scrollIntoViewIfNeeded();
+    await pagina.screenshot({
+      path: join(saida ?? '', `${arquivo}-destaque.png`),
+      animations: 'disabled',
+    });
+  }
 }
 
 function semRegistroNoBanco() {
@@ -249,10 +256,18 @@ try {
       await expect(pagina.getByText('Classificação salva.')).toBeVisible();
     }
     await expect(pagina.getByText('Nível atual: Intensiva')).toBeVisible();
-    await capturar(pagina, `cm-classificacao-${largura}`);
+    await capturar(
+      pagina,
+      `cm-classificacao-${largura}`,
+      pagina.getByRole('heading', { name: 'Complexidade operacional' }),
+    );
     await central.goto(origem);
     await expect(central.getByRole('columnheader', { name: 'Carga ponderada' })).toBeAttached();
-    await capturar(central, `administradora-carga-${largura}`);
+    await capturar(
+      central,
+      `administradora-carga-${largura}`,
+      central.getByRole('heading', { name: 'Carga por Case Manager' }),
+    );
     const indicadores = await admin.contexto.request.get(`${origem}/api/operacao/indicadores`, {
       headers: admin.headers,
     });
@@ -315,6 +330,11 @@ try {
       await pagina.getByRole('combobox', { name: 'Área' }).click();
       await pagina.getByRole('option', { name: 'Contatos', exact: true }).click();
       await expect(pagina.getByText('Contato de coordenação', { exact: true })).toBeVisible();
+      await abrirSecao(pagina, 'tarefas');
+      const tarefa = pagina.getByRole('article').filter({
+        has: pagina.getByRole('heading', { name: 'Enviar relatório à escola' }),
+      });
+      await expect(tarefa.getByText('Estado: Pendente')).toBeVisible();
     }
     const profissional = await entrar(4, largura);
     assert.equal(
@@ -332,8 +352,23 @@ try {
     await hoje.getByRole('option', { name: nome, exact: true }).click();
     await hoje.getByRole('combobox', { name: 'Tipo de atendimento' }).click();
     await hoje.getByRole('option', { name: 'Contato de coordenação' }).click();
-    await expect(hoje.getByRole('dialog', { name: 'Contato de coordenação' })).toBeVisible();
+    const registroRapido = hoje.getByRole('dialog', { name: 'Contato de coordenação' });
+    await expect(registroRapido.getByLabel('Com quem')).toBeVisible();
     await capturar(hoje, `profissional-j10-contato-${largura}`);
+    if (largura === 1440) {
+      await central.goto(`${origem}/#administracao/configuracao`);
+      const peso = central.getByLabel('Peso da complexidade intensiva');
+      await expect(peso).toHaveValue('3');
+      await peso.fill('5');
+      const ajuste = central.locator('form', { has: peso });
+      await ajuste.getByRole('button', { name: 'Salvar', exact: true }).click();
+      await expect(ajuste.getByText('Salvo.', { exact: true })).toBeVisible();
+      await central.goto(`${origem}/#home`);
+      const linha = central
+        .getByRole('table', { name: 'Carga por Case Manager' })
+        .getByRole('row', { name: /lia coordenacao/i });
+      await expect(linha.locator('[data-rotulo="Carga ponderada"]')).toHaveText('5');
+    }
     await profissional.contexto.close();
     await equipe.contexto.close();
     await admin.contexto.close();
@@ -343,8 +378,12 @@ try {
     await abrirSecao(familiaPagina, 'diario');
     await expect(familiaPagina.getByText(nome, { exact: true }).first()).toBeVisible();
     await expect(
+      familiaPagina.getByText('Nenhum registro no diário deste paciente ainda.'),
+    ).toBeVisible();
+    await expect(
       familiaPagina.getByText('A escola confirmou o envio do material de apoio.'),
     ).toHaveCount(0);
+    await expect(familiaPagina.getByRole('button', { name: 'Registrar contato' })).toHaveCount(0);
     assert.equal(
       (
         await familia.contexto.request.get(origem + complexidade, { headers: familia.headers })
