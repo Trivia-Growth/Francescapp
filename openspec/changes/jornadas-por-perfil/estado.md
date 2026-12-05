@@ -102,4 +102,6 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 ## J14 · Busca global
 
 - Implementação FR-112 iniciada em `65917603`. Decisões da coordenação: leitura POST sem termo na URL, candidatos autorizados e limitados, decifragem na Edge, indicação de recorte parcial e extensão opcional da J5.
-- Próximo passo: RPC e interface, prova conectada por perfil e revisão independente. Checkboxes 14.1 e 14.2 aguardam evidência.
+- RPC, rota agregada e busca do topo estão no draft #235. A prova SQL focal autorizou os escopos falsos de Administradora, Profissional e Família e verificou revogação, audiência das versões e a extensão opcional. No primeiro ensaio conectado, a referência restaurada não tinha as flags de Documentos e Rede na semente. O roteiro agora inicializa essas flags e a prova final está pendente.
+- Dependência de J5: a projeção `operacao.compromissos_busca(integer)` precisa do grant exclusivo para `ffcmapp_busca_owner`. O #233 não faz parte do histórico deste PR.
+- Próximo passo: concluir a prova conectada, registrar latência e capturas, revisar o diff e rodar a ativação. Checkboxes 14.1 e 14.2 aguardam evidência.

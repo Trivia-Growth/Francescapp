@@ -78,7 +78,8 @@ export function lerRotaFicha(hash: string): RotaFicha | null {
   if (!encontrada) return null;
   const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
-  if (item && (!['diario', 'documentos'].includes(secao) || !UUID.test(item))) return null;
+  if (item && (!['diario', 'documentos', 'rede', 'equipe'].includes(secao) || !UUID.test(item)))
+    return null;
   return { id: id.toLowerCase(), secao, ...(item && { item: item.toLowerCase() }) };
 }
 

@@ -1,4 +1,10 @@
 import {
+  caminhoBuscaGlobal,
+  consultaBuscaSchema,
+  respostaBuscaSchema,
+  type ConsultaBusca,
+} from '../packages/contracts/src/busca-global.js';
+import {
   caminhosRevisaoPlano,
   comandoRevisaoPlanoSchema,
   lembreteRevisaoPlanoSchema,
@@ -106,6 +112,12 @@ export class FalhaApi extends Error {
 }
 
 const rotas = {
+  buscarGlobal: {
+    metodo: 'POST',
+    caminho: caminhoBuscaGlobal,
+    entrada: consultaBuscaSchema,
+    saida: respostaBuscaSchema,
+  },
   consultarRevisaoPlano: {
     metodo: 'GET',
     caminho: caminhosRevisaoPlano.plano,
@@ -636,7 +648,10 @@ export class ClienteFFCM {
     // A busca de Casos envia o termo no corpo. Ela continua sujeita às
     // garantias de uma leitura confirmada, sem aceitar sessão presumida.
     const mutacaoProtegida =
-      opcoes.protegido && contrato.metodo !== 'GET' && rota !== 'listarCasos';
+      opcoes.protegido &&
+      contrato.metodo !== 'GET' &&
+      rota !== 'listarCasos' &&
+      rota !== 'buscarGlobal';
     const falhaRespostaInvalida = (status: number): FalhaApi => {
       if (mutacaoProtegida)
         return new FalhaApi('servico_indisponivel', 0, status === 401 || status === 403);
@@ -718,7 +733,8 @@ export class ClienteFFCM {
         rota === 'consultarAcompanhamentoFamilia' ||
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
-      if (familiar && !rotaFamiliar) throw new FalhaApi('servico_indisponivel', 503);
+      if (familiar && !rotaFamiliar && rota !== 'buscarGlobal')
+        throw new FalhaApi('servico_indisponivel', 503);
       if (
         (!google && !interno && !tecnica && !familiar) ||
         (!familiar && !((interno || google) && this.#familiaConta) && rotaFamiliar)
@@ -1473,6 +1489,10 @@ export class ClienteFFCM {
 
   reconhecerBarreira(entrada: { comando_id: string }): Promise<Dados<'reconhecerBarreira'>> {
     return this.#enviar('reconhecerBarreira', entrada, { protegido: true });
+  }
+
+  buscarGlobal(consulta: ConsultaBusca, sinal: AbortSignal) {
+    return this.#enviar('buscarGlobal', consulta, { protegido: true, sinal });
   }
 
   consultarRevisaoPlano(pacienteId: string, sinal?: AbortSignal) {

@@ -4,7 +4,7 @@ import { createRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { resolverEntradaFamiliar } from './casca-react.js';
 import {
-  type BuscarPessoas,
+  type BuscarGlobal,
   type ComandoGaveta,
   type EstadoNavegacao,
   NavegacaoCasca,
@@ -20,7 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function montar(estado: Partial<EstadoNavegacao>, largura = 390, buscarPessoas?: BuscarPessoas) {
+function montar(estado: Partial<EstadoNavegacao>, largura = 390, buscarGlobal?: BuscarGlobal) {
   vi.stubGlobal('innerWidth', largura);
   const barra = document.body.appendChild(document.createElement('div'));
   const lateral = document.body.appendChild(document.createElement('div'));
@@ -47,7 +47,7 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390, buscarPessoas?:
       aoSair={() => {}}
       aoCadastrar={() => {}}
       aoAbrirAgenda={() => {}}
-      {...(buscarPessoas ? { buscarPessoas } : {})}
+      {...(buscarGlobal ? { buscarGlobal } : {})}
     />
   );
   const vista = render(renderizar({}));
@@ -79,68 +79,57 @@ it.each([390, 1440])(
   },
 );
 
-it('a busca do cabeçalho encontra destinos autorizados e, ao digitar, pessoas da carteira', async () => {
-  const buscarPessoas = vi.fn<BuscarPessoas>(async () => ({
-    pessoas: [
-      { id, nome: 'Gabriel Fictício' },
-      { id: outroId, nome: 'Marina Fictícia', nomePreferencia: 'Nina' },
-    ],
-    parcial: true,
+it('abre pelo teclado, cancela a consulta anterior e navega para o documento exato', async () => {
+  const buscarGlobal = vi.fn<BuscarGlobal>(async ({ q }) => ({
+    itens:
+      q === 'gabriel'
+        ? [{ id, paciente_id: id, rotulo: 'Gabriel Fictício', tipo: 'caso', secao: 'visao' }]
+        : [
+            {
+              id: outroId,
+              paciente_id: id,
+              rotulo: 'Plano fictício',
+              tipo: 'documento',
+              secao: 'documentos',
+            },
+          ],
+    parcial: ['documento'],
+    compromissosDisponiveis: false,
   }));
-  const { atualizar, aoNavegar } = montar({ administracao: false }, 1440, buscarPessoas);
+  const { aoNavegar } = montar({ administracao: false }, 1440, buscarGlobal);
   const busca = within(screen.getByRole('banner'));
-  const campo = busca.getByRole('searchbox', {
-    name: 'Buscar pessoas e destinos',
-  }) as HTMLInputElement;
-  fireEvent.focus(campo);
-  expect(campo.getAttribute('aria-describedby')).toBe('casca-busca-escopo');
-  expect(busca.getByText('Pessoas e destinos disponíveis para seu perfil.')).toBeDefined();
+  const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+  expect(document.activeElement).toBe(campo);
   expect(busca.getByRole('link', { name: 'Como funciona' })).toBeDefined();
-  expect(busca.queryByRole('link', { name: 'Consultar documentos' })).toBeNull();
-  expect(busca.queryByRole('link', { name: 'Administração' })).toBeNull();
-  // Abrir a busca não consulta pessoas: só o texto digitado.
-  expect(buscarPessoas).not.toHaveBeenCalled();
+  expect(buscarGlobal).not.toHaveBeenCalled();
 
   fireEvent.change(campo, { target: { value: 'gabriel' } });
   const gabriel = await busca.findByRole('link', { name: 'Gabriel Fictício' });
   expect(gabriel.getAttribute('href')).toBe(`#paciente/${id}/visao`);
-  expect(busca.getByRole('list', { name: 'Pessoas' })).toBeDefined();
-  expect(
-    busca.getByText(
-      'Pessoas da primeira página da carteira. Para outras, abra Pessoas acompanhadas.',
-    ),
-  ).toBeDefined();
-  fireEvent.change(campo, { target: { value: 'nina' } });
-  expect(busca.getByRole('link', { name: 'Nina (Marina Fictícia)' })).toBeDefined();
+  expect(busca.getByRole('list', { name: 'Casos' })).toBeDefined();
+
+  fireEvent.change(campo, { target: { value: 'plano' } });
   expect(busca.queryByRole('link', { name: 'Gabriel Fictício' })).toBeNull();
-  expect(buscarPessoas).toHaveBeenCalledTimes(1);
-  fireEvent.click(busca.getByRole('link', { name: 'Nina (Marina Fictícia)' }));
-  expect(aoNavegar).toHaveBeenCalledWith(`#paciente/${outroId}/visao`);
-
-  atualizar({ pessoa: 'Pessoa fictícia', caso: { id, secao: 'diario', secoes: ['diario'] } });
-  const noCaso = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
-  fireEvent.change(noCaso, { target: { value: 'ninguém daqui' } });
-  expect(await busca.findByText('Nada encontrado.')).toBeDefined();
-  fireEvent.change(noCaso, { target: { value: 'DIARIO' } });
-  fireEvent.click(busca.getByRole('link', { name: 'Diário' }));
-  expect(aoNavegar).toHaveBeenCalledWith(`#paciente/${id}/diario`);
-
-  fireEvent.change(noCaso, { target: { value: 'diario' } });
-  atualizar({ caso: null, pessoa: '' });
-  expect(busca.queryByRole('link', { name: 'Diário' })).toBeNull();
-  expect((busca.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+  expect(buscarGlobal.mock.calls[0]?.[1].aborted).toBe(true);
+  const documento = await busca.findByRole('link', { name: 'Plano fictício' });
+  expect(busca.getByRole('list', { name: 'Documentos' })).toBeDefined();
+  expect(busca.getByText(/Busca parcial/)).toBeDefined();
+  fireEvent.keyDown(campo, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(documento);
+  fireEvent.click(documento);
+  expect(aoNavegar).toHaveBeenCalledWith(documento.getAttribute('href'));
+  expect(documento.getAttribute('href')).toContain(outroId);
 });
 
-it('anuncia a falha da busca de pessoas sem esconder os destinos', async () => {
-  const buscarPessoas = vi.fn<BuscarPessoas>(async () => {
+it('anuncia a falha da busca sem esconder os destinos', async () => {
+  const buscarGlobal = vi.fn<BuscarGlobal>(async () => {
     throw new Error('indisponível');
   });
-  montar({ administracao: false }, 1440, buscarPessoas);
+  montar({ administracao: false }, 1440, buscarGlobal);
   const busca = within(screen.getByRole('banner'));
   fireEvent.change(busca.getByRole('searchbox'), { target: { value: 'como' } });
-  expect(
-    await busca.findByText('Não foi possível procurar pessoas agora. Abra Pessoas acompanhadas.'),
-  ).toBeDefined();
+  expect(await busca.findByText('Não foi possível concluir a busca.')).toBeDefined();
   expect(busca.getByRole('link', { name: 'Como funciona' })).toBeDefined();
 });
 
@@ -176,7 +165,7 @@ it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso 
 it.each([390, 1440])(
   'o perfil financeiro recebe só destinos sem conteúdo clínico a %s px',
   (largura) => {
-    const buscarPessoas = vi.fn<BuscarPessoas>();
+    const buscarGlobal = vi.fn<BuscarGlobal>();
     montar(
       {
         destino: 'administracao',
@@ -189,7 +178,7 @@ it.each([390, 1440])(
         caso: { id, secao: 'diario', secoes: ['diario', 'meu-turno', 'cadastro'] },
       },
       largura,
-      buscarPessoas,
+      buscarGlobal,
     );
     const links = [...document.querySelectorAll<HTMLElement>('.casca-destino')].map((item) =>
       item.getAttribute('aria-label'),
@@ -212,7 +201,7 @@ it.each([390, 1440])(
     if (largura === 390) fireEvent.click(banner.getByRole('button', { name: 'Buscar destinos' }));
     const campo = banner.getByRole('searchbox', { name: 'Buscar destinos' });
     fireEvent.change(campo, { target: { value: 'pessoa' } });
-    expect(buscarPessoas).not.toHaveBeenCalled();
+    expect(buscarGlobal).not.toHaveBeenCalled();
   },
 );
 
@@ -259,7 +248,7 @@ it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou
   atualizar({ rota: '#carteira', destino: 'carteira' });
   expect(busca.queryByRole('link', { name: 'Como funciona' })).toBeNull();
   atualizar({ familia: true, perfil: 'Familiar' });
-  expect(busca.queryByRole('button', { name: 'Buscar destinos' })).toBeNull();
+  expect(busca.getByRole('button', { name: 'Buscar destinos' })).toBeDefined();
 });
 
 it.each([390, 1440])(

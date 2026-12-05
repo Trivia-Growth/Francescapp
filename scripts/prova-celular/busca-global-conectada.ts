@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { chromium, expect } from '@playwright/test';
+import {
+  caminhoBuscaGlobal,
+  respostaBuscaSchema,
+} from '../../packages/contracts/src/busca-global.ts';
+import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
+import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
+import { pessoa, sessao } from '../paridade-edge/tipos.ts';
+
+const supabaseUrl = process.env.FFCM_SUPABASE_URL;
+const porta = process.env.FFCM_SERVIDOR_LOCAL_PORTA;
+const projeto = process.env.FFCM_PILHA_PROJETO;
+const anon = process.env.FFCM_SUPABASE_ANON_KEY;
+const segredoJwt = process.env.FFCM_PROVA_JWT_SECRET;
+const saida = process.env.FFCM_J14_CAPTURAS;
+assert.ok(supabaseUrl && porta && projeto && anon && segredoJwt && saida);
+assert.match(supabaseUrl, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
+assert.match(projeto, /^ffcmapp(?:-[a-z0-9-]+)?$/);
+const origem = `http://localhost:${porta}`;
+const ambiente = { supabaseUrl, anon, segredoJwt };
+const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
+const caso = '40000000-0000-4000-8000-000000000031';
+const outroCaso = '40000000-0000-4000-8000-000000000032';
+const documento = '44000000-0000-4000-8000-000000000031';
+const documentoInterno = '44000000-0000-4000-8000-000000000032';
+const redeId = '44000000-0000-4000-8000-000000000033';
+const nomeCaso = 'Auróra Fictícia';
+const titulo = 'Plano Aurora publicado';
+
+const sql = (entrada: string) =>
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      `supabase_db_${projeto}`,
+      'psql',
+      '-XAtq',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { input: entrada, encoding: 'utf8' },
+  ).trim();
+const literal = (valor: string) => `'${valor.replaceAll("'", "''")}'`;
+const chave = (referencia: string) =>
+  new Uint8Array(
+    Buffer.from(
+      sql(
+        `select decrypted_secret from vault.decrypted_secrets where name = ${literal(referencia)}`,
+      ),
+      'base64',
+    ),
+  );
+const cifra = criarCifraAutenticada({
+  keyIdAtiva: 'fixture-v1',
+  chavesDeCifra: { 'fixture-v1': chave('ffcmapp.cifra.fixture-v1') },
+  chaveHmac: chave('ffcmapp.cifra.fixture-hmac'),
+});
+const nome = async (id: string, valor: string) =>
+  literal(
+    JSON.stringify(
+      await cifra.cifrar(valor, {
+        tabela: 'cadastro.paciente',
+        registro_id: id,
+        campo: 'nome',
+        formato: 1,
+      }),
+    ),
+  );
+const cifrarRegistro = async (
+  tabela: 'cadastro.documento_caso_versao' | 'cadastro.rede_cuidado_versao',
+  id: string,
+  entrada: unknown,
+) =>
+  literal(
+    JSON.stringify(
+      await cifra.cifrar(JSON.stringify(entrada), {
+        tabela,
+        paciente_id: caso,
+        registro_id: id,
+        versao: 1,
+        campo: 'conteudo',
+        formato: 1,
+      }),
+    ),
+  );
+const documentos = await Promise.all(
+  [
+    [documento, titulo],
+    [documentoInterno, 'Aurora registro interno'],
+  ].map(async ([id, nome_visivel]) => {
+    assert.ok(id && nome_visivel);
+    return [
+      id,
+      await cifrarRegistro('cadastro.documento_caso_versao', id, {
+        nome_visivel,
+        drive_file_id: 'arquivo-ficticio',
+      }),
+    ] as const;
+  }),
+);
+const rede = await cifrarRegistro('cadastro.rede_cuidado_versao', redeId, [
+  {
+    id: 'pessoa-ficticia',
+    nome: 'Aurora da Rede',
+    vinculos: ['cuidador'],
+    contato: null,
+    observacao: null,
+  },
+]);
+const nomes = await Promise.all([nome(caso, nomeCaso), nome(outroCaso, 'Marina Sem Vínculo')]);
+
+sql(`
+begin;
+set local session_replication_role = replica;
+update cadastro.paciente set nome_cifrado=${nomes[0]} where id='${caso}';
+update cadastro.paciente set nome_cifrado=${nomes[1]} where id='${outroCaso}';
+set local session_replication_role = origin;
+update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';
+update public.usuario set ativo = true, perfil = 'financeiro' where id = '${pessoa(5)}';
+update identidade.concessao_equipe set perfil = 'financeiro' where usuario_id = '${pessoa(5)}';
+insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+  select gen_random_uuid(),paciente_id,'${pessoa(4)}','${pessoa(1)}',motivo_concessao_cifrado
+  from cadastro.acesso_paciente where paciente_id='${caso}' and usuario_id='${pessoa(2)}';
+insert into cadastro.rede_cuidado_versao(id,paciente_id,versao,conteudo_cifrado,criado_por_usuario_id)
+ values ('${redeId}','${caso}',1,${rede},'${pessoa(1)}');
+insert into cadastro.documento_caso(id,paciente_id,criado_por_usuario_id)
+ values ('${documento}','${caso}','${pessoa(1)}'), ('${documentoInterno}','${caso}','${pessoa(1)}');
+insert into cadastro.documento_caso_versao
+ (id,documento_id,paciente_id,versao,categoria,audiencia,estado,conteudo_cifrado,criado_por_usuario_id)
+ values ${documentos
+   .map(
+     ([id, conteudo]) =>
+       `('${id}','${id}','${caso}',1,'Plano','${id === documento ? 'equipe_e_familia' : 'equipe'}',
+   'disponivel',${conteudo},'${pessoa(1)}')`,
+   )
+   .join(', ')};
+insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
+ select gen_random_uuid(), chave, 'true', 'booleano', 'Recurso fictício da J14', 'servidor'
+ from unnest(array['ffcm.pacientes.ativo','ffcm.rede_cuidado.ativa','ffcm.documentos.ativo',
+   'ffcm.portal_familia.ativo']) as flags(chave)
+ on conflict (chave) do update set valor = excluded.valor;
+commit;
+`);
+
+const navegador = await chromium.launch();
+const latencias: number[] = [];
+try {
+  for (const perfil of [
+    { id: 'administradora', n: 1, modo: 'google' },
+    { id: 'profissional', n: 2, modo: 'google' },
+    { id: 'case-manager', n: 4, modo: 'google' },
+    { id: 'familia', n: 6, modo: 'interno' },
+    { id: 'financeiro', n: 5, modo: 'google' },
+  ]) {
+    for (const largura of [390, 1440]) {
+      const conta = await criarSessaoFicticia(ambiente, perfil.n, {
+        fluxo,
+        ...(perfil.modo === 'interno' ? { metodoAuth: 'password' } : {}),
+      });
+      const contexto = await navegador.newContext({
+        viewport: { width: largura, height: largura === 390 ? 844 : 900 },
+        locale: 'pt-BR',
+        timezoneId: 'America/Sao_Paulo',
+        serviceWorkers: 'block',
+      });
+      await contexto.route('**/*', (rota) =>
+        new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
+      );
+      await contexto.addCookies(
+        [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+      );
+      await contexto.addInitScript(
+        ({ sid, fluxo, modo }) => {
+          sessionStorage.setItem('modo-acesso', modo);
+          sessionStorage.setItem(`fluxo-${modo}`, fluxo);
+          sessionStorage.setItem(`sessao-${modo}`, sid);
+        },
+        { sid: sessao(perfil.n), fluxo, modo: perfil.modo },
+      );
+
+      const headers = { 'x-sessao': sessao(perfil.n), 'x-fluxo': fluxo, origin: origem };
+      const inicio = performance.now();
+      const direta = await contexto.request.post(origem + caminhoBuscaGlobal, {
+        headers,
+        data: { q: 'aurora' },
+      });
+      const financeiro = perfil.id === 'financeiro';
+      const familia = perfil.id === 'familia';
+      assert.equal(direta.status(), financeiro ? 403 : 200, await direta.text());
+      if (!financeiro) {
+        latencias.push(performance.now() - inicio);
+        assert.match(direta.headers()['cache-control'] ?? '', /no-store/);
+        const dados = respostaBuscaSchema.parse((await direta.json()).dados);
+        assert.equal(dados.compromissosDisponiveis, false);
+        assert.deepEqual(dados.parcial, []);
+        assert.deepEqual(
+          dados.itens.map(({ tipo }) => tipo),
+          familia ? ['caso', 'documento'] : ['caso', 'pessoa', 'documento', 'documento'],
+          `Grupos do perfil ${perfil.id}`,
+        );
+      }
+      if (perfil.id === 'profissional' || familia) {
+        const semVinculo = await contexto.request.post(origem + caminhoBuscaGlobal, {
+          headers,
+          data: { q: 'Marina' },
+        });
+        const dados = respostaBuscaSchema.parse((await semVinculo.json()).dados);
+        assert.deepEqual(dados.itens, []);
+        assert.deepEqual(dados.parcial, []);
+      }
+      const pagina = await contexto.newPage();
+      await pagina.goto(
+        `${origem}/${financeiro ? '#administracao/financeiro' : familia ? `#paciente/${caso}/dados` : '#home'}`,
+      );
+      const rotulo = financeiro ? 'Buscar destinos' : 'Buscar no Francescato';
+      if (largura === 390) await expect(pagina.getByRole('button', { name: rotulo })).toBeVisible();
+      else await expect(pagina.getByRole('searchbox', { name: rotulo })).toBeVisible();
+      await pagina.keyboard.press('Control+k');
+      const campo = pagina.getByRole('searchbox', { name: rotulo });
+      await expect(campo).toBeFocused();
+      await campo.fill(financeiro ? 'valor' : 'aurora');
+      if (financeiro) {
+        await expect(
+          pagina.getByRole('search').getByRole('link', { name: 'Valor por turno' }),
+        ).toBeVisible();
+      } else {
+        const busca = pagina.getByRole('search', { name: 'Destinos' });
+        await expect(busca.getByRole('link', { name: titulo })).toBeVisible();
+        await expect(busca.getByRole('link', { name: 'Aurora da Rede' })).toHaveCount(
+          familia ? 0 : 1,
+        );
+        await expect(busca.getByRole('link', { name: 'Aurora registro interno' })).toHaveCount(
+          familia ? 0 : 1,
+        );
+      }
+      const fontes = await pagina.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.fonts]
+          .filter((fonte) => fonte.status === 'loaded')
+          .map((fonte) => fonte.family);
+      });
+      assert.match(fontes.join(', '), /DM Sans/);
+      assert.equal(
+        await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+      );
+      await pagina.screenshot({
+        path: join(saida, `build-${perfil.id}-${largura}.png`),
+        animations: 'disabled',
+      });
+      if (familia) {
+        await pagina.getByRole('link', { name: titulo }).click();
+        await expect(pagina).toHaveURL(new RegExp(documento));
+        await expect(pagina.getByText(titulo, { exact: true })).toBeVisible();
+      }
+      if (familia && largura === 1440) {
+        // Contrato da extensão, sem instalar a migration de J5 nesta branch.
+        sql(`
+          create function operacao.compromissos_busca(integer) returns jsonb language sql
+          stable set search_path = '' as $$
+            select '[{"id":"54000000-0000-4000-8000-000000000001","paciente_id":"${caso}",
+              "rotulo":"Consulta fictícia","tipo":"compromisso","secao":"agenda"}]'::jsonb
+          $$;
+          revoke all on function operacao.compromissos_busca(integer) from public,anon,authenticated,service_role;
+        `);
+        const buscarCompromisso = async () => {
+          const resposta = await contexto.request.post(origem + caminhoBuscaGlobal, {
+            headers,
+            data: { q: 'consulta', tipo: 'compromisso' },
+          });
+          assert.equal(resposta.status(), 200, await resposta.text());
+          return respostaBuscaSchema.parse((await resposta.json()).dados);
+        };
+        assert.equal((await buscarCompromisso()).compromissosDisponiveis, false);
+        sql(
+          'grant execute on function operacao.compromissos_busca(integer) to ffcmapp_busca_owner',
+        );
+        const resposta = await buscarCompromisso();
+        assert.equal(resposta.compromissosDisponiveis, true);
+        assert.deepEqual(
+          resposta.itens.map(({ rotulo }) => rotulo),
+          ['Consulta fictícia'],
+        );
+      }
+      await contexto.close();
+    }
+  }
+} finally {
+  await navegador.close();
+}
+latencias.sort((a, b) => a - b);
+console.log(
+  `BUSCA_GLOBAL_CONECTADA_OK · ${latencias.length} leituras · mediana ${Math.round(latencias[Math.floor(latencias.length / 2)] ?? 0)} ms · máximo ${Math.round(latencias.at(-1) ?? 0)} ms`,
+);
