@@ -348,11 +348,14 @@ begin
   r := pg_temp.equipe(admin, sid_admin, jsonb_build_object('acao', 'listar', 'inicio', amanha - interval '1 day',
     'fim', amanha + interval '2 days'));
   -- Caso inexistente: recusa de entrada, auditada (a consulta à trilha vem no comando seguinte).
-  item := pg_temp.equipe(admin, sid_admin, base || jsonb_build_object('id', gen_random_uuid(),
+  item := jsonb_build_object('antes', (select count(*) from auditoria.evento e
+    where e.acao = 'api.criar_compromisso_caso' and e.ator_usuario_id = admin and e.resultado = 'negado'));
+  base := base || jsonb_build_object('antes', item->'antes');
+  item := pg_temp.equipe(admin, sid_admin, (base - 'antes') || jsonb_build_object('id', gen_random_uuid(),
     'versao_id', gen_random_uuid(), 'paciente_id', gen_random_uuid(), 'profissional_id', admin));
   if item#>>'{erro,codigo}' is distinct from 'entrada_invalida'
-    or not exists (select 1 from auditoria.evento e where e.acao = 'api.criar_compromisso_caso'
-      and e.ator_usuario_id = admin and e.resultado = 'negado')
+    or (select count(*) from auditoria.evento e where e.acao = 'api.criar_compromisso_caso'
+      and e.ator_usuario_id = admin and e.resultado = 'negado') <> (base->>'antes')::integer + 1
   then raise exception 'ADMIN_CASO_INEXISTENTE: %', item; end if;
   if (select count(*) from jsonb_array_elements(r->'itens') i where i->>'completo' = 'true') < 2
     or not exists (select 1 from auditoria.evento e where e.acao = 'api.pedir_remarcacao' and e.resultado = 'negado')
