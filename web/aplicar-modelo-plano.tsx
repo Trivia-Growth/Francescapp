@@ -138,7 +138,7 @@ export function AplicarModeloPlano({
   }
 
   return (
-    <section className="francescato-painel grid min-w-0 gap-sistema-3">
+    <section className="francescato-painel grid min-w-0 gap-sistema-3 [--francescato-recuo:var(--espaco-4)] lateral:[--francescato-recuo:var(--espaco-5)]">
       <header className="flex flex-wrap items-center justify-between gap-sistema-3">
         <h3
           id={titulo}
