@@ -238,12 +238,14 @@ function LinhaCarga({
   casos,
   emAtencao,
   pendencias,
+  carga,
   aoAbrir,
 }: {
   rotulo: string;
   casos: number;
   emAtencao: number;
   pendencias: number | null;
+  carga: number | undefined;
   aoAbrir: (() => void) | undefined;
 }) {
   return (
@@ -262,6 +264,7 @@ function LinhaCarga({
       <td data-rotulo="Casos">{casos}</td>
       <td data-rotulo="Em atenção">{emAtencao}</td>
       <td data-rotulo="Pendência vencida">{pendencias ?? '—'}</td>
+      <td data-rotulo="Carga ponderada">{carga?.toLocaleString('pt-BR') ?? '—'}</td>
     </tr>
   );
 }
@@ -278,6 +281,7 @@ function CargaPorResponsavel({
   const abrir = (id: string) =>
     aoAbrirCarteiraResponsavel ? () => aoAbrirCarteiraResponsavel(id) : undefined;
   const vazio = !carteira.responsaveis.length && !carteira.casos_sem_responsavel;
+  const pesos = carteira.pesos_complexidade;
   return (
     <section className="francescato-painel central-carga" aria-labelledby="central-carga">
       <header className="francescato-painel-cabecalho">
@@ -285,6 +289,14 @@ function CargaPorResponsavel({
           <Users size={20} aria-hidden="true" /> Carga por Case Manager
         </Titulo>
       </header>
+      {pesos ? (
+        <p className="text-meta text-sistema-texto-secundario">
+          A carga de trabalho soma os pesos dos casos ativos. Baixa{' '}
+          {pesos.baixa.toLocaleString('pt-BR')}, moderada {pesos.moderada.toLocaleString('pt-BR')} e
+          intensiva {pesos.intensiva.toLocaleString('pt-BR')}. Casos sem classificação usam o peso
+          de baixa.
+        </p>
+      ) : null}
       {vazio ? (
         <p>Nenhum caso ativo na carteira.</p>
       ) : (
@@ -295,6 +307,7 @@ function CargaPorResponsavel({
               <th scope="col">Casos</th>
               <th scope="col">Em atenção</th>
               <th scope="col">Pendência vencida</th>
+              <th scope="col">Carga ponderada</th>
             </tr>
           </thead>
           <tbody>
@@ -305,6 +318,7 @@ function CargaPorResponsavel({
                 casos={linha.casos}
                 emAtencao={linha.em_atencao}
                 pendencias={linha.com_pendencia_vencida}
+                carga={linha.carga_ponderada}
                 aoAbrir={abrir(linha.responsavel_id)}
               />
             ))}
@@ -314,6 +328,7 @@ function CargaPorResponsavel({
                 casos={carteira.casos_sem_responsavel}
                 emAtencao={carteira.sem_responsavel_em_atencao}
                 pendencias={null}
+                carga={carteira.carga_sem_responsavel}
                 aoAbrir={abrir('nenhum')}
               />
             ) : null}
