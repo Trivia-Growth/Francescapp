@@ -15,8 +15,8 @@ import { resolverUrlIntegracao } from '../../../supabase/functions/_shared/integ
  * no código pelo mesmo motivo da transcrição: configurá-lo transformaria a tela de
  * administração numa alavanca para extrair a credencial. */
 
-export const VERSAO_PROMPT = 'relatorio-2';
-export const VERSAO_COMPILACAO = 'compilacao-2';
+export const VERSAO_PROMPT = 'relatorio-3';
+export const VERSAO_COMPILACAO = 'compilacao-3';
 const ENDERECO = 'https://openrouter.ai/api/v1/chat/completions';
 const LIMITE_ENTRADA = 24_000;
 
@@ -83,6 +83,37 @@ export function nomeDoMes(competencia: string): string {
   return `${meses[Number(mes) - 1] ?? mes} de ${ano}`;
 }
 
+const civil = new Intl.DateTimeFormat('sv-SE', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+
+/** Data civil de São Paulo (AAAA-MM-DD) de um instante; é a `data` de todo item. */
+export function dataCivilSaoPaulo(instante: string): string {
+  return civil.format(new Date(instante));
+}
+
+function proximoMes(competencia: string): string {
+  const ano = Number(competencia.slice(0, 4));
+  const mes = Number(competencia.slice(5, 7));
+  return mes === 12 ? `${ano + 1}-01-01` : `${ano}-${String(mes + 1).padStart(2, '0')}-01`;
+}
+
+/** Só o que pertence à competência, pela data civil de São Paulo. Registros (atendimentos,
+ * evoluções, recados, compromissos) precisam cair dentro do mês. Objetivos são o estado do
+ * plano: entram os já publicados até o fim do mês; um objetivo cuja versão pública é posterior
+ * fica fora, para que o relatório de um mês nunca conte o que só aconteceu depois. */
+export function itensDaCompetencia(
+  competencia: string,
+  itens: readonly ItemPublicavel[],
+): ItemPublicavel[] {
+  const inicio = `${competencia.slice(0, 7)}-01`;
+  const fim = proximoMes(inicio);
+  return itens.filter(
+    (item) => item.data < fim && (item.tipo === 'objetivo' || item.data >= inicio),
+  );
+}
+
 function dataCurta(data: string): string {
   const [, mes, dia] = data.split('-');
   return `${dia}/${mes}`;
@@ -99,11 +130,14 @@ function semTag(texto: string): string {
 
 /** Ordena e corta pelo mesmo critério nos dois caminhos: o que a IA leu é o que a compilação
  * mostraria. */
-export function prepararItens(itens: readonly ItemPublicavel[]): ItemPublicavel[] {
+export function prepararItens(
+  competencia: string,
+  itens: readonly ItemPublicavel[],
+): ItemPublicavel[] {
   let total = 0;
   const preparados: ItemPublicavel[] = [];
   const ordem = (item: ItemPublicavel) => (item.tipo === 'objetivo' ? 0 : 1);
-  for (const item of [...itens].sort(
+  for (const item of itensDaCompetencia(competencia, itens).sort(
     (a, b) => ordem(a) - ordem(b) || a.data.localeCompare(b.data),
   )) {
     const texto = limpo(item.texto).slice(0, 2000);
@@ -117,7 +151,7 @@ export function prepararItens(itens: readonly ItemPublicavel[]): ItemPublicavel[
 
 /** Alternativa sem IA: lista, em ordem, o que já foi publicado à família no mês. */
 export function compilarRelatorio(competencia: string, itens: readonly ItemPublicavel[]): string {
-  const preparados = prepararItens(itens);
+  const preparados = prepararItens(competencia, itens);
   const abertura = `Relatório de ${nomeDoMes(competencia)}.`;
   if (!preparados.length)
     return `${abertura}\n\nNeste mês não houve registros publicados para a família. A equipe segue acompanhando e está à disposição para conversar.`;
@@ -141,7 +175,7 @@ export function compilarRelatorio(competencia: string, itens: readonly ItemPubli
 }
 
 export function montarMensagens(competencia: string, itens: readonly ItemPublicavel[]) {
-  const preparados = prepararItens(itens);
+  const preparados = prepararItens(competencia, itens);
   const sistema = [
     'Você escreve o rascunho do relatório mensal que uma equipe de cuidado envia à família de quem ela acompanha.',
     'Use somente os fatos dos itens fornecidos. Não invente fatos, datas, diagnósticos, medicamentos, avaliações clínicas ou promessas.',
@@ -150,15 +184,37 @@ export function montarMensagens(competencia: string, itens: readonly ItemPublica
     'Não cite nomes de profissionais. Não mencione que o texto foi gerado automaticamente: ele será revisado e assinado pelo case manager.',
     'Os objetivos do plano são o fio do relatório: conte o mês a partir deles, ligando cada registro ao objetivo a que ele se refere quando isso estiver claro nos itens.',
     'Se houver poucos itens, escreva um texto breve, sem preencher com suposições.',
+    'Responda somente com o texto que a família vai ler: sem notas, comentários, avisos ou observações para quem revisa, sem separadores e sem nada antes ou depois do relatório.',
   ].join(' ');
+  // Objetivo vai sem data: a data é da versão do plano, não um acontecimento do mês.
   const corpo = preparados
-    .map((item) => `- ${item.data} | ${rotulos[item.tipo]} | ${semTag(item.texto)}`)
+    .map((item) =>
+      item.tipo === 'objetivo'
+        ? `- plano vigente | ${rotulos.objetivo} | ${semTag(item.texto)}`
+        : `- ${item.data} | ${rotulos[item.tipo]} | ${semTag(item.texto)}`,
+    )
     .join('\n');
   const usuario = `Mês do relatório: ${nomeDoMes(competencia)}.\n\n<itens>\n${corpo}\n</itens>\n\nEscreva o rascunho do relatório deste mês.`;
   return [
     { role: 'system', content: sistema },
     { role: 'user', content: usuario },
   ] as const;
+}
+
+// Separador (---, ***, ___) ou título de notas para quem revisa: a palavra de abertura, uma
+// referência à revisão ou ao case manager, e o fim da linha ou dois-pontos logo depois (um
+// parágrafo comum, como "Observações da equipe mostram…", não corta o texto).
+const separador = /^\s*(?:-{3,}|\*{3,}|_{3,}|={3,})\s*$/;
+const aberturaDeNotas =
+  /^[\s#>*_([-]*(?:notas?|observa[cç](?:ão|ões|oes|ao)|coment[aá]rios?|avisos?)\b[^.:\n]{0,60}?(?:revis|case manager|intern)[^.:\n]{0,60}(?::|$)/iu;
+
+/** O texto salvo é o que a família pode ler após a revisão: tudo a partir de um separador ou de
+ * uma seção de notas para quem revisa sai do rascunho, mesmo que o modelo ignore a instrução.
+ * Texto vazio depois do corte faz a rota cair na compilação. */
+export function semNotasDeRevisao(texto: string): string {
+  const linhas = texto.split('\n');
+  const corte = linhas.findIndex((linha) => separador.test(linha) || aberturaDeNotas.test(linha));
+  return (corte === -1 ? linhas : linhas.slice(0, corte)).join('\n').trim();
 }
 
 /** `buscar` é injetável só para teste: nenhum caminho de produção passa outro `fetch`. */
@@ -207,7 +263,9 @@ export function criarPortaRedacaoOpenRouter(
       // Texto cortado pelo limite não vira rascunho: a compilação completa é melhor que meio texto.
       if (!texto || texto.length > LIMITE_TEXTO_RELATORIO || (fim !== undefined && fim !== 'stop'))
         throw new ErroRedacaoIndisponivel();
-      return texto;
+      const publicavel = semNotasDeRevisao(texto);
+      if (!publicavel) throw new ErroRedacaoIndisponivel();
+      return publicavel;
     },
   };
 }
@@ -229,7 +287,7 @@ export async function redigirRascunho(entrada: {
   porta: () => PortaRedacaoRelatorio;
   signal?: AbortSignal;
 }): Promise<RascunhoRelatorio> {
-  const itens = prepararItens(entrada.itens);
+  const itens = prepararItens(entrada.competencia, entrada.itens);
   if (entrada.iaAtiva && itens.length) {
     try {
       const texto = await entrada.porta().redigir({

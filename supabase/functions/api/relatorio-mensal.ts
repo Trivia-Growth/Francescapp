@@ -28,6 +28,7 @@ import {
 import { lerJsonLimitado } from '../../../netlify/functions/_shared/ler-json-ate-8-kib.ts';
 import {
   criarPortaRedacaoOpenRouter,
+  dataCivilSaoPaulo,
   type ItemPublicavel,
   MODELO_RELATORIO_PADRAO,
   MODELOS_RELATORIO_ACEITOS,
@@ -119,11 +120,6 @@ const pacoteSchema = z
   })
   .strict();
 
-const civil = new Intl.DateTimeFormat('sv-SE', {
-  dateStyle: 'short',
-  timeZone: 'America/Sao_Paulo',
-});
-
 export function aadRelatorio(paciente_id: string, registro_id: string, versao: number) {
   return {
     tabela: 'cadastro.relatorio_mensal_familia_versao',
@@ -170,7 +166,7 @@ export async function decifrarPacote(
         // Mesmos campos que a família lê no Plano publicado; sem campos extras do catálogo.
         return {
           tipo: 'objetivo' as const,
-          data: civil.format(new Date(o.instante)),
+          data: dataCivilSaoPaulo(o.instante),
           texto: `${objetivo.descricao} (${objetivo.area}; situação: ${objetivo.estado}). Progresso: ${objetivo.observacaoProgresso}`,
         };
       }),
@@ -199,7 +195,7 @@ export async function decifrarPacote(
         ].filter(Boolean);
         return {
           tipo: 'evolucao' as const,
-          data: civil.format(new Date(e.instante)),
+          data: dataCivilSaoPaulo(e.instante),
           texto: `${claro.area}: ${partes.join(' ') || 'registro da equipe.'}`,
         };
       }),
@@ -219,7 +215,7 @@ export async function decifrarPacote(
           atividadesTurno[t.tipo_atividade as keyof typeof atividadesTurno] ?? 'Atendimento';
         return {
           tipo: 'turno' as const,
-          data: civil.format(new Date(t.instante)),
+          data: dataCivilSaoPaulo(t.instante),
           texto: `${rotulo}: ${descricao}`,
         };
       }),
@@ -233,7 +229,7 @@ export async function decifrarPacote(
           p.tipo === 'recado'
             ? dadosPublicacaoFamilia.recado.parse(valor).texto
             : dadosPublicacaoFamilia.compromisso.parse(valor).titulo;
-        return { tipo: p.tipo, data: civil.format(new Date(p.instante)), texto };
+        return { tipo: p.tipo, data: dataCivilSaoPaulo(p.instante), texto };
       }),
     ),
   ]);
