@@ -582,6 +582,7 @@ export class ClienteFFCM {
       sinal?: AbortSignal | undefined;
       respostaDireta?: boolean;
       aoReceberDataHttp?: (data: string | null) => void;
+      aoLerMetadados?: (headers: Headers) => void;
     } = {},
   ): Promise<Dados<R>> {
     const revisao = this.#revisao;
@@ -775,6 +776,7 @@ export class ClienteFFCM {
     }
     const resultado = sucessoRespostaSchema(contrato.saida).safeParse(envelope);
     if (!resultado.success) throw new FalhaApi('servico_indisponivel');
+    opcoes.aoLerMetadados?.(resposta.headers);
     return resultado.data.dados as Dados<R>;
   }
 
@@ -1322,6 +1324,23 @@ export class ClienteFFCM {
 
   consultarAnamnese(pacienteId: string, sinal?: AbortSignal): Promise<Dados<'consultarAnamnese'>> {
     return this.#enviar('consultarAnamnese', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  async consultarAnamneseParaFicha(pacienteId: string) {
+    // Resposta legada só autoriza a leitura quando o próprio vínculo já foi provado.
+    let podeEditar = true;
+    const dados = await this.#enviar(
+      'consultarAnamnese',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        aoLerMetadados: (headers) => {
+          podeEditar = headers.get('x-ffcm-anamnese-edicao') !== 'false';
+        },
+      },
+    );
+    return { dados, podeEditar };
   }
 
   consultarHistoricoAnamnese(pacienteId: string, antesVersao?: number) {

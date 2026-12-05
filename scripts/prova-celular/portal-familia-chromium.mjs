@@ -303,7 +303,9 @@ async function independente({ ficha, pedidos, liberarFonte }, extra) {
 
 async function estadoExibido({ ficha, pedidos }, extra) {
   if (extra === 'plano-401') {
-    await expect(ficha.getByText('Objetivos indisponíveis para este acesso.')).toBeVisible();
+    await expect(
+      ficha.getByText('Os objetivos não estão disponíveis para o seu acesso.'),
+    ).toBeVisible();
     await expect(
       ficha.getByRole('region', { name: 'Atualizações do caso' }).getByRole('link').first(),
     ).toBeVisible();
@@ -316,8 +318,10 @@ async function estadoExibido({ ficha, pedidos }, extra) {
     extra === 'portal-fechado'
       ? ficha.getByRole('heading', { name: 'Dados do paciente' })
       : extra === 'portal-vazio'
-        ? ficha.getByText('Nenhuma atualização compartilhada por enquanto.')
-        : ficha.getByText('Não foi possível consultar as atualizações.');
+        ? ficha.getByText('Quando a equipe compartilhar uma novidade, ela aparece aqui.')
+        : ficha.getByText(
+            'Não conseguimos abrir as atualizações agora. Tente de novo em instantes.',
+          );
   await expect(titulo).toBeVisible();
   assert.equal(tem(pedidos, rotaPortal(), 'POST'), 0);
   return trilha(pedidos);

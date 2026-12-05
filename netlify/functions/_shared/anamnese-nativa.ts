@@ -239,7 +239,14 @@ export async function operarAnamneseNativa(
       atual.identidade.session_id.toLowerCase() !== identidade.session_id
     )
       return erro(iniciada ? 'pendencia_externa' : 'nao_autenticado');
-    return { ok: true as const, dados: resultado, request_id: requestId };
+    return {
+      ok: true as const,
+      dados: resultado,
+      request_id: requestId,
+      ...(comando.operacao === 'ler' && resposta.pode_editar !== undefined
+        ? { pode_editar: resposta.pode_editar }
+        : {}),
+    };
   } catch {
     return erro(iniciada ? 'pendencia_externa' : 'servico_indisponivel');
   }
