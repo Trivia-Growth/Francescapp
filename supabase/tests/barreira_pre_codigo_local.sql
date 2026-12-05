@@ -4,7 +4,7 @@
 \set ON_ERROR_STOP on
 \ir acessos_gerenciados_local.sql
 alter table auth.sessions add column if not exists created_at timestamptz not null default clock_timestamp();
-\ir ../migrations/20261213600100_barreira_sessao_pre_codigo.sql
+\ir ../migrations/20261213900100_barreira_sessao_pre_codigo.sql
 do $$
 declare env jsonb := public.acessos_envelope_fixture(); r jsonb;
   op constant uuid := '47000000-0000-4000-8000-000000000001';

@@ -12,8 +12,8 @@
 \ir ../migrations/20261208400000_meus_casos_gestao_caso.sql
 -- A fixture de Auth não tem o instante de criação da sessão; o GoTrue real tem.
 alter table auth.sessions add column if not exists created_at timestamptz not null default clock_timestamp();
-\ir ../migrations/20261213600000_vinculo_familia_conta.sql
-\ir ../migrations/20261213600100_barreira_sessao_pre_codigo.sql
+\ir ../migrations/20261213900000_vinculo_familia_conta.sql
+\ir ../migrations/20261213900100_barreira_sessao_pre_codigo.sql
 
 create function pg_temp.vf(sid uuid, e jsonb, assinar boolean default true)
 returns jsonb language plpgsql as $$

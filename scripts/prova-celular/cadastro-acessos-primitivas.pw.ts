@@ -37,7 +37,9 @@ test.afterAll(async () => {
 
 const caso = PACIENTE_IDS[0];
 const detalhe = `/api/pacientes/${caso}`;
-const rotaFamilia = '/api/admin/preautorizacoes-familiares';
+// Orca 27: a seção usa o vínculo de conta Família (o convite por e-mail segue desligado).
+const rotaFamilia = '/api/vinculo-familia';
+const rotaRevogacaoFamilia = '/api/vinculo-familia/revogacao';
 const paciente = {
   id: caso,
   nome: 'Ângela Souza Ficcional',
@@ -69,31 +71,20 @@ const documento = {
   nome_visivel: 'laudo-ficticio-de-acompanhamento-com-nome-longo.pdf',
   drive_file_id: 'arquivo-ficticio',
 };
-const email = {
-  formato: 1,
-  key_id: 'chave-ficticia',
-  nonce: 'AAAAAAAAAAAAAAAA',
-  ciphertext: 'QkJCQkJC',
-  tag: 'Q0NDQ0ND',
-};
 const acessoFamilia = {
-  convite_id: id(19, 1),
-  paciente_id: caso,
-  estado: 'ativado',
-  email,
-  criado_em: '2026-11-01T12:00:00.000Z',
-  acesso_preautorizado_id: id(19, 2),
-  acesso_autorizado_em: '2026-11-02T12:00:00.000Z',
-  acesso_revogado_em: null,
+  acesso_id: id(19, 2),
+  nome: 'Helena Fictícia',
+  email: 'helena@example.test',
+  concedido_em: '2026-11-02T12:00:00.000Z',
+  revogada_em: null,
 };
 
 const acessoEncerrado = {
-  ...acessoFamilia,
-  convite_id: id(19, 3),
-  estado: 'enviado',
-  acesso_preautorizado_id: id(19, 4),
-  acesso_autorizado_em: '2026-10-03T12:00:00.000Z',
-  acesso_revogado_em: '2026-10-20T12:00:00.000Z',
+  acesso_id: id(19, 4),
+  nome: null,
+  email: null,
+  concedido_em: '2026-10-03T12:00:00.000Z',
+  revogada_em: '2026-10-20T12:00:00.000Z',
 };
 
 /** Classes do CSS legado que esta família usava. Nenhuma pode voltar ao DOM. */
@@ -160,10 +151,12 @@ async function preparar(pagina: Page, secao: string, familia = false) {
       return rota.fulfill({ json: envelope({ disponivel: true, categorias: ['Laudo'] }) });
     if (pathname === `${detalhe}/documentos`)
       return rota.fulfill({ json: envelope({ documentos: [documento] }) });
+    if (pathname === rotaRevogacaoFamilia)
+      return rota.fulfill({
+        json: envelope({ acesso_id: acessoFamilia.acesso_id, repeticao: false }),
+      });
     if (pathname === rotaFamilia)
-      return req.method() === 'POST'
-        ? rota.fulfill({ json: envelope({}) })
-        : rota.fulfill({ json: envelope({ itens: [acessoFamilia, acessoEncerrado] }) });
+      return rota.fulfill({ json: envelope({ itens: [acessoFamilia, acessoEncerrado] }) });
     const json = responder(req.url());
     return json
       ? rota.fulfill({ json })
@@ -256,29 +249,30 @@ test('Documentos mostra data em dd/mm/aaaa, marca compacta e baixar acessível',
 test('Acesso da família exige motivo e envia o encerramento do item visível', async ({ page }) => {
   await preparar(page, 'acesso-familia');
   const painel = page.locator('#ficha-painel');
-  const item = painel.getByRole('listitem').filter({ hasText: 'Autorizado em 02/11/2026.' });
+  const item = painel.getByRole('listitem').filter({ hasText: 'Helena Fictícia' });
   const encerrado = painel.getByRole('listitem').filter({ hasText: '20/10/2026' });
-  // A marca mostra o estado final do acesso, não o do convite.
   await expect(encerrado.locator('[data-tom]')).toHaveText('Acesso encerrado');
-  await expect(encerrado).toContainText('Convite enviado · autorizado em 03/10/2026');
+  await expect(encerrado).toContainText('Acesso dado em 03/10/2026; encerrado em 20/10/2026.');
   await expect(encerrado.getByRole('button')).toHaveCount(0);
   await expect(item.getByRole('button', { name: 'Encerrar acesso' })).toHaveAttribute(
     'data-peso',
     'perigo',
   );
-  await conferirMarcaCompacta(item.locator('[data-tom]', { hasText: 'E-mail confirmado' }));
+  await conferirMarcaCompacta(item.locator('[data-tom]', { hasText: 'Acompanha o caso' }));
   await conferirPainel(page, 'Acesso da família');
   const encerrar = item.getByRole('button', { name: 'Encerrar acesso' });
   await encerrar.click();
   await expect(painel.getByText('Informe o motivo para encerrar o acesso.')).toBeVisible();
-  await item.getByRole('textbox', { name: 'Motivo' }).fill('Encerramento fictício.');
+  await item
+    .getByRole('textbox', { name: 'Motivo do encerramento' })
+    .fill('Encerramento fictício.');
   const pedido = page.waitForRequest(
-    (req) => req.method() === 'POST' && new URL(req.url()).pathname === rotaFamilia,
+    (req) => req.method() === 'POST' && new URL(req.url()).pathname === rotaRevogacaoFamilia,
   );
   await encerrar.click();
   expect((await pedido).postDataJSON()).toEqual({
-    convite_id: acessoFamilia.convite_id,
-    acesso_id: acessoFamilia.acesso_preautorizado_id,
+    paciente_id: caso,
+    acesso_id: acessoFamilia.acesso_id,
     motivo: 'Encerramento fictício.',
   });
 });
