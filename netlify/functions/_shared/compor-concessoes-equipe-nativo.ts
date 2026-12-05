@@ -1,5 +1,6 @@
 import type { criarConcessaoEquipeReservadaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { prepararConcessaoEquipe } from '../../../packages/cadastro/src/preparar-concessao-equipe.ts';
+import { calcularHmacEmailConcessao } from '../../../supabase/functions/_shared/hmac-email-concessao.ts';
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import {
   assinaturasRpc,
@@ -280,6 +281,7 @@ export async function comporCriacaoConcessaoEquipe(
     const campos = await prepararConcessaoEquipe(
       { concessaoId, corpo: corpo.validada.entrada },
       cofre.cifra,
+      (email) => calcularHmacEmailConcessao(dependencias.pool, email),
     );
     const entrada = {
       ...campos,

@@ -12,6 +12,7 @@ export default defineConfig({
   testMatch: '**/*.pw.ts',
   fullyParallel: false,
   workers: 1,
+  outputDir: `${process.env.FFCM_TESTES_SAIDA ?? 'test-results/avulso'}/conectado`,
   reporter: [['list']],
   use: {
     baseURL: `https://localhost:${process.env.FFCM_SERVIDOR_LOCAL_PORTA ?? 55427}`,

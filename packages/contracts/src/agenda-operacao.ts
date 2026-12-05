@@ -24,6 +24,7 @@ export const itemAgendaOperacaoSchema = z.object({
   fim: instante.nullable(),
   observado_em: instante.nullable(),
   tipo: z.enum(['previsto', 'aberto', 'encerrado']),
+  passagem_pendente: z.literal(true).optional(),
 });
 
 export const agendaOperacaoSchema = z

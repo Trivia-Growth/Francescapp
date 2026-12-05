@@ -62,6 +62,14 @@ Uma função `operacao.motivos_atencao(p_paciente_ids uuid[])`, `security define
 
 O gate "responsável vigente" vale para os casos em que o usuário é `responsavel_usuario_id` vigente, ou substituto temporário vigente (`substituicao-temporaria-case-manager`). Ele é acrescentado às RPCs de acesso da família, equipe do caso e exportação. A Administradora continua alcançando todos. Profissional não responsável continua negado. O gate fica no banco, não na casca.
 
+Decisões da coordenação de 05/12/2026 (J4):
+
+- **Responsável e vínculo andam juntos.** No banco, responsabilidade (`cadastro.case_manager_atual`) não implica vínculo (`cadastro.acesso_paciente`), e a substituição declara que não concede acesso (FR-037). "Meus casos" e a Gestão do caso exigem as duas coisas: responsável vigente (titular ou substituto vigente) **e** vínculo vigente. A Administradora continua com tudo. A fonte única é `cadastro.gere_caso(usuario, paciente)`. Responsável sem vínculo nos dados é inconsistência a mostrar à Administradora para corrigir o vínculo, sem conceder acesso (pendência abaixo).
+- **Exportação não muda.** A D3 ampliou os poderes do CM responsável e não revogou a decisão de 12/11/2026: qualquer profissional com vínculo vigente continua exportando, e o CM responsável já está coberto. O negativo de "profissional comum" vale só para Acesso da família e Equipe do caso. A coordenação leva ao dono, na revisão de sábado, se a exportação deve ser restrita.
+- **Corte em duas fatias.** J4a: gate único, "Meus casos" e Gestão do caso com Acesso da família (listar, pré-autorizar e cancelar) e Exportação. J4b: Equipe do caso pelo CM (barreira, conceder, revogar e listas), reaproveitando o mesmo gate.
+- **Contratos com J3 e J9.** "Meus casos" chama `operacao.motivos_atencao(uuid[])` (J3) e `operacao.proximas_revisoes_plano(uuid[])` (J9) só se existirem e se o owner de J4 tiver EXECUTE; antes disso o campo fica ausente, nunca falso. Quem entrar depois concede o EXECUTE pelo owner da função (as duas ordens de merge provadas localmente).
+- **Convite familiar segue desligado.** As rotas do convite e das pré-autorizações continuam atrás do gate fixo `integracaoComprovada = false`. A J4a amplia o gate no banco (pré-autorizar, cancelar, listar) e a Ficha mostra a seção ao CM responsável, com a mesma indisponibilidade honesta que a Administradora vê hoje. Registrar o convite continua só da Administradora até a integração ser comprovada.
+
 ### 3. Compromisso do caso e reconciliação com a agenda local
 
 `cadastro.compromisso_caso` é versionado e append-only, como o modelo de FR-089. Campos:
@@ -83,9 +91,22 @@ A leitura para profissionais do caso que não são o responsável projeta só `i
 
 O espelho Google é uma tarefa posterior e opcional. Nada em J5 depende dele.
 
+**Implementação da J5 (05/12/2026).** A versão é a linha de `cadastro.compromisso_caso_versao`; a cabeça `cadastro.compromisso_caso` fixa o caso. Ambas são append-only por gatilho. Recortes desta fatia, para confirmar com o solicitante:
+
+- Tipos e modalidades são catálogo fixo no banco (`sessao`, `consulta`, `visita`, `reuniao`; `presencial`, `online`, `telefone`). Administrar o catálogo fica para quando houver pedido.
+- `local_ou_modalidade` virou modalidade fechada mais local opcional cifrado pela Edge (AAD `cadastro.compromisso_caso_versao`/`local`, registro = id do compromisso, para que o aceite de remarcação copie o envelope sem perder o local).
+- Alteração manual não pede motivo. O motivo registrado é o do pedido de remarcação aceito (`pedido_remarcacao_id` na versão).
+- Quem gere o caso (Administradora, CM titular ou substituto vigente com vínculo) cria para qualquer profissional vinculado e altera qualquer compromisso do caso. O profissional sem gestão agenda só para si e altera só os seus. O colega do caso vê início, fim, tipo e situação, e não altera.
+- O cancelamento é uma versão com `situacao = cancelado`. A família continua vendo o compromisso futuro como cancelado, para que o aviso de alteração leve a algo explicável.
+- A família não recebe o nome do profissional (a projeção familiar não decifra nomes de equipe).
+- Alterar um compromisso com pedido aberto encerra o pedido como `expirado`: a família vê o novo horário. Se a alteração tirar o compromisso da audiência familiar, o pedido expira sem aviso à família (para confirmar com o solicitante).
+- A menos de 24 horas o Portal não oferece o pedido e orienta a falar com a equipe pelo Diário; o banco recusa com `conflito` o pedido fora do prazo ou repetido.
+
+**Fronteiras da J5/J6.** Mesma composição da Agenda: o navegador chama a agregadora `api` com cookie e `x-sessao`; a Edge valida o DTO, cifra o texto livre e assina a entrada com atestado de 30 s; a RPC `security definer` (`ffcmapp_compromissos_caso_owner`, sem login e sem bypass de RLS) revalida sessão nativa, perfil, vínculo vigente, gestão do caso e interruptor, e audita permitido e negado. A projeção elege a versão vigente antes de filtrar audiência, então retirar a audiência familiar retira o compromisso e o aviso. O pedido da família é recusado no banco a menos de 24 h do início, e há no máximo um pedido aberto por compromisso (índice parcial). Riscos considerados: profissional sem vínculo ou de outro caso tentando ler ou gravar pela API (recusado e auditado); colega tentando ler o conteúdo ou alterar (projeção mínima e recusa); família de outro caso ou sem acesso (recusada; o familiar legado sem vínculo perde a sessão); envelope forjado por chamada direta à RPC (só afeta o próprio registro e falha fechado na leitura, que omite o texto); reenvio e corrida (ids do cliente, recibo idempotente e trava consultiva por compromisso).
+
 ### 4. Agenda da família sem digitação manual
 
-Compromisso com `audiencia = equipe_e_familia` e `situacao = previsto` aparece no Portal (`/api/familiar/pacientes/:id/portal`). As publicações manuais do tipo `compromisso` continuam lidas durante a transição e deixam de ser oferecidas à equipe quando J5 estiver ativa.
+Compromisso futuro com `audiencia = equipe_e_familia` aparece no Portal (o cancelado aparece marcado como cancelado, recorte da J5) (`/api/familiar/pacientes/:id/portal`). As publicações manuais do tipo `compromisso` continuam lidas durante a transição e deixam de ser oferecidas à equipe quando J5 estiver ativa.
 
 ### 5. Remarcação
 
@@ -257,3 +278,15 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
+- J4 (05/12/2026): se a exportação deve ser restrita ao CM responsável (hoje, qualquer profissional com vínculo; revisão do dono no sábado). Alerta à Administradora para responsável sem vínculo, sem conceder acesso (onde mostrar: Central da J3).
+
+## J10 · Limites de acesso e retenção
+
+O navegador pede a agenda com filtro do profissional, e `operacao.agenda_periodo` limita a projeção aos vínculos vigentes. A abertura da ficha confirma o vínculo. A confirmação do turno continua pelo ciclo de reserva, mutação e reconhecimento de `web/turno-proprio.tsx`. A indicação de passagem usa somente a existência de ciência pendente na Agenda do próprio turno. Abrir a Home não registra leitura da passagem.
+
+A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` e `inicio`. O tipo é o rótulo exibido. A projeção usa os compromissos previstos dos casos autorizados e aceita a leitura mínima de um compromisso de outro profissional do caso. O Hoje mostra a seção quando a leitura devolver itens.
+
+- **Caso ou papel fora do escopo.** Uma sessão válida pode tentar mudar o identificador ou repetir uma operação depois da revogação. O filtro do navegador é só apresentação. As rotas e RPCs existentes revalidam sessão, perfil e vínculo. O Diário de outro caso deve responder com recusa, inclusive quando o vínculo acaba depois da escolha no formulário.
+- **Compartilhamento indevido ou envio repetido.** A síntese rápida usa o contrato de evolução do Diário, mesmo controle de audiência e chave de idempotência. A opção de família começa desmarcada. Uma resposta incerta mantém a mesma entrada e chave para reconciliação. Em uma recusa por vínculo, o formulário retira os dados do caso e conserva em memória o texto digitado pela pessoa.
+- **Microfone e destino externo.** O fluxo de transcrição existente controla a permissão, o descarte do áudio e a revisão. O registro rápido limita a gravação a 15 segundos e mantém a entrada manual quando a função síncrona excede o prazo. Confirmar a revisão prepara o texto para gravar no Diário. A publicação exige ação separada. A política do navegador permite solicitar o microfone somente na própria origem e reproduzir o original por URL de objeto local.
+- **Conteúdo configurável.** A chave de modelos usa o catálogo administrativo com versão e auditoria. A disponibilidade do Diário projeta orientações genéricas validadas. O navegador renderiza os valores como texto.

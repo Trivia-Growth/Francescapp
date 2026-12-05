@@ -84,7 +84,16 @@ type Rota =
   | { tipo: 'registrarDespesa' }
   | { tipo: 'retificarDespesa'; despesa_id: string }
   | { tipo: 'comprovante'; paciente_id: string; despesa_id: string }
-  | { tipo: 'apuracao' };
+  | { tipo: 'apuracao' }
+  | { tipo: 'receitaCaso'; paciente_id: string }
+  | { tipo: 'avulsosSugeridos'; paciente_id: string }
+  | { tipo: 'extrato' }
+  | { tipo: 'registrarContrato' }
+  | { tipo: 'retificarContrato'; contrato_id: string }
+  | { tipo: 'registrarCobranca' }
+  | { tipo: 'retificarCobranca'; cobranca_id: string }
+  | { tipo: 'registrarRecebimento' }
+  | { tipo: 'retificarRecebimento'; recebimento_id: string };
 
 /** Reconhecimento de caminho por expressão ancorada, nunca por prefixo: um caminho que não
  * casar exatamente é `nao_encontrado`, não cai em outra rota. */
@@ -96,12 +105,26 @@ function reconhecer(pathname: string): Rota | null {
   if (pathname === '/api/financeiro/despesas') return { tipo: 'registrarDespesa' };
   if (pathname === '/api/financeiro/apuracoes') return { tipo: 'apuracao' };
   if (pathname === '/api/financeiro/catalogo') return { tipo: 'catalogo' };
+  if (pathname === '/api/financeiro/extrato') return { tipo: 'extrato' };
+  if (pathname === '/api/financeiro/contratos') return { tipo: 'registrarContrato' };
+  if (pathname === '/api/financeiro/cobrancas') return { tipo: 'registrarCobranca' };
+  if (pathname === '/api/financeiro/recebimentos') return { tipo: 'registrarRecebimento' };
   let m = /^\/api\/financeiro\/concessoes\/([^/]+)\/conversao$/.exec(pathname);
   if (m?.[1]) return { tipo: 'converterConta', concessao_id: m[1] };
   m = /^\/api\/financeiro\/profissionais\/([^/]+)\/valores-acordados$/.exec(pathname);
   if (m?.[1]) return { tipo: 'valores', profissional_usuario_id: m[1] };
   m = /^\/api\/financeiro\/despesas\/([^/]+)\/retificacoes$/.exec(pathname);
   if (m?.[1]) return { tipo: 'retificarDespesa', despesa_id: m[1] };
+  m = /^\/api\/financeiro\/casos\/([^/]+)\/receita$/.exec(pathname);
+  if (m?.[1]) return { tipo: 'receitaCaso', paciente_id: m[1] };
+  m = /^\/api\/financeiro\/casos\/([^/]+)\/avulsos-sugeridos$/.exec(pathname);
+  if (m?.[1]) return { tipo: 'avulsosSugeridos', paciente_id: m[1] };
+  m = /^\/api\/financeiro\/contratos\/([^/]+)\/retificacoes$/.exec(pathname);
+  if (m?.[1]) return { tipo: 'retificarContrato', contrato_id: m[1] };
+  m = /^\/api\/financeiro\/cobrancas\/([^/]+)\/retificacoes$/.exec(pathname);
+  if (m?.[1]) return { tipo: 'retificarCobranca', cobranca_id: m[1] };
+  m = /^\/api\/financeiro\/recebimentos\/([^/]+)\/retificacoes$/.exec(pathname);
+  if (m?.[1]) return { tipo: 'retificarRecebimento', recebimento_id: m[1] };
   m = /^\/api\/financeiro\/casos\/([^/]+)\/despesas$/.exec(pathname);
   if (m?.[1]) return { tipo: 'despesas', paciente_id: m[1] };
   m = /^\/api\/financeiro\/casos\/([^/]+)\/despesas\/([^/]+)\/comprovante$/.exec(pathname);
@@ -131,9 +154,17 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
         rota.tipo === 'registrarValor' ||
         rota.tipo === 'registrarDespesa' ||
         rota.tipo === 'retificarDespesa' ||
+        rota.tipo === 'registrarContrato' ||
+        rota.tipo === 'retificarContrato' ||
+        rota.tipo === 'registrarCobranca' ||
+        rota.tipo === 'retificarCobranca' ||
+        rota.tipo === 'registrarRecebimento' ||
+        rota.tipo === 'retificarRecebimento' ||
         (rota.tipo === 'comprovante' && metodo === 'POST');
       if (escrita ? metodo !== 'POST' : metodo !== 'GET') return erro('nao_encontrado');
-      if (url.hash || (url.search && rota.tipo !== 'apuracao')) return erro('entrada_invalida');
+      const comConsulta =
+        rota.tipo === 'apuracao' || rota.tipo === 'extrato' || rota.tipo === 'avulsosSugeridos';
+      if (url.hash || (url.search && !comConsulta)) return erro('entrada_invalida');
       if (!uuidSchema.safeParse(request.headers.get('x-sessao')).success)
         return erro('nao_autenticado');
 
@@ -208,6 +239,111 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
             if (!consulta.success) return erro('entrada_invalida');
             contrato = financeiroHttp.consultarApuracao;
             comando = { operacao: 'consultarApuracao', ...consulta.data };
+            break;
+          }
+          case 'receitaCaso': {
+            const paciente = uuidSchema.safeParse(rota.paciente_id);
+            if (!paciente.success) return erro('entrada_invalida');
+            contrato = financeiroHttp.consultarReceitaCaso;
+            comando = { operacao: 'consultarReceitaCaso', paciente_id: paciente.data };
+            break;
+          }
+          case 'avulsosSugeridos': {
+            const paciente = uuidSchema.safeParse(rota.paciente_id);
+            const consulta = financeiroHttp.sugerirAvulsos.entrada.safeParse(
+              Object.fromEntries(url.searchParams),
+            );
+            if (!paciente.success || !consulta.success) return erro('entrada_invalida');
+            contrato = financeiroHttp.sugerirAvulsos;
+            comando = {
+              operacao: 'sugerirAvulsos',
+              paciente_id: paciente.data,
+              competencia: consulta.data.competencia,
+            };
+            break;
+          }
+          case 'extrato': {
+            const consulta = financeiroHttp.consultarExtratoReceita.entrada.safeParse(
+              Object.fromEntries(url.searchParams),
+            );
+            if (!consulta.success) return erro('entrada_invalida');
+            contrato = financeiroHttp.consultarExtratoReceita;
+            comando = {
+              operacao: 'consultarExtratoReceita',
+              competencia: consulta.data.competencia,
+            };
+            break;
+          }
+          case 'registrarContrato': {
+            const corpo = financeiroHttp.registrarContratoFamilia.entrada.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+            );
+            if (!corpo.success) return erro('entrada_invalida');
+            contrato = financeiroHttp.registrarContratoFamilia;
+            comando = { operacao: 'registrarContratoFamilia', ...corpo.data };
+            break;
+          }
+          case 'retificarContrato': {
+            const alvo = uuidSchema.safeParse(rota.contrato_id);
+            const corpo = financeiroHttp.retificarContratoFamilia.entrada.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+            );
+            if (
+              !alvo.success ||
+              !corpo.success ||
+              corpo.data.contrato_id.toLowerCase() !== alvo.data.toLowerCase()
+            )
+              return erro('entrada_invalida');
+            contrato = financeiroHttp.retificarContratoFamilia;
+            comando = { operacao: 'retificarContratoFamilia', ...corpo.data };
+            break;
+          }
+          case 'registrarCobranca': {
+            const corpo = financeiroHttp.registrarCobranca.entrada.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+            );
+            if (!corpo.success) return erro('entrada_invalida');
+            contrato = financeiroHttp.registrarCobranca;
+            comando = { operacao: 'registrarCobranca', ...corpo.data };
+            break;
+          }
+          case 'retificarCobranca': {
+            const alvo = uuidSchema.safeParse(rota.cobranca_id);
+            const corpo = financeiroHttp.retificarCobranca.entrada.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+            );
+            if (
+              !alvo.success ||
+              !corpo.success ||
+              corpo.data.cobranca_id.toLowerCase() !== alvo.data.toLowerCase()
+            )
+              return erro('entrada_invalida');
+            contrato = financeiroHttp.retificarCobranca;
+            comando = { operacao: 'retificarCobranca', ...corpo.data };
+            break;
+          }
+          case 'registrarRecebimento': {
+            const corpo = financeiroHttp.registrarRecebimento.entrada.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+            );
+            if (!corpo.success) return erro('entrada_invalida');
+            contrato = financeiroHttp.registrarRecebimento;
+            comando = { operacao: 'registrarRecebimento', ...corpo.data };
+            break;
+          }
+          case 'retificarRecebimento': {
+            const alvo = uuidSchema.safeParse(rota.recebimento_id);
+            const corpo = financeiroHttp.retificarRecebimento.entrada.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+            );
+            if (
+              !alvo.success ||
+              !corpo.success ||
+              corpo.data.recebimento_id.toLowerCase() !== alvo.data.toLowerCase()
+            )
+              return erro('entrada_invalida');
+            contrato = financeiroHttp.retificarRecebimento;
+            comando = { operacao: 'retificarRecebimento', ...corpo.data };
             break;
           }
           case 'registrarValor': {

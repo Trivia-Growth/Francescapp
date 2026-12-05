@@ -24,6 +24,8 @@ import type { AdaptadorCifra } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import type { carregarCofreNativo } from './cofre-nativo.ts';
+import { lerCompromissosFamilia } from './compromissos-caso.ts';
+import { rotuloTipoCompromisso } from '../../../packages/contracts/src/compromisso-caso.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
 
@@ -313,7 +315,36 @@ export async function atenderAcompanhamentoFamilia(
     }
     const cifrada = acompanhamentoFamiliaRpcSchema.parse(resultado.data);
     if (cifrada.paciente_id !== pacienteId) return erro('servico_indisponivel');
-    const dados = await projetarAcompanhamento(cifrada, cofre.cifra);
+    // Só depois da leitura principal autorizada. Falha ou interruptor desligado deixa só as
+    // publicações manuais.
+    const [dados, doCaso] = await Promise.all([
+      projetarAcompanhamento(cifrada, cofre.cifra),
+      lerCompromissosFamilia(
+        {
+          cliente: contexto.cliente,
+          cofre,
+          keyIdAtestado,
+          usuarioId: usuario.data.user.id,
+          sessaoId,
+          signal: request.signal,
+        },
+        pacienteId,
+      ),
+    ]);
+    const sistema = doCaso ?? [];
+    if (sistema.length) {
+      dados.compromissos = [
+        ...dados.compromissos,
+        ...sistema.map((caso) => ({
+          id: caso.id,
+          titulo: rotuloTipoCompromisso[caso.tipo],
+          inicio: caso.inicio,
+          fim: caso.fim,
+          profissional: null,
+          caso,
+        })),
+      ].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+    }
     request.signal.throwIfAborted();
     return Response.json({ dados, request_id: requestId }, { headers });
   } catch {

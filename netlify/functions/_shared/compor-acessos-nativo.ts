@@ -3,6 +3,7 @@ import { isAuthWeakPasswordError } from '@supabase/supabase-js';
 import { criarAdministradorAuthNativo } from './auth-nativo/admin.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
+import { calcularHmacEmailConcessao } from '../../../supabase/functions/_shared/hmac-email-concessao.ts';
 import {
   configurarDependenciasNativas,
   type DependenciasNativas,
@@ -86,6 +87,7 @@ export async function comporAcessosNativo(
         };
       },
       cifra: cofre.cifra,
+      hmacEmail: (email) => calcularHmacEmailConcessao(configuradas.pool, email),
       atestador: cofre.atestador,
       metadados: (id) => metadadosAtestadoNativo(configuradas.keyIdAtestado, id, Date.now()),
       executar: async (transporte) => {
