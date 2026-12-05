@@ -99,3 +99,24 @@ it('negativo: recusa do servidor não afirma sucesso e desfaz a marca na tela', 
     desmontar();
   }
 });
+
+it('conta do Financeiro na lista não derruba a tela e não é marcável (fatia 7)', async () => {
+  const raiz = document.createElement('div');
+  const listar = vi.fn(async () => [
+    pessoa(),
+    pessoa({
+      concessao_id: 'e0000000-0000-4000-8000-000000000002',
+      email: 'financeiro.ficticio@example.test',
+      perfil: 'financeiro' as unknown as 'profissional',
+    }),
+  ]);
+  const desmontar = montarHabilitacaoPlanoCrise(raiz, { listar, gravar: vi.fn() });
+  try {
+    await vi.waitFor(() => expect(raiz.textContent).toContain('financeiro.ficticio@example.test'));
+    expect(raiz.textContent).toContain('Conta do Financeiro não aprova plano de crise.');
+    const caixas = [...raiz.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(caixas.map((caixa) => caixa.disabled)).toEqual([false, true]);
+  } finally {
+    desmontar();
+  }
+});

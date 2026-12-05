@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import {
   apuracaoRepasseSchema,
+  catalogoFinanceiroSchema,
+  contaConvertidaSchema,
+  converterContaFinanceiroSchema,
   audienciaFinanceiraSchema,
   despesaVersaoSchema,
   envioComprovanteSchema,
@@ -50,6 +53,22 @@ export const financeiroHttp = {
     caminho: '/api/financeiro/concessoes',
     entrada: gravarConcessaoFinanceiraSchema,
     saida: concessaoFinanceiraSchema,
+  },
+  /** Fatia 7: conversão de conta profissional marcada em conta `financeiro`. Só o
+   * Administrador; o banco recusa conta com vínculo de caso vigente (`conflito`). */
+  converterConta: {
+    metodo: 'POST',
+    caminho: '/api/financeiro/concessoes/:concessao_id/conversao',
+    entrada: converterContaFinanceiroSchema,
+    saida: contaConvertidaSchema,
+  },
+  /** Fatia 7: equipe e casos por nome, para as listas de escolha. Mesma audiência das demais
+   * rotas; o profissional ainda marcado recebe só os casos com vínculo vigente. */
+  consultarCatalogo: {
+    metodo: 'GET',
+    caminho: '/api/financeiro/catalogo',
+    entrada: vazio,
+    saida: catalogoFinanceiroSchema,
   },
   registrarValorAcordado: {
     metodo: 'POST',

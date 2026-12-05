@@ -1,7 +1,7 @@
 -- FR-106: usa as duas formas de admissão de família com JWTs e dados fictícios.
 \ir acompanhamento_familia_local.sql
 \ir ../migrations/20261126300000_avisos_no_app.sql
-\ir ../migrations/20261205700000_avisos_familia.sql
+\ir ../migrations/20261208200000_avisos_familia.sql
 
 begin;
 set local role ffcmapp_portal_familia_owner;

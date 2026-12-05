@@ -1200,6 +1200,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/financeiro/concessoes/:concessao_id/conversao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/concessoes/:concessao_id/conversao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_138ADE0399F356DF95C34305"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/catalogo"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/catalogo"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_BB91171899D4514B7C6C19DF"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/financeiro/valores-acordados"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/valores-acordados"
   status = 200

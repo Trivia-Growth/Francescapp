@@ -43,6 +43,8 @@ function servico(sobrepor: Partial<ServicoFinanceiro> = {}) {
   return {
     listarConcessoes: vi.fn().mockResolvedValue(linhas()),
     gravarConcessao: vi.fn(),
+    converterConta: vi.fn(),
+    consultarCatalogo: vi.fn(),
     consultarAudiencia: vi.fn(),
     listarValores: vi.fn(),
     registrarValor: vi.fn(),
@@ -144,4 +146,67 @@ it('a negativa de quem não é Administrador aparece sem lista nenhuma', async (
     expect(raiz.textContent).toContain('Sua conta não pode ver quem vê o financeiro'),
   );
   expect(raiz.querySelectorAll('form')).toHaveLength(0);
+});
+
+/* Fatia 7: conversão de conta profissional marcada em conta do Financeiro. */
+const botaoDe = (raiz: HTMLElement, texto: string) => {
+  const alvo = [...raiz.querySelectorAll('button')].find((item) => item.textContent === texto);
+  if (!alvo) throw new Error(`Botão ausente: ${texto}`);
+  return alvo;
+};
+
+it('converte a conta marcada só depois da confirmação, com a versão mostrada', async () => {
+  const raiz = document.createElement('div');
+  const converterConta = vi.fn().mockResolvedValue({});
+  const api = servico({ converterConta });
+  montarFinanceiroConcessaoAdministracao(raiz, api);
+  await vi.waitFor(() => botaoDe(raiz, 'Converter em conta do Financeiro'));
+  // Administrador não recebe a oferta: só a linha da profissional marcada.
+  expect(raiz.querySelectorAll('button').length).toBeGreaterThan(0);
+  expect(
+    [...raiz.querySelectorAll('button')].filter(
+      (item) => item.textContent === 'Converter em conta do Financeiro',
+    ),
+  ).toHaveLength(1);
+  botaoDe(raiz, 'Converter em conta do Financeiro').click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('precisa entrar de novo'));
+  expect(converterConta).not.toHaveBeenCalled();
+  botaoDe(raiz, 'Confirmar conversão').click();
+  await vi.waitFor(() => expect(converterConta).toHaveBeenCalledTimes(1));
+  expect(converterConta.mock.calls[0]?.slice(0, 2)).toEqual([concessaoColega, 2]);
+  await vi.waitFor(() => expect(api.listarConcessoes).toHaveBeenCalledTimes(2));
+});
+
+it('recusa da conversão explica vínculo de caso e não recarrega como sucesso', async () => {
+  const raiz = document.createElement('div');
+  const converterConta = vi.fn().mockRejectedValue(new FalhaApi('conflito', 409));
+  const api = servico({ converterConta });
+  montarFinanceiroConcessaoAdministracao(raiz, api);
+  await vi.waitFor(() => botaoDe(raiz, 'Converter em conta do Financeiro'));
+  botaoDe(raiz, 'Converter em conta do Financeiro').click();
+  await vi.waitFor(() => botaoDe(raiz, 'Confirmar conversão'));
+  botaoDe(raiz, 'Confirmar conversão').click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('ainda está vinculada a algum caso'));
+  expect(api.listarConcessoes).toHaveBeenCalledTimes(1);
+});
+
+it('a conta do Financeiro aparece como tal, sem marca a alternar', async () => {
+  const raiz = document.createElement('div');
+  const listarConcessoes = vi.fn().mockResolvedValue([
+    {
+      concessao_id: concessaoColega,
+      usuario_id: 'd0000000-0000-4000-8000-000000000004',
+      email: 'bia.ficticia@exemplo.test',
+      perfil: 'financeiro',
+      estado: 'vinculada',
+      habilitado: false,
+      versao: 3,
+    },
+  ]);
+  montarFinanceiroConcessaoAdministracao(raiz, servico({ listarConcessoes }));
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Conta do Financeiro: vê o financeiro'),
+  );
+  expect(caixaDe(raiz, concessaoColega)?.disabled).toBe(true);
+  expect(raiz.textContent).toContain('1 conta do Financeiro');
 });

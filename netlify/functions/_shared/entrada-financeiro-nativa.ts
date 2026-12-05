@@ -76,6 +76,8 @@ type Rota =
   | { tipo: 'audiencia' }
   | { tipo: 'listarConcessoes' }
   | { tipo: 'gravarConcessao' }
+  | { tipo: 'converterConta'; concessao_id: string }
+  | { tipo: 'catalogo' }
   | { tipo: 'valores'; profissional_usuario_id: string }
   | { tipo: 'registrarValor' }
   | { tipo: 'despesas'; paciente_id: string }
@@ -93,7 +95,10 @@ function reconhecer(pathname: string): Rota | null {
   if (pathname === '/api/financeiro/valores-acordados') return { tipo: 'registrarValor' };
   if (pathname === '/api/financeiro/despesas') return { tipo: 'registrarDespesa' };
   if (pathname === '/api/financeiro/apuracoes') return { tipo: 'apuracao' };
-  let m = /^\/api\/financeiro\/profissionais\/([^/]+)\/valores-acordados$/.exec(pathname);
+  if (pathname === '/api/financeiro/catalogo') return { tipo: 'catalogo' };
+  let m = /^\/api\/financeiro\/concessoes\/([^/]+)\/conversao$/.exec(pathname);
+  if (m?.[1]) return { tipo: 'converterConta', concessao_id: m[1] };
+  m = /^\/api\/financeiro\/profissionais\/([^/]+)\/valores-acordados$/.exec(pathname);
   if (m?.[1]) return { tipo: 'valores', profissional_usuario_id: m[1] };
   m = /^\/api\/financeiro\/despesas\/([^/]+)\/retificacoes$/.exec(pathname);
   if (m?.[1]) return { tipo: 'retificarDespesa', despesa_id: m[1] };
@@ -122,6 +127,7 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
       if (rota.tipo === 'listarConcessoes' && metodo === 'POST') rota = { tipo: 'gravarConcessao' };
       const escrita =
         rota.tipo === 'gravarConcessao' ||
+        rota.tipo === 'converterConta' ||
         rota.tipo === 'registrarValor' ||
         rota.tipo === 'registrarDespesa' ||
         rota.tipo === 'retificarDespesa' ||
@@ -161,6 +167,21 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
             if (!corpo.success) return erro('entrada_invalida');
             contrato = financeiroHttp.gravarConcessao;
             comando = { operacao: 'gravarConcessao', ...corpo.data };
+            break;
+          }
+          case 'converterConta': {
+            const concessao = uuidSchema.safeParse(rota.concessao_id);
+            const corpo = financeiroHttp.converterConta.entrada.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+            );
+            if (!concessao.success || !corpo.success) return erro('entrada_invalida');
+            contrato = financeiroHttp.converterConta;
+            comando = { operacao: 'converterConta', concessao_id: concessao.data, ...corpo.data };
+            break;
+          }
+          case 'catalogo': {
+            contrato = financeiroHttp.consultarCatalogo;
+            comando = { operacao: 'consultarCatalogo' };
             break;
           }
           case 'valores': {
