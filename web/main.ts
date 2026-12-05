@@ -1907,6 +1907,10 @@ function secoesDaFicha(
                 consultar: portal.consultarAcompanhamento,
                 diarioLiberado: secoesDisponiveisDaFicha()?.includes('diario') === true,
                 aoPerderAcesso: portal.aoPerderAcesso,
+                pedirRemarcacao: (
+                  compromissoId: string,
+                  entrada: Parameters<typeof api.pedirRemarcacaoFamilia>[2],
+                ) => api.pedirRemarcacaoFamilia(paciente.id, compromissoId, entrada),
               },
             ),
         }),
@@ -4726,6 +4730,9 @@ function mostrarHome(): void {
           : null;
       },
       lerAgenda: lerAgendaOperacao,
+      // J5: previstos dos casos em que atua, inclusive a visão mínima dos colegas.
+      lerCompromissos: (filtros, sinal) =>
+        api.consultarCompromissosCaso(filtros, AbortSignal.any([sinal, controle.signal])),
       listarCasos: (cursor, sinal) =>
         api.listarPacientes(cursor, undefined, AbortSignal.any([sinal, controle.signal])),
       acessoPerdido: homeEditorial.acessoPerdido,
@@ -4910,6 +4917,18 @@ let arvoreAgendaOperacao: ReturnType<typeof createRoot> | null = null;
 let revalidacaoAgendaOperacao = 0;
 const lerAgendaOperacao: typeof api.consultarAgendaOperacao = (filtros, sinal) =>
   api.consultarAgendaOperacao(filtros, sinal);
+// J5/J6: com o interruptor desligado a rota responde 404 e a Agenda segue só com turnos.
+const servicoCompromissos = {
+  ler: (filtros: Parameters<typeof api.consultarCompromissosCaso>[0], sinal: AbortSignal) =>
+    api.consultarCompromissosCaso(filtros, sinal),
+  criar: (entrada: Parameters<typeof api.criarCompromissoCaso>[0]) =>
+    api.criarCompromissoCaso(entrada),
+  alterar: (id: string, entrada: Parameters<typeof api.alterarCompromissoCaso>[1]) =>
+    api.alterarCompromissoCaso(id, entrada),
+  lerRemarcacoes: (sinal: AbortSignal) => api.consultarRemarcacoes(sinal),
+  decidir: (id: string, entrada: Parameters<typeof api.decidirRemarcacao>[1]) =>
+    api.decidirRemarcacao(id, entrada),
+};
 
 function fecharAgendaOperacao(): void {
   if (!arvoreAgendaOperacao) return;
@@ -4948,7 +4967,14 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
     ({ AgendaOperacao }) => {
       if (arvoreAgendaOperacao !== arvore || revalidacaoAgendaOperacao !== revalidacao) return;
       flushSync(() =>
-        arvore.render(createElement(AgendaOperacao, { ler: lerAgendaOperacao, revalidacao })),
+        arvore.render(
+          createElement(AgendaOperacao, {
+            ler: lerAgendaOperacao,
+            revalidacao,
+            compromissos: servicoCompromissos,
+            usuarioId: sessao?.usuario.id,
+          }),
+        ),
       );
       if (focarTitulo || primeiraEntrada) elemento('agenda-operacao-titulo').focus();
     },

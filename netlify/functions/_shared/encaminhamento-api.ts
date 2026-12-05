@@ -40,6 +40,7 @@ import { createHash } from 'node:crypto';
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
+  'compromissos',
   'equipe-caso',
   'meus-casos',
   'operacao',
@@ -257,6 +258,16 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
+  // J5 e J6: compromissos do caso e remarcação pela família (E12, só na agregadora).
+  { padrao: '/api/agenda/compromissos', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/compromissos/:compromisso_id', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/remarcacoes', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/remarcacoes/:pedido_id', funcao: 'compromissos', destino: 'api' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/compromissos/:compromisso_id/remarcacao',
+    funcao: 'compromissos',
+    destino: 'api',
+  },
   { padrao: caminhosCentralOperacao.atencao, funcao: 'operacao', destino: 'api' },
   { padrao: caminhosCentralOperacao.indicadores, funcao: 'operacao', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
