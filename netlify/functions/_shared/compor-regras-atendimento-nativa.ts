@@ -67,6 +67,7 @@ export async function comporRegrasAtendimentoNativa(
       const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
         p_rota: rotaDoPedido(request),
+        p_aceitar_familiar: true,
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
