@@ -40,6 +40,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'avisos-familia',
   'operacao',
   'revisao-plano',
+  'tour',
 ];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
@@ -405,6 +406,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/acessos', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/avisos', funcao: 'avisos', destino: 'api' },
+  { padrao: '/api/tour', funcao: 'tour', destino: 'api' },
   {
     padrao: '/api/familiar/pacientes/:paciente_id/avisos',
     funcao: 'avisos-familia',

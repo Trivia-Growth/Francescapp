@@ -98,3 +98,9 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 ### Próximo passo
 
 As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.
+
+## J13 · Tour de primeiro acesso (branch `claude/j13-tour-primeiro-acesso`)
+
+- **Onde está:** 15.1 e 15.2 implementadas (06/12/2026); ativação do PR pendente (gate local, prova conectada, revisão independente, CI).
+- **Decisões aplicadas:** o servidor escolhe o tour pelo perfil da conta e, no perfil profissional, pela responsabilidade vigente por caso ativo (Case Manager); a primeira marca vale (concluir ou pular grava uma vez); Esc pula; "Rever o tour" não grava; falha de rede ou permissão nunca abre nem bloqueia nada. Interruptor `ffcm.tour.ativo` nasce desligado para não surpreender quem já usa o sistema; a Administradora liga em Configuração.
+- **Evidência já obtida:** prova SQL `scripts/local/com-trava.sh banco scripts/local/pg.sh sh scripts/testar-tour-primeiro-acesso-local.sh` → exit 0 (positivos por perfil, primeira marca vale, outro aparelho, CM transferido ou encerrado, negativas de sessão alheia, sem JWT, revogada, conta inativa, interruptor desligado, acesso direto à tabela e grants). Mutação na regra "última versão do caso" faz a prova falhar em `CM_TRANSFERIDO`. Vitest dos arquivos novos e de `encaminhamento-api.test.ts` verdes.
