@@ -25,3 +25,15 @@ begin
   insert into auth.sessions(id, user_id) values
     ('47000000-0000-4000-8000-00000000000a', conta), ('47000000-0000-4000-8000-00000000000b', conta);
 end $$;
+-- Conta sem reserva interna (Auth existe, nenhuma linha gerenciada): recusa auditada.
+do $$
+declare r jsonb;
+begin
+  insert into auth.users(id, email, email_confirmed_at) values ('47000000-0000-4000-8000-000000000003', 'sem-reserva@example.test', clock_timestamp());
+  insert into auth.sessions(id, user_id) values ('47000000-0000-4000-8000-00000000000c', '47000000-0000-4000-8000-000000000003');
+  perform public.acessos_claims_fixture('47000000-0000-4000-8000-000000000003', '47000000-0000-4000-8000-00000000000c', 'password');
+  set local role authenticated; r := api.admitir_sessao_interna_nativa(gen_random_uuid()); reset role;
+  if r is not null or not exists (select 1 from auditoria.evento x where x.ator_auth_id = '47000000-0000-4000-8000-000000000003'
+      and x.acao = 'admitir_sessao_gerenciada' and x.resultado = 'negado')
+  then raise exception 'BARREIRA_SEM_RESERVA_ADMITIDA: %', r; end if;
+end $$;

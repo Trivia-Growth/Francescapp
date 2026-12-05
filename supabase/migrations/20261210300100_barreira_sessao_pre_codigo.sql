@@ -90,8 +90,10 @@ begin
  end if;
  select * into g from identidade.acesso_gerenciado x
   where x.usuario_id=auth_privado.uid() and x.metodo='interno' for share;
- if found and g.ativado_em is not null
-  and coalesce(auth_privado.sessao_criada_em(),'-infinity'::timestamptz) < g.ativado_em then
+ -- Sem conta interna gerenciada não há entrada por senha (a reserva interna grava o usuário
+ -- antes de criar no Auth): recusa auditada, sem delegar a leitura sem trava.
+ if not found or (g.ativado_em is not null
+  and coalesce(auth_privado.sessao_criada_em(),'-infinity'::timestamptz) < g.ativado_em) then
   return identidade.recusar_admissao_familiar_gerenciada(p_request_id);
  end if;
  return identidade.sessao_gerenciada_nativa(p_request_id,true);

@@ -26,7 +26,7 @@ select public.acessos_claims_fixture('$conta', '47000000-0000-4000-8000-00000000
 set local role authenticated;
 select api.confirmar_email_acesso_interno_nativo(gen_random_uuid())->>'ok';
 reset role;
-select pg_sleep(2);
+select pg_sleep(3);
 commit;
 SQL
 ativacao=$!
@@ -34,21 +34,29 @@ sleep 1
 # B: no meio da ativação, a sessão de senha anterior ao código tenta ser admitida. Ela precisa
 # ESPERAR a ativação (trava da linha da conta) e então ler a barreira já gravada; sem a trava,
 # barreira e estado podiam sair de versões diferentes da linha (corrida da revisão de 05/12).
-inicio=$(date +%s%N)
-admissao=$(sql <<SQL
+sql >"$temporario/b.out" 2>&1 <<SQL &
 begin;
 select public.acessos_claims_fixture('$conta', '47000000-0000-4000-8000-00000000000a', 'password');
 set local role authenticated;
 select coalesce(api.admitir_sessao_interna_nativa(gen_random_uuid())::text, 'NULA');
 commit;
 SQL
-)
-espera_ms=$(( ($(date +%s%N) - inicio) / 1000000 ))
+admitindo=$!
+# Observa a espera de B na trava enquanto A ainda não terminou (sincronização, não tempo).
+esperou=0
+for _ in $(seq 1 40); do
+  if [ "$(sql -c "select count(*) from pg_stat_activity where wait_event_type='Lock' and query like '%admitir_sessao_interna_nativa%' and pid<>pg_backend_pid()")" -ge 1 ]; then
+    kill -0 "$ativacao" 2>/dev/null && esperou=1
+    break
+  fi
+  sleep 0.05
+done
+wait "$admitindo"
 wait "$ativacao"
+[ "$esperou" = 1 ] || { echo 'BARREIRA_ADMISSAO_NAO_ESPEROU_A_ATIVACAO' >&2; exit 1; }
+admissao=$(grep -v '^$' "$temporario/b.out" | tail -1)
 grep -qx true "$temporario/a.out" || { cat "$temporario/a.out" >&2; echo 'BARREIRA_ATIVACAO_FALHOU' >&2; exit 1; }
-admissao=$(printf '%s\n' "$admissao" | grep -v '^$' | tail -1)
 [ "$admissao" = NULA ] || { echo "BARREIRA_CORRIDA_ADMITIU: $admissao" >&2; exit 1; }
-[ "$espera_ms" -ge 600 ] || { echo "BARREIRA_ADMISSAO_NAO_ESPEROU_A_ATIVACAO: ${espera_ms} ms" >&2; exit 1; }
 [ "$(sql -c "select count(*) from auditoria.evento where ator_usuario_id='$conta' and acao='admitir_sessao_gerenciada' and resultado='negado'")" -ge 1 ] ||
   { echo 'BARREIRA_RECUSA_SEM_AUDITORIA' >&2; exit 1; }
 [ "$(sql -c "select count(*) from identidade.sessao where usuario_id='$conta'")" = 0 ] ||
