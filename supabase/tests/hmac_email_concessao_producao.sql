@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261208500000_hmac_email_concessao_vault sobre o ESQUEMA DE PRODUÇÃO restaurado
+-- 20261208800000_hmac_email_concessao_vault sobre o ESQUEMA DE PRODUÇÃO restaurado
 -- (scripts/local/base-producao.sh). Dados fictícios, Vault com chaves fictícias, Auth com stand-ins.
 --
 -- Fase A (reparo): uma reserva interna presa, com `email_hmac` da chave HMAC geral e usuário Auth
@@ -67,7 +67,7 @@ insert into identidade.acesso_gerenciado(operacao_id, usuario_id, nome_cifrado, 
   from hm_teste.hm_ids, lateral (values (op_presa, u_presa, 'presa@example.test'), (op_alheia, u_alheia, 'alheia@example.test')) v(op, u, email);
 
 \c - postgres
-\ir ../migrations/20261208500000_hmac_email_concessao_vault.sql
+\ir ../migrations/20261208800000_hmac_email_concessao_vault.sql
 \c - supabase_admin
 
 do $$
