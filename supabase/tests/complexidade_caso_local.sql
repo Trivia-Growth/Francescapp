@@ -10,6 +10,7 @@
 \ir ../migrations/20261212800000_complexidade_caso.sql
 
 begin;
+\ir supervisao_financeiro_fixture_local.sql
 create function pg_temp.pedir(sid uuid, acao text, entrada jsonb, assinar boolean default true)
 returns jsonb language plpgsql as $$
 declare pedido uuid := gen_random_uuid(); transporte jsonb; resposta jsonb;
@@ -35,6 +36,7 @@ declare
   entrada jsonb := paciente || jsonb_build_object('id', gen_random_uuid(),
     'versao', 0, 'nivel', 'intensiva', 'justificativa', public.acessos_envelope_fixture());
   cm uuid; outro uuid; profissional uuid; familia uuid;
+  financeiro uuid := gen_random_uuid(); sid_fin uuid := gen_random_uuid();
   sid_cm uuid := gen_random_uuid(); sid_outro uuid := gen_random_uuid();
   sid_prof uuid := gen_random_uuid(); sid_fam uuid := gen_random_uuid();
   usuario record; resposta jsonb; auditoria_id uuid;
@@ -70,6 +72,18 @@ begin
       end if;
     end if;
   end loop;
+  perform pg_temp.ator_financeiro(financeiro, sid_fin, public.acessos_envelope_fixture());
+  perform public.acessos_claims_fixture(financeiro,sid_fin,'oauth');
+  set local role authenticated;
+  resposta := api.consultar_sessao_nativa(gen_random_uuid());
+  reset role;
+  if resposta#>>'{usuario,perfil}' is distinct from 'financeiro' then
+    raise exception 'FIXTURE_FINANCEIRO_SEM_SESSAO';
+  end if;
+  if pg_temp.pedir(sid_fin,'consultar',paciente)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.pedir(sid_fin,'classificar',entrada)#>>'{erro,codigo}' is distinct from 'sem_permissao' then
+    raise exception 'FINANCEIRO_ACESSOU_CLASSIFICACAO';
+  end if;
   insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,resultado,request_id)
     values (gen_random_uuid(),admin,'fixture','paciente','permitido',gen_random_uuid()) returning id into auditoria_id;
   insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
@@ -81,6 +95,15 @@ begin
     or resposta->'carga_sem_responsavel' is distinct from resposta->'casos_sem_responsavel'
     or coalesce((resposta->>'casos_sem_responsavel')::integer,0) = 0 then
     raise exception 'SEM_CLASSIFICACAO_DEVE_CONTAR_UM: %', resposta;
+  end if;
+
+  update identidade.configuracao_sistema set valor = '2' where chave = 'ffcm.complexidade.pesos.baixa';
+  resposta := pg_temp.pedir(sid_admin,'indicadores','{}')->'carteira';
+  if resposta#>>'{responsaveis,0,carga_ponderada}' is distinct from '2'
+    or resposta#>>'{pesos_complexidade,baixa}' is distinct from '2'
+    or (resposta->>'carga_sem_responsavel')::numeric is distinct from (resposta->>'casos_sem_responsavel')::numeric * 2
+    or exists (select 1 from cadastro.complexidade_caso) then
+    raise exception 'SEM_CLASSIFICACAO_USA_PESO_BAIXA_SEM_CRIAR_NIVEL: %', resposta;
   end if;
 
   perform public.acessos_claims_fixture(cm,sid_cm,'password');
@@ -99,11 +122,29 @@ begin
   if pg_temp.pedir(sid_admin,'indicadores','{}')#>>'{carteira,responsaveis,0,carga_ponderada}' is distinct from '7' then
     raise exception 'PESO_NAO_RECALCULADO';
   end if;
+  update cadastro.acesso_paciente set revogada_em = clock_timestamp(),
+    revogado_por_usuario_id = admin, motivo_revogacao_cifrado = motivo_concessao_cifrado
+    where paciente_id = caso_a and usuario_id = admin and revogada_em is null;
+  if exists (select 1 from cadastro.acesso_paciente where paciente_id = caso_a
+      and usuario_id = admin and revogada_em is null)
+    or pg_temp.pedir(sid_admin,'consultar',paciente)->'justificativa' is distinct from entrada->'justificativa' then
+    raise exception 'ADMIN_SEM_VINCULO_NAO_LEU_JUSTIFICATIVA';
+  end if;
   resposta := pg_temp.pedir(sid_admin,'classificar',entrada || jsonb_build_object('id',gen_random_uuid(),
     'versao', 1,'nivel','moderada'));
   if resposta->>'versao' is distinct from '2'
     or (select array_agg(nivel order by versao) from cadastro.complexidade_caso where paciente_id = caso_a)
       is distinct from array['intensiva','moderada'] then raise exception 'HISTORICO_OU_ADMIN: %', resposta; end if;
+  if not exists (
+    select 1 from cadastro.complexidade_caso c join auditoria.evento e on e.id = c.auditoria_id
+    where c.paciente_id = caso_a and c.versao = 2 and e.ator_usuario_id = admin
+      and e.objeto_id = caso_a and e.acao = 'api.complexidade_caso.classificar' and e.resultado = 'permitido'
+  ) or not exists (
+    select 1 from auditoria.evento e where e.ator_usuario_id = admin and e.objeto_id = caso_a
+      and e.acao = 'api.complexidade_caso.consultar' and e.resultado = 'permitido'
+  ) then
+    raise exception 'ADMIN_SEM_VINCULO_NAO_AUDITADA';
+  end if;
 
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin, motivo_revogacao_cifrado = motivo_concessao_cifrado
     where paciente_id = caso_a and usuario_id = cm;
@@ -114,3 +155,4 @@ begin
   end if;
 end $$;
 rollback;
+\ir ../drafts/20261212800000_complexidade_caso_rollback.sql

@@ -43,16 +43,16 @@ import { createHash } from 'node:crypto';
 // E12: domínios novos sem uma função legada para reversão por caminho.
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
-  'complexidade-caso',
-  'contatos-coordenacao',
   'avisos-familia',
   'busca',
+  'complexidade-caso',
   'compromissos',
+  'contatos-coordenacao',
   'equipe-caso',
   'meus-casos',
   'operacao',
-  'revisao-plano',
   'progresso-objetivos',
+  'revisao-plano',
   'tour',
 ];
 

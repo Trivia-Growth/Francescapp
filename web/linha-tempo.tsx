@@ -1,7 +1,3 @@
-import {
-  areaContatoCoordenacao,
-  modeloContatoCoordenacao,
-} from '../packages/contracts/src/contato-coordenacao.js';
 /* Linha do tempo do caso (FR-007), composta pela ficha em React.
  *
  * 1. VIS-012. A ficha desmonta o painel ao sair da seção. A guarda de geração
@@ -33,6 +29,10 @@ import {
  * aqui não há prova nenhuma atribuindo `.value` cru e despachando evento à mão, e os
  * filtros não têm texto de rascunho para perder com um "repaint" perdido.
  */
+import {
+  areaContatoCoordenacao,
+  modeloContatoCoordenacao,
+} from '../packages/contracts/src/contato-coordenacao.js';
 import { History } from 'lucide-react';
 import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';

@@ -4,12 +4,15 @@
 \ir ../migrations/20261212800001_contato_coordenacao.sql
 
 begin;
+\ir supervisao_financeiro_fixture_local.sql
 do $$
 declare
   profissional uuid := '10000000-0000-4000-8000-000000000002';
   sessao_prof uuid := '20000000-0000-4000-8000-000000000002';
   familia uuid := '10000000-0000-4000-8000-000000000004';
   sessao_fam uuid := '20000000-0000-4000-8000-000000000004';
+  financeiro uuid := gen_random_uuid();
+  sessao_fin uuid := gen_random_uuid();
   caso uuid := '40000000-0000-4000-8000-000000000001';
   outro_caso uuid := '40000000-0000-4000-8000-000000000002';
   contato uuid := gen_random_uuid();
@@ -18,7 +21,7 @@ declare
   chave text := gen_random_uuid()::text;
   geracao bigint;
   comando jsonb; diario jsonb; resposta jsonb; sem_tarefa jsonb;
-  dados jsonb;
+  dados jsonb; ator record; tentativa uuid; versao uuid;
 begin
   if has_function_privilege('anon','api.registrar_contato_coordenacao(jsonb,jsonb)','execute')
     or has_function_privilege('service_role','api.registrar_contato_coordenacao(jsonb,jsonb)','execute')
@@ -85,6 +88,32 @@ begin
       where d->>'diario_registro_id' = contato::text)
   then raise exception 'FAMILIA_LEU_CONTATO_INTERNO'; end if;
 
+  perform pg_temp.ator_financeiro(financeiro, sessao_fin, public.envelope_diario_fixture('a'));
+  -- Força vínculo na fixture para exercitar a barreira de perfil do Diário
+  -- mesmo diante de um vínculo indevido de uma conta de Financeiro.
+  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+    values (gen_random_uuid(),caso,financeiro,'10000000-0000-4000-8000-000000000001',public.envelope_diario_fixture('a'));
+  for ator in select * from (values
+      (familia,sessao_fam,'password','entrada_invalida','FAMILIA'),
+      (financeiro,sessao_fin,'oauth','sem_permissao','FINANCEIRO')
+    ) p(id,sid,metodo,erro,perfil) loop
+    tentativa := gen_random_uuid();
+    versao := gen_random_uuid();
+    perform public.claims_diario_fixture(ator.id,ator.sid,ator.metodo);
+    sem_tarefa := public.assinar_diario_fixture((dados - 'tarefa_id') ||
+      jsonb_build_object('request_id',gen_random_uuid(),'diario_registro_id',tentativa,
+        'registro_id',versao,'chave_idempotencia',gen_random_uuid()::text,
+        'aad',public.aad_diario_fixture(caso,tentativa,versao,1,'conteudo')),
+      'api.gravar_diario',ator.id,ator.sid);
+    set local role authenticated;
+    resposta := api.registrar_contato_coordenacao(sem_tarefa,null);
+    reset role;
+    if resposta#>>'{erro,codigo}' is distinct from ator.erro
+      or exists (select 1 from cadastro.diario_registro d where d.id = tentativa) then
+      raise exception '%_GRAVOU_CONTATO: %', ator.perfil, resposta;
+    end if;
+  end loop;
+
   update cadastro.acesso_paciente a set revogada_em = clock_timestamp(),
     revogado_por_usuario_id = '10000000-0000-4000-8000-000000000001', motivo_revogacao_cifrado = motivo_concessao_cifrado
   where a.paciente_id = caso and a.usuario_id = profissional and a.revogada_em is null;
@@ -97,3 +126,4 @@ begin
   end if;
 end $$;
 rollback;
+\ir ../drafts/20261212800001_contato_coordenacao_rollback.sql

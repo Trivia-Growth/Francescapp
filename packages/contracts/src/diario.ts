@@ -1,5 +1,5 @@
-import { areaContatoCoordenacao, detalhesContatoSchema } from './contato-coordenacao.ts';
 import { z } from 'zod';
+import { areaContatoCoordenacao, detalhesContatoSchema } from './contato-coordenacao.ts';
 import { uuidSchema } from './comum.ts';
 import { modeloRegistroSchema } from './registro-rapido.ts';
 import { relatoTextualSchema } from './relato-textual.ts';

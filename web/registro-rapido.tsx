@@ -1,6 +1,6 @@
+import { Mic, PencilLine } from 'lucide-react';
 import { areaContatoCoordenacao } from '../packages/contracts/src/contato-coordenacao.js';
 import type { PortasContato } from './contato-coordenacao.js';
-import { Mic, PencilLine } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import {

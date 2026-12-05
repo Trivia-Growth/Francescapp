@@ -81,145 +81,54 @@ grant create on schema operacao to ffcmapp_central_atencao_owner;
 set local role ffcmapp_central_atencao_owner;
 grant execute on function operacao.central_admitir(uuid,uuid,jsonb,text,text[]) to ffcmapp_complexidade_owner;
 
-create or replace function operacao.indicadores_operacao(p_sessao_id uuid, p_request_id uuid, p_comando jsonb)
-returns jsonb
-language plpgsql security definer set search_path = '' set row_security = on as $$
+-- Aplica só o delta da carga, preservando os demais indicadores e os atributos da função.
+do $$
 declare
-  admissao jsonb := operacao.central_admitir(p_sessao_id, p_request_id, p_comando,
-    'api.operacao_indicadores', array[]::text[]);
-  ator uuid := auth_privado.uid();
-  recusa text := admissao->>'erro';
-  hoje date := (statement_timestamp() at time zone 'America/Sao_Paulo')::date;
-  alcance uuid[];
-  atencao jsonb;
-  inicio timestamptz;
-  fim timestamptz;
-  dados jsonb;
+  alvo constant regprocedure := 'operacao.indicadores_operacao(uuid,uuid,jsonb)'::regprocedure;
+  corpo text := (select prosrc from pg_proc where oid = alvo);
+  novo text := corpo;
+  trecho record;
 begin
-  -- Indicadores de toda a operação: somente a Administradora.
-  if recusa is null and admissao->>'perfil' is distinct from 'administrador' then recusa := 'sem_permissao'; end if;
-  if recusa is null then
-    inicio := hoje::timestamp at time zone 'America/Sao_Paulo';
-    fim := (hoje + 1)::timestamp at time zone 'America/Sao_Paulo';
-    -- B1 (FR-114) reaproveita a regra única sobre os casos ativos.
-    select array_agg(p.id) into alcance from (select p.id from cadastro.paciente p order by p.id limit 2001) p;
-    if cardinality(alcance) > 2000 then recusa := 'limite_excedido'; end if;
-  end if;
-  if recusa is null then
-    atencao := operacao.motivos_atencao(coalesce(alcance, '{}'));
-    with situacoes as (
-      select p.id, (select s.situacao from cadastro.acompanhamento_caso s where s.paciente_id = p.id
-        order by s.versao desc limit 1) as situacao
-      from cadastro.paciente p
-    ), etapas as (
-      select (select e.etapa from cadastro.etapa_caso_transicao e where e.paciente_id = s.id
-        order by e.versao desc limit 1) as etapa
-      from situacoes s where coalesce(s.situacao, 'ativo') not in ('encerrado', 'transferido')
-    ), responsaveis as (
-      select s.id, (select a.responsavel_usuario_id from cadastro.acompanhamento_caso a
-        where a.paciente_id = s.id order by a.versao desc limit 1) as responsavel
-      from situacoes s where coalesce(s.situacao, 'ativo') not in ('encerrado', 'transferido')
-    ), marcados as (
-      select (m->>'paciente_id')::uuid as paciente_id,
-        (m->'motivos') @> '[{"motivo":"pendencia_vencida"}]'::jsonb as pendencia
-      from jsonb_array_elements(atencao) m
+  for trecho in select * from (values
+    ($antes$      from jsonb_array_elements(atencao) m
+    ), carga as (
+      select r.responsavel, count(*) as casos, count(k.paciente_id) as em_atencao,
+        count(*) filter (where k.pendencia) as com_pendencia_vencida
+      from responsaveis r left join marcados k on k.paciente_id = r.id$antes$,
+     $depois$      from jsonb_array_elements(atencao) m
     ), pesos as (
-      select chave, (valor #>> '{}')::numeric as peso from identidade.configuracao_sistema
-      where chave in ('ffcm.complexidade.pesos.baixa', 'ffcm.complexidade.pesos.moderada',
-        'ffcm.complexidade.pesos.intensiva')
+      select padrao.nivel, coalesce((c.valor #>> '{}')::numeric, padrao.peso) as peso
+      from (values ('baixa', 1), ('moderada', 2), ('intensiva', 3)) as padrao(nivel, peso)
+      left join identidade.configuracao_sistema c
+        on c.chave = 'ffcm.complexidade.pesos.' || padrao.nivel
     ), responsaveis_ponderados as (
-      select r.*, coalesce(p.peso, 1) as peso
+      select r.*, p.peso
       from responsaveis r
       left join lateral (select c.nivel from cadastro.complexidade_caso c where c.paciente_id = r.id
         order by c.versao desc limit 1) atual on true
-      left join pesos p on p.chave = 'ffcm.complexidade.pesos.' || atual.nivel
+      join pesos p on p.nivel = coalesce(atual.nivel, 'baixa')
     ), carga as (
       select r.responsavel, count(*) as casos, count(k.paciente_id) as em_atencao,
         count(*) filter (where k.pendencia) as com_pendencia_vencida, sum(r.peso) as carga_ponderada
-      from responsaveis_ponderados r left join marcados k on k.paciente_id = r.id
-      where r.responsavel is not null group by r.responsavel
-      order by count(k.paciente_id) desc, count(*) desc, r.responsavel limit 100
-    ), pedidos as (
-      -- B2 (FR-115): relato familiar vigente com retorno solicitado, em caso ativo.
-      select r.id, r.criado_em from cadastro.diario_registro r
-      cross join lateral (select x.estado, x.retorno_solicitado from cadastro.diario_registro_versao x
-        where x.diario_registro_id = r.id order by x.versao desc limit 1) v
-      where r.tipo = 'relato_familiar' and v.estado in ('publicado', 'retificado') and v.retorno_solicitado
-        and r.paciente_id in (select s.id from responsaveis s)
-    ), respostas as (
-      select v.responde_registro_id as relato, min((select min(y.criado_em) from cadastro.diario_registro_versao y
-        where y.diario_registro_id = e.id and y.estado in ('publicado', 'retificado'))) as respondido_em
-      from cadastro.diario_registro e
-      cross join lateral (select x.estado, x.audiencia, x.responde_registro_id from cadastro.diario_registro_versao x
-        where x.diario_registro_id = e.id order by x.versao desc limit 1) v
-      where e.tipo = 'evolucao_profissional' and v.estado in ('publicado', 'retificado')
-        and v.audiencia = 'equipe_e_familia' and v.responde_registro_id in (select p.id from pedidos p)
-      group by v.responde_registro_id
-    ), tempos as (
-      select extract(epoch from (r.respondido_em - p.criado_em)) / 86400 as dias
-      from pedidos p join respostas r on r.relato = p.id
-      where r.respondido_em >= statement_timestamp() - interval '30 days'
-    ), escala as (
-      select e.inicio_previsto from cadastro.turno_escala_versao e
-      where e.inicio_previsto >= inicio and e.inicio_previsto < fim
-        and not exists (select 1 from cadastro.turno_escala_versao seguinte
-          where seguinte.escala_id = e.escala_id and seguinte.versao > e.versao)
-    )
-    select jsonb_build_object(
-      'data', to_char(hoje, 'YYYY-MM-DD'),
-      'casos', jsonb_build_object(
-        'total', (select count(*) from situacoes),
-        'por_situacao', (select coalesce(jsonb_object_agg(x.situacao, x.n), '{}'::jsonb) from (
-          select s.situacao, count(*) as n from situacoes s where s.situacao is not null group by s.situacao) x),
-        'sem_situacao', (select count(*) from situacoes s where s.situacao is null),
-        'por_etapa', case when exists (select 1 from identidade.configuracao_sistema c
-            where c.chave = 'ffcm.etapas_caso.ativo' and c.valor = 'true'::jsonb)
-          then (select coalesce(jsonb_object_agg(x.etapa, x.n), '{}'::jsonb) from (
-            select e.etapa, count(*) as n from etapas e where e.etapa is not null group by e.etapa) x) end),
-      'turnos', jsonb_build_object(
-        'previstos_hoje', (select count(*) from escala),
-        -- Plantão noturno segue em andamento; "não encerrado" é o aberto há mais de 24 h.
-        'em_andamento', (select count(*) from cadastro.turno t where t.situacao = 'aberto'
-          and t.aberto_em >= statement_timestamp() - interval '24 hours'),
-        'encerrados_hoje', (select count(*) from cadastro.turno t
-          where t.situacao = 'encerrado' and t.encerrado_em >= inicio and t.encerrado_em < fim),
-        'nao_encerrados', (select count(*) from cadastro.turno t where t.situacao = 'aberto'
-          and t.aberto_em < statement_timestamp() - interval '24 hours')),
-      'familia', jsonb_build_object(
-        'aguardando', (select count(*) from pedidos p where not exists (select 1 from respostas r where r.relato = p.id)),
-        'mais_antigo', (select to_char(min(p.criado_em at time zone 'America/Sao_Paulo'), 'YYYY-MM-DD') from pedidos p
-          where not exists (select 1 from respostas r where r.relato = p.id)),
-        'respondidos_30d', (select count(*) from tempos),
-        'mediana_dias_30d', (select round((percentile_cont(0.5) within group (order by t.dias))::numeric, 1)
-          from tempos t)),
-      'carteira', jsonb_build_object(
+      from responsaveis_ponderados r left join marcados k on k.paciente_id = r.id$depois$),
+    ($antes$      'carteira', jsonb_build_object(
+        'casos_sem_responsavel', (select count(*) from responsaveis r where r.responsavel is null),
+        'sem_responsavel_em_atencao', (select count(*) from responsaveis r$antes$,
+     $depois$      'carteira', jsonb_build_object(
+        'pesos_complexidade', (select jsonb_object_agg(nivel, peso) from pesos),
         'casos_sem_responsavel', (select count(*) from responsaveis r where r.responsavel is null),
         'carga_sem_responsavel', (select coalesce(sum(r.peso), 0) from responsaveis_ponderados r
           where r.responsavel is null),
-        'sem_responsavel_em_atencao', (select count(*) from responsaveis r
-          join marcados k on k.paciente_id = r.id where r.responsavel is null),
-        'responsaveis', (select coalesce(jsonb_agg(jsonb_build_object(
-            'responsavel_id', c.responsavel, 'casos', c.casos, 'em_atencao', c.em_atencao,
-            'com_pendencia_vencida', c.com_pendencia_vencida, 'carga_ponderada', c.carga_ponderada,
-            'nome', case when g.operacao_id is not null
-              then jsonb_build_object('id', g.operacao_id, 'campo', 'nome', 'conteudo', g.nome_cifrado)
-              when q.id is not null then jsonb_build_object('id', q.id, 'campo', 'email', 'conteudo', q.email_cifrado) end
-          ) order by c.em_atencao desc, c.casos desc, c.responsavel), '[]'::jsonb)
-          from carga c
-          left join lateral (select x.operacao_id, x.nome_cifrado from identidade.acesso_gerenciado x
-            where x.usuario_id = c.responsavel and x.estado = 'ativo' order by x.operacao_id limit 1) g on true
-          left join lateral (select x.id, x.email_cifrado from identidade.concessao_equipe x
-            where g.operacao_id is null and x.usuario_id = c.responsavel and x.estado = 'vinculada'
-              and x.metodo = 'google_workspace' order by x.id limit 1) q on true))
-    ) into dados;
-  end if;
-  if ator is not null and recusa is distinct from 'nao_autenticado' then
-    insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id, rota)
-      values (gen_random_uuid(), ator, 'api.operacao_indicadores', 'operacao',
-        case when recusa is null then 'permitido' else 'negado' end, p_request_id, 'GET /api/operacao/indicadores');
-  end if;
-  if recusa is not null then return jsonb_build_object('erro', jsonb_build_object('codigo', recusa)); end if;
-  return dados;
+        'sem_responsavel_em_atencao', (select count(*) from responsaveis r$depois$),
+    ($antes$            'com_pendencia_vencida', c.com_pendencia_vencida,$antes$,
+     $depois$            'com_pendencia_vencida', c.com_pendencia_vencida, 'carga_ponderada', c.carga_ponderada,$depois$)
+  ) as trechos(antes, depois) loop
+    if length(novo) - length(replace(novo, trecho.antes, '')) <> length(trecho.antes) then
+      raise exception 'ANCORA_NAO_UNICA_INDICADORES_OPERACAO';
+    end if;
+    novo := replace(novo, trecho.antes, trecho.depois);
+  end loop;
+  execute replace(pg_get_functiondef(alvo), corpo, novo);
 end $$;
 
 reset role;

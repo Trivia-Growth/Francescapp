@@ -1,11 +1,3 @@
-import { Phone } from 'lucide-react';
-import { Dialogo } from './componentes/ui/dialogo.js';
-import type { PortasContato } from './contato-coordenacao.js';
-import {
-  areaContatoCoordenacao,
-  modeloContatoCoordenacao,
-  rotulosMeioContato,
-} from '../packages/contracts/src/contato-coordenacao.js';
 /* Diário e evolução na ficha (FR-008, FR-009, FR-012, FR-013 e FR-014).
  *
  * Leituras antigas são descartadas ao trocar de caso ou iniciar outra consulta.
@@ -28,6 +20,14 @@ import {
  *   edição em curso.
  *
  */
+import { Phone } from 'lucide-react';
+import { Dialogo } from './componentes/ui/dialogo.js';
+import type { PortasContato } from './contato-coordenacao.js';
+import {
+  areaContatoCoordenacao,
+  modeloContatoCoordenacao,
+  rotulosMeioContato,
+} from '../packages/contracts/src/contato-coordenacao.js';
 import { LoaderCircle } from 'lucide-react';
 import {
   lazy,

@@ -108,6 +108,11 @@ const cargaResponsavelBase = z.object({
   carga_ponderada: z.number().min(0).optional(),
 });
 
+const pesoComplexidade = z.number().min(1).max(100);
+const pesosComplexidade = z
+  .object({ baixa: pesoComplexidade, moderada: pesoComplexidade, intensiva: pesoComplexidade })
+  .strict();
+
 /** FR-114: carga por Case Manager responsável; o nome sai cifrado do banco. */
 export const indicadoresOperacaoRpcSchema = indicadoresOperacaoSchema
   .extend({
@@ -115,6 +120,7 @@ export const indicadoresOperacaoRpcSchema = indicadoresOperacaoSchema
       .object({
         casos_sem_responsavel: contagem,
         carga_sem_responsavel: z.number().min(0).optional(),
+        pesos_complexidade: pesosComplexidade.optional(),
         sem_responsavel_em_atencao: contagem,
         responsaveis: z
           .array(
@@ -143,6 +149,7 @@ export const indicadoresOperacaoProjetadosSchema = indicadoresOperacaoSchema
       .object({
         casos_sem_responsavel: contagem,
         carga_sem_responsavel: z.number().min(0).optional(),
+        pesos_complexidade: pesosComplexidade.optional(),
         sem_responsavel_em_atencao: contagem,
         responsaveis: z
           .array(

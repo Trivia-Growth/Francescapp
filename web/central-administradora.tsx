@@ -270,6 +270,7 @@ function CargaPorResponsavel({
   const abrir = (id: string) =>
     aoAbrirCarteiraResponsavel ? () => aoAbrirCarteiraResponsavel(id) : undefined;
   const vazio = !carteira.responsaveis.length && !carteira.casos_sem_responsavel;
+  const pesos = carteira.pesos_complexidade;
   return (
     <section className="francescato-painel central-carga" aria-labelledby="central-carga">
       <header className="francescato-painel-cabecalho">
@@ -277,6 +278,14 @@ function CargaPorResponsavel({
           <Users size={20} aria-hidden="true" /> Carga por Case Manager
         </Titulo>
       </header>
+      {pesos ? (
+        <p className="text-meta text-sistema-texto-secundario">
+          A carga de trabalho soma os pesos dos casos ativos. Baixa{' '}
+          {pesos.baixa.toLocaleString('pt-BR')}, moderada {pesos.moderada.toLocaleString('pt-BR')} e
+          intensiva {pesos.intensiva.toLocaleString('pt-BR')}. Casos sem classificação usam o peso
+          de baixa.
+        </p>
+      ) : null}
       {vazio ? (
         <p>Nenhum caso ativo na carteira.</p>
       ) : (

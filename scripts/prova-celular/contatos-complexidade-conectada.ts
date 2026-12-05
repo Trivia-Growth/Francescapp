@@ -311,6 +311,10 @@ try {
     });
     await central.goto(origem);
     await expect(central.getByRole('columnheader', { name: 'Carga ponderada' })).toBeAttached();
+    const legenda = central.getByText(/A carga de trabalho soma os pesos dos casos ativos/);
+    await expect(legenda).toHaveText(
+      /Baixa 1, moderada 2 e intensiva 3. Casos sem classificação usam o peso de baixa/,
+    );
     await capturar(central, `administradora-carga-${largura}`, {
       destaque: central.getByRole('heading', { name: 'Carga por Case Manager' }),
     });
@@ -485,6 +489,7 @@ try {
         .getByRole('table', { name: 'Carga por Case Manager' })
         .getByRole('row', { name: /lia coordenacao/i });
       await expect(linha.locator('[data-rotulo="Carga ponderada"]')).toHaveText('5');
+      await expect(legenda).toHaveText(/Baixa 1, moderada 2 e intensiva 5/);
     }
     await admin.contexto.close();
   }
