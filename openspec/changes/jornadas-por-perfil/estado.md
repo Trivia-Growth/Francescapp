@@ -6,6 +6,14 @@
 
 Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria e das decisões do solicitante de 04/12/2026.
 
+### Correções da prova do lote 3
+
+- FR-114: a troca de modo da Carteira descartava o filtro aplicado na Central. O recorte passa a acompanhar a entrada na carteira rica e a volta para a básica. A integração web conferiu o UUID enviado nos dois modos e o filtro “Sem responsável”.
+- FR-113: o estado vazio de “Meu acompanhamento” usa “quem você acompanha” e explica quando aparece um acompanhamento. A integração web conferiu o título, a região acessível e a orientação de contato.
+- FR-072: a rota da equipe respondeu 401 sem sessão na produção, e a disponibilidade respondeu 200 com o interruptor ativo. No PostgreSQL local, a mesma conta interna admitida pela sessão recebeu 403 no ramo legado de `operacao.avisos_privada`. A migration `20261211710000` usa a validação vigente de DF-023 para contas gerenciadas. O corpo anterior conferiu com a referência de produção.
+- Evidências locais: 34 testes web e de composição de avisos passaram. `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-avisos-contas-gerenciadas-local.sh` passou com Administradora, CM e Profissional internos, recusa da Família e sessão encerrada, isolamento por caso e recusa de chamadas diretas aos auxiliares. O Chromium capturou antes e depois a 390 e 1440 px com dados fictícios. A captura do sino usa HTTP simulado, e a autorização foi conferida separadamente no PostgreSQL.
+- Próximo passo: revisão independente da autorização e CI do PR. Nenhuma configuração ou migration remota foi alterada.
+
 ### J8 · Avisos familiares
 
 - PR #222 fora de draft, aguardando aprovação do solicitante. O Portal mostra o sino e a Central de avisos do acompanhamento. A projeção da migration `20261208200000` usa as versões publicadas de documentos e das respostas aos relatos do próprio familiar. A versão segue a faixa reservada pela coordenação após o merge do Financeiro e preserva a precedência J3 → J8 → J9. As fontes de compromisso e revisão do plano entram com J5 e J9.
