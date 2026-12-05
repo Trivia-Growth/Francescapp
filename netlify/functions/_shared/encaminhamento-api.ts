@@ -32,6 +32,9 @@ import { createHash } from 'node:crypto';
 
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
+// E12: domínios novos sem uma função legada para reversão por caminho.
+export const dominiosExclusivosDaApi: readonly string[] = ['agenda'];
+
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
@@ -238,6 +241,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api' as const,
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',

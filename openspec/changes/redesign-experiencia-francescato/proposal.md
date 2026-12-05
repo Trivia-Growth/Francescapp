@@ -24,3 +24,7 @@ O solicitante escolheu uma direção editorial para reproduzir a composição da
 Esta entrega afeta documentação de produto e design, auditoria, protótipo de estudo e OpenSpec. Nas fatias futuras serão afetados os tokens e componentes locais, a casca, o coordenador da rota e as telas de caso e administração. Supabase, contratos e integrações continuam como fontes de autorização e dados confirmados. A busca global, comunicação nova, métricas de saúde e funcionalidades jurídicas vistas nas referências ficam fora da entrega. A arte final de marca segue com o marketing da Edilaine.
 
 [Direção e leitura das referências](design.md) · [Requisitos e cenários](specs/interface-e-navegacao/spec.md) · [Tarefas](tasks.md) · [Gabarito original](../../../docs/auditoria-visual-2026-12/gabarito-visual.html) · [Estudo funcional](../../../docs/auditoria-visual-2026-12/prancha-redesign.html)
+
+## Agenda da operação · jornadas 2
+
+Destino de leitura para a equipe, com escala e turnos operacionais no período, filtros por caso e profissional e navegação à Ficha. Mantém a audiência por vínculo vigente para profissionais, inclusive Case Managers e profissionais com habilitação financeira. A família conserva sua agenda publicada. A realização de compromissos segue na fatia 6 das jornadas. O dono confirmou a origem interna, com Google como espelho opcional.
