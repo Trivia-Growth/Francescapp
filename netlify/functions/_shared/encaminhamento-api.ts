@@ -131,15 +131,13 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
   ].join('\n');
 }
 
-/** Rotas da tabela que ficam SEM regra no `netlify.toml` (05/12/2026). A publicação de produção
- * da Netlify falha com 500 em `updateSiteDeploy` acima de ~200 regras assinadas (199 publicou;
- * 212 falhou, com CLI 17 e 27, enquanto o rascunho, que não resolve as assinaturas, passa).
- * Sem regra, o caminho responde 404 na Netlify; a Edge e a tabela não mudam. Entram aqui:
- * - sondagens `/disponibilidade` que o web não chama (nenhum cliente em `web/` ou nos contratos);
- * - convites familiares pelo app e a ativação do convite, sem cliente e travados por
- *   `FFCM_CONVITE_FAMILIAR_ATIVO` (só respondem 503);
- * - complexidade do caso (B5), fora do caderno de 07/12: o painel se omite no 404. Volta com
- *   a regra por prefixo. */
+/** Rotas da tabela que ficam SEM regra no `netlify.toml`. Sem regra, o caminho responde 404 na
+ * Netlify; a Edge e a tabela não mudam. São rotas sem cliente: sondagens `/disponibilidade` que
+ * o web não chama, e os convites familiares e a ativação do convite (travados por
+ * `FFCM_CONVITE_FAMILIAR_ATIVO`, só respondem 503). Cada regra assinada exige uma variável
+ * Runtime de production, e o volume dessas variáveis é o limite real da Netlify (05/12/2026:
+ * a criação do deploy de produção falhou com 500 com 356 variáveis de assinatura e voltou com
+ * 211). Ver `scripts/netlify-assinaturas.ts`. */
 export const rotasSemRegraNetlify: ReadonlySet<string> = new Set([
   '/api/plano-crise/disponibilidade',
   '/api/orientacoes/disponibilidade',
@@ -153,8 +151,16 @@ export const rotasSemRegraNetlify: ReadonlySet<string> = new Set([
   '/api/admin/convites-familiares/cancelamento',
   '/api/admin/convites-familiares/consulta',
   '/api/auth/familiar/ativar',
-  caminhoComplexidadeCaso,
 ]);
+
+/** As rotas que geram regra assinada no `netlify.toml`, cada uma com sua variável. */
+export function rotasComRegraNetlify(
+  tabela: readonly RotaEncaminhada[] = tabelaEncaminhamentoApi,
+): RotaEncaminhada[] {
+  return tabela.filter(
+    (rota) => rota.destino !== 'netlify' && !rotasSemRegraNetlify.has(rota.padrao),
+  );
+}
 
 /** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` ou `api` geram regra:
  * caminho em `netlify` continua atendido pela função que o declara em `config.path`. */
@@ -167,9 +173,7 @@ export function gerarBlocoNetlifyToml(
     if (vistos.has(rota.padrao)) throw new TypeError(`Padrão repetido: ${rota.padrao}`);
     vistos.add(rota.padrao);
   }
-  const regras = tabela
-    .filter((rota) => rota.destino !== 'netlify' && !rotasSemRegraNetlify.has(rota.padrao))
-    .map((rota) => regraNetlify(rota, base));
+  const regras = rotasComRegraNetlify(tabela).map((rota) => regraNetlify(rota, base));
   return [marcadorInicio, ...regras.flatMap((regra) => ['', regra]), '', marcadorFim].join('\n');
 }
 

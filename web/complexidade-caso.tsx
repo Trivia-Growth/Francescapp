@@ -27,8 +27,8 @@ export function PainelComplexidadeCaso({
   const [erro, definirErro] = useState('');
   const [salvando, definirSalvando] = useState(false);
   const [salva, definirSalva] = useState(false);
-  // 404: rota ainda sem regra na Netlify (limite de regras assinadas, 05/12/2026). Omitir o
-  // painel em vez de mostrar erro, até a rota voltar.
+  // Defesa: se a rota ficar sem regra na Netlify (404), o painel se omite em vez de mostrar
+  // erro. Aconteceu em 05/12/2026, no limite de variáveis de assinatura da produção.
   const [semRota, definirSemRota] = useState(false);
   const gravacao = useRef<AbortController | null>(null);
   const mudou =

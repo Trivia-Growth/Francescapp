@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// A rota da complexidade ficou sem regra na Netlify (limite de regras assinadas, 05/12/2026):
-// o 404 omite o painel, sem mensagem de erro; as demais falhas continuam visíveis.
+// Se a rota da complexidade ficar sem regra na Netlify (como em 05/12/2026), o 404 omite o painel, sem mensagem de erro; as demais falhas continuam visíveis.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { type ClienteFFCM, FalhaApi } from './api.js';

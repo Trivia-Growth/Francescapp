@@ -11,9 +11,15 @@ import {
   gerarBlocoNetlifyToml,
   type RotaEncaminhada,
   regraNetlify,
+  rotasComRegraNetlify,
   tabelaEncaminhamentoApi,
   variavelAssinaturaDaRegra,
 } from './encaminhamento-api.ts';
+import {
+  assinadasDoToml,
+  planejar,
+  tetoVariaveisAssinatura,
+} from '../../../scripts/netlify-assinaturas.ts';
 
 /** O encaminhamento é configuração da CDN da Netlify (tarefa 2.1): o comportamento do rewrite
  * em si — assinatura, região, cabeçalhos e precedência sobre a função — é provado contra a
@@ -203,10 +209,30 @@ it('preserva os cabeçalhos de /api/* declarados em netlify.toml (2.2)', () => {
   expect(api?.values).toEqual(cabecalhosApiDeclarados);
 });
 
-it('o netlify.toml fica abaixo do limite de regras assinadas da produção', () => {
-  // 05/12/2026: com 212 regras `signed` a publicação de produção falhou com 500 em
-  // `updateSiteDeploy` (CLI 17 e 27); com 199 publicou. Não passar do número comprovado até a regra por prefixo.
-  const regras = toml.parse(ler('netlify.toml')) as { redirects?: Array<{ signed?: string }> };
-  const assinadas = (regras.redirects ?? []).filter((regra) => regra.signed).length;
-  expect(assinadas).toBeLessThanOrEqual(199);
+it('as variáveis de assinatura exigidas ficam abaixo do teto da produção', () => {
+  // 05/12/2026: a criação do deploy de produção falhou com 500 com 356 variáveis de assinatura
+  // no site e voltou com 211. Cada regra assinada exige uma; as órfãs saem pela release.
+  const exigidas = new Set(rotasComRegraNetlify().map(variavelAssinaturaDaRegra));
+  expect(exigidas.size).toBe(rotasComRegraNetlify().length);
+  expect(assinadasDoToml(ler('netlify.toml'))).toEqual(exigidas);
+  expect(exigidas.size).toBeLessThanOrEqual(tetoVariaveisAssinatura);
+});
+
+it('órfã é a variável sem regra no checkout nem no deploy publicado', () => {
+  const plano = planejar(
+    [
+      'NETLIFY_ASSINATURA_ROTA_A',
+      'NETLIFY_ASSINATURA_ROTA_B',
+      'NETLIFY_ASSINATURA_ROTA_C',
+      'FFCM_X',
+    ],
+    new Set(['NETLIFY_ASSINATURA_ROTA_A', 'NETLIFY_ASSINATURA_ROTA_D']),
+    new Set(['NETLIFY_ASSINATURA_ROTA_B']),
+  );
+  // B ainda serve o site no ar; outras variáveis nunca entram na conta.
+  expect(plano).toEqual({
+    atuais: 3,
+    faltantes: ['NETLIFY_ASSINATURA_ROTA_D'],
+    orfas: ['NETLIFY_ASSINATURA_ROTA_C'],
+  });
 });
