@@ -53,6 +53,8 @@ const tabelasAad = new Set([
   'cadastro.paciente',
   'cadastro.etapa_caso_transicao',
   'cadastro.portal_familia_publicacao',
+  'cadastro.compromisso_caso_versao',
+  'cadastro.pedido_remarcacao',
   'cadastro.contato_paciente',
   'cadastro.pessoa_relacionada',
   'cadastro.relacao_paciente',
@@ -713,6 +715,10 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     !tabelasAad.has(aad.tabela) ||
     (aad.tabela === 'cadastro.complexidade_caso' && aad.campo !== 'justificativa') ||
     (aad.tabela === 'cadastro.portal_familia_publicacao' && aad.campo !== 'conteudo') ||
+    (aad.tabela === 'cadastro.compromisso_caso_versao' && aad.campo !== 'local') ||
+    (aad.tabela === 'cadastro.pedido_remarcacao' &&
+      aad.campo !== 'motivo' &&
+      aad.campo !== 'motivo_decisao') ||
     typeof aad.registro_id !== 'string' ||
     !uuid.test(aad.registro_id) ||
     typeof aad.campo !== 'string' ||

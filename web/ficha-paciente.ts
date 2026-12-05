@@ -78,8 +78,24 @@ export function lerRotaFicha(hash: string): RotaFicha | null {
   if (!encontrada) return null;
   const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
-  if (item && (!['diario', 'documentos'].includes(secao) || !UUID.test(item))) return null;
-  return { id: id.toLowerCase(), secao, ...(item && { item: item.toLowerCase() }) };
+  // J14: a Agenda da família aceita um compromisso em destaque, como Diário e Documentos.
+  if (item && (!['diario', 'documentos', 'agenda-familiar'].includes(secao) || !UUID.test(item)))
+    return null;
+  if (!item) return { id: id.toLowerCase(), secao };
+  // A Ficha regrava o endereço sem o item antes de a seção montar: o destaque espera aqui.
+  if (secao === 'agenda-familiar')
+    destaquePendente = { id: id.toLowerCase(), item: item.toLowerCase() };
+  return { id: id.toLowerCase(), secao, item: item.toLowerCase() };
+}
+
+let destaquePendente: { id: string; item: string } | null = null;
+
+/** Entrega uma vez o compromisso em destaque pedido para este paciente. */
+export function tomarDestaqueAgendaFamilia(pacienteId: string): string | undefined {
+  if (destaquePendente?.id !== pacienteId.toLowerCase()) return undefined;
+  const { item } = destaquePendente;
+  destaquePendente = null;
+  return item;
 }
 
 /** Todas as seções que a Ficha sabe montar, de qualquer perfil. Endereço com uma delas fora
@@ -120,6 +136,11 @@ export function secaoConhecidaDaFicha(secao: string): boolean {
 
 export function hashFicha(id: string, secao: string, item?: string): string {
   return `#paciente/${id}/${secao}${item ? `/${item}` : ''}`;
+}
+
+/** Destino da busca global (J14) para a família: a Agenda com o compromisso em destaque. */
+export function hashCompromissoFamilia(pacienteId: string, compromissoId: string): string {
+  return `#paciente/${pacienteId}/agenda-familiar/${compromissoId}`;
 }
 
 export function iniciais(nome: string): string {

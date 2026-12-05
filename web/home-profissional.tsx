@@ -21,6 +21,7 @@ import { avisoSinalOperacional, rotulosEstadoSinal } from '../packages/contracts
 import { rotulosSituacao } from './acompanhamento-caso.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { PainelResumoCarteira, type PropsResumoCarteira } from './resumo-carteira.js';
 
@@ -109,7 +110,9 @@ export function PainelAgendaEditorial({
           </button>
         ) : null}
       </header>
-      {leitura.estado === 'carregando' ? <output>Carregando compromissos…</output> : null}
+      {leitura.estado === 'carregando' ? (
+        <EsperaComForma forma="lista" rotulo="Carregando compromissos…" quantidade={limite ?? 3} />
+      ) : null}
       {leitura.estado === 'erro' ? (
         <FalhaDeLeitura titulo="A agenda está indisponível." repetir={leitura.aoTentarNovamente} />
       ) : null}
@@ -233,7 +236,13 @@ function CasosDaHome({
           Ver todos os casos <ArrowRight size={16} aria-hidden="true" />
         </a>
       </header>
-      {leitura === null ? <output>Carregando pessoas acompanhadas…</output> : null}
+      {leitura === null ? (
+        <EsperaComForma
+          forma="linhas"
+          rotulo="Carregando pessoas acompanhadas…"
+          quantidade={LIMITE_CASOS_HOME}
+        />
+      ) : null}
       {leitura?.status === 'rejected' ? (
         <FalhaDeLeitura
           titulo="Não foi possível consultar as pessoas acompanhadas."
@@ -511,7 +520,13 @@ export function TelaHomeProfissional({
               </a>
             )}
           </header>
-          {pendencias === null ? <output>Carregando a fila de pendências…</output> : null}
+          {pendencias === null ? (
+            <EsperaComForma
+              forma="linhas"
+              rotulo="Carregando a fila de pendências…"
+              quantidade={LIMITE_FILA_HOME}
+            />
+          ) : null}
           {pendencias?.status === 'rejected' ? (
             <FalhaDeLeitura
               titulo="A fila de pendências está indisponível."

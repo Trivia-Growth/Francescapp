@@ -26,6 +26,7 @@ import {
 import { rotulosSituacao } from './acompanhamento-caso.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { rotulosEtapa } from './linhas-carteira.js';
 import './estilos/central-administradora.css';
@@ -164,7 +165,7 @@ function PainelAtencao({
         </p>
       ) : null}
       {leitura.estado === 'carregando' ? (
-        <output>Carregando os casos que pedem atenção…</output>
+        <EsperaComForma forma="linhas" rotulo="Carregando os casos que pedem atenção…" />
       ) : null}
       {leitura.estado === 'erro' ? (
         <Falha
@@ -354,7 +355,7 @@ function PainelOperacao({
         {dados ? <p className="francescato-escopo">{dataCurta(dados.data)}</p> : null}
       </header>
       {leitura.estado === 'carregando' ? (
-        <output>Carregando os indicadores de operação…</output>
+        <EsperaComForma forma="indicadores" rotulo="Carregando os indicadores de operação…" />
       ) : null}
       {leitura.estado === 'erro' ? (
         <Falha
