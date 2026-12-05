@@ -81,9 +81,13 @@ function dataCurta(data: string): string {
   return `${dia}/${mes}`;
 }
 
-// Os sinais de tag saem do texto dos itens: nenhum registro consegue fechar o bloco <itens>.
 function limpo(texto: string): string {
-  return texto.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  return texto.replace(/\s+/g, ' ').trim();
+}
+
+// Só no prompt: nenhum registro consegue fechar o bloco <itens>. A compilação mantém o texto.
+function semTag(texto: string): string {
+  return texto.replaceAll('<', '‹').replaceAll('>', '›');
 }
 
 /** Ordena e corta pelo mesmo critério nos dois caminhos: o que a IA leu é o que a compilação
@@ -141,7 +145,7 @@ export function montarMensagens(competencia: string, itens: readonly ItemPublica
     'Se houver poucos itens, escreva um texto breve, sem preencher com suposições.',
   ].join(' ');
   const corpo = preparados
-    .map((item) => `- ${item.data} | ${rotulos[item.tipo]} | ${item.texto}`)
+    .map((item) => `- ${item.data} | ${rotulos[item.tipo]} | ${semTag(item.texto)}`)
     .join('\n');
   const usuario = `Mês do relatório: ${nomeDoMes(competencia)}.\n\n<itens>\n${corpo}\n</itens>\n\nEscreva o rascunho do relatório deste mês.`;
   return [
