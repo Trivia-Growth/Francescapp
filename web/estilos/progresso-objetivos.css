@@ -283,6 +283,8 @@
 }
 
 .progresso-escala-opcao input {
+  width: 18px;
+  height: 18px;
   margin: 0;
   accent-color: var(--color-sistema-acao);
 }
@@ -314,6 +316,8 @@
 }
 
 .progresso-escala-observacao textarea {
+  box-sizing: border-box;
+  width: 100%;
   min-height: 64px;
   padding: var(--espaco-2) var(--espaco-3);
   border: 1px solid var(--color-sistema-contorno);

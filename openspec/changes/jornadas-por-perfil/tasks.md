@@ -292,16 +292,19 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** colunas ou chaves no envelope, validação de −2 a +2 no banco e testes.
 **Dependências:** J9, para registrar o nível na revisão.
 
-- [ ] 19.1 Testes SQL:
+- [x] 19.1 Testes SQL:
   - o nível fora da faixa é recusado;
   - o objetivo sem medida é salvo;
   - quem não tem acesso ao plano é recusado;
   - a família lê só o publicado;
   - o histórico preserva as versões.
+  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261209500000`, branch `claude/b4-objetivos-gas`).
 - [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
 - [ ] 19.3 Ativação.
 
 **Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
+
+**Decisões de execução (05/12/2026):** a medida tem três campos opcionais (linha de base, resultado esperado e prazo); "Como observar o progresso", já obrigatório, é o indicador observável, sem campo duplicado. O nível só é gravado na confirmação da revisão (J9), pelo CM vigente, na mesma transação da revisão. A família recebe nível e data dos objetivos cuja versão vigente é pública e cujo nível foi registrado enquanto público, sem observação nem autor. Nada é concluído automaticamente e não há IA no fluxo.
 
 ## 20. B5 · Complexidade operacional do caso (FR-118) · P · onda 2 · DEPOIS
 
