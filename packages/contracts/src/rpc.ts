@@ -1030,6 +1030,10 @@ export const wrapperFinanceiro = Object.freeze({
   'api.listar_catalogo_financeiro': 'financeiro_catalogo_privado',
   'api.converter_conta_financeiro': 'financeiro_conversao_privado',
   // J12a: contrato, cobrança e recebimento da família, num wrapper só.
+  'api.listar_notas_fiscais': 'financeiro_nota_fiscal_privado',
+  'api.consultar_anexo_nota_fiscal': 'financeiro_nota_fiscal_privado',
+  'api.preautorizar_nota_fiscal': 'financeiro_nota_fiscal_privado',
+  'api.registrar_nota_fiscal': 'financeiro_nota_fiscal_privado',
   'api.consultar_receita_caso': 'financeiro_receita_privado',
   'api.consultar_extrato_receita': 'financeiro_receita_privado',
   'api.sugerir_avulsos': 'financeiro_receita_privado',

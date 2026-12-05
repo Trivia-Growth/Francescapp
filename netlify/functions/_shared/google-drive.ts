@@ -132,7 +132,7 @@ async function obterToken(credencial: Credencial, sinal: AbortSignal): Promise<s
 }
 
 export type PortaDrive = {
-  obter?(fileId: string): Promise<Uint8Array<ArrayBuffer>>;
+  obter?(fileId: string, limiteBytes?: number): Promise<Uint8Array<ArrayBuffer>>;
   enviar(entrada: {
     nome: string;
     tipo: string;
@@ -143,8 +143,8 @@ export type PortaDrive = {
   }): Promise<{ file_id: string }>;
   consultarCompartilhamento?(
     fileId: string,
-    audiencia: 'equipe' | 'equipe_e_familia',
-  ): Promise<'divergente' | 'revisao_necessaria'>;
+    audiencia: 'equipe' | 'equipe_e_familia' | 'somente_servico',
+  ): Promise<'divergente' | 'revisao_necessaria' | 'somente_servico'>;
   remover(fileId: string): Promise<void>;
   conferir(fileId: string): Promise<{ disponivel: boolean }>;
 };
@@ -155,7 +155,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
   const credencial = lerCredencial(segredoJson);
   const autenticar = () => obterToken(credencial, sinal);
   return {
-    async obter(fileId) {
+    async obter(fileId, limiteBytes = TAMANHO_MAXIMO_DOCUMENTO) {
       const token = await autenticar();
       const resposta = await chamarGoogle(
         `${ENDERECO_ARQUIVOS}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
@@ -170,7 +170,8 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
           const parte = await leitor.read();
           if (parte.done) break;
           tamanho += parte.value.byteLength;
-          if (tamanho > TAMANHO_MAXIMO_DOCUMENTO) throw new ErroDriveIndisponivel();
+          if (tamanho > Math.min(limiteBytes, TAMANHO_MAXIMO_DOCUMENTO))
+            throw new ErroDriveIndisponivel();
           partes.push(parte.value);
         }
         if (!tamanho) throw new ErroDriveIndisponivel();
@@ -311,11 +312,19 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
       // destinatários, encaminhar revisão; nunca declarar compatibilidade presumida.
       const token = await autenticar();
       let pagina: string | undefined;
+      let proprioServico = false;
       const paginas = new Set<string>();
       do {
         const url = new URL(`${ENDERECO_ARQUIVOS}/${encodeURIComponent(fileId)}/permissions`);
         url.searchParams.set('supportsAllDrives', 'true');
-        url.searchParams.set('fields', 'nextPageToken,permissions(type,deleted)');
+        url.searchParams.set(
+          'fields',
+          audiencia === 'somente_servico'
+            ? 'nextPageToken,permissions(type,deleted,emailAddress,view)'
+            : 'nextPageToken,permissions(type,deleted)',
+        );
+        if (audiencia === 'somente_servico')
+          url.searchParams.set('includePermissionsForView', 'published');
         url.searchParams.set('pageSize', '100');
         if (pagina) url.searchParams.set('pageToken', pagina);
         const resposta = await chamarGoogle(url, {
@@ -342,6 +351,17 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
           )
             throw new ErroDriveIndisponivel();
           if (permissao.deleted === true) continue;
+          if (audiencia === 'somente_servico') {
+            if (
+              permissao.type !== 'user' ||
+              !('emailAddress' in permissao) ||
+              typeof permissao.emailAddress !== 'string' ||
+              permissao.emailAddress.toLowerCase() !== credencial.client_email.toLowerCase() ||
+              ('view' in permissao && permissao.view === 'published')
+            )
+              return 'divergente';
+            proprioServico = true;
+          }
           // Nenhuma audiência do produto autoriza acesso público. Domínio inteiro
           // tampouco equivale à equipe vinculada ou à família do caso.
           if (
@@ -359,6 +379,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
         pagina = proxima as string | undefined;
         if (pagina) paginas.add(pagina);
       } while (pagina);
+      if (audiencia === 'somente_servico') return proprioServico ? 'somente_servico' : 'divergente';
       return 'revisao_necessaria';
     },
     async remover(fileId) {

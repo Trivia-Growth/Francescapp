@@ -142,6 +142,7 @@ const iconesFinanceiro = {
   valores: Wallet,
   despesas: ReceiptText,
   apuracao: HandCoins,
+  'notas-fiscais': FileText,
 } as const;
 export type ComandoGaveta = { fechar(): void; origem(): HTMLButtonElement | null };
 

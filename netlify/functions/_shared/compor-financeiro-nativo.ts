@@ -15,6 +15,11 @@ import {
 } from './financeiro-nativo.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { referenciaDriveFiscalSchema } from '../../../packages/contracts/src/financeiro-notas-fiscais.ts';
+import { carregarConfiguracaoServidor } from './configuracao-servidor.ts';
+import { lerSegredoIntegracao } from './segredo-integracao.ts';
+import { criarPortaDrive } from './google-drive.ts';
+import { REFERENCIA_DRIVE } from './compor-documento-caso-nativo.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarFinanceiroNativo } from './executor-financeiro-nativo.ts';
@@ -51,6 +56,8 @@ const LEITURAS = new Set<ComandoFinanceiro['operacao']>([
   'consultarReceitaCaso',
   'sugerirAvulsos',
   'consultarExtratoReceita',
+  'listarNotasFiscais',
+  'lerAnexoFiscal',
 ]);
 
 /** Composição server-only do financeiro do cuidado (FR-068, FR-069, FR-070); sem rota própria
@@ -185,6 +192,19 @@ export async function comporFinanceiroNativo(
           verificarCancelamento();
           mutacaoIniciada = !leitura;
           return executarFinanceiroNativo(contexto.cliente, wrapper, transporte);
+        },
+        carregarDriveFiscal: async () => {
+          verificarCancelamento();
+          const configuracao = await carregarConfiguracaoServidor(dependencias.pool);
+          const pastaRaiz = referenciaDriveFiscalSchema.parse(
+            configuracao.get('ffcm.financeiro.drive_pasta_raiz')?.valor,
+          );
+          if (pastaRaiz === configuracao.get('ffcm.documentos.drive_pasta_raiz')?.valor)
+            throw new Error('Raiz do Drive fiscal indisponível.');
+          verificarCancelamento();
+          const segredo = await lerSegredoIntegracao(dependencias.pool, REFERENCIA_DRIVE);
+          verificarCancelamento();
+          return { porta: criarPortaDrive(segredo, controle.signal), pastaRaiz };
         },
         storage: {
           enviar: async (caminho, bytes, tipo) => {

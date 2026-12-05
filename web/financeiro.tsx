@@ -436,7 +436,7 @@ const PERFIS_EQUIPE: Record<CatalogoFinanceiro['equipe'][number]['perfil'], stri
 /** Quem pode ter valor e turno: profissionais, inclusive quem saiu ou virou conta do
  *  Financeiro, para o histórico continuar consultável. A marca no rótulo diz quem não recebe
  *  lançamento novo. */
-function opcoesProfissionais(catalogo?: EstadoCatalogo) {
+export function opcoesProfissionais(catalogo?: EstadoCatalogo) {
   return catalogo?.ciclo.fase === 'ok'
     ? catalogo.ciclo.dados.equipe
         .filter((pessoa) => pessoa.perfil !== 'administrador')
@@ -1075,6 +1075,7 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
 const PainelMensal = lazy(() =>
   import('./financeiro-receita.js').then((m) => ({ default: m.PainelMensal })),
 );
+const PainelNotasFiscais = lazy(() => import('./financeiro-notas-fiscais.js'));
 const PainelFamilias = lazy(() =>
   import('./financeiro-receita.js').then((m) => ({ default: m.PainelFamilias })),
 );
@@ -1103,7 +1104,9 @@ export function TelaFinanceiro({
   // O endereço escolhe a aba quando a pede (lateral da conta do Financeiro, fatia 7); sem
   // pedido, vale a aba retomada.
   const receita = servico.receita;
-  const abas = receita ? [...ABAS_RECEITA, ...ABAS] : ABAS;
+  const notasFiscais = servico.notasFiscais;
+  const abas = receita ? [...ABAS_RECEITA, ...ABAS] : [...ABAS];
+  if (notasFiscais && receita) abas.push({ id: 'notas-fiscais', rotulo: 'Notas fiscais' });
   const [aba, definirAba] = useState<IdAba>(() => {
     const pedida = abaDaRotaFinanceira(window.location.hash) ?? retomado?.aba ?? 'valores';
     return abas.some((item) => item.id === pedida) ? pedida : 'valores';
@@ -1130,10 +1133,15 @@ export function TelaFinanceiro({
     () =>
       assinarRota(() => {
         const pedida = abaDaRotaFinanceira(window.location.hash);
-        if (pedida && !gravandoRef.current && (receita || !['mensal', 'familias'].includes(pedida)))
+        if (
+          pedida &&
+          !gravandoRef.current &&
+          (receita || !['mensal', 'familias', 'notas-fiscais'].includes(pedida)) &&
+          (pedida !== 'notas-fiscais' || notasFiscais)
+        )
           definirAba(pedida);
       }),
-    [receita],
+    [receita, notasFiscais],
   );
   const lembrar = (mudanca: Partial<Retomada>) => {
     if (!identidade) return;
@@ -1202,6 +1210,17 @@ export function TelaFinanceiro({
                   casoInicial={familia.caso}
                   consultarAoAbrir={familia.vez > 0}
                   competenciaInicial={familia.competencia}
+                  aoGravar={aoGravarReceita}
+                />
+              </Suspense>
+            ) : item.id === 'notas-fiscais' && notasFiscais && receita ? (
+              <Suspense fallback={<Esqueleto ocupado>{null}</Esqueleto>}>
+                <PainelNotasFiscais
+                  notas={notasFiscais}
+                  receita={receita}
+                  consultarApuracao={servico.consultarApuracao}
+                  catalogo={contexto.catalogo}
+                  competenciaInicial={competenciaAtual()}
                   aoGravar={aoGravarReceita}
                 />
               </Suspense>

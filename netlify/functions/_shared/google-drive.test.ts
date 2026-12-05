@@ -259,3 +259,23 @@ it('upload acima do teto é recusado antes de autenticar ou chamar Google', asyn
   ).rejects.toThrow('Guarda de documentos indisponível.');
   expect(fetch).not.toHaveBeenCalled();
 });
+
+describe('audiência do Drive fiscal', () => {
+  it('aceita somente a conta de serviço em todas as páginas', async () => {
+    const proprio = { type: 'user', emailAddress: 'ficticio@example.test' };
+    const primeiro = preparar({ permissions: [proprio] });
+    await expect(
+      primeiro.porta.consultarCompartilhamento?.('fiscal', 'somente_servico'),
+    ).resolves.toBe('somente_servico');
+
+    const segundo = preparar({ permissions: [proprio], nextPageToken: 'pagina-2' });
+    segundo.fetch.mockResolvedValueOnce(
+      Response.json({
+        permissions: [{ type: 'user', emailAddress: 'outro@example.test' }],
+      }),
+    );
+    await expect(
+      segundo.porta.consultarCompartilhamento?.('fiscal', 'somente_servico'),
+    ).resolves.toBe('divergente');
+  });
+});

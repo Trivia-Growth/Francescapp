@@ -5,7 +5,13 @@
  *  Como funciona. Esconder destinos é conforto, não autorização: cada rota clínica continua
  *  negada no servidor e no banco para este perfil. */
 
-export type AbaFinanceiro = 'mensal' | 'familias' | 'valores' | 'despesas' | 'apuracao';
+export type AbaFinanceiro =
+  | 'mensal'
+  | 'familias'
+  | 'valores'
+  | 'despesas'
+  | 'apuracao'
+  | 'notas-fiscais';
 
 export const ROTA_FINANCEIRO = '#administracao/financeiro';
 
@@ -31,10 +37,17 @@ export const destinosFinanceiro: readonly {
     rotulo: 'Despesas do caso',
     hash: `${ROTA_FINANCEIRO}/despesas`,
   },
+  {
+    aba: 'notas-fiscais',
+    curto: 'Notas',
+    rotulo: 'Notas fiscais',
+    hash: `${ROTA_FINANCEIRO}/notas-fiscais`,
+  },
   { aba: 'apuracao', curto: 'Repasse', rotulo: 'Apuração', hash: `${ROTA_FINANCEIRO}/apuracao` },
 ];
 
-const ROTA = /^#administracao\/financeiro(?:\/(mensal|familias|valores|despesas|apuracao))?$/;
+const ROTA =
+  /^#administracao\/financeiro(?:\/(mensal|familias|valores|despesas|apuracao|notas-fiscais))?$/;
 
 /** A aba pedida pelo endereço, ou null quando o endereço não escolhe aba. */
 export function abaDaRotaFinanceira(hash: string): AbaFinanceiro | null {

@@ -1320,6 +1320,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/financeiro/notas-fiscais"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/notas-fiscais"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_40E9E93D8330B1AEBE07553D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/notas-fiscais/:nota_id/anexo"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/notas-fiscais/:nota_id/anexo"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_84C33A7426745BFBA808EE7D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/financeiro/extrato"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/extrato"
   status = 200

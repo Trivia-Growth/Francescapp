@@ -508,6 +508,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'financeiro',
     destino: 'api',
   },
+  { padrao: '/api/financeiro/notas-fiscais', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/notas-fiscais/:nota_id/anexo', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/extrato', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/contratos', funcao: 'financeiro', destino: 'api' },
   {
