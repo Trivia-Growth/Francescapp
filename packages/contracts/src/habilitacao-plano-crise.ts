@@ -16,7 +16,8 @@ export const itemHabilitacaoSchema = z
     concessao_id: uuidSchema,
     usuario_id: uuidSchema.nullable(),
     email: z.string().min(1).max(254),
-    perfil: z.enum(['profissional', 'administrador']),
+    // `financeiro` aparece na lista e nunca é marcável (CHECK da concessão); fatia 7.
+    perfil: z.enum(['profissional', 'administrador', 'financeiro']),
     estado: z.enum(['pendente', 'vinculada', 'revogada']),
     habilitado: z.boolean(),
     versao: versaoHabilitacaoSchema,
@@ -58,7 +59,8 @@ const itemPrivadoSchema = z
     concessao_id: uuidSchema,
     usuario_id: uuidSchema.nullable(),
     email: campoCifradoSchema,
-    perfil: z.enum(['profissional', 'administrador']),
+    // `financeiro` aparece na lista e nunca é marcável (CHECK da concessão); fatia 7.
+    perfil: z.enum(['profissional', 'administrador', 'financeiro']),
     estado: z.enum(['pendente', 'vinculada', 'revogada']),
     habilitado: z.boolean(),
     versao: versaoHabilitacaoSchema,

@@ -466,6 +466,7 @@ export async function operarFinanceiroNativo(
               await abrirEmail(pessoa.email_cifrado, pessoa.concessao_id.toLowerCase()),
             ),
             perfil: pessoa.perfil,
+            ativo: pessoa.ativo,
           })),
         );
         const casos = await Promise.all(

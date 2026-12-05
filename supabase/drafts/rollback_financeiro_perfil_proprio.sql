@@ -10,26 +10,22 @@
 -- voltam às listas antigas. Provada na fase E de supabase/tests/financeiro_perfil_proprio_producao.sql.
 set local lock_timeout = '5s';
 
-update identidade.sessao s set encerrada_em = greatest(clock_timestamp(), s.admitida_em)
-  from public.usuario u where u.id = s.usuario_id and u.perfil = 'financeiro'
-    and s.revogada_em is null and s.encerrada_em is null;
-update identidade.concessao_equipe set perfil = 'profissional', habilitado_financeiro = true,
-    habilitacao_financeira_versao = habilitacao_financeira_versao + 1,
-    habilitacao_financeira_em = clock_timestamp(), versao = versao + 1, atualizada_em = clock_timestamp()
-  where perfil = 'financeiro';
-update public.usuario set perfil = 'profissional', versao = versao + 1, atualizado_em = clock_timestamp()
-  where perfil = 'financeiro';
-
-create function pg_temp.fp_desfazer(p_assinatura text, p_atual text, p_anterior text) returns void
+create function pg_temp.fp_desfazer(p_assinatura text, p_atual text, p_anterior text, p_vezes integer) returns void
 language plpgsql as $f$
 declare
   alvo oid := to_regprocedure(p_assinatura); fonte text; dono text; esquema text;
   migrador text := current_user; tinha_set boolean; tinha_create boolean;
 begin
+  if alvo is null then raise exception 'FP_FUNCAO_AUSENTE: %', p_assinatura; end if;
   select p.prosrc, r.rolname, n.nspname into fonte, dono, esquema
     from pg_proc p join pg_roles r on r.oid = p.proowner join pg_namespace n on n.oid = p.pronamespace
     where p.oid = alvo;
-  if position(p_atual in fonte) = 0 then return; end if;
+  -- Já revertida: o texto novo sumiu e o anterior está lá. Qualquer outro estado (a função
+  -- mudou depois desta fatia) aborta a transação inteira, antes de mexer em conta ou papel.
+  if position(p_atual in fonte) = 0 and position(p_anterior in fonte) > 0 then return; end if;
+  if (length(fonte) - length(replace(fonte, p_atual, ''))) / length(p_atual) <> p_vezes then
+    raise exception 'FP_REVERSAO_DIVERGENTE: %', p_assinatura;
+  end if;
   tinha_set := pg_has_role(migrador, dono, 'SET');
   if not tinha_set then
     execute format('grant %I to %I with inherit false, set true granted by %I', dono, migrador, migrador);
@@ -44,13 +40,23 @@ begin
 end $f$;
 select pg_temp.fp_desfazer('operacao.criar_concessao_equipe_privado(jsonb)',
   $a$coalesce(e->>'perfil','') not in ('administrador','profissional','financeiro')$a$,
-  $d$coalesce(e->>'perfil','') not in ('administrador','profissional')$d$);
+  $d$coalesce(e->>'perfil','') not in ('administrador','profissional')$d$, 1);
 select pg_temp.fp_desfazer('operacao.financeiro_audiencia_privada(uuid,uuid)',
   $a$and (c.perfil in ('administrador', 'financeiro') or c.habilitado_financeiro) for share;$a$,
-  $d$and (c.perfil = 'administrador' or c.habilitado_financeiro) for share;$d$);
+  $d$and (c.perfil = 'administrador' or c.habilitado_financeiro) for share;$d$, 2);
 select pg_temp.fp_desfazer('operacao.financeiro_despesa_privada(jsonb)',
   $a$where u.id = ator and u.ativo and u.perfil in ('administrador', 'financeiro'))$a$,
-  $d$where u.id = ator and u.ativo and u.perfil = 'administrador')$d$);
+  $d$where u.id = ator and u.ativo and u.perfil = 'administrador')$d$, 2);
+
+update identidade.sessao s set encerrada_em = greatest(clock_timestamp(), s.admitida_em)
+  from public.usuario u where u.id = s.usuario_id and u.perfil = 'financeiro'
+    and s.revogada_em is null and s.encerrada_em is null;
+update identidade.concessao_equipe set perfil = 'profissional', habilitado_financeiro = true,
+    habilitacao_financeira_versao = habilitacao_financeira_versao + 1,
+    habilitacao_financeira_em = clock_timestamp(), versao = versao + 1, atualizada_em = clock_timestamp()
+  where perfil = 'financeiro';
+update public.usuario set perfil = 'profissional', versao = versao + 1, atualizado_em = clock_timestamp()
+  where perfil = 'financeiro';
 
 drop policy if exists financeiro_owner_despesa_vinculo on financeiro.despesa_lancamento;
 create policy financeiro_owner_despesa_vinculo on financeiro.despesa_lancamento as restrictive for all to ffcmapp_financeiro_owner
@@ -79,6 +85,9 @@ drop policy if exists financeiro_conversao_sessao on identidade.sessao;
 drop policy if exists financeiro_conversao_sessao_update on identidade.sessao;
 drop policy if exists financeiro_conversao_requisicao on operacao.requisicao;
 drop policy if exists financeiro_conversao_auditoria on auditoria.evento;
+drop policy if exists financeiro_conversao_acesso_gerenciado on identidade.acesso_gerenciado;
+drop trigger if exists acesso_paciente_sem_conta_financeira on cadastro.acesso_paciente;
+drop function if exists cadastro.acesso_paciente_sem_conta_financeira();
 -- DROP OWNED tira os objetos e os privilégios concedidos a cada papel (inclusive o EXECUTE dos
 -- auxiliares de atestado e audiência); exige os privilégios do papel, emprestados só aqui.
 do $$

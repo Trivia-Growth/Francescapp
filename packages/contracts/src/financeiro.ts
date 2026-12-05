@@ -323,6 +323,9 @@ export const catalogoFinanceiroSchema = z
             usuario_id: uuidSchema,
             nome: z.string().min(1).max(254),
             perfil: z.enum(['administrador', 'profissional', 'financeiro']),
+            /** Conta ativa com acesso vigente: só ela recebe lançamento novo. As demais ficam
+             *  na lista para consultar o histórico (apuração de turnos antigos). */
+            ativo: z.boolean(),
           })
           .strict(),
       )

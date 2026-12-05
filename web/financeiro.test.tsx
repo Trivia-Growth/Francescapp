@@ -14,8 +14,14 @@ const caso = '20000000-0000-4000-8000-000000000002';
 const despesa = '30000000-0000-4000-8000-000000000003';
 const catalogoFicticio = {
   equipe: [
-    { usuario_id: profissional, nome: 'Ana Fictícia', perfil: 'profissional' as const },
-    { usuario_id: despesa, nome: 'Bia Fictícia', perfil: 'financeiro' as const },
+    {
+      usuario_id: profissional,
+      nome: 'Ana Fictícia',
+      perfil: 'profissional' as const,
+      ativo: true,
+    },
+    { usuario_id: despesa, nome: 'Bia Fictícia', perfil: 'financeiro' as const, ativo: true },
+    { usuario_id: caso, nome: 'Edi Fictícia', perfil: 'administrador' as const, ativo: true },
   ],
   casos: [{ paciente_id: caso, nome: 'Gabriel Fictício' }],
 };
@@ -610,10 +616,11 @@ describe('listas por nome no financeiro (fatia 7)', () => {
     const listarValores = vi.fn(async () => []);
     montarFinanceiro(raiz, servicoFalso({ listarValores } as Partial<ServicoFinanceiro>));
     const lista = await escolha(raiz, 'Profissional');
-    // Só profissionais entram na lista de valores; a conta do Financeiro não.
+    // Administração fica fora; quem virou conta do Financeiro aparece como histórico.
     expect([...lista.options].map((opcao) => opcao.textContent)).toEqual([
       'Selecione',
       'Ana Fictícia',
+      'Bia Fictícia (histórico)',
     ]);
     expect(raiz.textContent).not.toContain('identificador');
     fireEvent.change(lista, { target: { value: profissional } });
@@ -632,7 +639,7 @@ describe('listas por nome no financeiro (fatia 7)', () => {
     expect(raiz.textContent).not.toContain('Nenhum profissional com acesso ativo.');
     botao(raiz, 'Carregar os nomes de novo').click();
     await vi.waitFor(async () =>
-      expect([...(await escolha(raiz, 'Profissional')).options].at(-1)?.textContent).toBe(
+      expect([...(await escolha(raiz, 'Profissional')).options][1]?.textContent).toBe(
         'Ana Fictícia',
       ),
     );
@@ -666,4 +673,21 @@ describe('listas por nome no financeiro (fatia 7)', () => {
     botao(raiz, 'Consultar despesas').click();
     await vi.waitFor(() => expect(raiz.textContent).toContain('Responsável: Ana Fictícia'));
   });
+});
+
+it('quem não recebe valor novo continua escolhível para o histórico, sem registrar valor', async () => {
+  const raiz = document.createElement('div');
+  const registrarValor = vi.fn();
+  montarFinanceiro(raiz, servicoFalso({ registrarValor } as Partial<ServicoFinanceiro>));
+  fireEvent.change(await escolha(raiz, 'Profissional'), { target: { value: despesa } });
+  const formulario = [...raiz.querySelectorAll('form')].at(-1) as HTMLFormElement;
+  const valor = [...formulario.querySelectorAll('input')].find(
+    (item) => item.getAttribute('inputmode') === 'decimal',
+  ) as HTMLInputElement;
+  valor.value = '200,00';
+  formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Valor novo só para profissional com acesso ativo'),
+  );
+  expect(registrarValor).not.toHaveBeenCalled();
 });

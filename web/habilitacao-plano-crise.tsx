@@ -12,6 +12,7 @@ import { MolduraTela } from './telas/moldura-tela.js';
 const PERFIS: Record<ItemHabilitacao['perfil'], string> = {
   profissional: 'Profissional',
   administrador: 'Administrador',
+  financeiro: 'Financeiro',
 };
 const ESTADOS: Record<ItemHabilitacao['estado'], string> = {
   pendente: 'Acesso ainda não aceito',
@@ -124,9 +125,14 @@ function LinhaHabilitacao({
   const identificador = `habilitacao-${item.concessao_id}`;
   // Marcar exige colaborador com acesso ativo; desmarcar continua possível sempre,
   // para que retirar a habilitação de alguém nunca fique travado.
-  const podeMarcar = item.estado === 'vinculada';
+  // A conta do Financeiro não aprova plano de crise (fatia 7): aparece, sem marca.
+  const podeMarcar = item.estado === 'vinculada' && item.perfil !== 'financeiro';
   const travada = (!podeMarcar && !item.habilitado) || salvando;
-  const ajuda = podeMarcar ? undefined : 'Só quem tem acesso ativo pode ser habilitado.';
+  const ajuda = podeMarcar
+    ? undefined
+    : item.perfil === 'financeiro'
+      ? 'Conta do Financeiro não aprova plano de crise.'
+      : 'Só quem tem acesso ativo pode ser habilitado.';
 
   return (
     <Superficie

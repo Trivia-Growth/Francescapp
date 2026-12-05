@@ -112,6 +112,7 @@ async function catalogoCifrado() {
         usuario_id: colega,
         concessao_id: concessao,
         perfil: 'profissional',
+        ativo: false,
         email_cifrado: await cifra.cifrar('ana.ficticia@example.test', {
           tabela: 'identidade.concessao_equipe',
           registro_id: concessao,
@@ -146,7 +147,9 @@ describe('catálogo do financeiro por nome (fatia 7)', () => {
     expect(r).toMatchObject({
       ok: true,
       dados: {
-        equipe: [{ usuario_id: colega, nome: 'Ana Ficticia', perfil: 'profissional' }],
+        equipe: [
+          { usuario_id: colega, nome: 'Ana Ficticia', perfil: 'profissional', ativo: false },
+        ],
         casos: [{ paciente_id: caso, nome: 'Gabriel Fictício' }],
       },
     });

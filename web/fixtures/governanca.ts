@@ -103,9 +103,19 @@ export const audienciaFinanceira = { permitida: true };
  *  que as provas de navegador usam como profissional e como caso. */
 export const catalogoFinanceiro = {
   equipe: [
-    { usuario_id: USUARIO_ID, nome: 'Lia Ficcional', perfil: 'profissional' as const },
-    { usuario_id: id(10, 2), nome: 'Ana Souza Ficcional', perfil: 'profissional' as const },
-    { usuario_id: id(12, 1), nome: 'Bruno Ficcional', perfil: 'profissional' as const },
+    { usuario_id: USUARIO_ID, nome: 'Lia Ficcional', perfil: 'profissional' as const, ativo: true },
+    {
+      usuario_id: id(10, 2),
+      nome: 'Ana Souza Ficcional',
+      perfil: 'profissional' as const,
+      ativo: true,
+    },
+    {
+      usuario_id: id(12, 1),
+      nome: 'Bruno Ficcional',
+      perfil: 'profissional' as const,
+      ativo: true,
+    },
   ],
   casos: [
     { paciente_id: id(10, 3), nome: 'Caso de Prova Ficcional' },

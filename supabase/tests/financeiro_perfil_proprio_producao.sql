@@ -20,6 +20,10 @@ insert into identidade.configuracao_auth_nativo(dominio_workspace,google_unico_o
 update identidade.configuracao_auth_nativo set dominio_workspace='example.test',google_unico_oauth_confirmado=true;
 select vault.create_secret(encode(decode(repeat('42',32),'hex'),'base64'),'ffcmapp.atestado.fp','fixture') is not null;
 insert into identidade.referencias_atestado_vault(referencia) values('ffcmapp.atestado.fp') on conflict do nothing;
+-- A trilha familiar do Plano lê o HMAC de e-mail antes de decidir: sem ele a recusa seria 55000
+-- (configuração), não a negativa de autorização que esta prova exige.
+select vault.create_secret(encode(decode(repeat('41',32),'hex'),'base64'),'ffcmapp.hmac.email.v1','fixture') is not null
+ where not exists(select 1 from vault.secrets where name='ffcmapp.hmac.email.v1');
 
 create function pg_temp.fp_env() returns jsonb language sql as $$ select '{"formato":1,"key_id":"fp","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}'::jsonb $$;
 create function pg_temp.fp_claims(ator uuid,sid uuid) returns void language sql as $$
@@ -66,7 +70,7 @@ begin
   reset role;
  exception when others then
   reset role;
-  r:=jsonb_build_object('excecao',sqlstate);
+  r:=jsonb_build_object('excecao',sqlstate,'mensagem',sqlerrm);
  end;
  return coalesce(r,'{}'::jsonb)||jsonb_build_object('fp_req',req);
 end $$;
@@ -80,7 +84,7 @@ end $$;
 create function pg_temp.fp_negado(r jsonb,rotulo text) returns void language plpgsql as $$
 begin
  if r ? 'dados' or r->>'ok' = 'true'
-  or not (r->>'excecao' = '42501' or r#>>'{erro,codigo}' = 'sem_permissao') then
+  or (r->>'excecao' = '42501' or r#>>'{erro,codigo}' = 'sem_permissao') is not true then
   raise exception '%_NEGATIVA %',rotulo,r;
  end if;
 end $$;
@@ -123,19 +127,31 @@ select pg_temp.fp_ator('51000000-0000-4000-8000-00000000000f','52000000-0000-400
 select set_config('fp.concessao_p',pg_temp.fp_ator('51000000-0000-4000-8000-00000000000b','52000000-0000-4000-8000-00000000000b','profissional',true)::text,true);
 select set_config('fp.concessao_q',pg_temp.fp_ator('51000000-0000-4000-8000-00000000000c','52000000-0000-4000-8000-00000000000c','profissional',false)::text,true);
 select pg_temp.fp_familia('51000000-0000-4000-8000-000000000006','52000000-0000-4000-8000-000000000006');
+select set_config('fp.concessao_a',(select id::text from identidade.concessao_equipe where usuario_id='51000000-0000-4000-8000-00000000000a'),true);
+select set_config('fp.concessao_a2',pg_temp.fp_ator('51000000-0000-4000-8000-0000000000a2','52000000-0000-4000-8000-0000000000a2','administrador',false)::text,true);
+-- Profissional marcado cuja concessão veio de acesso gerenciado (Google): conversão recusada.
+select set_config('fp.concessao_g',pg_temp.fp_ator('51000000-0000-4000-8000-0000000000e1','52000000-0000-4000-8000-0000000000e1','profissional',true)::text,true);
+insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,funcao,metodo,estado,
+ concessao_id,subject_google,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+ values(gen_random_uuid(),'51000000-0000-4000-8000-0000000000e1',pg_temp.fp_env(),pg_temp.fp_env(),pg_temp.fp_env(),'fp-hmac-e1','profissional',
+ 'google_workspace','ativo',current_setting('fp.concessao_g')::uuid,'g-51000000-0000-4000-8000-0000000000e1',
+ '51000000-0000-4000-8000-00000000000a','fp-gerenciada',repeat('g',43));
 insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values('5a000000-0000-4000-8000-000000000001','lote-fp','51000000-0000-4000-8000-00000000000a');
 insert into operacao.configuracao_lote_teste(lote_teste_id) values('5a000000-0000-4000-8000-000000000001');
 insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id) values
  ('54000000-0000-4000-8000-000000000001',pg_temp.fp_env(),'51000000-0000-4000-8000-00000000000a'),
  ('54000000-0000-4000-8000-000000000002',pg_temp.fp_env(),'51000000-0000-4000-8000-00000000000a'),
  ('54000000-0000-4000-8000-000000000003',pg_temp.fp_env(),'51000000-0000-4000-8000-00000000000a');
--- O vínculo de F é forçado direto na tabela (a concessão de vínculo só aceita profissional ou
--- administrador): a negativa clínica tem de vir do perfil, não da ausência de vínculo.
+-- O vínculo de F é forçado direto na tabela, com os gatilhos desligados só nesta inserção (o
+-- gatilho da migration recusa vínculo de conta Financeiro, provado abaixo): a negativa clínica
+-- tem de vir do perfil, não da ausência de vínculo.
+set local session_replication_role = replica;
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado) values
  ('55000000-0000-4000-8000-00000000000b','54000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-00000000000b','51000000-0000-4000-8000-00000000000a',pg_temp.fp_env()),
  ('55000000-0000-4000-8000-00000000000c','54000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-00000000000c','51000000-0000-4000-8000-00000000000a',pg_temp.fp_env()),
  ('55000000-0000-4000-8000-00000000000f','54000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-00000000000f','51000000-0000-4000-8000-00000000000a',pg_temp.fp_env()),
  ('55000000-0000-4000-8000-000000000006','54000000-0000-4000-8000-000000000001','51000000-0000-4000-8000-000000000006','51000000-0000-4000-8000-00000000000a',pg_temp.fp_env());
+set local session_replication_role = origin;
 -- Despesa D2 em P2, gravada pelo administrador (fixture direta).
 insert into financeiro.despesa_lancamento(id,despesa_id,versao,paciente_id,descricao_cifrada,valor_centavos,data,responsavel_usuario_id,
  autorizacao_cifrada,comprovante_objeto_nome,comprovante_mime,comprovante_tamanho_bytes,comprovante_digest,autor_usuario_id)
@@ -169,7 +185,7 @@ begin
    raise exception 'A_CATALOGO_CAMPO_ALEM_DO_NOME %',caso;
   end if;
  end loop;
- if (select count(*) from jsonb_array_elements(r#>'{dados,equipe}') x where x->>'usuario_id' like '51000000-%')<>4
+ if (select count(*) from jsonb_array_elements(r#>'{dados,equipe}') x where x->>'usuario_id' like '51000000-%')<>6
   or exists(select 1 from jsonb_array_elements(r#>'{dados,equipe}') x where x->>'perfil' not in ('administrador','profissional','financeiro')) then
   raise exception 'A_CATALOGO_EQUIPE %',r;
  end if;
@@ -180,6 +196,21 @@ begin
 end $$;
 
 -- FASE B ------------------------------------------------------------------------------------
+-- O próprio critério de negativa: entrada inválida (22023) e resposta sem código não contam.
+do $$ begin
+ begin perform pg_temp.fp_negado('{"excecao":"22023"}'::jsonb,'X'); raise exception 'B_HELPER_ACEITOU_22023';
+ exception when raise_exception then if sqlerrm like 'B_HELPER%' then raise; end if; end;
+ begin perform pg_temp.fp_negado('{"ok":false}'::jsonb,'X'); raise exception 'B_HELPER_ACEITOU_SEM_CODIGO';
+ exception when raise_exception then if sqlerrm like 'B_HELPER%' then raise; end if; end;
+end $$;
+-- Conta Financeiro não recebe vínculo: nem inserção nova nem reabertura de um revogado.
+do $$ begin
+ begin
+  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+   values(gen_random_uuid(),'54000000-0000-4000-8000-000000000002','51000000-0000-4000-8000-00000000000f','51000000-0000-4000-8000-00000000000a',pg_temp.fp_env());
+  raise exception 'B_VINCULO_FINANCEIRO_ACEITO';
+ exception when insufficient_privilege then null; end;
+end $$;
 do $$
 declare f uuid:='51000000-0000-4000-8000-00000000000f'; sf uuid:='52000000-0000-4000-8000-00000000000f';
  q uuid:='51000000-0000-4000-8000-00000000000c'; sq uuid:='52000000-0000-4000-8000-00000000000c';
@@ -226,6 +257,16 @@ declare a uuid:='51000000-0000-4000-8000-00000000000a'; sa uuid:='52000000-0000-
  cp uuid:=current_setting('fp.concessao_p')::uuid; cq uuid:=current_setting('fp.concessao_q')::uuid;
  p1 uuid:='54000000-0000-4000-8000-000000000001'; p2 uuid:='54000000-0000-4000-8000-000000000002'; r jsonb; k text;
 begin
+ -- Alvo administrador (a própria concessão e a de outro administrador) e conta gerenciada.
+ r:=pg_temp.fp_converter(a,sa,current_setting('fp.concessao_a')::uuid,0,'fp-a-propria');
+ if r#>>'{erro,codigo}' is distinct from 'conflito' then raise exception 'D_ADMIN_PROPRIA %',r; end if;
+ r:=pg_temp.fp_converter(a,sa,current_setting('fp.concessao_a2')::uuid,0,'fp-a-outra');
+ if r#>>'{erro,codigo}' is distinct from 'conflito' then raise exception 'D_ADMIN_OUTRO %',r; end if;
+ r:=pg_temp.fp_converter(a,sa,current_setting('fp.concessao_g')::uuid,0,'fp-a-gerenciada');
+ if r#>>'{erro,codigo}' is distinct from 'conflito' then raise exception 'D_GERENCIADA %',r; end if;
+ if (select perfil from public.usuario where id='51000000-0000-4000-8000-0000000000e1')<>'profissional' then
+  raise exception 'D_GERENCIADA_ALTERADA';
+ end if;
  perform pg_temp.fp_negado(pg_temp.fp_converter(f,sf,cp,0,'fp-f'),'D_FINANCEIRO_NAO_CONVERTE');
  perform pg_temp.fp_negado(pg_temp.fp_converter(p,sp,cp,0,'fp-p'),'D_PROPRIA_CONTA');
  r:=pg_temp.fp_converter(a,sa,cp,0,'fp-a1');
@@ -250,8 +291,19 @@ begin
  if not (r->>'repeticao')::boolean then raise exception 'D_REPETICAO_NAO_RECONHECIDA %',r; end if;
  -- A sessão antiga deixou de valer; numa sessão nova a conta já opera como Financeiro.
  perform pg_temp.fp_negado(pg_temp.fp_despesa(p,sp,'consultar',p2),'D_SESSAO_ANTIGA');
+ -- Nova entrada pela admissão de verdade, não por linha de sessão inserida à mão.
  insert into auth.sessions(id,user_id) values(sp2,p);
- insert into identidade.sessao(session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo) values(sp2,p,cp,1,'google_workspace');
+ perform pg_temp.fp_claims(p,sp2);
+ set local role authenticated;
+ r:=api.admitir_sessao_nativa(gen_random_uuid());
+ reset role;
+ if r#>>'{usuario,perfil}' is distinct from 'financeiro' then raise exception 'D_ADMISSAO %',r; end if;
+ -- Reabrir o vínculo revogado da conta convertida é recusado pelo gatilho.
+ begin
+  update cadastro.acesso_paciente set revogada_em=null,revogado_por_usuario_id=null,motivo_revogacao_cifrado=null
+   where id='55000000-0000-4000-8000-00000000000b';
+  raise exception 'D_VINCULO_REABERTO';
+ exception when insufficient_privilege then null; end;
  perform pg_temp.fp_ok(pg_temp.fp_despesa(p,sp2,'consultar',p2),'D_CONVERTIDO_P2');
  r:=pg_temp.fp_clinicas(p,sp2,p1);
  for k in select jsonb_object_keys(r) loop perform pg_temp.fp_negado(r->k,'D_CONVERTIDO_'||upper(k)); end loop;
@@ -271,7 +323,10 @@ begin
   or to_regprocedure('api.financeiro_conversao_privado(jsonb)') is not null
   or exists(select 1 from pg_roles where rolname in ('ffcmapp_financeiro_catalogo_owner','ffcmapp_financeiro_conversao_owner'))
   or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.financeiro_audiencia_privada(uuid,uuid)'::regprocedure))>0
-  or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.financeiro_despesa_privada(jsonb)'::regprocedure))>0 then
+  or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.financeiro_despesa_privada(jsonb)'::regprocedure))>0
+  or position('''financeiro''' in (select prosrc from pg_proc where oid='operacao.criar_concessao_equipe_privado(jsonb)'::regprocedure))>0
+  or exists(select 1 from pg_policies where policyname='financeiro_owner_despesa_vinculo' and qual like '%financeiro''%')
+  or exists(select 1 from pg_trigger where tgname='acesso_paciente_sem_conta_financeira') then
   raise exception 'E_REVERSAO_INCOMPLETA';
  end if;
  raise notice 'FASE_E_REVERSAO_OK';

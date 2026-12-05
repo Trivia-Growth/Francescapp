@@ -31,9 +31,9 @@ const sessaoFinanceiro = {
 };
 const catalogo = {
   equipe: [
-    { usuario_id: ana, nome: 'Ana Ficticia', perfil: 'profissional' },
-    { usuario_id: bruno, nome: 'Bruno Ficticio', perfil: 'profissional' },
-    { usuario_id: bia, nome: 'Bia Ficticia', perfil: 'financeiro' },
+    { usuario_id: ana, nome: 'Ana Ficticia', perfil: 'profissional', ativo: true },
+    { usuario_id: bruno, nome: 'Bruno Ficticio', perfil: 'profissional', ativo: true },
+    { usuario_id: bia, nome: 'Bia Ficticia', perfil: 'financeiro', ativo: true },
   ],
   casos: [
     { paciente_id: casoA, nome: 'Gabriel Ficticio' },

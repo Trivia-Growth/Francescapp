@@ -19,7 +19,10 @@ set local lock_timeout = '5s';
 --      trocar os campos de identificador da tela. Só identificação: nenhum dado clínico.
 --   5. `api.financeiro_conversao_privado`: ação do Administrador que converte uma conta
 --      profissional habilitada no financeiro em conta `financeiro`. Exige que a conta não tenha
---      vínculo de caso vigente e encerra as sessões abertas dela.
+--      vínculo de caso vigente nem acesso gerenciado, e encerra as sessões abertas dela.
+--   6. Gatilho em `cadastro.acesso_paciente`: conta `financeiro` nunca tem vínculo de caso
+--      vigente. Fecha, no dado, todo caminho clínico que autoriza só por vínculo (turno,
+--      anexos, recibos) e a corrida entre conceder vínculo e converter a conta.
 --
 -- O que NÃO muda: nenhuma função clínica é tocada. Diário, Anamnese, Plano, Saúde, Turno,
 -- Tarefas e a Carteira autorizam por lista fechada de perfis (`administrador`, `profissional`
@@ -115,8 +118,10 @@ grant select (id, nome_cifrado, criado_em) on cadastro.paciente to ffcmapp_finan
 grant select (usuario_id, paciente_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_financeiro_catalogo_owner;
 grant insert (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id) on auditoria.evento to ffcmapp_financeiro_catalogo_owner;
 create policy financeiro_catalogo_usuario on public.usuario for select to ffcmapp_financeiro_catalogo_owner using (true);
+-- Vinculadas e encerradas: quem saiu ou foi convertido continua escolhível para consultar o
+-- histórico (apuração de turnos antigos); a tela separa quem pode receber valor novo.
 create policy financeiro_catalogo_concessao on identidade.concessao_equipe for select to ffcmapp_financeiro_catalogo_owner
-  using (estado = 'vinculada' and usuario_id is not null);
+  using (estado in ('vinculada', 'revogada') and usuario_id is not null);
 create policy financeiro_catalogo_paciente on cadastro.paciente for select to ffcmapp_financeiro_catalogo_owner using (true);
 create policy financeiro_catalogo_acesso on cadastro.acesso_paciente for select to ffcmapp_financeiro_catalogo_owner
   using (usuario_id = (select auth_privado.uid()));
@@ -148,16 +153,18 @@ begin
     return jsonb_build_object('ok', false, 'erro', jsonb_build_object('codigo', 'sem_permissao'), 'request_id', req);
   end if;
   select u.perfil into perfil_ator from public.usuario u where u.id = ator and u.ativo;
-  -- Equipe com conta ativa e concessão vinculada do mesmo perfil. O e-mail cifrado vai só para
-  -- a Edge, que o reduz a um rótulo de nome; a interface não recebe o endereço.
+  -- O e-mail cifrado vai só para a Edge, que o reduz a um rótulo de nome; a interface não
+  -- recebe o endereço.
+  -- Uma linha por pessoa: a concessão mais recente. `ativo` diz se pode receber lançamento
+  -- novo (conta ativa e concessão vinculada no perfil atual); as demais servem ao histórico.
   select coalesce(jsonb_agg(jsonb_build_object('usuario_id', q.usuario_id, 'concessao_id', q.id,
-      'perfil', q.perfil, 'email_cifrado', q.email_cifrado) order by q.criada_em, q.id), '[]'::jsonb)
+      'perfil', q.perfil, 'ativo', q.ativo, 'email_cifrado', q.email_cifrado) order by q.criada_em, q.id), '[]'::jsonb)
     into equipe
-    from (select distinct on (c.usuario_id) c.id, c.usuario_id, c.perfil, c.email_cifrado, c.criada_em
+    from (select distinct on (c.usuario_id) c.id, c.usuario_id, u.perfil, c.email_cifrado, c.criada_em,
+        (u.ativo and c.estado = 'vinculada' and u.perfil = c.perfil) as ativo
       from identidade.concessao_equipe c join public.usuario u on u.id = c.usuario_id
-      where c.estado = 'vinculada' and u.ativo and u.perfil = c.perfil
-        and c.perfil in ('administrador', 'profissional', 'financeiro')
-      order by c.usuario_id, c.criada_em, c.id limit 500) q;
+      where u.perfil in ('administrador', 'profissional', 'financeiro')
+      order by c.usuario_id, (c.estado = 'vinculada') desc, c.criada_em desc, c.id limit 500) q;
   -- Casos: todos para administrador e financeiro; o profissional ainda marcado vê só os casos
   -- com vínculo vigente (regra de 02/12/2026). Só identificador e nome cifrado.
   select coalesce(jsonb_agg(jsonb_build_object('paciente_id', q.id, 'nome_cifrado', q.nome_cifrado)
@@ -192,6 +199,11 @@ grant select (id, usuario_id, perfil, estado, habilitado_financeiro, habilitado_
     habilitacao_financeira_em, versao, atualizada_em)
   on identidade.concessao_equipe to ffcmapp_financeiro_conversao_owner;
 grant select (usuario_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_financeiro_conversao_owner;
+-- Acesso gerenciado deriva o perfil de `funcao` na admissão: converter só a concessão deixaria
+-- a pessoa sem entrar. Lido só para recusar.
+grant usage on schema identidade to ffcmapp_financeiro_conversao_owner;
+grant select (usuario_id, concessao_id) on identidade.acesso_gerenciado to ffcmapp_financeiro_conversao_owner;
+create policy financeiro_conversao_acesso_gerenciado on identidade.acesso_gerenciado for select to ffcmapp_financeiro_conversao_owner using (true);
 grant select (session_id, usuario_id, revogada_em, encerrada_em), update (encerrada_em) on identidade.sessao to ffcmapp_financeiro_conversao_owner;
 grant select, insert, delete on operacao.requisicao to ffcmapp_financeiro_conversao_owner;
 grant insert (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id) on auditoria.evento to ffcmapp_financeiro_conversao_owner;
@@ -274,6 +286,13 @@ begin
     select x.usuario_id, x.perfil, x.estado, x.habilitado_financeiro, x.habilitado_plano_crise,
         x.habilitacao_financeira_versao, x.versao
       into c from identidade.concessao_equipe x where x.id = alvo for update;
+    -- A conta é travada ANTES de ler os vínculos: a concessão de vínculo trava a mesma linha
+    -- (`for share`) antes de inserir, então as duas operações se serializam. Se o vínculo
+    -- chegar primeiro, a leitura abaixo o vê; se a conversão chegar primeiro, a concessão
+    -- relê a conta já como `financeiro` e o gatilho do item 6 recusa o vínculo.
+    if found and c.usuario_id is not null then
+      perform 1 from public.usuario u where u.id = c.usuario_id for update;
+    end if;
     -- Só a concessão de profissional vinculada e marcada no financeiro, na versão que a tela
     -- mostrou, de outra pessoa, com conta ativa e sem marca de crise.
     codigo := case
@@ -281,6 +300,7 @@ begin
         or c.estado <> 'vinculada' or not c.habilitado_financeiro or c.habilitado_plano_crise
         or c.habilitacao_financeira_versao <> esperada
         or not exists(select 1 from public.usuario u where u.id = c.usuario_id and u.ativo and u.perfil = 'profissional')
+        or exists(select 1 from identidade.acesso_gerenciado g where g.usuario_id = c.usuario_id or g.concessao_id = alvo)
         then 'conflito'
       -- Conta financeira não fica com caso: os vínculos são revogados antes, pela Equipe do caso.
       when exists(select 1 from cadastro.acesso_paciente ap where ap.usuario_id = c.usuario_id and ap.revogada_em is null)
@@ -293,7 +313,6 @@ begin
       if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
       return jsonb_build_object('ok', false, 'erro', jsonb_build_object('codigo', codigo), 'request_id', req);
     end if;
-    perform 1 from public.usuario u where u.id = c.usuario_id for update;
     update public.usuario set perfil = 'financeiro', versao = versao + 1, atualizado_em = clock_timestamp()
       where id = c.usuario_id and perfil = 'profissional';
     if not found then raise exception using errcode = '40001', message = 'CONVERSAO_CONCORRENTE'; end if;
@@ -323,6 +342,20 @@ alter function api.financeiro_conversao_privado(jsonb) owner to ffcmapp_financei
 
 -- `admitida_em` é lida no update das sessões.
 grant select (admitida_em) on identidade.sessao to ffcmapp_financeiro_conversao_owner;
+
+-- 6. Conta Financeiro sem vínculo de caso -------------------------------------------------
+create function cadastro.acesso_paciente_sem_conta_financeira() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.revogada_em is null
+    and exists(select 1 from public.usuario u where u.id = new.usuario_id and u.perfil = 'financeiro') then
+    raise exception using errcode = '42501', message = 'CONTA_FINANCEIRA_SEM_VINCULO';
+  end if;
+  return new;
+end $$;
+revoke all on function cadastro.acesso_paciente_sem_conta_financeira() from public, anon, authenticated, service_role;
+create trigger acesso_paciente_sem_conta_financeira before insert or update of usuario_id, revogada_em
+  on cadastro.acesso_paciente for each row execute function cadastro.acesso_paciente_sem_conta_financeira();
 
 -- EXECUTE dos auxiliares de atestado e audiência pertence ao dono da audiência.
 select set_config('ffcmapp.fp_migrador', current_user, true);

@@ -16,6 +16,19 @@
 - Playwright: `administracao-carregamento`, `administracao-primitivas`, `administracao-capturas`, `financeiro-controles-proprios`, `conforto-celular`, `administracao-indice` passaram após a troca de campos por listas; `agenda-financeiro.mjs financeiro` passou.
 - Capturas por perfil e pranchas: `/home/lucas/.orca/bots/devinho/reports/francescapp-financeiro-perfil/`.
 
+## Revisão independente (codex, relatório em `francescapp-financeiro-perfil/revisao-independente.md`)
+
+Três bloqueantes e cinco importantes sobre `7af2ae44`. Tratados:
+1. Lista de habilitação de crise quebrava com concessão `financeiro`: contrato aceita o perfil e a tela o mostra sem marca (Vitest de contrato e de tela).
+2. Helper de negativa aceitava 22023 por NULL: agora `is not true`, com autoteste; a correção revelou que o Plano respondia 55000 por falta do segredo HMAC na fixture, corrigido.
+3. Reversão aceitava função divergente: confere contagem da âncora e aborta antes de mexer em conta; fase E confere convite, policy e gatilho.
+4. Corrida com concessão de vínculo: trava da conta antes da leitura de vínculos e gatilho que recusa vínculo de conta Financeiro (inserção e reabertura provadas).
+5. Conta de acesso gerenciado: conversão recusada (provado), consulta de impacto marca `acesso_gerenciado_nao_convertivel`; nova entrada do convertido provada pela admissão real (`api.admitir_sessao_nativa`).
+6. Caminhos de turno só por vínculo: fechados pelo gatilho (conta Financeiro não tem vínculo vigente).
+7. Histórico de ex-profissionais: catálogo com `ativo` e listas com "(histórico)"; valor novo só para ativo (Vitest).
+8. Limite do catálogo: documentado em `design.md` (P7), sem paginação nesta fatia.
+Também acrescentadas: autoconversão do Administrador e conversão de outro Administrador recusadas. Prova SQL A–E verde depois das correções.
+
 ## Próximo passo
 
 `verificar:ativacao`, revisão independente, `scripts/pr-pronto.sh`, CI verde e aprovação visual do dono.

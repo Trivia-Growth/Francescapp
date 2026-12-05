@@ -421,20 +421,38 @@ const PERFIS_EQUIPE: Record<CatalogoFinanceiro['equipe'][number]['perfil'], stri
   financeiro: 'Financeiro',
 };
 
+/** Quem pode ter valor e turno: profissionais, inclusive quem saiu ou virou conta do
+ *  Financeiro, para o histórico continuar consultável. A marca no rótulo diz quem não recebe
+ *  lançamento novo. */
 function opcoesProfissionais(catalogo?: EstadoCatalogo) {
   return catalogo?.ciclo.fase === 'ok'
     ? catalogo.ciclo.dados.equipe
-        .filter((pessoa) => pessoa.perfil === 'profissional')
-        .map((pessoa) => ({ valor: pessoa.usuario_id, rotulo: pessoa.nome }))
+        .filter((pessoa) => pessoa.perfil !== 'administrador')
+        .map((pessoa) => ({
+          valor: pessoa.usuario_id,
+          rotulo:
+            pessoa.perfil === 'profissional' && pessoa.ativo
+              ? pessoa.nome
+              : `${pessoa.nome} (histórico)`,
+        }))
     : [];
+}
+
+/** Recebe valor novo só profissional com acesso ativo; `null` quando a lista ainda não veio. */
+function profissionalAtivo(catalogo: EstadoCatalogo | undefined, usuarioId: string) {
+  if (catalogo?.ciclo.fase !== 'ok') return null;
+  const pessoa = catalogo.ciclo.dados.equipe.find((item) => item.usuario_id === usuarioId);
+  return pessoa?.perfil === 'profissional' && pessoa.ativo;
 }
 
 function opcoesEquipe(catalogo?: EstadoCatalogo) {
   return catalogo?.ciclo.fase === 'ok'
-    ? catalogo.ciclo.dados.equipe.map((pessoa) => ({
-        valor: pessoa.usuario_id,
-        rotulo: `${pessoa.nome} · ${PERFIS_EQUIPE[pessoa.perfil]}`,
-      }))
+    ? catalogo.ciclo.dados.equipe
+        .filter((pessoa) => pessoa.ativo)
+        .map((pessoa) => ({
+          valor: pessoa.usuario_id,
+          rotulo: `${pessoa.nome} · ${PERFIS_EQUIPE[pessoa.perfil]}`,
+        }))
     : [];
 }
 
@@ -488,6 +506,12 @@ function Valores({
     if (centavos === null) {
       definirAviso('Informe o valor em reais, com até dois decimais.');
       dinheiro.current?.focus();
+      return;
+    }
+    if (profissionalAtivo(contexto.catalogo, profissional.trim()) === false) {
+      definirAviso(
+        'Valor novo só para profissional com acesso ativo; o histórico segue consultável.',
+      );
       return;
     }
     emCurso.current = true;
