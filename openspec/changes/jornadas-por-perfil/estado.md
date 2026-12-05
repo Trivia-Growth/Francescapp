@@ -1,6 +1,6 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 05/12/2026 · **Branch:** `codex/jornadas-avisos-familia` · **Por:** Codex
+**Atualizado em:** 05/12/2026 · **Branch em verificação:** `codex/j10-hoje-profissional` · **Por:** Codex
 
 ## Onde está
 
@@ -21,9 +21,25 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - No commit integrado `d406d1cd`, a suíte SQL da J8 passou sem pulos, e a migration renumerada foi aplicada depois das migrations do Financeiro no ensaio local sobre a referência de produção. `verificar-ativacao` e `verificar-banco` passaram na [CI de `d406d1cd`](https://github.com/Trivia-Growth/Francescapp/actions/runs/47488455967).
 - Comparativos a 390 e 1440 px por perfil em `francescapp-jornadas-2026-12/evidencias/j8/README.md`. A prova em Chromium, a inspeção do diff e as revisões independentes confirmaram que a central só consulta e atualiza os avisos no aplicativo.
 
-## Última tarefa concluída
+### J10 no PR #229
 
-- 3.1, 3.2 e 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
+- Hoje do Profissional provado no servidor, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
+- O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A migration `20261208700001` projeta ciência pendente na Agenda do turno próprio. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
+- Revisão independente de `34e37718` encontrou opt-in herdado ao trocar caso, perda de texto na recusa de áudio, agenda sem atualização na virada e fixtures da Home anterior. A revisão complementar confirmou as correções.
+- Verificação no servidor: `scripts/local/verificar-banco.sh` com as suítes Agenda, Diário, turno atual e grupo 3 passou 4/4 em 20 s. A restauração descartável aplicou as duas migrations e passou as provas complementares. A agenda projeta ciência pendente no turno próprio, preserva negativas para terceiro caso e vínculo revogado e não registra consulta da passagem.
+- `pnpm exec vitest run web/transcricao-audio.test.ts --reporter=minimal` passou 11 testes, incluindo retenção do texto em recusa de revisão e de exclusão. O pre-push passou lint, TypeScript, consistência das migrations e ambiente para `933054f8`.
+- Revisão independente das correções até `7296bba2` confirmou a projeção SQL, a atualização da data, o reset de audiência e a retenção do texto. A ressalva de duplicação do trecho após revisão e recusa de exclusão foi corrigida em `63f4fdd6`, com contraprova na suíte de áudio.
+- `scripts/prova-celular/j10-conectado.sh` passou nos slots 1 e 2 em 390 e 1440 px. A segunda prova incluiu a lateral por perfil (#217) e o pooler do slot alocado (#232). Abriu o turno em dois acionamentos, aguardou a reconciliação e retomou o turno. O reenvio após resposta incerta manteve a chave e a entrada e persistiu uma única evolução interna. A recusa 403 após revogação preservou o texto no rascunho.
+- Na mesma prova, a Administradora alterou o catálogo, o Profissional recebeu o modelo e a tentativa de edição pelo Profissional retornou 403. Com microfone sintético e provedor simulado local, a voz entrou no Diário só após revisão. A prova leu a audiência familiar após consentimento, verificou seu reset na troca de pessoa e enviou apenas texto depois de um erro simulado de timeout. A captura de 390 px mostra o rascunho de voz. A integração com o provedor externo permanece sem verificação nesta fatia.
+- O GNOME Orca 50.3, com Chromium em sessão X11 isolada, anunciou `Registrar atendimento`, `Registro rápido`, `Pessoa acompanhada` e `Atividade realizada`. As duas ações de abertura do turno foram exercitadas por teclado na prova conectada. O PR #229 concentra o gate e as capturas para o solicitante.
+- A primeira ativação na CI aprovou o banco e apontou `ffcm.registro.modelos` na varredura do catálogo. A chave passou a constar diretamente nas leituras das duas rotas do Diário, como nas outras chaves catalogadas. O arquivo `netlify/functions/_shared/configuracao-catalogo-integridade.test.ts` passou em execução direcionada no servidor.
+- Compromissos entram pela J5, de acordo com o contrato de projeção registrado em `design.md`. Atribuição de tarefas por conta segue em outra fatia, conforme `tasks.md`.
+- Integração com `origin/main` em `dabc8c1e`: o Hoje preserva os painéis de Meus casos e lembretes de revisão para contas autorizadas. As migrations `20261208700000` e `20261208700001` seguem acima de `20261208400000`, a maior versão da base.
+
+## Últimas tarefas concluídas
+
+- J10, itens 8.1 a 8.5 do FR-108. Provas conectadas, leitor de tela, testes SQL e revisão independente registrados acima.
+- J8, itens 3.1 a 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
 ## J3 · Central da Edilaine (PR #220, branch `claude/jornadas-central-atencao`)

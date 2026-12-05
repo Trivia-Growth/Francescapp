@@ -1,0 +1,428 @@
+import { Mic, PencilLine } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
+import {
+  salvarRegistroDiarioSchema,
+  type SalvarRegistroDiario,
+} from '../packages/contracts/src/diario.js';
+import { exigeNovoAcesso, mensagemFalha, resultadoIncerto, semPermissao } from './api.js';
+import { AreaTexto } from './componentes/ui/area-texto.js';
+import { Botao } from './componentes/ui/botao.js';
+import { confirmar } from './confirmacao.js';
+import { Dialogo } from './componentes/ui/dialogo.js';
+import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
+import { Campo } from './componentes/ui/campo.js';
+import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
+import { Formulario } from './telas/formulario.js';
+import type { PaginaCarteira } from './home-profissional.js';
+import { consultarDisponibilidadeDiario, type ServicoDiario } from './servico-diario-http.js';
+import { consultarDisponibilidadeTranscricao } from './servico-transcricao-http.js';
+import type { ServicoTranscricao } from './transcricao-audio.js';
+
+const Audio = lazy(async () => ({
+  default: (await import('./transcricao-audio.js')).TelaTranscricaoAudio,
+}));
+
+type Props = {
+  listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
+  gravar: ServicoDiario['salvar'];
+  criarTranscricao(): ServicoTranscricao;
+  aoCompleto(pessoa: PacienteLista): Promise<void>;
+  acessoPerdido(erro: unknown): void;
+  aoRecusarCaso(): void;
+};
+
+const dataHoje = new Intl.DateTimeFormat('sv-SE', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+const opcoesAudio = {
+  duracaoMaxima: 15,
+  mensagemTranscricaoIndisponivel:
+    'A transcrição não ficou pronta a tempo. O texto que você já digitou continua aqui. Você pode concluir o registro por escrito.',
+};
+
+function Editor({
+  listarCasos,
+  gravar,
+  criarTranscricao,
+  aoCompleto,
+  acessoPerdido,
+  aoRecusarCaso,
+  aoFechar,
+}: Props & { aoFechar(aviso?: string): void }) {
+  const controle = useRef<AbortController>(null);
+  const tentativa = useRef<{ chave: string; entrada: SalvarRegistroDiario } | null>(null);
+  const enviando = useRef(false);
+  const textoRef = useRef<HTMLTextAreaElement>(null);
+  const [pessoas, definirPessoas] = useState<PacienteLista[]>();
+  const [cursor, definirCursor] = useState<string>();
+  const [pacienteId, definirPacienteId] = useState('');
+  const [disponibilidade, definirDisponibilidade] =
+    useState<Awaited<ReturnType<typeof consultarDisponibilidadeDiario>>>();
+  const [vozDisponivel, definirVozDisponivel] = useState(false);
+  const [transcricao, definirTranscricao] = useState<ServicoTranscricao>();
+  const [modelo, definirModelo] = useState('');
+  const [area, definirArea] = useState('');
+  const [texto, definirTexto] = useState('');
+  const [vozRevisada, definirVozRevisada] = useState(false);
+  const [compartilhar, definirCompartilhar] = useState(false);
+  const [ocupada, definirOcupada] = useState(false);
+  const [carregando, definirCarregando] = useState(true);
+  const [semVinculo, definirSemVinculo] = useState(false);
+  const [aviso, definirAviso] = useState('');
+
+  useEffect(() => {
+    const pedido = new AbortController();
+    controle.current = pedido;
+    const { signal } = pedido;
+    void consultarDisponibilidadeDiario(signal).then((dados) => {
+      if (!signal.aborted) definirDisponibilidade(dados);
+    });
+    void consultarDisponibilidadeTranscricao(signal).then((disponivel) => {
+      if (!signal.aborted) definirVozDisponivel(disponivel);
+    });
+    return () => pedido.abort();
+  }, []);
+
+  useEffect(() => {
+    const pedido = new AbortController();
+    void listarCasos(undefined, pedido.signal).then(
+      ({ itens, proximo_cursor }) => {
+        if (pedido.signal.aborted) return;
+        definirPessoas(itens);
+        definirCursor(proximo_cursor ?? undefined);
+        definirCarregando(false);
+      },
+      (erro: unknown) => {
+        if (pedido.signal.aborted) return;
+        if (exigeNovoAcesso(erro)) acessoPerdido(erro);
+        definirAviso(mensagemFalha(erro));
+        definirCarregando(false);
+      },
+    );
+    return () => pedido.abort();
+  }, [acessoPerdido, listarCasos]);
+
+  const pessoa = pessoas?.find(({ id }) => id === pacienteId);
+  const escolhido = disponibilidade?.modelos.find(({ tipo }) => tipo === modelo);
+
+  async function carregarMais() {
+    const sinal = controle.current?.signal;
+    if (!cursor || !sinal || carregando) return;
+    definirCarregando(true);
+    try {
+      const pagina = await listarCasos(cursor, sinal);
+      if (sinal.aborted) return;
+      definirPessoas((atuais) => {
+        const lista = new Map(atuais?.map((item) => [item.id, item]));
+        for (const item of pagina.itens) lista.set(item.id, item);
+        return [...lista.values()];
+      });
+      definirCursor(pagina.proximo_cursor ?? undefined);
+    } catch (erro) {
+      if (sinal.aborted) return;
+      if (exigeNovoAcesso(erro)) acessoPerdido(erro);
+      definirAviso(mensagemFalha(erro));
+    } finally {
+      if (!sinal.aborted) definirCarregando(false);
+    }
+  }
+
+  function tratarRecusa(erro: unknown) {
+    if (semPermissao(erro)) {
+      definirSemVinculo(true);
+      definirTranscricao(undefined);
+      definirAviso(
+        'O acesso a este caso foi recusado. O texto que você escreveu continua disponível para copiar.',
+      );
+      aoRecusarCaso();
+      return true;
+    }
+    if (!exigeNovoAcesso(erro)) return false;
+    acessoPerdido(erro);
+    return true;
+  }
+
+  async function salvar() {
+    const sinal = controle.current?.signal;
+    if (!sinal || sinal.aborted || enviando.current || !pessoa || semVinculo) return;
+    const entrada = salvarRegistroDiarioSchema.safeParse({
+      tipo: 'evolucao_profissional',
+      estado: 'publicado',
+      versao_esperada: 0,
+      audiencia: compartilhar ? 'equipe_e_familia' : 'equipe',
+      atencao: false,
+      retorno_solicitado: false,
+      origem_conteudo: vozRevisada ? 'audio_transcrito' : 'texto',
+      conteudo: {
+        data: dataHoje.format(new Date()),
+        area: escolhido?.area ?? area,
+        atividade: texto,
+      },
+    });
+    if (!entrada.success) {
+      definirAviso('Escolha o modelo ou a área e descreva a atividade realizada.');
+      return;
+    }
+
+    enviando.current = true;
+    definirOcupada(true);
+    definirAviso('Registrando atendimento…');
+    try {
+      tentativa.current ??= { chave: crypto.randomUUID(), entrada: entrada.data };
+      await gravar(pacienteId, tentativa.current.entrada, tentativa.current.chave);
+      if (!sinal.aborted)
+        aoFechar(
+          compartilhar
+            ? 'Atendimento registrado para a equipe e a família.'
+            : 'Atendimento registrado para a equipe.',
+        );
+    } catch (erro) {
+      if (sinal.aborted) return;
+      if (!tratarRecusa(erro)) {
+        if (!resultadoIncerto(erro)) tentativa.current = null;
+        definirAviso(
+          resultadoIncerto(erro)
+            ? 'O registro ficou sem confirmação. Tente confirmar o envio deste mesmo texto.'
+            : mensagemFalha(erro),
+        );
+      }
+    } finally {
+      enviando.current = false;
+      if (!sinal.aborted) definirOcupada(false);
+    }
+  }
+
+  async function completo() {
+    if (!pessoa || ocupada || texto.trim() || transcricao) return;
+    definirOcupada(true);
+    try {
+      await aoCompleto(pessoa);
+    } catch (erro) {
+      if (!controle.current?.signal.aborted && !tratarRecusa(erro))
+        definirAviso(mensagemFalha(erro));
+    } finally {
+      if (!controle.current?.signal.aborted) definirOcupada(false);
+    }
+  }
+
+  const fechar = () => {
+    if (ocupada) return;
+    if (!texto.trim() && !transcricao) {
+      aoFechar();
+      return;
+    }
+    void confirmar(
+      {
+        titulo: 'Descartar rascunho?',
+        detalhe: 'O texto que está neste formulário será removido.',
+        acao: 'Descartar',
+        cancelar: 'Continuar editando',
+      },
+      controle.current?.signal,
+    ).then((aceitou) => {
+      if (aceitou && !enviando.current) aoFechar();
+    });
+  };
+
+  return (
+    <Dialogo
+      aberto
+      aoFechar={fechar}
+      titulo="Registro rápido"
+      descricao="Registre o atendimento de hoje no Diário do caso."
+      acoes={
+        semVinculo
+          ? []
+          : [
+              {
+                rotulo: ocupada
+                  ? 'Aguarde…'
+                  : tentativa.current
+                    ? 'Confirmar envio'
+                    : 'Registrar atendimento',
+                peso: 'principal',
+                marca: 'registrar-atendimento',
+                desligada:
+                  !disponibilidade?.disponivel ||
+                  !pessoa ||
+                  !texto.trim() ||
+                  ocupada ||
+                  !(escolhido?.area ?? area),
+                fecha: false,
+                aoAtivar: () => void salvar(),
+              },
+              {
+                rotulo: 'Abrir formulário completo',
+                peso: 'discreto',
+                desligada: !pessoa || ocupada || Boolean(texto.trim()) || Boolean(transcricao),
+                fecha: false,
+                aoAtivar: () => void completo(),
+              },
+            ]
+      }
+    >
+      <Formulario noValidate className="hoje-registro-formulario" aoEnviar={() => void salvar()}>
+        {semVinculo ? (
+          <AreaTexto id="rapido-rascunho" rotulo="Seu rascunho" readOnly value={texto} />
+        ) : (
+          <>
+            <SelecaoAprimorada
+              id="rapido-pessoa"
+              rotulo="Pessoa acompanhada"
+              value={pacienteId}
+              disabled={ocupada || Boolean(texto.trim()) || Boolean(transcricao)}
+              onChange={({ currentTarget }) => {
+                definirPacienteId(currentTarget.value);
+                definirCompartilhar(false);
+                definirVozRevisada(false);
+              }}
+            >
+              <option value="">Selecione uma pessoa</option>
+              {pessoas?.map((p) => (
+                <option value={p.id} key={p.id}>
+                  {p.nome_preferencia ?? p.nome}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+            {carregando ? <output>Consultando pessoas acompanhadas…</output> : null}
+            {pessoas?.length === 0 ? <p>Nenhuma pessoa acompanhada disponível.</p> : null}
+            {cursor ? (
+              <Botao
+                peso="discreto"
+                disabled={carregando || ocupada}
+                aoAtivar={() => void carregarMais()}
+              >
+                Carregar mais pessoas
+              </Botao>
+            ) : null}
+            {pessoa && disponibilidade?.disponivel ? (
+              <fieldset
+                className="hoje-registro-formulario"
+                disabled={ocupada || tentativa.current !== null}
+              >
+                {disponibilidade.modelos.length ? (
+                  <SelecaoAprimorada
+                    id="rapido-modelo"
+                    rotulo="Tipo de atendimento"
+                    value={modelo}
+                    onChange={({ currentTarget }) => definirModelo(currentTarget.value)}
+                  >
+                    <option value="">Escolher área sem modelo</option>
+                    {disponibilidade.modelos.map(({ tipo }) => (
+                      <option key={tipo}>{tipo}</option>
+                    ))}
+                  </SelecaoAprimorada>
+                ) : null}
+                {!escolhido &&
+                  (disponibilidade.areas.length ? (
+                    <SelecaoAprimorada
+                      id="rapido-area"
+                      rotulo="Área"
+                      value={area}
+                      onChange={({ currentTarget }) => definirArea(currentTarget.value)}
+                    >
+                      <option value="">Selecione a área</option>
+                      {disponibilidade.areas.map((nome) => (
+                        <option key={nome}>{nome}</option>
+                      ))}
+                    </SelecaoAprimorada>
+                  ) : (
+                    <Campo
+                      id="rapido-area"
+                      rotulo="Área"
+                      maxLength={120}
+                      value={area}
+                      onChange={({ currentTarget }) => definirArea(currentTarget.value)}
+                    />
+                  ))}
+                {vozDisponivel && !transcricao ? (
+                  <Botao
+                    peso="secundario"
+                    aoAtivar={() => definirTranscricao(() => criarTranscricao())}
+                  >
+                    <Mic size={17} aria-hidden /> Ditar registro
+                  </Botao>
+                ) : null}
+                {transcricao ? (
+                  <Suspense fallback={<output>Abrindo gravação…</output>}>
+                    <Audio
+                      pacienteId={pessoa.id}
+                      servico={transcricao}
+                      opcoes={{
+                        ...opcoesAudio,
+                        aoReterRascunho: (rascunho) =>
+                          definirTexto((anterior) =>
+                            anterior ? `${anterior}\n\n${rascunho}` : rascunho,
+                          ),
+                      }}
+                      acessoPerdido={tratarRecusa}
+                      aoConfirmar={(revisado) => {
+                        definirTexto((anterior) =>
+                          anterior ? `${anterior}\n\n${revisado}` : revisado,
+                        );
+                        definirVozRevisada(true);
+                        textoRef.current?.focus();
+                      }}
+                    />
+                  </Suspense>
+                ) : null}
+                <AreaTexto
+                  id="rapido-texto"
+                  ref={textoRef}
+                  rotulo="Atividade realizada"
+                  dica={escolhido?.orientacao}
+                  maxLength={2000}
+                  value={texto}
+                  onChange={({ currentTarget }) => definirTexto(currentTarget.value)}
+                />
+                <CaixaDeMarcacao
+                  id="rapido-familia"
+                  rotulo="Compartilhar este registro com a família"
+                  checked={compartilhar}
+                  onChange={({ currentTarget }) => definirCompartilhar(currentTarget.checked)}
+                />
+                <p>
+                  {compartilhar
+                    ? 'Visível para a equipe e a família do caso.'
+                    : 'Visível somente para a equipe do caso.'}
+                </p>
+              </fieldset>
+            ) : null}
+            {pessoa && disponibilidade === undefined ? (
+              <output>Consultando o Diário…</output>
+            ) : null}
+            {pessoa && disponibilidade?.disponivel === false ? (
+              <p>O Diário está indisponível agora.</p>
+            ) : null}
+          </>
+        )}
+        <output aria-live="polite">{aviso}</output>
+      </Formulario>
+    </Dialogo>
+  );
+}
+
+export function RegistroRapido(props: Props) {
+  const [aberto, definirAberto] = useState(false);
+  const [aviso, definirAviso] = useState('');
+  return (
+    <>
+      <p>Registre por texto ou voz. Você também pode usar o formulário completo do Diário.</p>
+      <Botao peso="principal" aoAtivar={() => definirAberto(true)}>
+        <PencilLine size={17} aria-hidden /> Registrar atendimento
+      </Botao>
+      {aviso ? <output>{aviso}</output> : null}
+      {aberto ? (
+        <Editor
+          {...props}
+          aoFechar={(mensagem) => {
+            definirAberto(false);
+            if (mensagem) definirAviso(mensagem);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
