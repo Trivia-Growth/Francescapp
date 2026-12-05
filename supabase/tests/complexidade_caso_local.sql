@@ -76,8 +76,11 @@ begin
     values (gen_random_uuid(),caso_a,1,'ativo',cm,auditoria_id,admin);
 
   perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
-  if pg_temp.pedir(sid_admin,'indicadores','{}')#>>'{carteira,responsaveis,0,carga_ponderada}' is distinct from '1' then
-    raise exception 'SEM_CLASSIFICACAO_DEVE_CONTAR_UM';
+  resposta := pg_temp.pedir(sid_admin,'indicadores','{}')->'carteira';
+  if resposta#>>'{responsaveis,0,carga_ponderada}' is distinct from '1'
+    or resposta->'carga_sem_responsavel' is distinct from resposta->'casos_sem_responsavel'
+    or coalesce((resposta->>'casos_sem_responsavel')::integer,0) = 0 then
+    raise exception 'SEM_CLASSIFICACAO_DEVE_CONTAR_UM: %', resposta;
   end if;
 
   perform public.acessos_claims_fixture(cm,sid_cm,'password');

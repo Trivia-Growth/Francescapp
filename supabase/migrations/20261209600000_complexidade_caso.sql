@@ -127,14 +127,16 @@ begin
       select chave, (valor #>> '{}')::numeric as peso from identidade.configuracao_sistema
       where chave in ('ffcm.complexidade.pesos.baixa', 'ffcm.complexidade.pesos.moderada',
         'ffcm.complexidade.pesos.intensiva')
-    ), carga as (
-      select r.responsavel, count(*) as casos, count(k.paciente_id) as em_atencao,
-        count(*) filter (where k.pendencia) as com_pendencia_vencida,
-        sum(coalesce(p.peso, 1)) as carga_ponderada
-      from responsaveis r left join marcados k on k.paciente_id = r.id
+    ), responsaveis_ponderados as (
+      select r.*, coalesce(p.peso, 1) as peso
+      from responsaveis r
       left join lateral (select c.nivel from cadastro.complexidade_caso c where c.paciente_id = r.id
         order by c.versao desc limit 1) atual on true
       left join pesos p on p.chave = 'ffcm.complexidade.pesos.' || atual.nivel
+    ), carga as (
+      select r.responsavel, count(*) as casos, count(k.paciente_id) as em_atencao,
+        count(*) filter (where k.pendencia) as com_pendencia_vencida, sum(r.peso) as carga_ponderada
+      from responsaveis_ponderados r left join marcados k on k.paciente_id = r.id
       where r.responsavel is not null group by r.responsavel
       order by count(k.paciente_id) desc, count(*) desc, r.responsavel limit 100
     ), pedidos as (
@@ -192,6 +194,8 @@ begin
           from tempos t)),
       'carteira', jsonb_build_object(
         'casos_sem_responsavel', (select count(*) from responsaveis r where r.responsavel is null),
+        'carga_sem_responsavel', (select coalesce(sum(r.peso), 0) from responsaveis_ponderados r
+          where r.responsavel is null),
         'sem_responsavel_em_atencao', (select count(*) from responsaveis r
           join marcados k on k.paciente_id = r.id where r.responsavel is null),
         'responsaveis', (select coalesce(jsonb_agg(jsonb_build_object(

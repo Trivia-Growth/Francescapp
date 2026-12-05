@@ -114,6 +114,7 @@ export const indicadoresOperacaoRpcSchema = indicadoresOperacaoSchema
     carteira: z
       .object({
         casos_sem_responsavel: contagem,
+        carga_sem_responsavel: z.number().min(0).optional(),
         sem_responsavel_em_atencao: contagem,
         responsaveis: z
           .array(
@@ -141,6 +142,7 @@ export const indicadoresOperacaoProjetadosSchema = indicadoresOperacaoSchema
     carteira: z
       .object({
         casos_sem_responsavel: contagem,
+        carga_sem_responsavel: z.number().min(0).optional(),
         sem_responsavel_em_atencao: contagem,
         responsaveis: z
           .array(

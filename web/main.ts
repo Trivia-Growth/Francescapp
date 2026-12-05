@@ -2527,11 +2527,10 @@ function secoesDaFicha(
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
       // Conversão, áudio e a tela chegam juntos, não um módulo depois do outro.
-      const [conversao, transcricao, { TelaDiario }, contato] = await Promise.all([
+      const [conversao, transcricao, { TelaDiario }] = await Promise.all([
         atual.usuario.perfil === 'profissional' && usaContaDaEquipe ? carregarConversao() : null,
         usaContaDaEquipe ? import('./transcricao-audio.js') : null,
         import('./diario.js'),
-        usaContaDaEquipe ? import('./contato-coordenacao.js') : null,
       ]);
       const converterEmTarefa: ConversaoEmTarefa | undefined = conversao
         ? (origem, alteracao, concluido, comando) =>
@@ -2558,24 +2557,19 @@ function secoesDaFicha(
               retidos:
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
-        ...(contato
+        ...(usaContaDaEquipe
           ? {
-              comporContato: (aoConcluir: () => void) =>
-                createElement(contato.AcaoRegistrarContato, {
-                  pacienteId: paciente.id,
-                  portas: {
-                    api,
-                    identidadeAtual,
-                    acessoPerdido,
-                    sugerirResponsavel: () => equipePorSessao.nome(atual.usuario.id),
-                    aoConfirmar: (id) => {
-                      esquecerGuardado(['diario', id]);
-                      esquecerGuardado(['linha-tempo', id]);
-                      atualizarCarteiraAposGravacao(id);
-                      aoConcluir();
-                    },
-                  },
-                }),
+              contato: {
+                api,
+                identidadeAtual,
+                acessoPerdido,
+                sugerirResponsavel: () => equipePorSessao.nome(atual.usuario.id),
+                aoConfirmar: (id: string) => {
+                  esquecerGuardado(['diario', id]);
+                  esquecerGuardado(['linha-tempo', id]);
+                  atualizarCarteiraAposGravacao(id);
+                },
+              },
             }
           : {}),
         focarEvolucao,
@@ -2724,7 +2718,14 @@ function abrirFicha(
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
   // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
-  if (secao && inicial && inicial !== secao) anunciarSecaoNegada(secao, inicial);
+  if (
+    secao &&
+    inicial &&
+    inicial !== secao &&
+    (secao !== 'gestao-caso' || gestaoDoCaso(atual, paciente.id) !== undefined)
+  ) {
+    anunciarSecaoNegada(secao, inicial);
+  }
   definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
@@ -4098,8 +4099,12 @@ function sondarGestaoDoCaso(
       if (sessao !== atual || abertura !== consultaFicha || fichaPaciente?.id !== paciente.id)
         return;
       registrarGestaoDosCasos(atual, dados.casos, paciente.id);
-      if ((gestaoDoCaso(atual, paciente.id) === true) !== desenhada && !ficha?.pendencia())
-        abrirFicha(paciente, ficha?.secaoAtual() || secao, false);
+      const gere = gestaoDoCaso(atual, paciente.id) === true;
+      const atualDaFicha = ficha?.secaoAtual();
+      const pediuGestao = secao === 'gestao-caso' && atualDaFicha === 'visao';
+      if (pediuGestao && !gere) anunciarSecaoNegada(secao, atualDaFicha);
+      if (gere === desenhada || ficha?.pendencia()) return;
+      abrirFicha(paciente, gere && pediuGestao ? secao : atualDaFicha || secao, false);
     },
     () => undefined,
   );

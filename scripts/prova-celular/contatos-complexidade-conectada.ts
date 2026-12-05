@@ -63,6 +63,16 @@ const envelope = await cifra.cifrar(nome, {
   campo: 'nome',
   formato: 1,
 });
+const concessaoCm = sql(
+  `select id from identidade.concessao_equipe where usuario_id = '${pessoa(2)}'`,
+);
+assert.match(concessaoCm, /^[0-9a-f-]{36}$/);
+const emailCm = await cifra.cifrar('lia.coordenacao@example.test', {
+  tabela: 'identidade.concessao_equipe',
+  registro_id: concessaoCm,
+  campo: 'email',
+  formato: 1,
+});
 const nomes = await Promise.all(
   [outro, `${caso.slice(0, -1)}3`, `${caso.slice(0, -1)}4`].map(async (id, indice) => {
     const dado = await cifra.cifrar(`Caso fictício ${indice + 2}`, {
@@ -77,6 +87,7 @@ const nomes = await Promise.all(
 sql(`
 begin;
 set local session_replication_role = replica;
+update identidade.concessao_equipe set email_cifrado='${JSON.stringify(emailCm)}' where id='${concessaoCm}';
 update cadastro.paciente set nome_cifrado='${JSON.stringify(envelope)}',
   criado_em=statement_timestamp()-interval '20 days' where id='${caso}';
 ${nomes.join('\n')}
@@ -121,13 +132,56 @@ async function entrar(numero: number, largura: number) {
 }
 
 async function capturar(pagina: Page, arquivo: string) {
-  await pagina.evaluate(() => document.fonts.ready);
+  const familias = await pagina.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts]
+      .filter(({ status }) => status === 'loaded')
+      .map(({ family }) => family.replaceAll('"', '').replaceAll("'", ''));
+  });
+  assert.ok(familias.includes('Cormorant Garamond'));
+  assert.ok(familias.includes('DM Sans'));
   assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await pagina.screenshot({
     path: join(saida ?? '', `${arquivo}.png`),
     fullPage: true,
     animations: 'disabled',
   });
+}
+
+function semRegistroNoBanco() {
+  return (
+    sql(`
+    begin;
+    set local "request.jwt.claims" = '{"sub":"${pessoa(1)}","role":"authenticated"}';
+    set local role ffcmapp_central_atencao_owner;
+    select jsonb_path_exists(operacao.motivos_atencao(array['${caso}'::uuid]),
+      '$[*].motivos[*] ? (@.motivo == "sem_registro")');
+    rollback;`) === 't'
+  );
+}
+
+function provarPacoteMensalSeIntegrado(registroId: string) {
+  if (
+    sql("select to_regprocedure('operacao.pacote_relatorio_mensal(uuid,date)') is not null") !== 't'
+  ) {
+    console.log('FR-109: função de J11 ausente na base da prova.');
+    return;
+  }
+  assert.match(registroId, /^[0-9a-f-]{36}$/i);
+  assert.equal(
+    sql(`
+    begin;
+    set local role ffcmapp_relatorio_mensal_owner;
+    select not exists (
+      select 1 from jsonb_array_elements(operacao.pacote_relatorio_mensal(
+        '${caso}', date_trunc('month', statement_timestamp() at time zone 'America/Sao_Paulo')::date
+      )->'evolucoes') item
+      where item->>'diario_registro_id' = '${registroId}'
+    );
+    rollback;`),
+    't',
+  );
+  console.log('FR-109: o pacote mensal excluiu o contato interno.');
 }
 
 async function abrirSecao(pagina: Page, secao: string) {
@@ -140,6 +194,18 @@ try {
     const equipe = await entrar(2, largura);
     const pagina = await equipe.contexto.newPage();
     const central = await admin.contexto.newPage();
+    const gestao = await equipe.contexto.request.get(
+      `${origem}/api/meus-casos?paciente_id=${caso}`,
+      {
+        headers: equipe.headers,
+      },
+    );
+    assert.equal(gestao.status(), 200, await gestao.text());
+    assert.equal((await gestao.json()).dados.casos[0]?.papel, 'titular');
+    const classificacao = await equipe.contexto.request.get(origem + complexidade, {
+      headers: equipe.headers,
+    });
+    assert.equal(classificacao.status(), 200, await classificacao.text());
     await abrirSecao(pagina, 'gestao-caso');
     await expect(pagina.getByRole('heading', { name: 'Complexidade operacional' })).toBeVisible();
     if (largura === 390) {
@@ -179,6 +245,7 @@ try {
       );
     };
     assert.equal(await lerAtencao(), largura === 390);
+    assert.equal(semRegistroNoBanco(), largura === 390);
     const proibido = await equipe.contexto.request.get(`${origem}/api/complexidade-caso/${outro}`, {
       headers: equipe.headers,
     });
@@ -211,11 +278,24 @@ try {
         recibo.tarefa_id,
       );
       assert.equal(await lerAtencao(), false);
+      assert.equal(semRegistroNoBanco(), false);
+      provarPacoteMensalSeIntegrado(recibo.diario_registro_id);
       await expect(pagina.getByRole('heading', { name: 'Contato de coordenação' })).toBeVisible();
       await abrirSecao(pagina, 'linha-tempo');
       await pagina.getByRole('combobox', { name: 'Área' }).click();
       await pagina.getByRole('option', { name: 'Contatos', exact: true }).click();
       await expect(pagina.getByText('Contato de coordenação', { exact: true })).toBeVisible();
+    }
+    if (largura === 1440) {
+      const hoje = await equipe.contexto.newPage();
+      await hoje.goto(`${origem}/#home`);
+      await hoje.getByRole('button', { name: 'Registrar atendimento' }).click();
+      await hoje.getByRole('combobox', { name: 'Pessoa acompanhada' }).click();
+      await hoje.getByRole('option', { name: nome, exact: true }).click();
+      await hoje.getByRole('combobox', { name: 'Tipo de atendimento' }).click();
+      await hoje.getByRole('option', { name: 'Contato de coordenação' }).click();
+      await expect(hoje.getByRole('dialog', { name: 'Contato de coordenação' })).toBeVisible();
+      await capturar(hoje, 'profissional-j10-contato-1440');
     }
     await equipe.contexto.close();
     await admin.contexto.close();

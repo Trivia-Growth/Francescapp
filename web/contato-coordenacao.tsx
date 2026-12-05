@@ -1,4 +1,3 @@
-import { Phone } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import {
   type EntradaContato,
@@ -21,7 +20,6 @@ import { criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo, classesCampo, EnvelopeCampo } from './componentes/ui/campo.js';
-import { Dialogo } from './componentes/ui/dialogo.js';
 import { confirmarDescarte } from './confirmacao.js';
 import { criarServicoDocumentoPacienteHttp } from './servico-documento-paciente-http.js';
 
@@ -44,11 +42,13 @@ export function FormularioContato({
   portas,
   aoConcluir,
   aoCancelar,
+  aoAlterar,
 }: {
   pacienteId: string;
   portas: PortasContato;
   aoConcluir: (aviso: string) => void;
   aoCancelar?: () => void;
+  aoAlterar?: (pendente: boolean) => void;
 }) {
   const { api, identidadeAtual, acessoPerdido, sugerirResponsavel, aoConfirmar } = portas;
   const id = useId();
@@ -60,6 +60,7 @@ export function FormularioContato({
   const [gerarTarefa, definirGerarTarefa] = useState(false);
   const [ocupado, definirOcupado] = useState(false);
   const [recusado, definirRecusado] = useState(false);
+  const [conferir, definirConferir] = useState(false);
   const [aviso, definirAviso] = useState('');
   const [alterado, definirAlterado] = useState(false);
 
@@ -86,10 +87,15 @@ export function FormularioContato({
     return () => controle.abort();
   }, [identidadeAtual, pacienteId]);
 
+  useEffect(() => {
+    aoAlterar?.(alterado || ocupado);
+    return () => aoAlterar?.(false);
+  }, [aoAlterar, alterado, ocupado]);
+
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const controle = requisicao.current;
-    if (ocupado || recusado || !controle || controle.signal.aborted) return;
+    if (ocupado || recusado || conferir || !controle || controle.signal.aborted) return;
     const identidade = identidadeAtual();
     if (!identidade) return acessoPerdido(new FalhaApi('nao_autenticado', 401));
 
@@ -130,6 +136,34 @@ export function FormularioContato({
         ? atual
         : null;
     };
+    const repetindo = tentativa.current !== null;
+
+    async function concluirReserva(
+      tarefa: NonNullable<EntradaContato['tarefa']>,
+      esperado: 'confirmada' | 'cancelada',
+    ) {
+      try {
+        const atual = await api.consultarBarreiraTarefa();
+        if (!identidadeVigente() || atual.reserva?.id !== tarefa.reservaId) return;
+        await api.encerrarBarreiraTarefa({
+          epoca: atual.epoca,
+          reserva_id: tarefa.reservaId,
+          comando_id: crypto.randomUUID(),
+        });
+        if (!identidadeVigente()) return;
+        const { resultado_pendente: resultado } = await api.consultarBarreiraTarefa();
+        if (
+          identidadeVigente() &&
+          resultado?.reserva_id === tarefa.reservaId &&
+          resultado.resultado === esperado
+        ) {
+          await api.reconhecerBarreiraTarefa({ comando_id: resultado.recibo_id });
+        }
+      } catch {
+        // Tarefas conserva o resultado se a conferência da barreira não estiver disponível.
+      }
+    }
+
     const enviar = async (comando: EntradaContato, chave: string) => {
       tentativa.current = { entrada: comando, chave };
       await api.registrarContatoCoordenacao(pacienteId, comando, chave, controle.signal);
@@ -181,30 +215,7 @@ export function FormularioContato({
       }
       if (identidadeVigente()) {
         const tarefaConfirmada = tentativa.current?.entrada.tarefa;
-        if (tarefaConfirmada) {
-          try {
-            const barreira = await api.consultarBarreiraTarefa();
-            if (identidadeVigente() && barreira.reserva?.id === tarefaConfirmada.reservaId) {
-              await api.encerrarBarreiraTarefa({
-                epoca: barreira.epoca,
-                reserva_id: tarefaConfirmada.reservaId,
-                comando_id: crypto.randomUUID(),
-              });
-              const resultado = await api.consultarBarreiraTarefa();
-              if (
-                identidadeVigente() &&
-                resultado.resultado_pendente?.tarefa_id === tarefaConfirmada.tarefaId &&
-                resultado.resultado_pendente.resultado === 'confirmada'
-              ) {
-                await api.reconhecerBarreiraTarefa({
-                  comando_id: resultado.resultado_pendente.recibo_id,
-                });
-              }
-            }
-          } catch {
-            /* A tarefa já foi confirmada na gravação; Tarefas pode conferir a barreira. */
-          }
-        }
+        if (tarefaConfirmada) await concluirReserva(tarefaConfirmada, 'confirmada');
         if (!identidadeVigente()) return;
         const criouTarefa = Boolean(tarefaConfirmada);
         tentativa.current = null;
@@ -218,16 +229,26 @@ export function FormularioContato({
       }
     } catch (erro) {
       if (controle.signal.aborted) return;
-      if (exigeNovoAcesso(erro)) acessoPerdido(erro);
       if (semPermissao(erro)) {
         definirRecusado(true);
         definirRede([]);
         definirAviso('O acesso ao caso foi recusado. Seu rascunho continua aqui para copiar.');
+      } else if (exigeNovoAcesso(erro)) {
+        acessoPerdido(erro);
       } else if (tentativa.current && resultadoIncerto(erro)) {
         definirAviso('O envio ficou sem confirmação. Tente confirmar o mesmo contato.');
       } else {
-        if (!tentativa.current?.entrada.tarefa) tentativa.current = null;
-        definirAviso(mensagemFalha(erro));
+        const tarefa = tentativa.current?.entrada.tarefa;
+        if (repetindo && tarefa) {
+          definirConferir(true);
+          definirAviso(
+            'Confira o contato no Diário e a tarefa em Tarefas antes de iniciar outro envio.',
+          );
+        } else {
+          if (tarefa) await concluirReserva(tarefa, 'cancelada');
+          tentativa.current = null;
+          definirAviso(mensagemFalha(erro));
+        }
       }
     } finally {
       if (!controle.signal.aborted) definirOcupado(false);
@@ -240,6 +261,12 @@ export function FormularioContato({
       ref={form}
       className="grid min-w-0 gap-sistema-2"
       onChange={() => definirAlterado(true)}
+      onInvalid={(evento) => {
+        if (evento.target instanceof HTMLElement) {
+          const opcoes = evento.target.closest('details');
+          if (opcoes) opcoes.open = true;
+        }
+      }}
       onSubmit={(evento) => void salvar(evento)}
     >
       <fieldset className="min-w-0 border-0 p-0" disabled={bloqueado}>
@@ -339,7 +366,7 @@ export function FormularioContato({
         {aviso}
       </output>
       <div className="flex flex-wrap items-center gap-sistema-2">
-        <Botao peso="principal" tipo="submit" disabled={ocupado || recusado}>
+        <Botao peso="principal" tipo="submit" disabled={ocupado || recusado || conferir}>
           {ocupado ? 'Registrando…' : tentativa.current ? 'Confirmar envio' : 'Registrar contato'}
         </Botao>
         {aoCancelar ? (
@@ -358,37 +385,5 @@ export function FormularioContato({
         ) : null}
       </div>
     </form>
-  );
-}
-
-export function AcaoRegistrarContato({
-  pacienteId,
-  portas,
-}: {
-  pacienteId: string;
-  portas: PortasContato;
-}) {
-  const [aberto, definirAberto] = useState(false);
-  const [mensagem, definirMensagem] = useState('');
-  return (
-    <>
-      <Botao peso="secundario" aoAtivar={() => definirAberto(true)}>
-        <Phone size={17} aria-hidden="true" /> Registrar contato
-      </Botao>
-      <output className="empty:hidden">{mensagem}</output>
-      {aberto ? (
-        <Dialogo aberto titulo="Contato de coordenação" aoFechar={() => {}} comFechar={false}>
-          <FormularioContato
-            pacienteId={pacienteId}
-            portas={portas}
-            aoCancelar={() => definirAberto(false)}
-            aoConcluir={(aviso) => {
-              definirMensagem(aviso);
-              definirAberto(false);
-            }}
-          />
-        </Dialogo>
-      ) : null}
-    </>
   );
 }

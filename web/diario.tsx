@@ -1,3 +1,6 @@
+import { Phone } from 'lucide-react';
+import { Dialogo } from './componentes/ui/dialogo.js';
+import type { PortasContato } from './contato-coordenacao.js';
 import {
   areaContatoCoordenacao,
   modeloContatoCoordenacao,
@@ -27,6 +30,8 @@ import {
  */
 import { LoaderCircle } from 'lucide-react';
 import {
+  lazy,
+  Suspense,
   type ReactNode,
   type Ref,
   useEffect,
@@ -650,7 +655,9 @@ function FormularioRetificacao({
         retorno_solicitado: registro.retorno_solicitado,
         origem_conteudo: registro.origem_conteudo,
         conteudo,
-        ...(registro.tarefa_id ? { tarefa_id: registro.tarefa_id } : {}),
+        ...((registro.conteudo as ConteudoEvolucaoDiario).contatoCoordenacao && registro.tarefa_id
+          ? { tarefa_id: registro.tarefa_id }
+          : {}),
         justificativa,
       } as SalvarRegistroDiario);
       onAlterarTopoFamiliar?.(false);
@@ -983,6 +990,10 @@ function RegistroArtigo({
   );
 }
 
+const FormularioContato = lazy(async () => ({
+  default: (await import('./contato-coordenacao.js')).FormularioContato,
+}));
+
 type EditorFamiliar =
   | { tipo: 'novo' }
   | { tipo: 'retomar'; registro: RegistroDiario }
@@ -1007,9 +1018,9 @@ export function TelaDiario({
   solicitarRetorno = false,
   areasProntas,
   destacarRegistro,
-  comporContato,
+  contato,
 }: {
-  comporContato?: (aoConcluir: () => void) => ReactNode;
+  contato?: PortasContato;
   /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
   destacarRegistro?: string;
   pacienteId: string;
@@ -1029,6 +1040,7 @@ export function TelaDiario({
   solicitarRetorno?: boolean;
   areasProntas?: Promise<void>;
 }) {
+  const [contatoAberto, abrirContato] = useState(false);
   const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
   const geracaoRef = useRef(0);
@@ -1276,7 +1288,32 @@ export function TelaDiario({
         // biome-ignore lint/a11y/useSemanticElements: idem.
         <p role="status">{mensagemTopo}</p>
       ) : null}
-      {comporContato?.(() => void consultar())}
+      {!ehFamilia && contato ? (
+        <div>
+          <Botao peso="secundario" aoAtivar={() => abrirContato(true)}>
+            <Phone size={17} aria-hidden="true" /> Registrar contato
+          </Botao>
+          {contatoAberto ? (
+            <Dialogo aberto titulo="Contato de coordenação" aoFechar={() => {}} comFechar={false}>
+              <Suspense fallback={<output>Abrindo registro de contato…</output>}>
+                <FormularioContato
+                  pacienteId={pacienteId}
+                  portas={contato}
+                  aoAlterar={(pendente) =>
+                    registrarPendenciaDaConversao('contato-coordenacao', pendente)
+                  }
+                  aoCancelar={() => abrirContato(false)}
+                  aoConcluir={(aviso) => {
+                    definirMensagemTopo(aviso);
+                    abrirContato(false);
+                    void consultar();
+                  }}
+                />
+              </Suspense>
+            </Dialogo>
+          ) : null}
+        </div>
+      ) : null}
       <div ref={envelopeEditorRef}>
         {ehFamilia ? (
           editorFamiliar.tipo === 'retificar' ? (

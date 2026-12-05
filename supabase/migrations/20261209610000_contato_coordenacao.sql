@@ -41,11 +41,19 @@ for each row execute function cadastro.guardar_audiencia_contato_coordenacao();
 create role ffcmapp_contato_coordenacao_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_contato_coordenacao_owner to current_user with inherit false, set true;
 grant usage, create on schema api to ffcmapp_contato_coordenacao_owner;
-grant usage on schema auth_privado, bloqueios_auth, cadastro to ffcmapp_contato_coordenacao_owner;
+grant usage on schema auth_privado, bloqueios_auth, cadastro, identidade to ffcmapp_contato_coordenacao_owner;
 grant execute on function auth_privado.uid(), auth_privado.jwt(), bloqueios_auth.travar(uuid,uuid)
   to ffcmapp_contato_coordenacao_owner;
 grant select (paciente_id, usuario_id, revogada_em), update (revogada_em)
   on cadastro.acesso_paciente to ffcmapp_contato_coordenacao_owner;
+grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_contato_coordenacao_owner;
+create policy contato_configuracao on identidade.configuracao_sistema for select to ffcmapp_contato_coordenacao_owner
+  using (chave in ('ffcm.diario.ativo', 'ffcm.tarefas.ativas', 'ffcm.tarefas.escrita_ativa', 'ffcm.tarefas.barreira_ativa'));
+grant select (id), update (id) on cadastro.paciente to ffcmapp_contato_coordenacao_owner;
+create policy contato_paciente on cadastro.paciente for select to ffcmapp_contato_coordenacao_owner
+  using (exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = paciente.id));
+create policy contato_paciente_trava on cadastro.paciente for update to ffcmapp_contato_coordenacao_owner
+  using (true) with check (false);
 create policy contato_vinculo on cadastro.acesso_paciente for select to ffcmapp_contato_coordenacao_owner
   using (usuario_id = (select auth_privado.uid()) and revogada_em is null);
 create policy contato_vinculo_trava on cadastro.acesso_paciente for update to ffcmapp_contato_coordenacao_owner
@@ -80,7 +88,7 @@ set local role ffcmapp_contato_coordenacao_owner;
 -- invólucro restringe a composição a uma evolução interna e uma tarefa nova
 -- do mesmo caso, pedido e chave. Qualquer recusa reverte ambas as mutações.
 create function api.registrar_contato_coordenacao(p_diario jsonb, p_tarefa jsonb)
-returns jsonb language plpgsql security definer set search_path = '' set row_security = on as $$
+returns jsonb language plpgsql security definer set search_path = '' set row_security = on set lock_timeout = '5s' as $$
 declare
   diario jsonb := p_diario->'entrada';
   tarefa jsonb := p_tarefa->'entrada';
@@ -124,8 +132,17 @@ begin
     or bloqueios_auth.travar(ator, sessao) is distinct from true then
     return '{"erro":{"codigo":"sem_permissao"}}';
   end if;
-  -- A ordem Auth → vínculo é a mesma da operação de tarefa. A concessão
-  -- permanece vigente até o fim da composição ou a criação inteira falha.
+  if not exists (select 1 from identidade.configuracao_sistema
+    where chave = 'ffcm.diario.ativo' and valor = 'true'::jsonb)
+    or (p_tarefa is not null and 3 <> (select count(*) from identidade.configuracao_sistema
+      where chave in ('ffcm.tarefas.ativas', 'ffcm.tarefas.escrita_ativa', 'ffcm.tarefas.barreira_ativa')
+        and valor = 'true'::jsonb)) then
+    return '{"erro":{"codigo":"servico_indisponivel"}}';
+  end if;
+  -- Auth → paciente → vínculo, como na revogação. A tarefa e o Diário
+  -- reutilizam as travas dentro da mesma transação.
+  perform 1 from cadastro.paciente p where p.id = paciente for update;
+  if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
   perform 1 from cadastro.acesso_paciente a where a.paciente_id = paciente for share;
   if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
 
@@ -144,9 +161,17 @@ begin
     end if;
     return jsonb_build_object('diario_registro_id', resposta#>>'{dados,diario_registro_id}',
       'tarefa_id', tarefa_id);
-  exception when sqlstate 'PZ014' then
-    get stacked diagnostics codigo = pg_exception_detail;
-    return jsonb_build_object('erro', jsonb_build_object('codigo', codigo));
+  exception
+    when sqlstate 'PZ014' then
+      get stacked diagnostics codigo = pg_exception_detail;
+      return jsonb_build_object('erro', jsonb_build_object('codigo', codigo));
+    when insufficient_privilege then
+      if sqlerrm = 'RESERVA_INVALIDA' then
+        return '{"erro":{"codigo":"conflito"}}';
+      end if;
+      return '{"erro":{"codigo":"sem_permissao"}}';
+    when invalid_parameter_value then
+      return '{"erro":{"codigo":"entrada_invalida"}}';
   end;
 end $$;
 revoke all on function api.registrar_contato_coordenacao(jsonb,jsonb) from public, anon, authenticated, service_role;

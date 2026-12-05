@@ -306,7 +306,7 @@ function CargaPorResponsavel({
                 casos={carteira.casos_sem_responsavel}
                 emAtencao={carteira.sem_responsavel_em_atencao}
                 pendencias={null}
-                carga={undefined}
+                carga={carteira.carga_sem_responsavel}
                 aoAbrir={abrir('nenhum')}
               />
             ) : null}

@@ -243,8 +243,12 @@ function Editor({
       aberto
       aoFechar={registrandoContato ? () => {} : fechar}
       comFechar={!registrandoContato}
-      titulo="Registro rápido"
-      descricao="Registre o atendimento de hoje no Diário do caso."
+      titulo={registrandoContato ? 'Contato de coordenação' : 'Registro rápido'}
+      descricao={
+        registrandoContato
+          ? (pessoa?.nome_preferencia ?? pessoa?.nome ?? '')
+          : 'Registre o atendimento de hoje no Diário do caso.'
+      }
       acoes={
         semVinculo || registrandoContato
           ? []
