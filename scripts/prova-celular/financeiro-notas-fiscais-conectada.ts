@@ -343,6 +343,24 @@ async function provar() {
             await pagina.getByLabel('Cobrança', { exact: true }).selectOption(cobranca);
             await pagina.getByLabel('Recebimento (opcional)').selectOption(recebimento);
           } else {
+            const ultimoDia = new Date(
+              Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0),
+            ).getUTCDate();
+            const consulta = new URLSearchParams({
+              profissional_usuario_id: pessoa(2),
+              periodo_inicio: mes,
+              periodo_fim: `${mes.slice(0, 8)}${ultimoDia}`,
+            });
+            const apuracao = await direto(`/api/financeiro/apuracoes?${consulta}`);
+            const corpoApuracao = await apuracao.json();
+            assert.equal(apuracao.status(), 200, JSON.stringify(corpoApuracao));
+            assert.ok(
+              corpoApuracao.dados.linhas.some(
+                (linha: { turno_id: string; situacao: string }) =>
+                  linha.turno_id === turno && linha.situacao === 'apurada',
+              ),
+              'A API de apuração deve retornar o turno encerrado com vigência',
+            );
             await pagina.getByLabel('Tipo de documento').selectOption('recibo_profissional');
             await pagina.getByLabel('Profissional', { exact: true }).selectOption(pessoa(2));
             await pagina.getByLabel('Turno apurado').selectOption(turno);
