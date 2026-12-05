@@ -37,6 +37,7 @@ export async function comporFichaPlantaoNativo(
     comando.operacao === 'submeter' ||
     comando.operacao === 'resolver' ||
     comando.operacao === 'rascunho_salvar';
+  const consultaDaEquipe = comando.operacao === 'consultar' || comando.operacao === 'pendencias';
   let mutacaoIniciada = false;
   const verificarCancelamento = () => {
     if (controle.signal.aborted) throw new Error('Pedido cancelado.');
@@ -94,10 +95,10 @@ export async function comporFichaPlantaoNativo(
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )
         return { estado: 'nao_autenticado' as const };
-      // Espelha a SQL: quem escreve a ficha é o profissional do plantão; o Administrador
-      // apenas consulta. Perfil familiar não alcança este caminho em hipótese nenhuma.
+      // O banco exige vínculo para a ficha de um turno e aplica D5 à lista do caso.
+      // O rascunho e as escritas continuam reservados ao profissional.
       if (
-        comando.operacao === 'consultar'
+        consultaDaEquipe
           ? !['administrador', 'profissional'].includes(sessao.data.usuario.perfil)
           : sessao.data.usuario.perfil !== 'profissional'
       )
