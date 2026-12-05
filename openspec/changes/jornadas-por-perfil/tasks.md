@@ -42,9 +42,9 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** tabela, RLS, RPC e extensão da função de atenção.
 **Dependências:** J3, só para o motivo, que pode ser acrescentado depois.
 
-- [ ] 2.1 Migration e testes SQL: padrão de 30 dias; ajuste por CM responsável aceito e por CM de outro caso negado; revisão recalcula.
-- [ ] 2.2 Aviso ao CM no vencimento, sem duplicar enquanto não houver revisão.
-- [ ] 2.3 Tela no Plano e ativação.
+- [x] 2.1 Migration e testes SQL: padrão de 30 dias; ajuste por CM responsável aceito e por CM de outro caso negado; revisão recalcula.
+- [x] 2.2 Lembrete ao CM em Seu dia e Casos, sem duplicar enquanto não houver revisão. A integração ao sino da equipe segue pendente conforme o design.
+- [x] 2.3 Tela no Plano e ativação do PR. Gate local selado e provas registradas no estado.
 
 **Aceite:** cenários de FR-107. A decisão "sem periodicidade obrigatória", de `plano-cuidado-objetivos`, aparece como substituída no estado daquela mudança.
 

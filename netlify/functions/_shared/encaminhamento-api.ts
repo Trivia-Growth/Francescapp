@@ -1,3 +1,4 @@
+import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
@@ -34,7 +35,12 @@ import { createHash } from 'node:crypto';
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
 // E12: domínios novos sem uma função legada para reversão por caminho.
-export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'avisos-familia', 'operacao'];
+export const dominiosExclusivosDaApi: readonly string[] = [
+  'agenda',
+  'avisos-familia',
+  'operacao',
+  'revisao-plano',
+];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
@@ -133,6 +139,10 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
+  // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
+  { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
+  { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.
 

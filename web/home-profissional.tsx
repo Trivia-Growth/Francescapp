@@ -344,6 +344,7 @@ function Atalho({
 }
 
 export type PropsHomeProfissional = {
+  lembretesDeRevisao?: ReactNode;
   servico: ServicoHome;
   acessoPerdido: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
@@ -369,6 +370,7 @@ export function TelaHomeProfissional({
   agenda,
   resumoCarteira,
   liberarRecortes = true,
+  lembretesDeRevisao,
   aoCadastrar,
   aoVerPendencias,
   aoAbrirComoFunciona,
@@ -488,6 +490,7 @@ export function TelaHomeProfissional({
           />
         ) : null}
       </nav>
+      {lembretesDeRevisao}
       <div className="francescato-home-trabalho" data-tem-agenda={agenda ? '' : undefined}>
         <section className="francescato-painel francescato-home-fila" aria-labelledby="home-fila">
           <header className="francescato-painel-cabecalho">

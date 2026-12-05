@@ -62,3 +62,39 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 
 - Aprovação dos passos do tour por perfil, depois do rascunho (tarefa 15.1).
 - Validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos (B9), antes de dados reais.
+
+## J9 · Revisão do plano
+
+### Onde está
+
+FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivia-Growth/Francescapp/pull/221). A implementação usa o domínio exclusivo da agregadora `api` (E12). A tela do Plano mostra a data civil da próxima revisão, permite ajustar a cadência e oferece o registro ao CM vigente. Seu dia e Casos consomem a mesma projeção de lembretes, com uma linha por caso.
+
+### Decisões vigentes
+
+- Cadência inicial de 30 dias. Sem revisão registrada, usa o início do período ativo mais recente do acompanhamento e, na falta dele, a criação do primeiro objetivo do plano. Casos legados sem os dois marcos usam o cadastro do caso como data-base.
+- Em São Paulo, a revisão aparece nos sete dias anteriores e no dia do prazo. A partir do dia seguinte aparece como vencida. Encerrados e transferidos saem dos lembretes e da Central.
+- A Administradora pode ajustar a cadência. Registrar exige CM vigente com vínculo atual, inclusive quando o CM tem perfil de Administradora. A substituição usa a regra vigente de FR-037.
+- O registro é independente da revisão de um objetivo e recalcula o prazo. Substitui a decisão de novembro de não haver periodicidade obrigatória em `plano-cuidado-objetivos`.
+- A ordenação de implantação conjunta é J3 (#220), J8 (#222) e migration J9. A regra da Central chama a projeção de J9 para `plano_vencido`. A integração com o Portal acrescenta `plano_revisado`. Meus casos (J4) chama `operacao.proximas_revisoes_plano(uuid[])`, que serve também de fonte à Central e preserva o alcance do caso. Cada concessão de execução é limitada ao owner consumidor. A aplicação isolada de J9 não instala os consumidores ausentes.
+
+### Fronteiras e evidência
+
+- A Edge valida sessão, origem da escrita e esquema. A RPC revalida a sessão, a assinatura das mutações e o alcance do caso. Lê o CM sob as travas usadas por mudança de responsável e revogação. A versão esperada impede repetir uma gravação incerta ou sobrescrever uma alteração concorrente.
+- RLS e grants deixam as tabelas de histórico fora do acesso direto. O nome cifrado só entra na projeção autorizada do lembrete. O Portal recebe referências de revisões registradas com objetivo publicável e ainda publicáveis, sem teor clínico.
+- Revisão independente do diff `a806254f...5867b15d`: Spec aprovou com quatro ajustes, Padrões pediu isolamento da falha de chunk, composição sem duplicar consultas dos consumidores e uso do mesmo instante na Central. A nova rodada confere as correções.
+- **2.1 concluída.** Prova SQL focal passou no PostgreSQL descartável com `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-revisao-plano-local.sh`. Cobriu prazo padrão e fronteiras de data, ajuste por CM e Administradora, recalcular e limpar lembrete, negar outro caso, negar acesso sem atestado, negar vínculo revogado, filtrar projeção para a família e conferir a reabertura e o primeiro dia vencido. `pnpm run verificar:banco` confirmou 1/1 e aplicou a migration sobre o esquema descartável restaurado da referência de produção.
+- A prova SQL de J9 roda em dois clusters descartáveis, com e sem `ffcmapp_meus_casos_owner`. No cenário com o papel, a concessão permite consultar prazos vencidos e em dia, respeita o vínculo e recusa a consulta com a flag desligada ou mais de 2.000 IDs. A Central mantém acesso à projeção de vencidos.
+
+- **2.2 concluída.** Prova conectada isolada da J9 com Auth, PostgREST, Deno e Vault locais passou a 390 e 1440 px. Confirmou lembrete nos dois destinos, cadência ajustável, revisão por teclado, limpeza do lembrete, recusa a outro caso e preservação das telas quando falha o carregamento do módulo. O sino da equipe segue fora deste recorte.
+
+- **Integração local comprovada.** O checkout descartável `e1c3e219` reuniu J3 `f74b77d6`, J8 `ce812ca9` e a revisão da J9. A Central exibiu e removeu `plano_vencido` após o registro; a família vinculada recebeu `plano_revisado` pelo sino e outro vínculo recebeu 403. A J3 e a J9 usam o `statement_timestamp()` da instrução, inclusive na virada da data civil. A migration da J9 concede acesso às projeções sem redefinir as funções dos consumidores.
+- Capturas comparativas a 390 e 1440 px concluídas com verificação do recuo interno do painel na ficha. Evidências locais em `francescapp-jornadas-2026-12/evidencias/j9`. O gate inicial identificou a hipótese legada de que todo domínio tem Edge Function própria. O ajuste E12 passou em 23 testes da agregadora, encaminhamento e simulador.
+- **2.3 concluída.** O gate local `pnpm run verificar:pr` gravou o selo de `445354d3` após 1.200 testes Vitest e 263 cenários Playwright aprovados, checagem de Deno, suíte SQL da J9 e ensaio sobre a referência restaurada. Houve dois pulos no Vitest e 14 no Playwright. A prova conectada e os dois cenários SQL de autorização da J9 executaram. `scripts/pr-pronto.sh 223` tirou o PR do draft.
+- A primeira ativação no GitHub identificou a leitura assíncrona do prazo na fixture do teste de reconfirmação de audiência. A fixture agora responde às duas rotas de revisão antes de registrar a sequência da reconfirmação. As cinco provas de revogação e cancelamento passaram no Vitest local após esse ajuste.
+- Após integrar a fatia de Financeiro (#219), a migration da J9 passou a `20261208300000`, na faixa reservada pela coordenação e acima das versões vigentes da `main`. A suíte SQL da J9 passou com o novo nome e a referência local recebeu as migrations de Financeiro seguidas da J9. Os 37 testes afetados de roteamento, reconfirmação e resumo passaram.
+- Após integrar o #232, `scripts/prova-celular/revisao-plano-conectada.sh` passou a usar `pilha rodar` com o pooler do slot e as portas e o projeto fornecidos pela pilha. A prova conectada passou nos slots 2 e 3 a 390 e 1440 px. As portas de ambos os slots ficaram livres após cada execução.
+- A prova conjunta foi repetida após o merge de `origin/main` em `9184a787`, com J3 e J8 integradas. O slot 2 mostrou a revisão vencida na Central a 1440 px, retirou o motivo após a gravação e mostrou o aviso no sino a 390 px apenas para a família vinculada. A migration `20261208300000` vem depois das migrations de J3 e J8.
+
+### Próximo passo
+
+As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.

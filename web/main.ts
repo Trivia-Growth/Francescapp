@@ -1,4 +1,5 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
+import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -129,6 +130,8 @@ function elemento<T extends HTMLElement>(id: string): T {
 }
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
+const lembretesDaSessao = (sessionId: string) =>
+  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
 const centralDaApi: ServicoCentral = {
   atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
   indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),
@@ -2227,7 +2230,7 @@ function secoesDaFicha(
               : {}),
           },
         };
-        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,
@@ -2242,6 +2245,16 @@ function secoesDaFicha(
             };
           },
         });
+        return createElement(
+          'div',
+          { className: 'grid min-w-0 gap-sistema-4' },
+          createElement(RevisaoPlanoAssincrona, {
+            key: `${sessao?.session_id}:${aberto.pacienteId}`,
+            api,
+            pacienteId: aberto.pacienteId,
+          }),
+          telaPlano,
+        );
       },
     },
     {
@@ -4020,6 +4033,9 @@ function desenharHomeEditorial(): void {
       : createElement(TelaHomeProfissional, {
           ...homeEditorial,
           ...agendaAcoes,
+          ...(homeEditorial.liberarRecortes && sessao
+            ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
+            : {}),
           ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
         });
@@ -4382,6 +4398,9 @@ function desenharCarteiraEditorial(): void {
           }
         : {}),
       pacientes: pacientesDaPagina,
+      ...(!selecionando && sessao
+        ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
+        : {}),
       carregando: carregandoCarteira,
       ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
       aoTentarNovamente: () => void carregarPacientes(),
