@@ -6,7 +6,12 @@
 #      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 55426)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
 #      scripts/local/pilha-edge-local.sh parar
-# FFCM_PILHA_SUPAVISOR=1 inclui o pooler em modo transação na porta 55425.
+# FFCM_PILHA_SUPAVISOR=1 inclui o pooler em modo transação na porta 55425 (slot 1).
+#
+# Slot (FFCM_PILHA_SLOT, 1 a 4, padrão 1): o slot k desloca todas as portas em (k-1)*20 e exige
+# FFCM_PILHA_PROJETO próprio (project_id da CLI, logo contêineres, rede e volume próprios). O
+# slot 1 é a pilha histórica (project_id ffcmapp, portas 55421-55439). Quem escolhe o slot, guarda
+# o dono e limpa no fim é scripts/local/pilha.sh; ver docs/processo/pilhas-locais.md.
 #
 # Pilha Supabase LOCAL para provar paridade Netlify × Edge Function (migrar-rotas-para-edge-
 # functions): banco, Auth, PostgREST e Kong, com o ESQUEMA DE PRODUÇÃO de
@@ -19,9 +24,23 @@ case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNC
 local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
 trabalho=${FFCM_PILHA_DIR:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha-edge}
+slot=${FFCM_PILHA_SLOT:-1}
+case "$slot" in [1-4]) ;; *) echo 'pilha-edge: FFCM_PILHA_SLOT vai de 1 a 4.' >&2; exit 64 ;; esac
+projeto=${FFCM_PILHA_PROJETO:-ffcmapp}
+case "$projeto" in *[!a-z0-9-]* | '') echo 'pilha-edge: FFCM_PILHA_PROJETO inválido.' >&2; exit 64 ;; esac
+case "$slot:$projeto" in
+  1:ffcmapp) ;;
+  1:* | *:ffcmapp) echo 'pilha-edge: o project_id ffcmapp é só do slot 1; os demais slots têm projeto próprio.' >&2; exit 64 ;;
+esac
 banco=supabase_db_ffcmapp
-# Faixa do Francescapp (554xx); nunca a 8000, que outros projetos da VM usam.
-porta_edge=${FFCM_EDGE_PORTA:-55426}
+[ "$projeto" = ffcmapp ] || banco=supabase_db_$projeto
+trava=pilha
+[ "$slot" = 1 ] || trava=pilha-$slot
+# Faixa do Francescapp (554xx), 20 portas por slot; nunca a 8000, que outros projetos da VM usam.
+desloc=$(( (slot - 1) * 20 ))
+porta_api=$((55421 + desloc))
+porta_db=$((55422 + desloc))
+porta_edge=${FFCM_EDGE_PORTA:-$((55426 + desloc))}
 case "$porta_edge" in *[!0-9]*) echo 'pilha-edge: porta inválida.' >&2; exit 64 ;; esac
 modo=${1:?modo: subir|fixture|migrar|servir|ambiente|parar}
 shift
@@ -106,9 +125,19 @@ case "$modo" in
     rm -rf "$trabalho" && mkdir -p "$trabalho/supabase/migrations"
     # Seções [functions.*] exigem os arquivos das funções; a pilha não serve funções (servir usa Deno).
     awk '/^\[functions\./{pular=1; next} /^\[/{pular=0} !pular' "$raiz/supabase/config.toml" > "$trabalho/supabase/config.toml"
+    if [ "$slot" != 1 ]; then
+      # Outro project_id e todas as portas deslocadas; Studio e SMTP local desligados (não sobem).
+      awk -v d="$desloc" -v p="$projeto" '
+        /^project_id = /{ $0 = "project_id = \"" p "\"" }
+        /^\[/{ secao = $0 }
+        /^port = 554[0-9][0-9]$/{ $0 = "port = " ($3 + d) }
+        /^enabled = true$/ && (secao == "[studio]" || secao == "[local_smtp]"){ $0 = "enabled = false" }
+        1' "$trabalho/supabase/config.toml" > "$trabalho/supabase/config.slot"
+      mv "$trabalho/supabase/config.slot" "$trabalho/supabase/config.toml"
+    fi
     excluidos=studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,edge-runtime
     if [ "${FFCM_PILHA_SUPAVISOR:-}" != 1 ]; then excluidos="$excluidos,supavisor"; fi
-    (cd "$trabalho" && "$local_dir/com-trava.sh" pilha supabase start --ignore-health-check \
+    (cd "$trabalho" && "$local_dir/com-trava.sh" "$trava" supabase start --ignore-health-check \
       -x "$excluidos") >/dev/null
     referencia="$raiz/supabase/referencia/producao"
     existentes=$(sql -At -c "select rolname from pg_roles")
@@ -129,12 +158,13 @@ case "$modo" in
     cofre
     sql -c "revoke all on public.usuario from anon, authenticated;" >/dev/null
     fixture "$lote"
-    echo "pilha-edge: de pé (API 127.0.0.1:55421)."
+    echo "pilha-edge: de pé no slot $slot (API 127.0.0.1:$porta_api, projeto $projeto)."
     ;;
   fixture) fixture "${1:?lote}" ;;
   migrar)
-    if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ]; then
-      exec "$local_dir/com-trava.sh" pilha "$local_dir/guarda-local.sh" "$0" migrar
+    eval "detida=\${FFCM_TRAVA_DETIDA_$(printf '%s' "$trava" | tr 'a-z-' 'A-Z_'):-}"
+    if [ "$detida" != 1 ]; then
+      exec "$local_dir/com-trava.sh" "$trava" "$local_dir/guarda-local.sh" "$0" migrar
     fi
     # A pilha deste diretório precisa ter sido restaurada da referência nesta execução.
     if [ "$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.workdir" }}' "$banco")" != "$trabalho" ]; then
@@ -156,11 +186,14 @@ case "$modo" in
       $1=="JWT_SECRET"{gsub(/"/,"",$2); print "export FFCM_PROVA_JWT_SECRET=" $2}'
     [ -f "$trabalho/assinatura" ] || (umask 077; head -c 36 /dev/urandom | base64 | tr '+/' '-_' > "$trabalho/assinatura")
     echo "export FFCM_PROXY_ASSINATURA_MESTRA=$(cat "$trabalho/assinatura")"
-    echo "export FFCM_SUPABASE_URL=http://127.0.0.1:55421"
+    echo "export FFCM_SUPABASE_URL=http://127.0.0.1:$porta_api"
+    if [ "$slot" != 1 ]; then
+      echo "export FFCM_PILHA_SLOT=$slot FFCM_PILHA_PROJETO=$projeto FFCM_PILHA_DIR='$trabalho'"
+    fi
     echo "export FFCM_APP_ORIGIN=http://localhost:5173"
     echo "export FFCM_PROVA_EDGE_BASE=http://127.0.0.1:$porta_edge"
     if [ -f "$trabalho/tls/ca.crt" ]; then
-      echo "export FFCM_VAULT_DB_HOST=db.localhost FFCM_VAULT_DB_PORT=55422 FFCM_VAULT_DB_NAME=postgres"
+      echo "export FFCM_VAULT_DB_HOST=db.localhost FFCM_VAULT_DB_PORT=$porta_db FFCM_VAULT_DB_NAME=postgres"
       echo "export FFCM_VAULT_DB_USER=ffcmapp_vault_login FFCM_VAULT_DB_PASSWORD=$(cat "$trabalho/tls/senha-cofre")"
       echo "export FFCM_VAULT_DB_CA='$(cat "$trabalho/tls/ca.crt")'"
       echo "export FFCM_VAULT_CIFRA_KEY_ID=fixture-v1 FFCM_VAULT_ATESTADO_KEY_ID=fixture-v1"
@@ -190,7 +223,10 @@ case "$modo" in
   parar)
     pid=$(ss -Hltpn "sport = :$porta_edge" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
     [ -z "$pid" ] || kill "$pid"
-    (cd "$trabalho" && supabase stop --no-backup) >/dev/null 2>&1 || :
+    # Só para o projeto deste slot: diretório com config de outro project_id fica intocado.
+    if [ "$(sed -n 's/^project_id = "\(.*\)"$/\1/p' "$trabalho/supabase/config.toml" 2>/dev/null)" = "${banco#supabase_db_}" ]; then
+      (cd "$trabalho" && supabase stop --no-backup) >/dev/null 2>&1 || :
+    fi
     echo "pilha-edge: parada."
     ;;
   *) echo "pilha-edge: modo inválido: $modo" >&2; exit 64 ;;
