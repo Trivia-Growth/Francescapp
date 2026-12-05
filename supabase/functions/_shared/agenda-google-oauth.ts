@@ -2,6 +2,7 @@ import {
   type ConfiguracaoValidacaoIdTokenGoogle,
   validarIdTokenGoogle,
 } from './identidade/google-id-token.ts';
+import { resolverUrlIntegracao } from './integracao-url.ts';
 
 /** Operações OAuth somente para runtime de servidor. State e verificador devem ser
  * guardados com sessão, prazo e consumo único antes de usar a troca de código. */
@@ -59,7 +60,7 @@ export async function iniciarConsentimentoAgenda(config: ConfiguracaoOAuthAgenda
     code_challenge: base64url(new Uint8Array(digest)),
     code_challenge_method: 'S256',
   }).toString();
-  return { url: url.toString(), state, verificador, nonce };
+  return { url: resolverUrlIntegracao(url).toString(), state, verificador, nonce };
 }
 
 /** Nunca retorna detalhes da resposta de erro do provedor. */
@@ -76,7 +77,7 @@ export async function trocarCodigoAgenda(
   const controle = new AbortController();
   const prazo = setTimeout(() => controle.abort(), 15_000);
   try {
-    const resposta = await fetch('https://oauth2.googleapis.com/token', {
+    const resposta = await fetch(resolverUrlIntegracao('https://oauth2.googleapis.com/token'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -134,7 +135,7 @@ export async function renovarAcessoAgenda(
   const controle = new AbortController();
   const prazo = setTimeout(() => controle.abort(), 15_000);
   try {
-    const resposta = await fetch('https://oauth2.googleapis.com/token', {
+    const resposta = await fetch(resolverUrlIntegracao('https://oauth2.googleapis.com/token'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({

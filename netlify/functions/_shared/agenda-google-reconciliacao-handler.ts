@@ -2,6 +2,7 @@ import {
   renovarAcessoAgenda,
   type ConfiguracaoOAuthAgenda,
 } from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
+import { resolverUrlIntegracao } from '../../../supabase/functions/_shared/integracao-url.ts';
 
 type Identidade = Readonly<{ usuarioId: string; sessaoId: string; subjectGoogle: string }>;
 type Credencial = Readonly<{ refresh: string; geracao: string }>;
@@ -69,7 +70,7 @@ export async function processarReconciliacaoAgenda(
     if (!credencial) return Response.json({ estado: 'pendente' }, { headers });
     const token = await renovarAcessoAgenda(portas.oauth, credencial.refresh);
     const urlGoogle = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(pendencia.evento_id)}`;
-    const resposta = await fetch(urlGoogle, {
+    const resposta = await fetch(resolverUrlIntegracao(urlGoogle).href, {
       headers: { Authorization: `Bearer ${token}` },
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),
