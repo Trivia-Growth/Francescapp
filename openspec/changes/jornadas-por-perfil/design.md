@@ -107,6 +107,13 @@ mesma projeção da lista, paginada por data com desempate estável. Cada marca 
 e à versão da origem em `cadastro.aviso_leitura`. J5 e J9 vão ligar as fontes de compromisso
 e de revisão do plano a essa projeção.
 
+A J9 fornece `operacao.revisoes_plano_publicadas(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`, respeitando o vínculo e a publicação vigentes.
+A projeção privada da J8 consulta essa assinatura por SQL estático quando o papel
+`ffcmapp_portal_familia_owner` tem `EXECUTE` e enxerga `ffcm.plano.ativo` ligada.
+A migration da J9 concede esse acesso específico ao papel. O restante da RPC familiar
+continua usando a mesma projeção para listar, contar e marcar como lido.
+
 **Fronteiras da J8.** O navegador chama a agregadora `api` com o cookie e a sessão do fluxo.
 A RPC revalida o perfil familiar e trava o vínculo vigente durante a operação. Em acesso direto,
 o perfil da equipe, a sessão de outra pessoa e o caso sem vínculo são recusados. Quem compartilha

@@ -33,6 +33,21 @@ grant ffcmapp_portal_familia_owner to current_user with inherit false, set true 
 grant create on schema api to ffcmapp_portal_familia_owner;
 set local role ffcmapp_portal_familia_owner;
 
+-- J9 publica esta origem depois da J8. A chamada é estática e fica atrás da
+-- presença da assinatura exata e do grant ao owner do Portal.
+create function api.origens_avisos_plano_familia(p_caso uuid)
+returns table (origem_id uuid, versao integer, instante timestamptz)
+language plpgsql stable security invoker set search_path = '' as $$
+declare
+  origem regprocedure := to_regprocedure('operacao.revisoes_plano_publicadas(uuid)');
+begin
+  if origem is null or not has_function_privilege(origem, 'execute') then
+    return;
+  end if;
+  return query select r.origem_id, r.versao, r.instante
+    from operacao.revisoes_plano_publicadas(p_caso) r;
+end $$;
+
 create function api.origens_avisos_familia(p_caso uuid, p_fontes text[])
 returns table (tipo text, origem_id uuid, versao integer, instante timestamptz)
 language sql stable security invoker set search_path = '' as $$
@@ -57,7 +72,11 @@ language sql stable security invoker set search_path = '' as $$
     and original.autor_usuario_id = (select auth_privado.uid())
   where r.paciente_id = p_caso and r.tipo = 'evolucao_profissional'
     and 'ffcm.diario.ativo' = any(p_fontes)
-    and v.estado in ('publicado', 'retificado') and v.audiencia = 'equipe_e_familia';
+    and v.estado in ('publicado', 'retificado') and v.audiencia = 'equipe_e_familia'
+  union all
+  select 'plano_revisado', r.origem_id, r.versao, r.instante
+  from api.origens_avisos_plano_familia(p_caso) r
+  where 'ffcm.plano.ativo' = any(p_fontes);
 $$;
 
 create function api.avisos_familia(
@@ -180,6 +199,7 @@ begin
 end $$;
 
 revoke all on function api.origens_avisos_familia(uuid,text[]),
+  api.origens_avisos_plano_familia(uuid),
   api.avisos_familia(uuid,uuid,uuid,text,uuid,integer,timestamptz,text,uuid) from public, anon, authenticated, service_role;
 grant execute on function api.avisos_familia(uuid,uuid,uuid,text,uuid,integer,timestamptz,text,uuid) to authenticated;
 

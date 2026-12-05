@@ -11,6 +11,7 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - Em validação no PR #222, na branch `codex/jornadas-avisos-familia`. O Portal mostra o sino e a Central de avisos do acompanhamento. A projeção da migration `20261205700000` usa as versões publicadas de documentos e das respostas aos relatos do próprio familiar. As fontes de compromisso e revisão do plano entram com J5 e J9.
 - `pnpm run verificar:rapido` passou com Node 22 após os ajustes da revisão independente de Padrões e Especificação. A central tem paginação, links ao item com identidade opaca no fragmento e descarte em caso de revogação. A seleção e a marca de leitura usam o mesmo snapshot no banco.
 - Tarefas 3.1 e 3.2 verificadas com `scripts/local/com-trava.sh banco scripts/local/pg.sh sh scripts/testar-avisos-familia-local.sh` em PostgreSQL 17 local com dados fictícios. Passaram família gerenciada e dedicada, equipe, caso alheio, sessão trocada, retirada da publicação e revogação de acesso. Abrir preserva as marcas de ciência e do feed; a leitura repetida tem uma marca auditada; nova versão publicada volta a contar; a paginação entregou 50 + 2 avisos sem repetição.
+- A prova SQL também passou com a assinatura da origem de plano ausente e com a assinatura presente sem `EXECUTE` para o papel do Portal. A J9 valida a leitura positiva quando instalar a fonte e conceder acesso à configuração.
 - Próximo passo da J8 é validar o simulador de roteamento e o Portal conectado em 390 e 1440 px. Os gates e a ativação aguardam essas provas.
 
 ## Última tarefa concluída

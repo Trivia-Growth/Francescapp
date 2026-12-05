@@ -4,6 +4,29 @@
 \ir ../migrations/20261205700000_avisos_familia.sql
 
 begin;
+set local role ffcmapp_portal_familia_owner;
+do $$ begin
+  if exists (select 1 from api.origens_avisos_plano_familia(gen_random_uuid())) then
+    raise exception 'ORIGEM_DE_PLANO_AUSENTE_PROJETADA';
+  end if;
+end $$;
+reset role;
+
+-- Simula apenas a presença da assinatura, sem conceder EXECUTE ao owner.
+create function operacao.revisoes_plano_publicadas(p_caso uuid)
+returns table (origem_id uuid, versao integer, instante timestamptz)
+language sql stable set search_path = '' as $$
+  select p_caso, 1, statement_timestamp()
+$$;
+revoke all on function operacao.revisoes_plano_publicadas(uuid) from public, anon, authenticated, service_role;
+set local role ffcmapp_portal_familia_owner;
+do $$ begin
+  if exists (select 1 from api.origens_avisos_plano_familia(gen_random_uuid())) then
+    raise exception 'ORIGEM_DE_PLANO_SEM_GRANT_PROJETADA';
+  end if;
+end $$;
+reset role;
+
 do $$
 declare
   admin constant uuid := '11000000-0000-4000-8000-000000000001';
@@ -29,6 +52,7 @@ begin
   if has_function_privilege('anon', assinatura, 'execute')
     or has_function_privilege('service_role', assinatura, 'execute')
     or has_function_privilege('authenticated', 'api.origens_avisos_familia(uuid,text[])', 'execute')
+    or has_function_privilege('authenticated', 'api.origens_avisos_plano_familia(uuid)', 'execute')
     or has_table_privilege('authenticated', 'cadastro.aviso_leitura', 'insert')
     or has_table_privilege('authenticated', 'cadastro.aviso_leitura', 'select')
     or has_column_privilege('ffcmapp_portal_familia_owner', 'cadastro.documento_caso_versao', 'conteudo_cifrado', 'select')
