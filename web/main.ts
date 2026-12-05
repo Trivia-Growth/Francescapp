@@ -1,5 +1,6 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
+import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -139,7 +140,12 @@ function elemento<T extends HTMLElement>(id: string): T {
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 const lembretesDaSessao = (sessionId: string) =>
-  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+  createElement(
+    Fragment,
+    { key: sessionId },
+    createElement(RevisaoPlanoAssincrona, { api }),
+    createElement(LembretesRelatorioAssincronos, { api }),
+  );
 /** J13 (FR-111): tour de primeiro acesso. Carregado sob demanda, depois da entrada. */
 let controleTour: Promise<import('./tour-montagem.js').ControleTour> | null = null;
 function iniciarTour(atual: { session_id: string; usuario: { id: string } }): void {
@@ -2006,6 +2012,16 @@ function secoesDaFicha(
           ),
       },
       {
+        id: 'relatorio-mensal',
+        rotulo: 'Relatório do mês',
+        compor: async () =>
+          createElement((await import('./relatorio-mensal.js')).RelatorioMensalFamilia, {
+            pacienteId: paciente.id,
+            servico: { listar: (id, sinal) => api.relatorioMensalFamilia(id, sinal) },
+            aoPerderAcesso: portal.aoPerderAcesso,
+          }),
+      },
+      {
         id: 'plano',
         rotulo: 'Plano de cuidado',
         rotuloAtalho: 'Ver plano',
@@ -2323,6 +2339,21 @@ function secoesDaFicha(
           },
         });
       },
+    },
+    {
+      // J11: o servidor decide se é o CM vigente; os demais perfis veem o estado explicado.
+      id: 'relatorio-mensal',
+      rotulo: 'Relatório à família',
+      descarte: 'Descartar a edição do relatório?',
+      compor: async (pendente) =>
+        createElement((await import('./relatorio-mensal.js')).RelatorioMensalEquipe, {
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
+          servico: {
+            listar: (id, sinal) => api.listarRelatorioMensal(id, sinal),
+            gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
+          },
+        }),
     },
     {
       id: 'crise',
@@ -3248,6 +3279,7 @@ function cancelarLeituraDaLista(): void {
   leituraLista?.abort();
   leituraLista = null;
   atualizandoCarteira = false;
+  marcarEntradaFamiliar();
 }
 
 function limparContextoCarteira(erro?: string): void {
@@ -3451,6 +3483,18 @@ function apagarPacientes(): void {
   aviso('workspace-feedback', '');
 }
 
+/** A leitura da lista de vínculos que decide por onde a família entra. Enquanto ela está em voo,
+ *  a barra não mostra título: ele sairia da vista logo depois, no Portal, empurrando a tela
+ *  (`estilos/casca.css`). A marca acompanha só essa leitura: rota direta, falha, cancelamento ou
+ *  saída a retiram. */
+let leituraEntradaFamiliar: AbortController | null = null;
+function marcarEntradaFamiliar(): void {
+  document.documentElement.toggleAttribute(
+    'data-entrada-familiar-pendente',
+    Boolean(leituraEntradaFamiliar && !leituraEntradaFamiliar.signal.aborted),
+  );
+}
+
 /** A forma da casca de `abertura.ts` vale só até a primeira decisão desta aba: casca com a
  *  sessão confirmada ou tela de entrada. */
 function encerrarAbertura(): void {
@@ -3459,6 +3503,8 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
+  leituraEntradaFamiliar = null;
+  marcarEntradaFamiliar();
   ciclo = null;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -4397,10 +4443,18 @@ function voltarDoSeletor(): void {
 
 /** J3 · FR-114: a linha do Case Manager na Central abre a carteira filtrada por ele. */
 function abrirCarteiraDoResponsavel(responsavel: string): void {
-  filtrosCarteira = { responsavel };
-  buscaTexto = buscaCampo.value = '';
-  buscaAplicada = '';
-  reiniciarPaginacaoCarteira();
+  const recorte: ContextoCarteira = {
+    filtros: { responsavel },
+    cursores: [undefined],
+    pagina: 0,
+    proximoCursor: null,
+    busca: '',
+    buscaAplicada: '',
+  };
+  // A Central escolhe um recorte novo para a carteira, inclusive se a rota mudar
+  // para o modo rico ou precisar voltar ao básico.
+  restaurarContextoCarteira(recorte);
+  contextosCarteira[modoCarteira === 'rica' ? 'basica' : 'rica'] = recorte;
   fecharCarteiraEditorial();
   irPara('#carteira');
 }
@@ -5277,14 +5331,17 @@ function aplicarSessao(atual: Sessao): void {
   descartarAreaNaoPermitida(areasPermitidas);
   registration.hidden = !podeCadastrar;
   newPatientLink.hidden = !podeCadastrar;
-  elemento('scope-description').textContent = atual.capacidades.includes(
-    'consultar_carteira_integral',
-  )
-    ? 'Consulte os pacientes e mantenha o cadastro organizado.'
-    : 'Pacientes disponíveis conforme seus vínculos de acesso.';
-  elemento('empty-description').textContent = podeCadastrar
-    ? 'Cadastre o primeiro paciente informando todos os campos exigidos.'
-    : 'Nenhum paciente foi disponibilizado para seu acesso nesta consulta.';
+  const familia = atual.usuario.perfil === 'familia';
+  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de pacientes';
+  elemento('list-empty-title').textContent = familia
+    ? 'Nenhum acompanhamento por enquanto'
+    : 'Nenhum paciente nesta lista';
+  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de pacientes');
+  elemento('scope-description').textContent = familia
+    ? 'Veja o que a equipe compartilha sobre quem você acompanha.'
+    : atual.capacidades.includes('consultar_carteira_integral')
+      ? 'Consulte os pacientes e mantenha o cadastro organizado.'
+      : 'Pacientes disponíveis conforme seus vínculos de acesso.';
 }
 
 async function entrar(evento: SubmitEvent): Promise<void> {
@@ -5599,13 +5656,17 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
     )
   )
     solicitarResponsaveisCarteira();
-  if (sessao?.usuario.perfil === 'familia' && pagina === 0) {
+  const familia = sessao?.usuario.perfil === 'familia';
+  if (familia && pagina === 0) {
     entradaFamiliar = resolverEntradaFamiliar(resultado);
     casca.atualizarNavegacao({ entradaFamiliar });
   }
   listEmpty.hidden = resultado.itens.length !== 0;
-  elemento('empty-description').textContent =
-    pagina > 0 && resultado.proximo_cursor
+  elemento('empty-description').textContent = familia
+    ? pagina > 0 || resultado.proximo_cursor
+      ? 'Use os botões da lista para escolher outra página.'
+      : 'Quando a equipe liberar um acompanhamento, ele aparece aqui.'
+    : pagina > 0 && resultado.proximo_cursor
       ? 'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.'
       : pagina > 0
         ? 'Nenhum paciente nesta página. Volte à página anterior para continuar a consulta.'
@@ -5614,10 +5675,15 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
           : !registration.hidden
             ? 'Cadastre o primeiro paciente informando todos os campos exigidos.'
             : 'Nenhum paciente foi disponibilizado para seu acesso nesta consulta.';
-  aviso(
-    'list-status',
-    `${resultado.itens.length} ${resultado.itens.length === 1 ? 'paciente nesta página' : 'pacientes nesta página'}.`,
-  );
+  const quantidade = resultado.itens.length;
+  const rotulo = familia
+    ? quantidade === 1
+      ? 'pessoa'
+      : 'pessoas'
+    : quantidade === 1
+      ? 'paciente'
+      : 'pacientes';
+  aviso('list-status', `${quantidade} ${rotulo} nesta página.`);
   elemento('page-number').textContent = `Página ${pagina + 1}`;
   const semAnterior = pagina === 0;
   const semProximo = proximoCursor === null;
@@ -5650,6 +5716,10 @@ async function carregarPacientes(): Promise<boolean> {
   cancelarLeituraDaLista();
   const controle = new AbortController();
   leituraLista = controle;
+  if (sessao.usuario.perfil === 'familia' && entradaFamiliar === null && pagina === 0) {
+    leituraEntradaFamiliar = controle;
+    marcarEntradaFamiliar();
+  }
   const versao = revisao;
   const numeroConsulta = consulta;
   const atual = () => versao === revisao && numeroConsulta === consulta && !controle.signal.aborted;
@@ -5689,7 +5759,10 @@ async function carregarPacientes(): Promise<boolean> {
       proximoCursor = null;
       renderizarLista();
       listEmpty.hidden = true;
-      aviso('list-status', 'Consultando pacientes…');
+      aviso(
+        'list-status',
+        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando pacientes…',
+      );
     }
     sondarCadastro();
     const resultado = await pedido;
@@ -5793,6 +5866,10 @@ async function carregarPacientes(): Promise<boolean> {
     }
     return false;
   } finally {
+    if (leituraEntradaFamiliar === controle) {
+      leituraEntradaFamiliar = null;
+      marcarEntradaFamiliar();
+    }
     if (atual()) {
       // Os caminhos de sucesso e erro já publicaram o estado editorial.
       listLoading.hidden = true;
@@ -6532,6 +6609,18 @@ async function restaurarSessao(): Promise<void> {
       prepararTelaCarteira();
       if (listaRicaHabilitada && !atalhoDaRota(window.location.hash)) prepararListaCasos();
     }
+    // Carregamento progressivo (Orca 29), só código: a tela de entrada provável desce junto com
+    // a confirmação, em vez de depois dela. O Hoje do Profissional e o Portal da família são
+    // módulos à parte; nenhum dado sai antes da sessão.
+    if (modoDeAcessoAtual() === 'familiar') {
+      void import('./portal-familia.js').catch(() => undefined);
+      precarregarSecao('dados');
+    } else if (
+      rota.tipo === 'home' &&
+      modoDeAcessoAtual() !== 'tecnica' &&
+      perfilPresumidoDaEquipe() === 'profissional'
+    )
+      void import('./hoje-profissional-vinculo.js').catch(() => undefined);
     const atual = await confirmando;
     if (versao !== revisao) return;
     aplicarSessao(atual);

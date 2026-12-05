@@ -3,6 +3,7 @@ import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complex
 import { caminhosModelosPlano } from '../../../packages/contracts/src/modelos-plano.ts';
 import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
+import { caminhosRelatorioMensal } from '../../../packages/contracts/src/relatorio-mensal.ts';
 import { caminhosProgressoObjetivos } from '../../../packages/contracts/src/progresso-objetivos.ts';
 import {
   caminhoAcompanhamentoFamilia,
@@ -50,10 +51,12 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'compromissos',
   'contatos-coordenacao',
   'equipe-caso',
+  'financeiro-notas-fiscais',
   'meus-casos',
   'modelos-plano',
   'operacao',
   'progresso-objetivos',
+  'relatorio-mensal',
   'revisao-plano',
   'tour',
 ];
@@ -161,6 +164,10 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: caminhoBuscaGlobal, funcao: 'busca', destino: 'api' },
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+  // J11 · E12, domínio exclusivo da agregadora. Literais antes do parâmetro final.
+  { padrao: caminhosRelatorioMensal.lembretes, funcao: 'relatorio-mensal', destino: 'api' },
+  { padrao: caminhosRelatorioMensal.familia, funcao: 'relatorio-mensal', destino: 'api' },
+  { padrao: caminhosRelatorioMensal.equipe, funcao: 'relatorio-mensal', destino: 'api' },
   // B4 · FR-117, também exclusivo da agregadora.
   { padrao: caminhosProgressoObjetivos.equipe, funcao: 'progresso-objetivos', destino: 'api' },
   { padrao: caminhosProgressoObjetivos.familia, funcao: 'progresso-objetivos', destino: 'api' },
@@ -539,6 +546,12 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   {
     padrao: '/api/financeiro/casos/:paciente_id/avulsos-sugeridos',
     funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/notas-fiscais', funcao: 'financeiro-notas-fiscais', destino: 'api' },
+  {
+    padrao: '/api/financeiro/notas-fiscais/:nota_id/anexo',
+    funcao: 'financeiro-notas-fiscais',
     destino: 'api',
   },
   { padrao: '/api/financeiro/extrato', funcao: 'financeiro', destino: 'api' },

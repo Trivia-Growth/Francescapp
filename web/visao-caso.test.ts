@@ -701,3 +701,62 @@ it('retira a prévia recusada e mantém as demais fontes após confirmar o vínc
   expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
   expect(perdeu).not.toHaveBeenCalled();
 });
+
+it('bloco abaixo da dobra só lê quando chega perto da vista', async () => {
+  // Carregamento progressivo (Orca 29): o observador decide quando cada bloco lê.
+  const observados = new Map<Element, (entradas: IntersectionObserverEntry[]) => void>();
+  class ObservadorFicticio {
+    constructor(private readonly avisar: (entradas: IntersectionObserverEntry[]) => void) {}
+    observe(alvo: Element) {
+      observados.set(alvo, this.avisar);
+    }
+    disconnect() {
+      for (const [alvo, avisar] of observados) if (avisar === this.avisar) observados.delete(alvo);
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', ObservadorFicticio);
+  // jsdom não faz layout: todo bloco fica abaixo da dobra até o observador avisar.
+  const retangulo = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockReturnValue({ top: 5000 } as DOMRect);
+  try {
+    const consultarAnamnese = vi.fn(async () => anamnese);
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(
+      raiz,
+      paciente,
+      fontes({ anamnese: { consultarAnamnese }, tarefas: { consultarTarefas } }),
+      () => false,
+    );
+    await aguardar();
+    expect(consultarAnamnese).not.toHaveBeenCalled();
+    expect(consultarTarefas).not.toHaveBeenCalled();
+    expect(bloco('anamnese').querySelector('[aria-busy="true"]')).not.toBeNull();
+
+    const sentinela = bloco('tarefas').querySelector('[aria-busy="true"]') as Element;
+    observados.get(sentinela)?.([{ isIntersecting: true } as IntersectionObserverEntry]);
+    await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Ligar para a família'));
+    expect(consultarTarefas).toHaveBeenCalledTimes(1);
+    expect(consultarAnamnese).not.toHaveBeenCalled();
+  } finally {
+    retangulo.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('bloco que já nasce na vista lê sem esperar o observador', async () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  try {
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
+    await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Ligar para a família'));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

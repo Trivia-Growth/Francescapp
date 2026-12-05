@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 \ir conversao_diario_tarefa_fixture_local.sql
 \ir ../migrations/20261208700000_registro_modelos.sql
-\ir ../migrations/20261212800001_contato_coordenacao.sql
+\ir ../migrations/20261213400001_contato_coordenacao.sql
 
 begin;
 \ir supervisao_financeiro_fixture_local.sql
@@ -126,4 +126,4 @@ begin
   end if;
 end $$;
 rollback;
-\ir ../drafts/20261212800001_contato_coordenacao_rollback.sql
+\ir ../drafts/20261213400001_contato_coordenacao_rollback.sql

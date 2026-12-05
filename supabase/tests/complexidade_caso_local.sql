@@ -7,7 +7,7 @@
 \ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
 \ir ../migrations/20261208100000_central_atencao.sql
 \ir ../migrations/20261208400000_meus_casos_gestao_caso.sql
-\ir ../migrations/20261212800000_complexidade_caso.sql
+\ir ../migrations/20261213400000_complexidade_caso.sql
 
 begin;
 \ir supervisao_financeiro_fixture_local.sql
@@ -155,4 +155,4 @@ begin
   end if;
 end $$;
 rollback;
-\ir ../drafts/20261212800000_complexidade_caso_rollback.sql
+\ir ../drafts/20261213400000_complexidade_caso_rollback.sql
