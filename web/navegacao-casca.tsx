@@ -296,6 +296,11 @@ function BuscaDestinos({
     : [];
   const chave = JSON.stringify([texto.trim(), tipo, tentativa]);
   const consultaAtiva = Boolean(aberta && buscarGlobal && consulta.length >= 2);
+  const dicaBusca = buscarGlobal
+    ? consultaAtiva
+      ? undefined
+      : 'Digite pelo menos dois caracteres.'
+    : 'Destinos disponíveis para seu perfil.';
   const leituraAtual = consultaAtiva && leitura?.chave === chave ? leitura : undefined;
   const itens = leituraAtual?.dados?.itens ?? [];
   const total = encontrados.length + itens.length;
@@ -438,7 +443,7 @@ function BuscaDestinos({
               maxLength={100}
               aria-keyshortcuts="Control+K Meta+K"
               spellCheck={false}
-              aria-describedby={aberta ? 'casca-busca-escopo' : undefined}
+              aria-describedby={aberta && dicaBusca ? 'casca-busca-escopo' : undefined}
               onFocus={() => definirAberta(true)}
               onClick={() => definirAberta(true)}
               onChange={(evento) => {
@@ -451,11 +456,7 @@ function BuscaDestinos({
         </form>
         {aberta ? (
           <div className="casca-busca-resultados" ref={resultados}>
-            <p id="casca-busca-escopo">
-              {buscarGlobal
-                ? 'Digite pelo menos dois caracteres.'
-                : 'Destinos disponíveis para seu perfil.'}
-            </p>
+            {dicaBusca ? <p id="casca-busca-escopo">{dicaBusca}</p> : null}
             <output
               className={
                 total > 0 && (!consultaAtiva || leituraAtual?.dados) ? 'sr-only' : undefined

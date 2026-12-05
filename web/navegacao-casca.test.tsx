@@ -122,6 +122,34 @@ it('abre pelo teclado, cancela a consulta anterior e navega para o documento exa
   expect(documento.getAttribute('href')).toContain(outroId);
 });
 
+it('mostra a dica da busca global só abaixo de dois caracteres', async () => {
+  const dica = 'Digite pelo menos dois caracteres.';
+  const buscarGlobal = vi.fn<BuscarGlobal>(async () => ({
+    itens: [{ id, paciente_id: id, rotulo: 'Aurora', tipo: 'caso', secao: 'visao' }],
+    parcial: [],
+    compromissosDisponiveis: false,
+  }));
+  montar({ administracao: false }, 1440, buscarGlobal);
+  const busca = within(screen.getByRole('banner'));
+  const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
+  fireEvent.focus(campo);
+  expect(busca.getByText(dica)).toBeDefined();
+
+  fireEvent.change(campo, { target: { value: 'a' } });
+  expect(busca.getByRole('searchbox', { description: dica })).toBe(campo);
+  expect(buscarGlobal).not.toHaveBeenCalled();
+
+  fireEvent.change(campo, { target: { value: 'au' } });
+  expect(busca.queryByText(dica)).toBeNull();
+  expect(campo.getAttribute('aria-describedby')).toBeNull();
+  await busca.findByRole('link', { name: 'Aurora' });
+  expect(busca.queryByText(dica)).toBeNull();
+
+  fireEvent.change(campo, { target: { value: 'a' } });
+  expect(busca.getByText(dica)).toBeDefined();
+  expect(busca.getByRole('searchbox', { description: dica })).toBe(campo);
+});
+
 it.each([false, true])('preserva ID do compromisso no destino (família = %s)', async (familia) => {
   const buscarGlobal = vi.fn<BuscarGlobal>(async () => ({
     itens: [
