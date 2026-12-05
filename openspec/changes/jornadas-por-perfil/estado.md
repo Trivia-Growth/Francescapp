@@ -47,7 +47,7 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 - Em São Paulo, a revisão aparece nos sete dias anteriores e no dia do prazo. A partir do dia seguinte aparece como vencida. Encerrados e transferidos saem dos lembretes e da Central.
 - A Administradora pode ajustar a cadência. Registrar exige CM vigente com vínculo atual, inclusive quando o CM tem perfil de Administradora. A substituição usa a regra vigente de FR-037.
 - O registro é independente da revisão de um objetivo e recalcula o prazo. Substitui a decisão de novembro de não haver periodicidade obrigatória em `plano-cuidado-objetivos`.
-- A ordenação de implantação conjunta é J3 (#220), J8 (#222) e migration J9. A regra da Central chama a projeção de J9 para `plano_vencido`; a integração com o Portal acrescenta `plano_revisado`. As duas concessões de execução são limitadas aos owners. A aplicação isolada de J9 não instala os consumidores ausentes.
+- A ordenação de implantação conjunta é J3 (#220), J8 (#222) e migration J9. A regra da Central chama a projeção de J9 para `plano_vencido`. A integração com o Portal acrescenta `plano_revisado`. Meus casos (J4) chama `operacao.proximas_revisoes_plano(uuid[])`, que serve também de fonte à Central e preserva o alcance do caso. Cada concessão de execução é limitada ao owner consumidor. A aplicação isolada de J9 não instala os consumidores ausentes.
 
 ### Fronteiras e evidência
 
@@ -55,6 +55,7 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 - RLS e grants deixam as tabelas de histórico fora do acesso direto. O nome cifrado só entra na projeção autorizada do lembrete. O Portal recebe referências de revisões registradas com objetivo publicável e ainda publicáveis, sem teor clínico.
 - Revisão independente do diff `a806254f...5867b15d`: Spec aprovou com quatro ajustes, Padrões pediu isolamento da falha de chunk, composição sem duplicar consultas dos consumidores e uso do mesmo instante na Central. A nova rodada confere as correções.
 - **2.1 concluída.** Prova SQL focal passou no PostgreSQL descartável com `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-revisao-plano-local.sh`. Cobriu prazo padrão e fronteiras de data, ajuste por CM e Administradora, recalcular e limpar lembrete, negar outro caso, negar acesso sem atestado, negar vínculo revogado, filtrar projeção para a família e conferir a reabertura e o primeiro dia vencido. `pnpm run verificar:banco` confirmou 1/1 e aplicou a migration sobre o esquema descartável restaurado da referência de produção.
+- A prova SQL de J9 roda em dois clusters descartáveis, com e sem `ffcmapp_meus_casos_owner`. No cenário com o papel, a concessão permite consultar prazos vencidos e em dia, respeita o vínculo e recusa a consulta com a flag desligada ou mais de 2.000 IDs. A Central mantém acesso à projeção de vencidos.
 
 - **2.2 concluída.** Prova conectada isolada da J9 com Auth, PostgREST, Deno e Vault locais passou a 390 e 1440 px. Confirmou lembrete nos dois destinos, cadência ajustável, revisão por teclado, limpeza do lembrete, recusa a outro caso e preservação das telas quando falha o carregamento do módulo. O sino da equipe segue fora deste recorte.
 

@@ -196,17 +196,26 @@ $$;
 revoke all on function operacao.plano_tem_objetivo_publico(uuid), operacao.revisoes_plano_publicadas(uuid)
   from public, anon, authenticated, service_role;
 
-create function operacao.planos_vencidos(p_paciente_ids uuid[])
-returns table (paciente_id uuid, desde date)
+create function operacao.proximas_revisoes_plano(p_paciente_ids uuid[])
+returns table (paciente_id uuid, proxima_revisao date, estado text)
 language sql stable security definer set search_path = '' set row_security = on as $$
-  select p.id, x.proxima_revisao + 1
+  select p.id, x.proxima_revisao, x.estado
   from cadastro.paciente p cross join lateral operacao.prazo_revisao_plano(p.id) x
   where cardinality(p_paciente_ids) <= 2000 and p.id = any(p_paciente_ids)
     and exists (select 1 from public.usuario u where u.perfil in ('administrador', 'profissional'))
-    and coalesce(x.situacao, 'ativo') not in ('encerrado', 'transferido') and x.estado = 'vencida'
+    and coalesce(x.situacao, 'ativo') not in ('encerrado', 'transferido')
     and exists (select 1 from identidade.configuracao_sistema where chave = 'ffcm.plano.ativo' and valor = 'true');
 $$;
-revoke all on function operacao.prazo_revisao_plano(uuid), operacao.planos_vencidos(uuid[])
+
+create function operacao.planos_vencidos(p_paciente_ids uuid[])
+returns table (paciente_id uuid, desde date)
+language sql stable security definer set search_path = '' set row_security = on as $$
+  select x.paciente_id, x.proxima_revisao + 1
+  from operacao.proximas_revisoes_plano(p_paciente_ids) x
+  where x.estado = 'vencida';
+$$;
+revoke all on function operacao.prazo_revisao_plano(uuid), operacao.planos_vencidos(uuid[]),
+  operacao.proximas_revisoes_plano(uuid[])
   from public, anon, authenticated, service_role;
 
 create function api.revisao_plano(p_sessao_id uuid, p_request_id uuid, p_operacao text, p_comando jsonb)
@@ -357,7 +366,7 @@ end $$;
 revoke all on function api.revisao_plano(uuid, uuid, text, jsonb) from public, anon, authenticated, service_role;
 grant execute on function api.revisao_plano(uuid, uuid, text, jsonb) to authenticated;
 
--- J3 precede J9 na pilha integrada. O PR desta fatia também pode ser ensaiado isoladamente.
+-- Consumidores anteriores a J9 recebem EXECUTE. A fatia também roda isoladamente.
 do $$
 begin
   if to_regrole('ffcmapp_central_atencao_owner') is not null then
@@ -365,6 +374,9 @@ begin
   end if;
   if to_regprocedure('api.origens_avisos_familia(uuid,text[])') is not null then
     grant execute on function operacao.revisoes_plano_publicadas(uuid) to ffcmapp_portal_familia_owner;
+  end if;
+  if to_regrole('ffcmapp_meus_casos_owner') is not null then
+    grant execute on function operacao.proximas_revisoes_plano(uuid[]) to ffcmapp_meus_casos_owner;
   end if;
 end $$;
 select set_config('role', current_setting('ffcmapp.j9_migrador'), true);

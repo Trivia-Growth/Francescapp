@@ -1,9 +1,13 @@
 \set ON_ERROR_STOP on
 \ir acessos_gerenciados_local.sql
 \ir ../migrations/20261126100000_substituicao_case_manager.sql
--- A função interna parte sem consumidores públicos. Simula apenas o papel do PR J3.
+-- Simula os papéis dos consumidores internos, sem instalar suas projeções.
 create role ffcmapp_central_atencao_owner nologin nobypassrls;
 grant usage on schema operacao to ffcmapp_central_atencao_owner;
+\if :{?revisao_plano_com_j4}
+create role ffcmapp_meus_casos_owner nologin nobypassrls;
+grant usage on schema operacao to ffcmapp_meus_casos_owner;
+\endif
 \ir ../migrations/20261205800000_revisao_plano.sql
 
 begin;
@@ -43,6 +47,7 @@ declare
   objetivo_b uuid := gen_random_uuid();
   resposta jsonb;
   caso record;
+  papel_j4 regrole := to_regrole('ffcmapp_meus_casos_owner');
 begin
   if has_table_privilege('authenticated', 'cadastro.revisao_plano', 'select,insert,update,delete')
     or has_table_privilege('service_role', 'cadastro.cadencia_revisao_plano', 'select,insert,update,delete')
@@ -53,6 +58,14 @@ begin
     or not has_function_privilege('ffcmapp_central_atencao_owner','operacao.planos_vencidos(uuid[])','execute')
     or pg_has_role('authenticated','ffcmapp_revisao_plano_owner','SET') then
     raise exception 'ACL_J9_INCORRETA';
+  end if;
+  if has_function_privilege('anon','operacao.proximas_revisoes_plano(uuid[])','execute')
+    or has_function_privilege('authenticated','operacao.proximas_revisoes_plano(uuid[])','execute')
+    or has_function_privilege('service_role','operacao.proximas_revisoes_plano(uuid[])','execute')
+    or has_function_privilege('ffcmapp_central_atencao_owner','operacao.proximas_revisoes_plano(uuid[])','execute')
+    or (papel_j4 is not null and (not has_function_privilege(papel_j4,'operacao.proximas_revisoes_plano(uuid[])','execute')
+      or has_function_privilege(papel_j4,'operacao.planos_vencidos(uuid[])','execute'))) then
+    raise exception 'ACL_PROXIMAS_REVISOES_J4_INCORRETA';
   end if;
 
   insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
@@ -134,6 +147,27 @@ begin
   end if;
   reset role;
 
+  if papel_j4 is not null then
+    set local role ffcmapp_meus_casos_owner;
+    if (select array_agg(paciente_id) from operacao.proximas_revisoes_plano(array[caso_a,caso_b]))
+      is distinct from array[caso_a] then raise exception 'J4_ACESSOU_OUTRO_CASO'; end if;
+    if not exists (select 1 from operacao.proximas_revisoes_plano(array[caso_a]) x
+      where x.proxima_revisao = hoje - 1 and x.estado = 'vencida') then
+      raise exception 'J4_SEM_PRAZO_VENCIDO';
+    end if;
+    if exists (select 1 from operacao.proximas_revisoes_plano(array_fill(caso_a, array[2001]))) then
+      raise exception 'J4_ACEITOU_LISTA_ACIMA_DO_LIMITE';
+    end if;
+    reset role;
+    update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.plano.ativo';
+    set local role ffcmapp_meus_casos_owner;
+    if exists (select 1 from operacao.proximas_revisoes_plano(array[caso_a])) then
+      raise exception 'J4_IGNOROU_FLAG_DO_PLANO';
+    end if;
+    reset role;
+    update identidade.configuracao_sistema set valor = 'true' where chave = 'ffcm.plano.ativo';
+  end if;
+
   if pg_temp.pedir_revisao(sid_cm,'registrar',alvo || '{"versao":0}',false)#>>'{erro,codigo}' is distinct from negado then
     raise exception 'RPC_DIRETA_SEM_ATESTADO';
   end if;
@@ -145,6 +179,14 @@ begin
   if resposta->>'estado' is distinct from 'proxima' then raise exception 'LIMIAR_SETE_DIAS'; end if;
   resposta := pg_temp.pedir_revisao(sid_cm,'ajustar',alvo || '{"versao":2,"intervalo_dias":39}');
   if resposta->>'estado' is distinct from 'em_dia' then raise exception 'AVISO_ANTES_DA_JANELA'; end if;
+  if papel_j4 is not null then
+    set local role ffcmapp_meus_casos_owner;
+    if not exists (select 1 from operacao.proximas_revisoes_plano(array[caso_a]) x
+      where x.proxima_revisao = hoje + 8 and x.estado = 'em_dia') then
+      raise exception 'J4_SEM_PRAZO_FORA_DA_JANELA';
+    end if;
+    reset role;
+  end if;
 
   perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
   resposta := pg_temp.pedir_revisao(sid_admin,'ajustar',alvo || '{"versao":3,"intervalo_dias":30}');
