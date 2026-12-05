@@ -68,7 +68,13 @@ it(
             ? new Response(null, { status: 401 })
             : resposta({
                 session_id: sessionId,
-                usuario: { id: usuarioId, perfil: 'profissional', ativo: true, versao: 1 },
+                usuario: {
+                  id: usuarioId,
+                  perfil: 'profissional',
+                  funcao: 'case_manager',
+                  ativo: true,
+                  versao: 1,
+                },
                 capacidades: [],
               }),
         );

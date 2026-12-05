@@ -26,6 +26,7 @@ type Opcoes = {
   acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
   conversao?: PortasConversaoOcorrencia;
   criarServicosFicha?(): ServicosFichaPlantao;
+  confirmarAberturaNoBotao?: boolean;
 };
 
 export function TurnoComExecucao({
@@ -77,6 +78,7 @@ export function TurnoComExecucao({
           ? { acompanharRevalidacao: opcoes.acompanharRevalidacao }
           : {}),
         localizacao,
+        confirmarAberturaNoBotao: opcoes.confirmarAberturaNoBotao,
         painelLocalizacao: (
           <details
             className="meu-turno-localizacao"
