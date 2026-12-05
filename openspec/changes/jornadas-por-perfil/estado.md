@@ -6,6 +6,18 @@
 
 Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria e das decisões do solicitante de 04/12/2026.
 
+### Correções da prova do lote 3
+
+- FR-114: a troca de modo da Carteira descartava o filtro aplicado na Central. O recorte passa a acompanhar a entrada na carteira rica e a volta para a básica. A integração web conferiu o UUID enviado nos dois modos e o filtro “Sem responsável”.
+- FR-113: o estado vazio de “Meu acompanhamento” usa “quem você acompanha” e explica quando aparece um acompanhamento. A integração web conferiu o título, a região acessível e a orientação de contato.
+- FR-072: a rota da equipe respondeu 401 sem sessão na produção, e a disponibilidade respondeu 200 com o interruptor ativo. No PostgreSQL local, a mesma conta interna admitida pela sessão recebeu 403 no ramo legado de `operacao.avisos_privada`. A migration `20261212700000` usa a validação vigente de DF-023 para contas gerenciadas. O corpo anterior conferiu com a referência de produção.
+- Evidências locais: 34 testes web e de composição de avisos passaram. `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-avisos-contas-gerenciadas-local.sh` passou com Administradora, CM e Profissional internos, recusa da Família e sessão encerrada, isolamento por caso e recusa de chamadas diretas aos auxiliares. O Chromium capturou antes e depois a 390 e 1440 px com dados fictícios. A captura do sino usa HTTP simulado, e a autorização foi conferida separadamente no PostgreSQL.
+- `scripts/local/base-producao.sh supabase/migrations/20261212700000_avisos_contas_gerenciadas.sql` saiu com código 0 após restaurar a referência de produção e aplicar a migration como `postgres` no ambiente descartável.
+- Revisão independente em `8606ca32...8ea7670e`, sem achados bloqueantes de autorização, padrões ou aderência. A revisão confirmou os grants restritos ao papel dono e a preservação de sessão, atestado, auditoria e audiência. A contraprova foi ampliada com Administradora sem vínculo e conta desativada. O texto da busca fica fora do cenário vazio porque o campo está oculto nesse estado.
+- Limite: uma falha interna no helper de identidade (por exemplo, erro no HMAC do Vault) interrompe a RPC e a rota retorna indisponibilidade. A falha aborta a transação e não registra negação de regra de negócio.
+- O selo local do `7994b32b` passou com 287 testes afetados, 266 cenários do Chromium (14 pulos condicionais) e banco. A primeira ativação do PR #257 passou em `verificar-banco` e encontrou uma corrida na fixture de reconfirmação do Plano. A fixture passou a simular a leitura auxiliar de progresso de objetivos, mantendo a ordem exata das chamadas de reconfirmação. Os cinco testes do arquivo passaram localmente após a correção.
+- Próximo passo: CI do PR. Nenhuma configuração ou migration remota foi alterada.
+
 ### J8 · Avisos familiares
 
 - PR #222 fora de draft, aguardando aprovação do solicitante. O Portal mostra o sino e a Central de avisos do acompanhamento. A projeção da migration `20261208200000` usa as versões publicadas de documentos e das respostas aos relatos do próprio familiar. A versão segue a faixa reservada pela coordenação após o merge do Financeiro e preserva a precedência J3 → J8 → J9. As fontes de compromisso e revisão do plano entram com J5 e J9.
