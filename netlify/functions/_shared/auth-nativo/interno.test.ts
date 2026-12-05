@@ -202,6 +202,12 @@ it('Orca 27: código confirmado encerra as sessões Auth anteriores; falha nisso
     pedido('/api/auth/interno/confirmacao/verificar', { email: usuario.email, codigo: '123456' });
   expect((await confirmarEmailInternoNativo(pedidoVerificar(), {}, 'verificar')).status).toBe(200);
   expect(mocks.sair).toHaveBeenCalledWith({ scope: 'others' });
+  // O encerramento vem antes da ativação no banco: se falhar, nada é ativado.
+  expect(mocks.sair.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.rpc.mock.invocationCallOrder[0] ?? 0,
+  );
+  vi.clearAllMocks();
   mocks.sair.mockResolvedValueOnce({ error: { name: 'AuthApiError', status: 500 } });
   expect((await confirmarEmailInternoNativo(pedidoVerificar(), {}, 'verificar')).status).toBe(503);
+  expect(mocks.rpc).not.toHaveBeenCalled();
 });

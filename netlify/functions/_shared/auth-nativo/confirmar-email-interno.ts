@@ -76,6 +76,13 @@ export async function confirmarEmailInternoNativo(
       request.signal.aborted
     )
       return recebido();
+    // Orca 27: a conta nasce com e-mail confirmado no Auth, então o GoTrue já aceita a senha
+    // antes do código (a aplicação não admite enquanto a reserva não está ativa). Toda sessão
+    // Auth anterior a esta verificação é encerrada ANTES de ativar: se o encerramento falhar,
+    // nada é ativado. Repete-se depois da ativação para a sessão aberta nesse intervalo (só
+    // quem já sabe a senha a abriria). A sessão desta verificação nunca vira cookie.
+    const antes = await contexto.cliente.auth.signOut({ scope: 'others' });
+    if (antes.error || request.signal.aborted) return erro('servico_indisponivel', 503);
     // SQL confere UUID gerenciado, método interno, marcador da reserva e confirmação Auth.
     const resultado = await contexto.cliente
       .schema('api')
@@ -88,9 +95,6 @@ export async function confirmarEmailInternoNativo(
       (confirmacao.data.ok && confirmacao.data.usuario_id !== identidade.data.user.id)
     )
       return erro('servico_indisponivel', 503);
-    // Orca 27: a conta nasce com e-mail confirmado no Auth, então o GoTrue já aceita a senha
-    // antes do código (a aplicação não admite). Ao provar a posse, toda sessão Auth anterior
-    // (emitida por senha antes do código) é encerrada; a desta verificação nunca vira cookie.
     if (confirmacao.data.ok) {
       const saida = await contexto.cliente.auth.signOut({ scope: 'others' });
       if (saida.error || request.signal.aborted) return erro('servico_indisponivel', 503);

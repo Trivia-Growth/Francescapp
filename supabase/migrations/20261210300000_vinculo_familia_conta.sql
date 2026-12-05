@@ -178,8 +178,14 @@ begin
     or (op = 'vincular' and coalesce(entrada->>'email_hmac', '') !~ '^[A-Za-z0-9_-]{43}$')) then
     recusa := 'entrada_invalida';
   end if;
-  -- Trava do caso ANTES da alçada (a mesma linha que a substituição de CM trava): uma troca de
-  -- responsável concorrente termina antes ou espera esta operação; a alçada é lida depois.
+  -- Gate preliminar sem trava: quem não gere o caso é recusado sem tocar na linha do caso.
+  if recusa is null and (perfil not in ('administrador', 'profissional')
+    or not cadastro.gere_caso(ator, paciente)) then
+    recusa := 'sem_permissao';
+  end if;
+  -- Trava do caso (a mesma linha que a substituição de CM e a revogação de vínculo travam) e
+  -- alçada lida de novo sob a trava: uma troca de responsável concorrente termina antes ou
+  -- espera esta operação.
   if recusa is null then
     if op = 'listar' then
       perform 1 from cadastro.paciente p where p.id = paciente for share;
