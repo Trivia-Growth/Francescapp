@@ -68,6 +68,7 @@ beforeEach(async () => {
       identidade: { usuario_id: ator, session_id: sessao, perfil: 'administrador' },
     })),
     cifra,
+    hmacEmail: vi.fn(async (_email: string) => 'e'.repeat(43)),
     atestador,
     metadados: (requestId) => ({
       key_id: 'teste',
@@ -201,6 +202,20 @@ it('R-07: confirmação da recusa perdida preserva incerteza sem repetir criaç�
   expect(registro.estado).toBe('reservado');
   expect(portas.auth.criar).toHaveBeenCalledTimes(1);
 });
+it('email_hmac da reserva usa a chave de e-mail conferida pelo banco, não a chave HMAC geral', async () => {
+  const resposta = await operarAcessosNativo(
+    pedido(),
+    { operacao: 'criar', entrada: { ...entrada, email: ' Ficticio@Example.TEST ' } },
+    portas,
+  );
+  expect(resposta.status).toBe(200);
+  expect(portas.hmacEmail).toHaveBeenCalledWith('ficticio@example.test');
+  const reserva = tramas[0] as { entrada: { email_hmac: string } };
+  expect(reserva.entrada.email_hmac).toBe('e'.repeat(43));
+  expect(reserva.entrada.email_hmac).not.toBe(
+    await cifra.calcularHmac('email-concessao:ficticio@example.test'),
+  );
+});
 it('nega perfil não administrativo antes de cifra, banco e Auth', async () => {
   portas.autorizar = vi.fn(async () => ({
     estado: 'autorizado' as const,
@@ -210,6 +225,7 @@ it('nega perfil não administrativo antes de cifra, banco e Auth', async () => {
     403,
   );
   expect(portas.executar).not.toHaveBeenCalled();
+  expect(portas.hmacEmail).not.toHaveBeenCalled();
   expect(portas.auth.criar).not.toHaveBeenCalled();
 });
 it('Google não depende de Authadmin e não recebe senha', async () => {
