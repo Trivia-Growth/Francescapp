@@ -1,5 +1,6 @@
 import { caminhosModelosPlano } from '../../../packages/contracts/src/modelos-plano.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
+import { caminhosProgressoObjetivos } from '../../../packages/contracts/src/progresso-objetivos.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
@@ -42,6 +43,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'operacao',
   'revisao-plano',
   'modelos-plano',
+  'progresso-objetivos',
 ];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
@@ -146,6 +148,9 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: caminhosModelosPlano.rascunho, funcao: 'modelos-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+  // B4 · FR-117, também exclusivo da agregadora.
+  { padrao: caminhosProgressoObjetivos.equipe, funcao: 'progresso-objetivos', destino: 'api' },
+  { padrao: caminhosProgressoObjetivos.familia, funcao: 'progresso-objetivos', destino: 'api' },
 
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.

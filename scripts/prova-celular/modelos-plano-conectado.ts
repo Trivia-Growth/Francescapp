@@ -309,6 +309,12 @@ try {
         '1',
       );
 
+      const disponibilidade = await cm.contexto.request.get(
+        `${origem}/api/pacientes/${caso}/tarefas/disponibilidade`,
+        { headers: cm.headers },
+      );
+      assert.equal(disponibilidade.status(), 200, await disponibilidade.text());
+      assert.equal((await disponibilidade.json()).dados.escrita_disponivel, true);
       await pagina.getByRole('button', { name: 'Editar tarefa', exact: true }).click();
       const tarefa = pagina.getByRole('heading', { name: 'Tarefa do modelo' }).locator('../..');
       await tarefa.getByRole('button', { name: 'Conferir e liberar', exact: true }).click();

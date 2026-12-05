@@ -627,6 +627,25 @@ function aadCanonico(aad: AadCifra): Uint8Array {
   // qualquer registro não versionado. O ramo é próprio, e não o genérico do fim, porque o
   // genérico aceita qualquer nome de campo com até 80 caracteres; a tabela tem exatamente um
   // campo cifrado, e é esse que entra na ligação.
+  // FR-117. Observação do nível de alcance: um único campo cifrado por linha, ligado ao `id`.
+  if (typeof aad === 'object' && aad !== null && aad.tabela === 'cadastro.nivel_objetivo') {
+    if (
+      typeof aad.registro_id !== 'string' ||
+      !uuid.test(aad.registro_id) ||
+      aad.campo !== 'observacao' ||
+      aad.formato !== formatoAtual
+    ) {
+      throw new ErroCifraAutenticada();
+    }
+    return codificador.encode(
+      JSON.stringify({
+        tabela: aad.tabela,
+        registro_id: aad.registro_id,
+        campo: aad.campo,
+        formato: aad.formato,
+      }),
+    );
+  }
   if (typeof aad === 'object' && aad !== null && aad.tabela === 'financeiro.valor_acordado_turno') {
     if (
       typeof aad.registro_id !== 'string' ||

@@ -9,10 +9,15 @@ export function RevisaoPlanoAssincrona({
   api,
   pacienteId,
   aoConsultar,
+  familia = false,
+  nomeDoUsuario,
 }: {
   api: ClienteFFCM;
   pacienteId?: string;
+  /** FR-117: no Plano da família, mostra só o progresso publicado. */
+  familia?: boolean;
   aoConsultar?: (podeAplicar: boolean) => void;
+  nomeDoUsuario?: (usuarioId: string) => string | undefined;
 }) {
   const [modulo, definirModulo] = useState<Modulo | 'erro'>();
   const [tentativa, tentar] = useState(0);
@@ -42,11 +47,18 @@ export function RevisaoPlanoAssincrona({
   }
   if (!modulo) return null;
 
-  const { RevisaoDoPlano, LembretesDeRevisao } = modulo;
+  const { RevisaoEProgresso, LembretesDeRevisao, ProgressoFamilia } = modulo;
   return (
     <LimiteErroPainel key={tentativa} aoTentarNovamente={() => tentar((valor) => valor + 1)}>
-      {pacienteId ? (
-        <RevisaoDoPlano api={api} pacienteId={pacienteId} aoConsultar={aoConsultar} />
+      {pacienteId && familia ? (
+        <ProgressoFamilia api={api} pacienteId={pacienteId} />
+      ) : pacienteId ? (
+        <RevisaoEProgresso
+          api={api}
+          pacienteId={pacienteId}
+          nomeDoUsuario={nomeDoUsuario}
+          aoConsultar={aoConsultar}
+        />
       ) : (
         <LembretesDeRevisao api={api} />
       )}
