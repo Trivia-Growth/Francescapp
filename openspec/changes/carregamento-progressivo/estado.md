@@ -53,4 +53,6 @@
 - Revisão independente (subagente, diff `origin/main..c2fb86a5`): nenhum defeito de produto. Tratados: Documentos volta a ler na abertura (`imediato`), porque a recusa dele tira a aba da Ficha e isso não pode depender da rolagem; três provas locais que esperavam conteúdo abaixo da dobra sem rolar agora rolam até o bloco; texto do design. Rolagem: a página rola no documento, então o observador com a raiz padrão vale.
 - Provas locais: `detalhe-francescato.mjs … smoke` passou (390 e 1440). `francescato.mjs` falha em `medirFase` (linha 350, espera da marca de ação) também na `origin/main`, sem relação com esta fatia; fica registrado como pré-existente. `vinculo-caso-integrado.mjs` exige a pilha conectada e não foi executado (bloqueio desta verificação, não sucesso).
 
-**Próximo passo:** `verificar:pr`, CI e PR pronto.
+- Merge da `origin/main` (`8606ca32`) sem conflito; Visão, acesso da Visão e Ficha integrada 57 de 57. Primeiro `verificar:pr` (`d7ea8168`): Vitest relacionado 308 de 308; Playwright com 6 falhas em `ficha-primitivas.pw.ts` ("índice … por teclado"), que esperava nenhum bloco em espera antes de abrir o índice. Ajustada para esperar a rede quieta (a garantia, "abrir o índice não consulta nada", continua); o arquivo passou sozinho, 10 de 10.
+
+**Próximo passo:** `verificar:pr` do HEAD, CI e PR pronto.
