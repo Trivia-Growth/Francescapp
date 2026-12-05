@@ -4,7 +4,7 @@ import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/ates
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
 import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
 import { criarRotaPacientes } from './rota-pacientes.ts';
-import { consultarListaCasos } from './lista-casos.ts';
+import { consultarListaCasos, leituraEtapasDoRpc } from './lista-casos.ts';
 
 const id = (numero: number) => `10000000-0000-4000-8000-${String(numero).padStart(12, '0')}`;
 const identidade = { usuario_id: id(5000), session_id: id(6000), perfil: 'administrador' };
@@ -341,46 +341,99 @@ it('busca e projeta o responsável autorizado para administrador', async () => {
   });
 });
 
-it('lê Etapas em paralelo ao enriquecimento e mantém a recusa de Etapas fechando a resposta', async () => {
-  // Diagnóstico de 05/12/2026: cada RPC em série custava segundos com o banco em swap.
+const etapasDe = (pacientes: string[]) => ({
+  itens: pacientes.map((paciente_id) => ({ paciente_id, etapa: 'planejamento' })),
+});
+
+it('Etapas segue depois do enriquecimento e corre junto com a revalidação da sessão', async () => {
+  // Diagnóstico de 05/12/2026: 5 → 4 RPCs em série sem antecipar a última conferência de vínculo.
   const portas = await cenario(['Pessoa A', 'Pessoa B']);
-  let liberarEnriquecer!: () => void;
+  const ordem: string[] = [];
+  let liberarEtapas!: () => void;
   const enriquecerOriginal = portas.enriquecer.getMockImplementation();
-  portas.enriquecer.mockImplementationOnce(async (entrada) => {
-    await new Promise<void>((resolver) => {
-      liberarEnriquecer = resolver;
-    });
+  portas.enriquecer.mockImplementation(async (entrada) => {
+    ordem.push('enriquecer');
     return enriquecerOriginal?.(entrada);
   });
-  const lerEtapas = vi.fn(async (pacientes: string[]) => ({
-    itens: pacientes.map((paciente_id) => ({ paciente_id, etapa: 'planejamento' })),
-  }));
+  portas.revalidar.mockImplementation(async () => {
+    ordem.push('revalidar');
+    return identidade;
+  });
+  const lerEtapas = vi.fn(async (pacientes: string[]) => {
+    ordem.push('etapas');
+    await new Promise<void>((resolver) => {
+      liberarEtapas = resolver;
+    });
+    return etapasDe(pacientes);
+  });
   const resposta = consultarListaCasos(pedido({ limite: 20 }), { ...portas, lerEtapas });
-  await vi.waitFor(() => expect(lerEtapas).toHaveBeenCalledTimes(1));
-  expect(portas.enriquecer).toHaveBeenCalledTimes(1);
-  liberarEnriquecer();
+  await vi.waitFor(() => expect(ordem).toContain('etapas'));
+  await vi.waitFor(() => expect(ordem).toContain('revalidar'));
+  expect(ordem.indexOf('enriquecer')).toBeLessThan(ordem.indexOf('etapas'));
+  liberarEtapas();
   const corpo = await (await resposta).json();
   expect(corpo.dados.itens).toMatchObject([
     { id: id(1), etapa: 'planejamento' },
     { id: id(2), etapa: 'planejamento' },
   ]);
-
-  const negada = await consultarListaCasos(pedido({ limite: 20 }), {
-    ...portas,
-    lerEtapas: async () => ({ erro: { codigo: 'sem_permissao' } }),
-  });
-  expect(negada.status).toBe(403);
-  expect(await negada.json()).not.toHaveProperty('dados');
 });
 
-it('falha do enriquecimento não deixa a leitura de Etapas em paralelo sem tratamento', async () => {
+it('Etapas desligada mantém a lista; falha técnica ou recusa de Etapas fecham a resposta', async () => {
   const portas = await cenario(['Pessoa A']);
-  portas.enriquecer.mockResolvedValueOnce({ erro: { codigo: 'sem_permissao' } });
-  const lerEtapas = vi.fn(async () => {
-    throw new Error('etapas fora do ar');
+  const desligada = await consultarListaCasos(pedido({ limite: 20 }), {
+    ...portas,
+    lerEtapas: async () => ({ erro: { codigo: 'nao_encontrado' } }),
   });
-  const negada = await consultarListaCasos(pedido({ limite: 20 }), { ...portas, lerEtapas });
-  expect(negada.status).toBe(403);
-  const falhaEtapas = await consultarListaCasos(pedido({ limite: 20 }), { ...portas, lerEtapas });
-  expect(falhaEtapas.status).toBe(503);
+  expect(desligada.status).toBe(200);
+  expect((await desligada.json()).dados.itens[0]).not.toHaveProperty('etapa');
+  for (const [leitura, status] of [
+    [{ erro: { codigo: 'servico_indisponivel' } }, 503],
+    [null, 503],
+    [{ itens: 'ilegível' }, 503],
+    [{ erro: { codigo: 'sem_permissao' } }, 403],
+    [{ erro: { codigo: 'nao_autenticado' } }, 401],
+  ] as const) {
+    const resposta = await consultarListaCasos(pedido({ limite: 20 }), {
+      ...portas,
+      lerEtapas: async () => leitura,
+    });
+    expect(resposta.status).toBe(status);
+    expect(await resposta.json()).not.toHaveProperty('dados');
+  }
+});
+
+it('vínculo revogado entre o enriquecimento e Etapas: Etapas devolve o lote sem o caso e a lista recusa', async () => {
+  // SC-VIS-036-B: sessão e perfil seguem válidos, só o vínculo cai. Etapas é a última
+  // conferência de vínculo e continua depois da projeção.
+  const portas = await cenario(['Pessoa A', 'Pessoa B']);
+  const resposta = await consultarListaCasos(pedido({ limite: 20 }), {
+    ...portas,
+    lerEtapas: async (pacientes: string[]) => etapasDe(pacientes.slice(1)),
+  });
+  expect(resposta.status).toBe(403);
+  expect(await resposta.json()).not.toHaveProperty('dados');
+});
+
+it('o adaptador real traduz erro do cliente RPC de Etapas em indisponível, não em "sem etapa"', () => {
+  expect(leituraEtapasDoRpc({ status: 500, error: { code: '57014' }, data: null }, false)).toEqual({
+    erro: { codigo: 'servico_indisponivel' },
+  });
+  expect(leituraEtapasDoRpc({ status: 401, error: {}, data: null }, false)).toEqual({
+    erro: { codigo: 'nao_autenticado' },
+  });
+  expect(leituraEtapasDoRpc({ status: 200, error: null, data: etapasDe([]) }, true)).toEqual({
+    erro: { codigo: 'nao_autenticado' },
+  });
+  const desligada = { erro: { codigo: 'nao_encontrado' } };
+  expect(leituraEtapasDoRpc({ status: 200, error: null, data: desligada }, false)).toBe(desligada);
+});
+
+it('revalidação recusada continua derrubando a resposta mesmo correndo junto com Etapas', async () => {
+  const portas = await cenario(['Pessoa A']);
+  portas.revalidar.mockResolvedValueOnce(null);
+  const resposta = await consultarListaCasos(pedido({ limite: 20 }), {
+    ...portas,
+    lerEtapas: async (pacientes: string[]) => etapasDe(pacientes),
+  });
+  expect(resposta.status).toBe(401);
 });

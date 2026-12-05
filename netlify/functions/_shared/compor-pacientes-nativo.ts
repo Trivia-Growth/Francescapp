@@ -19,7 +19,7 @@ import { executarCarteiraNativa } from './executor-carteira-nativo.ts';
 import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { comporAgendaGoogle } from './compor-agenda-google.ts';
-import { consultarListaCasos } from './lista-casos.ts';
+import { consultarListaCasos, leituraEtapasDoRpc } from './lista-casos.ts';
 import { atenderAcompanhamentoFamilia } from './acompanhamento-familia.ts';
 import { atenderFichaEquipe } from './ficha-equipe-leitura.ts';
 import { atenderPortalFamilia } from './portal-familia-handler.ts';
@@ -268,9 +268,7 @@ export async function comporPacientesNativo(
                 p_entrada: { paciente_ids: pacientes },
               })
               .abortSignal(controle.signal);
-            if (resultado.status === 401 || contexto.cookiesAlterados)
-              return { erro: { codigo: 'nao_autenticado' } };
-            return resultado.error ? null : resultado.data;
+            return leituraEtapasDoRpc(resultado, contexto.cookiesAlterados);
           },
           async lerAgenda(inicio, fim, sinal) {
             const url = new URL('/api/agenda/google/compromissos', request.url);

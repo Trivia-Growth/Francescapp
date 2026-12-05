@@ -4,23 +4,22 @@
 
 ## Onde está
 
-Etapas corre em paralelo ao enriquecimento na lista de casos, com testes. Falta a revisão independente e a CI.
+A revalidação da sessão corre em paralelo com Etapas, e Etapas indisponível vira erro. Ajustes da revisão aplicados. Falta a reconferência e a CI.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.2: testes.
+- `tasks.md` 1.3a: ajustes da revisão.
 - Evidência:
-  - `pnpm exec vitest run netlify/functions/_shared/lista-casos.test.ts`: 13 testes passaram.
-  - `pnpm exec vitest run web/integracao-lista-casos-rica.test.ts netlify/functions/_shared/compor-pacientes-nativo.test.ts`: 52 testes passaram.
-  - `pnpm run verificar:rapido`: lint e typecheck passaram.
+  - `pnpm exec vitest run netlify/functions/_shared/lista-casos.test.ts netlify/functions/_shared/compor-pacientes-nativo.test.ts web/integracao-lista-casos-rica.test.ts`: 68 testes passaram.
+  - `pnpm run verificar:rapido` passou.
 
 ## Próximo passo
 
-- 1.3: abrir o PR draft e pedir a revisão independente.
+- 1.3b: reconferência pelo revisor independente.
 
 ## Bloqueadores
 
-- Revisão independente pendente.
+- Reconferência pendente.
 - Medição em produção (1.4) depende de merge e release autorizados.
 
 ## Decisões vigentes nesta mudança

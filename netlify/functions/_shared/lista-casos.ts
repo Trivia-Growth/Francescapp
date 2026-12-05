@@ -269,6 +269,17 @@ async function projetarAcao(
   };
 }
 
+/** Traduz a resposta do cliente RPC de Etapas para a lista. Falha técnica (prazo do banco,
+ * 5xx do PostgREST) não pode virar "sem etapa": vira `servico_indisponivel`. O interruptor
+ * desligado chega como `{ erro: { codigo: 'nao_encontrado' } }` em `data` e passa adiante. */
+export function leituraEtapasDoRpc(
+  resultado: Readonly<{ status: number; error: unknown; data: unknown }>,
+  cookiesAlterados: boolean,
+): unknown {
+  if (resultado.status === 401 || cookiesAlterados) return { erro: { codigo: 'nao_autenticado' } };
+  return resultado.error ? { erro: { codigo: 'servico_indisponivel' } } : resultado.data;
+}
+
 export async function consultarListaCasos(
   request: Request,
   portas: {
@@ -442,17 +453,6 @@ export async function consultarListaCasos(
       if (lote === maximoLotes - 1) throw new FalhaLista('limite_excedido');
     }
     const ids = selecionados.map(({ id }) => id);
-    // Etapas só depende dos IDs da página e autoriza por conta própria no banco: corre em
-    // paralelo ao enriquecimento em vez de somar mais uma RPC em série (diagnóstico de
-    // 05/12/2026, Nano em swap). A recusa de Etapas continua derrubando a resposta abaixo, e o
-    // resultado só é usado depois que o enriquecimento confirmou o acesso a cada caso.
-    const etapasEmVoo =
-      portas.lerEtapas && ids.length > 0
-        ? portas.lerEtapas(ids, crypto.randomUUID()).then(
-            (valor) => ({ ok: true as const, valor }),
-            (falha: unknown) => ({ ok: false as const, falha }),
-          )
-        : undefined;
     let detalhes = await enriquecer(ids, true);
     const agora = new Date();
     const hoje = diaCivil.format(agora);
@@ -495,20 +495,31 @@ export async function consultarListaCasos(
           : {}),
       });
     }
-    if (etapasEmVoo && itens.some((item) => item.codigo !== undefined)) {
-      pararSeCancelado();
-      const resultadoEtapas = await etapasEmVoo;
-      if (!resultadoEtapas.ok) throw resultadoEtapas.falha;
-      const leitura = resultadoEtapas.valor;
+    // A revalidação da sessão corre junto com Etapas, a última conferência de vínculo, em vez
+    // de depois dela (diagnóstico de 05/12/2026: cada RPC em série custava segundos com a Nano
+    // em swap). Etapas continua depois da projeção, na mesma fronteira de antes, e confere
+    // sessão e vínculo no banco por conta própria. 5 → 4 RPCs em série.
+    pararSeCancelado();
+    const revalidacao = portas.revalidar().then(
+      (valor) => ({ ok: true as const, valor }),
+      (falha: unknown) => ({ ok: false as const, falha }),
+    );
+    if (portas.lerEtapas && itens.some((item) => item.codigo !== undefined)) {
+      const leitura = await portas.lerEtapas(ids, crypto.randomUUID());
       const recusa = z.object({ erro: z.object({ codigo: codigoErroSchema }) }).safeParse(leitura);
-      if (
-        recusa.success &&
-        (recusa.data.erro.codigo === 'sem_permissao' ||
-          recusa.data.erro.codigo === 'nao_autenticado')
-      )
-        return erro(recusa.data.erro.codigo);
-      const etapas = etapasSchema.safeParse(leitura);
-      if (etapas.success) {
+      // Só `nao_encontrado` é o interruptor de Etapas desligado: a lista segue sem a coluna.
+      // Qualquer outra recusa ou resposta ilegível (falha técnica, prazo do banco) vira erro em
+      // vez de 200 com "Sem etapa definida" no lugar da etapa real.
+      if (!(recusa.success && recusa.data.erro.codigo === 'nao_encontrado')) {
+        if (recusa.success)
+          return erro(
+            recusa.data.erro.codigo === 'sem_permissao' ||
+              recusa.data.erro.codigo === 'nao_autenticado'
+              ? recusa.data.erro.codigo
+              : 'servico_indisponivel',
+          );
+        const etapas = etapasSchema.safeParse(leitura);
+        if (!etapas.success) return erro('servico_indisponivel');
         const porId = new Map(
           etapas.data.itens.map(({ paciente_id, etapa }) => [paciente_id, etapa]),
         );
@@ -522,7 +533,9 @@ export async function consultarListaCasos(
       itens,
       proximo_cursor: proximo === null ? null : await cofre.cursor.emitir(proximo, vinculo),
     });
-    const atual = await portas.revalidar();
+    const revalidada = await revalidacao;
+    if (!revalidada.ok) throw revalidada.falha;
+    const atual = revalidada.valor;
     pararSeCancelado();
     if (
       !atual ||
