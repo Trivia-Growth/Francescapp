@@ -4,17 +4,18 @@
 
 ## Onde está
 
-Tarefas 1 a 5 implementadas: conta interna nasce confirmada no Auth com o código como prova de posse; `api.vinculo_familia` (migration `20261211500000`), domínio `vinculo-familia` na agregadora e a seção "Acesso da família" da Ficha dão, listam e encerram acesso de conta Família. Prova conectada em execução.
+Tarefas 1 a 6 concluídas e revisão independente de segurança aprovada (5 rodadas; HEAD aprovado `905b5b42`). Falta a ativação: `verificar:ativacao`, `pr-pronto` e CI verde.
 
 ## Última tarefa concluída
 
-- `tasks.md` 5 — tela do Acesso da família.
-- Evidência: `scripts/local/verificar-banco.sh scripts/testar-vinculo-familia-local.sh` → 1/1 ok (positivos e negativos de autorização, revogação, senha antes do código); `verificar-banco.sh` também aplicou a migration sobre o esquema de produção (`base-producao`, OK). Vitest: `vinculo-familia.test.ts` 5/5, `acesso-familia.test.tsx` 4/4, `acessos-nativo.test.ts` + `compor-acessos-nativo.test.ts` 16/16, encaminhamento/agregadora 23/23. `pnpm run verificar:rapido` (lint, typecheck, migrations, ambiente) ok.
+- `tasks.md` 6 — prova conectada.
+- Evidência: `FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/acesso-familia-conta.sh` → `ORCA27_E2E_OK` (05/12/2026, GoTrue real da pilha): conta Família interna criada pela rota; senha antes do código 401; JWT GoTrue pré-código sem admissão; código confirmado e a mesma senha entra; sessão anterior ao código encerrada; contraprova (conta criada sem confirmação perde a senha ao usar o código, 400); Administradora vincula pelo e-mail (auditado); negativos (família 403, CM em outro caso 403, sem sessão 401, origem alheia 403, e-mail sem conta 404); CM responsável encerra e a família deixa de ver o caso; capturas 390/1440 em `docs/auditoria-visual-2026-12/evidencias-acesso-familia/`.
+- `scripts/local/verificar-banco.sh` → 3/3 (vínculo família, barreira concorrente com contraprova, financeiro interno da main) e provas `*_producao` sobre o esquema de produção.
+- A prova conectada achou e motivou a correção: coluna nova em `acesso_gerenciado` quebrava a resposta estrita da administração de acessos (instante da ativação foi para tabela própria).
 
 ## Próximo passo
 
-- Tarefa 6: `FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/acesso-familia-conta.sh`.
-- Tarefa 7: revisão independente de segurança, `verificar:ativacao`, `scripts/pr-pronto.sh`.
+- Tarefa 7: `pnpm run verificar:ativacao`, `scripts/pr-pronto.sh`, CI verde.
 
 ## Bloqueadores
 

@@ -77,12 +77,19 @@ const nome = await cifra.cifrar('Gabriel Fictício', {
   campo: 'nome',
   formato: 1,
 });
+const outroNome = await cifra.cifrar('Marina Fictícia', {
+  tabela: 'cadastro.paciente',
+  registro_id: outroCaso,
+  campo: 'nome',
+  formato: 1,
+});
 // Pessoa 2 (profissional com vínculo no caso) passa a ser a CM responsável; pessoa 5 não tem
 // vínculo nem responsabilidade.
 sql(`
 begin;
 set local session_replication_role=replica;
 update cadastro.paciente set nome_cifrado=${textoSql(JSON.stringify(nome))} where id='${caso}';
+update cadastro.paciente set nome_cifrado=${textoSql(JSON.stringify(outroNome))} where id='${outroCaso}';
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 select gen_random_uuid(),chave,'true','booleano','Prova Orca 27','servidor'
 from unnest(array['ffcm.acessos.ativo','ffcm.pacientes.ativo']) chave

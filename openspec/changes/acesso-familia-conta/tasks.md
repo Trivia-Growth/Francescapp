@@ -5,5 +5,5 @@
 - [x] 3. Prova SQL `supabase/tests/vinculo_familia_local.sql` (`scripts/testar-vinculo-familia-local.sh`): positivos (Administradora, CM titular, novo responsável), negativos (outro caso, profissional comum, família, ex-responsável, sem atestado, sessão alheia, conta não confirmada, e-mail de profissional, id de vínculo profissional), revogação imediata e idempotente, senha antes do código recusada.
 - [x] 4. Domínio `vinculo-familia` na agregadora (E12), contrato, rota e teste de borda.
 - [x] 5. Tela "Acesso da família" na Ficha (dar e encerrar) com teste de comportamento.
-- [ ] 6. Prova conectada `scripts/e2e-conectado/acesso-familia-conta.sh` (GoTrue real: criar, código, senha, vincular, negativos, revogar) e capturas 390/1440.
+- [x] 6. Prova conectada `scripts/e2e-conectado/acesso-familia-conta.sh` (GoTrue real: criar, código, senha, vincular, negativos, revogar) e capturas 390/1440.
 - [ ] 7. Revisão independente com foco em segurança, `verificar:ativacao`, `pr-pronto`, CI verde.
