@@ -22,12 +22,22 @@ begin
   return r;
 end $$;
 
+-- Ids derivados como a tela do CM os deriva (`cadastro.cm_id_derivado`); a Administradora
+-- também pode usá-los (o caminho dela não os confere).
+create function pg_temp.id(variadic partes text[]) returns uuid language sql as $$
+  select cadastro.cm_id_derivado(variadic partes)
+$$;
+
 -- Reserva com a época atual (1 quando a consulta é recusada: a reserva é recusada antes).
-create function pg_temp.reservar(caso uuid, acesso uuid default null, versao integer default null)
+-- Sem `reserva`, usa o id derivado do caso; com ela, prova a recusa de um id qualquer.
+create function pg_temp.reservar(caso uuid, acesso uuid default null, versao integer default null,
+  reserva uuid default null)
 returns jsonb language plpgsql as $$
-declare epoca bigint; reserva uuid := gen_random_uuid(); r jsonb;
+declare epoca bigint; r jsonb;
 begin
   epoca := coalesce((pg_temp.barreira('api.consultar_barreira_concessao_acesso_profissional')#>>'{dados,epoca}')::bigint, 1);
+  reserva := coalesce(reserva, pg_temp.id('reserva', auth.uid()::text, caso::text, epoca::text,
+    case when acesso is null then 'conceder' else 'revogar' end, coalesce(acesso::text, '')));
   r := pg_temp.barreira('api.reservar_concessao_acesso_profissional', jsonb_strip_nulls(jsonb_build_object(
     'epoca', epoca, 'reserva_id', reserva, 'paciente_id', caso,
     'acao', case when acesso is null then 'conceder' else 'revogar' end,
@@ -37,7 +47,7 @@ end $$;
 
 -- Encerra a reserva e reconhece o recibo, deixando a barreira livre para a próxima operação.
 create function pg_temp.fechar(epoca bigint, reserva uuid) returns text language plpgsql as $$
-declare comando uuid := gen_random_uuid(); estado text;
+declare comando uuid := pg_temp.id('comando', auth.uid()::text, epoca::text, coalesce(reserva::text, '')); estado text;
 begin
   estado := pg_temp.barreira('api.encerrar_concessao_acesso_profissional', jsonb_build_object(
     'epoca', epoca, 'reserva_id', reserva, 'comando_id', comando))#>>'{dados,estado}';
@@ -48,13 +58,16 @@ begin
   return estado;
 end $$;
 
-create function pg_temp.chamar_conceder(caso uuid, destinatario uuid, acesso uuid, reserva uuid, epoca bigint)
+-- Sem `acesso`, o id do vínculo é o derivado de (ator, caso, profissional, chave).
+create function pg_temp.chamar_conceder(caso uuid, destinatario uuid, chave text, reserva uuid, epoca bigint,
+  acesso uuid default null)
 returns jsonb language plpgsql as $$
 declare pedido uuid := gen_random_uuid(); t jsonb; r jsonb;
 begin
+  acesso := coalesce(acesso, pg_temp.id('acesso', auth.uid()::text, caso::text, destinatario::text, chave));
   t := public.acessos_assinar_fixture(jsonb_build_object('request_id', pedido, 'paciente_id', caso,
     'acesso_id', acesso, 'usuario_id', destinatario, 'reserva_id', reserva, 'geracao_reserva', epoca,
-    'auditoria_id', gen_random_uuid(), 'chave_idempotencia', 'j4b-' || acesso,
+    'auditoria_id', gen_random_uuid(), 'chave_idempotencia', chave,
     'digest_idempotencia', repeat('j', 43), 'motivo', public.acessos_envelope_fixture()),
     'api.conceder_acesso_paciente');
   set local role authenticated;
@@ -64,13 +77,14 @@ begin
 end $$;
 
 -- Ciclo completo da tela: reservar → conceder → encerrar → reconhecer.
-create function pg_temp.conceder(caso uuid, destinatario uuid, acesso uuid default gen_random_uuid())
+create function pg_temp.conceder(caso uuid, destinatario uuid, acesso uuid default null)
 returns jsonb language plpgsql as $$
 declare res jsonb; r jsonb;
 begin
   res := pg_temp.reservar(caso);
   if res#>>'{dados,estado}' is distinct from 'aberta' then return res; end if;
-  r := pg_temp.chamar_conceder(caso, destinatario, acesso, (res->>'reserva')::uuid, (res->>'epoca')::bigint);
+  r := pg_temp.chamar_conceder(caso, destinatario, gen_random_uuid()::text, (res->>'reserva')::uuid,
+    (res->>'epoca')::bigint, acesso);
   perform pg_temp.fechar((res->>'epoca')::bigint, (res->>'reserva')::uuid);
   return r;
 end $$;
@@ -136,6 +150,14 @@ $$;
 create function pg_temp.negados(ator uuid, acao text) returns bigint language sql as $$
   select count(*) from auditoria.evento x where x.ator_usuario_id = ator and x.acao = acao and x.resultado = 'negado'
 $$;
+
+-- Vetor fixo, o mesmo de web/id-equipe-caso.test.ts: banco e tela derivam o mesmo id.
+do $$ begin
+  if cadastro.cm_id_derivado('acesso', '10000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000031',
+      '10000000-0000-4000-8000-000000000004', 'chave-ficticia') <> '26d42ad8-178b-8a8d-99f3-f45b631a5bc3'
+    or cadastro.cm_id_derivado('comando', '10000000-0000-4000-8000-000000000002', '3', '') <> 'bff13f67-5256-84ba-a572-6124c881f364'
+  then raise exception 'EQUIPE_ID_DERIVADO_DIVERGENTE'; end if;
+end $$;
 
 begin;
 do $$
@@ -225,8 +247,8 @@ begin
   if r->>'ok' is distinct from 'true' or pg_temp.ativos(r) is distinct from 3
     or r::text like '%' || familiar::text || '%'
   then raise exception 'EQUIPE_CM_LISTA: %', r; end if;
-  acesso := gen_random_uuid();
-  r := pg_temp.conceder(a, prof2, acesso);
+  r := pg_temp.conceder(a, prof2);
+  acesso := (r#>>'{dados,id}')::uuid;
   if r->>'ok' is distinct from 'true'
     or not exists (select 1 from cadastro.acesso_paciente x where x.id = acesso and x.paciente_id = a
       and x.usuario_id = prof2 and x.concedido_por_usuario_id = cm and x.revogada_em is null)
@@ -243,10 +265,13 @@ begin
       and x.acao = 'api.revogar_acesso_paciente' and x.objeto_id = acesso and x.resultado = 'permitido')
   then raise exception 'EQUIPE_CM_REVOGA: %', r; end if;
 
-  -- Id de vínculo de outro caso: `conflito` auditado, sem estourar a chave nem gravar.
+  -- O id do vínculo não é confiado ao cliente: o id de um vínculo de outro caso (ou qualquer id
+  -- que não seja o derivado de ator, caso, profissional e chave) é recusado e auditado.
   select count(*) into antes from cadastro.acesso_paciente;
   r := pg_temp.conceder(a, prof2, pg_temp.vinculo(b, cm2));
-  if r#>>'{erro,codigo}' is distinct from 'conflito' or (select count(*) from cadastro.acesso_paciente) <> antes
+  if r#>>'{erro,codigo}' is distinct from 'sem_permissao' or (select count(*) from cadastro.acesso_paciente) <> antes
+    or pg_temp.conceder(a, prof2, gen_random_uuid())#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or (select count(*) from cadastro.acesso_paciente) <> antes
     or not exists (select 1 from auditoria.evento x where x.ator_usuario_id = cm and x.acao = 'api.conceder_acesso_paciente'
       and x.objeto_id = pg_temp.vinculo(b, cm2) and x.resultado = 'negado')
   then raise exception 'EQUIPE_CM_COLISAO_ENTRE_CASOS: %', r; end if;
@@ -285,13 +310,39 @@ begin
   if pg_temp.revogar(a, pg_temp.vinculo(a, familiar))#>>'{direta,erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.vinculo(a, familiar) is null
   then raise exception 'EQUIPE_CM_REVOGA_FAMILIA'; end if;
+  -- Revogar no próprio caso apontando o vínculo de outro caso: recusado no gate.
+  if pg_temp.revogar(a, pg_temp.vinculo(b, cm2))#>>'{direta,erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.vinculo(b, cm2) is null
+  then raise exception 'EQUIPE_CM_REVOGA_ID_DE_OUTRO_CASO'; end if;
+
+  -- Barreira: a reserva precisa ser a derivada do caso do gate; um id qualquer ou o derivado de
+  -- outro caso são recusados sem abrir reserva, e o encerramento só aceita o comando derivado.
+  select count(*) into antes from operacao.reserva_concessao_acesso_profissional;
+  res := pg_temp.barreira('api.consultar_barreira_concessao_acesso_profissional');
+  if pg_temp.reservar(a, reserva => gen_random_uuid())#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.reservar(a, reserva => pg_temp.id('reserva', cm::text, b::text, res#>>'{dados,epoca}', 'conceder', ''))#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or (select count(*) from operacao.reserva_concessao_acesso_profissional) <> antes
+    or pg_temp.barreira('api.encerrar_concessao_acesso_profissional', jsonb_build_object(
+      'epoca', (res#>>'{dados,epoca}')::bigint, 'reserva_id', null, 'comando_id', gen_random_uuid()))#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.negados(cm, 'api.reservar_concessao_acesso_profissional') < 2
+  then raise exception 'EQUIPE_CM_BARREIRA_ID_QUALQUER'; end if;
+  -- Reserva aberta num caso não serve para conceder em outro caso que o CM também gere.
+  insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
+    values (gen_random_uuid(), c, cm, admin, env);
+  res := pg_temp.reservar(a);
+  r := pg_temp.chamar_conceder(c, prof2, 'j4b-outro-caso', (res->>'reserva')::uuid, (res->>'epoca')::bigint);
+  perform pg_temp.fechar((res->>'epoca')::bigint, (res->>'reserva')::uuid);
+  delete from cadastro.acesso_paciente where paciente_id = c and usuario_id = cm;
+  if res#>>'{dados,estado}' is distinct from 'aberta' or r#>>'{erro,codigo}' is distinct from 'conflito'
+    or pg_temp.vinculo(c, prof2) is not null
+  then raise exception 'EQUIPE_CM_RESERVA_DE_OUTRO_CASO: % %', res, r; end if;
 
   -- 2. CM de outro caso (B: sem responsabilidade nem vínculo) e responsável sem vínculo (C).
   select count(*) into antes from cadastro.acesso_paciente;
   if pg_temp.catalogo(b)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.vinculos(b)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.reservar(b)#>>'{erro,codigo}' is distinct from 'sem_permissao'
-    or pg_temp.chamar_conceder(b, prof2, gen_random_uuid(), gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.chamar_conceder(b, prof2, gen_random_uuid()::text, gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.revogar(b, pg_temp.vinculo(b, cm2))#>>'{direta,erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.catalogo(c)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.vinculos(c)#>>'{erro,codigo}' is distinct from 'sem_permissao'
@@ -312,7 +363,7 @@ begin
     or pg_temp.reservar(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.vinculos(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.catalogo(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
-    or pg_temp.chamar_conceder(a, prof2, gen_random_uuid(), gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.chamar_conceder(a, prof2, gen_random_uuid()::text, gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.revogar(a, pg_temp.vinculo(a, cm2))#>>'{direta,erro,codigo}' is distinct from 'sem_permissao'
     or (select count(*) from cadastro.acesso_paciente) <> antes
     or exists (select 1 from operacao.barreira_concessao_acesso_profissional x where x.ator_usuario_id = prof)
@@ -326,7 +377,7 @@ begin
   if pg_temp.catalogo(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.vinculos(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.barreira('api.consultar_barreira_concessao_acesso_profissional')#>>'{erro,codigo}' is distinct from 'sem_permissao'
-    or pg_temp.chamar_conceder(a, prof2, gen_random_uuid(), gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.chamar_conceder(a, prof2, gen_random_uuid()::text, gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.negados(familiar, 'api.equipe_caso_catalogo') < 1
     or pg_temp.negados(familiar, 'api.listar_vinculos_profissionais') < 1
     or pg_temp.negados(familiar, 'api.conceder_acesso_paciente') < 1
@@ -334,8 +385,9 @@ begin
 
   -- 5. Substituto vigente: concede e revoga no caso substituído, mas não o vínculo do titular.
   perform public.acessos_claims_fixture(cm2, sid_cm2, 'oauth');
-  acesso := gen_random_uuid();
-  if pg_temp.conceder(a, prof2, acesso)->>'ok' is distinct from 'true'
+  r := pg_temp.conceder(a, prof2);
+  acesso := (r#>>'{dados,id}')::uuid;
+  if r->>'ok' is distinct from 'true'
     or pg_temp.catalogo(a)->>'ok' is distinct from 'true'
   then raise exception 'EQUIPE_SUBSTITUTO_CONCEDE'; end if;
   if pg_temp.revogar(a, pg_temp.vinculo(a, cm))#>>'{direta,erro,codigo}' is distinct from 'sem_permissao'
@@ -364,7 +416,7 @@ begin
     or pg_temp.vinculos(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.barreira('api.consultar_barreira_concessao_acesso_profissional')->>'ok' is distinct from 'true'
     or pg_temp.reservar(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
-    or pg_temp.chamar_conceder(a, prof2, gen_random_uuid(), gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.chamar_conceder(a, prof2, gen_random_uuid()::text, gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or (select count(*) from cadastro.acesso_paciente) <> antes
   then raise exception 'EQUIPE_VINCULO_REVOGADO'; end if;
   update cadastro.acesso_paciente set revogada_em = null, revogado_por_usuario_id = null,
@@ -375,10 +427,11 @@ begin
   perform public.acessos_claims_fixture(cm2, sid_cm2, 'oauth');
   -- Concessão confirmada com a reserva ainda aberta: a repetição depois da transferência usa a
   -- mesma chave, a mesma reserva e a mesma época.
-  repetida := gen_random_uuid();
   res := pg_temp.reservar(a);
-  if pg_temp.chamar_conceder(a, prof2, repetida, (res->>'reserva')::uuid, (res->>'epoca')::bigint)->>'ok' is distinct from 'true'
-    or pg_temp.chamar_conceder(a, prof2, repetida, (res->>'reserva')::uuid, (res->>'epoca')::bigint)->>'ok' is distinct from 'true'
+  r := pg_temp.chamar_conceder(a, prof2, 'j4b-repetida', (res->>'reserva')::uuid, (res->>'epoca')::bigint);
+  repetida := (r#>>'{dados,id}')::uuid;
+  if r->>'ok' is distinct from 'true'
+    or pg_temp.chamar_conceder(a, prof2, 'j4b-repetida', (res->>'reserva')::uuid, (res->>'epoca')::bigint)->>'ok' is distinct from 'true'
   then raise exception 'EQUIPE_ANTES_DA_TRANSFERENCIA'; end if;
   original := res;
   if pg_temp.fechar((res->>'epoca')::bigint, (res->>'reserva')::uuid) is distinct from 'confirmada'
@@ -392,16 +445,15 @@ begin
     returning id into aud;
   insert into cadastro.acompanhamento_caso(id, paciente_id, versao, situacao, responsavel_usuario_id, auditoria_id, ator_usuario_id)
     values (gen_random_uuid(), a, 2, 'ativo', prof, aud, admin);
-  acesso := gen_random_uuid();
-  r := pg_temp.chamar_conceder(a, prof2, acesso, (res->>'reserva')::uuid, (res->>'epoca')::bigint);
+  r := pg_temp.chamar_conceder(a, prof2, 'j4b-caduco', (res->>'reserva')::uuid, (res->>'epoca')::bigint);
   if r#>>'{erro,codigo}' is distinct from 'sem_permissao'
-    or exists (select 1 from cadastro.acesso_paciente x where x.id = acesso)
+    or pg_temp.vinculo(a, prof2) is not null
   then raise exception 'EQUIPE_SUBSTITUTO_CADUCO_CONCEDE: %', r; end if;
   -- A repetição de operações já confirmadas não responde "permitido" depois da perda da alçada:
   -- nem a concessão com a mesma chave, reserva e época originais, nem a revogação.
-  if pg_temp.chamar_conceder(a, prof2, repetida, (original->>'reserva')::uuid, (original->>'epoca')::bigint)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  if pg_temp.chamar_conceder(a, prof2, 'j4b-repetida', (original->>'reserva')::uuid, (original->>'epoca')::bigint)#>>'{erro,codigo}' is distinct from 'sem_permissao'
   then raise exception 'EQUIPE_REPETICAO_ORIGINAL_SEM_ALCADA'; end if;
-  if pg_temp.chamar_conceder(a, prof2, gen_random_uuid(), (res->>'reserva')::uuid, (res->>'epoca')::bigint)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  if pg_temp.chamar_conceder(a, prof2, gen_random_uuid()::text, (res->>'reserva')::uuid, (res->>'epoca')::bigint)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.chamar_revogar(a, repetida, 2, gen_random_uuid(), 1, 'j4b-rev-repetida')#>>'{erro,codigo}' is distinct from 'sem_permissao'
   then raise exception 'EQUIPE_REPETICAO_SEM_ALCADA'; end if;
   -- A própria reserva aberta ainda pode ser encerrada (limpeza, sem efeito no caso).
@@ -416,17 +468,16 @@ begin
     or pg_temp.catalogo(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
   then raise exception 'EQUIPE_EX_RESPONSAVEL'; end if;
   perform public.acessos_claims_fixture(prof, sid_prof, 'password');
-  acesso := gen_random_uuid();
-  if pg_temp.conceder(a, prof2, acesso)->>'ok' is distinct from 'true'
+  if pg_temp.conceder(a, prof2)->>'ok' is distinct from 'true'
     or pg_temp.revogar(a, pg_temp.vinculo(a, cm))->>'ok' is distinct from 'true'
   then raise exception 'EQUIPE_NOVO_TITULAR'; end if;
 
   -- 8. Administradora: regras inalteradas (alcança todos, inclusive o vínculo de quem gere).
   perform public.acessos_claims_fixture(admin, sid_admin, 'oauth');
-  acesso := gen_random_uuid();
+  -- Ids aleatórios no caminho dela, como antes.
   if pg_temp.catalogo(b)->>'ok' is distinct from 'true'
     or pg_temp.vinculos(b)->>'ok' is distinct from 'true'
-    or pg_temp.conceder(b, prof2, acesso)->>'ok' is distinct from 'true'
+    or pg_temp.conceder(b, prof2, gen_random_uuid())->>'ok' is distinct from 'true'
     or pg_temp.revogar(b, pg_temp.vinculo(b, cm2))->>'ok' is distinct from 'true'
   then raise exception 'EQUIPE_ADMINISTRADORA'; end if;
 end $$;

@@ -53,6 +53,21 @@ language sql stable security definer set search_path = '' as $$
     and exists (select 1 from public.usuario u where u.id = p_usuario and u.perfil = 'profissional')
 $$;
 
+-- Ids do caminho do CM, derivados e conferidos aqui, nunca confiados ao cliente: o id do vínculo
+-- concedido vem de (ator, caso, profissional, chave de idempotência); a reserva da barreira, de
+-- (ator, caso, época, ação, vínculo alvo); o comando de encerramento, de (ator, época, reserva).
+-- Sem a pré-imagem do hash, ninguém aponta para um id de outro ator ou de outro caso, e a
+-- resposta deixa de revelar se um id qualquer existe. A tela do CM deriva os mesmos ids
+-- (web/id-equipe-caso.ts), então o contrato HTTP não muda; o caminho da Administradora segue
+-- com ids aleatórios, como antes.
+create function cadastro.cm_id_derivado(variadic p_partes text[]) returns uuid
+language sql immutable strict set search_path = '' as $$
+  select (substr(h, 1, 8) || '-' || substr(h, 9, 4) || '-8' || substr(h, 14, 3) || '-'
+    || substr('89ab', (position(substr(h, 17, 1) in '0123456789abcdef') - 1) % 4 + 1, 1)
+    || substr(h, 18, 3) || '-' || substr(h, 21, 12))::uuid
+  from (select encode(sha256(convert_to('ffcm:equipe-caso:v1:' || array_to_string(p_partes, ':'), 'UTF8')), 'hex') as h) x
+$$;
+
 -- Barreira sem paciente (consultar, encerrar, reconhecer): quem gere algum caso agora.
 create function cadastro.cm_gere_algum_caso(p_ator uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -62,7 +77,9 @@ $$;
 
 revoke all on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_conceder(uuid, uuid, uuid),
   cadastro.cm_pode_revogar(uuid, uuid, uuid), cadastro.cm_ve_vinculo(uuid, uuid, uuid),
-  cadastro.cm_gere_algum_caso(uuid) from public, anon, authenticated, service_role;
+  cadastro.cm_gere_algum_caso(uuid), cadastro.cm_id_derivado(text[]) from public, anon, authenticated, service_role;
+grant execute on function cadastro.cm_id_derivado(text[])
+  to ffcmapp_acesso_barreira_owner, ffcmapp_conceder_acesso_owner;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_gere_algum_caso(uuid),
   cadastro.cm_pode_revogar(uuid, uuid, uuid) to ffcmapp_acesso_barreira_owner;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_conceder(uuid, uuid, uuid)
@@ -130,12 +147,18 @@ select pg_temp.remendar('operacao.acesso_barreira_composicao_privada(jsonb)', (s
 $d$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
-  -- J4b: o CM responsável reserva só no caso que gere; consultar, encerrar e reconhecer valem
-  -- para quem gere algum caso ou já tem a própria barreira (encerrar o que abriu).
+  -- J4b: o CM responsável reserva só no caso que gere, com a reserva derivada do próprio caso;
+  -- consultar, encerrar e reconhecer valem para quem gere algum caso ou já tem a própria
+  -- barreira (encerrar o que abriu), e o comando de encerramento é derivado da própria reserva.
   elsif contexto_gerenciado->>'perfil'='profissional' and (
-   (acao='api.reservar_concessao_acesso_profissional' and (case when acao_alvo='revogar'
+   (acao='api.reservar_concessao_acesso_profissional'
+    and reserva=cadastro.cm_id_derivado('reserva',ator::text,paciente::text,epoca::text,acao_alvo,coalesce(acesso_alvo::text,''))
+    and (case when acao_alvo='revogar'
      then cadastro.cm_pode_revogar(ator,paciente,acesso_alvo) else cadastro.cm_gere_equipe(ator,paciente) end))
-   or (acao<>'api.reservar_concessao_acesso_profissional' and (cadastro.cm_gere_algum_caso(ator)
+   or (acao<>'api.reservar_concessao_acesso_profissional'
+    and (acao<>'api.encerrar_concessao_acesso_profissional'
+     or comando=cadastro.cm_id_derivado('comando',ator::text,epoca::text,coalesce(reserva::text,'')))
+    and (cadastro.cm_gere_algum_caso(ator)
      or exists(select 1 from operacao.barreira_concessao_acesso_profissional x where x.ator_usuario_id=ator)))) then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
@@ -145,8 +168,10 @@ select pg_temp.remendar('operacao.conceder_acesso_paciente_privado(jsonb)', (sel
 $d$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
-  -- J4b: o CM responsável concede no caso que gere, a outro profissional ativo.
-  elsif contexto_gerenciado->>'perfil'='profissional' and cadastro.cm_pode_conceder(ator,paciente,destinatario) then
+  -- J4b: o CM responsável concede no caso que gere, a outro profissional ativo, com o id do
+  -- vínculo derivado de (ator, caso, profissional, chave): o id do cliente não é confiado.
+  elsif contexto_gerenciado->>'perfil'='profissional' and cadastro.cm_pode_conceder(ator,paciente,destinatario)
+   and acesso=cadastro.cm_id_derivado('acesso',ator::text,paciente::text,destinatario::text,coalesce(e->>'chave_idempotencia','')) then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
   end if;$d$);

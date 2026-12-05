@@ -256,6 +256,7 @@ export function TelaSelecaoProfissional({
   acessoPerdido,
   alteracaoPendente,
   catalogo,
+  derivarId,
 }: {
   pacienteId: string;
   api: ClienteFFCM;
@@ -263,6 +264,8 @@ export function TelaSelecaoProfissional({
   alteracaoPendente: (pendente: boolean) => void;
   /** J4b: o CM responsável escolhe pelo catálogo do caso; sem ele, o da Administradora. */
   catalogo?: CatalogoEquipe;
+  /** J4b: ids derivados que o banco confere no caminho do CM (vínculo, reserva e comando). */
+  derivarId?: (partes: readonly string[]) => Promise<string>;
 }) {
   const estado = useRef<Estado | null>(null);
   estado.current ??= estadoInicial();
@@ -298,6 +301,7 @@ export function TelaSelecaoProfissional({
         }),
       encerrar: async (entrada) => (await api.encerrarBarreiraAcesso(entrada)).estado,
       reconhecer: async (entrada) => (await api.reconhecerBarreiraAcesso(entrada)).estado,
+      ...(derivarId ? { derivarId } : {}),
     });
 
     const revogacao = {

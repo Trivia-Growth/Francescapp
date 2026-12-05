@@ -2310,7 +2310,12 @@ function secoesDaFicha(
           acessoPerdido,
           alteracaoPendente: pendente,
           // J4b: o CM escolhe pelo catálogo do caso (a alçada é conferida no banco).
-          catalogo: administraConcessoes ? undefined : catalogoEquipeDoCaso(paciente.id, atual),
+          ...(administraConcessoes
+            ? {}
+            : {
+                catalogo: catalogoEquipeDoCaso(paciente.id, atual),
+                derivarId: (await import('./id-equipe-caso.js')).derivarIdEquipeCaso,
+              }),
         }),
     });
   if (administraCadastro || gereEsteCaso)

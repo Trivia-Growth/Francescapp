@@ -89,8 +89,10 @@ select pg_temp.remendar('operacao.conceder_acesso_paciente_privado(jsonb)',
 $d$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
-  -- J4b: o CM responsável concede no caso que gere, a outro profissional ativo.
-  elsif contexto_gerenciado->>'perfil'='profissional' and cadastro.cm_pode_conceder(ator,paciente,destinatario) then
+  -- J4b: o CM responsável concede no caso que gere, a outro profissional ativo, com o id do
+  -- vínculo derivado de (ator, caso, profissional, chave): o id do cliente não é confiado.
+  elsif contexto_gerenciado->>'perfil'='profissional' and cadastro.cm_pode_conceder(ator,paciente,destinatario)
+   and acesso=cadastro.cm_id_derivado('acesso',ator::text,paciente::text,destinatario::text,coalesce(e->>'chave_idempotencia','')) then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
   end if;$d$,
@@ -102,12 +104,18 @@ select pg_temp.remendar('operacao.acesso_barreira_composicao_privada(jsonb)',
 $d$  if contexto_gerenciado->>'perfil' in ('administrador') then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
-  -- J4b: o CM responsável reserva só no caso que gere; consultar, encerrar e reconhecer valem
-  -- para quem gere algum caso ou já tem a própria barreira (encerrar o que abriu).
+  -- J4b: o CM responsável reserva só no caso que gere, com a reserva derivada do próprio caso;
+  -- consultar, encerrar e reconhecer valem para quem gere algum caso ou já tem a própria
+  -- barreira (encerrar o que abriu), e o comando de encerramento é derivado da própria reserva.
   elsif contexto_gerenciado->>'perfil'='profissional' and (
-   (acao='api.reservar_concessao_acesso_profissional' and (case when acao_alvo='revogar'
+   (acao='api.reservar_concessao_acesso_profissional'
+    and reserva=cadastro.cm_id_derivado('reserva',ator::text,paciente::text,epoca::text,acao_alvo,coalesce(acesso_alvo::text,''))
+    and (case when acao_alvo='revogar'
      then cadastro.cm_pode_revogar(ator,paciente,acesso_alvo) else cadastro.cm_gere_equipe(ator,paciente) end))
-   or (acao<>'api.reservar_concessao_acesso_profissional' and (cadastro.cm_gere_algum_caso(ator)
+   or (acao<>'api.reservar_concessao_acesso_profissional'
+    and (acao<>'api.encerrar_concessao_acesso_profissional'
+     or comando=cadastro.cm_id_derivado('comando',ator::text,epoca::text,coalesce(reserva::text,'')))
+    and (cadastro.cm_gere_algum_caso(ator)
      or exists(select 1 from operacao.barreira_concessao_acesso_profissional x where x.ator_usuario_id=ator)))) then
    autorizado:=true;
    concessao:=(contexto_gerenciado->>'concessao_id')::uuid;
@@ -137,6 +145,7 @@ drop policy equipe_caso_auditoria on auditoria.evento;
 drop owned by ffcmapp_equipe_caso_owner;
 drop role ffcmapp_equipe_caso_owner;
 
+drop function cadastro.cm_id_derivado(text[]);
 drop function cadastro.cm_gere_algum_caso(uuid);
 drop function cadastro.cm_ve_vinculo(uuid, uuid, uuid);
 drop function cadastro.cm_pode_revogar(uuid, uuid, uuid);
