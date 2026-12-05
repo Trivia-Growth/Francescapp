@@ -130,6 +130,8 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
     (await import('./relatorio-mensal.ts')).criarRotaRelatorioMensal(fonte),
   'progresso-objetivos': async (fonte) =>
     (await import('./progresso-objetivos.ts')).criarRotaProgressoObjetivos(fonte),
+  // Item 27 (ecomapa) · E12: rede publicada para a família, domínio exclusivo.
+  'rede-familia': async (fonte) => (await import('./rede-familia.ts')).criarRotaRedeFamilia(fonte),
   // Lote 3
   plano: async () => (await import('../plano/rota.ts')).atender,
   'aprovador-plano': async () => (await import('../aprovador-plano/rota.ts')).atender,

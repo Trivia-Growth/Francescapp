@@ -12,13 +12,32 @@
 import { UsersRound } from 'lucide-react';
 import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import {
+  forwardRef,
+  lazy,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import {
+  NATUREZAS_VINCULO,
+  ROTULOS_NATUREZA,
+  ROTULOS_SERVICO,
+  ROTULOS_VINCULO,
+  SERVICOS_REDE,
   VINCULOS_REDE,
+  grupoDaPessoa,
+  rotuloTipoPessoa,
+  type NaturezaVinculo,
   type PessoaRede,
+  type ServicoRede,
   type VinculoRede,
 } from '../packages/contracts/src/rede-cuidado.js';
+import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
+import type { PessoaEcomapa } from './ecomapa-rede.js';
 import { mensagemFalha } from './api.js';
 import {
   type ColetaEditorDocumento,
@@ -38,15 +57,39 @@ import type { RefCorpoDocumento } from './contexto-cuidado.js';
 export type ServicoRedeCuidado = ServicoDocumentoPaciente<PessoaRede[]>;
 
 /** FR-002: os sete vínculos do requisito, com os rótulos que a equipe usa. */
-const ROTULOS: Record<VinculoRede, string> = {
-  paciente: 'Paciente',
-  familiar: 'Familiar',
-  cuidador: 'Cuidador',
-  responsavel_legal: 'Responsável legal',
-  contato_emergencia: 'Contato de emergência',
-  profissional: 'Profissional',
-  responsavel_financeiro: 'Responsável financeiro',
-};
+const ROTULOS = ROTULOS_VINCULO;
+
+/** O desenho chega depois do texto: o editor e a lista não esperam pelo SVG. */
+const EcomapaRede = lazy(async () => ({
+  default: (await import('./ecomapa-rede.js')).EcomapaRede,
+}));
+
+/** Projeção da equipe: tipo, natureza e detalhes de contato e observação. */
+export function pessoasEcomapaEquipe(pessoas: readonly PessoaRede[]): PessoaEcomapa[] {
+  return pessoas.flatMap((pessoa) => {
+    const grupo = grupoDaPessoa(pessoa);
+    if (!grupo) return [];
+    return [
+      {
+        id: pessoa.id,
+        nome: pessoa.nome,
+        grupo,
+        tipo: rotuloTipoPessoa(pessoa),
+        natureza: pessoa.natureza ?? null,
+        detalhes: [
+          ...(pessoa.contato ? [{ rotulo: 'Contato', valor: pessoa.contato }] : []),
+          ...(pessoa.observacao ? [{ rotulo: 'Observação', valor: pessoa.observacao }] : []),
+          {
+            rotulo: 'Família',
+            valor: pessoa.publicar_familia
+              ? 'Publicado (nome, grupo e tipo de serviço)'
+              : 'Não publicado',
+          },
+        ],
+      },
+    ];
+  });
+}
 
 function IndicadorAcao() {
   return (
@@ -64,6 +107,9 @@ type LinhaLocal = {
   contatoInicial: string;
   observacaoInicial: string;
   vinculosIniciais: readonly VinculoRede[];
+  servicoInicial: ServicoRede | '';
+  naturezaInicial: NaturezaVinculo | '';
+  publicarInicial: boolean;
 };
 
 function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => void }) {
@@ -112,6 +158,49 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
         maxLength={1000}
         defaultValue={linha.observacaoInicial}
       />
+      <SelecaoSimples
+        id={idCampo(linha.id, 'servico')}
+        rotulo="Tipo de serviço (opcional)"
+        dica="Preencha quando for escola, clínica, médico ou outro serviço. Serviço dispensa vínculo."
+        classeEnvelope="mb-0 max-w-formulario"
+        defaultValue={linha.servicoInicial}
+      >
+        <option value="">Não é um serviço</option>
+        {SERVICOS_REDE.map((servico) => (
+          <option key={servico} value={servico}>
+            {ROTULOS_SERVICO[servico]}
+          </option>
+        ))}
+      </SelecaoSimples>
+      <SelecaoSimples
+        id={idCampo(linha.id, 'natureza')}
+        rotulo="Natureza do vínculo (opcional)"
+        dica="Aparece só para a equipe, no traço do mapa."
+        classeEnvelope="mb-0 max-w-formulario"
+        defaultValue={linha.naturezaInicial}
+      >
+        <option value="">Não informado</option>
+        {NATUREZAS_VINCULO.map((natureza) => (
+          <option key={natureza} value={natureza}>
+            {ROTULOS_NATUREZA[natureza]}
+          </option>
+        ))}
+      </SelecaoSimples>
+      <label className="m-0 flex min-h-alvo-toque min-w-0 max-w-formulario items-start gap-sistema-2 text-controle">
+        <input
+          id={idCampo(linha.id, 'publicar')}
+          type="checkbox"
+          className="mt-0.5 size-5 min-h-5 shrink-0 p-0 accent-sistema-acao"
+          defaultChecked={linha.publicarInicial}
+        />
+        <span className="grid">
+          Publicar para a família
+          <span className="text-meta text-sistema-texto-secundario">
+            A família vê só o nome, o grupo e o tipo de serviço. Contato, observação e natureza do
+            vínculo ficam com a equipe.
+          </span>
+        </span>
+      </label>
       <fieldset className="m-0 grid min-w-0 max-w-formulario gap-sistema-1 border-0 p-0">
         <legend className="sr-only">Vínculos com o paciente</legend>
         <p className="m-0 text-item" aria-hidden="true">
@@ -169,6 +258,9 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
         contatoInicial: pessoa.contato ?? '',
         observacaoInicial: pessoa.observacao ?? '',
         vinculosIniciais: pessoa.vinculos,
+        servicoInicial: pessoa.servico ?? '',
+        naturezaInicial: pessoa.natureza ?? '',
+        publicarInicial: pessoa.publicar_familia === true,
       })),
     );
     const envelope = useRef<HTMLDivElement>(null);
@@ -192,9 +284,16 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
               ) ?? []),
             ];
             const marcadas = caixas.filter((caixa) => caixa.checked);
-            if (!marcadas.length)
+            const campo = <E extends HTMLElement>(sufixo: string) =>
+              envelope.current?.querySelector<E>(`[id="${idCampo(linha.id, sufixo)}"]`);
+            const servico = (campo<HTMLSelectElement>('servico')?.value ?? '') as ServicoRede | '';
+            const natureza = (campo<HTMLSelectElement>('natureza')?.value ?? '') as
+              | NaturezaVinculo
+              | '';
+            const publicar = campo<HTMLInputElement>('publicar')?.checked === true;
+            if (!marcadas.length && !servico)
               return {
-                aviso: 'Marque ao menos um vínculo para cada pessoa.',
+                aviso: 'Marque ao menos um vínculo ou o tipo de serviço para cada pessoa.',
                 foco: caixas[0] ?? undefined,
               };
             const contato = envelope.current?.querySelector<HTMLInputElement>(
@@ -209,6 +308,9 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
               vinculos: marcadas.map((caixa) => caixa.value as VinculoRede),
               contato: contato?.value.trim() || null,
               observacao: observacao?.value.trim() || null,
+              ...(servico ? { servico } : {}),
+              ...(natureza ? { natureza } : {}),
+              ...(publicar ? { publicar_familia: true as const } : {}),
             });
           }
           return { conteudo: resultado };
@@ -233,7 +335,16 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
       flushSync(() => {
         definirLinhas((atuais) => [
           ...atuais,
-          { id, nomeInicial: '', contatoInicial: '', observacaoInicial: '', vinculosIniciais: [] },
+          {
+            id,
+            nomeInicial: '',
+            contatoInicial: '',
+            observacaoInicial: '',
+            vinculosIniciais: [],
+            servicoInicial: '',
+            naturezaInicial: '',
+            publicarInicial: false,
+          },
         ]);
       });
       aoAlterar();
@@ -281,8 +392,11 @@ export function TelaRedeCuidado({
   servico,
   acessoPerdido,
   alteracaoPendente,
+  nomePaciente,
 }: {
   pacienteId: string;
+  /** Centro do ecomapa; sem ele, o desenho usa um rótulo neutro. */
+  nomePaciente?: string;
   destacarPessoa?: string | undefined;
   servico: ServicoRedeCuidado;
   acessoPerdido: (erro: unknown) => void;
@@ -343,7 +457,16 @@ export function TelaRedeCuidado({
       <CabecalhoSecaoFicha icone={UsersRound} titulo="Rede de cuidado" />
       {vazio ? (
         <EstadoVazio titulo="Nenhuma pessoa registrada ainda." texto="Use “Adicionar pessoa”." />
-      ) : null}
+      ) : (
+        <Suspense fallback={<Esqueleto ocupado />}>
+          <EcomapaRede
+            centro={nomePaciente?.trim() || 'Pessoa acompanhada'}
+            pessoas={pessoasEcomapaEquipe(editor.consulta.conteudo ?? [])}
+            mostrarNatureza
+          />
+        </Suspense>
+      )}
+      {vazio ? null : <h3 className="m-0 font-serifada text-secao">Editar pessoas da rede</h3>}
       <CorpoRedeCuidado
         key={editor.geracao}
         ref={corpoRef}

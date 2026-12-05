@@ -41,6 +41,7 @@ it.each(
     const caso = `${carteira}/${casoId}`;
     const portal = `${caso}/portal`;
     const avisos = `${caso}/avisos`;
+    const rede = `${caso}/rede`;
     const plano = `/api/pacientes/${casoId}/plano`;
     const acompanhamento = `${caso}/acompanhamento`;
     const turno = `/api/pacientes/${casoId}/ultimo-turno-compartilhado`;
@@ -127,6 +128,7 @@ it.each(
           `GET ${acompanhamento}`,
           `GET ${turno}`,
           `GET ${avisos}`,
+          `GET ${rede}`,
         ].sort(),
       );
     } else {

@@ -1144,6 +1144,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/rede"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/rede"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_39AF064790FC3B4B0C0AD7AA"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/avisos/leitura"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/avisos/leitura"
   status = 200

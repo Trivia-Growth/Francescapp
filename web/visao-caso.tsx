@@ -38,6 +38,7 @@ import './estilos/visao-caso.css';
 import { type AcaoFichaEquipe, hashFicha, iniciais, type PacienteFicha } from './ficha-paciente.js';
 import type { ServicoLinhaTempo } from './linha-tempo.js';
 import type { ServicoRedeCuidado } from './rede-cuidado.js';
+import { rotuloTipoPessoa } from '../packages/contracts/src/rede-cuidado.js';
 import type { ServicoDocumentos } from './servico-documentos-http.js';
 import type { ObjetivoAtual, Pagina, ServicoPlanoCuidado } from './plano-cuidado.js';
 import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
@@ -111,16 +112,6 @@ const tiposHistorico: Record<ItemLinhaTempo['tipo_evento'], string> = {
   atualizacao: 'Atualização',
   retificacao: 'Retificação',
   rascunho: 'Rascunho',
-};
-
-const rotulosRede = {
-  paciente: 'Paciente',
-  familiar: 'Familiar',
-  cuidador: 'Cuidador',
-  responsavel_legal: 'Responsável legal',
-  contato_emergencia: 'Contato de emergência',
-  profissional: 'Profissional',
-  responsavel_financeiro: 'Responsável financeiro',
 };
 
 const estadosDocumento = {
@@ -781,7 +772,7 @@ export function TelaVisaoCaso({
                             </span>
                             <strong>{pessoa.nome}</strong>
                             <span className="text-meta text-sistema-texto-secundario">
-                              {pessoa.vinculos.map((vinculo) => rotulosRede[vinculo]).join(' · ')}
+                              {rotuloTipoPessoa(pessoa)}
                             </span>
                           </li>
                         ))}

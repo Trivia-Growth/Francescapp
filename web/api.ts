@@ -1,3 +1,4 @@
+import { caminhoRedeFamilia, redeFamiliaSchema } from '../packages/contracts/src/rede-cuidado.js';
 import {
   caminhoContatoCoordenacao,
   entradaContatoSchema,
@@ -535,6 +536,12 @@ const rotas = {
     entrada: z.object({ cursor: z.string().max(200).optional() }).strict(),
     saida: listaAvisosFamiliaSchema,
   },
+  consultarRedeFamilia: {
+    metodo: 'GET',
+    caminho: caminhoRedeFamilia,
+    entrada: z.object({}).strict(),
+    saida: redeFamiliaSchema,
+  },
   marcarAvisoFamilia: {
     metodo: 'POST',
     caminho: caminhoAvisosFamilia,
@@ -990,6 +997,7 @@ export class ClienteFFCM {
         rota === 'consultarPacienteFamiliar' ||
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
+        rota === 'consultarRedeFamilia' ||
         rota === 'relatorioMensalFamilia' ||
         rota === 'marcarAvisoFamilia' ||
         rota === 'consultarProgressoFamilia' ||
@@ -1588,6 +1596,10 @@ export class ClienteFFCM {
       cursor ? { cursor: JSON.stringify(cursor) } : {},
       { protegido: true, pacienteId, sinal },
     );
+  }
+
+  consultarRedeFamilia(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarRedeFamilia', {}, { protegido: true, pacienteId, sinal });
   }
 
   marcarAvisoFamilia(
