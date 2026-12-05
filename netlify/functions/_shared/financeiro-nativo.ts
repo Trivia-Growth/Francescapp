@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
+  cabecalhoHistoricoProfissional,
   MIMES_COMPROVANTE,
   TAMANHO_MAXIMO_COMPROVANTE_BYTES,
   registrarDespesaSchema,
@@ -513,7 +514,12 @@ export async function operarFinanceiroNativo(
           const abrirEmail = portas.identidade?.decifrarEmailConcessao;
           const abrirNome = portas.cadastro?.decifrarNomePaciente;
           if (!abrirEmail || !abrirNome) throw new Error();
-          const r = await chamar(ACOES.consultarCatalogo, {}, financeiroCatalogoSaidaSchema);
+          const incluirHistorico = request.headers.get(cabecalhoHistoricoProfissional) === '1';
+          const r = await chamar(
+            ACOES.consultarCatalogo,
+            incluirHistorico ? { incluir_historico_profissional: true } : {},
+            financeiroCatalogoSaidaSchema,
+          );
           if (!r.ok) return erro(r.codigo);
           // O e-mail é decifrado só para virar rótulo de nome e não sai desta função.
           const equipe = await Promise.all(
@@ -524,6 +530,9 @@ export async function operarFinanceiroNativo(
               ),
               perfil: pessoa.perfil,
               ativo: pessoa.ativo,
+              ...(incluirHistorico
+                ? { tem_historico_profissional: pessoa.tem_historico_profissional }
+                : {}),
             })),
           );
           const casos = await Promise.all(
