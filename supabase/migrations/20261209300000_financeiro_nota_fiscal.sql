@@ -5,6 +5,21 @@ insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, des
 values (gen_random_uuid(), 'ffcm.financeiro.drive_pasta_raiz', '""'::jsonb, 'texto',
   'Pasta de notas fiscais no Drive', 'Informe a raiz fiscal dedicada à conta de serviço, fora da pasta clínica.', 'servidor');
 
+-- A reserva precede o I/O. Mesmo quando o Drive aceita o upload e a resposta
+-- se perde, a próxima tentativa recupera o ID original, com o mesmo conteúdo.
+create table financeiro.anexo_nota_fiscal_reserva (
+  autor_usuario_id uuid not null references public.usuario (id),
+  chave_idempotencia text not null check (chave_idempotencia ~ '^[A-Za-z0-9_-]{16,200}$'),
+  digest_idempotencia text not null check (digest_idempotencia ~ '^[A-Za-z0-9_-]{43}$'),
+  drive_file_id text not null unique check (drive_file_id ~ '^[A-Za-z0-9_-]{1,200}$'),
+  pasta_raiz text not null check (pasta_raiz ~ '^[A-Za-z0-9_-]{1,200}$'),
+  reservada_em timestamptz not null default clock_timestamp(),
+  primary key (autor_usuario_id, chave_idempotencia)
+);
+alter table financeiro.anexo_nota_fiscal_reserva enable row level security;
+alter table financeiro.anexo_nota_fiscal_reserva force row level security;
+revoke all on financeiro.anexo_nota_fiscal_reserva from public, anon, authenticated, service_role;
+
 create table financeiro.nota_fiscal (
   id uuid primary key default gen_random_uuid(),
   tipo text not null check (tipo in ('nf_familia', 'nf_profissional', 'recibo_profissional')),
@@ -26,6 +41,7 @@ create table financeiro.nota_fiscal (
   autor_usuario_id uuid not null references public.usuario (id),
   registrada_em timestamptz not null default clock_timestamp(),
   unique (autor_usuario_id, chave_idempotencia),
+  foreign key (drive_file_id) references financeiro.anexo_nota_fiscal_reserva (drive_file_id),
   foreign key (cobranca_id, cobranca_versao) references financeiro.cobranca (cobranca_id, versao) match full,
   foreign key (recebimento_id, recebimento_versao) references financeiro.recebimento (recebimento_id, versao) match full,
   check (
@@ -54,7 +70,7 @@ grant select (cobranca_id, versao, cancelada) on financeiro.cobranca to ffcmapp_
 grant select (cobranca_id, recebimento_id, versao, cancelado) on financeiro.recebimento to ffcmapp_financeiro_nota_owner;
 grant select (id, profissional_usuario_id, situacao, encerrado_em) on cadastro.turno to ffcmapp_financeiro_nota_owner;
 grant select (id, profissional_usuario_id, vigencia) on financeiro.valor_acordado_turno to ffcmapp_financeiro_nota_owner;
-grant select, insert on financeiro.nota_fiscal to ffcmapp_financeiro_nota_owner;
+grant select, insert on financeiro.nota_fiscal, financeiro.anexo_nota_fiscal_reserva to ffcmapp_financeiro_nota_owner;
 grant insert (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
   on auditoria.evento to ffcmapp_financeiro_nota_owner;
 
@@ -67,6 +83,11 @@ create policy nota_fiscal_vigencia on financeiro.valor_acordado_turno for select
 create policy nota_fiscal_perfil on financeiro.nota_fiscal to ffcmapp_financeiro_nota_owner
   using (exists(select 1 from public.usuario where id = (select auth_privado.uid()) and ativo and perfil in ('administrador', 'financeiro')))
   with check (exists(select 1 from public.usuario where id = (select auth_privado.uid()) and ativo and perfil in ('administrador', 'financeiro')));
+create policy nota_fiscal_reserva on financeiro.anexo_nota_fiscal_reserva to ffcmapp_financeiro_nota_owner
+  using (autor_usuario_id = (select auth_privado.uid()) and
+    exists(select 1 from public.usuario where id = (select auth_privado.uid()) and ativo and perfil in ('administrador', 'financeiro')))
+  with check (autor_usuario_id = (select auth_privado.uid()) and
+    exists(select 1 from public.usuario where id = (select auth_privado.uid()) and ativo and perfil in ('administrador', 'financeiro')));
 create policy nota_fiscal_auditoria on auditoria.evento for insert to ffcmapp_financeiro_nota_owner
   with check (ator_usuario_id = (select auth_privado.uid()) and tipo_objeto = 'nota_fiscal');
 
@@ -80,11 +101,11 @@ declare
   modalidade text; numero text; data_emissao date; valor bigint; mime text; tamanho integer; hash text;
   cobranca uuid; recebimento uuid; turno uuid; vigencia uuid; versao_cobranca integer; versao_recebimento integer;
   cancelado boolean; cobranca_recebida uuid; arquivo text; chave text; digest text; registro financeiro.nota_fiscal;
-  campos text[];
+  campos text[]; raiz text; reserva financeiro.anexo_nota_fiscal_reserva;
 begin
   ctx := operacao.financeiro_atestado_privada(p_transporte, array[
     'api.listar_notas_fiscais', 'api.consultar_anexo_nota_fiscal',
-    'api.preautorizar_nota_fiscal', 'api.registrar_nota_fiscal']);
+    'api.preautorizar_nota_fiscal', 'api.reservar_anexo_nota_fiscal', 'api.registrar_nota_fiscal']);
   if ctx is null then raise exception using errcode = '42501', message = 'SEM_PERMISSAO'; end if;
   ator := (ctx->>'ator')::uuid; sessao := (ctx->>'sessao')::uuid;
   req := (ctx->>'request_id')::uuid; acao := ctx->>'operacao'; fim := (ctx->>'expira_em')::timestamptz;
@@ -122,7 +143,7 @@ begin
     campos := array['request_id', 'atestado', 'tipo', 'numero', 'emitida_em', 'valor_centavos',
       'cobranca_id', 'recebimento_id', 'turno_id', 'mime_type', 'tamanho_bytes', 'sha256',
       'chave_idempotencia', 'digest_idempotencia'];
-    if acao = 'api.registrar_nota_fiscal' then campos := campos || array['drive_file_id']; end if;
+    if acao <> 'api.preautorizar_nota_fiscal' then campos := campos || array['drive_file_id', 'pasta_raiz']; end if;
     if e - campos <> '{}'::jsonb then
       raise exception using errcode = '22023', message = 'ENTRADA_INVALIDA';
     end if;
@@ -131,6 +152,7 @@ begin
     tamanho := (e->>'tamanho_bytes')::integer; hash := e->>'sha256';
     cobranca := (e->>'cobranca_id')::uuid; recebimento := (e->>'recebimento_id')::uuid;
     turno := (e->>'turno_id')::uuid; arquivo := e->>'drive_file_id';
+    raiz := e->>'pasta_raiz';
     chave := e->>'chave_idempotencia'; digest := e->>'digest_idempotencia';
     if modalidade is null or modalidade not in ('nf_familia', 'nf_profissional', 'recibo_profissional')
       or numero is null or numero <> btrim(numero) or char_length(numero) not between 1 and 80
@@ -141,7 +163,8 @@ begin
       or coalesce(hash, '') !~ '^[a-f0-9]{64}$'
       or coalesce(chave, '') !~ '^[A-Za-z0-9_-]{16,200}$'
       or coalesce(digest, '') !~ '^[A-Za-z0-9_-]{43}$'
-      or (acao = 'api.registrar_nota_fiscal' and coalesce(arquivo, '') !~ '^[A-Za-z0-9_-]{1,200}$')
+      or (acao <> 'api.preautorizar_nota_fiscal' and
+        (coalesce(arquivo, '') !~ '^[A-Za-z0-9_-]{1,200}$' or coalesce(raiz, '') !~ '^[A-Za-z0-9_-]{1,200}$'))
       or (modalidade = 'nf_familia' and (cobranca is null or turno is not null))
       or (modalidade <> 'nf_familia' and (turno is null or cobranca is not null or recebimento is not null)) then
       codigo := 'entrada_invalida';
@@ -167,6 +190,22 @@ begin
             where t.id = turno and t.situacao = 'encerrado';
           if not found then codigo := 'nao_encontrado'; end if;
         end if;
+        if codigo is null then
+          if acao = 'api.reservar_anexo_nota_fiscal' then
+            insert into financeiro.anexo_nota_fiscal_reserva
+              (autor_usuario_id, chave_idempotencia, digest_idempotencia, drive_file_id, pasta_raiz)
+            values (ator, chave, digest, arquivo, raiz)
+            on conflict (autor_usuario_id, chave_idempotencia) do nothing;
+          end if;
+          select * into reserva from financeiro.anexo_nota_fiscal_reserva r
+            where r.autor_usuario_id = ator and r.chave_idempotencia = chave;
+          if reserva.digest_idempotencia is not null and reserva.digest_idempotencia <> digest then
+            codigo := 'conflito_idempotencia';
+          elsif acao = 'api.registrar_nota_fiscal' and
+            (reserva.drive_file_id is distinct from arquivo or reserva.pasta_raiz is distinct from raiz) then
+            codigo := 'entrada_invalida';
+          end if;
+        end if;
         if codigo is null and acao = 'api.registrar_nota_fiscal' then
           insert into financeiro.nota_fiscal (tipo, numero, emitida_em, valor_centavos,
             cobranca_id, cobranca_versao, recebimento_id, recebimento_versao, turno_id, vigencia_id,
@@ -184,7 +223,8 @@ begin
         alvo := registro.id;
         if registro.digest_idempotencia <> digest then codigo := 'conflito_idempotencia'; end if;
       end if;
-      dados := jsonb_build_object('id', alvo, 'drive_file_id', registro.drive_file_id);
+      dados := jsonb_build_object('id', alvo, 'drive_file_id', coalesce(registro.drive_file_id, reserva.drive_file_id),
+        'pasta_raiz', reserva.pasta_raiz);
     end if;
   end if;
 

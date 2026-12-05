@@ -132,6 +132,8 @@ async function obterToken(credencial: Credencial, sinal: AbortSignal): Promise<s
 }
 
 export type PortaDrive = {
+  gerarId?(): Promise<string>;
+  identificarDriveDaPasta?(pasta: string): Promise<string>;
   obter?(fileId: string, limiteBytes?: number): Promise<Uint8Array<ArrayBuffer>>;
   enviar(entrada: {
     nome: string;
@@ -139,8 +141,9 @@ export type PortaDrive = {
     bytes: Uint8Array;
     pastaRaiz: string;
     pastaPaciente?: string;
+    idReservado?: string;
     reservarPasta?: (raiz: string, candidata: string) => Promise<{ id: string; marcador: string }>;
-  }): Promise<{ file_id: string }>;
+  }): Promise<{ file_id: string; repetido?: boolean }>;
   consultarCompartilhamento?(
     fileId: string,
     audiencia: 'equipe' | 'equipe_e_familia' | 'somente_servico',
@@ -151,10 +154,72 @@ export type PortaDrive = {
 
 /** Adaptador real. Recebe a credencial já lida do Vault por quem chama: este módulo não sabe
  * de onde ela veio e não tem como alcançar o cofre sozinho. */
-export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaDrive {
+export function criarPortaDrive(
+  segredoJson: string,
+  sinal: AbortSignal,
+  opcoes: { reutilizarTokenNoPedido?: boolean } = {},
+): PortaDrive {
   const credencial = lerCredencial(segredoJson);
-  const autenticar = () => obterToken(credencial, sinal);
+  let tokenDoPedido: Promise<string> | undefined;
+  const autenticar = () => {
+    if (!opcoes.reutilizarTokenNoPedido) return obterToken(credencial, sinal);
+    tokenDoPedido ??= obterToken(credencial, sinal);
+    return tokenDoPedido;
+  };
+  const gerarId = async () => {
+    const token = await autenticar();
+    const gerados = await chamarGoogle(
+      `${ENDERECO_ARQUIVOS}/generateIds?count=1&space=drive&type=files`,
+      {
+        headers: { authorization: `Bearer ${token}` },
+        signal: sinal,
+        redirect: 'error',
+      },
+    );
+    if (!gerados.ok) throw new ErroDriveIndisponivel();
+    const ids: unknown = await gerados.json();
+    if (
+      !ids ||
+      typeof ids !== 'object' ||
+      !('ids' in ids) ||
+      !Array.isArray(ids.ids) ||
+      ids.ids.length !== 1 ||
+      typeof ids.ids[0] !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,256}$/.test(ids.ids[0])
+    )
+      throw new ErroDriveIndisponivel();
+    return ids.ids[0];
+  };
+  const metadadosArquivo = async (id: string, campos: string) => {
+    const token = await autenticar();
+    const url = new URL(`${ENDERECO_ARQUIVOS}/${encodeURIComponent(id)}`);
+    url.searchParams.set('supportsAllDrives', 'true');
+    url.searchParams.set('fields', campos);
+    const resposta = await chamarGoogle(url, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: sinal,
+      redirect: 'error',
+    });
+    if (!resposta.ok) throw new ErroDriveIndisponivel();
+    const dados: unknown = await resposta.json();
+    if (!dados || typeof dados !== 'object' || Array.isArray(dados))
+      throw new ErroDriveIndisponivel();
+    return dados as Record<string, unknown>;
+  };
   return {
+    gerarId,
+    async identificarDriveDaPasta(id) {
+      const pasta = await metadadosArquivo(id, 'id,driveId,mimeType,trashed');
+      if (
+        pasta.id !== id ||
+        pasta.trashed !== false ||
+        pasta.mimeType !== 'application/vnd.google-apps.folder' ||
+        typeof pasta.driveId !== 'string' ||
+        !/^[A-Za-z0-9_-]{1,256}$/.test(pasta.driveId)
+      )
+        throw new ErroDriveIndisponivel();
+      return pasta.driveId;
+    },
     async obter(fileId, limiteBytes = TAMANHO_MAXIMO_DOCUMENTO) {
       const token = await autenticar();
       const resposta = await chamarGoogle(
@@ -189,7 +254,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
         leitor.releaseLock();
       }
     },
-    async enviar({ nome, tipo, bytes, pastaRaiz, pastaPaciente, reservarPasta }) {
+    async enviar({ nome, tipo, bytes, pastaRaiz, pastaPaciente, reservarPasta, idReservado }) {
       if (!bytes.byteLength || bytes.byteLength > TAMANHO_MAXIMO_DOCUMENTO)
         throw new ErroDriveIndisponivel();
       if (typeof pastaRaiz !== 'string' || pastaRaiz.trim().length === 0)
@@ -200,27 +265,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
         if (!/^[A-Za-z0-9_-]{43}$/.test(pastaPaciente) || !reservarPasta)
           throw new ErroDriveIndisponivel();
         // Google admite ID pré-gerado para folders. Reserva DB única precede criação.
-        const gerados = await chamarGoogle(
-          `${ENDERECO_ARQUIVOS}/generateIds?count=1&space=drive&type=files`,
-          {
-            headers: { authorization: `Bearer ${token}` },
-            signal: sinal,
-            redirect: 'error',
-          },
-        );
-        if (!gerados.ok) throw new ErroDriveIndisponivel();
-        const ids: unknown = await gerados.json();
-        if (
-          !ids ||
-          typeof ids !== 'object' ||
-          !('ids' in ids) ||
-          !Array.isArray(ids.ids) ||
-          ids.ids.length !== 1 ||
-          typeof ids.ids[0] !== 'string' ||
-          !/^[A-Za-z0-9_-]{1,256}$/.test(ids.ids[0])
-        )
-          throw new ErroDriveIndisponivel();
-        const reserva = await reservarPasta(pastaRaiz.trim(), ids.ids[0]);
+        const reserva = await reservarPasta(pastaRaiz.trim(), await gerarId());
         if (
           !/^[A-Za-z0-9_-]{1,256}$/.test(reserva.id) ||
           !/^[A-Za-z0-9_-]{43}$/.test(reserva.marcador)
@@ -280,7 +325,13 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
           throw new ErroDriveIndisponivel();
       }
       const limite = `ffcm${crypto.randomUUID().replace(/-/g, '')}`;
-      const metadado = JSON.stringify({ name: nome, parents: [pastaDestino] });
+      if (idReservado !== undefined && !/^[A-Za-z0-9_-]{1,200}$/.test(idReservado))
+        throw new ErroDriveIndisponivel();
+      const metadado = JSON.stringify({
+        name: nome,
+        parents: [pastaDestino],
+        ...(idReservado ? { id: idReservado } : {}),
+      });
       const cabecalho = new TextEncoder().encode(
         `--${limite}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${metadado}\r\n--${limite}\r\ncontent-type: ${tipo}\r\n\r\n`,
       );
@@ -301,10 +352,24 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
           signal: sinal,
         },
       );
+      if (resposta.status === 409 && idReservado) {
+        const existente = await metadadosArquivo(idReservado, 'id,mimeType,parents,trashed');
+        if (
+          existente.id !== idReservado ||
+          existente.mimeType !== tipo ||
+          existente.trashed !== false ||
+          !Array.isArray(existente.parents) ||
+          existente.parents.length !== 1 ||
+          existente.parents[0] !== pastaDestino
+        )
+          throw new ErroDriveIndisponivel();
+        return { file_id: idReservado, repetido: true };
+      }
       if (!resposta.ok) throw new ErroDriveIndisponivel();
       const dados: unknown = await resposta.json();
       const id = (dados as Record<string, unknown> | null)?.id;
-      if (typeof id !== 'string' || id.length === 0) throw new ErroDriveIndisponivel();
+      if (typeof id !== 'string' || !id || (idReservado !== undefined && id !== idReservado))
+        throw new ErroDriveIndisponivel();
       return { file_id: id };
     },
     async consultarCompartilhamento(fileId, audiencia) {

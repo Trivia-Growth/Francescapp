@@ -199,12 +199,17 @@ export async function comporFinanceiroNativo(
           const pastaRaiz = referenciaDriveFiscalSchema.parse(
             configuracao.get('ffcm.financeiro.drive_pasta_raiz')?.valor,
           );
-          if (pastaRaiz === configuracao.get('ffcm.documentos.drive_pasta_raiz')?.valor)
-            throw new Error('Raiz do Drive fiscal indisponível.');
+          const clinica = configuracao.get('ffcm.documentos.drive_pasta_raiz')?.valor;
+          const pastaClinica = clinica ? referenciaDriveFiscalSchema.parse(clinica) : undefined;
+          if (pastaRaiz === pastaClinica) throw new Error('Raiz do Drive fiscal indisponível.');
           verificarCancelamento();
           const segredo = await lerSegredoIntegracao(dependencias.pool, REFERENCIA_DRIVE);
           verificarCancelamento();
-          return { porta: criarPortaDrive(segredo, controle.signal), pastaRaiz };
+          return {
+            porta: criarPortaDrive(segredo, controle.signal, { reutilizarTokenNoPedido: true }),
+            pastaRaiz,
+            pastaClinica,
+          };
         },
         storage: {
           enviar: async (caminho, bytes, tipo) => {

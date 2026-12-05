@@ -17,7 +17,7 @@ begin
     'valor_centavos', 200000, 'cobranca_id', cobranca, 'recebimento_id', recebimento,
     'mime_type', 'application/pdf', 'tamanho_bytes', 120, 'sha256', repeat('a',64),
     'chave_idempotencia', 'nota-fixture-familia', 'digest_idempotencia', repeat('a',43));
-  familia := previa || jsonb_build_object('drive_file_id', 'drive-fiscal-familia-ficticio');
+  familia := previa || jsonb_build_object('drive_file_id', 'drive-fiscal-familia-ficticio', 'pasta_raiz', 'raiz-fiscal');
   r := pg_temp.fnf_rpc(f, sf, 'api.registrar_nota_fiscal', previa);
   if r#>>'{erro,codigo}' is distinct from 'entrada_invalida' then raise exception 'NF_SEM_ANEXO %', r; end if;
   r := pg_temp.fnf_rpc(f, sf, 'api.preautorizar_nota_fiscal',
@@ -25,6 +25,14 @@ begin
   if r#>>'{erro,codigo}' is distinct from 'entrada_invalida' then raise exception 'NF_RECEBIMENTO_DE_OUTRA_COBRANCA %', r; end if;
   perform pg_temp.fr_ok(pg_temp.fnf_rpc(f, sf, 'api.preautorizar_nota_fiscal', previa), 'NF_PRE_AUTORIZADA');
   if exists(select 1 from financeiro.nota_fiscal where numero = 'NF-TESTE-1') then raise exception 'NF_PREVIA_GRAVOU'; end if;
+  r := pg_temp.fnf_rpc(f, sf, 'api.registrar_nota_fiscal', familia);
+  if r#>>'{erro,codigo}' is distinct from 'entrada_invalida' then raise exception 'NF_SEM_RESERVA %', r; end if;
+  perform pg_temp.fr_ok(pg_temp.fnf_rpc(f, sf, 'api.reservar_anexo_nota_fiscal', familia), 'NF_RESERVA');
+  r := pg_temp.fr_ok(pg_temp.fnf_rpc(f, sf, 'api.reservar_anexo_nota_fiscal', familia ||
+    jsonb_build_object('drive_file_id', 'id-candidato-concorrente')), 'NF_RESERVA_CONCORRENTE');
+  if r#>>'{dados,drive_file_id}' <> 'drive-fiscal-familia-ficticio' then raise exception 'NF_RESERVA_DIVERGIU %', r; end if;
+  r := pg_temp.fr_ok(pg_temp.fnf_rpc(f, sf, 'api.preautorizar_nota_fiscal', previa), 'NF_RETOMA_RESERVA');
+  if r#>>'{dados,drive_file_id}' <> 'drive-fiscal-familia-ficticio' then raise exception 'NF_NAO_RETOMOU %', r; end if;
   r := pg_temp.fr_ok(pg_temp.fnf_rpc(f, sf, 'api.registrar_nota_fiscal', familia), 'NF_FAMILIA');
   nota := (r#>>'{dados,id}')::uuid;
   if not exists(select 1 from financeiro.nota_fiscal where id = nota and cobranca_id = cobranca
@@ -36,8 +44,9 @@ begin
   r := pg_temp.fnf_rpc(f, sf, 'api.registrar_nota_fiscal', familia || jsonb_build_object('digest_idempotencia', repeat('b',43)));
   if r#>>'{erro,codigo}' is distinct from 'conflito_idempotencia' then raise exception 'NF_CONFLITO %', r; end if;
 
-  perform pg_temp.fr_ok(pg_temp.fnf_rpc(a, sa, 'api.registrar_nota_fiscal', familia - 'recebimento_id' ||
-    jsonb_build_object('drive_file_id', 'sem-recebimento-ficticio', 'chave_idempotencia', 'nota-sem-recebimento')), 'NF_SEM_RECEBIMENTO');
+  r := familia - 'recebimento_id' || jsonb_build_object('drive_file_id', 'sem-recebimento-ficticio', 'chave_idempotencia', 'nota-sem-recebimento');
+  perform pg_temp.fr_ok(pg_temp.fnf_rpc(a, sa, 'api.reservar_anexo_nota_fiscal', r), 'NF_RESERVA_SEM_RECEBIMENTO');
+  perform pg_temp.fr_ok(pg_temp.fnf_rpc(a, sa, 'api.registrar_nota_fiscal', r), 'NF_SEM_RECEBIMENTO');
   profissional := familia - array['cobranca_id', 'recebimento_id'] || jsonb_build_object(
     'tipo', 'recibo_profissional', 'turno_id', turno, 'chave_idempotencia', 'nota-fixture-profissional',
     'drive_file_id', 'drive-fiscal-profissional-ficticio');
@@ -48,6 +57,7 @@ begin
   r := pg_temp.fnf_rpc(a, sa, 'api.registrar_nota_fiscal', profissional ||
     jsonb_build_object('turno_id', '67000000-0000-4000-8000-000000000004'));
   if r#>>'{erro,codigo}' is distinct from 'nao_encontrado' then raise exception 'NF_TURNO_ABERTO %', r; end if;
+  perform pg_temp.fr_ok(pg_temp.fnf_rpc(a, sa, 'api.reservar_anexo_nota_fiscal', profissional), 'NF_RESERVA_PROFISSIONAL');
   perform pg_temp.fr_ok(pg_temp.fnf_rpc(a, sa, 'api.registrar_nota_fiscal', profissional), 'NF_RECIBO_PROFISSIONAL');
 
   lista := jsonb_build_object('competencia', '2026-11-01');

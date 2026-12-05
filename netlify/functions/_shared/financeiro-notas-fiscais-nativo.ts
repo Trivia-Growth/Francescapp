@@ -22,6 +22,7 @@ export type ComandoNotasFiscais =
 export type DriveFiscal = {
   porta: PortaDrive;
   pastaRaiz: string;
+  pastaClinica?: string;
 };
 
 export const ACOES_NOTAS_FISCAIS = {
@@ -32,14 +33,11 @@ export const ACOES_NOTAS_FISCAIS = {
 
 const notaInternaSchema = z
   .object({
-    id: uuidSchema,
-    drive_file_id: referenciaDriveFiscalSchema,
+    id: uuidSchema.nullable(),
+    drive_file_id: referenciaDriveFiscalSchema.nullable(),
+    pasta_raiz: referenciaDriveFiscalSchema.nullable(),
   })
   .strict();
-const previaNotaSchema = z.union([
-  notaInternaSchema,
-  z.object({ id: z.null(), drive_file_id: z.null() }).strict(),
-]);
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)));
@@ -97,37 +95,65 @@ export async function operarNotasFiscais(
     chave_idempotencia: chaveIdempotencia,
     digest_idempotencia: await digestDe(dadosNota),
   };
-  const previa = await chamar('api.preautorizar_nota_fiscal', entrada, previaNotaSchema);
+  const previa = await chamar('api.preautorizar_nota_fiscal', entrada, notaInternaSchema);
   if (!previa.ok) return previa;
   if (previa.dados.id) return { ok: true as const, dados: { id: previa.dados.id } };
 
-  const { porta, pastaRaiz } = await carregarDrive();
+  const { porta, pastaRaiz, pastaClinica } = await carregarDrive();
+  const drive = await porta.identificarDriveDaPasta?.(pastaRaiz);
+  if (
+    drive !== pastaRaiz ||
+    (pastaClinica && (await porta.identificarDriveDaPasta?.(pastaClinica)) === drive)
+  )
+    throw new Error('Raiz fiscal fora do Drive dedicado.');
   await exigirPrivado(porta, pastaRaiz);
   iniciar();
+  let reservado = previa.dados;
+  if (!reservado.drive_file_id) {
+    const candidato = referenciaDriveFiscalSchema.parse(await porta.gerarId?.());
+    const reserva = await chamar(
+      'api.reservar_anexo_nota_fiscal',
+      {
+        ...entrada,
+        drive_file_id: candidato,
+        pasta_raiz: pastaRaiz,
+      },
+      notaInternaSchema,
+    );
+    if (!reserva.ok) return reserva;
+    reservado = reserva.dados;
+    if (reservado.id) return { ok: true as const, dados: { id: reservado.id } };
+  }
+  if (!reservado.drive_file_id || reservado.pasta_raiz !== pastaRaiz)
+    throw new Error('A reserva fiscal pertence a outra pasta.');
+  const arquivo = reservado.drive_file_id;
   const envio = await porta.enviar({
-    nome: crypto.randomUUID(),
+    nome: arquivo,
     tipo: nota.mime_type,
     bytes,
     pastaRaiz,
+    idReservado: arquivo,
   });
-  const arquivo = referenciaDriveFiscalSchema.parse(envio.file_id);
-  try {
-    await exigirPrivado(porta, arquivo);
-  } catch (erro) {
-    await porta.remover(arquivo);
-    throw erro;
+  if (envio.file_id !== arquivo) throw new Error();
+  await exigirPrivado(porta, arquivo);
+  if (envio.repetido) {
+    const guardado = await porta.obter?.(arquivo, dadosNota.tamanho_bytes);
+    if (
+      guardado?.byteLength !== dadosNota.tamanho_bytes ||
+      (await sha256(guardado)) !== dadosNota.sha256
+    )
+      throw new Error('O anexo reservado diverge do original.');
   }
-  // Uma falha ambígua da RPC pode ter gravado a nota. Só excluir o arquivo em
-  // recusa confirmada ou se o resultado idempotente aponta para o envio vencedor.
   const registro = await chamar(
     ACOES_NOTAS_FISCAIS.registrarNotaFiscal,
     {
       ...entrada,
       drive_file_id: arquivo,
+      pasta_raiz: pastaRaiz,
     },
     notaInternaSchema,
   );
-  if (!registro.ok || registro.dados.drive_file_id !== arquivo) await porta.remover(arquivo);
   if (!registro.ok) return registro;
+  if (!registro.dados.id || registro.dados.drive_file_id !== arquivo) throw new Error();
   return { ok: true as const, dados: { id: registro.dados.id } };
 }

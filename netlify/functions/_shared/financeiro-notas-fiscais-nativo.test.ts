@@ -15,7 +15,11 @@ const registro = {
 } as const;
 
 function preparar() {
-  const previa = { ok: true, dados: { id: null, drive_file_id: null }, repeticao: false } as const;
+  const previa = {
+    ok: true,
+    dados: { id: null, drive_file_id: null, pasta_raiz: null },
+    repeticao: false,
+  } as const;
   const chamar = vi.fn<FerramentasReceita['chamar']>().mockResolvedValue(previa);
   const digestDe = vi.fn().mockResolvedValue('d'.repeat(43));
   const iniciar = vi.fn();
@@ -25,6 +29,8 @@ function preparar() {
   };
   const ferramentas = { chamar: chamarValidado, digestDe, iniciar, chaveIdempotencia: notaId };
   const porta = {
+    gerarId: vi.fn().mockResolvedValue('ficticio-novo'),
+    identificarDriveDaPasta: vi.fn().mockResolvedValue('raiz-fiscal-ficticia'),
     enviar: vi.fn().mockResolvedValue({ file_id: 'ficticio-novo' }),
     obter: vi.fn().mockResolvedValue(bytes),
     consultarCompartilhamento: vi.fn().mockResolvedValue('somente_servico'),
@@ -41,7 +47,7 @@ it('não chega ao Drive quando o banco nega ou já registrou a nota', async () =
   const { operar, chamar, carregarDrive } = preparar();
   chamar.mockResolvedValueOnce({ ok: false, codigo: 'sem_permissao' }).mockResolvedValueOnce({
     ok: true,
-    dados: { id: notaId, drive_file_id: 'ficticio-gravado' },
+    dados: { id: notaId, drive_file_id: 'ficticio-gravado', pasta_raiz: null },
     repeticao: true,
   });
   expect(await operar(registro)).toEqual({ ok: false, codigo: 'sem_permissao' });
@@ -56,21 +62,42 @@ it('recusa a raiz com acesso adicional antes de enviar bytes', async () => {
   expect(porta.enviar).not.toHaveBeenCalled();
 });
 
-it('apaga somente o upload excedente de uma corrida após confirmação do registro vencedor', async () => {
+it('retoma o mesmo arquivo após resposta perdida com upload já ocorrido', async () => {
   const { operar, chamar, porta } = preparar();
+  const reservado = {
+    id: null,
+    drive_file_id: 'ficticio-novo',
+    pasta_raiz: 'raiz-fiscal-ficticia',
+  };
   chamar
-    .mockResolvedValueOnce({ ok: true, dados: { id: null, drive_file_id: null }, repeticao: false })
     .mockResolvedValueOnce({
       ok: true,
-      dados: { id: notaId, drive_file_id: 'ficticio-concorrente' },
-      repeticao: true,
-    });
+      dados: { id: null, drive_file_id: null, pasta_raiz: null },
+      repeticao: false,
+    })
+    .mockResolvedValueOnce({ ok: true, dados: reservado, repeticao: false })
+    .mockResolvedValueOnce({ ok: true, dados: reservado, repeticao: false })
+    .mockResolvedValueOnce({ ok: true, dados: { ...reservado, id: notaId }, repeticao: false });
+  porta.enviar
+    .mockRejectedValueOnce(new Error('timeout'))
+    .mockResolvedValueOnce({ file_id: 'ficticio-novo', repetido: true });
+
+  await expect(operar(registro)).rejects.toThrow('timeout');
   expect(await operar(registro)).toEqual({ ok: true, dados: { id: notaId } });
-  expect(porta.remover).toHaveBeenCalledExactlyOnceWith('ficticio-novo');
-  expect(chamar.mock.calls[1]?.[1]).toMatchObject({
-    drive_file_id: 'ficticio-novo',
-    tamanho_bytes: bytes.byteLength,
-  });
+  expect(porta.gerarId).toHaveBeenCalledTimes(1);
+  expect(porta.enviar.mock.calls.map(([envio]) => envio.idReservado)).toEqual([
+    'ficticio-novo',
+    'ficticio-novo',
+  ]);
+  expect(porta.obter).toHaveBeenCalledExactlyOnceWith('ficticio-novo', bytes.byteLength);
+  expect(porta.remover).not.toHaveBeenCalled();
+});
+
+it('recusa pasta fiscal que não é raiz de Drive compartilhado', async () => {
+  const { operar, porta } = preparar();
+  porta.identificarDriveDaPasta.mockResolvedValue('drive-clinico');
+  await expect(operar(registro)).rejects.toThrow('Raiz fiscal fora do Drive dedicado');
+  expect(porta.enviar).not.toHaveBeenCalled();
 });
 
 it('descarta o anexo quando a autorização é revogada durante o download', async () => {

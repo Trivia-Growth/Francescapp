@@ -285,7 +285,12 @@ export default function PainelNotasFiscais({
   const [recado, definirRecado] = useState('');
   const [gravando, definirGravando] = useState(false);
   const [vez, definirVez] = useState(0);
-  const tentativa = useRef<string | null>(null);
+  const [pendencia, definirPendencia] = useState(false);
+  const tentativa = useRef<{
+    nota: RegistrarNotaFiscal;
+    chave: string;
+    formulario: HTMLFormElement;
+  } | null>(null);
   const enviando = useRef(false);
   const tipoId = useId();
 
@@ -332,7 +337,6 @@ export default function PainelNotasFiscais({
     enviando.current = true;
     definirGravando(true);
     aoGravar(true);
-    definirRecado('Enviando anexo e registrando documento…');
     try {
       const bytes = new Uint8Array(await arquivo.arrayBuffer());
       const nota = registrarNotaFiscalSchema.parse({
@@ -346,21 +350,61 @@ export default function PainelNotasFiscais({
           tamanho_bytes: bytes.byteLength,
         },
       });
-      tentativa.current ??= crypto.randomUUID();
-      await notas.registrar(nota, tentativa.current);
-      formulario.reset();
-      tentativa.current = null;
-      definirCaso('');
-      definirProfissional('');
-      definirCompetencia(`${nota.emitida_em.slice(0, 7)}-01`);
-      definirVez((anterior) => anterior + 1);
-      definirRecado('Registro fiscal salvo.');
+      // Os mesmos dados e bytes retomam a reserva mesmo após recarregar a tela.
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(JSON.stringify(nota)),
+      );
+      const chave = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('');
+      tentativa.current = { nota, chave, formulario };
+      await enviarTentativa();
     } catch (erro) {
       definirRecado(mensagem(codigoDe(erro)));
     } finally {
-      enviando.current = false;
-      definirGravando(false);
-      aoGravar(false);
+      liberarEnvio();
+    }
+  }
+
+  function liberarEnvio() {
+    enviando.current = false;
+    definirGravando(false);
+    aoGravar(false);
+  }
+
+  async function enviarTentativa() {
+    const atual = tentativa.current;
+    if (!atual) return;
+    definirRecado('Enviando anexo e registrando documento…');
+    try {
+      await notas.registrar(atual.nota, atual.chave);
+      atual.formulario.reset();
+      tentativa.current = null;
+      definirPendencia(false);
+      definirCaso('');
+      definirProfissional('');
+      definirCompetencia(`${atual.nota.emitida_em.slice(0, 7)}-01`);
+      definirVez((anterior) => anterior + 1);
+      definirRecado('Registro fiscal salvo.');
+    } catch (erro) {
+      const codigo = codigoDe(erro);
+      const incerto = codigo === 'pendencia_externa' || codigo === 'servico_indisponivel';
+      definirPendencia(incerto);
+      if (!incerto) tentativa.current = null;
+      definirRecado(mensagem(incerto ? 'pendencia_externa' : codigo));
+    }
+  }
+
+  async function retomar() {
+    if (enviando.current || !tentativa.current) return;
+    enviando.current = true;
+    definirGravando(true);
+    aoGravar(true);
+    try {
+      await enviarTentativa();
+    } finally {
+      liberarEnvio();
     }
   }
 
@@ -371,14 +415,11 @@ export default function PainelNotasFiscais({
           <FileText size={18} aria-hidden="true" />
           <h3 className="m-0">Registrar nota ou recibo</h3>
         </div>
-        <form
-          className={CLASSES_FORM}
-          onSubmit={(evento) => void registrar(evento)}
-          onChange={() => {
-            tentativa.current = null;
-          }}
-        >
-          <fieldset disabled={gravando} className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0">
+        <form className={CLASSES_FORM} onSubmit={(evento) => void registrar(evento)}>
+          <fieldset
+            disabled={gravando || pendencia}
+            className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
+          >
             <SelecaoSimples
               id={tipoId}
               rotulo="Tipo de documento"
@@ -454,6 +495,11 @@ export default function PainelNotasFiscais({
               Salvar registro fiscal
             </BotaoOcupavel>
           </fieldset>
+          {pendencia ? (
+            <BotaoOcupavel ocupado={gravando} aoAtivar={() => void retomar()}>
+              Retomar o envio pendente
+            </BotaoOcupavel>
+          ) : null}
           <Recado texto={recado} />
         </form>
       </section>
@@ -465,11 +511,10 @@ export default function PainelNotasFiscais({
           value={competencia.slice(0, 7)}
           onChange={(evento) => {
             if (/^\d{4}-(0[1-9]|1[0-2])$/.test(evento.currentTarget.value)) {
-              tentativa.current = null;
               definirCompetencia(`${evento.currentTarget.value}-01`);
             }
           }}
-          disabled={gravando}
+          disabled={gravando || pendencia}
         />
         <ListaNotas key={`${competencia}:${vez}`} notas={notas} competencia={competencia} />
       </section>
