@@ -15,6 +15,8 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 
 - Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).
 
+- Benchmark de 05/12/2026 (PR `claude/jornadas-benchmark-specs`): FR-114 a FR-123 e tarefas 16 a 25, só documentação. `openspec validate jornadas-por-perfil --strict` resultou em "Change 'jornadas-por-perfil' is valid" (05/12/2026). B1 e B2 (tarefas 16 e 17) estendem a J3 e são candidatos a domingo, 07/12, só se ficarem prontos com prova e revisão. B3 a B10 seguem nas ondas 2 a 4.
+
 ## Bloqueadores
 
 - J5 depende do merge de J2 (#214).
@@ -31,3 +33,4 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 ## Pendente de confirmação do solicitante
 
 - Aprovação dos passos do tour por perfil, depois do rascunho (tarefa 15.1).
+- Validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos (B9), antes de dados reais.

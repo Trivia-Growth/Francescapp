@@ -32,6 +32,16 @@ Requisitos novos FR-100 a FR-113, na capacidade `jornadas-por-perfil`, fase de o
 - **J14 · Busca global** (FR-112): caso, pessoa, documento e compromisso, respeitando o acesso.
 - **J15 · Aplicativo instalável**: conclui `pwa-e-avisos-no-app` (FR-071), sem requisito novo.
 - **J16 · Tom por perfil** (FR-113): acolhedor e simples para a família, objetivo e técnico para a equipe.
+- **Benchmark de case management (05/12/2026)** (FR-114 a FR-123, capacidade `supervisao-e-resultados`, tarefas 16 a 25):
+  - B1 e B2: carga por Case Manager e retorno à família na Central, candidatos a domingo, 07/12;
+  - B3: registro de contato de coordenação;
+  - B4: objetivos com escala de progresso;
+  - B5: complexidade do caso;
+  - B6: modelos de plano;
+  - B7: transição de cuidado;
+  - B8: termos e consentimentos;
+  - B9: instrumentos padronizados (realiza FR-045);
+  - B10: painel de resultados.
 
 ### Frentes já em andamento, fora desta mudança
 
@@ -55,6 +65,7 @@ Estas frentes não são duplicadas aqui. As fatias desta mudança dependem delas
 
 ### New Capabilities
 
+- `supervisao-e-resultados`: carga por Case Manager, retorno à família, contato de coordenação, metas com escala, complexidade, modelos de plano, transições, termos, instrumentos e painel de resultados (benchmark de 05/12/2026).
 - `jornadas-por-perfil`: primeira tela, ordenação por atenção, agenda do caso com remarcação, avisos familiares, revisão de plano com cadência, registro rápido, relatório mensal, financeiro de recebimentos e NF, tour, busca global e tom por perfil.
 
 ### Modified Capabilities
