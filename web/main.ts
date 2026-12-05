@@ -1,4 +1,5 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
+import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -101,6 +102,9 @@ import {
   TelaHomeProfissional,
 } from './home-profissional.js';
 import type { PropsHoje } from './hoje-profissional-vinculo.js';
+import { PainelMeusCasos } from './meus-casos.js';
+import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
+import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -131,6 +135,12 @@ function elemento<T extends HTMLElement>(id: string): T {
 }
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
+const lembretesDaSessao = (sessionId: string) =>
+  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+const centralDaApi: ServicoCentral = {
+  atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
+  indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),
+};
 
 /* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
  * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
@@ -888,7 +898,12 @@ function assinaturaSessao(atual: Sessao): string {
 }
 
 function registrarRota(id: string, secao: string, empilhar: boolean): void {
-  gravarRota(hashFicha(id, secao), empilhar ? 'push' : 'replace');
+  gravarRota(hashFicha(id, secao, itemDaRotaFicha(id, secao)), empilhar ? 'push' : 'replace');
+}
+
+function itemDaRotaFicha(id: string, secao: string): string | undefined {
+  const rota = lerRotaFicha(window.location.hash);
+  return rota?.id === id && rota.secao === secao ? rota.item : undefined;
 }
 
 /** Troca o fragmento sem empilhar histórico. O endereço sem fragmento é a home, então sair
@@ -1735,6 +1750,11 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
     } else acessoPerdido(erro);
   };
   return {
+    avisos: {
+      consultar: (cursor, sinal) => api.consultarAvisosFamilia(pacienteId, cursor, sinal),
+      marcar: (item, cursor, sinal) => api.marcarAvisoFamilia(pacienteId, item, cursor, sinal),
+      aoPerderAcesso: perdeuAcesso,
+    },
     consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
     consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
     consultarFeed: (sinal, cursor) =>
@@ -1902,9 +1922,10 @@ function secoesDaFicha(
               return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
             }
             const destaque =
-              id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
+              itemDaRotaFicha(paciente.id, id) ??
+              (id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
                 ? retornoEmDestaque.registroId
-                : undefined;
+                : undefined);
             retornoEmDestaque = undefined;
             pedirAreasDoDiario();
             // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
@@ -1958,18 +1979,21 @@ function secoesDaFicha(
       {
         id: 'documentos',
         rotulo: 'Documentos',
-        compor: async (pendente) =>
+        compor: async (pendente) => {
+          const destaque = itemDaRotaFicha(paciente.id, 'documentos');
           // Família só lê (banco filtra por `audiencia='equipe_e_familia'`, migration
           // `20261124120000`); nunca anexa, então as categorias (só usadas pelo formulário de
           // envio) não precisam ser pedidas.
-          createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
+          return createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
             pacienteId: paciente.id,
             servico: criarServicoDocumentosHttp(identidadeAtual),
             obterCategorias: () => [],
             acessoPerdido: acessoPerdidoDocumentos,
             alteracaoPendente: pendente,
             ehFamilia: true,
-          }),
+            destacarDocumento: destaque,
+          });
+        },
       },
       {
         id: 'orientacoes',
@@ -2214,7 +2238,7 @@ function secoesDaFicha(
               : {}),
           },
         };
-        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,
@@ -2229,6 +2253,16 @@ function secoesDaFicha(
             };
           },
         });
+        return createElement(
+          'div',
+          { className: 'grid min-w-0 gap-sistema-4' },
+          createElement(RevisaoPlanoAssincrona, {
+            key: `${sessao?.session_id}:${aberto.pacienteId}`,
+            api,
+            pacienteId: aberto.pacienteId,
+          }),
+          telaPlano,
+        );
       },
     },
     {
@@ -2319,7 +2353,9 @@ function secoesDaFicha(
           alteracaoPendente: pendente,
         }),
     });
-  if (administraCadastro)
+  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
+  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
+  if (administraCadastro || gereEsteCaso)
     secoes.push({
       id: 'exportacao',
       rotulo: 'Exportação',
@@ -2332,7 +2368,7 @@ function secoesDaFicha(
           pacienteRotulo: paciente.nome_preferencia ?? paciente.nome,
         }),
     });
-  if (administraConcessoes)
+  if (administraConcessoes || gereEsteCaso)
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
@@ -2715,6 +2751,8 @@ function abrirFicha(
   });
   ficha = comando.current;
   if (inicial) void ficha?.selecionar(inicial, { confirmar: false });
+  if (atual.usuario.perfil === 'profissional')
+    sondarGestaoDoCaso(atual, paciente, secao, gestaoDoCaso(atual, paciente.id) === true);
   // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
   if (!document.activeElement?.closest('#casca-barra .casca-busca')) ficha?.focarTitulo();
 }
@@ -3990,35 +4028,118 @@ function fecharHome(): void {
   homeView.hidden = true;
 }
 
+/** J4a · papel confirmado pelo servidor em cada caso, por sessão: `true` quando a conta é
+ * responsável (titular ou substituto vigente) com vínculo. Só organiza a Ficha (Gestão do
+ * caso); cada operação de gestão é conferida de novo no banco. */
+let gestaoDosCasos: { chave: string; casos: Map<string, boolean> } | null = null;
+
+function registrarGestaoDosCasos(atual: Sessao, casos: MeusCasos['casos'], sobre?: string): void {
+  const chave = `${atual.session_id}:${atual.usuario.id}`;
+  // A leitura completa é um retrato: o que sumiu dela (transferência, revogação) sai do cache.
+  if (gestaoDosCasos?.chave !== chave || !sobre) gestaoDosCasos = { chave, casos: new Map() };
+  for (const caso of casos) gestaoDosCasos.casos.set(caso.paciente_id, gereOCaso(caso));
+  if (sobre && !casos.some((caso) => caso.paciente_id === sobre))
+    gestaoDosCasos.casos.set(sobre, false);
+}
+
+function gestaoDoCaso(atual: Sessao, pacienteId: string): boolean | undefined {
+  if (atual.usuario.perfil !== 'profissional') return false;
+  return gestaoDosCasos?.chave === `${atual.session_id}:${atual.usuario.id}`
+    ? gestaoDosCasos.casos.get(pacienteId)
+    : undefined;
+}
+
+/** A cada abertura da Ficha, confirma o papel no servidor. Se diferir do que foi desenhado
+ * (gestão ganha ou perdida na mesma sessão), remonta a Ficha sem descartar alteração pendente.
+ * Resposta de uma abertura antiga é descartada. */
+function sondarGestaoDoCaso(
+  atual: Sessao,
+  paciente: PacienteFicha,
+  secao: string | undefined,
+  desenhada: boolean,
+): void {
+  const abertura = consultaFicha;
+  const controle = new AbortController();
+  void api.consultarMeusCasos({ paciente_id: paciente.id }, controle.signal).then(
+    (dados) => {
+      // Resposta de outra abertura não grava nada: pode ser anterior a uma transferência.
+      if (sessao !== atual || abertura !== consultaFicha || fichaPaciente?.id !== paciente.id)
+        return;
+      registrarGestaoDosCasos(atual, dados.casos, paciente.id);
+      if ((gestaoDoCaso(atual, paciente.id) === true) !== desenhada && !ficha?.pendencia())
+        abrirFicha(paciente, ficha?.secaoAtual() || secao, false);
+    },
+    () => undefined,
+  );
+}
+
+function painelMeusCasos() {
+  const atual = sessao;
+  if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
+  const { acessoPerdido: perdeuAcesso } = homeEditorial;
+  return createElement(PainelMeusCasos, {
+    ler: (sinal) => api.consultarMeusCasos({}, sinal),
+    acessoPerdido: perdeuAcesso,
+    nivelTitulo: 3,
+    sempreVisivel: atual.usuario.funcao === 'case_manager',
+    aoConfirmar: (dados) => {
+      if (sessao === atual) registrarGestaoDosCasos(atual, dados.casos);
+    },
+  });
+}
+
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   const hoje = homeEditorial.hoje;
+  // As entradas da Central e do Hoje liberam recortes depois dos avisos.
+  const central = sessao?.usuario.perfil === 'administrador';
+  if (
+    revisaoAvisosConcluida === revisaoAvisos &&
+    (hoje || central || (resumoCarteira && !resumoCarteira.emVoo))
+  )
+    homeEditorial.liberarRecortes = true;
+  const meusCasos = painelMeusCasos();
+  const lembretesDeRevisao =
+    homeEditorial.liberarRecortes && sessao ? lembretesDaSessao(sessao.session_id) : undefined;
   if (hoje) {
     flushSync(() =>
       arvoreHome.render(
         createElement(
           Suspense,
           { fallback: createElement('output', null, 'Preparando seu dia…') },
-          createElement(TelaHoje, hoje),
+          createElement(TelaHoje, {
+            ...hoje,
+            meusCasos,
+            lembretesDeRevisao,
+          }),
         ),
       ),
     );
     return;
   }
-  if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
-    homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
   const agendaAcoes =
     agendaEditorial?.aoAbrir && !agendaEscritaNegada
       ? { aoAgendarCompromisso: () => abrirAgendaDetalhada(true) }
       : {};
-  const tela = createElement(TelaHomeProfissional, {
-    ...homeEditorial,
-    ...agendaAcoes,
-    ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
-    ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
-  });
+  // J3: a primeira tela da Administradora é a Central (atenção + operação, sem financeiro).
+  const tela =
+    sessao?.usuario.perfil === 'administrador'
+      ? createElement(TelaCentralAdministradora, {
+          ...homeEditorial,
+          central: centralDaApi,
+          aoAbrirCarteiraResponsavel: abrirCarteiraDoResponsavel,
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        })
+      : createElement(TelaHomeProfissional, {
+          ...homeEditorial,
+          ...agendaAcoes,
+          lembretesDeRevisao,
+          ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+          meusCasos,
+        });
   flushSync(() => arvoreHome.render(tela));
 }
 
@@ -4132,6 +4253,16 @@ function voltarDoSeletor(): void {
   alvo?.focus({ preventScroll: true });
   if (!alvo || document.activeElement !== alvo) focarDestinoDaCasca();
   if (retorno) window.scrollTo(retorno.posicao.x, retorno.posicao.y);
+}
+
+/** J3 · FR-114: a linha do Case Manager na Central abre a carteira filtrada por ele. */
+function abrirCarteiraDoResponsavel(responsavel: string): void {
+  filtrosCarteira = { responsavel };
+  buscaTexto = buscaCampo.value = '';
+  buscaAplicada = '';
+  reiniciarPaginacaoCarteira();
+  fecharCarteiraEditorial();
+  irPara('#carteira');
 }
 
 function abrirPendenciasDaCarteira(): void {
@@ -4368,6 +4499,9 @@ function desenharCarteiraEditorial(): void {
           }
         : {}),
       pacientes: pacientesDaPagina,
+      ...(!selecionando && sessao
+        ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
+        : {}),
       carregando: carregandoCarteira,
       ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
       aoTentarNovamente: () => void carregarPacientes(),
@@ -4570,7 +4704,7 @@ function mostrarHome(): void {
     desenharHomeEditorial();
     return;
   }
-  atualizarResumoCarteira(false);
+  if (sessao.usuario.perfil !== 'administrador') atualizarResumoCarteira(false);
   desenharHomeEditorial();
   atualizarAgenda();
 }

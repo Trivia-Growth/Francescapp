@@ -65,6 +65,33 @@ it('perfil trocado na revalidação remonta "Seu dia" em vez de manter o caso da
             };
       return envelope({ itens: [caso], proximo_cursor: null });
     }
+    // J3: a Administradora entra na Central, que lê os casos em atenção e a operação.
+    if (url.pathname === '/api/operacao/atencao')
+      return envelope({
+        dias_sem_registro: 7,
+        total: 1,
+        proximo_cursor: null,
+        casos: [
+          {
+            paciente_id: idB,
+            paciente_nome: 'Caso da Segunda Sessão',
+            motivos: [{ motivo: 'sem_registro', desde: null }],
+          },
+        ],
+      });
+    if (url.pathname === '/api/operacao/indicadores')
+      return envelope({
+        data: '2026-12-04',
+        casos: { total: 1, por_situacao: {}, sem_situacao: 1, por_etapa: null },
+        turnos: { previstos_hoje: 0, em_andamento: 0, encerrados_hoje: 0, nao_encerrados: 0 },
+        familia: {
+          aguardando: 0,
+          mais_antigo: null,
+          respondidos_30d: 0,
+          mediana_dias_30d: null,
+        },
+        carteira: { casos_sem_responsavel: 1, sem_responsavel_em_atencao: 1, responsaveis: [] },
+      });
     throw new Error(`Rota inesperada: ${url.pathname}`);
   });
   await montarCascaParaTeste();

@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, ClipboardList, Layers3, Plus } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import type { output } from 'zod';
 import type { FiltrosCarteira, PacienteLista } from '../../packages/contracts/src/cadastro.js';
 import type { distribuicaoEtapasCasoSchema } from '../../packages/contracts/src/etapas-caso.js';
@@ -46,6 +46,7 @@ export type PropsDistribuicaoEtapas =
   | { estado: 'indisponivel' | 'negada' };
 
 export type PropsListaPacientes = {
+  lembretesDeRevisao?: ReactNode;
   /** Página já autorizada, antes da busca local. */
   pacientes: readonly PacienteLista[];
   /** Página rica autorizada. Um vetor vazio seleciona o modo também antes da primeira resposta. */
@@ -303,6 +304,7 @@ export function TelaListaPacientes({
   distribuicaoEtapas,
   atualizandoResumo = false,
   aoCadastrar,
+  lembretesDeRevisao,
 }: PropsListaPacientes) {
   const [buscaLocal, definirBuscaLocal] = useState('');
   const [tentativaFiltros, definirTentativaFiltros] = useState(0);
@@ -396,6 +398,7 @@ export function TelaListaPacientes({
           </Botao>
         ) : null}
       </header>
+      {lembretesDeRevisao}
       <output className="sr-only" data-retorno-carteira="" />
       <div className="francescato-casos-grade">
         <div className="francescato-casos-principal">

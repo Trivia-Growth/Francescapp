@@ -109,6 +109,7 @@ export function TelaFicha({
   const titulo = useRef<HTMLHeadingElement>(null);
   const acolhimentoPortal = useRef<HTMLDivElement>(null);
   const atalhosPortal = useRef<HTMLDivElement>(null);
+  const avisosPortal = useRef<HTMLDivElement>(null);
   const fotoPortal = useRef<HTMLDivElement>(null);
   const etiquetasPortal = useRef<HTMLDivElement>(null);
   const estruturaPortal = secoes.some((secao) => secao.id === selecionada && secao.portalFamiliar);
@@ -189,11 +190,12 @@ export function TelaFicha({
     try {
       const acolhimento = acolhimentoPortal.current;
       const atalhosDoPortal = atalhosPortal.current;
+      const avisos = avisosPortal.current;
       const foto = fotoPortal.current;
       const etiquetas = etiquetasPortal.current;
       const pontos =
-        secao.portalFamiliar && acolhimento && atalhosDoPortal && foto && etiquetas
-          ? { acolhimento, atalhos: atalhosDoPortal, foto, etiquetas }
+        secao.portalFamiliar && acolhimento && atalhosDoPortal && avisos && foto && etiquetas
+          ? { acolhimento, atalhos: atalhosDoPortal, avisos, foto, etiquetas }
           : undefined;
       void secao.compor(aoAlterarPendencia, pontos).then((tela) => {
         if (estaAtiva()) mostrar('pronta', geracao, tela);
@@ -454,6 +456,7 @@ export function TelaFicha({
         </div>
         {estruturaPortal ? <div ref={atalhosPortal} data-portal-atalhos /> : null}
       </header>
+      {estruturaPortal ? <div ref={avisosPortal} data-portal-avisos /> : null}
       <div
         className={equipe ? 'ficha-equipe-navegacao' : undefined}
         data-portal-indice={estruturaPortal || undefined}

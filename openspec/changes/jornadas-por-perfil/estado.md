@@ -4,9 +4,22 @@
 
 ## Onde está
 
-A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria de jornadas e das decisões de 04/12/2026.
+Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria e das decisões do solicitante de 04/12/2026.
 
-- J10 iniciada na branch `codex/j10-hoje-profissional` a partir de `24f568fe`. A Agenda #214 fornece escala e turnos por vínculo. A coordenação liberou turnos e registro nesta frente e confirmou a dependência de J5 para os compromissos.
+### J8 · Avisos familiares
+
+- PR #222 fora de draft, aguardando aprovação do solicitante. O Portal mostra o sino e a Central de avisos do acompanhamento. A projeção da migration `20261208200000` usa as versões publicadas de documentos e das respostas aos relatos do próprio familiar. A versão segue a faixa reservada pela coordenação após o merge do Financeiro e preserva a precedência J3 → J8 → J9. As fontes de compromisso e revisão do plano entram com J5 e J9.
+- `pnpm run verificar:rapido` passou com Node 22 após os ajustes da revisão independente de Padrões e Especificação. A central tem paginação, links ao item com identidade opaca no fragmento e descarte em caso de revogação. A seleção e a marca de leitura usam o mesmo snapshot no banco.
+- Tarefas 3.1 e 3.2 verificadas com `scripts/local/com-trava.sh banco scripts/local/pg.sh sh scripts/testar-avisos-familia-local.sh` em PostgreSQL 17 local com dados fictícios. Passaram família gerenciada e dedicada, equipe, caso alheio, sessão trocada, retirada da publicação e revogação de acesso. Abrir preserva as marcas de ciência e do feed; a leitura repetida tem uma marca auditada; nova versão publicada volta a contar; a paginação entregou 50 + 2 avisos sem repetição.
+- A prova SQL também passou com a assinatura da origem de plano ausente e com a assinatura presente sem `EXECUTE` para o papel do Portal. A J9 valida a leitura positiva quando instalar a fonte e conceder acesso à configuração.
+- A origem de compromisso usa `operacao.compromissos_avisos_familia(uuid)` quando a assinatura existe e o papel do Portal tem `EXECUTE`. A função da J5 fica responsável pelo interruptor e pela audiência. A suíte SQL local passou com a função ausente, presente sem concessão e presente com concessão. Com a fixture concedida, a RPC listou e marcou o aviso no caso autorizado e recusou o outro caso.
+- Após integrar o #220, a suíte SQL local da J8 instalou `20261208100000` (Central de atenção) antes de `20261208200000` no mesmo PostgreSQL 17. A suíte passou, incluindo a negativa de `EXECUTE` entre os papéis da Central e do Portal.
+- Simulador de roteamento e rota da Ficha passaram no Vitest (26 testes). A prova conectada no commit `76afb4fb` serviu o build pela agregadora e aplicou as migrations no Supabase local. O Chromium encontrou o sino na primeira dobra, Cormorant Garamond e DM Sans carregadas, links ao item e marca de leitura separada em 390 e 1440 px. No HTTP, 200 no próprio caso, 401 sem sessão, 403 para perfis da equipe, outro caso e vínculo revogado. A pilha foi encerrada.
+- Vitest passou em 41 testes dos quatro arquivos afetados pelos ajustes de E12 e da carga inicial da família, com `VITEST_MAX_WORKERS=2`. O contrato de encaminhamento exige o domínio registrado na agregadora e recusa dono direto para a rota exclusiva. As fixtures da Ficha cobrem aviso ativo e indisponível.
+- O gate local `verificar:pr` selou `4fbfed04`, com 1.223 testes aprovados no Vitest, 263 no Playwright, typecheck Deno e suíte SQL selecionada. O `scripts/pr-pronto.sh 222` ativou o PR com esse selo. O Vitest pulou dois testes nessa etapa e o Playwright pulou 14 cenários auxiliares de captura e inspeção.
+- Após integrar a Agenda, passaram os 21 testes da tabela e da agregadora com a lista comum de domínios exclusivos. `verificar:banco --todos` passou em 159 de 160 suítes, incluindo J8 e Agenda. A falha restante é a dívida registrada da cadeia antiga. O runner excluiu três suítes de outras frentes que requerem a pilha ou Deno. O ensaio local da referência de produção também passou.
+- No commit integrado `d406d1cd`, a suíte SQL da J8 passou sem pulos, e a migration renumerada foi aplicada depois das migrations do Financeiro no ensaio local sobre a referência de produção. `verificar-ativacao` e `verificar-banco` passaram na [CI de `d406d1cd`](https://github.com/Trivia-Growth/Francescapp/actions/runs/47488455967).
+- Comparativos a 390 e 1440 px por perfil em `francescapp-jornadas-2026-12/evidencias/j8/README.md`. A prova em Chromium, a inspeção do diff e as revisões independentes confirmaram que a central só consulta e atualiza os avisos no aplicativo.
 
 ### J10 no PR #229
 
@@ -21,11 +34,21 @@ A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113)
 - O GNOME Orca 50.3, com Chromium em sessão X11 isolada, anunciou `Registrar atendimento`, `Registro rápido`, `Pessoa acompanhada` e `Atividade realizada`. As duas ações de abertura do turno foram exercitadas por teclado na prova conectada. O PR #229 concentra o gate e as capturas para o solicitante.
 - A primeira ativação na CI aprovou o banco e apontou `ffcm.registro.modelos` na varredura do catálogo. A chave passou a constar diretamente nas leituras das duas rotas do Diário, como nas outras chaves catalogadas. O arquivo `netlify/functions/_shared/configuracao-catalogo-integridade.test.ts` passou em execução direcionada no servidor.
 - Compromissos entram pela J5, de acordo com o contrato de projeção registrado em `design.md`. Atribuição de tarefas por conta segue em outra fatia, conforme `tasks.md`.
+- Integração com `origin/main` em `dabc8c1e`: o Hoje preserva os painéis de Meus casos e lembretes de revisão para contas autorizadas. As migrations `20261208700000` e `20261208700001` seguem acima de `20261208400000`, a maior versão da base.
 
-## Última tarefa concluída
+## Últimas tarefas concluídas
 
-- J10, itens 8.1 a 8.5 do FR-108. Provas conectadas, prova de leitor de tela, testes SQL e revisão independente registrados acima. As capturas comparativas aguardam o aceite do solicitante no PR #229.
+- J10, itens 8.1 a 8.5 do FR-108. Provas conectadas, leitor de tela, testes SQL e revisão independente registrados acima.
+- J8, itens 3.1 a 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
+
+## J3 · Central da Edilaine (PR #220, branch `claude/jornadas-central-atencao`)
+
+- **Onde está:** 1.1 a 1.5 e B1/B2 (16, 17) concluídas e ativadas localmente em 05/12/2026 (`verificar:ativacao` exit 0). Falta: CI verde e, para o merge, migration remota + publicação da agregadora + variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos, com autorização. Migration renumerada para `20261208100000`.
+- **Evidências:** prova SQL `testar-central-atencao-local.sh` 1/1 ok (motivos positivos e negativos, X 7→10, pendência resolvida, Profissional só com vínculo, indicadores recusados a Profissional e Família, revogação, auditoria negada, grants estreitos, ponto de extensão J9 com e sem EXECUTE, carga por CM e retorno à família). Prova conectada na pilha local → `CENTRAL_CONECTADA_OK` (Administradora, Profissional e Família a 390/1440; motivo abre a seção; falha dos indicadores não apaga a atenção; X alterado pela Configuração; linha do CM abre a carteira filtrada; revogação recusa).
+- **Decisões aplicadas:** X padrão 7 (1 a 90). "Registro" = evolução da equipe vigente no Diário ou turno encerrado; relato da família não conta. "Família sem retorno" = relato vigente com retorno pedido sem evolução vigente com audiência familiar respondendo. Encerrados e transferidos fora. Instante civil por `statement_timestamp()` em São Paulo. `plano_vencido` entra pelo ponto de extensão `operacao.motivos_atencao_extensao` quando J9 instalar `operacao.planos_vencidos(uuid[])` e conceder EXECUTE a `ffcmapp_central_atencao_owner`.
+- **Revisão independente (05/12/2026):** aprovado com ressalvas, sem bloqueantes. Corrigidos: turno noturno (aberto há menos de 24 h segue em andamento; "não encerrado" = aberto há mais de 24 h), nome de caso que não decifra vira "Nome indisponível" sem derrubar o bloco, resumo da carteira não é mais buscado na Home da Administradora, fuso de `tarefa_atrasada`, cast protegido por `case`, rótulo "Casos cadastrados", níveis de título, coluna "Pendência vencida" visível no celular, testes de pendência vencida na carga e de atestado de outra operação. Regra de "registro" confirmada pela coordenação e registrada no design §1. Ficam como nota: substituto temporário na carga (J4), regra de família sem retorno também nos indicadores B2, `motivos_atencao` chamada nas duas leituras (medir antes de otimizar).
+- **Limitações:** a Configuração segue `netlify` na tabela; na bancada a tela foi provada contra o domínio `configuracao-sistema` da agregadora (a função Node exige pool com DNS e CA). Produção precisará das variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos novos (sem publicação nesta fatia).
 
 ## J15 e J16 (05/12/2026, branch `claude/pwa-tom-por-perfil`)
 
@@ -37,6 +60,23 @@ A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113)
 - Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).
 
 - Benchmark de 05/12/2026 (PR `claude/jornadas-benchmark-specs`): FR-114 a FR-123 e tarefas 16 a 25, só documentação. `openspec validate jornadas-por-perfil --strict` resultou em "Change 'jornadas-por-perfil' is valid" (05/12/2026). B1 e B2 (tarefas 16 e 17) estendem a J3 e são candidatos a domingo, 07/12, só se ficarem prontos com prova e revisão. B3 a B10 seguem nas ondas 2 a 4.
+
+## J4 · Meus casos e gestão do caso (`claude/jornadas-meus-casos`)
+
+- **Onde está:** J4a em implementação (corte J4a/J4b aprovado em 05/12/2026, tasks 6.1 a 6.6).
+- **Última tarefa concluída:** 6.1. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-meus-casos-local.sh` → saída 0 (05/12/2026), com positivos e negativos de "Meus casos" e do Acesso da família (CM de outro caso, profissional comum, família, ex-responsável, substituição caduca, vínculo revogado, Administradora). Ordem de merge provada fora do repositório com as migrations reais de #220 e #223: J3 → J9 → J4 concede os dois EXECUTE ao owner de J4; J4 → J3 → J9 recebe o da J9, e o da J3 depende do grant simétrico combinado com o dono da J3.
+- **Tarefas 6.2 e 6.3 concluídas:** rota e tela verdes nos testes; prova conectada ok (só `main` e integrada com #220/#223), capturas em `docs/auditoria-visual-2026-12/evidencias-meus-casos/`.
+- **Revisão independente (codex, 05/12/2026):** 1 bloqueante e 6 achados, todos corrigidos: cancelar só fecha o acesso que a própria conta familiar materializou (policy e função), replay idempotente revalida sessão e alçada, recusa da conta familiar na pré-autorização auditada, caso em que só atua fora de "Meus casos" (cenário do FR-102), cache de papel como retrato com sondagem a cada Ficha, erro visível antes de confirmar o papel. Evidência: teste SQL → saída 0 com os novos negativos; `web/meus-casos.test.tsx` 5/5; provas conectadas (só `main` e integrada) ok no slot 1.
+- **Reconferência do revisor (05/12/2026):** 4 achados remanescentes corrigidos: pré-autorização recusa id de vínculo existente (`operacao_divergente`), sondagem da Ficha confere abertura e paciente antes de gravar, rollback cobre wrapper, policy e grants novos, positivo com acesso familiar materializado. Teste SQL → saída 0.
+- **Segunda reconferência:** colisão conferida só no caso do próprio convite (sem oráculo entre casos), com teste. Limitação registrada: antes de ligar as rotas familiares (hoje desligadas), reservar o `acesso_id` no servidor; a materialização (20261120400000) ainda audita sucesso numa colisão legada.
+- **Ativação (05/12/2026):** `verificar:ativacao` em d78fa5a6 passou lint, typecheck, Deno e contratos/cadastro/funções/proxy; `test:web` teve 2 falhas em `integracao-resumo-carteira` e o celular 1 em `home-primitivas`, ambas por alertas extras do painel em harness sem a rota nova. Corrigido (jornada simulada responde a rota; painel oculto para quem não é CM antes de confirmar o papel); os dois arquivos repetidos: 9/9 e 6/6. Passos restantes do gate (build, trusted types, configuração, local, migrations, ambiente, celular 262 ok) executados. Teste SQL com o número novo → saída 0. **Prova de autorização positiva e negativa executada** (teste SQL e prova conectada).
+- **Limitação:** sem função de Case Manager, uma falha de leitura antes de confirmar o papel oculta o painel; recarregar repete.
+- **Merge da `main` (J3, J8, J9) em 05/12/2026:** conflitos de acréscimo resolvidos mantendo os dois lados; rótulos de motivo vêm do contrato da J3. Grants conferidos com as migrations reais (J3 → J9 → J4): os dois EXECUTE chegam a `ffcmapp_meus_casos_owner` e nenhum papel temporário persiste. Teste SQL → 0; prova conectada integrada pelas migrations → ok.
+- **Próximo passo:** gate, CI e merge; depois J4b. (6.4: `verificar:ativacao` e pr-pronto); depois J4b.
+- **Limite do runner:** no slot 2, até a Agenda da `main` dá 503 (cofre sem configuração); provas rodadas no slot 1.
+- **Bloqueadores:** nenhum para a J4a. A ativação depende da bancada conectada (tarefa 0.2) para a prova de navegador com dados.
+- **Decisões vigentes:** design §2, decisões da coordenação de 05/12/2026 (responsável + vínculo; exportação inalterada; contratos J3/J9; convite familiar segue desligado).
+- **Migration:** `20261208400000_meus_casos_gestao_caso.sql` (faixa 20261208400000–20261208499999, reservada pela coordenação em 05/12/2026; renumerar acima da `main` no merge). Rollback em `supabase/drafts/`. Nada aplicado em ambiente remoto.
 
 ## Bloqueadores
 
@@ -55,3 +95,39 @@ A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113)
 
 - Aprovação dos passos do tour por perfil, depois do rascunho (tarefa 15.1).
 - Validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos (B9), antes de dados reais.
+
+## J9 · Revisão do plano
+
+### Onde está
+
+FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivia-Growth/Francescapp/pull/221). A implementação usa o domínio exclusivo da agregadora `api` (E12). A tela do Plano mostra a data civil da próxima revisão, permite ajustar a cadência e oferece o registro ao CM vigente. Seu dia e Casos consomem a mesma projeção de lembretes, com uma linha por caso.
+
+### Decisões vigentes
+
+- Cadência inicial de 30 dias. Sem revisão registrada, usa o início do período ativo mais recente do acompanhamento e, na falta dele, a criação do primeiro objetivo do plano. Casos legados sem os dois marcos usam o cadastro do caso como data-base.
+- Em São Paulo, a revisão aparece nos sete dias anteriores e no dia do prazo. A partir do dia seguinte aparece como vencida. Encerrados e transferidos saem dos lembretes e da Central.
+- A Administradora pode ajustar a cadência. Registrar exige CM vigente com vínculo atual, inclusive quando o CM tem perfil de Administradora. A substituição usa a regra vigente de FR-037.
+- O registro é independente da revisão de um objetivo e recalcula o prazo. Substitui a decisão de novembro de não haver periodicidade obrigatória em `plano-cuidado-objetivos`.
+- A ordenação de implantação conjunta é J3 (#220), J8 (#222) e migration J9. A regra da Central chama a projeção de J9 para `plano_vencido`. A integração com o Portal acrescenta `plano_revisado`. Meus casos (J4) chama `operacao.proximas_revisoes_plano(uuid[])`, que serve também de fonte à Central e preserva o alcance do caso. Cada concessão de execução é limitada ao owner consumidor. A aplicação isolada de J9 não instala os consumidores ausentes.
+
+### Fronteiras e evidência
+
+- A Edge valida sessão, origem da escrita e esquema. A RPC revalida a sessão, a assinatura das mutações e o alcance do caso. Lê o CM sob as travas usadas por mudança de responsável e revogação. A versão esperada impede repetir uma gravação incerta ou sobrescrever uma alteração concorrente.
+- RLS e grants deixam as tabelas de histórico fora do acesso direto. O nome cifrado só entra na projeção autorizada do lembrete. O Portal recebe referências de revisões registradas com objetivo publicável e ainda publicáveis, sem teor clínico.
+- Revisão independente do diff `a806254f...5867b15d`: Spec aprovou com quatro ajustes, Padrões pediu isolamento da falha de chunk, composição sem duplicar consultas dos consumidores e uso do mesmo instante na Central. A nova rodada confere as correções.
+- **2.1 concluída.** Prova SQL focal passou no PostgreSQL descartável com `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-revisao-plano-local.sh`. Cobriu prazo padrão e fronteiras de data, ajuste por CM e Administradora, recalcular e limpar lembrete, negar outro caso, negar acesso sem atestado, negar vínculo revogado, filtrar projeção para a família e conferir a reabertura e o primeiro dia vencido. `pnpm run verificar:banco` confirmou 1/1 e aplicou a migration sobre o esquema descartável restaurado da referência de produção.
+- A prova SQL de J9 roda em dois clusters descartáveis, com e sem `ffcmapp_meus_casos_owner`. No cenário com o papel, a concessão permite consultar prazos vencidos e em dia, respeita o vínculo e recusa a consulta com a flag desligada ou mais de 2.000 IDs. A Central mantém acesso à projeção de vencidos.
+
+- **2.2 concluída.** Prova conectada isolada da J9 com Auth, PostgREST, Deno e Vault locais passou a 390 e 1440 px. Confirmou lembrete nos dois destinos, cadência ajustável, revisão por teclado, limpeza do lembrete, recusa a outro caso e preservação das telas quando falha o carregamento do módulo. O sino da equipe segue fora deste recorte.
+
+- **Integração local comprovada.** O checkout descartável `e1c3e219` reuniu J3 `f74b77d6`, J8 `ce812ca9` e a revisão da J9. A Central exibiu e removeu `plano_vencido` após o registro; a família vinculada recebeu `plano_revisado` pelo sino e outro vínculo recebeu 403. A J3 e a J9 usam o `statement_timestamp()` da instrução, inclusive na virada da data civil. A migration da J9 concede acesso às projeções sem redefinir as funções dos consumidores.
+- Capturas comparativas a 390 e 1440 px concluídas com verificação do recuo interno do painel na ficha. Evidências locais em `francescapp-jornadas-2026-12/evidencias/j9`. O gate inicial identificou a hipótese legada de que todo domínio tem Edge Function própria. O ajuste E12 passou em 23 testes da agregadora, encaminhamento e simulador.
+- **2.3 concluída.** O gate local `pnpm run verificar:pr` gravou o selo de `445354d3` após 1.200 testes Vitest e 263 cenários Playwright aprovados, checagem de Deno, suíte SQL da J9 e ensaio sobre a referência restaurada. Houve dois pulos no Vitest e 14 no Playwright. A prova conectada e os dois cenários SQL de autorização da J9 executaram. `scripts/pr-pronto.sh 223` tirou o PR do draft.
+- A primeira ativação no GitHub identificou a leitura assíncrona do prazo na fixture do teste de reconfirmação de audiência. A fixture agora responde às duas rotas de revisão antes de registrar a sequência da reconfirmação. As cinco provas de revogação e cancelamento passaram no Vitest local após esse ajuste.
+- Após integrar a fatia de Financeiro (#219), a migration da J9 passou a `20261208300000`, na faixa reservada pela coordenação e acima das versões vigentes da `main`. A suíte SQL da J9 passou com o novo nome e a referência local recebeu as migrations de Financeiro seguidas da J9. Os 37 testes afetados de roteamento, reconfirmação e resumo passaram.
+- Após integrar o #232, `scripts/prova-celular/revisao-plano-conectada.sh` passou a usar `pilha rodar` com o pooler do slot e as portas e o projeto fornecidos pela pilha. A prova conectada passou nos slots 2 e 3 a 390 e 1440 px. As portas de ambos os slots ficaram livres após cada execução.
+- A prova conjunta foi repetida após o merge de `origin/main` em `9184a787`, com J3 e J8 integradas. O slot 2 mostrou a revisão vencida na Central a 1440 px, retirou o motivo após a gravação e mostrou o aviso no sino a 390 px apenas para a família vinculada. A migration `20261208300000` vem depois das migrations de J3 e J8.
+
+### Próximo passo
+
+As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.
