@@ -419,6 +419,7 @@ type Fase =
 /** Consulta vinculada ao paciente; o servidor determina o acesso. */
 export type TarefaSugerida = {
   descricao: string;
+  tarefaId: string;
   confirmada: () => void;
   cancelar: () => void;
 };
@@ -602,7 +603,11 @@ export function TelaTarefasCuidado({
       <h4 className="m-0 text-item">Tarefa do modelo</h4>
       <Botao
         peso="discreto"
-        disabled={enviando !== null || recuperacaoFormId !== null}
+        disabled={
+          enviando !== null ||
+          recuperacaoFormId !== null ||
+          (!!tarefaDoModelo.current && (bloqueada || fase.fase !== 'pronta'))
+        }
         aoAtivar={() => {
           void (async () => {
             if (
@@ -699,7 +704,7 @@ export function TelaTarefasCuidado({
             onValidado={(tarefa) => {
               const criar = servicoAtual.current.criarTarefa;
               if (!criar) return;
-              const tarefaId = tarefaDoModelo.current ?? crypto.randomUUID();
+              const tarefaId = sugestao?.tarefaId ?? crypto.randomUUID();
               if (sugestao) tarefaDoModelo.current = tarefaId;
               const chave = crypto.randomUUID();
               void salvar(

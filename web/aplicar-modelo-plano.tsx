@@ -9,6 +9,7 @@ import { MarcaEstado } from './componentes/ui/marca-estado.js';
 
 type ComporTarefa = (
   descricao: string,
+  tarefaId: string,
   confirmada: () => void,
   cancelar: () => void,
 ) => Promise<ReactElement>;
@@ -41,6 +42,7 @@ export function AplicarModeloPlano({
   const painel = useRef<HTMLHeadingElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const tarefaEmEdicao = useRef(false);
+  const tarefasDoRascunho = useRef(new Map<string, string>());
 
   useEffect(() => {
     ativo.current = true;
@@ -67,6 +69,7 @@ export function AplicarModeloPlano({
         if (controle.signal.aborted) return;
         definirModelo(rascunho);
         definirImportados(new Set());
+        tarefasDoRascunho.current.clear();
       } else {
         const dados = await api.listarModelosPlano(controle.signal);
         if (controle.signal.aborted) return;
@@ -98,8 +101,11 @@ export function AplicarModeloPlano({
     definirEnviando(true);
     avisar('');
     try {
+      const tarefaId = tarefasDoRascunho.current.get(chave) ?? crypto.randomUUID();
+      tarefasDoRascunho.current.set(chave, tarefaId);
       const formulario = await comporTarefa(
         descricao,
+        tarefaId,
         () => finalizar(chave),
         () => {
           tarefaEmEdicao.current = false;

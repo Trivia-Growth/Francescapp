@@ -1,5 +1,5 @@
 import { BookOpen } from 'lucide-react';
-import { lazy, Suspense, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { ComandoModeloPlano, ModeloPlano } from '../packages/contracts/src/modelos-plano.js';
 import { type ClienteFFCM, mensagemFalha, resultadoIncerto } from './api.js';
 import { confirmar, confirmarDescarte } from './confirmacao.js';
@@ -23,15 +23,24 @@ export function BibliotecaModelosPlano({
   const [ocupada, ocupar] = useState(false);
   const [incerto, definirIncerto] = useState(false);
   const bloqueio = useRef(false);
+  const montada = useRef(true);
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+    };
+  }, []);
 
   async function ler(descartarEdicao = false) {
-    if (bloqueio.current) return;
+    if (bloqueio.current || !montada.current) return;
     bloqueio.current = true;
     consultar(true);
     ocupar(true);
     avisar('');
     try {
-      definirModelos(await api.listarModelosPlano());
+      const lidos = await api.listarModelosPlano();
+      if (!montada.current) return;
+      definirModelos(lidos);
       if (descartarEdicao) {
         editar(undefined);
         aoAlterar?.(false);
@@ -46,12 +55,13 @@ export function BibliotecaModelosPlano({
   }
 
   async function gravar(comando: ComandoModeloPlano) {
-    if (bloqueio.current || incerto) return;
+    if (bloqueio.current || incerto || !montada.current) return;
     bloqueio.current = true;
     ocupar(true);
     avisar('');
     try {
       const modelo = await api.gravarModeloPlano(comando);
+      if (!montada.current) return;
       definirModelos((atuais) =>
         [...(atuais?.filter(({ id }) => id !== modelo.id) ?? []), modelo].sort((a, b) =>
           a.nome.localeCompare(b.nome, 'pt-BR'),

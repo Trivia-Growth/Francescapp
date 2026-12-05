@@ -199,6 +199,24 @@ const objetivosCaso = () =>
   Number(sql(`select count(*) from cadastro.objetivo_cuidado where paciente_id='${caso}'`));
 const tarefasCaso = () =>
   Number(sql(`select count(*) from cadastro.tarefa_cuidado where paciente_id='${caso}'`));
+async function perderRespostaDaCriacao(pagina: Page, caminho: string) {
+  const filtro = (url: URL) => url.pathname === caminho;
+  const interceptar: Parameters<Page['route']>[1] = async (rota) => {
+    if (rota.request().method() !== 'POST') {
+      await rota.continue();
+      return;
+    }
+    await pagina.unroute(filtro, interceptar);
+    const resposta = await rota.fetch();
+    if (!resposta.ok()) {
+      await rota.fulfill({ response: resposta });
+      return;
+    }
+    await rota.abort('failed');
+  };
+  await pagina.route(filtro, interceptar);
+}
+
 const navegador = await chromium.launch();
 try {
   const anonimo = await navegador.newContext();
@@ -294,14 +312,32 @@ try {
       await expect(formulario.getByLabel('Como observar o progresso')).toHaveValue(
         modelo.objetivos[0].indicador,
       );
+      await expect(formulario.getByLabel('Resultado esperado')).toHaveValue(
+        modelo.objetivos[0].medida.resultadoEsperado,
+      );
+      await formulario
+        .getByLabel('Resultado esperado')
+        .fill('Rotina adaptada pactuada com a equipe.');
       await formulario
         .getByLabel('Objetivo', { exact: true })
         .fill('Objetivo adaptado para o caso fictício');
       await formulario.getByLabel('Responsável', { exact: true }).fill('Equipe fictícia');
       await formulario.getByLabel('Situação inicial').fill('Conferência inicial da rotina.');
       await formulario.getByLabel('Data de revisão').fill('20/12/2026');
+      await perderRespostaDaCriacao(pagina, `/api/pacientes/${caso}/plano`);
       await formulario.getByRole('button', { name: 'Salvar objetivo' }).click();
+      const descartar = formulario.getByRole('button', {
+        name: 'Descartar rascunho e confirmar criação',
+      });
+      await expect(descartar).toBeVisible();
+      await expect(pagina.getByText('Salvo no caso', { exact: true })).toHaveCount(0);
+      await descartar.click();
+      await pagina.getByRole('button', { name: 'Conferir e liberar', exact: true }).click();
       await expect(pagina.getByText('Salvo no caso', { exact: true })).toBeVisible();
+      await pagina.getByRole('button', { name: 'Entendi, liberar novo objetivo' }).click();
+      await expect(
+        pagina.getByText('Rotina adaptada pactuada com a equipe.', { exact: true }),
+      ).toBeVisible();
       assert.equal(objetivosCaso(), antesObjetivos + 1);
       assert.equal(
         sql(
@@ -330,7 +366,13 @@ try {
         .fill('Tarefa adaptada para o caso fictício');
       await tarefa.getByLabel('Responsável', { exact: true }).fill('Equipe fictícia');
       await tarefa.getByLabel('Prazo', { exact: true }).fill('20/12/2026');
+      await perderRespostaDaCriacao(pagina, `/api/pacientes/${caso}/tarefas`);
       await tarefa.getByRole('button', { name: 'Criar tarefa' }).click();
+      const consultar = tarefa.getByRole('button', { name: 'Consultar tarefas novamente' });
+      await expect(consultar).toBeVisible();
+      await expect(tarefa.getByRole('button', { name: 'Fechar tarefa' })).toBeDisabled();
+      await consultar.click();
+      await pagina.getByRole('button', { name: 'Consultar de novo', exact: true }).click();
       await expect(pagina.getByText('Salva no caso', { exact: true })).toBeVisible();
       assert.equal(tarefasCaso(), antesTarefas + 1);
     }

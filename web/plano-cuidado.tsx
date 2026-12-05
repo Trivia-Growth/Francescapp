@@ -516,6 +516,7 @@ function FormularioObjetivo({
   aoGravado,
   aoBloquear,
   aoCriacaoIncerta,
+  aoReservar,
   aoGravandoMudou,
   aoAlterado,
   focarAoAbrir = false,
@@ -537,6 +538,7 @@ function FormularioObjetivo({
   /** Criação incerta: a barreira tranca de novo IMEDIATAMENTE, antes mesmo de
    *  "Descartar rascunho" — o envio ainda pode se confirmar sozinho no servidor. */
   aoCriacaoIncerta: () => void;
+  aoReservar?: (reservaId: string) => void;
   aoGravandoMudou: (emCurso: boolean) => void;
   aoAlterado: () => void;
   focarAoAbrir?: boolean;
@@ -619,7 +621,9 @@ function FormularioObjetivo({
           motivo: motivo ?? '',
           visibilidade: audiencia,
         })
-      : servicoAtual.current.ciclo.criar(pacienteId, validado.data, audiencia);
+      : aoReservar
+        ? servicoAtual.current.ciclo.criar(pacienteId, validado.data, audiencia, aoReservar)
+        : servicoAtual.current.ciclo.criar(pacienteId, validado.data, audiencia);
     operacao.then(
       () => {
         aoGravandoMudou(false);
@@ -1077,6 +1081,7 @@ function BarreiraPlano({
   ocupado,
   definirOcupado,
   aoLiberar,
+  aoResolverModelo,
 }: {
   ciclo: ReturnType<typeof criarCicloPlano>;
   pacienteId: string;
@@ -1087,6 +1092,7 @@ function BarreiraPlano({
   ocupado: boolean;
   definirOcupado: (valor: boolean) => void;
   aoLiberar: () => void;
+  aoResolverModelo: (reservaId: string, confirmada: boolean) => void;
 }) {
   const [fase, definirFase] = useState<FaseBarreira>('inicial');
   const [aviso, definirAviso] = useState(
@@ -1121,7 +1127,8 @@ function BarreiraPlano({
           });
           return;
         }
-        const resultado = situacao.resultado_pendente.resultado;
+        const { resultado, reserva_id } = situacao.resultado_pendente;
+        aoResolverModelo(reserva_id, resultado === 'confirmada');
         flushSync(() => {
           definirAviso(
             resultado === 'confirmada'
@@ -1141,7 +1148,7 @@ function BarreiraPlano({
         definirOcupado(false);
       });
     });
-  }, [ciclo, pacienteId, descartarAcesso, concluirSemPendencia, definirOcupado]);
+  }, [ciclo, pacienteId, descartarAcesso, concluirSemPendencia, definirOcupado, aoResolverModelo]);
 
   const reconhecerPendente = useCallback(() => {
     flushSync(() => definirOcupado(true));
@@ -1222,6 +1229,7 @@ export function TelaPlanoCuidado({
     api: ClienteFFCM;
     comporTarefa: (
       descricao: string,
+      tarefaId: string,
       confirmada: () => void,
       cancelar: () => void,
     ) => Promise<ReactElement>;
@@ -1240,6 +1248,13 @@ export function TelaPlanoCuidado({
   const [tarefaAberta, definirTarefaAberta] = useState(false);
   const intencaoCriacao = useRef(abrirCriacao ? pacienteId : null);
   const focarAoAbrir = useRef(false);
+  const reservaModelo = useRef<{ id: string; confirmada: () => void } | undefined>(undefined);
+  const resolverModelo = useCallback((reservaId: string, confirmada: boolean) => {
+    const reserva = reservaModelo.current;
+    if (!reserva || reserva.id !== reservaId) return;
+    reservaModelo.current = undefined;
+    if (confirmada) reserva.confirmada();
+  }, []);
   const cursoresAnterioresRef = useRef<(string | undefined)[]>([]);
 
   const servicoAtual = useRef(servico);
@@ -1368,6 +1383,7 @@ export function TelaPlanoCuidado({
   }, [consultar]);
 
   const aoLiberarBarreira = useCallback(() => {
+    reservaModelo.current = undefined;
     flushSync(() => {
       definirCriacaoIncerta(false);
       definirBloqueada(false);
@@ -1397,7 +1413,7 @@ export function TelaPlanoCuidado({
           <AplicarModeloPlano
             api={modelos.api}
             pacienteId={pacienteId}
-            objetivoAberto={formAberto !== null}
+            objetivoAberto={formAberto !== null || !!reservaModelo.current}
             abrirObjetivo={(sugestao, confirmada) =>
               fase.fase === 'pronta' && tentarAbrir({ sugestao, confirmada }, true)
             }
@@ -1469,6 +1485,7 @@ export function TelaPlanoCuidado({
           ocupado={ocupadoBarreira}
           definirOcupado={definirOcupadoBarreira}
           aoLiberar={aoLiberarBarreira}
+          aoResolverModelo={resolverModelo}
         />
       ) : null}
 
@@ -1536,10 +1553,18 @@ export function TelaPlanoCuidado({
               aoGravado={(eraNovo) => {
                 if (eraNovo && typeof formAberto === 'object' && 'confirmada' in formAberto)
                   formAberto.confirmada();
+                if (eraNovo) reservaModelo.current = undefined;
                 aoGravado(eraNovo);
               }}
               aoBloquear={definirBloqueada}
               aoCriacaoIncerta={() => definirCriacaoIncerta(true)}
+              aoReservar={
+                typeof formAberto === 'object' && 'confirmada' in formAberto
+                  ? (id) => {
+                      reservaModelo.current = { id, confirmada: formAberto.confirmada };
+                    }
+                  : undefined
+              }
               aoGravandoMudou={definirGravando}
               aoAlterado={() => avisarPendente.current(true)}
             />

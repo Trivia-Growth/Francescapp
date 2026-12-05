@@ -2252,9 +2252,10 @@ function secoesDaFicha(
           abrirCriacao,
           modelos: {
             api,
-            comporTarefa: (descricao, confirmada, cancelar) =>
+            comporTarefa: (descricao, tarefaId, confirmada, cancelar) =>
               comporSecaoTarefas(aberto.pacienteId, pendente, acessoPerdido, {
                 descricao,
+                tarefaId,
                 confirmada,
                 cancelar,
               }),

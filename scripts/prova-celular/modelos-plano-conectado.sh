@@ -3,6 +3,9 @@
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
+if [ "${FFCM_TRAVA_DETIDA_TESTES:-}" != 1 ]; then
+  exec scripts/local/com-trava.sh testes "$raiz/scripts/prova-celular/modelos-plano-conectado.sh" "$@"
+fi
 guarda="$raiz/scripts/local/guarda-local.sh"
 mkdir -p "${1:?Diretório das capturas}"
 FFCM_B6_CAPTURAS=$(CDPATH= cd -- "$1" && pwd)
