@@ -130,6 +130,12 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 - [x] 4.3.1 Compor a faixa institucional, as cinco etapas ilustradas e a galeria em Como funciona. Usar Configuração (FR-041) para textos e publicação voluntária pelo Administrador, com confirmação explícita da autorização externa, autoria, data, auditoria e retirada. Ocultar conteúdo ausente; mostrar indicação a preencher ao Administrador. Comprovar autenticação, alçada de gravação e retirada em nova leitura, e comparar a composição em 390 e 1440 px com R2/R3. **SC-VIS-028-A/B/C, FR-041.**
 - Evolução a confirmar: aceite da publicação de imagem pelo próprio integrante em seu login.
 
+## Jornadas · Fatia 2
+
+- [x] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.
+
+- [x] J2.2 Na Semana, mostrar turnos abertos nos dias realmente cruzados. A partir de 24 horas completas, indicar o tempo em aberto e a verificação. Provar a semana futura sem plantões projetados e a negativa após revogar diretamente a sessão no Auth. **SC-VIS-036-B/C.**
+
 ## Jornadas · Fatia 1
 
 - [ ] J1.1 Lateral por perfil e menus honestos. **VIS-037, SC-VIS-037-A/B.** Tirar os atalhos “Escolher caso para…” da lateral, da gaveta e de Seu dia; busca do topo com pessoas da carteira; recusa anunciada de seção por endereço; seletor por nome no Financeiro; lateral pronta para o perfil `financeiro` (D1) e grupo “Gestão do caso” na Ficha (D3). Provar por roteiro Playwright clique a clique por perfil, teclado e 390 px, com capturas antes × depois.

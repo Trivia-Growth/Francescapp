@@ -25,6 +25,10 @@ Esta entrega afeta documentação de produto e design, auditoria, protótipo de 
 
 [Direção e leitura das referências](design.md) · [Requisitos e cenários](specs/interface-e-navegacao/spec.md) · [Tarefas](tasks.md) · [Gabarito original](../../../docs/auditoria-visual-2026-12/gabarito-visual.html) · [Estudo funcional](../../../docs/auditoria-visual-2026-12/prancha-redesign.html)
 
+## Agenda da operação · jornadas 2
+
+Destino de leitura para a equipe, com escala e turnos operacionais no período, filtros por caso e profissional e navegação à Ficha. Mantém a audiência por vínculo vigente para profissionais, inclusive Case Managers e profissionais com habilitação financeira. A família conserva sua agenda publicada. A realização de compromissos segue na fatia 6 das jornadas. O dono confirmou a origem interna, com Google como espelho opcional.
+
 ## Lateral por perfil · jornadas 1
 
 Cada item da lateral passa a levar a uma tela própria. Os atalhos “Escolher caso para…” saem da lateral, da gaveta e de Seu dia, a busca do topo encontra pessoas, a seção negada por endereço é anunciada e o Financeiro escolhe profissional e caso pelo nome. A lateral recebe o perfil `financeiro` sem destinos clínicos (D1) e a Ficha agrupa a Gestão do caso (D3). Sem contrato novo e sem migration.
