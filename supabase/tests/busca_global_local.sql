@@ -152,7 +152,7 @@ begin
   -- Doubles do contrato opcional: a função ausente foi provada no começo.
   -- Sem EXECUTE o corpo não roda, e uma função com grant ainda passa pela interseção de casos.
   execute format($ext$
-    create function operacao.compromissos_busca(integer)
+    create function operacao.compromissos_busca_familia(integer)
     returns table (compromisso_id uuid, paciente_id uuid, inicio timestamptz, fim timestamptz,
       tipo text, situacao text, completo boolean)
     language sql set search_path = '' as $f$
@@ -164,11 +164,11 @@ begin
           'sessao', 'confirmado', false)
     $f$
   $ext$, caso_a, caso_b);
-  revoke all on function operacao.compromissos_busca(integer) from public,anon,authenticated,service_role;
+  revoke all on function operacao.compromissos_busca_familia(integer) from public,anon,authenticated,service_role;
   if pg_temp.pedir_busca(sid_fam,'{"tipo":"compromisso"}')->'tem_extensao' is distinct from 'false'::jsonb then
     raise exception 'EXTENSAO_SEM_GRANT';
   end if;
-  grant execute on function operacao.compromissos_busca(integer) to ffcmapp_busca_owner;
+  grant execute on function operacao.compromissos_busca_familia(integer) to ffcmapp_busca_owner;
   resposta := pg_temp.pedir_busca(sid_fam,'{"tipo":"compromisso"}');
   if resposta->'tem_extensao' is distinct from 'true'::jsonb
     or jsonb_array_length(resposta->'compromissos') is distinct from 1

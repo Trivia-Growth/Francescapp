@@ -113,12 +113,9 @@ declare
   rede jsonb := '[]';
   equipe jsonb := '[]';
   compromissos jsonb := null;
-  extensao regprocedure := to_regprocedure('operacao.compromissos_busca(integer)');
-  tem_extensao boolean := extensao is not null
-    and has_function_privilege(current_user, extensao, 'EXECUTE')
-    and not has_function_privilege('anon', extensao, 'EXECUTE')
-    and not has_function_privilege('authenticated', extensao, 'EXECUTE')
-    and not has_function_privilege('service_role', extensao, 'EXECUTE');
+  fonte_compromissos text;
+  extensao regprocedure;
+  tem_extensao boolean;
 begin
   if ator is null or p_sessao_id is null or p_request_id is null
     or p_sessao_id::text is distinct from auth_privado.jwt()->>'session_id' then
@@ -174,6 +171,14 @@ begin
   -- pelos domínios da Rede, dos Documentos da equipe e da Agenda.
   clinico := perfil <> 'familia'
     and (identidade.contexto_acesso_vigente(false)->>'perfil' = perfil) is true;
+  fonte_compromissos := case when perfil = 'familia' then 'compromissos_busca_familia'
+    else 'compromissos_busca' end;
+  extensao := to_regprocedure(format('operacao.%I(integer)', fonte_compromissos));
+  tem_extensao := extensao is not null
+    and has_function_privilege(current_user, extensao, 'EXECUTE')
+    and not has_function_privilege('anon', extensao, 'EXECUTE')
+    and not has_function_privilege('authenticated', extensao, 'EXECUTE')
+    and not has_function_privilege('service_role', extensao, 'EXECUTE');
   if tipo is null or tipo = 'caso' then
     select coalesce(jsonb_agg(jsonb_build_object(
       'paciente_id', p.id, 'nome', p.nome_cifrado, 'nome_preferencia', p.nome_preferencia_cifrado,
@@ -232,18 +237,18 @@ begin
   end if;
   if (tipo is null or tipo = 'compromisso') and tem_extensao and (clinico or perfil = 'familia') then
     -- A J5 aplica o seu gate antes do limite. A interseção também preserva o recorte de casos.
-    execute $projecao$
+    execute format($projecao$
       select coalesce(jsonb_agg(candidatos.item order by candidatos.ordem), '[]'::jsonb)
       from (
         select jsonb_build_object('id', c.compromisso_id, 'tipo', c.tipo, 'inicio', c.inicio,
           'caso', jsonb_build_object('paciente_id', p.id, 'nome', p.nome_cifrado,
             'nome_preferencia', p.nome_preferencia_cifrado, 'versao', p.versao)) item, c.ordem
-        from operacao.compromissos_busca($1) with ordinality
+        from operacao.%I($1) with ordinality
           c(compromisso_id, paciente_id, inicio, fim, tipo, situacao, completo, ordem)
         join cadastro.paciente p on p.id = c.paciente_id
         order by c.ordem limit $1
       ) candidatos
-    $projecao$
+    $projecao$, fonte_compromissos)
       into compromissos using limite + 1;
   end if;
 
@@ -264,6 +269,7 @@ declare
   dono constant text := 'ffcmapp_compromissos_caso_owner';
   migrador text := current_user;
   acesso_temporario boolean;
+  agenda_instalada boolean := to_regprocedure('api.compromissos_familia(uuid,uuid,uuid,jsonb)') is not null;
 begin
   if funcao is null then return; end if;
   if not exists(select 1 from pg_proc f where f.oid = funcao and f.proowner = to_regrole(dono) and f.prosecdef) then
@@ -277,9 +283,43 @@ begin
     end if;
     execute format('grant %I to %I with inherit false, set true granted by %I', dono, migrador, migrador);
   end if;
+  if agenda_instalada then
+    grant create on schema operacao to ffcmapp_compromissos_caso_owner;
+  end if;
   perform set_config('role', dono, true);
   grant execute on function operacao.compromissos_busca(integer) to ffcmapp_busca_owner;
+  if agenda_instalada then
+    -- A busca da família se restringe aos mesmos 60 cartões por caso que a Agenda monta.
+    -- A versão vigente, o vínculo, a audiência e a janela são aplicados antes dos limites.
+    create function operacao.compromissos_busca_familia(p_limite integer)
+    returns table (compromisso_id uuid, paciente_id uuid, inicio timestamptz, fim timestamptz,
+      tipo text, situacao text, completo boolean)
+    language sql stable security definer set search_path = '' set row_security = on as $familia$
+      with casos as (
+        select ac.paciente_id from cadastro.acesso_paciente ac
+        join public.usuario u on u.id = ac.usuario_id
+        where u.id = (select auth_privado.uid()) and u.ativo and u.perfil = 'familia'
+          and ac.revogada_em is null and operacao.compromisso_ativo(true)
+      ), agenda as (
+        select v.compromisso_id, v.paciente_id, v.inicio, v.fim, v.tipo, v.situacao,
+          row_number() over (partition by v.paciente_id order by v.inicio, v.compromisso_id) posicao
+        from operacao.compromissos_vigentes(array(select c.paciente_id from casos c)) v
+        where p_limite between 1 and 101
+          and v.audiencia = 'equipe_e_familia' and v.fim > statement_timestamp()
+      )
+      select a.compromisso_id, a.paciente_id, a.inicio, a.fim, a.tipo, a.situacao, false
+      from agenda a where a.posicao <= 60
+      order by a.inicio, a.compromisso_id
+      limit greatest(least(coalesce(p_limite, 0), 101), 0)
+    $familia$;
+    revoke all on function operacao.compromissos_busca_familia(integer)
+      from public, anon, authenticated, service_role;
+    grant execute on function operacao.compromissos_busca_familia(integer) to ffcmapp_busca_owner;
+  end if;
   perform set_config('role', migrador, true);
+  if agenda_instalada then
+    revoke create on schema operacao from ffcmapp_compromissos_caso_owner;
+  end if;
   if acesso_temporario then
     execute format('revoke %I from %I granted by %I', dono, migrador, migrador);
   end if;

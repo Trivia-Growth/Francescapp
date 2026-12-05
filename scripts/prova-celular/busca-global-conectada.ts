@@ -31,6 +31,9 @@ const nomeCaso = 'Auróra Fictícia';
 const titulo = 'Plano Aurora publicado';
 const compromissoPublicado = crypto.randomUUID();
 const compromissoInterno = crypto.randomUUID();
+const compromissoEncerrado = crypto.randomUUID();
+const operacaoFinanceiro = crypto.randomUUID();
+const senhaFinanceiro = 'Senha-ficticia-da-prova-J14!';
 // 02h UTC pertence ao dia anterior em São Paulo.
 const dataUtc = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const inicioCompromisso = new Date(`${dataUtc}T02:00:00Z`);
@@ -127,6 +130,14 @@ const nomes = await Promise.all([nome(caso, nomeCaso), nome(outroCaso, 'Marina S
 
 sql(`
 begin;
+do $$ begin
+  if not has_function_privilege('ffcmapp_busca_owner','operacao.compromissos_busca_familia(integer)','EXECUTE')
+    or has_function_privilege('anon','operacao.compromissos_busca_familia(integer)','EXECUTE')
+    or has_function_privilege('authenticated','operacao.compromissos_busca_familia(integer)','EXECUTE')
+    or has_function_privilege('service_role','operacao.compromissos_busca_familia(integer)','EXECUTE') then
+    raise exception 'GRANT_PROJECAO_FAMILIAR_INCORRETO';
+  end if;
+end $$;
 set local session_replication_role = replica;
 update cadastro.paciente set nome_cifrado=${nomes[0]} where id='${caso}';
 update cadastro.paciente set nome_cifrado=${nomes[1]} where id='${outroCaso}';
@@ -134,6 +145,32 @@ set local session_replication_role = origin;
 update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';
 update public.usuario set ativo = true, perfil = 'financeiro' where id = '${pessoa(5)}';
 update identidade.concessao_equipe set perfil = 'financeiro' where usuario_id = '${pessoa(5)}';
+-- Conta gerenciada ativa. A prova abre a sessão pelo login interno real da API.
+delete from auth.identities where user_id='${pessoa(3)}';
+update auth.users set encrypted_password=extensions.crypt(${literal(senhaFinanceiro)},extensions.gen_salt('bf')),
+  raw_app_meta_data=jsonb_build_object('provider','email','providers',array['email'],
+    'ffcm_provisionamento_id','${operacaoFinanceiro}') where id='${pessoa(3)}';
+insert into auth.identities(provider_id,user_id,identity_data,provider,created_at,updated_at)
+  select id::text,id,jsonb_build_object('sub',id,'email',email,'email_verified',true),'email',now(),now()
+  from auth.users where id='${pessoa(3)}';
+insert into public.usuario(id,perfil,ativo) values('${pessoa(3)}','financeiro',true);
+insert into identidade.concessao_equipe
+  (id,usuario_id,perfil,metodo,estado,email_cifrado,email_hmac,motivo_cifrado,vinculada_em)
+  values('${operacaoFinanceiro}','${pessoa(3)}','financeiro','interno','vinculada','{}',
+    identidade.email_auth_hmac_nativo('${pessoa(3)}'),'{}',now());
+insert into identidade.acesso_gerenciado
+  (operacao_id,usuario_id,concessao_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,
+   funcao,metodo,estado,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+  values('${operacaoFinanceiro}','${pessoa(3)}','${operacaoFinanceiro}','{}','{}','{}',
+    identidade.email_auth_hmac_nativo('${pessoa(3)}'),'financeiro','interno','ativo',
+    '${pessoa(1)}','j14-financeiro-interno',repeat('a',43));
+insert into cadastro.compromisso_caso(id,paciente_id,criado_por_usuario_id)
+ values('${compromissoEncerrado}','${caso}','${pessoa(1)}');
+insert into cadastro.compromisso_caso_versao
+ (id,compromisso_id,paciente_id,versao,tipo,profissional_usuario_id,inicio,fim,modalidade,
+  audiencia,situacao,autor_usuario_id)
+ values(gen_random_uuid(),'${compromissoEncerrado}','${caso}',1,'sessao','${pessoa(2)}',
+   now()-interval '25 hours',now()-interval '1 day','presencial','equipe_e_familia','previsto','${pessoa(1)}');
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
   select gen_random_uuid(),paciente_id,'${pessoa(4)}','${pessoa(1)}',motivo_concessao_cifrado
   from cadastro.acesso_paciente where paciente_id='${caso}' and usuario_id='${pessoa(2)}';
@@ -175,12 +212,9 @@ try {
     { id: 'case-manager', n: 4, modo: 'google' },
     { id: 'familia', n: 6, modo: 'interno' },
     { id: 'financeiro', n: 5, modo: 'google' },
+    { id: 'financeiro-interno', n: 3, modo: 'interno' },
   ]) {
     for (const largura of [390, 1440]) {
-      const conta = await criarSessaoFicticia(ambiente, perfil.n, {
-        fluxo,
-        ...(perfil.modo === 'interno' ? { metodoAuth: 'password' } : {}),
-      });
       const contexto = await navegador.newContext({
         viewport: { width: largura, height: largura === 390 ? 844 : 900 },
         locale: 'pt-BR',
@@ -190,20 +224,37 @@ try {
       await contexto.route('**/*', (rota) =>
         new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
       );
-      await contexto.addCookies(
-        [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
-      );
+      let sid = sessao(perfil.n);
+      if (perfil.id === 'financeiro-interno') {
+        const login = await contexto.request.post(`${origem}/api/auth/interno`, {
+          headers: { origin: origem, 'x-fluxo': fluxo },
+          data: { email: `pessoa-ficticia-${perfil.n}@example.test`, senha: senhaFinanceiro },
+        });
+        assert.equal(login.status(), 200, await login.text());
+        const { dados } = await login.json();
+        assert.equal(dados.usuario.perfil, 'financeiro');
+        assert.match(dados.session_id, /^[0-9a-f-]{36}$/);
+        sid = dados.session_id;
+      } else {
+        const conta = await criarSessaoFicticia(ambiente, perfil.n, {
+          fluxo,
+          ...(perfil.modo === 'interno' ? { metodoAuth: 'password' } : {}),
+        });
+        await contexto.addCookies(
+          [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+        );
+      }
       await contexto.addInitScript(
         ({ sid, fluxo, modo }) => {
           sessionStorage.setItem('modo-acesso', modo);
           sessionStorage.setItem(`fluxo-${modo}`, fluxo);
           sessionStorage.setItem(`sessao-${modo}`, sid);
         },
-        { sid: sessao(perfil.n), fluxo, modo: perfil.modo },
+        { sid, fluxo, modo: perfil.modo },
       );
 
-      const headers = { 'x-sessao': sessao(perfil.n), 'x-fluxo': fluxo, origin: origem };
-      const financeiro = perfil.id === 'financeiro';
+      const headers = { 'x-sessao': sid, 'x-fluxo': fluxo, origin: origem };
+      const financeiro = perfil.id.startsWith('financeiro');
       const familia = perfil.id === 'familia';
       const administradora = perfil.id === 'administradora';
       if (administradora && largura === 390) {
@@ -246,7 +297,15 @@ try {
           dados.itens.map(({ tipo }) => tipo),
           familia
             ? ['caso', 'documento', 'compromisso']
-            : ['caso', 'pessoa', 'documento', 'documento', 'compromisso', 'compromisso'],
+            : [
+                'caso',
+                'pessoa',
+                'documento',
+                'documento',
+                'compromisso',
+                'compromisso',
+                'compromisso',
+              ],
           `Grupos do perfil ${perfil.id}`,
         );
         const compromissos = dados.itens.filter(({ tipo }) => tipo === 'compromisso');
@@ -258,6 +317,15 @@ try {
           compromissos.some(({ id }) => id === compromissoInterno),
           !familia,
         );
+        assert.equal(
+          compromissos.some(({ id }) => id === compromissoEncerrado),
+          !familia,
+        );
+      } else {
+        const erro = await direta.json();
+        assert.equal(erro.erro.codigo, 'sem_permissao');
+        assert.ok(!('dados' in erro));
+        assert.doesNotMatch(JSON.stringify(erro), /Auróra|compromissos|itens|parcial/);
       }
       if (perfil.id === 'profissional' || familia) {
         const semVinculo = await contexto.request.post(origem + caminhoBuscaGlobal, {
@@ -289,6 +357,7 @@ try {
       } else {
         const busca = pagina.getByRole('search', { name: 'Destinos' });
         await expect(busca.getByRole('link', { name: titulo })).toBeVisible();
+        await expect(busca.getByText('Digite pelo menos dois caracteres.')).toHaveCount(0);
         await expect(busca.getByRole('link', { name: 'Aurora da Rede' })).toHaveCount(
           familia ? 0 : 1,
         );
@@ -345,6 +414,33 @@ try {
           path: join(saida, `compromisso-${perfil.id}-${largura}.png`),
           animations: 'disabled',
         });
+      }
+      if (familia && largura === 1440) {
+        // A consulta já publicada ocupa a primeira posição. A reunião ocupa a 61ª.
+        sql(`
+          with novos as materialized (
+            select gen_random_uuid() id, ${literal(inicioCompromisso.toISOString())}::timestamptz
+              + g * interval '2 hours' inicio, case when g = 60 then 'reuniao' else 'sessao' end tipo
+            from generate_series(1,60) g
+          ), compromissos as (
+            insert into cadastro.compromisso_caso(id,paciente_id,criado_por_usuario_id)
+            select id,'${caso}','${pessoa(1)}' from novos returning id,paciente_id
+          )
+          insert into cadastro.compromisso_caso_versao
+            (id,compromisso_id,paciente_id,versao,tipo,profissional_usuario_id,inicio,fim,modalidade,
+             audiencia,situacao,autor_usuario_id)
+          select gen_random_uuid(),c.id,c.paciente_id,1,n.tipo,'${pessoa(2)}',n.inicio,
+            n.inicio+interval '1 hour','presencial','equipe_e_familia','previsto','${pessoa(1)}'
+          from compromissos c join novos n on n.id=c.id;
+        `);
+        const foraDaAgenda = await contexto.request.post(origem + caminhoBuscaGlobal, {
+          headers,
+          data: { q: 'reuniao', tipo: 'compromisso' },
+        });
+        assert.equal(foraDaAgenda.status(), 200, await foraDaAgenda.text());
+        const dados = respostaBuscaSchema.parse((await foraDaAgenda.json()).dados);
+        assert.deepEqual(dados.itens, []);
+        assert.deepEqual(dados.parcial, []);
       }
       await contexto.close();
     }

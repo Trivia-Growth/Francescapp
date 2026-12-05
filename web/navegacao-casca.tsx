@@ -289,7 +289,7 @@ function BuscaDestinos({
   }>();
   const campo = useRef<HTMLInputElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
-  const resultados = useRef<HTMLDivElement>(null);
+  const resultados = useRef<HTMLElement>(null);
   const consulta = normalizarTermoBusca(texto);
   const encontrados = aberta
     ? destinos.filter(({ rotulo }) => normalizarTermoBusca(rotulo).includes(consulta))
@@ -304,6 +304,11 @@ function BuscaDestinos({
   const leituraAtual = consultaAtiva && leitura?.chave === chave ? leitura : undefined;
   const itens = leituraAtual?.dados?.itens ?? [];
   const total = encontrados.length + itens.length;
+  const descricaoBusca = dicaBusca
+    ? 'casca-busca-escopo'
+    : total > 0
+      ? 'casca-busca-teclado'
+      : undefined;
   const carteira = destinos.find(({ id }) => id === 'carteira');
   const rotuloBusca = buscarGlobal ? 'Buscar no Francescato' : 'Buscar destinos';
 
@@ -443,7 +448,8 @@ function BuscaDestinos({
               maxLength={100}
               aria-keyshortcuts="Control+K Meta+K"
               spellCheck={false}
-              aria-describedby={aberta && dicaBusca ? 'casca-busca-escopo' : undefined}
+              aria-controls={aberta ? 'casca-busca-resultados' : undefined}
+              aria-describedby={aberta ? descricaoBusca : undefined}
               onFocus={() => definirAberta(true)}
               onClick={() => definirAberta(true)}
               onChange={(evento) => {
@@ -455,8 +461,19 @@ function BuscaDestinos({
           </label>
         </form>
         {aberta ? (
-          <div className="casca-busca-resultados" ref={resultados}>
-            {dicaBusca ? <p id="casca-busca-escopo">{dicaBusca}</p> : null}
+          <section
+            id="casca-busca-resultados"
+            className="casca-busca-resultados"
+            aria-label="Resultados da busca"
+            ref={resultados}
+          >
+            {dicaBusca ? (
+              <p id="casca-busca-escopo">{dicaBusca}</p>
+            ) : total > 0 ? (
+              <span className="sr-only" id="casca-busca-teclado">
+                Use as setas para percorrer os resultados e Enter para abrir.
+              </span>
+            ) : null}
             <output
               className={
                 total > 0 && (!consultaAtiva || leituraAtual?.dados) ? 'sr-only' : undefined
@@ -474,7 +491,10 @@ function BuscaDestinos({
               <button
                 type="button"
                 className="casca-busca-tentar"
-                onClick={() => tentarNovamente((atual) => atual + 1)}
+                onClick={() => {
+                  campo.current?.focus();
+                  tentarNovamente((atual) => atual + 1);
+                }}
               >
                 Tentar novamente
               </button>
@@ -572,7 +592,7 @@ function BuscaDestinos({
                 </select>
               </label>
             ) : null}
-          </div>
+          </section>
         ) : null}
         {aberta ? (
           <button

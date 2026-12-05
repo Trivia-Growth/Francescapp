@@ -144,6 +144,12 @@ it('mostra a dica da busca global só abaixo de dois caracteres', async () => {
   expect(campo.getAttribute('aria-describedby')).toBeNull();
   await busca.findByRole('link', { name: 'Aurora' });
   expect(busca.queryByText(dica)).toBeNull();
+  expect(
+    busca.getByRole('searchbox', { description: /Use as setas para percorrer os resultados/ }),
+  ).toBe(campo);
+  expect(campo.getAttribute('aria-controls')).toBe(
+    busca.getByRole('region', { name: 'Resultados da busca' }).id,
+  );
 
   fireEvent.change(campo, { target: { value: 'a' } });
   expect(busca.getByText(dica)).toBeDefined();
@@ -179,15 +185,22 @@ it.each([false, true])('preserva ID do compromisso no destino (família = %s)', 
   );
 });
 
-it('anuncia a falha da busca sem esconder os destinos', async () => {
+it('anuncia a falha da busca, preserva os destinos e devolve o foco ao tentar novamente', async () => {
   const buscarGlobal = vi.fn<BuscarGlobal>(async () => {
     throw new Error('indisponível');
   });
   montar({ administracao: false }, 1440, buscarGlobal);
   const busca = within(screen.getByRole('banner'));
-  fireEvent.change(busca.getByRole('searchbox'), { target: { value: 'como' } });
+  const campo = busca.getByRole('searchbox');
+  fireEvent.change(campo, { target: { value: 'como' } });
   expect(await busca.findByText('Não foi possível concluir a busca.')).toBeDefined();
   expect(busca.getByRole('link', { name: 'Como funciona' })).toBeDefined();
+  const tentar = busca.getByRole('button', { name: 'Tentar novamente' });
+  tentar.focus();
+  fireEvent.click(tentar);
+  expect(document.activeElement).toBe(campo);
+  expect(await busca.findByText('Não foi possível concluir a busca.')).toBeDefined();
+  expect(buscarGlobal).toHaveBeenCalledTimes(2);
 });
 
 it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso para…"', () => {
