@@ -1,6 +1,6 @@
 # Estado · financeiro-perfil-proprio
 
-**Onde está:** tarefas 1 a 4.1 concluídas no PR #219 (draft), branch `claude/financeiro-perfil-proprio`, base `origin/main` sincronizada por merge normal; revisão independente concluída sem bloqueante. Falta `pr-pronto`, CI e aprovação do dono.
+**Onde está:** todas as tarefas concluídas no PR #219 (fora de draft), branch `claude/financeiro-perfil-proprio`, base `origin/main` sincronizada por merge normal (Agenda #214 e pilhas #216 incluídas). Migrations renumeradas para `20261206400000` e `20261206400100` (faixa da fatia 7, acima da maior da main). Aguarda aprovação visual e de merge do dono.
 
 **Decisões vigentes:** D1 do dono de 04/12/2026 (perfil próprio, sem clínico, sem vínculo). Rodada 3 de 04/12 (base da fatia 8) registrada em `design.md`. Nenhuma conta de produção muda sozinha; conversão é ato do Administrador.
 
@@ -44,9 +44,13 @@ Prova SQL A–E verde após esta rodada.
 
 `verificar:ativacao` com Deno no PATH: rc=0 (Vitest 210 + 137 + 372 + 853 + 1.215 ok, pulados os já previstos; Playwright 263 ok e 14 pulados). Uma rodada anterior teve 2 timeouts em `ficha-casca.pw.ts` enquanto o worktree era editado; o arquivo isolado passou 15/15 e a rodada limpa passou inteira. `verificar-banco`: 2/3 ok + 1 falha esperada já registrada; `base-producao.sh` com todas as provas `*_producao` verde, inclusive concorrência e fases A–E.
 
+## Selo e CI (05/12/2026, HEAD `6e2d3b73`)
+
+`verificar:pr` (com `VITEST_MAX_WORKERS=2`): Vitest 2.282 ok, Playwright 263 ok e 14 pulados, Deno ok, banco 2/3 + 1 falha esperada, `base-producao.sh` com concorrência e fases A–E verdes; selo gravado. Uma rodada anterior teve um timeout em `acesso-casca-sistema.pw.ts` com a VM em carga ~100; a rodada com a VM calma passou inteira. `scripts/pr-pronto.sh` tirou o PR de draft. CI: `verificar-ativacao` e `verificar-banco` verdes (ffcmapp-old ignorado por instrução).
+
 ## Próximo passo
 
-`scripts/pr-pronto.sh`, CI verde e aprovação visual do dono.
+Aprovação visual e de merge do dono. Nada aplicado em produção; a conversão das contas reais depende dele.
 
 ## Pendências e bloqueadores
 
