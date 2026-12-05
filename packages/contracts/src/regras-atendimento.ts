@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  chaveMembroAcolhimento,
+  chaveTextoAcolhimento,
+  membroAcolhimentoPublicadoSchema,
+  textoProntoAcolhimento,
+} from './acolhimento.ts';
 import { uuidSchema } from './comum.ts';
 
 /** FR-041: regras de funcionamento, períodos de acompanhamento, canais de retorno e uso do
@@ -18,7 +24,19 @@ export const regraAtendimentoSchema = z
   .strict();
 export type RegraAtendimento = z.output<typeof regraAtendimentoSchema>;
 
-export const regrasAtendimentoSchema = z.array(regraAtendimentoSchema);
+export const regrasAtendimentoSchema = z.array(
+  z.union([
+    regraAtendimentoSchema,
+    regraAtendimentoSchema.extend({
+      chave: z.string().regex(chaveTextoAcolhimento),
+      valor: z.string().max(600).refine(textoProntoAcolhimento),
+    }),
+    regraAtendimentoSchema.extend({
+      chave: z.string().regex(chaveMembroAcolhimento),
+      valor: membroAcolhimentoPublicadoSchema,
+    }),
+  ]),
+);
 
 export const respostaRegrasAtendimentoPrivadaSchema = z.discriminatedUnion('ok', [
   z
@@ -32,3 +50,5 @@ export const respostaRegrasAtendimentoPrivadaSchema = z.discriminatedUnion('ok',
     })
     .strict(),
 ]);
+
+export type ItemComoFunciona = z.output<typeof regrasAtendimentoSchema>[number];

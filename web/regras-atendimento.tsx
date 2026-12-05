@@ -1,5 +1,6 @@
+import { AcolhimentoInstitucional } from './acolhimento-institucional.tsx';
 import { useEffect, useRef, useState } from 'react';
-import type { RegraAtendimento } from '../packages/contracts/src/regras-atendimento.ts';
+import type { ItemComoFunciona } from '../packages/contracts/src/regras-atendimento.ts';
 import type { ServicoRegrasAtendimento } from './servico-regras-atendimento-http.ts';
 import { Botao } from './componentes/ui/botao.js';
 import { Superficie } from './componentes/ui/superficie.js';
@@ -21,7 +22,7 @@ const ORDEM = [
   'ffcm.regras.diario',
 ];
 
-function ordenar(itens: readonly RegraAtendimento[]): RegraAtendimento[] {
+function ordenar(itens: readonly ItemComoFunciona[]): ItemComoFunciona[] {
   return [...itens].sort((a, b) => {
     const posicaoA = ORDEM.indexOf(a.chave);
     const posicaoB = ORDEM.indexOf(b.chave);
@@ -51,26 +52,33 @@ export function TelaRegrasAtendimento({
   podeEditar?: boolean;
 }) {
   const [tela, definirTela] = useState<{
-    itens: readonly RegraAtendimento[];
+    itens: readonly ItemComoFunciona[];
     carregando: boolean;
     status: string;
   }>({ itens: [], carregando: true, status: 'Carregando…' });
-  const ativa = useRef(true);
+  const geracao = useRef(0);
+  const teveGaleria = useRef(false);
   const servicoRef = useRef(servico);
   servicoRef.current = servico;
 
   const carregar = async () => {
-    definirTela((anterior) => ({ ...anterior, carregando: true, status: 'Carregando…' }));
+    const pedido = ++geracao.current;
+    definirTela((anterior) => ({
+      itens: anterior.itens.filter((item) => typeof item.valor === 'string'),
+      carregando: true,
+      status: 'Carregando…',
+    }));
     try {
       const itens = await servicoRef.current.consultar();
-      if (!ativa.current) return;
+      if (pedido !== geracao.current) return;
+      teveGaleria.current = itens.some((item) => Array.isArray(item.valor));
       definirTela({
         itens,
         carregando: false,
         status: itens.length === 0 ? 'As regras ainda não foram publicadas.' : '',
       });
     } catch {
-      if (!ativa.current) return;
+      if (pedido !== geracao.current) return;
       definirTela({
         itens: [],
         carregando: false,
@@ -82,10 +90,32 @@ export function TelaRegrasAtendimento({
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela. A máquina lê serviço, textos e estado por referência viva, então uma lista de dependências aqui só criaria releitura a cada repintura.
   useEffect(() => {
     void carregar();
+    function aoMudarVisibilidade() {
+      if (!teveGaleria.current) return;
+      if (!document.hidden) {
+        void carregar();
+      } else {
+        geracao.current++;
+        definirTela((anterior) => ({
+          ...anterior,
+          itens: anterior.itens.filter((item) => typeof item.valor === 'string'),
+        }));
+      }
+    }
+    document.addEventListener('visibilitychange', aoMudarVisibilidade);
     return () => {
-      ativa.current = false;
+      geracao.current++;
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
   }, []);
+
+  const regras = ordenar(
+    tela.itens.filter(
+      (item) => item.chave.startsWith('ffcm.regras.') && typeof item.valor === 'string',
+    ),
+  );
+  const acolhimento = tela.itens.filter((item) => item.chave.startsWith('ffcm.acolhimento.'));
+  const ajuda = useRef<HTMLDivElement>(null);
 
   return (
     <MolduraTela
@@ -98,36 +128,44 @@ export function TelaRegrasAtendimento({
       status={tela.status}
       ocupado={tela.carregando}
     >
-      {tela.itens.length === 0
-        ? null
-        : ordenar(tela.itens).map((item) => {
-            const quando = new Date(item.atualizado_em);
-            if (eTextoDeSemente(item.valor))
-              return (
-                <Superficie key={item.chave} titulo={item.rotulo}>
-                  <p className="m-0 max-w-[68ch] text-texto-suave" data-semente="">
-                    A equipe ainda não publicou este texto.
-                  </p>
-                  {podeEditar ? (
-                    <p className="mt-3 mb-0 max-w-[68ch] text-(length:--texto-1)">
-                      Este ainda é o texto de partida, oculto para quem não administra. Escreva o
-                      definitivo em{' '}
-                      <a href="#administracao/configuracao">Administração → Configuração</a>.
-                    </p>
-                  ) : null}
-                </Superficie>
-              );
+      {acolhimento.length > 0 && regras.length > 0 ? (
+        <Botao aoAtivar={() => ajuda.current?.focus()}>Ir para regras e canais de ajuda</Botao>
+      ) : null}
+      <AcolhimentoInstitucional
+        itens={acolhimento}
+        podeEditar={podeEditar && !tela.carregando && !tela.status.startsWith('Não foi possível')}
+      />
+      <div ref={ajuda} tabIndex={-1} className="grid gap-4 focus-visible:outline-2">
+        {regras.map((item) => {
+          if (typeof item.valor !== 'string') return null;
+          const quando = new Date(item.atualizado_em);
+          if (eTextoDeSemente(item.valor))
             return (
               <Superficie key={item.chave} titulo={item.rotulo}>
-                <p className="m-0 max-w-[68ch] whitespace-pre-line">{item.valor}</p>
-                {Number.isNaN(quando.getTime()) ? null : (
-                  <p className="mt-3 mb-0 text-(length:--texto-1) text-texto-suave">
-                    {`Atualizado em ${formatadorData.format(quando)}.`}
+                <p className="m-0 max-w-[68ch] text-texto-suave" data-semente="">
+                  A equipe ainda não publicou este texto.
+                </p>
+                {podeEditar ? (
+                  <p className="mt-3 mb-0 max-w-[68ch] text-(length:--texto-1)">
+                    Este ainda é o texto de partida, oculto para quem não administra. Escreva o
+                    definitivo em{' '}
+                    <a href="#administracao/configuracao">Administração → Configuração</a>.
                   </p>
-                )}
+                ) : null}
               </Superficie>
             );
-          })}
+          return (
+            <Superficie key={item.chave} titulo={item.rotulo}>
+              <p className="m-0 max-w-[68ch] whitespace-pre-line">{item.valor}</p>
+              {Number.isNaN(quando.getTime()) ? null : (
+                <p className="mt-3 mb-0 text-(length:--texto-1) text-texto-suave">
+                  {`Atualizado em ${formatadorData.format(quando)}.`}
+                </p>
+              )}
+            </Superficie>
+          );
+        })}
+      </div>
     </MolduraTela>
   );
 }

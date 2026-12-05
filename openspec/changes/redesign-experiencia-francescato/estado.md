@@ -333,3 +333,5 @@ As demais pendências de composição continuam no aceite da prova 4.3.
 ## Acolhimento institucional · R2/R3
 
 Frente aberta em 04/12, base `c90a3448`. Como funciona é a entrada institucional comum para as sessões da equipe e da família. A coordenação confirmou que o Administrador registra a autorização individual já obtida fora do aplicativo e retira a publicação. Editoria e fotos definitivas dependem da Edilaine. Próximo passo: implementar catálogo, composição e provas de gravação, audiência e retirada.
+
+Implementação no [draft #212](https://github.com/Trivia-Growth/Francescapp/pull/212). O teste SQL nativo `scripts/testar-acolhimento-local.sh` confirmou autorização administrativa, negação a Profissional/Família, ausência de grants diretos, filtro de vazio/marcador, autoria, auditoria de publicação e retirada na leitura seguinte. O worktree é `/home/lucas/worktrees/redesign-acolhimento`. Próximo passo: revisão independente e selo da fatia. A migration `20261204213000` está apenas no diff.
