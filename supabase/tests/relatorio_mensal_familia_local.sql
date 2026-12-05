@@ -8,7 +8,7 @@
 \ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
 \ir ../migrations/20261208100000_central_atencao.sql
 \ir ../migrations/20261208200000_avisos_familia.sql
-\ir ../migrations/20261210600000_relatorio_mensal_familia.sql
+\ir ../migrations/20261211600000_relatorio_mensal_familia.sql
 
 begin;
 create function pg_temp.pedir(sid uuid, operacao text, entrada jsonb)

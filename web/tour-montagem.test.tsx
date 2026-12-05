@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { EstadoTour } from '../packages/contracts/src/tour.js';
+import { criarControleTour, type ServicoTour } from './tour-montagem.js';
+import { pedirReaberturaDoTour } from './tour-estado.js';
+import { tours } from './tour-passos.js';
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+});
+
+function montar(lido: EstadoTour | Error) {
+  const destino = document.body.appendChild(document.createElement('div'));
+  const marcar = vi.fn(async (acao: 'concluir' | 'pular') => ({
+    ativo: true,
+    tour: 'familia' as const,
+    estado: acao === 'concluir' ? ('concluido' as const) : ('pulado' as const),
+  }));
+  const consultar = vi.fn(async () => {
+    if (lido instanceof Error) throw lido;
+    return lido;
+  });
+  const servico: ServicoTour = { consultar, marcar };
+  const irPara = vi.fn();
+  const controle = criarControleTour(destino);
+  const iniciar = (chave = 'a|1') => controle.iniciar(chave, { servico, irPara });
+  return { controle, iniciar, consultar, marcar, irPara };
+}
+
+const base = { tour: 'familia' as const };
+const titulo = tours.familia.titulo;
+
+it('abre só quando o interruptor está ligado e a pessoa ainda não marcou', async () => {
+  const desligado = montar({ ...base, ativo: false, estado: null });
+  desligado.iniciar();
+  await waitFor(() => expect(desligado.consultar).toHaveBeenCalled());
+  expect(screen.queryByRole('dialog')).toBeNull();
+  desligado.controle.encerrar();
+
+  const ja = montar({ ...base, ativo: true, estado: 'concluido' });
+  ja.iniciar();
+  await waitFor(() => expect(ja.consultar).toHaveBeenCalled());
+  expect(screen.queryByRole('dialog')).toBeNull();
+  ja.controle.encerrar();
+
+  const novo = montar({ ...base, ativo: true, estado: null });
+  novo.iniciar();
+  expect(await screen.findByRole('dialog', { name: titulo })).toBeTruthy();
+  novo.controle.encerrar();
+});
+
+it('falha na consulta deixa a tela como está', async () => {
+  const falho = montar(new Error('rede'));
+  falho.iniciar();
+  await waitFor(() => expect(falho.consultar).toHaveBeenCalled());
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('pular grava uma vez; mesma sessão não consulta de novo; Rever não grava', async () => {
+  const usuario = userEvent.setup();
+  const t = montar({ ...base, ativo: true, estado: null });
+  t.iniciar();
+  await usuario.click(await screen.findByRole('button', { name: 'Pular o tour' }));
+  await waitFor(() => expect(t.marcar).toHaveBeenCalledWith('pular', expect.anything()));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  t.iniciar();
+  expect(t.consultar).toHaveBeenCalledTimes(1);
+
+  pedirReaberturaDoTour();
+  await usuario.click(await screen.findByRole('button', { name: 'Fechar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(t.marcar).toHaveBeenCalledTimes(1);
+  t.controle.encerrar();
+});
+
+it('concluir navega à primeira ação do perfil e grava concluir', async () => {
+  const usuario = userEvent.setup();
+  const t = montar({ tour: 'administrador', ativo: true, estado: null });
+  t.iniciar();
+  await screen.findByRole('dialog');
+  for (let i = 1; i < tours.administrador.passos.length; i++)
+    await usuario.click(screen.getByRole('button', { name: 'Próximo' }));
+  await usuario.click(
+    screen.getByRole('button', { name: tours.administrador.primeiraAcao.rotulo }),
+  );
+  expect(t.irPara).toHaveBeenCalledWith('#home');
+  await waitFor(() => expect(t.marcar).toHaveBeenCalledWith('concluir', expect.anything()));
+  t.controle.encerrar();
+});
+
+it('trocar de sessão fecha o tour da pessoa anterior', async () => {
+  const t = montar({ ...base, ativo: true, estado: null });
+  t.iniciar('a|1');
+  await screen.findByRole('dialog');
+  t.controle.encerrar();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
