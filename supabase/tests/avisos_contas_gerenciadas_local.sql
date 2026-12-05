@@ -8,7 +8,7 @@
 -- Verifica a migration corretiva com o papel de migração sem superusuário.
 alter function operacao.avisos_privada(jsonb) owner to acessos_migrador_fixture;
 set role acessos_migrador_fixture;
-\ir ../migrations/20261211710000_avisos_contas_gerenciadas.sql
+\ir ../migrations/20261212700000_avisos_contas_gerenciadas.sql
 reset role;
 begin;
 do $$
