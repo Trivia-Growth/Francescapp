@@ -14,6 +14,11 @@
   justify-self: end;
 }
 
+.avisos-familia-sino,
+.avisos-familia-central button {
+  border-radius: var(--radius-control);
+}
+
 .avisos-familia-contador {
   display: inline-grid;
   min-inline-size: 1.5rem;
@@ -46,6 +51,7 @@
 
 .avisos-familia-item {
   justify-content: space-between;
+  padding-block: var(--espaco-2);
 }
 
 .portal-familia-acolhimento {

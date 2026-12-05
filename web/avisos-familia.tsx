@@ -138,6 +138,11 @@ export function AvisosFamilia({
         ref={sino}
         peso="secundario"
         className="avisos-familia-sino"
+        rotuloLeitura={
+          naoLidos > 0
+            ? `Avisos ${naoLidos} ${naoLidos === 1 ? 'não lido' : 'não lidos'}`
+            : 'Avisos'
+        }
         aria-expanded={aberto}
         aria-controls={painelId}
         aoAtivar={() => {
@@ -151,8 +156,8 @@ export function AvisosFamilia({
         <Bell size={18} aria-hidden="true" />
         Avisos
         {naoLidos > 0 ? (
-          <span className="avisos-familia-contador">
-            {naoLidos} <span className="sr-only">{naoLidos === 1 ? 'não lido' : 'não lidos'}</span>
+          <span className="avisos-familia-contador" aria-hidden="true">
+            {naoLidos}
           </span>
         ) : null}
       </Botao>
