@@ -351,6 +351,8 @@ export type PropsHomeProfissional = {
   nome?: string;
   agenda?: PropsPainelAgenda;
   resumoCarteira?: PropsResumoCarteira;
+  /** Na abertura da casca, resumo e avisos têm prioridade sobre os recortes. */
+  liberarRecortes?: boolean;
   /** A integração só fornece comandos liberados e resolve o contexto da pessoa. */
   aoCadastrar?: () => void;
   aoAbrirTurno?: () => void;
@@ -373,6 +375,7 @@ export function TelaHomeProfissional({
   nome,
   agenda,
   resumoCarteira,
+  liberarRecortes = true,
   aoCadastrar,
   aoAbrirTurno,
   aoAbrirDocumentos,
@@ -421,13 +424,14 @@ export function TelaHomeProfissional({
   }, []);
 
   useEffect(() => {
+    if (!liberarRecortes) return;
     void carregar('pendencias', true);
     void carregar('pagina', true);
     return () => {
       geracao.current.pendencias++;
       geracao.current.pagina++;
     };
-  }, [carregar]);
+  }, [carregar, liberarRecortes]);
 
   if (descartada) return null;
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';

@@ -140,3 +140,18 @@ O navegador usa o transporte first-party de sessão. A Edge Function `pacientes`
 
 
 A troca de identificadores no caminho cruza a fronteira do navegador com a Edge e o PostgREST. A RPC de escrita liga o atestado ao ator, sessão e corpo e trava o turno do titular. Na leitura, a RPC prende o vínculo vigente e reaplica a validade temporal antes de devolver o resultado. Acesso direto às tabelas e execução da RPC por papéis públicos ou privilegiados de aplicação ficam fora dos grants. O registro familiar lê a tabela de atividade com opt-in. Uma montagem incorreta da audiência também impede a decifra pelo AAD. A nova descrição é texto livre cuja publicação depende da revisão do profissional antes de salvar. A prova local cobre credenciais fictícias e a fronteira entre RPC e Edge.
+
+
+### Ficha interna · R5 · decisão de 04/12
+
+A edição de Saúde, Rede, Rotina, Linha do tempo, Pendências, Documentos e Cadastro usa o painel da própria seção. A grade de 57/43 de R5 aparece nas áreas com trabalho principal e apoio. O índice da equipe permanece recolhido ao abrir um destino direto, com o nome atual no controle e o item ativo no índice. A Visão mantém as leituras por origem e apenas ela consulta a prévia dos relatos. O retrato é consultado uma vez por abertura confirmada e após revalidar a volta. É retirado ao ocultar a página e o endereço `blob:` é revogado no descarte.
+
+- `GET /api/pacientes/:paciente_id/retrato-equipe` devolve apenas a foto WebP publicada quando o Portal está ativo. A ausência ou retirada usa as iniciais.
+- `GET /api/pacientes/:paciente_id/previa-relatos` devolve até três relatos vigentes publicados ou retificados, em ordem da versão mais recente. O trecho tem até 240 caracteres, com data da versão e autor. A conta gerenciada fornece o nome cifrado já cadastrado. Para o acesso familiar legado, a autoria conserva o identificador e a interface indica “Familiar”. Abrir um relato é ação explícita e leva ao registro em destaque no Diário. A abertura usa a leitura vigente do Diário, que registra as marcas dos itens exibidos.
+- A Rede usa os papéis cadastrados. Foto e especialidade da equipe ficam pendentes de fonte aprovada.
+
+#### Fronteiras e controles
+
+- **Troca de caso, de perfil e revogação.** A Edge confere a sessão nativa e assina a consulta com o caso, o pedido, a sessão, o ator e a operação. A RPC confirma a mesma identidade e a concessão, exige vínculo vigente do profissional e serializa a consulta com a revogação. O Administrador consulta por alçada. A trilha familiar não recebe a projeção interna.
+- **Acesso direto e conteúdo indevido.** O envelope fica no banco e na Edge até que a autorização passe. O papel do Diário aplica a audiência e devolve somente a versão vigente do relato publicado ou retificado. O retrato usa as políticas da publicação e a marca de visibilidade. As funções usam `search_path` vazio, nomes qualificados, grants restritos e RLS. A cifra autentica o envelope no contexto de origem. O cliente só recebe a projeção e a resposta proíbe cache. [PostgreSQL · políticas de linha](https://www.postgresql.org/docs/17/ddl-rowsecurity.html) · [PostgreSQL · funções e privilégios](https://www.postgresql.org/docs/17/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY)
+- **Marca falsa, vazamento em logs e imagem ativa.** A prévia grava apenas auditoria de autorização, sem conteúdo e sem marca de consulta. A Edge aceita a estrutura WebP usada na publicação. O navegador renderiza a imagem como `image/webp` em URL local e trata trechos e nomes como texto.

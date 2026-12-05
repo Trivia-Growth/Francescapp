@@ -48,6 +48,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
@@ -466,15 +467,15 @@ export function TelaEdicaoPaciente({
       ) : null}
 
       {fase === 'erro' ? (
-        <div className="grid min-w-0 justify-items-start gap-sistema-4">
-          {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-          <p role="status" className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-            {mensagemFalha(erroCarregamento)}
-          </p>
-          <Botao className="m-0" peso="secundario" aoAtivar={() => consultar()}>
-            Tentar novamente
-          </Botao>
-        </div>
+        <EstadoErro
+          titulo={mensagemFalha(erroCarregamento)}
+          texto="O cadastro não foi carregado. Nada foi alterado."
+          acao={
+            <Botao className="m-0" peso="secundario" aoAtivar={() => consultar()}>
+              Tentar novamente
+            </Botao>
+          }
+        />
       ) : null}
 
       {fase === 'pronta' && paciente ? (

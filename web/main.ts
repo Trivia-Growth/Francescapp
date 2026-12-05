@@ -65,7 +65,8 @@ import './turno-execucao.css';
 import type { ConversaoEmTarefa } from './diario.js';
 import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servico-diario-http.js';
 import { botao } from './ponte/botao-imperativo.js';
-import { CLASSES_ABA, CLASSES_FAIXA } from './componentes/ui/abas.js';
+import { desenharIndiceAdministracao } from './indice-administracao.js';
+import { esquecerRetomada, retomadaFinanceiro } from './retomada-administracao.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -77,6 +78,14 @@ import {
 } from './servico-documentos-http.js';
 import { criarServicoPendenciasHttp } from './servico-pendencias-http.js';
 import { limparAparelho, registrarCascaOffline } from './casca-offline.js';
+import {
+  anteciparDnsGoogle,
+  consumirTemposLoginGoogle,
+  marcarCliqueGoogle,
+  marcarInicioGoogle,
+  marcarRetornoGoogle,
+  marcarSessaoGooglePronta,
+} from './tempos-login-google.js';
 import { criarServicoAvisosHttp } from './servico-avisos-http.js';
 import { criarServicoAuditoriaHttp } from './servico-auditoria-http.js';
 import { criarServicoRegrasAtendimentoHttp } from './servico-regras-atendimento-http.js';
@@ -293,9 +302,8 @@ async function lerGuardado<D>(
 }
 
 /* Leituras antecipadas da abertura (item 2 do plano de otimização de 03/12/2026; antes F1,
- * #136, retirada no #150). Na recarga, a aba já sabe o id da sessão: a primeira página da
- * carteira, a fila de pendências da Home e o resumo de "Seu dia" saem junto com
- * `/api/sessao`, em vez de depois dela. O servidor autoriza cada pedido, e o cliente só
+ * #136, retirada no #150). Na recarga da carteira ou da ficha, a aba já sabe o id da sessão
+ * e antecipa as leituras da rota junto com `/api/sessao`. O servidor autoriza cada pedido, e o cliente só
  * entrega a resposta depois de a sessão confirmada ser a do pedido
  * (`ClienteFFCM.anteciparLeitura`): nada é pintado antes de `aplicarSessao`. Recusa da
  * sessão, outra identidade ou nova entrada recusam a antecipada e `aoEsquecerSessao` a
@@ -313,7 +321,6 @@ async function lerGuardado<D>(
  *  que não leem sessão nem dado (os interruptores de disponibilidade de edição e de
  *  substituição em `rota-edicao-paciente.ts` e `rota-substituicao-case-manager.ts`). */
 const PRAZO_PRELEITURA_MS = 15_000;
-const FILA_PENDENCIAS: FiltrosCarteira = { pendencia: 'abertas' };
 const PERFIL_DA_SESSAO = 'perfil-sessao';
 const preleituras = new Map<
   string,
@@ -384,14 +391,10 @@ function anteciparAbertura(): void {
   if (!perfil) return;
   const rota = lerRota();
   const carteira = rota.tipo === 'carteira' && !listaRicaHabilitada;
-  // A ficha procura o caso na primeira página antes de abrir; a Home e a carteira a listam.
-  if (rota.tipo === 'home' || rota.tipo === 'ficha' || carteira)
+  // A ficha procura o caso na primeira página. Seu dia começa só com a sessão confirmada.
+  if (rota.tipo === 'ficha' || carteira)
     anteciparLeitura(recursoCarteira(), () => api.listarPacientes());
-  if (rota.tipo === 'home')
-    anteciparLeitura(recursoCarteira(FILA_PENDENCIAS), () =>
-      api.listarPacientes(undefined, FILA_PENDENCIAS),
-    );
-  if (rota.tipo === 'home' || rota.tipo === 'carteira')
+  if (rota.tipo === 'carteira')
     anteciparLeitura(recursoResumoCarteira, () =>
       api.consultarResumoCarteira(new AbortController().signal),
     );
@@ -523,6 +526,14 @@ const falhaGoogle =
  * que é falha do serviço: aqui repetir não resolve, e a tela precisa dizer isso. */
 const semAutorizacaoGoogle =
   urlInicial.pathname === '/' && urlInicial.searchParams.get('acesso') === 'sem_autorizacao';
+const retornoGoogle =
+  retornosFluxo.length === 1 && !retornoInvalido && !falhaGoogle && !semAutorizacaoGoogle;
+const temposGoogle =
+  retornosFluxo.length || falhaGoogle || semAutorizacaoGoogle
+    ? consumirTemposLoginGoogle()
+    : undefined;
+if (retornoGoogle) marcarRetornoGoogle(temposGoogle);
+let medirSessaoGoogle = retornoGoogle;
 if (falhaGoogle || semAutorizacaoGoogle) {
   urlInicial.searchParams.delete('acesso');
   window.history.replaceState(
@@ -556,6 +567,10 @@ const familiarEmail = elemento<HTMLInputElement>('familiar-email');
 const familiarSenha = elemento<HTMLInputElement>('familiar-senha');
 const familiarBotao = elemento<HTMLButtonElement>('familiar-login-submit');
 const googleForm = elemento<HTMLFormElement>('google-login-form');
+const botaoGoogle = elemento<HTMLButtonElement>('google-login-submit');
+botaoGoogle.addEventListener('focus', anteciparDnsGoogle);
+botaoGoogle.addEventListener('pointerenter', anteciparDnsGoogle);
+botaoGoogle.addEventListener('click', marcarCliqueGoogle);
 googleForm.addEventListener('submit', (evento) => {
   if (loginOcupado) {
     evento.preventDefault();
@@ -572,6 +587,7 @@ googleForm.addEventListener('submit', (evento) => {
     sessionStorage.setItem('fluxo-google', fluxo);
     if (sessionStorage.getItem('fluxo-google') !== fluxo) throw new Error();
     elemento<HTMLInputElement>('google-fluxo').value = fluxo;
+    marcarInicioGoogle();
   } catch {
     evento.preventDefault();
     aviso(
@@ -705,6 +721,7 @@ for (const id of ['email', 'password', 'familiar-email', 'familiar-senha'])
 
 // A navegação mantém os mesmos links e seu estado de autorização nas duas larguras.
 let revisaoAvisos = 0;
+let revisaoAvisosConcluida: number | undefined;
 
 function fecharGavetaLateral(): void {
   casca.fecharGaveta();
@@ -1362,12 +1379,12 @@ async function comporSecaoCadastro(
       })
     : createElement('p', null, 'A edição do cadastro ainda não está disponível neste ambiente.');
   return createElement(
-    Fragment,
-    null,
-    createElement('div', null, edicao),
+    'div',
+    { className: 'ficha-secao-colunas' },
+    createElement('div', { className: 'min-w-0' }, edicao),
     createElement(
       'div',
-      { className: 'mt-10 border-t border-sistema-divisor pt-sistema-6' },
+      { className: 'min-w-0' },
       createElement(TelaContatoPaciente, {
         pacienteId,
         api,
@@ -1506,9 +1523,11 @@ function acoesDasSecoes(acoes: readonly AcaoFichaEquipe[], secoes: readonly stri
 
 function FichaComAudiencia(props: ComponentProps<typeof TelaFicha>) {
   const disponiveis = useSyncExternalStore(assinarSecoesDaFicha, secoesDisponiveisDaFicha);
+  const suspensa = useSyncExternalStore(assinarSecoesDaFicha, leituraDaVisaoSuspensa);
   if (!disponiveis) return null;
   return createElement(TelaFicha, {
     ...props,
+    consultarRetrato: suspensa ? undefined : props.consultarRetrato,
     secoes: props.secoes.filter(({ id }) => disponiveis.includes(id)),
     acoesEquipe: acoesDasSecoes(props.acoesEquipe ?? [], disponiveis),
   });
@@ -1537,6 +1556,7 @@ function VisaoComAudiencia({
     plano: 'objetivos',
     rede: 'rede',
     tarefas: 'tarefas',
+    diario: 'relatos',
   } as const;
   for (const [secao, fonte] of Object.entries(fonteDaSecao)) {
     if (!disponiveis.includes(secao)) delete fontes[fonte];
@@ -1544,6 +1564,7 @@ function VisaoComAudiencia({
   const atual = {
     ...visao,
     fontes,
+    diarioDisponivel: disponiveis.includes('diario'),
     acoesEquipe: acoesDasSecoes(visao.acoesEquipe ?? [], disponiveis),
   };
   return sondagem && disponiveis.includes('cadastro')
@@ -2047,6 +2068,7 @@ function secoesDaFicha(
             lido: <D>(recurso: readonly string[]) => lidoGuardado<D>(recurso, RETENCAO_LEITURA_MS),
           },
           fontes: {
+            relatos: (id, sinal) => api.consultarRelatosEquipe(id, sinal),
             objetivos: criarServicoPlanoHttp(identidadeAtual),
             ...fontesExtras,
             anamnese: { consultarAnamnese: (id, sinal) => api.consultarAnamnese(id, sinal) },
@@ -2433,9 +2455,13 @@ function secoesDaFicha(
     rotulo: 'Diário',
     descarte: descarteDiario,
     compor: async (pendente) => {
+      const destaque =
+        retornoEmDestaque?.pacienteId === paciente.id ? retornoEmDestaque.registroId : undefined;
+      retornoEmDestaque = undefined;
       const focarEvolucao = intencao.atual === 'registrar-evolucao';
-      const confirmarLeituraAntesDoEditor = focarEvolucao || intencao.atual === 'diario';
-      if (confirmarLeituraAntesDoEditor) intencao.atual = undefined;
+      const caminhoDoEditor = focarEvolucao || intencao.atual === 'diario';
+      if (caminhoDoEditor) intencao.atual = undefined;
+      const confirmarLeituraAntesDoEditor = caminhoDoEditor || Boolean(destaque);
       const areasProntas = pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
@@ -2471,6 +2497,7 @@ function secoesDaFicha(
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
         focarEvolucao,
+        destacarRegistro: destaque,
         ...(focarEvolucao ? { areasProntas } : {}),
         obterAreas: () => areasDiario,
         acessoPerdido,
@@ -2607,6 +2634,30 @@ function abrirFicha(
       ...comandosEquipe,
       comando,
       paciente,
+      ...(atual.usuario.perfil !== 'familia'
+        ? {
+            consultarRetrato: (sinal: AbortSignal) =>
+              api.consultarRetratoEquipe(paciente.id, sinal),
+            aoRecusarRetrato: (erro: unknown, sinal: AbortSignal) => {
+              if (abertura !== consultaFicha || sinal.aborted || !exigeNovoAcesso(erro)) return;
+              if (!semPermissao(erro)) {
+                acessoPerdido(erro);
+                return;
+              }
+              void confirmarVinculoDaVisao(paciente.id, sinal).catch((falha: unknown) => {
+                if (abertura !== consultaFicha || sinal.aborted || !exigeNovoAcesso(falha)) return;
+                if (!semPermissao(falha)) {
+                  acessoPerdido(falha);
+                  return;
+                }
+                descartarVinculoDaFicha(paciente.id);
+                trocarRota('#carteira');
+                mostrarCarteira(true);
+                aviso('workspace-feedback', 'O acesso a este caso não está disponível.', 'error');
+              });
+            },
+          }
+        : {}),
       secoes: secoesAtual,
       primarias: destinosPrimarios(secoesAtual),
       nivelTitulo: 2,
@@ -3169,6 +3220,7 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  ++revisaoAvisos;
   descarteDaVolta = null;
   encerrarResumoCarteira();
   fecharAgenda();
@@ -3227,6 +3279,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   }
   api.limpar();
   audienciaFinanceira.esquecer();
+  esquecerRetomada();
   sessao = null;
   revalidacaoPendente = false;
   focoAposLoginOculto = false;
@@ -3454,9 +3507,20 @@ const audienciaFinanceira = criarAudienciaFinanceira(
     const atual = sessao;
     if (!atual) return;
     const areas = areasDisponiveis(atual);
+    // Sem audiência, os critérios do Financeiro não sobrevivem para uma concessão futura.
+    if (!audienciaFinanceira.permitidaPara(atual.session_id)) retomadaFinanceiro.esquecer();
     casca.atualizarNavegacao(navegacaoAdministrativa(areas));
     // Audiência revogada com o Financeiro já aberto: o painel e os dados saem da tela.
     descartarAreaNaoPermitida(areas);
+    // Com outra área aberta, o índice acompanha o conjunto autorizado.
+    const aberta = areas.find(({ id }) => id === painelAdministracao?.area);
+    if (aberta)
+      desenharIndiceAdministracao(
+        elemento('administracao-abas'),
+        elemento('administracao-caminho'),
+        areas,
+        aberta,
+      );
   },
 );
 
@@ -3556,14 +3620,19 @@ const areasAdministracao: AreaAdministracao[] = [
       return createElement(TelaConfiguracaoSistema, {
         servico: {
           ...servico,
-          // Gravar esquece o lido e as sondagens: os interruptores de edição e substituição
-          // são ajustes desta tela, e a volta em menos de 30 s não pode mostrar o anterior.
+          // Nem a volta ao painel pode conferir uma escrita incerta com catálogo em cache.
           gravar: async (entrada) => {
-            const gravado = await servico.gravar(entrada);
             esquecerGuardado(recurso);
-            esquecerGuardado(['sondagem', 'edicao']);
-            esquecerGuardado(['sondagem', 'substituicao']);
-            return gravado;
+            const revisaoDaGravacao = revisao;
+            try {
+              return await servico.gravar(entrada);
+            } finally {
+              if (revisaoDaGravacao === revisao) {
+                esquecerGuardado(recurso);
+                esquecerGuardado(['sondagem', 'edicao']);
+                esquecerGuardado(['sondagem', 'substituicao']);
+              }
+            }
           },
           // Só a leitura da montagem aceita o lido há menos de 30 s; Recarregar e a releitura
           // depois de salvar vão sempre ao servidor.
@@ -3680,7 +3749,12 @@ function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
   const entrada = areas.find(({ id }) => id === 'configuracao') ?? areas[0];
   return {
     administracao: Boolean(entrada),
-    entradaAdministracao: entrada ? `#administracao/${entrada.id}` : undefined,
+    // Com mais de uma área, a entrada geral abre o índice (SC-VIS-023-A); com uma, a área.
+    entradaAdministracao: entrada
+      ? areas.length > 1
+        ? '#administracao'
+        : `#administracao/${entrada.id}`
+      : undefined,
     equipe: areas.some(({ id }) => id === 'equipe'),
   };
 }
@@ -3875,6 +3949,8 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
+  if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
+    homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
   const agendaAcoes =
@@ -4368,6 +4444,7 @@ function mostrarHome(): void {
   const controle = new AbortController();
   leituraHome = controle;
   homeEditorial = {
+    liberarRecortes: false,
     servico: {
       listar: async (filtros) => {
         try {
@@ -4392,11 +4469,16 @@ function mostrarHome(): void {
   atualizarAgenda();
 }
 
-function mostrarAdministracao(areaId: string): void {
+function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const atual = sessao;
   if (!atual) return;
+  const focoAntesDaTroca = document.activeElement;
   const disponiveis = areasDisponiveis(atual);
-  const area = disponiveis.find((item) => item.id === areaId) ?? disponiveis[0];
+  const entradaGeral = areaId === '';
+  const area =
+    disponiveis.find((item) => item.id === areaId) ??
+    (entradaGeral ? disponiveis.find((item) => item.id === 'configuracao') : undefined) ??
+    disponiveis[0];
   if (!area) {
     // Sem nenhuma área autorizada a administração não existe para esta conta.
     trocarRota('#carteira');
@@ -4417,27 +4499,15 @@ function mostrarAdministracao(areaId: string): void {
   const vista = elemento('administracao-view');
   vista.hidden = false;
   marcarNavegacao('administracao', area.rotulo, area.id);
-  // A faixa de abas só é reconstruída quando o conjunto autorizado muda. Reconstruí-la a
-  // cada troca descartava os elementos sob o cursor e o foco, e a faixa inteira piscava
-  // junto com o painel: trocar de aba parecia recarregar a página.
-  const abas = elemento('administracao-abas');
-  const assinatura = disponiveis.map((item) => item.id).join('|');
-  if (abas.dataset.areas !== assinatura) {
-    abas.dataset.areas = assinatura;
-    abas.replaceChildren(
-      ...disponiveis.map((item) => {
-        const link = document.createElement('a');
-        link.className = `${CLASSES_ABA} no-underline`;
-        link.href = `#administracao/${item.id}`;
-        link.textContent = item.rotulo;
-        return link;
-      }),
-    );
-  }
-  for (const link of abas.querySelectorAll<HTMLAnchorElement>('a')) {
-    if (link.hash === `#administracao/${area.id}`) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  // A entrada geral fica no endereço exato da área mostrada e abre o índice compacto.
+  if (entradaGeral && area) trocarRota(`#administracao/${area.id}`);
+  desenharIndiceAdministracao(
+    elemento('administracao-abas'),
+    elemento('administracao-caminho'),
+    disponiveis,
+    area,
+    { abrirSeletor: entradaGeral && disponiveis.length > 1 },
+  );
   if (painelAdministracao?.area === area.id) return;
   // A equipe só é consultada pelas telas que trocam identificador por nome.
   if (['configuracao', 'integracoes', 'auditoria'].includes(area.id))
@@ -4477,6 +4547,17 @@ function mostrarAdministracao(areaId: string): void {
         emCarregamento.desmontar = () => casca.desenhar(null);
       }
       conteudo.removeAttribute('aria-busy');
+      const foco = document.activeElement;
+      if (
+        focarTitulo &&
+        (foco === focoAntesDaTroca || foco === document.body || foco?.id === 'titulo-casca')
+      ) {
+        const titulo = conteudo.querySelector<HTMLElement>('h2');
+        if (titulo) {
+          titulo.tabIndex = -1;
+          titulo.focus();
+        }
+      }
     },
     (erro: unknown) => {
       if (painelAdministracao !== emCarregamento || acessoPerdido(erro)) return;
@@ -4514,9 +4595,9 @@ function mostrarRegras(): void {
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
  * não deveria exigir um fragmento para chegar à primeira tela. */
-function irPara(hash: string, focarTituloFicha: boolean | Element = false): void {
+function irPara(hash: string, focarTitulo: boolean | Element = false): void {
   gravarRota(hash, 'push');
-  navegarPelaRota(focarTituloFicha);
+  navegarPelaRota(focarTitulo);
   focarDestinoDaCasca();
 }
 
@@ -4541,7 +4622,7 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
-function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
+function navegarPelaRota(focarTitulo: boolean | Element = false): void {
   if (!sessao || patientsView.hidden) return;
   const rota = lerRota();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -4570,9 +4651,9 @@ function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
           const foco = document.activeElement;
           if (
             selecionada &&
-            focarTituloFicha &&
+            focarTitulo &&
             aberta.secaoAtual() === rota.ficha.secao &&
-            (focarTituloFicha === true || foco === focarTituloFicha || foco === document.body)
+            (focarTitulo === true || foco === focarTitulo || foco === document.body)
           )
             aberta.focarTitulo();
         });
@@ -4580,7 +4661,7 @@ function navegarPelaRota(focarTituloFicha: boolean | Element = false): void {
       return;
     case 'administracao':
       retornoDoSeletor = null;
-      mostrarAdministracao(rota.area);
+      mostrarAdministracao(rota.area, Boolean(focarTitulo));
       return;
     case 'regras':
       retornoDoSeletor = null;
@@ -4631,6 +4712,7 @@ function aplicarSessao(atual: Sessao): void {
     ciclo = null;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
+    esquecerRetomada();
     apagarPacientes();
   }
   sessao = atual;
@@ -4691,6 +4773,7 @@ function aplicarSessao(atual: Sessao): void {
     mostrarCarteira();
   }
   const areasPermitidas = areasDisponiveis(atual);
+  const revisaoDaLeitura = ++revisaoAvisos;
   casca.atualizarNavegacao({
     home: temHome,
     ...navegacaoAdministrativa(areasPermitidas),
@@ -4704,8 +4787,13 @@ function aplicarSessao(atual: Sessao): void {
     avisos: temHome
       ? {
           identidade: [atual.usuario.id, atual.session_id, atual.usuario.perfil].join('|'),
-          revisao: ++revisaoAvisos,
+          revisao: revisaoDaLeitura,
           servico: criarServicoAvisosHttp(identidadeAtual),
+          aoConcluir: () => {
+            if (revisaoDaLeitura !== revisaoAvisos) return;
+            revisaoAvisosConcluida = revisaoDaLeitura;
+            if (homeEditorial && !homeEditorial.liberarRecortes) desenharHomeEditorial();
+          },
         }
       : null,
   });
@@ -5399,6 +5487,7 @@ async function sair(): Promise<void> {
     : '';
   cadastroEmRevalidacao = null;
   audienciaFinanceira.esquecer();
+  esquecerRetomada();
   sessao = null;
   revisao += 1;
   apagarPacientes();
@@ -5821,18 +5910,25 @@ fichaView.addEventListener('click', (evento) => {
   if (atalhoPortal && !secoesDisponiveisDaFicha()?.includes(rota.secao)) return;
   const registro = link.dataset.registroDiario;
   retornoEmDestaque =
-    atalhoPortal && rota.secao === 'diario' && registro
-      ? { pacienteId: rota.id, registroId: registro }
-      : undefined;
+    rota.secao === 'diario' && registro ? { pacienteId: rota.id, registroId: registro } : undefined;
   seguirDestino(destino, link);
 });
-// A faixa é a das abas do Sistema (`CLASSES_FAIXA`), com o respiro que a separa do painel.
-elemento('administracao-abas').className = `${CLASSES_FAIXA} mb-5`;
 elemento('administracao-abas').addEventListener('click', (evento) => {
+  if (
+    evento.defaultPrevented ||
+    evento.button !== 0 ||
+    evento.ctrlKey ||
+    evento.metaKey ||
+    evento.altKey ||
+    evento.shiftKey ||
+    !(evento.target instanceof Element)
+  )
+    return;
   const alvo = (evento.target as HTMLElement | null)?.closest('#administracao-abas a');
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
-  irPara(new URL(alvo.href).hash);
+  // Escolher no índice leva o foco ao título da área quando ela monta (revisão do #203).
+  irPara(alvo.hash, true);
 });
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
@@ -5863,11 +5959,11 @@ document.addEventListener('visibilitychange', () => {
     }
   }
   if (document.hidden && ficha && fichaPaciente) {
+    if (sessao?.usuario.perfil !== 'familia') suspenderLeituraDaVisao(true);
     const secao = ficha.secaoAtual();
     if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
       // A Etapa conserva a intenção no mesmo caso. As outras fontes só reaparecem depois que
       // a casca e o editor reconfirmarem o acesso, mostrando o guardado (até 60 s) e relendo.
-      suspenderLeituraDaVisao(true);
       if (descarteDaVolta) descarteDaVolta.pacienteComEtapa = fichaPaciente.id;
     } else if (
       secao === 'visao' ||
@@ -5941,6 +6037,10 @@ async function restaurarSessao(): Promise<void> {
     const atual = await confirmando;
     if (versao !== revisao) return;
     aplicarSessao(atual);
+    if (medirSessaoGoogle) {
+      medirSessaoGoogle = false;
+      marcarSessaoGooglePronta(temposGoogle);
+    }
     if (falhaGoogle || semAutorizacaoGoogle) {
       aviso(
         'workspace-feedback',
@@ -5962,6 +6062,7 @@ async function restaurarSessao(): Promise<void> {
     await abrirPelaRota();
   } catch (erro) {
     if (versao !== revisao) return;
+    medirSessaoGoogle = false;
     mostrarAcesso(
       erro instanceof FalhaApi && erro.status === 401
         ? semAutorizacaoGoogle
@@ -6049,8 +6150,7 @@ const casca = iniciarCasca(
           loginOcupado = valor;
           loginFields.disabled = familiarFields.disabled = valor;
           acessoInterno.setAttribute('aria-busy', String(valor));
-          const botaoGoogle = googleForm.querySelector<HTMLButtonElement>('button[type=submit]');
-          if (botaoGoogle) botaoGoogle.disabled = valor;
+          botaoGoogle.disabled = valor;
         },
       },
     }),

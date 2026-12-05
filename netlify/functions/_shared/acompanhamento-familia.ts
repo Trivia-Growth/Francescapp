@@ -69,7 +69,7 @@ export function webpValido(base64: string) {
   }
 }
 
-function aadPublicacao(registro_id: string) {
+export function aadPublicacao(registro_id: string) {
   return {
     tabela: 'cadastro.portal_familia_publicacao',
     registro_id,

@@ -26,15 +26,16 @@ ln -s "$raiz/web" "$fontes/web"
 
 edge=''
 edge_auth=''
+edge_api=''
 servidor=''
 encerrar_pilha() {
-  for processo in "$servidor" "$edge" "$edge_auth"; do
+  for processo in "$servidor" "$edge" "$edge_auth" "$edge_api"; do
     if [ -n "$processo" ]; then
       kill "$processo" 2>/dev/null || :
       wait "$processo" 2>/dev/null || :
     fi
   done
-  servidor='' edge='' edge_auth=''
+  servidor='' edge='' edge_auth='' edge_api=''
   if grep -Fxq "worktree=$raiz" "$dono" 2>/dev/null; then
     pnpm run pilha parar >>"$prova/pilha.log" 2>&1
   fi
@@ -64,9 +65,12 @@ if [ -n "$ref_turno" ]; then
   done
 fi
 
-# O proxy de laboratório usa uma porta Edge por função, mantendo o rewrite assinado.
-sed -i 's|${edgeBase}/${edge.funcao}|${edge.funcao === "auth" ? "http://127.0.0.1:55428" : edgeBase}/${edge.funcao}|' \
+# O proxy envia cada função publicada ao seu runtime local, com o rewrite assinado.
+sed -i 's|${edgeBase}/${funcaoPublicada(edge)}|${portasEdge[funcaoPublicada(edge)] ?? edgeBase}/${funcaoPublicada(edge)}|' \
   "$fontes/scripts/local/servidor-local.ts"
+sed -i '/^const edgeBase/a const portasEdge: Record<string, string> = { auth: "http://127.0.0.1:55428", api: "http://127.0.0.1:55429" };' \
+  "$fontes/scripts/local/servidor-local.ts"
+grep -Fq 'portasEdge[funcaoPublicada(edge)]' "$fontes/scripts/local/servidor-local.ts"
 
 sql() {
   "$guard" docker exec -i supabase_db_ffcmapp psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
@@ -74,6 +78,7 @@ sql() {
 subir() {
   FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano >>"$prova/pilha.log" 2>&1
   sql <supabase/migrations/20261202180000_vault_grants_restaurar.sql >>"$prova/migrations.log" 2>&1
+  sql <supabase/migrations/20261203100000_consulta_sessao_por_pedido.sql >>"$prova/migrations.log" 2>&1
 }
 # O PostgREST pode subir antes do esquema da fixture e esperar em backoff de até 32 s.
 # A prova só começa com o cache carregado: 503 aqui é prontidão, não autorização.
@@ -115,6 +120,12 @@ servir() {
   edge_auth=$!
   (
     cd "$fontes"
+    exec "$guard" "${DENO:-$HOME/.deno/bin/deno}" run --allow-net --allow-env --allow-read \
+      --config supabase/functions/deno.json supabase/functions/api/index.ts --porta-local 55429
+  ) >"$prova/api-$1.log" 2>&1 &
+  edge_api=$!
+  (
+    cd "$fontes"
     export FFCM_VAULT_DB_HOST="$cofre_node_host" FFCM_VAULT_DB_PORT="$cofre_node_porta"
     export FFCM_VAULT_DB_USER="$cofre_node_usuario" FFCM_VAULT_DB_CA="$cofre_node_ca"
     exec "$guard" node --experimental-transform-types --no-warnings scripts/local/servidor-local.ts
@@ -122,8 +133,9 @@ servir() {
   servidor=$!
   for tentativa in $(seq 1 40); do
     if grep -q 'servidor-local:' "$prova/servidor-$1.log" && grep -q 'Listening on' "$prova/edge-$1.log" &&
-      grep -q 'Listening on' "$prova/auth-$1.log"; then return; fi
-    kill -0 "$edge" "$edge_auth" "$servidor"
+      grep -q 'Listening on' "$prova/auth-$1.log" &&
+      grep -q 'Listening on' "$prova/api-$1.log"; then return; fi
+    kill -0 "$edge" "$edge_auth" "$edge_api" "$servidor"
     sleep 1
   done
   echo "Prova do portal: Edge ou servidor local indisponível ($prova)." >&2
@@ -142,11 +154,17 @@ fi
 
 subir
 sql <supabase/migrations/20261202204000_portal_da_familia.sql >>"$prova/migrations.log" 2>&1
+if [ "${FFCM_PROVAR_EQUIPE_REDESIGN:-0}" = 1 ]; then
+  sql <supabase/migrations/20261202210000_etapas_e_andamento.sql >>"$prova/migrations.log" 2>&1
+fi
 if [ -n "$ref_turno" ]; then
   sql <"$fontes/supabase/migrations/20261202220000_registro_turno_compartilhado.sql" >>"$prova/migrations.log" 2>&1
   export FFCM_PROVAR_TURNO_FAMILIA=1
 fi
 sql <supabase/migrations/20261202221000_publicacoes_acompanhamento_familia.sql >>"$prova/migrations.log" 2>&1
+if [ "${FFCM_PROVAR_FICHA_EQUIPE:-0}" = 1 ]; then
+  sql <supabase/migrations/20261204130007_ficha_equipe_r5.sql >>"$prova/migrations.log" 2>&1
+fi
 printf '%s\n' "notify pgrst, 'reload schema';" | sql >>"$prova/migrations.log" 2>&1
 servir portal
 "$guard" node --experimental-transform-types --no-warnings scripts/prova-celular/acompanhamento-familia-conectado.ts

@@ -2,6 +2,7 @@ import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
 } from '../../../packages/contracts/src/portal-familia.ts';
+import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
@@ -261,6 +262,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
   { padrao: caminhoAcompanhamentoFamilia, funcao: 'pacientes', destino: 'edge' },
   { padrao: caminhoPublicacoesFamilia, funcao: 'pacientes', destino: 'edge' },
+  { padrao: caminhosFichaEquipe.retrato, funcao: 'pacientes', destino: 'edge' },
+  { padrao: caminhosFichaEquipe.relatos, funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'edge' },
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'edge' },

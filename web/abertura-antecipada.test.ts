@@ -16,7 +16,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('restaura Seu dia após confirmar o perfil e compartilha lista e resumo em voo com Casos', async () => {
+it('prioriza o resumo de Seu dia após confirmar o perfil e compartilha a lista em voo com Casos', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   window.history.replaceState(null, '', '#home');
   sessionStorage.setItem('modo-acesso', 'google');
@@ -55,9 +55,15 @@ it('restaura Seu dia após confirmar o perfil e compartilha lista e resumo em vo
       capacidades: [],
     }),
   );
-  await vi.waitFor(() => expect(leiturasDaHome()).toEqual([lista, fila, resumo, agenda].sort()));
+  await vi.waitFor(() => expect(leiturasDaHome()).toEqual([resumo, agenda].sort()));
   responder.get(agenda)?.(Response.json({ estado: 'conectado' }));
   await vi.waitFor(() => expect(responder.has(compromissos)).toBe(true));
+  expect(leiturasDaHome()).toEqual([resumo, agenda, compromissos].sort());
+
+  responder.get(resumo)?.(new Response(null, { status: 503 }));
+  await vi.waitFor(() =>
+    expect(leiturasDaHome()).toEqual([lista, fila, resumo, agenda, compromissos].sort()),
+  );
 
   const pagina = envelope({
     itens: [
@@ -85,7 +91,7 @@ it('restaura Seu dia após confirmar o perfil e compartilha lista e resumo em vo
       casos.getByRole('button', { name: /Abrir ficha de Caso Fictício da Recarga/ }),
     ).toBeDefined(),
   );
-  expect(leiturasDaHome()).toEqual([lista, fila, resumo, agenda, compromissos].sort());
+  expect(leiturasDaHome()).toEqual([lista, fila, resumo, resumo, agenda, compromissos].sort());
 
   responder.get(resumo)?.(new Response(null, { status: 503 }));
   responder.get(compromissos)?.(new Response(null, { status: 503 }));

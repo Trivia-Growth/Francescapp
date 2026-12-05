@@ -31,6 +31,8 @@
  * porque a legenda e o resumo dependem dele — e o espelho é alimentado lendo o DOM no
  * próprio evento, nunca o contrário.
  */
+import { HeartPulse } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -45,6 +47,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
@@ -345,19 +348,19 @@ export function TelaSaude({
 
   if (consulta.fase === 'erro')
     return (
-      <div className="grid min-w-0 justify-items-start gap-4">
-        {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
-          {mensagemFalha(consulta.erro)}
-        </p>
-        <Botao
-          className="m-0"
-          peso="secundario"
-          aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}
-        >
-          Tentar novamente
-        </Botao>
-      </div>
+      <EstadoErro
+        titulo={mensagemFalha(consulta.erro)}
+        texto="O histórico de saúde não foi carregado. Nada foi alterado."
+        acao={
+          <Botao
+            className="m-0"
+            peso="secundario"
+            aoAtivar={() => definirTentativaConsulta((valor) => valor + 1)}
+          >
+            Tentar novamente
+          </Botao>
+        }
+      />
     );
 
   const resumo = linhas.length
@@ -367,14 +370,13 @@ export function TelaSaude({
 
   return (
     <div className="grid min-w-0 gap-sistema-4">
-      <header className="grid min-w-0 gap-sistema-2">
-        <h2 className="m-0 font-sans text-secao">Histórico de saúde</h2>
+      <CabecalhoSecaoFicha icone={HeartPulse} titulo="Histórico de saúde">
         <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
           Registre histórico, avaliações e diagnósticos. A origem fica visível em cada item, e
           hipótese não vira diagnóstico.
         </p>
         <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{resumo}</p>
-      </header>
+      </CabecalhoSecaoFicha>
       <Formulario
         aoEnviar={enviarFormulario}
         noValidate
@@ -384,7 +386,7 @@ export function TelaSaude({
         {/* `inert` enquanto há gravação reservada: o rascunho não pode mudar entre a
             reserva e a confirmação, senão a chave de idempotência deixaria de descrever o
             que foi enviado. */}
-        <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
+        <div className="ficha-secao-cartoes" inert={temPendente}>
           {linhas.map((linha) => {
             const nome = nomes(linha.id);
             const tituloDoGrupo = `${rotuloDe(TIPOS, linha.tipo)} — ${rotuloDe(NATUREZAS, linha.natureza)} — ${rotuloDe(SITUACOES, linha.situacao)}`;
@@ -393,7 +395,7 @@ export function TelaSaude({
                 key={linha.id}
                 data-natureza={linha.natureza}
                 data-situacao={linha.situacao}
-                className="m-0 grid min-w-0 gap-sistema-3 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+                className="ficha-secao-regiao m-0 grid gap-sistema-3"
               >
                 {/* O título mantém origem e situação SEMPRE visíveis: relato de quem
                     convive continua identificado como relato, e hipótese nunca é

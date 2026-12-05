@@ -21,6 +21,7 @@ import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { comporAgendaGoogle } from './compor-agenda-google.ts';
 import { consultarListaCasos } from './lista-casos.ts';
 import { atenderAcompanhamentoFamilia } from './acompanhamento-familia.ts';
+import { atenderFichaEquipe } from './ficha-equipe-leitura.ts';
 import { atenderPortalFamilia } from './portal-familia-handler.ts';
 import { consultarLeiturasCarteira } from './leituras-carteira.ts';
 
@@ -48,6 +49,7 @@ export async function comporPacientesNativo(
     | 'lista-casos'
     | 'portal-familia'
     | 'acompanhamento-familia'
+    | 'ficha-equipe'
     | OperacaoBarreira,
   dependencias: {
     fonte: FonteDeConfiguracao;
@@ -90,21 +92,27 @@ export async function comporPacientesNativo(
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
     if (rota === 'portal-familia')
       return await noPrazo(() => atenderPortalFamilia(pedidoContexto, contexto));
-    if (rota === 'acompanhamento-familia')
+    if (rota === 'ficha-equipe' || rota === 'acompanhamento-familia') {
+      const carregarCofre = () =>
+        carregarCofreNativo(
+          dependencias.pool,
+          dependencias.referencias,
+          dependencias.keyIdAtestado,
+          controle.signal,
+        );
+      if (rota === 'ficha-equipe')
+        return await noPrazo(() =>
+          atenderFichaEquipe(pedidoContexto, contexto, carregarCofre, dependencias.keyIdAtestado),
+        );
       return await noPrazo(() =>
         atenderAcompanhamentoFamilia(
           new Request(request, { signal: controle.signal }),
           contexto,
-          () =>
-            carregarCofreNativo(
-              dependencias.pool,
-              dependencias.referencias,
-              dependencias.keyIdAtestado,
-              controle.signal,
-            ),
+          carregarCofre,
           dependencias.keyIdAtestado,
         ),
       );
+    }
     if (rota === 'leituras-carteira')
       return await noPrazo(() => consultarLeiturasCarteira(pedidoContexto, contexto));
     const autorizar = umaAutenticacaoPorLeitura(request, async () => {
