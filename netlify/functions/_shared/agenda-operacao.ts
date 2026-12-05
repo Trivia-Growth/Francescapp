@@ -22,24 +22,21 @@ const erroRpc = z.object({
   }),
 });
 
+const nomeEquipeRpc = z
+  .object({
+    id: uuidSchema,
+    campo: z.enum(['nome', 'email']),
+    conteudo: z.unknown(),
+  })
+  .nullable();
+
+export const profissionalRpcSchema = z.object({ id: uuidSchema, nome: nomeEquipeRpc });
+
 const respostaRpc = z
   .object({
     itens: z.array(itemAgendaOperacaoSchema.strict()).max(500),
     pacientes: z.array(pacienteBasicoRpcSaidaSchema).max(500),
-    profissionais: z
-      .array(
-        z.object({
-          id: uuidSchema,
-          nome: z
-            .object({
-              id: uuidSchema,
-              campo: z.enum(['nome', 'email']),
-              conteudo: z.unknown(),
-            })
-            .nullable(),
-        }),
-      )
-      .max(500),
+    profissionais: z.array(profissionalRpcSchema).max(500),
   })
   .strict();
 
@@ -50,8 +47,6 @@ const headers = {
 };
 
 export type Cifra = Awaited<ReturnType<typeof carregarCofreNativo>>['cifra'];
-
-type NomeEquipeRpc = z.infer<typeof respostaRpc>['profissionais'][number];
 
 /** Nome exibível do paciente a partir dos envelopes autorizados pela RPC. */
 export async function decifrarNomesPacientes(
@@ -67,9 +62,11 @@ export async function decifrarNomesPacientes(
   return new Map(pessoas);
 }
 
-/** Nome do profissional (acesso gerenciado) ou rótulo derivado do e-mail institucional. */
+/** Nome exibível de cada profissional: o nome gerenciado ou, na falta, a parte local do e-mail
+ * institucional. Um envelope que não decifra vira `null`, sem derrubar a leitura. Reusado por
+ * "Meus casos" (J4a). */
 export async function decifrarNomesEquipe(
-  profissionais: readonly NomeEquipeRpc[],
+  profissionais: readonly { id: string; nome: z.infer<typeof nomeEquipeRpc> }[],
   cifra: Cifra,
 ): Promise<Map<string, string | null>> {
   const equipe = await Promise.all(

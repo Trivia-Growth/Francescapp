@@ -206,7 +206,8 @@ it('publica as primeiras linhas enquanto a agenda espera e não antecipa leitura
 
 it('compartilha a página padrão em voo entre a Home e o clique em Casos', async () => {
   const leitura = await abrir();
-  (await leitura.sessoes(1)).responder(sessaoDaEquipe());
+  // A Home do Profissional lê a carteira; a da Administradora é a Central (J3).
+  (await leitura.sessoes(1)).responder(sessaoDaEquipe(false, 'profissional'));
   const aberta = await leitura.paginas(2);
   const anteriores = [await leitura.paginas(1), aberta];
   const padrao = anteriores.find(({ url }) => !url.searchParams.has('filtro_pendencia'));

@@ -14,6 +14,7 @@ export type PontosPortalFamiliar = {
   foto: HTMLElement;
   etiquetas: HTMLElement;
   atalhos: HTMLElement;
+  avisos: HTMLElement;
 };
 
 export type SecaoFicha = {
@@ -77,11 +78,13 @@ export function lerRotaFicha(hash: string): RotaFicha | null {
   if (!encontrada) return null;
   const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
-  // J14: só a Agenda da família aceita um compromisso em destaque.
-  if (item !== undefined && (secao !== 'agenda-familiar' || !UUID.test(item))) return null;
+  // J14: a Agenda da família aceita um compromisso em destaque, como Diário e Documentos.
+  if (item && (!['diario', 'documentos', 'agenda-familiar'].includes(secao) || !UUID.test(item)))
+    return null;
   if (!item) return { id: id.toLowerCase(), secao };
   // A Ficha regrava o endereço sem o item antes de a seção montar: o destaque espera aqui.
-  destaquePendente = { id: id.toLowerCase(), item: item.toLowerCase() };
+  if (secao === 'agenda-familiar')
+    destaquePendente = { id: id.toLowerCase(), item: item.toLowerCase() };
   return { id: id.toLowerCase(), secao, item: item.toLowerCase() };
 }
 
@@ -131,8 +134,8 @@ export function secaoConhecidaDaFicha(secao: string): boolean {
   return SECOES_CONHECIDAS.has(secao);
 }
 
-export function hashFicha(id: string, secao: string): string {
-  return `#paciente/${id}/${secao}`;
+export function hashFicha(id: string, secao: string, item?: string): string {
+  return `#paciente/${id}/${secao}${item ? `/${item}` : ''}`;
 }
 
 /** Destino da busca global (J14) para a família: a Agenda com o compromisso em destaque. */

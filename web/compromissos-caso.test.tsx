@@ -249,7 +249,7 @@ it('monta e lê o endereço de um compromisso na Agenda e na Agenda da família'
     secao: 'agenda-familiar',
     item: id,
   });
-  expect(lerRotaFicha(`#paciente/${caso}/diario/${id}`)).toBeNull();
+  expect(lerRotaFicha(`#paciente/${caso}/plano/${id}`)).toBeNull();
   expect(lerRotaFicha(`#paciente/${caso}/agenda-familiar/x`)).toBeNull();
 });
 

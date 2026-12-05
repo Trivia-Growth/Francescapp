@@ -25,7 +25,7 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Permissions-Policy = "camera=(), microphone=(self), geolocation=(), payment=()"
 
 # Service worker da casca offline (FR-071). `no-cache` obriga a revalidação do próprio script a
 # cada atualização: sem isso o aparelho pode ficar preso numa versão antiga do worker, e a
@@ -54,6 +54,22 @@
 # `netlify/functions/_shared/encaminhamento-api.ts`. Caminho sem regra aqui continua atendido
 # pela Netlify Function que o declara em `config.path`.
 # >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão
+
+[[redirects]]
+  from = "/api/revisoes-plano/lembretes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/revisoes-plano/lembretes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_33028122785786EE1F1A624F"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/revisoes-plano/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/revisoes-plano/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C40597DE33DC7A6FF7F2F472"
+  headers = { x-region = "sa-east-1" }
 
 [[redirects]]
   from = "/api/sessao"
@@ -541,6 +557,22 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_6DC1A2DA322EE54F13C1007F"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/operacao/atencao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/operacao/atencao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C1CEEEF1CF6D4F1E5866A742"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/operacao/indicadores"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/operacao/indicadores"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_3CD9C21ABDF2866B5E21D6DF"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -1032,6 +1064,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/avisos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/avisos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_2B239A392A135A9F37BB0EB6"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/avisos/leitura"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/avisos/leitura"
   status = 200
@@ -1493,6 +1533,14 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_B3D49DD0A130033A5DB65B55"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/meus-casos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/meus-casos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_DF26B93C2782E5DECD4DD3D5"
   headers = { x-region = "sa-east-1" }
 
 # <<< encaminhamento-api

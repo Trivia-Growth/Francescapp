@@ -53,12 +53,22 @@ Uma função `operacao.motivos_atencao(p_paciente_ids uuid[])`, `security define
 - X vem de `ffcm.atencao.dias_sem_registro`, inteiro no catálogo administrado, com padrão de 7 dias, editável em Configuração. A exposição é `servidor`.
 - `plano_vencido` só entra quando J9 existir. Antes disso, o motivo fica ausente, não falso.
 - "Família sem retorno" é o relato familiar com pedido de retorno da coordenação ainda sem retorno publicado.
-- "Registro" é qualquer entrada vigente no Diário ou registro de turno do caso.
+- "Registro" é registro da **equipe**: evolução vigente (publicada ou retificada) no Diário ou turno encerrado do caso. O relato da família não zera o contador, porque já tem motivo próprio ("família sem retorno") e um caso em que só a família escreve não pode deixar de pedir atenção com a equipe calada (confirmado pela coordenação em 05/12/2026; levado ao solicitante na revisão de sábado).
+- Casos encerrados e transferidos não pedem atenção. As datas são civis de São Paulo, pelo instante da instrução (`statement_timestamp()`).
+- Ponto de extensão: `operacao.motivos_atencao_extensao` lê `operacao.planos_vencidos(uuid[])` quando J9 a instalar e conceder EXECUTE ao owner da Central, sem reescrever `motivos_atencao`.
 - Não é avaliação clínica. A interface repete o aviso já usado no sinal operacional.
 
 ### 2. Alcance do Case Manager
 
 O gate "responsável vigente" vale para os casos em que o usuário é `responsavel_usuario_id` vigente, ou substituto temporário vigente (`substituicao-temporaria-case-manager`). Ele é acrescentado às RPCs de acesso da família, equipe do caso e exportação. A Administradora continua alcançando todos. Profissional não responsável continua negado. O gate fica no banco, não na casca.
+
+Decisões da coordenação de 05/12/2026 (J4):
+
+- **Responsável e vínculo andam juntos.** No banco, responsabilidade (`cadastro.case_manager_atual`) não implica vínculo (`cadastro.acesso_paciente`), e a substituição declara que não concede acesso (FR-037). "Meus casos" e a Gestão do caso exigem as duas coisas: responsável vigente (titular ou substituto vigente) **e** vínculo vigente. A Administradora continua com tudo. A fonte única é `cadastro.gere_caso(usuario, paciente)`. Responsável sem vínculo nos dados é inconsistência a mostrar à Administradora para corrigir o vínculo, sem conceder acesso (pendência abaixo).
+- **Exportação não muda.** A D3 ampliou os poderes do CM responsável e não revogou a decisão de 12/11/2026: qualquer profissional com vínculo vigente continua exportando, e o CM responsável já está coberto. O negativo de "profissional comum" vale só para Acesso da família e Equipe do caso. A coordenação leva ao dono, na revisão de sábado, se a exportação deve ser restrita.
+- **Corte em duas fatias.** J4a: gate único, "Meus casos" e Gestão do caso com Acesso da família (listar, pré-autorizar e cancelar) e Exportação. J4b: Equipe do caso pelo CM (barreira, conceder, revogar e listas), reaproveitando o mesmo gate.
+- **Contratos com J3 e J9.** "Meus casos" chama `operacao.motivos_atencao(uuid[])` (J3) e `operacao.proximas_revisoes_plano(uuid[])` (J9) só se existirem e se o owner de J4 tiver EXECUTE; antes disso o campo fica ausente, nunca falso. Quem entrar depois concede o EXECUTE pelo owner da função (as duas ordens de merge provadas localmente).
+- **Convite familiar segue desligado.** As rotas do convite e das pré-autorizações continuam atrás do gate fixo `integracaoComprovada = false`. A J4a amplia o gate no banco (pré-autorizar, cancelar, listar) e a Ficha mostra a seção ao CM responsável, com a mesma indisponibilidade honesta que a Administradora vê hoje. Registrar o convite continua só da Administradora até a integração ser comprovada.
 
 ### 3. Compromisso do caso e reconciliação com a agenda local
 
@@ -114,12 +124,43 @@ Estende o modelo de FR-072 com `audiencia = familia` e quatro tipos: `retorno_re
 - A família vê o sino no Portal.
 - Abrir o sino não registra ciência (regra já vigente em `pwa-e-avisos-no-app`).
 
+Na J8, o sino e a central pertencem ao acompanhamento aberto. A implementação usa o mesmo
+interruptor do Portal e os interruptores do Diário e dos Documentos. O contador parte da
+mesma projeção da lista, paginada por data com desempate estável. Cada marca é vinculada à pessoa
+e à versão da origem em `cadastro.aviso_leitura`. J5 e J9 vão ligar as fontes de compromisso
+e de revisão do plano a essa projeção.
+
+A J5 fornece `operacao.compromissos_avisos_familia(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`. A projeção da J8 usa SQL estático quando a
+assinatura existe e `ffcmapp_portal_familia_owner` tem `EXECUTE`. A própria função da J5
+confere seu interruptor, o vínculo e a audiência da versão vigente.
+
+A J9 fornece `operacao.revisoes_plano_publicadas(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`, respeitando o vínculo e a publicação vigentes.
+A projeção privada da J8 consulta essa assinatura por SQL estático quando o papel
+`ffcmapp_portal_familia_owner` tem `EXECUTE` e enxerga `ffcm.plano.ativo` ligada.
+A migration da J9 concede esse acesso específico ao papel. O restante da RPC familiar
+continua usando a mesma projeção para listar, contar e marcar como lido.
+
+**Fronteiras da J8.** O navegador chama a agregadora `api` com o cookie e a sessão do fluxo.
+A RPC revalida o perfil familiar e trava o vínculo vigente durante a operação. Em acesso direto,
+o perfil da equipe, a sessão de outra pessoa e o caso sem vínculo são recusados. Quem compartilha
+um caso continua recebendo apenas a resposta ao próprio relato. A projeção elege a versão mais
+recente antes de filtrar audiência e situação, para que a retirada de uma publicação também retire
+o aviso. A reabertura do sino relê as fontes autorizadas. A marcação explícita grava a leitura
+individual e a auditoria, sem tocar nas marcas de ciência ou de último visto do Portal. O papel
+do Portal lê apenas referências das origens, deixando o conteúdo para suas rotas autorizadas.
+
 ### 7. Cadência de revisão
 
 `cadastro.cadencia_revisao_plano` guarda caso, intervalo em dias (padrão 30) e vigência versionada.
 
-- A próxima revisão é a última revisão registrada do plano mais o intervalo.
-- Vencida, ela gera o motivo `plano_vencido` (J3) e um aviso ao CM responsável (FR-072, audiência equipe).
+- A próxima revisão é a última revisão registrada do plano mais o intervalo. Sem registro, a primeira previsão usa o início do período ativo mais recente do acompanhamento e, na falta dele, a criação do plano. Para casos legados sem nenhum desses marcos, usa a data de cadastro do caso.
+- A Administradora e o CM vigente podem ajustar a cadência. Somente o CM vigente com vínculo atual registra a revisão, conforme a regra de substituição em vigor.
+- Seu dia e Casos mostram o lembrete ao CM a partir de sete dias antes do prazo, incluindo o dia do prazo. O vencimento começa no dia seguinte, na data civil de São Paulo.
+- A Central (J3) consome `operacao.planos_vencidos(uuid[])`. O campo `desde` é o primeiro dia vencido.
+- Meus casos (J4) consulta `operacao.proximas_revisoes_plano(uuid[])` pelos IDs da sua carteira. A projeção privada devolve ID, prazo e estado com o mesmo alcance, ciclo do caso e flag usados pela Central. A execução é concedida ao owner de J4 quando ele já existe. Se J4 entrar depois, sua migration concede a execução ao próprio owner a partir do owner de J9.
+- A J9 entrega os lembretes projetados em Seu dia e Casos. O aviso no sino da equipe de FR-072 fica para uma integração posterior entre J8 e J9.
 - Registrar a revisão gera o aviso `plano_revisado` à família somente quando houver item do plano publicado para ela.
 
 ### 8. Registro rápido
@@ -237,3 +278,15 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
+- J4 (05/12/2026): se a exportação deve ser restrita ao CM responsável (hoje, qualquer profissional com vínculo; revisão do dono no sábado). Alerta à Administradora para responsável sem vínculo, sem conceder acesso (onde mostrar: Central da J3).
+
+## J10 · Limites de acesso e retenção
+
+O navegador pede a agenda com filtro do profissional, e `operacao.agenda_periodo` limita a projeção aos vínculos vigentes. A abertura da ficha confirma o vínculo. A confirmação do turno continua pelo ciclo de reserva, mutação e reconhecimento de `web/turno-proprio.tsx`. A indicação de passagem usa somente a existência de ciência pendente na Agenda do próprio turno. Abrir a Home não registra leitura da passagem.
+
+A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` e `inicio`. O tipo é o rótulo exibido. A projeção usa os compromissos previstos dos casos autorizados e aceita a leitura mínima de um compromisso de outro profissional do caso. O Hoje mostra a seção quando a leitura devolver itens.
+
+- **Caso ou papel fora do escopo.** Uma sessão válida pode tentar mudar o identificador ou repetir uma operação depois da revogação. O filtro do navegador é só apresentação. As rotas e RPCs existentes revalidam sessão, perfil e vínculo. O Diário de outro caso deve responder com recusa, inclusive quando o vínculo acaba depois da escolha no formulário.
+- **Compartilhamento indevido ou envio repetido.** A síntese rápida usa o contrato de evolução do Diário, mesmo controle de audiência e chave de idempotência. A opção de família começa desmarcada. Uma resposta incerta mantém a mesma entrada e chave para reconciliação. Em uma recusa por vínculo, o formulário retira os dados do caso e conserva em memória o texto digitado pela pessoa.
+- **Microfone e destino externo.** O fluxo de transcrição existente controla a permissão, o descarte do áudio e a revisão. O registro rápido limita a gravação a 15 segundos e mantém a entrada manual quando a função síncrona excede o prazo. Confirmar a revisão prepara o texto para gravar no Diário. A publicação exige ação separada. A política do navegador permite solicitar o microfone somente na própria origem e reproduzir o original por URL de objeto local.
+- **Conteúdo configurável.** A chave de modelos usa o catálogo administrativo com versão e auditoria. A disponibilidade do Diário projeta orientações genéricas validadas. O navegador renderiza os valores como texto.

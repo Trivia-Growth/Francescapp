@@ -1,0 +1,346 @@
+import {
+  ArrowRight,
+  BellRing,
+  CalendarClock,
+  CalendarCog,
+  ChevronRight,
+  FolderHeart,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type MeuCaso,
+  type MeusCasos,
+  rotulosMotivoMeuCaso,
+  secaoMotivoMeuCaso,
+} from '../packages/contracts/src/meus-casos.js';
+import { exigeNovoAcesso, mensagemFalha } from './api.js';
+import { Botao } from './componentes/ui/botao.js';
+import { hashFicha, iniciais } from './ficha-paciente.js';
+import './estilos/meus-casos.css';
+
+/** J4a (FR-102): "Meus casos" do Case Manager. Os casos sob a sua responsabilidade vêm primeiro,
+ * na ordem da regra de atenção (a mesma da Central); os casos em que só atua ficam à parte.
+ * O papel em cada caso vem do servidor: a tela só organiza. */
+
+export type PropsMeusCasos = {
+  ler: (sinal: AbortSignal) => Promise<MeusCasos>;
+  acessoPerdido: (erro: unknown) => void;
+  nivelTitulo?: 2 | 3;
+  /** Case Manager: o painel aparece já no carregamento, mesmo sem casos. Os demais perfis só o
+   *  veem quando o servidor devolve algum caso sob a sua responsabilidade. */
+  sempreVisivel?: boolean;
+  /** Avisa a casca do papel confirmado em cada caso (libera a Gestão do caso na Ficha). */
+  aoConfirmar?: (dados: MeusCasos) => void;
+};
+
+type Leitura =
+  | { estado: 'carregando' }
+  | { estado: 'erro'; erro: unknown }
+  | { estado: 'pronto'; dados: MeusCasos };
+
+export const avisoRegraAtencao =
+  'Regra operacional combinada pela coordenação. Não é avaliação clínica nem indica ausência de risco.';
+
+const fusoOperacao = 'America/Sao_Paulo';
+const hojeSaoPaulo = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: fusoOperacao }).format(new Date());
+
+export function tempoDesde(desde: string | null, hoje = hojeSaoPaulo()): string {
+  if (desde === null) return 'sem registro anterior';
+  const dias = Math.round((Date.parse(hoje) - Date.parse(desde)) / 86_400_000);
+  if (!Number.isFinite(dias) || dias < 0) return `desde ${dataCivil(desde)}`;
+  if (dias === 0) return 'hoje';
+  return dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
+}
+
+function dataCivil(data: string): string {
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+const formatoTurno = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: fusoOperacao,
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const formatoHora = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: fusoOperacao,
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+const rotuloPapel: Record<MeuCaso['papel'], string> = {
+  titular: 'Responsável',
+  substituto: 'Substituição temporária',
+  atuo: 'Atua no caso',
+};
+
+const rotuloRevisao = { em_dia: 'Em dia', proxima: 'Próxima', vencida: 'Vencida' } as const;
+
+function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
+  if (!disponivel || caso.motivos === undefined)
+    return <small className="meus-casos-sem-dado">Regra de atenção indisponível</small>;
+  if (!caso.motivos.length)
+    return <span className="meus-casos-em-dia">Sem pendência de atenção</span>;
+  return (
+    <ul className="meus-casos-motivos" aria-label={`Motivos de atenção de ${caso.paciente_nome}`}>
+      {caso.motivos.map(({ motivo, desde }) => (
+        <li key={motivo}>
+          <a
+            href={hashFicha(caso.paciente_id, secaoMotivoMeuCaso[motivo])}
+            data-paciente-id={caso.paciente_id}
+            data-motivo={motivo}
+          >
+            <span>{rotulosMotivoMeuCaso[motivo]}</span>
+            <small title={desde ? dataCivil(desde) : undefined}>{tempoDesde(desde)}</small>
+            <span className="sr-only"> — abrir no caso de {caso.paciente_nome}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
+  const gere = caso.papel !== 'atuo';
+  if (!disponivel)
+    return <small className="meus-casos-sem-dado">Cadência ainda não disponível</small>;
+  const revisao = caso.proxima_revisao;
+  return (
+    <div className="meus-casos-revisao">
+      {revisao ? (
+        <span>
+          <strong>{dataCivil(revisao.data)}</strong>
+          <span className="meus-casos-chip" data-estado={revisao.estado}>
+            {rotuloRevisao[revisao.estado]}
+          </span>
+        </span>
+      ) : (
+        <small className="meus-casos-sem-dado">Sem plano com objetivo</small>
+      )}
+      {gere ? (
+        <a
+          className="meus-casos-acao"
+          href={hashFicha(caso.paciente_id, 'plano')}
+          data-paciente-id={caso.paciente_id}
+        >
+          <CalendarCog size={15} aria-hidden="true" /> Acordar periodicidade
+          <span className="sr-only"> de {caso.paciente_nome}</span>
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+function Agenda({ caso }: { caso: MeuCaso }) {
+  if (caso.turno_aberto)
+    return (
+      <span className="meus-casos-agenda" data-estado="aberto">
+        <strong>Turno em andamento</strong>
+        <small>
+          desde {formatoHora.format(new Date(caso.turno_aberto.aberto_em))}
+          {caso.turno_aberto.profissional_nome ? ` · ${caso.turno_aberto.profissional_nome}` : ''}
+        </small>
+      </span>
+    );
+  if (caso.proximo_turno)
+    return (
+      <span className="meus-casos-agenda">
+        <strong>{formatoTurno.format(new Date(caso.proximo_turno.inicio))}</strong>
+        <small>
+          Próximo turno
+          {caso.proximo_turno.profissional_nome ? ` · ${caso.proximo_turno.profissional_nome}` : ''}
+        </small>
+      </span>
+    );
+  return <small className="meus-casos-sem-dado">Sem turno nos próximos 14 dias</small>;
+}
+
+function Linha({ caso, dados }: { caso: MeuCaso; dados: MeusCasos }) {
+  return (
+    <li className="meus-casos-linha" data-papel={caso.papel}>
+      <a
+        className="meus-casos-pessoa"
+        href={hashFicha(caso.paciente_id, 'visao')}
+        data-paciente-id={caso.paciente_id}
+      >
+        <span className="francescato-avatar" aria-hidden="true">
+          {iniciais(caso.paciente_nome)}
+        </span>
+        <span>
+          <span className="sr-only">Abrir ficha de </span>
+          <strong>{caso.paciente_nome}</strong>
+          <small>{rotuloPapel[caso.papel]}</small>
+        </span>
+        <ChevronRight className="meus-casos-seta" size={16} aria-hidden="true" />
+      </a>
+      <div className="meus-casos-celula" data-coluna="Atenção">
+        <span className="meus-casos-rotulo">Atenção</span>
+        <Atencao caso={caso} disponivel={dados.motivos_disponiveis} />
+      </div>
+      <div className="meus-casos-celula" data-coluna="Revisão do plano">
+        <span className="meus-casos-rotulo">Revisão do plano</span>
+        <Revisao caso={caso} disponivel={dados.revisao_disponivel} />
+      </div>
+      <div className="meus-casos-celula" data-coluna="Agenda">
+        <span className="meus-casos-rotulo">Agenda</span>
+        <Agenda caso={caso} />
+      </div>
+    </li>
+  );
+}
+
+function Lista({
+  casos,
+  dados,
+  rotulo,
+}: {
+  casos: readonly MeuCaso[];
+  dados: MeusCasos;
+  rotulo: string;
+}) {
+  return (
+    <div className="meus-casos-tabela">
+      <div className="meus-casos-cabecalho" aria-hidden="true">
+        <span>Caso</span>
+        <span>Atenção</span>
+        <span>Revisão do plano</span>
+        <span>Agenda</span>
+      </div>
+      <ul aria-label={rotulo}>
+        {casos.map((caso) => (
+          <Linha key={caso.paciente_id} caso={caso} dados={dados} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function PainelMeusCasos({
+  ler,
+  acessoPerdido,
+  nivelTitulo = 2,
+  sempreVisivel = false,
+  aoConfirmar,
+}: PropsMeusCasos) {
+  const [leitura, definirLeitura] = useState<Leitura>({ estado: 'carregando' });
+  const [tentativa, definirTentativa] = useState(0);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const vigente = useRef({ ler, acessoPerdido, aoConfirmar });
+  vigente.current = { ler, acessoPerdido, aoConfirmar };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` não é lida no corpo de propósito — é o GATILHO que "Tentar novamente" incrementa.
+  useEffect(() => {
+    const controle = new AbortController();
+    definirLeitura({ estado: 'carregando' });
+    vigente.current.ler(controle.signal).then(
+      (dados) => {
+        if (controle.signal.aborted) return;
+        definirLeitura({ estado: 'pronto', dados });
+        vigente.current.aoConfirmar?.(dados);
+      },
+      (erro: unknown) => {
+        if (controle.signal.aborted) return;
+        if (exigeNovoAcesso(erro)) vigente.current.acessoPerdido(erro);
+        else definirLeitura({ estado: 'erro', erro });
+      },
+    );
+    return () => controle.abort();
+  }, [tentativa]);
+
+  const repetir = useCallback(() => {
+    titulo.current?.focus();
+    definirTentativa((valor) => valor + 1);
+  }, []);
+
+  const dados = leitura.estado === 'pronto' ? leitura.dados : null;
+  const responsaveis = dados?.casos.filter((caso) => caso.papel !== 'atuo') ?? [];
+  const atuo = dados?.casos.filter((caso) => caso.papel === 'atuo') ?? [];
+  // Sem função de Case Manager, o painel só aparece com casos confirmados: uma falha antes de
+  // confirmar o papel não polui o Início de todo profissional (recarregar repete a leitura).
+  if (!sempreVisivel && !responsaveis.length) return null;
+
+  const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
+  const emAtencao = responsaveis.filter((caso) => caso.motivos?.length).length;
+
+  return (
+    <section
+      className="francescato-painel meus-casos"
+      aria-labelledby="meus-casos-titulo"
+      aria-busy={leitura.estado === 'carregando' || undefined}
+    >
+      <header className="francescato-painel-cabecalho">
+        <Titulo id="meus-casos-titulo" tabIndex={-1} ref={titulo}>
+          <FolderHeart size={22} aria-hidden="true" /> Meus casos
+          {dados ? (
+            <span className="meus-casos-contagem">
+              {responsaveis.length}
+              <span className="sr-only"> {responsaveis.length === 1 ? 'caso' : 'casos'}</span>
+            </span>
+          ) : null}
+        </Titulo>
+        <a className="francescato-link" href="#carteira">
+          Ver carteira <ArrowRight size={16} aria-hidden="true" />
+        </a>
+      </header>
+      {leitura.estado === 'carregando' ? (
+        <>
+          <output className="sr-only">Carregando seus casos…</output>
+          <div className="meus-casos-esqueleto" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+        </>
+      ) : null}
+      {leitura.estado === 'erro' ? (
+        <div className="francescato-estado">
+          <p role="alert">
+            <strong>Não foi possível consultar os seus casos.</strong> {mensagemFalha(leitura.erro)}
+          </p>
+          <Botao peso="secundario" aoAtivar={repetir}>
+            Tentar novamente
+          </Botao>
+        </div>
+      ) : null}
+      {dados ? (
+        <>
+          <p className="francescato-escopo meus-casos-resumo">
+            {responsaveis.length ? (
+              <>
+                <BellRing size={15} aria-hidden="true" />
+                {!dados.motivos_disponiveis
+                  ? 'A regra de atenção ainda não está disponível: a ordem não indica prioridade.'
+                  : emAtencao
+                    ? `${emAtencao} de ${responsaveis.length} ${responsaveis.length === 1 ? 'caso pede' : 'casos pedem'} atenção. Os que pedem mais vêm primeiro.`
+                    : 'Nenhum caso sob sua responsabilidade pede atenção agora.'}
+              </>
+            ) : (
+              'Nenhum caso sob sua responsabilidade agora. Os casos chegam quando a coordenação define você como responsável.'
+            )}
+          </p>
+          {responsaveis.length ? (
+            <Lista casos={responsaveis} dados={dados} rotulo="Casos sob sua responsabilidade" />
+          ) : null}
+          {dados.motivos_disponiveis && responsaveis.length ? (
+            <p className="francescato-escopo">{avisoRegraAtencao}</p>
+          ) : null}
+          {atuo.length ? (
+            // FR-102: o caso de outro responsável não entra em "Meus casos"; segue na carteira.
+            <p className="francescato-escopo meus-casos-atuo">
+              <CalendarClock size={15} aria-hidden="true" />
+              Você também atua em {atuo.length}{' '}
+              {atuo.length === 1 ? 'caso de outro responsável' : 'casos de outros responsáveis'}.{' '}
+              <a className="francescato-link" href="#carteira">
+                Ver na carteira
+              </a>
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}

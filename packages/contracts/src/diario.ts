@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
+import { modeloRegistroSchema } from './registro-rapido.ts';
 import { relatoTextualSchema } from './relato-textual.ts';
 import { campoCifradoSchema } from './rpc.ts';
 
@@ -149,7 +150,11 @@ export const consultarDiarioSchema = z.object({}).strict();
 
 /** Disponibilidade da rota e as áreas configuradas pela equipe (FR-009). */
 export const disponibilidadeDiarioSchema = z
-  .object({ disponivel: z.boolean(), areas: z.array(texto(120)).max(50) })
+  .object({
+    disponivel: z.boolean(),
+    areas: z.array(texto(120)).max(50),
+    modelos: z.array(modeloRegistroSchema).max(50).default([]),
+  })
   .strict();
 
 const registroPrivadoSchema = z
