@@ -37,7 +37,7 @@ type Entrada = {
 type Rota =
   | { tipo: 'ficha'; ficha: RotaFicha }
   | { tipo: 'administracao'; area: string }
-  | { tipo: 'home' | 'regras' | 'carteira' };
+  | { tipo: 'home' | 'regras' | 'carteira' | 'agenda' };
 
 type Vista =
   | {
@@ -71,6 +71,7 @@ export function lerRota(hash = window.location.hash): Rota {
   if (abaDaRotaFinanceira(hash)) return { tipo: 'administracao', area: 'financeiro' };
   const administracao = /^#administracao(?:\/([a-z-]{1,32}))?$/.exec(hash);
   if (administracao) return { tipo: 'administracao', area: administracao[1] ?? '' };
+  if (hash === '#agenda') return { tipo: 'agenda' };
   if (hash === '#regras') return { tipo: 'regras' };
   return { tipo: hash === '' || hash === '#home' ? 'home' : 'carteira' };
 }

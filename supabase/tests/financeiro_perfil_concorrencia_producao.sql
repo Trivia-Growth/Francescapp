@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Disputa entre CONVERTER a conta (20261205100000) e CONCEDER vínculo de caso a ela, com duas
+-- Disputa entre CONVERTER a conta (20261206400000) e CONCEDER vínculo de caso a ela, com duas
 -- conexões reais (dblink), nas duas ordens. Esquema de produção + migrations novas; dados
 -- fictícios gravados de verdade (a outra conexão precisa enxergá-los) num banco descartável.
 --

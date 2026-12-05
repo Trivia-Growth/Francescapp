@@ -6,7 +6,7 @@
 
 ## Evidência (fatos verificados na VM, 04/12/2026)
 
-- `scripts/local/verificar-banco.sh` (com `FFCM_BANCO_SEM_PULO=1`): 2/3 suítes ok e 1 falha esperada já registrada (`testar-cadeia-migrations-sem-superusuario-local.sh`, dívida da cadeia em `20261124160000`). Em seguida `base-producao.sh` aplicou as migrations novas, inclusive `20261205100000` e `20261205100100`, como `postgres` sem superusuário sobre o esquema de produção, e passaram todas as provas `*_producao`, com as cinco fases de `financeiro_perfil_proprio_producao.sql`:
+- `scripts/local/verificar-banco.sh` (com `FFCM_BANCO_SEM_PULO=1`): 2/3 suítes ok e 1 falha esperada já registrada (`testar-cadeia-migrations-sem-superusuario-local.sh`, dívida da cadeia em `20261124160000`). Em seguida `base-producao.sh` aplicou as migrations novas, inclusive `20261206400000` e `20261206400100`, como `postgres` sem superusuário sobre o esquema de produção, e passaram todas as provas `*_producao`, com as cinco fases de `financeiro_perfil_proprio_producao.sql`:
   - A: Financeiro sem vínculo lê despesas de P1 e P2, registra despesa, abre comprovante, consulta valor; catálogo com 3 casos só com `paciente_id` e `nome_cifrado`, equipe sem família, auditado.
   - B: Diário, Anamnese, Plano, Saúde, Tarefas e Meu turno negados ao Financeiro com vínculo forçado; contraprova: profissional vinculado lê os seis.
   - C: profissional sem marca, família e profissional marcado fora do vínculo negados e auditados; marcado continua com o caso vinculado.

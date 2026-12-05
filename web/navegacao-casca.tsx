@@ -55,6 +55,7 @@ import { abaDaRotaFinanceira, assinarRota, destinosFinanceiro } from './navegaca
 const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
 const destinos = {
   home: { id: 'home', hash: '#home', rotulo: 'Seu dia', Icone: House },
+  agenda: { id: 'agenda', hash: '#agenda', rotulo: 'Agenda', Icone: CalendarDays },
   carteira: {
     id: 'carteira',
     hash: '#carteira',
@@ -186,11 +187,13 @@ function Destino({
   seguir,
   trilho = false,
   resultado = false,
+  rotuloVisivel,
 }: {
   link: LinkCasca;
   seguir: SeguirLink;
   trilho?: boolean;
   resultado?: boolean;
+  rotuloVisivel?: string | undefined;
 }) {
   const [legendaDispensada, definirLegendaDispensada] = useState(false);
   const [sobPonteiro, definirSobPonteiro] = useState(false);
@@ -225,7 +228,7 @@ function Destino({
   const conteudo = (
     <>
       <Icone aria-hidden="true" size={20} strokeWidth={1.5} />
-      <span className="casca-rotulo">{rotulo}</span>
+      <span className="casca-rotulo">{rotuloVisivel ?? rotulo}</span>
       {trilho && !legendaDispensada ? (
         <span className="casca-rotulo-trilho" aria-hidden="true">
           {rotulo}
@@ -561,7 +564,10 @@ export function NavegacaoCasca({
       }))
     : [
         ...(!familia && estado.home
-          ? [{ ...destinos.home, ativo: estado.destino === 'home' }]
+          ? [
+              { ...destinos.home, ativo: estado.destino === 'home' },
+              { ...destinos.agenda, ativo: destino === 'agenda' },
+            ]
           : []),
         {
           ...destinos.carteira,
@@ -597,7 +603,7 @@ export function NavegacaoCasca({
           ...(estado.agenda
             ? [
                 {
-                  id: 'agenda',
+                  id: 'agenda-google',
                   rotulo: estado.agenda === 'configurar' ? 'Configurar agenda' : 'Abrir agenda',
                   Icone: CalendarDays,
                   executar: aoAbrirAgenda,
@@ -650,7 +656,10 @@ export function NavegacaoCasca({
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
     !familia &&
-    (destino === 'home' || destino === 'administracao' || (destino === 'carteira' && !caso));
+    (destino === 'home' ||
+      destino === 'agenda' ||
+      destino === 'administracao' ||
+      (destino === 'carteira' && !caso));
 
   const caminho = destino === 'administracao' ? '' : estado.pessoa || estado.area;
   const buscaveis = [...principais, ...operacao, ...contextuais, ...gestao, ...utilidades];
@@ -675,8 +684,16 @@ export function NavegacaoCasca({
     />
   );
   const trilho = recolhida && !estreita;
-  const links = (grupo: readonly LinkCasca[]) =>
-    grupo.map((link) => <Destino key={link.id} link={link} seguir={seguir} trilho={trilho} />);
+  const links = (grupo: readonly LinkCasca[], compacto = false) =>
+    grupo.map((link) => (
+      <Destino
+        key={link.id}
+        link={link}
+        seguir={seguir}
+        trilho={trilho}
+        rotuloVisivel={compacto && !familia && link.id === 'carteira' ? 'Pessoas' : undefined}
+      />
+    ));
   const lista = (rotulo: string, grupo: readonly LinkCasca[]) => (
     <ul className="casca-grupo" aria-label={rotulo}>
       {links(grupo).map((link) => (
@@ -782,7 +799,7 @@ export function NavegacaoCasca({
               data-familia={familia || undefined}
               aria-label="Área de trabalho"
             >
-              {links(principais)}
+              {links(principais, true)}
               {links(frequentesFamilia)}
               <button
                 type="button"

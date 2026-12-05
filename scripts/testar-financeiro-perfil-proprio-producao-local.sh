@@ -1,5 +1,5 @@
 #!/bin/sh
-# Perfil de conta `financeiro` (20261205100000), provado sobre o esquema de produção restaurado
+# Perfil de conta `financeiro` (20261206400000), provado sobre o esquema de produção restaurado
 # (supabase/referencia/producao) mais todas as migrations ainda não aplicadas lá, num PostgreSQL
 # Supabase descartável sem rede. Migrations como `postgres` (NOSUPERUSER), como no db push.
 # Provas: supabase/tests/financeiro_perfil_proprio_producao.sql (fases A a E, desfeita no fim) e

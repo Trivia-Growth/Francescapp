@@ -656,6 +656,7 @@ function atualizarEquipeDoCadastro(controle: ComandoCamposCasoNovo | null): void
 
 export function desmontarCamposDeCadastro(): void {
   sessao = null;
+  fecharAgendaOperacao();
   cancelarLeituraDaLista();
   fecharSondagensCadastro();
   fecharAgenda();
@@ -3221,6 +3222,7 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  fecharAgendaOperacao();
   ++revisaoAvisos;
   descarteDaVolta = null;
   encerrarResumoCarteira();
@@ -4628,9 +4630,63 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
+let arvoreAgendaOperacao: ReturnType<typeof createRoot> | null = null;
+let revalidacaoAgendaOperacao = 0;
+const lerAgendaOperacao: typeof api.consultarAgendaOperacao = (filtros, sinal) =>
+  api.consultarAgendaOperacao(filtros, sinal);
+
+function fecharAgendaOperacao(): void {
+  if (!arvoreAgendaOperacao) return;
+  arvoreAgendaOperacao.unmount();
+  arvoreAgendaOperacao = null;
+  elemento('agenda-operacao-view').hidden = true;
+}
+
+function mostrarAgendaOperacao(focarTitulo: boolean): void {
+  if (!sessao || sessao.usuario.perfil === 'familia') {
+    trocarRota('#carteira');
+    navegarPelaRota();
+    return;
+  }
+  const destino = elemento('agenda-operacao-view');
+  const primeiraEntrada = !arvoreAgendaOperacao;
+  if (primeiraEntrada) {
+    encerrarResumoCarteira();
+    cancelarIntencaoCarteira();
+    cancelarLeituraDaLista();
+    fecharFicha();
+    fecharAgenda();
+    fecharSondagensCadastro();
+    fecharHome();
+    fecharCarteiraEditorial();
+    fecharAdministracao();
+    fecharRegras();
+    listaView.hidden = true;
+    destino.hidden = false;
+    marcarNavegacao('agenda');
+  }
+  arvoreAgendaOperacao ??= createRoot(destino);
+  const arvore = arvoreAgendaOperacao;
+  const revalidacao = ++revalidacaoAgendaOperacao;
+  void import('./agenda-operacao.js').then(
+    ({ AgendaOperacao }) => {
+      if (arvoreAgendaOperacao !== arvore || revalidacaoAgendaOperacao !== revalidacao) return;
+      flushSync(() =>
+        arvore.render(createElement(AgendaOperacao, { ler: lerAgendaOperacao, revalidacao })),
+      );
+      if (focarTitulo || primeiraEntrada) elemento('agenda-operacao-titulo').focus();
+    },
+    () => {
+      if (arvoreAgendaOperacao === arvore)
+        destino.textContent = 'Não foi possível abrir a Agenda. Recarregue a página.';
+    },
+  );
+}
+
 function navegarPelaRota(focarTitulo: boolean | Element = false): void {
   if (!sessao || patientsView.hidden || desviarFinanceiro()) return;
   const rota = lerRota();
+  if (rota.tipo !== 'agenda') fecharAgendaOperacao();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
     consultaFicha += 1;
     leituraFicha.abort();
@@ -4668,6 +4724,10 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
     case 'administracao':
       retornoDoSeletor = null;
       mostrarAdministracao(rota.area, Boolean(focarTitulo));
+      return;
+    case 'agenda':
+      retornoDoSeletor = null;
+      mostrarAgendaOperacao(Boolean(focarTitulo));
       return;
     case 'regras':
       retornoDoSeletor = null;
@@ -5953,6 +6013,7 @@ document.addEventListener('visibilitychange', () => {
     revalidacaoStatus.hidden = false;
     acoesRevalidacao.hidden = true;
     if (document.hidden) {
+      fecharAgendaOperacao();
       fecharAgenda();
       fecharHome();
       fecharCarteiraEditorial();

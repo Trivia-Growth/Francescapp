@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261205100000_financeiro_perfil_proprio sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de
+-- 20261206400000_financeiro_perfil_proprio sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de
 -- todas as migrations novas (scripts/local/base-producao.sh ou
 -- scripts/testar-financeiro-perfil-proprio-producao-local.sh). Tudo numa transação desfeita no
 -- fim: as outras provas *_producao não veem estas fixtures.

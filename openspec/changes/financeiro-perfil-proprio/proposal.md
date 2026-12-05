@@ -29,4 +29,4 @@ Em 04/12/2026 o dono decidiu (D1): **Financeiro vira perfil de conta próprio**,
 
 ## Impact
 
-Uma migration (`20261205100000`) mais a de grants de teste (`20261205100100`), com ensaio sobre a referência de produção e reversão em `supabase/drafts`. Duas rotas novas no domínio `financeiro` da agregadora `api`. Não autoriza deploy, migração remota nem conversão de contas reais.
+Uma migration (`20261206400000`) mais a de grants de teste (`20261206400100`), com ensaio sobre a referência de produção e reversão em `supabase/drafts`. Duas rotas novas no domínio `financeiro` da agregadora `api`. Não autoriza deploy, migração remota nem conversão de contas reais.

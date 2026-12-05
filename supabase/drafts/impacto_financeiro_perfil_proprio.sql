@@ -1,4 +1,4 @@
--- CONSULTA SÓ DE LEITURA — preparação da conversão de 20261205100000_financeiro_perfil_proprio.
+-- CONSULTA SÓ DE LEITURA — preparação da conversão de 20261206400000_financeiro_perfil_proprio.
 -- NÃO foi executada em produção. Rodar só com autorização do dono, em sessão somente leitura:
 --   supabase db query --remote=<ref> --read-only -f supabase/drafts/impacto_financeiro_perfil_proprio.sql
 --

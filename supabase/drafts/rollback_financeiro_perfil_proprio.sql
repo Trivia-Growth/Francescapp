@@ -1,5 +1,5 @@
--- RASCUNHO DE REVERSÃO de 20261205100000_financeiro_perfil_proprio e
--- 20261205100100_grant_financeiro_perfil_teste. Só com autorização do dono, como `postgres`,
+-- RASCUNHO DE REVERSÃO de 20261206400000_financeiro_perfil_proprio e
+-- 20261206400100_grant_financeiro_perfil_teste. Só com autorização do dono, como `postgres`,
 -- numa transação única (psql --single-transaction), e somente diante de regressão confirmada.
 --
 -- Dados: toda conta `financeiro` volta a ser `profissional` COM a marca financeira (a forma de

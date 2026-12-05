@@ -2,7 +2,7 @@
 
 ## 1. Banco
 
-- [x] 1.1 Migration `20261205100000_financeiro_perfil_proprio.sql`: perfil `financeiro`, audiência, despesa e convite por âncora conferida, catálogo e conversão com papéis próprios. Grants de teste em `20261205100100`. **SC-094-A a E.**
+- [x] 1.1 Migration `20261206400000_financeiro_perfil_proprio.sql`: perfil `financeiro`, audiência, despesa e convite por âncora conferida, catálogo e conversão com papéis próprios. Grants de teste em `20261206400100`. **SC-094-A a E.**
 - [x] 1.2 Prova SQL `supabase/tests/financeiro_perfil_proprio_producao.sql` (fases A–E) sobre a referência de produção mais as migrations novas, com `scripts/testar-financeiro-perfil-proprio-producao-local.sh`. Rascunhos de impacto e reversão em `supabase/drafts`.
 
 ## 2. Edge e contratos
