@@ -71,6 +71,18 @@ SOFTWARE.
       <img class="acesso-assinatura" src="./assets/acesso-assinatura.webp" width="448" height="134" alt="Francescato Family Case Management">
       <span class="acesso-marca-produto [body:has(#login-view:not([hidden]))_&]:hidden">FFCMApp</span>
     </header>
+    <!-- Forma da casca enquanto a sessão presumida da aba é confirmada (web/abertura.ts). Só
+         forma: nenhum texto ou dado. Escondida quando não há sessão na aba. -->
+    <div id="abertura-esqueleto" aria-hidden="true">
+      <div class="abertura-lateral"></div>
+      <div class="abertura-barra"></div>
+      <div class="abertura-corpo">
+        <div class="abertura-titulo"></div>
+        <div class="abertura-cartoes"><div></div><div></div><div></div><div></div></div>
+        <div class="abertura-painel"></div>
+      </div>
+      <div class="abertura-navegacao"></div>
+    </div>
     <div id="casca-barra"></div>
     <main id="conteudo" tabindex="-1">
       <div id="estado-rede-raiz" class="contents"></div>

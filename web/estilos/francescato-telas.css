@@ -985,10 +985,14 @@
 
 .francescato-casos-leitura[data-forma="vazio"] {
   margin: 8px var(--francescato-recuo) 0;
+  /* A primeira página ocupa a dobra: reservar a altura dela na espera mantém indicadores,
+     agenda e etapas abaixo da dobra até a lista chegar, em vez de serem empurrados por ela
+     (CLS de 0,28 a 0,31 medido em Casos a 390 px, 05/12/2026). */
+  min-height: min(60vh, 520px);
 }
-
-.francescato-casos-espera {
-  margin: 8px var(--francescato-recuo) 0;
+.francescato-casos-leitura[data-forma="vazio"]::before {
+  height: 100%;
+  background: repeating-linear-gradient(var(--soft) 0 44px, transparent 44px 56px);
 }
 
 .francescato-casos-tabela {

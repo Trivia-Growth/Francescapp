@@ -49,7 +49,8 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
       recortes.push(perfil);
       return Response.json(envelope(pacientes));
     }
-    // J3: a Home da Administradora é a Central; suas duas leituras também esperam os avisos.
+    // J3: a Home da Administradora é a Central. Carregamento progressivo (Orca 29): as duas
+    // leituras dela são a primeira dobra e não esperam os avisos.
     if (url.pathname.startsWith('/api/operacao/')) {
       recortes.push(perfil);
       return new Response(null, { status: 503 });
@@ -70,9 +71,12 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
   await vi.waitFor(() => expect(home?.textContent).toContain('Pedem atenção'));
   expect(home?.textContent).not.toContain('19');
   expect(responderAvisos).toHaveLength(2);
+  // A Central da nova audiência lê já, sem esperar avisos; a Carteira do Profissional não.
+  await vi.waitFor(() => expect(recortes).toEqual(['administrador', 'administrador']));
   responderAvisos[0]?.(Response.json(envelope(avisos)));
   await new Promise((resolver) => setTimeout(resolver, 0));
-  expect(recortes).toEqual([]);
   responderAvisos[1]?.(Response.json(envelope(avisos)));
-  await vi.waitFor(() => expect(recortes).toEqual(['administrador', 'administrador']));
+  await new Promise((resolver) => setTimeout(resolver, 0));
+  // Os avisos da audiência anterior não liberam os recortes dela.
+  expect(recortes).toEqual(['administrador', 'administrador']);
 });

@@ -1,0 +1,118 @@
+/* Abertura com sessão presumida (carregamento progressivo, Orca 29).
+   `web/abertura.ts` marca `html[data-abertura="sessao"]` quando a aba guarda um acesso; até a
+   casca decidir (sessão confirmada ou tela de entrada), a pessoa vê a forma da casca em vez de
+   a tela de entrada piscar. Só forma: sem texto, sem nome, sem perfil, sem dado.
+   Sem animação (VIS-013): os blocos ficam parados no tom `--soft` da espera com forma. */
+#abertura-esqueleto {
+  display: none;
+}
+/* `!important` porque os dois trazem a utilitária `flex`, e a camada `utilities` vence esta
+   (`components`); em declaração importante a ordem das camadas se inverte. Sem isto o rodapé
+   aparecia na metade da forma e saltava quando a casca entrava. */
+html[data-abertura="sessao"] :is(#topo-acesso, #rodape) {
+  display: none !important;
+}
+/* A casca reserva o lugar da barra e da lateral desde a forma: quando ela entra, nada desce nem
+   anda para o lado (o `main` deslocava 64 px, CLS 0,076 medido em 05/12/2026). */
+html[data-abertura="sessao"] body {
+  --largura-casca: var(--largura-sidebar);
+}
+html[data-abertura="sessao"] body > :is(main, #casca-barra) {
+  margin-inline: var(--largura-casca) 0;
+}
+html[data-abertura="sessao"] #casca-barra {
+  min-height: var(--altura-barra);
+}
+/* O status "Verificando seu acesso…" continua para o leitor de tela; a forma o substitui na
+   vista. Com erro, a casca já tirou a marca e o status volta a aparecer. */
+html[data-abertura="sessao"] #revalidacao-status:not([data-tone="error"]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-abertura="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  grid-template: var(--altura-barra) 1fr / var(--largura-sidebar) 1fr;
+  pointer-events: none;
+}
+.abertura-lateral {
+  grid-area: 1 / 1 / 3 / 2;
+  background: var(--color-francescato-oliva);
+}
+.abertura-barra {
+  grid-area: 1 / 2;
+  border-block-end: var(--espessura-borda) solid var(--color-sistema-divisor);
+}
+.abertura-corpo {
+  grid-area: 2 / 2;
+  display: grid;
+  align-content: start;
+  gap: var(--spacing-sistema-4);
+  width: min(100%, 1100px);
+  padding: var(--spacing-sistema-5) clamp(var(--spacing-sistema-5), 2.2vw, var(--spacing-sistema-6));
+}
+.abertura-corpo > *,
+.abertura-cartoes > * {
+  border-radius: var(--radius-dialogo);
+  background: var(--soft);
+}
+.abertura-titulo {
+  height: 132px;
+}
+.abertura-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--spacing-sistema-3);
+  background: none !important;
+}
+.abertura-cartoes > * {
+  height: 96px;
+}
+.abertura-painel {
+  height: 260px;
+}
+.abertura-navegacao {
+  display: none;
+}
+@media (max-width: 1023px) {
+  html[data-abertura="sessao"] body {
+    --largura-casca: 0px;
+  }
+  html[data-abertura="sessao"] #casca-barra {
+    min-height: var(--altura-barra-movel);
+  }
+  html[data-abertura="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
+    grid-template: var(--altura-barra-movel) 1fr calc(4.25rem + env(safe-area-inset-bottom)) / 1fr;
+  }
+  .abertura-lateral {
+    display: none;
+  }
+  .abertura-barra {
+    grid-area: 1 / 1;
+    border: 0;
+    background: var(--color-francescato-oliva);
+  }
+  .abertura-corpo {
+    grid-area: 2 / 1;
+    padding: var(--spacing-sistema-3) var(--spacing-sistema-4);
+  }
+  .abertura-navegacao {
+    grid-area: 3 / 1;
+    display: block;
+    border-block-start: var(--espessura-borda) solid var(--color-sistema-divisor);
+    border-radius: var(--radius-dialogo) var(--radius-dialogo) 0 0;
+    background: var(--color-francescato-papel);
+  }
+}
+@media (forced-colors: active) {
+  .abertura-corpo > *,
+  .abertura-cartoes > * {
+    border: var(--espessura-borda) solid CanvasText;
+  }
+}

@@ -1,0 +1,36 @@
+/* Espera no formato do conteúdo (`web/componentes/ui/espera-com-forma.tsx`). Só forma: blocos
+   parados, sem varredura (VIS-013). O espaço vale desde o primeiro quadro, para o conteúdo
+   entrar sem empurrar o que está abaixo; a cor só aparece depois de 300 ms, como na espera com
+   forma de `aria-busy`, para uma consulta rápida não piscar. As alturas acompanham o conteúdo
+   medido a 390 px em 05/12/2026. */
+.espera-forma {
+  display: grid;
+  gap: 12px;
+}
+.espera-forma > span {
+  display: block;
+  border-radius: var(--radius-control);
+  background: var(--soft);
+  animation: loading-reveal 0s linear 300ms backwards;
+}
+.espera-forma[data-forma-conteudo="indicadores"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(156px, 100%), 1fr));
+}
+.espera-forma[data-forma-conteudo="indicadores"] > span {
+  min-height: 92px;
+  border-radius: var(--radius-dialogo);
+}
+.espera-forma[data-forma-conteudo="linhas"] > span {
+  min-height: 56px;
+}
+.espera-forma[data-forma-conteudo="lista"] {
+  gap: 8px;
+}
+.espera-forma[data-forma-conteudo="lista"] > span {
+  min-height: 44px;
+}
+@media (forced-colors: active) {
+  .espera-forma > span {
+    border: 1px solid CanvasText;
+  }
+}

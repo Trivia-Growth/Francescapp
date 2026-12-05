@@ -193,6 +193,18 @@ function precarregarSecao(secao: string): void {
   void modulosDaSecao[secao]?.().catch(() => undefined);
 }
 
+/* Carregamento progressivo (Orca 29): a mesma regra de F4 para os destinos da navegação. O
+ * gesto sobre "Agenda" ou uma área administrativa desce só o código da tela, que antes só
+ * começava depois do clique; nenhuma leitura de dado sai antes de a tela abrir. "Casos" já tem
+ * a sua intenção (`aoIntencaoCarteira`). */
+const modulosDaRota: Record<string, () => Promise<unknown>> = {
+  '#agenda': () => import('./agenda-operacao.js'),
+  '#administracao/financeiro': () => import('./financeiro.js'),
+  '#administracao/configuracao': () => import('./configuracao-sistema.js'),
+  '#administracao/equipe': () => import('./concessao-equipe.js'),
+  '#administracao/auditoria': () => import('./auditoria.js'),
+};
+
 function aoIntencaoDeAbrir(evento: Event): void {
   const atual = sessao;
   if (!atual || !(evento.target instanceof Element)) return;
@@ -203,8 +215,11 @@ function aoIntencaoDeAbrir(evento: Event): void {
   const aba = alvo.closest('[id^="ficha-aba-"]');
   const link = alvo.closest<HTMLAnchorElement>('a[href^="#paciente/"]');
   const rota = link ? lerRotaFicha(link.getAttribute('href') ?? '') : null;
+  const destino = alvo.closest('a[href^="#"]')?.getAttribute('href');
   if (aba) precarregarSecao(aba.id.slice('ficha-aba-'.length));
   else if (rota) precarregarSecao(rota.secao ?? 'visao');
+  else if (destino && Object.hasOwn(modulosDaRota, destino))
+    void modulosDaRota[destino]?.().catch(() => undefined);
   // A linha da carteira abre a seção inicial da ficha: Visão para a equipe, Dados para a família.
   else if (alvo.closest('[data-paciente-id]'))
     precarregarSecao(atual.usuario.perfil === 'familia' ? 'dados' : 'visao');
@@ -3328,7 +3343,14 @@ function apagarPacientes(): void {
   aviso('workspace-feedback', '');
 }
 
+/** A forma da casca de `abertura.ts` vale só até a primeira decisão desta aba: casca com a
+ *  sessão confirmada ou tela de entrada. */
+function encerrarAbertura(): void {
+  delete document.documentElement.dataset.abertura;
+}
+
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
+  encerrarAbertura();
   ciclo = null;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -4008,11 +4030,13 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
+  // A Central (J3) não espera nada: casos em atenção e indicadores SÃO a primeira dobra dela, e
+  // cada bloco tem a sua espera com forma (carregamento progressivo, Orca 29). A prioridade de
+  // resumo e avisos é só de Seu dia (`priorizar-seu-dia-login`), cujos recortes ficam abaixo.
   const central = sessao?.usuario.perfil === 'administrador';
   if (
-    revisaoAvisosConcluida === revisaoAvisos &&
-    (central || (resumoCarteira && !resumoCarteira.emVoo))
+    central ||
+    (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
   )
     homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
@@ -6241,6 +6265,7 @@ async function restaurarSessao(): Promise<void> {
   } finally {
     loginOcupado = false;
     loginFields.disabled = false;
+    if (versao === revisao) encerrarAbertura();
   }
 }
 

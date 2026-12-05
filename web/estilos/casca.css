@@ -11,6 +11,12 @@ body.casca-recolhida:has(#patients-view:not([hidden])) {
 body:has(#patients-view:not([hidden])) > :is(main, #casca-barra) {
   margin-inline: var(--largura-casca) 0;
 }
+/* O rodapé fica abaixo da dobra enquanto as regiões da tela carregam. Sem isto ele subia para
+   a primeira tela e descia a cada região que chegava: medido em 05/12/2026 no build de produção,
+   0,025 a 0,12 de CLS por tela só com o rodapé. */
+body:has(#patients-view:not([hidden])) > main {
+  min-height: 100dvh;
+}
 body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 #cadastro-dialogo:not([open]),
 #workspace-feedback:empty {
