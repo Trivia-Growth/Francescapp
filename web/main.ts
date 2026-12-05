@@ -1,4 +1,5 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
+import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -98,6 +99,7 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
+import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -128,6 +130,12 @@ function elemento<T extends HTMLElement>(id: string): T {
 }
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
+const lembretesDaSessao = (sessionId: string) =>
+  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+const centralDaApi: ServicoCentral = {
+  atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
+  indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),
+};
 
 /* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
  * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
@@ -885,7 +893,12 @@ function assinaturaSessao(atual: Sessao): string {
 }
 
 function registrarRota(id: string, secao: string, empilhar: boolean): void {
-  gravarRota(hashFicha(id, secao), empilhar ? 'push' : 'replace');
+  gravarRota(hashFicha(id, secao, itemDaRotaFicha(id, secao)), empilhar ? 'push' : 'replace');
+}
+
+function itemDaRotaFicha(id: string, secao: string): string | undefined {
+  const rota = lerRotaFicha(window.location.hash);
+  return rota?.id === id && rota.secao === secao ? rota.item : undefined;
 }
 
 /** Troca o fragmento sem empilhar histórico. O endereço sem fragmento é a home, então sair
@@ -1729,6 +1742,11 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
     } else acessoPerdido(erro);
   };
   return {
+    avisos: {
+      consultar: (cursor, sinal) => api.consultarAvisosFamilia(pacienteId, cursor, sinal),
+      marcar: (item, cursor, sinal) => api.marcarAvisoFamilia(pacienteId, item, cursor, sinal),
+      aoPerderAcesso: perdeuAcesso,
+    },
     consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
     consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
     consultarFeed: (sinal, cursor) =>
@@ -1896,9 +1914,10 @@ function secoesDaFicha(
               return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
             }
             const destaque =
-              id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
+              itemDaRotaFicha(paciente.id, id) ??
+              (id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
                 ? retornoEmDestaque.registroId
-                : undefined;
+                : undefined);
             retornoEmDestaque = undefined;
             pedirAreasDoDiario();
             // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
@@ -1952,18 +1971,21 @@ function secoesDaFicha(
       {
         id: 'documentos',
         rotulo: 'Documentos',
-        compor: async (pendente) =>
+        compor: async (pendente) => {
+          const destaque = itemDaRotaFicha(paciente.id, 'documentos');
           // Família só lê (banco filtra por `audiencia='equipe_e_familia'`, migration
           // `20261124120000`); nunca anexa, então as categorias (só usadas pelo formulário de
           // envio) não precisam ser pedidas.
-          createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
+          return createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
             pacienteId: paciente.id,
             servico: criarServicoDocumentosHttp(identidadeAtual),
             obterCategorias: () => [],
             acessoPerdido: acessoPerdidoDocumentos,
             alteracaoPendente: pendente,
             ehFamilia: true,
-          }),
+            destacarDocumento: destaque,
+          });
+        },
       },
       {
         id: 'orientacoes',
@@ -2208,7 +2230,7 @@ function secoesDaFicha(
               : {}),
           },
         };
-        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,
@@ -2223,6 +2245,16 @@ function secoesDaFicha(
             };
           },
         });
+        return createElement(
+          'div',
+          { className: 'grid min-w-0 gap-sistema-4' },
+          createElement(RevisaoPlanoAssincrona, {
+            key: `${sessao?.session_id}:${aberto.pacienteId}`,
+            api,
+            pacienteId: aberto.pacienteId,
+          }),
+          telaPlano,
+        );
       },
     },
     {
@@ -3979,7 +4011,12 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
+  // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
+  const central = sessao?.usuario.perfil === 'administrador';
+  if (
+    revisaoAvisosConcluida === revisaoAvisos &&
+    (central || (resumoCarteira && !resumoCarteira.emVoo))
+  )
     homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
@@ -3987,12 +4024,24 @@ function desenharHomeEditorial(): void {
     agendaEditorial?.aoAbrir && !agendaEscritaNegada
       ? { aoAgendarCompromisso: () => abrirAgendaDetalhada(true) }
       : {};
-  const tela = createElement(TelaHomeProfissional, {
-    ...homeEditorial,
-    ...agendaAcoes,
-    ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
-    ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
-  });
+  // J3: a primeira tela da Administradora é a Central (atenção + operação, sem financeiro).
+  const tela =
+    sessao?.usuario.perfil === 'administrador'
+      ? createElement(TelaCentralAdministradora, {
+          ...homeEditorial,
+          central: centralDaApi,
+          aoAbrirCarteiraResponsavel: abrirCarteiraDoResponsavel,
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        })
+      : createElement(TelaHomeProfissional, {
+          ...homeEditorial,
+          ...agendaAcoes,
+          ...(homeEditorial.liberarRecortes && sessao
+            ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
+            : {}),
+          ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        });
   flushSync(() => arvoreHome.render(tela));
 }
 
@@ -4106,6 +4155,16 @@ function voltarDoSeletor(): void {
   alvo?.focus({ preventScroll: true });
   if (!alvo || document.activeElement !== alvo) focarDestinoDaCasca();
   if (retorno) window.scrollTo(retorno.posicao.x, retorno.posicao.y);
+}
+
+/** J3 · FR-114: a linha do Case Manager na Central abre a carteira filtrada por ele. */
+function abrirCarteiraDoResponsavel(responsavel: string): void {
+  filtrosCarteira = { responsavel };
+  buscaTexto = buscaCampo.value = '';
+  buscaAplicada = '';
+  reiniciarPaginacaoCarteira();
+  fecharCarteiraEditorial();
+  irPara('#carteira');
 }
 
 function abrirPendenciasDaCarteira(): void {
@@ -4342,6 +4401,9 @@ function desenharCarteiraEditorial(): void {
           }
         : {}),
       pacientes: pacientesDaPagina,
+      ...(!selecionando && sessao
+        ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
+        : {}),
       carregando: carregandoCarteira,
       ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
       aoTentarNovamente: () => void carregarPacientes(),
@@ -4505,7 +4567,7 @@ function mostrarHome(): void {
     ...comandos,
     ...(!registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
   };
-  atualizarResumoCarteira(false);
+  if (sessao.usuario.perfil !== 'administrador') atualizarResumoCarteira(false);
   desenharHomeEditorial();
   atualizarAgenda();
 }

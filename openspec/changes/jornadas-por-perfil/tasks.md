@@ -21,11 +21,16 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** as funções, a chave `ffcm.atencao.dias_sem_registro` no catálogo e os grants.
 **Dependências:** J1 mergeada. O motivo `plano_vencido` chega com J9.
 
-- [ ] 1.1 Migration e testes SQL: cada motivo positivo e negativo; Profissional sem vínculo é recusado; Administradora vê todos; alterar X muda o resultado.
-- [ ] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
-- [ ] 1.3 Central em React com estados independentes por bloco, celular primeiro, Cormorant e DM Sans.
-- [ ] 1.4 Ajuste de X em Configuração (padrão de 7 dias), com versão e auditoria.
-- [ ] 1.5 Ativação: roteiro "Como testar" com Administradora, Profissional negado e X alterado.
+- [x] 1.1 Migration e testes SQL: cada motivo positivo e negativo; Profissional sem vínculo é recusado; Administradora vê todos; alterar X muda o resultado.
+  - Evidência (05/12/2026, PR #220): `20261208100000_central_atencao.sql` e `supabase/tests/central_atencao_local.sql`; `scripts/local/verificar-banco.sh scripts/testar-central-atencao-local.sh` → 1/1 ok, base de produção aplicada. Mutações nas asserções falham como esperado.
+- [x] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
+  - Evidência: domínio `operacao` (E12, lista `dominiosExclusivosDaApi` em `encaminhamento-api.ts`), `central-operacao.test.ts`, `encaminhamento-api.test.ts`, `encaminhamento-simulador.test.ts` e `agregadora.test.ts` verdes.
+- [x] 1.3 Central em React com estados independentes por bloco, celular primeiro, Cormorant e DM Sans.
+  - Evidência: `web/central-administradora.tsx`; testes de componente e de casca verdes; prova conectada `scripts/prova-celular/central-atencao-conectada.sh` → `CENTRAL_CONECTADA_OK` com capturas 390/1440 por perfil.
+- [x] 1.4 Ajuste de X em Configuração (padrão de 7 dias), com versão e auditoria.
+  - Evidência: chave no catálogo (faixa 1–90, recusa no banco); na prova conectada a Administradora grava 10 pela tela (versão incrementada no banco) e "Sem registro recente" sai de Gabriel (9 dias).
+- [x] 1.5 Ativação: roteiro "Como testar" com Administradora, Profissional negado e X alterado.
+  - Evidência (05/12/2026): `pnpm run verificar:ativacao` → exit 0 (web 1221/1221, Playwright 263/263, Deno, build); prova SQL 1/1; prova conectada `CENTRAL_CONECTADA_OK`; revisão independente aprovada com ressalvas, correções re-revisadas. Roteiro no PR #220.
 
 **Aceite:** os cenários de FR-100 e FR-101. Nenhum valor financeiro na Central. A falha de um bloco não apaga o outro.
 
@@ -37,9 +42,9 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** tabela, RLS, RPC e extensão da função de atenção.
 **Dependências:** J3, só para o motivo, que pode ser acrescentado depois.
 
-- [ ] 2.1 Migration e testes SQL: padrão de 30 dias; ajuste por CM responsável aceito e por CM de outro caso negado; revisão recalcula.
-- [ ] 2.2 Aviso ao CM no vencimento, sem duplicar enquanto não houver revisão.
-- [ ] 2.3 Tela no Plano e ativação.
+- [x] 2.1 Migration e testes SQL: padrão de 30 dias; ajuste por CM responsável aceito e por CM de outro caso negado; revisão recalcula.
+- [x] 2.2 Lembrete ao CM em Seu dia e Casos, sem duplicar enquanto não houver revisão. A integração ao sino da equipe segue pendente conforme o design.
+- [x] 2.3 Tela no Plano e ativação do PR. Gate local selado e provas registradas no estado.
 
 **Aceite:** cenários de FR-107. A decisão "sem periodicidade obrigatória", de `plano-cuidado-objetivos`, aparece como substituída no estado daquela mudança.
 
@@ -51,9 +56,9 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** tipos, leitura familiar e marcação de leitura.
 **Dependências:** `pwa-e-avisos-no-app`. Os tipos `compromisso` e `plano_revisado` ficam ativos quando J5 e J9 existirem.
 
-- [ ] 3.1 Migration e testes SQL: familiar com acesso vê; outro caso é negado; revogação retira; abrir não registra ciência.
-- [ ] 3.2 Tipos `retorno_relato` e `documento_publicado` primeiro, porque as fontes já existem.
-- [ ] 3.3 Sino no Portal e ativação.
+- [x] 3.1 Migration e testes SQL: familiar com acesso vê; outro caso é negado; revogação retira; abrir não registra ciência.
+- [x] 3.2 Tipos `retorno_relato` e `documento_publicado` primeiro, porque as fontes já existem.
+- [x] 3.3 Sino no Portal e ativação.
 
 **Aceite:** cenários de FR-106. Prova de que nenhuma chamada externa de envio existe.
 
@@ -232,14 +237,14 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
 **Migrations:** `create or replace` da função de indicadores, com teste SQL. Não há tabela nova.
 **Dependências:** J3 (PR #220). O dono do J3 absorve esta tarefa, para não haver dois donos da função.
 
-- [ ] 16.1 Testes SQL:
+- [x] 16.1 Testes SQL: (05/12/2026, PR #220: `testar-central-atencao-local.sh` 1/1 ok; dois CMs, sem responsável, encerrado com responsável fora, CM/Profissional/Família recusados e auditados, sem id de paciente na resposta; Financeiro como perfil próprio depende de J7 #219)
   - contagens positivas com dois CMs, caso sem responsável e caso encerrado fora;
   - CM, Profissional, Financeiro e Família são recusados;
   - a recusa é auditada;
   - a resposta não tem nome de paciente.
-- [ ] 16.2 Contrato em `packages/contracts/src/central-operacao.ts` e teste de rota (401, 403 e 200).
-- [ ] 16.3 Interface com estados de carregamento, vazio e erro (falha não apaga "Pedem atenção"), em 390 px e 1440 px, com teclado.
-- [ ] 16.4 Ativação: "Como testar" com a Administradora e um CM negado, mais capturas.
+- [x] 16.2 Contrato em `packages/contracts/src/central-operacao.ts` e teste de rota (401, 403 e 200).
+- [x] 16.3 Interface com estados de carregamento, vazio e erro (falha não apaga "Pedem atenção"), em 390 px e 1440 px, com teclado.
+- [x] 16.4 Ativação: "Como testar" com a Administradora e um CM negado, mais capturas.
 
 **Aceite:** cenários de FR-114. Nenhum valor financeiro. O nome do CM vem da fonte já autorizada da equipe.
 
@@ -251,13 +256,13 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
 **Migrations:** a mesma `create or replace` de 16, entregue no mesmo PR.
 **Dependências:** J3.
 
-- [ ] 17.1 Testes SQL:
+- [x] 17.1 Testes SQL: (mesma suíte: mediana de 1, 2 e 5 dias = 2; período sem relato devolve nulo; relato respondido só à equipe segue aguardando; perfis não administradores recusados)
   - mediana com 1, 2 e 5 dias resulta em 2;
   - período sem relato devolve nulo e não zero;
   - relato respondido só para a equipe não conta como retorno;
   - perfis não administradores são recusados.
-- [ ] 17.2 Contrato e interface, com o texto do período vazio. Teste de que a resposta não tem texto nem id de registro.
-- [ ] 17.3 Ativação junto com 16.4.
+- [x] 17.2 Contrato e interface, com o texto do período vazio. Teste de que a resposta não tem texto nem id de registro.
+- [x] 17.3 Ativação junto com 16.4.
 
 **Aceite:** cenários de FR-115.
 

@@ -44,6 +44,19 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // J3 (E12): domínio novo, sem função legada.
+  operacao: async (fonte) => {
+    const [{ atenderCentralOperacao }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/central-operacao.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderCentralOperacao(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
@@ -56,6 +69,8 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   'barreira-contato': async () => (await import('../barreira-contato/rota.ts')).atender,
   'barreira-equipe': async () => (await import('../barreira-equipe/rota.ts')).atender,
   'barreira-tarefa': async () => (await import('../barreira-tarefa/rota.ts')).atender,
+  'revisao-plano': async (fonte) =>
+    (await import('./revisao-plano.ts')).criarRotaRevisaoPlano(fonte),
   // Lote 3
   plano: async () => (await import('../plano/rota.ts')).atender,
   'aprovador-plano': async () => (await import('../aprovador-plano/rota.ts')).atender,
@@ -177,6 +192,11 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
       fonte,
       import('../../../netlify/functions/_shared/rota-avisos.ts').then((m) => m.criarRotaAvisos),
     ),
+  // E12: domínio novo, servido somente pela agregadora.
+  'avisos-familia': async (fonte) =>
+    (
+      await import('../../../netlify/functions/_shared/rota-avisos-familia.ts')
+    ).criarRotaAvisosFamilia(fonte),
   'conversao-diario-tarefa': (fonte) =>
     comRota(
       fonte,
