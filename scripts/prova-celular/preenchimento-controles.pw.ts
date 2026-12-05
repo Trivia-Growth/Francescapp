@@ -175,8 +175,8 @@ test('Gestão do Turno restaura o familiar ao continuar editando o fundamento', 
   await execucao.click();
   await expect(page.getByText(/Catálogo consultado/)).toBeVisible();
   await page.getByText('Fundamento familiar, medicação e catálogo', { exact: true }).click();
-  await expect(page.getByText('Permissões e configuração consultadas.')).toBeVisible();
   const selecao = page.getByRole('combobox', { name: 'Familiar com acesso ao caso' });
+  await expect(selecao).toBeEnabled();
   await selecao.click();
   await page.getByRole('option', { name: nomeFamiliar, exact: true }).click();
   await expect(page.getByText('Nenhum fundamento registrado.')).toBeVisible();

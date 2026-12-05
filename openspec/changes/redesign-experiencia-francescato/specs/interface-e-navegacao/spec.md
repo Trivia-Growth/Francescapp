@@ -378,3 +378,17 @@ A equipe SHALL encontrar a Agenda pelo endereço e pela navegação, consultar D
 
 - **WHEN** um turno continua aberto na leitura
 - **THEN** a Semana o mostra nos dias cruzados entre a abertura e a leitura. A partir de 24 horas em aberto, o cartão mostra o tempo decorrido e pede verificação, sem projeção para datas futuras.
+
+### Requirement: VIS-037 — Consulta administrativa auditada na Ficha
+
+A Ficha SHALL permitir à Administradora admitida consultar a versão atual da Anamnese, escala de turnos, pendências escritas do plantão e catálogo de execução de qualquer caso. O servidor SHALL conferir a sessão e o banco SHALL confirmar perfil e operação e auditar cada leitura permitida, com ator, instante, caso e seção.
+
+#### Scenario: SC-VIS-037-A — Consulta administrativa sem vínculo
+
+- **WHEN** a Administradora sem vínculo abre uma dessas seções de um caso existente
+- **THEN** a consulta mostra os dados autorizados ou o estado vazio. O retorno válido tem um evento de auditoria correspondente. As permissões de escrita continuam sujeitas às condições anteriores.
+
+#### Scenario: SC-VIS-037-B — Acesso negado fora da alçada
+
+- **WHEN** um profissional sem vínculo vigente tenta consultar essas seções ou a Administradora sem vínculo tenta gravar onde o vínculo é obrigatório
+- **THEN** a operação é negada. Uma consulta direta às tabelas, sem passar pelas RPCs atestadas, não obtém o conteúdo.
