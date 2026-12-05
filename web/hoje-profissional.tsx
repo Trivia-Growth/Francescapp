@@ -6,6 +6,7 @@ import type {
 } from '../packages/contracts/src/agenda-operacao.js';
 import { exigeNovoAcesso, mensagemFalha, semPermissao } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { PainelAgendaEditorial } from './home-profissional.js';
 import './hoje-profissional.css';
 
@@ -176,7 +177,9 @@ export function HojeProfissional({
               <Clock3 size={22} aria-hidden /> Meu turno
             </h3>
           </header>
-          {turnos === undefined ? <output>Consultando seu turno…</output> : null}
+          {turnos === undefined ? (
+            <EsperaComForma forma="linhas" rotulo="Consultando seu turno…" quantidade={1} />
+          ) : null}
           {turnos && 'erro' in turnos ? (
             <div>
               <p role="alert">{mensagemFalha(turnos.erro)}</p>

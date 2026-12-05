@@ -1,5 +1,19 @@
 # Estado
 
+**Onde está:** fatia 1 integrada à main (#246, squash `1bd34bab`). Fatia 3 (Portal da família e Hoje) na branch `claude/carregamento-progressivo-portal`, base `1bd34bab`, PR em draft. Fatia 2 (Ficha/Visão) depois dela. Sem migration, sem publicação; a medição em produção fica para depois da publicação do lote, pela coordenação.
+
+**Fatia 3, última tarefa concluída:** 4.1. Evidência:
+
+- Causa medida: na abertura do Portal a barra da família ia de 64 a 110, 147 e de volta a 64 px (registro quadro a quadro das alturas e dos estados da casca a 390 px). Depois da mudança fica em 64 px do começo ao fim.
+- `verificar:rapido` passou (typecheck, lint). `carregamento-progressivo.test.ts` 11 de 11, com dois casos novos: Hoje pede `/api/agenda` com os avisos pendentes para sempre, e a marca de entrada da família existe só enquanto a lista de vínculos está em leitura e sai com a sessão. Navegação, turno próprio, Portal, entrada e sessão da família: 43 de 43.
+- Rodada exploratória (1 amostra, VM carregada): Portal sem acompanhamento CLS 0,517 → 0,085; Portal com acompanhamento publicado 0,297 → 0,046. Comparação final (3 rodadas alternadas) abaixo, quando terminar.
+
+**Próximo passo (fatia 3):** medição final, revisão independente, `verificar:pr`, CI e PR pronto. Depois, fatia 2.
+
+---
+
+Histórico da fatia 1:
+
 **Onde está:** fatia 1 (abertura e telas da equipe e do Financeiro) implementada na branch `claude/carregamento-progressivo`, base `origin/main` @ `65917603`. PR em draft. Sem migration, sem publicação.
 
 **Última tarefa concluída:** 2.4 (falta só a CI de ativação, que roda ao sair de draft). Evidência:

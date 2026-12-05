@@ -219,3 +219,76 @@ it('na Central, a falha dos indicadores não derruba os casos em atenção', asy
   expect(home?.textContent).toContain('Nenhum caso pede atenção agora.');
   expect(document.getElementById('patients-view')?.hidden).toBe(false);
 });
+
+it('Hoje do Profissional pede o turno sem esperar os avisos', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  window.history.replaceState(null, '', '#home');
+  sessionStorage.setItem('modo-acesso', 'google');
+  sessionStorage.setItem('fluxo-google', FLUXO);
+  onTestFinished(() => window.dispatchEvent(new Event('pagehide')));
+  const pedidos = servidor((caminho) => {
+    if (caminho === '/api/sessao')
+      return Response.json(
+        envelope({
+          ...sessaoAdministrador,
+          usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+          capacidades: [],
+        }),
+      );
+    // Os avisos nunca respondem: a primeira dobra do Hoje não depende deles.
+    if (caminho === '/api/avisos') return new Promise<Response>(() => {});
+    return new Response(null, { status: 503 });
+  });
+
+  await import('./abertura.js');
+  await montarCascaParaTeste();
+
+  await vi.waitFor(() =>
+    expect(pedidos.map(({ caminho }) => caminho)).toEqual(
+      expect.arrayContaining(['/api/avisos', '/api/agenda']),
+    ),
+  );
+});
+
+it('a barra da família fica sem título só enquanto a entrada dela está pendente', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  window.history.replaceState(null, '', '/');
+  const familiar = {
+    session_id: '20000000-0000-4000-8000-000000000003',
+    usuario: {
+      id: '10000000-0000-4000-8000-000000000003',
+      perfil: 'familia',
+      ativo: true,
+      versao: 1,
+    },
+    capacidades: [],
+  };
+  sessionStorage.setItem('modo-acesso', 'familiar');
+  sessionStorage.setItem('fluxo-familiar', FLUXO);
+  sessionStorage.setItem('sessao-familiar', familiar.session_id);
+  onTestFinished(() => window.dispatchEvent(new Event('pagehide')));
+  let liberarVinculos: (resposta: Response) => void = () => {};
+  servidor((caminho) => {
+    if (caminho === '/api/familiar/sessao') return Response.json(envelope(familiar));
+    if (caminho === '/api/familiar/pacientes')
+      return new Promise<Response>((responder) => {
+        liberarVinculos = responder;
+      });
+    return new Response(null, { status: 503 });
+  });
+  const raiz = document.documentElement;
+
+  await import('./abertura.js');
+  await montarCascaParaTeste();
+
+  await vi.waitFor(() => expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(true));
+  expect(raiz.hasAttribute('data-conta-familia')).toBe(true);
+  liberarVinculos(Response.json(envelope({ itens: [], proximo_cursor: null })));
+  await vi.waitFor(() => expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(false));
+  expect(raiz.hasAttribute('data-conta-familia')).toBe(true);
+
+  // A saída (ou a troca de conta) leva as duas marcas junto.
+  window.dispatchEvent(new Event('pagehide'));
+  await vi.waitFor(() => expect(raiz.hasAttribute('data-conta-familia')).toBe(false));
+  expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(false);
+});

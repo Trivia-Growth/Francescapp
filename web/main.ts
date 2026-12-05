@@ -3187,6 +3187,7 @@ function limparContextoCarteira(erro?: string): void {
   retornoDoSeletor = null;
   entradaFamiliar = null;
   casca.atualizarNavegacao({ entradaFamiliar: null });
+  marcarEntradaFamiliar();
   responsaveisCarteira = undefined;
   pedidoResponsaveisCarteira = null;
   catalogoCarteiraRecusado = false;
@@ -3380,6 +3381,15 @@ function apagarPacientes(): void {
   aviso('workspace-feedback', '');
 }
 
+/** Enquanto a lista de vínculos da família não resolveu para onde ela entra, a barra não mostra
+ *  título: ele sairia da vista logo depois, no Portal, empurrando a tela (`estilos/casca.css`). */
+function marcarEntradaFamiliar(): void {
+  document.documentElement.toggleAttribute(
+    'data-entrada-familiar-pendente',
+    sessao?.usuario.perfil === 'familia' && entradaFamiliar === null,
+  );
+}
+
 /** A forma da casca de `abertura.ts` vale só até a primeira decisão desta aba: casca com a
  *  sessão confirmada ou tela de entrada. */
 function encerrarAbertura(): void {
@@ -3388,6 +3398,8 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
+  document.documentElement.removeAttribute('data-conta-familia');
+  document.documentElement.removeAttribute('data-entrada-familiar-pendente');
   ciclo = null;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -5113,6 +5125,13 @@ function aplicarSessao(atual: Sessao): void {
     apagarPacientes();
   }
   sessao = atual;
+  // A folha da casca precisa saber, já no primeiro quadro da casca, que a conta é da família
+  // (título da barra fora da vista no Portal); a navegação React só marca depois.
+  document.documentElement.toggleAttribute(
+    'data-conta-familia',
+    atual.usuario.perfil === 'familia',
+  );
+  marcarEntradaFamiliar();
   lembrarPerfilDaSessao(atual);
   // Com o Financeiro aberto, cada revalidação confere a audiência de novo: ela é concessão
   // e pode ser revogada sem mudar a sessão.
@@ -5522,6 +5541,7 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
   if (sessao?.usuario.perfil === 'familia' && pagina === 0) {
     entradaFamiliar = resolverEntradaFamiliar(resultado);
     casca.atualizarNavegacao({ entradaFamiliar });
+    marcarEntradaFamiliar();
   }
   listEmpty.hidden = resultado.itens.length !== 0;
   elemento('empty-description').textContent =
@@ -6439,6 +6459,14 @@ async function restaurarSessao(): Promise<void> {
       prepararTelaCarteira();
       if (listaRicaHabilitada && !atalhoDaRota(window.location.hash)) prepararListaCasos();
     }
+    // Carregamento progressivo (Orca 29), só código: a tela de entrada provável desce junto com
+    // a confirmação, em vez de depois dela. O Hoje do Profissional e o Portal da família são
+    // módulos à parte; nenhum dado sai antes da sessão.
+    if (modoDeAcessoAtual() === 'familiar') {
+      void import('./portal-familia.js').catch(() => undefined);
+      precarregarSecao('dados');
+    } else if (rota.tipo === 'home' && perfilPresumidoDaEquipe() === 'profissional')
+      void import('./hoje-profissional-vinculo.js').catch(() => undefined);
     const atual = await confirmando;
     if (versao !== revisao) return;
     aplicarSessao(atual);
