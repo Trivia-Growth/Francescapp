@@ -69,19 +69,20 @@ export type Ficha = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type RotaFicha = { id: string; secao: string };
+export type RotaFicha = { id: string; secao: string; item?: string };
 
 /** O fragmento nunca vai ao servidor; mesmo assim só um identificador opaco entra nele. */
 export function lerRotaFicha(hash: string): RotaFicha | null {
-  const encontrada = /^#paciente\/([^/]+)\/([a-z-]{1,24})$/.exec(hash);
+  const encontrada = /^#paciente\/([^/]+)\/([a-z-]{1,24})(?:\/([^/]+))?$/.exec(hash);
   if (!encontrada) return null;
-  const [, id, secao] = encontrada;
+  const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
-  return { id: id.toLowerCase(), secao };
+  if (item && (!['diario', 'documentos'].includes(secao) || !UUID.test(item))) return null;
+  return { id: id.toLowerCase(), secao, ...(item && { item: item.toLowerCase() }) };
 }
 
-export function hashFicha(id: string, secao: string): string {
-  return `#paciente/${id}/${secao}`;
+export function hashFicha(id: string, secao: string, item?: string): string {
+  return `#paciente/${id}/${secao}${item ? `/${item}` : ''}`;
 }
 
 export function iniciais(nome: string): string {

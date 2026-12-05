@@ -101,6 +101,21 @@ Estende o modelo de FR-072 com `audiencia = familia` e quatro tipos: `retorno_re
 - A família vê o sino no Portal.
 - Abrir o sino não registra ciência (regra já vigente em `pwa-e-avisos-no-app`).
 
+Na J8, o sino e a central pertencem ao acompanhamento aberto. A implementação usa o mesmo
+interruptor do Portal e os interruptores do Diário e dos Documentos. O contador parte da
+mesma projeção da lista, paginada por data com desempate estável. Cada marca é vinculada à pessoa
+e à versão da origem em `cadastro.aviso_leitura`. J5 e J9 vão ligar as fontes de compromisso
+e de revisão do plano a essa projeção.
+
+**Fronteiras da J8.** O navegador chama a agregadora `api` com o cookie e a sessão do fluxo.
+A RPC revalida o perfil familiar e trava o vínculo vigente durante a operação. Em acesso direto,
+o perfil da equipe, a sessão de outra pessoa e o caso sem vínculo são recusados. Quem compartilha
+um caso continua recebendo apenas a resposta ao próprio relato. A projeção elege a versão mais
+recente antes de filtrar audiência e situação, para que a retirada de uma publicação também retire
+o aviso. A reabertura do sino relê as fontes autorizadas. A marcação explícita grava a leitura
+individual e a auditoria, sem tocar nas marcas de ciência ou de último visto do Portal. O papel
+do Portal lê apenas referências das origens, deixando o conteúdo para suas rotas autorizadas.
+
 ### 7. Cadência de revisão
 
 `cadastro.cadencia_revisao_plano` guarda caso, intervalo em dias (padrão 30) e vigência versionada.

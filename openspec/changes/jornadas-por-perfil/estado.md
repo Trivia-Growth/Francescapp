@@ -4,7 +4,13 @@
 
 ## Onde está
 
-Mudança aberta só com documentação: proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria de jornadas e das decisões do solicitante de 04/12/2026. Nenhuma fatia desta mudança foi iniciada.
+Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria e das decisões do solicitante de 04/12/2026.
+
+### J8 · Avisos familiares
+
+- Em implementação no PR #218. O Portal mostra o sino e a Central de avisos do acompanhamento. A projeção da migration `20261205700000` usa as versões publicadas de documentos e das respostas aos relatos do próprio familiar. As fontes de compromisso e revisão do plano entram com J5 e J9.
+- `pnpm run verificar:rapido` passou com Node 22 após os ajustes da revisão independente de Padrões e Especificação. A central tem paginação, links ao item com identidade opaca no fragmento e descarte em caso de revogação. A seleção e a marca de leitura usam o mesmo snapshot no banco.
+- Próximo passo da J8 é provar a migration e as negativas de autorização no PostgreSQL do servidor, rodar o simulador de roteamento e validar o Portal conectado em 390 e 1440 px. Os gates e a ativação aguardam essas provas.
 
 ## Última tarefa concluída
 

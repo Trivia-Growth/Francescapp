@@ -32,6 +32,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { hashFicha, type PontosPortalFamiliar } from './ficha-paciente.js';
 import './estilos/portal-familia.css';
+import { AvisosFamilia, type AcessoAvisosFamilia } from './avisos-familia.js';
 
 type Publicacao = FeedPortalFamilia['itens'][number];
 
@@ -76,6 +77,7 @@ type ObjetivosPortalFamilia = {
 };
 
 export type AcessoPortalFamilia = {
+  avisos?: AcessoAvisosFamilia;
   consultarAcompanhamento: (sinal: AbortSignal) => Promise<AcompanhamentoFamilia>;
   consultarUltimoTurno: (sinal: AbortSignal) => Promise<UltimoTurnoCompartilhado>;
   consultarFeed: (sinal: AbortSignal, cursor?: string) => Promise<FeedPortalFamilia>;
@@ -458,6 +460,14 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
       {!escopoIncerto && identidade?.foto && pontos
         ? createPortal(<FotoPublicada base64={identidade.foto} />, pontos.foto)
         : null}
+      {!escopoIncerto && acesso.avisos ? (
+        <AvisosFamilia
+          key={pacienteId}
+          acesso={acesso.avisos}
+          pacienteId={pacienteId}
+          secoes={secoes}
+        />
+      ) : null}
       {!escopoIncerto && (exibirAgenda || exibirTurno) ? (
         <div className="portal-familia-destaques">
           {exibirAgenda ? (
