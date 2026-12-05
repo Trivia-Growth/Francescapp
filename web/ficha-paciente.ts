@@ -127,6 +127,7 @@ const SECOES_CONHECIDAS = new Set([
   'acesso-familia',
   'dados',
   'relatorios-turno',
+  'relatorio-mensal',
   'agenda-familiar',
   'falar-com-equipe',
   'mensagens-familia',

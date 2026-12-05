@@ -83,6 +83,7 @@ const secoesContextuais = [
   { id: 'plano', rotulo: 'Plano de cuidado', Icone: HeartHandshake },
   { id: 'orientacoes', rotulo: 'Orientações', Icone: MessageSquareText },
   { id: 'relatorios-turno', rotulo: 'Relatórios do cuidado', Icone: ClipboardList },
+  { id: 'relatorio-mensal', rotulo: 'Relatório mensal', Icone: FileText },
   { id: 'meu-turno', rotulo: 'Meu turno', Icone: ClipboardList },
   { id: 'execucao-cuidado', rotulo: 'Execução e relatórios', Icone: ClipboardList },
   { id: 'rede', rotulo: 'Rede de cuidado', Icone: UsersRound },

@@ -233,6 +233,7 @@ it.each([
       'Orientações',
       'Rotina e recursos',
       'Rede de cuidado',
+      'Relatório à família',
     ],
   },
   {
@@ -260,6 +261,7 @@ it.each([
       'Orientações',
       'Rotina e recursos',
       'Rede de cuidado',
+      'Relatório à família',
     ],
   },
 ])(
@@ -352,6 +354,7 @@ it('mostra à família só os dados do paciente vinculado', async () => {
     'Dados do paciente',
     'Diário',
     'Relatórios do cuidado',
+    'Relatório do mês',
     'Plano de cuidado',
     'Documentos',
     'Orientações',

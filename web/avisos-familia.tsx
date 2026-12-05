@@ -51,6 +51,11 @@ const textos: Record<Tipo, { titulo: string; acao: string; secao: string }> = {
     acao: 'Ver plano',
     secao: 'plano',
   },
+  relatorio_mensal: {
+    titulo: 'O relatório do mês chegou',
+    acao: 'Ler relatório',
+    secao: 'relatorio-mensal',
+  },
 };
 
 const formatarData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' });

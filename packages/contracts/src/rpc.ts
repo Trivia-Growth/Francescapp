@@ -190,6 +190,18 @@ const metadadosAadDocumentoCasoSchema = z
   })
   .strict();
 
+// J11 · FR-109: texto do relatório mensal, ligado à linha da versão e ao caso.
+const metadadosAadRelatorioMensalSchema = z
+  .object({
+    tabela: z.literal('cadastro.relatorio_mensal_familia_versao'),
+    paciente_id: uuidSchema,
+    registro_id: uuidSchema,
+    versao: z.number().int().min(1).max(2147483647),
+    campo: z.literal('conteudo'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 const metadadosAadContextoCuidadoSchema = z
   .object({
     tabela: z.literal('cadastro.contexto_cuidado_versao'),
@@ -532,6 +544,7 @@ export const metadadosAadSchema = z.union([
   metadadosAadPlanoCriseSchema,
   metadadosAadAudioTranscricaoSchema,
   metadadosAadDocumentoCasoSchema,
+  metadadosAadRelatorioMensalSchema,
 ]);
 
 export const dadosAtestadoSchema = z

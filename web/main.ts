@@ -1,5 +1,6 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
+import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -139,7 +140,12 @@ function elemento<T extends HTMLElement>(id: string): T {
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 const lembretesDaSessao = (sessionId: string) =>
-  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+  createElement(
+    Fragment,
+    { key: sessionId },
+    createElement(RevisaoPlanoAssincrona, { api }),
+    createElement(LembretesRelatorioAssincronos, { api }),
+  );
 /** J13 (FR-111): tour de primeiro acesso. Carregado sob demanda, depois da entrada. */
 let controleTour: Promise<import('./tour-montagem.js').ControleTour> | null = null;
 function iniciarTour(atual: { session_id: string; usuario: { id: string } }): void {
@@ -2006,6 +2012,16 @@ function secoesDaFicha(
           ),
       },
       {
+        id: 'relatorio-mensal',
+        rotulo: 'Relatório do mês',
+        compor: async () =>
+          createElement((await import('./relatorio-mensal.js')).RelatorioMensalFamilia, {
+            pacienteId: paciente.id,
+            servico: { listar: (id, sinal) => api.relatorioMensalFamilia(id, sinal) },
+            aoPerderAcesso: portal.aoPerderAcesso,
+          }),
+      },
+      {
         id: 'plano',
         rotulo: 'Plano de cuidado',
         rotuloAtalho: 'Ver plano',
@@ -2323,6 +2339,21 @@ function secoesDaFicha(
           },
         });
       },
+    },
+    {
+      // J11: o servidor decide se é o CM vigente; os demais perfis veem o estado explicado.
+      id: 'relatorio-mensal',
+      rotulo: 'Relatório à família',
+      descarte: 'Descartar a edição do relatório?',
+      compor: async (pendente) =>
+        createElement((await import('./relatorio-mensal.js')).RelatorioMensalEquipe, {
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
+          servico: {
+            listar: (id, sinal) => api.listarRelatorioMensal(id, sinal),
+            gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
+          },
+        }),
     },
     {
       id: 'crise',
