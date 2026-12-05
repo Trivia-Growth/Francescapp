@@ -24,6 +24,7 @@ import { confirmarDescarte } from './confirmacao.js';
 import { criarServicoDiarioHttp } from './servico-diario-http.js';
 import { criarServicoTarefasHttp } from './servico-tarefas-http.js';
 import { criarServicoDocumentoPacienteHttp } from './servico-documento-paciente-http.js';
+import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
 
 type Identidade = { usuario_id: string; session_id: string };
 export type PortasContato = {
@@ -378,14 +379,12 @@ export function FormularioContato({
               maxLength={400}
               required={gerarTarefa}
             />
-            <label className="flex min-h-alvo-toque items-center gap-sistema-2">
-              <input
-                type="checkbox"
-                checked={gerarTarefa}
-                onChange={(evento) => definirGerarTarefa(evento.target.checked)}
-              />
-              Criar tarefa para o próximo passo
-            </label>
+            <CaixaDeMarcacao
+              id={`${id}-gerar-tarefa`}
+              rotulo="Criar tarefa para o próximo passo"
+              checked={gerarTarefa}
+              onChange={({ currentTarget }) => definirGerarTarefa(currentTarget.checked)}
+            />
             {gerarTarefa ? (
               <div className="grid gap-x-sistema-3 sm:grid-cols-2">
                 <Campo

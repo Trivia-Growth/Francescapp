@@ -135,7 +135,11 @@ async function entrar(numero: number, largura: number) {
   return { contexto, headers: { 'x-sessao': sessao(numero), 'x-fluxo': fluxo } };
 }
 
-async function capturar(pagina: Page, arquivo: string, destaque?: Locator) {
+async function capturar(
+  pagina: Page,
+  arquivo: string,
+  { destaque, dialogo = false }: { destaque?: Locator; dialogo?: boolean } = {},
+) {
   const familias = await pagina.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts]
@@ -145,9 +149,10 @@ async function capturar(pagina: Page, arquivo: string, destaque?: Locator) {
   assert.ok(familias.includes('Cormorant Garamond'));
   assert.ok(familias.includes('DM Sans'));
   assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  if (!dialogo) await pagina.evaluate(() => window.scrollTo(0, 0));
   await pagina.screenshot({
     path: join(saida ?? '', `${arquivo}.png`),
-    fullPage: true,
+    fullPage: !dialogo,
     animations: 'disabled',
   });
   if (destaque) {
@@ -261,18 +266,14 @@ try {
       await expect(pagina.getByText('Classificação salva.')).toBeVisible();
     }
     await expect(pagina.getByText('Nível atual: Intensiva')).toBeVisible();
-    await capturar(
-      pagina,
-      `cm-classificacao-${largura}`,
-      pagina.getByRole('heading', { name: 'Complexidade operacional' }),
-    );
+    await capturar(pagina, `cm-classificacao-${largura}`, {
+      destaque: pagina.getByRole('heading', { name: 'Complexidade operacional' }),
+    });
     await central.goto(origem);
     await expect(central.getByRole('columnheader', { name: 'Carga ponderada' })).toBeAttached();
-    await capturar(
-      central,
-      `administradora-carga-${largura}`,
-      central.getByRole('heading', { name: 'Carga por Case Manager' }),
-    );
+    await capturar(central, `administradora-carga-${largura}`, {
+      destaque: central.getByRole('heading', { name: 'Carga por Case Manager' }),
+    });
     const indicadores = await admin.contexto.request.get(`${origem}/api/operacao/indicadores`, {
       headers: admin.headers,
     });
@@ -307,12 +308,13 @@ try {
     await formulario.getByLabel('Com quem').fill('Escola fictícia');
     await formulario.getByLabel('Meio', { exact: true }).selectOption('ligacao');
     await formulario.getByLabel('Resumo').fill('A escola confirmou o envio do material de apoio.');
+    await capturar(pagina, `equipe-contato-${largura}`, { dialogo: true });
     await formulario.getByText('Duração e próximo passo').click();
     await formulario.getByLabel('Duração em minutos').fill('15');
     await formulario.getByLabel('Próximo passo', { exact: true }).fill('Enviar relatório à escola');
     await formulario.getByLabel('Criar tarefa para o próximo passo').check();
     await formulario.getByLabel('Prazo').fill('2027-01-10');
-    await capturar(pagina, `equipe-contato-${largura}`);
+    await capturar(pagina, `equipe-proximo-passo-${largura}`, { dialogo: true });
     if (largura === 390) {
       const resposta = pagina.waitForResponse(
         (r) => r.url().endsWith(contato) && r.request().method() === 'POST',
@@ -354,14 +356,18 @@ try {
     );
     const hoje = await profissional.contexto.newPage();
     await hoje.goto(`${origem}/#home`);
-    await hoje.getByRole('button', { name: 'Registrar atendimento' }).click();
-    await hoje.getByRole('combobox', { name: 'Pessoa acompanhada' }).click();
-    await hoje.getByRole('option', { name: nome, exact: true }).click();
-    await hoje.getByRole('combobox', { name: 'Tipo de atendimento' }).click();
-    await hoje.getByRole('option', { name: 'Contato de coordenação' }).click();
+    await hoje
+      .locator('.hoje-profissional')
+      .getByRole('button', { name: 'Registrar atendimento' })
+      .press('Enter');
+    const editor = hoje.getByRole('dialog', { name: 'Registro rápido' });
+    await editor.getByRole('combobox', { name: 'Pessoa acompanhada' }).click();
+    await editor.getByRole('option', { name: nome, exact: true }).click();
+    await editor.getByRole('combobox', { name: 'Tipo de atendimento' }).click();
+    await editor.getByRole('option', { name: 'Contato de coordenação' }).click();
     const registroRapido = hoje.getByRole('dialog', { name: 'Contato de coordenação' });
     await expect(registroRapido.getByLabel('Com quem')).toBeVisible();
-    await capturar(hoje, `profissional-j10-contato-${largura}`);
+    await capturar(hoje, `profissional-j10-contato-${largura}`, { dialogo: true });
     if (largura === 1440) {
       await central.goto(`${origem}/#administracao/configuracao`);
       const peso = central.getByLabel('Peso da complexidade intensiva');
