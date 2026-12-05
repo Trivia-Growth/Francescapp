@@ -1,0 +1,126 @@
+# Pilhas Supabase locais em paralelo
+
+A VM sustenta até **3 pilhas Supabase locais ao mesmo tempo** (`FFCM_PILHAS_MAX`, padrão 3,
+máximo 4), uma por worktree. Antes havia uma só (`ffcmapp`) e os workers faziam fila nela.
+Roteiro: `scripts/local/pilha.sh` (`pnpm run pilha …`); o trabalho pesado continua em
+`scripts/local/pilha-edge-local.sh`.
+
+## Uso rápido
+
+Para provas, use a pilha **descartável**: ela sobe num slot livre, roda o comando com o ambiente
+da pilha já exportado e, ao sair (sucesso, falha, Ctrl-C ou `kill`), para a pilha e apaga os
+temporários.
+
+```sh
+# paridade Netlify × Edge do lote sessão
+pnpm run pilha rodar sessao -- sh -c \
+  'scripts/local/pilha-edge-local.sh servir auth FFCM_AUTH_ATIVADO=true && pnpm run -s pilha provar sessao'
+
+# e2e conectado (Playwright) contra a agregadora
+FFCM_PROVA_EDGE_FUNCAO=api pnpm run pilha rodar sessao -- pnpm run -s pilha e2e sessao api FFCM_AUTH_ATIVADO=true
+```
+
+Dentro do comando valem `FFCM_PILHA_SLOT`, `FFCM_PILHA_PROJETO`, `FFCM_PILHA_DIR`,
+`FFCM_SUPABASE_URL`, `FFCM_EDGE_PORTA`, `FFCM_SERVIDOR_LOCAL_PORTA`, as chaves da pilha local e o
+cofre fictício, além de `TMPDIR` em disco. `pnpm run pilha provar|e2e|resetar|servir` chamados ali
+dentro já caem no slot certo.
+
+A pilha **persistente** continua existindo para quem itera várias vezes sobre a mesma pilha:
+`pnpm run pilha subir <lote>`, depois `resetar`, `servir`, `provar` e `e2e` quantas vezes quiser,
+e `pnpm run pilha parar` no fim. Para usar a pilha persistente num shell, rode
+`eval "$(pnpm run -s pilha ambiente)"`. Um worktree que já tem pilha persistente volta sempre ao
+mesmo slot e não pode abrir um `rodar` ao mesmo tempo.
+
+`pnpm run pilha estado` mostra os slots, os donos, o que está de pé e a memória.
+
+## Slots
+
+| Slot | project_id | API | Banco | Pooler¹ | Edge (Deno) | Servidor local | Trava |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `ffcmapp` (a pilha de sempre) | 55421 | 55422 | 55425 | 55426 | 55427 | `ffcm-pilha` |
+| 2 | `ffcmapp-<slug>` | 55441 | 55442 | 55445 | 55446 | 55447 | `ffcm-pilha-2` |
+| 3 | `ffcmapp-<slug>` | 55461 | 55462 | 55465 | 55466 | 55467 | `ffcm-pilha-3` |
+| 4 | `ffcmapp-<slug>` | 55481 | 55482 | 55485 | 55486 | 55487 | `ffcm-pilha-4` |
+
+¹ Só com `FFCM_PILHA_SUPAVISOR=1`.
+
+- Cada slot ocupa 20 portas (as de 55428 a 55439 do slot 1 ficam para Edges extras). O `<slug>` é
+  o nome do worktree seguido de 4 dígitos hexadecimais do caminho, então cada worktree tem seus
+  contêineres, sua rede e seu volume (`supabase_db_ffcmapp-<slug>`).
+- Studio, SMTP local (inbucket/mailpit), Realtime, Storage, imgproxy, postgres-meta, vector,
+  logflare e edge-runtime não sobem. O pooler só sobe com `FFCM_PILHA_SUPAVISOR=1`. A pilha mínima
+  (banco, Auth, PostgREST e Kong) ocupa cerca de 250 MB de contêineres.
+- Diretório da pilha: o `rodar` usa `~/.cache/ffcm-tmp/<slug>/rodar.XXXX/pilha`, apagado no fim. O
+  `subir` persistente usa `~/.cache/ffcm-tmp/<slug>/pilha` nos slots 2 a 4, apagado no `parar`. O
+  slot 1 mantém o diretório antigo (`$XDG_RUNTIME_DIR/ffcm-pilha-edge`). O `/tmp` e o
+  `$XDG_RUNTIME_DIR` ficam fora porque são tmpfs e gastam RAM.
+
+### Como o slot é escolhido
+
+1. O slot onde este worktree já tem pilha registrada.
+2. Senão, o primeiro slot de 1 a `FFCM_PILHAS_MAX` que cumpra três condições: a trava esteja livre
+   (`flock -n`), não haja dono alheio com pilha de pé (ou `rodar` vivo) e as portas do slot estejam
+   livres. Slots com dono alheio parado só entram depois dos slots sem dono, para não atropelar a
+   frente que está entre um `parar` e o próximo `subir`.
+3. Uma pilha **nova** só sobe com `MemAvailable` ≥ `FFCM_PILHA_MEM_MIN_MB` (padrão 4096) e swap
+   ≤ `FFCM_PILHA_SWAP_MAX` % (padrão 80).
+4. Sem slot ou sem memória, espera a vez, consultando a cada `FFCM_PILHA_INTERVALO` segundos
+   (padrão 10), até `FFCM_TRAVA_ESPERA` (padrão 900), e sai com 75, como `com-trava.sh`.
+
+Para um slot específico, use `FFCM_PILHA_SLOT=<k>`. Para assumir a pilha de outra frente, depois
+de combinar com o dono, use `FFCM_PILHA_FORCAR=1 FFCM_PILHA_SLOT=<k>`.
+
+Durante `rodar`, a trava do slot fica presa durante todo o comando. O dono é registrado antes de
+subir, com o pid. Se o processo morrer sem trap (por exemplo `kill -9` ou reinício), o próximo
+que encontrar o pid morto para os contêineres daquele projeto e reaproveita o slot.
+
+## Filas que continuam globais
+
+Só entra em fila o que usa banco ou navegador pesado:
+
+- `ffcm-pilha*`: a pilha Supabase, por slot, como descrito acima.
+- `ffcm-banco`: provas SQL (`verificar:banco`, `pg.sh`).
+- `ffcm-testes`: Playwright (`verificar:pr` e `pilha e2e`).
+
+Vitest e o typecheck do Deno **não** entram em fila; rodam só com `nice`.
+
+## Compatibilidade
+
+- O slot 1 é exatamente a pilha anterior: mesmo project_id, mesmas portas, mesma trava
+  (`ffcm-pilha`), mesmo arquivo de dono (`$XDG_RUNTIME_DIR/ffcm-pilha.dono`). Worktrees com o
+  roteiro antigo e com o novo convivem: os dois respeitam essa trava e esse dono.
+- As provas legadas que seguram `ffcm-pilha` e falam com `supabase_db_ffcmapp` e com a 55425
+  (`scripts/paridade-edge/lote4.sh`, `lote8.sh`, `clinico.sh`, `plano-rodar.sh`,
+  `identidade-rodar.sh`, `barreiras-rodar.sh`, `scripts/prova-celular/*-conectado.sh`) continuam no
+  slot 1: quem chama `pnpm run pilha subir` já detendo a trava de um slot fica naquele slot.
+- As provas `casos/detalhe/portal-*-conectado.sh`, que copiam o `pilha-edge-local.sh` trocando
+  textos (`banco=supabase_db_ffcmapp`, `554`→`568`), continuam aplicando o patch: o slot padrão
+  dessas cópias é 1, e as linhas substituídas foram mantidas.
+- A Edge só aceita o pooler local sem TLS na 55425 (`dependencias-edge.ts`, código de produção,
+  que este ajuste não alterou). As provas de Edge com pooler, portanto, rodam no slot 1. Nos
+  demais slots a Edge falha fechada, sem cair para outro destino.
+- A CI não usa a pilha. As contraprovas da escolha de slot (`scripts/local/test-pilha-slots.mjs`,
+  com docker/ss/supabase fictícios) entram em `pnpm run test:local`.
+
+## Prova de 04/12/2026
+
+Na VM, commit `f008e29c`, dois worktrees (`pilhas-paralelas` e uma cópia destacada
+`pilhas-paralelas-b`). Outra frente estava com a pilha no slot 1. As duas pilhas subiram juntas,
+cada uma com o comando `rodar` e uma suíte diferente:
+
+| | Slot | Suíte | Resultado | Pilha de pé | Total |
+| --- | --- | --- | --- | --- | --- |
+| A | 2 (API 55441) | paridade `sessao vigente` (Node × Deno) | 13 casos, 0 divergências | 76 s | 96 s |
+| B | 3 (API 55461) | e2e conectado `sessao.pw.ts` (Chromium) | 7/7 passaram | 76 s | 121,5 s |
+
+- Tempo total das duas juntas: **125 s**. Isoladas, A levou ~91 s e B ~104 s; em série seriam
+  ~195 s.
+- Memória: `MemAvailable` foi de 14,5 GB para 12,0 GB no pico, com as duas pilhas mais Deno,
+  Node e Chromium. Os contêineres somaram ~250 MB por pilha (`docker stats`). O swap ficou estável
+  em 57–58 %.
+- Isolamento: projetos, portas, bancos e fixtures separados; nenhuma suíte viu dados da outra, e o
+  slot 1 da outra frente não foi tocado (nem parado, nem reescrito).
+- Limpeza: no fim, nenhum contêiner `ffcmapp-*`, nenhum arquivo de dono e nenhum `rodar.*` em
+  `~/.cache/ffcm-tmp`.
+- Antes disso, com o slot 1 livre, uma rodada caiu no slot 1. Uma frente com o roteiro antigo
+  subiu o slot 1 logo depois que ela o liberou, coordenada pela mesma trava `ffcm-pilha`.
