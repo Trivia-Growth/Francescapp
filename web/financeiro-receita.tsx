@@ -733,13 +733,14 @@ export function PainelFamilias({
           <>
             <Cobrancas
               dados={dados}
+              carregando={estado.fase === 'carregando'}
               receita={receita}
               contexto={contexto}
               pacienteId={consultado}
               competencia={competencia}
               definirCompetencia={(mes) => {
                 definirCompetencia(mes);
-                void consultar(consultado, mes);
+                void consultar(consultado, mes, '');
               }}
               aoGravar={aoGravar}
               aoMudar={recarregar}
@@ -758,7 +759,7 @@ export function PainelFamilias({
         {pronto && dados ? (
           <>
             <ContratoFamilia
-              key={`contrato-${consultado}`}
+              key={`contrato-${consultado}-${String(dados.receita.contratos.length)}`}
               contratos={dados.receita.contratos}
               pacienteId={consultado}
               receita={receita}
@@ -954,10 +955,13 @@ function Cobrancas({
   pacienteId,
   competencia,
   definirCompetencia,
+  carregando,
   aoGravar,
   aoMudar,
 }: {
   dados: DadosFamilia;
+  /** Sugestões de outro mês a caminho: as do mês anterior não podem ser lançadas no novo. */
+  carregando: boolean;
   receita: ServicoReceita;
   contexto: Contexto;
   pacienteId: string;
@@ -994,7 +998,9 @@ function Cobrancas({
             />
           </div>
         </div>
-        {pendentes.length === 0 ? (
+        {carregando ? (
+          <p className={CLASSES_LINHA_META}>Carregando os turnos de {mesLegivel(competencia)}…</p>
+        ) : pendentes.length === 0 ? (
           <p className={CLASSES_LINHA_META}>
             Nenhum turno encerrado sem decisão de cobrança em {mesLegivel(competencia)}.
           </p>

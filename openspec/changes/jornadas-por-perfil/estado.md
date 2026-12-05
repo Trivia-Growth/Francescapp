@@ -22,7 +22,9 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 - Decisões de desenho: só Financeiro e Administradora (o profissional marcado com `habilitado_financeiro` é negado aqui); um contrato vigente por caso; uma mensalidade por contrato e competência; um avulso por turno; avulso sugerido de turno encerrado no mês (fuso de São Paulo); origem `compromisso` reservada para J5/J12c; cancelar é retificar.
 - 9.2 concluída: rotas na agregadora `api` e telas "Cobranças do mês" (todas as famílias: cobrado, recebido, em aberto, lançar mensalidade, turnos sem cobrança) e "Extrato da família" (contrato, avulsos sugeridos, cobranças, recebimentos, quanto pagou mês a mês, correção por versão). Evidência em `tasks.md`; capturas em `~/.orca/bots/devinho/reports/francescapp-jornadas-2026-12/evidencias/j12a/`.
 - Sem imagem de referência para o Financeiro: a comparação é com o build anterior (`antes-financeiro-*`).
-- Próximo: revisão independente e 9.3 (ativação: `verificar:ativacao` e roteiro do PR).
+- 9.3: revisão independente (com rerrevisão) e `verificar:ativacao` verde no servidor; evidência em `tasks.md`.
+- Próximo: CI verde no PR #230 e teste do solicitante pelo roteiro "Como testar". J12b (NF ligada a `cobranca_id`) e J12c (repasse por turno ou sessão) usam este modelo.
+- Limitações registradas: sem imagem de referência do Financeiro; mensalidade cancelada só volta por correção; dois contratos no mesmo mês podem ser cobrados; leituras limitadas a 2.000 lançamentos por caso.
 
 ## Próximo passo
 

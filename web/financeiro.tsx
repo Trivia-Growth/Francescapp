@@ -9,6 +9,7 @@ import {
   type RefObject,
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -1118,6 +1119,12 @@ export function TelaFinanceiro({
   // duplicaria o lançamento se a primeira já tivesse dado certo.
   const [gravando, definirGravando] = useState(false);
   const gravandoRef = useRef(false);
+  // Receita (J12a): várias gravações podem correr juntas; a tela grava enquanto houver uma.
+  const gravacoesReceita = useRef(0);
+  const aoGravarReceita = useCallback((ativa: boolean) => {
+    gravacoesReceita.current = Math.max(0, gravacoesReceita.current + (ativa ? 1 : -1));
+    definirGravando(gravacoesReceita.current > 0);
+  }, []);
   gravandoRef.current = gravando;
   useEffect(
     () =>
@@ -1177,7 +1184,7 @@ export function TelaFinanceiro({
                   receita={receita}
                   contexto={contexto}
                   competenciaInicial={retomado?.mensal?.competencia ?? competenciaAtual()}
-                  aoGravar={definirGravando}
+                  aoGravar={aoGravarReceita}
                   abrirFamilia={(caso, competencia) => {
                     definirFamilia((atual) => ({ caso, competencia, vez: atual.vez + 1 }));
                     definirAba('familias');
@@ -1195,7 +1202,7 @@ export function TelaFinanceiro({
                   casoInicial={familia.caso}
                   consultarAoAbrir={familia.vez > 0}
                   competenciaInicial={familia.competencia}
-                  aoGravar={definirGravando}
+                  aoGravar={aoGravarReceita}
                 />
               </Suspense>
             ) : item.id === 'valores' ? (
