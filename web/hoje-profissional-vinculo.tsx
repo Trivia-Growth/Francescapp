@@ -85,10 +85,10 @@ export function TelaHoje({
           item.tipo === 'previsto',
         )
       }
-      registro={(aoRecusarCaso) => (
+      registro={(controle) => (
         <RegistroRapido
+          {...controle}
           {...(contato ? { contato } : {})}
-          aoRecusarCaso={aoRecusarCaso}
           listarCasos={listarCasos}
           acessoPerdido={props.acessoPerdido}
           aoCompleto={(pessoa) => aoAbrir(pessoa, 'registrar-evolucao')}

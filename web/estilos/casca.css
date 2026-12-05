@@ -58,15 +58,28 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   margin-block-start: var(--spacing-sistema-3);
   color: var(--color-sistema-texto-secundario);
 }
-#lista-view:has([data-escolha-familiar]) > div:has(> div > #scope-description) {
+#lista-view:has([data-escolha-familiar], [data-sem-acompanhamento]:not([hidden]))
+  > div:has(> div > #scope-description) {
   display: none !important;
 }
-#lista-view:has([data-escolha-familiar]) #workspace > section {
+#lista-view:has([data-escolha-familiar], [data-sem-acompanhamento]:not([hidden]))
+  #workspace
+  > section {
   display: flex;
   flex-direction: column;
 }
 #lista-view:has([data-escolha-familiar]) #casca-orientacao-familiar {
   order: -1;
+}
+#list-empty[data-sem-acompanhamento] {
+  order: -1;
+  margin-block-end: var(--spacing-sistema-4);
+}
+#list-empty[data-sem-acompanhamento] #list-empty-title {
+  display: none;
+}
+#workspace:has([data-sem-acompanhamento]:not([hidden])) #list-status:empty {
+  margin: 0;
 }
 #casca-orientacao-familiar [data-escolha-familiar] {
   margin: 0 0 var(--spacing-sistema-4);

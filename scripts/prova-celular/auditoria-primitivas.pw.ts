@@ -146,7 +146,8 @@ test('Família não monta a Auditoria nem consulta seu endpoint por link direto'
 }) => {
   const consultas = await preparar(page, 'familia');
   await page.goto(`${origem}/#administracao/auditoria`);
-  await expect(page.locator('#patients-title')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meu acompanhamento' })).toBeVisible();
+  await expect(page.getByText(/fale com a equipe pelo canal que já usa/)).toBeVisible();
   await expect(page.locator('[data-tela=auditoria]')).toHaveCount(0);
   expect(consultas).not.toContain('/api/admin/auditoria');
 });

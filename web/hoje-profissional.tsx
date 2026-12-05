@@ -31,6 +31,7 @@ type Turnos = { itens: ItemAgendaOperacao[] } | { erro: unknown };
 
 // J5 fornece a projeção autorizada. O título da linha deve ser o tipo do compromisso.
 type CompromissoDoCaso = { id: string; tipo: string; inicio: string };
+export type AberturaRegistro = { pacienteId?: string };
 
 export type PropsHojeProfissional = {
   usuarioId: string;
@@ -38,7 +39,12 @@ export type PropsHojeProfissional = {
   lerAgenda(filtros: FiltrosAgendaOperacao, sinal: AbortSignal): Promise<ItemAgendaOperacao[]>;
   aoTurno(item: ItemAgendaOperacao): Promise<void>;
   acessoPerdido(erro: unknown): void;
-  registro(aoRecusarCaso: () => void): ReactNode;
+  registro(controle: {
+    abertura: AberturaRegistro | null;
+    aoAbrir(): void;
+    aoFechar(): void;
+    aoRecusarCaso(): void;
+  }): ReactNode;
   compromissos?: readonly CompromissoDoCaso[];
   meusCasos?: ReactNode;
   lembretesDeRevisao?: ReactNode;
@@ -73,6 +79,7 @@ export function HojeProfissional({
   const [turnos, definirTurnos] = useState<Turnos>();
   const [abrindo, definirAbrindo] = useState(false);
   const [falhaTurno, definirFalhaTurno] = useState('');
+  const [aberturaRegistro, definirAberturaRegistro] = useState<AberturaRegistro | null>(null);
   const atualizarTurnos = useCallback(() => {
     definirTurnos(undefined);
     definirAgora(new Date());
@@ -202,17 +209,27 @@ export function HojeProfissional({
                   <p>Passagem anterior com ciência pendente.</p>
                 ) : null}
               </div>
-              <Botao
-                peso="principal"
-                disabled={abrindo}
-                aoAtivar={() => void abrirTurno(principal)}
-              >
-                {abrindo
-                  ? 'Confirmando acesso…'
-                  : principal.tipo === 'aberto'
-                    ? 'Retomar turno'
-                    : 'Abrir turno'}
-              </Botao>
+              <div className="flex flex-wrap gap-sistema-2">
+                <Botao
+                  peso="principal"
+                  disabled={abrindo}
+                  aoAtivar={() => void abrirTurno(principal)}
+                >
+                  {abrindo
+                    ? 'Confirmando acesso…'
+                    : principal.tipo === 'aberto'
+                      ? 'Retomar turno'
+                      : 'Abrir turno'}
+                </Botao>
+                {principal.tipo === 'aberto' ? (
+                  <Botao
+                    disabled={abrindo}
+                    aoAtivar={() => definirAberturaRegistro({ pacienteId: principal.paciente_id })}
+                  >
+                    Registrar neste turno
+                  </Botao>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {falhaTurno ? <p role="alert">{falhaTurno}</p> : null}
@@ -226,7 +243,12 @@ export function HojeProfissional({
               <NotebookPen size={22} aria-hidden /> Registrar atendimento
             </h3>
           </header>
-          {registro(atualizarTurnos)}
+          {registro({
+            abertura: aberturaRegistro,
+            aoAbrir: () => definirAberturaRegistro({}),
+            aoFechar: () => definirAberturaRegistro(null),
+            aoRecusarCaso: atualizarTurnos,
+          })}
         </section>
         <div
           className="hoje-profissional-turnos"

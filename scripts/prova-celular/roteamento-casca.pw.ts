@@ -250,7 +250,8 @@ test('link direto de Administração não monta área nem consulta recursos para
     return rota.fulfill({ status: 403, json: { codigo: 'sem_permissao' } });
   });
   await page.goto('/web/index.html#administracao/configuracao');
-  await expect(page.locator('#patients-title')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meu acompanhamento' })).toBeVisible();
+  await expect(page.getByText(/fale com a equipe pelo canal que já usa/)).toBeVisible();
   await expect(page).toHaveURL(/#carteira$/);
   await expect(page.locator('#administracao-view')).toBeHidden();
   await expect(page.locator('#filtros-carteira')).toBeEmpty();
@@ -326,6 +327,7 @@ test('falha dos filtros preserva a Carteira e a navegação', async ({ page }) =
     rota.fulfill({
       contentType: 'application/javascript',
       body: `export function SinalCarteira() { return null; }
+        export function filtroRapidoDeAtencao() { return false; }
         export function BarraFiltrosCarteira() {
           window.filtrosFalharam = true;
           throw new Error('Falha fictícia nos filtros');

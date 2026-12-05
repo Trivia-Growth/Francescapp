@@ -27,6 +27,8 @@ const atencao: AtencaoOperacao = {
       motivos: [
         { motivo: 'familia_sem_retorno', desde: '2026-12-02' },
         { motivo: 'pendencia_vencida', desde: '2026-11-30' },
+        { motivo: 'plano_vencido', desde: '2026-11-30' },
+        { motivo: 'sem_registro', desde: null },
       ],
     },
   ],
@@ -66,10 +68,14 @@ function montar(central: ServicoCentral, acessoPerdido = vi.fn()) {
 it('lista os casos com cada motivo levando à seção da ficha que o resolve', async () => {
   montar({ atencao: async () => atencao, indicadores: async () => indicadores });
   const lista = await screen.findByRole('list', { name: 'Motivos de atenção de Maria Fictícia' });
-  const links = within(lista).getAllByRole('link');
+  const links = ['Responder no Diário', 'Abrir pendências', 'Revisar plano', 'Ver registros'].map(
+    (acao) => within(lista).getByRole('link', { name: new RegExp(`${acao} · Maria Fictícia`) }),
+  );
   expect(links.map((link) => link.getAttribute('href'))).toEqual([
     `#paciente/${caso}/diario`,
     `#paciente/${caso}/pendencias`,
+    `#paciente/${caso}/plano`,
+    `#paciente/${caso}/diario`,
   ]);
   expect(await screen.findByText('Turnos não encerrados')).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/R\$|recebid|repasse|despesa/i);

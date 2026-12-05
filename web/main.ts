@@ -3929,6 +3929,7 @@ const areasAdministracao: AreaAdministracao[] = [
       (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
     carregar: async () =>
       createElement((await import('./financeiro.js')).TelaFinanceiro, {
+        contaFinanceiro: sessao?.usuario.perfil === 'financeiro',
         // Receita da família (J12a): só Financeiro e Administradora; o banco nega os demais.
         servico: criarServicoFinanceiroHttp(identidadeAtual, {
           receita: ['administrador', 'financeiro'].includes(sessao?.usuario.perfil ?? ''),
@@ -5332,6 +5333,7 @@ function aplicarSessao(atual: Sessao): void {
   registration.hidden = !podeCadastrar;
   newPatientLink.hidden = !podeCadastrar;
   const familia = atual.usuario.perfil === 'familia';
+  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Pacientes');
   elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de pacientes';
   elemento('list-empty-title').textContent = familia
     ? 'Nenhum acompanhamento por enquanto'
@@ -5661,11 +5663,13 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
     entradaFamiliar = resolverEntradaFamiliar(resultado);
     casca.atualizarNavegacao({ entradaFamiliar });
   }
+  const semAcompanhamento = familia && pagina === 0 && entradaFamiliar === 'sem-vinculo';
   listEmpty.hidden = resultado.itens.length !== 0;
+  listEmpty.toggleAttribute('data-sem-acompanhamento', semAcompanhamento);
   elemento('empty-description').textContent = familia
-    ? pagina > 0 || resultado.proximo_cursor
-      ? 'Use os botões da lista para escolher outra página.'
-      : 'Quando a equipe liberar um acompanhamento, ele aparece aqui.'
+    ? semAcompanhamento
+      ? 'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.'
+      : 'Use os botões da lista para escolher outra página.'
     : pagina > 0 && resultado.proximo_cursor
       ? 'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.'
       : pagina > 0
@@ -5683,7 +5687,7 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
     : quantidade === 1
       ? 'paciente'
       : 'pacientes';
-  aviso('list-status', `${quantidade} ${rotulo} nesta página.`);
+  aviso('list-status', semAcompanhamento ? '' : `${quantidade} ${rotulo} nesta página.`);
   elemento('page-number').textContent = `Página ${pagina + 1}`;
   const semAnterior = pagina === 0;
   const semProximo = proximoCursor === null;
@@ -5827,6 +5831,7 @@ async function carregarPacientes(): Promise<boolean> {
       erroCarteira = { mensagem, paginaConfirmada };
       if (paginaConfirmada) {
         renderizarLista();
+        if (listEmpty.hasAttribute('data-sem-acompanhamento')) listEmpty.hidden = true;
         aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
         return false;
       }

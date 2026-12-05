@@ -18,6 +18,7 @@ import { hashFicha, iniciais } from '../ficha-paciente.js';
 import {
   type AoFiltrar,
   BarraFiltrosCarteira,
+  filtroRapidoDeAtencao,
   type FiltrosListaCasos,
 } from '../filtros-carteira.js';
 import { PainelAgendaEditorial, type PropsPainelAgenda } from '../home-profissional.js';
@@ -331,6 +332,7 @@ export function TelaListaPacientes({
   );
   const idTitulo = useId();
   const tituloCarteira = useRef<HTMLHeadingElement>(null);
+  const filtrosRapidos = useRef<{ voltarATodos(): void }>(null);
   const idAtencao = useId();
   const Titulo = nivelTitulo === 1 ? 'h1' : 'h2';
   const nivelPainel = nivelTitulo === 1 ? 2 : 3;
@@ -353,6 +355,9 @@ export function TelaListaPacientes({
     paginaConfirmada || (!erro && (!carregando || atualizando || itens.length > 0));
   const atencaoElegivel = !seletor && Boolean(aoAbrirPendencias) && (!erro || paginaDisponivel);
   const temFiltro = Object.values(recorte ?? {}).some(Boolean);
+  const temFiltroRapidoDeAtencao = Object.entries(recorte ?? {}).some(([nome, valor]) =>
+    filtroRapidoDeAtencao(nome, valor),
+  );
   const termoAplicado = modoRico ? (buscaAplicada ?? '') : texto.trim();
   const buscaAtiva = termoAplicado !== '';
   const visiveis =
@@ -418,6 +423,7 @@ export function TelaListaPacientes({
                   modoRico={modoRico}
                   apresentacao="editorial"
                   mostrarRapidos={!seletor}
+                  voltarATodosRef={filtrosRapidos}
                   busca={controleBusca}
                 />
               ) : (
@@ -498,6 +504,14 @@ export function TelaListaPacientes({
                     {buscaAtiva && (!modoRico || aoAplicarBusca) ? (
                       <Botao peso="secundario" marca="limpar-busca" aoAtivar={limparBusca}>
                         Limpar busca
+                      </Botao>
+                    ) : null}
+                    {!erro && !seletor && filtrar && temFiltroRapidoDeAtencao ? (
+                      <Botao
+                        peso="secundario"
+                        aoAtivar={() => filtrosRapidos.current?.voltarATodos()}
+                      >
+                        Voltar a todos
                       </Botao>
                     ) : null}
                   </div>
