@@ -1,117 +1,162 @@
-/* A entrada é montada pelo HTML inicial. As imagens têm espaço reservado desde o primeiro paint. */
+/* O fundo é decorativo e ocupa o viewport sem participar da medida do conteúdo. */
+body:has(#login-view:not([hidden])) {
+  --acesso-recuo: clamp(var(--espaco-4), 6vw, var(--espaco-8));
+  isolation: isolate;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--primary);
+}
+body:has(#login-view:not([hidden])) #conteudo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+body:has(#login-view:not([hidden])) #rodape {
+  display: none;
+}
+body:has(#login-view:not([hidden])) noscript p {
+  background: var(--white);
+}
+
 #topo-acesso {
   background: var(--primary);
-  color: var(--white);
-  border-block-end: 1px solid var(--ouro-fosco);
-  padding: max(var(--espaco-2), env(safe-area-inset-top))
-    max(var(--espaco-4), env(safe-area-inset-right), calc((100% - 1120px) / 2)) var(--espaco-2)
-    max(var(--espaco-4), env(safe-area-inset-left), calc((100% - 1120px) / 2));
-  min-height: var(--altura-barra-movel);
+  padding: var(--espaco-3) var(--espaco-4);
 }
-
+body:has(#login-view:not([hidden])) #topo-acesso {
+  background: transparent;
+  padding: max(var(--espaco-4), env(safe-area-inset-top))
+    max(var(--acesso-recuo), env(safe-area-inset-right)) var(--espaco-2)
+    max(var(--acesso-recuo), env(safe-area-inset-left));
+}
 .acesso-assinatura {
   display: block;
-  width: 148px;
+  width: 172px;
   height: auto;
 }
-
-.acesso-marca-produto {
-  border-inline-start: 1px solid var(--ouro-fosco);
-  padding-inline-start: var(--espaco-4);
-  font: 500 var(--texto-1) / 1.35 var(--font-body);
+body:has(#login-view:not([hidden])) .acesso-assinatura {
+  width: clamp(11.5rem, 20vw, 17rem);
 }
 
 .acesso-layout {
   display: grid;
-  gap: var(--espaco-5);
-  max-width: 632px;
-  margin-inline: auto;
-  padding: var(--espaco-5) max(var(--espaco-4), env(safe-area-inset-right)) var(--espaco-6)
-    max(var(--espaco-4), env(safe-area-inset-left));
-}
-
-.acesso-apresentacao {
-  display: grid;
-  min-width: 0;
-  gap: var(--espaco-3);
-}
-
-#login-title {
-  max-width: 15ch;
-  font-size: clamp(2.4rem, 5.6vw, 3.75rem);
-  line-height: 1;
-  text-wrap: balance;
+  flex: 1 1 auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(var(--espaco-3), 2.5dvh, var(--espaco-6));
+  min-height: 0;
+  padding: var(--espaco-2) max(var(--acesso-recuo), env(safe-area-inset-right))
+    max(var(--espaco-4), env(safe-area-inset-bottom))
+    max(var(--acesso-recuo), env(safe-area-inset-left));
 }
 
 .acesso-imagem {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
   overflow: hidden;
-  aspect-ratio: 2.4;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--soft);
+  pointer-events: none;
 }
-
 .acesso-imagem img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: right 58%;
+  object-position: center;
+}
+.acesso-imagem::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background: linear-gradient(
+      166deg,
+      var(--primary),
+      color-mix(in srgb, var(--primary) 87%, transparent) 44%,
+      transparent 75%
+    ), linear-gradient(0deg, color-mix(in srgb, var(--wash) 40%, transparent), transparent 68%);
+}
+
+.acesso-apresentacao {
+  position: relative;
+  min-width: 0;
+  color: var(--white);
+}
+#login-title {
+  color: inherit;
+  font-size: clamp(2.55rem, min(8.3vw, 9.7dvh), 6.5rem);
+  line-height: 0.96;
+  letter-spacing: -0.025em;
+}
+.acesso-apresentacao p {
+  margin-block-start: var(--espaco-3);
+  font-size: clamp(var(--texto-1), 1.7vw, var(--texto-3));
+  line-height: 1.4;
+}
+.acesso-ramo {
+  position: absolute;
+  inset: auto 0 12% auto;
+  width: clamp(3.5rem, 15vw, 8rem);
+  color: var(--ouro-fosco);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.76;
+  pointer-events: none;
 }
 
 .acesso-cartao {
   min-width: 0;
-  align-self: center;
+  width: min(100%, 27rem);
+  max-block-size: 100%;
+  align-self: end;
+  justify-self: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--espaco-4);
   border: 1px solid var(--line);
-  padding: var(--espaco-5);
+  padding: clamp(var(--espaco-4), 2.8vw, var(--espaco-6));
+  box-shadow: var(--sombra-modal);
 }
-
 .acesso-cartao h2 {
-  margin-block-end: var(--espaco-4);
-  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  margin-block-end: var(--espaco-3);
+  font-size: clamp(1.8rem, 3.1vw, 2.65rem);
   line-height: 1.05;
   color: var(--primary);
 }
-
 .acesso-cartao #google-login-submit {
   width: 100%;
 }
-
 .acesso-nota-google {
-  margin-block: var(--espaco-3) var(--espaco-4);
+  margin-block: var(--espaco-2) var(--espaco-3);
   color: var(--muted);
   font-size: var(--texto-1);
+  line-height: 1.5;
 }
-
 .acesso-formas details {
   border-block-start: 1px solid var(--line);
 }
-
 .acesso-formas > details:last-of-type {
   border-block-end: 1px solid var(--line);
 }
-
 .acesso-formas details details {
   margin-block-start: var(--espaco-4);
 }
-
 .acesso-formas summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: var(--controle-md);
   gap: var(--espaco-3);
-  padding-block: var(--espaco-3);
+  padding-block: var(--espaco-2);
   color: var(--primary);
   font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
-
 .acesso-formas summary::-webkit-details-marker {
   display: none;
 }
-
 .acesso-formas summary::after {
   content: "";
   flex: 0 0 auto;
@@ -122,11 +167,9 @@
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-
 .acesso-formas details[open] > summary::after {
   transform: rotate(225deg);
 }
-
 .acesso-formas summary + p {
   margin-block-end: var(--espaco-4);
   color: var(--muted);
@@ -140,59 +183,95 @@
   margin-block-start: var(--espaco-3);
   color: var(--muted);
   font-size: var(--texto-1);
+  line-height: 1.45;
 }
-
 .acesso-rodape p {
   margin: 0;
 }
 
-@media (max-width: 440px) {
-  /* Mantém a altura do rodapé quando DM Sans substitui a fonte inicial. */
-  .acesso-rodape p {
-    min-block-size: 3.2em;
+@media (min-width: 700px) {
+  .acesso-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    padding-block-end: max(var(--espaco-7), env(safe-area-inset-bottom));
+  }
+  .acesso-imagem::after {
+    background: linear-gradient(
+        90deg,
+        var(--primary),
+        color-mix(in srgb, var(--primary) 85%, transparent) 43%,
+        transparent 76%
+      ), linear-gradient(0deg, color-mix(in srgb, var(--wash) 27%, transparent), transparent 48%);
+  }
+  .acesso-ramo {
+    position: static;
+    display: block;
+    margin-block-end: var(--espaco-5);
+  }
+  .acesso-cartao {
+    align-self: center;
+    justify-self: end;
   }
 }
 
-@media (min-width: 860px) {
-  #topo-acesso {
-    min-height: var(--altura-barra);
-  }
-
-  .acesso-layout {
-    max-width: 1152px;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-    align-items: start;
-    column-gap: clamp(var(--espaco-6), 5vw, var(--espaco-8));
-    padding-block-start: clamp(var(--espaco-7), 8vh, var(--espaco-8));
-  }
-
-  .acesso-apresentacao {
-    gap: var(--espaco-5);
-  }
-
-  #login-title {
-    max-width: 23ch;
-  }
-
-  .acesso-imagem {
-    aspect-ratio: 1.45;
-  }
-
+@media (max-width: 699px) {
   .acesso-cartao {
-    padding: var(--espaco-6);
+    width: 100%;
+  }
+  .acesso-rodape p {
+    min-block-size: 2.9em;
+  }
+}
+
+@media (max-height: 475px) {
+  /* Em paisagem baixa ou com ampliação, o documento pode crescer para alcançar todos os controles. */
+  body:has(#login-view:not([hidden])) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .acesso-layout {
+    grid-template-rows: auto;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* O CTA permanece legível no primeiro quadro e o movimento não altera o layout. */
-  .acesso-cartao:not(:focus-within) {
-    animation: acesso-chegada var(--mov-contexto) var(--curva-entrada);
+  body:has(#login-view:not([hidden])) #topo-acesso,
+  .acesso-apresentacao,
+  .acesso-cartao {
+    animation: acesso-revelar 650ms var(--curva-entrada) both;
+  }
+  .acesso-apresentacao {
+    animation-delay: 110ms;
+  }
+  .acesso-cartao {
+    animation-delay: 230ms;
+  }
+  .acesso-imagem img {
+    animation: acesso-enquadrar 9s ease-out both;
+  }
+  .acesso-ramo path {
+    stroke-dasharray: 1;
+    animation: acesso-tracar 1.65s ease-out 360ms both;
   }
 }
-
-@keyframes acesso-chegada {
+@keyframes acesso-revelar {
   from {
-    opacity: 0.92;
-    transform: translateY(8px);
+    opacity: 0.85;
+    transform: translateY(12px);
+  }
+}
+@keyframes acesso-enquadrar {
+  from {
+    transform: scale(1.065);
+  }
+}
+@keyframes acesso-tracar {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
