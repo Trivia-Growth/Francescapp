@@ -14,9 +14,10 @@ import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts'
 /** Leitura da configuração gravada no banco pelo processo do servidor.
  *
  * Diretriz do solicitante (11/11/2026): o que é variável vem do banco, preenchido pela tela.
- * A variável de ambiente continua existindo como PADRÃO e como interruptor de última
- * instância para quando o banco não responde — nunca o contrário: falha de leitura jamais
- * LIGA um serviço, só mantém o que o ambiente já dizia.
+ * A variável de ambiente continua existindo como PADRÃO para chave ausente no banco. Falha de
+ * leitura jamais LIGA um serviço: desde 05/12/2026, sem leitura confirmada dentro da idade
+ * máxima (60 s), os interruptores ficam desligados (falha fechada) e os demais valores caem
+ * no padrão de código.
  *
  * Só enxerga chaves `exposicao = 'servidor'`, por `identidade.ler_configuracao_sistema_publica()`,
  * alcançada pela cadeia de papéis de `20261117420000_configuracao_sistema_leitor_servidor.sql`.
@@ -24,6 +25,12 @@ import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts'
  * chama. A rota continua validando sessão, concessão e atestado no banco. */
 
 const JANELA_MS = 30_000;
+/** Idade máxima da última leitura confirmada pelo banco (achado 4 da revisão do #258,
+ * 05/12/2026). Passado esse prazo sem conseguir reler, o mapa antigo deixa de valer: chaves
+ * de número, lista e texto caem no padrão de código, e os interruptores (`servicoAtivo`) ficam
+ * DESLIGADOS — um módulo desligado na tela não pode continuar ligado indefinidamente só porque
+ * a releitura falha. */
+const IDADE_MAXIMA_MS = 60_000;
 /** Uma segunda tentativa no processo FRIO, e só nele. Medido em produção em 13/11/2026: a
  * primeira requisição a um processo novo às vezes não conclui a leitura (conexão fria ao
  * PostgreSQL), e aí o serviço inteiro respondia "indisponível" porque o padrão de ambiente
@@ -106,13 +113,26 @@ async function lerComRetentativaNoFrio(
   }
 }
 
-/** Carrega (com janela curta de cache) o mapa de configuração do servidor. Devolve um mapa
- * vazio quando a leitura falha — quem chama decide o padrão. */
-export async function carregarConfiguracaoServidor(
-  pool: ConexaoCofrePostgres,
-): Promise<ReadonlyMap<string, Linha>> {
+type LeituraConfiguracao = Readonly<{
+  valores: ReadonlyMap<string, Linha>;
+  /** `true` quando os valores vêm de uma leitura do banco com menos de `IDADE_MAXIMA_MS`. */
+  confirmada: boolean;
+}>;
+
+const NAO_CONFIRMADA: LeituraConfiguracao = Object.freeze({
+  valores: new Map<string, Linha>(),
+  confirmada: false,
+});
+
+function cacheDentroDaIdade(): LeituraConfiguracao | undefined {
+  return cache && Date.now() - cache.em <= IDADE_MAXIMA_MS
+    ? { valores: cache.valores, confirmada: true }
+    : undefined;
+}
+
+async function carregarLeitura(pool: ConexaoCofrePostgres): Promise<LeituraConfiguracao> {
   const agora = Date.now();
-  if (cache && agora - cache.em < JANELA_MS) return cache.valores;
+  if (cache && agora - cache.em < JANELA_MS) return { valores: cache.valores, confirmada: true };
   // Uma leitura em voo por processo: uma rajada de requisições não vira uma rajada de
   // conexões ao banco.
   emVoo ??= lerComRetentativaNoFrio(pool)
@@ -122,22 +142,34 @@ export async function carregarConfiguracaoServidor(
     })
     .catch((erro: unknown) => {
       // Terceiro ponto cego, achado em 13/11/2026: quando esta leitura falha, cada rota cai no
-      // padrão de ambiente e se declara indisponível — e nada registrava o porquê. Como o
-      // padrão virou `false` ao tirar as variáveis duplicadas do Netlify, uma falha aqui apaga
-      // uma tela inteira em silêncio. Sem mensagem do banco: só a causa reduzida a um
-      // identificador curto.
+      // padrão e se declara indisponível — e nada registrava o porquê. Sem mensagem do banco:
+      // só a causa reduzida a um identificador curto.
       registrarFalhaOperacional({
         rota: 'configuracao-servidor',
         etapa: 'operacao',
         request_id: crypto.randomUUID(),
         causa: causaDaFalha(erro),
       });
-      return cache?.valores ?? new Map<string, Linha>();
+      throw erro;
     })
     .finally(() => {
       emVoo = undefined;
     });
-  return emVoo;
+  try {
+    await emVoo;
+  } catch {
+    // Falhou a releitura: vale a última leitura só enquanto estiver dentro da idade máxima.
+    return cacheDentroDaIdade() ?? NAO_CONFIRMADA;
+  }
+  return cacheDentroDaIdade() ?? NAO_CONFIRMADA;
+}
+
+/** Carrega (com janela curta de cache) o mapa de configuração do servidor. Devolve um mapa
+ * vazio quando não há leitura confirmada dentro da idade máxima — quem chama decide o padrão. */
+export async function carregarConfiguracaoServidor(
+  pool: ConexaoCofrePostgres,
+): Promise<ReadonlyMap<string, Linha>> {
+  return (await carregarLeitura(pool)).valores;
 }
 
 /** Lê uma chave de texto (FR-010 usa uma para o modelo de transcrição). `aceitos`, quando
@@ -213,20 +245,24 @@ export async function listaConfigurada(
   }
 }
 
-/** Decide um interruptor booleano. `padraoAmbiente` é o valor que a variável de ambiente já
- * dizia; ele vence sempre que o banco não traz a chave, não traz booleano, ou não responde. */
+/** Decide um interruptor booleano. Sem leitura confirmada pelo banco dentro da idade máxima
+ * (banco fora, processo frio sem leitura, releitura falhando há mais de 60 s), o módulo fica
+ * DESLIGADO — falha fechada, decisão da coordenação de 05/12/2026 que substitui a regra de
+ * 11/11/2026 de cair no padrão de ambiente. Com leitura confirmada, `padraoAmbiente` só vale
+ * quando o banco não traz a chave ou não traz booleano. */
 export async function servicoAtivo(
   pool: ConexaoCofrePostgres,
   chave: string,
   padraoAmbiente: boolean,
 ): Promise<boolean> {
   try {
-    const valores = await carregarConfiguracaoServidor(pool);
-    const linha = valores.get(chave);
+    const leitura = await carregarLeitura(pool);
+    if (!leitura.confirmada) return false;
+    const linha = leitura.valores.get(chave);
     if (!linha || linha.tipo !== 'booleano' || typeof linha.valor !== 'boolean')
       return padraoAmbiente;
     return linha.valor;
   } catch {
-    return padraoAmbiente;
+    return false;
   }
 }
