@@ -1336,7 +1336,10 @@ export function TelaPlanoCuidado({
           <RevisaoPlanoAssincrona
             api={modelos.api}
             pacienteId={pacienteId}
-            aoConsultar={definirPodeAplicar}
+            aoConsultar={(permitido) => {
+              definirPodeAplicar(permitido);
+              if (!permitido) definirTarefaAberta(false);
+            }}
           />
         ) : null}
         {podeAplicar && modelos ? (
@@ -1480,7 +1483,7 @@ export function TelaPlanoCuidado({
               aoFechar={fecharFormulario}
               aoDescartarEAbrirAtual={descartarEAbrirAtual}
               aoGravado={(eraNovo) => {
-                if (typeof formAberto === 'object' && 'confirmada' in formAberto)
+                if (eraNovo && typeof formAberto === 'object' && 'confirmada' in formAberto)
                   formAberto.confirmada();
                 aoGravado(eraNovo);
               }}

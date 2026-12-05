@@ -8,7 +8,13 @@ import { MarcaEstado } from './componentes/ui/marca-estado.js';
 
 type Edicao = { id: string; atual?: ModeloPlano };
 
-export function BibliotecaModelosPlano({ api }: { api: ClienteFFCM }) {
+export function BibliotecaModelosPlano({
+  api,
+  aoAlterar,
+}: {
+  api: ClienteFFCM;
+  aoAlterar?: (pendente: boolean) => void;
+}) {
   const titulo = useId();
   const [modelos, definirModelos] = useState<ModeloPlano[]>();
   const [edicao, editar] = useState<Edicao>();
@@ -26,7 +32,10 @@ export function BibliotecaModelosPlano({ api }: { api: ClienteFFCM }) {
     avisar('');
     try {
       definirModelos(await api.listarModelosPlano());
-      if (descartarEdicao) editar(undefined);
+      if (descartarEdicao) {
+        editar(undefined);
+        aoAlterar?.(false);
+      }
       definirIncerto(false);
     } catch (erro) {
       avisar(mensagemFalha(erro));
@@ -49,6 +58,7 @@ export function BibliotecaModelosPlano({ api }: { api: ClienteFFCM }) {
         ),
       );
       editar(undefined);
+      aoAlterar?.(false);
       avisar(comando.acao === 'arquivar' ? 'Modelo arquivado.' : 'Modelo salvo.');
     } catch (erro) {
       definirIncerto(resultadoIncerto(erro));
@@ -166,7 +176,11 @@ export function BibliotecaModelosPlano({ api }: { api: ClienteFFCM }) {
             key={edicao.id}
             edicao={edicao}
             travado={ocupada || incerto}
-            cancelar={() => editar(undefined)}
+            cancelar={() => {
+              editar(undefined);
+              aoAlterar?.(false);
+            }}
+            aoAlterar={() => aoAlterar?.(true)}
             gravar={gravar}
           />
         </Suspense>

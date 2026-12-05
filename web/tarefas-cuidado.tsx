@@ -453,6 +453,7 @@ export function TelaTarefasCuidado({
   const avisarPendente = useRef(alteracaoPendente);
   avisarPendente.current = alteracaoPendente;
   const formulariosAlteradosRef = useRef(new Set<string>());
+  const tarefaDoModelo = useRef<string | null>(null);
 
   const definirStatusDoForm = useCallback((idForm: string, texto: string) => {
     definirStatusPorForm((atual) => ({ ...atual, [idForm]: texto }));
@@ -478,6 +479,15 @@ export function TelaTarefasCuidado({
     servicoAtual.current.consultarTarefas(pacienteId).then(
       (registros) => {
         if (!valida) return;
+        if (
+          sugestao &&
+          tarefaDoModelo.current &&
+          registros.some((registro) => registro.tarefa_id === tarefaDoModelo.current)
+        ) {
+          avisarPendente.current(false);
+          sugestao.confirmada();
+          return;
+        }
         flushSync(() => definirFase({ fase: 'pronta', registros }));
       },
       (erro: unknown) => {
@@ -488,7 +498,7 @@ export function TelaTarefasCuidado({
     return () => {
       valida = false;
     };
-  }, [pacienteId, tentativa, descartarAcesso]);
+  }, [pacienteId, tentativa, descartarAcesso, sugestao]);
 
   const marcarAlterado = useCallback((idForm: string) => {
     formulariosAlteradosRef.current.add(idForm);
@@ -689,7 +699,8 @@ export function TelaTarefasCuidado({
             onValidado={(tarefa) => {
               const criar = servicoAtual.current.criarTarefa;
               if (!criar) return;
-              const tarefaId = crypto.randomUUID();
+              const tarefaId = tarefaDoModelo.current ?? crypto.randomUUID();
+              if (sugestao) tarefaDoModelo.current = tarefaId;
               const chave = crypto.randomUUID();
               void salvar(
                 'criar',
@@ -704,7 +715,7 @@ export function TelaTarefasCuidado({
         </div>
       ) : null}
 
-      {sugestao ? null : !registros.length ? (
+      {sugestao && !recuperacaoFormId ? null : !registros.length ? (
         <EstadoVazio titulo="Nenhuma tarefa encontrada para este paciente." />
       ) : (
         <>
@@ -766,7 +777,7 @@ export function TelaTarefasCuidado({
                 {registro.tarefa.justificativa ? (
                   <p className="m-0">{`Justificativa: ${registro.tarefa.justificativa}`}</p>
                 ) : null}
-                {servico.atualizarTarefa && !bloqueada ? (
+                {!sugestao && servico.atualizarTarefa && !bloqueada ? (
                   <FormularioTarefa
                     idForm={registro.tarefa_id}
                     titulo={`Editar tarefa: ${registro.tarefa.descricao}`}

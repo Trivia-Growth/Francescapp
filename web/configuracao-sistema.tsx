@@ -99,8 +99,10 @@ export function TelaConfiguracaoSistema({
   nomeDoUsuario,
   retidos,
   apiModelos,
+  aoAlterarModelo,
 }: {
   apiModelos?: ClienteFFCM;
+  aoAlterarModelo?: (pendente: boolean) => void;
   servico: ServicoConfiguracaoSistema;
   nomeDoUsuario?: (usuarioId: string) => string | undefined;
   /** O que esta sessão já leu (até 60 s, `lerGuardado` em `main.ts`): aparece recuado e
@@ -242,7 +244,11 @@ export function TelaConfiguracaoSistema({
         }
         status={tela.status}
         ocupado={tela.carregando}
-        antes={apiModelos ? <BibliotecaModelosPlano api={apiModelos} /> : null}
+        antes={
+          apiModelos ? (
+            <BibliotecaModelosPlano api={apiModelos} aoAlterar={aoAlterarModelo} />
+          ) : null
+        }
       >
         {tela.itens.length === 0 ? (
           tela.carregando || tela.falhou ? null : (

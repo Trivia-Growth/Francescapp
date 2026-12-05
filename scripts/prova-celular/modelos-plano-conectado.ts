@@ -108,6 +108,19 @@ begin;
 set local session_replication_role = replica;
 update cadastro.paciente set nome_cifrado=${nomes[0]} where id='${caso}';
 update cadastro.paciente set nome_cifrado=${nomes[1]} where id='${outroCaso}';
+-- A fixture base deixa a pessoa 3 sem concessão. Para o cenário de
+-- leitura, admitimos a mesma conta fictícia como Profissional deste caso.
+insert into public.usuario (id, perfil, ativo) values ('${pessoa(3)}', 'profissional', true);
+insert into identidade.concessao_equipe
+  (id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,subject_google,motivo_cifrado,criada_em,vinculada_em)
+select '30000000-0000-4000-8000-000000000003', email_cifrado,'hmac-ficticio-b6',perfil,metodo,estado,
+  '${pessoa(3)}','google-${pessoa(3)}',motivo_cifrado,criada_em,vinculada_em
+from identidade.concessao_equipe where usuario_id='${pessoa(2)}';
+insert into identidade.sessao(session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo)
+select '${sessao(3)}','${pessoa(3)}',id,versao,metodo from identidade.concessao_equipe where usuario_id='${pessoa(3)}';
+insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+select gen_random_uuid(),paciente_id,'${pessoa(3)}','${pessoa(1)}',motivo_concessao_cifrado
+from cadastro.acesso_paciente where paciente_id='${caso}' and usuario_id='${pessoa(2)}';
 set local session_replication_role = origin;
 insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
  values ('45000000-0000-4000-8000-000000000031','${pessoa(1)}','fixture.j9','paciente','${caso}','permitido',gen_random_uuid());
@@ -285,11 +298,7 @@ try {
         .fill('Objetivo adaptado para o caso fictício');
       await formulario.getByLabel('Responsável', { exact: true }).fill('Equipe fictícia');
       await formulario.getByLabel('Situação inicial').fill('Conferência inicial da rotina.');
-      await formulario.locator('input[name=dataRevisao]').evaluate((elemento) => {
-        if (!(elemento instanceof HTMLInputElement)) throw new Error('Campo de data ausente');
-        elemento.value = '2026-12-20';
-        elemento.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+      await formulario.getByLabel('Data de revisão').fill('20/12/2026');
       await formulario.getByRole('button', { name: 'Salvar objetivo' }).click();
       await expect(pagina.getByText('Salvo no caso', { exact: true })).toBeVisible();
       assert.equal(objetivosCaso(), antesObjetivos + 1);
@@ -310,11 +319,7 @@ try {
         .getByLabel('Descrição', { exact: true })
         .fill('Tarefa adaptada para o caso fictício');
       await tarefa.getByLabel('Responsável', { exact: true }).fill('Equipe fictícia');
-      await tarefa.locator('input[name=prazo]').evaluate((elemento) => {
-        if (!(elemento instanceof HTMLInputElement)) throw new Error('Campo de data ausente');
-        elemento.value = '2026-12-20';
-        elemento.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+      await tarefa.getByLabel('Prazo', { exact: true }).fill('20/12/2026');
       await tarefa.getByRole('button', { name: 'Criar tarefa' }).click();
       await expect(pagina.getByText('Salva no caso', { exact: true })).toBeVisible();
       assert.equal(tarefasCaso(), antesTarefas + 1);

@@ -195,8 +195,10 @@ export function RevisaoDoPlano({
     }
   }
 
-  const podeAplicar = dados?.pode_registrar === true;
-  useEffect(() => aoConsultar?.(podeAplicar), [aoConsultar, podeAplicar]);
+  const podeAplicar = dados?.pode_registrar;
+  useEffect(() => {
+    if (podeAplicar !== undefined) aoConsultar?.(podeAplicar);
+  }, [aoConsultar, podeAplicar]);
 
   if (!carregando && !dados && !aviso) return null;
 

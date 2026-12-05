@@ -14,11 +14,13 @@ export default function EditorModeloPlano({
   edicao: { id, atual },
   travado,
   cancelar,
+  aoAlterar,
   gravar,
 }: {
   edicao: Edicao;
   travado: boolean;
   cancelar: () => void;
+  aoAlterar: () => void;
   gravar: (comando: ComandoModeloPlano) => Promise<void>;
 }) {
   const uid = useId();
@@ -33,6 +35,11 @@ export default function EditorModeloPlano({
   );
 
   useEffect(() => nome.current?.focus(), []);
+
+  function marcarAlterado() {
+    sujo.current = true;
+    aoAlterar();
+  }
 
   function salvar(form: HTMLFormElement) {
     if (travado) return;
@@ -85,7 +92,7 @@ export default function EditorModeloPlano({
       <fieldset
         disabled={travado}
         onInput={() => {
-          sujo.current = true;
+          marcarAlterado();
         }}
         className="grid min-w-0 gap-sistema-3"
       >
@@ -148,7 +155,7 @@ export default function EditorModeloPlano({
                 peso="discreto"
                 className="justify-self-start"
                 aoAtivar={() => {
-                  sujo.current = true;
+                  marcarAlterado();
                   definirObjetivos((itens) => itens.filter((item) => item.chave !== chave));
                 }}
               >
@@ -186,7 +193,7 @@ export default function EditorModeloPlano({
                 peso="discreto"
                 className="justify-self-start"
                 aoAtivar={() => {
-                  sujo.current = true;
+                  marcarAlterado();
                   definirTarefas((itens) => itens.filter((item) => item.chave !== chave));
                 }}
               >
