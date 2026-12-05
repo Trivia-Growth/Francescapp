@@ -127,6 +127,18 @@ describe('guardas da conexão Edge', () => {
     ).toThrow(ErroConfiguracaoIndisponivel);
   });
 
+  // Com CA válida (a da produção): a recusa tem de vir da guarda da Edge, não da exigência de CA
+  // da conexão de baixo nível. Sem isto, tirar o teste de loopback passaria despercebido.
+  it.each([
+    ['host não loopback', 'banco.example.test', '55445'],
+    ['IP de rede', '10.0.0.5', '55465'],
+    ['pooler hospedado fora da 6543', 'projeto.pooler.supabase.com', '55445'],
+  ])('recusa com TLS a porta de um slot fora do loopback: %s', (_caso, host, porta) => {
+    expect(() =>
+      configurarDependenciasEdge({ ...fonte, FFCM_VAULT_DB_HOST: host, FFCM_VAULT_DB_PORT: porta }),
+    ).toThrow(ErroConfiguracaoIndisponivel);
+  });
+
   it.each([
     ['host fora do pooler', { FFCM_VAULT_DB_HOST: 'banco.example.test' }],
     ['sufixo adicional', { FFCM_VAULT_DB_HOST: 'projeto.pooler.supabase.com.example.test' }],
