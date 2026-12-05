@@ -8,18 +8,26 @@ import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
 const {
   FFCM_PILHA_PROJETO: projeto,
+  FFCM_PILHA_SLOT: slot,
   FFCM_PROVA_JWT_SECRET: segredoJwt,
   FFCM_SUPABASE_ANON_KEY: anon,
   FFCM_SUPABASE_URL: supabaseUrl,
   FFCM_J10_CAPTURAS: saida,
   FFCM_SERVIDOR_LOCAL_PORTA: porta,
 } = process.env;
+assert.ok(slot && /^[1-4]$/.test(slot));
 assert.ok(
-  projeto === 'ffcmapp' && process.env.FFCM_PILHA_DIR === join(process.env.TMPDIR ?? '', 'pilha'),
+  projeto &&
+    (slot === '1'
+      ? projeto === 'ffcmapp'
+      : /^ffcmapp-[a-z0-9-]+-s[2-4]$/.test(projeto) && projeto.endsWith(`-s${slot}`)) &&
+    process.env.FFCM_PILHA_DIR === join(process.env.TMPDIR ?? '', 'pilha'),
   'A prova exige o slot descartável da J10.',
 );
 assert.ok(anon && segredoJwt && saida && supabaseUrl && porta);
-assert.equal(supabaseUrl, 'http://127.0.0.1:55421');
+const deslocamento = (Number(slot) - 1) * 20;
+assert.equal(supabaseUrl, `http://127.0.0.1:${55421 + deslocamento}`);
+assert.equal(porta, String(55427 + deslocamento));
 const origem = `http://localhost:${porta}`;
 const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
 const casos = Array.from({ length: 4 }, (_, i) => `60000000-0000-4000-8000-00000000000${i + 1}`);
@@ -258,7 +266,10 @@ try {
         const salvar = editor.getByRole('button', { name: 'Registrar atendimento' });
         await expect(salvar).toBeEnabled();
         await expect(salvar).toBeInViewport();
-        await pagina.screenshot({ path: join(saida, `registro-${largura}.png`) });
+        await pagina.screenshot({
+          path: join(saida, `registro-${largura}.png`),
+          animations: 'disabled',
+        });
         if (largura === 390) {
           const diario = `**/api/pacientes/${hoje}/diario`;
           let chaveUsada: string | undefined;

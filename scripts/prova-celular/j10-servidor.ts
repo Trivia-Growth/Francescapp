@@ -2,7 +2,12 @@
 // O laboratório serve os dois isolates em portas distintas e conserva a mesma assinatura do proxy.
 const porta = process.env.FFCM_EDGE_PORTA;
 const portaTranscricao = process.env.FFCM_J10_EDGE_TRANSCRICAO_PORTA;
-if (!porta || !portaTranscricao || !/^5542[6-9]$/.test(porta) || !/^55429$/.test(portaTranscricao))
+if (
+  !porta ||
+  !portaTranscricao ||
+  ![55426, 55446, 55466, 55486].includes(Number(porta)) ||
+  Number(portaTranscricao) !== Number(porta) + 3
+)
   throw new Error('Portas da Edge local da J10 indisponíveis.');
 
 const fetchOriginal = globalThis.fetch;
