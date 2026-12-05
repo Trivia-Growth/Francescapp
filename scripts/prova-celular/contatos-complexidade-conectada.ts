@@ -160,7 +160,7 @@ function semRegistroNoBanco() {
   );
 }
 
-function provarPacoteMensalSeIntegrado(registroId: string) {
+async function provarPacoteMensalSeIntegrado(registroId: string) {
   if (
     sql("select to_regprocedure('operacao.pacote_relatorio_mensal(uuid,date)') is not null") !== 't'
   ) {
@@ -169,19 +169,37 @@ function provarPacoteMensalSeIntegrado(registroId: string) {
   }
   assert.match(registroId, /^[0-9a-f-]{36}$/i);
   const compartilhado = crypto.randomUUID();
+  const versao = crypto.randomUUID();
+  const conteudo = await cifra.cifrar(
+    JSON.stringify({
+      data: '2026-12-05',
+      area: 'Psicologia',
+      atividade: 'Evolução fictícia compartilhada',
+    }),
+    {
+      tabela: 'cadastro.diario_registro_versao',
+      paciente_id: caso,
+      diario_registro_id: compartilhado,
+      registro_id: versao,
+      versao: 1,
+      campo: 'conteudo',
+      formato: 1,
+    },
+  );
   assert.equal(
     sql(`
     begin;
-    insert into cadastro.diario_registro(id,paciente_id,tipo,autor_usuario_id)
-      values ('${compartilhado}','${caso}','evolucao_profissional','${pessoa(2)}');
+    insert into cadastro.diario_registro(id,paciente_id,tipo,autor_usuario_id,criado_em)
+      select '${compartilhado}',paciente_id,'evolucao_profissional','${pessoa(2)}',criado_em
+      from cadastro.diario_registro where id='${registroId}';
     insert into cadastro.diario_registro_versao(id,diario_registro_id,versao,estado,audiencia,conteudo_cifrado,criado_por_usuario_id)
-      select gen_random_uuid(),'${compartilhado}',1,'publicado','equipe_e_familia',conteudo_cifrado,'${pessoa(2)}'
-      from cadastro.diario_registro_versao where diario_registro_id='${registroId}' and versao=1;
+      values ('${versao}','${compartilhado}',1,'publicado','equipe_e_familia','${JSON.stringify(conteudo)}','${pessoa(2)}');
     set local "request.jwt.claims" = '{"sub":"${pessoa(2)}","role":"authenticated"}';
     set local role ffcmapp_relatorio_mensal_owner;
     with pacote as (
       select jsonb_array_elements(operacao.pacote_relatorio_mensal(
-        '${caso}', date_trunc('month', statement_timestamp() at time zone 'America/Sao_Paulo')::date
+        '${caso}', (select date_trunc('month', criado_em at time zone 'America/Sao_Paulo')::date
+          from cadastro.diario_registro where id='${compartilhado}')
       )->'evolucoes') as item
     )
     select exists (select 1 from pacote where item->>'diario_registro_id' = '${compartilhado}')
@@ -287,7 +305,7 @@ try {
       );
       assert.equal(await lerAtencao(), false);
       assert.equal(semRegistroNoBanco(), false);
-      provarPacoteMensalSeIntegrado(recibo.diario_registro_id);
+      await provarPacoteMensalSeIntegrado(recibo.diario_registro_id);
       await expect(pagina.getByRole('heading', { name: 'Contato de coordenação' })).toBeVisible();
       await abrirSecao(pagina, 'linha-tempo');
       await pagina.getByRole('combobox', { name: 'Área' }).click();
@@ -311,6 +329,7 @@ try {
     const familia = await entrar(6, largura);
     const familiaPagina = await familia.contexto.newPage();
     await abrirSecao(familiaPagina, 'diario');
+    await expect(familiaPagina.getByText(nome, { exact: true }).first()).toBeVisible();
     await expect(
       familiaPagina.getByText('A escola confirmou o envio do material de apoio.'),
     ).toHaveCount(0);
