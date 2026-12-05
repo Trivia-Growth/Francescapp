@@ -112,8 +112,11 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
     (await import('./contatos-coordenacao.ts')).criarRotaContatoCoordenacao(fonte),
   'complexidade-caso': async (fonte) =>
     (await import('./complexidade-caso.ts')).criarRotaComplexidadeCaso(fonte),
+  busca: async (fonte) => (await import('./busca.ts')).criarRotaBusca(fonte),
   'revisao-plano': async (fonte) =>
     (await import('./revisao-plano.ts')).criarRotaRevisaoPlano(fonte),
+  'progresso-objetivos': async (fonte) =>
+    (await import('./progresso-objetivos.ts')).criarRotaProgressoObjetivos(fonte),
   // Lote 3
   plano: async () => (await import('../plano/rota.ts')).atender,
   'aprovador-plano': async () => (await import('../aprovador-plano/rota.ts')).atender,

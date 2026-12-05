@@ -1133,8 +1133,8 @@ test('foco da busca sobrevive às duas travessias do limite de 1024 px', async (
   await page.setViewportSize({ width: 1024, height: 844 });
   await page.goto('/web/index.html#home');
   const busca = page.getByRole('search', { name: 'Destinos' });
-  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
-  const abrir = busca.getByRole('button', { name: 'Buscar pessoas e destinos' });
+  const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
+  const abrir = busca.getByRole('button', { name: 'Buscar no Francescato' });
   await campo.fill('funciona');
   await campo.press('Tab');
   await expect(busca.getByRole('link', { name: 'Como funciona' })).toBeFocused();
@@ -1174,8 +1174,8 @@ for (const manterBusca of [true, false]) {
       await page.goto(`/web/index.html#paciente/${id}/diario`);
       await expect(page.locator('#workspace-feedback')).toContainText('Confirmando acesso à ficha');
       const busca = page.getByRole('search', { name: 'Destinos' });
-      await busca.getByRole('button', { name: 'Buscar pessoas e destinos' }).press('Enter');
-      const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+      await busca.getByRole('button', { name: 'Buscar no Francescato' }).press('Enter');
+      const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
       await campo.fill('Diário');
       const resultado = busca.getByRole('link', { name: 'Diário', exact: true });
       await expect(resultado).toHaveCount(0);
@@ -1224,8 +1224,8 @@ test('buscar a seção atual conserva rascunho, histórico e foco sem confirmaç
   const atividade = page.locator('#ficha-painel textarea').first();
   await atividade.fill('Rascunho fictício ainda aberto');
   const busca = page.getByRole('search', { name: 'Destinos' });
-  await busca.getByRole('button', { name: 'Buscar pessoas e destinos' }).press('Enter');
-  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+  await busca.getByRole('button', { name: 'Buscar no Francescato' }).press('Enter');
+  const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
   await campo.fill('Diário');
   await campo.press('Tab');
   await busca.getByRole('link', { name: 'Diário' }).press('Enter');
@@ -1271,8 +1271,8 @@ for (const { largura, origem } of [
       await atividade.fill(rascunho);
 
       const busca = page.getByRole('search', { name: 'Destinos' });
-      const abrirBusca = busca.getByRole('button', { name: 'Buscar pessoas e destinos' });
-      const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+      const abrirBusca = busca.getByRole('button', { name: 'Buscar no Francescato' });
+      const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
       const mais = page.getByRole('button', { name: 'Mais', exact: true });
       const gaveta = page.getByRole('dialog', { name: 'Mais' });
       const linkPlano = (origem === 'Mais' ? gaveta : busca).getByRole('link', {
@@ -1378,6 +1378,22 @@ for (const largura of [390, 1440]) {
     await prepararSessao(page, 'tecnica');
     await page.route('**/api/**', (rota) => {
       const url = new URL(rota.request().url());
+      if (url.pathname === '/api/busca')
+        return rota.fulfill({
+          json: envelope({
+            itens: [
+              {
+                tipo: 'caso',
+                paciente_id: PACIENTE_IDS[1],
+                id: PACIENTE_IDS[1],
+                rotulo: 'Bruno Costa Ficcional',
+                secao: 'visao',
+              },
+            ],
+            parcial: [],
+            compromissosDisponiveis: false,
+          }),
+        });
       if (url.pathname === `/api/pacientes/${PACIENTE_IDS[1]}/vinculo`)
         return rota.fulfill({ json: envelope({ paciente_id: PACIENTE_IDS[1] }) });
       const fixture = responder(url.href);
@@ -1387,9 +1403,9 @@ for (const largura of [390, 1440]) {
     });
     await page.goto('/web/index.html#home');
     const busca = page.getByRole('search', { name: 'Destinos' });
-    const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+    const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
     if (largura === 390)
-      await busca.getByRole('button', { name: 'Buscar pessoas e destinos' }).press('Enter');
+      await busca.getByRole('button', { name: 'Buscar no Francescato' }).press('Enter');
     else await campo.focus();
     await expect(campo).toBeFocused();
     await campo.pressSequentially('bruno');
