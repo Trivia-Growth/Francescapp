@@ -63,24 +63,31 @@ SOFTWARE.
   <body>
     <a class="fixed -top-[100px] left-4 z-10 bg-(--white) p-3 focus:top-3" href="#conteudo">Ir para o conteúdo</a>
     <header id="topo-acesso" class="[body:has(#patients-view:not([hidden]))_&]:hidden flex items-center gap-sistema-4">
-      <img class="casca-assinatura" src="/convite-familiar/assets/francescato-assinatura.jpg" width="1280" height="1280" alt="Francescato Family Case Management">
-      <span class="font-serifada text-pagina-barra">FFCMApp</span>
+      <img class="casca-assinatura" src="./assets/acesso-assinatura.webp" width="448" height="134" alt="Francescato Family Case Management">
+      <span class="acesso-marca-produto">FFCMApp</span>
     </header>
     <div id="casca-barra"></div>
     <main id="conteudo" tabindex="-1">
       <div id="estado-rede-raiz" class="contents"></div>
       <p id="revalidacao-status" class="before:inline-block before:size-[.8em] before:me-[.6em] before:rounded-full before:border-2 before:border-current before:border-r-transparent before:content-[''] before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mb-4 rounded-[7px] bg-(--panel) px-[14px] py-3 text-(length:--texto-2) data-[tone=error]:text-(--error)" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
-      <section id="login-view" class="mx-auto grid max-w-[1180px] gap-6 px-[5%] pt-8 pb-7 max-[760px]:gap-5 max-[760px]:px-5 max-[760px]:pt-7 max-[760px]:pb-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(360px,460px)] min-[900px]:grid-rows-[auto_1fr] min-[900px]:items-start min-[900px]:gap-x-8 min-[900px]:pt-[calc(var(--espaco-8)+var(--espaco-5))] min-[900px]:[grid-template-areas:'apresentacao_caminhos'_'rodape_caminhos']" aria-labelledby="login-title">
-        <div class="grid justify-items-start gap-5 min-[900px]:[grid-area:apresentacao]">
-          <h1 id="login-title" class="mb-0 max-w-[14ch] text-[clamp(2.5rem,5vw,4.5rem)] max-[760px]:max-w-none" tabindex="-1">Estamos aqui com você.</h1>
+      <section id="login-view" class="acesso-layout" aria-labelledby="login-title">
+        <div class="acesso-apresentacao">
+          <h1 id="login-title" tabindex="-1">Estamos aqui com você.</h1>
+          <div class="acesso-imagem">
+            <img src="./assets/acesso-poltrona-640.webp"
+              srcset="./assets/acesso-poltrona-640.webp 640w, ./assets/acesso-poltrona-1120.webp 1120w"
+              sizes="(min-width: 1152px) 640px, (min-width: 860px) 56vw, (min-width: 632px) 600px, calc(100vw - 32px)"
+              width="640" height="360" alt="">
+          </div>
         </div>
-        <section class="casca-painel-acesso w-full max-w-[460px] rounded-dialogo min-[900px]:max-w-none min-[900px]:[grid-area:caminhos]" aria-label="Formas de entrar">
-          <div class="p-5 [&>form:first-child]:mt-0 [&>details]:border-t [&>details]:border-(--line) [&>details:last-of-type]:border-b [&_details>summary+p]:mb-4 [&_details>summary+p]:text-(length:--texto-1) [&_details>summary+p]:text-(--muted) [&_details>details]:mt-4 [&_details>details]:border-t [&_details>details]:border-(--line) [&_summary]:flex [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-3 [&_summary]:py-3 [&_summary]:font-semibold [&_summary]:text-(--primary) [&_summary]:after:content-['▾'] [&_details[open]>summary]:after:content-['▴'] [&_summary::-webkit-details-marker]:hidden">
+        <section class="acesso-cartao casca-painel-acesso rounded-dialogo" aria-labelledby="acesso-formas-titulo">
+          <h2 id="acesso-formas-titulo">Entre na sua conta</h2>
+          <div class="acesso-formas">
             <form id="google-login-form" action="/api/auth/google" method="post">
               <input type="hidden" name="fluxo" id="google-fluxo">
               <button id="google-login-submit" data-peso="principal" type="submit">Entrar com Google da organização</button>
             </form>
-            <p class="mt-3 mb-5 text-(length:--texto-1) text-(--muted)">Entrar não concede acesso automaticamente. A conexão com a agenda será solicitada separadamente.</p>
+            <p class="acesso-nota-google">Entrar não concede acesso automaticamente. A conexão com a agenda será solicitada separadamente.</p>
             <details id="acesso-interno" aria-busy="false">
               <summary>Entrar com e-mail e senha</summary>
             </details>
@@ -124,14 +131,11 @@ SOFTWARE.
             </details>
             <p id="login-feedback" class="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)" role="status" aria-live="polite" aria-atomic="true"></p>
           </div>
+          <div class="acesso-rodape">
+            <p>Acesso restrito a pessoas previamente autorizadas.</p>
+            <span class="rounded-controle bg-(--areia-superficie) px-3 py-1 font-semibold text-(--areia-texto)">Ambiente de teste · dados fictícios</span>
+          </div>
         </section>
-        <!-- O aviso de ambiente e a nota de restrição continuam na tela, por exigência de
-             ambiente e de política, mas depois do bloco de acesso: quem chega procura o
-             caminho de entrada, não o aviso. A política não muda, só o lugar da fala. -->
-        <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 max-[760px]:mt-5 min-[900px]:[grid-area:rodape]">
-          <span class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] flex-none text-start">Ambiente de teste · dados fictícios</span>
-          <p class="m-0 text-(length:--texto-1) text-(--muted)">Acesso restrito a pessoas previamente autorizadas.</p>
-        </div>
       </section>
 
       <section id="patients-view" class="mx-auto" aria-label="Pacientes" hidden>

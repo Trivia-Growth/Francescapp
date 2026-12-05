@@ -1,0 +1,195 @@
+/* A entrada é montada pelo HTML inicial. As imagens têm espaço reservado desde o primeiro paint. */
+#topo-acesso {
+  background: var(--primary);
+  border-block-end: 1px solid var(--ouro-fosco);
+  padding: max(var(--espaco-2), env(safe-area-inset-top))
+    max(var(--espaco-4), env(safe-area-inset-right), calc((100% - 1120px) / 2)) var(--espaco-2)
+    max(var(--espaco-4), env(safe-area-inset-left), calc((100% - 1120px) / 2));
+  min-height: var(--altura-barra-movel);
+}
+
+#topo-acesso .casca-assinatura {
+  width: 148px;
+}
+
+.acesso-marca-produto {
+  border-inline-start: 1px solid var(--ouro-fosco);
+  padding-inline-start: var(--espaco-4);
+  font: 500 var(--texto-1) / 1.35 var(--font-body);
+}
+
+.acesso-layout {
+  display: grid;
+  gap: var(--espaco-5);
+  max-width: 632px;
+  margin-inline: auto;
+  padding: var(--espaco-5) max(var(--espaco-4), env(safe-area-inset-right)) var(--espaco-6)
+    max(var(--espaco-4), env(safe-area-inset-left));
+}
+
+.acesso-apresentacao {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-3);
+}
+
+#login-title {
+  max-width: 15ch;
+  font-size: clamp(2.4rem, 5.6vw, 3.75rem);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.acesso-imagem {
+  overflow: hidden;
+  aspect-ratio: 2.4;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--soft);
+}
+
+.acesso-imagem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right 58%;
+}
+
+.acesso-cartao {
+  min-width: 0;
+  align-self: center;
+  border: 1px solid var(--line);
+  padding: var(--espaco-5);
+}
+
+.acesso-cartao h2 {
+  margin-block-end: var(--espaco-4);
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  line-height: 1.05;
+  color: var(--primary);
+}
+
+.acesso-cartao #google-login-submit {
+  width: 100%;
+}
+
+.acesso-nota-google {
+  margin-block: var(--espaco-3) var(--espaco-4);
+  color: var(--muted);
+  font-size: var(--texto-1);
+}
+
+.acesso-formas details {
+  border-block-start: 1px solid var(--line);
+}
+
+.acesso-formas > details:last-of-type {
+  border-block-end: 1px solid var(--line);
+}
+
+.acesso-formas details details {
+  margin-block-start: var(--espaco-4);
+}
+
+.acesso-formas summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--controle-md);
+  gap: var(--espaco-3);
+  padding-block: var(--espaco-3);
+  color: var(--primary);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.acesso-formas summary::-webkit-details-marker {
+  display: none;
+}
+
+.acesso-formas summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: var(--espaco-1);
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.acesso-formas details[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.acesso-formas summary + p {
+  margin-block-end: var(--espaco-4);
+  color: var(--muted);
+  font-size: var(--texto-1);
+}
+
+.acesso-rodape {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-2);
+  margin-block-start: var(--espaco-3);
+  color: var(--muted);
+  font-size: var(--texto-1);
+}
+
+.acesso-rodape p {
+  margin: 0;
+}
+
+@media (max-width: 440px) {
+  /* Mantém a altura do rodapé quando DM Sans substitui a fonte inicial. */
+  .acesso-rodape p {
+    min-block-size: 3.2em;
+  }
+}
+
+@media (min-width: 860px) {
+  #topo-acesso {
+    min-height: var(--altura-barra);
+  }
+
+  .acesso-layout {
+    max-width: 1152px;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: clamp(var(--espaco-6), 5vw, var(--espaco-8));
+    padding-block-start: clamp(var(--espaco-7), 8vh, var(--espaco-8));
+  }
+
+  .acesso-apresentacao {
+    gap: var(--espaco-5);
+  }
+
+  #login-title {
+    max-width: 23ch;
+  }
+
+  .acesso-imagem {
+    aspect-ratio: 1.45;
+  }
+
+  .acesso-cartao {
+    padding: var(--espaco-6);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* O CTA permanece legível no primeiro quadro e o movimento não altera o layout. */
+  .acesso-cartao:not(:focus-within) {
+    animation: acesso-chegada var(--mov-contexto) var(--curva-entrada);
+  }
+}
+
+@keyframes acesso-chegada {
+  from {
+    opacity: 0.92;
+    transform: translateY(8px);
+  }
+}

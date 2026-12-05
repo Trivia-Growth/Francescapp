@@ -17,13 +17,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   display: none;
 }
 #topo-acesso {
-  background: var(--gradiente-francescato-oliva);
   color: var(--color-francescato-claro);
-  padding: max(var(--espaco-2), env(safe-area-inset-top)) max(5%, calc((100% - 1056px) / 2))
-    var(--espaco-2);
-}
-#topo-acesso .casca-assinatura {
-  width: 140px;
 }
 #login-view {
   color: var(--color-francescato-tinta);
