@@ -113,7 +113,7 @@ export function MensagensFamilia({
       diario: dados.retorno.diario_registro_id,
     });
   mensagens.sort((a, b) => compararInstantes(b.instante, a.instante));
-  if (!mensagens.length) return <p>Ainda não há recados da equipe.</p>;
+  if (!mensagens.length) return <p>Ainda não há mensagens da equipe.</p>;
   return (
     <ul className="portal-familia-lista portal-familia-eventos">
       {(apenasUltima ? mensagens.slice(0, 1) : mensagens).map(

@@ -16,7 +16,7 @@ const porCodigo: Readonly<Record<string, string>> = Object.freeze({
   conflito_idempotencia: 'Já recebemos este envio. Confira se ele já aparece na lista.',
   limite_excedido: 'Foram muitas tentativas seguidas. Aguarde um instante e tente de novo.',
   resultado_incerto:
-    'Não conseguimos confirmar se o seu envio foi salvo. Toque em enviar mais uma vez para conferir.',
+    'Não conseguimos confirmar se foi salvo. Confira na lista antes de enviar de novo.',
 });
 
 export function mensagemFalhaFamilia(erro: unknown): string {

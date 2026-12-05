@@ -22,8 +22,9 @@ nunca regra: quem vê o quê, quando e por quê continua sendo decidido pelo ser
    agenda agora" em vez de "Falha na consulta".
 2. **Família: nada de culpa nem de alarme.** "Confira" e "tente de novo", nunca "inválido",
    "negado", "erro" ou "operação não permitida".
-3. **Família: use as palavras que ela usa.** "Relatório do cuidado" em vez de "turno"; "recado" em
-   vez de "mensagem publicada"; "atualização" em vez de "registro". O nome da equipe e da
+3. **Família: use as palavras que ela usa.** "Atualização" em vez de "registro"; "mensagem da equipe"
+   em vez de "mensagem publicada". As referências de desenho já usam "turno" com a família ("Último
+   registro de turno", "Observações do turno"): ali o termo fica. O nome da equipe e da
    coordenação continua o do produto.
 4. **Não prometa o que o sistema não garante.** Nada de "resposta imediata", "urgente", diagnóstico
    ou conduta. Os textos obrigatórios (abaixo) não se reescrevem.
@@ -55,8 +56,8 @@ sobre o código do erro, sem alterar o que o servidor devolve.
 | --- | --- | --- |
 | Sem atualizações | "Quando a equipe compartilhar uma novidade, ela aparece aqui." | "Nenhuma atualização compartilhada." |
 | Sem compromissos | "Não há compromissos marcados por enquanto." | "Nenhum compromisso futuro." |
-| Sem recados | "Ainda não há recados da equipe." | "Nenhuma mensagem publicada." |
-| Sem relatório do cuidado | "Quando a equipe compartilhar um relatório do cuidado, ele aparece aqui." | "Nenhum turno compartilhado." |
+| Sem mensagens | "Ainda não há mensagens da equipe." | "Nenhuma mensagem publicada." |
+| Sem turno compartilhado | "Quando a equipe compartilhar um registro de turno, ele aparece aqui." | "Nenhum turno compartilhado." |
 | Sem objetivos | "Os objetivos do cuidado aparecem aqui quando a equipe os compartilhar." | "Nenhum objetivo publicado." |
 
 ### Erro de carregamento (a consulta falhou; nunca apresentar como vazio)
@@ -66,7 +67,7 @@ sobre o código do erro, sem alterar o que o servidor devolve.
 | Falha ao consultar | "Não conseguimos abrir isto agora. Tente de novo em instantes." | "Não foi possível consultar. Tente novamente." |
 | Sem permissão | "Esta informação não está disponível para o seu acesso." | "Operação não permitida para o seu perfil." |
 | Sessão terminada | "Sua sessão terminou. Entre de novo para continuar." | "Sessão inválida. Entre novamente." |
-| Sem conexão | "Sem conexão. Quando a internet voltar, tente de novo." | "Sem conexão. As áreas voltam quando a rede voltar." |
+| Sem conexão | "Sem conexão. O conteúdo das áreas do aplicativo não é guardado no aparelho e volta a aparecer quando a rede voltar." (mesma frase, ao vivo na casca) | idem |
 
 ### Sucesso e confirmação
 
@@ -74,7 +75,7 @@ sobre o código do erro, sem alterar o que o servidor devolve.
 | --- | --- | --- |
 | Relato enviado | "Recebemos seu relato. A coordenação vai ler." | "Relato enviado à coordenação." |
 | Rascunho salvo | "Rascunho guardado. Você pode continuar depois." | "Rascunho salvo." |
-| Marcar como visto | "Marcado como visto." | "Atualizações marcadas." |
+| Marcar como visto | "Atualizações marcadas." | "Atualizações marcadas." |
 | Falta de campo | "Conte quando aconteceu e o que aconteceu para enviar." | "Informe quando e o que aconteceu." |
 
 ### Confirmação antes de uma ação irreversível
@@ -88,9 +89,8 @@ sobre o código do erro, sem alterar o que o servidor devolve.
 
 | Equipe diz | Família lê |
 | --- | --- |
-| turno, passagem de turno | relatório do cuidado |
 | registro, evolução | atualização |
-| mensagem publicada | recado da equipe |
+| mensagem publicada | mensagem da equipe |
 | indisponível para este acesso | não está disponível para o seu acesso |
 | operação, recurso, requisição | (diga o que a pessoa queria fazer) |
 | sessão inválida | sua sessão terminou |
@@ -98,8 +98,7 @@ sobre o código do erro, sem alterar o que o servidor devolve.
 
 ## Onde está aplicado
 
-- **Portal da família (FR-113, 5.2):** início do acompanhamento, agenda e recados, relatórios do
-  cuidado, atualizações, objetivos, dados do paciente e Diário (relato da família). Mensagens de
+- **Portal da família (FR-113, 5.2):** início do acompanhamento, agenda e mensagens, último turno, atualizações, objetivos, dados do paciente e Diário (relato da família). Mensagens de
   falha das telas da família vêm de `web/tom-familia.ts`, que traduz o código de erro para o tom
   da família sem tocar no contrato do servidor.
 - **Equipe:** mantém a redação objetiva atual. Mudar texto da equipe só para ficar mais curto ou

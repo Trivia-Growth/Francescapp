@@ -5,7 +5,8 @@
  *
  * O que NÃO mudou, de propósito:
  *
- * - **Nenhuma frase mudou de palavra.**
+ * - Os textos da família seguem `docs/projeto/tom-por-perfil.md` (FR-113); os da equipe
+ *   mantêm a redação objetiva.
  * - Família só grava `relato_familiar`, audiência sempre `equipe`; nunca o vocabulário da
  *   evolução profissional.
  * - A alternativa por texto (FR-010) continua SEMPRE disponível e anunciada: o campo de
@@ -583,6 +584,7 @@ function FormularioRetificacao({
   onAlterarTopoFamiliar,
   onEstadoEnviandoMudar,
   descartarAcesso,
+  textoDeFalha = mensagemFalha,
 }: {
   registro: RegistroDiario;
   gravar: Gravar;
@@ -591,6 +593,8 @@ function FormularioRetificacao({
   onAlterarTopoFamiliar?: (pendente: boolean) => void;
   onEstadoEnviandoMudar?: (enviando: boolean) => void;
   descartarAcesso: (erro: unknown) => boolean;
+  /** A família recebe o tom do Portal (FR-113); a equipe, a mensagem objetiva. */
+  textoDeFalha?: (erro: unknown) => string;
 }) {
   const idBase = useId();
   const envelope = useRef<HTMLDivElement>(null);
@@ -648,7 +652,7 @@ function FormularioRetificacao({
       aoConcluir('Retificação registrada; a versão anterior continua no histórico.');
     } catch (erro) {
       if (descartarAcesso(erro)) return;
-      definirAviso(mensagemFalha(erro));
+      definirAviso(textoDeFalha(erro));
       definirEnviando(false);
       onEstadoEnviandoMudar?.(false);
       return;
@@ -1245,6 +1249,7 @@ export function TelaDiario({
               key={chaveEditorTexto}
               registro={editorFamiliar.registro}
               gravar={gravar}
+              textoDeFalha={mensagemFalhaFamilia}
               aoConcluir={aoConcluirEdicaoPrincipal}
               onAlterar={registrarPendencia}
               onAlterarTopoFamiliar={(valor) => {

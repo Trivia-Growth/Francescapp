@@ -483,7 +483,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
               ) : (
                 <>
                   <p role="alert">
-                    Não conseguimos abrir a agenda e os recados agora. Tente de novo em instantes.
+                    Não conseguimos abrir a agenda e as mensagens agora. Tente de novo em instantes.
                   </p>
                   <Tentar
                     titulo={tituloAgenda}
@@ -502,7 +502,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
             >
               <div className="portal-familia-cabecalho-destaque">
                 <h2 id="portal-turno" ref={tituloTurno} tabIndex={-1}>
-                  <Clock3 size={21} aria-hidden="true" /> Último relatório do cuidado compartilhado
+                  <Clock3 size={21} aria-hidden="true" /> Último turno compartilhado
                 </h2>
                 {ultimo && secoes.includes('relatorios-turno') ? (
                   <LinkPortal
@@ -529,16 +529,15 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                   </div>
                 ) : null}
                 {turno.fase === 'pronta' && !ultimo ? (
-                  <p>Quando a equipe compartilhar um relatório do cuidado, ele aparece aqui.</p>
+                  <p>Quando a equipe compartilhar um registro de turno, ele aparece aqui.</p>
                 ) : null}
                 {turno.fase === 'negada' ? (
-                  <p>O relatório do cuidado não está disponível para o seu acesso.</p>
+                  <p>O último turno não está disponível para o seu acesso.</p>
                 ) : null}
                 {turno.fase === 'erro' ? (
                   <>
                     <p role="alert">
-                      Não conseguimos abrir o relatório do cuidado agora. Tente de novo em
-                      instantes.
+                      Não conseguimos abrir o último turno agora. Tente de novo em instantes.
                     </p>
                     <Tentar titulo={tituloTurno} aoAtivar={() => definirRelerTurno((n) => n + 1)}>
                       Tentar turno novamente
@@ -575,7 +574,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                 <Esqueleto ocupado className="portal-familia-esqueleto" />
               ) : (
                 <>
-                  <p>Os recados da equipe voltam junto com a agenda.</p>
+                  <p>As mensagens da equipe voltam junto com a agenda.</p>
                   {diarioLiberado ? (
                     <LinkPortal
                       className="portal-familia-link"

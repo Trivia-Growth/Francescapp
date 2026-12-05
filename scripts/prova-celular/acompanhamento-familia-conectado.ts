@@ -542,7 +542,7 @@ if (provarTurno) {
         await pagina.goto(`${origem}/#paciente/${caso}/dados`);
         await expect(pagina.locator('#ficha-title')).toHaveText(nomes[0]);
         await expect(
-          pagina.getByRole('region', { name: 'Último relatório do cuidado compartilhado' }),
+          pagina.getByRole('region', { name: 'Último turno compartilhado' }),
         ).toContainText(descricao);
         await expect(pagina.getByRole('region', { name: 'Próximos compromissos' })).toContainText(
           'Visita fictícia',
