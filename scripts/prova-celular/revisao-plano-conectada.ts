@@ -307,7 +307,14 @@ try {
         assert.equal(centralTemVencida(), 'f');
         assert.equal(await centralHttpTemVencida(), false);
         const centralProfissional = await contexto.request.get(caminhoCentral, { headers });
-        assert.equal(centralProfissional.status(), 403);
+        assert.equal(centralProfissional.status(), 200, await centralProfissional.text());
+        const casos = (await centralProfissional.json()).dados.casos;
+        assert.ok(casos.every((item: { paciente_id: string }) => item.paciente_id === caso));
+        const casoIndevido = await contexto.request.get(
+          `${caminhoCentral}?paciente_id=${outroCaso}`,
+          { headers },
+        );
+        assert.equal(casoIndevido.status(), 403, await casoIndevido.text());
       }
       if (integradoPortal) {
         assert.equal(avisosDaFamilia(8), '1');
