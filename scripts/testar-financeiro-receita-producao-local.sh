@@ -13,7 +13,7 @@ set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14)
   supabase/tests/financeiro_receita_producao.sql
 # A inclusão é condicional para o ensaio também funcionar em revisões anteriores à J12b.
 # supabase/migrations/20261209300000_financeiro_nota_fiscal.sql
-# supabase/tests/financeiro_notas_fiscais_producao.sql
+# supabase/tests/financeiro_notas_fiscais_asserts.sql
 rc=0
 saida=$(PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
 printf '%s\n' "$saida"

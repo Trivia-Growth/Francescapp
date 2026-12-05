@@ -212,7 +212,7 @@ end $$;
 -- A J12b reutiliza os atores, os vínculos e os lançamentos da fase A.
 select to_regprocedure('api.financeiro_nota_fiscal_privado(jsonb)') is not null as provar_notas_fiscais \gset
 \if :provar_notas_fiscais
-\ir financeiro_notas_fiscais_producao.sql
+\ir financeiro_notas_fiscais_asserts.sql
 \endif
 
 -- FASE B: retificação preserva o histórico; Administradora lê e escreve -----------------------
