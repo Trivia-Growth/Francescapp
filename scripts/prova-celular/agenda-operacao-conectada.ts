@@ -98,7 +98,7 @@ insert into cadastro.turno_escala_versao(escala_id,versao,paciente_id,profission
   (gen_random_uuid(),1,'${p32}','${pessoa(4)}','2026-12-03 14:00-03','2026-12-03 16:00-03','previsto','${pessoa(1)}'),
   (gen_random_uuid(),1,'${p31}','${pessoa(2)}','2026-12-05 09:00-03','2026-12-05 10:30-03','previsto','${pessoa(1)}');
 insert into cadastro.turno(id,paciente_id,profissional_usuario_id,aberto_em,encerrado_em,situacao,parametros)
-  values (gen_random_uuid(),'${p31}','${pessoa(2)}','${dia} 10:00-03',null,'aberto','{}'),
+  values (gen_random_uuid(),'${p31}','${pessoa(2)}','2026-12-03 22:00-03',null,'aberto','{}'),
          (gen_random_uuid(),'${p32}','${pessoa(4)}','2026-12-02 12:00-03','2026-12-02 14:00-03','encerrado','{}');
 commit;
 `);
@@ -162,6 +162,11 @@ try {
           [...new Set(corpo.dados.map((item: { paciente_id: string }) => item.paciente_id))].sort(),
           perfil.casos,
         );
+        if (perfil.n === 2) {
+          const excluido = await direto(`${consulta}&profissional_id=${pessoa(4)}`);
+          assert.equal(excluido.status(), 200);
+          assert.deepEqual((await excluido.json()).dados, []);
+        }
         if (perfil.n !== 1)
           assert.equal((await direto(`${consulta}&paciente_id=${p32}`)).status(), 403);
         const ler = pagina.waitForResponse((r) => new URL(r.url()).pathname === '/api/agenda');
@@ -202,11 +207,12 @@ try {
         await expect(pagina.getByRole('link', { name: 'Marina fictícia' }).first()).toBeVisible();
         await pagina.getByRole('button', { name: 'Dia' }).click();
         await expect(pagina.getByText('Turno aberto')).toBeVisible();
+        await expect(pagina.getByText(/Desde.*03\/12.*22:00/)).toBeVisible();
         await pagina.getByRole('button', { name: 'Semana' }).click();
-        await pagina.getByRole('button', { name: 'Próximo período' }).click();
+        await pagina.getByRole('button', { name: 'Período anterior' }).click();
         await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
         await pagina.route('**/api/agenda?**', (rota) => rota.abort(), { times: 1 });
-        await pagina.getByRole('button', { name: 'Período anterior' }).click();
+        await pagina.getByRole('button', { name: 'Próximo período' }).click();
         await expect(pagina.getByRole('alert')).toContainText('Não foi possível carregar a Agenda');
         await pagina.getByRole('button', { name: 'Tentar novamente' }).click();
         await expect(pagina.getByRole('link', { name: 'Gabriel fictício' }).first()).toBeVisible();
@@ -219,9 +225,13 @@ try {
         assert.equal(revogado.status(), 200);
         assert.deepEqual((await revogado.json()).dados, []);
         assert.equal((await direto(`${consulta}&paciente_id=${p31}`)).status(), 403);
-        await pagina.getByRole('button', { name: 'Próximo período' }).click();
         await pagina.getByRole('button', { name: 'Período anterior' }).click();
+        await pagina.getByRole('button', { name: 'Próximo período' }).click();
         await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
+        sql(
+          `update identidade.sessao set encerrada_em=clock_timestamp() where session_id='${sessao(2)}'`,
+        );
+        assert.equal((await direto(consulta)).status(), 401);
       }
       assert.deepEqual(falhas, []);
       await contexto.close();

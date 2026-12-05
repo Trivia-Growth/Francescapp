@@ -59,17 +59,20 @@ function inicioDoDia(dia: string): string {
   return new Date(`${dia}T00:00:00${hora}`).toISOString();
 }
 
-function rotuloHorario({ inicio, fim }: ItemAgendaOperacao) {
-  if (!fim) return horario.format(new Date(inicio));
+function rotuloHorario({ inicio, fim }: ItemAgendaOperacao, dia: string) {
+  if (!fim) {
+    const instante = new Date(inicio);
+    return `Desde ${(formatoDia.format(instante) === dia ? horario : dataHora).format(instante)}`;
+  }
   if (formatoDia.format(new Date(inicio)) === formatoDia.format(new Date(fim)))
     return `${horario.format(new Date(inicio))} – ${horario.format(new Date(fim))}`;
   return `${dataHora.format(new Date(inicio))} – ${dataHora.format(new Date(fim))}`;
 }
 
-function TurnoAgenda({ item }: { item: ItemAgendaOperacao }) {
+function TurnoAgenda({ item, dia }: { item: ItemAgendaOperacao; dia: string }) {
   return (
     <li className="agenda-operacao-turno" data-tipo={item.tipo}>
-      <div className="agenda-operacao-hora">{rotuloHorario(item)}</div>
+      <div className="agenda-operacao-hora">{rotuloHorario(item, dia)}</div>
       <div className="agenda-operacao-pessoa">
         <a href={hashFicha(item.paciente_id, 'visao')}>{item.paciente_nome}</a>
         <span>{item.profissional_nome ?? 'Profissional sem nome disponível'}</span>
@@ -135,13 +138,17 @@ export function AgendaOperacao({
     const primeiro = inicioDoDia(data);
     return {
       data,
-      turnos: filtrados.filter(
-        (turno) =>
-          Date.parse(turno.inicio) < Date.parse(limite) &&
-          (turno.fim && turno.fim !== turno.inicio
-            ? Date.parse(turno.fim) > Date.parse(primeiro)
-            : Date.parse(turno.inicio) >= Date.parse(primeiro)),
-      ),
+      turnos: filtrados.filter((turno) => {
+        if (Date.parse(turno.inicio) >= Date.parse(limite)) return false;
+        if (!turno.fim) {
+          // Turno ainda aberto ocupa sua data de início ou o primeiro dia do recorte.
+          return indice === 0 || Date.parse(turno.inicio) >= Date.parse(primeiro);
+        }
+        return (
+          Date.parse(turno.fim) > Date.parse(primeiro) ||
+          Date.parse(turno.inicio) >= Date.parse(primeiro)
+        );
+      }),
     };
   });
   const periodo =
@@ -252,27 +259,29 @@ export function AgendaOperacao({
           />
         ) : atual ? (
           <div className="agenda-operacao-dias" data-visao={visao}>
-            {dias.map(({ data, turnos }) => (
-              <section
-                className="agenda-operacao-dia"
-                key={data}
-                data-tem-turnos={turnos.length > 0}
-                data-hoje={data === hoje}
-              >
-                <h4>
-                  <time dateTime={data}>
-                    <span>{diaSemana.format(new Date(data))}</span> {data.slice(8)}
-                  </time>
-                </h4>
-                {turnos.length > 0 && (
-                  <ul>
-                    {turnos.map((item) => (
-                      <TurnoAgenda item={item} key={`${item.tipo}:${item.id}`} />
-                    ))}
-                  </ul>
-                )}
-              </section>
-            ))}
+            {dias
+              .filter(({ turnos }) => visao === 'Semana' || turnos.length > 0)
+              .map(({ data, turnos }) => (
+                <section
+                  className="agenda-operacao-dia"
+                  key={data}
+                  data-tem-turnos={turnos.length > 0}
+                  data-hoje={data === hoje}
+                >
+                  <h4>
+                    <time dateTime={data}>
+                      <span>{diaSemana.format(new Date(data))}</span> {data.slice(8)}
+                    </time>
+                  </h4>
+                  {turnos.length > 0 && (
+                    <ul>
+                      {turnos.map((item) => (
+                        <TurnoAgenda item={item} dia={data} key={`${item.tipo}:${item.id}`} />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
           </div>
         ) : null}
       </Esqueleto>

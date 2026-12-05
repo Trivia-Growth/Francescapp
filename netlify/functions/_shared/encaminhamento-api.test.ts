@@ -20,6 +20,8 @@ import {
  * a tabela, o `netlify.toml` e os `config.path` das funções nunca discordam, para permitir
  * voltar uma rota ao seu runtime de origem com uma única publicação da Netlify. */
 
+// E12: domínios novos que nunca tiveram funções legadas.
+const dominiosExclusivosDaApi = new Set(['agenda']);
 const raiz = new URL('../../../', import.meta.url);
 const ler = (caminho: string) => readFileSync(new URL(caminho, raiz), 'utf8');
 
@@ -78,7 +80,11 @@ it('caminho em edge sai do config.path da função Netlify; caminho em netlify c
   const funcoes = caminhosDasFuncoesNetlify();
   for (const rota of tabelaEncaminhamentoApi) {
     const declarados = funcoes.get(rota.funcao);
-    if (!declarados && rota.destino === 'api') continue;
+    if (dominiosExclusivosDaApi.has(rota.funcao)) {
+      expect(rota.destino).toBe('api');
+      expect(declarados).toBeUndefined();
+      continue;
+    }
     expect(declarados, `netlify/functions/${rota.funcao}.ts`).toBeDefined();
     expect(declarados?.includes(rota.padrao), `${rota.padrao} em ${rota.funcao}.ts`).toBe(
       rota.destino === 'netlify',
@@ -94,7 +100,9 @@ it('a função legada mantém a consulta familiar individual sem um wildcard', (
 it('todo caminho encaminhado tem Edge Function publicável que o declara', () => {
   for (const rota of tabelaEncaminhamentoApi) {
     const indice = `supabase/functions/${rota.funcao}/index.ts`;
-    if (rota.destino === 'api' && !existsSync(new URL(indice, raiz))) {
+    if (dominiosExclusivosDaApi.has(rota.funcao)) {
+      expect(rota.destino).toBe('api');
+      expect(existsSync(new URL(indice, raiz))).toBe(false);
       expect(Object.hasOwn(dominiosDaApi, rota.funcao)).toBe(true);
       continue;
     }

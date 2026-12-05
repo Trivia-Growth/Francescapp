@@ -43,7 +43,7 @@
 }
 
 .agenda-operacao-visoes button {
-  min-height: 2.5rem;
+  min-height: var(--controle-md);
   padding-inline: .875rem;
   border: 0;
   border-radius: var(--radius-field);

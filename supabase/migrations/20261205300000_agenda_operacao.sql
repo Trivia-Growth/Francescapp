@@ -148,8 +148,8 @@ begin
       select t.id, t.paciente_id, t.profissional_usuario_id, t.aberto_em, t.encerrado_em, t.situacao
       from cadastro.turno t
       where t.aberto_em < periodo_fim
-        and (case when t.encerrado_em > t.aberto_em then t.encerrado_em > periodo_inicio
-                  else t.aberto_em >= periodo_inicio end)
+        and (t.encerrado_em is null or t.encerrado_em > periodo_inicio
+          or (t.encerrado_em = t.aberto_em and t.aberto_em >= periodo_inicio))
         and (paciente is null or t.paciente_id = paciente)
         and (profissional is null or t.profissional_usuario_id = profissional)
         and (perfil = 'administrador' or t.paciente_id in (select v.paciente_id from vinculos v))
