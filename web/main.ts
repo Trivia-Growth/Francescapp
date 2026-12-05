@@ -1951,6 +1951,16 @@ function secoesDaFicha(
           ),
       },
       {
+        id: 'relatorio-mensal',
+        rotulo: 'Relatório do mês',
+        compor: async () =>
+          createElement((await import('./relatorio-mensal.js')).RelatorioMensalFamilia, {
+            pacienteId: paciente.id,
+            servico: { listar: (id, sinal) => api.relatorioMensalFamilia(id, sinal) },
+            aoPerderAcesso: portal.aoPerderAcesso,
+          }),
+      },
+      {
         id: 'plano',
         rotulo: 'Plano de cuidado',
         rotuloAtalho: 'Ver plano',
@@ -2256,6 +2266,21 @@ function secoesDaFicha(
           telaPlano,
         );
       },
+    },
+    {
+      // J11: o servidor decide se é o CM vigente; os demais perfis veem o estado explicado.
+      id: 'relatorio-mensal',
+      rotulo: 'Relatório à família',
+      descarte: 'Descartar a edição do relatório?',
+      compor: async (pendente) =>
+        createElement((await import('./relatorio-mensal.js')).RelatorioMensalEquipe, {
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
+          servico: {
+            listar: (id, sinal) => api.listarRelatorioMensal(id, sinal),
+            gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
+          },
+        }),
     },
     {
       id: 'crise',

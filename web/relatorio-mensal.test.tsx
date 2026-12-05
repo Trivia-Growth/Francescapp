@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+// J11: a tela só oferece publicar depois da revisão. A regra que vale é a do banco
+// (supabase/tests/relatorio_mensal_familia_local.sql); aqui se prova que a interface não
+// induz a publicar um rascunho e que a família sem relatório entende o estado.
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { ListaRelatorioMensal } from '../packages/contracts/src/relatorio-mensal.js';
+import { RelatorioMensalEquipe, RelatorioMensalFamilia } from './relatorio-mensal.js';
+
+const paciente = '44000000-0000-4000-8000-000000000001';
+const rascunho: ListaRelatorioMensal = {
+  pode_gerar: true,
+  competencia_atual: '2026-12-01',
+  relatorios: [
+    {
+      relatorio_id: '55000000-0000-4000-8000-000000000001',
+      competencia: '2026-12-01',
+      versao: 1,
+      estado: 'rascunho',
+      origem: 'ia',
+      modelo: 'anthropic/claude-opus-5.5',
+      itens: 4,
+      atualizado_em: '2026-12-05T12:00:00+00:00',
+      texto: 'Rascunho fictício.',
+    },
+  ],
+};
+
+afterEach(cleanup);
+
+it('rascunho não oferece publicar; a revisão envia o texto editado', async () => {
+  const gravar = vi.fn(async () => ({}));
+  render(
+    createElement(RelatorioMensalEquipe, {
+      pacienteId: paciente,
+      servico: { listar: async () => rascunho, gravar },
+    }),
+  );
+  const campo = await screen.findByLabelText('Texto do relatório de dezembro de 2026');
+  expect(screen.queryByRole('button', { name: /Publicar para a família/ })).toBeNull();
+  expect(screen.getByText(/escrito por IA a partir de 4 itens publicados/)).toBeTruthy();
+  fireEvent.change(campo, { target: { value: 'Texto revisado pela case manager.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisado' }));
+  await waitFor(() => expect(gravar).toHaveBeenCalledOnce());
+  expect(gravar.mock.calls[0]?.[1]).toEqual({
+    acao: 'revisar',
+    competencia: '2026-12-01',
+    versao: 1,
+    texto: 'Texto revisado pela case manager.',
+  });
+});
+
+it('perfil sem CM vê a explicação, e a família sem relatório vê o estado vazio', async () => {
+  const { FalhaApi } = await import('./api.js');
+  render(
+    createElement(RelatorioMensalEquipe, {
+      pacienteId: paciente,
+      servico: {
+        listar: async () => {
+          throw new FalhaApi('sem_permissao', 403);
+        },
+        gravar: vi.fn(),
+      },
+    }),
+  );
+  expect(await screen.findByText('Relatório disponível para o case manager do caso')).toBeTruthy();
+  cleanup();
+  render(
+    createElement(RelatorioMensalFamilia, {
+      pacienteId: paciente,
+      servico: { listar: async () => [] },
+    }),
+  );
+  expect(await screen.findByText('Ainda não há relatório publicado')).toBeTruthy();
+});
