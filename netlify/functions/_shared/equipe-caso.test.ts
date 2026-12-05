@@ -77,10 +77,25 @@ it('decifra os nomes do catálogo sem devolver envelope nem identificar quem nã
     request_id: p_request_id,
     dados: {
       profissionais: [
-        { id: comNome, nome: { id: operacao, campo: 'nome', conteudo: nome } },
-        { id: comEmail, nome: { id: concessao, campo: 'email', conteudo: email } },
+        {
+          id: comNome,
+          nome: { id: operacao, campo: 'nome', conteudo: nome },
+          elegivel: true,
+          gestor: false,
+        },
+        {
+          id: comEmail,
+          nome: { id: concessao, campo: 'email', conteudo: email },
+          elegivel: false,
+          gestor: false,
+        },
         // Envelope de outro registro não decifra: nome nulo, nunca o envelope.
-        { id: usuario, nome: { id: concessao, campo: 'nome', conteudo: nome } },
+        {
+          id: usuario,
+          nome: { id: concessao, campo: 'nome', conteudo: nome },
+          elegivel: true,
+          gestor: true,
+        },
       ],
     },
   }));
@@ -88,9 +103,9 @@ it('decifra os nomes do catálogo sem devolver envelope nem identificar quem nã
   expect(resposta.status).toBe(200);
   const corpo = await resposta.json();
   expect(corpo.dados.profissionais).toEqual([
-    { id: comNome, nome: 'Bia Fictícia' },
-    { id: comEmail, nome: 'Caio Ficticio' },
-    { id: usuario, nome: null },
+    { id: comNome, nome: 'Bia Fictícia', elegivel: true, gestor: false },
+    { id: comEmail, nome: 'Caio Ficticio', elegivel: false, gestor: false },
+    { id: usuario, nome: null, elegivel: true, gestor: true },
   ]);
   expect(JSON.stringify(corpo)).not.toContain('ciphertext');
   expect(catalogo).toHaveBeenCalledWith(expect.objectContaining({ p_paciente_id: caso }));

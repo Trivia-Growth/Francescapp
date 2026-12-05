@@ -15,7 +15,14 @@ export function caminhoEquipeCatalogoDe(pacienteId: string): string {
 /** Nome exibível (o nome gerenciado ou a parte local do e-mail institucional); `null` quando
  * não decifra: a tela mostra a identificação como indisponível, nunca o identificador. */
 export const profissionalCatalogoSchema = z
-  .object({ id: uuidSchema, nome: z.string().min(1).max(300).nullable() })
+  .object({
+    id: uuidSchema,
+    nome: z.string().min(1).max(300).nullable(),
+    /** Ativo com concessão vinculada: pode receber acesso agora. */
+    elegivel: z.boolean(),
+    /** Gere o caso (titular ou substituto vigente): o vínculo dele fica com a Administradora. */
+    gestor: z.boolean(),
+  })
   .strict();
 
 export const equipeCatalogoSchema = z

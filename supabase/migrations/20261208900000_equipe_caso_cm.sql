@@ -65,8 +65,8 @@ revoke all on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_con
   cadastro.cm_gere_algum_caso(uuid) from public, anon, authenticated, service_role;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_gere_algum_caso(uuid),
   cadastro.cm_pode_revogar(uuid, uuid, uuid) to ffcmapp_acesso_barreira_owner;
-grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_conceder(uuid, uuid, uuid)
-  to ffcmapp_conceder_acesso_owner;
+grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_conceder(uuid, uuid, uuid),
+  cadastro.cm_gere_algum_caso(uuid) to ffcmapp_conceder_acesso_owner;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_pode_revogar(uuid, uuid, uuid)
   to ffcmapp_revogar_acesso_owner;
 grant execute on function cadastro.cm_gere_equipe(uuid, uuid), cadastro.cm_ve_vinculo(uuid, uuid, uuid)
@@ -94,6 +94,12 @@ begin
   novo := replace(antes.prosrc, p_antes, p_depois);
   if dono <> migrador then
     tinha_set := pg_has_role(migrador, dono, 'SET');
+    -- Membership própria sem SET (mesma proteção da DF-023): o grant temporário a alteraria e o
+    -- revoke final a removeria.
+    if not tinha_set and exists (select 1 from pg_auth_members m where m.roleid = dono::regrole
+      and m.member = migrador::regrole and m.grantor = migrador::regrole) then
+      raise exception 'MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET: %', dono;
+    end if;
     if not tinha_set then
       execute format('grant %I to %I with inherit false, set true granted by %I', dono, migrador, migrador);
     end if;
@@ -168,8 +174,12 @@ create policy equipe_caso_cm_conceder_paciente on cadastro.paciente for select
   to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_equipe((select auth_privado.uid()), id));
 create policy equipe_caso_cm_conceder_paciente_lock on cadastro.paciente for update
   to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_equipe((select auth_privado.uid()), id)) with check (false);
+-- Leitura de existência para o CM que gere algum caso: a concessão confere colisão de id em
+-- toda a tabela (como faz para a Administradora) e responde `conflito` auditado, em vez de
+-- estourar a chave primária. O papel só executa a função de concessão, que não devolve linhas;
+-- a gravação continua restrita ao caso que o CM gere (policy de insert abaixo).
 create policy equipe_caso_cm_conceder_select on cadastro.acesso_paciente for select
-  to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_equipe((select auth_privado.uid()), paciente_id));
+  to ffcmapp_conceder_acesso_owner using (cadastro.cm_gere_algum_caso((select auth_privado.uid())));
 create policy equipe_caso_cm_conceder_insert on cadastro.acesso_paciente for insert
   to ffcmapp_conceder_acesso_owner with check (
     concedido_por_usuario_id = (select auth_privado.uid())
@@ -205,6 +215,10 @@ begin
   select r.rolname into strict dono from pg_proc p join pg_roles r on r.oid = p.proowner
     where p.oid = 'api.consultar_sessao_nativa(uuid)'::regprocedure;
   if dono <> current_user and not pg_has_role(current_user, dono, 'SET') then
+    if exists (select 1 from pg_auth_members m where m.roleid = dono::regrole
+      and m.member = current_user::regrole and m.grantor = current_user::regrole) then
+      raise exception 'MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET: %', dono;
+    end if;
     execute format('grant %I to %I with inherit false, set true granted by %I', dono, current_user, current_user);
     concedido := true;
   end if;
@@ -217,6 +231,8 @@ begin
 end $$;
 
 grant select (id, perfil, ativo) on public.usuario to ffcmapp_equipe_caso_owner;
+grant select (paciente_id, usuario_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_equipe_caso_owner;
+grant execute on function cadastro.case_manager_atual(uuid) to ffcmapp_equipe_caso_owner;
 grant select (operacao_id, usuario_id, nome_cifrado, estado) on identidade.acesso_gerenciado
   to ffcmapp_equipe_caso_owner;
 grant select (id, usuario_id, email_cifrado, perfil, metodo, estado) on identidade.concessao_equipe
@@ -226,17 +242,19 @@ grant insert (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, requ
 
 -- O papel não inicia sessão e só é usado pela função abaixo, que confere a alçada antes de ler.
 create policy equipe_caso_usuario on public.usuario for select to ffcmapp_equipe_caso_owner
-  using (perfil = 'profissional' and ativo);
+  using (perfil = 'profissional');
+create policy equipe_caso_vinculo on cadastro.acesso_paciente for select to ffcmapp_equipe_caso_owner
+  using (cadastro.gere_caso((select auth_privado.uid()), paciente_id));
 create policy equipe_caso_nome on identidade.acesso_gerenciado for select to ffcmapp_equipe_caso_owner
   using (estado = 'ativo');
 create policy equipe_caso_concessao on identidade.concessao_equipe for select to ffcmapp_equipe_caso_owner
-  using (estado = 'vinculada' and perfil = 'profissional');
+  using (perfil = 'profissional');
 create policy equipe_caso_auditoria on auditoria.evento for insert to ffcmapp_equipe_caso_owner with check (
   ator_usuario_id = (select auth_privado.uid()) and acao = 'api.equipe_caso_catalogo' and tipo_objeto = 'paciente');
 
 set local role ffcmapp_equipe_caso_owner;
--- Profissionais ativos com concessão vinculada, com o nome cifrado (gerenciado ou, na falta,
--- o e-mail institucional), para o CM escolher a quem conceder. A decifra fica na borda.
+-- Profissionais para o CM escolher a quem conceder (e identificar a lista do caso), com o nome
+-- cifrado (gerenciado ou, na falta, o e-mail institucional). A decifra fica na borda.
 create function api.equipe_caso_catalogo(p_request_id uuid, p_paciente_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' set row_security = on as $$
 declare
@@ -253,22 +271,32 @@ begin
     autorizado := true;
   end if;
   if autorizado then
+    -- Elegíveis (ativos com concessão vinculada) e, para identificar a lista, os profissionais
+    -- com vínculo vigente no caso mesmo que inativos hoje; `gestor` marca quem gere o caso
+    -- (titular ou substituto vigente), cujo vínculo o CM não revoga.
     select count(*), coalesce(jsonb_agg(jsonb_build_object(
         'id', x.id,
         'nome', case when x.operacao_id is not null
           then jsonb_build_object('id', x.operacao_id, 'campo', 'nome', 'conteudo', x.nome_cifrado)
-          else jsonb_build_object('id', x.concessao_id, 'campo', 'email', 'conteudo', x.email_cifrado) end)
+          when x.concessao_id is not null
+          then jsonb_build_object('id', x.concessao_id, 'campo', 'email', 'conteudo', x.email_cifrado) end,
+        'elegivel', x.elegivel,
+        'gestor', exists (select 1 from cadastro.case_manager_atual(p_paciente_id) m where m.usuario_id = x.id))
         order by x.id), '[]'::jsonb)
       into total, itens
     from (
-      select u.id, g.operacao_id, g.nome_cifrado, c.id as concessao_id, c.email_cifrado
+      select u.id, g.operacao_id, g.nome_cifrado, c.id as concessao_id, c.email_cifrado,
+        u.ativo and c.estado = 'vinculada' as elegivel
       from public.usuario u
-      join lateral (select y.id, y.email_cifrado from identidade.concessao_equipe y
-        where y.usuario_id = u.id and y.estado = 'vinculada' and y.perfil = 'profissional'
-        order by y.id limit 1) c on true
+      left join lateral (select y.id, y.email_cifrado, y.estado from identidade.concessao_equipe y
+        where y.usuario_id = u.id and y.perfil = 'profissional'
+        order by y.estado = 'vinculada' desc, y.id limit 1) c on true
       left join lateral (select y.operacao_id, y.nome_cifrado from identidade.acesso_gerenciado y
         where y.usuario_id = u.id and y.estado = 'ativo' order by y.operacao_id limit 1) g on true
-      where u.perfil = 'profissional' and u.ativo
+      where u.perfil = 'profissional'
+        and ((u.ativo and c.estado = 'vinculada')
+          or exists (select 1 from cadastro.acesso_paciente a
+            where a.paciente_id = p_paciente_id and a.usuario_id = u.id and a.revogada_em is null))
       order by u.id limit 501
     ) x;
   end if;

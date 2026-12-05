@@ -41,6 +41,8 @@ type VinculoExibido = {
 type EstadoVinculos = {
   itens: readonly VinculoExibido[];
   nomes: ReadonlyMap<string, string>;
+  /** Vínculos que esta conta não pode revogar (J4b: quem gere o caso, para o CM). */
+  fixos: ReadonlySet<string>;
   consultando: boolean;
 };
 
@@ -103,7 +105,7 @@ function ListaVinculos({
       titulo: 'Alteração',
       semTruncamento: true,
       celula: (vinculo) => {
-        if (vinculo.revogado) return null;
+        if (vinculo.revogado || estado.fixos.has(vinculo.usuarioId.toLowerCase())) return null;
         const nome = estado.nomes.get(vinculo.usuarioId.toLowerCase());
         return (
           <Botao
@@ -136,7 +138,13 @@ type Opcao = { valor: string; rotulo: string };
 
 /** Um profissional do catálogo de escolha. `elegivel` diz se pode receber acesso agora; os
  *  demais servem só para identificar vínculos já existentes na lista. */
-export type ProfissionalCatalogo = { usuarioId: string; rotulo: string; elegivel: boolean };
+export type ProfissionalCatalogo = {
+  usuarioId: string;
+  rotulo: string;
+  elegivel: boolean;
+  /** Ausente: revogável (a Administradora alcança todos). */
+  revogavel?: boolean;
+};
 export type CatalogoEquipe = (
   cursor?: string,
 ) => Promise<{ itens: readonly ProfissionalCatalogo[]; proximo_cursor: string | null }>;
@@ -305,14 +313,24 @@ export function TelaSelecaoProfissional({
       reconciliar: () => punhoRevogacao.current?.reconciliar(),
     };
 
-    const vitrine = criarVitrine({ itens: [], nomes: new Map(), consultando: true });
+    const vitrine = criarVitrine({
+      itens: [],
+      nomes: new Map(),
+      fixos: new Set(),
+      consultando: true,
+    });
+    const fixosProfissionais = new Set<string>();
     const nomesProfissionais = new Map<string, string>();
     let identificacoesCompletas = false;
     let geracaoIdentificacoes = 0;
     let consultaIdentificacoes: Promise<void> | undefined;
     const vinculosExibidos: VinculoExibido[] = [];
     const atualizarIdentificacoes = () => {
-      vitrine.definir({ itens: [...vinculosExibidos], nomes: new Map(nomesProfissionais) });
+      vitrine.definir({
+        itens: [...vinculosExibidos],
+        nomes: new Map(nomesProfissionais),
+        fixos: new Set(fixosProfissionais),
+      });
     };
     let cursorVinculos: string | undefined;
     let consultaVinculos: Promise<boolean> | undefined;
@@ -325,6 +343,7 @@ export function TelaSelecaoProfissional({
       const geracao = geracaoIdentificacoes;
       const executar = async () => {
         const nomes = new Map<string, string[]>();
+        const fixos = new Set<string>();
         const vistos = new Set<string>();
         let cursor: string | undefined;
         do {
@@ -332,6 +351,7 @@ export function TelaSelecaoProfissional({
           if (!e.ativa) return;
           for (const item of pagina.itens) {
             const id = item.usuarioId.toLowerCase();
+            if (item.revogavel === false) fixos.add(id);
             const rotulos = nomes.get(id) ?? [];
             rotulos.push(item.rotulo);
             nomes.set(id, rotulos);
@@ -342,6 +362,8 @@ export function TelaSelecaoProfissional({
         } while (cursor);
         if (geracao !== geracaoIdentificacoes) return;
         nomesProfissionais.clear();
+        fixosProfissionais.clear();
+        for (const id of fixos) fixosProfissionais.add(id);
         for (const [id, rotulos] of nomes) {
           const rotulo = rotulos[0];
           if (rotulos.length === 1 && rotulo) nomesProfissionais.set(id, rotulo);

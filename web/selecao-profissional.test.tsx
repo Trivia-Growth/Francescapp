@@ -558,14 +558,18 @@ it('usa o catálogo do caso do CM, sem consultar as concessões da Administrador
     ...barreiraIndisponivel,
     listarProfissionais: vi.fn(),
     listarVinculosProfissionais: vi.fn().mockResolvedValue({
-      itens: [{ id: 'v1', usuario_id: 'cm-ficticio', revogado: false, versao: 1 }],
+      itens: [
+        { id: 'v1', usuario_id: 'cm-ficticio', revogado: false, versao: 1 },
+        { id: 'v2', usuario_id: 'colega-ficticio', revogado: false, versao: 1 },
+      ],
       proximo_cursor: null,
     }),
   } as unknown as ClienteFFCM;
   const catalogo = vi.fn().mockResolvedValue({
     proximo_cursor: null,
     itens: [
-      { usuarioId: 'cm-ficticio', rotulo: 'Carla Fictícia', elegivel: false },
+      { usuarioId: 'cm-ficticio', rotulo: 'Carla Fictícia', elegivel: false, revogavel: false },
+      { usuarioId: 'colega-ficticio', rotulo: 'Eva Fictícia', elegivel: false },
       { usuarioId: 'profissional-ficticio', rotulo: 'Davi Fictício', elegivel: true },
     ],
   });
@@ -584,4 +588,7 @@ it('usa o catálogo do caso do CM, sem consultar as concessões da Administrador
   expect(opcoes).toContain('profissional-ficticio');
   expect(opcoes).not.toContain('cm-ficticio');
   expect(api.listarProfissionais).not.toHaveBeenCalled();
+  // Quem gere o caso não é oferecido para revogação; o colega (mesmo inativo) é.
+  expect(linhaDe(raiz, 'Carla Fictícia')).not.toContain('Selecionar para revogação');
+  expect(linhaDe(raiz, 'Eva Fictícia')).toContain('Selecionar para revogação');
 });

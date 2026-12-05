@@ -102,9 +102,7 @@ export function criarRotaVinculosProfissionais(
           !contexto.cookiesAlterados &&
           sessao.success &&
           sessao.data.usuario.ativo &&
-          // J4b: Administradora ou CM responsável; o banco confere a alçada no caso.
-          (sessao.data.usuario.perfil === 'administrador' ||
-            sessao.data.usuario.perfil === 'profissional') &&
+          // J4b: sem filtro de perfil; o banco confere a alçada no caso e audita a recusa.
           sessao.data.usuario.id === usuario.data.user.id &&
           sessao.data.session_id.toLowerCase() === alvo?.toLowerCase()
         );

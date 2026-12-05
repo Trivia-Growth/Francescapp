@@ -3940,15 +3940,25 @@ function fecharHome(): void {
 }
 
 /** J4b · catálogo da Equipe do caso para o CM responsável: só quem tem nome identificável
- * entra (sem nome, a lista mostra a identificação como indisponível, nunca o id), e o próprio
- * CM não aparece como opção de concessão. */
+ * entra (sem nome, a lista mostra a identificação como indisponível, nunca o id); o próprio CM
+ * não é opção de concessão, e o vínculo de quem gere o caso não é oferecido para revogação
+ * (o banco recusa os dois de qualquer forma). */
 function catalogoEquipeDoCaso(pacienteId: string, atual: Sessao): CatalogoEquipe {
   return async () => {
     const { profissionais } = await api.listarEquipeCatalogo(pacienteId);
     return {
       proximo_cursor: null,
-      itens: profissionais.flatMap(({ id, nome }) =>
-        nome ? [{ usuarioId: id, rotulo: nome, elegivel: id !== atual.usuario.id }] : [],
+      itens: profissionais.flatMap(({ id, nome, elegivel, gestor }) =>
+        nome
+          ? [
+              {
+                usuarioId: id,
+                rotulo: nome,
+                elegivel: elegivel && id !== atual.usuario.id,
+                revogavel: !gestor,
+              },
+            ]
+          : [],
       ),
     };
   };

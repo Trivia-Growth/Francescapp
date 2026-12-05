@@ -26,6 +26,12 @@ begin
   novo := replace(antes.prosrc, p_antes, p_depois);
   if dono <> migrador then
     tinha_set := pg_has_role(migrador, dono, 'SET');
+    -- Membership própria sem SET (mesma proteção da DF-023): o grant temporário a alteraria e o
+    -- revoke final a removeria.
+    if not tinha_set and exists (select 1 from pg_auth_members m where m.roleid = dono::regrole
+      and m.member = migrador::regrole and m.grantor = migrador::regrole) then
+      raise exception 'MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET: %', dono;
+    end if;
     if not tinha_set then
       execute format('grant %I to %I with inherit false, set true granted by %I', dono, migrador, migrador);
     end if;
@@ -94,8 +100,8 @@ select pg_temp.remendar('api.listar_vinculos_profissionais_privado(uuid,uuid,uui
 $d$(sessao#>>'{usuario,perfil}' is distinct from 'administrador'
   and not (sessao#>>'{usuario,perfil}'='profissional' and cadastro.cm_gere_equipe(ator,p_paciente_id))) then$d$,
 $a$sessao#>>'{usuario,perfil}' is distinct from 'administrador' then$a$);
-
 drop function pg_temp.remendar(text, text, text);
+
 drop policy equipe_caso_cm_conceder_paciente on cadastro.paciente;
 drop policy equipe_caso_cm_conceder_paciente_lock on cadastro.paciente;
 drop policy equipe_caso_cm_conceder_select on cadastro.acesso_paciente;
@@ -108,6 +114,7 @@ drop policy equipe_caso_cm_listar on cadastro.acesso_paciente;
 
 drop function api.equipe_caso_catalogo(uuid, uuid);
 drop policy equipe_caso_usuario on public.usuario;
+drop policy equipe_caso_vinculo on cadastro.acesso_paciente;
 drop policy equipe_caso_nome on identidade.acesso_gerenciado;
 drop policy equipe_caso_concessao on identidade.concessao_equipe;
 drop policy equipe_caso_auditoria on auditoria.evento;

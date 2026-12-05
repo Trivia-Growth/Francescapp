@@ -26,7 +26,13 @@ const respostaRpc = z.discriminatedUnion('ok', [
   z
     .object({
       ok: z.literal(true),
-      dados: z.object({ profissionais: z.array(profissionalRpcSchema).max(500) }).strict(),
+      dados: z
+        .object({
+          profissionais: z
+            .array(profissionalRpcSchema.extend({ elegivel: z.boolean(), gestor: z.boolean() }))
+            .max(500),
+        })
+        .strict(),
       request_id: uuidSchema,
     })
     .strict(),
@@ -114,9 +120,11 @@ export async function atenderEquipeCasoCom(
     const cofre = await carregarCofre(signal);
     const nomes = await decifrarNomesEquipe(validada.dados.profissionais, cofre.cifra);
     const dados = equipeCatalogoSchema.parse({
-      profissionais: validada.dados.profissionais.map(({ id }) => ({
+      profissionais: validada.dados.profissionais.map(({ id, elegivel, gestor }) => ({
         id,
         nome: nomes.get(id)?.slice(0, 300) || null,
+        elegivel,
+        gestor,
       })),
     });
     signal.throwIfAborted();

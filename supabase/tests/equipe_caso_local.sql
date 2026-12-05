@@ -75,12 +75,14 @@ begin
   return r;
 end $$;
 
-create function pg_temp.chamar_revogar(caso uuid, acesso uuid, versao integer, reserva uuid, epoca bigint)
+create function pg_temp.chamar_revogar(caso uuid, acesso uuid, versao integer, reserva uuid, epoca bigint,
+  chave text default null)
 returns jsonb language plpgsql as $$
 declare pedido uuid := gen_random_uuid(); t jsonb; r jsonb;
 begin
   t := public.acessos_assinar_fixture(jsonb_build_object('request_id', pedido, 'paciente_id', caso,
-    'acesso_id', acesso, 'auditoria_id', gen_random_uuid(), 'chave_idempotencia', 'j4b-rev-' || pedido,
+    'acesso_id', acesso, 'auditoria_id', gen_random_uuid(),
+    'chave_idempotencia', coalesce(chave, 'j4b-rev-' || pedido),
     'digest_idempotencia', repeat('r', 43), 'versao_esperada', versao, 'reserva_id', reserva,
     'geracao_reserva', epoca, 'motivo', public.acessos_envelope_fixture(),
     'motivo_auditoria', public.acessos_envelope_fixture()), 'api.revogar_acesso_paciente');
@@ -90,7 +92,7 @@ begin
   return r;
 end $$;
 
-create function pg_temp.revogar(caso uuid, acesso uuid) returns jsonb language plpgsql as $$
+create function pg_temp.revogar(caso uuid, acesso uuid, chave text default null) returns jsonb language plpgsql as $$
 declare versao integer; res jsonb; r jsonb;
 begin
   select x.versao into strict versao from cadastro.acesso_paciente x where x.id = acesso;
@@ -99,7 +101,7 @@ begin
     -- Mesmo sem a reserva, a operação direta precisa ser recusada pelo gate (não só pela barreira).
     return res || jsonb_build_object('direta', pg_temp.chamar_revogar(caso, acesso, versao, gen_random_uuid(), 1));
   end if;
-  r := pg_temp.chamar_revogar(caso, acesso, versao, (res->>'reserva')::uuid, (res->>'epoca')::bigint);
+  r := pg_temp.chamar_revogar(caso, acesso, versao, (res->>'reserva')::uuid, (res->>'epoca')::bigint, chave);
   perform pg_temp.fechar((res->>'epoca')::bigint, (res->>'reserva')::uuid);
   return r;
 end $$;
@@ -148,7 +150,7 @@ declare
   sid_prof uuid := gen_random_uuid();
   sid_fam uuid := gen_random_uuid();
   env jsonb := public.acessos_envelope_fixture();
-  r jsonb; res jsonb; aud uuid; acesso uuid; antes bigint;
+  r jsonb; res jsonb; aud uuid; acesso uuid; antes bigint; repetida uuid;
 begin
   -- Fronteiras de privilégio: a aplicação só alcança as RPCs; o papel do catálogo é estreito.
   if has_function_privilege('authenticated', 'cadastro.cm_gere_equipe(uuid,uuid)', 'execute')
@@ -213,6 +215,9 @@ begin
     or not (r#>'{dados,profissionais}' @> jsonb_build_array(jsonb_build_object('id', prof)))
     or r::text like '%' || familiar::text || '%' or r::text like '%' || admin::text || '%'
     or r#>>'{dados,profissionais,0,nome,campo}' not in ('nome', 'email')
+    or not (r#>'{dados,profissionais}' @> jsonb_build_array(jsonb_build_object('id', cm, 'gestor', true)))
+    or not (r#>'{dados,profissionais}' @> jsonb_build_array(jsonb_build_object('id', cm2, 'gestor', true)))
+    or not (r#>'{dados,profissionais}' @> jsonb_build_array(jsonb_build_object('id', prof2, 'gestor', false, 'elegivel', true)))
     or not exists (select 1 from auditoria.evento x where x.ator_usuario_id = cm
       and x.acao = 'api.equipe_caso_catalogo' and x.objeto_id = a and x.resultado = 'permitido')
   then raise exception 'EQUIPE_CM_CATALOGO: %', r; end if;
@@ -237,6 +242,21 @@ begin
     or not exists (select 1 from auditoria.evento x where x.ator_usuario_id = cm
       and x.acao = 'api.revogar_acesso_paciente' and x.objeto_id = acesso and x.resultado = 'permitido')
   then raise exception 'EQUIPE_CM_REVOGA: %', r; end if;
+
+  -- Id de vínculo de outro caso: `conflito` auditado, sem estourar a chave nem gravar.
+  select count(*) into antes from cadastro.acesso_paciente;
+  r := pg_temp.conceder(a, prof2, pg_temp.vinculo(b, cm2));
+  if r#>>'{erro,codigo}' is distinct from 'conflito' or (select count(*) from cadastro.acesso_paciente) <> antes
+    or not exists (select 1 from auditoria.evento x where x.ator_usuario_id = cm and x.acao = 'api.conceder_acesso_paciente'
+      and x.objeto_id = pg_temp.vinculo(b, cm2) and x.resultado = 'negado')
+  then raise exception 'EQUIPE_CM_COLISAO_ENTRE_CASOS: %', r; end if;
+
+  -- Profissional inativo com vínculo vigente: identificado na lista, mas não elegível.
+  update public.usuario set ativo = false where id = prof;
+  r := pg_temp.catalogo(a);
+  update public.usuario set ativo = true where id = prof;
+  if not (r#>'{dados,profissionais}' @> jsonb_build_array(jsonb_build_object('id', prof, 'elegivel', false)))
+  then raise exception 'EQUIPE_CM_CATALOGO_INATIVO: %', r; end if;
 
   -- Destinatário fora da equipe (o próprio CM, a família, a Administradora): recusado no gate.
   select count(*) into antes from cadastro.acesso_paciente;
@@ -296,7 +316,10 @@ begin
   if pg_temp.catalogo(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.vinculos(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.barreira('api.consultar_barreira_concessao_acesso_profissional')#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.chamar_conceder(a, prof2, gen_random_uuid(), gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.negados(familiar, 'api.equipe_caso_catalogo') < 1
+    or pg_temp.negados(familiar, 'api.listar_vinculos_profissionais') < 1
+    or pg_temp.negados(familiar, 'api.conceder_acesso_paciente') < 1
   then raise exception 'EQUIPE_FAMILIA'; end if;
 
   -- 5. Substituto vigente: concede e revoga no caso substituído, mas não o vínculo do titular.
@@ -309,6 +332,17 @@ begin
   then raise exception 'EQUIPE_SUBSTITUTO_REVOGA_TITULAR'; end if;
   if pg_temp.revogar(a, acesso)->>'ok' is distinct from 'true'
   then raise exception 'EQUIPE_SUBSTITUTO_REVOGA'; end if;
+  -- Substituição vencida pelo relógio: a alçada acaba sem nenhuma escrita nova.
+  -- O registro é imutável pela aplicação; aqui a fixture só simula a passagem do tempo.
+  set local session_replication_role = replica;
+  update cadastro.substituicao_case_manager set fim = clock_timestamp() - interval '1 second' where paciente_id = a;
+  set local session_replication_role = origin;
+  if pg_temp.catalogo(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.reservar(a)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'EQUIPE_SUBSTITUICAO_VENCIDA'; end if;
+  set local session_replication_role = replica;
+  update cadastro.substituicao_case_manager set fim = clock_timestamp() + interval '6 days' where paciente_id = a;
+  set local session_replication_role = origin;
 
   -- 6. Revogação do vínculo do titular: ele perde a alçada (o substituto, não).
   acesso := pg_temp.vinculo(a, cm);
@@ -329,6 +363,10 @@ begin
   -- 7. Transferência de A para prof: o ex-titular e o substituto do titular anterior perdem a
   -- alçada, inclusive com uma reserva aberta antes; o novo titular (com vínculo) ganha.
   perform public.acessos_claims_fixture(cm2, sid_cm2, 'oauth');
+  repetida := gen_random_uuid();
+  if pg_temp.conceder(a, prof2, repetida)->>'ok' is distinct from 'true'
+    or pg_temp.revogar(a, repetida, 'j4b-rev-repetida')->>'ok' is distinct from 'true'
+  then raise exception 'EQUIPE_ANTES_DA_TRANSFERENCIA'; end if;
   res := pg_temp.reservar(a);
   if res#>>'{dados,estado}' is distinct from 'aberta' then raise exception 'EQUIPE_RESERVA_ANTES: %', res; end if;
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
@@ -341,6 +379,10 @@ begin
   if r#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or exists (select 1 from cadastro.acesso_paciente x where x.id = acesso)
   then raise exception 'EQUIPE_SUBSTITUTO_CADUCO_CONCEDE: %', r; end if;
+  -- A repetição de operações já confirmadas não responde "permitido" depois da perda da alçada.
+  if pg_temp.chamar_conceder(a, prof2, repetida, gen_random_uuid(), 1)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.chamar_revogar(a, repetida, 2, gen_random_uuid(), 1, 'j4b-rev-repetida')#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'EQUIPE_REPETICAO_SEM_ALCADA'; end if;
   -- A própria reserva aberta ainda pode ser encerrada (limpeza, sem efeito no caso).
   if pg_temp.fechar((res->>'epoca')::bigint, (res->>'reserva')::uuid) is distinct from 'cancelada'
   then raise exception 'EQUIPE_SUBSTITUTO_CADUCO_ENCERRA'; end if;
