@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Tarefas 1 a 6 concluídas e revisão independente de segurança aprovada (5 rodadas; HEAD aprovado `905b5b42`). Falta a ativação: `verificar:ativacao`, `pr-pronto` e CI verde.
+Tarefas 1 a 7 concluídas. PR #251 fora de draft (por instrução da coordenação), CI verde em `35ff5256` (`verificar-ativacao` e `verificar-banco`), revisão independente de segurança aprovada. Migrations `20261213900000` e `20261213900100`. Aguarda merge e release autorizados.
 
 ## Última tarefa concluída
 
@@ -15,7 +15,8 @@ Tarefas 1 a 6 concluídas e revisão independente de segurança aprovada (5 roda
 
 ## Próximo passo
 
-- Tarefa 7: `pnpm run verificar:ativacao`, `scripts/pr-pronto.sh`, CI verde.
+- Merge e release autorizados (migrations remotas, agregadora `api`, variáveis `NETLIFY_ASSINATURA_ROTA_*`).
+- Gate local: `verificar:ativacao` passou por todas as etapas até as provas de celular; ali falharam a prova antiga de Acesso da família (corrigida, 5/5) e um timeout de 30 s em `ficha-casca.pw.ts` sob carga da VM (verde na CI). Selo local de `verificar:pr` não gravado: o PR saiu de draft por instrução explícita da coordenação.
 
 ## Bloqueadores
 

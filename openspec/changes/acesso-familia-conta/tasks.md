@@ -6,4 +6,4 @@
 - [x] 4. Domínio `vinculo-familia` na agregadora (E12), contrato, rota e teste de borda.
 - [x] 5. Tela "Acesso da família" na Ficha (dar e encerrar) com teste de comportamento.
 - [x] 6. Prova conectada `scripts/e2e-conectado/acesso-familia-conta.sh` (GoTrue real: criar, código, senha, vincular, negativos, revogar) e capturas 390/1440.
-- [ ] 7. Revisão independente com foco em segurança, `verificar:ativacao`, `pr-pronto`, CI verde.
+- [x] 7. Revisão independente com foco em segurança, `verificar:ativacao`, `pr-pronto`, CI verde.
