@@ -96,6 +96,7 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
+import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -125,6 +126,10 @@ function elemento<T extends HTMLElement>(id: string): T {
 }
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
+const centralDaApi: ServicoCentral = {
+  atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
+  indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),
+};
 
 /* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
  * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
@@ -3957,12 +3962,20 @@ function desenharHomeEditorial(): void {
     agendaEditorial?.aoAbrir && !agendaEscritaNegada
       ? { aoAgendarCompromisso: () => abrirAgendaDetalhada(true) }
       : {};
-  const tela = createElement(TelaHomeProfissional, {
-    ...homeEditorial,
-    ...agendaAcoes,
-    ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
-    ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
-  });
+  // J3: a primeira tela da Administradora é a Central (atenção + operação, sem financeiro).
+  const tela =
+    sessao?.usuario.perfil === 'administrador'
+      ? createElement(TelaCentralAdministradora, {
+          ...homeEditorial,
+          central: centralDaApi,
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        })
+      : createElement(TelaHomeProfissional, {
+          ...homeEditorial,
+          ...agendaAcoes,
+          ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        });
   flushSync(() => arvoreHome.render(tela));
 }
 

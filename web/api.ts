@@ -53,6 +53,13 @@ import {
   entrarFamiliarSchema,
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
+import {
+  atencaoOperacaoSchema,
+  caminhosCentralOperacao,
+  consultaAtencaoSchema,
+  type ConsultaAtencao,
+  indicadoresOperacaoSchema,
+} from '../packages/contracts/src/central-operacao.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
@@ -106,6 +113,18 @@ const rotas = {
   sairFamiliar: { ...contratosRotas.sairSessao, caminho: '/api/familiar/sessao/sair' },
   listarPacientes: contratosRotas.listarPacientes,
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
+  consultarAtencaoOperacao: {
+    metodo: 'GET',
+    caminho: caminhosCentralOperacao.atencao,
+    entrada: consultaAtencaoSchema,
+    saida: atencaoOperacaoSchema,
+  },
+  consultarIndicadoresOperacao: {
+    metodo: 'GET',
+    caminho: caminhosCentralOperacao.indicadores,
+    entrada: z.object({}).strict(),
+    saida: indicadoresOperacaoSchema,
+  },
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   etapaDaEquipe: {
     metodo: 'GET',
@@ -947,6 +966,14 @@ export class ClienteFFCM {
 
   listarCasos(entrada: ConsultaListaCasos, sinal: AbortSignal) {
     return this.#enviar('listarCasos', entrada, { protegido: true, sinal });
+  }
+
+  consultarAtencaoOperacao(consulta: ConsultaAtencao, sinal: AbortSignal) {
+    return this.#enviar('consultarAtencaoOperacao', consulta, { protegido: true, sinal });
+  }
+
+  consultarIndicadoresOperacao(sinal: AbortSignal) {
+    return this.#enviar('consultarIndicadoresOperacao', {}, { protegido: true, sinal });
   }
 
   consultarDistribuicaoEtapas(sinal: AbortSignal) {

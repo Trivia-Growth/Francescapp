@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type {
+  AtencaoOperacao,
+  IndicadoresOperacao,
+} from '../packages/contracts/src/central-operacao.js';
+import { FalhaApi } from './api.js';
+import {
+  type ServicoCentral,
+  TelaCentralAdministradora,
+  tempoDesde,
+} from './central-administradora.js';
+
+// J3 (FR-101): cada bloco tem carregamento, vazio e erro próprios; cada motivo abre a seção
+// que o resolve; nenhum valor financeiro aparece.
+const caso = '40000000-0000-4000-8000-000000000031';
+const atencao: AtencaoOperacao = {
+  dias_sem_registro: 7,
+  total: 1,
+  proximo_cursor: null,
+  casos: [
+    {
+      paciente_id: caso,
+      paciente_nome: 'Maria Fictícia',
+      motivos: [
+        { motivo: 'familia_sem_retorno', desde: '2026-12-02' },
+        { motivo: 'pendencia_vencida', desde: '2026-11-30' },
+      ],
+    },
+  ],
+};
+const indicadores: IndicadoresOperacao = {
+  data: '2026-12-04',
+  casos: { total: 4, por_situacao: { ativo: 3 }, sem_situacao: 1, por_etapa: null },
+  turnos: { previstos_hoje: 2, em_andamento: 1, encerrados_hoje: 0, nao_encerrados: 1 },
+};
+
+afterEach(cleanup);
+
+function montar(central: ServicoCentral, acessoPerdido = vi.fn()) {
+  render(createElement(TelaCentralAdministradora, { central, acessoPerdido, nome: 'Edilaine' }));
+  return acessoPerdido;
+}
+
+it('lista os casos com cada motivo levando à seção da ficha que o resolve', async () => {
+  montar({ atencao: async () => atencao, indicadores: async () => indicadores });
+  const lista = await screen.findByRole('list', { name: 'Motivos de atenção de Maria Fictícia' });
+  const links = within(lista).getAllByRole('link');
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    `#paciente/${caso}/diario`,
+    `#paciente/${caso}/pendencias`,
+  ]);
+  expect(await screen.findByText('Turnos não encerrados')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/R\$|recebid|repasse|despesa/i);
+});
+
+it('a falha dos indicadores não apaga os casos em atenção e oferece nova tentativa', async () => {
+  const lerIndicadores = vi
+    .fn<ServicoCentral['indicadores']>()
+    .mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503))
+    .mockResolvedValueOnce(indicadores);
+  montar({ atencao: async () => atencao, indicadores: lerIndicadores });
+  expect(await screen.findByText('Os indicadores de operação estão indisponíveis.')).toBeTruthy();
+  expect(screen.getByText('Maria Fictícia')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText('Casos acompanhados')).toBeTruthy();
+  expect(screen.getByText('Maria Fictícia')).toBeTruthy();
+});
+
+it('sem casos em atenção mostra o vazio, e sessão perdida descarta a tela', async () => {
+  montar({
+    atencao: async () => ({ ...atencao, total: 0, casos: [] }),
+    indicadores: async () => indicadores,
+  });
+  expect(await screen.findByText('Nenhum caso pede atenção agora.')).toBeTruthy();
+  cleanup();
+  const perdido = montar({
+    atencao: async () => {
+      throw new FalhaApi('nao_autenticado', 401);
+    },
+    indicadores: () => new Promise(() => {}),
+  });
+  await vi.waitFor(() => expect(perdido).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText('Pedem atenção')).toBeNull();
+});
+
+it('tempo desde usa a data civil e trata registro inexistente', () => {
+  expect(tempoDesde('2026-11-26', '2026-12-04')).toBe('há 8 dias');
+  expect(tempoDesde('2026-12-03', '2026-12-04')).toBe('há 1 dia');
+  expect(tempoDesde(null, '2026-12-04')).toBe('sem registro anterior');
+});
