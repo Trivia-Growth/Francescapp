@@ -12,7 +12,8 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - `pnpm run verificar:rapido` passou com Node 22 após os ajustes da revisão independente de Padrões e Especificação. A central tem paginação, links ao item com identidade opaca no fragmento e descarte em caso de revogação. A seleção e a marca de leitura usam o mesmo snapshot no banco.
 - Tarefas 3.1 e 3.2 verificadas com `scripts/local/com-trava.sh banco scripts/local/pg.sh sh scripts/testar-avisos-familia-local.sh` em PostgreSQL 17 local com dados fictícios. Passaram família gerenciada e dedicada, equipe, caso alheio, sessão trocada, retirada da publicação e revogação de acesso. Abrir preserva as marcas de ciência e do feed; a leitura repetida tem uma marca auditada; nova versão publicada volta a contar; a paginação entregou 50 + 2 avisos sem repetição.
 - A prova SQL também passou com a assinatura da origem de plano ausente e com a assinatura presente sem `EXECUTE` para o papel do Portal. A J9 valida a leitura positiva quando instalar a fonte e conceder acesso à configuração.
-- Próximo passo da J8 é validar o simulador de roteamento e o Portal conectado em 390 e 1440 px. Os gates e a ativação aguardam essas provas.
+- Simulador de roteamento e rota da Ficha passaram no Vitest (26 testes). A prova conectada no commit `76afb4fb` serviu o build pela agregadora e aplicou as migrations no Supabase local. O Chromium encontrou o sino na primeira dobra, Cormorant Garamond e DM Sans carregadas, links ao item e marca de leitura separada em 390 e 1440 px. No HTTP, 200 no próprio caso, 401 sem sessão, 403 para perfis da equipe, outro caso e vínculo revogado. A pilha foi encerrada.
+- Capturas da Família, da Administradora, do Case Manager, do Profissional e do Financeiro habilitado na base em `francescapp-jornadas-2026-12/evidencias/j8`. Próximo passo da 3.3 é o selo de `verificar:pr`, `pr-pronto` e CI.
 
 ## Última tarefa concluída
 
