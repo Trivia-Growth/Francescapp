@@ -129,6 +129,7 @@ async function entrar(contexto: BrowserContext, ator: number) {
   );
 }
 
+const falhasDeVoz: unknown[] = [];
 const navegador = await chromium.launch({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 });
@@ -247,28 +248,35 @@ try {
             1,
           );
 
-          await home.getByRole('button', { name: 'Registrar atendimento' }).click();
-          await escolherCaso(0);
-          await escolherModelo();
-          await editor.getByRole('button', { name: 'Ditar registro' }).click();
-          await editor.getByRole('button', { name: 'Gravar áudio' }).click();
-          const parar = editor.getByRole('button', { name: 'Parar gravação' });
-          await expect(editor.getByText(/Gravando… [1-9]s de 15s/)).toBeVisible();
-          await parar.click();
-          const rascunho = editor.getByLabel('Texto do relato');
-          await expect(rascunho).toHaveValue('transcrição fictícia', { timeout: 30_000 });
-          await expect(salvar).toBeDisabled();
-          await rascunho.fill('Transcrição fictícia conferida.');
-          await editor.getByRole('button', { name: 'Confirmar revisão' }).click();
-          await expect(atividade).toHaveValue('Transcrição fictícia conferida.');
-          await expect(
-            editor.getByText('Revisão confirmada e áudio original excluído.', { exact: false }),
-          ).toBeVisible();
-          await familia.check();
-          await salvar.click();
-          await expect(
-            home.getByText('Atendimento registrado para a equipe e a família.'),
-          ).toBeVisible();
+          try {
+            await home.getByRole('button', { name: 'Registrar atendimento' }).click();
+            await escolherCaso(0);
+            await escolherModelo();
+            await editor.getByRole('button', { name: 'Ditar registro' }).click();
+            await editor.getByRole('button', { name: 'Gravar áudio' }).click();
+            const parar = editor.getByRole('button', { name: 'Parar gravação' });
+            await expect(editor.getByText(/Gravando… [1-9]s de 15s/)).toBeVisible();
+            await parar.click();
+            const rascunho = editor.getByLabel('Texto do relato');
+            await expect(rascunho).toHaveValue('transcrição fictícia', { timeout: 30_000 });
+            await expect(salvar).toBeDisabled();
+            await rascunho.fill('Transcrição fictícia conferida.');
+            await editor.getByRole('button', { name: 'Confirmar revisão' }).click();
+            await expect(atividade).toHaveValue('Transcrição fictícia conferida.');
+            await expect(
+              editor.getByText('Revisão confirmada e áudio original excluído.', { exact: false }),
+            ).toBeVisible();
+            await familia.check();
+            await salvar.click();
+            await expect(
+              home.getByText('Atendimento registrado para a equipe e a família.'),
+            ).toBeVisible();
+          } catch (erro) {
+            falhasDeVoz.push(erro);
+            await pagina.screenshot({ path: join(saida, 'falha-voz-390.png') });
+            await pagina.goto(origem);
+          }
+
           await home.getByRole('button', { name: 'Registrar atendimento' }).click();
           await escolherCaso(0);
           await editor.getByRole('button', { name: 'Abrir formulário completo' }).click();
@@ -298,6 +306,7 @@ try {
       }
     }
   }
+  if (falhasDeVoz.length) throw new AggregateError(falhasDeVoz, 'A prova local de voz falhou.');
   console.log(
     'J10 conectada: Agenda por vínculo, turno em dois toques, retomada, Diário, reenvio idempotente, transcrição simulada revisada, audiência deliberada e negativa após revogação.',
   );
