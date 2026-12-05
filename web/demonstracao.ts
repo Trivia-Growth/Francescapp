@@ -1389,7 +1389,7 @@ if (import.meta.env.DEV && window.location.hostname === 'localhost') {
           if (salvandoObjetivo) return;
           objetivoEmRevisao = indice;
           revisaoDesatualizada = false;
-          const campos: Record<string, Exclude<keyof Objetivo, 'camposExtras'>> = {
+          const campos: Record<string, Exclude<keyof Objetivo, 'camposExtras' | 'medida'>> = {
             'goal-description': 'descricao',
             'goal-area': 'area',
             'goal-responsible': 'responsavel',

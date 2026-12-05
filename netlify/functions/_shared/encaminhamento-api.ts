@@ -1,5 +1,6 @@
 import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
+import { caminhosProgressoObjetivos } from '../../../packages/contracts/src/progresso-objetivos.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
@@ -47,6 +48,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'meus-casos',
   'operacao',
   'revisao-plano',
+  'progresso-objetivos',
   'tour',
 ];
 
@@ -151,6 +153,9 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: caminhoBuscaGlobal, funcao: 'busca', destino: 'api' },
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+  // B4 · FR-117, também exclusivo da agregadora.
+  { padrao: caminhosProgressoObjetivos.equipe, funcao: 'progresso-objetivos', destino: 'api' },
+  { padrao: caminhosProgressoObjetivos.familia, funcao: 'progresso-objetivos', destino: 'api' },
 
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.
