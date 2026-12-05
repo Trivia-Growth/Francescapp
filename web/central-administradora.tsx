@@ -1,3 +1,4 @@
+import { NumeroContado } from './componentes/ui/numero-contado.js';
 import {
   ArrowRight,
   BellRing,
@@ -365,7 +366,9 @@ function PainelOperacao({
             <Users size={22} aria-hidden="true" />
             <dt>Casos cadastrados</dt>
             <dd>
-              <strong>{dados.casos.total}</strong>
+              <strong>
+                <NumeroContado chave="central-casos" valor={dados.casos.total} />
+              </strong>
               {situacoes.length ? <small>{situacoes.join(' · ')}</small> : null}
             </dd>
           </div>
@@ -373,7 +376,9 @@ function PainelOperacao({
             <CalendarDays size={22} aria-hidden="true" />
             <dt>Turnos previstos hoje</dt>
             <dd>
-              <strong>{dados.turnos.previstos_hoje}</strong>
+              <strong>
+                <NumeroContado chave="central-previstos" valor={dados.turnos.previstos_hoje} />
+              </strong>
               <small>
                 {dados.turnos.em_andamento} em andamento · {dados.turnos.encerrados_hoje}{' '}
                 {dados.turnos.encerrados_hoje === 1 ? 'encerrado' : 'encerrados'}
@@ -388,7 +393,9 @@ function PainelOperacao({
             )}
             <dt>Turnos não encerrados</dt>
             <dd>
-              <strong>{dados.turnos.nao_encerrados}</strong>
+              <strong>
+                <NumeroContado chave="central-nao-encerrados" valor={dados.turnos.nao_encerrados} />
+              </strong>
               <small>Abertos há mais de 24 h</small>
             </dd>
           </div>
@@ -396,7 +403,9 @@ function PainelOperacao({
             <MessageSquareReply size={22} aria-hidden="true" />
             <dt>Aguardando retorno</dt>
             <dd>
-              <strong>{dados.familia.aguardando}</strong>
+              <strong>
+                <NumeroContado chave="central-aguardando" valor={dados.familia.aguardando} />
+              </strong>
               <small>
                 {dados.familia.mais_antigo
                   ? `mais antigo em ${dataCurta(dados.familia.mais_antigo).slice(0, 5)}`
