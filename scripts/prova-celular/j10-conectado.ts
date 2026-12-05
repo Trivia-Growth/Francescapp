@@ -15,11 +15,11 @@ const {
   FFCM_SERVIDOR_LOCAL_PORTA: porta,
 } = process.env;
 assert.ok(
-  projeto && /^ffcmapp-[a-z0-9-]+-[a-f0-9]+-s[234]$/.test(projeto),
+  projeto === 'ffcmapp' && process.env.FFCM_PILHA_DIR === join(process.env.TMPDIR ?? '', 'pilha'),
   'A prova exige o slot descartável da J10.',
 );
 assert.ok(anon && segredoJwt && saida && supabaseUrl && porta);
-assert.match(supabaseUrl, /^http:\/\/127\.0\.0\.1:554[468]1$/);
+assert.equal(supabaseUrl, 'http://127.0.0.1:55421');
 const origem = `http://localhost:${porta}`;
 const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
 const casos = Array.from({ length: 4 }, (_, i) => `60000000-0000-4000-8000-00000000000${i + 1}`);
