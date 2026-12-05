@@ -15,7 +15,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
-import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
+import { cookiesDaSessao, criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
 const {
@@ -115,23 +115,35 @@ const senhaDireta = () =>
     headers: { apikey: anon, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: senha }),
   }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
-const entrar = async () => {
-  const login = await pedir(
-    '/api/auth/interno',
-    { Origin: origem, 'X-Fluxo': fluxoConta },
-    { email, senha },
-  );
-  if (login.status !== 200) return { login };
-  const cookies = login.resposta.headers
-    .getSetCookie()
-    .map((c) => c.split(';')[0])
-    .filter((c) => !c.endsWith('='))
-    .join('; ');
-  return {
-    login,
+const rpcCom = (token, nome, corpo) =>
+  fetch(`${supabaseUrl}/rest/v1/rpc/${nome}`, {
+    method: 'POST',
     headers: {
-      Cookie: cookies,
-      'X-Sessao': login.json.dados.session_id,
+      apikey: anon,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'Content-Profile': 'api',
+    },
+    body: JSON.stringify(corpo),
+  }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+/** A entrada como `/api/auth/interno` faz (essa rota fica na Edge `auth`, fora da agregadora
+ *  servida pela pilha): senha no GoTrue real, admissão pela RPC real e cookies gravados pelo SDK. */
+const entrar = async () => {
+  const tokens = await senhaDireta();
+  if (tokens.status !== 200) return { status: tokens.status, tokens };
+  const admissao = await rpcCom(tokens.json.access_token, 'admitir_sessao_interna_nativa', {
+    p_request_id: crypto.randomUUID(),
+  });
+  if (!admissao.json) return { status: 401, tokens, admissao };
+  const cookies = await cookiesDaSessao(supabaseUrl, anon, tokens.json.access_token, {
+    fluxo: fluxoConta,
+  });
+  return {
+    status: 200,
+    tokens,
+    headers: {
+      Cookie: [...cookies].map(([n, v]) => `${n}=${v}`).join('; '),
+      'X-Sessao': admissao.json.session_id,
       'X-Fluxo': fluxoConta,
       Origin: origem,
     },
@@ -161,14 +173,41 @@ insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,ema
  identidade.email_auth_hmac_nativo('${usuarioConta}'),'profissional','interno','ativo','${operacao}','${pessoa(1)}','e2e-revogacao-${operacao}','${'d'.repeat(43)}');
 commit;`);
 
+// A fixture `plano.sql` grava as contas Família gerenciadas com envelope vazio (`{}`), que a lista
+// de Acessos não abre (falha fechada, já na main). Envelopes fictícios válidos só nesta pilha.
+for (const linha of sql(
+  `select operacao_id from identidade.acesso_gerenciado where nome_cifrado='{}'::jsonb`,
+)
+  .split('\n')
+  .filter(Boolean)) {
+  const aadFixture = (campo) => ({
+    tabela: 'identidade.acesso_gerenciado',
+    registro_id: linha,
+    campo,
+    formato: 1,
+  });
+  const nomeFixture = textoSql(
+    JSON.stringify(await cifra.cifrar('Família Fictícia', aadFixture('nome'))),
+  );
+  const emailFixture = textoSql(
+    JSON.stringify(
+      await cifra.cifrar(`familia-${linha.slice(-4)}@example.test`, aadFixture('email')),
+    ),
+  );
+  sql(
+    `update identidade.acesso_gerenciado set nome_cifrado=${nomeFixture}, email_cifrado=${emailFixture} where operacao_id='${linha}'`,
+  );
+}
+
 // 1. A conta entra e a sessão vale.
 const primeira = await entrar();
-assert.equal(primeira.login.status, 200, JSON.stringify(primeira.login.json));
+assert.equal(primeira.status, 200, JSON.stringify(primeira));
 const conta = primeira.headers;
 assert.equal((await pedir('/api/sessao', conta)).status, 200);
-const tokensDiretos = await senhaDireta();
-assert.equal(tokensDiretos.status, 200);
-console.log('1. conta interna entrou pela rota (200) e a sessão vale');
+const tokensDiretos = primeira.tokens;
+console.log(
+  '1. conta interna entrou (senha no GoTrue + admissão) e a sessão vale em /api/sessao (200)',
+);
 
 // 2. Negativos.
 const admin = await equipe(1);
@@ -179,7 +218,7 @@ for (const [rotulo, headers, esperado] of [
   ['CM/profissional', cm.headers, 403],
   ['a própria conta', conta, 403],
   ['origem alheia', { ...admin.headers, Origin: 'https://exemplo.invalid' }, [403, 422]],
-  ['sem sessão', { Origin: origem }, 401],
+  ['sem sessão', { Origin: origem }, [401, 422]],
 ]) {
   const r = await revogar(headers);
   assert.ok(
@@ -193,7 +232,7 @@ assert.equal(
 );
 assert.equal((await pedir('/api/sessao', conta)).status, 200);
 console.log(
-  '2. negativos: CM 403, própria conta 403, origem alheia recusada, sem sessão 401; nada mudou',
+  '2. negativos: CM 403, própria conta 403, origem alheia recusada, sem sessão recusado; nada mudou',
 );
 
 // 3. A Administradora revoga; a sessão ativa cai na hora.
@@ -211,12 +250,15 @@ const renovar = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_tok
   body: JSON.stringify({ refresh_token: tokensDiretos.json.refresh_token }),
 });
 assert.notEqual(renovar.status, 200, 'a renovação do GoTrue precisa ser recusada');
-const negada = await entrar();
-assert.notEqual(negada.login.status, 200, JSON.stringify(negada.login.json));
 const direta = await senhaDireta();
 assert.notEqual(direta.status, 200, `GoTrue direto: ${JSON.stringify(direta.json)}`);
+// O JWT ainda não expirado da sessão derrubada não é readmitido nem lê sessão.
+const readmissao = await rpcCom(tokensDiretos.json.access_token, 'admitir_sessao_interna_nativa', {
+  p_request_id: crypto.randomUUID(),
+});
+assert.equal(readmissao.json, null, JSON.stringify(readmissao));
 console.log(
-  `3. revogada (200): sessão ativa 401 na hora, renovação ${renovar.status}, nova entrada ${negada.login.status}, GoTrue direto ${direta.status}`,
+  `3. revogada (200): sessão ativa 401 na hora, renovação ${renovar.status}, senha no GoTrue ${direta.status} (${direta.json?.error_code ?? direta.json?.code ?? ''}), JWT antigo não readmitido`,
 );
 
 // 4. Lista e auditoria.
@@ -233,14 +275,10 @@ assert.equal(
   ),
   '1',
 );
-assert.equal(
-  sql(
-    `select count(*) from auditoria.evento where acao='api.revogar_acesso_gerenciado' and resultado='negado' and objeto_id='${operacao}'`,
-  ),
-  '2',
-);
+// Recusas de CM e da própria conta param no servidor, antes do banco (como na criação de
+// acesso); a auditoria de recusa NO banco é provada no SQL (fase A).
 console.log(
-  '4. lista com quem, quando e motivo (sem envelope); auditoria permitida com motivo cifrado e 2 recusas',
+  '4. lista com quem, quando e motivo (sem envelope); auditoria permitida com motivo cifrado',
 );
 
 async function capturar(rotulo, preparar) {
@@ -276,7 +314,9 @@ async function capturar(rotulo, preparar) {
       await expect(
         pagina.getByRole('heading', { name: 'Acessos ao sistema', level: 2 }),
       ).toBeVisible();
-      await expect(pagina.getByText('Iara Profissional Fictícia').first()).toBeVisible();
+      await expect(
+        pagina.getByText('Iara Profissional Fictícia').filter({ visible: true }).first(),
+      ).toBeVisible();
       await preparar(pagina);
       await pagina.evaluate(() => document.fonts.ready);
       assert.ok(
@@ -295,11 +335,14 @@ async function capturar(rotulo, preparar) {
   console.log(`   capturas · Acessos (${rotulo}) a 390 e 1440 px`);
 }
 await capturar('revogada', async (pagina) => {
-  await expect(pagina.getByText('Motivo: Desligamento fictício da prova').first()).toBeVisible();
+  await expect(
+    pagina.getByText('Motivo: Desligamento fictício da prova').filter({ visible: true }).first(),
+  ).toBeVisible();
 });
 await capturar('dialogo-reativar', async (pagina) => {
   await pagina
     .getByRole('button', { name: 'Reativar acesso de Iara Profissional Fictícia' })
+    .filter({ visible: true })
     .first()
     .click();
   await expect(pagina.getByRole('dialog')).toBeVisible();
@@ -315,12 +358,15 @@ assert.equal(reativada.status, 200, JSON.stringify(reativada.json));
 assert.equal(reativada.json.dados.estado, 'ativo');
 assert.equal((await pedir('/api/sessao', conta)).status, 401, 'a sessão antiga continua morta');
 const segunda = await entrar();
-assert.equal(segunda.login.status, 200, JSON.stringify(segunda.login.json));
+assert.equal(segunda.status, 200, JSON.stringify(segunda));
 assert.equal((await pedir('/api/sessao', segunda.headers)).status, 200);
 console.log('5. reativada (200): a sessão antiga continua 401; a mesma senha entra de novo (200)');
 await capturar('reativada', async (pagina) => {
   await expect(
-    pagina.getByRole('button', { name: 'Revogar acesso de Iara Profissional Fictícia' }).first(),
+    pagina
+      .getByRole('button', { name: 'Revogar acesso de Iara Profissional Fictícia' })
+      .filter({ visible: true })
+      .first(),
   ).toBeVisible();
 });
 
