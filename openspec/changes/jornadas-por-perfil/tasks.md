@@ -129,7 +129,8 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** tabelas, RLS do perfil Financeiro e Administradora, retificação versionada.
 **Dependências:** J7 provada.
 
-- [ ] 9.1 Testes SQL: Financeiro e Administradora leem e escrevem; Família, CM e Profissional são negados; retificação preserva o histórico.
+- [x] 9.1 Testes SQL: Financeiro e Administradora leem e escrevem; Família, CM e Profissional são negados; retificação preserva o histórico.
+  - Evidência (05/12/2026): `scripts/local/verificar-banco.sh scripts/testar-financeiro-receita-producao-local.sh` sobre o esquema de produção restaurado + migrations novas → FASE_A_FINANCEIRO_REGISTRA_OK, FASE_B_RETIFICACAO_HISTORICO_OK, FASE_C_NEGATIVAS_OK (profissional marcado, profissional, CM responsável e família, pela RPC com auditoria e por leitura direta) e FASE_D_PRIVILEGIOS_OK.
 - [ ] 9.2 Telas e extrato.
 - [ ] 9.3 Ativação.
 
