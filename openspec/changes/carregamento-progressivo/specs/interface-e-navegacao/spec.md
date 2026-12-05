@@ -7,7 +7,7 @@ Quando a aba guarda um acesso, a abertura SHALL pedir a consulta de sessão ante
 #### Scenario: sessão presumida confirmada
 
 - **WHEN** a aba guarda modo e fluxo de acesso e a sessão é confirmada
-- **THEN** a tela de entrada não aparece, a consulta de sessão sai uma única vez e nenhuma leitura de dado sai antes da confirmação
+- **THEN** a tela de entrada não aparece, a consulta de sessão sai uma única vez, nenhum dado é entregue ou pintado antes da confirmação e não sai leitura além das antecipações já existentes
 
 #### Scenario: sessão expirada na abertura
 

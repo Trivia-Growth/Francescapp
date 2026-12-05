@@ -5653,6 +5653,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
 }
 
 async function sair(): Promise<void> {
+  encerrarAbertura();
   const pendencia = pendenciaFicha();
   if (logoutOcupado) return;
   if (pendencia && !(await confirmarSaidaDaSecao(pendencia.mensagem))) return;
@@ -6244,6 +6245,7 @@ async function restaurarSessao(): Promise<void> {
     revalidacaoStatus.hidden = true;
     acoesRevalidacao.hidden = true;
     patientsView.hidden = false;
+    encerrarAbertura();
     casca.atualizarNavegacao({ visivel: true });
     document.title = 'FFCMApp | Pacientes';
     await abrirPelaRota();

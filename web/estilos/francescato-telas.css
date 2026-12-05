@@ -991,7 +991,8 @@
   min-height: min(60vh, 520px);
 }
 .francescato-casos-leitura[data-forma="vazio"]::before {
-  height: 100%;
+  /* Altura explícita: o pai só tem `min-height`, e `100%` viraria `auto` (barras somem). */
+  height: min(60vh, 520px);
   background: repeating-linear-gradient(var(--soft) 0 44px, transparent 44px 56px);
 }
 

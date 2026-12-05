@@ -20,7 +20,10 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
   onTestFinished(() => window.dispatchEvent(new Event('pagehide')));
   const responderAvisos: ((resposta: Response) => void)[] = [];
   const recortes: string[] = [];
-  let perfil: 'profissional' | 'administrador' = 'profissional';
+  // Começa na Central (Administradora) e muda para Seu dia (Profissional): a nova audiência é a
+  // que espera resumo e avisos (`priorizar-seu-dia-login`). A Central não espera avisos
+  // (carregamento progressivo, Orca 29).
+  let perfil: 'profissional' | 'administrador' = 'administrador';
   vi.stubGlobal('fetch', async (url: URL) => {
     if (url.pathname === '/api/sessao')
       return Response.json(
@@ -36,7 +39,7 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
       return Response.json(
         envelope({
           escopo: 'carteira_autorizada',
-          total_casos: perfil === 'profissional' ? 19 : 37,
+          total_casos: 19,
           casos_com_pendencia_aberta: 0,
           cadastros_na_semana: 0,
           semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
@@ -49,8 +52,6 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
       recortes.push(perfil);
       return Response.json(envelope(pacientes));
     }
-    // J3: a Home da Administradora é a Central. Carregamento progressivo (Orca 29): as duas
-    // leituras dela são a primeira dobra e não esperam os avisos.
     if (url.pathname.startsWith('/api/operacao/')) {
       recortes.push(perfil);
       return new Response(null, { status: 503 });
@@ -60,23 +61,24 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
 
   await montarCascaParaTeste();
   const home = document.getElementById('home-view');
-  await vi.waitFor(() => expect(home?.textContent).toContain('19'));
+  await vi.waitFor(() => expect(home?.textContent).toContain('Pedem atenção'));
+  await vi.waitFor(() => expect(recortes).toEqual(['administrador', 'administrador']));
   expect(responderAvisos).toHaveLength(1);
   Object.defineProperty(document, 'hidden', { configurable: true, value: true });
   document.dispatchEvent(new Event('visibilitychange'));
   Reflect.deleteProperty(document, 'hidden');
-  perfil = 'administrador';
+  perfil = 'profissional';
   document.dispatchEvent(new Event('visibilitychange'));
 
-  await vi.waitFor(() => expect(home?.textContent).toContain('Pedem atenção'));
-  expect(home?.textContent).not.toContain('19');
+  await vi.waitFor(() => expect(home?.textContent).toContain('19'));
+  expect(home?.textContent).not.toContain('Pedem atenção');
   expect(responderAvisos).toHaveLength(2);
-  // A Central da nova audiência lê já, sem esperar avisos; a Carteira do Profissional não.
-  await vi.waitFor(() => expect(recortes).toEqual(['administrador', 'administrador']));
+  // Os avisos atrasados da Administradora não liberam os recortes de Seu dia.
   responderAvisos[0]?.(Response.json(envelope(avisos)));
   await new Promise((resolver) => setTimeout(resolver, 0));
-  responderAvisos[1]?.(Response.json(envelope(avisos)));
-  await new Promise((resolver) => setTimeout(resolver, 0));
-  // Os avisos da audiência anterior não liberam os recortes dela.
   expect(recortes).toEqual(['administrador', 'administrador']);
+  responderAvisos[1]?.(Response.json(envelope(avisos)));
+  await vi.waitFor(() =>
+    expect(recortes).toEqual(['administrador', 'administrador', 'profissional', 'profissional']),
+  );
 });

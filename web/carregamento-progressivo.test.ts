@@ -13,6 +13,7 @@ const FLUXO = 'A'.repeat(22);
 const SESSAO_ANTECIPADA = Symbol.for('ffcm.sessao-antecipada');
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.resetModules();
   sessionStorage.clear();
@@ -103,7 +104,7 @@ it('sessão expirada na abertura volta à tela de entrada sem pintar nem ler dad
   expect(leiturasDeDados(pedidos)).toEqual([]);
 });
 
-it('outra conta na resposta antecipada é recusada e descarta a aba', async () => {
+it('outra conta na resposta antecipada é adotada, recusada e não pinta nem lê dado', async () => {
   prepararAba();
   const pedidos = servidor((caminho) =>
     caminho === '/api/sessao'
@@ -123,8 +124,36 @@ it('outra conta na resposta antecipada é recusada e descarta a aba', async () =
   await vi.waitFor(() => expect(document.getElementById('login-view')?.hidden).toBe(false));
   expect(document.getElementById('patients-view')?.hidden).toBe(true);
   expect(leiturasDeDados(pedidos)).toEqual([]);
-  // A recusa limpa a aba: nada da conta anterior fica para a próxima abertura.
-  expect(sessionStorage.getItem('sessao-google')).toBeNull();
+  // A casca usou a resposta antecipada (nenhuma segunda consulta) e a recusou pelo id guardado.
+  expect(sessoes(pedidos)).toHaveLength(1);
+});
+
+it('resposta antecipada com mais de 15 s é descartada e a casca consulta de novo', async () => {
+  prepararAba();
+  const pedidos = servidor((caminho) =>
+    caminho === '/api/sessao'
+      ? Response.json(envelope(sessaoAdministrador))
+      : new Promise<Response>(() => {}),
+  );
+  await import('./abertura.js');
+  const agora = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(agora + 15_001);
+
+  await montarCascaParaTeste();
+
+  await vi.waitFor(() => expect(sessoes(pedidos)).toHaveLength(2));
+});
+
+it('limpar a aba descarta a resposta antecipada', async () => {
+  prepararAba();
+  servidor(() => Response.json(envelope(sessaoAdministrador)));
+  await import('./abertura.js');
+  expect(Reflect.has(globalThis, SESSAO_ANTECIPADA)).toBe(true);
+  const { ClienteFFCM } = await import('./api.js');
+
+  new ClienteFFCM().limpar();
+
+  expect(Reflect.has(globalThis, SESSAO_ANTECIPADA)).toBe(false);
 });
 
 it('resposta antecipada de outro fluxo é descartada e a casca consulta de novo', async () => {

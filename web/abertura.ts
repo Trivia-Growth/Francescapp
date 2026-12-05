@@ -62,7 +62,14 @@ function presumirAcesso(): { modo: string; fluxo: string } | null {
 
 const presumido = presumirAcesso();
 if (presumido) {
-  document.documentElement.dataset.abertura = 'sessao';
+  // Preferência visual da lateral (`navegacao-casca.tsx`): a forma reserva o trilho estreito.
+  let recolhida = false;
+  try {
+    recolhida = localStorage.getItem('navegacao-recolhida') === 'sim';
+  } catch {
+    /* Sem armazenamento a forma usa a lateral larga. */
+  }
+  document.documentElement.dataset.abertura = recolhida ? 'sessao-recolhida' : 'sessao';
   // Como `restaurarSessao` faz no começo: a tela de entrada sai, e as regras de
   // `acesso.css` (fundo e assinatura da entrada) deixam de valer. `mostrarAcesso` a devolve.
   const entrada = document.getElementById('login-view');

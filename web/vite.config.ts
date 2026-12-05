@@ -28,17 +28,24 @@ function cspDeDesenvolvimento(): Plugin {
  * `<script type="module">` do HTML numa entrada só, e `web/abertura.ts` precisa rodar ANTES de o
  * pacote principal ser baixado e avaliado (~1 s com CPU 4× mais lenta, medido em 05/12/2026).
  * Então ela vira uma entrada própria, sem importações, com nome com hash (cache `immutable` de
- * `/assets/*`), e entra no topo do `<head>` com `blocking="render"`: a primeira pintura já sabe
- * se mostra a tela de entrada ou a forma da casca. Navegador sem `blocking` só pinta antes, como
- * hoje. Mesmo endereço próprio (`'self'`): a CSP e os Trusted Types ficam como estão. */
+ * `/assets/*`), e entra logo depois do `<meta>` da CSP — portanto sob a política e antes do
+ * script principal — com `blocking="render"`: a primeira pintura já sabe se mostra a tela de
+ * entrada ou a forma da casca. Navegador sem `blocking` (Safari, Firefox) pode pintar a entrada
+ * por um quadro antes de a forma entrar. Mesmo endereço próprio (`'self'`): nenhuma diretiva da
+ * CSP nem dos Trusted Types muda. */
 function aberturaAntecipada(): Plugin {
   const origem = fileURLToPath(new URL('./abertura.ts', import.meta.url));
   let referencia = '';
-  const etiqueta = (src: string) => ({
-    tag: 'script',
-    attrs: { type: 'module', blocking: 'render', crossorigin: true, src },
-    injectTo: 'head-prepend' as const,
-  });
+  const CSP = /<meta http-equiv="Content-Security-Policy"[^>]*>/;
+  const inserir = (html: string, src: string) => {
+    if (!CSP.test(html))
+      throw new Error('CSP ausente do index.html: a abertura entra depois dela.');
+    return html.replace(
+      CSP,
+      (meta) =>
+        `${meta}\n    <script type="module" blocking="render" crossorigin src="${src}"></script>`,
+    );
+  };
   return {
     name: 'ffcm-abertura-antecipada',
     buildStart() {
@@ -48,13 +55,13 @@ function aberturaAntecipada(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, contexto) {
-        if (contexto.server) return [etiqueta('/abertura.ts')];
+        if (contexto.server) return inserir(html, '/abertura.ts');
         if (!contexto.bundle || !referencia) return html;
         const pedaco = Object.values(contexto.bundle).find(
           (item) => item.type === 'chunk' && item.isEntry && item.facadeModuleId === origem,
         );
         if (!pedaco) throw new Error('Abertura antecipada ausente do build.');
-        return [etiqueta(`/${pedaco.fileName}`)];
+        return inserir(html, `/${pedaco.fileName}`);
       },
     },
   };
