@@ -194,6 +194,8 @@ async function medir({ pagina, ficha, acao, pedidos, scripts }) {
       medirMain ? 'plano' : 'acao',
     );
   if (!medirMain) await expect(acao).toBeEnabled();
+  // A Visão lê cada bloco quando ele chega perto da vista (carregamento progressivo).
+  await ficha.locator('[data-bloco="objetivos"]').scrollIntoViewIfNeeded();
   await expect(ficha.getByText(objetivo, { exact: !medirMain }).first()).toBeVisible();
   await esperarAcao();
   const fria = await pagina.evaluate(() => ({
@@ -261,6 +263,8 @@ async function smoke({ pagina, contexto, ficha, acao, pedidos, segurar }) {
   const liberarSondagem = segurar(sondagens[0]);
   await pagina.goto(origem + rotaVisao, { waitUntil: 'commit' });
   await expect(acao).toBeEnabled();
+  // A Visão lê cada bloco quando ele chega perto da vista (carregamento progressivo).
+  await ficha.locator('[data-bloco="objetivos"]').scrollIntoViewIfNeeded();
   await expect(ficha.getByText(objetivo, { exact: true }).first()).toBeVisible();
   const pendente = pedidos.find(({ caminho }) => caminho === sondagens[0]);
   assert.ok(pendente && pendente.status === null);

@@ -177,7 +177,10 @@ for (const largura of [320, 390, 768, 820, 1024, 1440]) {
     const indice = ficha.locator('#ficha-mais-secoes');
     const resumo = indice.locator('summary');
     await expect(resumo).toBeVisible();
-    await expect(ficha.locator('#ficha-painel [aria-busy="true"]')).toHaveCount(0);
+    // A Visão lê cada bloco quando ele chega perto da vista (carregamento progressivo): os de
+    // baixo da dobra ficam em espera de propósito. A garantia é a mesma: depois que as leituras
+    // da abertura terminam, abrir o índice não consulta nada.
+    await page.waitForLoadState('networkidle');
     const antes = consultas.length;
     await resumo.press('Enter');
 

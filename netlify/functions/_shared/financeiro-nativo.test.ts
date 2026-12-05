@@ -190,19 +190,27 @@ describe('matriz de autorização no servidor (tarefa 5.1)', () => {
     },
   );
 
-  it('permite quando o banco confirma a audiência financeira', async () => {
+  it('consulta linhas apuradas com os instantes retornados pelo PostgreSQL', async () => {
+    const linha = {
+      situacao: 'apurada',
+      turno_id: despesa_id,
+      profissional_usuario_id: profissional_id,
+      data: '2026-11-19T12:00:00+00:00',
+      valor_centavos: 20_000,
+      vigencia_id: valor_id,
+    };
     const { portas, request } = preparar({
       responder: (entrada) => ({
         ok: true,
         request_id: entrada.request_id,
         dados: {
           origem: 'consulta_aberta',
-          consultado_em: '2026-11-19T12:00:10.000Z',
+          consultado_em: '2026-11-19T12:00:10.123456+00:00',
           profissional_usuario_id: profissional_id,
           periodo_inicio: '2026-11-01',
           periodo_fim: '2026-11-30',
-          linhas: [],
-          total_centavos: 0,
+          linhas: [linha],
+          total_centavos: 20_000,
           pendentes: 0,
         },
       }),
@@ -217,7 +225,7 @@ describe('matriz de autorização no servidor (tarefa 5.1)', () => {
       },
       portas,
     );
-    expect(resultado.ok).toBe(true);
+    expect(resultado).toMatchObject({ ok: true, dados: { linhas: [linha] } });
   });
 
   it('a sondagem de audiência devolve só o booleano, nunca valores', async () => {

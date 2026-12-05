@@ -61,6 +61,8 @@ const telas = [
   { nome: 'entrada', papel: 'anonimo', hash: '', gesto: '#acesso-interno > summary' },
   { nome: 'central', papel: 'administrador', hash: '#home', gesto: 'a[href="#carteira"]' },
   { nome: 'seu-dia', papel: 'case_manager', hash: '#home', gesto: 'a[href="#carteira"]' },
+  // Hoje (J10): a primeira tela do Profissional que não é case manager.
+  { nome: 'hoje', papel: 'profissional', hash: '#home', gesto: 'a[href="#carteira"]' },
   {
     nome: 'carteira',
     papel: 'profissional',
@@ -79,6 +81,14 @@ const telas = [
     papel: 'familia',
     hash: '',
     gesto: '#ficha-view a[href^="#paciente/"]',
+  },
+  // O mesmo Portal com o acompanhamento publicado (J8), como a família o vê com o recurso ligado.
+  {
+    nome: 'portal-acompanhamento',
+    papel: 'familia',
+    hash: '',
+    gesto: '#ficha-view a[href^="#paciente/"]',
+    acompanhamento: true,
   },
   {
     nome: 'financeiro',
@@ -207,7 +217,7 @@ function observar() {
     for (const e of l.getEntries())
       m.eventos.push({ tipo: e.name, duracao: e.duration, inicio: e.startTime });
   }).observe({ type: 'event', durationThreshold: 16, buffered: true });
-  const ESPERA = /Carregando|Verificando seu acesso|Confirmando acesso/;
+  const ESPERA = /Carregando|Consultando|Preparando|Verificando seu acesso|Confirmando acesso/;
   const visivel = (no) => {
     if (!no || !no.getClientRects().length) return false;
     const r = no.getBoundingClientRect();
@@ -227,7 +237,7 @@ function observar() {
       const ocupadas = [...vista.querySelectorAll('[aria-busy="true"]')].filter(
         (no) => !no.matches('button, a, input, select, textarea'),
       );
-      const esperando = [...vista.querySelectorAll('[role="status"], p, span')].some(
+      const esperando = [...vista.querySelectorAll('[role="status"], output, p, span')].some(
         (no) => visivel(no) && ESPERA.test(no.textContent ?? ''),
       );
       // Título só para leitor de tela também marca a vista montada (Administração, Portal).
@@ -271,7 +281,35 @@ async function medir(tela, rodada) {
         return rota.fulfill({ status: 401, json: {} });
       });
     } else if (tela.papel === 'familia') {
-      await instalarPortal(contexto, origem);
+      await instalarPortal(
+        contexto,
+        origem,
+        tela.acompanhamento
+          ? {
+              acompanhamento: {
+                identidade: { foto: null, idade: 8, condicao: 'TEA', modalidade: 'Domiciliar' },
+                compromissos: [
+                  {
+                    id: id(88, 1),
+                    titulo: 'Terapia ocupacional',
+                    inicio: '2026-12-08T17:30:00Z',
+                    fim: '2026-12-08T18:20:00Z',
+                    profissional: 'Ana Fictícia',
+                  },
+                ],
+                recados: [
+                  { id: id(89, 1), instante: '2026-12-04T13:00:00Z', texto: 'Leitura tranquila.' },
+                ],
+                retorno: null,
+              },
+              ultimoTurno: {
+                profissional: 'Ana Fictícia',
+                instante: '2026-12-04T13:00:00Z',
+                descricao: 'Leitura acompanhada com pausas.',
+              },
+            }
+          : {},
+      );
       await contexto.route(`${origem}/api/**`, async (rota) => {
         await esperar(
           new URL(rota.request().url()).pathname.endsWith('/sessao') ? LAT_SESSAO : LAT,

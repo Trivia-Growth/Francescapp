@@ -1,5 +1,14 @@
 import { caminhoRedeFamilia, redeFamiliaSchema } from '../packages/contracts/src/rede-cuidado.js';
 import {
+  caminhosRelatorioMensal,
+  comandoRelatorioMensalSchema,
+  gravacaoRelatorioMensalSchema,
+  lembreteRelatorioMensalSchema,
+  listaRelatorioMensalSchema,
+  relatorioMensalFamiliaSchema,
+  type ComandoRelatorioMensal,
+} from '../packages/contracts/src/relatorio-mensal.ts';
+import {
   caminhosModelosPlano,
   comandoModeloPlanoSchema,
   modeloPlanoSchema,
@@ -222,6 +231,30 @@ const rotas = {
     caminho: caminhosRevisaoPlano.lembretes,
     entrada: z.strictObject({}),
     saida: lembreteRevisaoPlanoSchema.array(),
+  },
+  listarRelatorioMensal: {
+    metodo: 'GET',
+    caminho: caminhosRelatorioMensal.equipe,
+    entrada: z.strictObject({}),
+    saida: listaRelatorioMensalSchema,
+  },
+  gravarRelatorioMensal: {
+    metodo: 'POST',
+    caminho: caminhosRelatorioMensal.equipe,
+    entrada: comandoRelatorioMensalSchema,
+    saida: gravacaoRelatorioMensalSchema,
+  },
+  lembretesRelatorioMensal: {
+    metodo: 'GET',
+    caminho: caminhosRelatorioMensal.lembretes,
+    entrada: z.strictObject({}),
+    saida: lembreteRelatorioMensalSchema.array(),
+  },
+  relatorioMensalFamilia: {
+    metodo: 'GET',
+    caminho: caminhosRelatorioMensal.familia,
+    entrada: z.strictObject({}),
+    saida: relatorioMensalFamiliaSchema.array(),
   },
 
   sessaoAtual: { ...contratosRotas.sessaoAtual, saida: sessaoNativaSchema },
@@ -933,6 +966,7 @@ export class ClienteFFCM {
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
         rota === 'consultarRedeFamilia' ||
+        rota === 'relatorioMensalFamilia' ||
         rota === 'marcarAvisoFamilia' ||
         rota === 'consultarProgressoFamilia' ||
         rota === 'consultarAcompanhamentoFamilia' ||
@@ -1815,6 +1849,22 @@ export class ClienteFFCM {
 
   lembretesRevisaoPlano(sinal?: AbortSignal) {
     return this.#enviar('lembretesRevisaoPlano', {}, { protegido: true, sinal });
+  }
+
+  listarRelatorioMensal(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('listarRelatorioMensal', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  gravarRelatorioMensal(pacienteId: string, entrada: ComandoRelatorioMensal, sinal?: AbortSignal) {
+    return this.#enviar('gravarRelatorioMensal', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  lembretesRelatorioMensal(sinal?: AbortSignal) {
+    return this.#enviar('lembretesRelatorioMensal', {}, { protegido: true, sinal });
+  }
+
+  relatorioMensalFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('relatorioMensalFamilia', {}, { protegido: true, pacienteId, sinal });
   }
 
   identidadeAtual(): { usuario_id: string; session_id: string } | null {

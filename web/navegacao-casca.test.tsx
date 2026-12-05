@@ -471,6 +471,7 @@ it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu di
     'Extrato da família',
     'Valor por turno',
     'Despesas do caso',
+    'Notas fiscais',
     'Apuração',
   ]);
   expect(

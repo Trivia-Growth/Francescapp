@@ -177,23 +177,24 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Objetivo:** rascunho mensal escrito por IA a partir dos registros publicáveis do mês, que o CM revisa e publica.
 **Telas:** na Ficha, lista de relatórios com editor e marcação "revisado". No Portal, só os publicados.
 **Servidor:**
-- job mensal (pg_cron) que monta o pacote publicável por caso;
-- chamada ao OpenRouter, uma por caso;
-- `cadastro.relatorio_mensal_familia` (rascunho, revisão e publicação versionados);
-- RPCs de edição, revisão e publicação;
-- interruptor `ffcm.relatorio_mensal.ia_ativa`, com compilação determinística como alternativa;
-- aviso J8 na publicação.
+- no início de cada mês, Seu dia e Meus casos do CM mostram "Relatório de <mês> pronto para gerar" por caso e um clique gera. Sem pg_cron: o banco não decifra o pacote nem pode chamar o provedor sem guardar a chave fora do Vault (design §9);
+- chamada ao modelo Claude via OpenRouter, uma por caso, sem histórico entre chamadas;
+- `cadastro.relatorio_mensal_familia` e `cadastro.relatorio_mensal_familia_versao` (rascunho, revisão e publicação versionados, append-only);
+- RPC única `api.relatorio_mensal_familia` (listar, lembretes, pacote, gerar, revisar, publicar, família) na rota exclusiva da agregadora `api` (E12);
+- pacote com os objetivos do plano já publicados à família, evoluções do Diário com audiência familiar, turnos compartilhados e recados e compromissos do Portal;
+- interruptores `ffcm.relatorio_mensal.ativo` e `ffcm.relatorio_mensal.ia_ativa` (ambos desligados por padrão) e modelo em `ffcm.relatorio_mensal.modelo`, com compilação determinística como alternativa;
+- aviso J8 `relatorio_mensal` na publicação.
 
 **Cuidados obrigatórios:** só conteúdo publicável à família no prompt; nada clínico restrito; sem dados de outros casos; revisão do CM obrigatória antes de publicar; pacote e texto fora de logs.
 **Dependências:** J8, J9 e a configuração do OpenRouter já usada pela transcrição.
 
-- [ ] 11.1 Testes SQL:
+- [x] 11.1 Testes SQL (`scripts/testar-relatorio-mensal-local.sh`, PostgreSQL 17 descartável, 05/12/2026):
   - o pacote do prompt não contém registro de audiência equipe nem de Anamnese, Saúde, Crise ou ficha interna;
   - o pacote contém só o caso pedido;
   - publicar sem revisão é recusado;
   - só o CM responsável vigente ou substituto revisa e publica;
   - a família lê só o publicado.
-- [ ] 11.2 Geração com IA atrás do interruptor, com teste de que nenhum conteúdo vai para log e alternativa determinística em falha.
+- [x] 11.2 Geração com IA atrás do interruptor, com teste de que nenhum conteúdo vai para log e alternativa determinística em falha (`relatorio-mensal-redacao.test.ts`).
 - [ ] 11.3 Telas e ativação. Conferir a política de retenção e treino do provedor antes de dados reais.
 
 ## 12. J12b · Notas fiscais (FR-110) · M · onda 3
@@ -202,8 +203,8 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Servidor:** `financeiro.nota_fiscal`, com anexo no padrão do comprovante de despesa e ligação a cobrança ou linha de repasse.
 **Dependências:** J12a.
 
-- [ ] 12.1 Testes SQL e de anexo: sem arquivo é recusado; negativas por perfil.
-- [ ] 12.2 Telas e ativação.
+- [x] 12.1 Testes SQL e de anexo: sem arquivo é recusado; negativas por perfil.
+- [x] 12.2 Telas e ativação.
 
 ## 13. J12c · Repasse legível e por sessão (FR-110) · M · onda 3
 
@@ -439,7 +440,7 @@ Pedido do dono: mapa visual da rede, com a pessoa no centro e família, profissi
 
 **Dados:** três campos opcionais dentro do JSON cifrado da versão (`natureza`, `servico`, `publicar_familia`), sem migration de dados. Serviço dispensa vínculo. Registro antigo sem os campos aparece só com o tipo e não é publicado.
 
-**Servidor:** migration `20261213000000_rede_cuidado_familia.sql` (renumerada em 05/12 acima da `main` e dos PRs abertos; conferir de novo no merge) com `api.rede_cuidado_familia` security definer: devolve o envelope da versão vigente só a familiar ativo com acesso vigente, Portal e Rede ligados, auditando tudo. A rota `/api/familiar/pacientes/:paciente_id/rede` (domínio exclusivo `rede-familia` da agregadora `api`, E12) decifra no servidor e entrega só nome, grupo e tipo de serviço das pessoas publicadas.
+**Servidor:** migration `20261213500000_rede_cuidado_familia.sql` (renumerada em 05/12 acima da `main` e dos PRs abertos; conferir de novo no merge) com `api.rede_cuidado_familia` security definer: devolve o envelope da versão vigente só a familiar ativo com acesso vigente, Portal e Rede ligados, auditando tudo. A rota `/api/familiar/pacientes/:paciente_id/rede` (domínio exclusivo `rede-familia` da agregadora `api`, E12) decifra no servidor e entrega só nome, grupo e tipo de serviço das pessoas publicadas.
 
 - [x] 26.1 Testes SQL (`scripts/testar-rede-familia-local.sh`): Portal ou Rede desligados → 404; rede vazia; familiar legado e gerenciado recebem a versão vigente do próprio caso; outro caso, sessão trocada, sessão nula, Administradora e Profissional com vínculo recusados; revogação imediata; policy de defesa do dono do Portal; grants estreitos; auditoria permitida e negada.
 - [x] 26.2 Contrato e rota: validação aceita registro antigo; projeção da família sem natureza, contato, observação ou não publicado (Vitest do contrato e da rota com cofre simulado).

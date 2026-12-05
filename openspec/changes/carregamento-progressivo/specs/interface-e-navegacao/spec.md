@@ -24,6 +24,16 @@ Quando a aba guarda um acesso, a abertura SHALL pedir a consulta de sessão ante
 - **WHEN** a aba não guarda acesso, ou o retorno do Google não corresponde ao fluxo da aba
 - **THEN** nada é pedido antes da casca e a tela de entrada aparece como antes
 
+#### Scenario: barra da família estável
+
+- **WHEN** a família com uma pessoa vinculada abre o app e a lista de vínculos ainda está em leitura, ou o Portal está montando
+- **THEN** a barra mantém a altura do começo ao fim, com o título e o caminho disponíveis ao leitor de tela
+
+#### Scenario: título da barra fora da entrada
+
+- **WHEN** a família abre direto uma rota que não depende da lista de vínculos, ou a lista falha
+- **THEN** o título da barra aparece normalmente
+
 #### Scenario: primeira dobra da Central
 
 - **WHEN** a Administradora abre a Central e os avisos ainda não responderam

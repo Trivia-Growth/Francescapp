@@ -348,7 +348,11 @@ function registrarRede(pagina, origem, cenario) {
 
 async function medirFase(pagina, rede, nome, alvo, desde, formato) {
   await pagina.waitForFunction(() => !!window.provaFrancescato.fase.marcas.acao);
-  if (alvo === 'ficha') await pagina.getByText(objetivo, { exact: false }).first().waitFor();
+  if (alvo === 'ficha') {
+    // A Visão lê cada bloco quando ele chega perto da vista (carregamento progressivo).
+    await pagina.locator('[data-bloco="objetivos"]').scrollIntoViewIfNeeded();
+    await pagina.getByText(objetivo, { exact: false }).first().waitFor();
+  }
   await rede.estabilizar();
   const resultado = await pagina.evaluate(() => {
     const { fase, deslocamentos } = window.provaFrancescato;
@@ -696,6 +700,11 @@ async function medirInteracao(pagina, rede, cenario, formato, medir) {
 async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
   const ficha = pagina.locator('#ficha-view');
   const objetivoDaFicha = ficha.getByText(objetivo, { exact: false }).first();
+  // A Visão lê o Plano quando o bloco chega perto da vista (carregamento progressivo).
+  const esperarObjetivoDaFicha = async () => {
+    await ficha.locator('[data-bloco="objetivos"]').scrollIntoViewIfNeeded();
+    await objetivoDaFicha.waitFor();
+  };
   const linhaAlvo = pagina.locator(`${linha}[data-paciente-id="${casoForaDaPagina.id}"]`);
   await pagina.locator(linha).first().waitFor();
   assert.equal(await linhaAlvo.count(), 0, 'O caso só aparece na página seguinte');
@@ -710,7 +719,7 @@ async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
     assert.equal(leituraAnterior().estado, 'pendente');
     cenario.vinculoRevogado = true;
   } else {
-    await objetivoDaFicha.waitFor();
+    await esperarObjetivoDaFicha();
     await rede.estabilizar();
   }
   const desde = rede.rede.length;
@@ -734,7 +743,7 @@ async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
 
   if (status === 200) {
     await ficha.waitFor();
-    await objetivoDaFicha.waitFor();
+    await esperarObjetivoDaFicha();
   } else {
     if (status === 401) {
       await pagina.locator('#login-view').waitFor();

@@ -4,6 +4,13 @@ import {
   statusErroHttp,
   type CodigoErro,
 } from '../../../packages/contracts/src/erros.ts';
+import {
+  caminhoNotasFiscais,
+  consultaNotasFiscaisSchema,
+  notaRegistradaSchema,
+  notasFiscaisSchema,
+  registrarNotaFiscalSchema,
+} from '../../../packages/contracts/src/financeiro-notas-fiscais.ts';
 import { financeiroHttp } from '../../../packages/contracts/src/financeiro-http.ts';
 import { TAMANHO_MAXIMO_COMPROVANTE_BYTES } from '../../../packages/contracts/src/financeiro.ts';
 import { comporFinanceiroNativo } from './compor-financeiro-nativo.ts';
@@ -85,6 +92,9 @@ type Rota =
   | { tipo: 'retificarDespesa'; despesa_id: string }
   | { tipo: 'comprovante'; paciente_id: string; despesa_id: string }
   | { tipo: 'apuracao' }
+  | { tipo: 'listarNotasFiscais' }
+  | { tipo: 'registrarNotaFiscal' }
+  | { tipo: 'lerAnexoFiscal'; nota_id: string }
   | { tipo: 'receitaCaso'; paciente_id: string }
   | { tipo: 'avulsosSugeridos'; paciente_id: string }
   | { tipo: 'extrato' }
@@ -109,6 +119,9 @@ function reconhecer(pathname: string): Rota | null {
   if (pathname === '/api/financeiro/contratos') return { tipo: 'registrarContrato' };
   if (pathname === '/api/financeiro/cobrancas') return { tipo: 'registrarCobranca' };
   if (pathname === '/api/financeiro/recebimentos') return { tipo: 'registrarRecebimento' };
+  if (pathname === caminhoNotasFiscais) return { tipo: 'listarNotasFiscais' };
+  const anexo = /^\/api\/financeiro\/notas-fiscais\/([^/]+)\/anexo$/.exec(pathname);
+  if (anexo?.[1]) return { tipo: 'lerAnexoFiscal', nota_id: anexo[1] };
   let m = /^\/api\/financeiro\/concessoes\/([^/]+)\/conversao$/.exec(pathname);
   if (m?.[1]) return { tipo: 'converterConta', concessao_id: m[1] };
   m = /^\/api\/financeiro\/profissionais\/([^/]+)\/valores-acordados$/.exec(pathname);
@@ -148,8 +161,11 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
       const metodo = request.method;
       // A concessão usa um caminho só: GET lista, POST grava (conceder e revogar).
       if (rota.tipo === 'listarConcessoes' && metodo === 'POST') rota = { tipo: 'gravarConcessao' };
+      if (rota.tipo === 'listarNotasFiscais' && metodo === 'POST')
+        rota = { tipo: 'registrarNotaFiscal' };
       const escrita =
         rota.tipo === 'gravarConcessao' ||
+        rota.tipo === 'registrarNotaFiscal' ||
         rota.tipo === 'converterConta' ||
         rota.tipo === 'registrarValor' ||
         rota.tipo === 'registrarDespesa' ||
@@ -163,7 +179,10 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
         (rota.tipo === 'comprovante' && metodo === 'POST');
       if (escrita ? metodo !== 'POST' : metodo !== 'GET') return erro('nao_encontrado');
       const comConsulta =
-        rota.tipo === 'apuracao' || rota.tipo === 'extrato' || rota.tipo === 'avulsosSugeridos';
+        rota.tipo === 'listarNotasFiscais' ||
+        rota.tipo === 'apuracao' ||
+        rota.tipo === 'extrato' ||
+        rota.tipo === 'avulsosSugeridos';
       if (url.hash || (url.search && !comConsulta)) return erro('entrada_invalida');
       if (!uuidSchema.safeParse(request.headers.get('x-sessao')).success)
         return erro('nao_autenticado');
@@ -181,6 +200,42 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
             return erro('entrada_invalida');
         }
         switch (rota.tipo) {
+          case 'listarNotasFiscais': {
+            const consulta = consultaNotasFiscaisSchema.safeParse(
+              Object.fromEntries(url.searchParams),
+            );
+            if (!consulta.success) return erro('entrada_invalida');
+            comando = { operacao: 'listarNotasFiscais', ...consulta.data };
+            break;
+          }
+          case 'registrarNotaFiscal': {
+            const corpo = registrarNotaFiscalSchema.safeParse(
+              await lerCorpo(request, LIMITE_CORPO_COMPROVANTE),
+            );
+            if (!corpo.success) return erro('entrada_invalida');
+            const { anexo, ...nota } = corpo.data;
+            const bytes = Uint8Array.from(atob(anexo.arquivo_base64), (letra) =>
+              letra.charCodeAt(0),
+            );
+            if (
+              bytes.byteLength !== anexo.tamanho_bytes ||
+              tipoDosBytesComprovante(bytes) !== anexo.mime_type
+            )
+              return erro('entrada_invalida');
+            comando = {
+              operacao: 'registrarNotaFiscal',
+              ...nota,
+              bytes,
+              mime_type: anexo.mime_type,
+            };
+            break;
+          }
+          case 'lerAnexoFiscal': {
+            const nota = uuidSchema.safeParse(rota.nota_id);
+            if (!nota.success) return erro('entrada_invalida');
+            comando = { operacao: 'lerAnexoFiscal', nota_id: nota.data };
+            break;
+          }
           case 'audiencia': {
             contrato = financeiroHttp.consultarAudiencia;
             comando = { operacao: 'consultarAudiencia' };
@@ -427,7 +482,7 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
         });
         const resultado = await comporFinanceiroNativo(pedido, comando, dependencias);
         if (!resultado.ok) return erro(resultado.erro.codigo, resultado.request_id);
-        if (comando.operacao === 'lerComprovante') {
+        if (comando.operacao === 'lerComprovante' || comando.operacao === 'lerAnexoFiscal') {
           const bytes = financeiroHttp.consultarComprovante.saida.parse(resultado.dados);
           const tipo = tipoDosBytesComprovante(bytes);
           // Tipo decidido pelos bytes guardados. Sem tipo reconhecido não há entrega: um
@@ -437,13 +492,22 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
             headers: {
               ...headers,
               'Content-Type': tipo,
-              'Content-Disposition': 'attachment; filename="comprovante"',
+              'Content-Disposition':
+                comando.operacao === 'lerAnexoFiscal'
+                  ? 'attachment; filename="anexo-fiscal"'
+                  : 'attachment; filename="comprovante"',
               'Content-Length': String(bytes.byteLength),
               'Content-Security-Policy': "default-src 'none'; sandbox",
             },
           });
         }
-        const dados = contrato?.saida.parse(resultado.dados);
+        const saida =
+          comando.operacao === 'listarNotasFiscais'
+            ? notasFiscaisSchema
+            : comando.operacao === 'registrarNotaFiscal'
+              ? notaRegistradaSchema
+              : contrato?.saida;
+        const dados = saida?.parse(resultado.dados);
         return Response.json({ dados, request_id: resultado.request_id }, { headers });
       } catch (erroResposta) {
         return erro(
