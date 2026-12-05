@@ -346,6 +346,35 @@ begin
   'vigencia_fim','2026-11-30','dia_vencimento',10,'motivo_retificacao_cifrado',pg_temp.fr_env())),'C3_ENCERRA');
  perform pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.registrar_contrato_familia',jsonb_build_object('contrato_id',gen_random_uuid(),'paciente_id',p1,
   'valor_mensal_centavos',330000,'valor_turno_avulso_centavos',27000,'vigencia_inicio','2026-12-01','vigencia_fim',null,'dia_vencimento',10)),'C3_REAJUSTE');
+ -- Dois contratos no mesmo mês (P2: um termina em 15/01, outro começa em 16/01): só UMA
+ -- mensalidade de janeiro, nem pelo segundo contrato, nem em corrida (índice único por caso e mês).
+ perform pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.registrar_contrato_familia',jsonb_build_object('contrato_id','68000000-0000-4000-8000-0000000000b1',
+  'paciente_id','64000000-0000-4000-8000-000000000002','valor_mensal_centavos',200000,'valor_turno_avulso_centavos',null,
+  'vigencia_inicio','2027-01-01','vigencia_fim','2027-01-15','dia_vencimento',5)),'C3_CONTRATO_X');
+ perform pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.registrar_contrato_familia',jsonb_build_object('contrato_id','68000000-0000-4000-8000-0000000000b2',
+  'paciente_id','64000000-0000-4000-8000-000000000002','valor_mensal_centavos',260000,'valor_turno_avulso_centavos',null,
+  'vigencia_inicio','2027-01-16','vigencia_fim',null,'dia_vencimento',20)),'C3_CONTRATO_Y');
+ perform pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.registrar_cobranca',jsonb_build_object('cobranca_id',gen_random_uuid(),
+  'paciente_id','64000000-0000-4000-8000-000000000002','competencia','2027-01-01','tipo','mensalidade',
+  'contrato_id','68000000-0000-4000-8000-0000000000b1','valor_centavos',200000,'vencimento','2027-01-05')),'C3_MENSALIDADE_X');
+ perform pg_temp.fr_conflito(pg_temp.fr_receita(f,sf,'api.registrar_cobranca',jsonb_build_object('cobranca_id',gen_random_uuid(),
+  'paciente_id','64000000-0000-4000-8000-000000000002','competencia','2027-01-01','tipo','mensalidade',
+  'contrato_id','68000000-0000-4000-8000-0000000000b2','valor_centavos',260000,'vencimento','2027-01-20')),'C3_MENSALIDADE_DUPLA_OUTRO_CONTRATO');
+ if (select count(*) from financeiro.cobranca where paciente_id='64000000-0000-4000-8000-000000000002'
+   and competencia='2027-01-01' and tipo='mensalidade')<>1 then raise exception 'C3_MENSALIDADE_DUPLA_GRAVADA'; end if;
+ -- O índice segura também a escrita direta do dono, sem passar pela RPC.
+ begin
+  insert into financeiro.cobranca(id,cobranca_id,versao,paciente_id,competencia,tipo,contrato_id,valor_centavos,vencimento,autor_usuario_id)
+   values(gen_random_uuid(),gen_random_uuid(),1,'64000000-0000-4000-8000-000000000002','2027-01-01','mensalidade',
+    '68000000-0000-4000-8000-0000000000b2',260000,'2027-01-20',f);
+  raise exception 'C3_INDICE_ACEITOU_DUPLA';
+ exception when unique_violation then null; end;
+ -- O extrato de janeiro dá a mensalidade como lançada para o caso (o botão não reaparece).
+ r:=pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.consultar_extrato_receita',jsonb_build_object('competencia','2027-01-01')),'C3_EXTRATO_JANEIRO');
+ if (select x->>'mensalidade_lancada' from jsonb_array_elements(r#>'{dados,casos}') x
+   where x->>'paciente_id'='64000000-0000-4000-8000-000000000002') is distinct from 'true' then
+  raise exception 'C3_EXTRATO_JANEIRO %',r;
+ end if;
  raise notice 'FASE_C3_REGRAS_OK';
 end $$;
 

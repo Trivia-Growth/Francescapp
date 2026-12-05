@@ -79,9 +79,12 @@ create table financeiro.cobranca (
 );
 create index cobranca_caso_idx on financeiro.cobranca (paciente_id, cobranca_id, versao);
 create index cobranca_competencia_idx on financeiro.cobranca (competencia, paciente_id);
--- Uma mensalidade por contrato e competência; um avulso por turno (ou sessão) realizado. Só a
--- versão 1 entra: as versões seguintes repetem a mesma origem.
-create unique index cobranca_mensalidade_unica on financeiro.cobranca (contrato_id, competencia)
+-- Uma mensalidade por CASO e competência, qualquer que seja o contrato: dois contratos que se
+-- sucedem no mesmo mês não geram cobrança dupla (o valor do mês, se for misto, é ajustado
+-- corrigindo a mensalidade lançada). A cancelada continua ocupando o mês: volta por correção.
+-- Um avulso por turno (ou sessão) realizado. Só a versão 1 entra: as versões seguintes repetem
+-- caso, competência e origem, que a correção não muda.
+create unique index cobranca_mensalidade_unica on financeiro.cobranca (paciente_id, competencia)
   where versao = 1 and tipo = 'mensalidade';
 create unique index cobranca_origem_unica on financeiro.cobranca (origem_tipo, origem_id)
   where versao = 1 and origem_id is not null;
@@ -302,7 +305,7 @@ begin
               'valor_mensal_centavos', v.valor_mensal_centavos,
               'valor_turno_avulso_centavos', v.valor_turno_avulso_centavos,
               'dia_vencimento', v.dia_vencimento) from vigentes v where v.paciente_id = k.paciente_id),
-          'mensalidade_lancada', exists(select 1 from cobrancas b join vigentes v on v.contrato_id = b.contrato_id
+          'mensalidade_lancada', exists(select 1 from cobrancas b
               where b.paciente_id = k.paciente_id and b.tipo = 'mensalidade'),
           'cobrado_centavos', (select coalesce(sum(b.valor_centavos), 0) from cobrancas b
               where b.paciente_id = k.paciente_id and not b.cancelada),

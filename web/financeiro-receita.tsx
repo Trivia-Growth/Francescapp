@@ -610,7 +610,7 @@ function LinhaMes({
                 {
                   sucesso: 'Mensalidade lançada.',
                   conflito:
-                    'A mensalidade deste mês já foi lançada ou o contrato não vale neste mês.',
+                    'Esta família já tem mensalidade neste mês (uma por mês, mesmo com troca de contrato) ou o contrato não vale neste mês.',
                 },
                 aoLancar,
               )

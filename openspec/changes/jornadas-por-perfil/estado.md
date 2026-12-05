@@ -24,7 +24,7 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 - Sem imagem de referência para o Financeiro: a comparação é com o build anterior (`antes-financeiro-*`).
 - 9.3: revisão independente (com rerrevisão) e `verificar:ativacao` verde no servidor; evidência em `tasks.md`.
 - Próximo: CI verde no PR #230 e teste do solicitante pelo roteiro "Como testar". J12b (NF ligada a `cobranca_id`) e J12c (repasse por turno ou sessão) usam este modelo.
-- Limitações registradas: sem imagem de referência do Financeiro; mensalidade cancelada só volta por correção; dois contratos no mesmo mês podem ser cobrados; leituras limitadas a 2.000 lançamentos por caso.
+- Limitações registradas: sem imagem de referência do Financeiro; mensalidade cancelada só volta por correção; leituras limitadas a 2.000 lançamentos por caso.
 
 ## Próximo passo
 

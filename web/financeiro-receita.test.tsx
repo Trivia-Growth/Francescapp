@@ -152,7 +152,7 @@ describe('cobranças do mês', () => {
     await tela.findByText(/Não foi salvo\./);
     fireEvent.click(tela.getByRole('button', { name: 'Lançar mensalidade' }));
     await tela.findByText(
-      'A mensalidade deste mês já foi lançada ou o contrato não vale neste mês.',
+      'Esta família já tem mensalidade neste mês (uma por mês, mesmo com troca de contrato) ou o contrato não vale neste mês.',
     );
     expect(tela.queryByText('Mensalidade lançada.')).toBeNull();
     const [primeira, segunda] = registrarCobranca.mock.calls as [
