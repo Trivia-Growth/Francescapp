@@ -80,6 +80,42 @@ export function lerRotaFicha(hash: string): RotaFicha | null {
   return { id: id.toLowerCase(), secao };
 }
 
+/** Todas as seções que a Ficha sabe montar, de qualquer perfil. Endereço com uma delas fora
+ *  do acesso da conta é recusa anunciada; outro texto é só endereço desconhecido. */
+const SECOES_CONHECIDAS = new Set([
+  'visao',
+  'linha-tempo',
+  'diario',
+  'pendencias',
+  'tarefas',
+  'documentos',
+  'plano',
+  'orientacoes',
+  'encaminhamentos',
+  'anamnese',
+  'saude',
+  'crise',
+  'contexto',
+  'rede',
+  'meu-turno',
+  'execucao-cuidado',
+  'escala-turnos',
+  'cadastro',
+  'equipe',
+  'exportacao',
+  'acesso-familia',
+  'dados',
+  'relatorios-turno',
+  'agenda-familiar',
+  'falar-com-equipe',
+  'mensagens-familia',
+]);
+export const ACESSO_NEGADO_SECAO = 'Você não tem acesso a esta seção.';
+
+export function secaoConhecidaDaFicha(secao: string): boolean {
+  return SECOES_CONHECIDAS.has(secao);
+}
+
 export function hashFicha(id: string, secao: string): string {
   return `#paciente/${id}/${secao}`;
 }

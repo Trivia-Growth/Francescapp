@@ -118,6 +118,7 @@ export const respostaAnamnesePrivadaSchema = z.discriminatedUnion('ok', [
     .object({
       ok: z.literal(true),
       repeticao: z.boolean(),
+      pode_editar: z.boolean().optional(),
       dados: z
         .object({
           registro_id: uuidSchema,

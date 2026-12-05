@@ -137,11 +137,11 @@ async function verificarBusca(pagina, rede, formato, perfil, destino) {
     return { disponivel: false };
   }
   const touch = formato.width < 700;
-  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
-  const abrir = touch ? busca.getByRole('button', { name: 'Buscar destinos' }) : campo;
+  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+  const abrir = touch ? busca.getByRole('button', { name: 'Buscar pessoas e destinos' }) : campo;
   const resultados = busca.locator('.casca-busca-resultados');
-  const escopo = resultados.getByText('Destinos disponíveis para seu perfil.');
-  const estadoVazio = resultados.getByText('Nenhum destino encontrado.');
+  const escopo = resultados.getByText('Pessoas e destinos disponíveis para seu perfil.');
+  const estadoVazio = resultados.getByText('Nada encontrado.');
   const resultado = (nome) => resultados.getByRole('link', { name: nome, exact: true });
   const agir = touch ? (alvo) => alvo.tap() : (alvo) => alvo.click();
   const etapas = [];
@@ -166,7 +166,9 @@ async function verificarBusca(pagina, rede, formato, perfil, destino) {
     assert.ok(await focoVisivel(abrir), 'Acionador da busca com foco visível');
     if (touch) await pagina.keyboard.press('Enter');
     await expect(campo).toBeFocused();
-    await expect(campo).toHaveAccessibleDescription('Destinos disponíveis para seu perfil.');
+    await expect(campo).toHaveAccessibleDescription(
+      'Pessoas e destinos disponíveis para seu perfil.',
+    );
     await expect(escopo).toBeVisible();
     semOverflow(await medidasDaTela(pagina, fila));
   });

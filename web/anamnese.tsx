@@ -77,8 +77,15 @@ export function lerRoteiroAnamnese(linhas: readonly string[]): Sugestao[] {
   return sugestoes;
 }
 
-type Servico = {
-  consultarAnamnese(pacienteId: string): Promise<Anamnese | null>;
+type Servico = (
+  | { consultarAnamnese(pacienteId: string): Promise<Anamnese | null> }
+  | {
+      consultarAnamneseParaFicha(pacienteId: string): Promise<{
+        dados: Anamnese | null;
+        podeEditar: boolean;
+      }>;
+    }
+) & {
   consultarHistoricoAnamnese?(pacienteId: string, antesVersao?: number): Promise<Anamnese | null>;
   salvarAnamnese(pacienteId: string, entrada: SalvarAnamnese, chave: string): Promise<Anamnese>;
 };
@@ -155,7 +162,10 @@ function exibirDataCivil(iso: string): string {
   return ano && mes && dia ? `${dia}/${mes}/${ano}` : iso;
 }
 
-type Consulta = { fase: 'carregando' } | { fase: 'pronta' } | { fase: 'erro'; erro: unknown };
+type Consulta =
+  | { fase: 'carregando' }
+  | { fase: 'pronta'; podeEditar: boolean }
+  | { fase: 'erro'; erro: unknown };
 type LinhaHistorico = { chave: string; tipo: 'secao' | 'resposta'; texto: string };
 
 export function TelaAnamnese({
@@ -346,16 +356,20 @@ export function TelaAnamnese({
   useEffect(() => {
     let valida = true;
     definirConsulta({ fase: 'carregando' });
-    servicoAtual.current
-      .consultarAnamnese(pacienteId)
-      .then((resultado) => {
+    const servico = servicoAtual.current;
+    const leitura =
+      'consultarAnamneseParaFicha' in servico
+        ? servico.consultarAnamneseParaFicha(pacienteId)
+        : servico.consultarAnamnese(pacienteId).then((dados) => ({ dados, podeEditar: true }));
+    leitura
+      .then(({ dados, podeEditar }) => {
         if (!valida) return;
         flushSync(() => {
-          aplicar(resultado);
+          aplicar(dados);
           definirAviso('');
           definirRetryVisivel(false);
           definirConflitoVersao(false);
-          definirConsulta({ fase: 'pronta' });
+          definirConsulta({ fase: 'pronta', podeEditar });
         });
       })
       .catch((erro: unknown) => {
@@ -481,6 +495,7 @@ export function TelaAnamnese({
   }, [pacienteId, definirPendente, descartarAcesso, aplicar]);
 
   function enviarFormulario(_formulario: HTMLFormElement) {
+    if (consulta.fase !== 'pronta' || !consulta.podeEditar) return;
     if (pendenteRef.current || conflitoVersao) return;
     const novaSecao = leitura(envelope.current, ID_NOVA_SECAO).trim();
     const novoCampo = leitura(envelope.current, ID_NOVO_CAMPO).trim();
@@ -620,6 +635,11 @@ export function TelaAnamnese({
         <header className="grid min-w-0 gap-sistema-2">
           <h2 className="m-0 font-sans text-secao">Anamnese de coordenação</h2>
           <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
+          {!consulta.podeEditar ? (
+            <p className="m-0 text-corpo text-sistema-texto-secundario">
+              Consulta administrativa. A edição exige vínculo ativo com o caso.
+            </p>
+          ) : null}
           {secoes.length ? null : (
             <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
               Nenhuma pergunta registrada ainda.
@@ -648,149 +668,170 @@ export function TelaAnamnese({
                   <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
                     {tituloDoGrupo}
                   </p>
-                  <SelecaoAprimorada
-                    id={`${PREFIXO_ESTADO}${entrada.id}`}
-                    classeEnvelope="mb-0 max-w-formulario"
-                    rotulo="Estado"
-                    defaultValue={entrada.inicial?.estado ?? 'pendente'}
-                  >
-                    {ESTADOS.map(([valor, texto]) => (
-                      <option key={valor} value={valor}>
-                        {texto}
-                      </option>
-                    ))}
-                  </SelecaoAprimorada>
-                  <AreaTexto
-                    id={`anamnese-valor-${entrada.id}`}
-                    rotulo="Resposta"
-                    classeEnvelope="mb-0 max-w-formulario"
-                    linhas={3}
-                    disabled={estado !== 'informado'}
-                    defaultValue={
-                      entrada.inicial?.estado === 'informado' ? entrada.inicial.valor : ''
-                    }
-                  />
-                  <Campo
-                    id={`anamnese-fonte-${entrada.id}`}
-                    rotulo="Fonte"
-                    classeEnvelope="mb-0 max-w-formulario"
-                    disabled={estado === 'pendente'}
-                    defaultValue={
-                      entrada.inicial && entrada.inicial.estado !== 'pendente'
-                        ? entrada.inicial.fonte
-                        : ''
-                    }
-                  />
-                  <CampoData
-                    id={`anamnese-data-${entrada.id}`}
-                    rotulo="Data"
-                    classeEnvelope="mb-0 max-w-formulario"
-                    disabled={estado === 'pendente'}
-                    defaultValue={
-                      entrada.inicial && entrada.inicial.estado !== 'pendente'
-                        ? entrada.inicial.data
-                        : ''
-                    }
-                  />
+                  {!consulta.podeEditar ? (
+                    <div className="grid min-w-0 gap-sistema-2 text-corpo">
+                      <p className="m-0">{ESTADOS.find(([valor]) => valor === estado)?.[1]}</p>
+                      {entrada.inicial?.estado === 'informado' ? (
+                        <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                          {entrada.inicial.valor}
+                        </p>
+                      ) : null}
+                      {entrada.inicial && entrada.inicial.estado !== 'pendente' ? (
+                        <p className="m-0 wrap-anywhere text-sistema-texto-secundario">
+                          {entrada.inicial.fonte} · {exibirDataCivil(entrada.inicial.data)}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <>
+                      <SelecaoAprimorada
+                        id={`${PREFIXO_ESTADO}${entrada.id}`}
+                        classeEnvelope="mb-0 max-w-formulario"
+                        rotulo="Estado"
+                        defaultValue={entrada.inicial?.estado ?? 'pendente'}
+                      >
+                        {ESTADOS.map(([valor, texto]) => (
+                          <option key={valor} value={valor}>
+                            {texto}
+                          </option>
+                        ))}
+                      </SelecaoAprimorada>
+                      <AreaTexto
+                        id={`anamnese-valor-${entrada.id}`}
+                        rotulo="Resposta"
+                        classeEnvelope="mb-0 max-w-formulario"
+                        linhas={3}
+                        disabled={estado !== 'informado'}
+                        defaultValue={
+                          entrada.inicial?.estado === 'informado' ? entrada.inicial.valor : ''
+                        }
+                      />
+                      <Campo
+                        id={`anamnese-fonte-${entrada.id}`}
+                        rotulo="Fonte"
+                        classeEnvelope="mb-0 max-w-formulario"
+                        disabled={estado === 'pendente'}
+                        defaultValue={
+                          entrada.inicial && entrada.inicial.estado !== 'pendente'
+                            ? entrada.inicial.fonte
+                            : ''
+                        }
+                      />
+                      <CampoData
+                        id={`anamnese-data-${entrada.id}`}
+                        rotulo="Data"
+                        classeEnvelope="mb-0 max-w-formulario"
+                        disabled={estado === 'pendente'}
+                        defaultValue={
+                          entrada.inicial && entrada.inicial.estado !== 'pendente'
+                            ? entrada.inicial.data
+                            : ''
+                        }
+                      />
+                    </>
+                  )}
                 </fieldset>
               );
             })}
           </div>
 
-          {faltantes.length ? (
-            <div className="grid min-w-0 justify-items-start gap-3">
-              <SelecaoAprimorada
-                id="anamnese-sugeridas"
-                rotulo="Perguntas sugeridas"
-                classeEnvelope="mb-0 w-full max-w-formulario"
-                value=""
-                disabled={travado}
-                onChange={(evento) => {
-                  const escolhida = faltantes[Number(evento.currentTarget.value)];
-                  if (escolhida && !existe(escolhida.secao, escolhida.campo))
-                    acrescentar([escolhida]);
-                }}
-              >
-                <option value="">Escolha uma pergunta sugerida</option>
-                {faltantes.map(({ secao, campo }, indice) => (
-                  <option key={`${secao}::${campo}`} value={String(indice)}>
-                    {`${secao} — ${campo}`}
-                  </option>
-                ))}
-              </SelecaoAprimorada>
-              <Botao
-                className="m-0"
-                peso="secundario"
-                disabled={travado}
-                aoAtivar={() => acrescentar(faltantes)}
-              >
-                Adicionar todas as sugeridas
-              </Botao>
-            </div>
-          ) : null}
+          {consulta.podeEditar ? (
+            <>
+              {faltantes.length ? (
+                <div className="grid min-w-0 justify-items-start gap-3">
+                  <SelecaoAprimorada
+                    id="anamnese-sugeridas"
+                    rotulo="Perguntas sugeridas"
+                    classeEnvelope="mb-0 w-full max-w-formulario"
+                    value=""
+                    disabled={travado}
+                    onChange={(evento) => {
+                      const escolhida = faltantes[Number(evento.currentTarget.value)];
+                      if (escolhida && !existe(escolhida.secao, escolhida.campo))
+                        acrescentar([escolhida]);
+                    }}
+                  >
+                    <option value="">Escolha uma pergunta sugerida</option>
+                    {faltantes.map(({ secao, campo }, indice) => (
+                      <option key={`${secao}::${campo}`} value={String(indice)}>
+                        {`${secao} — ${campo}`}
+                      </option>
+                    ))}
+                  </SelecaoAprimorada>
+                  <Botao
+                    className="m-0"
+                    peso="secundario"
+                    disabled={travado}
+                    aoAtivar={() => acrescentar(faltantes)}
+                  >
+                    Adicionar todas as sugeridas
+                  </Botao>
+                </div>
+              ) : null}
 
-          <div className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
-            <Campo
-              id={ID_NOVA_SECAO}
-              rotulo="Outra seção"
-              classeEnvelope="mb-0 max-w-formulario"
-              disabled={temPendente}
-            />
-            <Campo
-              id={ID_NOVO_CAMPO}
-              rotulo="Outro campo"
-              classeEnvelope="mb-0 max-w-formulario"
-              disabled={temPendente}
-            />
-          </div>
+              <div className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+                <Campo
+                  id={ID_NOVA_SECAO}
+                  rotulo="Outra seção"
+                  classeEnvelope="mb-0 max-w-formulario"
+                  disabled={temPendente}
+                />
+                <Campo
+                  id={ID_NOVO_CAMPO}
+                  rotulo="Outro campo"
+                  classeEnvelope="mb-0 max-w-formulario"
+                  disabled={temPendente}
+                />
+              </div>
 
-          <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
-            <Botao
-              className="m-0"
-              peso="secundario"
-              disabled={travado}
-              aoAtivar={adicionarDigitado}
-            >
-              Adicionar campo
-            </Botao>
-            <Botao
-              className="m-0"
-              id="anamnese-salvar"
-              peso="principal"
-              tipo="submit"
-              disabled={travado || conflitoVersao}
-              aria-busy={(enviando && !retryVisivel) || undefined}
-            >
-              Salvar anamnese
-              {enviando && !retryVisivel ? <Indicador /> : null}
-            </Botao>
-            {retryVisivel ? (
-              <Botao
-                className="m-0"
-                peso="secundario"
-                disabled={enviando}
-                aria-busy={enviando || undefined}
-                aoAtivar={() => void enviar()}
-              >
-                Tentar confirmar salvamento
-                {enviando ? <Indicador /> : null}
-              </Botao>
-            ) : null}
-          </div>
+              <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
+                <Botao
+                  className="m-0"
+                  peso="secundario"
+                  disabled={travado}
+                  aoAtivar={adicionarDigitado}
+                >
+                  Adicionar campo
+                </Botao>
+                <Botao
+                  className="m-0"
+                  id="anamnese-salvar"
+                  peso="principal"
+                  tipo="submit"
+                  disabled={travado || conflitoVersao}
+                  aria-busy={(enviando && !retryVisivel) || undefined}
+                >
+                  Salvar anamnese
+                  {enviando && !retryVisivel ? <Indicador /> : null}
+                </Botao>
+                {retryVisivel ? (
+                  <Botao
+                    className="m-0"
+                    peso="secundario"
+                    disabled={enviando}
+                    aria-busy={enviando || undefined}
+                    aoAtivar={() => void enviar()}
+                  >
+                    Tentar confirmar salvamento
+                    {enviando ? <Indicador /> : null}
+                  </Botao>
+                ) : null}
+              </div>
 
-          {/* Um recado por vez, no mesmo nó de antes: é onde as provas e os leitores de
+              {/* Um recado por vez, no mesmo nó de antes: é onde as provas e os leitores de
               tela já procuram. */}
-          {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram dentro do formulário. */}
-          <p
-            role="status"
-            aria-live="polite"
-            data-tone={conflitoVersao ? 'error' : undefined}
-            className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
-          >
-            {aviso}
-          </p>
-
-          {oferecerHistorico ? (
+              {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram dentro do formulário. */}
+              <p
+                role="status"
+                aria-live="polite"
+                data-tone={conflitoVersao ? 'error' : undefined}
+                className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+              >
+                {aviso}
+              </p>
+            </>
+          ) : null}
+          {consulta.podeEditar && oferecerHistorico ? (
             <section data-historico="" className="grid min-w-0 justify-items-start gap-3">
               <h3 className="m-0 font-sans text-item">Histórico de versões</h3>
               <Botao
