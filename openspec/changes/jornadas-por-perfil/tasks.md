@@ -147,17 +147,29 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 **Aceite:** cenários de FR-105.
 
-## 11. J11 · Relatório mensal à família (FR-109) · M · onda 3
+## 11. J11 · Relatório mensal à família (FR-109) · M/G · onda 3
 
-**Objetivo:** rascunho mensal automático que o CM revisa e publica.
-**Telas:** na Ficha, lista de relatórios com editor. No Portal, relatórios publicados.
-**Servidor:** job mensal (pg_cron) que compila os itens publicados no mês em `cadastro.relatorio_mensal_familia`, mais as RPCs de edição e publicação. Aviso J8. Sem IA na v1: o uso de IA está pendente de decisão do solicitante.
-**Dependências:** J8, J9.
+**Objetivo:** rascunho mensal escrito por IA a partir dos registros publicáveis do mês, que o CM revisa e publica.
+**Telas:** na Ficha, lista de relatórios com editor e marcação "revisado". No Portal, só os publicados.
+**Servidor:**
+- job mensal (pg_cron) que monta o pacote publicável por caso;
+- chamada ao OpenRouter, uma por caso;
+- `cadastro.relatorio_mensal_familia` (rascunho, revisão e publicação versionados);
+- RPCs de edição, revisão e publicação;
+- interruptor `ffcm.relatorio_mensal.ia_ativa`, com compilação determinística como alternativa;
+- aviso J8 na publicação.
 
-- [ ] 11.1 Testes SQL: conteúdo interno não entra; só o CM responsável publica; a família lê só o publicado.
-- [ ] 11.2 Telas e ativação.
+**Cuidados obrigatórios:** só conteúdo publicável à família no prompt; nada clínico restrito; sem dados de outros casos; revisão do CM obrigatória antes de publicar; pacote e texto fora de logs.
+**Dependências:** J8, J9 e a configuração do OpenRouter já usada pela transcrição.
 
-**Aceite:** cenários de FR-109.
+- [ ] 11.1 Testes SQL:
+  - o pacote do prompt não contém registro de audiência equipe nem de Anamnese, Saúde, Crise ou ficha interna;
+  - o pacote contém só o caso pedido;
+  - publicar sem revisão é recusado;
+  - só o CM responsável vigente ou substituto revisa e publica;
+  - a família lê só o publicado.
+- [ ] 11.2 Geração com IA atrás do interruptor, com teste de que nenhum conteúdo vai para log e alternativa determinística em falha.
+- [ ] 11.3 Telas e ativação. Conferir a política de retenção e treino do provedor antes de dados reais.
 
 ## 12. J12b · Notas fiscais (FR-110) · M · onda 3
 
