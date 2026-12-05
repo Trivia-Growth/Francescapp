@@ -113,7 +113,7 @@ it('revogar: motivo com a AAD da revogação e sem HMAC', async () => {
 });
 
 it('listar: decifra nome e e-mail da conta e não devolve envelope cifrado', async () => {
-  const aad = (campo: string) => ({
+  const aad = (campo: 'nome' | 'email') => ({
     tabela: 'identidade.acesso_gerenciado' as const,
     registro_id: conta,
     campo,
