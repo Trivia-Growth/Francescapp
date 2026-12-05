@@ -7,7 +7,7 @@ Evidência do [PR #217](https://github.com/Trivia-Growth/Francescapp/pull/217) (
 - O roteiro é [`scripts/prova-celular/jornadas-lateral-conectada.sh`](../../../scripts/prova-celular/jornadas-lateral-conectada.sh), com o Playwright em [`.ts`](../../../scripts/prova-celular/jornadas-lateral-conectada.ts). Ele usa a mesma semente, as mesmas cinco contas e o mesmo encaminhamento à agregadora `api` da auditoria de jornadas de 04/12/2026. Os dois builds rodam na mesma pilha.
 - A pilha é descartável (`pnpm run pilha rodar`). No slot 1 as leituras funcionam; nos slots 2 e 3, nesta data, as leituras de dados responderam 503 (limitação de bancada a investigar no roteiro de slots), por isso a rodada final foi feita no slot 1.
 - Para cada perfil, a 1440 px o roteiro clica em cada item da lateral e a 390 px em cada item da barra e da gaveta “Mais”. Cada clique parte da entrada. A **tela** é o endereço com `#carteira/<atalho>` e `#carteira/pendencias` contados como a mesma lista. Diálogo novo conta como tela própria.
-- “Financeiro” é a conta Profissional com habilitação financeira e vínculo a P31, como na auditoria. O perfil de conta `financeiro` (D1) ainda não existe na sessão. A lateral só financeira dele está provada em `web/navegacao-casca.test.tsx`.
+- “Financeiro” é a conta Profissional com habilitação financeira e vínculo a P31, como na auditoria. O perfil de conta `financeiro` (D1) já existe na sessão desde a fatia 7 (#219), mas o roteiro conectado não o exercita; a lateral dele, sem busca de pessoas e sem seções de caso, está provada em `web/navegacao-casca.test.tsx` e nos testes da fatia 7.
 
 ## Resultado
 

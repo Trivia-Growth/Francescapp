@@ -293,6 +293,8 @@ function BuscaDestinos({
           }))
       : [];
   const total = encontrados.length + pessoasEncontradas.length;
+  // Sem leitura de pessoas (perfil financeiro), o rótulo não promete pessoas.
+  const rotuloBusca = buscarPessoas ? 'Buscar pessoas e destinos' : 'Buscar destinos';
 
   useEffect(() => {
     montada.current = true;
@@ -373,7 +375,7 @@ function BuscaDestinos({
           type="button"
           ref={botao}
           className="casca-menu casca-busca-abrir"
-          aria-label="Buscar pessoas e destinos"
+          aria-label={rotuloBusca}
           aria-expanded={aberta}
           aria-controls="casca-busca-painel"
           onClick={() => {
@@ -395,12 +397,12 @@ function BuscaDestinos({
         >
           <label className="casca-busca-campo">
             <Search size={19} strokeWidth={1.5} aria-hidden="true" />
-            <span className="sr-only">Buscar pessoas e destinos</span>
+            <span className="sr-only">{rotuloBusca}</span>
             <input
               ref={campo}
               type="search"
               value={texto}
-              placeholder="Buscar pessoas e destinos"
+              placeholder={rotuloBusca}
               autoComplete="off"
               spellCheck={false}
               aria-describedby={aberta ? 'casca-busca-escopo' : undefined}

@@ -208,8 +208,10 @@ it.each([390, 1440])(
     const valores = document.querySelector('#nav-financeiro-valores');
     expect(valores?.getAttribute('href')).toBe('#administracao/financeiro/valores');
     expect(valores?.getAttribute('aria-current')).toBe('page');
-    const campo = within(screen.getByRole('banner')).queryByRole('searchbox');
-    if (campo) fireEvent.change(campo, { target: { value: 'pessoa' } });
+    const banner = within(screen.getByRole('banner'));
+    if (largura === 390) fireEvent.click(banner.getByRole('button', { name: 'Buscar destinos' }));
+    const campo = banner.getByRole('searchbox', { name: 'Buscar destinos' });
+    fireEvent.change(campo, { target: { value: 'pessoa' } });
     expect(buscarPessoas).not.toHaveBeenCalled();
   },
 );
@@ -242,9 +244,9 @@ it('recalcula a entrada administrativa com o perfil e mantém um único destino 
 it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou audiência', () => {
   const { atualizar } = montar({ destino: 'home', administracao: false });
   const busca = within(screen.getByRole('banner'));
-  const abrir = busca.getByRole('button', { name: 'Buscar pessoas e destinos' });
+  const abrir = busca.getByRole('button', { name: 'Buscar destinos' });
   fireEvent.click(abrir);
-  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
   expect(document.activeElement).toBe(campo);
   fireEvent.change(campo, { target: { value: 'como' } });
   fireEvent.keyDown(campo, { key: 'Escape' });
@@ -257,7 +259,7 @@ it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou
   atualizar({ rota: '#carteira', destino: 'carteira' });
   expect(busca.queryByRole('link', { name: 'Como funciona' })).toBeNull();
   atualizar({ familia: true, perfil: 'Familiar' });
-  expect(busca.queryByRole('button', { name: 'Buscar pessoas e destinos' })).toBeNull();
+  expect(busca.queryByRole('button', { name: 'Buscar destinos' })).toBeNull();
 });
 
 it.each([390, 1440])(
