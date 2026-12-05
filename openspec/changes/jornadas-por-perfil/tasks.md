@@ -326,7 +326,7 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** tabela, RLS, RPC, chave de configuração e extensão do indicador de 16.
 **Dependências:** J4 (gate do responsável) e 16.
 
-- [ ] 20.1 Testes SQL:
+- [x] 20.1 Testes SQL:
   - o CM responsável e a Administradora gravam;
   - o CM de outro caso e o Profissional são recusados;
   - a família não lê;
