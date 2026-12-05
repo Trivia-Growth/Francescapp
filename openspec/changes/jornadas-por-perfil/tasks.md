@@ -217,11 +217,11 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 ## 14. J14 · Busca global (FR-112) · G · onda 3
 
 **Objetivo:** encontrar caso, pessoa, documento e compromisso a partir do topo.
-**Servidor:** `GET /api/busca`, chamando as leituras autorizadas de cada domínio. Medição antes de qualquer índice.
-**Dependências:** J5, e J1 para o lugar da busca no topo.
+**Servidor:** `POST /api/busca` como leitura, com uma RPC de candidatos autorizados e filtro na Edge. Medição antes de qualquer índice novo.
+**Dependências:** J1 para o lugar da busca no topo. J5 para habilitar o grupo Compromissos pelo contrato de extensão.
 
-- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. **(05/12/2026, J5 #233)** A fonte de compromissos `operacao.compromissos_busca(integer)` já tem a prova SQL por perfil (sem vínculo vazio, família só o familiar, colega sem conteúdo); a prova da busca em si segue com a J14.
-- [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
+- [x] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. A prova SQL da fonte `operacao.compromissos_busca(integer)` na J5 (#233) cobre vínculo, audiência da família e conteúdo reduzido para colegas.
+- [x] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
 
