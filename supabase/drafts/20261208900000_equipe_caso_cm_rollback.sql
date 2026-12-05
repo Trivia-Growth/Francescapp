@@ -3,6 +3,9 @@
 -- `rollback`; trocar por `commit` só com essa autorização). Devolve o gate só da
 -- Administradora à barreira, à concessão, à revogação e à lista de vínculos, e remove o
 -- catálogo. Vínculos concedidos ou revogados pelo CM e o histórico de auditoria não mudam.
+-- Sem DROP OWNED: no Supabase, postgres não tem esse poder sobre o papel do catálogo (achado do
+-- ensaio do release de 05/12/2026); o catálogo sai pelo próprio dono e os grants, um a um. Igual
+-- ao reverter.sql do release, menos a linha do histórico de migrations.
 begin;
 set local lock_timeout = '5s';
 select set_config('ffcmapp.equipe_caso_migrador', current_user, true);
@@ -136,13 +139,39 @@ drop policy equipe_caso_cm_revogar_select on cadastro.acesso_paciente;
 drop policy equipe_caso_cm_revogar_update on cadastro.acesso_paciente;
 drop policy equipe_caso_cm_listar on cadastro.acesso_paciente;
 
+-- O catálogo é removido pelo próprio dono (no Supabase, postgres não tem DROP OWNED sobre ele).
+grant ffcmapp_equipe_caso_owner to current_user with inherit false, set true;
+set local role ffcmapp_equipe_caso_owner;
 drop function api.equipe_caso_catalogo(uuid, uuid);
+select set_config('role', current_setting('ffcmapp.equipe_caso_migrador'), true);
 drop policy equipe_caso_usuario on public.usuario;
 drop policy equipe_caso_vinculo on cadastro.acesso_paciente;
 drop policy equipe_caso_nome on identidade.acesso_gerenciado;
 drop policy equipe_caso_concessao on identidade.concessao_equipe;
 drop policy equipe_caso_auditoria on auditoria.evento;
-drop owned by ffcmapp_equipe_caso_owner;
+-- Privilégios dados ao papel, um a um (o de EXECUTE da sessão, pelo dono que o concedeu).
+revoke all on schema public, cadastro, identidade, auditoria, auth_privado, api from ffcmapp_equipe_caso_owner;
+revoke all on function auth_privado.uid(), cadastro.gere_caso(uuid, uuid), cadastro.case_manager_atual(uuid)
+  from ffcmapp_equipe_caso_owner;
+revoke all on public.usuario, cadastro.acesso_paciente, identidade.acesso_gerenciado,
+  identidade.concessao_equipe, auditoria.evento from ffcmapp_equipe_caso_owner;
+do $$
+declare dono text; concedido boolean := false;
+begin
+  select r.rolname into strict dono from pg_proc p join pg_roles r on r.oid = p.proowner
+    where p.oid = 'api.consultar_sessao_nativa(uuid)'::regprocedure;
+  if dono <> current_user and not pg_has_role(current_user, dono, 'SET') then
+    execute format('grant %I to %I with inherit false, set true granted by %I', dono, current_user, current_user);
+    concedido := true;
+  end if;
+  perform set_config('role', dono, true);
+  execute 'revoke all on function api.consultar_sessao_nativa(uuid) from ffcmapp_equipe_caso_owner';
+  perform set_config('role', current_setting('ffcmapp.equipe_caso_migrador'), true);
+  if concedido then
+    execute format('revoke %I from %I granted by %I', dono, current_user, current_user);
+  end if;
+end $$;
+revoke ffcmapp_equipe_caso_owner from current_user;
 drop role ffcmapp_equipe_caso_owner;
 
 drop function cadastro.cm_id_derivado(text[]);
