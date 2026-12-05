@@ -4,6 +4,7 @@ import { useId, useRef } from 'react';
 import type { ResumoCarteira } from '../packages/contracts/src/cadastro.js';
 import { rotulosSituacao } from './acompanhamento-caso.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 
 export type PropsResumoCarteira =
   | { estado: 'carregando' }
@@ -99,9 +100,7 @@ export function PainelResumoCarteira({
       </header>
       {leitura.estado === 'pronto' ? <Indicadores dados={leitura.dados} /> : null}
       {leitura.estado === 'carregando' ? (
-        <div className="francescato-painel francescato-resumo-estado">
-          <output>Carregando indicadores da carteira…</output>
-        </div>
+        <EsperaComForma forma="indicadores" rotulo="Carregando indicadores da carteira…" />
       ) : null}
       {leitura.estado === 'erro' ? (
         <div className="francescato-painel francescato-resumo-estado">
