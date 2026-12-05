@@ -1096,7 +1096,8 @@ export function TelaFinanceiro({
   servico,
   profissionalPadrao,
   casoPadrao,
-}: { servico: ServicoFinanceiro } & Contexto) {
+  contaFinanceiro = false,
+}: { servico: ServicoFinanceiro; contaFinanceiro?: boolean } & Contexto) {
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
     identidade ? retomadaFinanceiro.ler(identidade) : undefined,
@@ -1108,9 +1109,14 @@ export function TelaFinanceiro({
   const abas = receita ? [...ABAS_RECEITA, ...ABAS] : [...ABAS];
   if (notasFiscais && receita) abas.push({ id: 'notas-fiscais', rotulo: 'Notas fiscais' });
   const [aba, definirAba] = useState<IdAba>(() => {
-    const pedida = abaDaRotaFinanceira(window.location.hash) ?? retomado?.aba ?? 'valores';
-    return abas.some((item) => item.id === pedida) ? pedida : 'valores';
+    const inicial = contaFinanceiro && receita ? 'mensal' : 'valores';
+    const preferencias = [abaDaRotaFinanceira(window.location.hash), retomado?.aba];
+    return preferencias.find((id) => abas.some((item) => item.id === id)) ?? inicial;
   });
+  useEffect(() => {
+    // A lateral da conta Financeiro também precisa anunciar a aba escolhida na entrada.
+    if (contaFinanceiro && !abaDaRotaFinanceira(window.location.hash)) registrarAbaNoEndereco(aba);
+  }, [aba, contaFinanceiro]);
   // A linha do mês abre o extrato da família já consultado; `vez` remonta o painel.
   const [familia, definirFamilia] = useState(() => ({
     caso: retomado?.familias?.caso ?? '',
