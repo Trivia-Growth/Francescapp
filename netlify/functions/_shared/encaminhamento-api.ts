@@ -35,12 +35,14 @@ import { createHash } from 'node:crypto';
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
-  /** O mesmo padrão declarado em `config.path` da função Netlify e em `caminhos` da Edge. */
+  /** Padrão do encaminhamento declarado nos runtimes do domínio quando existem. */
   padrao: string;
   /** Domínio: Edge Function de domínio (D7), arquivo `netlify/functions/<funcao>.ts` e, na
    * agregadora `api` (E11), o domínio que atende o padrão. */
   funcao: string;
   destino: DestinoDeCaminho;
+  /** E12: domínio novo que existe somente dentro de `api`. */
+  exclusivaDaApi?: true;
 }>;
 
 /** Projeto de produção (`config/ambientes.json`). Endereço público, não é segredo. */
@@ -391,6 +393,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     padrao: '/api/familiar/pacientes/:paciente_id/avisos',
     funcao: 'avisos-familia',
     destino: 'api',
+    exclusivaDaApi: true,
   },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
