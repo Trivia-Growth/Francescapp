@@ -330,8 +330,10 @@ try {
       assert.equal(await lerAtencao(), false);
       assert.equal(semRegistroNoBanco(), false);
       await provarPacoteMensalSeIntegrado(recibo.diario_registro_id);
+      await expect(formulario).toBeHidden({ timeout: 20_000 });
       await expect(pagina.getByRole('heading', { name: 'Contato de coordenação' })).toBeVisible();
-      await abrirSecao(pagina, 'linha-tempo');
+      await pagina.getByRole('tab', { name: 'Linha do tempo' }).click();
+      await expect(pagina.getByRole('heading', { name: 'Linha do tempo' })).toBeVisible();
       await pagina.getByRole('combobox', { name: 'Área' }).click();
       await pagina.getByRole('option', { name: 'Contatos', exact: true }).click();
       await expect(pagina.getByText('Contato de coordenação', { exact: true })).toBeVisible();
