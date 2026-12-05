@@ -131,23 +131,24 @@ carga com `uptime` antes de culpar o código (load de 1 min acima de ~12 já der
 
 ## Prova de 04/12/2026
 
-Na VM, commit `f008e29c`, dois worktrees (`pilhas-paralelas` e uma cópia destacada
-`pilhas-paralelas-b`). Outra frente estava com a pilha no slot 1. As duas pilhas subiram juntas,
-cada uma com o comando `rodar` e uma suíte diferente:
+Na VM, dois worktrees (`pilhas-paralelas` e uma cópia destacada `pilhas-paralelas-b`), cada um com
+`rodar` e uma suíte diferente, ao mesmo tempo, enquanto outra frente ocupava o slot 1 com a pilha
+persistente dela. Rodada final no commit `bcaa38e6`, já com as correções da revisão:
 
 | | Slot | Suíte | Resultado | Pilha de pé | Total |
 | --- | --- | --- | --- | --- | --- |
-| A | 2 (API 55441) | paridade `sessao vigente` (Node × Deno) | 13 casos, 0 divergências | 76 s | 96 s |
-| B | 3 (API 55461) | e2e conectado `sessao.pw.ts` (Chromium) | 7/7 passaram | 76 s | 121,5 s |
+| A | 2 (`…-s2`, API 55441) | paridade `sessao vigente` (Node × Deno) | 13 casos, 0 divergências | 90 s | 108 s |
+| B | 3 (`…-s3`, API 55461) | e2e conectado `sessao.pw.ts` (Chromium) | 7/7 passaram | 89 s | 143,5 s |
 
-- Tempo total das duas juntas: **125 s**. Isoladas, A levou ~91 s e B ~104 s; em série seriam
-  ~195 s.
-- Memória: `MemAvailable` foi de 14,5 GB para 12,0 GB no pico, com as duas pilhas mais Deno,
-  Node e Chromium. Os contêineres somaram ~250 MB por pilha (`docker stats`). O swap ficou estável
-  em 57–58 %.
-- Isolamento: projetos, portas, bancos e fixtures separados; nenhuma suíte viu dados da outra, e o
-  slot 1 da outra frente não foi tocado (nem parado, nem reescrito).
-- Limpeza: no fim, nenhum contêiner `ffcmapp-*`, nenhum arquivo de dono e nenhum `rodar.*` em
-  `~/.cache/ffcm-tmp`.
-- Antes disso, com o slot 1 livre, uma rodada caiu no slot 1. Uma frente com o roteiro antigo
-  subiu o slot 1 logo depois que ela o liberou, coordenada pela mesma trava `ffcm-pilha`.
+- Tempo total das duas juntas: **147 s**. Isoladas, na mesma VM e no mesmo dia, A levou ~91 s e B
+  ~104 s, logo ~195 s em série. Uma rodada anterior (`f008e29c`), com a VM menos carregada, fechou
+  em 125 s (96 s e 121,5 s).
+- Memória: `MemAvailable` caiu ~1,1 GB no pico (de 12,3 para 11,3 GB), com as duas pilhas mais
+  Deno, Node e Chromium. Os contêineres somaram ~250 MB por pilha (`docker stats`). O swap subiu de
+  63 para 67 % com a carga de outras frentes, longe da guarda de 80 %.
+- Isolamento: projetos, portas, bancos e fixtures separados; nenhuma suíte viu dados da outra; o
+  slot 1 da outra frente não foi parado nem teve o dono reescrito.
+- Limpeza: no fim, nenhum contêiner `ffcmapp-*`, nenhum arquivo de dono dos slots 2 e 3 e nenhum
+  `rodar.*` em `~/.cache/ffcm-tmp/<slug>`.
+- Mais cedo, com o slot 1 livre, uma rodada caiu nele. Uma frente com o roteiro antigo subiu o slot
+  1 logo depois que ela o liberou, coordenada pela mesma trava `ffcm-pilha`.
