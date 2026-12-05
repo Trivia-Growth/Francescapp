@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261211400000_revogar_conta_gerenciada sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas
+-- 20261212000000_revogar_conta_gerenciada sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas
 -- as migrations novas (scripts/testar-revogar-conta-gerenciada-producao-local.sh). Transação
 -- desfeita no fim. Dados fictícios; Vault com chave fictícia; Auth com stand-ins (mais
 -- `banned_until` e `refresh_tokens`, que o GoTrue real tem e o ensaio não traz).

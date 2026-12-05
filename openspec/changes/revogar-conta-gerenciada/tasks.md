@@ -2,7 +2,7 @@
 
 ## 1. Banco
 
-- [x] 1.1 Migration `20261211400000_revogar_conta_gerenciada`: estado `revogado`, histórico, RPC da Administradora, ponte Auth, privilégios amarrados ao estado, trava e reautorização; rollback em `supabase/drafts/`. Evidência: `scripts/testar-revogar-conta-gerenciada-producao-local.sh` sobre o esquema de produção (fases A a F e concorrência). Ver `estado.md`.
+- [x] 1.1 Migration `20261212000000_revogar_conta_gerenciada`: estado `revogado`, histórico, RPC da Administradora, ponte Auth, privilégios amarrados ao estado, trava e reautorização; rollback em `supabase/drafts/`. Evidência: `scripts/testar-revogar-conta-gerenciada-producao-local.sh` sobre o esquema de produção (fases A a F e concorrência). Ver `estado.md`.
 
 ## 2. Servidor e tela
 

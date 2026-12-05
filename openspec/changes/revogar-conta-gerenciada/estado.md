@@ -52,7 +52,7 @@ Banco, servidor, tela, prova conectada e revisão de segurança concluídos (1.1
 
 - Não redefinir `api.acesso_gerenciado_privado` nem `identidade.contexto_acesso_vigente` (o #248 os altera por troca de trecho).
 - Revogação só de conta `ativo`/`aguardando_confirmacao_email`. Convite Google pendente e reserva não confirmada ficam fora.
-- Migration renumerada para `20261211400000`: a faixa atribuída (20261210400000–20261210499999) ficou abaixo da maior da main (`20261211100000`, #242) e o `verificar:migrations` recusa. Número único, acima da main e de todos os PRs abertos (o maior aberto é `20261211300000`, #247).
+- Migration `20261212000000`, número indicado pela coordenação: a faixa atribuída (20261210400000–20261210499999) ficou abaixo da maior da main e o `verificar:migrations` recusa.
 
 ## Pendências de confirmação
 
