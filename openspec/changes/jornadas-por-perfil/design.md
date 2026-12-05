@@ -194,6 +194,35 @@ Registrados no PR #218. Valem até decisão diferente do solicitante.
 - **Valor por sessão:** usa a mesma tabela do valor acordado por turno (por profissional, com vigência). A unidade turno ou sessão fica na linha, sem tabela nova.
 - **Tour:** os passos são rascunhados por perfil para revisão do solicitante (tarefa 15.1).
 
+## Benchmark de case management (05/12/2026)
+
+Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-management-05-12-2026.md), com padrões CCMC/CMSA, Aging Life Care, NDIS, NHS e 20 plataformas. Em 05/12/2026 o solicitante delegou: "avalie e, quando fizer sentido, inclua no sistema", sem reabrir as decisões de 04/12. Resultado: capacidade `supervisao-e-resultados`, FR-114 a FR-123, tarefas 16 a 25 (B1 a B10).
+
+**Como respeita as decisões de 04/12:**
+- os motivos de atenção (decisão 5) não mudam: carga, retorno, termos e resultados são indicadores, não motivos;
+- a transição usa tarefas que já alimentam "pendência vencida";
+- a Central continua sem financeiro (decisão 8);
+- a família continua sem financeiro (decisão 12) e sem canal externo (decisão 2);
+- a IA continua só como rascunho revisável (J11).
+
+**Defaults do benchmark (valem até decisão diferente do solicitante):**
+- **Retorno à família (FR-115):** mediana em 30 dias, com a mesma definição de "família sem retorno" da J3.
+- **Escala de progresso (FR-117):** cinco níveis, de −2 a +2 (Goal Attainment Scaling), registrada na revisão e não em cada registro. Campos opcionais.
+- **Complexidade (FR-118):** baixa, moderada e intensiva, com pesos 1, 2 e 3 configuráveis. É critério operacional, invisível à família.
+- **Contato de coordenação (FR-116):** é um modelo do registro rápido de J10, gravado no registro versionado do Diário. Por isso conta como registro da equipe na regra X, sem tabela paralela.
+- **Transição (FR-120):** checklist de quatro itens (medicação, registro pessoal, seguimento, sinais de alerta), no modelo Coleman, e seguimentos em 3 e 30 dias.
+- **Termos (FR-121):**
+  - a família do caso lê só os termos em que ela é a parte que consentiu;
+  - a revogação vale para o futuro;
+  - o catálogo de tipos e os obrigatórios dependem de validação jurídica antes de dados reais.
+- **Instrumentos (FR-122):** realizam FR-045. Só ativam com licença registrada; o instrumento privativo fica restrito à profissão.
+- **Painel (FR-123):** amostra menor que 5 é marcada e não mostra percentual isolado.
+
+**Domingo, 07/12/2026:** só B1 (FR-114) e B2 (FR-115) são candidatos. Eles estendem a função de indicadores da J3 sem tabela nova. Entram somente com prova SQL positiva e negativa, revisão independente e capturas. Orientação do solicitante: qualidade acima do prazo.
+
+**Fora do recorte:** relatório a terceiro pagador, cobrança por hora, escore preditivo, IA que age sozinha, ecomapa visual e encaminhamento em rede entre organizações.
+
 ## Pendente de confirmação do solicitante
 
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
+- Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.

@@ -210,3 +210,204 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 - [ ] 15.1 Rascunhar os passos do tour por perfil e submeter ao solicitante. Implementar só após a revisão.
 - [ ] 15.2 Implementação acessível, pular e reabrir. Ativação.
+
+---
+
+# Benchmark de case management (05/12/2026) · FR-114 a FR-123
+
+Origem: benchmark internacional do item Orca 27 ([relatório](../../../docs/processo/benchmark-case-management-05-12-2026.md)). O solicitante delegou em 05/12/2026: "avalie e, quando fizer sentido, inclua no sistema", sem reabrir as decisões de 04/12. Defaults e limites estão no `design.md`, seção "Benchmark de case management".
+
+**Marca de domingo (07/12/2026, primeiro acesso da Edilaine):**
+- **ANTES** é candidato a entrar até sábado, se ficar realmente bom.
+- **DEPOIS** fica para as ondas.
+
+Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem prova SQL positiva e negativa, revisão independente e capturas. Se não ficar bom até sábado, entra depois.
+
+## 16. B1 · Carga da carteira por Case Manager na Central (FR-114) · P · onda 1 (extensão de J3) · **ANTES**
+
+**Objetivo:** a Edilaine vê, na Central, quantos casos cada CM carrega e quantos deles pedem atenção.
+**Telas:** no bloco "Operação" da Central (J3), tabela "Equipe", com uma linha por CM (nome exibível, casos, em atenção, pendências vencidas) e uma linha "sem responsável". Tocar na linha abre a carteira filtrada pelo responsável. No celular, a tabela vira lista.
+**Servidor:** a chave `carteira` em `operacao.indicadores_operacao` agrupa por `cadastro.acompanhamento_caso.responsavel_usuario_id` vigente e reaproveita `operacao.motivos_atencao` (uma chamada para o conjunto, sem N+1). O gate continua só para a Administradora.
+**Migrations:** `create or replace` da função de indicadores, com teste SQL. Não há tabela nova.
+**Dependências:** J3 (PR #220). O dono do J3 absorve esta tarefa, para não haver dois donos da função.
+
+- [ ] 16.1 Testes SQL:
+  - contagens positivas com dois CMs, caso sem responsável e caso encerrado fora;
+  - CM, Profissional, Financeiro e Família são recusados;
+  - a recusa é auditada;
+  - a resposta não tem nome de paciente.
+- [ ] 16.2 Contrato em `packages/contracts/src/central-operacao.ts` e teste de rota (401, 403 e 200).
+- [ ] 16.3 Interface com estados de carregamento, vazio e erro (falha não apaga "Pedem atenção"), em 390 px e 1440 px, com teclado.
+- [ ] 16.4 Ativação: "Como testar" com a Administradora e um CM negado, mais capturas.
+
+**Aceite:** cenários de FR-114. Nenhum valor financeiro. O nome do CM vem da fonte já autorizada da equipe.
+
+## 17. B2 · Retorno à família na Central (FR-115) · P · onda 1 (extensão de J3) · **ANTES**
+
+**Objetivo:** a Edilaine sabe quantas famílias esperam resposta e quanto tempo a equipe leva para responder.
+**Telas:** dois números no bloco "Operação": "Aguardando retorno: N (mais antigo em dd/mm)" e "Retorno mediano em 30 dias: X dias". Sem relato no período, o texto diz isso.
+**Servidor:** a chave `familia` em `operacao.indicadores_operacao`, com a mesma definição de "família sem retorno" da J3 (relato familiar vigente com retorno solicitado, respondido por evolução da equipe com audiência familiar). A mediana usa `percentile_cont` sobre as durações em dias.
+**Migrations:** a mesma `create or replace` de 16, entregue no mesmo PR.
+**Dependências:** J3.
+
+- [ ] 17.1 Testes SQL:
+  - mediana com 1, 2 e 5 dias resulta em 2;
+  - período sem relato devolve nulo e não zero;
+  - relato respondido só para a equipe não conta como retorno;
+  - perfis não administradores são recusados.
+- [ ] 17.2 Contrato e interface, com o texto do período vazio. Teste de que a resposta não tem texto nem id de registro.
+- [ ] 17.3 Ativação junto com 16.4.
+
+**Aceite:** cenários de FR-115.
+
+## 18. B3 · Registro de contato de coordenação (FR-116) · M · onda 2 (com J10) · DEPOIS
+
+**Objetivo:** o CM registra uma ligação ou visita em menos de um minuto, e o próximo passo vira tarefa.
+**Telas:** no registro rápido (J10), o modelo "Contato de coordenação" com:
+- campos obrigatórios: quando, com quem, meio e resumo;
+- campos recolhidos: duração e próximo passo.
+
+Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos".
+**Servidor:** o modelo no catálogo `ffcm.registro.modelos` de J10, gravando no registro versionado do Diário (tipo de evolução da equipe, audiência equipe por padrão) com metadados estruturados. "Com quem" aponta para a rede de cuidado quando existir. A RPC cria a tarefa (FR-017) ligada ao contato na mesma transação.
+**Migrations:** campos estruturados do contato no envelope do registro, RPC transacional e grants.
+**Dependências:** J10 (catálogo de modelos).
+
+- [ ] 18.1 Testes SQL:
+  - com vínculo grava;
+  - sem vínculo e revogado são recusados;
+  - a tarefa nasce ligada ao contato;
+  - o contato com audiência equipe não aparece na leitura familiar nem no pacote de FR-109;
+  - o contato conta como registro em `motivos_atencao`.
+- [ ] 18.2 Modelo, ação na Ficha e filtro na linha do tempo, em 390 px.
+- [ ] 18.3 Ativação.
+
+**Aceite:** cenários de FR-116. O formulário tem no máximo 4 campos obrigatórios.
+
+## 19. B4 · Objetivos mensuráveis com escala de progresso (FR-117) · M · onda 2 (depois de J9) · DEPOIS
+
+**Objetivo:** cada objetivo pode mostrar de onde partiu, aonde quer chegar e como avançou a cada revisão.
+**Telas:** no objetivo do Plano, os campos opcionais "Linha de base", "Resultado esperado", "Prazo" e "Como observar". Na revisão (J9), um seletor de −2 a +2 com legenda por extenso e observação. No objetivo, o histórico em lista com mini-gráfico acessível (tabela equivalente). No Portal, o nível publicado com texto simples ("acima do esperado").
+**Servidor:** extensão do envelope cifrado do objetivo e da revisão de `plano-cuidado-objetivos`, com versão. A leitura familiar respeita a audiência publicada.
+**Migrations:** colunas ou chaves no envelope, validação de −2 a +2 no banco e testes.
+**Dependências:** J9, para registrar o nível na revisão.
+
+- [ ] 19.1 Testes SQL:
+  - o nível fora da faixa é recusado;
+  - o objetivo sem medida é salvo;
+  - quem não tem acesso ao plano é recusado;
+  - a família lê só o publicado;
+  - o histórico preserva as versões.
+- [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
+- [ ] 19.3 Ativação.
+
+**Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
+
+## 20. B5 · Complexidade operacional do caso (FR-118) · P · onda 2 · DEPOIS
+
+**Objetivo:** distribuir a carteira pela intensidade dos casos, e não só pela quantidade.
+**Telas:** na Ficha, em "Gestão do caso" (J4), o seletor "Complexidade" (baixa, moderada ou intensiva) com justificativa. Na Central, a coluna "carga ponderada" de 16. Em Configuração, os pesos.
+**Servidor:** `cadastro.complexidade_caso` versionada; gate de CM responsável ou substituto vigente, ou Administradora; chaves `ffcm.complexidade.pesos` no catálogo.
+**Migrations:** tabela, RLS, RPC, chave de configuração e extensão do indicador de 16.
+**Dependências:** J4 (gate do responsável) e 16.
+
+- [ ] 20.1 Testes SQL:
+  - o CM responsável e a Administradora gravam;
+  - o CM de outro caso e o Profissional são recusados;
+  - a família não lê;
+  - a mudança de peso altera a carga ponderada.
+- [ ] 20.2 Telas e ativação.
+
+**Aceite:** cenários de FR-118.
+
+## 21. B6 · Modelos de plano por programa (FR-119) · M · onda 3 · DEPOIS
+
+**Objetivo:** abrir o plano de um caso novo a partir de um modelo, em minutos.
+**Telas:** em Administração, "Modelos de plano" (listar, criar, editar e arquivar). No Plano do caso, "Aplicar modelo", que abre um rascunho editável.
+**Servidor:** `cadastro.modelo_plano` versionado (objetivos e tarefas sugeridos, sem dado de paciente). A RPC de aplicação devolve o rascunho, e a gravação segue a RPC normal do plano.
+**Migrations:** tabela, RLS (escrita só da Administradora, leitura da equipe admitida) e RPCs.
+**Dependências:** FR-117, se o modelo trouxer indicador e resultado esperado. A tarefa funciona sem FR-117, só com objetivos.
+
+- [ ] 21.1 Testes SQL: a escrita por não administrador é recusada; aplicar não sobrescreve objetivo existente; o rascunho não grava até confirmar.
+- [ ] 21.2 Telas e três modelos de exemplo fictícios para a equipe validar. O conteúdo real vem da Edilaine.
+- [ ] 21.3 Ativação.
+
+**Aceite:** cenários de FR-119.
+
+## 22. B7 · Transição de cuidado com seguimento (FR-120) · M · onda 3 · DEPOIS
+
+**Objetivo:** internação, alta, mudança de casa, troca de cuidador ou troca de CM viram um registro com checklist e seguimentos automáticos.
+**Telas:** na Ficha, "Registrar transição": tipo, data e checklist de quatro itens (feito, não se aplica ou pendente). Na linha do tempo, o marco da transição.
+**Servidor:** `cadastro.transicao_caso` versionada. A RPC cria as tarefas de seguimento em 3 e 30 dias para o CM responsável, que alimentam as pendências existentes. Uma troca de CM feita pela substituição existente gera a transição sem duplicar a passagem.
+**Migrations:** tabela, RLS, RPC transacional e testes.
+**Dependências:** tarefas (FR-017) e J4 para o responsável.
+
+- [ ] 22.1 Testes SQL:
+  - as tarefas nascem com prazo certo;
+  - o vencimento aparece como "pendência vencida" em `motivos_atencao`;
+  - sem vínculo é recusado;
+  - a família não lê a transição de audiência equipe.
+- [ ] 22.2 Telas e ativação.
+
+**Aceite:** cenários de FR-120. Nenhum texto sugere conduta clínica.
+
+## 23. B8 · Consentimentos e termos por caso (FR-121) · M · onda 3 · DEPOIS · **depende de validação jurídica antes de dados reais**
+
+**Objetivo:** saber, por caso, quais termos estão vigentes, quem consentiu e o que foi revogado.
+**Telas:** na Ficha, em "Gestão do caso", "Termos e consentimentos" (lista, registrar com anexo, revogar). Em Administração, o catálogo de tipos de termo, com a marca "obrigatório". Na Central, o indicador "casos sem termo obrigatório". No Portal, os termos em que a família é a parte que consentiu.
+**Servidor:** `cadastro.termo_caso` versionado, com anexo no padrão de documentos existente e revogação com efeito futuro. O catálogo fica em `identidade.configuracao_sistema` ou em tabela própria. A ligação com `solicitacao_titular` (direitos do titular) é só de consulta.
+**Migrations:** tabela, catálogo, RLS, RPCs e extensão do indicador da Central.
+**Dependências:** J4. Antes de dados reais: lista de tipos, obrigatórios e efeitos validada juridicamente.
+
+- [ ] 23.1 Testes SQL:
+  - o CM responsável registra e revoga;
+  - o profissional sem vínculo, o Financeiro e a família de outro caso são recusados;
+  - a família do caso lê só o seu termo;
+  - a revogação preserva o histórico;
+  - registrar sem anexo é recusado quando o tipo exige anexo.
+- [ ] 23.2 Telas, indicador e ativação.
+- [ ] 23.3 Registrar a validação jurídica do catálogo antes de dados reais. Até lá, só tipos fictícios.
+
+**Aceite:** cenários de FR-121.
+
+## 24. B9 · Instrumentos padronizados (FR-122, realiza FR-045) · G · onda 4 · fatia nova · DEPOIS
+
+**Objetivo:** a equipe aplica instrumentos escolhidos por ela (por exemplo, a sobrecarga do cuidador) e acompanha a evolução.
+**Telas:** em Administração, o catálogo de instrumentos (itens, pontuação, faixas, licença e quem aplica). Na Ficha, "Aplicar instrumento" e o histórico com gráfico por instrumento e versão.
+**Servidor:** `cadastro.instrumento` e `cadastro.aplicacao_instrumento` versionados. A pontuação é calculada no servidor. O gate fica por profissão quando o instrumento é privativo. A ativação exige licença registrada.
+**Migrations:** tabelas, RLS, RPCs e testes.
+**Dependências:** a escolha dos instrumentos pela equipe e a verificação de licença de cada um.
+
+- [ ] 24.1 Levantar com a Edilaine os instrumentos usados hoje e a situação de licença. Até lá, só um instrumento fictício.
+- [ ] 24.2 Testes SQL:
+  - a pontuação confere;
+  - versões diferentes não se misturam;
+  - o privativo é recusado a outra profissão;
+  - instrumento sem licença não ativa;
+  - a família não aplica.
+- [ ] 24.3 Telas e ativação.
+
+**Aceite:** cenários de FR-122.
+
+## 25. B10 · Painel de resultados (FR-123) · M · onda 4 · DEPOIS
+
+**Objetivo:** responder "estamos ajudando?" por caso e por carteira, sem financeiro.
+**Telas:** "Resultados" para a Administradora (operação) e para o CM (seus casos). Na Ficha, o resumo do caso.
+**Servidor:** a rota `GET /api/operacao/resultados`, com gate por perfil e por responsável, agregando FR-016, FR-107, FR-115, FR-117 e FR-120.
+**Dependências:** 17, 19 e 22. Medir a consulta antes de qualquer índice.
+
+- [ ] 25.1 Testes SQL:
+  - o CM vê só a própria carteira;
+  - outra carteira pela API é recusada;
+  - o Profissional e a Família são recusados;
+  - amostra menor que 5 é marcada.
+- [ ] 25.2 Telas e ativação.
+
+**Aceite:** cenários de FR-123.
+
+## Fora do recorte do benchmark (registrado para não voltar como surpresa)
+
+- Relatório para convênio ou terceiro pagador: hoje quem paga é a família, e ela não vê o financeiro (decisão 12).
+- Cobrança por hora em frações de minutos: o modelo decidido é mensalidade mais avulsos (decisão 9). A duração opcional do contato (B3) serve só como dado operacional.
+- Escore preditivo de risco e IA que executa ações sozinha.
+- Ecomapa visual da rede de cuidado: a rede já existe em lista.
+- Encaminhamento em rede entre organizações.
