@@ -144,6 +144,28 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         (m) => m.criarRotaRedeCuidado,
       ),
     ),
+  // Lote 6
+  'agenda-google': (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-agenda-google.ts').then(
+        (m) => m.criarRotaAgendaGoogle,
+      ),
+    ),
+  transcricao: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-transcricao.ts').then(
+        (m) => m.criarRotaTranscricao,
+      ),
+    ),
+  exportacoes: (fonte) =>
+    comRota(
+      fonte,
+      import('../../../netlify/functions/_shared/rota-exportacoes.ts').then(
+        (m) => m.criarRotaExportacoes,
+      ),
+    ),
   // Lote 8
   acessos: (fonte) =>
     comRota(
