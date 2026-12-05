@@ -97,18 +97,61 @@ test('reentrante: comando pesado dentro de outro não espera o próprio pai', as
   assert.equal(resultado.stdout.trim(), 'dentro');
 });
 
-test('na CI passa direto, mesmo com os lugares ocupados', async () => {
+test('na CI passa direto, mesmo com os lugares ocupados; CI=false não desliga o semáforo', async () => {
   await segurar();
   await segurar();
   assert.equal(rodar(['true'], { CI: 'true' }).status, 0);
+  assert.equal(rodar(['true'], { CI: 'false' }).status, 75);
 });
 
-test('VITEST_MAX_WORKERS vale 4 por padrão e respeita valor já definido', () => {
-  assert.equal(rodar(['sh', '-c', 'printf %s "$VITEST_MAX_WORKERS"']).stdout, '4');
-  assert.equal(
-    rodar(['sh', '-c', 'printf %s "$VITEST_MAX_WORKERS"'], { VITEST_MAX_WORKERS: '2' }).stdout,
-    '2',
-  );
+function esperar(argumentos, extra) {
+  const filho = spawn(vez, argumentos, {
+    env: ambiente({ FFCM_TRAVA_ESPERA: '20', FFCM_JS_INTERVALO: '0.2', ...extra }),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let erro = '';
+  filho.stderr.on('data', (d) => {
+    erro += d;
+  });
+  const fim = new Promise((resolver) => filho.once('exit', (status) => resolver({ status, erro })));
+  const aviso = new Promise((resolver) => filho.stderr.once('data', resolver));
+  return { fim, aviso };
+}
+
+test('quem espera entra quando um lugar vaga, dentro do prazo', async () => {
+  await segurar();
+  const soltar = await segurar();
+  const terceiro = esperar(['true']);
+  await terceiro.aviso;
+  await soltar();
+  const { status, erro } = await terceiro.fim;
+  assert.equal(status, 0, erro);
+  assert.match(erro, /esperando a vez/);
+});
+
+test('quem espera a CPU desafogar entra quando a pressão cai', async () => {
+  pressao('80.00');
+  const espera = esperar(['true']);
+  await espera.aviso;
+  pressao('5.00');
+  const { status, erro } = await espera.fim;
+  assert.equal(status, 0, erro);
+  assert.match(erro, /CPU pressionada/);
+});
+
+test('guarda de CPU tem prazo: pressão alheia contínua não reprova, segue pelo teto de lugares', async () => {
+  pressao('95.00');
+  const { status, erro } = await esperar(['true'], { FFCM_CPU_ESPERA_MAX: '1' }).fim;
+  assert.equal(status, 0, erro);
+});
+
+test('VITEST_MAX_WORKERS vale 4 por padrão, respeita valor e não sobrepõe flag de workers', () => {
+  const mostrar = ['sh', '-c', 'printf %s "${VITEST_MAX_WORKERS-ausente}"'];
+  assert.equal(rodar(mostrar).stdout, '4');
+  assert.equal(rodar(mostrar, { VITEST_MAX_WORKERS: '2' }).stdout, '2');
+  for (const flag of ['--no-file-parallelism', '--maxWorkers=1', '--inspect-brk']) {
+    assert.equal(rodar([...mostrar, '_', flag]).stdout, 'ausente', flag);
+  }
 });
 
 test('código de saída do comando é preservado', () => {

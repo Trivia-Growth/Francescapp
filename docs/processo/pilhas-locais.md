@@ -114,11 +114,19 @@ testes de Ficha e Casos falharam por tempo. O semáforo funciona assim:
 
 - No máximo `FFCM_JS_MAX` comandos juntos (padrão 2), nas travas `ffcm-js-1..N`.
 - Com pressão de CPU PSI (`/proc/pressure/cpu`, `some avg10`) acima de `FFCM_CPU_PSI_MAX` (padrão
-  40), o comando ainda não começa. Sem `/proc/pressure`, vale só o teto de lugares.
+  40), o comando ainda não começa. Essa guarda vale por até `FFCM_CPU_ESPERA_MAX` (120 s). Depois
+  disso segue só o teto de lugares, para que pressão de outras frentes (Playwright, Docker) não
+  reprove um pre-push. Sem `/proc/pressure`, vale só o teto de lugares.
 - Espera a vez até `FFCM_TRAVA_ESPERA` (900 s) e sai com 75, sem rodar nada.
 - Exporta `VITEST_MAX_WORKERS=4` se não houver valor. O Vitest 4 aplica a variável por cima do
-  config; `packages/cadastro`, que usava um worker por núcleo, também passou a ter teto 4.
-- Passa direto na CI, sem `flock` (macOS) e em comando aninhado (`FFCM_JS_VEZ_DETIDA=1`).
+  config e da linha de comando, então ela não é exportada quando o comando já escolhe workers
+  (`--maxWorkers`, `--no-file-parallelism`, `--inspect`). `packages/cadastro`, que usava um worker
+  por núcleo, também passou a ter teto 4.
+- Passa direto na CI (`CI=true`), sem `flock` (macOS) e em comando aninhado
+  (`FFCM_JS_VEZ_DETIDA=1`). Ficam fora as chamadas diretas de `vitest`/`tsc`, inclusive as das
+  provas SQL `scripts/testar-*.sh` (que já rodam sob `ffcm-banco`).
+- Em `verificar:pr`, um 75 do semáforo aparece como falha da etapa `vitest`, com `OCUPADO` no
+  stderr; o selo não é gravado.
 
 O semáforo já envolve `pnpm run typecheck` (portanto o pre-push), `typecheck:deno`,
 `test:web|funcoes|proxy|configuracao|contratos|cadastro` e o Vitest do `verificar:pr`. Quem
