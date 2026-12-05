@@ -84,7 +84,7 @@ grant select (id, ativo, perfil) on public.usuario to ffcmapp_progresso_objetivo
 grant select (id) on cadastro.paciente to ffcmapp_progresso_objetivo_owner;
 grant select (paciente_id, usuario_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_progresso_objetivo_owner;
 grant select (id, paciente_id) on cadastro.objetivo_cuidado to ffcmapp_progresso_objetivo_owner;
-grant select (id, objetivo_id, versao, conteudo_cifrado, visibilidade)
+grant select (id, objetivo_id, versao, conteudo_cifrado, visibilidade, criado_em)
   on cadastro.objetivo_cuidado_versao to ffcmapp_progresso_objetivo_owner;
 grant select (paciente_id, versao, ator_usuario_id) on cadastro.revisao_plano to ffcmapp_progresso_objetivo_owner;
 grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_progresso_objetivo_owner;
@@ -133,9 +133,9 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
   select jsonb_build_object('objetivos', coalesce(jsonb_agg(jsonb_build_object(
       'objetivo_id', x.objetivo_id, 'registro_id', x.registro_id, 'versao', x.versao,
       'conteudo', x.conteudo_cifrado, 'publico', x.visibilidade = 'publica',
-      'niveis', x.niveis) order by x.objetivo_id), '[]'::jsonb))
+      'niveis', x.niveis) order by x.ordem), '[]'::jsonb))
   from (
-    select o.id as objetivo_id, v.id as registro_id, v.versao, v.conteudo_cifrado, v.visibilidade,
+    select row_number() over (order by criacao.criado_em, o.id) as ordem, o.id as objetivo_id, v.id as registro_id, v.versao, v.conteudo_cifrado, v.visibilidade,
       (select coalesce(jsonb_agg(jsonb_build_object('revisao_versao', n.revisao_versao, 'nivel', n.nivel,
           'registrado_em', n.registrado_em)
           || case when p_familia then '{}'::jsonb else jsonb_build_object('id', n.id,
@@ -149,8 +149,13 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
       select w.id, w.versao, w.conteudo_cifrado, w.visibilidade from cadastro.objetivo_cuidado_versao w
       where w.objetivo_id = o.id order by w.versao desc limit 1
     ) v
+    cross join lateral (
+      select w.criado_em from cadastro.objetivo_cuidado_versao w
+      where w.objetivo_id = o.id and w.versao = 1
+    ) criacao
     where o.paciente_id = p_paciente and (not p_familia or v.visibilidade = 'publica')
-    order by o.id limit 100
+    -- Ordem de criação do objetivo, a mesma em que a equipe o conhece.
+    order by criacao.criado_em, o.id limit 100
   ) x;
 $$;
 revoke all on function operacao.progresso_objetivos_leitura(uuid, boolean) from public, anon, authenticated, service_role;

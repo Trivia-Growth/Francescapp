@@ -241,6 +241,11 @@ export function ProgressoDosObjetivos({
 
 export type EscolhaNivel = { nivel: NivelAlcance; observacao: string };
 
+/** O mesmo recorte na tela e no envio: objetivos não encerrados, até 20 por revisão. */
+export function objetivosAvaliaveis(objetivos: readonly ObjetivoComProgresso[]) {
+  return objetivos.filter((item) => item.estado !== 'encerrado').slice(0, 20);
+}
+
 /** Na confirmação da revisão: um grupo de opções por objetivo em andamento, todos opcionais. */
 export function NiveisDaRevisao({
   objetivos,
@@ -254,13 +259,18 @@ export function NiveisDaRevisao({
   desabilitado: boolean;
 }) {
   const id = useId();
-  const avaliaveis = objetivos.filter((item) => item.estado !== 'encerrado').slice(0, 20);
+  const avaliaveis = objetivosAvaliaveis(objetivos);
+  const restantes =
+    objetivos.filter((item) => item.estado !== 'encerrado').length - avaliaveis.length;
   if (!avaliaveis.length) return null;
   return (
     <div className="progresso-revisao">
       <p className="progresso-legenda">
         Se quiser, registre o alcance de cada objetivo nesta revisão. Deixe em branco o que não foi
         avaliado.
+        {restantes > 0
+          ? ` Esta revisão mostra os primeiros 20 objetivos; ${restantes} ficam para a próxima.`
+          : ''}
       </p>
       {avaliaveis.map((objetivo, indice) => {
         const escolha = escolhas[objetivo.objetivo_id];

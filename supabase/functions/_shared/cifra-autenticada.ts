@@ -622,11 +622,6 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       }),
     );
   }
-  // FR-068. Valor acordado de repasse por turno. `api.consultar_valor_acordado` devolve
-  // `valor_id`, que é a chave primária da linha, então a ligação usa `registro_id` como
-  // qualquer registro não versionado. O ramo é próprio, e não o genérico do fim, porque o
-  // genérico aceita qualquer nome de campo com até 80 caracteres; a tabela tem exatamente um
-  // campo cifrado, e é esse que entra na ligação.
   // FR-117. Observação do nível de alcance: um único campo cifrado por linha, ligado ao `id`.
   if (typeof aad === 'object' && aad !== null && aad.tabela === 'cadastro.nivel_objetivo') {
     if (
@@ -646,6 +641,11 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       }),
     );
   }
+  // FR-068. Valor acordado de repasse por turno. `api.consultar_valor_acordado` devolve
+  // `valor_id`, que é a chave primária da linha, então a ligação usa `registro_id` como
+  // qualquer registro não versionado. O ramo é próprio, e não o genérico do fim, porque o
+  // genérico aceita qualquer nome de campo com até 80 caracteres; a tabela tem exatamente um
+  // campo cifrado, e é esse que entra na ligação.
   if (typeof aad === 'object' && aad !== null && aad.tabela === 'financeiro.valor_acordado_turno') {
     if (
       typeof aad.registro_id !== 'string' ||
