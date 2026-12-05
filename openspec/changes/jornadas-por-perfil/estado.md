@@ -1,6 +1,6 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 05/12/2026 · **Branch:** `codex/jornadas-avisos-familia` · **Por:** Codex
+**Atualizado em:** 05/12/2026 · **Branch em verificação:** `codex/j10-hoje-profissional` · **Por:** Codex
 
 ## Onde está
 
@@ -21,9 +21,25 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - No commit integrado `d406d1cd`, a suíte SQL da J8 passou sem pulos, e a migration renumerada foi aplicada depois das migrations do Financeiro no ensaio local sobre a referência de produção. `verificar-ativacao` e `verificar-banco` passaram na [CI de `d406d1cd`](https://github.com/Trivia-Growth/Francescapp/actions/runs/47488455967).
 - Comparativos a 390 e 1440 px por perfil em `francescapp-jornadas-2026-12/evidencias/j8/README.md`. A prova em Chromium, a inspeção do diff e as revisões independentes confirmaram que a central só consulta e atualiza os avisos no aplicativo.
 
-## Última tarefa concluída
+### J10 no PR #229
 
-- 3.1, 3.2 e 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
+- Hoje do Profissional provado no servidor, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
+- O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A migration `20261208700001` projeta ciência pendente na Agenda do turno próprio. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
+- Revisão independente de `34e37718` encontrou opt-in herdado ao trocar caso, perda de texto na recusa de áudio, agenda sem atualização na virada e fixtures da Home anterior. A revisão complementar confirmou as correções.
+- Verificação no servidor: `scripts/local/verificar-banco.sh` com as suítes Agenda, Diário, turno atual e grupo 3 passou 4/4 em 20 s. A restauração descartável aplicou as duas migrations e passou as provas complementares. A agenda projeta ciência pendente no turno próprio, preserva negativas para terceiro caso e vínculo revogado e não registra consulta da passagem.
+- `pnpm exec vitest run web/transcricao-audio.test.ts --reporter=minimal` passou 11 testes, incluindo retenção do texto em recusa de revisão e de exclusão. O pre-push passou lint, TypeScript, consistência das migrations e ambiente para `933054f8`.
+- Revisão independente das correções até `7296bba2` confirmou a projeção SQL, a atualização da data, o reset de audiência e a retenção do texto. A ressalva de duplicação do trecho após revisão e recusa de exclusão foi corrigida em `63f4fdd6`, com contraprova na suíte de áudio.
+- `scripts/prova-celular/j10-conectado.sh` passou nos slots 1 e 2 em 390 e 1440 px. A segunda prova incluiu a lateral por perfil (#217) e o pooler do slot alocado (#232). Abriu o turno em dois acionamentos, aguardou a reconciliação e retomou o turno. O reenvio após resposta incerta manteve a chave e a entrada e persistiu uma única evolução interna. A recusa 403 após revogação preservou o texto no rascunho.
+- Na mesma prova, a Administradora alterou o catálogo, o Profissional recebeu o modelo e a tentativa de edição pelo Profissional retornou 403. Com microfone sintético e provedor simulado local, a voz entrou no Diário só após revisão. A prova leu a audiência familiar após consentimento, verificou seu reset na troca de pessoa e enviou apenas texto depois de um erro simulado de timeout. A captura de 390 px mostra o rascunho de voz. A integração com o provedor externo permanece sem verificação nesta fatia.
+- O GNOME Orca 50.3, com Chromium em sessão X11 isolada, anunciou `Registrar atendimento`, `Registro rápido`, `Pessoa acompanhada` e `Atividade realizada`. As duas ações de abertura do turno foram exercitadas por teclado na prova conectada. O PR #229 concentra o gate e as capturas para o solicitante.
+- A primeira ativação na CI aprovou o banco e apontou `ffcm.registro.modelos` na varredura do catálogo. A chave passou a constar diretamente nas leituras das duas rotas do Diário, como nas outras chaves catalogadas. O arquivo `netlify/functions/_shared/configuracao-catalogo-integridade.test.ts` passou em execução direcionada no servidor.
+- Compromissos entram pela J5, de acordo com o contrato de projeção registrado em `design.md`. Atribuição de tarefas por conta segue em outra fatia, conforme `tasks.md`.
+- Integração com `origin/main` em `dabc8c1e`: o Hoje preserva os painéis de Meus casos e lembretes de revisão para contas autorizadas. As migrations `20261208700000` e `20261208700001` seguem acima de `20261208400000`, a maior versão da base.
+
+## Últimas tarefas concluídas
+
+- J10, itens 8.1 a 8.5 do FR-108. Provas conectadas, leitor de tela, testes SQL e revisão independente registrados acima.
+- J8, itens 3.1 a 3.3, com prova SQL, navegador conectado, roteiro de ativação e CI registrados acima.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
 ## J3 · Central da Edilaine (PR #220, branch `claude/jornadas-central-atencao`)
@@ -54,6 +70,23 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).
 
 - Benchmark de 05/12/2026 (PR `claude/jornadas-benchmark-specs`): FR-114 a FR-123 e tarefas 16 a 25, só documentação. `openspec validate jornadas-por-perfil --strict` resultou em "Change 'jornadas-por-perfil' is valid" (05/12/2026). B1 e B2 (tarefas 16 e 17) estendem a J3 e são candidatos a domingo, 07/12, só se ficarem prontos com prova e revisão. B3 a B10 seguem nas ondas 2 a 4.
+
+## J4 · Meus casos e gestão do caso (`claude/jornadas-meus-casos`)
+
+- **Onde está:** J4a em implementação (corte J4a/J4b aprovado em 05/12/2026, tasks 6.1 a 6.6).
+- **Última tarefa concluída:** 6.1. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-meus-casos-local.sh` → saída 0 (05/12/2026), com positivos e negativos de "Meus casos" e do Acesso da família (CM de outro caso, profissional comum, família, ex-responsável, substituição caduca, vínculo revogado, Administradora). Ordem de merge provada fora do repositório com as migrations reais de #220 e #223: J3 → J9 → J4 concede os dois EXECUTE ao owner de J4; J4 → J3 → J9 recebe o da J9, e o da J3 depende do grant simétrico combinado com o dono da J3.
+- **Tarefas 6.2 e 6.3 concluídas:** rota e tela verdes nos testes; prova conectada ok (só `main` e integrada com #220/#223), capturas em `docs/auditoria-visual-2026-12/evidencias-meus-casos/`.
+- **Revisão independente (codex, 05/12/2026):** 1 bloqueante e 6 achados, todos corrigidos: cancelar só fecha o acesso que a própria conta familiar materializou (policy e função), replay idempotente revalida sessão e alçada, recusa da conta familiar na pré-autorização auditada, caso em que só atua fora de "Meus casos" (cenário do FR-102), cache de papel como retrato com sondagem a cada Ficha, erro visível antes de confirmar o papel. Evidência: teste SQL → saída 0 com os novos negativos; `web/meus-casos.test.tsx` 5/5; provas conectadas (só `main` e integrada) ok no slot 1.
+- **Reconferência do revisor (05/12/2026):** 4 achados remanescentes corrigidos: pré-autorização recusa id de vínculo existente (`operacao_divergente`), sondagem da Ficha confere abertura e paciente antes de gravar, rollback cobre wrapper, policy e grants novos, positivo com acesso familiar materializado. Teste SQL → saída 0.
+- **Segunda reconferência:** colisão conferida só no caso do próprio convite (sem oráculo entre casos), com teste. Limitação registrada: antes de ligar as rotas familiares (hoje desligadas), reservar o `acesso_id` no servidor; a materialização (20261120400000) ainda audita sucesso numa colisão legada.
+- **Ativação (05/12/2026):** `verificar:ativacao` em d78fa5a6 passou lint, typecheck, Deno e contratos/cadastro/funções/proxy; `test:web` teve 2 falhas em `integracao-resumo-carteira` e o celular 1 em `home-primitivas`, ambas por alertas extras do painel em harness sem a rota nova. Corrigido (jornada simulada responde a rota; painel oculto para quem não é CM antes de confirmar o papel); os dois arquivos repetidos: 9/9 e 6/6. Passos restantes do gate (build, trusted types, configuração, local, migrations, ambiente, celular 262 ok) executados. Teste SQL com o número novo → saída 0. **Prova de autorização positiva e negativa executada** (teste SQL e prova conectada).
+- **Limitação:** sem função de Case Manager, uma falha de leitura antes de confirmar o papel oculta o painel; recarregar repete.
+- **Merge da `main` (J3, J8, J9) em 05/12/2026:** conflitos de acréscimo resolvidos mantendo os dois lados; rótulos de motivo vêm do contrato da J3. Grants conferidos com as migrations reais (J3 → J9 → J4): os dois EXECUTE chegam a `ffcmapp_meus_casos_owner` e nenhum papel temporário persiste. Teste SQL → 0; prova conectada integrada pelas migrations → ok.
+- **Próximo passo:** gate, CI e merge; depois J4b. (6.4: `verificar:ativacao` e pr-pronto); depois J4b.
+- **Limite do runner:** no slot 2, até a Agenda da `main` dá 503 (cofre sem configuração); provas rodadas no slot 1.
+- **Bloqueadores:** nenhum para a J4a. A ativação depende da bancada conectada (tarefa 0.2) para a prova de navegador com dados.
+- **Decisões vigentes:** design §2, decisões da coordenação de 05/12/2026 (responsável + vínculo; exportação inalterada; contratos J3/J9; convite familiar segue desligado).
+- **Migration:** `20261208400000_meus_casos_gestao_caso.sql` (faixa 20261208400000–20261208499999, reservada pela coordenação em 05/12/2026; renumerar acima da `main` no merge). Rollback em `supabase/drafts/`. Nada aplicado em ambiente remoto.
 
 ## Bloqueadores
 
