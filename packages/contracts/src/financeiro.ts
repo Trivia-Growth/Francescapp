@@ -311,6 +311,9 @@ export const contaConvertidaSchema = z
   .strict();
 export type ContaConvertida = z.infer<typeof contaConvertidaSchema>;
 
+/** Negocia a chave nova sem invalidar o contrato estrito dos clientes anteriores. */
+export const cabecalhoHistoricoProfissional = 'x-ffcm-historico-profissional';
+
 /** Nomes para escolher em lista, em vez de identificador digitado (fatia 7). Só identificação:
  *  o rótulo da pessoa vem do e-mail institucional, sem o endereço; o caso traz só o nome. Nada
  *  clínico atravessa esta superfície. */
@@ -326,6 +329,8 @@ export const catalogoFinanceiroSchema = z
             /** Conta ativa com acesso vigente: só ela recebe lançamento novo. As demais ficam
              *  na lista para consultar o histórico (apuração de turnos antigos). */
             ativo: z.boolean(),
+            /** Existência de turno encerrado ou valor registrado para uma conta Financeiro. */
+            tem_historico_profissional: z.boolean().optional(),
           })
           .strict(),
       )

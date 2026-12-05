@@ -34,7 +34,7 @@ Gatilho `acesso_paciente_sem_conta_financeira` em `cadastro.acesso_paciente`: v�
 
 ### P7 — Histórico consultável
 
-O catálogo traz quem tem ou teve concessão (vinculada ou encerrada), com `ativo`. Valor por turno e Apuração listam profissionais, inclusive quem saiu ou virou conta do Financeiro, marcados "(histórico)"; a tela orienta valor novo e responsável de despesa só para quem está ativo. Isso é orientação de interface, não regra de autorização: o banco continua aceitando valor por identificador para quem tem audiência (inclusive ajuste retroativo de ex-profissional), como antes desta fatia. O catálogo traz identificador, nome, perfil e `ativo` (SC-094-E: nada clínico). Limites do catálogo: 500 pessoas e 1.000 casos, sem paginação (produção tinha 4 casos em 02/12); paginação por nome fica para quando o volume pedir.
+O catálogo traz quem tem ou teve concessão (vinculada ou encerrada), com `ativo`. Valor por turno e Apuração listam profissionais, incluindo profissionais inativos marcados “(histórico)”. Uma conta Financeiro só aparece como histórico quando o catálogo confirma um turno encerrado ou um valor por turno registrado em seu nome. O servidor calcula essa informação sem guardar uma nova coluna e o catálogo projeta apenas um booleano, sem detalhes de turnos ou valores. Uma conta Financeiro ativa continua disponível para escolher o responsável de uma despesa. A consulta financeira e os lançamentos mantêm as regras de autorização vigentes. Limites do catálogo: 500 pessoas e 1.000 casos, sem paginação.
 
 ## Plano de migração das contas
 

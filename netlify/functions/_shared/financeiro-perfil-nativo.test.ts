@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { cabecalhoHistoricoProfissional } from '../../../packages/contracts/src/financeiro.ts';
 import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
 import {
@@ -98,10 +99,15 @@ function preparar(
       },
     },
   };
-  const request = new Request('https://exemplo.test/', {
-    headers: { 'x-sessao': session_id, 'x-chave-idempotencia': chave },
-  });
-  const operar = (comando: ComandoFinanceiro) => operarFinanceiroNativo(request, comando, portas);
+  const operar = (comando: ComandoFinanceiro, solicitarHistorico = false) => {
+    const headers = new Headers({ 'x-sessao': session_id, 'x-chave-idempotencia': chave });
+    if (solicitarHistorico) headers.set(cabecalhoHistoricoProfissional, '1');
+    return operarFinanceiroNativo(
+      new Request('https://exemplo.test/', { headers }),
+      comando,
+      portas,
+    );
+  };
   return { operar, executar };
 }
 
@@ -113,6 +119,7 @@ async function catalogoCifrado() {
         concessao_id: concessao,
         perfil: 'profissional',
         ativo: false,
+        tem_historico_profissional: true,
         email_cifrado: await cifra.cifrar('ana.ficticia@example.test', {
           tabela: 'identidade.concessao_equipe',
           registro_id: concessao,
@@ -143,18 +150,27 @@ describe('catálogo do financeiro por nome (fatia 7)', () => {
       dados,
       request_id: entrada.request_id,
     }));
-    const r = await operar({ operacao: 'consultarCatalogo' });
+    const r = await operar({ operacao: 'consultarCatalogo' }, true);
     expect(r).toMatchObject({
       ok: true,
       dados: {
         equipe: [
-          { usuario_id: colega, nome: 'Ana Ficticia', perfil: 'profissional', ativo: false },
+          {
+            usuario_id: colega,
+            nome: 'Ana Ficticia',
+            perfil: 'profissional',
+            ativo: false,
+            tem_historico_profissional: true,
+          },
         ],
         casos: [{ paciente_id: caso, nome: 'Gabriel Fictício' }],
       },
     });
     // O endereço decifrado não atravessa a borda.
     expect(JSON.stringify(r)).not.toContain('@');
+    const legado = await operar({ operacao: 'consultarCatalogo' });
+    expect(legado).toMatchObject({ ok: true, dados: { equipe: [{ usuario_id: colega }] } });
+    expect(JSON.stringify(legado)).not.toContain('tem_historico_profissional');
   });
 
   it('repassa a negativa do banco sem inventar lista vazia', async () => {

@@ -12,6 +12,7 @@ import type {
   RegistrarValorAcordado,
   ValorAcordado,
 } from '../packages/contracts/src/financeiro.ts';
+import { cabecalhoHistoricoProfissional } from '../packages/contracts/src/financeiro.ts';
 import {
   caminhoNotasFiscais,
   consultaNotasFiscaisSchema,
@@ -173,6 +174,9 @@ export function criarServicoFinanceiroHttp(
   ) => {
     const headers = cabecalhos(metodo, chave);
     headers.set('Accept', aceitar);
+    if (caminho === financeiroHttp.consultarCatalogo.caminho) {
+      headers.set(cabecalhoHistoricoProfissional, '1');
+    }
     // `URL` absoluta na mesma origem, como em `api.ts`: o alvo fica explícito e não depende
     // de resolução relativa.
     const resposta = await fetch(new URL(caminho, window.location.origin), {
