@@ -42,7 +42,7 @@
     "verificar:ambiente": "node scripts/verificar-ambiente.mjs",
     "encaminhamento:gerar": "node --experimental-strip-types scripts/gerar-encaminhamento-api.ts",
     "test:ambiente": "node --test scripts/test-verificar-ambiente.mjs",
-    "verificar:pwa": "scripts/local/com-trava.sh ffcm-testes node --experimental-strip-types scripts/prova-celular/pwa-instalavel.mjs",
+    "verificar:pwa": "scripts/local/com-trava.sh testes node --experimental-strip-types scripts/prova-celular/pwa-instalavel.mjs",
     "verificar:celular": "playwright test --config playwright.config.ts",
     "preparar:bootstrap-tecnico": "node --experimental-strip-types scripts/preparar-bootstrap-tecnico.mjs",
     "prepare": "lefthook install",
