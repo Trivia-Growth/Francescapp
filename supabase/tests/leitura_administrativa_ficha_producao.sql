@@ -44,6 +44,15 @@ select id,'{"formato":1,"key_id":"prova","nonce":"n","ciphertext":"c","tag":"t"}
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
 values (gen_random_uuid(),'d5300000-0000-4000-8000-000000000001','d5000000-0000-4000-8000-000000000002',
  'd5000000-0000-4000-8000-000000000001','{"formato":1,"key_id":"prova","nonce":"n","ciphertext":"c","tag":"t"}');
+insert into cadastro.turno(id,paciente_id,profissional_usuario_id,parametros)
+values ('d5700000-0000-4000-8000-000000000001','d5300000-0000-4000-8000-000000000001',
+ 'd5000000-0000-4000-8000-000000000002','{}');
+insert into cadastro.turno_plantao_pendencia_versao(id,registro_id,versao,paciente_id,turno_id,
+ conteudo,fonte,visibilidade,situacao,declarado_por_usuario_id,autor_usuario_id)
+values (gen_random_uuid(),'d5600000-0000-4000-8000-000000000001',1,
+ 'd5300000-0000-4000-8000-000000000001','d5700000-0000-4000-8000-000000000001',
+ '{"formato":1,"key_id":"prova","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}',
+ 'observacao_direta','interna','aberta','d5000000-0000-4000-8000-000000000002','d5000000-0000-4000-8000-000000000002');
 set local session_replication_role = origin;
 insert into cadastro.turno_catalogo_medida(tipo,classe,unidade)
 values ('temperatura','afericao','°C') on conflict (tipo) do nothing;
@@ -107,8 +116,13 @@ begin
       (ator.perfil = 'administrador' or (caso = primeiro_caso and not revogada));
      req := gen_random_uuid();
      entrada := pedido.campos || jsonb_build_object('paciente_id',caso,'request_id',req);
-     if pedido.acao = 'api.criar_escala_turno' then
+     if pedido.acao in ('api.criar_escala_turno','api.resolver_pendencia_plantao') then
       entrada := entrada || jsonb_build_object('digest_idempotencia',repeat('a',43));
+     end if;
+     if pedido.acao = 'api.resolver_pendencia_plantao' then
+      entrada := entrada || jsonb_build_object('motivo',
+       '{"formato":1,"key_id":"prova","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}'::jsonb,
+       'aad',jsonb_build_object('tabela','cadastro.turno_plantao_pendencia_versao','registro_id',entrada->'id','campo','motivo','formato',1));
      end if;
      transporte := pg_temp.assinar_d5(entrada,pedido.acao,ator.id,ator.sid);
      set local role authenticated;
@@ -181,6 +195,24 @@ begin
  end loop;
  if not (select ativo from cadastro.turno_catalogo_medida where tipo='temperatura') then
   raise exception 'D5_CATALOGO_ALTERADO';
+ end if;
+ -- A concessão administrativa vigente não depende da exceção D5 e pode manter seus controles.
+ set local session_replication_role = replica;
+ insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+ values (gen_random_uuid(),primeiro_caso,ator.id,ator.id,
+  '{"formato":1,"key_id":"prova","nonce":"n","ciphertext":"c","tag":"t"}');
+ set local session_replication_role = origin;
+ entrada := jsonb_build_object('paciente_id',primeiro_caso,'request_id',gen_random_uuid());
+ transporte := pg_temp.assinar_d5(entrada,'api.ler_anamnese',ator.id,ator.sid);
+ set local role authenticated;
+ select api.anamnese_privada(transporte) into resposta;
+ reset role;
+ if resposta->>'ok' is distinct from 'true' or resposta ? 'pode_editar' then
+  raise exception 'D5_CONTRATO_ADMIN_VINCULADA';
+ end if;
+ if (select count(*) from cadastro.turno_plantao_pendencia_versao
+  where registro_id='d5600000-0000-4000-8000-000000000001' and situacao='aberta') <> 1 then
+  raise exception 'D5_PENDENCIA_ALTERADA';
  end if;
  raise notice 'D5_LEITURAS_AUDITORIA_E_RLS_OK';
 end $$;
