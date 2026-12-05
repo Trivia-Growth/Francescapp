@@ -15,6 +15,8 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 
 - Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).
 
+- Benchmark de 05/12/2026 (PR `claude/jornadas-benchmark-specs`): FR-114 a FR-123 e tarefas 16 a 25, só documentação. `openspec validate jornadas-por-perfil --strict` resultou em "Change 'jornadas-por-perfil' is valid" (05/12/2026). B1 e B2 (tarefas 16 e 17) estendem a J3 e são candidatos a domingo, 07/12, só se ficarem prontos com prova e revisão. B3 a B10 seguem nas ondas 2 a 4.
+
 ## Bloqueadores
 
 - J5 depende do merge de J2 (#214).
@@ -31,6 +33,7 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 ## Pendente de confirmação do solicitante
 
 - Aprovação dos passos do tour por perfil, depois do rascunho (tarefa 15.1).
+- Validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos (B9), antes de dados reais.
 
 ## J9 · Revisão do plano
 
@@ -51,7 +54,7 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 - A Edge valida sessão, origem da escrita e esquema. A RPC revalida a sessão, a assinatura das mutações e o alcance do caso. Lê o CM sob as travas usadas por mudança de responsável e revogação. A versão esperada impede repetir uma gravação incerta ou sobrescrever uma alteração concorrente.
 - RLS e grants deixam as tabelas de histórico fora do acesso direto. O nome cifrado só entra na projeção autorizada do lembrete. O Portal recebe referências de revisões registradas com objetivo publicável e ainda publicáveis, sem teor clínico.
 - Revisão independente do diff `a806254f...5867b15d`: Spec aprovou com quatro ajustes, Padrões pediu isolamento da falha de chunk, composição sem duplicar consultas dos consumidores e uso do mesmo instante na Central. A nova rodada confere as correções.
-- **2.1 concluída.** Prova SQL focal passou no PostgreSQL descartável com `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-revisao-plano-local.sh`. Cobriu prazo padrão e fronteiras de data, ajuste por CM e Administradora, recalcular e limpar lembrete, negar outro caso, negar acesso sem atestado, negar vínculo revogado filtrar projeção para a família e conferir a reabertura e o primeiro dia vencido. `pnpm run verificar:banco` confirmou 1/1 e aplicou a migration sobre o esquema descartável restaurado da referência de produção.
+- **2.1 concluída.** Prova SQL focal passou no PostgreSQL descartável com `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-revisao-plano-local.sh`. Cobriu prazo padrão e fronteiras de data, ajuste por CM e Administradora, recalcular e limpar lembrete, negar outro caso, negar acesso sem atestado, negar vínculo revogado, filtrar projeção para a família e conferir a reabertura e o primeiro dia vencido. `pnpm run verificar:banco` confirmou 1/1 e aplicou a migration sobre o esquema descartável restaurado da referência de produção.
 
 - **2.2 concluída.** Prova conectada isolada da J9 com Auth, PostgREST, Deno e Vault locais passou a 390 e 1440 px. Confirmou lembrete nos dois destinos, cadência ajustável, revisão por teclado, limpeza do lembrete, recusa a outro caso e preservação das telas quando falha o carregamento do módulo. O sino da equipe segue fora deste recorte.
 
