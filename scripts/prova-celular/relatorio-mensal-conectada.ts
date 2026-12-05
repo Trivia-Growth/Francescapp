@@ -175,8 +175,12 @@ insert into identidade.referencias_integracao_vault (referencia, formato)
  values ('ffcmapp.integracao.openrouter', 'token') on conflict (referencia) do update set ativa = true;
 select vault.create_secret('chave-ficticia-local-openrouter', 'ffcmapp.integracao.openrouter', 'fixture local fictícia')
  where not exists (select from vault.secrets where name = 'ffcmapp.integracao.openrouter');
-update identidade.configuracao_sistema set valor='true' where chave in ('ffcm.pacientes.ativo','ffcm.portal_familia.ativo',
- 'ffcm.diario.ativo','ffcm.relatorio_mensal.ativo','ffcm.relatorio_mensal.ia_ativa');
+-- A pilha parte do esquema de produção sem as linhas do catálogo: as chaves são garantidas aqui.
+insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
+select gen_random_uuid(), chave, 'true', 'booleano', 'Fixture J11', 'servidor'
+from unnest(array['ffcm.pacientes.ativo','ffcm.portal_familia.ativo','ffcm.diario.ativo',
+  'ffcm.relatorio_mensal.ativo','ffcm.relatorio_mensal.ia_ativa']) chave
+on conflict (chave) do update set valor = 'true';
 commit;
 `);
 
