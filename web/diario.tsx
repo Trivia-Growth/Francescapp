@@ -5,7 +5,8 @@
  *
  * O que NÃO mudou, de propósito:
  *
- * - **Nenhuma frase mudou de palavra.**
+ * - Os textos da família seguem `docs/projeto/tom-por-perfil.md` (FR-113); os da equipe
+ *   mantêm a redação objetiva.
  * - Família só grava `relato_familiar`, audiência sempre `equipe`; nunca o vocabulário da
  *   evolução profissional.
  * - A alternativa por texto (FR-010) continua SEMPRE disponível e anunciada: o campo de
@@ -40,6 +41,7 @@ import type {
 } from '../packages/contracts/src/diario.ts';
 import { relatoTextualSchema } from '../packages/contracts/src/relato-textual.ts';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
+import { mensagemFalhaFamilia } from './tom-familia.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -264,7 +266,7 @@ function FormularioRelatoFamiliar({
       ...(acaoEl?.value.trim() ? { acaoTomada: acaoEl.value.trim() } : {}),
     });
     if (!resultado.success) {
-      definirAviso('Informe quando aconteceu e o que aconteceu.');
+      definirAviso('Conte quando aconteceu e o que aconteceu para enviar.');
       (dataEl?.value ? descricaoEl : dataEl)?.focus();
       return;
     }
@@ -285,10 +287,14 @@ function FormularioRelatoFamiliar({
       });
       onAlterar(false);
       onAlterarTopoFamiliar(false);
-      aoConcluir(estado === 'rascunho' ? 'Rascunho salvo.' : 'Relato enviado à coordenação.');
+      aoConcluir(
+        estado === 'rascunho'
+          ? 'Rascunho guardado. Você pode continuar depois.'
+          : 'Recebemos seu relato. A coordenação vai ler.',
+      );
     } catch (erro) {
       if (descartarAcesso(erro)) return;
-      definirAviso(mensagemFalha(erro));
+      definirAviso(mensagemFalhaFamilia(erro));
       definirEnviando(null);
       onEstadoEnviandoMudar(false);
       return;
@@ -578,6 +584,7 @@ function FormularioRetificacao({
   onAlterarTopoFamiliar,
   onEstadoEnviandoMudar,
   descartarAcesso,
+  textoDeFalha = mensagemFalha,
 }: {
   registro: RegistroDiario;
   gravar: Gravar;
@@ -586,6 +593,8 @@ function FormularioRetificacao({
   onAlterarTopoFamiliar?: (pendente: boolean) => void;
   onEstadoEnviandoMudar?: (enviando: boolean) => void;
   descartarAcesso: (erro: unknown) => boolean;
+  /** A família recebe o tom do Portal (FR-113); a equipe, a mensagem objetiva. */
+  textoDeFalha?: (erro: unknown) => string;
 }) {
   const idBase = useId();
   const envelope = useRef<HTMLDivElement>(null);
@@ -643,7 +652,7 @@ function FormularioRetificacao({
       aoConcluir('Retificação registrada; a versão anterior continua no histórico.');
     } catch (erro) {
       if (descartarAcesso(erro)) return;
-      definirAviso(mensagemFalha(erro));
+      definirAviso(textoDeFalha(erro));
       definirEnviando(false);
       onEstadoEnviandoMudar?.(false);
       return;
@@ -1157,7 +1166,7 @@ export function TelaDiario({
         definirRelendo(false);
         definirEstadoLeituras('erro');
         definirErroInicial(erro);
-        definirAvisoLeituras(ehFamilia ? mensagemFalha(erro) : '');
+        definirAvisoLeituras(ehFamilia ? mensagemFalhaFamilia(erro) : '');
       });
     }
   };
@@ -1240,6 +1249,7 @@ export function TelaDiario({
               key={chaveEditorTexto}
               registro={editorFamiliar.registro}
               gravar={gravar}
+              textoDeFalha={mensagemFalhaFamilia}
               aoConcluir={aoConcluirEdicaoPrincipal}
               onAlterar={registrarPendencia}
               onAlterarTopoFamiliar={(valor) => {

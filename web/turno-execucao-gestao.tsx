@@ -1,7 +1,7 @@
 /** Autorizações e configuração do turno, em React (VIS-018).
  *
  *  Controles de coordenação aparecem somente depois da capacidade recebida do servidor
- *  (`pode_gerir`); familiares e catálogo nem são consultados sem ela. Cada alteração —
+ *  (`pode_gerir`). A Administradora tem consulta própria do catálogo. Cada alteração —
  *  concessão de medicação, fundamento familiar, configuração do catálogo — é uma
  *  tentativa com chave própria: resultado incerto bloqueia novas alterações até conferir,
  *  e repetir é repetir exatamente o envio conferido.
@@ -13,7 +13,7 @@ import type {
   CandidatoTurnoPublico,
   CatalogoTurnoPublico,
 } from '../packages/contracts/src/turno-execucao-http.ts';
-import { resultadoIncerto } from './api.ts';
+import { exigeNovoAcesso, resultadoIncerto, semPermissao } from './api.ts';
 import { Botao } from './componentes/ui/botao.js';
 import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 import { confirmarDescarte } from './confirmacao.js';
@@ -51,6 +51,11 @@ const classeCartao =
 const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
 const ID_FAMILIAR = 'turno-gestao-familiar';
 
+function rotuloTipo(campo: CatalogoTurnoPublico): string {
+  const unidade = campo.unidade ? ` (${campo.unidade})` : '';
+  return `${rotuloSinal(campo.tipo)}${campo.observacao ? ' — observação de rotina' : unidade}`;
+}
+
 export function GestaoExecucaoTurno({
   servico,
   acessoPerdido,
@@ -72,7 +77,8 @@ export function GestaoExecucaoTurno({
   const [familiares, definirFamiliares] = useState<CandidatoTurnoPublico[]>([]);
   const [cursorProfissional, definirCursorProfissional] = useState<string | null>(null);
   const [cursorFamiliar, definirCursorFamiliar] = useState<string | null>(null);
-  const [catalogo, definirCatalogo] = useState<CatalogoTurnoPublico[]>([]);
+  const [catalogo, definirCatalogo] = useState<CatalogoTurnoPublico[] | null>(null);
+  const [erroCatalogo, definirErroCatalogo] = useState(false);
   /** Familiar cujo fundamento está na tela. A gravação só vale contra ele. */
   const consultadoRef = useRef<{ id: string; versao: number } | null>(null);
   const [fundamento, definirFundamento] = useState<{ id: string; registro: Fundamento } | null>(
@@ -103,32 +109,45 @@ export function GestaoExecucaoTurno({
   const carregar = useCallback(async () => {
     if (!viva() || ocupadaRef.current || tentativaRef.current || !(await podeRedesenhar())) return;
     definirOcupada(true);
+    definirErroCatalogo(false);
+    definirCatalogo(null);
+    const catalogoPedido = administrador
+      ? servico.catalogo().then(
+          (tipos) => {
+            if (viva()) definirCatalogo(tipos);
+          },
+          (erro: unknown) => {
+            if (!viva()) return;
+            if (exigeNovoAcesso(erro) && !semPermissao(erro)) {
+              falha(erro);
+              return;
+            }
+            definirCatalogo(null);
+            definirErroCatalogo(true);
+          },
+        )
+      : undefined;
     try {
-      const pagina = await servico.candidatosMedicacao({});
+      const pagina = await servico.candidatosMedicacao({}).catch((erro: unknown) => {
+        if (administrador && semPermissao(erro)) return null;
+        throw erro;
+      });
       if (!viva()) return;
-      let familia: Awaited<ReturnType<ServicoTurnoExecucao['familiares']>> | null = null;
-      let tipos: CatalogoTurnoPublico[] = [];
-      if (pagina.pode_gerir) {
-        [familia, tipos] = await Promise.all([
-          servico.familiares({}),
-          administrador ? servico.catalogo() : Promise.resolve([]),
-        ]);
-        if (!viva()) return;
-      }
-      definirProfissionais(pagina.itens);
-      definirCursorProfissional(pagina.proximo_cursor);
-      definirPodeGerir(pagina.pode_gerir);
-      if (familia) {
-        definirFamiliares(familia.itens);
-        definirCursorFamiliar(familia.proximo_cursor);
-        definirCatalogo(tipos);
-      }
+      const familia = pagina?.pode_gerir ? await servico.familiares({}) : null;
+      if (!viva()) return;
+      definirProfissionais(pagina?.itens ?? []);
+      definirCursorProfissional(pagina?.proximo_cursor ?? null);
+      definirPodeGerir(pagina?.pode_gerir === true);
+      definirFamiliares(familia?.itens ?? []);
+      definirCursorFamiliar(familia?.proximo_cursor ?? null);
       redesenhar();
       definirCarregado(true);
-      definirStatus('Permissões e configuração consultadas.');
+      definirStatus('Permissões de gestão consultadas.');
     } catch (erro) {
+      definirPodeGerir(false);
       falha(erro);
     } finally {
+      await catalogoPedido;
       definirOcupada(false);
     }
   }, [
@@ -525,7 +544,7 @@ export function GestaoExecucaoTurno({
               </fieldset>
             </div>
           </Formulario>
-          {administrador ? (
+          {administrador && catalogo !== null ? (
             <div className={classeCartao}>
               <fieldset disabled={travado} className={classeGrupo}>
                 <legend className={classeLegenda}>Catálogo de medidas e observações</legend>
@@ -537,7 +556,7 @@ export function GestaoExecucaoTurno({
                     onInput={() => marcarRascunho(true)}
                   >
                     <h4 className="m-0 text-(length:--texto-2) font-semibold">
-                      {`${rotuloSinal(campo.tipo)}${campo.observacao ? ' — observação de rotina' : campo.unidade ? ` (${campo.unidade})` : ''}`}
+                      {rotuloTipo(campo)}
                     </h4>
                     <CaixaDeMarcacao
                       id={`turno-gestao-ativo-${campo.tipo}`}
@@ -566,6 +585,40 @@ export function GestaoExecucaoTurno({
           ) : null}
         </div>
       )}
+      {erroCatalogo ? (
+        <p className="m-0 text-sistema-texto-secundario">
+          Não foi possível consultar o catálogo. Atualize a gestão do turno para tentar de novo.
+        </p>
+      ) : null}
+      {administrador && !podeGerir && catalogo !== null ? (
+        <section className={classeCartao} aria-label="Catálogo de medidas e observações">
+          <h3 className="m-0 mb-sistema-3 text-item">Catálogo de medidas e observações</h3>
+          {catalogo.length ? (
+            <ul className="m-0 grid list-none gap-sistema-3 p-0">
+              {catalogo.map((campo) => (
+                <li
+                  key={campo.tipo}
+                  className="grid min-w-0 gap-1 border-b border-sistema-divisor pb-sistema-3 last:border-0 last:pb-0"
+                >
+                  <strong>{rotuloTipo(campo)}</strong>
+                  <span className="text-sistema-texto-secundario">
+                    {campo.ativo
+                      ? 'Disponível para novos registros'
+                      : 'Indisponível para novos registros'}
+                  </span>
+                  {campo.referencia_informativa ? (
+                    <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                      {campo.referencia_informativa}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0">Nenhum tipo no catálogo.</p>
+          )}
+        </section>
+      ) : null}
     </section>
   );
 }

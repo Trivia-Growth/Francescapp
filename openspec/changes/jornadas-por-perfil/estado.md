@@ -19,6 +19,11 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 - **Revisão independente (05/12/2026):** aprovado com ressalvas, sem bloqueantes. Corrigidos: turno noturno (aberto há menos de 24 h segue em andamento; "não encerrado" = aberto há mais de 24 h), nome de caso que não decifra vira "Nome indisponível" sem derrubar o bloco, resumo da carteira não é mais buscado na Home da Administradora, fuso de `tarefa_atrasada`, cast protegido por `case`, rótulo "Casos cadastrados", níveis de título, coluna "Pendência vencida" visível no celular, testes de pendência vencida na carga e de atestado de outra operação. Regra de "registro" confirmada pela coordenação e registrada no design §1. Ficam como nota: substituto temporário na carga (J4), regra de família sem retorno também nos indicadores B2, `motivos_atencao` chamada nas duas leituras (medir antes de otimizar).
 - **Limitações:** a Configuração segue `netlify` na tabela; na bancada a tela foi provada contra o domínio `configuracao-sistema` da agregadora (a função Node exige pool com DNS e CA). Produção precisará das variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos novos (sem publicação nesta fatia).
 
+## J15 e J16 (05/12/2026, branch `claude/pwa-tom-por-perfil`)
+
+- J16 5.1 e 5.2: guia `docs/projeto/tom-por-perfil.md` e textos da família (Portal, agenda e recados, relatórios, atualizações, objetivos, dados do paciente, relato do Diário, erros por `web/tom-familia.ts`). Textos obrigatórios intocados. Regra de negócio inalterada. 5.3 segue contínua.
+- J15: casca, manifesto, cores e imagens da casca offline provados em Chromium (`scripts/prova-celular/pwa-instalavel.mjs`). 4.1 (instalar em iPhone e Android reais) continua bloqueada por falta de aparelho.
+
 ## Próximo passo
 
 - Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).

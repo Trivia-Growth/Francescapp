@@ -18,7 +18,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { mensagemFalha, type ClienteFFCM } from './api.js';
+import type { ClienteFFCM } from './api.js';
+import { mensagemFalhaFamilia } from './tom-familia.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import './estilos/tema.css';
@@ -35,7 +36,7 @@ export function TelaDadosFamiliar({
   servico: ServicoDadosFamiliar;
   acessoPerdido: (erro: unknown) => boolean;
 }) {
-  const [status, definirStatus] = useState('Consultando paciente…');
+  const [status, definirStatus] = useState('Abrindo os dados…');
   const [erro, definirErro] = useState(false);
   const [paciente, definirPaciente] = useState<PacienteFamiliar | null>(null);
   const [tentativa, definirTentativa] = useState(0);
@@ -50,7 +51,7 @@ export function TelaDadosFamiliar({
     let valida = true;
     // Dentro do efeito o React já aplica o lote depois dele; `flushSync` aqui só avisaria.
     definirErro(false);
-    definirStatus('Consultando paciente…');
+    definirStatus('Abrindo os dados…');
     definirPaciente(null);
     servicoAtual.current
       .consultarPacienteFamiliar(pacienteId)
@@ -67,7 +68,7 @@ export function TelaDadosFamiliar({
         if (!valida || acessoPerdidoAtual.current(erroRecebido)) return;
         flushSync(() => {
           definirErro(true);
-          definirStatus(`${mensagemFalha(erroRecebido)} Tente novamente.`);
+          definirStatus(mensagemFalhaFamilia(erroRecebido));
         });
       });
     return () => {

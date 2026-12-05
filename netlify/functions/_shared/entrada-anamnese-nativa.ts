@@ -128,7 +128,15 @@ export function criarEntradaAnamneseNativa(dependencias: Dependencias) {
             ? contratosRotas.consultarAnamnese.saida
             : contratosRotas.salvarAnamnese.saida;
         const dados = schema.parse(resultado.dados);
-        return Response.json({ dados, request_id: resultado.request_id }, { headers });
+        return Response.json(
+          { dados, request_id: resultado.request_id },
+          {
+            headers:
+              resultado.pode_editar === undefined
+                ? headers
+                : { ...headers, 'X-FFCM-Anamnese-Edicao': String(resultado.pode_editar) },
+          },
+        );
       } catch (erroResposta) {
         return erro(
           request.method === 'PATCH' ? 'pendencia_externa' : 'servico_indisponivel',
