@@ -88,16 +88,43 @@ describe('queda da conexão Supavisor', () => {
 });
 
 describe('guardas da conexão Edge', () => {
-  it('aceita o pooler hospedado com TLS e o pooler local na porta 55425', () => {
+  it('aceita o pooler hospedado com TLS', () => {
     expect(() => configurarDependenciasEdge(fonte)).not.toThrow();
+  });
+
+  it.each([
+    ['127.0.0.1', '55425'],
+    ['127.0.0.1', '55445'],
+    ['localhost', '55465'],
+    ['127.0.0.1', '55485'],
+  ])('aceita sem TLS o pooler local de um slot da pilha (%s:%s)', (host, porta) => {
     expect(() =>
       configurarDependenciasEdge({
         ...fonte,
-        FFCM_VAULT_DB_HOST: '127.0.0.1',
-        FFCM_VAULT_DB_PORT: '55425',
+        FFCM_VAULT_DB_HOST: host,
+        FFCM_VAULT_DB_PORT: porta,
         FFCM_VAULT_DB_CA: '',
       }),
     ).not.toThrow();
+  });
+
+  it.each([
+    ['host não loopback na porta de um slot', 'banco.example.test', '55445'],
+    ['IP de rede na porta de um slot', '10.0.0.5', '55465'],
+    ['pooler hospedado na porta de um slot', 'projeto.pooler.supabase.com', '55445'],
+    ['loopback numa porta fora da lista', '127.0.0.1', '55426'],
+    ['loopback entre slots', '127.0.0.1', '55435'],
+    ['loopback além do slot 4', '127.0.0.1', '55505'],
+    ['loopback abaixo do slot 1', '127.0.0.1', '55405'],
+  ])('recusa sem TLS: %s', (_caso, host, porta) => {
+    expect(() =>
+      configurarDependenciasEdge({
+        ...fonte,
+        FFCM_VAULT_DB_HOST: host,
+        FFCM_VAULT_DB_PORT: porta,
+        FFCM_VAULT_DB_CA: '',
+      }),
+    ).toThrow(ErroConfiguracaoIndisponivel);
   });
 
   it.each([

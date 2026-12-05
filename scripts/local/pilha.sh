@@ -70,7 +70,7 @@ estado_do_slot() {
 
 portas_livres() {
   inicio=$((55421 + $(desloc_de "$1")))
-  [ -z "$(ss -Hltn "( sport >= :$inicio and sport <= :$((inicio + 6)) )" 2>/dev/null)" ]
+  [ -z "$(ss -Hltn "( sport >= :$inicio and sport <= :$((inicio + 7)) )" 2>/dev/null)" ]
 }
 
 # "<MemAvailable MB> <swap usado %> <PSI some avg10, ou - sem /proc/pressure>"
@@ -261,7 +261,8 @@ case "$modo" in
       status=$?
       trap - EXIT INT TERM
       # O `rodar` está vivo: o grupo do comando (setsid) ainda é dele, Deno com nohup junto.
-      [ -z "$filho" ] || kill -TERM -- "-$filho" 2>/dev/null || :
+      # Sem `--`: o kill do dash recusa `kill -TERM -- -<pgid>` ("Illegal number") e o grupo ficava vivo.
+      [ -z "$filho" ] || kill -TERM "-$filho" 2>/dev/null || :
       "$edge" parar >/dev/null 2>&1 || :
       # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
       if de_pe "$slot"; then
@@ -324,6 +325,12 @@ case "$modo" in
     shift
     usar_slot "$(slot_atual)"
     exigir_dono
+    # FFCM_PILHA_COFRE=pooler: cofre pelo pooler do slot (subido com FFCM_PILHA_SUPAVISOR=1), como
+    # a Edge exige; vale para os dois lados. Variáveis passadas depois da função prevalecem.
+    if [ "${FFCM_PILHA_COFRE:-}" = pooler ]; then
+      set -- FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=$((55425 + desloc)) \
+        FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= "$@"
+    fi
     origem=http://localhost:$porta
     [ "${FFCM_APP_ORIGIN:-}" != "https://localhost:$porta" ] || origem=https://localhost:$porta
     # Integrações vão ao stub (no processo do servidor local) nos dois runtimes; com
