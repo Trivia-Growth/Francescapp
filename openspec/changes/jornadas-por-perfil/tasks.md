@@ -23,7 +23,8 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 
 - [x] 1.1 Migration e testes SQL: cada motivo positivo e negativo; Profissional sem vínculo é recusado; Administradora vê todos; alterar X muda o resultado.
   - Evidência (05/12/2026): `20261205600000_central_atencao.sql` e `supabase/tests/central_atencao_local.sql`; `pnpm run verificar:banco scripts/testar-central-atencao-local.sh` → 1/1 ok e base de produção aplicada. Mutação (total esperado 4) falhou como esperado.
-- [ ] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
+- [x] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
+  - Evidência (05/12/2026): domínio `operacao` em `supabase/functions/api/dominios.ts` (E12, sem função legada), contrato `central-operacao.ts`, `netlify.toml` gerado. `vitest run central-operacao.test.ts encaminhamento-api.test.ts encaminhamento-simulador.test.ts` → 18 passed (simulador de roteamento cobre os dois caminhos novos).
 - [ ] 1.3 Central em React com estados independentes por bloco, celular primeiro, Cormorant e DM Sans.
 - [ ] 1.4 Ajuste de X em Configuração (padrão de 7 dias), com versão e auditoria.
 - [ ] 1.5 Ativação: roteiro "Como testar" com Administradora, Profissional negado e X alterado.

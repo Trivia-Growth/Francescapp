@@ -4,6 +4,7 @@ import {
 } from '../../../packages/contracts/src/portal-familia.ts';
 import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
+import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -238,6 +239,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api' as const,
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: caminhosCentralOperacao.atencao, funcao: 'operacao', destino: 'api' },
+  { padrao: caminhosCentralOperacao.indicadores, funcao: 'operacao', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
