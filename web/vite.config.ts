@@ -35,6 +35,7 @@ function cspDeDesenvolvimento(): Plugin {
  * CSP nem dos Trusted Types muda. */
 function aberturaAntecipada(): Plugin {
   const origem = fileURLToPath(new URL('./abertura.ts', import.meta.url));
+  const pagina = fileURLToPath(new URL('./index.html', import.meta.url));
   let referencia = '';
   const CSP = /<meta http-equiv="Content-Security-Policy"[^>]*>/;
   const inserir = (html: string, src: string) => {
@@ -55,6 +56,8 @@ function aberturaAntecipada(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, contexto) {
+        // Só a casca: as páginas de bancada (`scripts/prova-celular/*.html`) não têm CSP nem sessão.
+        if (contexto.filename !== pagina) return html;
         if (contexto.server) return inserir(html, '/abertura.ts');
         if (!contexto.bundle || !referencia) return html;
         const pedaco = Object.values(contexto.bundle).find(
