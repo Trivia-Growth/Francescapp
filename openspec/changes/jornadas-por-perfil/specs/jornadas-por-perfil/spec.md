@@ -164,15 +164,19 @@ A primeira tela do Profissional SHALL mostrar o próximo turno ou compromisso do
 
 **Fase de origem**: Evolução.
 
-O produto SHALL gerar mensalmente, por caso, um rascunho de relatório com o que foi publicado à família no mês. O Case Manager responsável SHALL revisar, editar e publicar. Somente o relatório publicado SHALL ficar visível à família, com aviso. O rascunho NÃO SHALL incluir conteúdo de audiência interna.
+O produto SHALL gerar mensalmente, por caso, um rascunho de relatório escrito por IA a partir somente do conteúdo publicável à família naquele caso e mês. O rascunho NÃO SHALL usar conteúdo de audiência interna, conteúdo clínico restrito nem dados de outros casos. A publicação SHALL exigir revisão do Case Manager responsável, e só o publicado SHALL ficar visível à família, com aviso.
 
 #### Scenario: Rascunho mensal fica com o CM
 - **WHEN** termina o mês de um caso fictício com turnos compartilhados e compromissos realizados
 - **THEN** um rascunho é criado para o CM responsável, e a família não o vê
 
-#### Scenario: Conteúdo interno não entra
-- **WHEN** o mês tem registros de audiência somente equipe
-- **THEN** o rascunho não contém esses registros
+#### Scenario: Conteúdo interno não entra no prompt
+- **WHEN** o mês tem registros de audiência somente equipe, Anamnese ou registros de outro caso
+- **THEN** o pacote enviado à IA e o rascunho não contêm esses registros
+
+#### Scenario: Publicar sem revisão é recusado
+- **WHEN** o rascunho gerado por IA é enviado para publicação sem revisão registrada do CM responsável, inclusive pela API
+- **THEN** a publicação é recusada e a família não vê o relatório
 
 ### Requirement: FR-110 — Recebimentos da família, repasse e notas fiscais
 

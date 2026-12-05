@@ -330,7 +330,7 @@ Escala de esforço: **P** até 3 dias · **M** de 4 a 7 · **G** de 8 a 10. Toda
 | **J10 Hoje do Profissional + registro rápido** | Turno em 2 toques; registro por voz ou modelo no celular, e formulário completo | Início do Profissional; tela de registro rápido | RPC “minhas tarefas”; catálogo de modelos; transcrição existente | Voz vira rascunho revisável; revogado é recusado e o rascunho fica | M+M | J2 |
 | **J12a Contrato e recebimentos** | “Quanto cada família pagou”: mensalidade + avulsos | Contratos, Cobranças, Recebimentos, Extrato | `financeiro.contrato_familia`, `cobranca`, `recebimento` | Família, CM e Profissional negados; extrato soma | G | J7 |
 | **J6 Remarcação pela família** | Pedido com ≥ 24 h e confirmação do CM | Agenda da família: “Pedir remarcação”; fila do CM | `cadastro.pedido_remarcacao`; regra de 24 h no banco | 20 h recusado; aceite versiona e avisa | M | J5, J8 |
-| **J11 Relatório mensal** | Rascunho automático que o CM revisa e publica | Ficha: relatórios; Portal: publicados | Job mensal (pg_cron) com o publicado do mês; sem IA na v1 | Conteúdo interno não entra; família lê só o publicado | M | J8, J9 |
+| **J11 Relatório mensal** | Rascunho escrito por IA a partir do publicável do mês; o CM revisa e publica | Ficha: relatórios; Portal: publicados | Job mensal (pg_cron) + OpenRouter, uma chamada por caso, só conteúdo publicável, nada clínico restrito; publicar exige revisão | Pacote sem conteúdo interno nem de outro caso; sem revisão não publica | M/G | J8, J9 |
 | **J12b Notas fiscais** | NF à família e NF ou recibo do profissional, com anexo | Notas fiscais | `financeiro.nota_fiscal` | Sem anexo é recusado | M | J12a |
 | **J12c Repasse legível e por sessão** | Repasse por turno ou sessão, com nomes e total | Apuração com seletor por nome e exportação | Valor por sessão; apuração com compromisso realizado | Apuração mista correta | M | J5, J7 |
 | **J14 Busca global** | Caso, pessoa, documento e compromisso pelo topo | Busca no topo | `GET /api/busca` reaproveita as leituras autorizadas | Sem vínculo não encontra; família só o publicado | G | J5, J1 |
@@ -355,7 +355,7 @@ Escala de esforço: **P** até 3 dias · **M** de 4 a 7 · **G** de 8 a 10. Toda
 - **Avulsos:** lançados pelo Financeiro, com sugestão automática a partir do realizado.
 - **Valor por sessão:** mesma tabela do valor por turno.
 - **Tour:** passos rascunhados por perfil para o dono revisar.
-- **Pendente do dono:** IA na redação do relatório mensal (v1 sem IA).
+- **Decidido pelo dono:** o rascunho do relatório mensal é escrito por IA, com o prompt restrito ao publicável do caso, e a revisão do CM é obrigatória antes de publicar.
 
 ---
 
