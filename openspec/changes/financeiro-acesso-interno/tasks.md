@@ -13,4 +13,4 @@
 ## 3. Fechamento
 
 - [x] 3.1 Revisão independente com foco em autorização (codex, `francescapp-financeiro-acesso-interno/revisao-independente.md`): B1, I1–I4, M1–M2 tratados; rerrevisão do diff das correções.
-- [ ] 3.2 `verificar:pr` com selo, `scripts/pr-pronto.sh` e CI verde.
+- [x] 3.2 `verificar:pr` com selo em `d0772bd7`, `scripts/pr-pronto.sh` e CI verde.

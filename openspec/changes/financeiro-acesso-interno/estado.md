@@ -1,6 +1,6 @@
 # Estado · financeiro-acesso-interno
 
-**Onde está:** PR #248 (draft), branch `claude/financeiro-interno`, base `origin/main` `dabc8c1e`. Tarefas 1.1 a 3.1 concluídas, com os achados da revisão independente tratados. Falta 3.2: `verificar:pr` com selo, `pr-pronto` e CI.
+**Onde está:** PR #248 fora de draft, branch `claude/financeiro-interno`, base `origin/main` `dabc8c1e`. Todas as tarefas concluídas. Aguarda teste e aprovação do dono.
 
 **Decisões vigentes:** perfil próprio do #219 (D1 de 04/12/2026). Entrada interna com os mesmos controles das demais contas internas (Orca 27). Financeiro gerenciado só por e-mail e senha; por Google, o caminho é o convite de Equipe do #219. Revogar uma sessão corta só aquela sessão, como nas demais contas internas; para cortar a entrada da pessoa, revoga-se a concessão ou desativa-se a conta. Migration na faixa reservada `20261210100000–20261210199999`.
 
@@ -17,9 +17,15 @@
 - Vitest: `web/acessos-administracao.test.tsx` 15 ok (inclui Google desabilitado para Financeiro); `auth-nativo/interno.test.ts` 13 ok (o caso novo falha sem o contrato).
 - `verificar:rapido`: typecheck e lint ok.
 
+## Selo, CI e capturas (05/12/2026)
+
+- `verificar:pr` (HEAD `d0772bd7`): Vitest 2.120 ok (29 pulados previstos), Playwright 265 ok, Deno ok, banco 3/4 ok + 1 falha esperada registrada, `base-producao.sh` com todas as provas `*_producao` verdes (inclusive A–F desta fatia e A–E e concorrência do #219). Selo gravado; `scripts/pr-pronto.sh` tirou o PR de draft.
+- CI no `d0772bd7`: `verificar-ativacao` e `verificar-banco` verdes (ffcmapp-old ignorado por instrução).
+- Capturas de Configuração › Acessos a 390 e 1440 px (lista com conta Financeiro e formulário com a função escolhida): `~/.orca/bots/devinho/reports/francescapp-financeiro-acesso-interno/capturas/`. O commit seguinte só ajusta a captura (combobox aprimorado) e este estado.
+
 ## Próximo passo
 
-`verificar:pr` com selo no HEAD final, `scripts/pr-pronto.sh`, CI verde.
+Teste e aprovação do dono (roteiro "Como testar" do PR). Merge e migração remota só com autorização.
 
 - Rerrevisão (`revisao-independente.md`, seção Rerrevisão): sem bloqueante; os três pontos restantes foram tratados (Storage pela policy, auditoria de P2, valor e apuração, mensagem exata do freio, troca conferindo `prosecdef` e `proconfig`).
 

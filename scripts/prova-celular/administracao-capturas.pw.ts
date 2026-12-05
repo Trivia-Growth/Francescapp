@@ -127,7 +127,8 @@ for (const largura of process.env.ACESSOS_COM_FINANCEIRO ? LARGURAS : [])
   test(`captura acessos-financeiro a ${largura} px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: largura < 600 ? 844 : 900 });
     await abrir(page, 'acessos');
-    await page.getByLabel('Função').selectOption('financeiro');
+    await page.getByRole('combobox', { name: /^Função/ }).click();
+    await page.getByRole('option', { name: 'Financeiro', exact: true }).click();
     await expect(page.getByText(/^Acesso só ao financeiro de todos os casos/)).toBeVisible();
     await page.screenshot({
       path: join(CAPTURAS ?? '', `acessos-financeiro-${largura}.png`),
