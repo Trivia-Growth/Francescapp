@@ -56,8 +56,9 @@ async function conectarPeloSimulador(
   expect(String(resposta.corpo?.url)).toMatch(
     new RegExp(`^${stubUrl}/google-contas/o/oauth2/v2/auth\\?`),
   );
-  await page.goto(resposta.corpo.url);
+  const callback = await page.goto(resposta.corpo.url);
   await page.waitForLoadState('load');
+  return callback;
 }
 
 test('agenda Google pelo simulador: consentimento, troca, id_token e conexão gravada, só pelo stub', async ({
@@ -78,6 +79,59 @@ test('agenda Google pelo simulador: consentimento, troca, id_token e conexão gr
     'POST /google-oauth/token',
     'GET /google-apis/oauth2/v3/certs',
   ]);
+});
+
+const semSelectId = process.env.FFCM_E2E_AGENDA_SEM_SELECT_ID === '1';
+
+/** GET/POST autenticados na mesma origem, como a casca faz (x-sessao e x-fluxo). */
+const chamarAgenda = (pedido: { caminho: string; sessaoId: string; corpo?: unknown }) =>
+  fetch(pedido.caminho, {
+    method: pedido.corpo === undefined ? 'GET' : 'POST',
+    headers: {
+      'x-sessao': pedido.sessaoId,
+      'x-fluxo': 'E2eConectadoAgendaLoca',
+      ...(pedido.corpo === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(pedido.corpo === undefined ? {} : { body: JSON.stringify(pedido.corpo) }),
+  }).then(async (r) => ({ status: r.status, corpo: await r.json().catch(() => null) }));
+
+test('agenda Google: reconectar e desconectar apagam o segredo anterior do Vault', async ({
+  context,
+  page,
+}) => {
+  test.skip(!stubUrl, 'modo sem simulador (FFCM_INTEGRACOES_STUB=0): roda a contraprova');
+  await conectarPeloSimulador(context, page);
+  await expect(page).toHaveURL(/\/\?agenda=conectada$/);
+  const reconexao = await conectarPeloSimulador(context, page);
+  if (semSelectId) {
+    expect(reconexao?.status()).toBe(503);
+    expect(new URL(page.url()).pathname).toBe('/api/agenda/google/callback');
+    return;
+  }
+  await expect(page).toHaveURL(/\/\?agenda=conectada$/);
+
+  const conexao = await page.evaluate(chamarAgenda, {
+    caminho: '/api/agenda/google/conexao',
+    sessaoId: sessao(pessoa),
+  });
+  expect(conexao.status).toBe(200);
+  expect(conexao.corpo?.estado).toBe('conectado');
+  const desconexao = await page.evaluate(chamarAgenda, {
+    caminho: '/api/agenda/google/desconectar',
+    sessaoId: sessao(pessoa),
+    corpo: {
+      operacao_id: conexao.corpo.operacao_id,
+      versao: conexao.corpo.versao,
+      autorizacao: conexao.corpo.autorizacao,
+    },
+  });
+  expect(desconexao.status).toBe(200);
+  expect(desconexao.corpo?.estado).toBe('desconectado');
+  const depois = await page.evaluate(chamarAgenda, {
+    caminho: '/api/agenda/google/conexao',
+    sessaoId: sessao(pessoa),
+  });
+  expect(depois.corpo?.estado).toBe('desconectado');
 });
 
 test('contraprova: sem o simulador, conectar falha fechado antes de chamar o Google', async ({
