@@ -127,4 +127,4 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 ## Item Orca 27 · decisão D5 de 04/12
 
-- [ ] D5.1 Liberar na Ficha a leitura de Anamnese, escala, pendências da ficha de plantão e catálogo de execução para a Administradora de qualquer caso (FR-003, FR-039, FR-056, FR-058, FR-064, FR-077). Auditar cada consulta por ator, instante, caso e ação. Manter as alçadas de gravação, inclusive o vínculo onde exigido. Demonstrar as quatro seções conectadas em 390 e 1440 px, a negativa do profissional sem vínculo e os gates SQL. Registrar a revisão independente e o resultado do simulador antes da ativação.
+- [x] D5.1 Liberar na Ficha a leitura de Anamnese, escala, pendências da ficha de plantão e catálogo de execução para a Administradora de qualquer caso (FR-003, FR-039, FR-056, FR-058, FR-064, FR-077). Auditar cada consulta por ator, instante, caso e ação. Manter as alçadas de gravação, inclusive o vínculo onde exigido. Demonstrar as quatro seções conectadas em 390 e 1440 px, a negativa do profissional sem vínculo e os gates SQL. Registrar a revisão independente e o resultado do simulador antes da ativação.
