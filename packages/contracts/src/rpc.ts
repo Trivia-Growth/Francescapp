@@ -289,6 +289,17 @@ export const metadadosAadAcessoGerenciadoSchema = z
   })
   .strict();
 
+/** Orca 27. Motivo da revogação/reativação de conta gerenciada: `registro_id` é o id da linha do
+ *  histórico, o mesmo do evento de auditoria (que leva o motivo sob AAD de `auditoria.evento`). */
+export const metadadosAadRevogacaoAcessoSchema = z
+  .object({
+    tabela: z.literal('identidade.revogacao_acesso_gerenciado'),
+    registro_id: uuidSchema,
+    campo: z.literal('motivo'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 /** FR-024. Observação livre do registro de realização do compromisso. `registro_id` e
  * `versao` entram na ligação porque o registro é append-only: a observação de uma versão
  * não pode ser remontada como se fosse a de outra versão do mesmo compromisso. */
@@ -508,6 +519,7 @@ export const metadadosAadSchema = z.union([
   metadadosAadFichaPlantaoRascunhoSchema,
   metadadosAadExecucaoTurnoSchema,
   metadadosAadAcessoGerenciadoSchema,
+  metadadosAadRevogacaoAcessoSchema,
   metadadosAadEscalaTurnoSchema,
   metadadosAadExportacaoSchema,
   metadadosAadSolicitacaoTitularSchema,

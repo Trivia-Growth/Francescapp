@@ -90,11 +90,11 @@ export async function comporAcessosNativo(
       hmacEmail: (email) => calcularHmacEmailConcessao(configuradas.pool, email),
       atestador: cofre.atestador,
       metadados: (id) => metadadosAtestadoNativo(configuradas.keyIdAtestado, id, Date.now()),
-      executar: async (transporte) => {
+      executar: async (transporte, funcao) => {
         if (controle.signal.aborted || inicial.contexto.cookiesAlterados) throw new Error();
         const resultado = await inicial.contexto.cliente
           .schema('api')
-          .rpc('acesso_gerenciado_privado', { p_transporte: transporte });
+          .rpc(funcao, { p_transporte: transporte });
         if (resultado.error || inicial.contexto.cookiesAlterados || controle.signal.aborted)
           throw new Error();
         return resultado.data;
