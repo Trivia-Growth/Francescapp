@@ -25,7 +25,7 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Permissions-Policy = "camera=(), microphone=(self), geolocation=(), payment=()"
 
 # Service worker da casca offline (FR-071). `no-cache` obriga a revalidação do próprio script a
 # cada atualização: sem isso o aparelho pode ficar preso numa versão antiga do worker, e a
@@ -1525,6 +1525,14 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_B3D49DD0A130033A5DB65B55"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/meus-casos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/meus-casos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_DF26B93C2782E5DECD4DD3D5"
   headers = { x-region = "sa-east-1" }
 
 # <<< encaminhamento-api

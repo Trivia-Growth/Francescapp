@@ -57,6 +57,19 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // J4a (E12): domínio novo, sem função legada.
+  'meus-casos': async (fonte) => {
+    const [{ atenderMeusCasos }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/meus-casos.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderMeusCasos(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
