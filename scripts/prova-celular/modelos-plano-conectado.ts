@@ -150,6 +150,7 @@ async function capturar(pagina: Page, diretorio: string, nome: string) {
     await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     true,
   );
+  await pagina.evaluate(() => window.scrollTo(0, 0));
   await pagina.screenshot({
     path: join(diretorio, `${nome}.png`),
     fullPage: true,
@@ -316,7 +317,10 @@ try {
       assert.equal(disponibilidade.status(), 200, await disponibilidade.text());
       assert.equal((await disponibilidade.json()).dados.escrita_disponivel, true);
       await pagina.getByRole('button', { name: 'Editar tarefa', exact: true }).click();
-      const tarefa = pagina.getByRole('heading', { name: 'Tarefa do modelo' }).locator('../..');
+      await expect(pagina.getByRole('heading', { name: 'Tarefa do modelo' })).toBeVisible();
+      const tarefa = pagina
+        .getByRole('heading', { name: 'Tarefa do modelo' })
+        .locator('xpath=ancestor::section[1]');
       await tarefa.getByRole('button', { name: 'Conferir e liberar', exact: true }).click();
       await expect(tarefa.getByLabel('Descrição', { exact: true })).toHaveValue(
         modelo.tarefas[0].descricao,

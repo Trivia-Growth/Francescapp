@@ -216,8 +216,12 @@ export default function EditorModeloPlano({
             Adicionar tarefa sugerida
           </Botao>
         ) : null}
-        <label className="flex items-center gap-sistema-2">
-          <input type="checkbox" name="revisado" />
+        <label className="flex flex-nowrap items-center justify-start gap-sistema-2">
+          <input
+            type="checkbox"
+            name="revisado"
+            className="size-5! min-h-5! shrink-0 p-0! accent-primaria"
+          />
           Revisei o conteúdo e autorizo o uso no Plano
         </label>
       </fieldset>

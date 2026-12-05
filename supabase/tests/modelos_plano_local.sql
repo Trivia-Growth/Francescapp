@@ -4,7 +4,7 @@
 \ir ../migrations/20261209800000_modelos_plano.sql
 
 begin;
-create function pg_temp.pedir_modelos(sid uuid, operacao text, entrada jsonb, assinar boolean default true)
+create function pg_temp.pedir_modelos(sid uuid, operacao text, entrada jsonb, assinar boolean default true, outra_acao text default null)
 returns jsonb language plpgsql as $$
 declare
   req uuid := gen_random_uuid();
@@ -12,7 +12,7 @@ declare
 begin
   if assinar and operacao in ('criar','editar','arquivar') then
     entrada := public.acessos_assinar_fixture(entrada || jsonb_build_object('request_id', req),
-      'api.modelos_plano.' || operacao);
+      coalesce(outra_acao, 'api.modelos_plano.' || operacao));
   end if;
   set local role authenticated;
   resposta := api.modelos_plano(sid, req, operacao, entrada);
@@ -45,6 +45,8 @@ declare
   auditoria uuid;
   objetivo uuid := gen_random_uuid();
   tarefas bigint;
+  instante timestamptz := clock_timestamp();
+  periodo record;
   resposta jsonb;
   membro record;
 begin
@@ -93,7 +95,9 @@ begin
   if jsonb_array_length(resposta) <> 3 or exists (select 1 from jsonb_array_elements(resposta) x where x->>'revisado' <> 'false') then
     raise exception 'EXEMPLOS_DEVEM_AGUARDAR_REVISAO';
   end if;
-  if pg_temp.pedir_modelos(sid_admin,'criar',entrada,false)#>>'{erro,codigo}' is distinct from negado then
+  if pg_temp.pedir_modelos(sid_admin,'criar',entrada,false)#>>'{erro,codigo}' is distinct from negado
+    or pg_temp.pedir_modelos(sid_admin,'criar',entrada,true,'api.modelos_plano.editar')
+      #>>'{erro,codigo}' is distinct from negado then
     raise exception 'GRAVACAO_SEM_ATESTADO';
   end if;
   if pg_temp.pedir_modelos(sid_admin,'criar',entrada)->>'versao' is distinct from '1'
@@ -140,25 +144,50 @@ begin
     or pg_temp.pedir_modelos(sid_prof,'editar',entrada || '{"versao":2}')#>>'{erro,codigo}' is distinct from negado then
     raise exception 'ALCADA_PROFISSIONAL_INCORRETA';
   end if;
+  if pg_temp.pedir_modelos(sid_cm,'listar','{}')#>>'{erro,codigo}' is distinct from 'nao_autenticado' then
+    raise exception 'SESSAO_DIVERGENTE_ACEITA';
+  end if;
+  for periodo in select * from (values
+    (1, instante - interval '2 days', instante - interval '1 day', false),
+    (2, instante - interval '1 hour', instante + interval '1 hour', true)
+  ) as j(versao, inicio, fim, vigente) loop
+    insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+      values (gen_random_uuid(),admin,'api.editar_paciente','paciente',caso_a,'permitido',gen_random_uuid())
+      returning id into auditoria;
+    insert into cadastro.substituicao_case_manager
+      (id,paciente_id,versao,responsavel_usuario_id,substituto_usuario_id,inicio,fim,motivo_cifrado,auditoria_id,registrada_por_usuario_id)
+      values(gen_random_uuid(),caso_a,periodo.versao,cm,prof,periodo.inicio,periodo.fim,
+        public.acessos_envelope_fixture(),auditoria,admin);
+    resposta := pg_temp.pedir_modelos(sid_prof,'rascunho',alvo);
+    if periodo.vigente and resposta->'objetivos' is distinct from conteudo->'objetivos'
+      or not periodo.vigente and resposta#>>'{erro,codigo}' is distinct from negado then
+      raise exception 'VIGENCIA_DA_SUBSTITUICAO_IGNORADA';
+    end if;
+  end loop;
   perform public.acessos_claims_fixture(familia,sid_familia,'password');
   if pg_temp.pedir_modelos(sid_familia,'listar','{}')#>>'{erro,codigo}' is distinct from negado
     or pg_temp.pedir_modelos(sid_familia,'rascunho',alvo)#>>'{erro,codigo}' is distinct from negado then
     raise exception 'FAMILIA_ACESSOU_MODELOS';
   end if;
 
-  update cadastro.acesso_paciente set revogada_em = statement_timestamp(), revogado_por_usuario_id = admin,
+  update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,
     motivo_revogacao_cifrado = public.acessos_envelope_fixture()
     where paciente_id = caso_a and usuario_id = cm and revogada_em is null;
   perform public.acessos_claims_fixture(cm,sid_cm,'password');
   if pg_temp.pedir_modelos(sid_cm,'rascunho',alvo)#>>'{erro,codigo}' is distinct from negado then
     raise exception 'VINCULO_REVOGADO_APLICOU';
   end if;
+  delete from auth.sessions where id = sid_cm;
+  if pg_temp.pedir_modelos(sid_cm,'listar','{}')#>>'{erro,codigo}' is distinct from 'nao_autenticado' then
+    raise exception 'SESSAO_ENCERRADA_ACEITA';
+  end if;
 
   perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
-  if pg_temp.pedir_modelos(sid_admin,'arquivar',alvo - 'paciente_id')->>'arquivado' is distinct from 'true'
+  resposta := pg_temp.pedir_modelos(sid_admin,'arquivar',alvo - 'paciente_id');
+  if resposta->>'arquivado' is distinct from 'true'
     or (select count(*) from cadastro.modelo_plano where id = modelo_id) <> 3
     or (select count(*) from auditoria.evento where tipo_objeto = 'modelo_plano' and objeto_id = modelo_id) <> 3 then
-    raise exception 'ARQUIVAMENTO_VERSIONADO_E_AUDITADO';
+    raise exception 'ARQUIVAMENTO_VERSIONADO_E_AUDITADO: %', resposta;
   end if;
   perform public.acessos_claims_fixture(prof,sid_prof,'password');
   if jsonb_array_length(pg_temp.pedir_modelos(sid_prof,'listar','{}')) <> 3 then
