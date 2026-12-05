@@ -98,6 +98,7 @@ export function FormularioContato({
     evento.preventDefault();
     const controle = requisicao.current;
     if (ocupado || recusado || !controle || controle.signal.aborted) return;
+    const sinal = controle.signal;
     const identidade = identidadeAtual();
     if (!identidade) return acessoPerdido(new FalhaApi('nao_autenticado', 401));
 
@@ -189,7 +190,7 @@ export function FormularioContato({
       if (barreira.epoca <= tarefa.geracaoReserva) return 'incerto';
       const tarefas = await criarServicoTarefasHttp(identidadeVigente).consultarTarefas(
         pacienteId,
-        controle.signal,
+        sinal,
       );
       return identidadeVigente() && !tarefas.some(({ tarefa_id }) => tarefa_id === tarefa.tarefaId)
         ? 'cancelado'
