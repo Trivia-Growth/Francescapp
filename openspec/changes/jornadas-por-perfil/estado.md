@@ -174,7 +174,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ## B4 · Objetivos mensuráveis com escala de progresso (FR-117, tarefa 19)
 
-**Branch** `claude/b4-objetivos-gas` · [PR #243](https://github.com/Trivia-Growth/Francescapp/pull/243) (draft) · migration `20261209500000` (faixa 20261209500000–20261209599999; renumerar acima da `main` no merge).
+**Branch** `claude/b4-objetivos-gas` · [PR #243](https://github.com/Trivia-Growth/Francescapp/pull/243) (draft) · migration `20261210950000` (faixa 20261210950000–20261209599999; renumerar acima da `main` no merge).
 
 ### Onde está
 

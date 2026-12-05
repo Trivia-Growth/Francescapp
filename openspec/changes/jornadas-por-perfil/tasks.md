@@ -318,7 +318,7 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
   - quem não tem acesso ao plano é recusado;
   - a família lê só o publicado;
   - o histórico preserva as versões.
-  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261209500000`, branch `claude/b4-objetivos-gas`).
+  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261210950000`, branch `claude/b4-objetivos-gas`).
 - [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
 - [ ] 19.3 Ativação.
 
