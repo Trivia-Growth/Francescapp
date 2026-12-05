@@ -184,12 +184,14 @@ Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retif
 
 ### 11. Busca global
 
-`GET /api/busca?q=&tipos=` está no domínio `busca` da agregadora.
+`POST /api/busca` é leitura no domínio `busca` da agregadora (E12). O corpo carrega o termo para mantê-lo fora da URL e dos logs. A resposta é privada e sem cache.
 
-- A RPC chama, por tipo, as leituras já autorizadas: lista de casos com busca sem acento, documentos por título, compromissos (J5) e pessoas da rede e equipe do caso.
-- Cada tipo aplica o gate do próprio domínio. Não há índice paralelo que contorne a RLS.
-- O limite de resultados é por tipo.
-- A família busca só no próprio acompanhamento e apenas no que foi publicado.
+- Uma RPC seleciona candidatos já autorizados por vínculo, perfil e audiência. O termo nunca é persistido. A Edge usa a cifra aprovada para ler nomes e títulos da projeção, compara sem acento e retorna somente rótulo e destino.
+- A seleção tem limite explícito por fonte e usa os índices de vínculo e de versão vigentes. A Edge limita os resultados por tipo. Quando houver mais candidatos autorizados do que o limite, a busca indica o recorte parcial e oferece filtro por tipo e acesso à Carteira quando disponível.
+- A família encontra apenas o próprio acompanhamento e documentos disponíveis da audiência vigente. O perfil Financeiro mantém atalhos de navegação financeira. Nenhum resultado ou contador clínico passa para esse perfil.
+- Compromissos vêm da extensão de J5 por `to_regprocedure` e `has_function_privilege`. A leitura mantém a projeção original da Agenda para cada audiência. Sem a função ou o grant, esse grupo fica indisponível e os demais seguem operando.
+- Fronteiras: a agregadora aceita pedido assinado, a Edge valida a sessão e atesta a operação, e o banco revalida a sessão e a autorização antes da leitura. O owner isolado tem grants apenas de leitura e auditoria. A auditoria guarda identidade, pedido e resultado da autorização, sem termo, rótulo ou IDs dos resultados.
+- Provas requeridas: execução direta sem atestado, sessão trocada, vínculo ausente ou revogado, documento interno ou de audiência revogada e chamadas do Financeiro. O teste da extensão cobre ausência, existência sem grant e execução autorizada com escopo.
 
 ### 12. Tour e tom
 

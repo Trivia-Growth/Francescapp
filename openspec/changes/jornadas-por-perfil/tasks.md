@@ -197,8 +197,8 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 ## 14. J14 · Busca global (FR-112) · G · onda 3
 
 **Objetivo:** encontrar caso, pessoa, documento e compromisso a partir do topo.
-**Servidor:** `GET /api/busca`, chamando as leituras autorizadas de cada domínio. Medição antes de qualquer índice.
-**Dependências:** J5, e J1 para o lugar da busca no topo.
+**Servidor:** `POST /api/busca` como leitura, com uma RPC de candidatos autorizados e filtro na Edge. Medição antes de qualquer índice novo.
+**Dependências:** J1 para o lugar da busca no topo. J5 para habilitar o grupo Compromissos pelo contrato de extensão.
 
 - [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza.
 - [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.

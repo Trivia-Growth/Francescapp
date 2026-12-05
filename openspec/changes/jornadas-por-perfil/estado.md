@@ -98,3 +98,8 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 ### Próximo passo
 
 As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.
+
+## J14 · Busca global
+
+- Implementação FR-112 iniciada em `65917603`. Decisões da coordenação: leitura POST sem termo na URL, candidatos autorizados e limitados, decifragem na Edge, indicação de recorte parcial e extensão opcional da J5.
+- Próximo passo: RPC e interface, prova conectada por perfil e revisão independente. Checkboxes 14.1 e 14.2 aguardam evidência.
