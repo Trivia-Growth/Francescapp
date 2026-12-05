@@ -91,9 +91,9 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 - [x] 6.3 Gestão do caso na Ficha liberada pelo servidor: Acesso da família e Exportação para o CM responsável. Evidência: na mesma prova conectada, a Ficha de P31 (responsável) tem as duas seções e a de P34 (só atua) não tem nenhuma.
 - [x] 6.4 Ativação da J4a. Evidência no `estado.md` (05/12/2026): gate de ativação, teste SQL de autorização positivo e negativo, prova conectada; revisão independente PASS.
 
-**J4b · Equipe do caso pelo CM** (PR seguinte)
+**J4b · Equipe do caso pelo CM** (`claude/jornadas-equipe-caso`, empilhada sobre a J4a)
 
-- [ ] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação).
+- [x] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação). Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-equipe-caso-local.sh` → saída 0 (05/12/2026), com titular e substituto aceitos; CM de outro caso, responsável sem vínculo, profissional comum, família, ex-responsável, substituição caduca (inclusive com reserva aberta antes) e vínculo revogado recusados sem efeito e auditados; Administradora inalterada. Rollback provado localmente (corpos e ACL de volta ao md5 anterior).
 - [ ] 6.6 Seção Equipe com acesso na Gestão do caso para o CM responsável e ativação da J4b.
 
 **Aceite:** cenários de FR-102 e FR-103.

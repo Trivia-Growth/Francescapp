@@ -5,6 +5,7 @@ import {
 import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
+import { caminhoEquipeCatalogo } from '../../../packages/contracts/src/equipe-caso.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -34,7 +35,7 @@ import { createHash } from 'node:crypto';
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
 // E12: domínios novos sem uma função legada para reversão por caminho.
-export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'meus-casos'];
+export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'meus-casos', 'equipe-caso'];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
@@ -587,4 +588,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
   // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
+  // ── Jornadas — J4b (Equipe do caso pelo CM) ───────────────────────────────────────────────
+  { padrao: caminhoEquipeCatalogo, funcao: 'equipe-caso', destino: 'api' },
 ] as const);

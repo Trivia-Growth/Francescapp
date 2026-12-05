@@ -33,6 +33,16 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 - **Decisões vigentes:** design §2, decisões da coordenação de 05/12/2026 (responsável + vínculo; exportação inalterada; contratos J3/J9; convite familiar segue desligado).
 - **Migration:** `20261208400000_meus_casos_gestao_caso.sql` (faixa 20261208400000–20261208499999, reservada pela coordenação em 05/12/2026; renumerar acima da `main` no merge). Rollback em `supabase/drafts/`. Nada aplicado em ambiente remoto.
 
+## J4b · Equipe do caso pelo CM (`claude/jornadas-equipe-caso`, base `claude/jornadas-meus-casos`)
+
+- **Onde está:** 6.5 concluída; 6.6 (tela e ativação) em andamento. PR empilhado sobre o #228 (J4a), com a base declarada.
+- **Última tarefa concluída:** 6.5. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-equipe-caso-local.sh` → saída 0 (05/12/2026). Rollback (`supabase/drafts/20261208900000_equipe_caso_cm_rollback.sql`) aplicado localmente depois da migration: corpos das quatro funções e ACL de volta ao md5 anterior, policies e papel removidos.
+- **Decisões aplicadas (conservadoras, a confirmar com o dono):** o CM concede só a profissional ativo (nunca a si, à Administradora ou à família) e não revoga o vínculo de quem gere o caso (titular ou substituto vigente, inclusive o próprio): essa troca segue com a Administradora. A barreira sem paciente (consultar, encerrar, reconhecer) vale para quem gere algum caso ou já tem a própria barreira (para encerrar uma reserva aberta antes de perder a alçada).
+- **Como:** ramo `elsif` do perfil profissional nos corpos vigentes por âncora única (método da DF-023, com owner, ACL e configuração conferidos), policies permissivas novas só para o CM, `api.equipe_caso_catalogo` com papel próprio (`ffcmapp_equipe_caso_owner`, sem login nem bypass). Rota `GET /api/pacientes/:paciente_id/equipe-catalogo` no domínio `equipe-caso` da agregadora (E12). Rotas de conceder, revogar e vínculos deixam o profissional chegar ao banco, que decide.
+- **Testes:** `netlify/functions/_shared/equipe-caso.test.ts` (3) e `web/selecao-profissional.test.tsx` (13) verdes; `encaminhamento-api.test.ts` e `web/api.test.ts` verdes.
+- **Próximo passo:** prova conectada com capturas 390/1440, revisão independente, `verificar:ativacao`, pr-pronto.
+- **Migration:** `20261208900000_equipe_caso_cm.sql` (faixa 20261208900000–20261208999999). Nada aplicado em ambiente remoto. Rota nova exige o segredo `NETLIFY_ASSINATURA_ROTA_328F662A1667074CDFE49C51` no deploy (como a J4a).
+
 ## Bloqueadores
 
 - J5 depende do merge de J2 (#214).

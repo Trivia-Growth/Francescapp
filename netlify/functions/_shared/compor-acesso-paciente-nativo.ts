@@ -87,7 +87,12 @@ export async function comporAcessoPacienteNativo(
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )
         return { estado: 'nao_autenticado' as const };
-      if (sessao.data.usuario.perfil !== 'administrador')
+      // J4b: o CM responsável (perfil profissional) também chega ao banco, que confere a
+      // alçada no caso (`cadastro.gere_caso`) e audita a recusa. Família não passa daqui.
+      if (
+        sessao.data.usuario.perfil !== 'administrador' &&
+        sessao.data.usuario.perfil !== 'profissional'
+      )
         return { estado: 'sem_permissao' as const };
       return {
         estado: 'autorizado' as const,
