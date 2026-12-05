@@ -15,4 +15,5 @@
 
 ## 4. Fatia 3 · Portal da família
 
-- [ ] 4.1 Casca familiar e regiões do Portal sem salto de layout, e medição.
+- [x] 4.1 Casca familiar e regiões do Portal sem salto de layout, Hoje com espera com forma, pré-carga de código da entrada, e medição.
+- [x] 4.2 Revisão independente, `verificar:pr`, CI e PR pronto.

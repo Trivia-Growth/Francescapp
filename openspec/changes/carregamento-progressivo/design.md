@@ -12,6 +12,13 @@ Já feitos: sessão e dados em paralelo e cache de 30 s para o não clínico (#1
 6. **Pré-carga só de código.** A regra F4 (01/12/2026) vale para os destinos da navegação: Agenda e áreas administrativas descem o módulo no gesto. Nenhuma leitura de dado antes de a tela abrir. Casos já tem `aoIntencaoCarteira`.
 7. **Fora desta fatia.** Ficha/Visão (dez leituras de terceiro nível, quase todas abaixo da dobra) e Portal da família (CLS de 0,6 a 1,3, casca familiar com altura variável) seguem em PRs próprios. Nenhuma leitura nova com id presumido (`anteciparAbertura` não muda). Nenhuma mudança de política de cache.
 
+## Fatia 3 · Portal da família e Hoje
+
+8. **Barra da família estável.** O título e o caminho da barra saíam da vista só quando o acolhimento do Portal chegava, numa regra de `portal-familia.css` (carregada com o Portal). Antes disso a barra crescia de 64 para 110 e 147 px e voltava: três empurrões na tela. A regra passa para `estilos/casca.css` e vale desde que a Ficha monta a estrutura do Portal. Enquanto a leitura da lista de vínculos que decide a entrada está em voo, `marcarEntradaFamiliar` marca `data-entrada-familiar-pendente` na raiz (síncrono, antes da navegação React saber que é família) e o título sai da vista mesmo com o foco que a casca põe nele ao abrir: é transitório, e o foco segue para a Ficha. A marca acompanha só essa leitura: rota direta (Ficha, Regras), falha, cancelamento e saída a retiram. Custo aceito: a família com mais de uma pessoa, ou sem vínculo, vê o título voltar quando a escolha aparece (um salto de uma linha que antes não havia); a família com uma pessoa, que é o caso do teste de domingo, não tem salto nenhum.
+9. **Código da entrada junto com a sessão.** Durante a confirmação, o modo familiar pré-carrega o módulo do Portal e o da seção Dados, e o Profissional presumido em `#home` pré-carrega o Hoje. Só código, como F4; nenhum dado.
+10. **Hoje.** "Consultando seu turno…" vira espera com forma. O Hoje não espera os avisos (prova em `carregamento-progressivo.test.ts`): o terceiro nível dele vem do módulo sob demanda e da CPU, não de uma dependência de dado.
+11. **Fora.** Com o acompanhamento desligado (404), o Portal volta à faixa de abas depois da leitura: troca de estrutura por configuração, mantida.
+
 ## Ameaças (resumo de `security-threat-model` para esta mudança)
 
 Ativos: a confirmação de sessão (identidade, perfil, capacidades) e o cookie `HttpOnly`, que não muda. Fronteira: navegador → `/api/sessao`; o servidor confere cookie e `x-fluxo` como antes.

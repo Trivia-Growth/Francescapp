@@ -3215,6 +3215,7 @@ function cancelarLeituraDaLista(): void {
   leituraLista?.abort();
   leituraLista = null;
   atualizandoCarteira = false;
+  marcarEntradaFamiliar();
 }
 
 function limparContextoCarteira(erro?: string): void {
@@ -3418,6 +3419,18 @@ function apagarPacientes(): void {
   aviso('workspace-feedback', '');
 }
 
+/** A leitura da lista de vínculos que decide por onde a família entra. Enquanto ela está em voo,
+ *  a barra não mostra título: ele sairia da vista logo depois, no Portal, empurrando a tela
+ *  (`estilos/casca.css`). A marca acompanha só essa leitura: rota direta, falha, cancelamento ou
+ *  saída a retiram. */
+let leituraEntradaFamiliar: AbortController | null = null;
+function marcarEntradaFamiliar(): void {
+  document.documentElement.toggleAttribute(
+    'data-entrada-familiar-pendente',
+    Boolean(leituraEntradaFamiliar && !leituraEntradaFamiliar.signal.aborted),
+  );
+}
+
 /** A forma da casca de `abertura.ts` vale só até a primeira decisão desta aba: casca com a
  *  sessão confirmada ou tela de entrada. */
 function encerrarAbertura(): void {
@@ -3426,6 +3439,8 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
+  leituraEntradaFamiliar = null;
+  marcarEntradaFamiliar();
   ciclo = null;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -5602,6 +5617,10 @@ async function carregarPacientes(): Promise<boolean> {
   cancelarLeituraDaLista();
   const controle = new AbortController();
   leituraLista = controle;
+  if (sessao.usuario.perfil === 'familia' && entradaFamiliar === null && pagina === 0) {
+    leituraEntradaFamiliar = controle;
+    marcarEntradaFamiliar();
+  }
   const versao = revisao;
   const numeroConsulta = consulta;
   const atual = () => versao === revisao && numeroConsulta === consulta && !controle.signal.aborted;
@@ -5745,6 +5764,10 @@ async function carregarPacientes(): Promise<boolean> {
     }
     return false;
   } finally {
+    if (leituraEntradaFamiliar === controle) {
+      leituraEntradaFamiliar = null;
+      marcarEntradaFamiliar();
+    }
     if (atual()) {
       // Os caminhos de sucesso e erro já publicaram o estado editorial.
       listLoading.hidden = true;
@@ -6484,6 +6507,18 @@ async function restaurarSessao(): Promise<void> {
       prepararTelaCarteira();
       if (listaRicaHabilitada && !atalhoDaRota(window.location.hash)) prepararListaCasos();
     }
+    // Carregamento progressivo (Orca 29), só código: a tela de entrada provável desce junto com
+    // a confirmação, em vez de depois dela. O Hoje do Profissional e o Portal da família são
+    // módulos à parte; nenhum dado sai antes da sessão.
+    if (modoDeAcessoAtual() === 'familiar') {
+      void import('./portal-familia.js').catch(() => undefined);
+      precarregarSecao('dados');
+    } else if (
+      rota.tipo === 'home' &&
+      modoDeAcessoAtual() !== 'tecnica' &&
+      perfilPresumidoDaEquipe() === 'profissional'
+    )
+      void import('./hoje-profissional-vinculo.js').catch(() => undefined);
     const atual = await confirmando;
     if (versao !== revisao) return;
     aplicarSessao(atual);
