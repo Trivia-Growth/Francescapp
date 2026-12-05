@@ -4,7 +4,10 @@ begin;
 
 -- Ensaio do esquema restaurado, com dois casos e apenas um vínculo de profissional.
 insert into identidade.configuracao_auth_nativo(dominio_workspace, google_unico_oauth_confirmado)
-values ('d5.example.test', true);
+values ('d5.example.test', true)
+on conflict (singleton) do update set
+ dominio_workspace=excluded.dominio_workspace,
+ google_unico_oauth_confirmado=excluded.google_unico_oauth_confirmado;
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 values (gen_random_uuid(),'ffcm.turno.ativo','true','booleano','Prova D5','servidor')
 on conflict (chave) do update set valor=excluded.valor;
