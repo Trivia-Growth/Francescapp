@@ -17,6 +17,21 @@ import {
   retificarDespesaSchema,
   valorAcordadoSchema,
 } from './financeiro.ts';
+import {
+  avulsosSugeridosSchema,
+  cobrancaVersaoSchema,
+  consultarExtratoReceitaSchema,
+  contratoFamiliaVersaoSchema,
+  extratoReceitaSchema,
+  receitaCasoSchema,
+  recebimentoVersaoSchema,
+  registrarCobrancaSchema,
+  registrarContratoFamiliaSchema,
+  registrarRecebimentoSchema,
+  retificarCobrancaSchema,
+  retificarContratoFamiliaSchema,
+  retificarRecebimentoSchema,
+} from './financeiro-receita.ts';
 
 const vazio = z.object({}).strict();
 
@@ -131,5 +146,61 @@ export const financeiroHttp = {
     caminho: '/api/financeiro/apuracoes',
     entrada: consultarApuracaoSchema,
     saida: apuracaoRepasseSchema,
+  },
+  /** J12a (FR-110): contrato, cobranças e recebimentos da família. Só Financeiro e
+   * Administradora; o banco nega família, CM e profissional, mesmo o marcado no financeiro. */
+  consultarReceitaCaso: {
+    metodo: 'GET',
+    caminho: '/api/financeiro/casos/:paciente_id/receita',
+    entrada: vazio,
+    saida: receitaCasoSchema,
+  },
+  sugerirAvulsos: {
+    metodo: 'GET',
+    caminho: '/api/financeiro/casos/:paciente_id/avulsos-sugeridos',
+    entrada: consultarExtratoReceitaSchema,
+    saida: avulsosSugeridosSchema,
+  },
+  consultarExtratoReceita: {
+    metodo: 'GET',
+    caminho: '/api/financeiro/extrato',
+    entrada: consultarExtratoReceitaSchema,
+    saida: extratoReceitaSchema,
+  },
+  registrarContratoFamilia: {
+    metodo: 'POST',
+    caminho: '/api/financeiro/contratos',
+    entrada: registrarContratoFamiliaSchema,
+    saida: contratoFamiliaVersaoSchema,
+  },
+  retificarContratoFamilia: {
+    metodo: 'POST',
+    caminho: '/api/financeiro/contratos/:contrato_id/retificacoes',
+    entrada: retificarContratoFamiliaSchema,
+    saida: contratoFamiliaVersaoSchema,
+  },
+  registrarCobranca: {
+    metodo: 'POST',
+    caminho: '/api/financeiro/cobrancas',
+    entrada: registrarCobrancaSchema,
+    saida: cobrancaVersaoSchema,
+  },
+  retificarCobranca: {
+    metodo: 'POST',
+    caminho: '/api/financeiro/cobrancas/:cobranca_id/retificacoes',
+    entrada: retificarCobrancaSchema,
+    saida: cobrancaVersaoSchema,
+  },
+  registrarRecebimento: {
+    metodo: 'POST',
+    caminho: '/api/financeiro/recebimentos',
+    entrada: registrarRecebimentoSchema,
+    saida: recebimentoVersaoSchema,
+  },
+  retificarRecebimento: {
+    metodo: 'POST',
+    caminho: '/api/financeiro/recebimentos/:recebimento_id/retificacoes',
+    entrada: retificarRecebimentoSchema,
+    saida: recebimentoVersaoSchema,
   },
 } as const;

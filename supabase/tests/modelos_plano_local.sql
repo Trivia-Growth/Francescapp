@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 \ir acessos_gerenciados_local.sql
 \ir ../migrations/20261126100000_substituicao_case_manager.sql
-\ir ../migrations/20261209800000_modelos_plano.sql
+\ir ../migrations/20261211200000_modelos_plano.sql
 
 begin;
 create function pg_temp.pedir_modelos(sid uuid, operacao text, entrada jsonb, assinar boolean default true, outra_acao text default null)

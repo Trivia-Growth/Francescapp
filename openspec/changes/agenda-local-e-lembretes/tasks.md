@@ -1,5 +1,8 @@
 # Tasks
 
+> **Absorvida por `jornadas-por-perfil` J5 (05/12/2026).** O compromisso local desta mudança é o compromisso do caso (`cadastro.compromisso_caso` e `_versao`, migration `20261209100000`): vive só no produto, é versionado e append-only, nunca vai ao Google, e o profissional sem conta no domínio é atendido pela mesma tabela. Não haverá tabela paralela. O propósito de catálogo virou o tipo fixo (sessão, consulta, visita, reunião). A realização continua em FR-024. **Pendente:** os lembretes declarados pela própria pessoa (avisos no app, FR-072) ainda não foram implementados; a família já recebe aviso de compromisso novo ou alterado pela J8. Os grupos de tarefas abaixo não serão executados como fatia própria.
+
+
 Cada tarefa indica requisito/cenário, dependência e evidência de aceite. A política de
 verificação é a de `AGENTS.md — Execução enxuta`: durante o desenvolvimento, somente
 `pnpm run verificar:rapido` (lint e typecheck); ao escrever um teste novo, executar uma

@@ -52,6 +52,8 @@ const tabelasAad = new Set([
   'cadastro.paciente',
   'cadastro.etapa_caso_transicao',
   'cadastro.portal_familia_publicacao',
+  'cadastro.compromisso_caso_versao',
+  'cadastro.pedido_remarcacao',
   'cadastro.contato_paciente',
   'cadastro.pessoa_relacionada',
   'cadastro.relacao_paciente',
@@ -696,11 +698,44 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       }),
     );
   }
+  // FR-110 (J12a). Receita da família: contrato, cobrança e recebimento, append-only como a
+  // despesa, com `registro_id` no `id` da LINHA e lista fechada de campos por tabela.
+  if (typeof aad === 'object' && aad !== null && typeof aad.tabela === 'string') {
+    const camposReceita: Record<string, readonly string[]> = {
+      'financeiro.contrato_familia': ['motivo_retificacao'],
+      'financeiro.cobranca': ['descricao', 'motivo_retificacao'],
+      'financeiro.recebimento': ['referencia', 'motivo_retificacao'],
+    };
+    const campos = camposReceita[aad.tabela];
+    if (campos) {
+      if (
+        typeof aad.registro_id !== 'string' ||
+        !uuid.test(aad.registro_id) ||
+        typeof aad.campo !== 'string' ||
+        !campos.includes(aad.campo) ||
+        aad.formato !== formatoAtual
+      ) {
+        throw new ErroCifraAutenticada();
+      }
+      return codificador.encode(
+        JSON.stringify({
+          tabela: aad.tabela,
+          registro_id: aad.registro_id,
+          campo: aad.campo,
+          formato: aad.formato,
+        }),
+      );
+    }
+  }
   if (
     typeof aad !== 'object' ||
     aad === null ||
     !tabelasAad.has(aad.tabela) ||
     (aad.tabela === 'cadastro.portal_familia_publicacao' && aad.campo !== 'conteudo') ||
+    (aad.tabela === 'cadastro.compromisso_caso_versao' && aad.campo !== 'local') ||
+    (aad.tabela === 'cadastro.pedido_remarcacao' &&
+      aad.campo !== 'motivo' &&
+      aad.campo !== 'motivo_decisao') ||
     typeof aad.registro_id !== 'string' ||
     !uuid.test(aad.registro_id) ||
     typeof aad.campo !== 'string' ||

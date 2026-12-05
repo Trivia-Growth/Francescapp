@@ -7,6 +7,7 @@ import {
 } from '../../../packages/contracts/src/portal-familia.ts';
 import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
+import { caminhoEquipeCatalogo } from '../../../packages/contracts/src/equipe-caso.ts';
 import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
 import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
@@ -41,6 +42,8 @@ import { createHash } from 'node:crypto';
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
+  'compromissos',
+  'equipe-caso',
   'meus-casos',
   'operacao',
   'revisao-plano',
@@ -264,6 +267,16 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
+  // J5 e J6: compromissos do caso e remarcação pela família (E12, só na agregadora).
+  { padrao: '/api/agenda/compromissos', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/compromissos/:compromisso_id', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/remarcacoes', funcao: 'compromissos', destino: 'api' },
+  { padrao: '/api/agenda/remarcacoes/:pedido_id', funcao: 'compromissos', destino: 'api' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/compromissos/:compromisso_id/remarcacao',
+    funcao: 'compromissos',
+    destino: 'api',
+  },
   { padrao: caminhosCentralOperacao.atencao, funcao: 'operacao', destino: 'api' },
   { padrao: caminhosCentralOperacao.indicadores, funcao: 'operacao', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
@@ -513,6 +526,31 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   { padrao: '/api/financeiro/apuracoes', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/casos/:paciente_id/receita', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/casos/:paciente_id/avulsos-sugeridos',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/extrato', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/contratos', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/contratos/:contrato_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/cobrancas', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/cobrancas/:cobranca_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/recebimentos', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/recebimentos/:recebimento_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
   { padrao: '/api/admin/papel-declarado', funcao: 'papel-declarado', destino: 'api' },
   { padrao: '/api/agenda/realizacao', funcao: 'realizacao-compromisso', destino: 'api' },
   {
@@ -623,4 +661,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
   // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
+  // ── Jornadas — J4b (Equipe do caso pelo CM) ───────────────────────────────────────────────
+  { padrao: caminhoEquipeCatalogo, funcao: 'equipe-caso', destino: 'api' },
 ] as const);
