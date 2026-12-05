@@ -205,40 +205,32 @@ it('exibe pessoas e andamento da página geral na ordem recebida, com situação
   expect(listar).toHaveBeenCalledTimes(2);
 });
 
-it('liga comandos de criação separadamente da consulta e só oferece os destinos fornecidos', async () => {
+it('liga só os comandos próprios do Seu dia, sem atalhos "Escolher caso para…"', async () => {
   const agendar = vi.fn();
-  const registrar = vi.fn();
-  const anexar = vi.fn();
-  const documentos = vi.fn();
   const pendencias = vi.fn();
-  const rede = vi.fn();
   const funcionamento = vi.fn();
   montar(async () => pagina([]), {
     aoAgendarCompromisso: agendar,
-    aoRegistrarEvolucao: registrar,
-    aoAnexarDocumento: anexar,
-    aoAbrirDocumentos: documentos,
     aoVerPendencias: pendencias,
-    aoAbrirRedeCuidado: rede,
     aoAbrirComoFunciona: funcionamento,
   });
   await casos().findByText('Nenhuma pessoa disponível na carteira.');
 
   const acoes = [
     [/Verificar disponibilidade para agendar/, agendar],
-    [/Registrar evolução/, registrar],
-    [/Anexar documento/, anexar],
-    [/Consultar documentos/, documentos],
-    [/^Ver pendências$/, pendencias],
-    [/Ver rede de um caso/, rede],
+    [/Ver fila completa/, pendencias],
     [/Como funciona/, funcionamento],
   ] as const;
   for (const [name, comando] of acoes) {
     fireEvent.click(screen.getByRole('button', { name }));
     expect(comando).toHaveBeenCalledTimes(1);
   }
+  // Jornadas, fatia 1: as Ações rápidas repetiam a lateral e levavam à mesma lista de pessoas.
+  expect(screen.queryByRole('region', { name: 'Ações rápidas' })).toBeNull();
   expect(
-    screen.queryByRole('button', { name: /Novo caso|Abrir meu turno|Abrir Diário/ }),
+    screen.queryByRole('button', {
+      name: /Novo caso|Abrir meu turno|Abrir Diário|Registrar evolução|Anexar documento|Consultar documentos|Ver rede de um caso|^Ver pendências$/,
+    }),
   ).toBeNull();
 });
 
