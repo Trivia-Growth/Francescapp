@@ -7,6 +7,8 @@ import {
   type FormEvent,
   type ReactNode,
   type RefObject,
+  Suspense,
+  lazy,
   useEffect,
   useId,
   useRef,
@@ -72,28 +74,33 @@ const formatadorInstante = new Intl.DateTimeFormat('pt-BR', {
 });
 
 /** Instante do contrato em dd/mm/aaaa (com hora, quando pedida) no fuso da operação. */
-function instanteLegivel(iso: string, comHora = false): string {
+export function instanteLegivel(iso: string, comHora = false): string {
   const instante = new Date(iso);
   if (Number.isNaN(instante.getTime())) return iso;
   return (comHora ? formatadorInstante : formatadorDia).format(instante).replace(', ', ' às ');
 }
 
 /** Data civil do contrato (aaaa-mm-dd) em dd/mm/aaaa. */
-function diaLegivel(iso: string): string {
+export function diaLegivel(iso: string): string {
   return paraVisivel(iso) || iso;
 }
 
 /** Cartão de uma área da aba: superfície branca, filete e o respiro do Sistema. */
-const CLASSES_CARTAO =
+export const CLASSES_CARTAO =
   'grid min-w-0 gap-sistema-4 rounded-cartao border border-borda bg-superficie p-sistema-4 intermediaria:p-sistema-5';
 /* `.administracao-conteudo form` (camada legado, compartilhada) dá moldura e 54ch a todo
    formulário da área. Aqui o cartão já é a moldura: as utilitárias desfazem a herdada. */
-const CLASSES_FORM =
+export const CLASSES_FORM =
   'm-0 grid min-w-0 max-w-none gap-sistema-4 rounded-none border-0 bg-transparent p-0';
-const CLASSES_TITULO_CARTAO = 'm-0 font-sans text-item text-sistema-texto';
-const CLASSES_RECADO = 'm-0 text-meta text-sistema-texto-secundario empty:hidden';
+export const CLASSES_TITULO_CARTAO = 'm-0 font-sans text-item text-sistema-texto';
+export const CLASSES_RECADO = 'm-0 text-meta text-sistema-texto-secundario empty:hidden';
 
 type IdAba = Retomada['aba'];
+
+const ABAS_RECEITA: { id: IdAba; rotulo: string }[] = [
+  { id: 'mensal', rotulo: 'Cobranças do mês' },
+  { id: 'familias', rotulo: 'Extrato da família' },
+];
 
 const ABAS: { id: IdAba; rotulo: string }[] = [
   { id: 'valores', rotulo: 'Valor por turno' },
@@ -101,11 +108,11 @@ const ABAS: { id: IdAba; rotulo: string }[] = [
   { id: 'apuracao', rotulo: 'Apuração' },
 ];
 
-function codigoDe(erro: unknown): string {
+export function codigoDe(erro: unknown): string {
   return erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
 }
 
-type Contexto = {
+export type Contexto = {
   profissionalPadrao?: string;
   casoPadrao?: string;
   /** Nomes da equipe e dos casos (fatia 7), lidos uma vez ao abrir a área. */
@@ -123,7 +130,7 @@ type Contexto = {
  *  troca de conta e quando a audiência financeira deixa de valer. */
 /** Campo de texto no mesmo desenho da área: rótulo e controle numa coluna. O valor fica no
  * DOM (não controlado) e é lido pela referência no envio, como a tela imperativa fazia. */
-function CampoTexto({
+export function CampoTexto({
   rotulo,
   entrada,
   ...extras
@@ -150,7 +157,7 @@ function CampoTexto({
   );
 }
 
-function CampoDataFinanceiro({
+export function CampoDataFinanceiro({
   rotulo,
   entrada,
   valorInicial,
@@ -173,7 +180,10 @@ function CampoDataFinanceiro({
 }
 
 /** Linha de estado anunciada: sempre montada, o texto muda. */
-function Recado({ texto, somenteLeitor = false }: { texto: string; somenteLeitor?: boolean }) {
+export function Recado({
+  texto,
+  somenteLeitor = false,
+}: { texto: string; somenteLeitor?: boolean }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as telas e as provas já usam.
     <p className={somenteLeitor ? 'sr-only' : CLASSES_RECADO} role="status" aria-live="polite">
@@ -182,7 +192,7 @@ function Recado({ texto, somenteLeitor = false }: { texto: string; somenteLeitor
   );
 }
 
-function BotaoOcupavel({
+export function BotaoOcupavel({
   ocupado,
   children,
   ...resto
@@ -206,7 +216,7 @@ function BotaoOcupavel({
 
 /** Um registro devolvido pela consulta. Identificadores longos quebram em vez de empurrar
  * a largura da página. */
-function Linha({
+export function Linha({
   destaque,
   marca,
   children,
@@ -229,10 +239,10 @@ function Linha({
   );
 }
 
-const CLASSES_LINHA_TEXTO = 'm-0 text-corpo text-sistema-texto';
-const CLASSES_LINHA_META = 'm-0 text-meta text-sistema-texto-secundario';
+export const CLASSES_LINHA_TEXTO = 'm-0 text-corpo text-sistema-texto';
+export const CLASSES_LINHA_META = 'm-0 text-meta text-sistema-texto-secundario';
 
-type Ciclo<T> =
+export type Ciclo<T> =
   | { fase: 'ocioso' }
   | { fase: 'carregando' }
   | { fase: 'ok'; dados: T }
@@ -241,7 +251,7 @@ type Ciclo<T> =
 /** Consulta com resposta atrasada descartada: só vale a última pedida e só enquanto o
  * painel está montado. Trocar de aba, sair da área ou perder a audiência desmonta o painel
  * e a resposta que chegar depois não pinta nada. Erro nunca vira lista vazia nem dado. */
-function useCiclo<T>() {
+export function useCiclo<T>() {
   const [estado, definir] = useState<Ciclo<T>>({ fase: 'ocioso' });
   const geracao = useRef(0);
   const vivo = useRef(true);
@@ -338,7 +348,7 @@ function Consulta<T>({
   );
 }
 
-type EstadoCatalogo = {
+export type EstadoCatalogo = {
   ciclo: Ciclo<CatalogoFinanceiro>;
   tentarDeNovo: () => void;
 };
@@ -358,7 +368,7 @@ function useCatalogo(servico: ServicoFinanceiro): EstadoCatalogo {
 
 /** Lista de escolha por nome no lugar do identificador digitado. O valor é o identificador,
  *  que a consulta usa; um valor retomado que ainda não está na lista continua escolhido. */
-function EscolhaPorNome({
+export function EscolhaPorNome({
   rotulo,
   opcoes,
   valor,
@@ -456,13 +466,16 @@ function opcoesEquipe(catalogo?: EstadoCatalogo) {
     : [];
 }
 
-function opcoesCasos(catalogo?: EstadoCatalogo) {
+export function opcoesCasos(catalogo?: EstadoCatalogo) {
   return catalogo?.ciclo.fase === 'ok'
     ? catalogo.ciclo.dados.casos.map((caso) => ({ valor: caso.paciente_id, rotulo: caso.nome }))
     : [];
 }
 
-function nomeNaEquipe(catalogo: EstadoCatalogo | undefined, usuarioId: string): string | null {
+export function nomeNaEquipe(
+  catalogo: EstadoCatalogo | undefined,
+  usuarioId: string,
+): string | null {
   if (catalogo?.ciclo.fase !== 'ok') return null;
   return (
     catalogo.ciclo.dados.equipe.find((pessoa) => pessoa.usuario_id === usuarioId)?.nome ?? null
@@ -1056,6 +1069,26 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
  * Sem cache de leituras de propósito: as consultas são por pessoa ou caso escolhidos, sob
  * demanda, e trazem dado financeiro. Guardá-las ampliaria a superfície de descarte sem
  * ganho medido. Cada aba é desmontada ao sair e leva junto o que foi lido. */
+// J12a: contrato, cobranças e recebimentos da família, carregados só quando a aba abre.
+const PainelMensal = lazy(() =>
+  import('./financeiro-receita.js').then((m) => ({ default: m.PainelMensal })),
+);
+const PainelFamilias = lazy(() =>
+  import('./financeiro-receita.js').then((m) => ({ default: m.PainelFamilias })),
+);
+
+/** Competência (1º dia do mês) de hoje, no fuso da operação. */
+function competenciaAtual(): string {
+  const [ano, mes] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(new Date())
+    .split('-');
+  return `${ano}-${mes}-01`;
+}
+
 export function TelaFinanceiro({
   servico,
   profissionalPadrao,
@@ -1067,9 +1100,18 @@ export function TelaFinanceiro({
   );
   // O endereço escolhe a aba quando a pede (lateral da conta do Financeiro, fatia 7); sem
   // pedido, vale a aba retomada.
-  const [aba, definirAba] = useState<IdAba>(
-    () => abaDaRotaFinanceira(window.location.hash) ?? retomado?.aba ?? 'valores',
-  );
+  const receita = servico.receita;
+  const abas = receita ? [...ABAS_RECEITA, ...ABAS] : ABAS;
+  const [aba, definirAba] = useState<IdAba>(() => {
+    const pedida = abaDaRotaFinanceira(window.location.hash) ?? retomado?.aba ?? 'valores';
+    return abas.some((item) => item.id === pedida) ? pedida : 'valores';
+  });
+  // A linha do mês abre o extrato da família já consultado; `vez` remonta o painel.
+  const [familia, definirFamilia] = useState(() => ({
+    caso: retomado?.familias?.caso ?? '',
+    competencia: competenciaAtual(),
+    vez: 0,
+  }));
   // Com uma gravação em curso a aba não troca: desmontar o painel perderia o aviso e a
   // próxima tentativa sairia com outro identificador e outra chave de idempotência, o que
   // duplicaria o lançamento se a primeira já tivesse dado certo.
@@ -1080,9 +1122,10 @@ export function TelaFinanceiro({
     () =>
       assinarRota(() => {
         const pedida = abaDaRotaFinanceira(window.location.hash);
-        if (pedida && !gravandoRef.current) definirAba(pedida);
+        if (pedida && !gravandoRef.current && (receita || !['mensal', 'familias'].includes(pedida)))
+          definirAba(pedida);
       }),
-    [],
+    [receita],
   );
   const lembrar = (mudanca: Partial<Retomada>) => {
     if (!identidade) return;
@@ -1100,9 +1143,11 @@ export function TelaFinanceiro({
         <div>
           <h2>Financeiro do cuidado</h2>
           <p>
-            Valores combinados por turno, despesas de cada caso e apuração de repasse. Escolha a
-            pessoa ou o caso pelo nome. Quem cuida do caso não vê esta área, e esta área não mostra
-            nada do prontuário; cada consulta é conferida no servidor.
+            {receita
+              ? 'Cobranças e recebimentos de cada família, valores combinados por turno, despesas de cada caso e apuração de repasse.'
+              : 'Valores combinados por turno, despesas de cada caso e apuração de repasse.'}{' '}
+            Escolha a pessoa ou o caso pelo nome. Quem cuida do caso não vê esta área, e esta área
+            não mostra nada do prontuário; cada consulta é conferida no servidor.
           </p>
         </div>
       </header>
@@ -1116,16 +1161,43 @@ export function TelaFinanceiro({
         }}
       >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
-          {ABAS.map((item) => (
+          {abas.map((item) => (
             <Aba key={item.id} value={item.id} disabled={gravando && item.id !== aba}>
               {item.rotulo}
             </Aba>
           ))}
         </FaixaAbas>
-        {ABAS.map((item) => (
+        {abas.map((item) => (
           // Consulta e registro lado a lado quando há largura útil (composição de R4).
           <PainelAba key={item.id} value={item.id} className="financeiro-painel grid gap-sistema-4">
-            {item.id === 'valores' ? (
+            {item.id === 'mensal' && receita ? (
+              <Suspense fallback={<Esqueleto ocupado>{null}</Esqueleto>}>
+                <PainelMensal
+                  receita={receita}
+                  contexto={contexto}
+                  competenciaInicial={retomado?.mensal?.competencia ?? competenciaAtual()}
+                  aoGravar={definirGravando}
+                  abrirFamilia={(caso, competencia) => {
+                    definirFamilia((atual) => ({ caso, competencia, vez: atual.vez + 1 }));
+                    definirAba('familias');
+                    lembrar({ aba: 'familias', familias: { caso } });
+                    registrarAbaNoEndereco('familias');
+                  }}
+                />
+              </Suspense>
+            ) : item.id === 'familias' && receita ? (
+              <Suspense fallback={<Esqueleto ocupado>{null}</Esqueleto>}>
+                <PainelFamilias
+                  key={familia.vez}
+                  receita={receita}
+                  contexto={contexto}
+                  casoInicial={familia.caso}
+                  consultarAoAbrir={familia.vez > 0}
+                  competenciaInicial={familia.competencia}
+                  aoGravar={definirGravando}
+                />
+              </Suspense>
+            ) : item.id === 'valores' ? (
               <Valores servico={servico} contexto={contexto} aoGravar={definirGravando} />
             ) : item.id === 'despesas' ? (
               <Despesas servico={servico} contexto={contexto} aoGravar={definirGravando} />

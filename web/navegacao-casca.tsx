@@ -26,6 +26,8 @@ import {
   UsersRound,
   Wallet,
   X,
+  CalendarRange,
+  BookUser,
 } from 'lucide-react';
 import {
   type KeyboardEvent as EventoTecladoReact,
@@ -142,7 +144,13 @@ export type EstadoNavegacao = {
   financeiro?: boolean;
 };
 
-const iconesFinanceiro = { valores: Wallet, despesas: ReceiptText, apuracao: HandCoins } as const;
+const iconesFinanceiro = {
+  mensal: CalendarRange,
+  familias: BookUser,
+  valores: Wallet,
+  despesas: ReceiptText,
+  apuracao: HandCoins,
+} as const;
 export type ComandoGaveta = { fechar(): void; origem(): HTMLButtonElement | null };
 
 const CHAVE_RECOLHIDA = 'navegacao-recolhida';
