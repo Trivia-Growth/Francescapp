@@ -61,7 +61,8 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 
 - **Integração local comprovada.** O checkout descartável `e1c3e219` reuniu J3 `f74b77d6`, J8 `ce812ca9` e a revisão da J9. A Central exibiu e removeu `plano_vencido` após o registro; a família vinculada recebeu `plano_revisado` pelo sino e outro vínculo recebeu 403. A J3 e a J9 usam o `statement_timestamp()` da instrução, inclusive na virada da data civil. A migration da J9 concede acesso às projeções sem redefinir as funções dos consumidores.
 - Capturas comparativas a 390 e 1440 px concluídas com verificação do recuo interno do painel na ficha. Evidências locais em `francescapp-jornadas-2026-12/evidencias/j9`. O gate inicial identificou a hipótese legada de que todo domínio tem Edge Function própria. O ajuste E12 passou em 23 testes da agregadora, encaminhamento e simulador.
+- **2.3 concluída.** O gate local `pnpm run verificar:pr` gravou o selo de `445354d3` após 1.200 testes Vitest e 263 cenários Playwright aprovados, checagem de Deno, suíte SQL da J9 e ensaio sobre a referência restaurada. Houve dois pulos no Vitest e 14 no Playwright. A prova conectada e os dois cenários SQL de autorização da J9 executaram. `scripts/pr-pronto.sh 223` tirou o PR do draft.
 
 ### Próximo passo
 
-Rodar o gate local no HEAD atualizado e acompanhar o CI. Padrões e Spec passaram na reconferência. O PR segue em draft até o selo local.
+As revisões independentes de Padrões e Spec aprovaram a J9, e a reconferência do contrato adicional da J4 foi solicitada à coordenação. O PR segue para aprovação do dono após os checks do GitHub. Sincronizar a `main` após J3 e J8 e reconferir o registro de domínios E12 e a numeração da migration antes do merge autorizado.
