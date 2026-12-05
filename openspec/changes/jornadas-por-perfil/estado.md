@@ -16,6 +16,7 @@ A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113)
 - Verificação no servidor: `scripts/local/verificar-banco.sh` com as suítes Agenda, Diário, turno atual e grupo 3 passou 4/4 em 20 s. A restauração descartável aplicou as duas migrations e passou as provas complementares. A agenda projeta ciência pendente no turno próprio, preserva negativas para terceiro caso e vínculo revogado e não registra consulta da passagem.
 - `pnpm exec vitest run web/transcricao-audio.test.ts --reporter=minimal` passou 11 testes, incluindo retenção do texto em recusa de revisão e de exclusão. O pre-push passou lint, TypeScript, consistência das migrations e ambiente para `933054f8`.
 - Revisão independente das correções até `7296bba2` confirmou a projeção SQL, a atualização da data, o reset de audiência e a retenção do texto. A ressalva de duplicação do trecho após revisão e recusa de exclusão foi corrigida em `63f4fdd6`, com contraprova na suíte de áudio.
+- A primeira prova conectada no slot 1 abriu e retomou o turno em 390 px. O laboratório confirmou o reenvio idempotente e uma única evolução interna no Diário. A etapa de voz localizou um limite de roteamento da bancada: disponibilidade e revisão dependem da Edge de domínio. O roteiro passou a servir esse destino junto da agregadora e do POST síncrono em Node.
 - Pendente: prova conectada, acessibilidade, capturas e gate do PR. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
 
 ## Última tarefa concluída

@@ -24,8 +24,8 @@
   font-size: 1.125rem;
 }
 
-.hoje-profissional-data {
-  text-transform: capitalize;
+.hoje-profissional-data::first-letter {
+  text-transform: uppercase;
 }
 
 .hoje-profissional-escala {

@@ -372,6 +372,7 @@ function Editor({
         {!semVinculo ? (
           <div className="hoje-registro-acoes">
             <Botao
+              peso="principal"
               tipo="submit"
               disabled={
                 !disponibilidade?.disponivel ||
@@ -407,7 +408,7 @@ export function RegistroRapido(props: Props) {
   return (
     <>
       <p>Registre por texto ou voz. Você também pode usar o formulário completo do Diário.</p>
-      <Botao aoAtivar={() => definirAberto(true)}>
+      <Botao peso="principal" aoAtivar={() => definirAberto(true)}>
         <PencilLine size={17} aria-hidden /> Registrar atendimento
       </Botao>
       {aviso ? <output>{aviso}</output> : null}

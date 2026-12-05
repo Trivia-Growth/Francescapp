@@ -35,12 +35,27 @@ scripts/local/pilha-edge-local.sh servir api FFCM_APP_ORIGIN="$FFCM_APP_ORIGIN" 
   FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
   FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA='' \
   >"$FFCM_J10_CAPTURAS/edge.log" 2>&1
-# A função de transcrição fica no servidor Node, que usa TLS no banco descartável.
+export FFCM_J10_EDGE_TRANSCRICAO_PORTA=55429
+if ss -Hlt "sport = :$FFCM_J10_EDGE_TRANSCRICAO_PORTA" | grep -q .; then
+  echo 'A porta local da Edge de transcrição está ocupada.' >&2
+  exit 75
+fi
+pid_transcricao=''
+servidor=''
+trap 'for pid in "$servidor" "$pid_transcricao"; do [ -z "$pid" ] || kill "$pid" 2>/dev/null || :; done' EXIT
+FFCM_EDGE_PORTA="$FFCM_J10_EDGE_TRANSCRICAO_PORTA" FFCM_PROVA_EDGE_FUNCAO='' \
+  scripts/local/pilha-edge-local.sh servir transcricao FFCM_APP_ORIGIN="$FFCM_APP_ORIGIN" \
+  FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 \
+  FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA='' \
+  >"$FFCM_J10_CAPTURAS/edge-transcricao.log" 2>&1
+pid_transcricao=$(ss -Hltpn "sport = :$FFCM_J10_EDGE_TRANSCRICAO_PORTA" | grep -o 'pid=[0-9]*' | cut -d= -f2)
+[ -n "$pid_transcricao" ] || { cat "$FFCM_J10_CAPTURAS/edge-transcricao.log" >&2; exit 1; }
+
+# O POST síncrono continua no processo Node, com acesso TLS ao banco descartável.
 FFCM_INTEGRACOES_SIMULADAS=1 scripts/local/guarda-local.sh \
-  node --experimental-transform-types --no-warnings scripts/local/servidor-local.ts \
+  node --experimental-transform-types --no-warnings scripts/prova-celular/j10-servidor.ts \
   >"$FFCM_J10_CAPTURAS/servidor.log" 2>&1 &
 servidor=$!
-trap 'kill "$servidor" 2>/dev/null || true' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 for tentativa in $(seq 1 60); do

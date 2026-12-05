@@ -195,7 +195,11 @@ export function HojeProfissional({
                   <p>Passagem anterior com ciência pendente.</p>
                 ) : null}
               </div>
-              <Botao disabled={abrindo} aoAtivar={() => void abrirTurno(principal)}>
+              <Botao
+                peso="principal"
+                disabled={abrindo}
+                aoAtivar={() => void abrirTurno(principal)}
+              >
                 {abrindo
                   ? 'Confirmando acesso…'
                   : principal.tipo === 'aberto'
