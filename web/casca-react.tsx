@@ -8,6 +8,7 @@ import { hashFicha, lerRotaFicha, type RotaFicha } from './ficha-paciente.js';
 import { TelaHomeProfissional, type ServicoHome } from './home-profissional.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
 import { LinhasCarteira } from './linhas-carteira.js';
+import { abaDaRotaFinanceira, avisarRota } from './navegacao-financeiro.js';
 import { TelaRegrasAtendimento } from './regras-atendimento.js';
 import type { ServicoRegrasAtendimento } from './servico-regras-atendimento-http.js';
 import {
@@ -66,6 +67,8 @@ export function lerRota(hash = window.location.hash): Rota {
   const ficha = lerRotaFicha(hash);
   if (ficha) return { tipo: 'ficha', ficha };
   // `#administracao` sem área é a entrada geral: abre o índice na área padrão (redesign 3.1).
+  // As abas do Financeiro têm endereço próprio (fatia 7): a área continua `financeiro`.
+  if (abaDaRotaFinanceira(hash)) return { tipo: 'administracao', area: 'financeiro' };
   const administracao = /^#administracao(?:\/([a-z-]{1,32}))?$/.exec(hash);
   if (administracao) return { tipo: 'administracao', area: administracao[1] ?? '' };
   if (hash === '#agenda') return { tipo: 'agenda' };
@@ -89,6 +92,7 @@ export function gravarRota(hash: string, acao: 'push' | 'replace'): void {
   const { pathname, search } = window.location;
   window.history[`${acao}State`](window.history.state, '', `${pathname}${search}${destino}`);
   enderecoTratado = window.location.href;
+  avisarRota();
 }
 
 function PainelCasca({
