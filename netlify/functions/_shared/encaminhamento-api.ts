@@ -136,9 +136,10 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
  * 212 falhou, com CLI 17 e 27, enquanto o rascunho, que não resolve as assinaturas, passa).
  * Sem regra, o caminho responde 404 na Netlify; a Edge e a tabela não mudam. Entram aqui:
  * - sondagens `/disponibilidade` que o web não chama (nenhum cliente em `web/` ou nos contratos);
- * - convites familiares pelo app, sem cliente e travados por `FFCM_CONVITE_FAMILIAR_ATIVO`;
- * - rotas novas fora do caderno de teste de 07/12 (modelos de plano, progresso dos objetivos,
- *   contato de coordenação e complexidade do caso), adiadas até a regra por prefixo. */
+ * - convites familiares pelo app e a ativação do convite, sem cliente e travados por
+ *   `FFCM_CONVITE_FAMILIAR_ATIVO` (só respondem 503);
+ * - complexidade do caso (B5), fora do caderno de 07/12: o painel se omite no 404. Volta com
+ *   a regra por prefixo. */
 export const rotasSemRegraNetlify: ReadonlySet<string> = new Set([
   '/api/plano-crise/disponibilidade',
   '/api/orientacoes/disponibilidade',
@@ -151,11 +152,7 @@ export const rotasSemRegraNetlify: ReadonlySet<string> = new Set([
   '/api/admin/convites-familiares',
   '/api/admin/convites-familiares/cancelamento',
   '/api/admin/convites-familiares/consulta',
-  caminhosModelosPlano.biblioteca,
-  caminhosModelosPlano.rascunho,
-  caminhosProgressoObjetivos.equipe,
-  caminhosProgressoObjetivos.familia,
-  caminhoContatoCoordenacao,
+  '/api/auth/familiar/ativar',
   caminhoComplexidadeCaso,
 ]);
 

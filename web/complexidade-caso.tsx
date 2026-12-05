@@ -27,6 +27,9 @@ export function PainelComplexidadeCaso({
   const [erro, definirErro] = useState('');
   const [salvando, definirSalvando] = useState(false);
   const [salva, definirSalva] = useState(false);
+  // 404: rota ainda sem regra na Netlify (limite de regras assinadas, 05/12/2026). Omitir o
+  // painel em vez de mostrar erro, até a rota voltar.
+  const [semRota, definirSemRota] = useState(false);
   const gravacao = useRef<AbortController | null>(null);
   const mudou =
     dados !== null &&
@@ -44,6 +47,10 @@ export function PainelComplexidadeCaso({
       },
       (falha: unknown) => {
         if (controle.signal.aborted) return;
+        if (falha instanceof FalhaApi && falha.status === 404) {
+          definirSemRota(true);
+          return;
+        }
         definirErro(
           falha instanceof FalhaApi && falha.status === 403
             ? 'Você não tem acesso à complexidade deste caso.'
@@ -112,6 +119,8 @@ export function PainelComplexidadeCaso({
       if (!controle.signal.aborted) definirSalvando(false);
     }
   }
+
+  if (semRota) return null;
 
   return (
     <section

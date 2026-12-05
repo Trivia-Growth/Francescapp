@@ -56,6 +56,22 @@
 # >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão
 
 [[redirects]]
+  from = "/api/modelos-plano"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/modelos-plano"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_7DCF956F4C22B629791CA400"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/modelos-plano/rascunho/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/modelos-plano/rascunho/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_DCBD7BBD78E4899F6F500784"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/busca"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/busca"
   status = 200
@@ -101,6 +117,22 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_464C379C326BF30DFE8FA6C0"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/progresso-objetivos/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/progresso-objetivos/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_508772C9A6D368FED73B927C"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/progresso-objetivos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/progresso-objetivos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_7C106F956A3F69B4E9AFE6DD"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -157,14 +189,6 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_EC4799C7C36DD4D86EC0DEAB"
-  headers = { x-region = "sa-east-1" }
-
-[[redirects]]
-  from = "/api/auth/familiar/ativar"
-  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/auth/api/auth/familiar/ativar"
-  status = 200
-  force = true
-  signed = "NETLIFY_ASSINATURA_ROTA_81F5643955C2F4A81A4F86EA"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -1581,6 +1605,14 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_B3D49DD0A130033A5DB65B55"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/contatos-coordenacao/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/contatos-coordenacao/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_8ED5DD4227F41C2CF9EA2151"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
