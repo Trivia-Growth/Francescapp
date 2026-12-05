@@ -19,7 +19,7 @@ Tarefas 1 a 6 concluídas e revisão independente de segurança aprovada (5 roda
 
 ## Bloqueadores
 
-- Publicação (fora desta fatia, exige autorização): migrations remotas `20261213100000` e `20261213100100`, publicação da agregadora `api` e as variáveis `NETLIFY_ASSINATURA_ROTA_B283FEA1EDAA30690D6DE4E3` (`/api/vinculo-familia/revogacao`) e `NETLIFY_ASSINATURA_ROTA_6064A00724D3C9301A79665C` (`/api/vinculo-familia`) no contexto production da Netlify.
+- Publicação (fora desta fatia, exige autorização): migrations remotas `20261213600000` e `20261213600100`, publicação da agregadora `api` e as variáveis `NETLIFY_ASSINATURA_ROTA_B283FEA1EDAA30690D6DE4E3` (`/api/vinculo-familia/revogacao`) e `NETLIFY_ASSINATURA_ROTA_6064A00724D3C9301A79665C` (`/api/vinculo-familia`) no contexto production da Netlify.
 - Contas internas já criadas em produção sem senha não são reparadas por esta fatia.
 - Fora desta fatia (pedido da coordenação em 05/12/2026): revogar e reativar conta interna em Configuração › Acessos, com auditoria e queda da sessão ativa. Não há RPC nem estado para isso hoje (`identidade.acesso_gerenciado` não tem estado revogado); precisa de fatia própria.
 
