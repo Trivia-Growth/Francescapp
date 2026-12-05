@@ -44,13 +44,18 @@ beforeEach(() => {
   executavel(join(falso, 'bin', 'docker'), `[ "$1" = ps ] && ls "${falso}/de-pe"; exit 0`);
   executavel(join(falso, 'bin', 'ss'), 'exit 0');
   executavel(join(falso, 'bin', 'supabase'), `echo "supabase $*" >> "${falso}/chamadas"`);
+  // Como o real: sobe gravando o project_id no config.toml do diretório e para pelo que o
+  // diretório disser, não pelo ambiente.
   executavel(
     join(falso, 'edge.sh'),
     `case "$1" in
   subir) echo "subir slot=$FFCM_PILHA_SLOT projeto=$FFCM_PILHA_PROJETO dir=$FFCM_PILHA_DIR" >> "${falso}/chamadas"
-         mkdir -p "$FFCM_PILHA_DIR"; touch "${falso}/de-pe/supabase_db_$FFCM_PILHA_PROJETO" ;;
+         mkdir -p "$FFCM_PILHA_DIR/supabase"; echo "project_id = \\"$FFCM_PILHA_PROJETO\\"" > "$FFCM_PILHA_DIR/supabase/config.toml"
+         touch "${falso}/de-pe/supabase_db_$FFCM_PILHA_PROJETO" ;;
   ambiente) echo "export FFCM_SUPABASE_URL=http://127.0.0.1:$((55421 + (FFCM_PILHA_SLOT - 1) * 20))" ;;
-  parar) echo "parar slot=$FFCM_PILHA_SLOT" >> "${falso}/chamadas"; rm -f "${falso}/de-pe/supabase_db_$FFCM_PILHA_PROJETO" ;;
+  parar) p=$(sed -n 's/^project_id = "\\(.*\\)"$/\\1/p' "$FFCM_PILHA_DIR/supabase/config.toml" 2>/dev/null)
+         echo "parar slot=$FFCM_PILHA_SLOT dir=$FFCM_PILHA_DIR projeto-parado=$p" >> "${falso}/chamadas"
+         [ -z "$p" ] || rm -f "${falso}/de-pe/supabase_db_$p" ;;
   fixture) echo "fixture slot=$FFCM_PILHA_SLOT" >> "${falso}/chamadas" ;;
 esac`,
   );
@@ -131,7 +136,7 @@ test('slot 1 travado por outra frente: o próximo sobe no slot 2, com projeto e 
     assert.equal(resultado.status, 0, resultado.stderr);
     const [slot, projeto, url, edge, servidor] = resultado.stdout.split('|');
     assert.equal(slot, '2');
-    assert.match(projeto, /^ffcmapp-[a-z0-9-]+-[0-9a-f]{4}$/);
+    assert.match(projeto, /^ffcmapp-[a-z0-9-]+-[0-9a-f]{4}-s2$/);
     assert.deepEqual([url, edge, servidor], ['http://127.0.0.1:55441', '55446', '55447']);
   } finally {
     await soltar();
@@ -218,4 +223,60 @@ test('dono alheio parado no slot 1: prefere o slot 2 livre e não sobrescreve o 
     readFileSync(join(runtime, 'ffcm-pilha.dono'), 'utf8'),
     /^worktree=\/outro\/worktree$/m,
   );
+});
+
+test('contraprova: parar no slot 2 sem dono não cai na pasta nem no projeto do slot 1', () => {
+  const legado = join(runtime, 'ffcm-pilha-edge', 'supabase');
+  mkdirSync(legado, { recursive: true });
+  writeFileSync(join(legado, 'config.toml'), 'project_id = "ffcmapp"\n');
+  writeFileSync(join(falso, 'de-pe', 'supabase_db_ffcmapp'), '');
+  const resultado = rodar(['parar'], { FFCM_PILHA_SLOT: '2' });
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.doesNotMatch(chamadas(), /ffcm-pilha-edge|projeto-parado=ffcmapp\b(?!-)/);
+  assert.ok(existsSync(join(falso, 'de-pe', 'supabase_db_ffcmapp')), 'o slot 1 continua de pé');
+});
+
+test('segundo rodar do mesmo worktree recusa com 64 e não toca a pilha do primeiro', async () => {
+  const primeiro = spawn(pilha, ['rodar', 'sessao', 'sh', '-c', 'echo pronto; exec sleep 30'], {
+    env: ambiente(),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  await new Promise((resolver) => primeiro.stdout.once('data', resolver));
+  try {
+    const segundo = rodar(['rodar', 'sessao', 'true']);
+    assert.equal(segundo.status, 64);
+    assert.match(segundo.stderr, /já tem pilha no slot 1/);
+    assert.ok(existsSync(join(falso, 'de-pe', 'supabase_db_ffcmapp')));
+  } finally {
+    primeiro.kill('SIGTERM');
+    await new Promise((resolver) => primeiro.once('exit', resolver));
+  }
+});
+
+test('rodar morto do próprio worktree é limpo e o slot reaproveitado', () => {
+  writeFileSync(
+    join(runtime, 'ffcm-pilha.dono'),
+    `worktree=${join(pasta, '..', '..')}\nlote=sessao\nslot=1\nprojeto=ffcmapp\npid=999999\n`,
+  );
+  const resultado = rodar(['rodar', 'sessao', 'sh', '-c', mostrar]);
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.match(resultado.stderr, /slot 1 abandonado/);
+  assert.equal(resultado.stdout.split('|')[0], '1');
+});
+
+test('contraprova: roteiro legado segurando ffcm-pilha num worktree com pilha no slot 2 sai com 64', async () => {
+  const soltar = await segurar('pilha');
+  try {
+    const persistente = rodar(['subir', 'plano']);
+    assert.equal(persistente.status, 0, persistente.stderr);
+    assert.match(chamadas(), /subir slot=2/);
+  } finally {
+    await soltar();
+  }
+  const legado = spawnSync(trava, ['pilha', pilha, 'subir', 'plano'], {
+    env: ambiente(),
+    encoding: 'utf8',
+  });
+  assert.equal(legado.status, 64);
+  assert.match(legado.stderr, /já tem pilha no slot 2/);
 });

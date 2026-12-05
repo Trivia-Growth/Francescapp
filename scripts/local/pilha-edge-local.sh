@@ -202,7 +202,10 @@ case "$modo" in
   parar)
     pid=$(ss -Hltpn "sport = :$porta_edge" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || :)
     [ -z "$pid" ] || kill "$pid"
-    (cd "$trabalho" && supabase stop --no-backup) >/dev/null 2>&1 || :
+    # Só para o projeto deste slot: diretório com config de outro project_id fica intocado.
+    if [ "$(sed -n 's/^project_id = "\(.*\)"$/\1/p' "$trabalho/supabase/config.toml" 2>/dev/null)" = "${banco#supabase_db_}" ]; then
+      (cd "$trabalho" && supabase stop --no-backup) >/dev/null 2>&1 || :
+    fi
     echo "pilha-edge: parada."
     ;;
   *) echo "pilha-edge: modo inválido: $modo" >&2; exit 64 ;;

@@ -46,7 +46,7 @@ echo "verificar:pr: Vitest dos arquivos afetados."
 # (test-tls-cofre.mjs e test-saida-prova-experimento.mjs) preparam as fixtures antes de
 # chamar o Vitest; a coleta geral disparada por package.json não tem essas fixtures.
 # shellcheck disable=SC2086
-etapa vitest nice -n 10 "$local_dir/guarda-local.sh" \
+etapa vitest nice -n 10 ionice -c3 "$local_dir/guarda-local.sh" \
   pnpm exec vitest related --run --passWithNoTests \
   --exclude scripts/test-tls-cofre.test.ts \
   --exclude scripts/test-persistencia-postgres-experimento.test.ts $alterados

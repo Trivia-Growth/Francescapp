@@ -20,6 +20,20 @@ pnpm run pilha rodar sessao -- sh -c \
 FFCM_PROVA_EDGE_FUNCAO=api pnpm run pilha rodar sessao -- pnpm run -s pilha e2e sessao api FFCM_AUTH_ATIVADO=true
 ```
 
+A pilha restaura o esquema de produção (`supabase/referencia/producao`). Para que a prova enxergue
+uma migration ainda não publicada (acima de `versao-maxima.txt`), aplique-a dentro do comando antes
+da suíte:
+
+```sh
+maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
+for m in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
+  docker exec -i "supabase_db_$FFCM_PILHA_PROJETO" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < "$m"
+done
+docker exec "supabase_db_$FFCM_PILHA_PROJETO" psql -Xq -U supabase_admin -d postgres -c "notify pgrst, 'reload schema'"
+```
+
+O lote `sessao` depende disso: sem `consultar_sessao_pedido_nativa`, os negativos respondem 503.
+
 Dentro do comando valem `FFCM_PILHA_SLOT`, `FFCM_PILHA_PROJETO`, `FFCM_PILHA_DIR`,
 `FFCM_SUPABASE_URL`, `FFCM_EDGE_PORTA`, `FFCM_SERVIDOR_LOCAL_PORTA`, as chaves da pilha local e o
 cofre fictício, além de `TMPDIR` em disco. `pnpm run pilha provar|e2e|resetar|servir` chamados ali
@@ -38,20 +52,21 @@ mesmo slot e não pode abrir um `rodar` ao mesmo tempo.
 | Slot | project_id | API | Banco | Pooler¹ | Edge (Deno) | Servidor local | Trava |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `ffcmapp` (a pilha de sempre) | 55421 | 55422 | 55425 | 55426 | 55427 | `ffcm-pilha` |
-| 2 | `ffcmapp-<slug>` | 55441 | 55442 | 55445 | 55446 | 55447 | `ffcm-pilha-2` |
-| 3 | `ffcmapp-<slug>` | 55461 | 55462 | 55465 | 55466 | 55467 | `ffcm-pilha-3` |
-| 4 | `ffcmapp-<slug>` | 55481 | 55482 | 55485 | 55486 | 55487 | `ffcm-pilha-4` |
+| 2 | `ffcmapp-<slug>-s2` | 55441 | 55442 | 55445 | 55446 | 55447 | `ffcm-pilha-2` |
+| 3 | `ffcmapp-<slug>-s3` | 55461 | 55462 | 55465 | 55466 | 55467 | `ffcm-pilha-3` |
+| 4 | `ffcmapp-<slug>-s4` | 55481 | 55482 | 55485 | 55486 | 55487 | `ffcm-pilha-4` |
 
 ¹ Só com `FFCM_PILHA_SUPAVISOR=1`.
 
 - Cada slot ocupa 20 portas (as de 55428 a 55439 do slot 1 ficam para Edges extras). O `<slug>` é
-  o nome do worktree seguido de 4 dígitos hexadecimais do caminho, então cada worktree tem seus
-  contêineres, sua rede e seu volume (`supabase_db_ffcmapp-<slug>`).
+  o nome do worktree seguido de 4 dígitos hexadecimais do caminho. Com o número do slot no
+  project_id, cada pilha tem seus próprios contêineres, rede e volume
+  (`supabase_db_ffcmapp-<slug>-s<k>`), inclusive duas pilhas do mesmo worktree.
 - Studio, SMTP local (inbucket/mailpit), Realtime, Storage, imgproxy, postgres-meta, vector,
   logflare e edge-runtime não sobem. O pooler só sobe com `FFCM_PILHA_SUPAVISOR=1`. A pilha mínima
   (banco, Auth, PostgREST e Kong) ocupa cerca de 250 MB de contêineres.
 - Diretório da pilha: o `rodar` usa `~/.cache/ffcm-tmp/<slug>/rodar.XXXX/pilha`, apagado no fim. O
-  `subir` persistente usa `~/.cache/ffcm-tmp/<slug>/pilha` nos slots 2 a 4, apagado no `parar`. O
+  `subir` persistente usa `~/.cache/ffcm-tmp/<slug>/pilha-<k>` nos slots 2 a 4, apagado no `parar`. O
   slot 1 mantém o diretório antigo (`$XDG_RUNTIME_DIR/ffcm-pilha-edge`). O `/tmp` e o
   `$XDG_RUNTIME_DIR` ficam fora porque são tmpfs e gastam RAM.
 
@@ -70,9 +85,18 @@ mesmo slot e não pode abrir um `rodar` ao mesmo tempo.
 Para um slot específico, use `FFCM_PILHA_SLOT=<k>`. Para assumir a pilha de outra frente, depois
 de combinar com o dono, use `FFCM_PILHA_FORCAR=1 FFCM_PILHA_SLOT=<k>`.
 
-Durante `rodar`, a trava do slot fica presa durante todo o comando. O dono é registrado antes de
-subir, com o pid. Se o processo morrer sem trap (por exemplo `kill -9` ou reinício), o próximo
-que encontrar o pid morto para os contêineres daquele projeto e reaproveita o slot.
+Durante `rodar`, a trava do slot fica presa durante todo o comando, que roda numa sessão própria
+(`setsid`). O dono é registrado antes de subir, com o pid do `rodar` e o do comando. Se o `rodar`
+morrer sem trap (por exemplo `kill -9` ou reinício), o próximo processo que encontrar o pid morto,
+inclusive no próprio worktree, encerra o grupo do comando (com os Deno lançados por ele), para os
+contêineres daquele projeto, apaga os temporários e reaproveita o slot. O `subir` registra o dono
+antes de subir, então uma subida interrompida ainda é parada por `pnpm run pilha parar`, que
+também para pelo project_id do slot. O `parar` de `pilha-edge-local.sh` só para o projeto do
+próprio slot, e uma pasta cujo `config.toml` é de outro project_id fica intocada.
+
+Um roteiro legado que já segura `ffcm-pilha` num worktree com pilha em outro slot sai na hora
+com 64, em vez de esperar o prazo. No `rodar`, `FFCM_EDGE_PORTA` e `FFCM_SERVIDOR_LOCAL_PORTA`
+herdados do shell são ignorados: valem as portas do slot.
 
 ## Filas que continuam globais
 
@@ -82,7 +106,10 @@ Só entra em fila o que usa banco ou navegador pesado:
 - `ffcm-banco`: provas SQL (`verificar:banco`, `pg.sh`).
 - `ffcm-testes`: Playwright (`verificar:pr` e `pilha e2e`).
 
-Vitest e o typecheck do Deno **não** entram em fila; rodam só com `nice`.
+Vitest e o typecheck do Deno **não** entram em fila; rodam só com `nice`/`ionice`. Risco
+conhecido: o `vitest.config.ts` registra instabilidade acima de 4 workers por disputa de CPU, e
+três worktrees juntos chegam a 12. Se aparecer timeout de Vitest com a VM carregada, confira a
+carga com `uptime` antes de culpar o código (load de 1 min acima de ~12 já derrubou Vitest por timeout).
 
 ## Compatibilidade
 
