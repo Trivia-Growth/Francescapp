@@ -13,7 +13,7 @@
  */
 ((escopo) => {
   /** Trocar esta versão descarta os caches anteriores na ativação (D4). */
-  const VERSAO = 'ffcm-casca-v1';
+  const VERSAO = 'ffcm-casca-v2';
 
   /** Documentos que a casca pode servir. Nenhum outro documento é interceptado. */
   const DOCUMENTOS_DA_CASCA = ['/', '/index.html'];
@@ -31,6 +31,7 @@
     '.png',
     '.jpg',
     '.jpeg',
+    '.webp',
     '.svg',
     '.ico',
     '.webmanifest',
