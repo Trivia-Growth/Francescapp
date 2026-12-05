@@ -575,8 +575,8 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
           proximo_cursor: null,
         }),
       });
-    if (adiarResumo && url.pathname === '/api/pacientes/resumo') {
-      await resumoAtrasado;
+    if (url.pathname === '/api/pacientes/resumo') {
+      if (adiarResumo) await resumoAtrasado;
       const resumo = obterResposta(url, 'GET', { perfil: 'profissional' });
       return rota.fulfill({ status: resumo?.status ?? 404, json: resumo?.corpo ?? {} });
     }
@@ -586,6 +586,10 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto('/web/index.html#home');
+  const resumoPronto = page
+    .locator('#home-view')
+    .getByText('Total de casos na carteira', { exact: true });
+  await expect(resumoPronto).toBeVisible();
   const link = page.locator(`#home-view a[data-paciente-id="${PACIENTE_IDS[0]}"]`).first();
   await link.focus();
   const posicao = await page.evaluate(() => scrollY);
@@ -611,9 +615,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   await pedidoResumo;
   await expect(recente).toBeFocused();
   liberarResumo();
-  await expect(
-    page.locator('#home-view').getByText('Total de casos na carteira', { exact: true }),
-  ).toBeVisible();
+  await expect(resumoPronto).toBeVisible();
   await expect
     .poll(() =>
       recente.evaluate(
