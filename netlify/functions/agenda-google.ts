@@ -1,5 +1,4 @@
-import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
-import { comporAgendaGoogle } from './_shared/compor-agenda-google.ts';
+import { criarRotaAgendaGoogle } from './_shared/rota-agenda-google.ts';
 
 export const config = {
   path: [
@@ -19,18 +18,4 @@ export const config = {
   ],
 };
 
-export default async function agendaGoogle(request: Request): Promise<Response> {
-  try {
-    return await comporAgendaGoogle(request, process.env);
-  } catch {
-    /* Flag desligada, configuração incompleta ou dependência indisponível: falha fechada. */
-  }
-  return Response.json(criarErroPublicoSemCampos('servico_indisponivel', crypto.randomUUID()), {
-    status: 503,
-    headers: {
-      'Cache-Control': 'private, no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
-    },
-  });
-}
+export default criarRotaAgendaGoogle(process.env);

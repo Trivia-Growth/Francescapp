@@ -23,7 +23,13 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 export type ChamadaStub = Readonly<{ metodo: string; caminho: string }>;
-export type OpcoesStub = Readonly<{ porta?: number; sub?: string; dominio?: string }>;
+export type OpcoesStub = Readonly<{
+  porta?: number;
+  sub?: string;
+  dominio?: string;
+  perderRespostaAgenda?: boolean;
+  falharTranscricao?: boolean;
+}>;
 
 const escopoAgenda = 'https://www.googleapis.com/auth/calendar.events';
 
@@ -33,6 +39,8 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
   const dominio = opcoes.dominio ?? 'example.test';
   const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
   const jwk = { ...(await exportJWK(publicKey)), kid: 'stub-ficticio', alg: 'RS256', use: 'sig' };
+  const renovacoes = new Set<string>();
+  const eventos = new Map<string, Record<string, unknown>>();
   const codigos = new Map<string, { nonce: string; desafio: string; clientId: string }>();
 
   const json = (res: ServerResponse, corpo: unknown, status = 200, extra = {}) => {
@@ -82,6 +90,8 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
     if (integracao === 'google-oauth' && caminho === '/token' && metodo === 'POST') {
       const p = new URLSearchParams(await lerCorpo(req));
       if (p.get('grant_type') === 'refresh_token') {
+        if (!renovacoes.has(p.get('refresh_token') ?? ''))
+          return json(res, { error: 'invalid_grant' }, 400);
         return json(res, {
           access_token: `acesso-${randomUUID()}`,
           expires_in: 3600,
@@ -111,9 +121,11 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
         .setIssuedAt(agora)
         .setExpirationTime(agora + 600)
         .sign(privateKey);
+      const refreshToken = `renovacao-${randomUUID()}`;
+      renovacoes.add(refreshToken);
       return json(res, {
         access_token: `acesso-${randomUUID()}`,
-        refresh_token: `renovacao-${randomUUID()}`,
+        refresh_token: refreshToken,
         id_token: idToken,
         expires_in: 3600,
         scope: `openid email ${escopoAgenda}`,
@@ -130,6 +142,21 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
     ) {
       if (metodo === 'GET' && caminho === '/calendar/v3/calendars/primary/events')
         return json(res, { items: [] });
+      if (opcoes.perderRespostaAgenda) {
+        if (metodo === 'POST' && caminho === '/calendar/v3/calendars/primary/events') {
+          const evento = JSON.parse(await lerCorpo(req)) as Record<string, unknown>;
+          if (typeof evento.id !== 'string') return json(res, {}, 422);
+          if (eventos.has(evento.id)) return json(res, {}, 409);
+          eventos.set(evento.id, { ...evento, status: 'confirmed', etag: '"ficticio"' });
+          // Grava o efeito e deliberadamente não envia resposta. O prazo real do cliente
+          // encerra a chamada. Uma consulta posterior ao evento ainda o encontra.
+          return;
+        }
+        if (metodo === 'GET') {
+          const evento = eventos.get(caminho.split('/').at(-1) ?? '');
+          return evento ? json(res, evento) : json(res, {}, 404);
+        }
+      }
       if (metodo === 'DELETE') {
         res.writeHead(204);
         return res.end();
@@ -140,6 +167,13 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
       return json(res, { id: 'arquivo-ficticio', ids: ['arquivo-ficticio'] });
     }
     if (integracao === 'openrouter' && caminho === '/api/v1/audio/transcriptions') {
+      if (opcoes.falharTranscricao) {
+        // O provedor recebeu o pedido completo e a resposta se perdeu antes de enviar cabeçalhos.
+        for await (const _ of req) {
+          /* descarta o áudio fictício */
+        }
+        return req.socket.destroy();
+      }
       return json(res, { text: 'transcrição fictícia' });
     }
     return json(res, { error: 'sem_simulacao' }, 501);
@@ -164,6 +198,8 @@ if (principal.endsWith('stub-integracoes.ts')) {
     porta: Number((globalThis as { process?: { argv?: string[] } }).process?.argv?.[2] ?? 55428),
     sub: ambiente.FFCM_STUB_GOOGLE_SUB,
     dominio: ambiente.FFCM_STUB_GOOGLE_DOMINIO,
+    perderRespostaAgenda: ambiente.FFCM_STUB_AGENDA_PERDER_RESPOSTA === '1',
+    falharTranscricao: ambiente.FFCM_STUB_TRANSCRICAO_FALHAR === '1',
   });
   console.log(`stub-integracoes: ${stub.url}`);
 }
