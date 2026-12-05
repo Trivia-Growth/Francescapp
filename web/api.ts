@@ -5,6 +5,13 @@ import {
   revisaoPlanoSchema,
   type ComandoRevisaoPlano,
 } from '../packages/contracts/src/revisao-plano.ts';
+import {
+  caminhosProgressoObjetivos,
+  comandoProgressoObjetivosSchema,
+  progressoObjetivosSchema,
+  registroProgressoObjetivosSchema,
+  type ComandoProgressoObjetivos,
+} from '../packages/contracts/src/progresso-objetivos.ts';
 import { contratosBarreiraEquipeHttp } from '../packages/contracts/src/barreira-equipe-servidor.ts';
 import { contratosBarreiraTarefaHttp } from '../packages/contracts/src/barreira-tarefa-cuidado-servidor.ts';
 import { z } from 'zod';
@@ -117,6 +124,24 @@ const rotas = {
     caminho: caminhosRevisaoPlano.plano,
     entrada: comandoRevisaoPlanoSchema,
     saida: revisaoPlanoSchema,
+  },
+  consultarProgressoObjetivos: {
+    metodo: 'GET',
+    caminho: caminhosProgressoObjetivos.equipe,
+    entrada: z.strictObject({}),
+    saida: progressoObjetivosSchema,
+  },
+  consultarProgressoFamilia: {
+    metodo: 'GET',
+    caminho: caminhosProgressoObjetivos.familia,
+    entrada: z.strictObject({}),
+    saida: progressoObjetivosSchema,
+  },
+  registrarProgressoObjetivos: {
+    metodo: 'POST',
+    caminho: caminhosProgressoObjetivos.equipe,
+    entrada: comandoProgressoObjetivosSchema,
+    saida: registroProgressoObjetivosSchema,
   },
   lembretesRevisaoPlano: {
     metodo: 'GET',
@@ -715,6 +740,7 @@ export class ClienteFFCM {
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
         rota === 'marcarAvisoFamilia' ||
+        rota === 'consultarProgressoFamilia' ||
         rota === 'consultarAcompanhamentoFamilia' ||
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
@@ -1481,6 +1507,30 @@ export class ClienteFFCM {
 
   gravarRevisaoPlano(pacienteId: string, entrada: ComandoRevisaoPlano, sinal?: AbortSignal) {
     return this.#enviar('gravarRevisaoPlano', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarProgressoObjetivos(pacienteId: string, familia: boolean, sinal?: AbortSignal) {
+    return this.#enviar(
+      familia ? 'consultarProgressoFamilia' : 'consultarProgressoObjetivos',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        sinal,
+      },
+    );
+  }
+
+  registrarProgressoObjetivos(
+    pacienteId: string,
+    entrada: ComandoProgressoObjetivos,
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('registrarProgressoObjetivos', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
   }
 
   lembretesRevisaoPlano(sinal?: AbortSignal) {

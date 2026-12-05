@@ -413,7 +413,19 @@ const metadadosAadEtapaCasoSchema = z
   })
   .strict();
 
+/** FR-117. Observação do nível de alcance; `registro_id` é o `id` da linha em
+ * `cadastro.nivel_objetivo`, gerado antes da cifra. */
+export const metadadosAadNivelObjetivoSchema = z
+  .object({
+    tabela: z.literal('cadastro.nivel_objetivo'),
+    registro_id: uuidSchema,
+    campo: z.literal('observacao'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 export const metadadosAadSchema = z.union([
+  metadadosAadNivelObjetivoSchema,
   z
     .object({
       tabela: z.literal('cadastro.portal_familia_publicacao'),

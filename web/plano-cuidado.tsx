@@ -567,8 +567,18 @@ function FormularioObjetivo({
       );
       return;
     }
+    const medida = Object.fromEntries(
+      (
+        [
+          ['linhaBase', valorDe(formulario, 'medidaLinhaBase').trim()],
+          ['resultadoEsperado', valorDe(formulario, 'medidaResultadoEsperado').trim()],
+          ['prazo', valorDe(formulario, 'medidaPrazo').trim()],
+        ] as const
+      ).filter(([, valor]) => valor !== ''),
+    );
     const validado = objetivoSchema.safeParse({
       ...(Object.keys(camposExtras).length ? { camposExtras } : {}),
+      ...(Object.keys(medida).length ? { medida } : {}),
       descricao: valorDe(formulario, 'descricao'),
       area: valorDe(formulario, 'area'),
       responsavel: valorDe(formulario, 'responsavel'),
@@ -580,7 +590,7 @@ function FormularioObjetivo({
     const motivo = atual ? valorDe(formulario, 'motivo').trim() : undefined;
     const audiencia = valorDe(formulario, 'visibilidade') === 'publica' ? 'publica' : 'interna';
     if (!validado.success || (atual && !motivo)) {
-      definirAviso('Preencha todos os campos e confira a data de revisão.');
+      definirAviso('Preencha os campos obrigatórios e confira as datas.');
       return;
     }
     flushSync(() => {
@@ -754,6 +764,33 @@ function FormularioObjetivo({
             </option>
           ))}
         </SelecaoObjetivo>
+        <fieldset className={camposObjetivo}>
+          <legend className="mb-sistema-1 p-0 text-controle">Medida do resultado (opcional)</legend>
+          <p className="m-0 text-corpo text-sistema-texto-secundario">
+            O alcance é registrado na revisão do plano, de −2 a +2.
+          </p>
+          <CampoObjetivo
+            rotulo="Linha de base"
+            name="medidaLinhaBase"
+            required={false}
+            defaultValue={atual?.objetivo.medida?.linhaBase}
+            onInput={onDirty}
+          />
+          <CampoObjetivo
+            rotulo="Resultado esperado"
+            name="medidaResultadoEsperado"
+            required={false}
+            defaultValue={atual?.objetivo.medida?.resultadoEsperado}
+            onInput={onDirty}
+          />
+          <CampoData
+            id={`${id}-prazo-medida`}
+            rotulo="Prazo do resultado"
+            name="medidaPrazo"
+            defaultValue={atual?.objetivo.medida?.prazo}
+            onInput={onDirty}
+          />
+        </fieldset>
         <CamposExtras bloqueios={bloqueios} ativos={ativos} onDirty={onDirty} />
         {atual ? (
           <CampoObjetivo rotulo="Motivo da revisão" area name="motivo" onInput={onDirty} />
@@ -835,6 +872,17 @@ function DadosObjetivo({
     ['Situação inicial', objetivo.situacaoInicial],
     ['Como observar o progresso', objetivo.observacaoProgresso],
     ['Data de revisão', mostrarDataDeRevisao(objetivo.dataRevisao)],
+    ...(objetivo.medida
+      ? [
+          ...(objetivo.medida.linhaBase ? [['Linha de base', objetivo.medida.linhaBase]] : []),
+          ...(objetivo.medida.resultadoEsperado
+            ? [['Resultado esperado', objetivo.medida.resultadoEsperado]]
+            : []),
+          ...(objetivo.medida.prazo
+            ? [['Prazo do resultado', mostrarDataDeRevisao(objetivo.medida.prazo)]]
+            : []),
+        ]
+      : [['Medida', 'Sem medida definida']]),
     ...(mostrarVisibilidade
       ? [['Visibilidade', registro.visibilidade === 'publica' ? 'Pública' : 'Interna']]
       : []),

@@ -5,11 +5,18 @@ import type {
   LembreteRevisaoPlano,
   RevisaoPlano,
 } from '../packages/contracts/src/revisao-plano.js';
+import type { ProgressoObjetivos } from '../packages/contracts/src/progresso-objetivos.js';
 import { type ClienteFFCM, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { hashFicha } from './ficha-paciente.js';
+import {
+  type EscolhaNivel,
+  type EstadoProgresso,
+  NiveisDaRevisao,
+  ProgressoDosObjetivos,
+} from './progresso-objetivos.js';
 
 function dataCurta(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -113,7 +120,17 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
   );
 }
 
-export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; pacienteId: string }) {
+export function RevisaoDoPlano({
+  api,
+  pacienteId,
+  progresso,
+  aoRegistrarProgresso,
+}: {
+  api: ClienteFFCM;
+  pacienteId: string;
+  progresso?: ProgressoObjetivos;
+  aoRegistrarProgresso?: (progresso: ProgressoObjetivos) => void;
+}) {
   const titulo = useId();
   const rotuloDias = useId();
   const [dados, definirDados] = useState<RevisaoPlano | undefined>();
@@ -123,6 +140,7 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
   const [reler, definirReleitura] = useState(0);
   const [ocupada, definirOcupada] = useState(false);
   const [confirmar, definirConfirmacao] = useState(false);
+  const [escolhas, definirEscolhas] = useState<Record<string, EscolhaNivel>>({});
   const operacao = useRef<AbortController | null>(null);
   const botaoRegistro = useRef<HTMLButtonElement>(null);
   const botaoConfirmar = useRef<HTMLButtonElement>(null);
@@ -164,13 +182,35 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
     operacao.current = controle;
     definirOcupada(true);
     avisar('');
+    const niveis = Object.entries(escolhas).map(([objetivo_id, { nivel, observacao }]) => ({
+      objetivo_id,
+      nivel,
+      ...(observacao.trim() ? { observacao: observacao.trim() } : {}),
+    }));
     try {
-      const resultado = await api.gravarRevisaoPlano(pacienteId, comando, controle.signal);
+      let resultado: RevisaoPlano;
+      if (comando.acao === 'registrar' && niveis.length) {
+        // FR-117: a revisão e os níveis gravam juntos, na mesma transação.
+        const registro = await api.registrarProgressoObjetivos(
+          pacienteId,
+          { versao: comando.versao, niveis },
+          controle.signal,
+        );
+        resultado = registro.revisao;
+        if (!controle.signal.aborted) aoRegistrarProgresso?.(registro.progresso);
+      } else resultado = await api.gravarRevisaoPlano(pacienteId, comando, controle.signal);
       if (controle.signal.aborted) return;
+      if (comando.acao === 'registrar') definirEscolhas({});
       definirDados(resultado);
       definirDias(String(resultado.intervalo_dias));
       definirConfirmacao(false);
-      avisar(comando.acao === 'registrar' ? 'Revisão registrada.' : 'Cadência atualizada.');
+      avisar(
+        comando.acao === 'ajustar'
+          ? 'Cadência atualizada.'
+          : niveis.length
+            ? `Revisão registrada com ${niveis.length} ${niveis.length === 1 ? 'nível' : 'níveis'} de alcance.`
+            : 'Revisão registrada.',
+      );
     } catch (erro) {
       if (controle.signal.aborted) return;
       definirDados(undefined);
@@ -261,6 +301,19 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
             confirmar ? (
               <div className="grid gap-sistema-2">
                 <p>Confirme que o plano foi revisado hoje. A ação recalcula o próximo prazo.</p>
+                {progresso ? (
+                  <NiveisDaRevisao
+                    objetivos={progresso.objetivos}
+                    escolhas={escolhas}
+                    desabilitado={ocupada}
+                    alterar={(objetivoId, escolha) =>
+                      definirEscolhas((atuais) => {
+                        const { [objetivoId]: _anterior, ...resto } = atuais;
+                        return escolha ? { ...resto, [objetivoId]: escolha } : resto;
+                      })
+                    }
+                  />
+                ) : null}
                 <div className="flex flex-wrap gap-sistema-2">
                   <Botao
                     peso="principal"
@@ -272,7 +325,13 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
                   >
                     Confirmar revisão
                   </Botao>
-                  <Botao aria-disabled={ocupada} aoAtivar={() => definirConfirmacao(false)}>
+                  <Botao
+                    aria-disabled={ocupada}
+                    aoAtivar={() => {
+                      definirEscolhas({});
+                      definirConfirmacao(false);
+                    }}
+                  >
                     Cancelar
                   </Botao>
                 </div>
@@ -300,4 +359,67 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
       ) : null}
     </section>
   );
+}
+
+function useProgresso(api: ClienteFFCM, pacienteId: string, familia: boolean) {
+  const [estado, definirEstado] = useState<EstadoProgresso>({ fase: 'lendo' });
+  const [tentativa, tentar] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A contagem aciona uma nova consulta.
+  useEffect(() => {
+    const controle = new AbortController();
+    definirEstado({ fase: 'lendo' });
+    api.consultarProgressoObjetivos(pacienteId, familia, controle.signal).then(
+      (dados) => {
+        if (!controle.signal.aborted) definirEstado({ fase: 'pronto', dados });
+      },
+      (erro: unknown) => {
+        if (controle.signal.aborted) return;
+        // Sem acesso, flag desligada ou rota ausente: o painel some sem afetar o Plano.
+        definirEstado(
+          ignoraAusencia(erro) ? { fase: 'pronto', dados: { objetivos: [] } } : { fase: 'erro' },
+        );
+      },
+    );
+    return () => controle.abort();
+  }, [api, pacienteId, familia, tentativa]);
+  return {
+    estado,
+    definirEstado,
+    tentarNovamente: () => tentar((valor) => valor + 1),
+  };
+}
+
+/** Revisão (J9) e progresso (FR-117) da equipe, com uma única leitura do progresso. */
+export function RevisaoEProgresso({
+  api,
+  pacienteId,
+  nomeDoUsuario,
+}: {
+  api: ClienteFFCM;
+  pacienteId: string;
+  nomeDoUsuario?: (usuarioId: string) => string | undefined;
+}) {
+  const { estado, definirEstado, tentarNovamente } = useProgresso(api, pacienteId, false);
+  return (
+    <>
+      <RevisaoDoPlano
+        api={api}
+        pacienteId={pacienteId}
+        progresso={estado.fase === 'pronto' ? estado.dados : undefined}
+        aoRegistrarProgresso={(dados) => definirEstado({ fase: 'pronto', dados })}
+      />
+      <ProgressoDosObjetivos
+        estado={estado}
+        nomeDoUsuario={nomeDoUsuario}
+        tentarNovamente={tentarNovamente}
+      />
+    </>
+  );
+}
+
+/** Na família, só o publicado; nada aparece enquanto não houver medida ou nível publicado. */
+export function ProgressoFamilia({ api, pacienteId }: { api: ClienteFFCM; pacienteId: string }) {
+  const { estado, tentarNovamente } = useProgresso(api, pacienteId, true);
+  if (estado.fase === 'lendo') return null;
+  return <ProgressoDosObjetivos estado={estado} familia tentarNovamente={tentarNovamente} />;
 }
