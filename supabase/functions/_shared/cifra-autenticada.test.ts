@@ -54,6 +54,22 @@ describe('cifra autenticada de campos', () => {
     await expect(cifra.cifrar('x', { ...concessao, campo: 'outro' } as never)).rejects.toThrow();
   });
 
+  it('cifra a justificativa da complexidade e vincula o envelope à versão', async () => {
+    const cifra = criarCifraParaTeste();
+    const versao = {
+      tabela: 'cadastro.complexidade_caso',
+      registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567a',
+      campo: 'justificativa',
+      formato: 1,
+    } as const;
+    const envelope = await cifra.cifrar('Justificativa fictícia.', versao);
+    await expect(cifra.decifrar(envelope, versao)).resolves.toBe('Justificativa fictícia.');
+    await expect(
+      cifra.decifrar(envelope, { ...versao, registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567b' }),
+    ).rejects.toThrow();
+    await expect(cifra.cifrar('x', { ...versao, campo: 'outro' } as never)).rejects.toThrow();
+  });
+
   it('gera nonces distintos para o mesmo valor e AAD', async () => {
     const cifra = criarCifraParaTeste();
     const primeiro = await cifra.cifrar('Pessoa Fictícia', aad);

@@ -1,3 +1,5 @@
+import { caminhoContatoCoordenacao } from '../../../packages/contracts/src/contato-coordenacao.ts';
+import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complexidade-caso.ts';
 import { caminhosModelosPlano } from '../../../packages/contracts/src/modelos-plano.ts';
 import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
@@ -45,15 +47,17 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
   'busca',
+  'complexidade-caso',
   'compromissos',
+  'contatos-coordenacao',
   'equipe-caso',
   'financeiro-notas-fiscais',
   'meus-casos',
+  'modelos-plano',
   'operacao',
+  'progresso-objetivos',
   'relatorio-mensal',
   'revisao-plano',
-  'modelos-plano',
-  'progresso-objetivos',
   'tour',
 ];
 
@@ -678,6 +682,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
+  { padrao: caminhoContatoCoordenacao, funcao: 'contatos-coordenacao', destino: 'api' },
+  { padrao: caminhoComplexidadeCaso, funcao: 'complexidade-caso', destino: 'api' },
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
   // ── Jornadas — J4b (Equipe do caso pelo CM) ───────────────────────────────────────────────
   { padrao: caminhoEquipeCatalogo, funcao: 'equipe-caso', destino: 'api' },
