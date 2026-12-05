@@ -202,3 +202,11 @@ it('preserva os cabeçalhos de /api/* declarados em netlify.toml (2.2)', () => {
   const api = configuracao.headers?.find((bloco) => bloco.for === '/api/*');
   expect(api?.values).toEqual(cabecalhosApiDeclarados);
 });
+
+it('o netlify.toml fica abaixo do limite de regras assinadas da produção', () => {
+  // 05/12/2026: com 212 regras `signed` a publicação de produção falhou com 500 em
+  // `updateSiteDeploy` (CLI 17 e 27); com 199 publicou. Folga até a regra por prefixo.
+  const regras = toml.parse(ler('netlify.toml')) as { redirects?: Array<{ signed?: string }> };
+  const assinadas = (regras.redirects ?? []).filter((regra) => regra.signed).length;
+  expect(assinadas).toBeLessThanOrEqual(195);
+});
