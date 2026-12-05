@@ -99,6 +99,29 @@ test('V2: Equipe ocupa a largura do conteúdo a 1440 px e o e-mail não quebra n
   }
 });
 
+// CI da main dd2095de: a 1440 → 320 px o índice ainda estava em `data-modo="amplo"` quando a
+// largura foi medida (o ResizeObserver avisa depois do layout) e a página rolava de lado
+// (scrollWidth 445). Força aqui o mesmo estado transitório, sem depender da corrida.
+test('V2b: índice amplo atrasado não estoura a página a 320 e 390 px', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, 'equipe');
+  await expect(page.locator('.administracao-indice')).toHaveAttribute('data-modo', 'amplo');
+  for (const largura of [320, 390]) {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await page.locator('.administracao-indice').evaluate((nav) => {
+      (nav as HTMLElement).dataset.modo = 'amplo';
+      const seletor = nav.querySelector('details');
+      if (seletor) seletor.open = true;
+    });
+    await semRolagem(page);
+    if (CAPTURAS)
+      await page.screenshot({
+        path: join(CAPTURAS, `equipe-amplo-atrasado-${largura}.png`),
+        fullPage: true,
+      });
+  }
+});
+
 test('V3: Acessos sem nenhum acesso mostra o estado vazio das outras telas', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await abrir(page, 'acessos');
