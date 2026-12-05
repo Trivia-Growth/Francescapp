@@ -14,8 +14,8 @@ slots (Deno, Auth, PostgREST e Vault locais, dados fictícios), a 390 e 1440 px.
 | `build-*-{390,1440}.webp` (sem "integrada") | Só com a `main`: sem J3/J9, os campos aparecem como indisponíveis, nunca como falsos. |
 
 "Integrada" = migrations de #220 (J3) e #223 (J9) aplicadas só na pilha descartável, depois das
-migrations da `main`, para ensaiar o contrato. O EXECUTE da J3 foi dado na pilha porque o grant
-simétrico ainda não está no #220.
+migrations da `main`, para ensaiar o contrato. Depois do merge da `main` com J3 e J9 (05/12/2026), a prova
+detecta a integração pelo banco e roda sem SQL extra nem grant manual: os EXECUTE vêm das migrations.
 
 Asserções da prova: ordem da API (Helena com 2 motivos antes de Gabriel; Otávio como "atua"),
 caso alheio (P32) sem retorno nem papel, família recusada com 403, sem envelope cifrado na

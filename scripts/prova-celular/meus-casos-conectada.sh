@@ -55,5 +55,5 @@ for tentativa in $(seq 1 60); do
   kill -0 "$servidor"
   sleep 1
 done
-FFCM_MEUS_CASOS_EXTRAS="$#" "$guard" node --experimental-transform-types --no-warnings \
+"$guard" node --experimental-transform-types --no-warnings \
   scripts/prova-celular/meus-casos-conectada.ts

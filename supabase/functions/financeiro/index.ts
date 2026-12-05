@@ -8,6 +8,8 @@ export const caminhos = [
   '/api/financeiro/disponibilidade',
   '/api/financeiro/audiencia',
   '/api/financeiro/concessoes',
+  '/api/financeiro/concessoes/:concessao_id/conversao',
+  '/api/financeiro/catalogo',
   '/api/financeiro/valores-acordados',
   '/api/financeiro/profissionais/:profissional_usuario_id/valores-acordados',
   '/api/financeiro/despesas',

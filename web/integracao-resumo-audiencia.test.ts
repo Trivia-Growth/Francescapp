@@ -49,6 +49,11 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
       recortes.push(perfil);
       return Response.json(envelope(pacientes));
     }
+    // J3: a Home da Administradora é a Central; suas duas leituras também esperam os avisos.
+    if (url.pathname.startsWith('/api/operacao/')) {
+      recortes.push(perfil);
+      return new Response(null, { status: 503 });
+    }
     return new Response(null, { status: 503 });
   });
 
@@ -62,7 +67,7 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
   perfil = 'administrador';
   document.dispatchEvent(new Event('visibilitychange'));
 
-  await vi.waitFor(() => expect(home?.textContent).toContain('37'));
+  await vi.waitFor(() => expect(home?.textContent).toContain('Pedem atenção'));
   expect(home?.textContent).not.toContain('19');
   expect(responderAvisos).toHaveLength(2);
   responderAvisos[0]?.(Response.json(envelope(avisos)));

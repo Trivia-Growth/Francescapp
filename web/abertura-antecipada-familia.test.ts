@@ -40,6 +40,7 @@ it.each(
     const carteira = '/api/familiar/pacientes';
     const caso = `${carteira}/${casoId}`;
     const portal = `${caso}/portal`;
+    const avisos = `${caso}/avisos`;
     const plano = `/api/pacientes/${casoId}/plano`;
     const acompanhamento = `${caso}/acompanhamento`;
     const turno = `/api/pacientes/${casoId}/ultimo-turno-compartilhado`;
@@ -74,6 +75,7 @@ it.each(
           proximo_cursor: null,
         });
       if (pathname === plano) return envelope({ itens: [], proximo_cursor: null });
+      if (pathname === avisos) return envelope({ itens: [], nao_lidos: 0, proximo_cursor: null });
       if (pathname === acompanhamento || pathname === turno)
         return Response.json(criarErroPublicoSemCampos('nao_encontrado', casoId), { status: 404 });
       return new Response(null, { status: 403 });
@@ -104,13 +106,21 @@ it.each(
         expect(document.getElementById('ficha-title')?.textContent).toBe(pessoa.nome);
         const painel = document.getElementById('ficha-painel');
         expect(painel?.textContent).toContain('Registro compartilhado no Diário');
-        expect(painel?.textContent).toContain('Nenhum objetivo publicado para a família.');
+        expect(painel?.textContent).toContain(
+          'Os objetivos do cuidado aparecem aqui quando a equipe os compartilhar.',
+        );
       });
       expect(window.location.hash).toBe(rota);
       // As projeções do portal carregam em paralelo após a sessão e o vínculo.
       expect(pedidos.slice(0, antesDoPortal.length)).toEqual(antesDoPortal);
       expect(pedidos.slice(antesDoPortal.length).sort()).toEqual(
-        [`GET ${portal}`, `GET ${plano}`, `GET ${acompanhamento}`, `GET ${turno}`].sort(),
+        [
+          `GET ${portal}`,
+          `GET ${plano}`,
+          `GET ${acompanhamento}`,
+          `GET ${turno}`,
+          `GET ${avisos}`,
+        ].sort(),
       );
     } else {
       const lista = document.getElementById('lista-view');

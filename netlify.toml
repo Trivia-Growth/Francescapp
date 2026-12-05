@@ -56,6 +56,22 @@
 # >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão
 
 [[redirects]]
+  from = "/api/revisoes-plano/lembretes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/revisoes-plano/lembretes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_33028122785786EE1F1A624F"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/revisoes-plano/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/revisoes-plano/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C40597DE33DC7A6FF7F2F472"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/sessao"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/sessao"
   status = 200
@@ -501,6 +517,22 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_6B1382B2425EC6F8D4314039"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/operacao/atencao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/operacao/atencao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C1CEEEF1CF6D4F1E5866A742"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/operacao/indicadores"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/operacao/indicadores"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_3CD9C21ABDF2866B5E21D6DF"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
@@ -992,6 +1024,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/avisos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/avisos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_2B239A392A135A9F37BB0EB6"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/avisos/leitura"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/avisos/leitura"
   status = 200
@@ -1189,6 +1229,22 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_CDC915E9C84F0EF10D6A011A"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/concessoes/:concessao_id/conversao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/concessoes/:concessao_id/conversao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_138ADE0399F356DF95C34305"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/financeiro/catalogo"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/catalogo"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_BB91171899D4514B7C6C19DF"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]

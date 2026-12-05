@@ -366,7 +366,9 @@ it('preserva o foco externo no fallback e respeita a navegação antes do GET b�
 
 it('consulta uma distribuição integral independente da tabela e repete somente o agregado', async () => {
   const leitura = await montar({ perfil: 'administrador', integral: true, rota: '#home' });
-  await leitura.pedido(rotaBasica, 2);
+  // J3: a Home da Administradora é a Central, que não lê a página da carteira nem o painel.
+  await vi.waitFor(() => expect(leitura.trafego).toContain('/api/operacao/atencao'));
+  expect(leitura.de(rotaBasica)).toHaveLength(0);
   expect(leitura.de(rotaEtapas)).toHaveLength(0);
   irPara('#carteira');
   const pagina = await leitura.pedido(rotaRica);

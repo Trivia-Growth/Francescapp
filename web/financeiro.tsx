@@ -15,6 +15,7 @@ import {
 import { Aba, Abas, FaixaAbas, PainelAba } from './componentes/ui/abas.js';
 import { Botao, type PesoBotao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
+import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
 import { Campo } from './componentes/ui/campo.js';
 import { paraVisivel } from './componentes/ui/data-civil.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
@@ -22,6 +23,7 @@ import { MarcaEstado, type TomMarcaEstado } from './componentes/ui/marca-estado.
 import { LoaderCircle } from 'lucide-react';
 import type {
   ApuracaoRepasse,
+  CatalogoFinanceiro,
   DespesaVersao,
   ValorAcordado,
 } from '../packages/contracts/src/financeiro.ts';
@@ -29,6 +31,11 @@ import {
   MIMES_COMPROVANTE,
   TAMANHO_MAXIMO_COMPROVANTE_BYTES,
 } from '../packages/contracts/src/financeiro.ts';
+import {
+  abaDaRotaFinanceira,
+  assinarRota,
+  registrarAbaNoEndereco,
+} from './navegacao-financeiro.js';
 import { nomeComprovante, type ServicoFinanceiro } from './servico-financeiro-http.js';
 
 /** Valor é inteiro em centavos no contrato. A conversão vive só aqui: nenhuma tela manda
@@ -101,6 +108,8 @@ function codigoDe(erro: unknown): string {
 type Contexto = {
   profissionalPadrao?: string;
   casoPadrao?: string;
+  /** Nomes da equipe e dos casos (fatia 7), lidos uma vez ao abrir a área. */
+  catalogo?: EstadoCatalogo;
   /** Critérios consultados por último nesta sessão, por aba (filtro retomável). */
   retomado?: Retomada;
   /** Guarda o critério consultado de uma aba para a volta à tela. */
@@ -329,12 +338,145 @@ function Consulta<T>({
   );
 }
 
+type EstadoCatalogo = {
+  ciclo: Ciclo<CatalogoFinanceiro>;
+  tentarDeNovo: () => void;
+};
+
+/** Equipe e casos por nome, uma leitura por abertura da área (fatia 7). O catálogo só
+ *  identifica: nenhum dado clínico vem nele, e cada consulta financeira continua conferida no
+ *  servidor. Falha não vira lista vazia: a tela diz que os nomes não vieram e oferece repetir. */
+function useCatalogo(servico: ServicoFinanceiro): EstadoCatalogo {
+  const { estado, executar } = useCiclo<CatalogoFinanceiro>();
+  const [tentativa, definirTentativa] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` é o gatilho do repetir.
+  useEffect(() => {
+    void executar(() => servico.consultarCatalogo());
+  }, [servico, tentativa]);
+  return { ciclo: estado, tentarDeNovo: () => definirTentativa((atual) => atual + 1) };
+}
+
+/** Lista de escolha por nome no lugar do identificador digitado. O valor é o identificador,
+ *  que a consulta usa; um valor retomado que ainda não está na lista continua escolhido. */
+function EscolhaPorNome({
+  rotulo,
+  opcoes,
+  valor,
+  aoMudar,
+  catalogo,
+  vazio,
+}: {
+  rotulo: string;
+  opcoes: readonly { valor: string; rotulo: string }[];
+  valor: string;
+  aoMudar: (valor: string) => void;
+  catalogo?: EstadoCatalogo;
+  vazio: string;
+}) {
+  const id = useId();
+  const fase = catalogo?.ciclo.fase ?? 'ok';
+  const conhecido = !valor || opcoes.some((opcao) => opcao.valor === valor);
+  const dica =
+    fase === 'carregando'
+      ? 'Carregando os nomes…'
+      : fase === 'erro'
+        ? 'Os nomes não vieram agora.'
+        : opcoes.length === 0
+          ? vazio
+          : undefined;
+  return (
+    <div className="grid min-w-0 gap-sistema-2">
+      <SelecaoSimples
+        id={id}
+        rotulo={rotulo}
+        value={valor}
+        required
+        disabled={fase === 'carregando'}
+        dica={dica}
+        classeEnvelope="mb-0 min-w-0"
+        onChange={(evento) => aoMudar(evento.currentTarget.value)}
+      >
+        <option value="">Selecione</option>
+        {conhecido ? null : <option value={valor}>Selecionado antes</option>}
+        {opcoes.map((opcao) => (
+          <option key={opcao.valor} value={opcao.valor}>
+            {opcao.rotulo}
+          </option>
+        ))}
+      </SelecaoSimples>
+      {fase === 'erro' && catalogo ? (
+        <div>
+          <Botao peso="discreto" className="m-0" aoAtivar={catalogo.tentarDeNovo}>
+            Carregar os nomes de novo
+          </Botao>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const PERFIS_EQUIPE: Record<CatalogoFinanceiro['equipe'][number]['perfil'], string> = {
+  administrador: 'Administração',
+  profissional: 'Profissional',
+  financeiro: 'Financeiro',
+};
+
+/** Quem pode ter valor e turno: profissionais, inclusive quem saiu ou virou conta do
+ *  Financeiro, para o histórico continuar consultável. A marca no rótulo diz quem não recebe
+ *  lançamento novo. */
+function opcoesProfissionais(catalogo?: EstadoCatalogo) {
+  return catalogo?.ciclo.fase === 'ok'
+    ? catalogo.ciclo.dados.equipe
+        .filter((pessoa) => pessoa.perfil !== 'administrador')
+        .map((pessoa) => ({
+          valor: pessoa.usuario_id,
+          rotulo:
+            pessoa.perfil === 'profissional' && pessoa.ativo
+              ? pessoa.nome
+              : `${pessoa.nome} (histórico)`,
+        }))
+    : [];
+}
+
+/** Recebe valor novo só profissional com acesso ativo; `null` quando a lista ainda não veio. */
+function profissionalAtivo(catalogo: EstadoCatalogo | undefined, usuarioId: string) {
+  if (catalogo?.ciclo.fase !== 'ok') return null;
+  const pessoa = catalogo.ciclo.dados.equipe.find((item) => item.usuario_id === usuarioId);
+  return pessoa?.perfil === 'profissional' && pessoa.ativo;
+}
+
+function opcoesEquipe(catalogo?: EstadoCatalogo) {
+  return catalogo?.ciclo.fase === 'ok'
+    ? catalogo.ciclo.dados.equipe
+        .filter((pessoa) => pessoa.ativo)
+        .map((pessoa) => ({
+          valor: pessoa.usuario_id,
+          rotulo: `${pessoa.nome} · ${PERFIS_EQUIPE[pessoa.perfil]}`,
+        }))
+    : [];
+}
+
+function opcoesCasos(catalogo?: EstadoCatalogo) {
+  return catalogo?.ciclo.fase === 'ok'
+    ? catalogo.ciclo.dados.casos.map((caso) => ({ valor: caso.paciente_id, rotulo: caso.nome }))
+    : [];
+}
+
+function nomeNaEquipe(catalogo: EstadoCatalogo | undefined, usuarioId: string): string | null {
+  if (catalogo?.ciclo.fase !== 'ok') return null;
+  return (
+    catalogo.ciclo.dados.equipe.find((pessoa) => pessoa.usuario_id === usuarioId)?.nome ?? null
+  );
+}
+
 function Valores({
   servico,
   contexto,
   aoGravar,
 }: { servico: ServicoFinanceiro; contexto: Contexto; aoGravar: (gravando: boolean) => void }) {
-  const profissional = useRef<HTMLInputElement>(null);
+  const [profissional, definirProfissional] = useState(
+    () => contexto.retomado?.valores?.profissional ?? contexto.profissionalPadrao ?? '',
+  );
   const inicio = useRef<HTMLInputElement>(null);
   const dinheiro = useRef<HTMLInputElement>(null);
   const motivo = useRef<HTMLInputElement>(null);
@@ -352,7 +494,7 @@ function Valores({
     };
   }, []);
   const consultar = () => {
-    const alvo = profissional.current?.value.trim() ?? '';
+    const alvo = profissional.trim();
     contexto.lembrar?.({ valores: { profissional: alvo } });
     return ciclo.executar(() => servico.listarValores(alvo));
   };
@@ -366,6 +508,12 @@ function Valores({
       dinheiro.current?.focus();
       return;
     }
+    if (profissionalAtivo(contexto.catalogo, profissional.trim()) === false) {
+      definirAviso(
+        'Valor novo só para profissional com acesso ativo; o histórico segue consultável.',
+      );
+      return;
+    }
     emCurso.current = true;
     definirGravando(true);
     definirAviso('Registrando…');
@@ -374,7 +522,7 @@ function Valores({
       await servico.registrarValor(
         {
           valor_id,
-          profissional_usuario_id: profissional.current?.value.trim() ?? '',
+          profissional_usuario_id: profissional.trim(),
           valor_turno_centavos: centavos,
           vigencia: { inicio: inicio.current?.value ?? '', fim: null },
           motivo: motivo.current?.value.trim() ?? '',
@@ -411,15 +559,13 @@ function Valores({
             className={`${CLASSES_FORM} flex-[1_1_16rem]`}
             onSubmit={(e) => e.preventDefault()}
           >
-            <CampoTexto
-              rotulo="Profissional (identificador)"
-              entrada={profissional}
-              type="text"
-              required
-              autoComplete="off"
-              defaultValue={
-                contexto.retomado?.valores?.profissional ?? contexto.profissionalPadrao ?? ''
-              }
+            <EscolhaPorNome
+              rotulo="Profissional"
+              opcoes={opcoesProfissionais(contexto.catalogo)}
+              valor={profissional}
+              aoMudar={definirProfissional}
+              catalogo={contexto.catalogo}
+              vazio="Nenhum profissional com acesso ativo."
             />
           </form>
         }
@@ -486,10 +632,13 @@ function LinhaDespesa({
   despesa,
   servico,
   caso,
+  responsavel,
 }: {
   despesa: DespesaVersao;
   servico: ServicoFinanceiro;
   caso: string;
+  /** Nome de quem responde pela despesa, quando o catálogo o conhece. */
+  responsavel: string | null;
 }) {
   const [retorno, definirRetorno] = useState('');
   const [baixando, definirBaixando] = useState(false);
@@ -540,6 +689,7 @@ function LinhaDespesa({
     >
       <p className={CLASSES_LINHA_TEXTO}>{despesa.descricao}</p>
       <p className={CLASSES_LINHA_META}>Autorização: {despesa.autorizacao}</p>
+      {responsavel ? <p className={CLASSES_LINHA_META}>Responsável: {responsavel}</p> : null}
       {despesa.tem_comprovante ? (
         <div className="mt-sistema-2 flex min-w-0 flex-wrap items-center gap-sistema-3">
           <BotaoOcupavel ocupado={baixando} peso="discreto" aoAtivar={() => void baixar()}>
@@ -557,11 +707,14 @@ function Despesas({
   contexto,
   aoGravar,
 }: { servico: ServicoFinanceiro; contexto: Contexto; aoGravar: (gravando: boolean) => void }) {
-  const caso = useRef<HTMLInputElement>(null);
+  const [caso, definirCaso] = useState(
+    () => contexto.retomado?.despesas?.caso ?? contexto.casoPadrao ?? '',
+  );
   const descricao = useRef<HTMLInputElement>(null);
   const dinheiro = useRef<HTMLInputElement>(null);
   const data = useRef<HTMLInputElement>(null);
-  const responsavel = useRef<HTMLInputElement>(null);
+  // Quem responde pela despesa: por padrão, quem está lançando.
+  const [responsavel, definirResponsavel] = useState(() => servico.identidade?.usuario_id ?? '');
   const autorizacao = useRef<HTMLInputElement>(null);
   const arquivo = useRef<HTMLInputElement>(null);
   const ciclo = useCiclo<DespesaVersao[]>();
@@ -585,7 +738,7 @@ function Despesas({
   const tentativa = useRef({ despesa_id: crypto.randomUUID(), chave: crypto.randomUUID() });
 
   const consultar = () => {
-    const alvo = caso.current?.value.trim() ?? '';
+    const alvo = caso.trim();
     contexto.lembrar?.({ despesas: { caso: alvo } });
     definirCasoConsultado(alvo);
     return ciclo.executar(() => servico.listarDespesas(alvo));
@@ -612,11 +765,11 @@ function Despesas({
     }
     // Os valores são lidos antes de qualquer espera: editar o formulário durante o envio
     // não muda o que está sendo gravado nem para qual caso o comprovante vai.
-    const pacienteId = caso.current?.value.trim() ?? '';
+    const pacienteId = caso.trim();
     const lancamento = {
       descricao: descricao.current?.value.trim() ?? '',
       data: data.current?.value ?? '',
-      responsavel: responsavel.current?.value.trim() ?? '',
+      responsavel: responsavel.trim(),
       autorizacao: autorizacao.current?.value.trim() ?? '',
     };
     const { despesa_id, chave } = tentativa.current;
@@ -689,13 +842,13 @@ function Despesas({
             className={`${CLASSES_FORM} flex-[1_1_16rem]`}
             onSubmit={(e) => e.preventDefault()}
           >
-            <CampoTexto
-              rotulo="Caso (identificador)"
-              entrada={caso}
-              type="text"
-              required
-              autoComplete="off"
-              defaultValue={contexto.retomado?.despesas?.caso ?? contexto.casoPadrao ?? ''}
+            <EscolhaPorNome
+              rotulo="Caso"
+              opcoes={opcoesCasos(contexto.catalogo)}
+              valor={caso}
+              aoMudar={definirCaso}
+              catalogo={contexto.catalogo}
+              vazio="Nenhum caso disponível para a sua conta."
             />
           </form>
         }
@@ -716,6 +869,7 @@ function Despesas({
               despesa={despesa}
               servico={servico}
               caso={casoConsultado}
+              responsavel={nomeNaEquipe(contexto.catalogo, despesa.responsavel_usuario_id)}
             />
           ))
         }
@@ -740,11 +894,13 @@ function Despesas({
           placeholder="0,00"
         />
         <CampoDataFinanceiro rotulo="Data" entrada={data} />
-        <CampoTexto
-          rotulo="Responsável (identificador)"
-          entrada={responsavel}
-          type="text"
-          required
+        <EscolhaPorNome
+          rotulo="Responsável pela despesa"
+          opcoes={opcoesEquipe(contexto.catalogo)}
+          valor={responsavel}
+          aoMudar={definirResponsavel}
+          catalogo={contexto.catalogo}
+          vazio="Nenhuma pessoa da equipe com acesso ativo."
         />
         <CampoTexto
           rotulo="Autorização aplicável"
@@ -780,7 +936,9 @@ function Despesas({
 }
 
 function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto: Contexto }) {
-  const profissional = useRef<HTMLInputElement>(null);
+  const [profissional, definirProfissional] = useState(
+    () => contexto.retomado?.apuracao?.profissional ?? contexto.profissionalPadrao ?? '',
+  );
   const inicio = useRef<HTMLInputElement>(null);
   const fim = useRef<HTMLInputElement>(null);
   const ciclo = useCiclo<ApuracaoRepasse>();
@@ -795,15 +953,13 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
             onSubmit={(e) => e.preventDefault()}
           >
             <div className="min-w-0 intermediaria:col-span-2">
-              <CampoTexto
-                rotulo="Profissional (identificador)"
-                entrada={profissional}
-                type="text"
-                required
-                autoComplete="off"
-                defaultValue={
-                  contexto.retomado?.apuracao?.profissional ?? contexto.profissionalPadrao ?? ''
-                }
+              <EscolhaPorNome
+                rotulo="Profissional"
+                opcoes={opcoesProfissionais(contexto.catalogo)}
+                valor={profissional}
+                aoMudar={definirProfissional}
+                catalogo={contexto.catalogo}
+                vazio="Nenhum profissional com acesso ativo."
               />
             </div>
             <CampoDataFinanceiro
@@ -828,14 +984,14 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
         aoConsultar={() => {
           contexto.lembrar?.({
             apuracao: {
-              profissional: profissional.current?.value.trim() ?? '',
+              profissional: profissional.trim(),
               inicio: inicio.current?.value ?? '',
               fim: fim.current?.value ?? '',
             },
           });
           void ciclo.executar(() =>
             servico.consultarApuracao({
-              profissional_usuario_id: profissional.current?.value.trim() ?? '',
+              profissional_usuario_id: profissional.trim(),
               periodo_inicio: inicio.current?.value ?? '',
               periodo_fim: fim.current?.value ?? '',
             }),
@@ -897,7 +1053,7 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
  *   de modo que o banco reconheça a repetição em vez de criar segundo lançamento.
  * - Nenhum valor trafega como texto formatado: a tela formata centavos, o contrato não.
  *
- * Sem cache de leituras de propósito: as consultas são por identificador digitado, sob
+ * Sem cache de leituras de propósito: as consultas são por pessoa ou caso escolhidos, sob
  * demanda, e trazem dado financeiro. Guardá-las ampliaria a superfície de descarte sem
  * ganho medido. Cada aba é desmontada ao sair e leva junto o que foi lido. */
 export function TelaFinanceiro({
@@ -909,17 +1065,32 @@ export function TelaFinanceiro({
   const [retomado] = useState<Retomada | undefined>(() =>
     identidade ? retomadaFinanceiro.ler(identidade) : undefined,
   );
-  const [aba, definirAba] = useState<IdAba>(retomado?.aba ?? 'valores');
+  // O endereço escolhe a aba quando a pede (lateral da conta do Financeiro, fatia 7); sem
+  // pedido, vale a aba retomada.
+  const [aba, definirAba] = useState<IdAba>(
+    () => abaDaRotaFinanceira(window.location.hash) ?? retomado?.aba ?? 'valores',
+  );
   // Com uma gravação em curso a aba não troca: desmontar o painel perderia o aviso e a
   // próxima tentativa sairia com outro identificador e outra chave de idempotência, o que
   // duplicaria o lançamento se a primeira já tivesse dado certo.
   const [gravando, definirGravando] = useState(false);
+  const gravandoRef = useRef(false);
+  gravandoRef.current = gravando;
+  useEffect(
+    () =>
+      assinarRota(() => {
+        const pedida = abaDaRotaFinanceira(window.location.hash);
+        if (pedida && !gravandoRef.current) definirAba(pedida);
+      }),
+    [],
+  );
   const lembrar = (mudanca: Partial<Retomada>) => {
     if (!identidade) return;
     const atual = retomadaFinanceiro.ler(identidade) ?? { aba };
     retomadaFinanceiro.gravar(identidade, { ...atual, ...mudanca });
   };
-  const contexto: Contexto = { profissionalPadrao, casoPadrao, retomado, lembrar };
+  const catalogo = useCatalogo(servico);
+  const contexto: Contexto = { profissionalPadrao, casoPadrao, retomado, lembrar, catalogo };
   return (
     <section
       data-largura="ampla"
@@ -929,9 +1100,9 @@ export function TelaFinanceiro({
         <div>
           <h2>Financeiro do cuidado</h2>
           <p>
-            Valores combinados por turno, despesas do caso e apuração de repasse. Quem cuida do caso
-            não vê esta área; o acesso vem da concessão financeira e é conferido no servidor a cada
-            consulta.
+            Valores combinados por turno, despesas de cada caso e apuração de repasse. Escolha a
+            pessoa ou o caso pelo nome. Quem cuida do caso não vê esta área, e esta área não mostra
+            nada do prontuário; cada consulta é conferida no servidor.
           </p>
         </div>
       </header>
@@ -941,6 +1112,7 @@ export function TelaFinanceiro({
         onValueChange={(valor) => {
           definirAba(valor as IdAba);
           lembrar({ aba: valor as IdAba });
+          registrarAbaNoEndereco(valor as IdAba);
         }}
       >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>

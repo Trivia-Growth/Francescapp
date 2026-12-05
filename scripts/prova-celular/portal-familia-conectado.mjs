@@ -413,7 +413,7 @@ async function provarPortalNoChromium({
           assert.equal(feed.status(), 200);
           assert.equal(feed.request().method(), 'GET');
           await expect(
-            pagina.getByText('A equipe ainda não tem informações publicadas para a família.'),
+            pagina.getByText('A equipe ainda não compartilhou informações por aqui.'),
           ).toBeVisible();
           assert.ok((await feed.json()).dados.itens.every(({ novo }) => novo));
           await expect(
@@ -471,7 +471,7 @@ async function provarPortalNoChromium({
               .not.toBeUndefined();
             const estadoPlano = pagina.getByRole('region', { name: 'Objetivos do Plano' });
             await expect(
-              pagina.getByText('Objetivos indisponíveis para este acesso.'),
+              pagina.getByText('Os objetivos não estão disponíveis para o seu acesso.'),
               `Diagnóstico local: ${JSON.stringify(fontes)}; ${await estadoPlano.innerText().catch(() => '')}`,
             ).toBeVisible({ timeout: 15_000 });
             assert.ok(pedidos.includes('/api/familiar/sessao'));

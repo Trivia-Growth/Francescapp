@@ -71,7 +71,7 @@ describe('dados do paciente vistos pela conta de família', () => {
     expect(raiz.textContent).not.toContain('Paciente Fictício');
     // A recusa foi tratada fora: aqui não fica botão de repetir nem estado de erro mudo.
     expect(raiz.querySelector<HTMLButtonElement>('button')?.hidden).toBe(true);
-    expect(raiz.querySelector('p[role="status"]')?.textContent).toBe('Consultando paciente…');
+    expect(raiz.querySelector('p[role="status"]')?.textContent).toBe('Abrindo os dados…');
   });
 
   it('paciente de outro vínculo é recusado pela própria seção, sem ser exibido', async () => {
@@ -89,7 +89,7 @@ describe('dados do paciente vistos pela conta de família', () => {
     );
     expect(raiz.querySelectorAll('dd')).toHaveLength(0);
     expect(raiz.textContent).not.toContain('Outro Paciente');
-    expect(raiz.textContent).toContain('Tente novamente');
+    expect(raiz.textContent).toContain('Tente de novo em instantes');
     expect(acessoPerdido).toHaveBeenCalledTimes(1);
   });
 
@@ -124,7 +124,7 @@ describe('dados do paciente vistos pela conta de família', () => {
     const acessoPerdido = vi.fn(tratouRecusa);
     montarDadosFamiliar(raiz, caso, servicoFalso(consultar), acessoPerdido);
 
-    await vi.waitFor(() => expect(raiz.textContent).toContain('Tente novamente'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Tente de novo em instantes'));
     expect(acessoPerdido).toHaveBeenCalledTimes(1);
     expect(acessoPerdido).toHaveReturnedWith(false);
     expect(raiz.querySelectorAll('dd')).toHaveLength(0);
@@ -178,6 +178,7 @@ describe('quem alcança a seção de dados da família', () => {
       const carteira = '/api/familiar/pacientes';
       const detalhe = `${carteira}/${caso}`;
       const portal = `${detalhe}/portal`;
+      const avisos = `${detalhe}/avisos`;
       const plano = `/api/pacientes/${caso}/plano`;
       const acompanhamento = `${detalhe}/acompanhamento`;
       const turno = `/api/pacientes/${caso}/ultimo-turno-compartilhado`;
@@ -222,6 +223,13 @@ describe('quem alcança a seção de dados da família', () => {
         }
         if (caminho === acompanhamento || caminho === turno)
           return Response.json(criarErroPublicoSemCampos('nao_encontrado', caso), { status: 404 });
+        if (caminho === avisos)
+          return portalAtivo
+            ? Response.json({
+                dados: { itens: [], nao_lidos: 0, proximo_cursor: null },
+                request_id: caso,
+              })
+            : Response.json(criarErroPublicoSemCampos('nao_encontrado', caso), { status: 404 });
         if (caminho === plano)
           return Response.json({ dados: { itens: [], proximo_cursor: null }, request_id: caso });
         if (caminho === detalhe)
@@ -238,10 +246,16 @@ describe('quem alcança a seção de dados da família', () => {
         expect(document.getElementById('ficha-title')?.textContent).toBe('Paciente Fictício');
         const painel = document.getElementById('ficha-painel');
         if (portalAtivo) {
-          expect(painel?.textContent).toContain('Nenhuma atualização compartilhada por enquanto.');
-          expect(painel?.textContent).toContain('Nenhum objetivo publicado para a família.');
+          expect(painel?.textContent).toContain(
+            'Quando a equipe compartilhar uma novidade, ela aparece aqui.',
+          );
+          expect(painel?.textContent).toContain(
+            'Os objetivos do cuidado aparecem aqui quando a equipe os compartilhar.',
+          );
+          expect(document.querySelector('[data-portal-avisos] button')?.textContent).toBe('Avisos');
         } else {
           expect(painel?.querySelector('dd')?.textContent).toBe('Paciente Fictício');
+          expect(document.querySelector('[data-portal-avisos] button')).toBeNull();
         }
       });
       const abas = [...document.querySelectorAll('[role="tab"]')].map((aba) => aba.textContent);
@@ -254,7 +268,13 @@ describe('quem alcança a seção de dados da família', () => {
       expect(caminhos.every((caminho) => !caminho.startsWith('/api/admin/'))).toBe(true);
       expect(caminhos).not.toContain(`/api/pacientes/${caso}`);
       expect(pedidos.slice(0, 2)).toEqual([`GET ${sessao}`, `GET ${carteira}`]);
-      const fontes = [`GET ${portal}`, `GET ${plano}`, `GET ${acompanhamento}`, `GET ${turno}`];
+      const fontes = [
+        `GET ${portal}`,
+        `GET ${plano}`,
+        `GET ${acompanhamento}`,
+        `GET ${turno}`,
+        `GET ${avisos}`,
+      ];
       if (!portalAtivo) fontes.push(`GET ${detalhe}`);
       expect(pedidos.slice(2).sort()).toEqual(fontes.sort());
     },

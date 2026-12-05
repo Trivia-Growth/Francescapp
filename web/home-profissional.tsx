@@ -344,6 +344,7 @@ function Atalho({
 }
 
 export type PropsHomeProfissional = {
+  lembretesDeRevisao?: ReactNode;
   servico: ServicoHome;
   acessoPerdido: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
@@ -357,17 +358,10 @@ export type PropsHomeProfissional = {
   liberarRecortes?: boolean;
   /** A integração só fornece comandos liberados e resolve o contexto da pessoa. */
   aoCadastrar?: () => void;
-  aoAbrirTurno?: () => void;
-  aoAbrirDocumentos?: () => void;
   aoVerPendencias?: () => void;
-  aoAbrirDiario?: () => void;
-  aoAbrirRedeCuidado?: () => void;
   aoAbrirComoFunciona?: () => void;
-  aoAbrirRelatorios?: () => void;
   /** Comandos de criação entram no editor existente depois das verificações do destino. */
   aoAgendarCompromisso?: () => void;
-  aoRegistrarEvolucao?: () => void;
-  aoAnexarDocumento?: () => void;
 };
 
 export function TelaHomeProfissional({
@@ -379,17 +373,11 @@ export function TelaHomeProfissional({
   resumoCarteira,
   meusCasos,
   liberarRecortes = true,
+  lembretesDeRevisao,
   aoCadastrar,
-  aoAbrirTurno,
-  aoAbrirDocumentos,
   aoVerPendencias,
-  aoAbrirDiario,
-  aoAbrirRedeCuidado,
   aoAbrirComoFunciona,
-  aoAbrirRelatorios,
   aoAgendarCompromisso,
-  aoRegistrarEvolucao,
-  aoAnexarDocumento,
 }: PropsHomeProfissional) {
   const [pendencias, definirPendencias] = useState(() => leituraGuardada(servico, ABERTAS));
   const [pagina, definirPagina] = useState(() => leituraGuardada(servico));
@@ -441,13 +429,6 @@ export function TelaHomeProfissional({
   const nomeConfirmado = nome?.trim();
   const Subtitulo = nivelTitulo === 1 ? 'h2' : 'h3';
   const nivelSecao = nivelTitulo === 1 ? 2 : 3;
-  const temAcoesContextuais =
-    aoAbrirTurno ||
-    aoAbrirDiario ||
-    aoAbrirRelatorios ||
-    aoAgendarCompromisso ||
-    aoRegistrarEvolucao ||
-    aoAnexarDocumento;
   const semAcordo =
     pagina?.status === 'fulfilled'
       ? pagina.value.itens.filter((item) => item.sinal?.estado === 'informacao_insuficiente')
@@ -503,17 +484,17 @@ export function TelaHomeProfissional({
             aoAbrir={agenda.aoAbrir}
           />
         ) : null}
-        {aoAbrirDocumentos ? (
+        {aoAgendarCompromisso ? (
           <Atalho
-            icone={<FileText size={23} aria-hidden="true" />}
-            id="home-atalho-documentos"
-            titulo="Consultar documentos"
-            descricao="Selecionar um caso"
-            aoAbrir={aoAbrirDocumentos}
+            icone={<CalendarDays size={23} aria-hidden="true" />}
+            id="home-atalho-agendar-compromisso"
+            titulo="Verificar disponibilidade para agendar"
+            aoAbrir={aoAgendarCompromisso}
           />
         ) : null}
       </nav>
       {meusCasos}
+      {lembretesDeRevisao}
       <div className="francescato-home-trabalho" data-tem-agenda={agenda ? '' : undefined}>
         <section className="francescato-painel francescato-home-fila" aria-labelledby="home-fila">
           <header className="francescato-painel-cabecalho">
@@ -570,7 +551,7 @@ export function TelaHomeProfissional({
         ) : null}
         <CasosDaHome leitura={pagina} Titulo={Subtitulo} repetir={() => void carregar('pagina')} />
       </div>
-      {semAcordo.length > 0 || aoVerPendencias ? (
+      {semAcordo.length > 0 ? (
         <section
           className="francescato-resumo francescato-destaques"
           aria-labelledby="home-destaques"
@@ -595,11 +576,6 @@ export function TelaHomeProfissional({
                   </a>
                 ) : null}
               </section>
-            ) : null}
-            {aoVerPendencias ? (
-              <Botao peso="secundario" aoAtivar={aoVerPendencias}>
-                Ver pendências <ArrowRight size={16} aria-hidden="true" />
-              </Botao>
             ) : null}
           </div>
         </section>
@@ -642,80 +618,8 @@ export function TelaHomeProfissional({
             A rede reúne as pessoas que participam do cuidado em cada caso. Os participantes e seus
             papéis são registrados na ficha.
           </p>
-          {aoAbrirRedeCuidado ? (
-            <button
-              type="button"
-              id="home-atalho-rede"
-              className="francescato-link"
-              onClick={aoAbrirRedeCuidado}
-            >
-              Ver rede de um caso <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          ) : null}
         </section>
       </div>
-      {temAcoesContextuais ? (
-        <section className="francescato-painel francescato-home-acoes" aria-labelledby="home-acoes">
-          <header className="francescato-painel-cabecalho">
-            <Subtitulo id="home-acoes">Ações rápidas</Subtitulo>
-          </header>
-          <div className="francescato-atalhos">
-            {aoAgendarCompromisso ? (
-              <Atalho
-                icone={<CalendarDays size={23} aria-hidden="true" />}
-                id="home-atalho-agendar-compromisso"
-                titulo="Verificar disponibilidade para agendar"
-                aoAbrir={aoAgendarCompromisso}
-              />
-            ) : null}
-            {aoRegistrarEvolucao ? (
-              <Atalho
-                icone={<NotebookPen size={23} aria-hidden="true" />}
-                id="home-atalho-registrar-evolucao"
-                titulo="Registrar evolução"
-                descricao="No Diário de um caso"
-                aoAbrir={aoRegistrarEvolucao}
-              />
-            ) : null}
-            {aoAbrirDiario ? (
-              <Atalho
-                icone={<BookOpen size={23} aria-hidden="true" />}
-                id="home-atalho-diario"
-                titulo="Abrir Diário"
-                descricao="Selecionar um caso"
-                aoAbrir={aoAbrirDiario}
-              />
-            ) : null}
-            {aoAbrirTurno ? (
-              <Atalho
-                icone={<ClipboardCheck size={23} aria-hidden="true" />}
-                id="home-atalho-turno"
-                titulo="Abrir meu turno"
-                descricao="Selecionar um caso"
-                aoAbrir={aoAbrirTurno}
-              />
-            ) : null}
-            {aoAnexarDocumento ? (
-              <Atalho
-                icone={<Upload size={23} aria-hidden="true" />}
-                id="home-atalho-anexar-documento"
-                titulo="Anexar documento"
-                descricao="Selecionar um caso"
-                aoAbrir={aoAnexarDocumento}
-              />
-            ) : null}
-            {aoAbrirRelatorios ? (
-              <Atalho
-                icone={<FileText size={23} aria-hidden="true" />}
-                id="home-atalho-relatorios"
-                titulo="Execução e relatórios"
-                descricao="Selecionar um caso"
-                aoAbrir={aoAbrirRelatorios}
-              />
-            ) : null}
-          </div>
-        </section>
-      ) : null}
     </section>
   );
 }

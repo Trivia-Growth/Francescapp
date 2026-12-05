@@ -1,4 +1,5 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
+import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -43,8 +44,10 @@ import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
 import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
+  ACESSO_NEGADO_SECAO,
   hashFicha,
   lerRotaFicha,
+  secaoConhecidaDaFicha,
   type AcaoFichaEquipe,
   type Ficha,
   type PacienteFicha,
@@ -99,6 +102,7 @@ import {
 } from './home-profissional.js';
 import { PainelMeusCasos } from './meus-casos.js';
 import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
+import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
 import { criarServicoSolicitacaoTitularHttp } from './servico-solicitacao-titular-http.js';
@@ -120,6 +124,7 @@ import {
   rotaSeletor,
   ROTA_PENDENCIAS,
 } from './atalhos-caso.js';
+import { ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
 
 function elemento<T extends HTMLElement>(id: string): T {
   const encontrado = document.getElementById(id);
@@ -128,6 +133,12 @@ function elemento<T extends HTMLElement>(id: string): T {
 }
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
+const lembretesDaSessao = (sessionId: string) =>
+  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+const centralDaApi: ServicoCentral = {
+  atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
+  indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),
+};
 
 /* Leituras guardadas por sessão (TanStack, `consultas.ts`) para as telas principais.
  * Diagnóstico de 01/12/2026: cada tela ficava 3 rodadas em série atrás de "carregando", e
@@ -885,7 +896,12 @@ function assinaturaSessao(atual: Sessao): string {
 }
 
 function registrarRota(id: string, secao: string, empilhar: boolean): void {
-  gravarRota(hashFicha(id, secao), empilhar ? 'push' : 'replace');
+  gravarRota(hashFicha(id, secao, itemDaRotaFicha(id, secao)), empilhar ? 'push' : 'replace');
+}
+
+function itemDaRotaFicha(id: string, secao: string): string | undefined {
+  const rota = lerRotaFicha(window.location.hash);
+  return rota?.id === id && rota.secao === secao ? rota.item : undefined;
 }
 
 /** Troca o fragmento sem empilhar histórico. O endereço sem fragmento é a home, então sair
@@ -1729,6 +1745,11 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
     } else acessoPerdido(erro);
   };
   return {
+    avisos: {
+      consultar: (cursor, sinal) => api.consultarAvisosFamilia(pacienteId, cursor, sinal),
+      marcar: (item, cursor, sinal) => api.marcarAvisoFamilia(pacienteId, item, cursor, sinal),
+      aoPerderAcesso: perdeuAcesso,
+    },
     consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
     consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
     consultarFeed: (sinal, cursor) =>
@@ -1896,9 +1917,10 @@ function secoesDaFicha(
               return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
             }
             const destaque =
-              id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
+              itemDaRotaFicha(paciente.id, id) ??
+              (id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
                 ? retornoEmDestaque.registroId
-                : undefined;
+                : undefined);
             retornoEmDestaque = undefined;
             pedirAreasDoDiario();
             // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
@@ -1952,18 +1974,21 @@ function secoesDaFicha(
       {
         id: 'documentos',
         rotulo: 'Documentos',
-        compor: async (pendente) =>
+        compor: async (pendente) => {
+          const destaque = itemDaRotaFicha(paciente.id, 'documentos');
           // Família só lê (banco filtra por `audiencia='equipe_e_familia'`, migration
           // `20261124120000`); nunca anexa, então as categorias (só usadas pelo formulário de
           // envio) não precisam ser pedidas.
-          createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
+          return createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
             pacienteId: paciente.id,
             servico: criarServicoDocumentosHttp(identidadeAtual),
             obterCategorias: () => [],
             acessoPerdido: acessoPerdidoDocumentos,
             alteracaoPendente: pendente,
             ehFamilia: true,
-          }),
+            destacarDocumento: destaque,
+          });
+        },
       },
       {
         id: 'orientacoes',
@@ -2126,7 +2151,7 @@ function secoesDaFicha(
         return createElement((await import('./anamnese.js')).TelaAnamnese, {
           pacienteId: paciente.id,
           servico: {
-            consultarAnamnese: api.consultarAnamnese.bind(api),
+            consultarAnamneseParaFicha: api.consultarAnamneseParaFicha.bind(api),
             consultarHistoricoAnamnese: api.consultarHistoricoAnamnese.bind(api),
             salvarAnamnese: aoConfirmarGravacaoNaCarteira(api.salvarAnamnese.bind(api)),
           },
@@ -2208,7 +2233,7 @@ function secoesDaFicha(
               : {}),
           },
         };
-        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,
@@ -2223,6 +2248,16 @@ function secoesDaFicha(
             };
           },
         });
+        return createElement(
+          'div',
+          { className: 'grid min-w-0 gap-sistema-4' },
+          createElement(RevisaoPlanoAssincrona, {
+            key: `${sessao?.session_id}:${aberto.pacienteId}`,
+            api,
+            pacienteId: aberto.pacienteId,
+          }),
+          telaPlano,
+        );
       },
     },
     {
@@ -2559,6 +2594,23 @@ function destinosPrimarios(secoes: SecaoFicha[]): string[] {
   return primarios;
 }
 
+/** Seção mostrada quando a recusa foi anunciada: escolher outra retira o aviso. */
+let secaoNaRecusa: string | null = null;
+
+/** Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio. */
+function anunciarSecaoNegada(pedida: string, mostrada: string): void {
+  if (!secaoConhecidaDaFicha(pedida)) return;
+  secaoNaRecusa = mostrada;
+  aviso('workspace-feedback', ACESSO_NEGADO_SECAO, 'error');
+}
+
+function retirarSecaoNegada(escolhida: string): void {
+  if (secaoNaRecusa === null || escolhida === secaoNaRecusa) return;
+  secaoNaRecusa = null;
+  if (elemento('workspace-feedback').textContent === ACESSO_NEGADO_SECAO)
+    aviso('workspace-feedback', '');
+}
+
 function abrirFicha(
   paciente: PacienteFicha,
   secao: string | undefined,
@@ -2576,6 +2628,7 @@ function abrirFicha(
   fichaPaciente = paciente;
   sondarCadastro();
   aviso('workspace-feedback', '');
+  secaoNaRecusa = null;
   listaView.hidden = true;
   fecharCarteiraEditorial();
   fichaView.hidden = false;
@@ -2634,6 +2687,8 @@ function abrirFicha(
   );
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
+  // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
+  if (secao && inicial && inicial !== secao) anunciarSecaoNegada(secao, inicial);
   definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
@@ -2677,6 +2732,7 @@ function abrirFicha(
       confirmar: confirmarSaidaDaSecao,
       aoSelecionar: (escolhida) => {
         fecharAgendaDetalhada();
+        retirarSecaoNegada(escolhida);
         definirNavegacaoDoCaso({
           id: paciente.id,
           secoes: navegacaoDoCaso?.secoes ?? secoes,
@@ -3444,6 +3500,7 @@ const perfis = {
   administrador: 'Administrador',
   profissional: 'Profissional',
   familia: 'Família',
+  financeiro: 'Financeiro',
 };
 const funcoesConta = { ...perfis, familia: 'Familiar', case_manager: 'Case Manager' };
 
@@ -3460,6 +3517,22 @@ const equipePorSessao = criarEquipePorSessao((cursor) =>
 function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   if (!atual.capacidades.includes('administrar_concessoes')) return null;
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
+}
+
+/** A primeira página da carteira, a mesma leitura guardada da lista: a busca do topo
+ *  encontra a pessoa pelo nome sem contrato novo (jornadas, fatia 1). */
+async function lerPessoasParaBusca() {
+  const pagina = await lerGuardado(recursoCarteira(), (sinal) =>
+    api.listarPacientes(undefined, undefined, sinal),
+  );
+  return {
+    pessoas: pagina.itens.map((item) => ({
+      id: item.id,
+      nome: item.nome,
+      nomePreferencia: item.nome_preferencia,
+    })),
+    parcial: pagina.proximo_cursor !== null,
+  };
 }
 
 function reiniciarPaginacaoCarteira(): void {
@@ -3696,8 +3769,11 @@ const areasAdministracao: AreaAdministracao[] = [
   {
     id: 'financeiro',
     rotulo: 'Financeiro',
+    // A conta do Financeiro (fatia 7) tem a área pelo perfil; as demais, pela sondagem. O
+    // servidor confere a audiência de novo em cada consulta.
     disponivel: (atual) =>
-      atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id),
+      atual.usuario.perfil === 'financeiro' ||
+      (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
     carregar: async () =>
       createElement((await import('./financeiro.js')).TelaFinanceiro, {
         servico: criarServicoFinanceiroHttp(identidadeAtual),
@@ -4033,7 +4109,12 @@ function painelMeusCasos() {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
+  // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
+  const central = sessao?.usuario.perfil === 'administrador';
+  if (
+    revisaoAvisosConcluida === revisaoAvisos &&
+    (central || (resumoCarteira && !resumoCarteira.emVoo))
+  )
     homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
@@ -4041,13 +4122,25 @@ function desenharHomeEditorial(): void {
     agendaEditorial?.aoAbrir && !agendaEscritaNegada
       ? { aoAgendarCompromisso: () => abrirAgendaDetalhada(true) }
       : {};
-  const tela = createElement(TelaHomeProfissional, {
-    ...homeEditorial,
-    ...agendaAcoes,
-    ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
-    ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
-    meusCasos: painelMeusCasos(),
-  });
+  // J3: a primeira tela da Administradora é a Central (atenção + operação, sem financeiro).
+  const tela =
+    sessao?.usuario.perfil === 'administrador'
+      ? createElement(TelaCentralAdministradora, {
+          ...homeEditorial,
+          central: centralDaApi,
+          aoAbrirCarteiraResponsavel: abrirCarteiraDoResponsavel,
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+        })
+      : createElement(TelaHomeProfissional, {
+          ...homeEditorial,
+          ...agendaAcoes,
+          ...(homeEditorial.liberarRecortes && sessao
+            ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
+            : {}),
+          ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
+          ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
+          meusCasos: painelMeusCasos(),
+        });
   flushSync(() => arvoreHome.render(tela));
 }
 
@@ -4161,6 +4254,16 @@ function voltarDoSeletor(): void {
   alvo?.focus({ preventScroll: true });
   if (!alvo || document.activeElement !== alvo) focarDestinoDaCasca();
   if (retorno) window.scrollTo(retorno.posicao.x, retorno.posicao.y);
+}
+
+/** J3 · FR-114: a linha do Case Manager na Central abre a carteira filtrada por ele. */
+function abrirCarteiraDoResponsavel(responsavel: string): void {
+  filtrosCarteira = { responsavel };
+  buscaTexto = buscaCampo.value = '';
+  buscaAplicada = '';
+  reiniciarPaginacaoCarteira();
+  fecharCarteiraEditorial();
+  irPara('#carteira');
 }
 
 function abrirPendenciasDaCarteira(): void {
@@ -4397,6 +4500,9 @@ function desenharCarteiraEditorial(): void {
           }
         : {}),
       pacientes: pacientesDaPagina,
+      ...(!selecionando && sessao
+        ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
+        : {}),
       carregando: carregandoCarteira,
       ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
       aoTentarNovamente: () => void carregarPacientes(),
@@ -4459,6 +4565,7 @@ function marcarNavegacao(destino: DestinoCasca, area = '', areaAdministrativa?: 
 }
 
 function mostrarCarteira(retornoFicha = false): void {
+  if (desviarFinanceiro()) return;
   const selecionando = seletorEmUso();
   if (
     (atalhoDaRota(window.location.hash) && !selecionando) ||
@@ -4494,9 +4601,28 @@ function mostrarCarteira(retornoFicha = false): void {
   if (!selecionando) atualizarAgenda();
 }
 
+/** Fatia 7: a conta do Financeiro só abre a área financeira e Como funciona. Qualquer outro
+ *  endereço (Seu dia, Pessoas acompanhadas, Ficha) volta para o Financeiro, sem ler casos. */
+let desviandoFinanceiro = false;
+function desviarFinanceiro(): boolean {
+  if (sessao?.usuario.perfil !== 'financeiro' || rotaDoFinanceiro(window.location.hash))
+    return false;
+  // Sem reentrada: se nem a área financeira estiver disponível, a tela fica vazia em vez de
+  // alternar entre Carteira e Administração.
+  if (desviandoFinanceiro) return true;
+  desviandoFinanceiro = true;
+  try {
+    trocarRota(ROTA_FINANCEIRO);
+    mostrarAdministracao('financeiro');
+  } finally {
+    desviandoFinanceiro = false;
+  }
+  return true;
+}
+
 /** A fila e os casos sem acordo são recortes operacionais. Os totais vêm do resumo. */
 function mostrarHome(): void {
-  if (!sessao) return;
+  if (!sessao || desviarFinanceiro()) return;
   fecharFicha();
   if (sessao.usuario.perfil === 'familia') {
     mostrarCarteira();
@@ -4512,19 +4638,10 @@ function mostrarHome(): void {
   homeView.hidden = false;
   marcarNavegacao('home');
   if (homeEditorial) return;
-  const atalhos = atalhosDoPerfil(sessao.usuario.perfil);
+  // Jornadas, fatia 1: sem atalhos "Escolher caso para…"; as ações de caso ficam na Ficha.
   const comandos = {
     aoVerPendencias: abrirPendenciasDaCarteira,
     aoAbrirComoFunciona: () => irPara('#regras'),
-    aoAbrirDocumentos: () => abrirSeletor('documentos'),
-    aoAnexarDocumento: () => abrirSeletor('anexar-documento'),
-    aoAbrirDiario: () => abrirSeletor('diario'),
-    aoRegistrarEvolucao: () => abrirSeletor('registrar-evolucao'),
-    aoAbrirRedeCuidado: () => abrirSeletor('rede'),
-    ...(atalhos.includes('meu-turno') ? { aoAbrirTurno: () => abrirSeletor('meu-turno') } : {}),
-    ...(atalhos.includes('execucao-cuidado')
-      ? { aoAbrirRelatorios: () => abrirSeletor('execucao-cuidado') }
-      : {}),
   };
   const controle = new AbortController();
   leituraHome = controle;
@@ -4549,7 +4666,7 @@ function mostrarHome(): void {
     ...comandos,
     ...(!registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
   };
-  atualizarResumoCarteira(false);
+  if (sessao.usuario.perfil !== 'administrador') atualizarResumoCarteira(false);
   desenharHomeEditorial();
   atualizarAgenda();
 }
@@ -4761,7 +4878,7 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
 }
 
 function navegarPelaRota(focarTitulo: boolean | Element = false): void {
-  if (!sessao || patientsView.hidden) return;
+  if (!sessao || patientsView.hidden || desviarFinanceiro()) return;
   const rota = lerRota();
   if (rota.tipo !== 'agenda') fecharAgendaOperacao();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
@@ -4786,7 +4903,11 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
         const aberta = ficha;
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
           if (ficha !== aberta) return;
-          if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+          if (!selecionada) {
+            registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+            if (!navegacaoDoCaso?.secoes.includes(rota.ficha.secao))
+              anunciarSecaoNegada(rota.ficha.secao, aberta.secaoAtual());
+          }
           const foco = document.activeElement;
           if (
             selecionada &&
@@ -4909,7 +5030,7 @@ function aplicarSessao(atual: Sessao): void {
   }
   // A home é da equipe. A família entra pela própria lista, que já é o recorte dela, e o
   // sinal operacional não é vocabulário que a família tenha combinado.
-  const temHome = atual.usuario.perfil !== 'familia';
+  const temHome = atual.usuario.perfil !== 'familia' && atual.usuario.perfil !== 'financeiro';
 
   if (!temHome && homeEditorial) {
     fecharHome();
@@ -4920,9 +5041,9 @@ function aplicarSessao(atual: Sessao): void {
   casca.atualizarNavegacao({
     home: temHome,
     ...navegacaoAdministrativa(areasPermitidas),
-    familia: !temHome,
+    familia: atual.usuario.perfil === 'familia',
+    financeiro: atual.usuario.perfil === 'financeiro',
     cadastro: podeCadastrar,
-    atalhosCaso: atalhosDoPerfil(atual.usuario.perfil),
     revisaoAcesso: revisao,
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]
@@ -6244,6 +6365,7 @@ const casca = iniciarCasca(
     aoSair: () => void sair(),
     aoCadastrar: () => executarNaCasca(abrirCadastroEditorial),
     aoAbrirAgenda: () => executarNaCasca(abrirAgendaDetalhada),
+    buscarPessoas: lerPessoasParaBusca,
   },
   {
     raiz: listaPacientes,
