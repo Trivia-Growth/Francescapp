@@ -856,6 +856,150 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/agenda/google/conectar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/conectar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_593A65D96CDCF6DEEDA1B401"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/desconectar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/desconectar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_BAD6B04C72AEE6EB31107492"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/desconexao/recibo"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/desconexao/recibo"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_2BEB188DC35F2EF50AF2627D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/desconexao/cancelar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/desconexao/cancelar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_59554FA5F7076884A098FD64"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/conexao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/conexao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_D70C189CEC55CD9CFCAC367A"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/callback"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/callback"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_F92D3FEB23C4F867FBDBFA47"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/compromissos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/compromissos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_95C4123EE14940CE9229FFF9"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/operacoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/operacoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_DD0D7D453E3E8943287DAB85"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/vinculos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/vinculos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_15600A131F0A6A22D13F6F7A"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/vinculos/retirar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/vinculos/retirar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_56526FC8C749AE2FD9A6E69E"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/vinculos/consulta"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/vinculos/consulta"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_B33A331A349815DE0425319D"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/pendencia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/pendencia"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_96CF30D244711F2ADD12D4DB"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/google/reconciliar"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/reconciliar"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_75BCDCB3BBA17CACCD673355"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/transcricoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/transcricao/api/pacientes/:paciente_id/transcricoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_ACD5809B2F52621CE0B75EAC"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/transcricoes/:audio_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/transcricao/api/pacientes/:paciente_id/transcricoes/:audio_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_BB0A22371334E9F73450F0F2"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/transcricao/disponibilidade"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/transcricao/api/transcricao/disponibilidade"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_CFB6884AC28226F64DD41998"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/exportacoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/exportacoes/api/pacientes/:paciente_id/exportacoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_D76A4F3FF75CAEADE623B2E5"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/exportacoes/entrega"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/exportacoes/api/pacientes/:paciente_id/exportacoes/entrega"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_40EF2A84E2DC6043BBBFB15A"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/acessos"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/acessos"
   status = 200
