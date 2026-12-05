@@ -1,15 +1,16 @@
 {
   "name": "FFCMApp",
   "short_name": "FFCMApp",
-  "description": "Acompanhamento de pacientes da Francescato. Exige conexão e acesso autorizado.",
+  "description": "Acompanhamento do cuidado da Francescato. Exige conexão e acesso autorizado.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "id": "/",
   "display": "standalone",
-  "theme_color": "#839352",
-  "background_color": "#ffffff",
+  "orientation": "any",
+  "theme_color": "#242b1a",
+  "background_color": "#839352",
   "icons": [
     {
       "src": "/icones/ffcm-192.png",
