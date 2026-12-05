@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ItemAgendaOperacao } from '../packages/contracts/src/agenda-operacao.js';
+import { Confirmacoes } from './confirmacao.js';
 import { TelaHoje } from './hoje-profissional-vinculo.js';
 
 vi.mock('./servico-diario-http.js', () => ({
@@ -41,15 +42,18 @@ function montar(pessoas: { id: string; nome: string }[]) {
   const aoAbrir = vi.fn(async () => {});
   const aoRegistrar = vi.fn();
   render(
-    <TelaHoje
-      usuarioId={turno.profissional_id}
-      lerAgenda={async () => [turno]}
-      identidadeAtual={() => null}
-      listarCasos={listarCasos}
-      acessoPerdido={vi.fn()}
-      aoAbrir={aoAbrir}
-      aoRegistrar={aoRegistrar}
-    />,
+    <>
+      <Confirmacoes />
+      <TelaHoje
+        usuarioId={turno.profissional_id}
+        lerAgenda={async () => [turno]}
+        identidadeAtual={() => null}
+        listarCasos={listarCasos}
+        acessoPerdido={vi.fn()}
+        aoAbrir={aoAbrir}
+        aoRegistrar={aoRegistrar}
+      />
+    </>,
   );
   return { listarCasos, aoAbrir, aoRegistrar };
 }
@@ -81,6 +85,47 @@ it('abre o Registro rápido para a pessoa da primeira página e mantém o ingres
   expect(aoRegistrar).not.toHaveBeenCalled();
 });
 
+it('usa o contexto do turno no editor aberto sem reler a carteira e protege o rascunho', async () => {
+  const usuario = userEvent.setup();
+  const { listarCasos } = montar([ana, bruno]);
+  const atalhoDoCartao = await screen.findByRole('button', { name: 'Registrar neste turno' });
+  const geral = screen.getByRole('button', { name: 'Registrar atendimento' });
+  await usuario.click(geral);
+  const dialogo = within(await screen.findByRole('dialog', { name: 'Registro rápido' }));
+  const pessoa = dialogo.getByRole('combobox', { name: 'Pessoa acompanhada' });
+  fireEvent.click(atalhoDoCartao);
+  await vi.waitFor(() => expect(pessoa.textContent).toContain(ana.nome));
+  await vi.waitFor(() => expect(document.activeElement).toBe(pessoa));
+  expect(listarCasos).toHaveBeenCalledTimes(1);
+
+  const texto = dialogo.getByRole('textbox', { name: 'Atividade realizada' });
+  await usuario.type(texto, 'Rascunho do turno');
+  await usuario.click(dialogo.getByRole('button', { name: 'Registrar neste turno' }));
+  expect(texto).toHaveProperty('value', 'Rascunho do turno');
+  expect(document.activeElement).toBe(texto);
+  await usuario.clear(texto);
+
+  await usuario.click(pessoa);
+  await usuario.click(dialogo.getByRole('option', { name: bruno.nome }));
+  await usuario.type(dialogo.getByRole('textbox', { name: 'Atividade realizada' }), 'Rascunho');
+  await usuario.click(dialogo.getByRole('button', { name: 'Registrar neste turno' }));
+  const confirmar = () =>
+    screen.findByRole('dialog', { name: 'Descartar rascunho e trocar de pessoa?' });
+  await usuario.click(
+    within(await confirmar()).getByRole('button', { name: 'Continuar editando' }),
+  );
+  expect(texto).toHaveProperty('value', 'Rascunho');
+  expect(pessoa.textContent).toContain(bruno.nome);
+
+  await usuario.click(dialogo.getByRole('button', { name: 'Registrar neste turno' }));
+  await usuario.click(
+    within(await confirmar()).getByRole('button', { name: 'Descartar e trocar' }),
+  );
+  await vi.waitFor(() => expect(pessoa.textContent).toContain(ana.nome));
+  expect(texto).toHaveProperty('value', '');
+  expect(listarCasos).toHaveBeenCalledTimes(1);
+});
+
 it('deixa a escolha manual quando o turno não consta na página autorizada', async () => {
   const { listarCasos, aoAbrir } = montar([bruno]);
   fireEvent.click(await screen.findByRole('button', { name: 'Retomar turno' }));
@@ -92,6 +137,9 @@ it('deixa a escolha manual quando o turno não consta na página autorizada', as
   const dialogo = within(await screen.findByRole('dialog'));
   const pessoa = dialogo.getByRole('combobox', { name: 'Pessoa acompanhada' });
   await vi.waitFor(() => expect(pessoa.textContent).toContain('Selecione uma pessoa'));
+  expect(
+    await dialogo.findByText(/A pessoa do turno não aparece nas opções carregadas/),
+  ).toBeDefined();
   fireEvent.click(pessoa);
   await dialogo.findByRole('option', { name: bruno.nome });
   expect(dialogo.queryByRole('option', { name: ana.nome })).toBeNull();

@@ -42,6 +42,7 @@ export type PropsHojeProfissional = {
   registro(controle: {
     abertura: AberturaRegistro | null;
     aoAbrir(): void;
+    aoAbrirNoTurno?: () => void;
     aoFechar(): void;
     aoRecusarCaso(): void;
   }): ReactNode;
@@ -120,6 +121,9 @@ export function HojeProfissional({
   const emAndamento = itens.find((item) => item.tipo === 'aberto');
   const principal =
     emAndamento ?? previstos.find((item) => diaCivil.format(new Date(item.inicio)) <= hoje);
+  const abrirRegistroNoTurno = emAndamento
+    ? () => definirAberturaRegistro({ pacienteId: emAndamento.paciente_id })
+    : undefined;
   const proximos = previstos.filter(
     (item) =>
       item.id !== principal?.id &&
@@ -222,10 +226,7 @@ export function HojeProfissional({
                       : 'Abrir turno'}
                 </Botao>
                 {principal.tipo === 'aberto' ? (
-                  <Botao
-                    disabled={abrindo}
-                    aoAtivar={() => definirAberturaRegistro({ pacienteId: principal.paciente_id })}
-                  >
+                  <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
                     Registrar neste turno
                   </Botao>
                 ) : null}
@@ -246,6 +247,7 @@ export function HojeProfissional({
           {registro({
             abertura: aberturaRegistro,
             aoAbrir: () => definirAberturaRegistro({}),
+            ...(abrirRegistroNoTurno ? { aoAbrirNoTurno: abrirRegistroNoTurno } : {}),
             aoFechar: () => definirAberturaRegistro(null),
             aoRecusarCaso: atualizarTurnos,
           })}

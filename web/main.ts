@@ -5831,7 +5831,10 @@ async function carregarPacientes(): Promise<boolean> {
       erroCarteira = { mensagem, paginaConfirmada };
       if (paginaConfirmada) {
         renderizarLista();
-        if (listEmpty.hasAttribute('data-sem-acompanhamento')) listEmpty.hidden = true;
+        if (listEmpty.hasAttribute('data-sem-acompanhamento')) {
+          listEmpty.hidden = true;
+          listEmpty.removeAttribute('data-sem-acompanhamento');
+        }
         aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
         return false;
       }
