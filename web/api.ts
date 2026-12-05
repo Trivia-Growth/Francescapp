@@ -624,6 +624,50 @@ function esquecerLeituras(): void {
 }
 
 /** Uma instância por página. Credenciais e respostas nunca entram em armazenamento ou logs. */
+/* Consulta de sessão disparada por `abertura.ts` antes deste pacote (carregamento progressivo,
+ * Orca 29). É adotada UMA vez, pela primeira consulta de sessão da página, e só se o caminho, o
+ * modo e o fluxo forem os que esta consulta usaria agora e em até 15 s; em qualquer outro caso é
+ * descartada e a consulta sai normalmente. A resposta passa por toda a validação de `#enviar`. */
+const SESSAO_ANTECIPADA = Symbol.for('ffcm.sessao-antecipada');
+const PRAZO_SESSAO_ANTECIPADA_MS = 15_000;
+
+function descartarSessaoAntecipada(): void {
+  delete (globalThis as Record<symbol, unknown>)[SESSAO_ANTECIPADA];
+}
+
+function adotarSessaoAntecipada(
+  caminho: string,
+  fluxo: string | null,
+): Promise<Response> | undefined {
+  const registro = (globalThis as Record<symbol, unknown>)[SESSAO_ANTECIPADA];
+  if (!registro || typeof registro !== 'object') return undefined;
+  descartarSessaoAntecipada();
+  const {
+    caminho: pedido,
+    modo,
+    fluxo: enviado,
+    criada,
+    resposta,
+  } = registro as Record<string, unknown>;
+  let modoAtual: string | null;
+  try {
+    modoAtual = sessionStorage.getItem('modo-acesso');
+  } catch {
+    return undefined;
+  }
+  if (
+    pedido !== caminho ||
+    !fluxo ||
+    enviado !== fluxo ||
+    modo !== modoAtual ||
+    typeof criada !== 'number' ||
+    Date.now() - criada > PRAZO_SESSAO_ANTECIPADA_MS ||
+    !(resposta instanceof Promise)
+  )
+    return undefined;
+  return resposta as Promise<Response>;
+}
+
 export class ClienteFFCM {
   #sessionId: string | null = null;
   #usuarioId: string | null = null;
@@ -645,6 +689,7 @@ export class ClienteFFCM {
   constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {}
 
   limpar(): void {
+    descartarSessaoAntecipada();
     this.#sessionId = null;
     this.#usuarioId = null;
     this.#familiaConta = false;
@@ -860,17 +905,23 @@ export class ClienteFFCM {
     const prazo = AbortSignal.timeout(20_000);
     const sinal = opcoes.sinal ? AbortSignal.any([prazo, opcoes.sinal]) : prazo;
     opcoes.sinal?.throwIfAborted();
+    // A consulta de sessão pode já ter saído em `abertura.ts`, antes deste pacote ser avaliado.
+    const sessaoAntecipada =
+      rota === 'sessaoAtual' || rota === 'sessaoFamiliar'
+        ? adotarSessaoAntecipada(url.pathname, headers.get('x-fluxo'))
+        : undefined;
     try {
-      resposta = await fetch(url, {
-        method: contrato.metodo,
-        headers,
-        body: corpo,
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-        signal: sinal,
-      });
+      resposta = await (sessaoAntecipada ??
+        fetch(url, {
+          method: contrato.metodo,
+          headers,
+          body: corpo,
+          credentials: 'same-origin',
+          cache: 'no-store',
+          redirect: 'error',
+          referrerPolicy: 'no-referrer',
+          signal: sinal,
+        }));
     } catch {
       opcoes.sinal?.throwIfAborted();
       throw new FalhaApi('servico_indisponivel');

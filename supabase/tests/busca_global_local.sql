@@ -14,7 +14,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function operacao.compromissos_busca(integer) from public,anon,authenticated,service_role;
 reset role;
-\ir ../migrations/20261209400000_busca_global.sql
+\ir ../migrations/20261210200000_busca_global.sql
 
 do $$
 begin
