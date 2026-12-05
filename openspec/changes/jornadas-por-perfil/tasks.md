@@ -22,7 +22,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Dependências:** J1 mergeada. O motivo `plano_vencido` chega com J9.
 
 - [x] 1.1 Migration e testes SQL: cada motivo positivo e negativo; Profissional sem vínculo é recusado; Administradora vê todos; alterar X muda o resultado.
-  - Evidência (05/12/2026, PR #220): `20261205600000_central_atencao.sql` e `supabase/tests/central_atencao_local.sql`; `scripts/local/verificar-banco.sh scripts/testar-central-atencao-local.sh` → 1/1 ok, base de produção aplicada. Mutações nas asserções falham como esperado.
+  - Evidência (05/12/2026, PR #220): `20261208100000_central_atencao.sql` e `supabase/tests/central_atencao_local.sql`; `scripts/local/verificar-banco.sh scripts/testar-central-atencao-local.sh` → 1/1 ok, base de produção aplicada. Mutações nas asserções falham como esperado.
 - [x] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
   - Evidência: domínio `operacao` (E12, lista `dominiosExclusivosDaApi` em `encaminhamento-api.ts`), `central-operacao.test.ts`, `encaminhamento-api.test.ts`, `encaminhamento-simulador.test.ts` e `agregadora.test.ts` verdes.
 - [x] 1.3 Central em React com estados independentes por bloco, celular primeiro, Cormorant e DM Sans.

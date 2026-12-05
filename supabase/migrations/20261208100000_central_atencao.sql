@@ -198,6 +198,14 @@ from (
 ) m
 $$;
 revoke all on function operacao.motivos_atencao(uuid[]) from public, anon, authenticated, service_role;
+-- J4 ("Meus casos") consome a mesma regra. Se o papel dela já existir, recebe só EXECUTE; se
+-- nascer depois, a migration da J4 concede pelo mesmo caminho de owner temporário.
+do $$
+begin
+  if to_regrole('ffcmapp_meus_casos_owner') is not null then
+    grant execute on function operacao.motivos_atencao(uuid[]) to ffcmapp_meus_casos_owner;
+  end if;
+end $$;
 
 -- Prova de sessão e atestado comum às duas leituras. Devolve o perfil ou o código de recusa.
 create function operacao.central_admitir(

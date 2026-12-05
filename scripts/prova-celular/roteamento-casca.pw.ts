@@ -47,6 +47,13 @@ test('a entrada interna limpa a senha e mantém a área privada oculta após rec
   await expect(page.locator('#administracao-view')).toBeHidden();
 });
 
+/** A Home da Administradora é a Central (J3); fila e atalhos de Seu dia são do Profissional. */
+const sessaoProfissional = envelope({
+  ...sessaoAdministrador,
+  capacidades: [],
+  usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+});
+
 async function prepararSessao(pagina: Page, modo: 'tecnica' | 'google' | 'familiar') {
   await pagina.addInitScript(
     ({ modo, id }) => {
@@ -550,6 +557,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   });
   await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
+    if (url.pathname === '/api/sessao') return rota.fulfill({ json: sessaoProfissional });
     // O resumo da Home é agregado. Só as consultas a um UUID identificam um caso.
     if (/^\/api\/pacientes\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(url.pathname))
       leituras.push(url.pathname);
@@ -569,7 +577,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
       });
     if (adiarResumo && url.pathname === '/api/pacientes/resumo') {
       await resumoAtrasado;
-      const resumo = obterResposta(url, 'GET', { perfil: 'administrador' });
+      const resumo = obterResposta(url, 'GET', { perfil: 'profissional' });
       return rota.fulfill({ status: resumo?.status ?? 404, json: resumo?.corpo ?? {} });
     }
     const fixture = responder(url.href);
@@ -603,7 +611,9 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   await pedidoResumo;
   await expect(recente).toBeFocused();
   liberarResumo();
-  await expect(page.locator('#home-view').getByText('Casos ativos', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('#home-view').getByText('Total de casos na carteira', { exact: true }),
+  ).toBeVisible();
   await expect
     .poll(() =>
       recente.evaluate(
@@ -668,6 +678,7 @@ test('Documentos de Seu dia abre a Ficha do caso escolhido e retoma o seletor', 
   const pedidos: string[] = [];
   await page.route('**/api/**', (rota) => {
     const caminho = new URL(rota.request().url()).pathname;
+    if (caminho === '/api/sessao') return rota.fulfill({ json: sessaoProfissional });
     if (PACIENTE_IDS.some((id) => caminho.startsWith(`/api/pacientes/${id}`)))
       pedidos.push(caminho);
     if (caminho === `/api/pacientes/${PACIENTE_IDS[1]}/vinculo`)

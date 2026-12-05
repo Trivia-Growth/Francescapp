@@ -4,7 +4,10 @@
 \ir ../migrations/20261128100000_configuracao_sistema_faixa.sql
 \ir ../migrations/20261202210000_etapas_e_andamento.sql
 \ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
-\ir ../migrations/20261205600000_central_atencao.sql
+-- J4 já instalada: o papel dela recebe EXECUTE na regra única (sem ele, a base de produção
+-- aplica a migration sem o papel, em verificar:banco).
+create role ffcmapp_meus_casos_owner nologin;
+\ir ../migrations/20261208100000_central_atencao.sql
 
 -- J3 (FR-100, FR-101): positivos e negativos da regra de atenção e dos indicadores.
 begin;
@@ -87,6 +90,9 @@ begin
     or has_column_privilege('ffcmapp_central_atencao_owner', 'cadastro.turno_escala_versao', 'motivo_cifrado', 'select')
     or has_column_privilege('ffcmapp_central_atencao_owner', 'identidade.configuracao_sistema', 'valor', 'update')
   then raise exception 'CENTRAL_GRANTS_AMPLOS'; end if;
+  if not has_function_privilege('ffcmapp_meus_casos_owner', 'operacao.motivos_atencao(uuid[])', 'execute')
+    or has_function_privilege('ffcmapp_meus_casos_owner', 'operacao.casos_em_atencao(uuid,uuid,jsonb)', 'execute')
+  then raise exception 'CENTRAL_GRANT_J4'; end if;
   if (select valor from identidade.configuracao_sistema where chave = 'ffcm.atencao.dias_sem_registro') <> '7'::jsonb
   then raise exception 'CENTRAL_X_PADRAO'; end if;
   begin
@@ -255,7 +261,9 @@ begin
     or r->'familia' is distinct from jsonb_build_object('aguardando', 2, 'mais_antigo', pg_temp.data(5),
       'respondidos_30d', 3, 'mediana_dias_30d', 2.0)
     -- A resposta não leva nome, texto nem id de paciente ou de registro.
-    or r::text ~ '44000000-0000-4000-8000' or r::text ~ 'ciphertext.*paciente'
+    or r::text ~ '44000000-0000-4000-8000'
+    or exists (select 1 from unnest(array[relato_a, relato_b, relato_a2, so_equipe_a2, relato_b2, resposta_b2,
+      relato_b3, resposta_b3, resposta_b, evolucao_a]) x where r::text like '%' || x::text || '%')
     -- B1: CM com A (em atenção) e F (pendência resolvida); profissional com C (sem registro).
     or r#>>'{carteira,casos_sem_responsavel}' is distinct from '1'
     or r#>>'{carteira,sem_responsavel_em_atencao}' is distinct from '1'
