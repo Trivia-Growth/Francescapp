@@ -6,6 +6,7 @@ import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/
 import {
   metadadosAadConcessaoSchema,
   metadadosAadFinanceiroSchema,
+  metadadosAadSchema,
 } from '../../../packages/contracts/src/rpc.ts';
 import {
   operarFinanceiroNativo,
@@ -41,6 +42,7 @@ function cifraFinanceira(cifra: CifraDoCofre): PortasFinanceiras['cifra'] {
 
 const LEITURAS = new Set<ComandoFinanceiro['operacao']>([
   'consultarAudiencia',
+  'consultarCatalogo',
   'listarConcessoes',
   'consultarValores',
   'consultarDespesas',
@@ -157,6 +159,20 @@ export async function comporFinanceiroNativo(
                 tabela: 'identidade.concessao_equipe',
                 registro_id: concessaoId,
                 campo: 'email',
+                formato: 1,
+              }),
+            ),
+        },
+        // Porta estreita para o NOME do caso (fatia 7), no mesmo molde: tabela e campo fixos
+        // aqui, só o identificador do caso entra. Nenhum outro campo do cadastro é aberto.
+        cadastro: {
+          decifrarNomePaciente: (valor, pacienteId) =>
+            cofre.cifra.decifrar(
+              valor,
+              metadadosAadSchema.parse({
+                tabela: 'cadastro.paciente',
+                registro_id: pacienteId,
+                campo: 'nome',
                 formato: 1,
               }),
             ),

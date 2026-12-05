@@ -867,6 +867,36 @@ export const financeiroConcessaoSaidaSchema = z
   })
   .strict();
 
+/** Catálogo do financeiro (fatia 7) como o banco devolve: e-mail e nome ainda cifrados. */
+export const financeiroCatalogoSaidaSchema = z
+  .object({
+    equipe: z
+      .array(
+        z
+          .object({
+            usuario_id: uuidSchema,
+            concessao_id: uuidSchema,
+            perfil: z.enum(['administrador', 'profissional', 'financeiro']),
+            email_cifrado: campoCifradoSchema,
+          })
+          .strict(),
+      )
+      .max(500),
+    casos: z
+      .array(z.object({ paciente_id: uuidSchema, nome_cifrado: campoCifradoSchema }).strict())
+      .max(1000),
+  })
+  .strict();
+
+export const financeiroConversaoSaidaSchema = z
+  .object({
+    concessao_id: uuidSchema,
+    usuario_id: uuidSchema,
+    perfil: z.literal('financeiro'),
+    versao: versaoHabilitacaoFinanceiraSchema,
+  })
+  .strict();
+
 export const financeiroValorSaidaSchema = z
   .object({
     valor_id: uuidSchema,
@@ -931,7 +961,8 @@ export const respostaFinanceiraPrivadaSchema = <T extends z.ZodType>(dados: T) =
         ok: z.literal(false),
         erro: z
           .object({
-            codigo: z.enum(['sem_permissao', 'conflito', 'conflito_idempotencia']),
+            // `vinculo_ativo`: só a conversão de conta (fatia 7) devolve.
+            codigo: z.enum(['sem_permissao', 'conflito', 'conflito_idempotencia', 'vinculo_ativo']),
           })
           .strict(),
         request_id: uuidSchema,
@@ -961,6 +992,8 @@ export const wrapperFinanceiro = Object.freeze({
   'api.executar_apuracao_repasse': 'financeiro_apuracao_privado',
   'api.consultar_apuracao_repasse': 'financeiro_apuracao_privado',
   'api.exportar_apuracao_repasse': 'financeiro_apuracao_privado',
+  'api.listar_catalogo_financeiro': 'financeiro_catalogo_privado',
+  'api.converter_conta_financeiro': 'financeiro_conversao_privado',
 } as const);
 export type AcaoFinanceira = keyof typeof wrapperFinanceiro;
 

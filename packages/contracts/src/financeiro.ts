@@ -273,7 +273,7 @@ export const concessaoFinanceiraSchema = z
     concessao_id: uuidSchema,
     usuario_id: uuidSchema.nullable(),
     email: z.string().min(1).max(254),
-    perfil: z.enum(['profissional', 'administrador']),
+    perfil: z.enum(['profissional', 'administrador', 'financeiro']),
     estado: z.enum(['pendente', 'vinculada', 'revogada']),
     habilitado: z.boolean(),
     versao: versaoConcessaoFinanceiraSchema,
@@ -294,6 +294,45 @@ export const gravarConcessaoFinanceiraSchema = z
   })
   .strict();
 export type GravarConcessaoFinanceira = z.infer<typeof gravarConcessaoFinanceiraSchema>;
+
+/** Conversão de uma conta profissional marcada no financeiro em conta `financeiro` (fatia 7).
+ *  Ato de Administrador; a versão é a da marca financeira que a tela mostrou. */
+export const converterContaFinanceiroSchema = z
+  .object({ versao_esperada: versaoConcessaoFinanceiraSchema.max(2_147_483_646) })
+  .strict();
+export type ConverterContaFinanceiro = z.infer<typeof converterContaFinanceiroSchema>;
+export const contaConvertidaSchema = z
+  .object({
+    concessao_id: uuidSchema,
+    usuario_id: uuidSchema,
+    perfil: z.literal('financeiro'),
+    versao: versaoConcessaoFinanceiraSchema,
+  })
+  .strict();
+export type ContaConvertida = z.infer<typeof contaConvertidaSchema>;
+
+/** Nomes para escolher em lista, em vez de identificador digitado (fatia 7). Só identificação:
+ *  o rótulo da pessoa vem do e-mail institucional, sem o endereço; o caso traz só o nome. Nada
+ *  clínico atravessa esta superfície. */
+export const catalogoFinanceiroSchema = z
+  .object({
+    equipe: z
+      .array(
+        z
+          .object({
+            usuario_id: uuidSchema,
+            nome: z.string().min(1).max(254),
+            perfil: z.enum(['administrador', 'profissional', 'financeiro']),
+          })
+          .strict(),
+      )
+      .max(500),
+    casos: z
+      .array(z.object({ paciente_id: uuidSchema, nome: z.string().min(1).max(500) }).strict())
+      .max(1000),
+  })
+  .strict();
+export type CatalogoFinanceiro = z.infer<typeof catalogoFinanceiroSchema>;
 
 /** Bytes do comprovante em base64, enviados depois que o lançamento já existe: a política do
  * repositório confere o nome do objeto contra a despesa gravada. O limite é o mesmo do balde

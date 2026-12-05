@@ -423,6 +423,12 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/financeiro/disponibilidade', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/audiencia', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/concessoes', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/concessoes/:concessao_id/conversao',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/catalogo', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/valores-acordados', funcao: 'financeiro', destino: 'api' },
   {
     padrao: '/api/financeiro/profissionais/:profissional_usuario_id/valores-acordados',
