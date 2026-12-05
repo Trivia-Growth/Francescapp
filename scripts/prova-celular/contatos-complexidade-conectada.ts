@@ -194,7 +194,9 @@ async function capturar(
     animations: 'disabled',
   });
   if (destaque) {
-    await destaque.scrollIntoViewIfNeeded();
+    await destaque.evaluate((elemento) =>
+      elemento.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    );
     await pagina.screenshot({
       path: join(saida ?? '', `${arquivo}-destaque.png`),
       animations: 'disabled',
