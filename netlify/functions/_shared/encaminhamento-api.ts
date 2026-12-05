@@ -33,6 +33,9 @@ import { createHash } from 'node:crypto';
 
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
+// E12: domínios novos sem uma função legada para reversão por caminho.
+export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'revisao-plano'];
+
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
@@ -124,9 +127,6 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
     throw new TypeError('Marcadores do encaminhamento ausentes no netlify.toml.');
   return conteudo.slice(0, inicio) + bloco + conteudo.slice(fim + marcadorFim.length);
 }
-
-/** Domínios E12 têm rota na agregadora sem função própria da Netlify ou da Edge. */
-export const dominiosExclusivosDaApi: ReadonlySet<string> = new Set(['revisao-plano']);
 
 /** Estado do encaminhamento de produção, caminho a caminho (design E1/E4).
  *
@@ -246,6 +246,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api' as const,
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',

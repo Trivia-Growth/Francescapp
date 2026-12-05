@@ -1,0 +1,238 @@
+.agenda-operacao {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+.agenda-operacao-cabecalho,
+.agenda-operacao-controles,
+.agenda-operacao-periodo,
+.agenda-operacao-navegar,
+.agenda-operacao-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.agenda-operacao-cabecalho,
+.agenda-operacao-controles {
+  justify-content: space-between;
+}
+
+.agenda-operacao-cabecalho h2 {
+  margin: 0;
+  font: 600 clamp(2rem, 2.75vw, 2.625rem) / 1.1 var(--font-display);
+}
+
+.agenda-operacao-cabecalho p {
+  margin: .375rem 0 0;
+  color: var(--muted);
+}
+
+.agenda-operacao-visoes {
+  display: inline-flex;
+  min-width: 0;
+  margin: 0;
+  padding: .25rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--radius-field);
+  background: var(--superficie-2);
+}
+
+.agenda-operacao-visoes button {
+  min-height: var(--controle-md);
+  padding-inline: .875rem;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.agenda-operacao-visoes button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--white);
+}
+
+.agenda-operacao-controles {
+  align-items: flex-end;
+  padding-block: 1rem 0;
+  border-top: 1px solid var(--borda);
+}
+
+.agenda-operacao-periodo h3 {
+  margin: 0;
+  font: 600 1.5rem / 1.2 var(--font-display);
+}
+
+.agenda-operacao-navegar {
+  gap: .375rem;
+}
+.agenda-operacao-navegar button[aria-label] {
+  padding-inline: .625rem;
+}
+
+.agenda-operacao-filtros > div {
+  display: grid;
+  gap: .25rem;
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 15rem;
+  color: var(--muted);
+  font-size: var(--texto-1);
+  font-weight: 600;
+}
+
+.agenda-operacao-filtros select {
+  width: 100%;
+  min-height: 2.75rem;
+  font-size: var(--texto-2);
+  background: var(--superficie);
+}
+
+.agenda-operacao-dias {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: var(--radius-card);
+  background: var(--superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.agenda-operacao-dia {
+  min-width: 0;
+}
+.agenda-operacao-dia[data-tem-turnos="false"] {
+  display: none;
+}
+.agenda-operacao-dia + .agenda-operacao-dia {
+  border-top: 1px solid var(--borda);
+}
+
+.agenda-operacao-dia h4 {
+  margin: 0;
+  padding: .625rem 1rem;
+  background: var(--superficie-2);
+  color: var(--muted);
+  font-size: var(--texto-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-operacao-dia[data-hoje="true"] h4 {
+  color: var(--primary);
+}
+
+.agenda-operacao-dia ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agenda-operacao-turno {
+  display: grid;
+  grid-template-columns: minmax(7rem, .35fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .5rem 1rem;
+  padding: .875rem 1rem;
+  min-width: 0;
+}
+
+.agenda-operacao-turno + .agenda-operacao-turno {
+  border-top: 1px solid var(--borda);
+}
+.agenda-operacao-hora {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.agenda-operacao-pessoa {
+  display: grid;
+  gap: .125rem;
+  overflow-wrap: anywhere;
+}
+.agenda-operacao-pessoa a {
+  width: fit-content;
+  font-weight: 700;
+  color: var(--primary);
+}
+.agenda-operacao-pessoa span {
+  color: var(--muted);
+  font-size: var(--texto-1);
+}
+
+.agenda-operacao-tipo {
+  width: fit-content;
+  border-radius: var(--radius-field);
+  padding: .125rem .375rem;
+  background: var(--superficie-2);
+  font-size: var(--texto-1);
+}
+
+.agenda-operacao-turno[data-verificar] .agenda-operacao-tipo {
+  background: var(--aviso-superficie);
+  color: var(--aviso-texto);
+}
+
+@media (min-width: 1160px) {
+  .agenda-operacao-dias[data-visao="Semana"] {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-dia {
+    display: block;
+    min-height: 19rem;
+    border-top: 0;
+  }
+  .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-dia + .agenda-operacao-dia {
+    border-left: 1px solid var(--borda);
+  }
+  .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-dia h4 {
+    display: grid;
+    border-bottom: 1px solid var(--borda);
+  }
+  .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-turno {
+    grid-template-columns: 1fr;
+    gap: .375rem;
+    margin: .5rem;
+    padding: .5rem;
+    border: 1px solid var(--borda);
+    border-left: 3px solid var(--primary);
+    border-radius: var(--radius-field);
+    background: var(--superficie-2);
+    font-size: var(--texto-1);
+  }
+  .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-turno[data-verificar] {
+    border-left-color: var(--aviso);
+  }
+  .agenda-operacao-dias[data-visao="Semana"] .agenda-operacao-turno[data-tipo="previsto"] {
+    border-left-color: var(--aviso-filete);
+    background: var(--superficie);
+  }
+}
+
+@media (max-width: 600px) {
+  .agenda-operacao {
+    gap: 1rem;
+  }
+  .agenda-operacao-controles,
+  .agenda-operacao-filtros {
+    width: 100%;
+  }
+  .agenda-operacao-filtros > div {
+    flex-basis: 8rem;
+  }
+  .agenda-operacao-turno {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .agenda-operacao-pessoa {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .agenda-operacao-tipo {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

@@ -60,6 +60,12 @@ import {
   entrarFamiliarSchema,
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
+import {
+  agendaOperacaoSchema,
+  caminhoAgendaOperacao,
+  filtrosAgendaOperacaoSchema,
+  type FiltrosAgendaOperacao,
+} from '../packages/contracts/src/agenda-operacao.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
@@ -132,6 +138,12 @@ const rotas = {
   sairFamiliar: { ...contratosRotas.sairSessao, caminho: '/api/familiar/sessao/sair' },
   listarPacientes: contratosRotas.listarPacientes,
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
+  consultarAgendaOperacao: {
+    metodo: 'GET',
+    caminho: caminhoAgendaOperacao,
+    entrada: filtrosAgendaOperacaoSchema,
+    saida: agendaOperacaoSchema,
+  },
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   etapaDaEquipe: {
     metodo: 'GET',
@@ -977,6 +989,10 @@ export class ClienteFFCM {
 
   consultarDistribuicaoEtapas(sinal: AbortSignal) {
     return this.#enviar('consultarDistribuicaoEtapas', {}, { protegido: true, sinal });
+  }
+
+  consultarAgendaOperacao(filtros: FiltrosAgendaOperacao, sinal: AbortSignal) {
+    return this.#enviar('consultarAgendaOperacao', filtros, { protegido: true, sinal });
   }
 
   async consultarResumoCarteira(sinal: AbortSignal) {

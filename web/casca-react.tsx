@@ -36,7 +36,7 @@ type Entrada = {
 type Rota =
   | { tipo: 'ficha'; ficha: RotaFicha }
   | { tipo: 'administracao'; area: string }
-  | { tipo: 'home' | 'regras' | 'carteira' };
+  | { tipo: 'home' | 'regras' | 'carteira' | 'agenda' };
 
 type Vista =
   | {
@@ -68,6 +68,7 @@ export function lerRota(hash = window.location.hash): Rota {
   // `#administracao` sem área é a entrada geral: abre o índice na área padrão (redesign 3.1).
   const administracao = /^#administracao(?:\/([a-z-]{1,32}))?$/.exec(hash);
   if (administracao) return { tipo: 'administracao', area: administracao[1] ?? '' };
+  if (hash === '#agenda') return { tipo: 'agenda' };
   if (hash === '#regras') return { tipo: 'regras' };
   return { tipo: hash === '' || hash === '#home' ? 'home' : 'carteira' };
 }

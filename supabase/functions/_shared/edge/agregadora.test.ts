@@ -194,7 +194,7 @@ it('cobre toda função de domínio publicada, e cada padrão chega ao domínio 
     .filter((entrada) => entrada.isDirectory() && !['_shared', 'api'].includes(entrada.name))
     .map((entrada) => entrada.name)
     .sort();
-  // Domínios E12 têm rota na agregadora, e cada domínio legado mantém sua publicação própria.
+  // Função de domínio nova entra na agregadora, ou a falta dela é decisão explícita aqui.
   expect(Object.keys(dominiosDaApi).sort()).toEqual(
     [...publicadas, ...dominiosExclusivosDaApi].sort(),
   );
