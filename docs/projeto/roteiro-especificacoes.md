@@ -59,6 +59,12 @@ Hoje, Netlify e Edge validam `x-chave-idempotencia`, mas repetir a criação com
 
 A futura change deve provar que a mesma chave com o mesmo conteúdo devolve a entidade original e que a mesma chave com conteúdo diferente retorna `409 conflito_idempotencia`, inclusive sob concorrência. A autorização vigente e a proteção por versão nas revisões devem ser preservadas.
 
+### Deduplicação antes de transcrever
+
+Pendência de FR-010, registrada na migração das rotas para Edge Functions (tarefa 8.3). Um reenvio explícito de registro de áudio com a mesma chave pode voltar a enviar o áudio ao provedor, porque a deduplicação persistente acontece depois da resposta da transcrição.
+
+Uma change futura deve reservar o comando antes do envio e tratar repetição, concorrência e resposta perdida sem nova transmissão automática. O fluxo deve preservar a autorização vigente por caso e a alternativa de relato por texto.
+
 ## Contrato de cada pacote implementável
 
 1. Escopo e exclusões, IDs FR/SC e decisões confirmadas.
