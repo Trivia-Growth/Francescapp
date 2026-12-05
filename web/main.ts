@@ -4946,7 +4946,7 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
     solicitada ??
     (entradaGeral ? disponiveis.find((item) => item.id === 'configuracao') : undefined) ??
     disponiveis[0];
-  if (!area || (areaConhecida && !solicitada)) {
+  if (!area) {
     trocarRota('#carteira');
     fecharFicha();
     mostrarCarteira();
@@ -4966,8 +4966,10 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const vista = elemento('administracao-view');
   vista.hidden = false;
   marcarNavegacao('administracao', area.rotulo, area.id);
-  // A entrada geral fica no endereço exato da área mostrada e abre o índice compacto.
-  if (entradaGeral && area) trocarRota(`#administracao/${area.id}`);
+  // O endereço acompanha a área mostrada também quando a área pedida foi recusada.
+  const solicitacaoNegada = areaConhecida && !solicitada;
+  if (entradaGeral || solicitacaoNegada) trocarRota(`#administracao/${area.id}`);
+  if (solicitacaoNegada) aviso('workspace-feedback', ACESSO_NEGADO_ADMINISTRACAO, 'error');
   desenharIndiceAdministracao(
     elemento('administracao-abas'),
     elemento('administracao-caminho'),
