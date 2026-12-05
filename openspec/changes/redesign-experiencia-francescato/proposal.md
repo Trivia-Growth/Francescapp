@@ -27,4 +27,4 @@ Esta entrega afeta documentação de produto e design, auditoria, protótipo de 
 
 ## Agenda da operação · jornadas 2
 
-Destino de leitura para a equipe, com escala e turnos operacionais no período, filtros por caso e profissional e navegação à Ficha. Mantém a audiência por vínculo vigente para profissionais, inclusive Case Managers e profissionais com habilitação financeira. A família conserva sua agenda publicada. A realização de compromissos depende da decisão sobre a origem da agenda e segue na fatia 6 das jornadas.
+Destino de leitura para a equipe, com escala e turnos operacionais no período, filtros por caso e profissional e navegação à Ficha. Mantém a audiência por vínculo vigente para profissionais, inclusive Case Managers e profissionais com habilitação financeira. A família conserva sua agenda publicada. A realização de compromissos segue na fatia 6 das jornadas. O dono confirmou a origem interna, com Google como espelho opcional.

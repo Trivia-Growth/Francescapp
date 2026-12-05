@@ -51,6 +51,7 @@ import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
 const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
 const destinos = {
   home: { id: 'home', hash: '#home', rotulo: 'Seu dia', Icone: House },
+  agenda: { id: 'agenda', hash: '#agenda', rotulo: 'Agenda', Icone: CalendarDays },
   carteira: {
     id: 'carteira',
     hash: '#carteira',
@@ -541,7 +542,12 @@ export function NavegacaoCasca({
       })
     : [];
   const principais: LinkCasca[] = [
-    ...(!familia && estado.home ? [{ ...destinos.home, ativo: estado.destino === 'home' }] : []),
+    ...(!familia && estado.home
+      ? [
+          { ...destinos.home, ativo: estado.destino === 'home' },
+          { ...destinos.agenda, ativo: destino === 'agenda' },
+        ]
+      : []),
     {
       ...destinos.carteira,
       ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
@@ -575,7 +581,7 @@ export function NavegacaoCasca({
         ...(estado.agenda
           ? [
               {
-                id: 'agenda',
+                id: 'agenda-google',
                 rotulo: estado.agenda === 'configurar' ? 'Configurar agenda' : 'Abrir agenda',
                 Icone: CalendarDays,
                 executar: aoAbrirAgenda,
@@ -628,7 +634,10 @@ export function NavegacaoCasca({
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
     !familia &&
-    (destino === 'home' || destino === 'administracao' || (destino === 'carteira' && !caso));
+    (destino === 'home' ||
+      destino === 'agenda' ||
+      destino === 'administracao' ||
+      (destino === 'carteira' && !caso));
 
   const caminho = destino === 'administracao' ? '' : estado.pessoa || estado.area;
   const buscaveis = [...principais, ...operacao, ...contextuais, ...gestao, ...utilidades];

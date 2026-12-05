@@ -238,6 +238,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api' as const,
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',

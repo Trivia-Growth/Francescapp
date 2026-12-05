@@ -496,6 +496,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/agenda"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/agenda"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_6B1382B2425EC6F8D4314039"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/pacientes/casos"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/casos"
   status = 200
