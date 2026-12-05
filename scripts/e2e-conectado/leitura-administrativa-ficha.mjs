@@ -226,9 +226,6 @@ try {
         if (aba === 'escala-turnos') {
           await expect(pagina.getByText('Planejar turno', { exact: true })).toHaveCount(0);
         }
-        if (aba === 'pendencias') {
-          await expect(pagina.getByRole('button', { name: 'Resolver pendência' })).toHaveCount(0);
-        }
         if (aba === 'execucao-cuidado') {
           await expect(pagina.getByText('Termômetro digital do plantão.')).toBeVisible();
           await expect(

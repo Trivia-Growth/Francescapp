@@ -19,7 +19,7 @@ trabalho=$(mktemp -d)
 export FFCM_PILHA_DIR="$trabalho/pilha" FFCM_PILHA_SUPAVISOR=1
 export FFCM_APP_ORIGIN=http://localhost:55427 FFCM_INTEGRACOES_SIMULADAS=1
 export FFCM_AUTH_ATIVADO=true FFCM_PACIENTES_ATIVADO=true
-export FFCM_ANAMNESE_ATIVADA=true FFCM_HISTORICO_ANAMNESE_ATIVADO=true
+export FFCM_ANAMNESE_ATIVADA=true
 edge= servidor=
 limpar() {
   status=$?
@@ -31,7 +31,15 @@ limpar() {
       [ ! -f "$log" ] || tail -15 "$log" >&2
     done
   fi
-  "$local/pilha.sh" parar || status=1
+  diretorio_pilha=$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.workdir" }}' supabase_db_ffcmapp 2>/dev/null || :)
+  if [ "$diretorio_pilha" = "$FFCM_PILHA_DIR" ]; then
+    # Apenas os PIDs iniciados acima podem ser encerrados na porta HTTP.
+    FFCM_EDGE_PORTA=0 "$local/pilha.sh" parar || status=1
+    if [ "$(docker inspect --format '{{.State.Running}}' supabase_db_ffcmapp 2>/dev/null || :)" = true ]; then
+      echo 'A pilha descartável continua de pé após o encerramento.' >&2
+      status=1
+    fi
+  fi
   rm -rf -- "$trabalho"
   exit "$status"
 }
@@ -47,7 +55,7 @@ docker exec -i supabase_db_ffcmapp psql -Xq -U supabase_admin -d postgres -v ON_
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 select gen_random_uuid(),chave,'true','booleano','Prova D5','servidor'
 from unnest(array['ffcm.turno.ativo','ffcm.ficha_plantao.ativo','ffcm.anamnese.ativa',
- 'ffcm.anamnese.historico_ativo','ffcm.pendencias.ativas']) s(chave)
+ 'ffcm.pendencias.ativas']) s(chave)
 on conflict (chave) do update set valor=excluded.valor,exposicao=excluded.exposicao;
 SQL
 

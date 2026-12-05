@@ -362,7 +362,7 @@ O sistema SHALL distinguir pré-carga de módulo estático e leitura de dados pr
 
 ### Requirement: VIS-037 — Consulta administrativa auditada na Ficha
 
-A Ficha SHALL permitir à Administradora admitida consultar Anamnese, escala de turnos, pendências escritas do plantão e catálogo de execução de qualquer caso. O servidor SHALL conferir a sessão e o banco SHALL confirmar perfil e operação e auditar cada leitura permitida, com ator, instante, caso e seção.
+A Ficha SHALL permitir à Administradora admitida consultar a versão atual da Anamnese, escala de turnos, pendências escritas do plantão e catálogo de execução de qualquer caso. O servidor SHALL conferir a sessão e o banco SHALL confirmar perfil e operação e auditar cada leitura permitida, com ator, instante, caso e seção.
 
 #### Scenario: SC-VIS-037-A — Consulta administrativa sem vínculo
 

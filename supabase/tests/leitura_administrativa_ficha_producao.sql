@@ -88,7 +88,6 @@ begin
    for caso in select id from casos_d5 union all select ausente loop
     for pedido in select * from (values
      ('anamnese_privada','api.ler_anamnese','{}'::jsonb,true),
-     ('historico_anamnese_privada','api.ler_anamnese','{}',true),
      ('turno_grupo3_privado','api.consultar_escala_turno','{}',true),
      ('ficha_plantao_privado','api.consultar_ficha_plantao','{}',true),
      ('turno_execucao','api.consultar_catalogo_turno','{}',true),
@@ -97,6 +96,9 @@ begin
         "inicio_previsto":"2026-12-05T09:00:00-03","fim_previsto":"2026-12-05T13:00:00-03","chave_idempotencia":"d5-escala"}',false),
      ('turno_execucao','api.configurar_catalogo_turno','{"tipo":"temperatura","ativo":false}',false),
      ('ficha_plantao_privado','api.consultar_ficha_plantao','{"turno_id":null}',false),
+     ('ficha_plantao_privado','api.resolver_pendencia_plantao',
+      '{"registro_id":"d5600000-0000-4000-8000-000000000001","id":"d5600000-0000-4000-8000-000000000002",
+        "versao_esperada":1,"chave_idempotencia":"d5-pendencia"}',false),
      ('turno_execucao','api.consultar_concessoes_medicacao_turno','{}',false),
      ('anamnese_privada','api.gravar_anamnese','{}',false)
     ) operacoes(rpc,acao,campos,d5) loop
@@ -117,7 +119,7 @@ begin
        raise exception 'D5_AUTORIZACAO: %, %, %, %', pedido.acao, ator.perfil, caso, resposta;
      end if;
      if permitido and pedido.rpc = 'anamnese_privada'
-      and resposta->'pode_editar' is distinct from to_jsonb(ator.perfil = 'profissional') then
+      and resposta->'pode_editar' is distinct from case when ator.perfil = 'administrador' then 'false'::jsonb end then
        raise exception 'D5_ANAMNESE_EDICAO';
      end if;
      if permitido and pedido.acao = 'api.consultar_escala_turno'
@@ -167,6 +169,7 @@ begin
   end loop;
   if has_function_privilege(papel,'operacao.autorizar_execucao_turno(jsonb,text[])','EXECUTE')
    or has_function_privilege(papel,'api.anamnese_operacao_privada(jsonb)','EXECUTE')
+   or has_function_privilege(papel,'api.historico_anamnese_privada(jsonb)','EXECUTE')
    or (papel <> 'authenticated' and (
     has_function_privilege(papel,'api.anamnese_privada(jsonb)','EXECUTE')
     or has_function_privilege(papel,'api.turno_grupo3_privado(jsonb)','EXECUTE')

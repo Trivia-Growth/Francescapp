@@ -77,11 +77,8 @@ begin
  perform pg_temp.ajustar_gate_d5('api.anamnese_operacao_privada(jsonb)',
   $antes$ return jsonb_build_object('ok',true,'dados',resultado,'request_id',req,'repeticao',repeticao);$antes$,
   $depois$ return jsonb_build_object('ok',true,'dados',resultado,'request_id',req,'repeticao',repeticao)
-   || case when acao = 'api.ler_anamnese' then jsonb_build_object('pode_editar', vinculado) else '{}'::jsonb end;$depois$);
-
- perform pg_temp.ajustar_gate_d5('api.historico_anamnese_operacao_privada(jsonb)',
-  ' if autorizado then' || chr(10) || '  perform 1 from cadastro.acesso_paciente',
-  ' if autorizado and perfil is distinct from ''administrador'' then' || chr(10) || '  perform 1 from cadastro.acesso_paciente');
+   || case when acao = 'api.ler_anamnese' and not vinculado
+     then jsonb_build_object('pode_editar', false) else '{}'::jsonb end;$depois$);
 
  if not tinha_create then revoke create on schema api from ffcmapp_anamnese_owner; end if;
  if not tinha_set then

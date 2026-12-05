@@ -831,7 +831,7 @@ export function TelaAnamnese({
               </p>
             </>
           ) : null}
-          {oferecerHistorico ? (
+          {consulta.podeEditar && oferecerHistorico ? (
             <section data-historico="" className="grid min-w-0 justify-items-start gap-3">
               <h3 className="m-0 font-sans text-item">Histórico de versões</h3>
               <Botao

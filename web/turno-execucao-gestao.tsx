@@ -110,6 +110,7 @@ export function GestaoExecucaoTurno({
     if (!viva() || ocupadaRef.current || tentativaRef.current || !(await podeRedesenhar())) return;
     definirOcupada(true);
     definirErroCatalogo(false);
+    definirCatalogo(null);
     const catalogoPedido = administrador
       ? servico.catalogo().then(
           (tipos) => {
@@ -141,7 +142,7 @@ export function GestaoExecucaoTurno({
       definirCursorFamiliar(familia?.proximo_cursor ?? null);
       redesenhar();
       definirCarregado(true);
-      definirStatus('Permissões e configuração consultadas.');
+      definirStatus('Permissões de gestão consultadas.');
     } catch (erro) {
       definirPodeGerir(false);
       falha(erro);
