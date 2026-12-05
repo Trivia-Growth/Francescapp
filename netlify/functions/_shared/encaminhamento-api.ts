@@ -34,12 +34,12 @@ import { createHash } from 'node:crypto';
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
 // E12: domínios novos sem uma função legada para reversão por caminho.
-export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'operacao'];
+export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'avisos-familia', 'operacao'];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
-  /** O mesmo padrão declarado em `config.path` da função Netlify e em `caminhos` da Edge. */
+  /** Padrão do encaminhamento declarado nos runtimes do domínio quando existem. */
   padrao: string;
   /** Domínio: Edge Function de domínio (D7), arquivo `netlify/functions/<funcao>.ts` e, na
    * agregadora `api` (E11), o domínio que atende o padrão. */
@@ -395,6 +395,11 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/acessos', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/avisos', funcao: 'avisos', destino: 'api' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/avisos',
+    funcao: 'avisos-familia',
+    destino: 'api',
+  },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
   {

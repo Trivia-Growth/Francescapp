@@ -890,7 +890,12 @@ function assinaturaSessao(atual: Sessao): string {
 }
 
 function registrarRota(id: string, secao: string, empilhar: boolean): void {
-  gravarRota(hashFicha(id, secao), empilhar ? 'push' : 'replace');
+  gravarRota(hashFicha(id, secao, itemDaRotaFicha(id, secao)), empilhar ? 'push' : 'replace');
+}
+
+function itemDaRotaFicha(id: string, secao: string): string | undefined {
+  const rota = lerRotaFicha(window.location.hash);
+  return rota?.id === id && rota.secao === secao ? rota.item : undefined;
 }
 
 /** Troca o fragmento sem empilhar histórico. O endereço sem fragmento é a home, então sair
@@ -1734,6 +1739,11 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
     } else acessoPerdido(erro);
   };
   return {
+    avisos: {
+      consultar: (cursor, sinal) => api.consultarAvisosFamilia(pacienteId, cursor, sinal),
+      marcar: (item, cursor, sinal) => api.marcarAvisoFamilia(pacienteId, item, cursor, sinal),
+      aoPerderAcesso: perdeuAcesso,
+    },
     consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
     consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
     consultarFeed: (sinal, cursor) =>
@@ -1901,9 +1911,10 @@ function secoesDaFicha(
               return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
             }
             const destaque =
-              id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
+              itemDaRotaFicha(paciente.id, id) ??
+              (id === 'diario' && retornoEmDestaque?.pacienteId === paciente.id
                 ? retornoEmDestaque.registroId
-                : undefined;
+                : undefined);
             retornoEmDestaque = undefined;
             pedirAreasDoDiario();
             // Sem entrada por áudio aqui de propósito: `transcricao-audio-relato` ainda não
@@ -1957,18 +1968,21 @@ function secoesDaFicha(
       {
         id: 'documentos',
         rotulo: 'Documentos',
-        compor: async (pendente) =>
+        compor: async (pendente) => {
+          const destaque = itemDaRotaFicha(paciente.id, 'documentos');
           // Família só lê (banco filtra por `audiencia='equipe_e_familia'`, migration
           // `20261124120000`); nunca anexa, então as categorias (só usadas pelo formulário de
           // envio) não precisam ser pedidas.
-          createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
+          return createElement((await import('./documentos-caso.js')).TelaDocumentosCaso, {
             pacienteId: paciente.id,
             servico: criarServicoDocumentosHttp(identidadeAtual),
             obterCategorias: () => [],
             acessoPerdido: acessoPerdidoDocumentos,
             alteracaoPendente: pendente,
             ehFamilia: true,
-          }),
+            destacarDocumento: destaque,
+          });
+        },
       },
       {
         id: 'orientacoes',

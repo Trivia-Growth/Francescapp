@@ -103,6 +103,33 @@ Estende o modelo de FR-072 com `audiencia = familia` e quatro tipos: `retorno_re
 - A família vê o sino no Portal.
 - Abrir o sino não registra ciência (regra já vigente em `pwa-e-avisos-no-app`).
 
+Na J8, o sino e a central pertencem ao acompanhamento aberto. A implementação usa o mesmo
+interruptor do Portal e os interruptores do Diário e dos Documentos. O contador parte da
+mesma projeção da lista, paginada por data com desempate estável. Cada marca é vinculada à pessoa
+e à versão da origem em `cadastro.aviso_leitura`. J5 e J9 vão ligar as fontes de compromisso
+e de revisão do plano a essa projeção.
+
+A J5 fornece `operacao.compromissos_avisos_familia(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`. A projeção da J8 usa SQL estático quando a
+assinatura existe e `ffcmapp_portal_familia_owner` tem `EXECUTE`. A própria função da J5
+confere seu interruptor, o vínculo e a audiência da versão vigente.
+
+A J9 fornece `operacao.revisoes_plano_publicadas(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`, respeitando o vínculo e a publicação vigentes.
+A projeção privada da J8 consulta essa assinatura por SQL estático quando o papel
+`ffcmapp_portal_familia_owner` tem `EXECUTE` e enxerga `ffcm.plano.ativo` ligada.
+A migration da J9 concede esse acesso específico ao papel. O restante da RPC familiar
+continua usando a mesma projeção para listar, contar e marcar como lido.
+
+**Fronteiras da J8.** O navegador chama a agregadora `api` com o cookie e a sessão do fluxo.
+A RPC revalida o perfil familiar e trava o vínculo vigente durante a operação. Em acesso direto,
+o perfil da equipe, a sessão de outra pessoa e o caso sem vínculo são recusados. Quem compartilha
+um caso continua recebendo apenas a resposta ao próprio relato. A projeção elege a versão mais
+recente antes de filtrar audiência e situação, para que a retirada de uma publicação também retire
+o aviso. A reabertura do sino relê as fontes autorizadas. A marcação explícita grava a leitura
+individual e a auditoria, sem tocar nas marcas de ciência ou de último visto do Portal. O papel
+do Portal lê apenas referências das origens, deixando o conteúdo para suas rotas autorizadas.
+
 ### 7. Cadência de revisão
 
 `cadastro.cadencia_revisao_plano` guarda caso, intervalo em dias (padrão 30) e vigência versionada.

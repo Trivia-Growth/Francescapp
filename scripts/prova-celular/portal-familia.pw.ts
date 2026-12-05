@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  avisosDe,
   corte,
   corteNovo,
   cursorOpaco,
@@ -71,16 +72,20 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
     await expect(
       page.getByRole('region', { name: 'Objetivos do Plano' }).locator('[aria-busy=true]'),
     ).toBeVisible();
-    expect(estado.pedidos.map(({ pathname }) => pathname).sort()).toEqual(
-      [
-        sessoes.familiar,
-        vinculos,
-        portalGabriel,
-        planoGabriel,
-        `${vinculos}/${gabriel.id}/acompanhamento`,
-        secaoDe(gabriel.id, 'ultimo-turno-compartilhado'),
-      ].sort(),
-    );
+    await expect(page.getByRole('button', { name: 'Avisos', exact: true })).toBeVisible();
+    await expect
+      .poll(() => estado.pedidos.map(({ pathname }) => pathname).sort())
+      .toEqual(
+        [
+          sessoes.familiar,
+          vinculos,
+          portalGabriel,
+          avisosDe(gabriel.id),
+          planoGabriel,
+          `${vinculos}/${gabriel.id}/acompanhamento`,
+          secaoDe(gabriel.id, 'ultimo-turno-compartilhado'),
+        ].sort(),
+      );
   } finally {
     liberarPlano();
   }
