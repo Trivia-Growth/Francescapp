@@ -455,8 +455,29 @@ export const metadadosAadNivelObjetivoSchema = z
   })
   .strict();
 
+// FR-104/FR-105: local do compromisso e motivos do pedido de remarcação.
+const metadadosAadCompromissoCasoSchema = z.discriminatedUnion('tabela', [
+  z
+    .object({
+      tabela: z.literal('cadastro.compromisso_caso_versao'),
+      registro_id: uuidSchema,
+      campo: z.literal('local'),
+      formato: formatoCifraSchema,
+    })
+    .strict(),
+  z
+    .object({
+      tabela: z.literal('cadastro.pedido_remarcacao'),
+      registro_id: uuidSchema,
+      campo: z.enum(['motivo', 'motivo_decisao']),
+      formato: formatoCifraSchema,
+    })
+    .strict(),
+]);
+
 export const metadadosAadSchema = z.union([
   metadadosAadNivelObjetivoSchema,
+  metadadosAadCompromissoCasoSchema,
   z
     .object({
       tabela: z.literal('cadastro.portal_familia_publicacao'),

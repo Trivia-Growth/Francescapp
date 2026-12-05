@@ -96,10 +96,10 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 - [x] 6.3 Gestão do caso na Ficha liberada pelo servidor: Acesso da família e Exportação para o CM responsável. Evidência: na mesma prova conectada, a Ficha de P31 (responsável) tem as duas seções e a de P34 (só atua) não tem nenhuma.
 - [x] 6.4 Ativação da J4a. Evidência no `estado.md` (05/12/2026): gate de ativação, teste SQL de autorização positivo e negativo, prova conectada; revisão independente PASS.
 
-**J4b · Equipe do caso pelo CM** (PR seguinte)
+**J4b · Equipe do caso pelo CM** (`claude/jornadas-equipe-caso`, PR #231, base `main` depois do #228)
 
-- [ ] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação).
-- [ ] 6.6 Seção Equipe com acesso na Gestão do caso para o CM responsável e ativação da J4b.
+- [x] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação). Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-equipe-caso-local.sh` → saída 0 (05/12/2026), com titular e substituto aceitos; CM de outro caso, responsável sem vínculo, profissional comum, família, ex-responsável, substituição caduca (inclusive com reserva aberta antes) e vínculo revogado recusados sem efeito e auditados; Administradora inalterada. Rollback provado localmente (corpos e ACL de volta ao md5 anterior).
+- [ ] 6.6 Seção Equipe com acesso na Gestão do caso para o CM responsável e ativação da J4b. Tela e prova conectada ok e revisão independente PASS (05/12/2026, ver `estado.md`); pendente: pr-pronto e CI verde.
 
 **Aceite:** cenários de FR-102 e FR-103.
 
@@ -111,10 +111,10 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Migrations:** tabela, catálogo de tipos, RLS, RPCs e projeções.
 **Dependências:** J2 mergeada. A tarefa 0.1 está decidida (absorção da agenda local).
 
-- [ ] 7.0 Ajustar o delta de `agenda-local-e-lembretes` (FR-089) para o compromisso do caso e migrar seus lembretes para avisos no app, sem tabela paralela.
-- [ ] 7.1 Testes SQL: criar com vínculo; sem vínculo é negado; colega recebe só horário e tipo; audiência `equipe` não chega à família; correção preserva a versão.
-- [ ] 7.2 Escrita e leitura nas telas.
-- [ ] 7.3 Portal lendo compromissos do caso. A publicação manual de compromisso deixa de ser oferecida.
+- [ ] 7.0 Ajustar o delta de `agenda-local-e-lembretes` (FR-089) para o compromisso do caso e migrar seus lembretes para avisos no app, sem tabela paralela. **(05/12/2026) Parcial:** a reconciliação está registrada no topo da proposta e das tarefas de `agenda-local-e-lembretes` (compromisso local = compromisso do caso, sem tabela paralela). Os lembretes declarados pela própria pessoa ainda não existem e ficam como pendência explícita.
+- [x] 7.1 Testes SQL: criar com vínculo; sem vínculo é negado; colega recebe só horário e tipo; audiência `equipe` não chega à família; correção preserva a versão. **(05/12/2026)** `supabase/tests/compromissos_caso_local.sql` pelo runner `scripts/testar-compromissos-caso-local.sh` (via `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh`): passou, com interruptor, atestado, sessão alheia, família na RPC da equipe, outro caso, profissional não vinculado, colega sem conteúdo e sem alteração, CM e Administradora, retirada da família, conflito de versão, revogação e auditoria.
+- [x] 7.2 Escrita e leitura nas telas. **(05/12/2026)** Agenda da operação com compromissos na mesma grade dos turnos, criação, alteração e cancelamento em diálogo, filtros por caso e profissional e falha isolada por bloco. `web/compromissos-caso.test.tsx` (5 testes) e `netlify/functions/_shared/compromissos-caso.test.ts` (7 testes) passaram. Pela Ficha: não entrou; a criação parte da Agenda com o caso do filtro pré-selecionado.
+- [x] 7.3 Portal lendo compromissos do caso. A publicação manual de compromisso deixa de ser oferecida. **(05/12/2026)** A leitura consolidada do acompanhamento junta os compromissos de audiência familiar às publicações antigas; nenhuma tela oferece a publicação manual de compromisso (a rota antiga segue só para leitura e retirada das existentes). `acompanhamento-familia.test.ts` e `portal-familia-acompanhamento.test.tsx` continuam verdes.
 - [ ] 7.4 Ativação. O espelho Google fica como tarefa futura opcional, sem bloquear.
 
 **Aceite:** cenários de FR-104.
@@ -167,7 +167,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Servidor:** `cadastro.pedido_remarcacao`, regra de 24 h no banco, aceite com nova versão do compromisso e avisos J8.
 **Dependências:** J5, J8.
 
-- [ ] 10.1 Testes SQL: 48 h aceito; 20 h recusado; família de outro caso negada; aceite versiona.
+- [x] 10.1 Testes SQL: 48 h aceito; 20 h recusado; família de outro caso negada; aceite versiona. **(05/12/2026)** Mesmo arquivo da 7.1: 48 h aberto, 20 h recusado no banco, família de outro caso e profissional negados na decisão, aceite com versão nova e anterior preservada, recusa com motivo, aviso só para quem pediu e pedido duplicado recusado.
 - [ ] 10.2 Telas e ativação.
 
 **Aceite:** cenários de FR-105.
@@ -220,7 +220,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Servidor:** `GET /api/busca`, chamando as leituras autorizadas de cada domínio. Medição antes de qualquer índice.
 **Dependências:** J5, e J1 para o lugar da busca no topo.
 
-- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza.
+- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. **(05/12/2026, J5 #233)** A fonte de compromissos `operacao.compromissos_busca(integer)` já tem a prova SQL por perfil (sem vínculo vazio, família só o familiar, colega sem conteúdo); a prova da busca em si segue com a J14.
 - [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
@@ -318,7 +318,7 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
   - quem não tem acesso ao plano é recusado;
   - a família lê só o publicado;
   - o histórico preserva as versões.
-  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261209500000`, branch `claude/b4-objetivos-gas`).
+  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261210950000`, branch `claude/b4-objetivos-gas`).
 - [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
 - [ ] 19.3 Ativação.
 

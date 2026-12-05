@@ -6,7 +6,7 @@
 create role ffcmapp_central_atencao_owner nologin nobypassrls;
 grant usage on schema operacao to ffcmapp_central_atencao_owner;
 \ir ../migrations/20261208300000_revisao_plano.sql
-\ir ../migrations/20261209500000_progresso_objetivos.sql
+\ir ../migrations/20261210950000_progresso_objetivos.sql
 
 begin;
 -- Monta o comando como a Edge: duas provas assinadas no mesmo pedido, uma para a J9 e outra para B4.

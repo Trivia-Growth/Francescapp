@@ -634,3 +634,50 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
     color: #d6bd85;
   }
 }
+
+/* J5 e J6: compromisso do caso na Agenda da família. */
+.portal-familia-compromisso-caso {
+  display: grid;
+  gap: .375rem;
+  margin-top: .375rem;
+}
+.portal-familia-compromissos li[data-cancelado] strong,
+.portal-familia-compromissos li[data-cancelado] time {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.portal-familia-pedido {
+  margin: 0;
+  padding: .5rem .75rem;
+  border-radius: var(--radius-field);
+  background: var(--superficie-2);
+  font-size: var(--texto-1);
+}
+.portal-familia-pedido[data-estado="recusado"] {
+  background: var(--aviso-superficie);
+  color: var(--aviso-texto);
+}
+.portal-familia-compromisso-caso button.portal-familia-link {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.portal-familia-erro-pedido {
+  margin: 0;
+  color: var(--error);
+}
+.portal-familia-erro-pedido:empty {
+  display: none;
+}
+
+/* J14: compromisso aberto pela busca global. */
+.portal-familia-compromissos li[data-destaque] {
+  border-radius: var(--radius-field);
+  outline: 2px solid var(--color-francescato-ouro);
+  outline-offset: 4px;
+}
