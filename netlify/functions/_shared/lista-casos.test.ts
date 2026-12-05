@@ -340,3 +340,47 @@ it('busca e projeta o responsável autorizado para administrador', async () => {
     responsavel_nome: 'Ágata Souza',
   });
 });
+
+it('lê Etapas em paralelo ao enriquecimento e mantém a recusa de Etapas fechando a resposta', async () => {
+  // Diagnóstico de 05/12/2026: cada RPC em série custava segundos com o banco em swap.
+  const portas = await cenario(['Pessoa A', 'Pessoa B']);
+  let liberarEnriquecer!: () => void;
+  const enriquecerOriginal = portas.enriquecer.getMockImplementation();
+  portas.enriquecer.mockImplementationOnce(async (entrada) => {
+    await new Promise<void>((resolver) => {
+      liberarEnriquecer = resolver;
+    });
+    return enriquecerOriginal?.(entrada);
+  });
+  const lerEtapas = vi.fn(async (pacientes: string[]) => ({
+    itens: pacientes.map((paciente_id) => ({ paciente_id, etapa: 'planejamento' })),
+  }));
+  const resposta = consultarListaCasos(pedido({ limite: 20 }), { ...portas, lerEtapas });
+  await vi.waitFor(() => expect(lerEtapas).toHaveBeenCalledTimes(1));
+  expect(portas.enriquecer).toHaveBeenCalledTimes(1);
+  liberarEnriquecer();
+  const corpo = await (await resposta).json();
+  expect(corpo.dados.itens).toMatchObject([
+    { id: id(1), etapa: 'planejamento' },
+    { id: id(2), etapa: 'planejamento' },
+  ]);
+
+  const negada = await consultarListaCasos(pedido({ limite: 20 }), {
+    ...portas,
+    lerEtapas: async () => ({ erro: { codigo: 'sem_permissao' } }),
+  });
+  expect(negada.status).toBe(403);
+  expect(await negada.json()).not.toHaveProperty('dados');
+});
+
+it('falha do enriquecimento não deixa a leitura de Etapas em paralelo sem tratamento', async () => {
+  const portas = await cenario(['Pessoa A']);
+  portas.enriquecer.mockResolvedValueOnce({ erro: { codigo: 'sem_permissao' } });
+  const lerEtapas = vi.fn(async () => {
+    throw new Error('etapas fora do ar');
+  });
+  const negada = await consultarListaCasos(pedido({ limite: 20 }), { ...portas, lerEtapas });
+  expect(negada.status).toBe(403);
+  const falhaEtapas = await consultarListaCasos(pedido({ limite: 20 }), { ...portas, lerEtapas });
+  expect(falhaEtapas.status).toBe(503);
+});

@@ -442,6 +442,17 @@ export async function consultarListaCasos(
       if (lote === maximoLotes - 1) throw new FalhaLista('limite_excedido');
     }
     const ids = selecionados.map(({ id }) => id);
+    // Etapas só depende dos IDs da página e autoriza por conta própria no banco: corre em
+    // paralelo ao enriquecimento em vez de somar mais uma RPC em série (diagnóstico de
+    // 05/12/2026, Nano em swap). A recusa de Etapas continua derrubando a resposta abaixo, e o
+    // resultado só é usado depois que o enriquecimento confirmou o acesso a cada caso.
+    const etapasEmVoo =
+      portas.lerEtapas && ids.length > 0
+        ? portas.lerEtapas(ids, crypto.randomUUID()).then(
+            (valor) => ({ ok: true as const, valor }),
+            (falha: unknown) => ({ ok: false as const, falha }),
+          )
+        : undefined;
     let detalhes = await enriquecer(ids, true);
     const agora = new Date();
     const hoje = diaCivil.format(agora);
@@ -484,9 +495,11 @@ export async function consultarListaCasos(
           : {}),
       });
     }
-    if (portas.lerEtapas && itens.some((item) => item.codigo !== undefined)) {
+    if (etapasEmVoo && itens.some((item) => item.codigo !== undefined)) {
       pararSeCancelado();
-      const leitura = await portas.lerEtapas(ids, crypto.randomUUID());
+      const resultadoEtapas = await etapasEmVoo;
+      if (!resultadoEtapas.ok) throw resultadoEtapas.falha;
+      const leitura = resultadoEtapas.valor;
       const recusa = z.object({ erro: z.object({ codigo: codigoErroSchema }) }).safeParse(leitura);
       if (
         recusa.success &&
