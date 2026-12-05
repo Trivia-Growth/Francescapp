@@ -506,6 +506,31 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   { padrao: '/api/financeiro/apuracoes', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/casos/:paciente_id/receita', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/casos/:paciente_id/avulsos-sugeridos',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/extrato', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/contratos', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/contratos/:contrato_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/cobrancas', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/cobrancas/:cobranca_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/recebimentos', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/recebimentos/:recebimento_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
   { padrao: '/api/admin/papel-declarado', funcao: 'papel-declarado', destino: 'api' },
   { padrao: '/api/agenda/realizacao', funcao: 'realizacao-compromisso', destino: 'api' },
   {

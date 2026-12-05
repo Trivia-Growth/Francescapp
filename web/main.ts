@@ -6,6 +6,8 @@ import {
   createElement,
   createRef,
   Fragment,
+  lazy,
+  Suspense,
   type ReactElement,
   type ComponentProps,
   useLayoutEffect,
@@ -100,6 +102,7 @@ import {
   type PropsPainelAgenda,
   TelaHomeProfissional,
 } from './home-profissional.js';
+import type { PropsHoje } from './hoje-profissional-vinculo.js';
 import { PainelMeusCasos } from './meus-casos.js';
 import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
@@ -1425,6 +1428,7 @@ function SecaoExecucaoTurno({
   atual,
   pendente,
   comTurno,
+  confirmarAberturaNoBotao,
   m,
 }: {
   pacienteId: string;
@@ -1432,6 +1436,7 @@ function SecaoExecucaoTurno({
   atual: Sessao;
   pendente: (valor: boolean) => void;
   comTurno: boolean;
+  confirmarAberturaNoBotao?: boolean;
   m: ModulosTurno;
 }) {
   const [tela, definirTela] = useState<ReactElement | null>(null);
@@ -1490,6 +1495,7 @@ function SecaoExecucaoTurno({
         };
       },
       conversao,
+      confirmarAberturaNoBotao,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
       // antes de ser aberta. Esconder a seção não autoriza nada — servidor e banco decidem.
       criarServicosFicha: () => ({
@@ -1515,7 +1521,7 @@ function SecaoExecucaoTurno({
       ativa = false;
       servico.desmontar();
     };
-  }, [pacienteId, nomeCaso, atual, pendente, comTurno, m]);
+  }, [pacienteId, nomeCaso, atual, pendente, comTurno, confirmarAberturaNoBotao, m]);
 
   return tela;
 }
@@ -1827,7 +1833,7 @@ function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
   acessoPerdido: (erro: unknown) => boolean,
-  intencao: { atual: AtalhoCaso | 'novo-objetivo' | undefined },
+  intencao: { atual: AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | undefined },
   comandosEquipe: ComandosDetalheEquipe,
 ): SecaoFicha[] {
   const acessoPerdidoDocumentos = (erro: unknown) => {
@@ -2285,15 +2291,19 @@ function secoesDaFicha(
       id: 'meu-turno',
       rotulo: 'Meu turno',
       // Visibilidade organiza a ficha; autorização continua no servidor e banco.
-      compor: async (pendente) =>
-        createElement(SecaoExecucaoTurno, {
+      compor: async (pendente) => {
+        const confirmarAberturaNoBotao = intencao.atual === 'abrir-turno-hoje';
+        if (confirmarAberturaNoBotao) intencao.atual = undefined;
+        return createElement(SecaoExecucaoTurno, {
           pacienteId: paciente.id,
           nomeCaso: paciente.nome_preferencia ?? paciente.nome,
           atual,
           pendente,
           comTurno: true,
+          confirmarAberturaNoBotao,
           m: await carregarTurno(),
-        }),
+        });
+      },
     });
   if (atual.usuario.perfil === 'administrador')
     secoes.push({
@@ -2615,7 +2625,7 @@ function abrirFicha(
   paciente: PacienteFicha,
   secao: string | undefined,
   empilhar: boolean,
-  atalhoInicial?: AtalhoCaso,
+  atalhoInicial?: AtalhoCaso | 'abrir-turno-hoje',
 ): void {
   encerrarResumoCarteira();
   const atual = sessao;
@@ -2635,7 +2645,9 @@ function abrirFicha(
   casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
-  const intencao = { atual: atalhoInicial as AtalhoCaso | 'novo-objetivo' | undefined };
+  const intencao = {
+    atual: atalhoInicial as AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | undefined,
+  };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
     atual.usuario.perfil !== 'familia' && (modo === 'google' || modo === 'interno')
@@ -2792,7 +2804,10 @@ let catalogoCarteiraRecusado = false;
 let erroCarteira: { mensagem: string; paginaConfirmada: boolean } | undefined;
 let carregandoCarteira = false;
 let atualizandoCarteira = false;
-let homeEditorial: PropsHomeProfissional | null = null;
+const TelaHoje = lazy(() =>
+  import('./hoje-profissional-vinculo.js').then(({ TelaHoje }) => ({ default: TelaHoje })),
+);
+let homeEditorial: (PropsHomeProfissional & { hoje?: PropsHoje }) | null = null;
 type PedidoCadastro = { entrada: CriarPaciente; chave: string };
 let cadastroPendente: PedidoCadastro | null = null;
 let cadastroEmRevalidacao: { usuarioId: string; pedido: PedidoCadastro } | null = null;
@@ -3776,7 +3791,10 @@ const areasAdministracao: AreaAdministracao[] = [
       (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
     carregar: async () =>
       createElement((await import('./financeiro.js')).TelaFinanceiro, {
-        servico: criarServicoFinanceiroHttp(identidadeAtual),
+        // Receita da família (J12a): só Financeiro e Administradora; o banco nega os demais.
+        servico: criarServicoFinanceiroHttp(identidadeAtual, {
+          receita: ['administrador', 'financeiro'].includes(sessao?.usuario.perfil ?? ''),
+        }),
       }),
   },
   {
@@ -3897,7 +3915,8 @@ function encerrarResumoCarteira(): void {
 }
 
 function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): void {
-  const emHome = destinoCasca === 'home' && homeEditorial && !homeView.hidden;
+  const emHome =
+    destinoCasca === 'home' && homeEditorial && !homeEditorial.hoje && !homeView.hidden;
   const emCasos = destinoCasca === 'carteira' && !listaView.hidden && !seletorEmUso();
   if (
     !usaCarteiraEditorial() ||
@@ -4109,13 +4128,33 @@ function painelMeusCasos() {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
+  const hoje = homeEditorial.hoje;
+  // As entradas da Central e do Hoje liberam recortes depois dos avisos.
   const central = sessao?.usuario.perfil === 'administrador';
   if (
     revisaoAvisosConcluida === revisaoAvisos &&
-    (central || (resumoCarteira && !resumoCarteira.emVoo))
+    (hoje || central || (resumoCarteira && !resumoCarteira.emVoo))
   )
     homeEditorial.liberarRecortes = true;
+  const meusCasos = painelMeusCasos();
+  const lembretesDeRevisao =
+    homeEditorial.liberarRecortes && sessao ? lembretesDaSessao(sessao.session_id) : undefined;
+  if (hoje) {
+    flushSync(() =>
+      arvoreHome.render(
+        createElement(
+          Suspense,
+          { fallback: createElement('output', null, 'Preparando seu dia…') },
+          createElement(TelaHoje, {
+            ...hoje,
+            meusCasos,
+            lembretesDeRevisao,
+          }),
+        ),
+      ),
+    );
+    return;
+  }
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
   const agendaAcoes =
@@ -4134,12 +4173,10 @@ function desenharHomeEditorial(): void {
       : createElement(TelaHomeProfissional, {
           ...homeEditorial,
           ...agendaAcoes,
-          ...(homeEditorial.liberarRecortes && sessao
-            ? { lembretesDeRevisao: lembretesDaSessao(sessao.session_id) }
-            : {}),
+          lembretesDeRevisao,
           ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
-          meusCasos: painelMeusCasos(),
+          meusCasos,
         });
   flushSync(() => arvoreHome.render(tela));
 }
@@ -4666,6 +4703,45 @@ function mostrarHome(): void {
     ...comandos,
     ...(!registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
   };
+  if (
+    sessao.usuario.perfil === 'profissional' &&
+    sessao.usuario.funcao !== 'case_manager' &&
+    modoDeAcessoAtual() !== 'tecnica'
+  ) {
+    const identidade = identidadeAtual();
+    homeEditorial.hoje = {
+      usuarioId: sessao.usuario.id,
+      identidadeAtual: () => {
+        const atual = identidadeAtual();
+        return atual?.session_id === identidade?.session_id &&
+          atual?.usuario_id === identidade?.usuario_id &&
+          !controle.signal.aborted
+          ? atual
+          : null;
+      },
+      lerAgenda: lerAgendaOperacao,
+      listarCasos: (cursor, sinal) =>
+        api.listarPacientes(cursor, undefined, AbortSignal.any([sinal, controle.signal])),
+      acessoPerdido: homeEditorial.acessoPerdido,
+      aoAbrir: async (pessoa, destino, confirmarAbertura) => {
+        await api.confirmarVinculoPaciente(pessoa.id, controle.signal);
+        controle.signal.throwIfAborted();
+        const diario = destino === 'registrar-evolucao';
+        abrirFicha(
+          pessoa,
+          diario ? 'diario' : destino,
+          true,
+          confirmarAbertura ? 'abrir-turno-hoje' : destino,
+        );
+      },
+      aoRegistrar: (id) => {
+        esquecerGuardado(['diario', id]);
+        esquecerGuardado(['linha-tempo', id]);
+      },
+    };
+    desenharHomeEditorial();
+    return;
+  }
   if (sessao.usuario.perfil !== 'administrador') atualizarResumoCarteira(false);
   desenharHomeEditorial();
   atualizarAgenda();

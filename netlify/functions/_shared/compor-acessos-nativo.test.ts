@@ -10,6 +10,9 @@ vi.mock('./auth-nativo/operacao-protegida.ts', () => ({
   autorizarOperacaoNativa: mocks.autorizar,
 }));
 vi.mock('./cofre-nativo.ts', () => ({ carregarCofreNativo: mocks.cofre }));
+vi.mock('../../../supabase/functions/_shared/hmac-email-concessao.ts', () => ({
+  calcularHmacEmailConcessao: async () => 'e'.repeat(43),
+}));
 vi.mock('./configurar-dependencias-nativas.ts', () => ({
   configurarDependenciasNativas: () => ({ pool: {}, referencias: {}, keyIdAtestado: 'teste' }),
 }));

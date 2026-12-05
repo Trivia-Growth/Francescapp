@@ -266,3 +266,14 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
 - J4 (05/12/2026): se a exportação deve ser restrita ao CM responsável (hoje, qualquer profissional com vínculo; revisão do dono no sábado). Alerta à Administradora para responsável sem vínculo, sem conceder acesso (onde mostrar: Central da J3).
+
+## J10 · Limites de acesso e retenção
+
+O navegador pede a agenda com filtro do profissional, e `operacao.agenda_periodo` limita a projeção aos vínculos vigentes. A abertura da ficha confirma o vínculo. A confirmação do turno continua pelo ciclo de reserva, mutação e reconhecimento de `web/turno-proprio.tsx`. A indicação de passagem usa somente a existência de ciência pendente na Agenda do próprio turno. Abrir a Home não registra leitura da passagem.
+
+A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` e `inicio`. O tipo é o rótulo exibido. A projeção usa os compromissos previstos dos casos autorizados e aceita a leitura mínima de um compromisso de outro profissional do caso. O Hoje mostra a seção quando a leitura devolver itens.
+
+- **Caso ou papel fora do escopo.** Uma sessão válida pode tentar mudar o identificador ou repetir uma operação depois da revogação. O filtro do navegador é só apresentação. As rotas e RPCs existentes revalidam sessão, perfil e vínculo. O Diário de outro caso deve responder com recusa, inclusive quando o vínculo acaba depois da escolha no formulário.
+- **Compartilhamento indevido ou envio repetido.** A síntese rápida usa o contrato de evolução do Diário, mesmo controle de audiência e chave de idempotência. A opção de família começa desmarcada. Uma resposta incerta mantém a mesma entrada e chave para reconciliação. Em uma recusa por vínculo, o formulário retira os dados do caso e conserva em memória o texto digitado pela pessoa.
+- **Microfone e destino externo.** O fluxo de transcrição existente controla a permissão, o descarte do áudio e a revisão. O registro rápido limita a gravação a 15 segundos e mantém a entrada manual quando a função síncrona excede o prazo. Confirmar a revisão prepara o texto para gravar no Diário. A publicação exige ação separada. A política do navegador permite solicitar o microfone somente na própria origem e reproduzir o original por URL de objeto local.
+- **Conteúdo configurável.** A chave de modelos usa o catálogo administrativo com versão e auditoria. A disponibilidade do Diário projeta orientações genéricas validadas. O navegador renderiza os valores como texto.
