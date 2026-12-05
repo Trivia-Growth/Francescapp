@@ -1,5 +1,9 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type {
+  CompromissosCaso,
+  ItemCompromissoCaso,
+} from '../packages/contracts/src/compromisso-caso.js';
 import type {
   FiltrosAgendaOperacao,
   ItemAgendaOperacao,
@@ -10,7 +14,24 @@ import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { hashFicha } from './ficha-paciente.js';
+import type { ServicoCompromissos } from './compromissos-caso.js';
 import './agenda-operacao.css';
+
+// J5: a parte de compromissos só carrega quando o serviço existe (interruptor ligado na casca).
+const Compromissos = {
+  Cartao: lazy(() =>
+    import('./compromissos-caso.js').then((m) => ({ default: m.CompromissoAgenda })),
+  ),
+  Formulario: lazy(() =>
+    import('./compromissos-caso.js').then((m) => ({ default: m.FormularioCompromisso })),
+  ),
+  Pedidos: lazy(() =>
+    import('./compromissos-caso.js').then((m) => ({ default: m.PedidosRemarcacao })),
+  ),
+  Novo: lazy(() =>
+    import('./compromissos-caso.js').then((m) => ({ default: m.BotaoNovoCompromisso })),
+  ),
+};
 
 const fuso = 'America/Sao_Paulo';
 const formatoDia = new Intl.DateTimeFormat('sv-SE', { timeZone: fuso });
@@ -50,6 +71,10 @@ type LerAgenda = (
   sinal: AbortSignal,
 ) => Promise<ItemAgendaOperacao[]>;
 type Resultado = { chave: string } & ({ itens: ItemAgendaOperacao[] } | { erro: unknown });
+type ResultadoCompromissos = { chave: string } & ({ dados: CompromissosCaso } | { erro: unknown });
+type Entrada =
+  | { tipo: 'turno'; item: ItemAgendaOperacao }
+  | { tipo: 'compromisso'; item: ItemCompromissoCaso };
 
 function somarDias(dia: string, dias: number): string {
   const data = new Date(dia);
@@ -103,9 +128,14 @@ function TurnoAgenda({ item, dia }: { item: ItemAgendaOperacao; dia: string }) {
 export function AgendaOperacao({
   ler,
   revalidacao,
+  compromissos,
+  usuarioId,
 }: {
   ler: LerAgenda;
   revalidacao: number;
+  /** J5: ausente, a Agenda mostra só escala e turnos. */
+  compromissos?: ServicoCompromissos;
+  usuarioId?: string;
 }) {
   const hoje = formatoDia.format(new Date());
   const [dia, definirDia] = useState(hoje);
@@ -114,11 +144,32 @@ export function AgendaOperacao({
   const [profissional, definirProfissional] = useState('');
   const [tentativa, definirTentativa] = useState(0);
   const [resposta, guardarResposta] = useState<Resultado>();
+  const [respostaCompromissos, guardarCompromissos] = useState<ResultadoCompromissos>();
+  const [gravacoes, definirGravacoes] = useState(0);
+  const [formulario, definirFormulario] = useState<{
+    item?: Extract<ItemCompromissoCaso, { completo: true }>;
+  }>();
   const comeco = visao === 'Dia' ? dia : somarDias(dia, -((new Date(dia).getUTCDay() + 6) % 7));
   const quantidade = visao === 'Dia' ? 1 : 7;
   const inicio = inicioDoDia(comeco);
   const fim = inicioDoDia(somarDias(comeco, quantidade));
   const chave = `${comeco}/${quantidade}/${tentativa}/${revalidacao}`;
+  const chaveCompromissos = `${chave}/${gravacoes}`;
+
+  useEffect(() => {
+    if (!compromissos) return;
+    const controle = new AbortController();
+    const { signal } = controle;
+    void compromissos.ler({ inicio, fim }, signal).then(
+      (dados) => {
+        if (!signal.aborted) guardarCompromissos({ chave: chaveCompromissos, dados });
+      },
+      (erro: unknown) => {
+        if (!signal.aborted) guardarCompromissos({ chave: chaveCompromissos, erro });
+      },
+    );
+    return () => controle.abort();
+  }, [chaveCompromissos, inicio, fim, compromissos]);
 
   useEffect(() => {
     const controle = new AbortController();
@@ -136,13 +187,26 @@ export function AgendaOperacao({
 
   const atual = resposta?.chave === chave ? resposta : undefined;
   const itens = atual && 'itens' in atual ? atual.itens : [];
-  const casos = new Map(itens.map((i) => [i.paciente_id, i.paciente_nome]));
-  const equipe = new Map(
-    itens.map((i) => [
-      i.profissional_id,
-      i.profissional_nome ?? 'Profissional sem nome disponível',
-    ]),
-  );
+  const atualCompromissos =
+    respostaCompromissos?.chave === chaveCompromissos ? respostaCompromissos : undefined;
+  const dadosCompromissos =
+    atualCompromissos && 'dados' in atualCompromissos ? atualCompromissos.dados : undefined;
+  const itensCompromisso = dadosCompromissos?.itens ?? [];
+  const casos = new Map([
+    ...itens.map((i) => [i.paciente_id, i.paciente_nome] as const),
+    ...itensCompromisso.map((i) => [i.paciente_id, i.paciente_nome] as const),
+  ]);
+  const equipe = new Map([
+    ...itens.map(
+      (i) =>
+        [i.profissional_id, i.profissional_nome ?? 'Profissional sem nome disponível'] as const,
+    ),
+    ...itensCompromisso.flatMap((i) =>
+      i.completo
+        ? [[i.profissional_id, i.profissional_nome ?? 'Profissional sem nome disponível'] as const]
+        : [],
+    ),
+  ]);
   const casoAtual = casos.has(paciente) ? paciente : '';
   const profissionalAtual = equipe.has(profissional) ? profissional : '';
   const filtrados = itens.filter(
@@ -150,13 +214,20 @@ export function AgendaOperacao({
       (!casoAtual || i.paciente_id === casoAtual) &&
       (!profissionalAtual || i.profissional_id === profissionalAtual),
   );
+  const compromissosFiltrados = itensCompromisso.filter(
+    (i) =>
+      (!casoAtual || i.paciente_id === casoAtual) &&
+      (!profissionalAtual || (i.completo && i.profissional_id === profissionalAtual)),
+  );
   const dias = Array.from({ length: quantidade }, (_, indice) => {
     const data = somarDias(comeco, indice);
     const limite = inicioDoDia(somarDias(data, 1));
     const primeiro = inicioDoDia(data);
-    return {
-      data,
-      turnos: filtrados.filter((turno) => {
+    const doDia: Entrada[] = compromissosFiltrados
+      .filter((c) => formatoDia.format(new Date(c.inicio)) === data)
+      .map((item) => ({ tipo: 'compromisso', item }));
+    const turnosDoDia: Entrada[] = filtrados
+      .filter((turno) => {
         if (Date.parse(turno.inicio) >= Date.parse(limite)) return false;
         if (turno.observado_em) {
           const chegouAoDia = Date.parse(turno.observado_em) >= Date.parse(primeiro);
@@ -170,7 +241,13 @@ export function AgendaOperacao({
           Date.parse(turno.fim) > Date.parse(primeiro) ||
           Date.parse(turno.inicio) >= Date.parse(primeiro)
         );
-      }),
+      })
+      .map((item) => ({ tipo: 'turno', item }));
+    return {
+      data,
+      turnos: [...turnosDoDia, ...doDia].sort(
+        (a, b) => Date.parse(a.item.inicio) - Date.parse(b.item.inicio),
+      ),
     };
   });
   const periodo =
@@ -188,8 +265,17 @@ export function AgendaOperacao({
           <h2 id="agenda-operacao-titulo" tabIndex={-1}>
             Agenda
           </h2>
-          <p>Escala e turnos dos casos acompanhados.</p>
+          <p>
+            {compromissos
+              ? 'Escala, turnos e compromissos dos casos acompanhados.'
+              : 'Escala e turnos dos casos acompanhados.'}
+          </p>
         </div>
+        {compromissos && usuarioId && dadosCompromissos?.casos.length ? (
+          <Suspense fallback={null}>
+            <Compromissos.Novo aoAtivar={() => definirFormulario({})} />
+          </Suspense>
+        ) : null}
         <fieldset className="agenda-operacao-visoes">
           <legend className="sr-only">Visualização da agenda</legend>
           {visoes.map((opcao) => (
@@ -204,6 +290,26 @@ export function AgendaOperacao({
           ))}
         </fieldset>
       </header>
+      {compromissos ? (
+        <Suspense fallback={null}>
+          <Compromissos.Pedidos
+            servico={compromissos}
+            revalidacao={revalidacao * 1000 + gravacoes}
+            aoDecidir={() => definirGravacoes((n) => n + 1)}
+          />
+        </Suspense>
+      ) : null}
+      {atualCompromissos &&
+      'erro' in atualCompromissos &&
+      !(atualCompromissos.erro instanceof FalhaApi && atualCompromissos.erro.status === 404) ? (
+        <output className="agenda-compromissos-falha">
+          Os compromissos do caso não carregaram agora. A escala e os turnos abaixo seguem
+          atualizados.{' '}
+          <button type="button" onClick={() => definirGravacoes((n) => n + 1)}>
+            Tentar de novo
+          </button>
+        </output>
+      ) : null}
       <div className="agenda-operacao-controles">
         <div className="agenda-operacao-periodo">
           <h3 aria-live="polite">{periodo}</h3>
@@ -281,9 +387,15 @@ export function AgendaOperacao({
               )
             }
           />
-        ) : atual && filtrados.length === 0 ? (
+        ) : atual && filtrados.length === 0 && compromissosFiltrados.length === 0 ? (
           <EstadoVazio
-            titulo={itens.length ? 'Nenhum turno com esses filtros' : 'Sem turnos neste período'}
+            titulo={
+              itens.length || itensCompromisso.length
+                ? 'Nada com esses filtros'
+                : compromissos
+                  ? 'Sem turnos nem compromissos neste período'
+                  : 'Sem turnos neste período'
+            }
           />
         ) : atual ? (
           <div className="agenda-operacao-dias" data-visao={visao}>
@@ -303,9 +415,22 @@ export function AgendaOperacao({
                   </h4>
                   {turnos.length > 0 && (
                     <ul>
-                      {turnos.map((item) => (
-                        <TurnoAgenda item={item} dia={data} key={`${item.tipo}:${item.id}`} />
-                      ))}
+                      {turnos.map((entrada) =>
+                        entrada.tipo === 'turno' ? (
+                          <TurnoAgenda
+                            item={entrada.item}
+                            dia={data}
+                            key={`${entrada.item.tipo}:${entrada.item.id}`}
+                          />
+                        ) : (
+                          <Suspense fallback={null} key={`compromisso:${entrada.item.id}`}>
+                            <Compromissos.Cartao
+                              item={entrada.item}
+                              aoAlterar={(item) => item.completo && definirFormulario({ item })}
+                            />
+                          </Suspense>
+                        ),
+                      )}
                     </ul>
                   )}
                 </section>
@@ -313,6 +438,20 @@ export function AgendaOperacao({
           </div>
         ) : null}
       </Esqueleto>
+      {compromissos && usuarioId && dadosCompromissos && formulario ? (
+        <Suspense fallback={null}>
+          <Compromissos.Formulario
+            aberto
+            aoFechar={() => definirFormulario(undefined)}
+            aoSalvar={() => definirGravacoes((n) => n + 1)}
+            servico={compromissos}
+            casos={dadosCompromissos.casos}
+            usuarioId={usuarioId}
+            item={formulario.item}
+            casoInicial={casoAtual || undefined}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }

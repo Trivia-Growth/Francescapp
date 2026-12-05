@@ -24,6 +24,8 @@ import type { AdaptadorCifra } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import type { carregarCofreNativo } from './cofre-nativo.ts';
+import { lerCompromissosFamilia } from './compromissos-caso.ts';
+import { rotuloTipoCompromisso } from '../../../packages/contracts/src/compromisso-caso.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
 
@@ -256,6 +258,20 @@ export async function atenderAcompanhamentoFamilia(
         };
       }
     }
+    // Leitura em paralelo: falha ou interruptor desligado deixa só as publicações manuais.
+    const doCaso = gravar
+      ? null
+      : lerCompromissosFamilia(
+          {
+            cliente: contexto.cliente,
+            cofre,
+            keyIdAtestado,
+            usuarioId: usuario.data.user.id,
+            sessaoId,
+            signal: request.signal,
+          },
+          pacienteId,
+        );
     const agora = Date.now();
     const prova = await cofre.atestador.atestarEntrada(
       {
@@ -314,6 +330,20 @@ export async function atenderAcompanhamentoFamilia(
     const cifrada = acompanhamentoFamiliaRpcSchema.parse(resultado.data);
     if (cifrada.paciente_id !== pacienteId) return erro('servico_indisponivel');
     const dados = await projetarAcompanhamento(cifrada, cofre.cifra);
+    const sistema = (await doCaso) ?? [];
+    if (sistema.length) {
+      dados.compromissos = [
+        ...dados.compromissos,
+        ...sistema.map((caso) => ({
+          id: caso.id,
+          titulo: rotuloTipoCompromisso[caso.tipo],
+          inicio: caso.inicio,
+          fim: caso.fim,
+          profissional: null,
+          caso,
+        })),
+      ].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+    }
     request.signal.throwIfAborted();
     return Response.json({ dados, request_id: requestId }, { headers });
   } catch {

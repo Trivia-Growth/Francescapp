@@ -192,23 +192,17 @@ async function chamar(
     dados_canonicos: prova.dadosCanonicos,
   };
   return operacao === 'api.compromissos_caso'
-    ? contexto.cliente
-        .schema('api')
-        .rpc('compromissos_caso', {
-          p_sessao_id: contexto.sessaoId,
-          p_request_id: contexto.requestId,
-          p_comando: comando,
-        })
-        .abortSignal(contexto.signal)
-    : contexto.cliente
-        .schema('api')
-        .rpc('compromissos_familia', {
-          p_sessao_id: contexto.sessaoId,
-          p_request_id: contexto.requestId,
-          p_paciente_id: pacienteId,
-          p_comando: comando,
-        })
-        .abortSignal(contexto.signal);
+    ? contexto.cliente.schema('api').rpc('compromissos_caso', {
+        p_sessao_id: contexto.sessaoId,
+        p_request_id: contexto.requestId,
+        p_comando: comando,
+      })
+    : contexto.cliente.schema('api').rpc('compromissos_familia', {
+        p_sessao_id: contexto.sessaoId,
+        p_request_id: contexto.requestId,
+        p_paciente_id: pacienteId,
+        p_comando: comando,
+      });
 }
 
 async function projetarLista(dados: unknown, cifra: Cifra) {
@@ -334,13 +328,12 @@ export async function atenderCompromissosCaso(
   obterDependencias: () => DependenciasNativas,
 ): Promise<Response> {
   const requestId = crypto.randomUUID();
-  const erro = (codigo: CodigoErro, versaoAtual?: number) => {
-    const corpo = criarErroPublicoSemCampos(codigo, requestId);
-    return Response.json(
-      versaoAtual ? { ...corpo, erro: { ...corpo.erro, versao_atual: versaoAtual } } : corpo,
-      { status: statusErroHttp[codigo], headers },
-    );
-  };
+  // O 409 de versão fica sem a versão vigente: a tela relê a Agenda antes de tentar de novo.
+  const erro = (codigo: CodigoErro) =>
+    Response.json(criarErroPublicoSemCampos(codigo, requestId), {
+      status: statusErroHttp[codigo],
+      headers,
+    });
   const url = new URL(request.url);
   const rota = identificarRota(request.method, url.pathname);
   if (!rota) return erro('nao_encontrado');
@@ -479,7 +472,7 @@ export async function atenderCompromissosCaso(
     signal.throwIfAborted();
     if (resultado.error) return erro(gravar ? 'resultado_incerto' : 'servico_indisponivel');
     const negativa = erroRpc.safeParse(resultado.data);
-    if (negativa.success) return erro(negativa.data.erro.codigo, negativa.data.erro.versao_atual);
+    if (negativa.success) return erro(negativa.data.erro.codigo);
     escritaEnviada = false;
     const dados =
       rota.tipo === 'listar'

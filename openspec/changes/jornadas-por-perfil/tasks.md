@@ -97,10 +97,10 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** tabela, catálogo de tipos, RLS, RPCs e projeções.
 **Dependências:** J2 mergeada. A tarefa 0.1 está decidida (absorção da agenda local).
 
-- [ ] 7.0 Ajustar o delta de `agenda-local-e-lembretes` (FR-089) para o compromisso do caso e migrar seus lembretes para avisos no app, sem tabela paralela.
+- [ ] 7.0 Ajustar o delta de `agenda-local-e-lembretes` (FR-089) para o compromisso do caso e migrar seus lembretes para avisos no app, sem tabela paralela. **(05/12/2026) Parcial:** a reconciliação está registrada no topo da proposta e das tarefas de `agenda-local-e-lembretes` (compromisso local = compromisso do caso, sem tabela paralela). Os lembretes declarados pela própria pessoa ainda não existem e ficam como pendência explícita.
 - [x] 7.1 Testes SQL: criar com vínculo; sem vínculo é negado; colega recebe só horário e tipo; audiência `equipe` não chega à família; correção preserva a versão. **(05/12/2026)** `supabase/tests/compromissos_caso_local.sql` pelo runner `scripts/testar-compromissos-caso-local.sh` (via `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh`): passou, com interruptor, atestado, sessão alheia, família na RPC da equipe, outro caso, profissional não vinculado, colega sem conteúdo e sem alteração, CM e Administradora, retirada da família, conflito de versão, revogação e auditoria.
-- [ ] 7.2 Escrita e leitura nas telas.
-- [ ] 7.3 Portal lendo compromissos do caso. A publicação manual de compromisso deixa de ser oferecida.
+- [x] 7.2 Escrita e leitura nas telas. **(05/12/2026)** Agenda da operação com compromissos na mesma grade dos turnos, criação, alteração e cancelamento em diálogo, filtros por caso e profissional e falha isolada por bloco. `web/compromissos-caso.test.tsx` (5 testes) e `netlify/functions/_shared/compromissos-caso.test.ts` (7 testes) passaram. Pela Ficha: não entrou; a criação parte da Agenda com o caso do filtro pré-selecionado.
+- [x] 7.3 Portal lendo compromissos do caso. A publicação manual de compromisso deixa de ser oferecida. **(05/12/2026)** A leitura consolidada do acompanhamento junta os compromissos de audiência familiar às publicações antigas; nenhuma tela oferece a publicação manual de compromisso (a rota antiga segue só para leitura e retirada das existentes). `acompanhamento-familia.test.ts` e `portal-familia-acompanhamento.test.tsx` continuam verdes.
 - [ ] 7.4 Ativação. O espelho Google fica como tarefa futura opcional, sem bloquear.
 
 **Aceite:** cenários de FR-104.
