@@ -42,6 +42,7 @@ Mudança autorizada pelo pedido explícito de criação de acessos em 18/11/2026
   passaram no gate completo e nos arquivos afetados. As matrizes dos consumidores
   novas foram reexecutadas após as correções. Auth local é fixture; isso não fecha
   OAuth/SMTP, roteiro publicado ou ativação de 4.3.
+- [x] 4.4 Corrigir o `email_hmac` de acesso gerenciado e de concessão de equipe: o servidor o calculava com a chave HMAC geral do cofre (`FFCM_VAULT_HMAC_REFERENCIA`), e o banco o confere com a chave de e-mail (`configuracao_auth_nativo.referencia_hmac_email`). Em produção nenhuma conta interna confirmava e nenhuma concessão Google da tela Equipe casava no login (Orca 27, 05/12/2026). Correção: `identidade.hmac_email_concessao_vault(text)` devolve só o HMAC com a chave de e-mail, executável apenas por `ffcmapp_vault_executor`; reparo das reservas internas presas. Evidência: `supabase/tests/hmac_email_concessao_producao.sql` (reparo, privilégio, RPC real positiva e contraprova `conflito`) sobre o esquema de produção; testes de servidor afetados. Ver `estado.md`.
 - [ ] 4.3 Aplicar migrations e publicar somente após gates retomados/aprovados; testar roteiro com usuários fictícios e registrar estado efetivo no relatório/PR. Enquanto não executado, não considerar entrega ativada.
 
 ## Como testar (quando validações forem retomadas)
