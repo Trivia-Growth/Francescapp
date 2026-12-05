@@ -1,0 +1,249 @@
+{
+  "sha": "720dd0724eee4a48c02d5037599194f508468c7f",
+  "node": "v22.23.5",
+  "chromium": "159.0.8154.6",
+  "transporte": "Vite em loopback, API interceptada com dados fictícios",
+  "somenteLista": false,
+  "resultados": [
+    {
+      "nome": "distribuição",
+      "largura": 1440,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/carteira/distribuicao-etapas",
+          "metodo": "GET",
+          "status": 503
+        },
+        {
+          "caminho": "/api/carteira/distribuicao-etapas",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": true,
+          "temParametrosNaUrl": false
+        }
+      ],
+      "trustedTypes": true,
+      "marcos": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "principal": {
+          "x": 267.671875,
+          "y": 286.046875,
+          "width": 795.03125,
+          "height": 2920.421875
+        },
+        "apoio": {
+          "x": 1083.578125,
+          "y": 286.046875,
+          "width": 324.734375,
+          "height": 1112.359375
+        },
+        "distribuicao": {
+          "x": 1083.578125,
+          "y": 286.046875,
+          "width": 324.734375,
+          "height": 352.96875
+        },
+        "fracaoPrincipal": 0.7099979069280681,
+        "primeira": {
+          "x": 292.671875,
+          "y": 562.234375,
+          "width": 159.3125,
+          "height": 83.5625
+        }
+      },
+      "scriptsFrios": [
+        "assets/barreira-tarefa-cuidado--2t3gVnj.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/consultas-BkGoz_Fg.js",
+        "assets/createLucideIcon-Byl9oIzU.js",
+        "assets/etapas-caso-Couif-yB.js",
+        "assets/index-CDZO8RU3.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/lista-casos-DWztbf3_.js",
+        "assets/lista-pacientes-D99lX59b.js",
+        "assets/react-DeQDEGqr.js",
+        "assets/react-dom-yfAWDe7s.js"
+      ]
+    },
+    {
+      "nome": "distribuição",
+      "largura": 1586,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/carteira/distribuicao-etapas",
+          "metodo": "GET",
+          "status": 503
+        },
+        {
+          "caminho": "/api/carteira/distribuicao-etapas",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": true,
+          "temParametrosNaUrl": false
+        }
+      ],
+      "trustedTypes": true,
+      "marcos": {
+        "viewport": {
+          "width": 1586,
+          "height": 992
+        },
+        "principal": {
+          "x": 268,
+          "y": 288.15625,
+          "width": 896.734375,
+          "height": 2630.984375
+        },
+        "apoio": {
+          "x": 1187.71875,
+          "y": 288.15625,
+          "width": 366.28125,
+          "height": 1068.390625
+        },
+        "distribuicao": {
+          "x": 1187.71875,
+          "y": 288.15625,
+          "width": 366.28125,
+          "height": 353.078125
+        },
+        "fracaoPrincipal": 0.7099946803904346,
+        "primeira": {
+          "x": 293,
+          "y": 544.046875,
+          "width": 183.734375,
+          "height": 83.5625
+        }
+      },
+      "scriptsFrios": [
+        "assets/barreira-tarefa-cuidado--2t3gVnj.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/consultas-BkGoz_Fg.js",
+        "assets/createLucideIcon-Byl9oIzU.js",
+        "assets/etapas-caso-Couif-yB.js",
+        "assets/index-CDZO8RU3.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/lista-casos-DWztbf3_.js",
+        "assets/lista-pacientes-D99lX59b.js",
+        "assets/react-DeQDEGqr.js",
+        "assets/react-dom-yfAWDe7s.js"
+      ]
+    }
+  ]
+}

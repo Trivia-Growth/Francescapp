@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import auth, { config } from '../../auth.ts';
+import auth from '../../auth.ts';
+import { tabelaEncaminhamentoApi } from '../encaminhamento-api.ts';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -31,7 +32,11 @@ it.each([undefined, '', 'false', 'TRUE'])(
 it('registra entrada técnica e encaminha à validação nativa quando ativada', async () => {
   vi.stubEnv('FFCM_AUTH_ATIVADO', 'true');
   vi.stubEnv('FFCM_AUTH_TECNICA_ATIVADO', 'true');
-  expect(config.path).toContain('/api/auth/tecnica');
+  expect(
+    tabelaEncaminhamentoApi.some(
+      (rota) => rota.funcao === 'auth' && rota.padrao === '/api/auth/tecnica',
+    ),
+  ).toBe(true);
   const resposta = await auth(new Request('https://app.example.test/api/auth/tecnica'));
   expect(resposta.status).toBe(422);
   expect(resposta.headers.getSetCookie()).toEqual([]);

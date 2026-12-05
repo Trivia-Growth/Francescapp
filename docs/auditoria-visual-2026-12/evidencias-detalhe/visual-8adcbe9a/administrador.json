@@ -1,0 +1,26 @@
+{
+  "pedidos": [
+    "GET /api/sessao",
+    "GET /api/financeiro/audiencia",
+    "GET /api/cadastro/barreira",
+    "GET /api/pacientes/edicao/disponibilidade",
+    "GET /api/pacientes/substituicao-case-manager/disponibilidade",
+    "GET /api/avisos",
+    "GET /api/pacientes?limite=25",
+    "GET /api/pacientes/resumo",
+    "GET /api/admin/concessoes-equipe?limite=25",
+    "GET /api/casos/:caso/etapa",
+    "GET /api/casos/:caso/andamento",
+    "GET /api/pacientes/:caso/pendencias",
+    "GET /api/pacientes/:caso/linha-tempo?limite=5",
+    "GET /api/pacientes/:caso/plano?limite=20",
+    "GET /api/pacientes/:caso/rede-cuidado",
+    "GET /api/pacientes/:caso/documentos",
+    "GET /api/pacientes/:caso/anamnese",
+    "GET /api/pacientes/:caso",
+    "GET /api/admin/concessoes-equipe?limite=25",
+    "GET /api/pacientes?limite=25",
+    "GET /api/pacientes/resumo"
+  ],
+  "erros": []
+}

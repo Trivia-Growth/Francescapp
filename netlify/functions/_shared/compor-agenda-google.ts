@@ -14,7 +14,11 @@ import { criarExecutorCofrePostgres } from '../../../supabase/functions/_shared/
 import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identidade/google-jwks.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarConfiguracaoAuthNativo } from './auth-nativo/cliente.ts';
-import { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+import {
+  configurarDependenciasNativas,
+  type DependenciasNativas,
+} from './configurar-dependencias-nativas.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { criarCookieAgenda } from './agenda-google-cookie.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
@@ -27,9 +31,10 @@ const jwks = criarInfraGoogleJwks();
 /** Disponibilidade pelo catálogo não substitui sessão, atestado ou autorização SQL. */
 export async function comporAgendaGoogle(
   request: Request,
-  fonte: NodeJS.ProcessEnv,
+  fonte: FonteDeConfiguracao,
+  compartilhadas?: Omit<DependenciasNativas, 'fonte'>,
 ): Promise<Response> {
-  const deps = configurarDependenciasNativas(fonte);
+  const deps = compartilhadas ?? configurarDependenciasNativas(fonte);
   try {
     const origem = carregarConfiguracaoAuthNativo(fonte).origem;
     if (!(await servicoAtivo(deps.pool, 'ffcm.agenda_google.ativa', false))) throw new Error();
@@ -206,6 +211,7 @@ export async function comporAgendaGoogle(
       },
     });
   } finally {
-    await deps.pool.end();
+    if (!compartilhadas && 'end' in deps.pool && typeof deps.pool.end === 'function')
+      await deps.pool.end();
   }
 }

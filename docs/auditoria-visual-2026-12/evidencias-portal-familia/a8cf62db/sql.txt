@@ -1,0 +1,11 @@
+02/12/2026 · servidor d6b41199430147e7367d3247e405a151a038d0c5
+PostgreSQL 17.12.0.002 · contêiner sem rede · cluster em disco local
+verificar:banco: 1 suíte(s), 4 por vez.
+verificar:banco: 1/1 ok, 0 falha(s) esperada(s), em 16s.
+INVENTARIO_DE_PRODUCAO_OK
+ESQUEMA_DE_PRODUCAO_RESTAURADO
+psql:/repo/supabase/tests/agenda_google_referencias_producao.sql:44: NOTICE:  AGENDA_REFERENCIAS_VAULT_OK
+psql:/repo/supabase/tests/agenda_vault_select_id_producao.sql:16: NOTICE:  AGENDA_VAULT_SELECT_ID_OK
+psql:/repo/supabase/tests/vault_descricao_producao.sql:49: NOTICE:  VAULT_DESCRICAO_OK
+psql:/repo/supabase/tests/vault_grants_producao.sql:17: NOTICE:  VAULT_GRANTS_OK
+Código de saída: 0

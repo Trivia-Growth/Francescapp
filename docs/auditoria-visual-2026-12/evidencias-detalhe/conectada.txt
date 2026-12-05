@@ -1,0 +1,12 @@
+02/12/2026 · frontend 8adcbe9a6c4484bb941a7e894dd00f7969673fb9
+Servidor d6b41199430147e7367d3247e405a151a038d0c5
+Edge Auth local | consulta direta sem assinatura: 404
+HTTP | etapa legada v0, andamento real 1/2, 401 sem sessão e flag fechada em 404
+HTTP | profissional lê sem editar, CM vinculado pode editar, outro caso e família têm limite de audiência
+HTTP + SQL | administrador grava uma transição autorizada em outro caso
+Chromium + HTTP + SQL | CM salva, resposta é descartada após o commit e replay preserva chave, corpo, versão e auditoria
+HTTP + SQL | nova intenção em versão antiga retorna 409 e revogar o CM retira leitura e escrita
+Chromium 159.0.8154.6
+Código de saída: 0
+Stopped supabase local development setup.
+ffcm-fatia1-lab

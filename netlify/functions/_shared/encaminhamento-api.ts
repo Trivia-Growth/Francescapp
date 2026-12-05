@@ -1,3 +1,9 @@
+import {
+  caminhoAcompanhamentoFamilia,
+  caminhoPublicacoesFamilia,
+} from '../../../packages/contracts/src/portal-familia.ts';
+import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
+import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -5,10 +11,12 @@
  * a partir desta tabela — camada de CDN, **nenhuma função no meio**. Uma Netlify Function como
  * proxy manteria a partida a frio que a migração existe para tirar.
  *
- * Cada caminho escolhe o seu destino de forma independente. Na Netlify a função com
- * `config.path` vence o rewrite (ordem de processamento: funções antes de redirects), então
- * trocar um caminho para `edge` são duas linhas coerentes: a desta tabela e a retirada do
- * caminho do `config.path` da função Netlify. O teste `encaminhamento-api.test.ts` recusa
+ * Cada caminho escolhe o seu destino de forma independente. Na Netlify o rewrite com `force`
+ * vence o `config.path` da função (medido no corte do lote 4, 03/12/2026), e entre regras vale a
+ * primeira que casa, na ordem desta tabela. Por isso trocar um caminho para `edge` ou `api` são
+ * duas linhas coerentes (a desta tabela e a retirada do caminho do `config.path`), e um padrão
+ * com parâmetro só sai da Netlify junto com os literais que ele alcançaria
+ * (`encaminhamento-simulador.test.ts`). O teste `encaminhamento-api.test.ts` recusa
  * qualquer estado em que as duas discordem, e o bloco do `netlify.toml` é sempre gerado por
  * `pnpm run encaminhamento:gerar`, nunca editado à mão.
  *
@@ -22,12 +30,15 @@
 
 import { createHash } from 'node:crypto';
 
-export type DestinoDeCaminho = 'netlify' | 'edge';
+/** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
+ * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
+export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
   /** O mesmo padrão declarado em `config.path` da função Netlify e em `caminhos` da Edge. */
   padrao: string;
-  /** Nome da Edge Function de domínio (D7) e do arquivo `netlify/functions/<funcao>.ts`. */
+  /** Domínio: Edge Function de domínio (D7), arquivo `netlify/functions/<funcao>.ts` e, na
+   * agregadora `api` (E11), o domínio que atende o padrão. */
   funcao: string;
   destino: DestinoDeCaminho;
 }>;
@@ -53,9 +64,18 @@ export const cabecalhosApiDeclarados: Readonly<Record<string, string>> = Object.
 const padraoValido = /^\/api(?:\/(?:[a-z0-9][a-z0-9-]*|:[a-z][a-z0-9_]*))+$/;
 const funcaoValida = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
+/** A Edge Function que recebe o rewrite: a do domínio ou a agregadora `api` (E11). A chave da
+ * regra é derivada dela + padrão, logo trocar o destino troca também o segredo da regra. */
+export function funcaoPublicada(rota: RotaEncaminhada): string {
+  return rota.destino === 'api' ? 'api' : rota.funcao;
+}
+
 /** Nome público da variável Runtime exclusiva de production para esta regra. */
-export function variavelAssinaturaDaRegra({ funcao, padrao }: RotaEncaminhada): string {
-  const id = createHash('sha256').update(`${funcao}:${padrao}`).digest('hex').slice(0, 24);
+export function variavelAssinaturaDaRegra(rota: RotaEncaminhada): string {
+  const id = createHash('sha256')
+    .update(`${funcaoPublicada(rota)}:${rota.padrao}`)
+    .digest('hex')
+    .slice(0, 24);
   return `NETLIFY_ASSINATURA_ROTA_${id.toUpperCase()}`;
 }
 
@@ -70,7 +90,7 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
   return [
     '[[redirects]]',
     `  from = "${rota.padrao}"`,
-    `  to = "${origem.origin}/functions/v1/${rota.funcao}${rota.padrao}"`,
+    `  to = "${origem.origin}/functions/v1/${funcaoPublicada(rota)}${rota.padrao}"`,
     '  status = 200',
     '  force = true',
     `  signed = "${variavelAssinaturaDaRegra(rota)}"`,
@@ -78,7 +98,7 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
   ].join('\n');
 }
 
-/** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` geram regra:
+/** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` ou `api` geram regra:
  * caminho em `netlify` continua atendido pela função que o declara em `config.path`. */
 export function gerarBlocoNetlifyToml(
   tabela: readonly RotaEncaminhada[] = tabelaEncaminhamentoApi,
@@ -89,7 +109,9 @@ export function gerarBlocoNetlifyToml(
     if (vistos.has(rota.padrao)) throw new TypeError(`Padrão repetido: ${rota.padrao}`);
     vistos.add(rota.padrao);
   }
-  const regras = tabela.filter((rota) => rota.destino === 'edge').map((r) => regraNetlify(r, base));
+  const regras = tabela
+    .filter((rota) => rota.destino !== 'netlify')
+    .map((rota) => regraNetlify(rota, base));
   return [marcadorInicio, ...regras.flatMap((regra) => ['', regra]), '', marcadorFim].join('\n');
 }
 
@@ -130,130 +152,406 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
 
   // ── Sessão (3b) ─────────────────────────────────────────────────────────────────────────────
-  // Só a leitura (design E9). `/api/sessao/sair` e `/api/auth/*` ficam na Netlify até o fim.
-  { padrao: '/api/sessao', funcao: 'auth', destino: 'netlify' },
+  // A leitura fica na agregadora. A entrada e a saída seguem no domínio auth.
+  { padrao: '/api/sessao', funcao: 'auth', destino: 'api' },
+
+  // ── Lote 7 — identidade ────────────────────────────────────────────────────────────────────
+  { padrao: '/api/auth/google', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/tecnica', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno/confirmacao/solicitar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/callback', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/familiar/sessao', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/familiar/sessao/sair', funcao: 'auth', destino: 'edge' },
 
   // ── Lote 2 — barreiras ──────────────────────────────────────────────────────────────────────
-  { padrao: '/api/acessos/barreira', funcao: 'barreira-acesso', destino: 'netlify' },
-  { padrao: '/api/acessos/barreira/reservar', funcao: 'barreira-acesso', destino: 'netlify' },
-  { padrao: '/api/acessos/barreira/encerrar', funcao: 'barreira-acesso', destino: 'netlify' },
-  { padrao: '/api/acessos/barreira/reconhecer', funcao: 'barreira-acesso', destino: 'netlify' },
-  { padrao: '/api/contatos/barreira', funcao: 'barreira-contato', destino: 'netlify' },
-  { padrao: '/api/contatos/barreira/reservar', funcao: 'barreira-contato', destino: 'netlify' },
-  { padrao: '/api/contatos/barreira/encerrar', funcao: 'barreira-contato', destino: 'netlify' },
-  { padrao: '/api/contatos/barreira/reconhecer', funcao: 'barreira-contato', destino: 'netlify' },
-  { padrao: '/api/equipe/barreira', funcao: 'barreira-equipe', destino: 'netlify' },
-  { padrao: '/api/equipe/barreira/reservar', funcao: 'barreira-equipe', destino: 'netlify' },
-  { padrao: '/api/equipe/barreira/encerrar', funcao: 'barreira-equipe', destino: 'netlify' },
-  { padrao: '/api/equipe/barreira/reconhecer', funcao: 'barreira-equipe', destino: 'netlify' },
-  { padrao: '/api/tarefas/barreira', funcao: 'barreira-tarefa', destino: 'netlify' },
-  { padrao: '/api/tarefas/barreira/reservar', funcao: 'barreira-tarefa', destino: 'netlify' },
-  { padrao: '/api/tarefas/barreira/encerrar', funcao: 'barreira-tarefa', destino: 'netlify' },
-  { padrao: '/api/tarefas/barreira/reconhecer', funcao: 'barreira-tarefa', destino: 'netlify' },
+  { padrao: '/api/acessos/barreira', funcao: 'barreira-acesso', destino: 'api' },
+  { padrao: '/api/acessos/barreira/reservar', funcao: 'barreira-acesso', destino: 'api' },
+  { padrao: '/api/acessos/barreira/encerrar', funcao: 'barreira-acesso', destino: 'api' },
+  { padrao: '/api/acessos/barreira/reconhecer', funcao: 'barreira-acesso', destino: 'api' },
+  { padrao: '/api/contatos/barreira', funcao: 'barreira-contato', destino: 'api' },
+  { padrao: '/api/contatos/barreira/reservar', funcao: 'barreira-contato', destino: 'api' },
+  { padrao: '/api/contatos/barreira/encerrar', funcao: 'barreira-contato', destino: 'api' },
+  { padrao: '/api/contatos/barreira/reconhecer', funcao: 'barreira-contato', destino: 'api' },
+  { padrao: '/api/equipe/barreira', funcao: 'barreira-equipe', destino: 'api' },
+  { padrao: '/api/equipe/barreira/reservar', funcao: 'barreira-equipe', destino: 'api' },
+  { padrao: '/api/equipe/barreira/encerrar', funcao: 'barreira-equipe', destino: 'api' },
+  { padrao: '/api/equipe/barreira/reconhecer', funcao: 'barreira-equipe', destino: 'api' },
+  { padrao: '/api/tarefas/barreira', funcao: 'barreira-tarefa', destino: 'api' },
+  { padrao: '/api/tarefas/barreira/reservar', funcao: 'barreira-tarefa', destino: 'api' },
+  { padrao: '/api/tarefas/barreira/encerrar', funcao: 'barreira-tarefa', destino: 'api' },
+  { padrao: '/api/tarefas/barreira/reconhecer', funcao: 'barreira-tarefa', destino: 'api' },
 
   // ── Lote 3 — plano e coordenação ────────────────────────────────────────────────────────────
-  { padrao: '/api/pacientes/:paciente_id/plano', funcao: 'plano', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/plano/:objetivo_id', funcao: 'plano', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/plano', funcao: 'plano', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/plano/:objetivo_id', funcao: 'plano', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/plano/:objetivo_id/historico',
     funcao: 'plano',
-    destino: 'netlify',
+    destino: 'api',
   },
-  { padrao: '/api/plano/reserva/consultar', funcao: 'plano', destino: 'netlify' },
-  { padrao: '/api/plano/reserva', funcao: 'plano', destino: 'netlify' },
-  { padrao: '/api/plano/reserva/encerrar', funcao: 'plano', destino: 'netlify' },
-  { padrao: '/api/plano/reserva/reconhecer', funcao: 'plano', destino: 'netlify' },
-  { padrao: '/api/admin/aprovador-plano', funcao: 'aprovador-plano', destino: 'netlify' },
-  { padrao: '/api/plano/aprovar-objetivo', funcao: 'aprovar-objetivo', destino: 'netlify' },
-  { padrao: '/api/admin/campo-extra-plano', funcao: 'campo-extra-plano', destino: 'netlify' },
+  { padrao: '/api/plano/reserva/consultar', funcao: 'plano', destino: 'api' },
+  { padrao: '/api/plano/reserva', funcao: 'plano', destino: 'api' },
+  { padrao: '/api/plano/reserva/encerrar', funcao: 'plano', destino: 'api' },
+  { padrao: '/api/plano/reserva/reconhecer', funcao: 'plano', destino: 'api' },
+  { padrao: '/api/admin/aprovador-plano', funcao: 'aprovador-plano', destino: 'api' },
+  { padrao: '/api/plano/aprovar-objetivo', funcao: 'aprovar-objetivo', destino: 'api' },
+  { padrao: '/api/admin/campo-extra-plano', funcao: 'campo-extra-plano', destino: 'api' },
   {
     padrao: '/api/admin/habilitacao-plano-crise',
     funcao: 'habilitacao-plano-crise',
-    destino: 'netlify',
+    destino: 'api',
   },
-  { padrao: '/api/pacientes/:paciente_id/plano-crise', funcao: 'plano-crise', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/plano-crise', funcao: 'plano-crise', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/plano-crise/aprovacao',
     funcao: 'plano-crise',
-    destino: 'netlify',
+    destino: 'api',
   },
-  { padrao: '/api/plano-crise/disponibilidade', funcao: 'plano-crise', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/orientacoes', funcao: 'orientacao', destino: 'netlify' },
-  { padrao: '/api/orientacoes/disponibilidade', funcao: 'orientacao', destino: 'netlify' },
+  { padrao: '/api/plano-crise/disponibilidade', funcao: 'plano-crise', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/orientacoes', funcao: 'orientacao', destino: 'api' },
+  { padrao: '/api/orientacoes/disponibilidade', funcao: 'orientacao', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/encaminhamentos',
     funcao: 'encaminhamento',
-    destino: 'netlify',
+    destino: 'api',
   },
-  { padrao: '/api/encaminhamentos/disponibilidade', funcao: 'encaminhamento', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/tarefas', funcao: 'tarefas-cuidado', destino: 'netlify' },
+  { padrao: '/api/encaminhamentos/disponibilidade', funcao: 'encaminhamento', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/tarefas', funcao: 'tarefas-cuidado', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/tarefas/disponibilidade',
     funcao: 'tarefas-cuidado',
-    destino: 'netlify',
+    destino: 'api',
   },
 
   // ── Lote 4 — paciente, vínculos e concessões ────────────────────────────────────────────────
-  // `/api/familiar/pacientes/*` (pacientes) fica fora: casarCaminho e o gerador ainda não
-  // suportam `*` — a infra acrescenta e então a linha entra aqui.
-  { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'netlify' },
-  { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'netlify' },
-  { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'netlify' },
-  { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'netlify' },
-  { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'netlify' },
-  { padrao: '/api/cadastro/barreira/reconhecer', funcao: 'pacientes', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'netlify' },
+  // A consulta individual familiar (`/api/familiar/pacientes/:paciente_id`) continua só no
+  // `config.path` da função Netlify enquanto não integra o lote.
+  { padrao: '/api/pacientes', funcao: 'pacientes', destino: 'api' },
+  ...Object.values(caminhosEtapasCaso).map((padrao) => ({
+    padrao,
+    funcao: 'pacientes',
+    destino: 'api' as const,
+  })),
+  { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/registro',
+    funcao: 'pacientes',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/ultimo-turno-compartilhado',
+    funcao: 'pacientes',
+    destino: 'api',
+  },
+  { padrao: '/api/pacientes/:paciente_id/vinculo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/familiar/pacientes', funcao: 'pacientes', destino: 'api' },
+  {
+    padrao: '/api/familiar/pacientes/:paciente_id/portal',
+    funcao: 'pacientes',
+    destino: 'api',
+  },
+  { padrao: caminhoAcompanhamentoFamilia, funcao: 'pacientes', destino: 'api' },
+  { padrao: caminhoPublicacoesFamilia, funcao: 'pacientes', destino: 'api' },
+  { padrao: caminhosFichaEquipe.retrato, funcao: 'pacientes', destino: 'api' },
+  { padrao: caminhosFichaEquipe.relatos, funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/cadastro/barreira', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/cadastro/barreira/reservar', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/cadastro/barreira/reconhecer', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'api' },
   {
     padrao: '/api/pacientes/edicao/disponibilidade',
     funcao: 'edicao-paciente',
-    destino: 'netlify',
+    destino: 'api',
   },
   {
     padrao: '/api/pacientes/edicao/reserva/consultar',
     funcao: 'edicao-paciente',
-    destino: 'netlify',
+    destino: 'api',
   },
-  { padrao: '/api/pacientes/edicao/reserva', funcao: 'edicao-paciente', destino: 'netlify' },
+  { padrao: '/api/pacientes/edicao/reserva', funcao: 'edicao-paciente', destino: 'api' },
   {
     padrao: '/api/pacientes/edicao/reserva/encerrar',
     funcao: 'edicao-paciente',
-    destino: 'netlify',
+    destino: 'api',
   },
   {
     padrao: '/api/pacientes/edicao/reserva/reconhecer',
     funcao: 'edicao-paciente',
-    destino: 'netlify',
+    destino: 'api',
   },
-  { padrao: '/api/pacientes/:paciente_id/contatos', funcao: 'contato', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/acessos', funcao: 'acesso-paciente', destino: 'netlify' },
+  { padrao: '/api/pacientes/:paciente_id/contatos', funcao: 'contato', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/acessos', funcao: 'acesso-paciente', destino: 'api' },
   {
     padrao: '/api/pacientes/:paciente_id/acessos/:acesso_id/revogar',
     funcao: 'acesso-paciente',
-    destino: 'netlify',
+    destino: 'api',
   },
   {
     padrao: '/api/pacientes/:paciente_id/vinculos-profissionais',
     funcao: 'vinculos-profissionais',
-    destino: 'netlify',
+    destino: 'api',
   },
-  { padrao: '/api/admin/concessoes-equipe', funcao: 'concessoes-equipe', destino: 'netlify' },
-  { padrao: '/api/admin/convites-familiares', funcao: 'convites-familiares', destino: 'netlify' },
+  { padrao: '/api/admin/concessoes-equipe', funcao: 'concessoes-equipe', destino: 'api' },
+  { padrao: '/api/admin/convites-familiares', funcao: 'convites-familiares', destino: 'api' },
   {
     padrao: '/api/admin/convites-familiares/cancelamento',
     funcao: 'cancelar-convite-familiar',
-    destino: 'netlify',
+    destino: 'api',
   },
   {
     padrao: '/api/admin/convites-familiares/consulta',
     funcao: 'consulta-convite-familiar',
-    destino: 'netlify',
+    destino: 'api',
   },
 
   // ── Lote 5 — conteúdo clínico ───────────────────────────────────────────────────────────────
 
+  { padrao: '/api/pacientes/:paciente_id/anamnese', funcao: 'anamnese', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/anamnese/historico',
+    funcao: 'anamnese',
+    destino: 'api',
+  },
+  { padrao: '/api/anamnese/historico/disponibilidade', funcao: 'anamnese', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/diario', funcao: 'diario', destino: 'api' },
+  { padrao: '/api/diario/disponibilidade', funcao: 'diario', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/saude', funcao: 'saude', destino: 'api' },
+  { padrao: '/api/saude/disponibilidade', funcao: 'saude', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/linha-tempo', funcao: 'linha-tempo', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/contexto-cuidado',
+    funcao: 'contexto-cuidado',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/rede-cuidado',
+    funcao: 'rede-cuidado',
+    destino: 'api',
+  },
+  { padrao: '/api/pacientes/:paciente_id/pendencias', funcao: 'pendencias', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/pendencias/acordo',
+    funcao: 'pendencias',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/pendencias/tratativa',
+    funcao: 'pendencias',
+    destino: 'api',
+  },
+  { padrao: '/api/pendencias/disponibilidade', funcao: 'pendencias', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/documentos', funcao: 'documentos', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/documentos/:documento_id/arquivo',
+    funcao: 'documentos',
+    destino: 'api',
+  },
+  { padrao: '/api/documentos/disponibilidade', funcao: 'documentos', destino: 'api' },
+
   // ── Lote 6 — integrações externas ───────────────────────────────────────────────────────────
 
-  // ── Lote 7 — identidade: entrada e saída (último) ───────────────────────────────────────────
-
-  // ── Demais rotas fora dos lotes de 17/11 (avisos, financeiro, turnos...) ────────────────────
+  // ── Lote 8 — rotas fora dos lotes de 17/11 ─────────────────────────────────────────────────
+  { padrao: '/api/acessos', funcao: 'acessos', destino: 'api' },
+  { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'api' },
+  { padrao: '/api/avisos', funcao: 'avisos', destino: 'api' },
+  { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
+  { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/diario/:origem_id/conversao-tarefa',
+    funcao: 'conversao-diario-tarefa',
+    destino: 'api',
+  },
+  { padrao: '/api/admin/estado-emocional', funcao: 'estado-emocional', destino: 'api' },
+  // Os caminhos com segmento literal de escala precedem o parâmetro :turno_id.
+  { padrao: '/api/pacientes/:paciente_id/turnos/abrir', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/encerrar', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/atual', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/ultimo', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/pacientes/:paciente_id/turnos/escala', funcao: 'turnos', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/escala/:escala_id',
+    funcao: 'turnos',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/passagem',
+    funcao: 'turnos',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/passagem/ciencia',
+    funcao: 'turnos',
+    destino: 'api',
+  },
+  { padrao: '/api/pacientes/:paciente_id/turnos/:turno_id', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/turnos/barreira', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/turnos/barreira/reservar', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/turnos/barreira/encerrar', funcao: 'turnos', destino: 'api' },
+  { padrao: '/api/turnos/barreira/reconhecer', funcao: 'turnos', destino: 'api' },
+  {
+    padrao: '/api/pacientes/:paciente_id/ficha-plantao',
+    funcao: 'ficha-plantao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/ficha-plantao/pendencias',
+    funcao: 'ficha-plantao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/ficha-plantao/pendencias/resolucao',
+    funcao: 'ficha-plantao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao',
+    funcao: 'ficha-plantao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao/rascunho',
+    funcao: 'ficha-plantao',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/disponibilidade', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/audiencia', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/concessoes', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/valores-acordados', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/profissionais/:profissional_usuario_id/valores-acordados',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/despesas', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/despesas/:despesa_id/retificacoes',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/financeiro/casos/:paciente_id/despesas',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/financeiro/casos/:paciente_id/despesas/:despesa_id/comprovante',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/apuracoes', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/admin/papel-declarado', funcao: 'papel-declarado', destino: 'api' },
+  { padrao: '/api/agenda/realizacao', funcao: 'realizacao-compromisso', destino: 'api' },
+  {
+    padrao: '/api/agenda/realizacao/consulta',
+    funcao: 'realizacao-compromisso',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/agenda/realizacao/disponibilidade',
+    funcao: 'realizacao-compromisso',
+    destino: 'api',
+  },
+  { padrao: '/api/admin/segredos-integracoes', funcao: 'segredos-integracoes', destino: 'api' },
+  {
+    padrao: '/api/pacientes/substituicao-case-manager/disponibilidade',
+    funcao: 'substituicao-case-manager',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/substituicao-case-manager',
+    funcao: 'substituicao-case-manager',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/substituicao-case-manager/encerramento',
+    funcao: 'substituicao-case-manager',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/anexos',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/anexos/:anexo_id',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/catalogo',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/consentimento',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/familiares',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/fundamento',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/localizacao',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/localizacao/pdf',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/medicacao/concessoes',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/medicacao/prescricoes-vigentes',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/ocorrencia/converter',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/pdf',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/reconciliar',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/reconhecer',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
+  {
+    padrao: '/api/pacientes/:paciente_id/execucao-turno/relatorio',
+    funcao: 'turno-execucao',
+    destino: 'api',
+  },
 ] as const);

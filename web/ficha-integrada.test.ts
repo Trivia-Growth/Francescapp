@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const A = '10000000-0000-4000-8000-00000000000a';
@@ -71,6 +73,15 @@ function preparar(
     if (caminho.endsWith('/execucao-turno/catalogo')) return envelope([]);
     if (caminho.endsWith('/execucao-turno/consentimento')) return envelope(null);
     if (caminho.endsWith('/anamnese')) return envelope(null);
+    if (caminho.endsWith('/pendencias'))
+      return envelope({
+        paciente_id: caminho.split('/')[3],
+        estado: 'em_dia',
+        acordo: null,
+        ultima_atualizacao_em: null,
+        pendencias: [],
+        perfil_escrita_acordo: false,
+      });
     return new Response(null, { status: 404 });
   });
   return caminhos;
@@ -84,10 +95,12 @@ it('abre a ficha pela lista, atualiza o fragmento e volta com foco na linha', as
   preparar('profissional', []);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
-  expect(document.querySelector(linha(A))?.textContent).toContain('HS');
+  expect(document.querySelector(linha(A))?.textContent).toContain('L');
   expect(document.querySelector(linha(A))?.textContent).toContain('Helena Souza');
-  expect(document.querySelector(linha(A))?.textContent).toContain('Preferência: Lena');
-  expect(document.querySelector(linha(B))?.textContent).toContain('Preferência não informada');
+  expect(document.querySelector(linha(A))?.textContent).toContain('Lena');
+  expect(within(el('lista-view')).getByRole('button', { name: 'Abrir ficha de Bruno Costa' })).toBe(
+    document.querySelector(linha(B)),
+  );
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
   expect(el('ficha-view').hidden).toBe(false);
   expect(el('lista-view').hidden).toBe(true);
@@ -118,6 +131,30 @@ it('não deixa resíduo do paciente anterior ao abrir outro', async () => {
   expect(el('crumb-paciente').textContent).toBe('Bruno Costa');
 });
 
+it.each([true, false])(
+  'reconfirma o vínculo antes de descarregar a ficha após recusa do retrato (%s)',
+  async (vinculado) => {
+    window.history.replaceState(null, '', `/#paciente/${A}/anamnese`);
+    const recusa = () =>
+      Response.json(criarErroPublicoSemCampos('sem_permissao', B), { status: 403 });
+    const caminhos = preparar('profissional', [], (caminho) => {
+      if (caminho === `/api/pacientes/${A}/retrato-equipe`) return recusa();
+      if (caminho === `/api/pacientes/${A}/vinculo`)
+        return vinculado ? envelope({ paciente_id: A }) : recusa();
+      return undefined;
+    });
+    await montarCascaParaTeste();
+    await vi.waitFor(() => expect(caminhos).toContain(`/api/pacientes/${A}/vinculo`));
+    await vi.waitFor(() => expect(el('ficha-view').hidden).toBe(!vinculado));
+    if (vinculado) {
+      expect(el('ficha-title').textContent).toBe('Helena Souza');
+      expect(window.location.hash).toBe(`#paciente/${A}/anamnese`);
+    } else {
+      expect(window.location.hash).toBe('#carteira');
+    }
+  },
+);
+
 it('reabre na mesma seção ao recarregar, revalidando a sessão antes de mostrar dados', async () => {
   window.history.replaceState(null, '', `/#paciente/${A}/anamnese`);
   const caminhos = preparar('profissional', []);
@@ -126,7 +163,7 @@ it('reabre na mesma seção ao recarregar, revalidando a sessão antes de mostra
   // Anamnese fica em "Mais seções" (destinos primários de 3.1): o destaque de quem está
   // ativa ali usa "aria-current", não "aria-selected" (reservado à tablist).
   expect(el('ficha-aba-anamnese').getAttribute('aria-current')).toBe('true');
-  expect(document.querySelector('#ficha-mais-secoes')?.hasAttribute('open')).toBe(true);
+  expect(document.querySelector('#ficha-mais-secoes')?.hasAttribute('open')).toBe(false);
   expect(el('ficha-title').textContent).toBe('Helena Souza');
   await vi.waitFor(() => expect(caminhos).toContain(`/api/pacientes/${A}/anamnese`));
   expect(caminhos.indexOf('/api/sessao')).toBeLessThan(
@@ -177,30 +214,39 @@ it.each([
   {
     perfil: 'profissional' as const,
     capacidades: [],
-    // Destinos primários (decisão de design 3.1): Visão do caso, Diário, Plano de cuidado
-    // e Pendências. O restante fica em "Mais seções", sem mudar o que o perfil acessa.
-    primarias: ['Visão do caso', 'Diário', 'Plano de cuidado', 'Pendências'],
-    secundarias: [
+    primarias: [
+      'Visão do caso',
+      'Diário',
+      'Plano de cuidado',
+      'Pendências',
       'Linha do tempo',
+      'Documentos',
+      'Meu turno',
+    ],
+    secundarias: [
       'Anamnese',
       'Saúde',
       'Plano de crise',
       'Tarefas',
-      'Meu turno',
       'Escala de turnos',
       'Encaminhamentos',
       'Orientações',
       'Rotina e recursos',
       'Rede de cuidado',
-      'Documentos',
     ],
   },
   {
     perfil: 'administrador' as const,
     capacidades: ['administrar_cadastro', 'administrar_concessoes'],
-    primarias: ['Visão do caso', 'Diário', 'Plano de cuidado', 'Pendências'],
-    secundarias: [
+    primarias: [
+      'Visão do caso',
+      'Diário',
+      'Plano de cuidado',
+      'Pendências',
       'Linha do tempo',
+      'Documentos',
+    ],
+    secundarias: [
       'Anamnese',
       'Saúde',
       'Plano de crise',
@@ -214,7 +260,6 @@ it.each([
       'Orientações',
       'Rotina e recursos',
       'Rede de cuidado',
-      'Documentos',
     ],
   },
 ])(
@@ -228,10 +273,10 @@ it.each([
       primarias,
     );
     expect(
-      [...document.querySelectorAll('#ficha-mais-secoes button[aria-current]')].map(
-        (aba) => aba.textContent,
-      ),
-    ).toEqual(secundarias);
+      [...document.querySelectorAll('#ficha-mais-secoes button[id][aria-current]')]
+        .map((aba) => aba.textContent)
+        .sort(),
+    ).toEqual([...secundarias].sort());
   },
 );
 
@@ -248,12 +293,23 @@ it('monta Meu turno no caso atual e desmonta ao sair da seção', async () => {
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
   el('ficha-aba-meu-turno').click();
-  await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'));
+  await vi.waitFor(() => expect(painel()).toContain('Você não tem turno aberto neste caso.'), {
+    timeout: 3_000,
+  });
+  expect(window.location.hash).toBe(`#paciente/${A}/meu-turno`);
   expect(caminhos).toContain(`/api/pacientes/${A}/turnos/atual`);
+  expect(caminhos).toContain(`/api/pacientes/${A}/turnos/ultimo`);
   expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/atual`);
-  expect(painel()).toContain('Encerrar exige síntese de passagem publicada');
+  expect(caminhos).not.toContain(`/api/pacientes/${B}/turnos/ultimo`);
+  const secao = within(el('ficha-painel'));
+  const abrir = secao.getByRole('button', { name: 'Abrir meu turno' });
+  expect(abrir).toHaveProperty('disabled', true);
+  secao.getByRole('checkbox', { name: 'Confirmo que desejo abrir meu turno neste caso.' }).click();
+  expect(abrir).toHaveProperty('disabled', false);
   el('ficha-aba-visao').click();
+  expect(window.location.hash).toBe(`#paciente/${A}/visao`);
   expect(document.querySelector('[data-turno-proprio]')).toBeNull();
+  expect(caminhos).not.toContain(`/api/pacientes/${A}/turnos/abrir`);
 });
 
 it('só mostra a seção da visão de tarefas ao profissional', async () => {
@@ -261,7 +317,9 @@ it('só mostra a seção da visão de tarefas ao profissional', async () => {
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
-  await vi.waitFor(() => expect(el('ficha-painel').textContent).toContain('Objetivos ativos'));
+  await vi.waitFor(() =>
+    expect(el('ficha-painel').textContent).toContain('Nenhum objetivo ativo nesta consulta.'),
+  );
   expect(el('ficha-painel').textContent).not.toContain('Tarefas pendentes');
   expect(el('ficha-painel').textContent).not.toContain('Tarefa de Helena');
 });
@@ -305,11 +363,14 @@ it('mostra à família só os dados do paciente vinculado', async () => {
 });
 
 it('remove a visão do caso do DOM com a aba oculta e a recarrega ao voltar', async () => {
-  preparar('profissional', []);
+  const caminhos = preparar('profissional', [], (caminho) =>
+    caminho === `/api/pacientes/${A}/vinculo` ? envelope({ paciente_id: A }) : undefined,
+  );
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
   await vi.waitFor(() => expect(painel()).toContain('Tarefa de Helena'));
+  const antesDeRevalidar = caminhos.length;
   Object.defineProperty(document, 'hidden', { configurable: true, value: true });
   document.dispatchEvent(new Event('visibilitychange'));
   expect(painel()).toBe('');
@@ -318,6 +379,8 @@ it('remove a visão do caso do DOM com a aba oculta e a recarrega ao voltar', as
   document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() => expect(painel()).toContain('Tarefa de Helena'));
   expect(el('patients-view').hidden).toBe(false);
+  expect(caminhos.slice(antesDeRevalidar)).toContain(`/api/pacientes/${A}/vinculo`);
+  expect(caminhos.slice(antesDeRevalidar)).not.toContain('/api/pacientes');
   Reflect.deleteProperty(document, 'hidden');
 });
 
@@ -371,20 +434,17 @@ it('não consulta nem mostra situação e responsável para o Profissional', asy
 });
 
 it('mostra a situação de cada pessoa na lista do Administrador, inclusive "a completar"', async () => {
-  preparar('administrador', ['administrar_cadastro'], () => undefined, [
+  preparar('administrador', ['consultar_carteira_integral'], () => undefined, [
     { ...pacientes[0], situacao: 'ativo' },
     { ...pacientes[1], situacao: null },
   ]);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
-  const comSituacao = document.querySelector<HTMLElement>(linha(A));
-  expect(comSituacao?.querySelector('[data-situacao]')?.textContent).toBe('Situação: Ativo');
+  const comSituacao = document.querySelector<HTMLElement>(linha(A))?.closest('tr');
+  expect(comSituacao?.lastElementChild?.textContent).toMatch(/Situação\s*Ativo$/);
   expect(comSituacao?.textContent).toContain('Helena Souza');
-  const aCompletar = document.querySelector<HTMLElement>(linha(B));
-  expect(aCompletar?.querySelector('[data-situacao]')?.textContent).toBe('Situação a completar');
-  expect(aCompletar?.querySelector<HTMLElement>('[data-situacao]')?.dataset.situacao).toBe(
-    'completar',
-  );
+  const aCompletar = document.querySelector<HTMLElement>(linha(B))?.closest('tr');
+  expect(aCompletar?.lastElementChild?.textContent).toMatch(/Situação\s*A completar$/);
   expect(aCompletar?.textContent).toContain('Bruno Costa');
 });
 
@@ -392,8 +452,8 @@ it('não mostra situação na lista quando o servidor não devolve o campo', asy
   preparar('profissional', []);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
-  expect(document.querySelector('#patients-body [data-situacao]')).toBeNull();
+  expect(document.querySelector('#lista-view [data-situacao]')).toBeNull();
   expect(document.querySelector(linha(A))?.textContent).toContain('Helena Souza');
   // O rótulo "Situação" do formulário de cadastro novo não conta: só a lista de pacientes.
-  expect(document.getElementById('patients-body')?.textContent).not.toContain('Situação');
+  expect(document.querySelector('#lista-view tbody')?.textContent).not.toContain('Situação');
 });

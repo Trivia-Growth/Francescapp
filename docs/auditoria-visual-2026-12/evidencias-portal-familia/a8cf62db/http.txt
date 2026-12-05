@@ -1,0 +1,11 @@
+02/12/2026 · servidor d6b41199430147e7367d3247e405a151a038d0c5
+Edge Auth local | consulta direta sem assinatura: 404
+HTTP | Plano público 200 para o familiar gerenciado e 401 para a sessão dedicada em d6b41199.
+HTTP | Auth local dedicado e gerenciado, 0/1/2 vínculos e flag fechada em 404
+HTTP + SQL | feed dedicado 20 + 3, cursor opaco e fontes autorizadas sem POST ou leitura auditada do Diário
+HTTP + SQL | marca explícita repetida no mesmo corte, duas famílias e dois vínculos independentes
+HTTP + SQL | revogar o vínculo deixa a sessão ativa e impede consultar ou marcar
+SQL conectado | nenhum GET do feed ou POST da marca registrou consulta no Diário
+Código de saída: 0
+Stopped supabase local development setup.
+ffcm-fatia1-lab

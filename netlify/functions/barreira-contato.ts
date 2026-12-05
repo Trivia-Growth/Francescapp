@@ -4,14 +4,6 @@ import { comporBarreiraContatoNativa } from './_shared/compor-barreira-contato-n
 import { configurarDependenciasNativas } from './_shared/configurar-dependencias-nativas.ts';
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 
-export const config = {
-  path: [
-    '/api/contatos/barreira',
-    '/api/contatos/barreira/reservar',
-    '/api/contatos/barreira/encerrar',
-    '/api/contatos/barreira/reconhecer',
-  ],
-};
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 export default async function barreiraContato(request: Request): Promise<Response> {
   const falha = (

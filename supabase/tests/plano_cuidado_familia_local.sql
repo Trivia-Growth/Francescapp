@@ -94,6 +94,10 @@ begin
   raise exception 'FAMILIA_LEITURA_PUBLICA: %',r;
  end if;
 
+ if (select count(*) from auditoria.evento where request_id=req and ator_usuario_id=familia
+   and acao='api.ler_plano_cuidado' and tipo_objeto='paciente' and objeto_id=paciente
+   and resultado='permitido') <> 1 then raise exception 'FAMILIA_SEM_AUDITORIA_DE_LEITURA'; end if;
+
  -- 2. Negativo: família sem `cadastro.acesso_paciente` para este paciente não vê nada.
  perform set_config('request.jwt.claims',jsonb_build_object('sub',outra_familia,'session_id',sessao_outra,'amr',jsonb_build_array(jsonb_build_object('method','password')))::text,true);
  req:=gen_random_uuid();
@@ -126,6 +130,9 @@ begin
  e:=jsonb_build_object('request_id',req,'paciente_id',paciente,'cursor',null,'limite',20);
  r:=api.plano_cuidado_privado(public.assinar_anamnese_fixture(e,'api.ler_plano_cuidado',familia,sessao_familia));
  if r#>>'{erro,codigo}' is distinct from 'sem_permissao' then raise exception 'ACESSO_REVOGADO_ACEITO: %',r; end if;
+ if (select count(*) from auditoria.evento where request_id=req and ator_usuario_id=familia
+   and acao='api.ler_plano_cuidado' and tipo_objeto='paciente' and objeto_id=paciente
+   and resultado='negado') <> 1 then raise exception 'FAMILIA_SEM_AUDITORIA_DE_NEGATIVA'; end if;
  update cadastro.acesso_paciente set revogada_em=null,revogado_por_usuario_id=null,motivo_revogacao_cifrado=null where usuario_id=familia;
 
  -- 6. Negativo: sessão de equipe disfarçada (amr=oauth) não passa pela trilha familiar.

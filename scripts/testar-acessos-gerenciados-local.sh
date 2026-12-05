@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 projeto=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+prova=${1:-"$projeto/supabase/tests/acessos_gerenciados_local.sql"}
 temporario=$(mktemp -d "${TMPDIR:-/tmp}/ffcm-acessos.XXXXXXXX")
 iniciado=0
 limpar() {
@@ -13,5 +14,5 @@ initdb -D "$temporario/data" -U cadeia_fixture --no-instructions --auth=trust >/
 pg_ctl -D "$temporario/data" -t 30 -o "-k $temporario -p 5432 -c listen_addresses= -c unix_socket_permissions=0700 -c shared_preload_libraries=pg_cron -c cron.database_name=ffcm_cadeia_local -c cron.launch_active_jobs=off" -l "$temporario/postgres.log" start >/dev/null
 iniciado=1
 createdb -h "$temporario" -p 5432 -U cadeia_fixture ffcm_cadeia_local
-psql -X -h "$temporario" -p 5432 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$projeto/supabase/tests/acessos_gerenciados_local.sql"
+psql -X -h "$temporario" -p 5432 -U cadeia_fixture -d ffcm_cadeia_local -v ON_ERROR_STOP=1 -q -f "$prova"
 

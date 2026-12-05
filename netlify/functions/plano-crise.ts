@@ -3,14 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaPlanoCriseNativa } from './_shared/entrada-plano-crise-nativa.ts';
 
-export const config = {
-  path: [
-    '/api/pacientes/:paciente_id/plano-crise',
-    '/api/pacientes/:paciente_id/plano-crise/aprovacao',
-    '/api/plano-crise/disponibilidade',
-  ],
-};
-
 let entrada: ReturnType<typeof criarEntradaPlanoCriseNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

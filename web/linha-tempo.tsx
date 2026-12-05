@@ -29,6 +29,8 @@
  * aqui não há prova nenhuma atribuindo `.value` cru e despachando evento à mão, e os
  * filtros não têm texto de rascunho para perder com um "repaint" perdido.
  */
+import { History } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -48,7 +50,11 @@ import { dataDeInstante } from './datas.js';
 import './estilos/tema.css';
 
 export type ServicoLinhaTempo = {
-  consultar(pacienteId: string, filtros?: FiltrosLinhaTempo): Promise<LinhaTempo>;
+  consultar(
+    pacienteId: string,
+    filtros?: FiltrosLinhaTempo,
+    sinal?: AbortSignal,
+  ): Promise<LinhaTempo>;
 };
 
 const ROTULOS_FONTE: Record<ItemLinhaTempo['fonte'], string> = {
@@ -237,9 +243,11 @@ export function TelaLinhaTempo({
       className="grid min-w-0 gap-sistema-4"
       aria-labelledby={`linha-tempo-titulo-${pacienteId}`}
     >
-      <h2 id={`linha-tempo-titulo-${pacienteId}`} className="m-0 font-sans text-secao">
-        Linha do tempo
-      </h2>
+      <CabecalhoSecaoFicha
+        icone={History}
+        id={`linha-tempo-titulo-${pacienteId}`}
+        titulo="Linha do tempo"
+      />
       <output
         aria-live="polite"
         className="m-0 block max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
@@ -288,42 +296,41 @@ export function TelaLinhaTempo({
         {itens.length > 0 ? (
           <ol
             aria-label="Registros na linha do tempo"
-            className="m-0 grid min-w-0 list-none gap-sistema-3 p-0"
+            className="ficha-secao-regiao ficha-secao-historico"
           >
             {itens.map((item) => {
               const registrado = dataDeInstante(item.registrado_em);
               return (
-                <li
-                  key={item.id}
-                  className="grid min-w-0 gap-sistema-2 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
-                >
-                  <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
-                    <span className="text-item">{ROTULOS_FONTE[item.fonte]}</span>
-                    <MarcaEstado tom="contorno">{ROTULOS_EVENTO[item.tipo_evento]}</MarcaEstado>
-                  </div>
-                  {item.aconteceu_em ? (
-                    <p className="m-0 text-corpo text-sistema-texto">
-                      {`Aconteceu em ${dataCivil(item.aconteceu_em)}`}
-                    </p>
-                  ) : null}
-                  <p className="m-0 text-meta text-sistema-texto-secundario">
+                <li key={item.id}>
+                  <time dateTime={item.registrado_em} className="text-meta">
                     {registrado ? `Registrado em ${registrado}` : 'Data de registro indisponível'}
-                  </p>
-                  {item.area ? (
-                    <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
-                      {item.area}
-                    </p>
-                  ) : null}
-                  {item.detalhe.estado === 'indisponivel' ? (
-                    <p className="m-0 text-meta text-sistema-texto-secundario italic">
-                      Conteúdo indisponível
-                    </p>
-                  ) : null}
-                  {item.audiencia === 'equipe_e_familia' ? (
-                    <MarcaEstado tom="suave" className="justify-self-start">
-                      Visível também para a família
-                    </MarcaEstado>
-                  ) : null}
+                  </time>
+                  <div className="grid min-w-0 gap-sistema-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
+                      <span className="text-item">{ROTULOS_FONTE[item.fonte]}</span>
+                      <MarcaEstado tom="contorno">{ROTULOS_EVENTO[item.tipo_evento]}</MarcaEstado>
+                    </div>
+                    {item.aconteceu_em ? (
+                      <p className="m-0 text-corpo text-sistema-texto">
+                        {`Aconteceu em ${dataCivil(item.aconteceu_em)}`}
+                      </p>
+                    ) : null}
+                    {item.area ? (
+                      <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
+                        {item.area}
+                      </p>
+                    ) : null}
+                    {item.detalhe.estado === 'indisponivel' ? (
+                      <p className="m-0 text-meta text-sistema-texto-secundario italic">
+                        Conteúdo indisponível
+                      </p>
+                    ) : null}
+                    {item.audiencia === 'equipe_e_familia' ? (
+                      <MarcaEstado tom="suave" className="justify-self-start">
+                        Visível também para a família
+                      </MarcaEstado>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

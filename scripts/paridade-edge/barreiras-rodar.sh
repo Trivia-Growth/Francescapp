@@ -3,6 +3,7 @@
 # Uso: scripts/paridade-edge/barreiras-rodar.sh (pilha livre e descartável).
 # Node usa PostgreSQL com TLS e Deno usa Supavisor em modo transação.
 set -eu
+case "${FFCM_PROVA_EDGE_FUNCAO:-}" in '' | api) ;; *) echo 'FFCM_PROVA_EDGE_FUNCAO aceita só api.' >&2; exit 64 ;; esac
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ] || [ "${1:-}" != --sob-guarda ]; then
@@ -65,6 +66,7 @@ if [ "$(docker inspect --format '{{.State.Running}}' supabase_pooler_ffcmapp)" !
   echo 'Supavisor local indisponível na porta 55425.' >&2
   exit 1
 fi
+"$pilha" migrar
 sql < scripts/paridade-edge/barreiras.sql
 eval "$("$pilha" ambiente)"
 export FFCM_APP_ORIGIN=http://localhost:55427 FFCM_PROVA_EDGE_BASE="http://127.0.0.1:$porta"
@@ -101,7 +103,7 @@ servir() {
 
 provar() {
   printf '%s %s\n' "$1" "$2"
-  FFCM_PROVA_BARREIRA="$1" node --experimental-strip-types scripts/prova-paridade-edge-local.ts \
+  FFCM_PROVA_BARREIRA="$1" node --experimental-transform-types --no-warnings scripts/prova-paridade-edge-local.ts \
     scripts/paridade-edge/barreiras.ts "$2"
 }
 
@@ -110,7 +112,7 @@ for item in $rotas; do
   funcao="barreira-${item%:*}"
   servir "$funcao"
   status=$(curl -sS --noproxy '*' --max-time 7 -o /dev/null -w '%{http_code}' \
-    "$FFCM_PROVA_EDGE_BASE/$funcao/api/${item#*:}/barreira")
+    "$FFCM_PROVA_EDGE_BASE/${FFCM_PROVA_EDGE_FUNCAO:-$funcao}/api/${item#*:}/barreira")
   if [ "$status" != 404 ]; then
     printf '%s direto sem assinatura: HTTP %s, esperava 404.\n' "$funcao" "$status" >&2
     exit 1

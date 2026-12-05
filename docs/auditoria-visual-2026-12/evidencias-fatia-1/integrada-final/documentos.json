@@ -1,0 +1,116 @@
+{
+  "chromium": "159.0.8154.6",
+  "fixtureFocal": "GET de Documentos responde coleção vazia válida",
+  "registros": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "acao": "toque",
+      "escolha": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        }
+      ],
+      "abertura": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/documentos/disponibilidade",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes/:id/documentos",
+          "status": 200
+        }
+      ],
+      "volta": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/conexao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/compromissos",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        }
+      ],
+      "focoSeletor": true,
+      "focoAtalho": true
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "acao": "mouse",
+      "escolha": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        }
+      ],
+      "abertura": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/documentos/disponibilidade",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes/:id/documentos",
+          "status": 200
+        }
+      ],
+      "volta": [
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/conexao",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/agenda/google/compromissos",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        },
+        {
+          "metodo": "GET",
+          "caminho": "/api/pacientes",
+          "status": 200
+        }
+      ],
+      "focoSeletor": true,
+      "focoAtalho": true
+    }
+  ]
+}

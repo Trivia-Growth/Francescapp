@@ -7,6 +7,7 @@ import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.t
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { processarBarreiraNativa } from './barreira-handler-nativo.ts';
 import { criarPacienteNativo } from './cadastro-handler-nativo.ts';
 import { consultarCarteiraNativa } from './carteira-handler-nativo.ts';
@@ -17,6 +18,12 @@ import { executarBarreiraNativa } from './executor-barreira-nativo.ts';
 import { executarCarteiraNativa } from './executor-carteira-nativo.ts';
 import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { comporAgendaGoogle } from './compor-agenda-google.ts';
+import { consultarListaCasos } from './lista-casos.ts';
+import { atenderAcompanhamentoFamilia } from './acompanhamento-familia.ts';
+import { atenderFichaEquipe } from './ficha-equipe-leitura.ts';
+import { atenderPortalFamilia } from './portal-familia-handler.ts';
+import { consultarLeiturasCarteira } from './leituras-carteira.ts';
 
 type OperacaoBarreira = Parameters<typeof processarBarreiraNativa>[1];
 
@@ -33,7 +40,17 @@ export function metadadosAtestadoNativo(keyId: string, requestId: string, agora:
  * Pool e referências do Vault são dependências server-only. */
 export async function comporPacientesNativo(
   request: Request,
-  rota: 'cadastro' | 'carteira' | 'carteira-familiar' | 'paciente-familiar' | OperacaoBarreira,
+  rota:
+    | 'cadastro'
+    | 'carteira'
+    | 'carteira-familiar'
+    | 'paciente-familiar'
+    | 'leituras-carteira'
+    | 'lista-casos'
+    | 'portal-familia'
+    | 'acompanhamento-familia'
+    | 'ficha-equipe'
+    | OperacaoBarreira,
   dependencias: {
     fonte: FonteDeConfiguracao;
     pool: ConexaoCofrePostgres;
@@ -73,7 +90,32 @@ export async function comporPacientesNativo(
       signal: controle.signal,
     });
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
-    const autorizar = async () => {
+    if (rota === 'portal-familia')
+      return await noPrazo(() => atenderPortalFamilia(pedidoContexto, contexto));
+    if (rota === 'ficha-equipe' || rota === 'acompanhamento-familia') {
+      const carregarCofre = () =>
+        carregarCofreNativo(
+          dependencias.pool,
+          dependencias.referencias,
+          dependencias.keyIdAtestado,
+          controle.signal,
+        );
+      if (rota === 'ficha-equipe')
+        return await noPrazo(() =>
+          atenderFichaEquipe(pedidoContexto, contexto, carregarCofre, dependencias.keyIdAtestado),
+        );
+      return await noPrazo(() =>
+        atenderAcompanhamentoFamilia(
+          new Request(request, { signal: controle.signal }),
+          contexto,
+          carregarCofre,
+          dependencias.keyIdAtestado,
+        ),
+      );
+    }
+    if (rota === 'leituras-carteira')
+      return await noPrazo(() => consultarLeiturasCarteira(pedidoContexto, contexto));
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'entrada_invalida' as const };
       if (request.method !== 'GET' && request.headers.get('origin') !== contexto.origem)
@@ -88,26 +130,12 @@ export async function comporPacientesNativo(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      let resultado = await contexto.cliente
-        .schema('api')
-        .rpc(
-          rota === 'carteira-familiar' || rota === 'paciente-familiar'
-            ? 'consultar_sessao_familiar_nativa'
-            : 'consultar_sessao_nativa',
-          {
-            p_request_id: crypto.randomUUID(),
-          },
-        );
-      // Família interna usa sessão geral; convite familiar legado conserva
-      // admissão própria. Fallback somente na ausência, jamais após erro.
-      if (
-        !resultado.error &&
-        resultado.data === null &&
-        (rota === 'carteira-familiar' || rota === 'paciente-familiar')
-      )
-        resultado = await contexto.cliente
-          .schema('api')
-          .rpc('consultar_sessao_nativa', { p_request_id: crypto.randomUUID() });
+      const rotaFamiliar = rota === 'carteira-familiar' || rota === 'paciente-familiar';
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+        p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
+        p_aceitar_familiar: rotaFamiliar,
+      });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
       if (resultado.error) return { estado: 'servico_indisponivel' as const };
@@ -115,8 +143,7 @@ export async function comporPacientesNativo(
       if (
         !sessao.success ||
         !sessao.data.usuario.ativo ||
-        ((rota === 'carteira-familiar' || rota === 'paciente-familiar') &&
-          sessao.data.usuario.perfil !== 'familia') ||
+        (rotaFamiliar && sessao.data.usuario.perfil !== 'familia') ||
         sessao.data.usuario.id !== usuario.data.user.id ||
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )
@@ -124,8 +151,9 @@ export async function comporPacientesNativo(
       return {
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
+        perfil: sessao.data.usuario.perfil,
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return Response.json(criarErroPublicoSemCampos(inicial.estado, crypto.randomUUID()), {
@@ -200,6 +228,60 @@ export async function comporPacientesNativo(
           },
         }),
       );
+    if (rota === 'lista-casos')
+      return await noPrazo(() =>
+        consultarListaCasos(pedidoHandler, {
+          identidade: { ...inicial.identidade, perfil: inicial.perfil },
+          async revalidar() {
+            const atual = await autorizar();
+            return atual.estado === 'autorizado'
+              ? { ...atual.identidade, perfil: atual.perfil }
+              : null;
+          },
+          cofre,
+          metadados,
+          async executarPagina(entrada) {
+            verificarCancelamento();
+            const resultado = await executarCarteiraNativa(contexto.cliente, entrada);
+            if (contexto.cookiesAlterados) throw new Error();
+            return resultado;
+          },
+          async enriquecer(entrada) {
+            verificarCancelamento();
+            const resultado = await contexto.cliente
+              .schema('api')
+              .rpc('enriquecer_lista_casos', entrada);
+            if (resultado.status === 401 || contexto.cookiesAlterados)
+              return { erro: { codigo: 'nao_autenticado' } };
+            if (resultado.error) throw new Error();
+            return resultado.data;
+          },
+          async lerEtapas(pacientes, requestId) {
+            verificarCancelamento();
+            // A própria RPC de Etapas verifica a sua flag de catálogo.
+            const resultado = await contexto.cliente
+              .schema('api')
+              .rpc('etapas_caso', {
+                p_sessao_id: inicial.identidade.session_id,
+                p_request_id: requestId,
+                p_operacao: 'lote',
+                p_entrada: { paciente_ids: pacientes },
+              })
+              .abortSignal(controle.signal);
+            if (resultado.status === 401 || contexto.cookiesAlterados)
+              return { erro: { codigo: 'nao_autenticado' } };
+            return resultado.error ? null : resultado.data;
+          },
+          async lerAgenda(inicio, fim, sinal) {
+            const url = new URL('/api/agenda/google/compromissos', request.url);
+            url.searchParams.set('inicio', inicio);
+            url.searchParams.set('fim', fim);
+            const leitura = new Request(url, { headers: request.headers, signal: sinal });
+            const resposta = await comporAgendaGoogle(leitura, dependencias.fonte, dependencias);
+            return resposta.ok ? await resposta.json() : null;
+          },
+        }),
+      );
     if (rota === 'carteira')
       return await noPrazo(() =>
         consultarCarteiraNativa(pedidoHandler, {
@@ -224,7 +306,14 @@ export async function comporPacientesNativo(
       }),
     );
   } catch {
-    const codigo = mutacaoIniciada ? 'pendencia_externa' : 'servico_indisponivel';
+    // O prazo pode vencer com a gravação de publicação já enviada ao banco. O cliente
+    // reenvia o mesmo comando para receber o recibo, sem tratar a falha como recusa.
+    const codigo =
+      rota === 'acompanhamento-familia' && request.method === 'PUT'
+        ? 'resultado_incerto'
+        : mutacaoIniciada
+          ? 'pendencia_externa'
+          : 'servico_indisponivel';
     return Response.json(criarErroPublicoSemCampos(codigo, crypto.randomUUID()), {
       status: statusErroHttp[codigo],
       headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },

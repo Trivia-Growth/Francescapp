@@ -21,7 +21,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
+import {
+  funcaoPublicada,
+  tabelaEncaminhamentoApi,
+} from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import {
   cabecalhoAssinaturaProxy,
   derivarSegredoDaRegra,
@@ -30,7 +33,7 @@ import {
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 
 type Handler = (request: Request) => Promise<Response> | Response;
-type RotaNetlify = { padroes: RegExp[]; arquivo: string; handler?: Handler };
+type RotaNetlify = { padroes: RegExp[]; exclusoes: RegExp[]; arquivo: string; handler?: Handler };
 
 /** `/api/x/:id` → expressão exata. `:parametro` casa um segmento, como na Netlify. (Sem
  * URLPattern: não existe no Node 22, alvo do projeto.) */
@@ -79,7 +82,7 @@ for (const padrao of forcados) {
   }
 }
 const rotasEdge = tabelaEncaminhamentoApi
-  .filter((rota) => rota.destino === 'edge' || forcados.has(rota.padrao))
+  .filter((rota) => rota.destino !== 'netlify' || forcados.has(rota.padrao))
   .map((rota) => ({ ...rota, casa: casador(rota.padrao) }));
 
 const rotasNetlify: RotaNetlify[] = [];
@@ -89,8 +92,10 @@ for (const nome of readdirSync(`${raiz}/netlify/functions`)) {
   const modulo = await import(pathToFileURL(arquivo).href);
   const caminhos = [modulo.config?.path ?? []].flat() as string[];
   if (caminhos.length === 0) continue;
+  const exclusoes = [modulo.config?.excludedPath ?? []].flat() as string[];
   rotasNetlify.push({
     padroes: caminhos.map(casador),
+    exclusoes: exclusoes.map(casador),
     arquivo: nome,
     handler: modulo.default,
   });
@@ -134,11 +139,11 @@ export async function atenderApi(request: Request): Promise<Response> {
       cabecalhoAssinaturaProxy,
       await assinarComoNetlify(
         { site_url: origem },
-        { segredo: await derivarSegredoDaRegra(segredoProxy, edge.funcao, edge.padrao) },
+        { segredo: await derivarSegredoDaRegra(segredoProxy, funcaoPublicada(edge), edge.padrao) },
       ),
     );
     headers.set('x-region', 'sa-east-1');
-    return fetch(`${edgeBase}/${edge.funcao}${pathname}${search}`, {
+    return fetch(`${edgeBase}/${funcaoPublicada(edge)}${pathname}${search}`, {
       method: request.method,
       headers,
       body: request.body,
@@ -147,7 +152,10 @@ export async function atenderApi(request: Request): Promise<Response> {
       duplex: 'half',
     });
   }
-  const netlify = rotasNetlify.find((rota) => rota.padroes.some((p) => p.test(pathname)));
+  const netlify = rotasNetlify.find(
+    (rota) =>
+      rota.padroes.some((p) => p.test(pathname)) && !rota.exclusoes.some((p) => p.test(pathname)),
+  );
   if (netlify?.handler) return netlify.handler(request);
   return new Response('{"erro":"nao_encontrado"}', { status: 404 });
 }

@@ -4,13 +4,19 @@ import { createRoot } from 'react-dom/client';
 import { Confirmacoes } from './confirmacao.js';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import { EstadoDeRede } from './estado-rede.js';
-import { lerRotaFicha, type RotaFicha } from './ficha-paciente.js';
+import { hashFicha, lerRotaFicha, type RotaFicha } from './ficha-paciente.js';
 import { TelaHomeProfissional, type ServicoHome } from './home-profissional.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
 import { LinhasCarteira } from './linhas-carteira.js';
 import { TelaRegrasAtendimento } from './regras-atendimento.js';
 import type { ServicoRegrasAtendimento } from './servico-regras-atendimento-http.js';
-import { type ComandoGaveta, type EstadoNavegacao, NavegacaoCasca } from './navegacao-casca.js';
+import {
+  type ComandoGaveta,
+  type EntradaFamiliar,
+  type EstadoNavegacao,
+  NavegacaoCasca,
+  navegacaoFamiliar,
+} from './navegacao-casca.js';
 
 type Navegacao = ComponentProps<typeof NavegacaoCasca>;
 type Carteira = {
@@ -59,10 +65,22 @@ let enderecoTratado = '';
 export function lerRota(hash = window.location.hash): Rota {
   const ficha = lerRotaFicha(hash);
   if (ficha) return { tipo: 'ficha', ficha };
-  const area = /^#administracao\/([a-z-]{1,32})$/.exec(hash)?.[1];
-  if (area) return { tipo: 'administracao', area };
+  // `#administracao` sem área é a entrada geral: abre o índice na área padrão (redesign 3.1).
+  const administracao = /^#administracao(?:\/([a-z-]{1,32}))?$/.exec(hash);
+  if (administracao) return { tipo: 'administracao', area: administracao[1] ?? '' };
   if (hash === '#regras') return { tipo: 'regras' };
   return { tipo: hash === '' || hash === '#home' ? 'home' : 'carteira' };
+}
+
+/** Recebe apenas a primeira página familiar autorizada e sem recorte de busca. */
+export function resolverEntradaFamiliar(pagina: {
+  itens: readonly Pick<PacienteLista, 'id'>[];
+  proximo_cursor: string | null;
+}): EntradaFamiliar {
+  if (pagina.proximo_cursor !== null || pagina.itens.length > 1) return 'escolher';
+  const pessoa = pagina.itens[0];
+  if (!pessoa) return 'sem-vinculo';
+  return lerRotaFicha(hashFicha(pessoa.id, 'dados')) ? { id: pessoa.id } : 'escolher';
 }
 
 export function gravarRota(hash: string, acao: 'push' | 'replace'): void {
@@ -132,6 +150,7 @@ function Casca({
   agenda,
   destinoAgenda,
   entrada,
+  destinoOrientacaoFamiliar,
 }: {
   vista: Vista | null;
   aoHistorico: () => void;
@@ -140,6 +159,7 @@ function Casca({
   agenda: ReactElement | null;
   destinoAgenda: HTMLElement;
   entrada: Entrada;
+  destinoOrientacaoFamiliar: HTMLElement | null;
 }) {
   const [tentativaAgenda, definirTentativaAgenda] = useState(0);
   const [tentativaEntrada, definirTentativaEntrada] = useState(0);
@@ -201,6 +221,22 @@ function Casca({
       {carteira.filtros
         ? createPortal(<PainelCasca>{carteira.filtros}</PainelCasca>, carteira.destinoFiltros)
         : null}
+      {destinoOrientacaoFamiliar &&
+      navegacao.estado.visivel &&
+      navegacaoFamiliar(navegacao.estado) &&
+      navegacao.estado.entradaFamiliar &&
+      typeof navegacao.estado.entradaFamiliar === 'string'
+        ? createPortal(
+            navegacao.estado.entradaFamiliar === 'escolher' ? (
+              <p data-escolha-familiar>
+                Escolha quem você acompanha para ver o que a equipe compartilhou.
+              </p>
+            ) : (
+              <p>Se você esperava ver um acompanhamento, procure a equipe pelo canal que já usa.</p>
+            ),
+            destinoOrientacaoFamiliar,
+          )
+        : null}
       {vista ? createPortal(conteudoDaVista(vista), vista.destino) : null}
       {agenda
         ? createPortal(
@@ -229,6 +265,7 @@ export function iniciarCasca(
 ) {
   const arvore = createRoot(raiz);
   const comando = createRef<ComandoGaveta>();
+  const destinoOrientacaoFamiliar = document.getElementById('casca-orientacao-familiar');
   let encerrada = false;
   let vista: Vista | null = null;
   let agenda: ReactElement | null = null;
@@ -242,7 +279,6 @@ export function iniciarCasca(
     perfil: '',
     pessoa: '',
     area: '',
-    busca: null,
     avisos: null,
   };
   const atualizar = () => {
@@ -257,6 +293,7 @@ export function iniciarCasca(
             agenda={agenda}
             destinoAgenda={destinoAgenda}
             entrada={entrada}
+            destinoOrientacaoFamiliar={destinoOrientacaoFamiliar}
           />,
         ),
       );
@@ -277,7 +314,13 @@ export function iniciarCasca(
       atualizar();
     },
     atualizarNavegacao(dados: Partial<EstadoNavegacao>) {
-      estado = { ...estado, ...dados };
+      const mudouAudiencia = dados.familia !== undefined && dados.familia !== estado.familia;
+      estado = {
+        ...estado,
+        ...(mudouAudiencia || dados.visivel === false ? { entradaFamiliar: null } : {}),
+        ...dados,
+        ...(mudouAudiencia || dados.visivel === false || dados.pessoa === '' ? { caso: null } : {}),
+      };
       atualizar();
     },
     atualizarLista(itens: readonly PacienteLista[]) {
@@ -290,6 +333,9 @@ export function iniciarCasca(
     },
     fecharGaveta() {
       flushSync(() => comando.current?.fechar());
+    },
+    origemDaGaveta() {
+      return comando.current?.origem() ?? null;
     },
     encerrar() {
       if (encerrada) return;

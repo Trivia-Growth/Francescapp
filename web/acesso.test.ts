@@ -22,8 +22,6 @@ it('restaura sessão ao carregar e informa falha ao tentar entrar', async () => 
     throw new TypeError('indisponível');
   });
   vi.stubGlobal('fetch', fetch);
-  // Na recarga a carteira é pedida junto com a sessão (leitura antecipada); aqui conta só o
-  // que decide a tela de acesso.
   const pedidos = (caminho: string) =>
     fetch.mock.calls.filter(([url]) => new URL(String(url), location.origin).pathname === caminho)
       .length;
@@ -38,6 +36,7 @@ it('restaura sessão ao carregar e informa falha ao tentar entrar', async () => 
     expect(document.getElementById('login-feedback')?.dataset.tone).toBe('error'),
   );
   expect(pedidos('/api/sessao')).toBe(1);
+  expect(pedidos('/api/pacientes')).toBe(0);
   expect(pedidos('/api/auth/tecnica')).toBe(1);
   expect(campos.disabled).toBe(false);
 });

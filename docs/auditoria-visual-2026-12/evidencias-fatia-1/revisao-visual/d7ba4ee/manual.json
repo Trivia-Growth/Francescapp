@@ -1,0 +1,202 @@
+[
+  {
+    "width": 390,
+    "perfil": "profissional",
+    "extra": "resumo-lento",
+    "controles": {
+      "filaAntesDoResumo": true,
+      "retorno": "página 2, busca, filtro e foco",
+      "revogacao": 403,
+      "resumoDepoisDaRevogacao": {
+        "total": 24,
+        "pendencias": 21
+      },
+      "expiracao": 401
+    },
+    "api": [
+      ["/api/sessao", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes", 200],
+      ["/api/financeiro/audiencia", 200],
+      ["/api/agenda/google/conexao", 200],
+      ["/api/avisos", 200],
+      ["/api/agenda/google/compromissos", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/resumo", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/:id/pendencias", 200],
+      ["/api/pacientes/:id/plano", 200],
+      ["/api/pacientes/:id/tarefas", 200],
+      ["/api/pacientes/:id/anamnese", 200],
+      ["/api/pacientes", 200],
+      ["/api/agenda/google/conexao", 200],
+      ["/api/agenda/google/compromissos", 200],
+      ["/api/pacientes/:id/pendencias", 200],
+      ["/api/pacientes/:id/plano", 200],
+      ["/api/pacientes/:id/tarefas", 200],
+      ["/api/pacientes/:id/anamnese", 200],
+      ["/api/sessao", 200],
+      ["/api/pacientes/:id/vinculo", 403],
+      ["/api/pacientes", 200],
+      ["/api/agenda/google/conexao", 200],
+      ["/api/avisos", 200],
+      ["/api/agenda/google/compromissos", 200],
+      ["/api/pacientes/resumo", 200],
+      ["/api/sessao", 401]
+    ],
+    "externosBloqueados": []
+  },
+  {
+    "width": 390,
+    "perfil": "administrador",
+    "extra": "resumo-falha",
+    "controles": {
+      "resumoRecuperado": true,
+      "negativa": 403,
+      "expiracao": 401
+    },
+    "api": [
+      ["/api/sessao", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes", 200],
+      ["/api/financeiro/audiencia", 200],
+      ["/api/cadastro/barreira", 200],
+      ["/api/avisos", 200],
+      ["/api/pacientes/resumo", 503],
+      ["/api/pacientes/resumo", 200],
+      ["/api/admin/concessoes-equipe", 200],
+      ["/api/pacientes/edicao/disponibilidade", 200],
+      ["/api/pacientes/substituicao-case-manager/disponibilidade", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/resumo", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/:id", 403],
+      ["/api/pacientes/edicao/disponibilidade", 401],
+      ["/api/pacientes/substituicao-case-manager/disponibilidade", 401],
+      ["/api/pacientes", 401],
+      ["/api/pacientes/resumo", 401],
+      ["/api/sessao", 401]
+    ],
+    "externosBloqueados": []
+  },
+  {
+    "width": 390,
+    "perfil": "familia",
+    "extra": "normal",
+    "controles": {
+      "familiaSomente": true,
+      "expiracao": 401
+    },
+    "api": [
+      ["/api/familiar/sessao", 200],
+      ["/api/familiar/pacientes", 200],
+      ["/api/familiar/pacientes/:id", 200],
+      ["/api/familiar/pacientes", 200],
+      ["/api/familiar/pacientes/:id", 403],
+      ["/api/familiar/pacientes", 200],
+      ["/api/familiar/sessao", 401]
+    ],
+    "externosBloqueados": []
+  },
+  {
+    "width": 1440,
+    "perfil": "profissional",
+    "extra": "resumo-lento",
+    "controles": {
+      "filaAntesDoResumo": true,
+      "retorno": "página 2, busca, filtro e foco",
+      "revogacao": 403,
+      "resumoDepoisDaRevogacao": {
+        "total": 24,
+        "pendencias": 21
+      },
+      "expiracao": 401
+    },
+    "api": [
+      ["/api/sessao", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes", 200],
+      ["/api/financeiro/audiencia", 200],
+      ["/api/agenda/google/conexao", 200],
+      ["/api/avisos", 200],
+      ["/api/agenda/google/compromissos", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/resumo", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/:id/pendencias", 200],
+      ["/api/pacientes/:id/plano", 200],
+      ["/api/pacientes/:id/tarefas", 200],
+      ["/api/pacientes/:id/anamnese", 200],
+      ["/api/pacientes", 200],
+      ["/api/agenda/google/conexao", 200],
+      ["/api/agenda/google/compromissos", 200],
+      ["/api/pacientes/:id/pendencias", 200],
+      ["/api/pacientes/:id/plano", 200],
+      ["/api/pacientes/:id/tarefas", 200],
+      ["/api/pacientes/:id/anamnese", 200],
+      ["/api/sessao", 200],
+      ["/api/pacientes/:id/vinculo", 403],
+      ["/api/pacientes", 200],
+      ["/api/agenda/google/conexao", 200],
+      ["/api/avisos", 200],
+      ["/api/agenda/google/compromissos", 200],
+      ["/api/pacientes/resumo", 200],
+      ["/api/sessao", 401]
+    ],
+    "externosBloqueados": []
+  },
+  {
+    "width": 1440,
+    "perfil": "administrador",
+    "extra": "resumo-falha",
+    "controles": {
+      "resumoRecuperado": true,
+      "negativa": 403,
+      "expiracao": 401
+    },
+    "api": [
+      ["/api/sessao", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes", 200],
+      ["/api/financeiro/audiencia", 200],
+      ["/api/cadastro/barreira", 200],
+      ["/api/avisos", 200],
+      ["/api/pacientes/resumo", 503],
+      ["/api/pacientes/resumo", 200],
+      ["/api/admin/concessoes-equipe", 200],
+      ["/api/pacientes/edicao/disponibilidade", 200],
+      ["/api/pacientes/substituicao-case-manager/disponibilidade", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/resumo", 200],
+      ["/api/pacientes", 200],
+      ["/api/pacientes/:id", 403],
+      ["/api/pacientes/edicao/disponibilidade", 401],
+      ["/api/pacientes/substituicao-case-manager/disponibilidade", 401],
+      ["/api/pacientes", 401],
+      ["/api/pacientes/resumo", 401],
+      ["/api/sessao", 401]
+    ],
+    "externosBloqueados": []
+  },
+  {
+    "width": 1440,
+    "perfil": "familia",
+    "extra": "normal",
+    "controles": {
+      "familiaSomente": true,
+      "expiracao": 401
+    },
+    "api": [
+      ["/api/familiar/sessao", 200],
+      ["/api/familiar/pacientes", 200],
+      ["/api/familiar/pacientes/:id", 200],
+      ["/api/familiar/pacientes", 200],
+      ["/api/familiar/pacientes/:id", 403],
+      ["/api/familiar/pacientes", 200],
+      ["/api/familiar/sessao", 401]
+    ],
+    "externosBloqueados": []
+  }
+]

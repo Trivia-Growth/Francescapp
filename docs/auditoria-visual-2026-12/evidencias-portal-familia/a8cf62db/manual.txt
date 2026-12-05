@@ -1,0 +1,2 @@
+Chromium | demonstração gerenciada em loopback, escolha neutra e Plano fictício aberto
+Código de saída: 0

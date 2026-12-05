@@ -5,6 +5,7 @@ import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { operarPreautorizacaoFamiliarNativa } from './preautorizacao-familiar-nativa.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 
@@ -61,7 +62,7 @@ export async function comporPreautorizacaoFamiliarNativo(
         erro: { codigo: 'entrada_invalida' as const },
         request_id: crypto.randomUUID(),
       };
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
       const usuario = await contexto.cliente.auth.getUser();
@@ -74,8 +75,9 @@ export async function comporPreautorizacaoFamiliarNativo(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -94,7 +96,7 @@ export async function comporPreautorizacaoFamiliarNativo(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false, erro: { codigo: inicial.estado }, request_id: crypto.randomUUID() };

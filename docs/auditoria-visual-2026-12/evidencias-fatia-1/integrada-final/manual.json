@@ -1,0 +1,25 @@
+{
+  "chromium": "159.0.8154.6",
+  "resultados": [
+    {
+      "perfil": "profissional",
+      "startup": true,
+      "semCookie": 401,
+      "buscaRetornada": true,
+      "negativa": "sem acesso na carteira",
+      "escrita": 404,
+      "externos": [],
+      "erros": []
+    },
+    {
+      "perfil": "administrador",
+      "startup": true,
+      "semCookie": 401,
+      "buscaRetornada": true,
+      "negativa": 403,
+      "escrita": 404,
+      "externos": [],
+      "erros": []
+    }
+  ]
+}

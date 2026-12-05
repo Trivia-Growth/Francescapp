@@ -4,12 +4,6 @@ import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaTarefaCuidadoNativa } from './_shared/entrada-tarefa-cuidado-nativa.ts';
 import { consultarDisponibilidadeTarefaCuidado } from './_shared/tarefa-cuidado-disponibilidade.ts';
 
-export const config = {
-  path: [
-    '/api/pacientes/:paciente_id/tarefas',
-    '/api/pacientes/:paciente_id/tarefas/disponibilidade',
-  ],
-};
 let entrada: ReturnType<typeof criarEntradaTarefaCuidadoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

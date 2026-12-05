@@ -1,0 +1,52 @@
+{
+  "referenciaKib": 179.1,
+  "inicial": {
+    "bytesGzip9": 223291,
+    "kib": 218.0576171875,
+    "arquivos": [
+      {
+        "arquivo": "assets/barreira-tarefa-cuidado-nbqFmlr3.js",
+        "bytesGzip9": 9497
+      },
+      {
+        "arquivo": "assets/comum-sFDr7vGD.js",
+        "bytesGzip9": 27350
+      },
+      {
+        "arquivo": "assets/index-BMpfR58p.js",
+        "bytesGzip9": 171348
+      },
+      {
+        "arquivo": "assets/react-DeQDEGqr.js",
+        "bytesGzip9": 13711
+      },
+      {
+        "arquivo": "assets/react-dom-yfAWDe7s.js",
+        "bytesGzip9": 1385
+      }
+    ]
+  },
+  "saldoKib": 38.957617187500006,
+  "jsAdicionalObservadoEmCasosFrias": {
+    "390": {
+      "bytesGzip9": 9501,
+      "kib": 9.2783203125,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-BdfUVQeZ.js",
+          "bytesGzip9": 9501
+        }
+      ]
+    },
+    "1440": {
+      "bytesGzip9": 9501,
+      "kib": 9.2783203125,
+      "arquivos": [
+        {
+          "arquivo": "assets/consultas-BdfUVQeZ.js",
+          "bytesGzip9": 9501
+        }
+      ]
+    }
+  }
+}

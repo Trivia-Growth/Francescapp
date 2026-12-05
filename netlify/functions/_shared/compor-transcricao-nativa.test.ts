@@ -29,7 +29,7 @@ vi.mock('./auth-nativo/cliente.ts', () => ({
       schema: () => ({
         rpc: async (nome: string, argumentos: Record<string, unknown>) => {
           dublês.ordem.push(nome);
-          if (nome === 'consultar_sessao_nativa')
+          if (nome === 'consultar_sessao_pedido_nativa')
             return {
               data: {
                 usuario: { id: usuario, perfil: 'familia', ativo: true, versao: 1 },

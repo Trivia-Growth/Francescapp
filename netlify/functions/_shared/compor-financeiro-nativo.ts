@@ -13,6 +13,7 @@ import {
   type PortasFinanceiras,
 } from './financeiro-nativo.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarFinanceiroNativo } from './executor-financeiro-nativo.ts';
@@ -89,7 +90,7 @@ export async function comporFinanceiroNativo(
     const pedido = new Request(request, { signal: controle.signal });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
     const leitura = LEITURAS.has(comando.operacao);
-    const autorizar = async () => {
+    const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       // Origem conferida em toda operação que escreve algo — inclusive o envio dos bytes do
       // comprovante, que não é mutação de tabela mas grava no repositório.
@@ -105,8 +106,9 @@ export async function comporFinanceiroNativo(
             : ('servico_indisponivel' as const),
         };
       if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_nativa', {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
+        p_rota: rotaDoPedido(request),
       });
       verificarCancelamento();
       if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
@@ -123,7 +125,7 @@ export async function comporFinanceiroNativo(
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
       };
-    };
+    });
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false, erro: { codigo: inicial.estado }, request_id: crypto.randomUUID() };

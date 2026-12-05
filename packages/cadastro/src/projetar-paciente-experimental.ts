@@ -1,13 +1,15 @@
 import {
-  pacienteAdministrativoRpcSaidaSchema,
   pacienteAdministrativoSchema,
-  pacienteBasicoRpcSaidaSchema,
   pacienteBasicoSchema,
-  pacienteEdicaoRpcSaidaSchema,
   pacienteEdicaoSchema,
+} from '../../contracts/src/cadastro.ts';
+import {
+  pacienteAdministrativoRpcSaidaSchema,
+  pacienteBasicoRpcSaidaSchema,
+  pacienteEdicaoRpcSaidaSchema,
   type AdaptadorCifra,
   type CampoCifrado,
-} from '@ffcmapp/contratos';
+} from '../../contracts/src/rpc.ts';
 
 /** Somente servidor, após autorização e auditoria da resposta básica. */
 export async function projetarPacienteBasicoExperimental(

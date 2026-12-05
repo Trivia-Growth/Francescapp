@@ -1,5 +1,5 @@
 import { projetarPacienteBasicoExperimental } from '../../../packages/cadastro/src/projetar-paciente-experimental.ts';
-import type { AdaptadorCifra } from '../../../packages/contracts/src/index.ts';
+import type { AdaptadorCifra } from '../../../packages/contracts/src/rpc.ts';
 
 type Identidade = Readonly<{ usuarioId: string; sessaoId: string; subjectGoogle: string }>;
 type Credencial = Readonly<{ refresh: string; geracao: string }>;

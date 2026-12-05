@@ -81,7 +81,9 @@ test('V2: Equipe ocupa a largura do conteúdo a 1440 px e o e-mail não quebra n
     conteudo: Math.round((no.parentElement as HTMLElement).getBoundingClientRect().width),
   }));
   expect(larguras.secao, 'a seção usa a largura do conteúdo').toBe(larguras.conteudo);
-  expect(larguras.secao, 'não fica presa a ~780 px').toBeGreaterThan(1000);
+  // Com o índice administrativo ao lado (redesign 3.1) o painel útil a 1440 px tem ~880 px;
+  // o defeito original era a seção presa a ~780 px dentro dele.
+  expect(larguras.secao, 'não fica presa a ~780 px').toBeGreaterThan(840);
   const linhas = await email.evaluate((no) => {
     const faixa = document.createRange();
     faixa.selectNodeContents(no);
@@ -105,8 +107,8 @@ test('V3: Acessos sem nenhum acesso mostra o estado vazio das outras telas', asy
   });
   await expect(vazio).toBeVisible();
   if (CAPTURAS) await page.screenshot({ path: join(CAPTURAS, 'acessos-390.png'), fullPage: true });
-  // Mesmo componente das outras telas: título em corpo semibold de 16 px, bloco tracejado.
-  await expect(vazio).toHaveCSS('font-size', '16px');
+  // Mesmo componente das outras telas: título em corpo semibold de 15 px, bloco tracejado.
+  await expect(vazio).toHaveCSS('font-size', '15px');
   await expect(vazio).toHaveCSS('font-weight', '600');
   await expect(vazio.locator('xpath=..')).toHaveCSS('border-top-style', 'dashed');
   await expect(page.locator('output[aria-live]').filter({ hasText: 'Nenhum acesso' })).toHaveCount(

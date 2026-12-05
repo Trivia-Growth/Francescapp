@@ -1,0 +1,1004 @@
+[
+  {
+    "largura": 390,
+    "jornada": "Carteira · latência",
+    "etapa": "abertura com atraso de 0 ms por chamada",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Carteira · latência",
+    "etapa": "abertura com atraso de 300 ms por chamada",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Carteira · latência",
+    "etapa": "abertura com atraso de 1200 ms por chamada",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "#regras",
+    "etapa": "abertura fria",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/regras-atendimento",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "#paciente/:id/pendencias",
+    "etapa": "abertura fria",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "status": 403
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/vinculo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/pendencias",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/ficha-plantao/pendencias",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Agenda",
+    "etapa": "abertura fria de Seu dia",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Agenda",
+    "etapa": "saída para Como funciona",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/regras-atendimento",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Agenda",
+    "etapa": "entrada na Carteira com falha e recuperação",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 503
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Agenda",
+    "etapa": "consulta e edição confirmada pelo dublê",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/pendencia",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/realizacao/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/vinculos/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/operacoes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/realizacao/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/vinculos/consulta",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Agenda",
+    "etapa": "edição revogada, consulta preservada ao reabrir",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/pendencia",
+        "status": 403
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/realizacao/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/vinculos/consulta",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Financeiro",
+    "etapa": "audiência, consulta explícita e recuperação",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 503
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Financeiro",
+    "etapa": "revogação financeira com retorno à Carteira",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 390,
+    "jornada": "Financeiro",
+    "etapa": "Ficha ainda disponível após revogação financeira",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "status": 403
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Carteira · latência",
+    "etapa": "abertura com atraso de 0 ms por chamada",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Carteira · latência",
+    "etapa": "abertura com atraso de 300 ms por chamada",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Carteira · latência",
+    "etapa": "abertura com atraso de 1200 ms por chamada",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "#regras",
+    "etapa": "abertura fria",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/regras-atendimento",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "#paciente/:id/pendencias",
+    "etapa": "abertura fria",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "status": 403
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/vinculo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/pendencias",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/ficha-plantao/pendencias",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Agenda",
+    "etapa": "abertura fria de Seu dia",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Agenda",
+    "etapa": "saída para Como funciona",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/regras-atendimento",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Agenda",
+    "etapa": "entrada na Carteira com falha e recuperação",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 503
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Agenda",
+    "etapa": "consulta e edição confirmada pelo dublê",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/pendencia",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/realizacao/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/vinculos/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/operacoes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/realizacao/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/vinculos/consulta",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Agenda",
+    "etapa": "edição revogada, consulta preservada ao reabrir",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/pendencia",
+        "status": 403
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/realizacao/consulta",
+        "status": 200
+      },
+      {
+        "metodo": "POST",
+        "caminho": "/api/agenda/google/vinculos/consulta",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Financeiro",
+    "etapa": "audiência, consulta explícita e recuperação",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 503
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/profissionais/:id/valores-acordados",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Financeiro",
+    "etapa": "revogação financeira com retorno à Carteira",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/sessao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/financeiro/audiencia",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/avisos",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/resumo",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/conexao",
+        "status": 200
+      },
+      {
+        "metodo": "GET",
+        "caminho": "/api/agenda/google/compromissos",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "largura": 1440,
+    "jornada": "Financeiro",
+    "etapa": "Ficha ainda disponível após revogação financeira",
+    "rede": [
+      {
+        "metodo": "GET",
+        "caminho": "/api/pacientes/:id/retrato-equipe",
+        "status": 403
+      }
+    ]
+  }
+]

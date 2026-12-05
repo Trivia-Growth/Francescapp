@@ -1,0 +1,15 @@
+# Prompt para o executor do redesign
+
+Copie a instrução abaixo para a sessão que implementará a primeira fatia.
+
+> Implemente a fatia 1 da mudança OpenSpec `redesign-experiencia-francescato` no Francescapp. Entregue o percurso autenticado **Home → Casos → abrir ficha existente → voltar à mesma lista** em desktop e celular, com dados reais do contrato, em ambiente local com usuários fictícios. Entregue a implementação demonstrável e o PR draft para revisão.
+>
+> **Ponto de partida.** Atualize as referências Git. Se a mudança já estiver integrada à main, parta de `origin/main`. Enquanto o PR das specs estiver em revisão, crie a branch de implementação a partir de `origin/codex/specs-redesign-francescato` e use essa branch como base do PR draft. Quando as specs entrarem na main, ajuste a base do PR de implementação para main e confira o diff. Preserve alterações locais usando outra worktree quando necessário. Siga AGENTS.md e registre o SHA de partida.
+>
+> **O que ler.** Em `openspec/changes/redesign-experiencia-francescato/`, comece por `estado.md`, depois `tasks.md` §1, `design.md`, `inventario-de-informacoes.md`, `consumo-e-desempenho.md` e os cenários vinculados em `specs/interface-e-navegacao/spec.md`. Os protótipos offline ficam em `docs/auditoria-visual-2026-12/home.html` e `casos.html`. Abra ambos e consulte R8/R4 no gabarito. Mantenha menu e paleta oliva, fundo marfim, seleção dourada, cartões separados por espaço e sombra, assinatura oficial e fotografia da poltrona na Home. Use a tabela, a posição dos indicadores e a coluna de apoio de R4; em 390 px use a lista e os controles móveis especificados. Use texto e dados do sistema para cada perfil.
+>
+> **Sequência.** Reproduza as medidas da base atual. Entregue casca, Home e lista acionável pelos pontos de entrada normais. Integre a leitura agregada tipada, com os predicados e as audiências do inventário. Mostre Pessoa acompanhada e Motivo de atenção, agenda autorizada e, para Administração, distribuição por situação. Preserve os atalhos que têm destino e autoridade válidos. Coordene arquivos compartilhados e delegue frentes independentes a Sol conforme AGENTS.md.
+>
+> **Carregamento.** Priorize a primeira ação permitida. Separe fila, tabela, totais, agenda e sondagens de escrita. Aproveite a leitura em voo e o cache autorizado em memória na navegação por intenção. Proteja sessão, vínculo, audiência, rota, filtros e invalidação em qualquer ordem de chegada. Comprove a experiência fria, o clique quente, o toque sem hover e o retorno depois de revogação. Use os orçamentos e as chamadas proibidas registrados no contrato de consumo.
+>
+> **Entrega.** Execute os controles do repositório no estágio correspondente. Registre em estado.md evidência por tarefa, captura desktop/celular junto ao alvo, sequência de requisições, tempo até primeira ação e provas positivas/negativas de leitura, agregação e revogação. Abra o draft com “Como testar”, incluindo os perfis e o caso negativo. Apresente a primeira fatia para aprovação visual e funcional antes de iniciar as telas seguintes. Merge, deploy e migração remota dependem de autorização explícita.

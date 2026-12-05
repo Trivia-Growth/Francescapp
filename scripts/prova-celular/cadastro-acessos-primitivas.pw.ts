@@ -125,6 +125,12 @@ async function preparar(pagina: Page, secao: string, familia = false) {
     { sid: sessaoAdministrador.session_id, modo },
   );
   const consultas: string[] = [];
+  const pacienteFamiliar = {
+    id: caso,
+    nome: paciente.nome,
+    nome_preferencia: null,
+    versao: paciente.versao,
+  };
   await pagina.route('**/*', (rota) => {
     const req = rota.request();
     const { origin, pathname } = new URL(req.url());
@@ -142,10 +148,11 @@ async function preparar(pagina: Page, secao: string, familia = false) {
           capacidades: familia ? [] : sessaoAdministrador.capacidades,
         }),
       });
+    // A abertura da ficha confirma o vínculo na página autorizada antes de resolver a seção.
+    if (familia && req.method() === 'GET' && pathname === '/api/familiar/pacientes')
+      return rota.fulfill({ json: envelope({ itens: [pacienteFamiliar], proximo_cursor: null }) });
     if (pathname === `/api/familiar/pacientes/${caso}`)
-      return rota.fulfill({
-        json: envelope({ id: caso, nome: paciente.nome, nome_preferencia: null, versao: 3 }),
-      });
+      return rota.fulfill({ json: envelope(pacienteFamiliar) });
     if (pathname === detalhe) return rota.fulfill({ json: envelope(paciente) });
     if (pathname === '/api/pacientes/edicao/reserva/encerrar')
       return rota.fulfill({ json: envelope({ estado: 'vazia' }) });
@@ -284,7 +291,7 @@ test('Revogação de vínculo aparece num cartão do Sistema a 320 px', async ({
     .click();
   const motivo = page.getByRole('textbox', { name: /Motivo da revogação/ });
   const cartao = page.locator('section').filter({ has: motivo }).last();
-  await expect(cartao).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(cartao).toHaveCSS('background-color', 'rgb(253, 251, 247)');
   await expect(cartao.getByRole('heading', { name: 'Revogar acesso' })).toBeVisible();
   await conferirPainel(page, 'Revogação de vínculo');
 });
@@ -296,6 +303,7 @@ test('Família vê os próprios dados e não abre Acesso da família nem Cadastr
     'aria-selected',
     'true',
   );
+  await expect(page).toHaveURL(`${origem}/#paciente/${caso}/dados`);
   await expect(ficha.locator('dd').first()).toHaveText(paciente.nome);
   await expect(ficha.getByText('Não informado', { exact: true })).toBeVisible();
   await expect(ficha.getByRole('tab', { name: 'Acesso da família' })).toHaveCount(0);

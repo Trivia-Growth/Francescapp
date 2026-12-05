@@ -141,7 +141,7 @@ test('Orientações exibem datas e audiência e preservam a substituição na fi
   const lista = painel.getByRole('list', { name: 'Orientações registradas' });
   await expect(lista.locator('time')).toHaveText(['15/10/2026', '25/10/2026']);
   await expect(lista.getByText('Pública', { exact: true })).toBeVisible();
-  await expect(painel.locator('form')).toHaveCSS('border-radius', '24px');
+  await expect(painel.locator('form')).toHaveCSS('border-radius', '14px');
   await lista.getByRole('button', { name: 'Substituir', exact: true }).click();
   const texto = painel.getByRole('textbox', { name: 'Orientação', exact: true });
   await expect(texto).toBeFocused();
@@ -183,7 +183,7 @@ test('Contatos cabem a 320 px e recebem o telefone adicionado', async ({ page })
   const titulo = grupo.getByRole('heading', { name: 'Novo contato' });
   await expect(titulo).toBeVisible();
   const caixa = grupo.locator('#contato-valor');
-  await expect(caixa).toHaveCSS('border-radius', '999px');
+  await expect(caixa).toHaveCSS('border-radius', '10px');
   await conferirSuperficie(page, lista, 320, 'Contatos cadastrados');
   await caixa.fill(novoContato.valor);
   const enviar = painel.getByRole('button', { name: 'Adicionar contato' });

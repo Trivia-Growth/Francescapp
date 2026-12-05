@@ -1,15 +1,7 @@
 import { criarRotaPacientes } from './_shared/rota-pacientes.ts';
 
 export const config = {
-  path: [
-    '/api/pacientes',
-    '/api/familiar/pacientes',
-    '/api/familiar/pacientes/*',
-    '/api/cadastro/barreira',
-    '/api/cadastro/barreira/reservar',
-    '/api/cadastro/barreira/encerrar',
-    '/api/cadastro/barreira/reconhecer',
-  ],
+  path: ['/api/familiar/pacientes/:paciente_id'],
 };
 
 export default criarRotaPacientes(process.env);

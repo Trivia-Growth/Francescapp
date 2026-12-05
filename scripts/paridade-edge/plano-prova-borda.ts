@@ -5,6 +5,7 @@ import {
   tabelaEncaminhamentoApi,
 } from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import { casarCaminho } from '../../supabase/functions/_shared/edge/caminho-edge.ts';
+import { funcaoPublicada } from './assinatura-local.ts';
 import type { Lote } from './tipos.ts';
 
 const funcoes = [
@@ -39,8 +40,14 @@ if (!funcao) {
       `Falta caso HTTP para ${caminho.padrao}.`,
     );
     const modulo = await import(`../../netlify/functions/${caminho.funcao}.ts`);
-    const configurados = [modulo.config.path].flat() as string[];
-    assert.ok(configurados.includes(caminho.padrao), 'O caminho restaurado tem dono na Netlify.');
+    const configurados = [modulo.config?.path ?? []].flat() as string[];
+    // Antes do corte, o caminho restaurado tem dono na Netlify; depois, sai do `config.path`.
+    const real = tabelaEncaminhamentoApi.find((rota) => rota.padrao === caminho.padrao);
+    assert.equal(
+      configurados.includes(caminho.padrao),
+      real?.destino === 'netlify',
+      'O config.path da Netlify acompanha o destino real do caminho.',
+    );
     assert.equal(corte.filter((regra) => regra.from === caminho.padrao).length, 1);
     const revertido = tabela.map((rota) =>
       rota === caminho ? { ...rota, destino: 'netlify' as const } : rota,
@@ -64,7 +71,7 @@ if (!funcao) {
   const { lote }: { lote: Lote } = await import(`./plano-${funcao}.ts`);
   const caso = lote.casos.vigente?.[0];
   assert.ok(caso, 'O controle de acesso direto precisa de caminho válido.');
-  const resposta = await fetch(`${base}/${lote.funcao}${caso.caminho}`, {
+  const resposta = await fetch(`${base}/${funcaoPublicada(lote.funcao)}${caso.caminho}`, {
     method: caso.metodo ?? 'GET',
   });
   assert.equal(resposta.status, 404, 'Acesso direto sem assinatura.');
