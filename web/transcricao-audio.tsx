@@ -199,7 +199,7 @@ export function TelaTranscricaoAudio({
   function descartarAcesso(erro: unknown): boolean {
     if (!exigeNovoAcesso(erro)) return false;
     const texto = campoDeTexto(envelope.current)?.value.trim();
-    if (texto) opcoes.aoReterRascunho?.(texto);
+    if (texto && !registroRef.current?.revisao_confirmada_em) opcoes.aoReterRascunho?.(texto);
     ativaRef.current = false;
     limpar();
     flushSync(() => definirDescartada(true));

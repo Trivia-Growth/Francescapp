@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Transcricao } from '../packages/contracts/src/transcricao.ts';
+import { FalhaApi } from './api.js';
 import { mimeDoBlob, TelaTranscricaoAudio, type ServicoTranscricao } from './transcricao-audio.js';
 
 function montarTranscricaoAudio(
@@ -205,6 +206,46 @@ describe('relato por áudio', () => {
     expect(raiz.querySelector('textarea')?.value).toBe(`Texto humano.\n\n${falaFicticia}`);
     desmontar();
   });
+
+  it.each(['revisao', 'exclusao'] as const)(
+    'retém o texto uma vez se o vínculo for recusado na %s',
+    async (etapa) => {
+      const raiz = document.createElement('div');
+      const { Gravador, instancias } = criarGravadorFalso();
+      const recusar = vi.fn(async () => {
+        throw new FalhaApi('sem_permissao', 403);
+      });
+      const servico = servicoFalso(
+        etapa === 'revisao' ? { confirmarRevisao: recusar } : { excluirAudio: recusar },
+      );
+      const perdido = vi.fn();
+      const confirmado = vi.fn();
+      const retido = vi.fn();
+      const desmontar = montarTranscricaoAudio(raiz, paciente, servico, confirmado, perdido, {
+        midia: midiaFalsa(),
+        gravador: Gravador,
+        duracaoMaxima: 15,
+        aoReterRascunho: retido,
+      });
+      raiz.querySelector('button')?.click();
+      await esperar();
+      instancias[0]?.stop();
+      await esperar();
+      const texto = raiz.querySelector('textarea');
+      expect(texto?.value).toBe(falaFicticia);
+      if (texto) texto.value = 'Revisei o texto fictício.';
+      [...raiz.querySelectorAll('button')]
+        .find((botao) => botao.textContent === 'Confirmar revisão')
+        ?.click();
+      await esperar();
+      expect(perdido).toHaveBeenCalledOnce();
+      const destinoDoTexto = etapa === 'revisao' ? retido : confirmado;
+      const outroDestino = etapa === 'revisao' ? confirmado : retido;
+      expect(destinoDoTexto).toHaveBeenCalledExactlyOnceWith('Revisei o texto fictício.');
+      expect(outroDestino).not.toHaveBeenCalled();
+      desmontar();
+    },
+  );
 
   it('reconhece só os formatos do contrato', () => {
     expect(mimeDoBlob('audio/webm;codecs=opus')).toBe('audio/webm');
