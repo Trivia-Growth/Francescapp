@@ -354,9 +354,11 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** tabela, RLS (escrita só da Administradora, leitura da equipe admitida) e RPCs.
 **Dependências:** FR-117, se o modelo trouxer indicador e resultado esperado. A tarefa funciona sem FR-117, só com objetivos.
 
-- [ ] 21.1 Testes SQL: a escrita por não administrador é recusada; aplicar não sobrescreve objetivo existente; o rascunho não grava até confirmar.
-- [ ] 21.2 Telas e três modelos de exemplo fictícios para a equipe validar. O conteúdo real vem da Edilaine.
-- [ ] 21.3 Ativação.
+- [x] 21.1 Testes SQL: a escrita por não administrador é recusada; aplicar não sobrescreve objetivo existente; o rascunho não grava até confirmar.
+- [x] 21.2 Telas e três modelos de exemplo fictícios para a equipe validar. O conteúdo real vem da Edilaine.
+- [x] 21.3 Ativação.
+- [x] 21.4 Integrar as sugestões de medida ao contrato FR-117, provar o rascunho no navegador
+  a 390 e 1440 px por audiência e registrar a revisão independente e o HEAD ativado.
 
 **Aceite:** cenários de FR-119.
 

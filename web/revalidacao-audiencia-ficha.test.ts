@@ -2,12 +2,15 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { criarErroPublico } from '../packages/contracts/src/comum.js';
+import { caminhosProgressoObjetivos } from '../packages/contracts/src/progresso-objetivos.js';
 import { caminhosRevisaoPlano } from '../packages/contracts/src/revisao-plano.js';
+import { caminhoTour } from '../packages/contracts/src/tour.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const sessao = '20000000-0000-4000-8000-000000000001';
 const caso = `/api/pacientes/${id}`;
+const progresso = caminhosProgressoObjetivos.equipe.replace(':paciente_id', id);
 const revisao = caminhosRevisaoPlano.plano.replace(':paciente_id', id);
 const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
 const recusa = () => Response.json(criarErroPublico('sem_permissao', id), { status: 403 });
@@ -54,10 +57,11 @@ async function abrirFicha(
   sessionStorage.setItem('sessao-tecnica', sessao);
   vi.stubGlobal('fetch', async (url: URL | string, init: RequestInit) => {
     const rota = new URL(url, location.origin).pathname;
-    // O painel de revisão carrega em paralelo. A fixture abaixo acompanha a reconfirmação.
-    if (rota === revisao)
+    // Revisão e progresso carregam em paralelo à reconfirmação da audiência.
+    if (rota === revisao || rota === progresso)
       return Response.json(criarErroPublico('nao_encontrado', id), { status: 404 });
     if (rota === caminhosRevisaoPlano.lembretes) return envelope([]);
+    if (rota === caminhoTour) return envelope({ ativo: false, tour: 'profissional', estado: null });
     const resposta = responder(rota, init);
     if (resposta) return resposta;
     if (rota === '/api/sessao')
