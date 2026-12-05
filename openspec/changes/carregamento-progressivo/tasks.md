@@ -11,7 +11,8 @@
 
 ## 3. Fatia 2 · Ficha/Visão
 
-- [ ] 3.1 Regiões abaixo da dobra da Visão sob demanda, com espera com forma, e medição.
+- [x] 3.1 Regiões abaixo da dobra da Visão sob demanda, com espera com forma, e medição.
+- [ ] 3.2 Revisão independente, `verificar:pr`, CI e PR pronto.
 
 ## 4. Fatia 3 · Portal da família
 
