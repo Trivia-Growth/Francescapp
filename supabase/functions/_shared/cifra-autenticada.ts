@@ -510,7 +510,8 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       aad.tabela === 'cadastro.contexto_cuidado_versao' ||
       aad.tabela === 'cadastro.rede_cuidado_versao' ||
       aad.tabela === 'cadastro.plano_crise_versao' ||
-      aad.tabela === 'cadastro.documento_caso_versao')
+      aad.tabela === 'cadastro.documento_caso_versao' ||
+      aad.tabela === 'cadastro.relatorio_mensal_familia_versao')
   ) {
     if (
       typeof aad.paciente_id !== 'string' ||

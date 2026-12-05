@@ -15,16 +15,20 @@
 begin;
 set local lock_timeout = '5s';
 
-insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, descricao, exposicao)
+insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, descricao, exposicao, opcoes)
 values
   (gen_random_uuid(), 'ffcm.relatorio_mensal.ativo', 'false'::jsonb, 'booleano',
    'Relatório mensal à família',
    'Permite ao case manager gerar, revisar e publicar o relatório do mês no Portal da família. Começa desligado.',
-   'servidor'),
+   'servidor', null),
   (gen_random_uuid(), 'ffcm.relatorio_mensal.ia_ativa', 'false'::jsonb, 'booleano',
    'Rascunho do relatório escrito por IA',
    'Quando ligado, o rascunho é escrito pelo modelo a partir só do conteúdo já publicado à família no mês. Desligado ou em falha, o rascunho é a compilação dos mesmos itens. Ligar só depois de conferir a política de retenção do provedor.',
-   'servidor')
+   'servidor', null),
+  (gen_random_uuid(), 'ffcm.relatorio_mensal.modelo', '"anthropic/claude-opus-5.5"'::jsonb, 'texto',
+   'Modelo do rascunho do relatório',
+   'Modelo Claude usado pelo OpenRouter para escrever o rascunho. Vale para os próximos rascunhos.',
+   'servidor', jsonb_build_array('anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5'))
 on conflict (chave) do nothing;
 
 create table cadastro.relatorio_mensal_familia (

@@ -72,6 +72,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/relatorios-mensais/:paciente_id/familia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/relatorios-mensais/:paciente_id/familia"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_0D23F523D51FE7794014E417"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/relatorios-mensais/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/relatorios-mensais/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_464C379C326BF30DFE8FA6C0"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/sessao"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/sessao"
   status = 200

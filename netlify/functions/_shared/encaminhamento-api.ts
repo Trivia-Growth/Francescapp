@@ -1,4 +1,5 @@
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
+import { caminhosRelatorioMensal } from '../../../packages/contracts/src/relatorio-mensal.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
@@ -39,6 +40,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
   'operacao',
+  'relatorio-mensal',
   'revisao-plano',
 ];
 
@@ -142,6 +144,9 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+  // J11 · E12, domínio exclusivo da agregadora. Rota da família antes do parâmetro final.
+  { padrao: caminhosRelatorioMensal.familia, funcao: 'relatorio-mensal', destino: 'api' },
+  { padrao: caminhosRelatorioMensal.equipe, funcao: 'relatorio-mensal', destino: 'api' },
 
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.
