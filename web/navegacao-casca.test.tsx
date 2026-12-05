@@ -122,6 +122,35 @@ it('abre pelo teclado, cancela a consulta anterior e navega para o documento exa
   expect(documento.getAttribute('href')).toContain(outroId);
 });
 
+it.each([false, true])('preserva ID do compromisso no destino (família = %s)', async (familia) => {
+  const buscarGlobal = vi.fn<BuscarGlobal>(async () => ({
+    itens: [
+      {
+        tipo: 'compromisso',
+        paciente_id: id,
+        id: outroId,
+        rotulo: 'Consulta fictícia',
+        dia: '2026-12-02',
+      },
+    ],
+    parcial: [],
+    compromissosDisponiveis: true,
+  }));
+  montar(
+    { administracao: false, familia, perfil: familia ? 'Familiar' : 'Profissional' },
+    1440,
+    buscarGlobal,
+  );
+  const busca = within(screen.getByRole('banner'));
+  fireEvent.change(busca.getByRole('searchbox'), { target: { value: 'consulta' } });
+  const resultado = await busca.findByRole('link', { name: 'Consulta fictícia' });
+  expect(resultado.getAttribute('href')).toBe(
+    familia
+      ? `#paciente/${id}/agenda-familiar/${outroId}`
+      : `#agenda/compromisso/${outroId}/2026-12-02`,
+  );
+});
+
 it('anuncia a falha da busca sem esconder os destinos', async () => {
   const buscarGlobal = vi.fn<BuscarGlobal>(async () => {
     throw new Error('indisponível');

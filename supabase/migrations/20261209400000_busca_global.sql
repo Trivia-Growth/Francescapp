@@ -232,13 +232,18 @@ begin
   end if;
   if (tipo is null or tipo = 'compromisso') and tem_extensao and (clinico or perfil = 'familia') then
     -- A J5 aplica o seu gate antes do limite. A interseção também preserva o recorte de casos.
-    execute 'select coalesce(jsonb_agg(candidatos.item order by candidatos.ordem), ''[]''::jsonb)
+    execute $projecao$
+      select coalesce(jsonb_agg(candidatos.item order by candidatos.ordem), '[]'::jsonb)
       from (
-        select c.item, c.ordem
-        from jsonb_array_elements(operacao.compromissos_busca($1)) with ordinality c(item, ordem)
-        join cadastro.paciente p on p.id = (c.item->>''paciente_id'')::uuid
+        select jsonb_build_object('id', c.compromisso_id, 'tipo', c.tipo, 'inicio', c.inicio,
+          'caso', jsonb_build_object('paciente_id', p.id, 'nome', p.nome_cifrado,
+            'nome_preferencia', p.nome_preferencia_cifrado, 'versao', p.versao)) item, c.ordem
+        from operacao.compromissos_busca($1) with ordinality
+          c(compromisso_id, paciente_id, inicio, fim, tipo, situacao, completo, ordem)
+        join cadastro.paciente p on p.id = c.paciente_id
         order by c.ordem limit $1
-      ) candidatos'
+      ) candidatos
+    $projecao$
       into compromissos using limite + 1;
   end if;
 
@@ -252,6 +257,33 @@ $$;
 revoke all on function api.busca_global(uuid, uuid, jsonb) from public, anon, authenticated, service_role;
 grant execute on function api.busca_global(uuid, uuid, jsonb) to authenticated;
 select set_config('role', current_setting('ffcmapp.j14_migrador'), true);
+-- Instalação nos dois sentidos. A J5 faz a concessão simétrica quando chega depois.
+do $$
+declare
+  funcao regprocedure := to_regprocedure('operacao.compromissos_busca(integer)');
+  dono constant text := 'ffcmapp_compromissos_caso_owner';
+  migrador text := current_user;
+  acesso_temporario boolean;
+begin
+  if funcao is null then return; end if;
+  if not exists(select 1 from pg_proc f where f.oid = funcao and f.proowner = to_regrole(dono) and f.prosecdef) then
+    raise exception 'OWNER_INESPERADO_COMPROMISSOS_BUSCA';
+  end if;
+  acesso_temporario := not pg_has_role(current_user, dono, 'SET');
+  if acesso_temporario then
+    if exists (select 1 from pg_auth_members m where m.roleid = dono::regrole
+      and m.member = current_user::regrole and m.grantor = current_user::regrole) then
+      raise exception 'MEMBERSHIP_J5_PREEXISTENTE_SEM_SET';
+    end if;
+    execute format('grant %I to %I with inherit false, set true granted by %I', dono, migrador, migrador);
+  end if;
+  perform set_config('role', dono, true);
+  grant execute on function operacao.compromissos_busca(integer) to ffcmapp_busca_owner;
+  perform set_config('role', migrador, true);
+  if acesso_temporario then
+    execute format('revoke %I from %I granted by %I', dono, migrador, migrador);
+  end if;
+end $$;
 revoke create on schema api from ffcmapp_busca_owner;
 do $$ declare dono text;
 begin

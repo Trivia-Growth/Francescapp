@@ -10,13 +10,23 @@ export const consultaBuscaSchema = z.strictObject({
 
 export const limiteResultadosBusca = 6;
 const identificador = z.string().min(1).max(64);
-export const resultadoBuscaSchema = z.strictObject({
-  tipo: tipoBuscaSchema,
+const resultadoBase = z.strictObject({
   paciente_id: uuidSchema,
   id: identificador,
   rotulo: z.string().min(1).max(300),
-  secao: z.enum(['visao', 'dados', 'rede', 'equipe', 'documentos', 'agenda']),
 });
+
+export const resultadoBuscaSchema = z.discriminatedUnion('tipo', [
+  resultadoBase.extend({
+    tipo: z.enum(['caso', 'pessoa', 'documento']),
+    secao: z.enum(['visao', 'dados', 'rede', 'equipe', 'documentos']),
+  }),
+  resultadoBase.extend({
+    tipo: z.literal('compromisso'),
+    id: uuidSchema,
+    dia: z.iso.date(),
+  }),
+]);
 
 export const respostaBuscaSchema = z.strictObject({
   itens: resultadoBuscaSchema.array().max(limiteResultadosBusca * tipoBuscaSchema.options.length),

@@ -125,11 +125,16 @@ begin
   -- Doubles do contrato opcional: a função ausente foi provada no começo.
   -- Sem EXECUTE o corpo não roda, e uma função com grant ainda passa pela interseção de casos.
   execute format($ext$
-    create function operacao.compromissos_busca(integer) returns jsonb language sql
-    set search_path = '' as $f$
-      select jsonb_build_array(
-        jsonb_build_object('paciente_id', %L, 'rotulo', 'Publicado'),
-        jsonb_build_object('paciente_id', %L, 'rotulo', 'Outro caso'))
+    create function operacao.compromissos_busca(integer)
+    returns table (compromisso_id uuid, paciente_id uuid, inicio timestamptz, fim timestamptz,
+      tipo text, situacao text, completo boolean)
+    language sql set search_path = '' as $f$
+      values ('54000000-0000-4000-8000-000000000001'::uuid, %L::uuid,
+          '2026-12-03T02:00:00Z'::timestamptz, '2026-12-03T03:00:00Z'::timestamptz,
+          'consulta', 'confirmado', false),
+        ('54000000-0000-4000-8000-000000000002'::uuid, %L::uuid,
+          '2026-12-03T04:00:00Z'::timestamptz, '2026-12-03T05:00:00Z'::timestamptz,
+          'sessao', 'confirmado', false)
     $f$
   $ext$, caso_a, caso_b);
   revoke all on function operacao.compromissos_busca(integer) from public,anon,authenticated,service_role;
@@ -140,7 +145,7 @@ begin
   resposta := pg_temp.pedir_busca(sid_fam,'{"tipo":"compromisso"}');
   if resposta->'tem_extensao' is distinct from 'true'::jsonb
     or jsonb_array_length(resposta->'compromissos') is distinct from 1
-    or resposta#>>'{compromissos,0,paciente_id}' is distinct from caso_a::text then
+    or resposta#>>'{compromissos,0,caso,paciente_id}' is distinct from caso_a::text then
     raise exception 'ESCOPO_DA_EXTENSAO_INCORRETO';
   end if;
   if exists (select 1 from auditoria.evento where acao = 'api.busca_global' and objeto_id is not null) then
@@ -165,7 +170,7 @@ select public.acessos_claims_fixture(ator,sid,'password') from busca_corrida;
 set local role authenticated;
 do $$ begin
   if api.admitir_sessao_interna_nativa(gen_random_uuid()) is null then
-    raise exception FIXTURE_CORRIDA_SEM_SESSAO;
+    raise exception 'FIXTURE_CORRIDA_SEM_SESSAO';
   end if;
 end $$;
 reset role;

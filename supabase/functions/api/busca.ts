@@ -5,7 +5,6 @@ import {
   limiteResultadosBusca,
   normalizarTermoBusca,
   respostaBuscaSchema,
-  resultadoBuscaSchema,
   type RespostaBusca,
   type TipoBusca,
 } from '../../../packages/contracts/src/busca-global.ts';
@@ -29,6 +28,24 @@ import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
 
 const limiteCandidatos = 100;
+// Vocabulário da projeção de compromissos da J5.
+const tiposCompromisso = {
+  sessao: 'Sessão',
+  consulta: 'Consulta',
+  visita: 'Visita',
+  reuniao: 'Reunião',
+} as const;
+const diaEmSaoPaulo = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+const dataEmSaoPaulo = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
 const registro = z.strictObject({
   id: uuidSchema,
   paciente_id: uuidSchema,
@@ -50,11 +67,12 @@ const candidatosSchema = z.strictObject({
     .extend({ operacao_id: uuidSchema })
     .array()
     .max(limiteCandidatos + 1),
-  compromissos: resultadoBuscaSchema
-    .extend({
+  compromissos: z
+    .strictObject({
       id: uuidSchema,
-      tipo: z.literal('compromisso'),
-      secao: z.literal('agenda'),
+      tipo: z.enum(['sessao', 'consulta', 'visita', 'reuniao']),
+      inicio: z.iso.datetime({ offset: true }),
+      caso: pacienteBasicoRpcSaidaSchema,
     })
     .array()
     .max(limiteCandidatos + 1)
@@ -70,6 +88,14 @@ async function buscarNosCandidatos(
   const itens: RespostaBusca['itens'] = [];
   const parcial = new Set<TipoBusca>();
   const contagem = new Map<TipoBusca, number>();
+  const nomes = new Map<string, ReturnType<typeof projetarPacienteBasicoExperimental>>();
+  function nomeDoCaso(dados: z.infer<typeof pacienteBasicoRpcSaidaSchema>) {
+    const anterior = nomes.get(dados.paciente_id);
+    if (anterior) return anterior;
+    const consulta = projetarPacienteBasicoExperimental(dados, cifra);
+    nomes.set(dados.paciente_id, consulta);
+    return consulta;
+  }
   const corresponde = (texto: string | null) =>
     texto && normalizarTermoBusca(texto).includes(consulta);
   const decifrarRegistro = async (
@@ -115,7 +141,7 @@ async function buscarNosCandidatos(
   }
 
   await projetar('caso', candidatos.casos, async ({ codigo, ...item }) => {
-    const caso = await projetarPacienteBasicoExperimental(item, cifra);
+    const caso = await nomeDoCaso(item);
     const nome = caso.nome_preferencia ?? caso.nome;
     if (![caso.nome, caso.nome_preferencia, codigo].some(corresponde)) return [];
     return [
@@ -177,9 +203,22 @@ async function buscarNosCandidatos(
         ]
       : [];
   });
-  await projetar('compromisso', candidatos.compromissos ?? [], async (item) =>
-    corresponde(item.rotulo) ? [item] : [],
-  );
+  await projetar('compromisso', candidatos.compromissos ?? [], async (item) => {
+    const caso = await nomeDoCaso(item.caso);
+    const tipo = tiposCompromisso[item.tipo];
+    const inicio = new Date(item.inicio);
+    const data = dataEmSaoPaulo.format(inicio);
+    if (![caso.nome, caso.nome_preferencia, tipo, data].some(corresponde)) return [];
+    return [
+      {
+        tipo: 'compromisso',
+        id: item.id,
+        paciente_id: caso.id,
+        rotulo: `${tipo} · ${caso.nome_preferencia ?? caso.nome} · ${data}`,
+        dia: diaEmSaoPaulo.format(inicio),
+      },
+    ];
+  });
   signal.throwIfAborted();
   return respostaBuscaSchema.parse({
     itens,

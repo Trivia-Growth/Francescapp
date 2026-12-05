@@ -499,14 +499,14 @@ function BuscaDestinos({
                   <ul aria-labelledby={`casca-busca-${tipo}`}>
                     {grupo.map((item) =>
                       resultado({
-                        id: `${item.paciente_id}-${item.id}-${item.secao}`,
+                        id: `${item.paciente_id}-${item.id}-${item.tipo}`,
                         rotulo: item.rotulo,
                         Icone,
                         hash:
                           item.tipo === 'compromisso'
                             ? familia
                               ? hashFicha(item.paciente_id, 'agenda-familiar', item.id)
-                              : `#agenda/compromissos/${item.id}`
+                              : `#agenda/compromisso/${item.id}/${item.dia}`
                             : hashFicha(
                                 item.paciente_id,
                                 item.secao,

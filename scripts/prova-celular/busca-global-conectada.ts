@@ -272,10 +272,13 @@ try {
       if (familia && largura === 1440) {
         // Contrato da extensão, sem instalar a migration de J5 nesta branch.
         sql(`
-          create function operacao.compromissos_busca(integer) returns jsonb language sql
-          stable set search_path = '' as $$
-            select '[{"id":"54000000-0000-4000-8000-000000000001","paciente_id":"${caso}",
-              "rotulo":"Consulta fictícia","tipo":"compromisso","secao":"agenda"}]'::jsonb
+          create function operacao.compromissos_busca(integer)
+          returns table (compromisso_id uuid, paciente_id uuid, inicio timestamptz, fim timestamptz,
+            tipo text, situacao text, completo boolean)
+          language sql stable set search_path = '' as $$
+            select '54000000-0000-4000-8000-000000000001'::uuid, '${caso}'::uuid,
+              '2026-12-03T02:00:00Z'::timestamptz, '2026-12-03T03:00:00Z'::timestamptz,
+              'consulta', 'confirmado', false
           $$;
           revoke all on function operacao.compromissos_busca(integer) from public,anon,authenticated,service_role;
         `);
