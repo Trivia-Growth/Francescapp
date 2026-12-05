@@ -57,6 +57,13 @@ it.each(
 
     vi.stubGlobal('fetch', async (entrada: URL | string, opcoes?: RequestInit) => {
       const { pathname } = new URL(String(entrada), window.location.origin);
+      // O tour (J13) só lê a marca da própria pessoa e tem provas próprias; fica fora da lista que
+      // guarda "a família lê apenas a própria projeção".
+      if (pathname === '/api/tour')
+        return Response.json({
+          dados: { ativo: false, tour: 'familia', estado: null },
+          request_id: casoId,
+        });
       // Registra o início do pedido, inclusive se for cancelado mais tarde.
       pedidos.push(`${opcoes?.method ?? 'GET'} ${pathname}`);
       if (pathname === sessao) return respostaSessao.promise;

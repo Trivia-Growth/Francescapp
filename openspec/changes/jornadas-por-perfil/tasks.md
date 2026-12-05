@@ -226,11 +226,14 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
 
 **Objetivo:** 3 a 5 passos por perfil, levando à primeira ação.
-**Servidor:** `identidade.preferencia_usuario` com a marca de tour concluído por perfil.
+**Servidor:** `identidade.preferencia_usuario` com a marca de tour concluído por perfil. Rota `GET/POST /api/tour` no domínio `tour` da agregadora (E12), RPC `api.tour_primeiro_acesso` `security definer`. O servidor escolhe o tour (Administradora, Case Manager, Profissional, Financeiro, Família); o cliente nunca o informa. Interruptor `ffcm.tour.ativo`, desligado por padrão.
 **Dependências:** primeiras ações existentes (J3, J4, J10, J8).
 
-- [ ] 15.1 Rascunhar os passos do tour por perfil e submeter ao solicitante. Implementar só após a revisão.
-- [ ] 15.2 Implementação acessível, pular e reabrir. Ativação.
+- [x] 15.1 Rascunhar os passos do tour por perfil e submeter ao solicitante. Implementar só após a revisão. **(06/12/2026)** O pedido da coordenação do item Orca 27 autorizou implementar direto; os passos estão em `web/tour-passos.ts` e entram no PR para o solicitante aprovar com as capturas. Cada passo nomeia só o que existe na `main`.
+- [x] 15.2 Implementação acessível, pular e reabrir. Ativação.
+  - Migration `20261211100000_tour_primeiro_acesso.sql` (faixa reservada, renumerar acima da `main` no merge) e prova SQL `supabase/tests/tour_primeiro_acesso_local.sql`, positiva e negativa de audiência (ver `estado.md`).
+  - `Dialogo` (Radix) com foco, Esc e leitor de tela; `web/tour-primeiro-acesso.tsx`, `web/tour-montagem.tsx`; "Rever o tour" em "Como funciona". Sem biblioteca de tour.
+- [ ] 15.3 Ligar `ffcm.tour.ativo` em produção depois da aprovação do solicitante. Operação remota: fora desta mudança, exige autorização.
 
 ---
 
@@ -318,9 +321,9 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
   - quem não tem acesso ao plano é recusado;
   - a família lê só o publicado;
   - o histórico preserva as versões.
-  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261210950000`, branch `claude/b4-objetivos-gas`).
-- [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
-- [ ] 19.3 Ativação.
+  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261211150000`, branch `claude/b4-objetivos-gas`).
+- [x] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16). Evidência: prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` passou a 390 e 1440 px (CM, família e Administradora pela API), com capturas em `francescapp-jornadas-2026-12/evidencias/b4/`.
+- [x] 19.3 Ativação. `pnpm run verificar:pr` gravou o selo em `e5cef59a`: Vitest 2.187 aprovados (29 pulados), Playwright 265 aprovados (14 pulados), Deno, suíte SQL B4 e migration `20261211150000` sobre a referência de produção. `scripts/pr-pronto.sh 243` tirou o PR do draft. Publicação, migration remota e variáveis `NETLIFY_ASSINATURA_ROTA_*` dependem de autorização.
 
 **Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
 

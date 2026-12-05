@@ -6,6 +6,13 @@ import {
   type ComandoModeloPlano,
 } from '../packages/contracts/src/modelos-plano.ts';
 import {
+  caminhoTour,
+  estadoTourSchema,
+  marcarTourSchema,
+  type EstadoTour,
+  type MarcarTour,
+} from '../packages/contracts/src/tour.js';
+import {
   caminhosRevisaoPlano,
   comandoRevisaoPlanoSchema,
   lembreteRevisaoPlanoSchema,
@@ -432,6 +439,18 @@ const rotas = {
     caminho: caminhoPortalFamilia,
     entrada: z.object({ cursor: z.string().min(1).max(400).optional() }).strict(),
     saida: feedPortalFamiliaSchema,
+  },
+  consultarTour: {
+    metodo: 'GET',
+    caminho: caminhoTour,
+    entrada: z.object({}).strict(),
+    saida: estadoTourSchema,
+  },
+  marcarTour: {
+    metodo: 'POST',
+    caminho: caminhoTour,
+    entrada: marcarTourSchema,
+    saida: estadoTourSchema,
   },
   consultarAvisosFamilia: {
     metodo: 'GET',
@@ -897,7 +916,9 @@ export class ClienteFFCM {
         rota === 'pedirRemarcacaoFamilia' ||
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
-      if (familiar && !rotaFamiliar) throw new FalhaApi('servico_indisponivel', 503);
+      // O tour de primeiro acesso (J13) atende qualquer perfil, inclusive a família.
+      const rotaTour = rota === 'consultarTour' || rota === 'marcarTour';
+      if (familiar && !rotaFamiliar && !rotaTour) throw new FalhaApi('servico_indisponivel', 503);
       if (
         (!google && !interno && !tecnica && !familiar) ||
         (!familiar && !((interno || google) && this.#familiaConta) && rotaFamiliar)
@@ -1465,6 +1486,14 @@ export class ClienteFFCM {
     );
     if (marca.paciente_id !== pacienteId) throw new FalhaApi('servico_indisponivel');
     return marca;
+  }
+
+  consultarTour(sinal?: AbortSignal): Promise<EstadoTour> {
+    return this.#enviar('consultarTour', {}, { protegido: true, sinal });
+  }
+
+  marcarTour(acao: MarcarTour['acao'], sinal?: AbortSignal): Promise<EstadoTour> {
+    return this.#enviar('marcarTour', { acao }, { protegido: true, sinal });
   }
 
   consultarAvisosFamilia(

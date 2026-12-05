@@ -1,0 +1,85 @@
+/* J13 (FR-111): tour de primeiro acesso. Só o conteúdo dos passos; a moldura é o `Dialogo`.
+   Tokens do sistema, sem literal de cor. Animação sutil de entrada do passo, desligada sob
+   `prefers-reduced-motion`. */
+.tour-corpo {
+  display: grid;
+  gap: var(--espaco-3);
+}
+
+.tour-contagem {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tour-pontos {
+  display: flex;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour-pontos li {
+  inline-size: 1.5rem;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background-color var(--movimento-controle, 180ms) ease-out;
+}
+
+.tour-pontos li[data-estado="feito"],
+.tour-pontos li[data-estado="atual"] {
+  background: var(--ouro-fosco);
+}
+
+.tour-pontos li[data-estado="atual"] {
+  background: var(--primary);
+}
+
+.tour-passo {
+  display: grid;
+  gap: var(--espaco-2);
+}
+
+.tour-titulo {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tour-titulo:focus-visible {
+  outline: var(--espessura-foco, 2px) solid var(--foco);
+  outline-offset: var(--recuo-foco, 2px);
+  border-radius: 2px;
+}
+
+.tour-texto {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-passo {
+    animation: tour-entrada 220ms ease-out both;
+  }
+}
+
+@keyframes tour-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
