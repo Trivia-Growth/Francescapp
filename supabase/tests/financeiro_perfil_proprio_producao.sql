@@ -335,6 +335,29 @@ begin
      and x->>'tem_historico_profissional' = 'true') then
   raise exception 'D_CATALOGO_PERDEU_TURNO_DO_CONVERTIDO';
  end if;
+ update public.usuario set ativo = false where id = p;
+ r:=pg_temp.fp_ok(pg_temp.fp_catalogo(f,sf),'D_CATALOGO_INATIVO');
+ if not exists (select 1 from jsonb_array_elements(r#>'{dados,equipe}') x
+   where x->>'usuario_id' = p::text and x->>'ativo' = 'false'
+     and x->>'tem_historico_profissional' = 'true') then
+  raise exception 'D_CATALOGO_PERDEU_HISTORICO_DO_INATIVO';
+ end if;
+ update public.usuario set ativo = true where id = p;
+ insert into cadastro.turno(id, paciente_id, profissional_usuario_id, parametros)
+ values (gen_random_uuid(), p1, f, '{}'::jsonb);
+ r:=pg_temp.fp_ok(pg_temp.fp_catalogo(f,sf),'D_CATALOGO_SEM_TURNO_ENCERRADO');
+ if not exists (select 1 from jsonb_array_elements(r#>'{dados,equipe}') x
+   where x->>'usuario_id' = f::text and x->>'tem_historico_profissional' = 'false') then
+  raise exception 'D_CATALOGO_CONTOU_TURNO_ABERTO';
+ end if;
+ insert into financeiro.valor_acordado_turno(id, profissional_usuario_id, valor_turno_centavos,
+   vigencia, motivo_cifrado, autor_usuario_id)
+ values (gen_random_uuid(), f, 10000, daterange('2026-11-01', null), pg_temp.fp_env(), a);
+ r:=pg_temp.fp_ok(pg_temp.fp_catalogo(f,sf),'D_CATALOGO_COM_VALOR');
+ if not exists (select 1 from jsonb_array_elements(r#>'{dados,equipe}') x
+   where x->>'usuario_id' = f::text and x->>'tem_historico_profissional' = 'true') then
+  raise exception 'D_CATALOGO_PERDEU_VALOR_REGISTRADO';
+ end if;
  r:=pg_temp.fp_clinicas(p,sp2,p1);
  for k in select jsonb_object_keys(r) loop perform pg_temp.fp_negado(r->k,'D_CONVERTIDO_'||upper(k)); end loop;
  raise notice 'FASE_D_CONVERSAO_OK';
@@ -342,7 +365,9 @@ end $$;
 
 -- FASE E ------------------------------------------------------------------------------------
 -- O catálogo será removido pela reversão do #219. Desfaça antes sua extensão de histórico.
-drop function operacao.financeiro_tem_historico_profissional(uuid);
+set local role postgres;
+\i /repo/supabase/drafts/20261213300000_financeiro_historico_profissional_rollback.sql
+reset role;
 \i /repo/supabase/drafts/impacto_financeiro_perfil_proprio.sql
 -- A reversão do login interno do Financeiro (20261210100000) vem antes: com o caminho interno
 -- da audiência presente, a reversão do #219 aborta (âncora divergente), como deve.

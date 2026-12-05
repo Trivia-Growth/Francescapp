@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
+  cabecalhoHistoricoProfissional,
   MIMES_COMPROVANTE,
   TAMANHO_MAXIMO_COMPROVANTE_BYTES,
   registrarDespesaSchema,
@@ -524,7 +525,9 @@ export async function operarFinanceiroNativo(
               ),
               perfil: pessoa.perfil,
               ativo: pessoa.ativo,
-              tem_historico_profissional: pessoa.tem_historico_profissional,
+              ...(request.headers.get(cabecalhoHistoricoProfissional) === '1'
+                ? { tem_historico_profissional: pessoa.tem_historico_profissional }
+                : {}),
             })),
           );
           const casos = await Promise.all(

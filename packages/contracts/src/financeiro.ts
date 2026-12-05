@@ -311,6 +311,9 @@ export const contaConvertidaSchema = z
   .strict();
 export type ContaConvertida = z.infer<typeof contaConvertidaSchema>;
 
+/** Negocia a chave nova sem invalidar o contrato estrito dos clientes anteriores. */
+export const cabecalhoHistoricoProfissional = 'x-ffcm-historico-profissional';
+
 /** Nomes para escolher em lista, em vez de identificador digitado (fatia 7). Só identificação:
  *  o rótulo da pessoa vem do e-mail institucional, sem o endereço; o caso traz só o nome. Nada
  *  clínico atravessa esta superfície. */
