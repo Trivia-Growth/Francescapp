@@ -199,6 +199,11 @@ export function desenharIndiceAdministracao(
     observados.delete(nav);
   }
   observarLargura(nav);
+  // Uma área só (a conta do Financeiro, ou quem só tem a audiência financeira): índice e
+  // caminho repetiriam o título da página, então saem de cena (fatia 7).
+  const unica = areas.length === 1;
+  nav.hidden = unica;
+  caminho.hidden = unica;
 
   const grupo = grupoDaArea(atual.id);
   const destacada = areaNoIndice(atual.id);

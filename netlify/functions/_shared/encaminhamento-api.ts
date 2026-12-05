@@ -33,6 +33,9 @@ import { createHash } from 'node:crypto';
 
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
+// E12: domínios novos sem uma função legada para reversão por caminho.
+export const dominiosExclusivosDaApi: readonly string[] = ['agenda', 'operacao'];
+
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
 
 export type RotaEncaminhada = Readonly<{
@@ -129,10 +132,6 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  *
  * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
-/** Exceção E12: domínios novos que nascem só na agregadora `api`, sem função legada na Netlify
- * nem Edge Function de domínio própria. Os testes de tabela e da agregadora leem esta lista. */
-export const dominiosExclusivosDaApi: ReadonlySet<string> = new Set(['operacao']);
-
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.
@@ -243,6 +242,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api' as const,
   })),
   { padrao: '/api/pacientes/resumo', funcao: 'pacientes', destino: 'api' },
+  { padrao: '/api/agenda', funcao: 'agenda', destino: 'api' },
   { padrao: caminhosCentralOperacao.atencao, funcao: 'operacao', destino: 'api' },
   { padrao: caminhosCentralOperacao.indicadores, funcao: 'operacao', destino: 'api' },
   { padrao: '/api/pacientes/casos', funcao: 'pacientes', destino: 'api' },
@@ -363,31 +363,31 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/documentos/disponibilidade', funcao: 'documentos', destino: 'api' },
 
   // ── Lote 6 — integrações externas ───────────────────────────────────────────────────────────
-  { padrao: '/api/agenda/google/conectar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/desconectar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/desconexao/recibo', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/desconexao/cancelar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/conexao', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/callback', funcao: 'agenda-google', destino: 'netlify' },
+  { padrao: '/api/agenda/google/conectar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/desconectar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/desconexao/recibo', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/desconexao/cancelar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/conexao', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/callback', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/compromissos', funcao: 'agenda-google', destino: 'netlify' },
   { padrao: '/api/agenda/google/operacoes', funcao: 'agenda-google', destino: 'netlify' },
   { padrao: '/api/agenda/google/vinculos', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/vinculos/retirar', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/vinculos/consulta', funcao: 'agenda-google', destino: 'netlify' },
-  { padrao: '/api/agenda/google/pendencia', funcao: 'agenda-google', destino: 'netlify' },
+  { padrao: '/api/agenda/google/vinculos/retirar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/vinculos/consulta', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/pendencia', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/reconciliar', funcao: 'agenda-google', destino: 'netlify' },
   { padrao: '/api/pacientes/:paciente_id/transcricoes', funcao: 'transcricao', destino: 'netlify' },
   {
     padrao: '/api/pacientes/:paciente_id/transcricoes/:audio_id',
     funcao: 'transcricao',
-    destino: 'netlify',
+    destino: 'edge',
   },
-  { padrao: '/api/transcricao/disponibilidade', funcao: 'transcricao', destino: 'netlify' },
-  { padrao: '/api/pacientes/:paciente_id/exportacoes', funcao: 'exportacoes', destino: 'netlify' },
+  { padrao: '/api/transcricao/disponibilidade', funcao: 'transcricao', destino: 'edge' },
+  { padrao: '/api/pacientes/:paciente_id/exportacoes', funcao: 'exportacoes', destino: 'edge' },
   {
     padrao: '/api/pacientes/:paciente_id/exportacoes/entrega',
     funcao: 'exportacoes',
-    destino: 'netlify',
+    destino: 'edge',
   },
 
   // ── Lote 8 — rotas fora dos lotes de 17/11 ─────────────────────────────────────────────────
@@ -456,6 +456,12 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/financeiro/disponibilidade', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/audiencia', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/concessoes', funcao: 'financeiro', destino: 'api' },
+  {
+    padrao: '/api/financeiro/concessoes/:concessao_id/conversao',
+    funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/catalogo', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/valores-acordados', funcao: 'financeiro', destino: 'api' },
   {
     padrao: '/api/financeiro/profissionais/:profissional_usuario_id/valores-acordados',

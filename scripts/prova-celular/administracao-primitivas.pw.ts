@@ -223,15 +223,15 @@ async function consultarFinanceiro(page: Page, aba: string) {
   const painel = page.getByRole('tabpanel');
   await page.getByRole('tab', { name: aba }).click();
   if (aba === 'Valor por turno') {
-    await painel.getByRole('textbox', { name: 'Profissional (identificador)' }).fill(PROFISSIONAL);
+    await painel.getByRole('combobox', { name: 'Profissional' }).selectOption(PROFISSIONAL);
     await painel.getByRole('button', { name: 'Consultar valores' }).click();
     await expect(painel.getByText('Consulta concluída.')).toBeAttached();
   } else if (aba === 'Despesas do caso') {
-    await painel.getByRole('textbox', { name: 'Caso (identificador)' }).fill(CASO);
+    await painel.getByRole('combobox', { name: 'Caso' }).selectOption(CASO);
     await painel.getByRole('button', { name: 'Consultar despesas' }).click();
     await expect(painel.getByText('Consulta concluída.')).toBeAttached();
   } else {
-    await painel.getByRole('textbox', { name: 'Profissional (identificador)' }).fill(PROFISSIONAL);
+    await painel.getByRole('combobox', { name: 'Profissional' }).selectOption(PROFISSIONAL);
     await painel.getByRole('textbox', { name: 'Início do período' }).fill('01/02/2026');
     await painel.getByRole('textbox', { name: 'Fim do período' }).fill('28/02/2026');
     await painel.getByRole('button', { name: 'Apurar período' }).click();

@@ -54,6 +54,12 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import {
+  agendaOperacaoSchema,
+  caminhoAgendaOperacao,
+  filtrosAgendaOperacaoSchema,
+  type FiltrosAgendaOperacao,
+} from '../packages/contracts/src/agenda-operacao.js';
+import {
   atencaoOperacaoSchema,
   caminhosCentralOperacao,
   consultaAtencaoSchema,
@@ -113,6 +119,12 @@ const rotas = {
   sairFamiliar: { ...contratosRotas.sairSessao, caminho: '/api/familiar/sessao/sair' },
   listarPacientes: contratosRotas.listarPacientes,
   consultarResumoCarteira: contratosRotas.consultarResumoCarteira,
+  consultarAgendaOperacao: {
+    metodo: 'GET',
+    caminho: caminhoAgendaOperacao,
+    entrada: filtrosAgendaOperacaoSchema,
+    saida: agendaOperacaoSchema,
+  },
   consultarAtencaoOperacao: {
     metodo: 'GET',
     caminho: caminhosCentralOperacao.atencao,
@@ -978,6 +990,10 @@ export class ClienteFFCM {
 
   consultarDistribuicaoEtapas(sinal: AbortSignal) {
     return this.#enviar('consultarDistribuicaoEtapas', {}, { protegido: true, sinal });
+  }
+
+  consultarAgendaOperacao(filtros: FiltrosAgendaOperacao, sinal: AbortSignal) {
+    return this.#enviar('consultarAgendaOperacao', filtros, { protegido: true, sinal });
   }
 
   async consultarResumoCarteira(sinal: AbortSignal) {

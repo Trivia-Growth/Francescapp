@@ -195,14 +195,9 @@ it('cobre toda função de domínio publicada, e cada padrão chega ao domínio 
     .map((entrada) => entrada.name)
     .sort();
   // Função de domínio nova entra na agregadora, ou a falta dela é decisão explícita aqui.
-  // Exceção E12: domínios só da agregadora não têm diretório publicado.
-  expect(
-    Object.keys(dominiosDaApi)
-      .filter((dominio) => !dominiosExclusivosDaApi.has(dominio))
-      .sort(),
-  ).toEqual(publicadas);
-  for (const dominio of dominiosExclusivosDaApi)
-    expect(Object.hasOwn(dominiosDaApi, dominio), dominio).toBe(true);
+  expect(Object.keys(dominiosDaApi).sort()).toEqual(
+    [...publicadas, ...dominiosExclusivosDaApi].sort(),
+  );
 
   const daApi = tabelaEncaminhamentoApi.filter((rota) => Object.hasOwn(dominiosDaApi, rota.funcao));
   const padroesDaApi = daApi.map((rota) => rota.padrao);

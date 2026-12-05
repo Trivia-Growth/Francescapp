@@ -1,6 +1,8 @@
 import type {
   ApuracaoRepasse,
+  CatalogoFinanceiro,
   ConcessaoFinanceira,
+  ContaConvertida,
   ConsultarApuracao,
   Despesa,
   DespesaVersao,
@@ -27,6 +29,14 @@ export type ServicoFinanceiro = {
   consultarAudiencia(): Promise<boolean>;
   listarConcessoes(): Promise<ConcessaoFinanceira[]>;
   gravarConcessao(entrada: GravarConcessaoFinanceira, chave: string): Promise<ConcessaoFinanceira>;
+  /** Fatia 7: conta profissional marcada passa a ser conta do Financeiro (Administrador). */
+  converterConta(
+    concessaoId: string,
+    versaoEsperada: number,
+    chave: string,
+  ): Promise<ContaConvertida>;
+  /** Fatia 7: equipe e casos por nome, para as listas de escolha. */
+  consultarCatalogo(): Promise<CatalogoFinanceiro>;
   listarValores(profissionalId: string): Promise<ValorAcordado[]>;
   registrarValor(entrada: RegistrarValorAcordado, chave: string): Promise<ValorAcordado>;
   listarDespesas(pacienteId: string): Promise<DespesaVersao[]>;
@@ -178,6 +188,15 @@ export function criarServicoFinanceiroHttp(
         financeiroHttp.gravarConcessao.entrada.parse(entrada),
         chave,
       ),
+    converterConta: async (concessaoId, versaoEsperada, chave) =>
+      enviar(
+        financeiroHttp.converterConta,
+        `/api/financeiro/concessoes/${encodeURIComponent(uuidSchema.parse(concessaoId))}/conversao`,
+        financeiroHttp.converterConta.entrada.parse({ versao_esperada: versaoEsperada }),
+        chave,
+      ),
+    consultarCatalogo: async () =>
+      enviar(financeiroHttp.consultarCatalogo, financeiroHttp.consultarCatalogo.caminho),
     listarValores: async (profissionalId) =>
       enviar(
         financeiroHttp.consultarValoresAcordados,

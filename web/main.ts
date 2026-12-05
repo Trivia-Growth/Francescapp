@@ -118,6 +118,7 @@ import {
   rotaSeletor,
   ROTA_PENDENCIAS,
 } from './atalhos-caso.js';
+import { ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
 
 function elemento<T extends HTMLElement>(id: string): T {
   const encontrado = document.getElementById(id);
@@ -660,6 +661,7 @@ function atualizarEquipeDoCadastro(controle: ComandoCamposCasoNovo | null): void
 
 export function desmontarCamposDeCadastro(): void {
   sessao = null;
+  fecharAgendaOperacao();
   cancelarLeituraDaLista();
   fecharSondagensCadastro();
   fecharAgenda();
@@ -3225,6 +3227,7 @@ function descartarVinculoDaFicha(id: string): void {
 }
 
 function apagarPacientes(): void {
+  fecharAgendaOperacao();
   ++revisaoAvisos;
   descarteDaVolta = null;
   encerrarResumoCarteira();
@@ -3433,6 +3436,7 @@ const perfis = {
   administrador: 'Administrador',
   profissional: 'Profissional',
   familia: 'Família',
+  financeiro: 'Financeiro',
 };
 const funcoesConta = { ...perfis, familia: 'Familiar', case_manager: 'Case Manager' };
 
@@ -3685,8 +3689,11 @@ const areasAdministracao: AreaAdministracao[] = [
   {
     id: 'financeiro',
     rotulo: 'Financeiro',
+    // A conta do Financeiro (fatia 7) tem a área pelo perfil; as demais, pela sondagem. O
+    // servidor confere a audiência de novo em cada consulta.
     disponivel: (atual) =>
-      atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id),
+      atual.usuario.perfil === 'financeiro' ||
+      (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
     carregar: async () =>
       createElement((await import('./financeiro.js')).TelaFinanceiro, {
         servico: criarServicoFinanceiroHttp(identidadeAtual),
@@ -4384,6 +4391,7 @@ function marcarNavegacao(destino: DestinoCasca, area = '', areaAdministrativa?: 
 }
 
 function mostrarCarteira(retornoFicha = false): void {
+  if (desviarFinanceiro()) return;
   const selecionando = seletorEmUso();
   if (
     (atalhoDaRota(window.location.hash) && !selecionando) ||
@@ -4419,9 +4427,28 @@ function mostrarCarteira(retornoFicha = false): void {
   if (!selecionando) atualizarAgenda();
 }
 
+/** Fatia 7: a conta do Financeiro só abre a área financeira e Como funciona. Qualquer outro
+ *  endereço (Seu dia, Pessoas acompanhadas, Ficha) volta para o Financeiro, sem ler casos. */
+let desviandoFinanceiro = false;
+function desviarFinanceiro(): boolean {
+  if (sessao?.usuario.perfil !== 'financeiro' || rotaDoFinanceiro(window.location.hash))
+    return false;
+  // Sem reentrada: se nem a área financeira estiver disponível, a tela fica vazia em vez de
+  // alternar entre Carteira e Administração.
+  if (desviandoFinanceiro) return true;
+  desviandoFinanceiro = true;
+  try {
+    trocarRota(ROTA_FINANCEIRO);
+    mostrarAdministracao('financeiro');
+  } finally {
+    desviandoFinanceiro = false;
+  }
+  return true;
+}
+
 /** A fila e os casos sem acordo são recortes operacionais. Os totais vêm do resumo. */
 function mostrarHome(): void {
-  if (!sessao) return;
+  if (!sessao || desviarFinanceiro()) return;
   fecharFicha();
   if (sessao.usuario.perfil === 'familia') {
     mostrarCarteira();
@@ -4632,9 +4659,63 @@ function focarDestinoDaCasca(): void {
   focarTituloCasca();
 }
 
+let arvoreAgendaOperacao: ReturnType<typeof createRoot> | null = null;
+let revalidacaoAgendaOperacao = 0;
+const lerAgendaOperacao: typeof api.consultarAgendaOperacao = (filtros, sinal) =>
+  api.consultarAgendaOperacao(filtros, sinal);
+
+function fecharAgendaOperacao(): void {
+  if (!arvoreAgendaOperacao) return;
+  arvoreAgendaOperacao.unmount();
+  arvoreAgendaOperacao = null;
+  elemento('agenda-operacao-view').hidden = true;
+}
+
+function mostrarAgendaOperacao(focarTitulo: boolean): void {
+  if (!sessao || sessao.usuario.perfil === 'familia') {
+    trocarRota('#carteira');
+    navegarPelaRota();
+    return;
+  }
+  const destino = elemento('agenda-operacao-view');
+  const primeiraEntrada = !arvoreAgendaOperacao;
+  if (primeiraEntrada) {
+    encerrarResumoCarteira();
+    cancelarIntencaoCarteira();
+    cancelarLeituraDaLista();
+    fecharFicha();
+    fecharAgenda();
+    fecharSondagensCadastro();
+    fecharHome();
+    fecharCarteiraEditorial();
+    fecharAdministracao();
+    fecharRegras();
+    listaView.hidden = true;
+    destino.hidden = false;
+    marcarNavegacao('agenda');
+  }
+  arvoreAgendaOperacao ??= createRoot(destino);
+  const arvore = arvoreAgendaOperacao;
+  const revalidacao = ++revalidacaoAgendaOperacao;
+  void import('./agenda-operacao.js').then(
+    ({ AgendaOperacao }) => {
+      if (arvoreAgendaOperacao !== arvore || revalidacaoAgendaOperacao !== revalidacao) return;
+      flushSync(() =>
+        arvore.render(createElement(AgendaOperacao, { ler: lerAgendaOperacao, revalidacao })),
+      );
+      if (focarTitulo || primeiraEntrada) elemento('agenda-operacao-titulo').focus();
+    },
+    () => {
+      if (arvoreAgendaOperacao === arvore)
+        destino.textContent = 'Não foi possível abrir a Agenda. Recarregue a página.';
+    },
+  );
+}
+
 function navegarPelaRota(focarTitulo: boolean | Element = false): void {
-  if (!sessao || patientsView.hidden) return;
+  if (!sessao || patientsView.hidden || desviarFinanceiro()) return;
   const rota = lerRota();
+  if (rota.tipo !== 'agenda') fecharAgendaOperacao();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
     consultaFicha += 1;
     leituraFicha.abort();
@@ -4672,6 +4753,10 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
     case 'administracao':
       retornoDoSeletor = null;
       mostrarAdministracao(rota.area, Boolean(focarTitulo));
+      return;
+    case 'agenda':
+      retornoDoSeletor = null;
+      mostrarAgendaOperacao(Boolean(focarTitulo));
       return;
     case 'regras':
       retornoDoSeletor = null;
@@ -4776,7 +4861,7 @@ function aplicarSessao(atual: Sessao): void {
   }
   // A home é da equipe. A família entra pela própria lista, que já é o recorte dela, e o
   // sinal operacional não é vocabulário que a família tenha combinado.
-  const temHome = atual.usuario.perfil !== 'familia';
+  const temHome = atual.usuario.perfil !== 'familia' && atual.usuario.perfil !== 'financeiro';
 
   if (!temHome && homeEditorial) {
     fecharHome();
@@ -4787,7 +4872,8 @@ function aplicarSessao(atual: Sessao): void {
   casca.atualizarNavegacao({
     home: temHome,
     ...navegacaoAdministrativa(areasPermitidas),
-    familia: !temHome,
+    familia: atual.usuario.perfil === 'familia',
+    financeiro: atual.usuario.perfil === 'financeiro',
     cadastro: podeCadastrar,
     atalhosCaso: atalhosDoPerfil(atual.usuario.perfil),
     revisaoAcesso: revisao,
@@ -5956,6 +6042,7 @@ document.addEventListener('visibilitychange', () => {
     revalidacaoStatus.hidden = false;
     acoesRevalidacao.hidden = true;
     if (document.hidden) {
+      fecharAgendaOperacao();
       fecharAgenda();
       fecharHome();
       fecharCarteiraEditorial();

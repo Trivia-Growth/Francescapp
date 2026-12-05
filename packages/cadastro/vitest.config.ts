@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     reporters: ['minimal'],
     silent: 'passed-only',
+    // Mesmo teto medido do vitest.config.ts da raiz; VITEST_MAX_WORKERS (com-vez-js.sh) sobrepõe.
+    maxWorkers: 4,
   },
   resolve: {
     alias: {

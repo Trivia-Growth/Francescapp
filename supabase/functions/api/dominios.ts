@@ -32,6 +32,18 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
       fonte,
       import('../../../netlify/functions/_shared/rota-auth.ts').then((m) => m.criarRotaAuth),
     ),
+  agenda: async (fonte) => {
+    const [{ atenderAgendaOperacao }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/agenda-operacao.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderAgendaOperacao(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // J3 (E12): domínio novo, sem função legada.
   operacao: async (fonte) => {
     const [{ atenderCentralOperacao }, { configurarDependenciasEdge }] = await Promise.all([

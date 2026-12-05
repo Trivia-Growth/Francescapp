@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Ellipsis,
   FileText,
+  HandCoins,
   HeartHandshake,
   House,
   LayoutDashboard,
@@ -18,10 +19,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  ReceiptText,
   Search,
   Shield,
   UserRound,
   UsersRound,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -47,10 +50,12 @@ import {
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
+import { abaDaRotaFinanceira, assinarRota, destinosFinanceiro } from './navegacao-financeiro.js';
 
 const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
 const destinos = {
   home: { id: 'home', hash: '#home', rotulo: 'Seu dia', Icone: House },
+  agenda: { id: 'agenda', hash: '#agenda', rotulo: 'Agenda', Icone: CalendarDays },
   carteira: {
     id: 'carteira',
     hash: '#carteira',
@@ -133,7 +138,11 @@ export type EstadoNavegacao = {
   /** Só depois de validar o caso. As seções vêm do mesmo mapa que monta a Ficha. */
   caso?: { id: string; secoes: readonly string[]; secao: string } | null;
   equipe?: boolean;
+  /** Conta do Financeiro (fatia 7): lateral só com a área financeira e Como funciona. */
+  financeiro?: boolean;
 };
+
+const iconesFinanceiro = { valores: Wallet, despesas: ReceiptText, apuracao: HandCoins } as const;
 export type ComandoGaveta = { fechar(): void; origem(): HTMLButtonElement | null };
 
 const CHAVE_RECOLHIDA = 'navegacao-recolhida';
@@ -178,11 +187,13 @@ function Destino({
   seguir,
   trilho = false,
   resultado = false,
+  rotuloVisivel,
 }: {
   link: LinkCasca;
   seguir: SeguirLink;
   trilho?: boolean;
   resultado?: boolean;
+  rotuloVisivel?: string | undefined;
 }) {
   const [legendaDispensada, definirLegendaDispensada] = useState(false);
   const [sobPonteiro, definirSobPonteiro] = useState(false);
@@ -217,7 +228,7 @@ function Destino({
   const conteudo = (
     <>
       <Icone aria-hidden="true" size={20} strokeWidth={1.5} />
-      <span className="casca-rotulo">{rotulo}</span>
+      <span className="casca-rotulo">{rotuloVisivel ?? rotulo}</span>
       {trilho && !legendaDispensada ? (
         <span className="casca-rotulo-trilho" aria-hidden="true">
           {rotulo}
@@ -444,6 +455,8 @@ export function NavegacaoCasca({
     [barra, lateral],
   );
   const estreita = useSyncExternalStore(assinarJanela, janelaEstreita);
+  // A aba ativa da conta do Financeiro segue o endereço, inclusive a troca feita na própria tela.
+  const enderecoAtual = useSyncExternalStore(assinarRota, () => window.location.hash);
   const gavetaVisivel = estado.visivel && estreita && aberta;
   useTravaRolagem(gavetaVisivel);
 
@@ -540,58 +553,73 @@ export function NavegacaoCasca({
           : [];
       })
     : [];
-  const principais: LinkCasca[] = [
-    ...(!familia && estado.home ? [{ ...destinos.home, ativo: estado.destino === 'home' }] : []),
-    {
-      ...destinos.carteira,
-      ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
-      hash: acompanhamento ?? destinos.carteira.hash,
-      ativo:
-        destino === 'carteira' &&
-        (caso || (!seletor && !emPendencias)) &&
-        (!familia || !contextuais.some((link) => link.ativo)),
-    },
-  ];
-  const operacao: LinkCasca[] = !familia
-    ? [
-        ...(!caso && estado.home
+  const abaFinanceira = abaDaRotaFinanceira(enderecoAtual) ?? 'valores';
+  const principais: LinkCasca[] = estado.financeiro
+    ? destinosFinanceiro.map(({ aba, rotulo, hash }) => ({
+        id: `financeiro-${aba}`,
+        rotulo,
+        hash,
+        Icone: iconesFinanceiro[aba],
+        ativo: estado.destino === 'administracao' && abaFinanceira === aba,
+      }))
+    : [
+        ...(!familia && estado.home
           ? [
-              {
-                id: 'ver-pendencias',
-                hash: ROTA_PENDENCIAS,
-                rotulo: 'Ver pendências',
-                Icone: Bell,
-                ativo: emPendencias,
-              },
-              ...(estado.atalhosCaso ?? []).map((id) => ({
-                id,
-                hash: rotaSeletor(id),
-                rotulo: atalhosCaso[id].rotulo,
-                Icone: iconesDosSeletores[id],
-                ativo: id === seletor,
-              })),
+              { ...destinos.home, ativo: estado.destino === 'home' },
+              { ...destinos.agenda, ativo: destino === 'agenda' },
             ]
           : []),
-        ...(estado.agenda
-          ? [
-              {
-                id: 'agenda',
-                rotulo: estado.agenda === 'configurar' ? 'Configurar agenda' : 'Abrir agenda',
-                Icone: CalendarDays,
-                executar: aoAbrirAgenda,
-              },
-            ]
-          : []),
-        ...(estado.cadastro
-          ? [{ id: 'novo-caso', rotulo: 'Novo caso', Icone: Plus, executar: aoCadastrar }]
-          : []),
-      ]
-    : [];
+        {
+          ...destinos.carteira,
+          ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
+          hash: acompanhamento ?? destinos.carteira.hash,
+          ativo:
+            destino === 'carteira' &&
+            (caso || (!seletor && !emPendencias)) &&
+            (!familia || !contextuais.some((link) => link.ativo)),
+        },
+      ];
+  const operacao: LinkCasca[] =
+    !familia && !estado.financeiro
+      ? [
+          ...(!caso && estado.home
+            ? [
+                {
+                  id: 'ver-pendencias',
+                  hash: ROTA_PENDENCIAS,
+                  rotulo: 'Ver pendências',
+                  Icone: Bell,
+                  ativo: emPendencias,
+                },
+                ...(estado.atalhosCaso ?? []).map((id) => ({
+                  id,
+                  hash: rotaSeletor(id),
+                  rotulo: atalhosCaso[id].rotulo,
+                  Icone: iconesDosSeletores[id],
+                  ativo: id === seletor,
+                })),
+              ]
+            : []),
+          ...(estado.agenda
+            ? [
+                {
+                  id: 'agenda-google',
+                  rotulo: estado.agenda === 'configurar' ? 'Configurar agenda' : 'Abrir agenda',
+                  Icone: CalendarDays,
+                  executar: aoAbrirAgenda,
+                },
+              ]
+            : []),
+          ...(estado.cadastro
+            ? [{ id: 'novo-caso', rotulo: 'Novo caso', Icone: Plus, executar: aoCadastrar }]
+            : []),
+        ]
+      : [];
   // Convidar alguém é ação de Equipe (redesign 3.1): o atalho lateral continua marcado.
   const areaDeEquipe =
     estado.areaAdministrativa === 'equipe' || estado.areaAdministrativa === 'convidar-equipe';
   const gestao: LinkCasca[] =
-    !familia && estado.administracao
+    !familia && !estado.financeiro && estado.administracao
       ? [
           ...(estado.equipe
             ? [
@@ -628,7 +656,10 @@ export function NavegacaoCasca({
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
     !familia &&
-    (destino === 'home' || destino === 'administracao' || (destino === 'carteira' && !caso));
+    (destino === 'home' ||
+      destino === 'agenda' ||
+      destino === 'administracao' ||
+      (destino === 'carteira' && !caso));
 
   const caminho = destino === 'administracao' ? '' : estado.pessoa || estado.area;
   const buscaveis = [...principais, ...operacao, ...contextuais, ...gestao, ...utilidades];
@@ -653,8 +684,16 @@ export function NavegacaoCasca({
     />
   );
   const trilho = recolhida && !estreita;
-  const links = (grupo: readonly LinkCasca[]) =>
-    grupo.map((link) => <Destino key={link.id} link={link} seguir={seguir} trilho={trilho} />);
+  const links = (grupo: readonly LinkCasca[], compacto = false) =>
+    grupo.map((link) => (
+      <Destino
+        key={link.id}
+        link={link}
+        seguir={seguir}
+        trilho={trilho}
+        rotuloVisivel={compacto && !familia && link.id === 'carteira' ? 'Pessoas' : undefined}
+      />
+    ));
   const lista = (rotulo: string, grupo: readonly LinkCasca[]) => (
     <ul className="casca-grupo" aria-label={rotulo}>
       {links(grupo).map((link) => (
@@ -760,7 +799,7 @@ export function NavegacaoCasca({
               data-familia={familia || undefined}
               aria-label="Área de trabalho"
             >
-              {links(principais)}
+              {links(principais, true)}
               {links(frequentesFamilia)}
               <button
                 type="button"
@@ -848,7 +887,10 @@ export function NavegacaoCasca({
               <Marca />
             </div>
             <nav aria-label="Navegação principal" className="casca-destinos">
-              {lista(familia ? 'Acompanhamento' : 'Operação', [...principais, ...operacao])}
+              {lista(familia ? 'Acompanhamento' : estado.financeiro ? 'Financeiro' : 'Operação', [
+                ...principais,
+                ...operacao,
+              ])}
               {contextuais.length ? lista('Neste caso', contextuais) : null}
               {gestao.length ? lista('Gestão', gestao) : null}
               {lista('Utilidades', utilidades)}
