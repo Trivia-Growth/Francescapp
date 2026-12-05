@@ -5,6 +5,7 @@ import { Confirmacoes } from './confirmacao.js';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import { EstadoDeRede } from './estado-rede.js';
 import { hashFicha, lerRotaFicha, type RotaFicha } from './ficha-paciente.js';
+import { lerDestaqueAgenda } from './rota-compromisso.js';
 import { TelaHomeProfissional, type ServicoHome } from './home-profissional.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
 import { LinhasCarteira } from './linhas-carteira.js';
@@ -71,7 +72,7 @@ export function lerRota(hash = window.location.hash): Rota {
   if (abaDaRotaFinanceira(hash)) return { tipo: 'administracao', area: 'financeiro' };
   const administracao = /^#administracao(?:\/([a-z-]{1,32}))?$/.exec(hash);
   if (administracao) return { tipo: 'administracao', area: administracao[1] ?? '' };
-  if (hash === '#agenda') return { tipo: 'agenda' };
+  if (hash === '#agenda' || lerDestaqueAgenda(hash)) return { tipo: 'agenda' };
   if (hash === '#regras') return { tipo: 'regras' };
   return { tipo: hash === '' || hash === '#home' ? 'home' : 'carteira' };
 }

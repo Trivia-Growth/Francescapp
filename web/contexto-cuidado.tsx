@@ -33,6 +33,7 @@ import {
 } from './editor-documento-paciente.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
+import { ConfirmacaoGravacao } from './componentes/ui/confirmacao-gravacao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
@@ -468,15 +469,13 @@ export function TelaContextoCuidado({
         aoAlterar={() => alteracaoPendente(true)}
         descartarAcesso={editor.descartarAcesso}
       />
-      {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p
-        role="status"
-        aria-live="polite"
+      <ConfirmacaoGravacao
+        salvo={editor.salvo}
         data-tone={editor.conflitoVersao ? 'error' : undefined}
-        className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+        className="max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario"
       >
         {editor.aviso}
-      </p>
+      </ConfirmacaoGravacao>
       <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
         <Botao
           className="m-0"
