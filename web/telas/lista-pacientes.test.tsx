@@ -408,6 +408,28 @@ it('combina filtros rápidos com os refinamentos e espelha o recorte restaurado'
   expect(props.aoFiltrar).toHaveBeenCalledTimes(3);
 });
 
+it.each([{ pendencia: 'abertas' }, { revisao: 'vencida' }] as const)(
+  'recupera o vazio de %j pelo teclado e preserva busca e refinamentos',
+  async (rapido) => {
+    const usuario = userEvent.setup();
+    const { atualizar, props } = montar({
+      pacientes: [],
+      filtros: { situacao: 'ativo', ...rapido },
+      busca: 'Ana',
+    });
+    const voltar = screen.getByRole('button', { name: 'Voltar a todos' });
+    expect(screen.getByRole('button', { name: 'Limpar busca' })).toBeDefined();
+    voltar.focus();
+    await usuario.keyboard('{Enter}');
+    expect(props.aoFiltrar).toHaveBeenCalledExactlyOnceWith({ situacao: 'ativo' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Todos' }));
+    atualizar({ pacientes: [ANA, BRUNO], filtros: { situacao: 'ativo' } });
+    expect(screen.queryByRole('button', { name: /Abrir ficha de Bruno/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Voltar a todos' })).toBeNull();
+  },
+);
+
 it('preserva a seleção da Home e mantém resultados de apoio fora do seletor', () => {
   const aoVoltar = vi.fn();
   const { props } = montar({
