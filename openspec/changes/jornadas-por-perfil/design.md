@@ -62,6 +62,14 @@ Uma função `operacao.motivos_atencao(p_paciente_ids uuid[])`, `security define
 
 O gate "responsável vigente" vale para os casos em que o usuário é `responsavel_usuario_id` vigente, ou substituto temporário vigente (`substituicao-temporaria-case-manager`). Ele é acrescentado às RPCs de acesso da família, equipe do caso e exportação. A Administradora continua alcançando todos. Profissional não responsável continua negado. O gate fica no banco, não na casca.
 
+Decisões da coordenação de 05/12/2026 (J4):
+
+- **Responsável e vínculo andam juntos.** No banco, responsabilidade (`cadastro.case_manager_atual`) não implica vínculo (`cadastro.acesso_paciente`), e a substituição declara que não concede acesso (FR-037). "Meus casos" e a Gestão do caso exigem as duas coisas: responsável vigente (titular ou substituto vigente) **e** vínculo vigente. A Administradora continua com tudo. A fonte única é `cadastro.gere_caso(usuario, paciente)`. Responsável sem vínculo nos dados é inconsistência a mostrar à Administradora para corrigir o vínculo, sem conceder acesso (pendência abaixo).
+- **Exportação não muda.** A D3 ampliou os poderes do CM responsável e não revogou a decisão de 12/11/2026: qualquer profissional com vínculo vigente continua exportando, e o CM responsável já está coberto. O negativo de "profissional comum" vale só para Acesso da família e Equipe do caso. A coordenação leva ao dono, na revisão de sábado, se a exportação deve ser restrita.
+- **Corte em duas fatias.** J4a: gate único, "Meus casos" e Gestão do caso com Acesso da família (listar, pré-autorizar e cancelar) e Exportação. J4b: Equipe do caso pelo CM (barreira, conceder, revogar e listas), reaproveitando o mesmo gate.
+- **Contratos com J3 e J9.** "Meus casos" chama `operacao.motivos_atencao(uuid[])` (J3) e `operacao.proximas_revisoes_plano(uuid[])` (J9) só se existirem e se o owner de J4 tiver EXECUTE; antes disso o campo fica ausente, nunca falso. Quem entrar depois concede o EXECUTE pelo owner da função (as duas ordens de merge provadas localmente).
+- **Convite familiar segue desligado.** As rotas do convite e das pré-autorizações continuam atrás do gate fixo `integracaoComprovada = false`. A J4a amplia o gate no banco (pré-autorizar, cancelar, listar) e a Ficha mostra a seção ao CM responsável, com a mesma indisponibilidade honesta que a Administradora vê hoje. Registrar o convite continua só da Administradora até a integração ser comprovada.
+
 ### 3. Compromisso do caso e reconciliação com a agenda local
 
 `cadastro.compromisso_caso` é versionado e append-only, como o modelo de FR-089. Campos:
@@ -268,3 +276,4 @@ Decisões confirmadas pela coordenação em 05/12/2026, a partir do pedido do do
 
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
+- J4 (05/12/2026): se a exportação deve ser restrita ao CM responsável (hoje, qualquer profissional com vínculo; revisão do dono no sábado). Alerta à Administradora para responsável sem vínculo, sem conceder acesso (onde mostrar: Central da J3).
