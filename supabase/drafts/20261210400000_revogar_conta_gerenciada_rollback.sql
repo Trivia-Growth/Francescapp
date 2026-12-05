@@ -19,7 +19,8 @@ drop policy acessos_sessao_revogada_encerrar on identidade.sessao;
 drop policy acessos_sessao_revogada_select on identidade.sessao;
 revoke update(encerrada_em) on identidade.sessao from ffcmapp_acessos_owner;
 drop policy acessos_usuario_revogacao on public.usuario;
-revoke update(ativo, versao, atualizado_em) on public.usuario from ffcmapp_acessos_owner;
+-- `update(versao)` já existia antes (20261125150000) e o FOR SHARE do contexto depende dele.
+revoke update(ativo, atualizado_em) on public.usuario from ffcmapp_acessos_owner;
 -- O histórico é registro de auditoria: guardado fora da tabela antes de remover, se necessário.
 drop table identidade.revogacao_acesso_gerenciado;
 alter table identidade.acesso_gerenciado drop constraint acesso_gerenciado_revogado_usuario_chk;

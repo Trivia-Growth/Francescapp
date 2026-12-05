@@ -132,16 +132,20 @@ create function auth_privado.aplicar_estado_conta_gerenciada(p_usuario uuid) ret
 language plpgsql security definer set search_path = '' as $$
 declare estado text := identidade.estado_conta_gerenciada(p_usuario); n integer := 0;
 begin
- if p_usuario is null or estado is null then raise exception using errcode = '42501', message = 'CONTA_NAO_GERENCIADA'; end if;
+ if p_usuario is null or estado is null then raise exception using errcode = '55000', message = 'CONTA_NAO_GERENCIADA'; end if;
  if estado = 'revogado' then
   update auth.users set banned_until = clock_timestamp() + interval '100 years' where id = p_usuario;
   delete from auth.refresh_tokens where user_id = p_usuario::text;
+  -- Links de recuperação/confirmação pendentes também deixam de valer.
+  if to_regclass('auth.one_time_tokens') is not null then
+   execute 'delete from auth.one_time_tokens where user_id = $1' using p_usuario;
+  end if;
   delete from auth.sessions where user_id = p_usuario;
   get diagnostics n = row_count;
  elsif estado in ('ativo','aguardando_confirmacao_email') then
   update auth.users set banned_until = null where id = p_usuario;
  else
-  raise exception using errcode = '42501', message = 'ESTADO_SEM_PONTE_AUTH';
+  raise exception using errcode = '55000', message = 'ESTADO_SEM_PONTE_AUTH';
  end if;
  return n;
 end $$;
@@ -165,7 +169,7 @@ declare
  e jsonb := p_transporte -> 'entrada'; a jsonb := e -> 'atestado'; ator uuid := auth_privado.uid();
  sid uuid; req uuid; op uuid; ev uuid; ctx jsonb; acao text; inicio timestamptz; fim timestamptz;
  g identidade.acesso_gerenciado; anterior text; novo text; resposta jsonb; repeticao boolean := false;
- permitido boolean := false; n_app integer := 0; n_auth integer := 0; ids uuid[]; motivo_evento jsonb;
+ auditada text; permitido boolean := false; n_app integer := 0; n_auth integer := 0; ids uuid[]; motivo_evento jsonb;
  r record;
 begin
  begin
@@ -185,6 +189,12 @@ begin
    or inicio > clock_timestamp() or fim <= clock_timestamp() or fim <= inicio or fim - inicio > interval '30 seconds'
    or identidade.verificar_assinatura_atestado(p_transporte ->> 'entrada_canonica', p_transporte ->> 'dados_canonicos', e - 'atestado', a - 'mac', a ->> 'mac') is distinct from true then
    raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
+  end if;
+  auditada := acao;
+  -- Revogação/reativação: a trava vem ANTES de qualquer leitura com lock de linha (a do contexto
+  -- inclusive), para que duas mutações simultâneas se enfileirem aqui e não se travem mutuamente.
+  if acao <> 'api.consultar_revogacoes_acesso' then
+   perform pg_advisory_xact_lock(hashtextextended('ffcmapp.revogacao_acesso_gerenciado', 0));
   end if;
   -- Somente a Administradora vigente. CM, profissional, família e técnica: sem_permissao.
   ctx := identidade.contexto_acesso_vigente(false);
@@ -214,12 +224,8 @@ begin
     raise exception using errcode = '22023', message = 'ENTRADA_INVALIDA';
    end if;
    motivo_evento := e -> 'motivo_evento_cifrado';
-   -- Serializa revogações/reativações: a contagem de Administradoras restantes é decidida sob a trava.
-   perform pg_advisory_xact_lock(hashtextextended('ffcmapp.revogacao_acesso_gerenciado', 0));
-   -- Reautoriza SOB a trava: uma Administradora revogada enquanto esperava não age mais.
-   if identidade.contexto_acesso_vigente(false) ->> 'perfil' is distinct from 'administrador' then
-    raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
-   end if;
+   -- A contagem de Administradoras restantes e a autorização acima já correram sob a trava:
+   -- uma Administradora revogada enquanto esperava é recusada pelo contexto.
    select * into g from identidade.acesso_gerenciado where operacao_id = op for update;
    if not found then raise exception using errcode = 'PZ023', message = 'nao_encontrado'; end if;
    if acao = 'api.revogar_acesso_gerenciado' then
@@ -290,13 +296,13 @@ begin
   if exists (select 1 from public.usuario where id = ator) then
    insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id, motivo_cifrado)
     values (case when permitido and not repeticao and acao <> 'api.consultar_revogacoes_acesso' then ev else gen_random_uuid() end,
-     ator, coalesce(acao, 'api.revogar_acesso_gerenciado'), 'acesso_gerenciado', op,
+     ator, coalesce(auditada, 'api.revogar_acesso_gerenciado'), 'acesso_gerenciado', op,
      case when permitido then 'permitido' else 'negado' end, coalesce(req, gen_random_uuid()),
      case when permitido and not repeticao and acao <> 'api.consultar_revogacoes_acesso' then motivo_evento end);
    if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
   else
    insert into auditoria.evento(id, ator_auth_id, acao, tipo_objeto, objeto_id, resultado, request_id)
-    values (gen_random_uuid(), ator, coalesce(acao, 'api.revogar_acesso_gerenciado'), 'acesso_gerenciado', op, 'negado', coalesce(req, gen_random_uuid()));
+    values (gen_random_uuid(), ator, coalesce(auditada, 'api.revogar_acesso_gerenciado'), 'acesso_gerenciado', op, 'negado', coalesce(req, gen_random_uuid()));
    if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
   end if;
  end if;

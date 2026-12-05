@@ -2,7 +2,8 @@
 -- Duas Administradoras internas, as ÚNICAS com entrada válida, tentam revogar uma à outra ao mesmo
 -- tempo (duas conexões reais, dblink). Esquema de produção + migrations novas; dados fictícios
 -- gravados de verdade num banco descartável (a outra conexão precisa enxergá-los).
--- Esperado: a primeira revoga; a segunda espera a trava, é reautorizada e recusada. O sistema
+-- Esperado: a primeira revoga; a segunda espera NA TRAVA consultiva (sem lock de linha nenhum,
+-- portanto sem deadlock), é autorizada depois dela e recusada. O sistema
 -- nunca fica sem Administradora.
 \c - supabase_admin
 create extension if not exists dblink with schema extensions;
@@ -74,11 +75,13 @@ select rvc.revogar('81000000-0000-4000-8000-000000000001','82000000-0000-4000-80
 select dblink_send_query('rvc',$q$select rvc.revogar('81000000-0000-4000-8000-000000000002','82000000-0000-4000-8000-000000000002','83000000-0000-4000-8000-000000000001')$q$);
 select pg_sleep(1.5);
 select dblink_is_busy('rvc') = 1 as esperou \gset
+-- A espera é NA TRAVA consultiva (antes de qualquer lock de linha), não num lock de linha.
+select exists(select 1 from pg_locks where locktype='advisory' and not granted) as na_trava \gset
 commit;
 select r as segunda from dblink_get_result('rvc') as t(r text) \gset
 select * from dblink_get_result('rvc') as t(r text);
-select rvc.exigir(:'primeira' = 'revogado' and :'esperou'::boolean and :'segunda' in ('sem_permissao','ultima_administradora')
+select rvc.exigir(:'primeira' = 'revogado' and :'esperou'::boolean and :'na_trava'::boolean and :'segunda' in ('sem_permissao','ultima_administradora')
  and (select estado from identidade.acesso_gerenciado where operacao_id='83000000-0000-4000-8000-000000000001')='ativo'
  and (select ativo from public.usuario where id='81000000-0000-4000-8000-000000000001'),
- 'RV_CONCORRENCIA',format('primeira=%s esperou=%s segunda=%s',:'primeira',:'esperou',:'segunda'));
+ 'RV_CONCORRENCIA',format('primeira=%s esperou=%s na_trava=%s segunda=%s',:'primeira',:'esperou',:'na_trava',:'segunda'));
 select dblink_disconnect('rvc');
