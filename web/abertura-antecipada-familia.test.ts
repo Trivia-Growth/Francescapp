@@ -104,7 +104,9 @@ it.each(
         expect(document.getElementById('ficha-title')?.textContent).toBe(pessoa.nome);
         const painel = document.getElementById('ficha-painel');
         expect(painel?.textContent).toContain('Registro compartilhado no Diário');
-        expect(painel?.textContent).toContain('Nenhum objetivo publicado para a família.');
+        expect(painel?.textContent).toContain(
+          'Os objetivos do cuidado aparecem aqui quando a equipe os compartilhar.',
+        );
       });
       expect(window.location.hash).toBe(rota);
       // As projeções do portal carregam em paralelo após a sessão e o vínculo.

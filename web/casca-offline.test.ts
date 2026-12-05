@@ -149,6 +149,7 @@ it('guarda só documento da casca, scripts, estilos, fontes e ícones da mesma o
     '/assets/styles-77ab10.css',
     '/assets/raleway-latin.woff2',
     '/icones/ffcm-192.png',
+    '/assets/acesso-assinatura.webp',
     '/manifest.webmanifest',
   ])
     expect(regras.decidir(pedido(caminho), origem)).toBe('estatico');
