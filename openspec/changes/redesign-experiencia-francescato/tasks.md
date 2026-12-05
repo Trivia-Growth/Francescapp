@@ -116,3 +116,8 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 ## Portal da família · complementos da decisão de 02/12
 
 - [x] C4.4 Validar o complemento de #182 para R6/R7 com identidade publicada, próximos compromissos, último turno da #183, mensagens e retorno pelo Diário. **SC-VIS-032-D/E.** Provar gravação e leitura por audiência, sessão dedicada e gerenciada, legado, caso alheio, retirada e revogação. Conferir teclado, alvos e as duas pranchas. As correções das revisões Spec (S1–S4) e Padrões (P1–P4) de 03/12 têm prova SQL, concorrência em duas conexões, Vitest focal, Chromium e pranchas novas de `2329eab4`. A rodada final de 03/12 restringe a identidade ao Administrador e devolve a versão vigente no 409 com alçada, com a prova conectada sobre `891cc772`. O selo do `verificar:pr` e o aceite visual seguem. [Pranchas, roteiro e resultados](../../../docs/auditoria-visual-2026-12/evidencias-portal-familia/acompanhamento-r6-r7/README.md).
+
+## Acolhimento institucional · R2/R3
+
+- [ ] 4.3.1 Compor a faixa institucional, as cinco etapas ilustradas e a galeria em Como funciona. Usar Configuração (FR-041) para textos e publicação voluntária pelo Administrador, com confirmação explícita da autorização externa, autoria, data, auditoria e retirada. Ocultar conteúdo ausente; mostrar indicação a preencher ao Administrador. Comprovar autenticação, alçada de gravação e retirada em nova leitura, e comparar a composição em 390 e 1440 px com R2/R3. **SC-VIS-028-A/B/C, FR-041.**
+- Evolução a confirmar: aceite da publicação de imagem pelo próprio integrante em seu login.

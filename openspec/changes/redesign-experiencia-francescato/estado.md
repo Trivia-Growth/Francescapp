@@ -329,3 +329,7 @@ Próximo passo operacional: concluir o gate local e acompanhar os jobs obrigató
 Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` do roteiro integrado reproduziu as duas oclusões a 390 × 844 px. A barra começa em y=773 px. Reduzido o espaçamento vertical da Ficha da equipe quando a largura útil está até 30 rem, “Alterar etapa” termina em y=766 e “Passagem e encerramento” em y=760,59. Ambos medem 44 px e aparecem com rolagem zero. Estado do turno, localização opcional e confirmação de audiência seguem nos fluxos existentes. [Recortes e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-prova-integrada/dobra-acoes/README.md)
 
 As demais pendências de composição continuam no aceite da prova 4.3.
+
+## Acolhimento institucional · R2/R3
+
+Frente aberta em 04/12, base `c90a3448`. Como funciona é a entrada institucional comum para as sessões da equipe e da família. A coordenação confirmou que o Administrador registra a autorização individual já obtida fora do aplicativo e retira a publicação. Editoria e fotos definitivas dependem da Edilaine. Próximo passo: implementar catálogo, composição e provas de gravação, audiência e retirada.
