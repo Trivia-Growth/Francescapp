@@ -1,3 +1,4 @@
+import type { PortasContato } from './contato-coordenacao.js';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import { HojeProfissional, type PropsHojeProfissional } from './hoje-profissional.js';
 import { RegistroRapido } from './registro-rapido.js';
@@ -11,6 +12,7 @@ export type PropsHoje = Pick<
   PropsHojeProfissional,
   'usuarioId' | 'nome' | 'lerAgenda' | 'acessoPerdido' | 'compromissos'
 > & {
+  contato?: PortasContato;
   identidadeAtual(): { usuario_id: string; session_id: string } | null;
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
   aoAbrir(
@@ -26,6 +28,7 @@ export function TelaHoje({
   listarCasos,
   aoAbrir,
   aoRegistrar,
+  contato,
   ...props
 }: PropsHoje) {
   return (
@@ -40,6 +43,7 @@ export function TelaHoje({
       }
       registro={(aoRecusarCaso) => (
         <RegistroRapido
+          {...(contato ? { contato } : {})}
           aoRecusarCaso={aoRecusarCaso}
           listarCasos={listarCasos}
           acessoPerdido={props.acessoPerdido}

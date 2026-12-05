@@ -416,6 +416,14 @@ const metadadosAadEtapaCasoSchema = z
 export const metadadosAadSchema = z.union([
   z
     .object({
+      tabela: z.literal('cadastro.complexidade_caso'),
+      registro_id: uuidSchema,
+      campo: z.literal('justificativa'),
+      formato: formatoCifraSchema,
+    })
+    .strict(),
+  z
+    .object({
       tabela: z.literal('cadastro.portal_familia_publicacao'),
       registro_id: uuidSchema,
       campo: z.literal('conteudo'),

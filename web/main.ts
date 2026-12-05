@@ -2357,6 +2357,17 @@ function secoesDaFicha(
   const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
   if (administraCadastro || gereEsteCaso)
     secoes.push({
+      id: 'gestao-caso',
+      rotulo: 'Gestão do caso',
+      compor: async (pendente) =>
+        createElement((await import('./complexidade-caso.js')).PainelComplexidadeCaso, {
+          api,
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
+        }),
+    });
+  if (administraCadastro || gereEsteCaso)
+    secoes.push({
       id: 'exportacao',
       rotulo: 'Exportação',
       compor: async (pendente) =>
@@ -2516,10 +2527,11 @@ function secoesDaFicha(
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
       // Conversão, áudio e a tela chegam juntos, não um módulo depois do outro.
-      const [conversao, transcricao, { TelaDiario }] = await Promise.all([
+      const [conversao, transcricao, { TelaDiario }, contato] = await Promise.all([
         atual.usuario.perfil === 'profissional' && usaContaDaEquipe ? carregarConversao() : null,
         usaContaDaEquipe ? import('./transcricao-audio.js') : null,
         import('./diario.js'),
+        usaContaDaEquipe ? import('./contato-coordenacao.js') : null,
       ]);
       const converterEmTarefa: ConversaoEmTarefa | undefined = conversao
         ? (origem, alteracao, concluido, comando) =>
@@ -2546,6 +2558,26 @@ function secoesDaFicha(
               retidos:
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
+        ...(contato
+          ? {
+              comporContato: (aoConcluir: () => void) =>
+                createElement(contato.AcaoRegistrarContato, {
+                  pacienteId: paciente.id,
+                  portas: {
+                    api,
+                    identidadeAtual,
+                    acessoPerdido,
+                    sugerirResponsavel: () => equipePorSessao.nome(atual.usuario.id),
+                    aoConfirmar: (id) => {
+                      esquecerGuardado(['diario', id]);
+                      esquecerGuardado(['linha-tempo', id]);
+                      atualizarCarteiraAposGravacao(id);
+                      aoConcluir();
+                    },
+                  },
+                }),
+            }
+          : {}),
         focarEvolucao,
         destacarRegistro: destaque,
         ...(focarEvolucao ? { areasProntas } : {}),
@@ -4690,6 +4722,17 @@ function mostrarHome(): void {
           true,
           confirmarAbertura ? 'abrir-turno-hoje' : destino,
         );
+      },
+      contato: {
+        api,
+        identidadeAtual,
+        acessoPerdido: homeEditorial.acessoPerdido,
+        sugerirResponsavel: () =>
+          identidade ? equipePorSessao.nome(identidade.usuario_id) : undefined,
+        aoConfirmar: (id) => {
+          esquecerGuardado(['diario', id]);
+          esquecerGuardado(['linha-tempo', id]);
+        },
       },
       aoRegistrar: (id) => {
         esquecerGuardado(['diario', id]);

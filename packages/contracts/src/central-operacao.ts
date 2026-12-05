@@ -105,6 +105,7 @@ const cargaResponsavelBase = z.object({
   casos: contagem,
   em_atencao: contagem,
   com_pendencia_vencida: contagem,
+  carga_ponderada: z.number().min(0).optional(),
 });
 
 /** FR-114: carga por Case Manager responsável; o nome sai cifrado do banco. */

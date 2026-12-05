@@ -82,6 +82,10 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   'barreira-contato': async () => (await import('../barreira-contato/rota.ts')).atender,
   'barreira-equipe': async () => (await import('../barreira-equipe/rota.ts')).atender,
   'barreira-tarefa': async () => (await import('../barreira-tarefa/rota.ts')).atender,
+  'contatos-coordenacao': async (fonte) =>
+    (await import('./contatos-coordenacao.ts')).criarRotaContatoCoordenacao(fonte),
+  'complexidade-caso': async (fonte) =>
+    (await import('./complexidade-caso.ts')).criarRotaComplexidadeCaso(fonte),
   'revisao-plano': async (fonte) =>
     (await import('./revisao-plano.ts')).criarRotaRevisaoPlano(fonte),
   // Lote 3

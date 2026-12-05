@@ -1,3 +1,7 @@
+import {
+  areaContatoCoordenacao,
+  modeloContatoCoordenacao,
+} from '../packages/contracts/src/contato-coordenacao.js';
 /* Linha do tempo do caso (FR-007), composta pela ficha em React.
  *
  * 1. VIS-012. A ficha desmonta o painel ao sair da seção. A guarda de geração
@@ -269,7 +273,7 @@ export function TelaLinhaTempo({
             </option>
           ))}
         </SelecaoAprimorada>
-        <div className="min-w-0" hidden={areas.length === 0}>
+        <div className="min-w-0">
           <SelecaoAprimorada
             id={`linha-tempo-area-${pacienteId}`}
             rotulo="Área"
@@ -277,11 +281,14 @@ export function TelaLinhaTempo({
             onChange={(evento) => aoTrocarArea(evento.currentTarget.value)}
           >
             <option value="">Todas</option>
-            {areas.map((area) => (
-              <option key={area} value={area}>
-                {area}
-              </option>
-            ))}
+            <option value={areaContatoCoordenacao}>Contatos</option>
+            {areas
+              .filter((area) => area !== areaContatoCoordenacao)
+              .map((area) => (
+                <option key={area} value={area}>
+                  {area}
+                </option>
+              ))}
           </SelecaoAprimorada>
         </div>
         <CampoData
@@ -307,7 +314,11 @@ export function TelaLinhaTempo({
                   </time>
                   <div className="grid min-w-0 gap-sistema-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
-                      <span className="text-item">{ROTULOS_FONTE[item.fonte]}</span>
+                      <span className="text-item">
+                        {item.area === areaContatoCoordenacao
+                          ? modeloContatoCoordenacao
+                          : ROTULOS_FONTE[item.fonte]}
+                      </span>
                       <MarcaEstado tom="contorno">{ROTULOS_EVENTO[item.tipo_evento]}</MarcaEstado>
                     </div>
                     {item.aconteceu_em ? (

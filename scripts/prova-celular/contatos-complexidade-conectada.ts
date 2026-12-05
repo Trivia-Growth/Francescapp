@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { chromium, expect, type Page } from '@playwright/test';
+import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
+import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
+import { pessoa, sessao } from '../paridade-edge/tipos.ts';
+
+const {
+  FFCM_SUPABASE_URL: supabaseUrl,
+  FFCM_SERVIDOR_LOCAL_PORTA: porta,
+  FFCM_PILHA_PROJETO: projeto,
+  FFCM_SUPABASE_ANON_KEY: anon,
+  FFCM_PROVA_JWT_SECRET: segredoJwt,
+  FFCM_SUPERVISAO_CAPTURAS: saida,
+} = process.env;
+assert.ok(supabaseUrl && porta && projeto && anon && segredoJwt && saida);
+assert.match(projeto, /^ffcmapp(?:-[a-z0-9-]+)?$/);
+assert.equal(process.env.FFCM_PILHA_DIR, join(process.env.TMPDIR ?? '', 'pilha'));
+const origem = `http://localhost:${porta}`;
+const ambiente = { supabaseUrl, anon, segredoJwt };
+const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
+const caso = '60000000-0000-4000-8000-000000000001';
+const outro = '60000000-0000-4000-8000-000000000002';
+const nome = 'Gabriel Fictício';
+const contato = `/api/contatos-coordenacao/${caso}`;
+const complexidade = `/api/complexidade-caso/${caso}`;
+
+const sql = (entrada: string) =>
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      `supabase_db_${projeto}`,
+      'psql',
+      '-XAtq',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { input: entrada, encoding: 'utf8' },
+  ).trim();
+
+const chave = (referencia: string) =>
+  new Uint8Array(
+    Buffer.from(
+      sql(`select decrypted_secret from vault.decrypted_secrets where name = '${referencia}'`),
+      'base64',
+    ),
+  );
+const cifra = criarCifraAutenticada({
+  keyIdAtiva: 'fixture-v1',
+  chavesDeCifra: { 'fixture-v1': chave('ffcmapp.cifra.fixture-v1') },
+  chaveHmac: chave('ffcmapp.cifra.fixture-hmac'),
+});
+const envelope = await cifra.cifrar(nome, {
+  tabela: 'cadastro.paciente',
+  registro_id: caso,
+  campo: 'nome',
+  formato: 1,
+});
+const nomes = await Promise.all(
+  [outro, `${caso.slice(0, -1)}3`, `${caso.slice(0, -1)}4`].map(async (id, indice) => {
+    const dado = await cifra.cifrar(`Caso fictício ${indice + 2}`, {
+      tabela: 'cadastro.paciente',
+      registro_id: id,
+      campo: 'nome',
+      formato: 1,
+    });
+    return `update cadastro.paciente set nome_cifrado='${JSON.stringify(dado)}' where id='${id}';`;
+  }),
+);
+sql(`
+begin;
+set local session_replication_role = replica;
+update cadastro.paciente set nome_cifrado='${JSON.stringify(envelope)}',
+  criado_em=statement_timestamp()-interval '20 days' where id='${caso}';
+${nomes.join('\n')}
+set local session_replication_role = origin;
+insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+ values ('45000000-0000-4000-8000-000000000031','${pessoa(1)}','fixture.supervisao','paciente','${caso}','permitido',gen_random_uuid());
+insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
+ values (gen_random_uuid(),'${caso}',1,'ativo','${pessoa(2)}','45000000-0000-4000-8000-000000000031','${pessoa(1)}');
+insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
+select gen_random_uuid(), chave, 'true', 'booleano', 'Fixture de supervisão', 'servidor'
+from unnest(array['ffcm.pacientes.ativo','ffcm.diario.ativo','ffcm.tarefas.ativas',
+ 'ffcm.tarefas.escrita_ativa','ffcm.tarefas.barreira_ativa','ffcm.linha_tempo.ativo',
+ 'ffcm.portal_familia.ativo']) chave
+on conflict (chave) do update set valor=excluded.valor;
+commit;
+`);
+
+const navegador = await chromium.launch();
+async function entrar(numero: number, largura: number) {
+  const conta = await criarSessaoFicticia(ambiente, numero, { fluxo });
+  const contexto = await navegador.newContext({
+    viewport: { width: largura, height: largura === 390 ? 844 : 940 },
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    serviceWorkers: 'block',
+  });
+  await contexto.route('**/*', (rota) =>
+    new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
+  );
+  await contexto.addCookies(
+    [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+  );
+  await contexto.addInitScript(
+    ({ sid, fluxo }) => {
+      sessionStorage.setItem('modo-acesso', 'google');
+      sessionStorage.setItem('fluxo-google', fluxo);
+      sessionStorage.setItem('sessao-google', sid);
+    },
+    { sid: sessao(numero), fluxo },
+  );
+  return { contexto, headers: { 'x-sessao': sessao(numero), 'x-fluxo': fluxo } };
+}
+
+async function capturar(pagina: Page, arquivo: string) {
+  await pagina.evaluate(() => document.fonts.ready);
+  assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await pagina.screenshot({
+    path: join(saida ?? '', `${arquivo}.png`),
+    fullPage: true,
+    animations: 'disabled',
+  });
+}
+
+async function abrirSecao(pagina: Page, secao: string) {
+  await pagina.goto(`${origem}/#paciente/${caso}/${secao}`);
+}
+
+try {
+  for (const largura of [390, 1440]) {
+    const admin = await entrar(1, largura);
+    const equipe = await entrar(2, largura);
+    const pagina = await equipe.contexto.newPage();
+    const central = await admin.contexto.newPage();
+    await abrirSecao(pagina, 'gestao-caso');
+    await expect(pagina.getByRole('heading', { name: 'Complexidade operacional' })).toBeVisible();
+    if (largura === 390) {
+      await expect(pagina.getByText('Sem classificação', { exact: true })).toBeVisible();
+      await capturar(pagina, 'cm-sem-classificacao-390');
+      await pagina.getByLabel('Complexidade', { exact: true }).selectOption('intensiva');
+      await pagina
+        .getByLabel('Justificativa')
+        .fill('A equipe precisa de alinhamento semanal com a escola.');
+      await pagina.getByRole('button', { name: 'Salvar classificação' }).click();
+      await expect(pagina.getByText('Classificação salva.')).toBeVisible();
+    }
+    await expect(pagina.getByText('Nível atual: Intensiva')).toBeVisible();
+    await capturar(pagina, `cm-classificacao-${largura}`);
+    await central.goto(origem);
+    await expect(central.getByRole('columnheader', { name: 'Carga ponderada' })).toBeAttached();
+    await capturar(central, `administradora-carga-${largura}`);
+    const indicadores = await admin.contexto.request.get(`${origem}/api/operacao/indicadores`, {
+      headers: admin.headers,
+    });
+    assert.equal(indicadores.status(), 200);
+    const carga = (await indicadores.json()).dados.carteira.responsaveis.find(
+      ({ responsavel_id }: { responsavel_id: string }) => responsavel_id === pessoa(2),
+    );
+    assert.equal(carga.carga_ponderada, 3);
+    const lerAtencao = async () => {
+      const resposta = await admin.contexto.request.get(
+        `${origem}/api/operacao/atencao?paciente_id=${caso}`,
+        {
+          headers: admin.headers,
+        },
+      );
+      assert.equal(resposta.status(), 200);
+      const { dados } = await resposta.json();
+      return dados.casos.some(({ motivos }: { motivos: { motivo: string }[] }) =>
+        motivos.some(({ motivo }) => motivo === 'sem_registro'),
+      );
+    };
+    assert.equal(await lerAtencao(), largura === 390);
+    const proibido = await equipe.contexto.request.get(`${origem}/api/complexidade-caso/${outro}`, {
+      headers: equipe.headers,
+    });
+    assert.equal(proibido.status(), 403);
+
+    await abrirSecao(pagina, 'diario');
+    await pagina.getByRole('button', { name: 'Registrar contato' }).click();
+    const formulario = pagina.getByRole('dialog', { name: 'Contato de coordenação' });
+    await formulario.getByLabel('Com quem').fill('Escola fictícia');
+    await formulario.getByLabel('Meio', { exact: true }).selectOption('ligacao');
+    await formulario.getByLabel('Resumo').fill('A escola confirmou o envio do material de apoio.');
+    await formulario.getByText('Duração e próximo passo').click();
+    await formulario.getByLabel('Duração em minutos').fill('15');
+    await formulario.getByLabel('Próximo passo', { exact: true }).fill('Enviar relatório à escola');
+    await formulario.getByLabel('Criar tarefa para o próximo passo').check();
+    await formulario.getByLabel('Prazo').fill('2027-01-10');
+    await capturar(pagina, `equipe-contato-${largura}`);
+    if (largura === 390) {
+      const resposta = pagina.waitForResponse(
+        (r) => r.url().endsWith(contato) && r.request().method() === 'POST',
+      );
+      await formulario.getByRole('button', { name: 'Registrar contato' }).click();
+      const salvo = await resposta;
+      assert.equal(salvo.status(), 200, await salvo.text());
+      const recibo = (await salvo.json()).dados;
+      assert.ok(recibo.tarefa_id);
+      assert.equal(
+        sql(`select tarefa_id from cadastro.diario_registro_versao
+        where diario_registro_id='${recibo.diario_registro_id}'`),
+        recibo.tarefa_id,
+      );
+      assert.equal(await lerAtencao(), false);
+      await expect(pagina.getByRole('heading', { name: 'Contato de coordenação' })).toBeVisible();
+      await abrirSecao(pagina, 'linha-tempo');
+      await pagina.getByRole('combobox', { name: 'Área' }).click();
+      await pagina.getByRole('option', { name: 'Contatos', exact: true }).click();
+      await expect(pagina.getByText('Contato de coordenação', { exact: true })).toBeVisible();
+    }
+    await equipe.contexto.close();
+    await admin.contexto.close();
+
+    const familia = await entrar(6, largura);
+    const familiaPagina = await familia.contexto.newPage();
+    await abrirSecao(familiaPagina, 'diario');
+    await expect(
+      familiaPagina.getByText('A escola confirmou o envio do material de apoio.'),
+    ).toHaveCount(0);
+    assert.equal(
+      (
+        await familia.contexto.request.get(origem + complexidade, { headers: familia.headers })
+      ).status(),
+      403,
+    );
+    assert.equal(
+      (
+        await familia.contexto.request.post(origem + contato, {
+          headers: {
+            ...familia.headers,
+            Origin: origem,
+            'x-chave-idempotencia': crypto.randomUUID(),
+          },
+          data: {
+            quando: new Date().toISOString(),
+            comQuem: 'Escola fictícia',
+            meio: 'ligacao',
+            resumo: 'Contato fictício',
+          },
+        })
+      ).status(),
+      403,
+    );
+    await capturar(familiaPagina, `familia-audiencia-${largura}`);
+    await familia.contexto.close();
+  }
+  console.log('CONTATOS_COMPLEXIDADE_CONECTADOS_OK');
+} finally {
+  await navegador.close();
+}

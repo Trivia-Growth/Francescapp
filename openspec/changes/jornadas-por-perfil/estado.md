@@ -129,3 +129,9 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 ### Próximo passo
 
 As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou o contrato adicional da J4. O PR segue para o merge da coordenação após o gate local e os checks do GitHub do HEAD integrado.
+
+## FR-116 e FR-118 · Contato de coordenação e complexidade
+
+- **Onde está:** [PR #236](https://github.com/Trivia-Growth/Francescapp/pull/236), em draft. A branch nasceu em `65917603` e integra temporariamente os HEADs de #228 e #229 por merge normal. A integração final usará a `main` depois dos squashes das dependências.
+- **Decisões vigentes:** data e hora ajustáveis com valor inicial e três campos preenchidos manualmente. Próximo passo pode criar tarefa pendente com responsável em texto e prazo. A autoria é sugerida. Justificativa cifrada, histórico de classificação e caso sem classificação somando um ponto na Central. A classificação não amplia a audiência do caso.
+- **Próximo passo:** concluir as provas de audiência, rollback e carga, a revisão independente e a prova conectada em 390 e 1440 px. Ativação depende dessas evidências e da integração das dependências na `main`.

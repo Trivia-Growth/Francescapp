@@ -225,12 +225,14 @@ function LinhaCarga({
   casos,
   emAtencao,
   pendencias,
+  carga,
   aoAbrir,
 }: {
   rotulo: string;
   casos: number;
   emAtencao: number;
   pendencias: number | null;
+  carga: number | undefined;
   aoAbrir: (() => void) | undefined;
 }) {
   return (
@@ -249,6 +251,7 @@ function LinhaCarga({
       <td data-rotulo="Casos">{casos}</td>
       <td data-rotulo="Em atenção">{emAtencao}</td>
       <td data-rotulo="Pendência vencida">{pendencias ?? '—'}</td>
+      <td data-rotulo="Carga ponderada">{carga?.toLocaleString('pt-BR') ?? '—'}</td>
     </tr>
   );
 }
@@ -282,6 +285,7 @@ function CargaPorResponsavel({
               <th scope="col">Casos</th>
               <th scope="col">Em atenção</th>
               <th scope="col">Pendência vencida</th>
+              <th scope="col">Carga ponderada</th>
             </tr>
           </thead>
           <tbody>
@@ -292,6 +296,7 @@ function CargaPorResponsavel({
                 casos={linha.casos}
                 emAtencao={linha.em_atencao}
                 pendencias={linha.com_pendencia_vencida}
+                carga={linha.carga_ponderada}
                 aoAbrir={abrir(linha.responsavel_id)}
               />
             ))}
@@ -301,6 +306,7 @@ function CargaPorResponsavel({
                 casos={carteira.casos_sem_responsavel}
                 emAtencao={carteira.sem_responsavel_em_atencao}
                 pendencias={null}
+                carga={undefined}
                 aoAbrir={abrir('nenhum')}
               />
             ) : null}

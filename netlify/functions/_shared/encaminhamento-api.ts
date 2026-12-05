@@ -1,3 +1,5 @@
+import { caminhoContatoCoordenacao } from '../../../packages/contracts/src/contato-coordenacao.ts';
+import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complexidade-caso.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
 import {
   caminhoAcompanhamentoFamilia,
@@ -38,6 +40,8 @@ import { createHash } from 'node:crypto';
 // E12: domínios novos sem uma função legada para reversão por caminho.
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
+  'complexidade-caso',
+  'contatos-coordenacao',
   'avisos-familia',
   'meus-casos',
   'operacao',
@@ -613,5 +617,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
+  { padrao: caminhoContatoCoordenacao, funcao: 'contatos-coordenacao', destino: 'api' },
+  { padrao: caminhoComplexidadeCaso, funcao: 'complexidade-caso', destino: 'api' },
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
 ] as const);

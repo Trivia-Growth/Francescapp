@@ -1,4 +1,16 @@
 import {
+  caminhoContatoCoordenacao,
+  entradaContatoSchema,
+  reciboContatoSchema,
+  type EntradaContato,
+} from '../packages/contracts/src/contato-coordenacao.js';
+import {
+  caminhoComplexidadeCaso,
+  classificarComplexidadeSchema,
+  complexidadeCasoSchema,
+  type ClassificarComplexidade,
+} from '../packages/contracts/src/complexidade-caso.js';
+import {
   caminhosRevisaoPlano,
   comandoRevisaoPlanoSchema,
   lembreteRevisaoPlanoSchema,
@@ -112,6 +124,26 @@ export class FalhaApi extends Error {
 }
 
 const rotas = {
+  registrarContatoCoordenacao: {
+    metodo: 'POST',
+    caminho: caminhoContatoCoordenacao,
+    entrada: entradaContatoSchema,
+    saida: reciboContatoSchema,
+  },
+
+  consultarComplexidadeCaso: {
+    metodo: 'GET',
+    caminho: caminhoComplexidadeCaso,
+    entrada: z.strictObject({}),
+    saida: complexidadeCasoSchema,
+  },
+  classificarComplexidadeCaso: {
+    metodo: 'POST',
+    caminho: caminhoComplexidadeCaso,
+    entrada: classificarComplexidadeSchema,
+    saida: complexidadeCasoSchema,
+  },
+
   consultarRevisaoPlano: {
     metodo: 'GET',
     caminho: caminhosRevisaoPlano.plano,
@@ -1490,6 +1522,36 @@ export class ClienteFFCM {
 
   reconhecerBarreira(entrada: { comando_id: string }): Promise<Dados<'reconhecerBarreira'>> {
     return this.#enviar('reconhecerBarreira', entrada, { protegido: true });
+  }
+
+  registrarContatoCoordenacao(
+    pacienteId: string,
+    entrada: EntradaContato,
+    chave: string,
+    sinal: AbortSignal,
+  ) {
+    return this.#enviar('registrarContatoCoordenacao', entrada, {
+      protegido: true,
+      pacienteId,
+      chave,
+      sinal,
+    });
+  }
+
+  consultarComplexidadeCaso(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarComplexidadeCaso', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  classificarComplexidadeCaso(
+    pacienteId: string,
+    entrada: ClassificarComplexidade,
+    sinal: AbortSignal,
+  ) {
+    return this.#enviar('classificarComplexidadeCaso', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
   }
 
   consultarRevisaoPlano(pacienteId: string, sinal?: AbortSignal) {

@@ -1,3 +1,8 @@
+import {
+  areaContatoCoordenacao,
+  modeloContatoCoordenacao,
+  rotulosMeioContato,
+} from '../packages/contracts/src/contato-coordenacao.js';
 /* Diário e evolução na ficha (FR-008, FR-009, FR-012, FR-013 e FR-014).
  *
  * Leituras antigas são descartadas ao trocar de caso ou iniciar outra consulta.
@@ -645,6 +650,7 @@ function FormularioRetificacao({
         retorno_solicitado: registro.retorno_solicitado,
         origem_conteudo: registro.origem_conteudo,
         conteudo,
+        ...(registro.tarefa_id ? { tarefa_id: registro.tarefa_id } : {}),
         justificativa,
       } as SalvarRegistroDiario);
       onAlterarTopoFamiliar?.(false);
@@ -796,6 +802,7 @@ function RegistroArtigo({
   const [inlineAberto, definirInlineAberto] = useState<AcaoInline | null>(null);
   const conteudoRelato = registro.conteudo as ConteudoRelatoDiario;
   const conteudoEvolucao = registro.conteudo as ConteudoEvolucaoDiario;
+  const contato = conteudoEvolucao.contatoCoordenacao;
   const ehProprio = registro.autor_usuario_id === usuarioId;
 
   function aoConcluirLocal(aviso: string) {
@@ -819,7 +826,11 @@ function RegistroArtigo({
         }
       >
         <h3 className="m-0 font-sans text-item">
-          {registro.tipo === 'relato_familiar' ? 'Relato da família' : 'Evolução profissional'}
+          {contato
+            ? modeloContatoCoordenacao
+            : registro.tipo === 'relato_familiar'
+              ? 'Relato da família'
+              : 'Evolução profissional'}
         </h3>
         <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
           <MarcaEstado tom={registro.estado === 'rascunho' ? 'suave' : 'padrao'}>
@@ -851,7 +862,10 @@ function RegistroArtigo({
         ) : (
           <>
             {conteudoEvolucao.atividade ? (
-              <Trecho titulo="Atividade" texto={conteudoEvolucao.atividade} />
+              <Trecho
+                titulo={contato ? 'Resumo' : 'Atividade'}
+                texto={conteudoEvolucao.atividade}
+              />
             ) : null}
             {conteudoEvolucao.observacoesCompartilhaveis ? (
               <Trecho
@@ -868,13 +882,31 @@ function RegistroArtigo({
             {conteudoEvolucao.proximoPasso ? (
               <Trecho titulo="Próximo passo" texto={conteudoEvolucao.proximoPasso} />
             ) : null}
-            <CamposCurtos
-              itens={[
-                ['Área', conteudoEvolucao.area],
-                ['Data do atendimento', conteudoEvolucao.data],
-                ['Objetivo relacionado', conteudoEvolucao.objetivoRelacionado],
-              ]}
-            />
+            {contato ? (
+              <CamposCurtos
+                itens={[
+                  ['Com quem', contato.comQuem],
+                  ['Meio', rotulosMeioContato[contato.meio]],
+                  [
+                    'Quando',
+                    new Date(contato.quando).toLocaleString('pt-BR', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                      timeZone: 'America/Sao_Paulo',
+                    }),
+                  ],
+                  ['Duração', contato.duracaoMinutos ? `${contato.duracaoMinutos} min` : undefined],
+                ]}
+              />
+            ) : (
+              <CamposCurtos
+                itens={[
+                  ['Área', conteudoEvolucao.area],
+                  ['Data do atendimento', conteudoEvolucao.data],
+                  ['Objetivo relacionado', conteudoEvolucao.objetivoRelacionado],
+                ]}
+              />
+            )}
           </>
         )}
         {registro.justificativa ? (
@@ -945,7 +977,7 @@ function RegistroArtigo({
             </Botao>
           )
         ) : null}
-        {conversao}
+        {contato ? null : conversao}
       </article>
     </li>
   );
@@ -975,7 +1007,9 @@ export function TelaDiario({
   solicitarRetorno = false,
   areasProntas,
   destacarRegistro,
+  comporContato,
 }: {
+  comporContato?: (aoConcluir: () => void) => ReactNode;
   /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
   destacarRegistro?: string;
   pacienteId: string;
@@ -1242,6 +1276,7 @@ export function TelaDiario({
         // biome-ignore lint/a11y/useSemanticElements: idem.
         <p role="status">{mensagemTopo}</p>
       ) : null}
+      {comporContato?.(() => void consultar())}
       <div ref={envelopeEditorRef}>
         {ehFamilia ? (
           editorFamiliar.tipo === 'retificar' ? (
