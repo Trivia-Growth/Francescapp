@@ -130,26 +130,34 @@ carga com `uptime` antes de culpar o código (load de 1 min acima de ~12 já der
 - A CI não usa a pilha. As contraprovas da escolha de slot (`scripts/local/test-pilha-slots.mjs`,
   com docker/ss/supabase fictícios) entram em `pnpm run test:local`.
 
-## Prova de 04/12/2026
+## Provas de 04 e 05/12/2026
 
-Na VM, dois worktrees (`pilhas-paralelas` e uma cópia destacada `pilhas-paralelas-b`), cada um com
-`rodar` e uma suíte diferente, ao mesmo tempo, enquanto outra frente ocupava o slot 1 com a pilha
-persistente dela. Rodada final no commit `bcaa38e6`, já com as correções da revisão:
+Na VM, dois worktrees (`pilhas-paralelas` e uma cópia destacada `pilhas-paralelas-b`) rodaram cada
+um um `rodar` com uma suíte diferente, ao mesmo tempo, enquanto outra frente ocupava o slot 1.
 
-| | Slot | Suíte | Resultado | Pilha de pé | Total |
+**Rodada final, commit `4d6827af`** (já com o merge da `main`, a guarda por PSI e
+`pilha-edge-local.sh migrar`), em 05/12/2026 com a VM carregada:
+
+| | Slot | Suíte | Resultado | Memória na decisão | Total |
 | --- | --- | --- | --- | --- | --- |
-| A | 2 (`…-s2`, API 55441) | paridade `sessao vigente` (Node × Deno) | 13 casos, 0 divergências | 90 s | 108 s |
-| B | 3 (`…-s3`, API 55461) | e2e conectado `sessao.pw.ts` (Chromium) | 7/7 passaram | 89 s | 143,5 s |
+| A | 2 (`…-s2`, API 55441) | paridade `sessao vigente` (Node × Deno) | 13 casos, 0 divergências | 6306 MB, swap 96 %, PSI 0,02 | 108,5 s |
+| B | 3 (`…-s3`, API 55461) | e2e conectado (Chromium) | 8/8 passaram | 6712 MB, swap 96 %, PSI 0,02 | 298 s |
 
-- Tempo total das duas juntas: **147 s**. Isoladas, na mesma VM e no mesmo dia, A levou ~91 s e B
-  ~104 s, logo ~195 s em série. Uma rodada anterior (`f008e29c`), com a VM menos carregada, fechou
-  em 125 s (96 s e 121,5 s).
-- Memória: `MemAvailable` caiu ~1,1 GB no pico (de 12,3 para 11,3 GB), com as duas pilhas mais
-  Deno, Node e Chromium. Os contêineres somaram ~250 MB por pilha (`docker stats`). O swap subiu de
-  63 para 67 % com a carga de outras frentes, longe da guarda de 80 %.
-- Isolamento: projetos, portas, bancos e fixtures separados; nenhuma suíte viu dados da outra; o
-  slot 1 da outra frente não foi parado nem teve o dono reescrito.
-- Limpeza: no fim, nenhum contêiner `ffcmapp-*`, nenhum arquivo de dono dos slots 2 e 3 e nenhum
-  `rodar.*` em `~/.cache/ffcm-tmp/<slug>`.
-- Mais cedo, com o slot 1 livre, uma rodada caiu nele. Uma frente com o roteiro antigo subiu o slot
-  1 logo depois que ela o liberou, coordenada pela mesma trava `ffcm-pilha`.
+- As duas pilhas ficaram de pé juntas em ~89 s. O Playwright de B levou 5,4 s; o resto do tempo de
+  B, depois da subida, passou na fila global `ffcm-testes` e no servidor local. Essa fila é
+  compartilhada com outras frentes e não foi medida separadamente.
+- Memória: `MemAvailable` oscilou entre 4,6 e 7,8 GB por carga alheia, e a PSI máxima amostrada foi
+  2,39. O swap ficou em 96–99 % o tempo todo. Pelo critério antigo (swap > 80 %), nenhuma das duas
+  teria subido.
+- Limpeza: no fim, nenhum contêiner `ffcmapp-*`, nenhum dono dos slots 2 e 3 e nenhum `rodar.*`.
+
+**Guarda em ação (critério antigo, 05/12/2026, 23:53–00:08).** Com swap em 94–95 % e 6 a 10 GB de
+`MemAvailable`, as duas rodadas esperaram a vez por 900 s e saíram com 75 sem subir nada. Esse caso
+motivou a troca para PSI.
+
+**Rodada de 04/12/2026, commit `bcaa38e6`:** A no slot 2 (paridade 13/0, 108 s), B no slot 3 (e2e
+7/7, 143,5 s), 147 s juntas. Isoladas no mesmo dia, A levou ~91 s e B ~104 s, cerca de 195 s em
+série. `MemAvailable` caiu ~1,1 GB no pico, e os contêineres ocuparam ~250 MB por pilha
+(`docker stats`).
+
+Em nenhuma das rodadas o slot 1 da outra frente foi parado ou teve o dono reescrito.
