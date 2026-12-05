@@ -48,6 +48,20 @@ begin
     from operacao.revisoes_plano_publicadas(p_caso) r;
 end $$;
 
+-- J5 fornece a origem e confere seu interruptor, a audiência e o vínculo.
+create function api.origens_avisos_compromisso_familia(p_caso uuid)
+returns table (origem_id uuid, versao integer, instante timestamptz)
+language plpgsql stable security invoker set search_path = '' as $$
+declare
+  origem regprocedure := to_regprocedure('operacao.compromissos_avisos_familia(uuid)');
+begin
+  if origem is null or not has_function_privilege(origem, 'execute') then
+    return;
+  end if;
+  return query select r.origem_id, r.versao, r.instante
+    from operacao.compromissos_avisos_familia(p_caso) r;
+end $$;
+
 create function api.origens_avisos_familia(p_caso uuid, p_fontes text[])
 returns table (tipo text, origem_id uuid, versao integer, instante timestamptz)
 language sql stable security invoker set search_path = '' as $$
@@ -76,7 +90,10 @@ language sql stable security invoker set search_path = '' as $$
   union all
   select 'plano_revisado', r.origem_id, r.versao, r.instante
   from api.origens_avisos_plano_familia(p_caso) r
-  where 'ffcm.plano.ativo' = any(p_fontes);
+  where 'ffcm.plano.ativo' = any(p_fontes)
+  union all
+  select 'compromisso', r.origem_id, r.versao, r.instante
+  from api.origens_avisos_compromisso_familia(p_caso) r;
 $$;
 
 create function api.avisos_familia(
@@ -200,6 +217,7 @@ end $$;
 
 revoke all on function api.origens_avisos_familia(uuid,text[]),
   api.origens_avisos_plano_familia(uuid),
+  api.origens_avisos_compromisso_familia(uuid),
   api.avisos_familia(uuid,uuid,uuid,text,uuid,integer,timestamptz,text,uuid) from public, anon, authenticated, service_role;
 grant execute on function api.avisos_familia(uuid,uuid,uuid,text,uuid,integer,timestamptz,text,uuid) to authenticated;
 

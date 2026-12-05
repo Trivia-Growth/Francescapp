@@ -9,6 +9,9 @@ do $$ begin
   if exists (select 1 from api.origens_avisos_plano_familia(gen_random_uuid())) then
     raise exception 'ORIGEM_DE_PLANO_AUSENTE_PROJETADA';
   end if;
+  if exists (select 1 from api.origens_avisos_compromisso_familia(gen_random_uuid())) then
+    raise exception 'ORIGEM_DE_COMPROMISSO_AUSENTE_PROJETADA';
+  end if;
 end $$;
 reset role;
 
@@ -19,10 +22,20 @@ language sql stable set search_path = '' as $$
   select p_caso, 1, statement_timestamp()
 $$;
 revoke all on function operacao.revisoes_plano_publicadas(uuid) from public, anon, authenticated, service_role;
+create function operacao.compromissos_avisos_familia(p_caso uuid)
+returns table (origem_id uuid, versao integer, instante timestamptz)
+language sql stable set search_path = '' as $$
+  select '66000000-0000-4000-8000-000000000001'::uuid, 2, timestamptz '2030-01-01 10:00:00+00'
+  where p_caso = '44000000-0000-4000-8000-000000000001'::uuid
+$$;
+revoke all on function operacao.compromissos_avisos_familia(uuid) from public, anon, authenticated, service_role;
 set local role ffcmapp_portal_familia_owner;
 do $$ begin
   if exists (select 1 from api.origens_avisos_plano_familia(gen_random_uuid())) then
     raise exception 'ORIGEM_DE_PLANO_SEM_GRANT_PROJETADA';
+  end if;
+  if exists (select 1 from api.origens_avisos_compromisso_familia('44000000-0000-4000-8000-000000000001')) then
+    raise exception 'ORIGEM_DE_COMPROMISSO_SEM_GRANT_PROJETADA';
   end if;
 end $$;
 reset role;
@@ -33,6 +46,7 @@ declare
   sid_admin constant uuid := '22000000-0000-4000-8000-000000000001';
   caso constant uuid := '44000000-0000-4000-8000-000000000001';
   outro_caso constant uuid := '44000000-0000-4000-8000-000000000002';
+  compromisso constant uuid := '66000000-0000-4000-8000-000000000001';
   legado uuid := gen_random_uuid();
   gerenciado uuid;
   sid_legado uuid := gen_random_uuid();
@@ -53,6 +67,7 @@ begin
     or has_function_privilege('service_role', assinatura, 'execute')
     or has_function_privilege('authenticated', 'api.origens_avisos_familia(uuid,text[])', 'execute')
     or has_function_privilege('authenticated', 'api.origens_avisos_plano_familia(uuid)', 'execute')
+    or has_function_privilege('authenticated', 'api.origens_avisos_compromisso_familia(uuid)', 'execute')
     or has_table_privilege('authenticated', 'cadastro.aviso_leitura', 'insert')
     or has_table_privilege('authenticated', 'cadastro.aviso_leitura', 'select')
     or has_column_privilege('ffcmapp_portal_familia_owner', 'cadastro.documento_caso_versao', 'conteudo_cifrado', 'select')
@@ -200,6 +215,28 @@ begin
     )
   then raise exception 'PAGINACAO_INCORRETA'; end if;
   reset role;
+
+  grant execute on function operacao.compromissos_avisos_familia(uuid) to ffcmapp_portal_familia_owner;
+  set local role ffcmapp_portal_familia_owner;
+  if not exists (select 1 from api.origens_avisos_familia(caso, '{}'::text[]) a
+    where a.tipo = 'compromisso' and a.origem_id = compromisso and a.versao = 2
+      and a.instante = timestamptz '2030-01-01 10:00:00+00')
+  then raise exception 'COMPROMISSO_EXIGIU_INTERRUPTOR_NA_J8'; end if;
+  reset role;
+
+  set local role authenticated;
+  resultado := api.avisos_familia(sid_gerenciado, gen_random_uuid(), caso);
+  if (resultado->>'nao_lidos')::integer is distinct from 53
+    or not (resultado->'itens' @> jsonb_build_array(
+      jsonb_build_object('tipo','compromisso','origem_id',compromisso,'versao',2,'lido',false)))
+    or api.avisos_familia(sid_gerenciado, gen_random_uuid(), outro_caso)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+  then raise exception 'COMPROMISSO_NAO_PROJETADO_NO_CASO_AUTORIZADO'; end if;
+
+  resultado := api.avisos_familia(sid_gerenciado, gen_random_uuid(), caso, 'compromisso', compromisso, 2);
+  if (resultado->>'nao_lidos')::integer is distinct from 52 or not (resultado->'itens' @>
+    jsonb_build_array(jsonb_build_object('tipo','compromisso','origem_id',compromisso,'lido',true)))
+  then raise exception 'LEITURA_DE_COMPROMISSO_INCORRETA'; end if;
+  reset role;
 end $$;
 rollback;
-\echo 'FR-106: sessão, audiência, vínculo, revogação, leitura individual, auditoria e paginação passaram.'
+\echo 'FR-106: sessão, audiência, vínculo, revogação, leitura individual, auditoria, paginação e origem de compromisso passaram.'

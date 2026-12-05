@@ -107,6 +107,11 @@ mesma projeção da lista, paginada por data com desempate estável. Cada marca 
 e à versão da origem em `cadastro.aviso_leitura`. J5 e J9 vão ligar as fontes de compromisso
 e de revisão do plano a essa projeção.
 
+A J5 fornece `operacao.compromissos_avisos_familia(uuid)` com `origem_id uuid`,
+`versao integer` e `instante timestamptz`. A projeção da J8 usa SQL estático quando a
+assinatura existe e `ffcmapp_portal_familia_owner` tem `EXECUTE`. A própria função da J5
+confere seu interruptor, o vínculo e a audiência da versão vigente.
+
 A J9 fornece `operacao.revisoes_plano_publicadas(uuid)` com `origem_id uuid`,
 `versao integer` e `instante timestamptz`, respeitando o vínculo e a publicação vigentes.
 A projeção privada da J8 consulta essa assinatura por SQL estático quando o papel
