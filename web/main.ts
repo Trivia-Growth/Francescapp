@@ -2020,14 +2020,25 @@ function secoesDaFicha(
           // `20261124110000`); por isso não entra em `planoAberto` nem no mecanismo de
           // reconfirmação de acesso do rascunho do colaborador (que leva a `'visao'`, seção
           // que a família não tem) — família não grava, não tem rascunho nem reserva a perder.
-          createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
-            pacienteId: paciente.id,
-            servico: criarServicoPlanoHttp(identidadeAtual),
-            acessoPerdido,
-            alteracaoPendente: pendente,
-            ehFamilia: true,
-            nomeDoUsuario: () => undefined,
-          }),
+          createElement(
+            'div',
+            { className: 'grid min-w-0 gap-sistema-4' },
+            // FR-117: progresso publicado, carregado à parte e sem bloquear os objetivos.
+            createElement(RevisaoPlanoAssincrona, {
+              key: `${sessao?.session_id}:${paciente.id}:familia`,
+              api,
+              pacienteId: paciente.id,
+              familia: true,
+            }),
+            createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+              pacienteId: paciente.id,
+              servico: criarServicoPlanoHttp(identidadeAtual),
+              acessoPerdido,
+              alteracaoPendente: pendente,
+              ehFamilia: true,
+              nomeDoUsuario: () => undefined,
+            }),
+          ),
       },
       {
         id: 'documentos',
@@ -2313,6 +2324,7 @@ function secoesDaFicha(
             key: `${sessao?.session_id}:${aberto.pacienteId}`,
             api,
             pacienteId: aberto.pacienteId,
+            nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
           }),
           telaPlano,
         );
@@ -2403,6 +2415,7 @@ function secoesDaFicha(
       compor: async (pendente) =>
         createElement((await import('./selecao-profissional.js')).TelaSelecaoProfissional, {
           pacienteId: paciente.id,
+          destacarVinculo: itemDaRotaFicha(paciente.id, 'equipe'),
           api,
           acessoPerdido,
           alteracaoPendente: pendente,
@@ -2532,6 +2545,7 @@ function secoesDaFicha(
         );
         return createElement((await import('./rede-cuidado.js')).TelaRedeCuidado, {
           pacienteId: paciente.id,
+          destacarPessoa: itemDaRotaFicha(paciente.id, 'rede'),
           nomePaciente: paciente.nome_preferencia ?? paciente.nome,
           servico: { ...servico, salvar: aoConfirmarGravacaoNaCarteira(servico.salvar, Boolean) },
           acessoPerdido,
@@ -2558,6 +2572,7 @@ function secoesDaFicha(
         alteracaoPendente: pendente,
         ehFamilia: false,
         focarEnvio,
+        destacarDocumento: itemDaRotaFicha(paciente.id, 'documentos'),
       });
     },
   });
@@ -3595,22 +3610,6 @@ const equipePorSessao = criarEquipePorSessao((cursor) =>
 function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   if (!atual.capacidades.includes('administrar_concessoes')) return null;
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
-}
-
-/** A primeira página da carteira, a mesma leitura guardada da lista: a busca do topo
- *  encontra a pessoa pelo nome sem contrato novo (jornadas, fatia 1). */
-async function lerPessoasParaBusca() {
-  const pagina = await lerGuardado(recursoCarteira(), (sinal) =>
-    api.listarPacientes(undefined, undefined, sinal),
-  );
-  return {
-    pessoas: pagina.itens.map((item) => ({
-      id: item.id,
-      nome: item.nome,
-      nomePreferencia: item.nome_preferencia,
-    })),
-    parcial: pagina.proximo_cursor !== null,
-  };
 }
 
 function reiniciarPaginacaoCarteira(): void {
@@ -6540,7 +6539,7 @@ const casca = iniciarCasca(
     aoSair: () => void sair(),
     aoCadastrar: () => executarNaCasca(abrirCadastroEditorial),
     aoAbrirAgenda: () => executarNaCasca(abrirAgendaDetalhada),
-    buscarPessoas: lerPessoasParaBusca,
+    buscarGlobal: (consulta, sinal) => api.buscarGlobal(consulta, sinal),
   },
   {
     raiz: listaPacientes,

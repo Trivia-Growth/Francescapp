@@ -1,5 +1,7 @@
+import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
 import { caminhoRedeFamilia } from '../../../packages/contracts/src/rede-cuidado.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
+import { caminhosProgressoObjetivos } from '../../../packages/contracts/src/progresso-objetivos.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
@@ -41,12 +43,14 @@ import { createHash } from 'node:crypto';
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
+  'busca',
   'compromissos',
   'equipe-caso',
   'meus-casos',
   'operacao',
   'rede-familia',
   'revisao-plano',
+  'progresso-objetivos',
   'tour',
 ];
 
@@ -148,8 +152,12 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
   // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
+  { padrao: caminhoBuscaGlobal, funcao: 'busca', destino: 'api' },
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+  // B4 · FR-117, também exclusivo da agregadora.
+  { padrao: caminhosProgressoObjetivos.equipe, funcao: 'progresso-objetivos', destino: 'api' },
+  { padrao: caminhosProgressoObjetivos.familia, funcao: 'progresso-objetivos', destino: 'api' },
 
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.

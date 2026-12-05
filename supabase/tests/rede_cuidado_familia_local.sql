@@ -5,7 +5,7 @@
 \ir acompanhamento_familia_local.sql
 \ir ../migrations/20261128100000_configuracao_sistema_faixa.sql
 \ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
-\ir ../migrations/20261211300000_rede_cuidado_familia.sql
+\ir ../migrations/20261212200000_rede_cuidado_familia.sql
 
 begin;
 do $$
