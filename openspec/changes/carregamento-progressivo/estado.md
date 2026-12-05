@@ -2,11 +2,23 @@
 
 **Onde está:** fatia 1 integrada à main (#246, squash `1bd34bab`). Fatia 3 (Portal da família e Hoje) na branch `claude/carregamento-progressivo-portal`, base `1bd34bab`, PR em draft. Fatia 2 (Ficha/Visão) depois dela. Sem migration, sem publicação; a medição em produção fica para depois da publicação do lote, pela coordenação.
 
-**Fatia 3, última tarefa concluída:** 4.1. Evidência:
+**Fatia 3, última tarefa concluída:** 4.1 (revisão incluída). Evidência:
 
 - Causa medida: na abertura do Portal a barra da família ia de 64 a 110, 147 e de volta a 64 px (registro quadro a quadro das alturas e dos estados da casca a 390 px). Depois da mudança fica em 64 px do começo ao fim.
 - `verificar:rapido` passou (typecheck, lint). `carregamento-progressivo.test.ts` 11 de 11, com dois casos novos: Hoje pede `/api/agenda` com os avisos pendentes para sempre, e a marca de entrada da família existe só enquanto a lista de vínculos está em leitura e sai com a sessão. Navegação, turno próprio, Portal, entrada e sessão da família: 43 de 43.
-- Rodada exploratória (1 amostra, VM carregada): Portal sem acompanhamento CLS 0,517 → 0,085; Portal com acompanhamento publicado 0,297 → 0,046. Comparação final (3 rodadas alternadas) abaixo, quando terminar.
+- Comparação final, antes (`1bd34bab`) × depois (build com as correções da revisão), rodadas alternadas, mediana de 3, CPU 4×, sob a trava `testes`:
+
+| Tela | Útil | FP | LCP | CLS | INP |
+|---|---|---|---|---|---|
+| Entrada (sem sessão) | — | 268 → 272 | 268 → 272 | 0 → 0 | 64 → 56 |
+| Hoje (Profissional) | 1.864 → 1.677 | 240 → 252 | 1.740 → 1.812 | 0 → 0,011 | 112 → 120 |
+| Portal (sem acompanhamento) | 2.223 → 2.231 | 244 → 248 | 1.940 → 1.948 | 0,314 → 0,064 | 112 → 112 |
+| Portal (acompanhamento publicado) | 2.310 → 2.335 | 248 → 264 | 2.012 → 2.044 | 0,297 → 0,046 | 120 → 128 |
+
+  O ganho da fatia está no CLS: tempos e níveis ficam dentro do ruído (7 GETs em 3 níveis antes e depois; o terceiro nível do Portal depende do id vindo da lista de vínculos, e o do Hoje é módulo e CPU). O CLS restante do Portal (0,046 a 0,064) é a barra inferior da família (8 px) e o bloco de identidade que ganha idade e condição; sem acompanhamento, a faixa de abas volta depois do 404 (decisão 11). O de Hoje é a forma do turno, mais alta que "Nenhum turno previsto".
+  A bancada passou a reconhecer "Consultando" e "Preparando" e `<output>` como espera: os números de útil desta tabela não se comparam com os da fatia 1, só entre si.
+- Revisão independente (subagente, diff `1bd34bab..cdc53915`): dois achados importantes, tratados. A marca de pendência podia ficar presa (rota direta como `#paciente/…/dados` ou `#regras`, falha da lista, `limparContextoCarteira` religando); agora ela acompanha só a leitura de vínculos em voo (`leituraEntradaFamiliar`), e há testes para 503 e para `#regras` direta. O cenário da spec foi restrito à família com uma pessoa, com o custo da escolha entre pessoas registrado (decisão 8). Também: `data-conta-familia` removido (nada lia), pré-carga do Hoje fora do modo técnico, seletor da bancada. `carregamento-progressivo.test.ts` 13 de 13; família, casca e lista 47 de 47.
+- Limitação: jsdom não avalia `:has`; o efeito visual da barra é provado pela bancada (registro de alturas e CLS), não por teste unitário.
 
 **Próximo passo (fatia 3):** medição final, revisão independente, `verificar:pr`, CI e PR pronto. Depois, fatia 2.
 

@@ -237,7 +237,7 @@ function observar() {
       const ocupadas = [...vista.querySelectorAll('[aria-busy="true"]')].filter(
         (no) => !no.matches('button, a, input, select, textarea'),
       );
-      const esperando = [...vista.querySelectorAll('[role="status"], p, span')].some(
+      const esperando = [...vista.querySelectorAll('[role="status"], output, p, span')].some(
         (no) => visivel(no) && ESPERA.test(no.textContent ?? ''),
       );
       // Título só para leitor de tela também marca a vista montada (Administração, Portal).

@@ -26,8 +26,13 @@ Quando a aba guarda um acesso, a abertura SHALL pedir a consulta de sessão ante
 
 #### Scenario: barra da família estável
 
-- **WHEN** a família abre o app e a lista de vínculos ainda está em leitura, ou o Portal está montando
+- **WHEN** a família com uma pessoa vinculada abre o app e a lista de vínculos ainda está em leitura, ou o Portal está montando
 - **THEN** a barra mantém a altura do começo ao fim, com o título e o caminho disponíveis ao leitor de tela
+
+#### Scenario: título da barra fora da entrada
+
+- **WHEN** a família abre direto uma rota que não depende da lista de vínculos, ou a lista falha
+- **THEN** o título da barra aparece normalmente
 
 #### Scenario: primeira dobra da Central
 

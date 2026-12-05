@@ -3177,6 +3177,7 @@ function cancelarLeituraDaLista(): void {
   leituraLista?.abort();
   leituraLista = null;
   atualizandoCarteira = false;
+  marcarEntradaFamiliar();
 }
 
 function limparContextoCarteira(erro?: string): void {
@@ -3187,7 +3188,6 @@ function limparContextoCarteira(erro?: string): void {
   retornoDoSeletor = null;
   entradaFamiliar = null;
   casca.atualizarNavegacao({ entradaFamiliar: null });
-  marcarEntradaFamiliar();
   responsaveisCarteira = undefined;
   pedidoResponsaveisCarteira = null;
   catalogoCarteiraRecusado = false;
@@ -3381,12 +3381,15 @@ function apagarPacientes(): void {
   aviso('workspace-feedback', '');
 }
 
-/** Enquanto a lista de vínculos da família não resolveu para onde ela entra, a barra não mostra
- *  título: ele sairia da vista logo depois, no Portal, empurrando a tela (`estilos/casca.css`). */
+/** A leitura da lista de vínculos que decide por onde a família entra. Enquanto ela está em voo,
+ *  a barra não mostra título: ele sairia da vista logo depois, no Portal, empurrando a tela
+ *  (`estilos/casca.css`). A marca acompanha só essa leitura: rota direta, falha, cancelamento ou
+ *  saída a retiram. */
+let leituraEntradaFamiliar: AbortController | null = null;
 function marcarEntradaFamiliar(): void {
   document.documentElement.toggleAttribute(
     'data-entrada-familiar-pendente',
-    sessao?.usuario.perfil === 'familia' && entradaFamiliar === null,
+    Boolean(leituraEntradaFamiliar && !leituraEntradaFamiliar.signal.aborted),
   );
 }
 
@@ -3398,8 +3401,8 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
-  document.documentElement.removeAttribute('data-conta-familia');
-  document.documentElement.removeAttribute('data-entrada-familiar-pendente');
+  leituraEntradaFamiliar = null;
+  marcarEntradaFamiliar();
   ciclo = null;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -5125,13 +5128,6 @@ function aplicarSessao(atual: Sessao): void {
     apagarPacientes();
   }
   sessao = atual;
-  // A folha da casca precisa saber, já no primeiro quadro da casca, que a conta é da família
-  // (título da barra fora da vista no Portal); a navegação React só marca depois.
-  document.documentElement.toggleAttribute(
-    'data-conta-familia',
-    atual.usuario.perfil === 'familia',
-  );
-  marcarEntradaFamiliar();
   lembrarPerfilDaSessao(atual);
   // Com o Financeiro aberto, cada revalidação confere a audiência de novo: ela é concessão
   // e pode ser revogada sem mudar a sessão.
@@ -5541,7 +5537,6 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
   if (sessao?.usuario.perfil === 'familia' && pagina === 0) {
     entradaFamiliar = resolverEntradaFamiliar(resultado);
     casca.atualizarNavegacao({ entradaFamiliar });
-    marcarEntradaFamiliar();
   }
   listEmpty.hidden = resultado.itens.length !== 0;
   elemento('empty-description').textContent =
@@ -5590,6 +5585,10 @@ async function carregarPacientes(): Promise<boolean> {
   cancelarLeituraDaLista();
   const controle = new AbortController();
   leituraLista = controle;
+  if (sessao.usuario.perfil === 'familia' && entradaFamiliar === null && pagina === 0) {
+    leituraEntradaFamiliar = controle;
+    marcarEntradaFamiliar();
+  }
   const versao = revisao;
   const numeroConsulta = consulta;
   const atual = () => versao === revisao && numeroConsulta === consulta && !controle.signal.aborted;
@@ -5733,6 +5732,10 @@ async function carregarPacientes(): Promise<boolean> {
     }
     return false;
   } finally {
+    if (leituraEntradaFamiliar === controle) {
+      leituraEntradaFamiliar = null;
+      marcarEntradaFamiliar();
+    }
     if (atual()) {
       // Os caminhos de sucesso e erro já publicaram o estado editorial.
       listLoading.hidden = true;
@@ -6465,7 +6468,11 @@ async function restaurarSessao(): Promise<void> {
     if (modoDeAcessoAtual() === 'familiar') {
       void import('./portal-familia.js').catch(() => undefined);
       precarregarSecao('dados');
-    } else if (rota.tipo === 'home' && perfilPresumidoDaEquipe() === 'profissional')
+    } else if (
+      rota.tipo === 'home' &&
+      modoDeAcessoAtual() !== 'tecnica' &&
+      perfilPresumidoDaEquipe() === 'profissional'
+    )
       void import('./hoje-profissional-vinculo.js').catch(() => undefined);
     const atual = await confirmando;
     if (versao !== revisao) return;

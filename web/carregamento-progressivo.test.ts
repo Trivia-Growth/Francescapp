@@ -282,13 +282,63 @@ it('a barra da família fica sem título só enquanto a entrada dela está pende
   await montarCascaParaTeste();
 
   await vi.waitFor(() => expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(true));
-  expect(raiz.hasAttribute('data-conta-familia')).toBe(true);
   liberarVinculos(Response.json(envelope({ itens: [], proximo_cursor: null })));
   await vi.waitFor(() => expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(false));
-  expect(raiz.hasAttribute('data-conta-familia')).toBe(true);
 
-  // A saída (ou a troca de conta) leva as duas marcas junto.
-  window.dispatchEvent(new Event('pagehide'));
-  await vi.waitFor(() => expect(raiz.hasAttribute('data-conta-familia')).toBe(false));
   expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(false);
+});
+
+function prepararFamilia(rota = '/') {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  window.history.replaceState(null, '', rota);
+  const familiar = {
+    session_id: '20000000-0000-4000-8000-000000000003',
+    usuario: {
+      id: '10000000-0000-4000-8000-000000000003',
+      perfil: 'familia',
+      ativo: true,
+      versao: 1,
+    },
+    capacidades: [],
+  };
+  sessionStorage.setItem('modo-acesso', 'familiar');
+  sessionStorage.setItem('fluxo-familiar', FLUXO);
+  sessionStorage.setItem('sessao-familiar', familiar.session_id);
+  onTestFinished(() => window.dispatchEvent(new Event('pagehide')));
+  return familiar;
+}
+
+it('falha da lista de vínculos devolve o título da barra da família', async () => {
+  const familiar = prepararFamilia();
+  let falhar: (resposta: Response) => void = () => {};
+  servidor((caminho) => {
+    if (caminho === '/api/familiar/sessao') return Response.json(envelope(familiar));
+    if (caminho === '/api/familiar/pacientes')
+      return new Promise<Response>((responder) => {
+        falhar = responder;
+      });
+    return new Response(null, { status: 503 });
+  });
+  const raiz = document.documentElement;
+  await import('./abertura.js');
+  await montarCascaParaTeste();
+
+  await vi.waitFor(() => expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(true));
+  falhar(new Response(null, { status: 503 }));
+  await vi.waitFor(() => expect(raiz.hasAttribute('data-entrada-familiar-pendente')).toBe(false));
+});
+
+it('rota direta da família, sem leitura de vínculos, não esconde o título da barra', async () => {
+  const familiar = prepararFamilia('#regras');
+  const pedidos = servidor((caminho) =>
+    caminho === '/api/familiar/sessao'
+      ? Response.json(envelope(familiar))
+      : new Response(null, { status: 503 }),
+  );
+  await import('./abertura.js');
+  await montarCascaParaTeste();
+
+  await vi.waitFor(() => expect(document.getElementById('patients-view')?.hidden).toBe(false));
+  expect(pedidos.some(({ caminho }) => caminho === '/api/familiar/pacientes')).toBe(false);
+  expect(document.documentElement.hasAttribute('data-entrada-familiar-pendente')).toBe(false);
 });
