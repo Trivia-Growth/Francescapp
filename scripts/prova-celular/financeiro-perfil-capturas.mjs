@@ -248,18 +248,22 @@ try {
         await expect(gaveta).toBeVisible();
         await capturar('financeiro-menu');
         await gaveta.getByRole('button', { name: 'Fechar menu' }).click();
-        // No celular os três destinos ficam na barra; a gaveta só tem Como funciona e a conta.
+        // No celular os destinos ficam na barra; a gaveta só tem Como funciona e a conta.
         const barra = pagina.getByRole('navigation', { name: 'Área de trabalho' });
         expect(await barra.getByRole('link').allTextContents()).toEqual([
-          'Valor por turno',
-          'Despesas do caso',
-          'Apuração',
+          'Mês',
+          'Família',
+          'Turno',
+          'Gastos',
+          'Repasse',
         ]);
         await pagina.screenshot({ path: resolve(saida, `financeiro-barra-${largura}.png`) });
         await barra.getByRole('link', { name: 'Despesas do caso' }).click();
       } else {
         const lateral = pagina.getByRole('list', { name: 'Financeiro' });
         expect(await lateral.getByRole('link').allTextContents()).toEqual([
+          'Cobranças do mês',
+          'Extrato da família',
           'Valor por turno',
           'Despesas do caso',
           'Apuração',

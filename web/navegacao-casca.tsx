@@ -103,6 +103,8 @@ type LinkCasca = {
   Icone: LucideIcon;
   ativo?: boolean;
   contextual?: boolean;
+  /** Rótulo visível na barra do celular, quando o completo não cabe. */
+  curto?: string;
 } & ({ hash: string; executar?: never } | { hash?: never; executar: () => void });
 
 type SeguirLink = (
@@ -563,9 +565,10 @@ export function NavegacaoCasca({
     : [];
   const abaFinanceira = abaDaRotaFinanceira(enderecoAtual) ?? 'valores';
   const principais: LinkCasca[] = estado.financeiro
-    ? destinosFinanceiro.map(({ aba, rotulo, hash }) => ({
+    ? destinosFinanceiro.map(({ aba, rotulo, curto, hash }) => ({
         id: `financeiro-${aba}`,
         rotulo,
+        curto,
         hash,
         Icone: iconesFinanceiro[aba],
         ativo: estado.destino === 'administracao' && abaFinanceira === aba,
@@ -699,7 +702,9 @@ export function NavegacaoCasca({
         link={link}
         seguir={seguir}
         trilho={trilho}
-        rotuloVisivel={compacto && !familia && link.id === 'carteira' ? 'Pessoas' : undefined}
+        rotuloVisivel={
+          compacto ? (!familia && link.id === 'carteira' ? 'Pessoas' : link.curto) : undefined
+        }
       />
     ));
   const lista = (rotulo: string, grupo: readonly LinkCasca[]) => (

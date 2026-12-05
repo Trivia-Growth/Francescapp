@@ -20,7 +20,9 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 
 - 9.1 concluída: migrations `20261208800000_financeiro_receita_familia.sql` (tabelas `financeiro.contrato_familia`, `financeiro.cobranca`, `financeiro.recebimento`, append-only, e RPC `api.financeiro_receita_privado`) e `20261208800100_grant_financeiro_receita.sql`. Prova: `scripts/testar-financeiro-receita-producao-local.sh`, fases A a D verdes no servidor (comando e marcas em `tasks.md`).
 - Decisões de desenho: só Financeiro e Administradora (o profissional marcado com `habilitado_financeiro` é negado aqui); um contrato vigente por caso; uma mensalidade por contrato e competência; um avulso por turno; avulso sugerido de turno encerrado no mês (fuso de São Paulo); origem `compromisso` reservada para J5/J12c; cancelar é retificar.
-- Próximo: 9.2 (rotas `/api/financeiro/...` na agregadora e telas Contratos, Cobranças do mês, Recebimentos e Extrato).
+- 9.2 concluída: rotas na agregadora `api` e telas "Cobranças do mês" (todas as famílias: cobrado, recebido, em aberto, lançar mensalidade, turnos sem cobrança) e "Extrato da família" (contrato, avulsos sugeridos, cobranças, recebimentos, quanto pagou mês a mês, correção por versão). Evidência em `tasks.md`; capturas em `~/.orca/bots/devinho/reports/francescapp-jornadas-2026-12/evidencias/j12a/`.
+- Sem imagem de referência para o Financeiro: a comparação é com o build anterior (`antes-financeiro-*`).
+- Próximo: revisão independente e 9.3 (ativação: `verificar:ativacao` e roteiro do PR).
 
 ## Próximo passo
 

@@ -29,7 +29,6 @@ import {
   codigoDe,
   diaLegivel,
   formatarCentavos,
-  instanteLegivel,
   lerCentavos,
   nomeNaEquipe,
   opcoesCasos,
@@ -60,6 +59,18 @@ const formatadorMes = new Intl.DateTimeFormat('pt-BR', {
   year: 'numeric',
   timeZone: 'UTC',
 });
+
+const formatadorMesCurto = new Intl.DateTimeFormat('pt-BR', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "2026-11-01" → "nov. de 2026", para a tabela no celular. */
+function mesCurto(competencia: string): string {
+  const data = new Date(`${competencia}T00:00:00Z`);
+  return Number.isNaN(data.getTime()) ? competencia : formatadorMesCurto.format(data);
+}
 
 /** "2026-11-01" → "novembro de 2026". */
 export function mesLegivel(competencia: string): string {
@@ -169,7 +180,7 @@ function useGravacao(aoGravar?: (gravando: boolean) => void) {
   const gravar = async (
     executar: (id: string, chave: string) => Promise<unknown>,
     mensagens: Mensagens,
-    depois?: () => void,
+    depois?: (mensagem: string) => void,
   ) => {
     if (emCurso.current) return;
     emCurso.current = true;
@@ -180,7 +191,7 @@ function useGravacao(aoGravar?: (gravando: boolean) => void) {
       if (!vivo.current) return;
       tentativa.current = { id: crypto.randomUUID(), chave: crypto.randomUUID() };
       definirAviso(mensagens.sucesso);
-      depois?.();
+      depois?.(mensagens.sucesso);
     } catch (erro) {
       if (!vivo.current) return;
       const codigo = codigoDe(erro);
@@ -314,7 +325,10 @@ function Totais({ itens }: { itens: { rotulo: string; valor: string; destaque?: 
 
 function Pares({ pares }: { pares: [string, ReactNode][] }) {
   return (
-    <dl className="financeiro-pares">
+    <dl
+      className="financeiro-pares"
+      style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr))' }}
+    >
       {pares.map(([termo, valor]) => (
         <div key={termo}>
           <dt>{termo}</dt>
@@ -325,9 +339,22 @@ function Pares({ pares }: { pares: [string, ReactNode][] }) {
   );
 }
 
+const formatadorHora = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+/** Instante em dd/mm/aaaa às hh:mm, no fuso da operação. */
+function quando(iso: string): string {
+  const instante = new Date(iso);
+  return Number.isNaN(instante.getTime())
+    ? iso
+    : formatadorHora.format(instante).replace(', ', ' às ');
+}
+
 function autoria(contexto: Contexto, linha: { autor_usuario_id: string; registrado_em: string }) {
   const nome = nomeNaEquipe(contexto.catalogo, linha.autor_usuario_id) ?? 'Pessoa da equipe';
-  return `${nome} · ${instanteLegivel(linha.registrado_em, true)}`;
+  return `${nome} · ${quando(linha.registrado_em)}`;
 }
 
 /** Versões anteriores de um lançamento corrigido, com autor e motivo de cada correção. */
@@ -381,7 +408,11 @@ export function PainelMensal({
   const atual = competenciaDe(new Date());
   const [competencia, definirCompetencia] = useState(competenciaInicial);
   const ciclo = useCiclo<ExtratoReceita>();
-  const consultar = () => {
+  // Depois de um lançamento a lista é relida sem sumir da tela (o aviso fica no painel).
+  const [recarga, definirRecarga] = useState({ ativa: false, aviso: '' });
+  const anterior = useRef<ExtratoReceita | null>(null);
+  const consultar = (aviso?: string) => {
+    definirRecarga({ ativa: aviso !== undefined, aviso: aviso ?? '' });
     contexto.lembrar?.({ mensal: { competencia } });
     return ciclo.executar(() => receita.consultarExtrato(competencia));
   };
@@ -391,8 +422,14 @@ export function PainelMensal({
   }, []);
   const nomes = new Map(opcoesCasos(contexto.catalogo).map((o) => [o.valor, o.rotulo]));
   const estado = ciclo.estado;
-  const ocupado = estado.fase === 'carregando';
-  const dados = estado.fase === 'ok' ? estado.dados : null;
+  if (estado.fase === 'ok') anterior.current = estado.dados;
+  const dados =
+    estado.fase === 'ok'
+      ? estado.dados
+      : estado.fase === 'carregando' && recarga.ativa
+        ? anterior.current
+        : null;
+  const ocupado = estado.fase === 'carregando' && !dados;
   const casos = dados
     ? [...dados.casos].sort((a, b) =>
         (nomes.get(a.paciente_id) ?? '').localeCompare(nomes.get(b.paciente_id) ?? '', 'pt-BR'),
@@ -409,9 +446,11 @@ export function PainelMensal({
           : 'Não foi possível consultar as cobranças do mês. Tente consultar de novo.'
         : dados && casos.length === 0
           ? 'Nenhuma família com contrato, cobrança, recebimento ou turno neste mês.'
-          : dados
-            ? 'Consulta concluída.'
-            : '';
+          : recarga.aviso
+            ? recarga.aviso
+            : dados
+              ? 'Consulta concluída.'
+              : '';
   return (
     <section className={CLASSES_CARTAO} aria-labelledby="financeiro-mensal-titulo">
       <h3 id="financeiro-mensal-titulo" className={CLASSES_TITULO_CARTAO}>
@@ -426,13 +465,17 @@ export function PainelMensal({
             opcoes={competenciasRecentes(atual).map((c) => ({ valor: c, rotulo: mesLegivel(c) }))}
           />
         </div>
-        <BotaoOcupavel ocupado={ocupado} peso="secundario" aoAtivar={() => void consultar()}>
+        <BotaoOcupavel
+          ocupado={estado.fase === 'carregando'}
+          peso="secundario"
+          aoAtivar={() => void consultar()}
+        >
           Consultar o mês
         </BotaoOcupavel>
       </div>
       <Recado texto={status} somenteLeitor={Boolean(dados && casos.length === 0)} />
       <Esqueleto ocupado={ocupado}>
-        {dados && !ocupado ? (
+        {dados ? (
           casos.length === 0 ? (
             <p
               data-financeiro="vazio"
@@ -466,7 +509,7 @@ export function PainelMensal({
                     competencia={dados.competencia}
                     receita={receita}
                     aoGravar={aoGravar}
-                    aoLancar={() => void consultar()}
+                    aoLancar={(mensagem) => void consultar(mensagem ?? '')}
                     abrirFamilia={() => abrirFamilia(caso.paciente_id, dados.competencia)}
                   />
                 ))}
@@ -493,7 +536,7 @@ function LinhaMes({
   competencia: string;
   receita: ServicoReceita;
   aoGravar: (gravando: boolean) => void;
-  aoLancar: () => void;
+  aoLancar: (mensagem?: string) => void;
   abrirFamilia: () => void;
 }) {
   const gravacao = useGravacao(aoGravar);
@@ -594,8 +637,11 @@ export function PainelFamilias({
   const [consultado, definirConsultado] = useState('');
   const [competencia, definirCompetencia] = useState(competenciaInicial);
   const ciclo = useCiclo<DadosFamilia>();
-  const consultar = (alvo = caso, mes = competencia) => {
+  const [recarga, definirRecarga] = useState({ ativa: false, aviso: '' });
+  const anterior = useRef<DadosFamilia | null>(null);
+  const consultar = (alvo = caso, mes = competencia, aviso?: string) => {
     if (!alvo) return;
+    definirRecarga({ ativa: aviso !== undefined && alvo === consultado, aviso: aviso ?? '' });
     definirConsultado(alvo);
     contexto.lembrar?.({ familias: { caso: alvo } });
     return ciclo.executar(async () => {
@@ -611,7 +657,13 @@ export function PainelFamilias({
     if (consultarAoAbrir && casoInicial) void consultar(casoInicial, competenciaInicial);
   }, []);
   const estado = ciclo.estado;
-  const dados = estado.fase === 'ok' ? estado.dados : null;
+  if (estado.fase === 'ok') anterior.current = estado.dados;
+  const dados =
+    estado.fase === 'ok'
+      ? estado.dados
+      : estado.fase === 'carregando' && recarga.ativa
+        ? anterior.current
+        : null;
   const nome = opcoesCasos(contexto.catalogo).find((o) => o.valor === consultado)?.rotulo ?? '';
   const status =
     estado.fase === 'carregando'
@@ -620,11 +672,13 @@ export function PainelFamilias({
         ? estado.codigo === 'sem_permissao'
           ? 'Sua conta não tem acesso ao financeiro.'
           : 'Não foi possível consultar o extrato. Tente consultar de novo.'
-        : dados
-          ? 'Consulta concluída.'
-          : '';
-  const recarregar = () => void consultar(consultado, competencia);
-  const pronto = dados !== null && estado.fase === 'ok';
+        : recarga.aviso
+          ? recarga.aviso
+          : dados
+            ? 'Consulta concluída.'
+            : '';
+  const recarregar = (mensagem?: string) => void consultar(consultado, competencia, mensagem ?? '');
+  const pronto = dados !== null;
   return (
     <>
       <div className="grid min-w-0 gap-sistema-4">
@@ -656,7 +710,7 @@ export function PainelFamilias({
             </BotaoOcupavel>
           </div>
           <Recado texto={status} />
-          <Esqueleto ocupado={estado.fase === 'carregando'}>
+          <Esqueleto ocupado={estado.fase === 'carregando' && !dados}>
             {pronto && dados ? <ExtratoMesAMes receita={dados.receita} nome={nome} /> : null}
           </Esqueleto>
         </section>
@@ -670,7 +724,7 @@ export function PainelFamilias({
               competencia={competencia}
               definirCompetencia={(mes) => {
                 definirCompetencia(mes);
-                void consultar(consultado, mes);
+                void consultar(consultado, mes, '');
               }}
               aoGravar={aoGravar}
               aoMudar={recarregar}
@@ -759,7 +813,7 @@ function ExtratoMesAMes({ receita, nome }: { receita: ReceitaCaso; nome: string 
       <div className="min-w-0 overflow-x-auto">
         <table
           data-financeiro="extrato"
-          className="w-full min-w-[20rem] border-collapse text-corpo"
+          className="w-full border-collapse text-meta intermediaria:text-corpo"
         >
           <caption className="sr-only">Quanto {nome || 'a família'} pagou, mês a mês</caption>
           <thead>
@@ -785,7 +839,8 @@ function ExtratoMesAMes({ receita, nome }: { receita: ReceitaCaso; nome: string 
                   scope="row"
                   className="py-sistema-2 pr-sistema-3 text-left font-normal first-letter:uppercase"
                 >
-                  {mesLegivel(m.competencia)}
+                  <span className="intermediaria:hidden">{mesCurto(m.competencia)}</span>
+                  <span className="hidden intermediaria:inline">{mesLegivel(m.competencia)}</span>
                 </th>
                 <td className="py-sistema-2 pr-sistema-3 text-right tabular-nums">
                   {formatarCentavos(m.cobrado)}
@@ -894,7 +949,7 @@ function Cobrancas({
   competencia: string;
   definirCompetencia: (mes: string) => void;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const atuais = correntes(dados.receita.cobrancas, (l) => l.cobranca_id).sort(
     (a, b) =>
@@ -983,16 +1038,16 @@ function AvulsoDoTurno({
   valorSugerido: number | null;
   receita: ServicoReceita;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const gravacao = useGravacao(aoGravar);
   const [valor, definirValor] = useState(reais(valorSugerido));
-  const quando = `${instanteLegivel(turno.aberto_em, true)} a ${instanteLegivel(turno.encerrado_em, true)}`;
+  const periodo = `${quando(turno.aberto_em)} a ${quando(turno.encerrado_em)}`;
   return (
     <li className="grid min-w-0 gap-sistema-2 rounded-campo border border-borda bg-superficie p-sistema-3">
       <p className={CLASSES_LINHA_TEXTO}>
         Turno {turno.periodo ? `${turno.periodo}, ` : ''}
-        {quando}
+        {periodo}
       </p>
       <form
         noValidate
@@ -1053,7 +1108,7 @@ function LinhaCobranca({
   receita: ServicoReceita;
   contexto: Contexto;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const gravacao = useGravacao(aoGravar);
   const titulo = `${cobranca.tipo === 'mensalidade' ? 'Mensalidade' : 'Avulso'} · ${mesLegivel(cobranca.competencia)}`;
@@ -1140,7 +1195,7 @@ function Recebimentos({
   receita: ServicoReceita;
   contexto: Contexto;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const atuais = correntes(dados.recebimentos, (l) => l.recebimento_id).sort((a, b) =>
     b.data.localeCompare(a.data),
@@ -1186,7 +1241,7 @@ function LinhaRecebimento({
   receita: ServicoReceita;
   contexto: Contexto;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const gravacao = useGravacao(aoGravar);
   return (
@@ -1267,7 +1322,7 @@ function ContratoFamilia({
   receita: ServicoReceita;
   contexto: Contexto;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const atuais = correntes(contratos, (l) => l.contrato_id).sort((a, b) =>
     b.vigencia_inicio.localeCompare(a.vigencia_inicio),
@@ -1429,7 +1484,7 @@ function NovoRecebimento({
   pacienteId: string;
   receita: ServicoReceita;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const gravacao = useGravacao(aoGravar);
   const [valor, definirValor] = useState('');
@@ -1467,10 +1522,10 @@ function NovoRecebimento({
             sucesso: 'Recebimento registrado.',
             conflito: 'A cobrança escolhida não é desta família.',
           },
-          () => {
+          (mensagem) => {
             definirValor('');
             definirReferencia('');
-            aoMudar();
+            aoMudar(mensagem);
           },
         );
       }}
@@ -1524,7 +1579,7 @@ function NovoAvulso({
   competencia: string;
   receita: ServicoReceita;
   aoGravar: (gravando: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (mensagem?: string) => void;
 }) {
   const gravacao = useGravacao(aoGravar);
   const [mes, definirMes] = useState(competencia);
@@ -1562,10 +1617,10 @@ function NovoAvulso({
             sucesso: 'Avulso lançado.',
             conflito: 'Este avulso não pôde ser lançado. Consulte de novo.',
           },
-          () => {
+          (mensagem) => {
             definirValor('');
             definirDescricao('');
-            aoMudar();
+            aoMudar(mensagem);
           },
         );
       }}
