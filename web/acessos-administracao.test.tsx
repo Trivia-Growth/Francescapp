@@ -40,12 +40,10 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function preparar(falhaLista = false) {
+function preparar(falhaLista = false, itens: Acesso[] = [acesso]) {
   const identidadeAtual = () => ({ usuario_id: usuario, session_id: sessao });
   const servico = criarServicoAcessosHttp(identidadeAtual);
-  const listar = vi
-    .spyOn(servico, 'listar')
-    .mockResolvedValue({ itens: [acesso], proximo_cursor: null });
+  const listar = vi.spyOn(servico, 'listar').mockResolvedValue({ itens, proximo_cursor: null });
   if (falhaLista) listar.mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503));
   const criar = vi.spyOn(servico, 'criar').mockRejectedValue(new FalhaApi('pendencia_externa'));
   const consultar = vi.spyOn(servico, 'consultarOperacao').mockResolvedValue(acesso);
@@ -344,4 +342,82 @@ it.each([
   expect(consultas).toBe(1);
   expect(postagens).toBe(1);
   expect(acessoPerdido).not.toHaveBeenCalled();
+});
+
+// ── Orca 27: revogar e reativar ─────────────────────────────────────────────────────────────
+const ativo: Acesso = {
+  ...acesso,
+  usuario_id: '40000000-0000-4000-8000-000000000001',
+  estado: 'ativo',
+};
+function prepararMudanca() {
+  const p = preparar(false, [ativo]);
+  const mudar = vi.spyOn(p.servico, 'mudarSituacao');
+  return { ...p, mudar };
+}
+const acaoDialogo = (marca: string) => {
+  const alvo = document.body.querySelector<HTMLButtonElement>(`[data-acao="${marca}"]`);
+  if (!alvo) throw new Error('Ação do diálogo ausente');
+  return alvo;
+};
+it('revogar exige motivo, envia só ação e motivo e mostra quem, quando e motivo na linha', async () => {
+  const p = prepararMudanca();
+  p.mudar.mockResolvedValueOnce({
+    ...ativo,
+    estado: 'revogado',
+    sessoes_encerradas: 2,
+    revogacao: {
+      em: '2026-12-05T13:00:00Z',
+      por_usuario_id: usuario,
+      motivo: 'Desligamento fictício',
+    },
+  });
+  await vi.waitFor(() => expect(regiao(p.raiz).getAttribute('aria-busy')).toBe('false'));
+  botao(p.raiz, 'Revogar acesso').click();
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('Revogar o acesso de Pessoa fictícia?'),
+  );
+  expect(document.body.textContent).toContain('sessões abertas desta pessoa serão encerradas');
+  acaoDialogo('revogar-conta').click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Informe o motivo.'));
+  expect(p.mudar).not.toHaveBeenCalled();
+  const motivo = document.body.querySelector<HTMLTextAreaElement>('#acesso-motivo-mudanca');
+  if (!motivo) throw new Error('Motivo ausente');
+  fireEvent.change(motivo, { target: { value: '  Desligamento fictício ' } });
+  acaoDialogo('revogar-conta').click();
+  await vi.waitFor(() =>
+    expect(p.raiz.textContent).toContain('As sessões abertas foram encerradas'),
+  );
+  expect(p.mudar).toHaveBeenCalledExactlyOnceWith(ativo.operacao_id, {
+    acao: 'revogar',
+    motivo: 'Desligamento fictício',
+  });
+  expect(linhas(p.raiz)[0]?.textContent).toContain('Acesso revogado');
+  expect(linhas(p.raiz)[0]?.textContent).toContain('Motivo: Desligamento fictício');
+  expect(botao(p.raiz, 'Reativar acesso')).toBeTruthy();
+  expect(
+    [...p.raiz.querySelectorAll('button')].some((b) => b.textContent === 'Revogar acesso'),
+  ).toBe(false);
+});
+it('revogação recusada (última Administradora) não muda a linha e explica', async () => {
+  const p = prepararMudanca();
+  p.mudar.mockRejectedValueOnce(new FalhaApi('conflito', 409));
+  await vi.waitFor(() => expect(regiao(p.raiz).getAttribute('aria-busy')).toBe('false'));
+  botao(p.raiz, 'Revogar acesso').click();
+  const motivo = await vi.waitFor(() => {
+    const alvo = document.body.querySelector<HTMLTextAreaElement>('#acesso-motivo-mudanca');
+    if (!alvo) throw new Error('Motivo ausente');
+    return alvo;
+  });
+  fireEvent.change(motivo, { target: { value: 'Fictício' } });
+  acaoDialogo('revogar-conta').click();
+  await vi.waitFor(() => expect(p.raiz.textContent).toContain('última Administradora'));
+  expect(linhas(p.raiz)[0]?.textContent).toContain('Acesso ativo');
+});
+it('a própria conta avisa que a sessão será encerrada', async () => {
+  const p = preparar(false, [{ ...ativo, usuario_id: usuario, funcao: 'administrador' }]);
+  await vi.waitFor(() => expect(regiao(p.raiz).getAttribute('aria-busy')).toBe('false'));
+  await vi.waitFor(() => expect(p.raiz.textContent).toContain('Acesso ativo'));
+  botao(p.raiz, 'Revogar acesso').click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Esta é a sua conta'));
 });

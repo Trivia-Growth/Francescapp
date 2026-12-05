@@ -69,9 +69,14 @@ export function criarRotaAcessos(
         ambiente,
         dependencias,
       );
+    // Revogar ou reativar: POST na própria operação (mesma rota assinada; nenhum rewrite novo).
+    const mudanca =
+      request.method === 'POST' && match && !url.search && uuidSchema.safeParse(match[1]).success
+        ? (match[1] ?? '').toLowerCase()
+        : null;
     if (
       request.method !== 'POST' ||
-      url.pathname !== '/api/acessos' ||
+      (url.pathname !== '/api/acessos' && mudanca === null) ||
       url.search ||
       request.headers.get('origin') !== url.origin ||
       request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !==
@@ -114,7 +119,9 @@ export function criarRotaAcessos(
     try {
       return await comporAcessosNativo(
         request,
-        { operacao: 'criar', entrada },
+        mudanca === null
+          ? { operacao: 'criar', entrada }
+          : { operacao: 'mudar_situacao', operacao_id: mudanca, entrada },
         ambiente,
         dependencias,
       );

@@ -30,6 +30,7 @@ import { exigeNovoAcesso, FalhaApi } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
+import { Dialogo } from './componentes/ui/dialogo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { type ColunaTabela, ListaRotulada, Tabela } from './componentes/ui/tabela.js';
@@ -53,7 +54,15 @@ const estados: Record<Acesso['estado'], string> = {
   conflito: 'Conflito: conta existente não alterada',
   falha_confirmada:
     'Criação recusada; nenhuma conta criada. Confira a política da senha antes de cadastrar novamente',
+  revogado: 'Acesso revogado',
 };
+/** Só conta já criada e ainda não revogada pode ser revogada; só a revogada, reativada. */
+const revogavel = (item: Acesso) =>
+  Boolean(item.usuario_id) &&
+  (item.estado === 'ativo' || item.estado === 'aguardando_confirmacao_email');
+type Mudanca = { item: Acesso; acao: 'revogar' | 'reativar' };
+const formatarInstante = (valor: string) =>
+  new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const escopoDaConta =
   'A conta vale para entrar no sistema; o acesso a cada caso depende de concessão na Ficha.';
 
@@ -118,6 +127,9 @@ export function TelaAcessos({
     listaConfirmadaRef.current = valor;
     marcarListaConfirmada(valor);
   }, []);
+  const [mudanca, definirMudanca] = useState<Mudanca | null>(null);
+  const [motivoMudanca, definirMotivoMudanca] = useState('');
+  const [erroMotivoMudanca, definirErroMotivoMudanca] = useState<string | undefined>();
   const recuperacaoRef = useRef(true);
   const [recuperacaoDisponivel, marcarRecuperacao] = useState(true);
   const nomeRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +271,69 @@ export function TelaAcessos({
     [executar, servico, atual, guardarOperacao, limparFormulario],
   );
 
+  const abrirMudanca = useCallback((item: Acesso, acao: Mudanca['acao']) => {
+    definirMotivoMudanca('');
+    definirErroMotivoMudanca(undefined);
+    definirMudanca({ item, acao });
+  }, []);
+
+  /* Revogar/reativar: o motivo é obrigatório e vai cifrado. Sem repetição automática; um
+     resultado incerto manda conferir a situação da linha, nunca reenviar às cegas. */
+  const confirmarMudanca = useCallback((): boolean => {
+    const pedido = mudanca;
+    const motivo = motivoMudanca.trim();
+    if (!pedido) return true;
+    if (!motivo) {
+      definirErroMotivoMudanca('Informe o motivo.');
+      return false;
+    }
+    if (motivo.length > 500) {
+      definirErroMotivoMudanca('Use no máximo 500 caracteres.');
+      return false;
+    }
+    const { item, acao } = pedido;
+    void executar(async () => {
+      definirStatus(acao === 'revogar' ? 'Revogando acesso…' : 'Reativando acesso…');
+      let alterado: Acesso;
+      try {
+        alterado = await servico.mudarSituacao(item.operacao_id, { acao, motivo });
+      } catch (erro) {
+        if (
+          atual() &&
+          erro instanceof FalhaApi &&
+          !erro.exigeReautenticacao &&
+          ((erro.codigo === 'conflito' && erro.status === statusErroHttp.conflito) ||
+            (erro.codigo === 'nao_encontrado' && erro.status === statusErroHttp.nao_encontrado))
+        ) {
+          definirStatus(
+            acao === 'revogar'
+              ? 'Acesso não revogado. A conta pode ser a última Administradora com entrada, a conta técnica ou já ter mudado de situação. Atualize a lista.'
+              : 'Acesso não reativado. A conta já mudou de situação. Atualize a lista.',
+          );
+          return;
+        }
+        if (erro instanceof FalhaApi && erro.codigo === 'pendencia_externa') {
+          definirStatus('Resultado não confirmado. Use Conferir situação nesta conta.');
+          return;
+        }
+        throw erro;
+      }
+      if (!atual()) return;
+      if (alterado.operacao_id !== item.operacao_id) throw new Error();
+      const trocados = itensRef.current.map((anterior) =>
+        anterior.operacao_id === item.operacao_id ? alterado : anterior,
+      );
+      itensRef.current = trocados;
+      definirItens(trocados);
+      definirStatus(
+        alterado.estado === 'revogado'
+          ? `Acesso de ${alterado.nome} revogado. As sessões abertas foram encerradas e a entrada está bloqueada.`
+          : `Acesso de ${alterado.nome} reativado. A pessoa precisa entrar de novo.`,
+      );
+    });
+    return true;
+  }, [mudanca, motivoMudanca, executar, servico, atual]);
+
   useEffect(() => {
     try {
       const salvo = chaveRef.current ? sessionStorage.getItem(chaveRef.current) : null;
@@ -379,33 +454,61 @@ export function TelaAcessos({
       titulo: 'Situação',
       largura: 'w-[22%]',
       celula: (item) => (
-        <MarcaEstado data-situacao={item.estado} className="whitespace-normal">
-          {traduzir(estados, item.estado, 'estado')}
-        </MarcaEstado>
+        <span className="administracao-pessoa-bloco">
+          <MarcaEstado data-situacao={item.estado} className="whitespace-normal">
+            {traduzir(estados, item.estado, 'estado')}
+          </MarcaEstado>
+          {item.estado === 'revogado' && item.revogacao ? (
+            <span className="administracao-pessoa-detalhe" data-revogacao={item.operacao_id}>
+              <time dateTime={item.revogacao.em}>{formatarInstante(item.revogacao.em)}</time>
+              {`, por ${
+                itens.find((outro) => outro.usuario_id === item.revogacao?.por_usuario_id)?.nome ??
+                'outra conta da Administração'
+              }. Motivo: ${item.revogacao.motivo}`}
+            </span>
+          ) : null}
+        </span>
       ),
     },
     {
       titulo: 'Cadastro',
       largura: 'w-[16%]',
-      celula: (item) => (
-        <time dateTime={item.criado_em}>
-          {new Date(item.criado_em).toLocaleString('pt-BR', {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          })}
-        </time>
-      ),
+      celula: (item) => <time dateTime={item.criado_em}>{formatarInstante(item.criado_em)}</time>,
     },
     {
-      titulo: 'Conferência',
+      titulo: 'Ações',
       largura: 'w-[16%]',
       celula: (item) =>
         item.estado === 'conflito' || item.estado === 'falha_confirmada' ? (
           '—'
         ) : (
-          <Botao peso="discreto" disabled={ocupada} aoAtivar={() => conferirLinha(item)}>
-            Conferir situação
-          </Botao>
+          <span className="flex flex-wrap gap-2">
+            <Botao peso="discreto" disabled={ocupada} aoAtivar={() => conferirLinha(item)}>
+              Conferir situação
+            </Botao>
+            {revogavel(item) ? (
+              <Botao
+                peso="discreto"
+                disabled={ocupada}
+                marca="revogar-acesso"
+                aria-label={`Revogar acesso de ${item.nome}`}
+                aoAtivar={() => abrirMudanca(item, 'revogar')}
+              >
+                Revogar acesso
+              </Botao>
+            ) : null}
+            {item.estado === 'revogado' ? (
+              <Botao
+                peso="discreto"
+                disabled={ocupada}
+                marca="reativar-acesso"
+                aria-label={`Reativar acesso de ${item.nome}`}
+                aoAtivar={() => abrirMudanca(item, 'reativar')}
+              >
+                Reativar acesso
+              </Botao>
+            ) : null}
+          </span>
         ),
     },
   ];
@@ -492,6 +595,48 @@ export function TelaAcessos({
           </Botao>
         </div>
       </Superficie>
+
+      <Dialogo
+        aberto={mudanca !== null}
+        aoFechar={() => definirMudanca(null)}
+        medida="decisao"
+        titulo={
+          mudanca?.acao === 'reativar'
+            ? `Reativar o acesso de ${mudanca.item.nome}?`
+            : `Revogar o acesso de ${mudanca?.item.nome ?? ''}?`
+        }
+        descricao={
+          mudanca?.acao === 'reativar'
+            ? 'A conta volta a entrar no sistema com o mesmo e-mail e senha ou Google. Os vínculos de caso não mudam.'
+            : mudanca && mudanca.item.usuario_id === identidadeRef.current?.usuario_id
+              ? 'Esta é a sua conta. As suas sessões serão encerradas agora e você sairá do sistema.'
+              : 'As sessões abertas desta pessoa serão encerradas agora e ela não conseguirá entrar até ser reativada. Os vínculos de caso não mudam.'
+        }
+        acoes={[
+          { rotulo: 'Cancelar', peso: 'secundario', focoInicial: true },
+          {
+            rotulo: mudanca?.acao === 'reativar' ? 'Reativar acesso' : 'Revogar acesso',
+            peso: 'principal',
+            marca: mudanca?.acao === 'reativar' ? 'reativar-conta' : 'revogar-conta',
+            aoAtivar: confirmarMudanca,
+          },
+        ]}
+      >
+        <AreaTexto
+          id="acesso-motivo-mudanca"
+          rotulo={mudanca?.acao === 'reativar' ? 'Motivo da reativação' : 'Motivo da revogação'}
+          marcaRotulo="obrigatório"
+          required
+          maxLength={500}
+          value={motivoMudanca}
+          erro={erroMotivoMudanca}
+          onChange={(evento) => {
+            definirMotivoMudanca(evento.currentTarget.value);
+            definirErroMotivoMudanca(undefined);
+          }}
+          classeEnvelope="mb-0"
+        />
+      </Dialogo>
 
       <Superficie
         titulo="Novo acesso"

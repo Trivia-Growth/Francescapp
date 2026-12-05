@@ -211,6 +211,23 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       }),
     );
   }
+  // Orca 27: motivo da revogação/reativação de conta, ligado à linha do histórico.
+  if (
+    typeof aad === 'object' &&
+    aad !== null &&
+    aad.tabela === 'identidade.revogacao_acesso_gerenciado'
+  ) {
+    if (!uuid.test(aad.registro_id) || aad.campo !== 'motivo' || aad.formato !== formatoAtual)
+      throw new ErroCifraAutenticada();
+    return codificador.encode(
+      JSON.stringify({
+        tabela: aad.tabela,
+        registro_id: aad.registro_id,
+        campo: aad.campo,
+        formato: aad.formato,
+      }),
+    );
+  }
   if (typeof aad === 'object' && aad !== null && aad.tabela === 'cadastro.acesso_paciente') {
     if (
       !uuid.test(aad.registro_id) ||
