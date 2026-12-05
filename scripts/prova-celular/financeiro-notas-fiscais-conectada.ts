@@ -279,11 +279,11 @@ async function provar() {
           });
           assert.equal(
             (await gravar(metaInvalida({ mime_type: 'image/png' }), chave)).status(),
-            400,
+            statusErroHttp.entrada_invalida,
           );
           assert.equal(
             (await gravar(metaInvalida({ tamanho_bytes: 5_242_881 }), chave)).status(),
-            400,
+            statusErroHttp.entrada_invalida,
           );
           assert.equal((await gravar(corpo, chave)).status(), statusErroHttp.pendencia_externa);
           const segunda = await gravar(corpo, chave);
