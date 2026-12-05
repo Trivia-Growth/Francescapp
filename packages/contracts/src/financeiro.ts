@@ -326,6 +326,8 @@ export const catalogoFinanceiroSchema = z
             /** Conta ativa com acesso vigente: só ela recebe lançamento novo. As demais ficam
              *  na lista para consultar o histórico (apuração de turnos antigos). */
             ativo: z.boolean(),
+            /** Existência de turno encerrado ou valor registrado para uma conta Financeiro. */
+            tem_historico_profissional: z.boolean().optional(),
           })
           .strict(),
       )

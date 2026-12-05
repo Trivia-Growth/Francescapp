@@ -201,6 +201,16 @@ begin
   or exists(select 1 from jsonb_array_elements(r#>'{dados,equipe}') x where x->>'perfil' not in ('administrador','profissional','financeiro')) then
   raise exception 'A_CATALOGO_EQUIPE %',r;
  end if;
+ if not exists (select 1 from jsonb_array_elements(r#>'{dados,equipe}') x
+   where x->>'usuario_id' = f::text and x->>'perfil' = 'financeiro'
+     and x->>'ativo' = 'true' and x->>'tem_historico_profissional' = 'false')
+  or not exists (select 1 from jsonb_array_elements(r#>'{dados,equipe}') x
+   where x->>'usuario_id' = p::text and x->>'perfil' = 'profissional' and x->>'ativo' = 'true')
+  or has_function_privilege('authenticated', 'operacao.financeiro_tem_historico_profissional(uuid)', 'EXECUTE')
+  or has_function_privilege('anon', 'operacao.financeiro_tem_historico_profissional(uuid)', 'EXECUTE')
+  or has_function_privilege('service_role', 'operacao.financeiro_tem_historico_profissional(uuid)', 'EXECUTE') then
+  raise exception 'A_CATALOGO_HISTORICO_OU_GRANTS';
+ end if;
  if not exists(select 1 from auditoria.evento where request_id=(r->>'fp_req')::uuid and resultado='permitido' and tipo_objeto='catalogo_financeiro') then
   raise exception 'A_CATALOGO_SEM_AUDITORIA';
  end if;
@@ -285,6 +295,8 @@ begin
  if r#>>'{erro,codigo}' is distinct from 'vinculo_ativo' then raise exception 'D_VINCULO_ATIVO %',r; end if;
  update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id=a,motivo_revogacao_cifrado=pg_temp.fp_env()
   where id='55000000-0000-4000-8000-00000000000b';
+ insert into cadastro.turno(id, paciente_id, profissional_usuario_id, aberto_em, encerrado_em, situacao, parametros)
+ values (gen_random_uuid(), p1, p, '2026-11-18T09:00:00Z', '2026-11-18T18:00:00Z', 'encerrado', '{}'::jsonb);
  r:=pg_temp.fp_converter(a,sa,cp,7,'fp-a2');
  if r#>>'{erro,codigo}' is distinct from 'conflito' then raise exception 'D_VERSAO %',r; end if;
  r:=pg_temp.fp_converter(a,sa,cq,0,'fp-a3');
@@ -317,12 +329,20 @@ begin
   raise exception 'D_VINCULO_REABERTO';
  exception when insufficient_privilege then null; end;
  perform pg_temp.fp_ok(pg_temp.fp_despesa(p,sp2,'consultar',p2),'D_CONVERTIDO_P2');
+ r:=pg_temp.fp_ok(pg_temp.fp_catalogo(f,sf),'D_CATALOGO_HISTORICO');
+ if not exists (select 1 from jsonb_array_elements(r#>'{dados,equipe}') x
+   where x->>'usuario_id' = p::text and x->>'perfil' = 'financeiro'
+     and x->>'tem_historico_profissional' = 'true') then
+  raise exception 'D_CATALOGO_PERDEU_TURNO_DO_CONVERTIDO';
+ end if;
  r:=pg_temp.fp_clinicas(p,sp2,p1);
  for k in select jsonb_object_keys(r) loop perform pg_temp.fp_negado(r->k,'D_CONVERTIDO_'||upper(k)); end loop;
  raise notice 'FASE_D_CONVERSAO_OK';
 end $$;
 
 -- FASE E ------------------------------------------------------------------------------------
+-- O catálogo será removido pela reversão do #219. Desfaça antes sua extensão de histórico.
+drop function operacao.financeiro_tem_historico_profissional(uuid);
 \i /repo/supabase/drafts/impacto_financeiro_perfil_proprio.sql
 -- A reversão do login interno do Financeiro (20261210100000) vem antes: com o caminho interno
 -- da audiência presente, a reversão do #219 aborta (âncora divergente), como deve.

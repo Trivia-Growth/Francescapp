@@ -12,6 +12,7 @@ import type { ServicoFinanceiro } from './servico-financeiro-http';
 const profissional = '10000000-0000-4000-8000-000000000001';
 const caso = '20000000-0000-4000-8000-000000000002';
 const despesa = '30000000-0000-4000-8000-000000000003';
+const financeiroSemHistorico = '30000000-0000-4000-8000-000000000004';
 const catalogoFicticio = {
   equipe: [
     {
@@ -20,7 +21,20 @@ const catalogoFicticio = {
       perfil: 'profissional' as const,
       ativo: true,
     },
-    { usuario_id: despesa, nome: 'Bia Fictícia', perfil: 'financeiro' as const, ativo: true },
+    {
+      usuario_id: despesa,
+      nome: 'Bia Fictícia',
+      perfil: 'financeiro' as const,
+      ativo: true,
+      tem_historico_profissional: true,
+    },
+    {
+      usuario_id: financeiroSemHistorico,
+      nome: 'Dani Fictícia',
+      perfil: 'financeiro' as const,
+      ativo: true,
+      tem_historico_profissional: false,
+    },
     { usuario_id: caso, nome: 'Edi Fictícia', perfil: 'administrador' as const, ativo: true },
   ],
   casos: [{ paciente_id: caso, nome: 'Gabriel Fictício' }],
@@ -616,7 +630,7 @@ describe('listas por nome no financeiro (fatia 7)', () => {
     const listarValores = vi.fn(async () => []);
     montarFinanceiro(raiz, servicoFalso({ listarValores } as Partial<ServicoFinanceiro>));
     const lista = await escolha(raiz, 'Profissional');
-    // Administração fica fora; quem virou conta do Financeiro aparece como histórico.
+    // Financeiro aparece como histórico apenas quando o catálogo confirma atuação anterior.
     expect([...lista.options].map((opcao) => opcao.textContent)).toEqual([
       'Selecione',
       'Ana Fictícia',
@@ -626,6 +640,19 @@ describe('listas por nome no financeiro (fatia 7)', () => {
     fireEvent.change(lista, { target: { value: profissional } });
     botao(raiz, 'Consultar valores').click();
     await vi.waitFor(() => expect(listarValores).toHaveBeenCalledWith(profissional));
+  });
+
+  it('usa a mesma elegibilidade na Apuração e mantém Financeiro ativo nas despesas', async () => {
+    const raiz = document.createElement('div');
+    montarFinanceiro(raiz, servicoFalso());
+    abrirAba(raiz, 'Apuração');
+    expect(
+      [...(await escolha(raiz, 'Profissional')).options].map((opcao) => opcao.textContent),
+    ).toEqual(['Selecione', 'Ana Fictícia', 'Bia Fictícia (histórico)']);
+    abrirAba(raiz, 'Despesas do caso');
+    expect(
+      [...(await escolha(raiz, 'Responsável pela despesa')).options].map((opcao) => opcao.value),
+    ).toContain(financeiroSemHistorico);
   });
 
   it('falha dos nomes não vira lista vazia e oferece carregar de novo', async () => {

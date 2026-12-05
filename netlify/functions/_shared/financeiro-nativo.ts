@@ -524,6 +524,7 @@ export async function operarFinanceiroNativo(
               ),
               perfil: pessoa.perfil,
               ativo: pessoa.ativo,
+              tem_historico_profissional: pessoa.tem_historico_profissional,
             })),
           );
           const casos = await Promise.all(
