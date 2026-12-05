@@ -373,7 +373,15 @@ async function provar() {
                 mimeType: 'application/pdf',
                 buffer: pdf,
               });
-              await pagina.getByRole('button', { name: 'Salvar registro fiscal' }).click();
+              const [salvamento] = await Promise.all([
+                pagina.waitForResponse(
+                  (resposta) =>
+                    new URL(resposta.url()).pathname === caminhoNotasFiscais &&
+                    resposta.request().method() === 'POST',
+                ),
+                pagina.getByRole('button', { name: 'Salvar registro fiscal' }).click(),
+              ]);
+              assert.equal(salvamento.status(), 200, JSON.stringify(await salvamento.json()));
               await expect(pagina.getByText('Registro fiscal salvo.')).toBeVisible();
               await expect(
                 pagina.getByText('Recibo recebido do profissional · REC-28'),

@@ -38,6 +38,7 @@ import type {
   RetificarRecebimento,
 } from '../packages/contracts/src/financeiro-receita.ts';
 import {
+  chaveIdempotenciaSchema,
   erroRespostaSchema,
   sucessoRespostaSchema,
   uuidSchema,
@@ -148,7 +149,7 @@ export function criarServicoFinanceiroHttp(
     )
       throw new FalhaApi('nao_autenticado', 401);
     headers.set('x-fluxo', fluxo);
-    if (chave) headers.set('x-chave-idempotencia', uuidSchema.parse(chave));
+    if (chave) headers.set('x-chave-idempotencia', chaveIdempotenciaSchema.parse(chave));
     if (metodo !== 'GET') headers.set('Content-Type', 'application/json');
     return headers;
   };
