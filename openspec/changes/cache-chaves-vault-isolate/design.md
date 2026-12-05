@@ -4,11 +4,15 @@
 - **Chave do cache = destino do banco + referências do ambiente.**
   - O destino é `user@host:porta/banco`, sem senha (revisão do #258, achado 3). Conexões equivalentes compartilham a entrada: na Edge, cada domínio da agregadora cria a sua conexão, mas todas apontam para o mesmo destino. Destinos diferentes com os mesmos nomes de referência nunca compartilham.
   - A conexão do Supavisor passou a expor esse destino em `options`. Uma conexão sem destino declarado fica com entrada própria por objeto.
-- **O limite vale no uso, não só na aquisição** (revisão do #258, achado 1).
-  - Cada operação com chave (cifrar, decifrar, `calcularHmac`, atestar, emitir e abrir cursor) confere se o material lido do Vault tem menos de 60 s e continua vigente. Se não tiver, relê antes de operar, ou entra na releitura em voo.
-  - A janela conta a partir da leitura do Vault, então uma carga lenta não entrega material já vencido.
-  - Métodos sem chave (`canonicalizar`) seguem diretos. Um método novo não listado faz a carga falhar fechada, para não escapar da janela por esquecimento.
-- **Retenção** (revisão do #258, achado 2). A entrada vencida é desvinculada por um temporizador sem `ref`, mesmo sem nova requisição. O cache retém no máximo 8 combinações. Isso permite a coleta pelo runtime, mas não promete zerar os objetos de Web Crypto.
+- **O limite vale no uso e conta do início da leitura** (revisão e reconferência do #258, achado 1).
+  - A janela de 60 s começa no início da primeira leitura de chave no Vault (`lidoEm`), não no fim da carga. Uma carga cujo material chega vencido falha fechada.
+  - Cada operação com chave (cifrar, decifrar, `calcularHmac`, atestar, emitir e abrir cursor) confere a vigência de forma síncrona e é invocada na mesma volta. Se a entrada estiver vencida ou descartada, relê antes de operar, com o sinal do pedido.
+  - As chaves de idempotência são getters que conferem a vigência a cada acesso e entregam cópia. Fora da janela, o acesso falha fechado (`ErroCofreIndisponivel`): o consumidor (`Object.entries` em `calcularCandidatosConcessao`) lê de forma síncrona e não poderia esperar uma releitura.
+  - Métodos sem chave (`canonicalizar`) seguem diretos. Um método novo não listado faz a carga falhar fechada.
+- **Retenção** (achado 2).
+  - O temporizador de desvínculo guarda só a chave e o número da entrada, nunca o material, e é cancelado quando a entrada sai antes (descarte, expulsão ou teste).
+  - Cargas em voo nunca são expulsas. O teto de 8 vale para entradas prontas, então uma rajada de 9 combinações faz 9 cargas, sem cascata.
+  - O objeto entregue ao pedido mantém a última entrada usada enquanto o pedido viver. Isso é retenção do pedido, não do cache.
 - **Rotação.**
   - Uma `key_id` nova muda a chave do cache e vale no pedido seguinte **das instâncias que já receberam a nova configuração**. Uma instância aquecida mantém a fotografia de ambiente da criação do handler até ser reciclada (revisão do #258, achado 5).
   - A troca no lugar de um segredo com a mesma referência (HMAC, atestado) vale em até 60 s.

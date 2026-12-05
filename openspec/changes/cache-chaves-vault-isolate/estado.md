@@ -4,28 +4,23 @@
 
 ## Onde está
 
-Janela de 60 s das chaves do cofre implementada. A revisão independente foi feita e os achados 1, 2, 3, 5 e 6 foram corrigidos. Falta o revisor conferir a correção e a CI ficar verde.
+Janela de 60 s contada do início da leitura do Vault e conferida em cada uso, inclusive no acesso às chaves de idempotência. Cargas em voo não são expulsas, o temporizador é cancelado na remoção e a releitura respeita o sinal do pedido. Falta a nova conferência.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3a: correções da revisão do #258.
-  - Vigência conferida em cada uso de chave.
-  - Janela contada a partir da leitura do Vault.
-  - Desvínculo por temporizador e limite de 8 combinações.
-  - Destino do banco na chave do cache.
-  - Documentação de `key_id` e do `ROLLBACK`.
+- `tasks.md` 1.3b: correções da reconferência.
 - Evidência:
-  - `pnpm exec vitest run netlify supabase/functions --maxWorkers=2`: 1.279 testes passaram, 22 pulados (os que exigem pilha local).
-  - `cofre-nativo.test.ts`: 25 testes passaram, 4 deles novos para as fronteiras da revisão.
-  - `pnpm run verificar:rapido`: lint e typecheck passaram.
+  - `pnpm exec vitest run netlify/functions/_shared/cofre-nativo.test.ts`: 31 testes passaram.
+  - Novos casos: atraso entre leituras, carga vencida, idempotência fora da janela, cancelamento na releitura, rajada de 9 combinações e cancelamento do temporizador.
 
 ## Próximo passo
 
-- 1.3b: pedir ao revisor a conferência do diff da correção e acompanhar a CI do #258.
+- 1.3c: suíte afetada e `verificar:rapido`; depois, nova conferência pelo revisor.
 
 ## Bloqueadores
 
-- Conferência da correção pelo revisor independente.
+- Nova conferência pendente.
+- A coordenação pediu para manter em draft até depois do caderno de domingo se não convergir até as 22h.
 - Medição em produção (1.4) depende de merge e release autorizados.
 
 ## Decisões vigentes nesta mudança

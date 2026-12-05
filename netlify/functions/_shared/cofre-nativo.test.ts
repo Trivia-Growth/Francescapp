@@ -435,6 +435,91 @@ describe('cofre nativo', () => {
       expect(transacoes(b.query)).toHaveLength(2);
     });
 
+    it('janela conta do início da primeira leitura de chave: atraso entre leituras encurta a janela', async () => {
+      // Reconferência do #258: a janela começava no fim da carga.
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      let leituras = 0;
+      query.mockImplementation(async (sql, args) => {
+        if (sql.includes('ler_chave_cifra_vault') && ++leituras === 2)
+          vi.setSystemTime(Date.now() + 5_000); // 5 s entre a 1ª e a 2ª chave
+        return normal?.(sql, args) as never;
+      });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      vi.setSystemTime(Date.now() + 55_001); // 60,001 s desde a 1ª leitura
+      await cofre.cifra.calcularHmac('comando');
+      expect(transacoes(query)).toHaveLength(2);
+    });
+
+    it('carga cujo material chega vencido falha fechada', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      let leituras = 0;
+      query.mockImplementation(async (sql, args) => {
+        if (sql.includes('ler_chave_cifra_vault') && ++leituras === 2)
+          vi.setSystemTime(Date.now() + 60_001);
+        return normal?.(sql, args) as never;
+      });
+      await expect(carregarCofreNativo(pool, referencias, 'v1')).rejects.toThrow(
+        'Chave criptográfica indisponível.',
+      );
+      expect(entradasCofreNativo()).toBe(0);
+    });
+
+    it('chave de idempotência confere a vigência no acesso e falha fechada fora da janela', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      query.mockImplementation(async (sql, args) =>
+        sql.includes('ler_chave_cifra_vault') && args?.[0]?.endsWith('idem-v1')
+          ? { rows: [{ chave: btoa(String.fromCharCode(...new Uint8Array(32).fill(4))) }] }
+          : (normal?.(sql, args) as never),
+      );
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1', undefined, {
+        v1: 'ffcmapp.cifra.idem-v1',
+      });
+      expect(Object.keys(cofre.chavesIdempotencia)).toEqual(['v1']);
+      expect(cofre.chavesIdempotencia.v1).toEqual(new Uint8Array(32).fill(4));
+      vi.setSystemTime(Date.now() + 60_001);
+      expect(() => Object.entries(cofre.chavesIdempotencia)).toThrow(
+        'Chave criptográfica indisponível.',
+      );
+    });
+
+    it('releitura no uso respeita o cancelamento do pedido', async () => {
+      const { pool, query } = criarPool();
+      const controle = new AbortController();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1', controle.signal);
+      vi.setSystemTime(Date.now() + 60_001);
+      controle.abort();
+      await expect(cofre.cifra.calcularHmac('comando')).rejects.toThrow(
+        'Chave criptográfica indisponível.',
+      );
+      expect(transacoes(query)).toHaveLength(1);
+    });
+
+    it('rajada de 9 combinações simultâneas: uma carga cada, sem cascata, 8 prontas retidas', async () => {
+      const { pool, query } = criarPool();
+      await Promise.all(
+        Array.from({ length: 9 }, (_, i) => carregarCofreNativo(pool, referencias, `v${i}`)),
+      );
+      expect(transacoes(query)).toHaveLength(9);
+      expect(entradasCofreNativo()).toBe(8);
+    });
+
+    it('entrada descartada cancela o temporizador de desvínculo', async () => {
+      const { pool } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      expect(vi.getTimerCount()).toBe(1);
+      await expect(cofre.cursor.abrir('adulterado', identidade)).rejects.toThrow();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(entradasCofreNativo()).toBe(0);
+    });
+
     it('entrega cópias das chaves de idempotência: zerar uma não corrompe a próxima carga', async () => {
       const { pool, query } = criarPool();
       query.mockImplementation(async (sql, args) => {

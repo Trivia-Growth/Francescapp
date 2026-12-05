@@ -16,35 +16,43 @@ import {
 const referenciaCifraValida = /^ffcmapp\.cifra\.[a-z0-9][a-z0-9_-]{0,63}$/;
 const referenciaAtestadoValida = /^ffcmapp\.atestado\.[a-z0-9][a-z0-9_-]{0,63}$/;
 
-type CofreNativo = Awaited<ReturnType<typeof lerCofreNativo>>;
+type CofreNativo = Omit<Awaited<ReturnType<typeof lerCofreNativo>>, 'lidoEm'>;
 
 /** Janela do material de chave por isolate (diagnóstico de 05/12/2026, Nano em swap): cada
  * `/api/*` abria uma transação de 4 + N idas e voltas ao Supavisor só para reler as mesmas
  * chaves. Guarda SOMENTE material derivado das referências do ambiente, por destino do banco —
  * nada de sessão, usuário, pedido ou dado de caso; autorização continua no banco a cada pedido.
  *
- * O limite vale para o USO, não só para a aquisição: cada operação de cifra, atestado e cursor
- * confere se o material lido do Vault tem menos de 60 s e continua vigente; senão relê (ou
- * entra na releitura em voo) antes de operar. Falha de verificação local (decifrar, abrir
- * cursor) descarta a entrada. Entrada vencida é desvinculada por temporizador, sem depender
- * de nova requisição. */
+ * Limite conservador e conferido no USO (revisões do #258):
+ * - a janela de 60 s conta do início da primeira leitura de chave no Vault, não do fim da
+ *   carga; carga que conclui com o material já vencido falha fechada;
+ * - cada operação com chave (cifra, atestado, cursor e o acesso às chaves de idempotência)
+ *   confere a vigência imediatamente antes de usar e relê se vencida ou descartada, com o
+ *   sinal do pedido;
+ * - falha de verificação local (decifrar, abrir cursor) descarta a entrada;
+ * - entrada pronta e vencida é desvinculada por temporizador que só guarda a chave e o número
+ *   da entrada (nunca o material) e é cancelado quando a entrada sai antes; cargas em voo
+ *   nunca são expulsas, e o teto de 8 vale para entradas prontas. */
 const JANELA_COFRE_MS = 60_000;
-const MAXIMO_ENTRADAS = 8;
+const MAXIMO_PRONTAS = 8;
 type EntradaCofre = {
-  /** Instante de leitura do Vault + janela; `Infinity` enquanto a carga está em voo. */
-  expiraEm: number;
+  numero: number;
   carga: Promise<CofreNativo>;
   valor?: CofreNativo;
+  /** Início da leitura + janela; `Infinity` enquanto a carga está em voo. */
+  expiraEm: number;
   /** Pedidos ainda à espera da carga; quando todos cancelam, a carga também para. */
   interessados: number;
   cancelar: AbortController;
+  temporizador?: ReturnType<typeof setTimeout>;
 };
 const cacheCofre = new Map<string, EntradaCofre>();
 const destinosSemIdentidade = new WeakMap<object, string>();
+let proximaEntrada = 0;
 
 /** Só para testes: descarta o material guardado entre casos. */
 export function esquecerCofreNativo(): void {
-  cacheCofre.clear();
+  for (const [chave, entrada] of [...cacheCofre]) remover(chave, entrada);
 }
 
 /** Só para testes: quantas combinações estão retidas agora. */
@@ -68,13 +76,23 @@ function destinoDaConexao(pool: ConexaoCofrePostgres): string {
   return unico;
 }
 
-function desvincularAoVencer(chave: string, entrada: EntradaCofre) {
-  const temporizador: unknown = setTimeout(
+function remover(chave: string, entrada: EntradaCofre) {
+  if (cacheCofre.get(chave) === entrada) cacheCofre.delete(chave);
+  if (entrada.temporizador !== undefined) clearTimeout(entrada.temporizador);
+  entrada.temporizador = undefined;
+}
+
+function agendarDesvinculo(chave: string, entrada: EntradaCofre) {
+  const numero = entrada.numero;
+  // O callback só conhece a chave e o número: não mantém o material alcançável.
+  const temporizador = setTimeout(
     () => {
-      if (cacheCofre.get(chave) === entrada) cacheCofre.delete(chave);
+      const atual = cacheCofre.get(chave);
+      if (atual?.numero === numero) remover(chave, atual);
     },
     Math.max(0, entrada.expiraEm - Date.now()),
   );
+  entrada.temporizador = temporizador;
   // Não segura o processo/isolate vivo só para limpar o cache.
   if (typeof temporizador === 'object' && temporizador && 'unref' in temporizador)
     (temporizador as { unref(): void }).unref();
@@ -82,50 +100,61 @@ function desvincularAoVencer(chave: string, entrada: EntradaCofre) {
     (globalThis as { Deno?: { unrefTimer?(id: number): void } }).Deno?.unrefTimer?.(temporizador);
 }
 
-function vigente(chave: string, entrada: EntradaCofre | undefined): entrada is EntradaCofre {
+function limitarProntas() {
+  const prontas = [...cacheCofre].filter(([, entrada]) => entrada.valor !== undefined);
+  for (const [chave, entrada] of prontas.slice(0, Math.max(0, prontas.length - MAXIMO_PRONTAS)))
+    remover(chave, entrada);
+}
+
+function vigente(chave: string, entrada: EntradaCofre | undefined): boolean {
   return (
-    entrada !== undefined && cacheCofre.get(chave) === entrada && entrada.expiraEm > Date.now()
+    entrada?.valor !== undefined &&
+    cacheCofre.get(chave) === entrada &&
+    entrada.expiraEm > Date.now()
   );
 }
 
-/** Devolve material com menos de 60 s desde a leitura do Vault, relendo quando preciso. */
-async function obterMaterial(
+type LeituraCofre = Awaited<ReturnType<typeof lerCofreNativo>>;
+
+/** Devolve uma entrada vigente, entrando na carga em voo ou iniciando uma. */
+async function obterVigente(
   chave: string,
-  ler: (sinal: AbortSignal) => Promise<CofreNativo>,
+  ler: (sinal: AbortSignal) => Promise<LeituraCofre>,
   signal: AbortSignal | undefined,
-): Promise<{ entrada: EntradaCofre; cofre: CofreNativo }> {
+): Promise<EntradaCofre> {
   for (;;) {
     if (signal?.aborted) throw new ErroCofreIndisponivel();
     let entrada = cacheCofre.get(chave);
-    if (vigente(chave, entrada) && entrada.valor) return { entrada, cofre: entrada.valor };
-    if (!vigente(chave, entrada)) {
+    if (entrada && vigente(chave, entrada)) return entrada;
+    if (!entrada || entrada.valor !== undefined) {
+      if (entrada) remover(chave, entrada);
       // Uma carga em voo por chave: a rajada de uma tela vira uma transação ao cofre, não 20.
       const cancelar = new AbortController();
       const nova: EntradaCofre = {
+        numero: ++proximaEntrada,
+        carga: ler(cancelar.signal).then(({ lidoEm, ...cofre }) => {
+          // Conta do início da leitura; material que chega vencido não é entregue.
+          nova.expiraEm = lidoEm + JANELA_COFRE_MS;
+          if (nova.expiraEm <= Date.now()) throw new ErroCofreIndisponivel();
+          return cofre;
+        }),
         expiraEm: Number.POSITIVE_INFINITY,
-        carga: ler(cancelar.signal),
         interessados: 0,
         cancelar,
       };
       entrada = nova;
       cacheCofre.set(chave, nova);
-      while (cacheCofre.size > MAXIMO_ENTRADAS) {
-        const maisAntiga = cacheCofre.keys().next().value;
-        if (maisAntiga === undefined) break;
-        cacheCofre.delete(maisAntiga);
-      }
       nova.carga.then(
         (valor) => {
+          if (cacheCofre.get(chave) !== nova) return;
           nova.valor = valor;
-          nova.expiraEm = Date.now() + JANELA_COFRE_MS;
-          desvincularAoVencer(chave, nova);
+          agendarDesvinculo(chave, nova);
+          limitarProntas();
         },
-        () => {
-          if (cacheCofre.get(chave) === nova) cacheCofre.delete(chave);
-        },
+        () => remover(chave, nova),
       );
     }
-    const atual = entrada as EntradaCofre;
+    const atual = entrada;
     atual.interessados += 1;
     let desistir: (() => void) | undefined;
     let saiu = false;
@@ -139,8 +168,8 @@ async function obterMaterial(
             atual.interessados -= 1;
             // Último interessado cancelou com a carga ainda em voo: a conexão que chegar
             // atrasada não lê o Vault, como antes da janela.
-            if (atual.interessados === 0 && !atual.valor) {
-              if (cacheCofre.get(chave) === atual) cacheCofre.delete(chave);
+            if (atual.interessados === 0 && atual.valor === undefined) {
+              remover(chave, atual);
               atual.cancelar.abort();
             }
             rejeitar(new ErroCofreIndisponivel());
@@ -152,7 +181,7 @@ async function obterMaterial(
       if (!saiu) atual.interessados -= 1;
       if (desistir) signal?.removeEventListener('abort', desistir);
     }
-    // Volta ao topo: confere vigência depois da espera (a carga pode ter sido descartada).
+    // Volta ao topo: confere a vigência depois da espera.
   }
 }
 
@@ -180,25 +209,26 @@ export async function carregarCofreNativo(
   }
   const ler = (sinal: AbortSignal) =>
     lerCofreNativo(pool, referencias, keyIdAtestado, sinal, referenciasIdempotencia);
-  const inicial = await obterMaterial(chave, ler, signal);
-  let ultimo = inicial;
+  let ultima = await obterVigente(chave, ler, signal);
+  const inicial = ultima.valor as CofreNativo;
 
-  /** Material vigente no momento do USO; a releitura não herda o sinal do pedido original. */
-  const material = async () => {
-    if (!vigente(chave, ultimo.entrada)) ultimo = await obterMaterial(chave, ler, undefined);
-    return ultimo;
-  };
-  const descartar = (entrada: EntradaCofre) => {
-    if (cacheCofre.get(chave) === entrada) cacheCofre.delete(chave);
-  };
+  /** Executa `usar` com material vigente, conferido de forma síncrona logo antes do uso. */
+  async function comVigente<R>(usar: (entrada: EntradaCofre, cofre: CofreNativo) => R): Promise<R> {
+    for (;;) {
+      if (!vigente(chave, ultima)) ultima = await obterVigente(chave, ler, signal);
+      if (signal?.aborted) throw new ErroCofreIndisponivel();
+      if (vigente(chave, ultima)) return usar(ultima, ultima.valor as CofreNativo);
+    }
+  }
+
   /** Métodos assíncronos que usam chave passam pela conferência de vigência; os demais
-   * (ex.: `canonicalizar`, síncrono e sem chave) seguem diretos. */
+   * (`canonicalizar`, síncrono e sem chave) seguem diretos. */
   function envolver<P extends 'cifra' | 'atestador' | 'cursor'>(
     parte: P,
     comChave: readonly string[],
     descartarAoFalhar: readonly string[],
   ): CofreNativo[P] {
-    const original = inicial.cofre[parte] as Readonly<Record<string, unknown>>;
+    const original = inicial[parte] as Readonly<Record<string, unknown>>;
     const desconhecido = Object.keys(original).find(
       (nome) =>
         typeof original[nome] === 'function' &&
@@ -213,14 +243,19 @@ export async function carregarCofreNativo(
         comChave.map((nome) => [
           nome,
           async (...argumentos: unknown[]) => {
-            const { entrada, cofre } = await material();
-            const metodo = (cofre[parte] as Readonly<Record<string, unknown>>)[nome] as (
-              ...a: unknown[]
-            ) => Promise<unknown>;
+            const { entrada, operacao } = await comVigente((entrada, cofre) => ({
+              entrada,
+              // Invocado aqui, na mesma volta síncrona da conferência de vigência.
+              operacao: (
+                (cofre[parte] as Readonly<Record<string, unknown>>)[nome] as (
+                  ...a: unknown[]
+                ) => Promise<unknown>
+              )(...argumentos),
+            }));
             try {
-              return await metodo(...argumentos);
+              return await operacao;
             } catch (erro) {
-              if (descartarAoFalhar.includes(nome)) descartar(entrada);
+              if (descartarAoFalhar.includes(nome)) remover(chave, entrada);
               throw erro;
             }
           },
@@ -228,17 +263,27 @@ export async function carregarCofreNativo(
       ),
     }) as CofreNativo[P];
   }
+
+  // Chaves de idempotência: cada acesso confere a vigência e entrega cópia (quem recebe pode
+  // zerar a chave). Fora da janela o acesso falha fechado, sem reler: o consumidor lê as chaves
+  // de forma síncrona (`Object.entries`) e não tem como esperar uma releitura.
+  const chavesIdempotencia = Object.create(null) as Record<string, Uint8Array>;
+  for (const id of Object.keys(inicial.chavesIdempotencia))
+    Object.defineProperty(chavesIdempotencia, id, {
+      enumerable: true,
+      get() {
+        if (!vigente(chave, ultima)) throw new ErroCofreIndisponivel();
+        const valor = (ultima.valor as CofreNativo).chavesIdempotencia[id];
+        if (!valor) throw new ErroCofreIndisponivel();
+        return valor.slice();
+      },
+    });
+
   return Object.freeze({
     cifra: envolver('cifra', ['cifrar', 'decifrar', 'calcularHmac'], ['decifrar']),
     atestador: envolver('atestador', ['atestarEntrada', 'atestar'], []),
     cursor: envolver('cursor', ['emitir', 'abrir'], ['abrir']),
-    // Cópias: quem recebe pode zerar a chave depois de usar sem corromper o cache. São valores
-    // brutos lidos por quem consome logo em seguida (mesmo pedido), dentro da janela.
-    chavesIdempotencia: Object.freeze(
-      Object.fromEntries(
-        Object.entries(inicial.cofre.chavesIdempotencia).map(([id, valor]) => [id, valor.slice()]),
-      ) as Record<string, Uint8Array>,
-    ),
+    chavesIdempotencia: Object.freeze(chavesIdempotencia),
   });
 }
 
@@ -313,6 +358,8 @@ async function lerCofreNativo(
       "BEGIN; SET LOCAL statement_timeout = '10s'; SET LOCAL ROLE ffcmapp_vault_executor",
     );
     const lidas = new Map<string, unknown>();
+    // A janela do cache conta daqui: início da primeira leitura de chave no Vault.
+    const lidoEm = Date.now();
     for (const referencia of referenciasCifra) {
       const leitura = await consultar(
         'select identidade.ler_chave_cifra_vault($1::text) as chave',
@@ -366,6 +413,7 @@ async function lerCofreNativo(
       atestador,
       cursor,
       chavesIdempotencia: Object.freeze(chavesIdempotencia),
+      lidoEm,
     });
   } catch {
     throw new ErroCofreIndisponivel();
