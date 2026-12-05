@@ -7,6 +7,7 @@ import { config as pacientes } from '../pacientes.ts';
 import {
   aplicarBlocoNetlifyToml,
   cabecalhosApiDeclarados,
+  dominiosExclusivosDaApi,
   gerarBlocoNetlifyToml,
   type RotaEncaminhada,
   regraNetlify,
@@ -20,8 +21,6 @@ import {
  * a tabela, o `netlify.toml` e os `config.path` das funções nunca discordam, para permitir
  * voltar uma rota ao seu runtime de origem com uma única publicação da Netlify. */
 
-// E12: domínios novos que nunca tiveram funções legadas.
-const dominiosExclusivosDaApi = new Set(['operacao']);
 const raiz = new URL('../../../', import.meta.url);
 const ler = (caminho: string) => readFileSync(new URL(caminho, raiz), 'utf8');
 

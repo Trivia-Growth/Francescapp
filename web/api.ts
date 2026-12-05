@@ -58,7 +58,7 @@ import {
   caminhosCentralOperacao,
   consultaAtencaoSchema,
   type ConsultaAtencao,
-  indicadoresOperacaoSchema,
+  indicadoresOperacaoProjetadosSchema,
 } from '../packages/contracts/src/central-operacao.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
@@ -123,7 +123,7 @@ const rotas = {
     metodo: 'GET',
     caminho: caminhosCentralOperacao.indicadores,
     entrada: z.object({}).strict(),
-    saida: indicadoresOperacaoSchema,
+    saida: indicadoresOperacaoProjetadosSchema,
   },
   confirmarVinculoPaciente: contratosRotas.confirmarVinculoPaciente,
   etapaDaEquipe: {

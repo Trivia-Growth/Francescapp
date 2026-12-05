@@ -35,6 +35,24 @@ const indicadores: IndicadoresOperacao = {
   data: '2026-12-04',
   casos: { total: 4, por_situacao: { ativo: 3 }, sem_situacao: 1, por_etapa: null },
   turnos: { previstos_hoje: 2, em_andamento: 1, encerrados_hoje: 0, nao_encerrados: 1 },
+  retorno_familia: {
+    aguardando: 2,
+    mais_antigo: '2026-12-01',
+    respondidos_30d: 3,
+    mediana_horas_30d: 26.5,
+  },
+  equipe: {
+    casos_sem_responsavel: 1,
+    responsaveis: [
+      {
+        responsavel_id: '10000000-0000-4000-8000-000000000004',
+        nome: 'Bea Coordenação',
+        casos: 3,
+        em_atencao: 2,
+        com_pendencia_vencida: 1,
+      },
+    ],
+  },
 };
 
 afterEach(cleanup);
@@ -84,6 +102,22 @@ it('sem casos em atenção mostra o vazio, e sessão perdida descarta a tela', a
   });
   await vi.waitFor(() => expect(perdido).toHaveBeenCalledTimes(1));
   expect(screen.queryByText('Pedem atenção')).toBeNull();
+});
+
+it('carga por Case Manager abre a carteira do responsável e o retorno à família aparece', async () => {
+  const aoAbrir = vi.fn();
+  render(
+    createElement(TelaCentralAdministradora, {
+      central: { atencao: async () => atencao, indicadores: async () => indicadores },
+      acessoPerdido: vi.fn(),
+      aoAbrirCarteiraResponsavel: aoAbrir,
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /Bea Coordenação/ }));
+  expect(aoAbrir).toHaveBeenCalledWith('10000000-0000-4000-8000-000000000004');
+  expect(screen.getByText('Relatos aguardando retorno')).toBeTruthy();
+  expect(screen.getByText(/mediana de 27 h em 30 dias/)).toBeTruthy();
+  expect(screen.getByText(/1 caso ativo sem Case Manager/)).toBeTruthy();
 });
 
 it('tempo desde usa a data civil e trata registro inexistente', () => {

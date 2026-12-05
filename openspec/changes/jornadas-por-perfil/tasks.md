@@ -21,10 +21,14 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** as funções, a chave `ffcm.atencao.dias_sem_registro` no catálogo e os grants.
 **Dependências:** J1 mergeada. O motivo `plano_vencido` chega com J9.
 
-- [ ] 1.1 Migration e testes SQL: cada motivo positivo e negativo; Profissional sem vínculo é recusado; Administradora vê todos; alterar X muda o resultado.
-- [ ] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
-- [ ] 1.3 Central em React com estados independentes por bloco, celular primeiro, Cormorant e DM Sans.
-- [ ] 1.4 Ajuste de X em Configuração (padrão de 7 dias), com versão e auditoria.
+- [x] 1.1 Migration e testes SQL: cada motivo positivo e negativo; Profissional sem vínculo é recusado; Administradora vê todos; alterar X muda o resultado.
+  - Evidência (05/12/2026, PR #220): `20261205600000_central_atencao.sql` e `supabase/tests/central_atencao_local.sql`; `scripts/local/verificar-banco.sh scripts/testar-central-atencao-local.sh` → 1/1 ok, base de produção aplicada. Mutações nas asserções falham como esperado.
+- [x] 1.2 Rotas na agregadora com contratos em `packages/contracts`. Testes de rota para 401, 403 e 200.
+  - Evidência: domínio `operacao` (E12, lista `dominiosExclusivosDaApi` em `encaminhamento-api.ts`), `central-operacao.test.ts`, `encaminhamento-api.test.ts`, `encaminhamento-simulador.test.ts` e `agregadora.test.ts` verdes.
+- [x] 1.3 Central em React com estados independentes por bloco, celular primeiro, Cormorant e DM Sans.
+  - Evidência: `web/central-administradora.tsx`; testes de componente e de casca verdes; prova conectada `scripts/prova-celular/central-atencao-conectada.sh` → `CENTRAL_CONECTADA_OK` com capturas 390/1440 por perfil.
+- [x] 1.4 Ajuste de X em Configuração (padrão de 7 dias), com versão e auditoria.
+  - Evidência: chave no catálogo (faixa 1–90, recusa no banco); na prova conectada a Administradora grava 10 pela tela (versão incrementada no banco) e "Sem registro recente" sai de Gabriel (9 dias).
 - [ ] 1.5 Ativação: roteiro "Como testar" com Administradora, Profissional negado e X alterado.
 
 **Aceite:** os cenários de FR-100 e FR-101. Nenhum valor financeiro na Central. A falha de um bloco não apaga o outro.

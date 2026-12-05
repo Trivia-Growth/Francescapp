@@ -78,15 +78,42 @@ it('Administradora recebe os casos em atenção com o nome projetado no servidor
   expect(rpc).toHaveBeenCalledWith('operacao_atencao', expect.anything());
 });
 
-it('indicadores aceitam só o formato operacional, sem campos extras', async () => {
-  const indicadores = {
+it('indicadores aceitam só o formato operacional e projetam o nome do Case Manager', async () => {
+  const cm = '10000000-0000-4000-8000-000000000004';
+  const operacao = '30000000-0000-4000-8000-000000000004';
+  const nome = await cifra.cifrar('Bea Coordenação', {
+    tabela: 'identidade.acesso_gerenciado',
+    registro_id: operacao,
+    campo: 'nome',
+    formato: 1,
+  });
+  const base = {
     data: '2026-12-04',
     casos: { total: 3, por_situacao: { ativo: 2 }, sem_situacao: 1, por_etapa: null },
     turnos: { previstos_hoje: 2, em_andamento: 1, encerrados_hoje: 0, nao_encerrados: 1 },
+    retorno_familia: {
+      aguardando: 1,
+      mais_antigo: '2026-12-02',
+      respondidos_30d: 2,
+      mediana_horas_30d: 24,
+    },
+  };
+  const carga = { responsavel_id: cm, casos: 2, em_atencao: 1, com_pendencia_vencida: 0 };
+  const indicadores = {
+    ...base,
+    equipe: {
+      casos_sem_responsavel: 0,
+      responsaveis: [{ ...carga, nome: { id: operacao, campo: 'nome', conteudo: nome } }],
+    },
   };
   const ok = await montar(indicadores).atender('/api/operacao/indicadores');
   expect(ok.status).toBe(200);
-  expect((await ok.json()).dados).toEqual(indicadores);
+  const { dados } = await ok.json();
+  expect(dados).toEqual({
+    ...base,
+    equipe: { casos_sem_responsavel: 0, responsaveis: [{ ...carga, nome: 'Bea Coordenação' }] },
+  });
+  expect(JSON.stringify(dados)).not.toContain('ciphertext');
   // Um campo a mais (por exemplo, financeiro) vindo do banco não atravessa a borda.
   const vazado = await montar({ ...indicadores, recebido: 1000 }).atender(
     '/api/operacao/indicadores',

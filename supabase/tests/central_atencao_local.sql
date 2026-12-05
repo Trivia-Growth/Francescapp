@@ -178,18 +178,55 @@ begin
     values (gen_random_uuid(), 1, null, pa, profissional, pg_temp.dia(0), pg_temp.dia(0) + interval '6 hours', 'previsto', admin),
            (gen_random_uuid(), 1, null, pa, profissional, pg_temp.dia(1), pg_temp.dia(1) + interval '6 hours', 'previsto', admin);
   update identidade.configuracao_sistema set valor = 'true' where chave = 'ffcm.etapas_caso.ativo';
+  -- B1: responsáveis vigentes. B fica sem responsável; D está encerrado.
+  insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
+    select x, admin, 'fixture', 'acompanhamento', 'permitido', gen_random_uuid()
+    from unnest(array['46000000-0000-4000-8000-000000000001', '46000000-0000-4000-8000-000000000003',
+      '46000000-0000-4000-8000-000000000006']::uuid[]) x;
+  insert into cadastro.acompanhamento_caso(id, paciente_id, versao, situacao, responsavel_usuario_id, auditoria_id, ator_usuario_id)
+    values (gen_random_uuid(), pa, 1, 'ativo', colega, '46000000-0000-4000-8000-000000000001', admin),
+           (gen_random_uuid(), pc, 1, 'ativo', profissional, '46000000-0000-4000-8000-000000000003', admin),
+           (gen_random_uuid(), pf, 1, 'ativo', colega, '46000000-0000-4000-8000-000000000006', admin);
   r := pg_temp.pedir('indicadores', sid_admin);
   if r->>'data' is distinct from pg_temp.data(0)
     or r#>>'{casos,total}' is distinct from '5'
     or r#>>'{casos,por_situacao,encerrado}' is distinct from '1'
-    or r#>>'{casos,sem_situacao}' is distinct from '4'
+    or r#>>'{casos,por_situacao,ativo}' is distinct from '3'
+    or r#>>'{casos,sem_situacao}' is distinct from '1'
     or r#>'{casos,por_etapa}' is distinct from '{}'::jsonb
     or r->'turnos' is distinct from '{"previstos_hoje":1,"em_andamento":1,"encerrados_hoje":0,"nao_encerrados":1}'::jsonb
+    -- B2: A aguarda há 2 dias; B foi respondido em 24 h, dentro dos 30 dias.
+    or r->'retorno_familia' is distinct from jsonb_build_object('aguardando', 1, 'mais_antigo', pg_temp.data(2),
+      'respondidos_30d', 1, 'mediana_horas_30d', 24.0)
+    -- B1: CM com A (em atenção) e F (pendência resolvida); profissional com C (sem registro).
+    or r#>>'{equipe,casos_sem_responsavel}' is distinct from '1'
+    or jsonb_array_length(r#>'{equipe,responsaveis}') is distinct from 2
+    or (r#>'{equipe,responsaveis,0}') - 'nome' is distinct from jsonb_build_object('responsavel_id', colega,
+      'casos', 2, 'em_atencao', 1, 'com_pendencia_vencida', 0)
+    or (r#>'{equipe,responsaveis,1}') - 'nome' is distinct from jsonb_build_object('responsavel_id', profissional,
+      'casos', 1, 'em_atencao', 1, 'com_pendencia_vencida', 0)
+    or not (r#>'{equipe,responsaveis,0}' ? 'nome')
     or r::text ~ 'valor|recebid|repasse|despesa'
   then raise exception 'CENTRAL_INDICADORES: %', r; end if;
   update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.etapas_caso.ativo';
   if pg_temp.pedir('indicadores', sid_admin)#>'{casos,por_etapa}' is distinct from 'null'::jsonb
   then raise exception 'CENTRAL_ETAPAS_DESLIGADAS'; end if;
+
+  -- Ponto de extensão J9: sem a função, nenhum plano vencido; instalada sem EXECUTE para o owner,
+  -- continua ausente; com EXECUTE, o motivo entra com a data de referência.
+  create function operacao.planos_vencidos(p uuid[]) returns table(paciente_id uuid, desde date)
+    language sql stable as $f$ select x, current_date - 5 from unnest(p) x
+      where x = '44000000-0000-4000-8000-000000000003' $f$;
+  revoke all on function operacao.planos_vencidos(uuid[]) from public;
+  if pg_temp.pedir('atencao', sid_admin, jsonb_build_object('paciente_id', pc))::text like '%plano_vencido%'
+  then raise exception 'CENTRAL_EXTENSAO_SEM_GRANT'; end if;
+  grant execute on function operacao.planos_vencidos(uuid[]) to ffcmapp_central_atencao_owner;
+  r := pg_temp.pedir('atencao', sid_admin, jsonb_build_object('paciente_id', pc));
+  if r#>'{casos,0,motivos}' is distinct from jsonb_build_array(
+      jsonb_build_object('motivo', 'plano_vencido', 'desde', to_char(current_date - 5, 'YYYY-MM-DD')),
+      jsonb_build_object('motivo', 'sem_registro', 'desde', null))
+  then raise exception 'CENTRAL_EXTENSAO: %', r; end if;
+  drop function operacao.planos_vencidos(uuid[]);
 
   -- Profissional: só o caso com vínculo; caso sem vínculo é recusado, e indicadores também.
   perform public.acessos_claims_fixture(profissional, sid_prof, 'password');

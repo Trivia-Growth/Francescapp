@@ -3949,6 +3949,7 @@ function desenharHomeEditorial(): void {
       ? createElement(TelaCentralAdministradora, {
           ...homeEditorial,
           central: centralDaApi,
+          aoAbrirCarteiraResponsavel: abrirCarteiraDoResponsavel,
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
         })
       : createElement(TelaHomeProfissional, {
@@ -4070,6 +4071,16 @@ function voltarDoSeletor(): void {
   alvo?.focus({ preventScroll: true });
   if (!alvo || document.activeElement !== alvo) focarDestinoDaCasca();
   if (retorno) window.scrollTo(retorno.posicao.x, retorno.posicao.y);
+}
+
+/** J3 · FR-114: a linha do Case Manager na Central abre a carteira filtrada por ele. */
+function abrirCarteiraDoResponsavel(responsavel: string): void {
+  filtrosCarteira = { responsavel };
+  buscaTexto = buscaCampo.value = '';
+  buscaAplicada = '';
+  reiniciarPaginacaoCarteira();
+  fecharCarteiraEditorial();
+  irPara('#carteira');
 }
 
 function abrirPendenciasDaCarteira(): void {

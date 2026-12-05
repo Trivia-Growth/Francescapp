@@ -1,6 +1,9 @@
 import { readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { tabelaEncaminhamentoApi } from '../../../../netlify/functions/_shared/encaminhamento-api.ts';
+import {
+  dominiosExclusivosDaApi,
+  tabelaEncaminhamentoApi,
+} from '../../../../netlify/functions/_shared/encaminhamento-api.ts';
 import {
   caminhoRegistroTurno,
   caminhoUltimoTurnoCompartilhado,
@@ -192,7 +195,14 @@ it('cobre toda função de domínio publicada, e cada padrão chega ao domínio 
     .map((entrada) => entrada.name)
     .sort();
   // Função de domínio nova entra na agregadora, ou a falta dela é decisão explícita aqui.
-  expect(Object.keys(dominiosDaApi).sort()).toEqual(publicadas);
+  // Exceção E12: domínios só da agregadora não têm diretório publicado.
+  expect(
+    Object.keys(dominiosDaApi)
+      .filter((dominio) => !dominiosExclusivosDaApi.has(dominio))
+      .sort(),
+  ).toEqual(publicadas);
+  for (const dominio of dominiosExclusivosDaApi)
+    expect(Object.hasOwn(dominiosDaApi, dominio), dominio).toBe(true);
 
   const daApi = tabelaEncaminhamentoApi.filter((rota) => Object.hasOwn(dominiosDaApi, rota.funcao));
   const padroesDaApi = daApi.map((rota) => rota.padrao);

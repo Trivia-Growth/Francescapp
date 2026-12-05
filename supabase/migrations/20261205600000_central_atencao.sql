@@ -61,7 +61,12 @@ grant select (id, ativo, perfil) on public.usuario to ffcmapp_central_atencao_ow
 grant select (paciente_id, usuario_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_central_atencao_owner;
 grant select (id, nome_cifrado, nome_preferencia_cifrado, versao, criado_em)
   on cadastro.paciente to ffcmapp_central_atencao_owner;
-grant select (paciente_id, versao, situacao) on cadastro.acompanhamento_caso to ffcmapp_central_atencao_owner;
+grant select (paciente_id, versao, situacao, responsavel_usuario_id) on cadastro.acompanhamento_caso
+  to ffcmapp_central_atencao_owner;
+grant select (operacao_id, usuario_id, nome_cifrado, estado) on identidade.acesso_gerenciado
+  to ffcmapp_central_atencao_owner;
+grant select (id, usuario_id, email_cifrado, metodo, estado) on identidade.concessao_equipe
+  to ffcmapp_central_atencao_owner;
 grant select (paciente_id, versao, etapa) on cadastro.etapa_caso_transicao to ffcmapp_central_atencao_owner;
 grant select (id, paciente_id, tipo, criado_em) on cadastro.diario_registro to ffcmapp_central_atencao_owner;
 grant select (diario_registro_id, versao, estado, audiencia, retorno_solicitado, responde_registro_id, criado_em)
@@ -85,6 +90,10 @@ create policy central_atencao_diario on cadastro.diario_registro for select to f
 create policy central_atencao_diario_versao on cadastro.diario_registro_versao for select to ffcmapp_central_atencao_owner using (true);
 create policy central_atencao_turno on cadastro.turno for select to ffcmapp_central_atencao_owner using (true);
 create policy central_atencao_escala on cadastro.turno_escala_versao for select to ffcmapp_central_atencao_owner using (true);
+create policy central_atencao_nome on identidade.acesso_gerenciado for select to ffcmapp_central_atencao_owner
+  using (estado = 'ativo');
+create policy central_atencao_email on identidade.concessao_equipe for select to ffcmapp_central_atencao_owner
+  using (estado = 'vinculada' and metodo = 'google_workspace');
 create policy central_atencao_config on identidade.configuracao_sistema for select to ffcmapp_central_atencao_owner
   using (chave in ('ffcm.atencao.dias_sem_registro', 'ffcm.etapas_caso.ativo'));
 create policy central_atencao_auditoria on auditoria.evento for insert to ffcmapp_central_atencao_owner with check (
@@ -95,13 +104,31 @@ create policy central_atencao_auditoria on auditoria.evento for insert to ffcmap
 
 set local role ffcmapp_central_atencao_owner;
 
+-- Ponto de extensão da regra (J9, `plano_vencido`): sem reescrever `motivos_atencao`, a fatia
+-- que instalar `operacao.planos_vencidos(uuid[]) returns table(paciente_id uuid, desde date)`
+-- (data civil de São Paulo, alcance conferido também dentro dela) e conceder EXECUTE a
+-- `ffcmapp_central_atencao_owner` passa a alimentar o motivo. Antes disso, nenhuma linha. O
+-- texto executado é constante; só os ids viajam como parâmetro.
+create function operacao.motivos_atencao_extensao(p_paciente_ids uuid[])
+returns table(paciente_id uuid, motivo text, desde date)
+language plpgsql stable security invoker set search_path = '' as $$
+begin
+  if to_regprocedure('operacao.planos_vencidos(uuid[])') is not null
+    and has_function_privilege('operacao.planos_vencidos(uuid[])', 'execute') then
+    return query execute
+      'select v.paciente_id, ''plano_vencido''::text, v.desde from operacao.planos_vencidos($1) v'
+      using p_paciente_ids;
+  end if;
+end $$;
+revoke all on function operacao.motivos_atencao_extensao(uuid[]) from public, anon, authenticated, service_role;
+
 -- Regra única (design 1). NÃO confia em quem chama para o alcance: filtra os casos pedidos
 -- pelo alcance de `auth_privado.uid()` (Administradora ativa: todos; demais: vínculo vigente).
 -- Fica fora do PostgREST; J4 a reutiliza concedendo EXECUTE ao próprio owner.
 create function operacao.motivos_atencao(p_paciente_ids uuid[]) returns jsonb
 language sql stable security definer set search_path = '' set row_security = on as $$
 with parametros as (
-  select (clock_timestamp() at time zone 'America/Sao_Paulo')::date as hoje,
+  select (statement_timestamp() at time zone 'America/Sao_Paulo')::date as hoje,
     coalesce((select (c.valor #>> '{}')::integer from identidade.configuracao_sistema c
       where c.chave = 'ffcm.atencao.dias_sem_registro' and jsonb_typeof(c.valor) = 'number'
         and (c.valor #>> '{}') ~ '^[1-9][0-9]{0,2}$'), 7) as dias
@@ -154,6 +181,10 @@ with parametros as (
   select r.paciente_id, 'sem_registro', (r.ultimo at time zone 'America/Sao_Paulo')::date from registro r
   where (select hoje from parametros)
     - (coalesce(r.ultimo, r.criado_em) at time zone 'America/Sao_Paulo')::date > (select dias from parametros)
+  union all
+  select e.paciente_id, e.motivo, e.desde
+  from operacao.motivos_atencao_extensao(array(select c.id from casos c)) e
+  where e.paciente_id in (select c.id from casos c)
 )
 select coalesce(jsonb_agg(jsonb_build_object('paciente_id', m.paciente_id, 'motivos', m.lista)
   order by m.quantidade desc, m.mais_antigo nulls first, m.paciente_id), '[]'::jsonb)
@@ -302,7 +333,9 @@ declare
     'api.operacao_indicadores', array[]::text[]);
   ator uuid := auth_privado.uid();
   recusa text := admissao->>'erro';
-  hoje date := (clock_timestamp() at time zone 'America/Sao_Paulo')::date;
+  hoje date := (statement_timestamp() at time zone 'America/Sao_Paulo')::date;
+  alcance uuid[];
+  atencao jsonb;
   inicio timestamptz;
   fim timestamptz;
   dados jsonb;
@@ -312,6 +345,12 @@ begin
   if recusa is null then
     inicio := hoje::timestamp at time zone 'America/Sao_Paulo';
     fim := (hoje + 1)::timestamp at time zone 'America/Sao_Paulo';
+    -- B1 (FR-114) reaproveita a regra única sobre os casos ativos.
+    select array_agg(p.id) into alcance from (select p.id from cadastro.paciente p order by p.id limit 2001) p;
+    if cardinality(alcance) > 2000 then recusa := 'limite_excedido'; end if;
+  end if;
+  if recusa is null then
+    atencao := operacao.motivos_atencao(coalesce(alcance, '{}'));
     with situacoes as (
       select p.id, (select s.situacao from cadastro.acompanhamento_caso s where s.paciente_id = p.id
         order by s.versao desc limit 1) as situacao
@@ -320,6 +359,40 @@ begin
       select (select e.etapa from cadastro.etapa_caso_transicao e where e.paciente_id = s.id
         order by e.versao desc limit 1) as etapa
       from situacoes s where coalesce(s.situacao, 'ativo') not in ('encerrado', 'transferido')
+    ), responsaveis as (
+      select s.id, (select a.responsavel_usuario_id from cadastro.acompanhamento_caso a
+        where a.paciente_id = s.id order by a.versao desc limit 1) as responsavel
+      from situacoes s where coalesce(s.situacao, 'ativo') not in ('encerrado', 'transferido')
+    ), marcados as (
+      select (m->>'paciente_id')::uuid as paciente_id,
+        (m->'motivos') @> '[{"motivo":"pendencia_vencida"}]'::jsonb as pendencia
+      from jsonb_array_elements(atencao) m
+    ), carga as (
+      select r.responsavel, count(*) as casos, count(k.paciente_id) as em_atencao,
+        count(*) filter (where k.pendencia) as com_pendencia_vencida
+      from responsaveis r left join marcados k on k.paciente_id = r.id
+      where r.responsavel is not null group by r.responsavel
+      order by count(k.paciente_id) desc, count(*) desc, r.responsavel limit 100
+    ), pedidos as (
+      -- B2 (FR-115): relato familiar vigente com retorno solicitado, em caso ativo.
+      select r.id, r.criado_em from cadastro.diario_registro r
+      cross join lateral (select x.estado, x.retorno_solicitado from cadastro.diario_registro_versao x
+        where x.diario_registro_id = r.id order by x.versao desc limit 1) v
+      where r.tipo = 'relato_familiar' and v.estado in ('publicado', 'retificado') and v.retorno_solicitado
+        and r.paciente_id in (select s.id from responsaveis s)
+    ), respostas as (
+      select v.responde_registro_id as relato, min((select min(y.criado_em) from cadastro.diario_registro_versao y
+        where y.diario_registro_id = e.id and y.estado in ('publicado', 'retificado'))) as respondido_em
+      from cadastro.diario_registro e
+      cross join lateral (select x.estado, x.audiencia, x.responde_registro_id from cadastro.diario_registro_versao x
+        where x.diario_registro_id = e.id order by x.versao desc limit 1) v
+      where e.tipo = 'evolucao_profissional' and v.estado in ('publicado', 'retificado')
+        and v.audiencia = 'equipe_e_familia' and v.responde_registro_id in (select p.id from pedidos p)
+      group by v.responde_registro_id
+    ), tempos as (
+      select extract(epoch from (r.respondido_em - p.criado_em)) / 3600 as horas
+      from pedidos p join respostas r on r.relato = p.id
+      where r.respondido_em >= statement_timestamp() - interval '30 days'
     ), escala as (
       select e.inicio_previsto from cadastro.turno_escala_versao e
       where e.inicio_previsto >= inicio and e.inicio_previsto < fim
@@ -342,7 +415,29 @@ begin
         'em_andamento', (select count(*) from cadastro.turno t where t.situacao = 'aberto' and t.aberto_em >= inicio),
         'encerrados_hoje', (select count(*) from cadastro.turno t
           where t.situacao = 'encerrado' and t.encerrado_em >= inicio and t.encerrado_em < fim),
-        'nao_encerrados', (select count(*) from cadastro.turno t where t.situacao = 'aberto' and t.aberto_em < inicio))
+        'nao_encerrados', (select count(*) from cadastro.turno t where t.situacao = 'aberto' and t.aberto_em < inicio)),
+      'retorno_familia', jsonb_build_object(
+        'aguardando', (select count(*) from pedidos p where not exists (select 1 from respostas r where r.relato = p.id)),
+        'mais_antigo', (select to_char(min(p.criado_em at time zone 'America/Sao_Paulo'), 'YYYY-MM-DD') from pedidos p
+          where not exists (select 1 from respostas r where r.relato = p.id)),
+        'respondidos_30d', (select count(*) from tempos),
+        'mediana_horas_30d', (select round((percentile_cont(0.5) within group (order by t.horas))::numeric, 1)
+          from tempos t)),
+      'equipe', jsonb_build_object(
+        'casos_sem_responsavel', (select count(*) from responsaveis r where r.responsavel is null),
+        'responsaveis', (select coalesce(jsonb_agg(jsonb_build_object(
+            'responsavel_id', c.responsavel, 'casos', c.casos, 'em_atencao', c.em_atencao,
+            'com_pendencia_vencida', c.com_pendencia_vencida,
+            'nome', case when g.operacao_id is not null
+              then jsonb_build_object('id', g.operacao_id, 'campo', 'nome', 'conteudo', g.nome_cifrado)
+              when q.id is not null then jsonb_build_object('id', q.id, 'campo', 'email', 'conteudo', q.email_cifrado) end
+          ) order by c.em_atencao desc, c.casos desc, c.responsavel), '[]'::jsonb)
+          from carga c
+          left join lateral (select x.operacao_id, x.nome_cifrado from identidade.acesso_gerenciado x
+            where x.usuario_id = c.responsavel and x.estado = 'ativo' order by x.operacao_id limit 1) g on true
+          left join lateral (select x.id, x.email_cifrado from identidade.concessao_equipe x
+            where g.operacao_id is null and x.usuario_id = c.responsavel and x.estado = 'vinculada'
+              and x.metodo = 'google_workspace' order by x.id limit 1) q on true))
     ) into dados;
   end if;
   if ator is not null and recusa is distinct from 'nao_autenticado' then

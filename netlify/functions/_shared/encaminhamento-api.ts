@@ -129,6 +129,10 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  *
  * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
+/** Exceção E12: domínios novos que nascem só na agregadora `api`, sem função legada na Netlify
+ * nem Edge Function de domínio própria. Os testes de tabela e da agregadora leem esta lista. */
+export const dominiosExclusivosDaApi: ReadonlySet<string> = new Set(['operacao']);
+
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.

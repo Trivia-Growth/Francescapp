@@ -11,6 +11,13 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 - Nenhuma tarefa de `tasks.md` concluída.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
+## J3 · Central da Edilaine (PR #220, branch `claude/jornadas-central-atencao`)
+
+- **Onde está:** 1.1 a 1.4 concluídas, mais B1 (FR-114) e B2 (FR-115) absorvidos a pedido da coordenação; falta 1.5 (ativação, revisão independente, CI).
+- **Evidências:** prova SQL `testar-central-atencao-local.sh` 1/1 ok (motivos positivos e negativos, X 7→10, pendência resolvida, Profissional só com vínculo, indicadores recusados a Profissional e Família, revogação, auditoria negada, grants estreitos, ponto de extensão J9 com e sem EXECUTE, carga por CM e retorno à família). Prova conectada na pilha local → `CENTRAL_CONECTADA_OK` (Administradora, Profissional e Família a 390/1440; motivo abre a seção; falha dos indicadores não apaga a atenção; X alterado pela Configuração; linha do CM abre a carteira filtrada; revogação recusa).
+- **Decisões aplicadas:** X padrão 7 (1 a 90). "Registro" = evolução da equipe vigente no Diário ou turno encerrado; relato da família não conta. "Família sem retorno" = relato vigente com retorno pedido sem evolução vigente com audiência familiar respondendo. Encerrados e transferidos fora. Instante civil por `statement_timestamp()` em São Paulo. `plano_vencido` entra pelo ponto de extensão `operacao.motivos_atencao_extensao` quando J9 instalar `operacao.planos_vencidos(uuid[])` e conceder EXECUTE a `ffcmapp_central_atencao_owner`.
+- **Limitações:** a Configuração segue `netlify` na tabela; na bancada a tela foi provada contra o domínio `configuracao-sistema` da agregadora (a função Node exige pool com DNS e CA). Produção precisará das variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos novos (sem publicação nesta fatia).
+
 ## Próximo passo
 
 - Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).

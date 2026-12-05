@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Folder,
   Layers3,
+  MessageSquareReply,
   Plus,
   SlidersHorizontal,
   TriangleAlert,
@@ -44,6 +45,8 @@ export type PropsCentralAdministradora = {
   nome?: string;
   aoCadastrar?: () => void;
   agenda?: { aoAbrir?: () => void };
+  /** FR-114: a linha do Case Manager abre a carteira filtrada pelo responsável. */
+  aoAbrirCarteiraResponsavel?: (responsavelId: string) => void;
   /** Na abertura da casca, resumo e avisos têm prioridade: as leituras esperam a liberação. */
   liberarRecortes?: boolean;
 };
@@ -209,14 +212,90 @@ function PainelAtencao({
   );
 }
 
+/** Mediana de horas como texto curto: horas até 48 h, dias depois. */
+export function duracao(horas: number): string {
+  if (horas < 1) return 'menos de 1 h';
+  if (horas < 48) return `${Math.round(horas)} h`;
+  const dias = Math.round(horas / 24);
+  return `${dias} dias`;
+}
+
+function CargaPorResponsavel({
+  equipe,
+  aoAbrirCarteiraResponsavel,
+}: {
+  equipe: IndicadoresOperacao['equipe'];
+  aoAbrirCarteiraResponsavel: ((id: string) => void) | undefined;
+}) {
+  return (
+    <section className="francescato-painel central-carga" aria-labelledby="central-carga">
+      <header className="francescato-painel-cabecalho">
+        <h4 id="central-carga">
+          <Users size={20} aria-hidden="true" /> Carga por Case Manager
+        </h4>
+      </header>
+      {equipe.responsaveis.length ? (
+        <table className="central-carga-tabela" aria-labelledby="central-carga">
+          <thead>
+            <tr>
+              <th scope="col">Case Manager</th>
+              <th scope="col">Casos</th>
+              <th scope="col">Em atenção</th>
+              <th scope="col">Pendência vencida</th>
+            </tr>
+          </thead>
+          <tbody>
+            {equipe.responsaveis.map((linha) => {
+              const nomeResponsavel = linha.nome ?? 'Nome indisponível';
+              return (
+                <tr key={linha.responsavel_id} data-atencao={linha.em_atencao > 0 ? '' : undefined}>
+                  <th scope="row">
+                    {aoAbrirCarteiraResponsavel ? (
+                      <button
+                        type="button"
+                        className="francescato-link"
+                        onClick={() => aoAbrirCarteiraResponsavel(linha.responsavel_id)}
+                      >
+                        <span className="sr-only">Ver casos de </span>
+                        {nomeResponsavel}
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      nomeResponsavel
+                    )}
+                  </th>
+                  <td>{linha.casos}</td>
+                  <td>{linha.em_atencao}</td>
+                  <td>{linha.com_pendencia_vencida}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p>Nenhum caso ativo tem Case Manager responsável.</p>
+      )}
+      {equipe.casos_sem_responsavel ? (
+        <p className="francescato-escopo">
+          {equipe.casos_sem_responsavel}{' '}
+          {equipe.casos_sem_responsavel === 1 ? 'caso ativo sem' : 'casos ativos sem'} Case Manager
+          responsável.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 function PainelOperacao({
   leitura,
   aoRepetir,
   Titulo,
+  aoAbrirCarteiraResponsavel,
 }: {
   leitura: Bloco<IndicadoresOperacao>;
   aoRepetir: () => void;
   Titulo: 'h2' | 'h3';
+  aoAbrirCarteiraResponsavel: ((id: string) => void) | undefined;
 }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   const dados = leitura.estado === 'pronto' ? leitura.dados : null;
@@ -287,28 +366,52 @@ function PainelOperacao({
               <small>Abertos em dias anteriores</small>
             </dd>
           </div>
+          <div data-alerta={dados.retorno_familia.aguardando > 0 ? '' : undefined}>
+            <MessageSquareReply size={22} aria-hidden="true" />
+            <dt>Relatos aguardando retorno</dt>
+            <dd>
+              <strong>{dados.retorno_familia.aguardando}</strong>
+              <small>
+                {dados.retorno_familia.mais_antigo
+                  ? `Mais antigo ${tempoDesde(dados.retorno_familia.mais_antigo)}`
+                  : 'Nenhum relato aguardando'}
+                {' · '}
+                {dados.retorno_familia.mediana_horas_30d === null
+                  ? 'sem retornos em 30 dias'
+                  : `mediana de ${duracao(dados.retorno_familia.mediana_horas_30d)} em 30 dias`}
+              </small>
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+      {dados ? (
+        <div className="central-detalhes" data-com-etapas={etapas ? '' : undefined}>
           {etapas ? (
-            <div className="central-etapas">
-              <ClipboardList size={22} aria-hidden="true" />
-              <dt>Casos por etapa</dt>
-              <dd>
-                <ul>
-                  {etapas.map(({ etapa, quantidade }) => (
-                    <li key={etapa}>
-                      <span>{rotulosEtapa[etapa]}</span>
+            <section className="francescato-painel central-etapas" aria-labelledby="central-etapas">
+              <h4 id="central-etapas">
+                <ClipboardList size={20} aria-hidden="true" /> Casos por etapa
+              </h4>
+              <ul>
+                {etapas.map(({ etapa, quantidade }) => (
+                  <li key={etapa}>
+                    <span>{rotulosEtapa[etapa]}</span>
+                    <span className="central-trilho" aria-hidden="true">
                       <span
                         className="central-barra"
                         style={{ inlineSize: `${(quantidade / maiorEtapa) * 100}%` }}
-                        aria-hidden="true"
                       />
-                      <strong>{quantidade}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
+                    </span>
+                    <strong>{quantidade}</strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
-        </dl>
+          <CargaPorResponsavel
+            equipe={dados.equipe}
+            aoAbrirCarteiraResponsavel={aoAbrirCarteiraResponsavel}
+          />
+        </div>
       ) : null}
     </section>
   );
@@ -322,6 +425,7 @@ export function TelaCentralAdministradora({
   aoCadastrar,
   agenda,
   liberarRecortes = true,
+  aoAbrirCarteiraResponsavel,
 }: PropsCentralAdministradora) {
   const [atencao, definirAtencao] = useState<Bloco<AtencaoOperacao>>({ estado: 'carregando' });
   const [indicadores, definirIndicadores] = useState<Bloco<IndicadoresOperacao>>({
@@ -484,6 +588,7 @@ export function TelaCentralAdministradora({
         leitura={indicadores}
         aoRepetir={() => void carregarIndicadores()}
         Titulo={Subtitulo}
+        aoAbrirCarteiraResponsavel={aoAbrirCarteiraResponsavel}
       />
     </section>
   );

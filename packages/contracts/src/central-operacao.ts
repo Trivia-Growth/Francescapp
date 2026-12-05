@@ -88,9 +88,67 @@ export const indicadoresOperacaoSchema = z
         nao_encerrados: contagem,
       })
       .strict(),
+    /** FR-115: relatos aguardando retorno e mediana do tempo de retorno em 30 dias. */
+    retorno_familia: z
+      .object({
+        aguardando: contagem,
+        mais_antigo: dataCivil.nullable(),
+        respondidos_30d: contagem,
+        mediana_horas_30d: z.number().min(0).nullable(),
+      })
+      .strict(),
   })
   .strict();
-export type IndicadoresOperacao = z.infer<typeof indicadoresOperacaoSchema>;
+
+const cargaResponsavelBase = z.object({
+  responsavel_id: uuidSchema,
+  casos: contagem,
+  em_atencao: contagem,
+  com_pendencia_vencida: contagem,
+});
+
+/** FR-114: carga por Case Manager responsável; o nome sai cifrado do banco. */
+export const indicadoresOperacaoRpcSchema = indicadoresOperacaoSchema
+  .extend({
+    equipe: z
+      .object({
+        casos_sem_responsavel: contagem,
+        responsaveis: z
+          .array(
+            cargaResponsavelBase
+              .extend({
+                nome: z
+                  .object({
+                    id: uuidSchema,
+                    campo: z.enum(['nome', 'email']),
+                    conteudo: z.unknown(),
+                  })
+                  .strict()
+                  .nullable(),
+              })
+              .strict(),
+          )
+          .max(100),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const indicadoresOperacaoProjetadosSchema = indicadoresOperacaoSchema
+  .extend({
+    equipe: z
+      .object({
+        casos_sem_responsavel: contagem,
+        responsaveis: z
+          .array(
+            cargaResponsavelBase.extend({ nome: z.string().min(1).max(300).nullable() }).strict(),
+          )
+          .max(100),
+      })
+      .strict(),
+  })
+  .strict();
+export type IndicadoresOperacao = z.infer<typeof indicadoresOperacaoProjetadosSchema>;
 
 export const rotulosMotivoAtencao: Readonly<Record<MotivoAtencao, string>> = Object.freeze({
   pendencia_vencida: 'Pendência vencida',

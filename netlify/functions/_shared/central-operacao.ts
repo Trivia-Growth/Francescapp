@@ -5,9 +5,10 @@ import {
   caminhosCentralOperacao,
   casoAtencaoRpcSchema,
   consultaAtencaoSchema,
-  indicadoresOperacaoSchema,
+  indicadoresOperacaoProjetadosSchema,
+  indicadoresOperacaoRpcSchema,
 } from '../../../packages/contracts/src/central-operacao.ts';
-import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
+import { campoCifradoSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
   type CodigoErro,
   criarErroPublicoSemCampos,
@@ -61,6 +62,51 @@ async function projetarAtencao(resposta: unknown, cifra: Cofre['cifra']) {
   });
 }
 
+/** Nome do responsável: nome do acesso gerenciado ou, para conta Google, o e-mail apresentado
+ * como nome (mesma regra da Agenda da operação). Falha de um nome não derruba o bloco. */
+async function nomeDoResponsavel(
+  nome: { id: string; campo: 'nome' | 'email'; conteudo: unknown } | null,
+  cifra: Cofre['cifra'],
+): Promise<string | null> {
+  const envelope = campoCifradoSchema.safeParse(nome?.conteudo);
+  if (!nome || !envelope.success) return null;
+  const registro = { registro_id: nome.id, formato: 1 } as const;
+  try {
+    const valor = await cifra.decifrar(
+      envelope.data,
+      nome.campo === 'nome'
+        ? { ...registro, tabela: 'identidade.acesso_gerenciado', campo: 'nome' }
+        : { ...registro, tabela: 'identidade.concessao_equipe', campo: 'email' },
+    );
+    const apresentacao =
+      nome.campo === 'nome'
+        ? valor
+        : valor
+            .split('@')[0]
+            ?.split(/[._+-]+/)
+            .filter(Boolean)
+            .map((parte) => parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1))
+            .join(' ');
+    return apresentacao?.trim().slice(0, 300) || null;
+  } catch {
+    return null;
+  }
+}
+
+async function projetarIndicadores(resposta: unknown, cifra: Cofre['cifra']) {
+  const { equipe, ...resto } = indicadoresOperacaoRpcSchema.parse(resposta);
+  const responsaveis = await Promise.all(
+    equipe.responsaveis.map(async ({ nome, ...carga }) => ({
+      ...carga,
+      nome: await nomeDoResponsavel(nome, cifra),
+    })),
+  );
+  return indicadoresOperacaoProjetadosSchema.parse({
+    ...resto,
+    equipe: { ...equipe, responsaveis },
+  });
+}
+
 const leituras = {
   [caminhosCentralOperacao.atencao]: {
     operacao: 'api.operacao_atencao',
@@ -72,7 +118,7 @@ const leituras = {
     operacao: 'api.operacao_indicadores',
     rpc: 'operacao_indicadores',
     entrada: z.object({}).strict(),
-    projetar: async (resposta: unknown) => indicadoresOperacaoSchema.parse(resposta),
+    projetar: projetarIndicadores,
   },
 } as const;
 
