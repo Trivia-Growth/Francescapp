@@ -216,7 +216,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Dependências:** J1 para o lugar da busca no topo. J5 para habilitar o grupo Compromissos pelo contrato de extensão.
 
 - [x] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza.
-- [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
+- [x] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
 
