@@ -123,6 +123,7 @@ const perfis = [
   { id: 'profissional', n: 2, modo: 'google', casos: [p31] },
 ] as const;
 const navegador = await chromium.launch();
+const falhasDaMatriz: string[] = [];
 try {
   for (const perfil of perfis) {
     const conta = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, perfil.n, {
@@ -136,139 +137,156 @@ try {
         locale: 'pt-BR',
         timezoneId: 'America/Sao_Paulo',
       });
-      await contexto.route('**/*', (rota) =>
-        new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
-      );
-      await contexto.addCookies(
-        [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
-      );
-      await contexto.addInitScript(
-        ({ modo, sid, fluxo }) => {
-          sessionStorage.setItem('modo-acesso', modo);
-          sessionStorage.setItem(`fluxo-${modo}`, fluxo);
-          sessionStorage.setItem(`sessao-${modo}`, sid);
-        },
-        { modo: perfil.modo, sid: sessao(perfil.n), fluxo },
-      );
-      const pagina = await contexto.newPage();
-      const falhas: string[] = [];
-      pagina.on('pageerror', (erro) => falhas.push(erro.message));
-      await pagina.clock.setFixedTime(new Date(`${dia}T16:00:00Z`));
-      const direto = (url: string) =>
-        contexto.request.get(`${origem}${url}`, {
-          headers: { 'x-sessao': sessao(perfil.n), 'x-fluxo': fluxo },
-        });
-      const resposta = await direto(consulta);
-      const corpo = await resposta.json();
-      if (perfil.id === 'familia') {
-        assert.ok([401, 403].includes(resposta.status()), JSON.stringify(corpo));
-        await pagina.goto(`${origem}/#agenda`);
-        await expect(pagina).not.toHaveURL(/#agenda$/);
-        await expect(
-          pagina.getByRole('heading', { name: 'Agenda', level: 2, exact: true }),
-        ).toHaveCount(0);
-        await expect(pagina.locator('#patients-view')).toBeVisible();
-        await expect(pagina.getByText('Gabriel fictício', { exact: true }).first()).toBeVisible();
-      } else {
-        assert.equal(resposta.status(), 200, JSON.stringify(corpo));
-        assert.match(resposta.headers()['cache-control'] ?? '', /no-store/);
-        assert.deepEqual(
-          [...new Set(corpo.dados.map((item: { paciente_id: string }) => item.paciente_id))].sort(),
-          perfil.casos,
+      try {
+        await contexto.route('**/*', (rota) =>
+          new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
         );
-        if (perfil.n === 2) {
-          const outroNoMesmoCaso = corpo.dados.find(
-            (item: { profissional_id: string }) => item.profissional_id === pessoa(4),
+        await contexto.addCookies(
+          [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+        );
+        await contexto.addInitScript(
+          ({ modo, sid, fluxo }) => {
+            sessionStorage.setItem('modo-acesso', modo);
+            sessionStorage.setItem(`fluxo-${modo}`, fluxo);
+            sessionStorage.setItem(`sessao-${modo}`, sid);
+          },
+          { modo: perfil.modo, sid: sessao(perfil.n), fluxo },
+        );
+        const pagina = await contexto.newPage();
+        pagina.setDefaultTimeout(10_000);
+        const falhas: string[] = [];
+        pagina.on('pageerror', (erro) => falhas.push(erro.message));
+        await pagina.clock.setFixedTime(new Date(`${dia}T16:00:00Z`));
+        const direto = (url: string) =>
+          contexto.request.get(`${origem}${url}`, {
+            headers: { 'x-sessao': sessao(perfil.n), 'x-fluxo': fluxo },
+          });
+        const resposta = await direto(consulta);
+        const corpo = await resposta.json();
+        if (perfil.id === 'familia') {
+          assert.ok([401, 403].includes(resposta.status()), JSON.stringify(corpo));
+          await pagina.goto(`${origem}/#agenda`);
+          await expect(pagina).not.toHaveURL(/#agenda$/);
+          await expect(
+            pagina.getByRole('heading', { name: 'Agenda', level: 2, exact: true }),
+          ).toHaveCount(0);
+          await expect(pagina.locator('#patients-view')).toBeVisible();
+          await expect(pagina.getByText('Gabriel fictício', { exact: true }).first()).toBeVisible();
+        } else {
+          assert.equal(resposta.status(), 200, JSON.stringify(corpo));
+          assert.match(resposta.headers()['cache-control'] ?? '', /no-store/);
+          assert.deepEqual(
+            [
+              ...new Set(corpo.dados.map((item: { paciente_id: string }) => item.paciente_id)),
+            ].sort(),
+            perfil.casos,
           );
-          // A leitura de outro profissional do mesmo caso contém somente metadados operacionais.
-          assert.equal(outroNoMesmoCaso?.paciente_id, p31);
-          assert.deepEqual(Object.keys(outroNoMesmoCaso).sort(), [
-            'fim',
-            'id',
-            'inicio',
-            'paciente_id',
-            'paciente_nome',
-            'profissional_id',
-            'profissional_nome',
-            'tipo',
-          ]);
-          const excluido = await direto(`${consulta}&profissional_id=${pessoa(5)}`);
-          assert.equal(excluido.status(), 200);
-          assert.deepEqual((await excluido.json()).dados, []);
-        }
-        if (perfil.n !== 1)
-          assert.equal((await direto(`${consulta}&paciente_id=${p32}`)).status(), 403);
-        const ler = pagina.waitForResponse((r) => new URL(r.url()).pathname === '/api/agenda');
-        await pagina.goto(`${origem}/#agenda`);
-        assert.equal((await ler).status(), 200);
-        await expect(pagina.getByRole('link', { name: 'Gabriel fictício' }).first()).toBeVisible();
-        if (perfil.n === 1) {
-          await expect(pagina.getByRole('link', { name: 'Marina fictícia' }).first()).toBeVisible();
-          assert.equal((await direto(`${consulta}&profissional_id=${pessoa(4)}`)).status(), 200);
-        }
-        await expect(
-          pagina.getByRole('heading', { name: 'Agenda', level: 2, exact: true }),
-        ).toBeFocused();
-        assert.ok(
-          await pagina.evaluate(async () => {
-            await document.fonts.ready;
-            return (
-              document.fonts.check('600 32px "Cormorant Garamond"') &&
-              document.fonts.check('400 16px "DM Sans"')
+          if (perfil.n === 2) {
+            const outroNoMesmoCaso = corpo.dados.find(
+              (item: { profissional_id: string }) => item.profissional_id === pessoa(4),
             );
-          }),
+            // A leitura de outro profissional do mesmo caso contém somente metadados operacionais.
+            assert.equal(outroNoMesmoCaso?.paciente_id, p31);
+            assert.deepEqual(Object.keys(outroNoMesmoCaso).sort(), [
+              'fim',
+              'id',
+              'inicio',
+              'paciente_id',
+              'paciente_nome',
+              'profissional_id',
+              'profissional_nome',
+              'tipo',
+            ]);
+            const excluido = await direto(`${consulta}&profissional_id=${pessoa(5)}`);
+            assert.equal(excluido.status(), 200);
+            assert.deepEqual((await excluido.json()).dados, []);
+          }
+          if (perfil.n !== 1)
+            assert.equal((await direto(`${consulta}&paciente_id=${p32}`)).status(), 403);
+          const ler = pagina.waitForResponse((r) => new URL(r.url()).pathname === '/api/agenda');
+          await pagina.goto(`${origem}/#agenda`);
+          assert.equal((await ler).status(), 200);
+          await expect(
+            pagina.getByRole('link', { name: 'Gabriel fictício' }).first(),
+          ).toBeVisible();
+          if (perfil.n === 1) {
+            await expect(
+              pagina.getByRole('link', { name: 'Marina fictícia' }).first(),
+            ).toBeVisible();
+            assert.equal((await direto(`${consulta}&profissional_id=${pessoa(4)}`)).status(), 200);
+          }
+          await expect(
+            pagina.getByRole('heading', { name: 'Agenda', level: 2, exact: true }),
+          ).toBeFocused();
+          assert.ok(
+            await pagina.evaluate(async () => {
+              await document.fonts.ready;
+              return (
+                document.fonts.check('600 32px "Cormorant Garamond"') &&
+                document.fonts.check('400 16px "DM Sans"')
+              );
+            }),
+          );
+        }
+        assert.equal(
+          await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          true,
         );
-      }
-      assert.equal(
-        await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        true,
-      );
-      await pagina.screenshot({
-        path: join(saida, `depois-${perfil.id}-${largura}.png`),
-        animations: 'disabled',
-      });
-      if (perfil.n === 1) {
-        await pagina.getByLabel('Caso', { exact: true }).selectOption(p32);
-        await expect(pagina.getByRole('link', { name: 'Gabriel fictício' })).toHaveCount(0);
-        await pagina.getByLabel('Profissional', { exact: true }).selectOption(pessoa(2));
-        await expect(pagina.getByText('Nenhum turno com esses filtros')).toBeVisible();
-        await pagina.getByLabel('Caso', { exact: true }).selectOption('');
-        await pagina.getByLabel('Profissional', { exact: true }).selectOption('');
-        await pagina.getByRole('button', { name: 'Lista' }).click();
-        await expect(pagina.getByRole('link', { name: 'Marina fictícia' }).first()).toBeVisible();
-        await pagina.getByRole('button', { name: 'Dia' }).click();
-        await expect(pagina.getByText('Turno aberto')).toBeVisible();
-        await expect(pagina.getByText(/Desde.*03\/12.*22:00/)).toBeVisible();
-        await pagina.getByRole('button', { name: 'Semana' }).click();
-        await pagina.getByRole('button', { name: 'Período anterior' }).click();
-        await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
-        await pagina.route('**/api/agenda?**', (rota) => rota.abort(), { times: 1 });
-        await pagina.getByRole('button', { name: 'Próximo período' }).click();
-        await expect(pagina.getByRole('alert')).toContainText('Não foi possível carregar a Agenda');
-        await pagina.getByRole('button', { name: 'Tentar novamente' }).click();
-        await expect(pagina.getByRole('link', { name: 'Gabriel fictício' }).first()).toBeVisible();
-      }
-      if (perfil.n === 2 && largura === 1440) {
-        sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
+        await pagina.screenshot({
+          path: join(saida, `depois-${perfil.id}-${largura}.png`),
+          animations: 'disabled',
+        });
+        if (perfil.n === 1) {
+          await pagina.getByLabel('Caso', { exact: true }).selectOption(p32);
+          await expect(pagina.getByRole('link', { name: 'Gabriel fictício' })).toHaveCount(0);
+          await pagina.getByLabel('Profissional', { exact: true }).selectOption(pessoa(2));
+          await expect(pagina.getByText('Nenhum turno com esses filtros')).toBeVisible();
+          await pagina.getByLabel('Caso', { exact: true }).selectOption('');
+          await pagina.getByLabel('Profissional', { exact: true }).selectOption('');
+          await pagina.getByRole('button', { name: 'Lista' }).click();
+          await expect(pagina.getByRole('link', { name: 'Marina fictícia' }).first()).toBeVisible();
+          await pagina.getByRole('button', { name: 'Dia' }).click();
+          await expect(pagina.getByText('Turno aberto')).toBeVisible();
+          await expect(pagina.getByText(/Desde.*03\/12.*22:00/)).toBeVisible();
+          await pagina.getByRole('button', { name: 'Semana' }).click();
+          await pagina.getByRole('button', { name: 'Período anterior' }).click();
+          await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
+          await pagina.route('**/api/agenda?**', (rota) => rota.abort(), { times: 1 });
+          await pagina.getByRole('button', { name: 'Próximo período' }).click();
+          await expect(pagina.getByRole('alert')).toContainText(
+            'Não foi possível carregar a Agenda',
+          );
+          await pagina.getByRole('button', { name: 'Tentar novamente' }).click();
+          await expect(
+            pagina.getByRole('link', { name: 'Gabriel fictício' }).first(),
+          ).toBeVisible();
+        }
+        if (perfil.n === 2 && largura === 1440) {
+          sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
           revogado_por_usuario_id='${pessoa(1)}', motivo_revogacao_cifrado=motivo_concessao_cifrado
           where paciente_id='${p31}' and usuario_id='${pessoa(2)}'`);
-        const revogado = await direto(consulta);
-        assert.equal(revogado.status(), 200);
-        assert.deepEqual((await revogado.json()).dados, []);
-        assert.equal((await direto(`${consulta}&paciente_id=${p31}`)).status(), 403);
-        await pagina.getByRole('button', { name: 'Período anterior' }).click();
-        await pagina.getByRole('button', { name: 'Próximo período' }).click();
-        await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
-        sql(
-          `update identidade.sessao set encerrada_em=clock_timestamp() where session_id='${sessao(2)}'`,
-        );
-        assert.equal((await direto(consulta)).status(), 401);
+          const revogado = await direto(consulta);
+          assert.equal(revogado.status(), 200);
+          assert.deepEqual((await revogado.json()).dados, []);
+          assert.equal((await direto(`${consulta}&paciente_id=${p31}`)).status(), 403);
+          await pagina.getByRole('button', { name: 'Período anterior' }).click();
+          await pagina.getByRole('button', { name: 'Próximo período' }).click();
+          await expect(pagina.getByText('Sem turnos neste período')).toBeVisible();
+          sql(
+            `update identidade.sessao set encerrada_em=clock_timestamp() where session_id='${sessao(2)}'`,
+          );
+          assert.equal((await direto(consulta)).status(), 401);
+        }
+        assert.deepEqual(falhas, []);
+        console.log(`${perfil.id} ${largura}px: OK`);
+      } catch (erro) {
+        falhasDaMatriz.push(`${perfil.id} ${largura}px: ${String(erro)}`);
+      } finally {
+        await contexto.close();
       }
-      assert.deepEqual(falhas, []);
-      await contexto.close();
-      console.log(`${perfil.id} ${largura}px: OK`);
     }
   }
 } finally {
   await navegador.close();
 }
+assert.deepEqual(falhasDaMatriz, []);

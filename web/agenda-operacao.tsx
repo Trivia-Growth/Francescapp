@@ -16,7 +16,12 @@ const fuso = 'America/Sao_Paulo';
 const formatoDia = new Intl.DateTimeFormat('sv-SE', { timeZone: fuso });
 const offset = new Intl.DateTimeFormat('en-US', { timeZone: fuso, timeZoneName: 'longOffset' });
 const dataLonga = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', dateStyle: 'long' });
-const diaMes = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+const formatoPeriodo = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
 const diaSemana = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'short' });
 const horario = new Intl.DateTimeFormat('pt-BR', {
   timeZone: fuso,
@@ -154,7 +159,7 @@ export function AgendaOperacao({
   const periodo =
     visao === 'Dia'
       ? dataLonga.format(new Date(dia))
-      : `${diaMes.format(new Date(comeco))} a ${dataLonga.format(new Date(somarDias(comeco, 6)))}`;
+      : formatoPeriodo.formatRange(new Date(comeco), new Date(somarDias(comeco, 6)));
   const erro = atual && 'erro' in atual ? atual.erro : null;
   const excesso = erro instanceof FalhaApi && erro.codigo === 'limite_excedido';
   const recusado = erro instanceof FalhaApi && (erro.status === 401 || erro.status === 403);
@@ -206,10 +211,13 @@ export function AgendaOperacao({
           </div>
         </div>
         <div className="agenda-operacao-filtros">
-          <label>
-            {' '}
-            Caso
-            <select value={casoAtual} onChange={(e) => definirPaciente(e.target.value)}>
+          <div>
+            <label htmlFor="agenda-filtro-caso">Caso</label>
+            <select
+              id="agenda-filtro-caso"
+              value={casoAtual}
+              onChange={(e) => definirPaciente(e.target.value)}
+            >
               <option value="">Todos os casos</option>
               {[...casos]
                 .sort((a, b) => ordemNome.compare(a[1], b[1]))
@@ -219,12 +227,15 @@ export function AgendaOperacao({
                   </option>
                 ))}
             </select>
-          </label>
-          <label>
-            {' '}
-            Profissional
-            <select value={profissionalAtual} onChange={(e) => definirProfissional(e.target.value)}>
-              <option value="">Todos os profissionais</option>
+          </div>
+          <div>
+            <label htmlFor="agenda-filtro-profissional">Profissional</label>
+            <select
+              id="agenda-filtro-profissional"
+              value={profissionalAtual}
+              onChange={(e) => definirProfissional(e.target.value)}
+            >
+              <option value="">Toda a equipe</option>
               {[...equipe]
                 .sort((a, b) => ordemNome.compare(a[1], b[1]))
                 .map(([id, nome]) => (
@@ -233,7 +244,7 @@ export function AgendaOperacao({
                   </option>
                 ))}
             </select>
-          </label>
+          </div>
         </div>
       </div>
       <Esqueleto ocupado={!atual} aria-label="Turnos do período">

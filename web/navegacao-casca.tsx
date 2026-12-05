@@ -179,11 +179,13 @@ function Destino({
   seguir,
   trilho = false,
   resultado = false,
+  rotuloVisivel,
 }: {
   link: LinkCasca;
   seguir: SeguirLink;
   trilho?: boolean;
   resultado?: boolean;
+  rotuloVisivel?: string | undefined;
 }) {
   const [legendaDispensada, definirLegendaDispensada] = useState(false);
   const [sobPonteiro, definirSobPonteiro] = useState(false);
@@ -218,7 +220,7 @@ function Destino({
   const conteudo = (
     <>
       <Icone aria-hidden="true" size={20} strokeWidth={1.5} />
-      <span className="casca-rotulo">{rotulo}</span>
+      <span className="casca-rotulo">{rotuloVisivel ?? rotulo}</span>
       {trilho && !legendaDispensada ? (
         <span className="casca-rotulo-trilho" aria-hidden="true">
           {rotulo}
@@ -662,8 +664,16 @@ export function NavegacaoCasca({
     />
   );
   const trilho = recolhida && !estreita;
-  const links = (grupo: readonly LinkCasca[]) =>
-    grupo.map((link) => <Destino key={link.id} link={link} seguir={seguir} trilho={trilho} />);
+  const links = (grupo: readonly LinkCasca[], compacto = false) =>
+    grupo.map((link) => (
+      <Destino
+        key={link.id}
+        link={link}
+        seguir={seguir}
+        trilho={trilho}
+        rotuloVisivel={compacto && !familia && link.id === 'carteira' ? 'Pessoas' : undefined}
+      />
+    ));
   const lista = (rotulo: string, grupo: readonly LinkCasca[]) => (
     <ul className="casca-grupo" aria-label={rotulo}>
       {links(grupo).map((link) => (
@@ -769,7 +779,7 @@ export function NavegacaoCasca({
               data-familia={familia || undefined}
               aria-label="Área de trabalho"
             >
-              {links(principais)}
+              {links(principais, true)}
               {links(frequentesFamilia)}
               <button
                 type="button"

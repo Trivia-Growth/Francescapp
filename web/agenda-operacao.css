@@ -75,7 +75,7 @@
   padding-inline: .625rem;
 }
 
-.agenda-operacao-filtros label {
+.agenda-operacao-filtros > div {
   display: grid;
   gap: .25rem;
   flex: 1 1 9rem;
@@ -218,7 +218,7 @@
   .agenda-operacao-filtros {
     width: 100%;
   }
-  .agenda-operacao-filtros label {
+  .agenda-operacao-filtros > div {
     flex-basis: 8rem;
   }
   .agenda-operacao-turno {
