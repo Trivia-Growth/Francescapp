@@ -203,6 +203,14 @@ Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retif
 - O acesso é do perfil Financeiro (J7) e da Administradora. Família, CM e Profissional são negados no banco.
 - O anexo segue o padrão do comprovante de despesa.
 
+#### J12b · Registro fiscal
+
+A área Financeiro recebe a aba Notas fiscais. A NF emitida à família exige uma cobrança e pode apontar para um recebimento da mesma cobrança. NF ou recibo recebido do profissional referencia um turno encerrado com valor vigente na apuração. Sessões entram com J12c. O registro guarda número, data, valor e anexo; não emite nem envia documentos.
+
+A agregadora autentica a sessão e usa RPC atestada com as mesmas regras de audiência e perfil da receita. Os vínculos são conferidos antes do upload e na gravação. A reserva privada vincula a tentativa a um ID pré-gerado do Drive e ao digest do envio. Uma resposta perdida é recuperada pelo mesmo ID e a gravação só é confirmada após conferir os bytes em caso de repetição. O anexo tem o limite e os formatos do comprovante de despesa. A gravação registra a origem, o ator e o digest do arquivo. A abertura audita e revalida a audiência após a leitura do Drive. Família, CM e Profissional ficam fora do fluxo, mesmo com vínculo ao caso ou marca financeira legada.
+
+A Administradora configura `ffcm.financeiro.drive_pasta_raiz` em Configuração. Configure o ID do próprio Drive compartilhado dedicado. O servidor exige metadados de raiz compartilhada, verifica que o Drive clínico é outro e recusa ACL efetiva com destinatários além da conta de serviço. O fluxo reutiliza o adaptador e a credencial do Vault de Documentos. A aplicação não cria permissões e entrega o anexo exclusivamente pela rota autenticada. Verificar ACL, disponibilidade e consumo na liberação, antes de dados reais. A prova local usa dados fictícios, sem provisionar ou alterar o Drive de produção. Reservas sem registro correspondente identificam tentativas interrompidas para reconciliação administrativa; conservar os IDs enquanto houver possibilidade de retomada.
+
 ### 11. Busca global
 
 `POST /api/busca` é leitura no domínio `busca` da agregadora (E12). O corpo carrega o termo para mantê-lo fora da URL e dos logs. A resposta é privada e sem cache.
@@ -293,10 +301,9 @@ A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` 
 - **Microfone e destino externo.** O fluxo de transcrição existente controla a permissão, o descarte do áudio e a revisão. O registro rápido limita a gravação a 15 segundos e mantém a entrada manual quando a função síncrona excede o prazo. Confirmar a revisão prepara o texto para gravar no Diário. A publicação exige ação separada. A política do navegador permite solicitar o microfone somente na própria origem e reproduzir o original por URL de objeto local.
 - **Conteúdo configurável.** A chave de modelos usa o catálogo administrativo com versão e auditoria. A disponibilidade do Diário projeta orientações genéricas validadas. O navegador renderiza os valores como texto.
 
-## J12b · Registro fiscal
+### Controles de B6
 
-A área Financeiro recebe a aba Notas fiscais. A NF emitida à família exige uma cobrança e pode apontar para um recebimento da mesma cobrança. NF ou recibo recebido do profissional referencia um turno encerrado com valor vigente na apuração. Sessões entram com J12c. O registro guarda número, data, valor e anexo; não emite nem envia documentos.
-
-A agregadora autentica a sessão e usa RPC atestada com as mesmas regras de audiência e perfil da receita. Os vínculos são conferidos antes do upload e na gravação. A reserva privada vincula a tentativa a um ID pré-gerado do Drive e ao digest do envio. Uma resposta perdida é recuperada pelo mesmo ID e a gravação só é confirmada após conferir os bytes em caso de repetição. O anexo tem o limite e os formatos do comprovante de despesa. A gravação registra a origem, o ator e o digest do arquivo. A abertura audita e revalida a audiência após a leitura do Drive. Família, CM e Profissional ficam fora do fluxo, mesmo com vínculo ao caso ou marca financeira legada.
-
-A Administradora configura `ffcm.financeiro.drive_pasta_raiz` em Configuração. Configure o ID do próprio Drive compartilhado dedicado. O servidor exige metadados de raiz compartilhada, verifica que o Drive clínico é outro e recusa ACL efetiva com destinatários além da conta de serviço. O fluxo reutiliza o adaptador e a credencial do Vault de Documentos. A aplicação não cria permissões e entrega o anexo exclusivamente pela rota autenticada. Verificar ACL, disponibilidade e consumo na liberação, antes de dados reais. A prova local usa dados fictícios, sem provisionar ou alterar o Drive de produção. Reservas sem registro correspondente identificam tentativas interrompidas para reconciliação administrativa; conservar os IDs enquanto houver possibilidade de retomada.
+- A biblioteca armazena somente conteúdo geral do programa. Somente a Administradora vê os três exemplos pendentes e os modelos arquivados. A equipe admitida lê somente a última versão revisada e ativa. A Administradora confirma a revisão de cada nova versão antes que o CM possa escolhê-la.
+- Da mesma origem à agregadora `api`, a Edge verifica o usuário e atesta as escritas. A RPC confere sessão, papel e versão. O papel de execução pode ler e anexar versões com RLS forçada, sem escrita direta pelos papéis da API. A auditoria registra a ação administrativa, o ator e o identificador do modelo. A comparação de versões permite conferir quando o estado de revisão mudou.
+- A RPC do rascunho é leitura e exige vínculo vigente e CM atual do caso, inclusive substituição vigente. A gravação ocorre por item, no formulário normal de objetivos ou tarefas, usando os controles de autorização e recuperação existentes. Os itens salvos pertencem ao Plano do caso e não carregam vínculo com o modelo de origem.
+- O modelo fornece linha de base, resultado esperado e indicador como sugestões. Prazo específico, responsável e nível GAS pertencem ao caso.

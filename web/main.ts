@@ -1248,6 +1248,7 @@ async function comporSecaoTarefas(
   pacienteId: string,
   pendente: (valor: boolean) => void,
   acessoPerdido: (erro: unknown) => boolean,
+  sugestao?: import('./tarefas-cuidado.js').TarefaSugerida,
 ): Promise<ReactElement> {
   const [
     { TarefasComDisponibilidade },
@@ -1322,6 +1323,7 @@ async function comporSecaoTarefas(
           servico,
           acessoPerdido,
           alteracaoPendente: pendente,
+          sugestao,
         });
       },
     },
@@ -2294,13 +2296,24 @@ function secoesDaFicha(
               : {}),
           },
         };
-        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+          key: `${sessao?.session_id}:${aberto.pacienteId}`,
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,
           alteracaoPendente: pendente,
           ehFamilia: false,
           abrirCriacao,
+          modelos: {
+            api,
+            comporTarefa: (descricao, tarefaId, confirmada, cancelar) =>
+              comporSecaoTarefas(aberto.pacienteId, pendente, acessoPerdido, {
+                descricao,
+                tarefaId,
+                confirmada,
+                cancelar,
+              }),
+          },
           nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
           acompanharRevalidacao: () => {
             planoAberto = aberto;
@@ -2309,17 +2322,6 @@ function secoesDaFicha(
             };
           },
         });
-        return createElement(
-          'div',
-          { className: 'grid min-w-0 gap-sistema-4' },
-          createElement(RevisaoPlanoAssincrona, {
-            key: `${sessao?.session_id}:${aberto.pacienteId}`,
-            api,
-            pacienteId: aberto.pacienteId,
-            nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
-          }),
-          telaPlano,
-        );
       },
     },
     {
@@ -3774,6 +3776,10 @@ const areasAdministracao: AreaAdministracao[] = [
       // A configuração inclui retratos institucionais retirados a qualquer momento.
       // Ler o catálogo diretamente evita guardar bytes de imagens entre montagens.
       return createElement(TelaConfiguracaoSistema, {
+        apiModelos: api,
+        aoAlterarModelo: (pendente) => {
+          modeloAdminPendente = pendente;
+        },
         servico: {
           ...servico,
           gravar: async (entrada) => {
@@ -3903,6 +3909,8 @@ function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
   };
 }
 
+const avisoModeloPendente = 'As alterações não salvas no modelo de plano serão descartadas.';
+let modeloAdminPendente = false;
 let painelAdministracao: { area: string; desmontar: () => void } | null = null;
 let vistaReact: 'regras' | null = null;
 
@@ -3917,6 +3925,7 @@ function descartarAreaNaoPermitida(permitidas: AreaAdministracao[]): void {
 }
 
 function fecharAdministracao(): void {
+  modeloAdminPendente = false;
   painelAdministracao?.desmontar();
   painelAdministracao = null;
   elemento('administracao-conteudo').removeAttribute('aria-busy');
@@ -4846,6 +4855,7 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
     { abrirSeletor: entradaGeral && disponiveis.length > 1 },
   );
   if (painelAdministracao?.area === area.id) return;
+  modeloAdminPendente = false;
   // A equipe só é consultada pelas telas que trocam identificador por nome.
   if (['configuracao', 'integracoes', 'auditoria'].includes(area.id))
     nomeDoUsuarioNaEquipe.carregar(atual);
@@ -6250,6 +6260,17 @@ function aoHistorico(): void {
   const pendencia = fichaAtual?.pendencia();
   const mudouSecao =
     rota.tipo !== 'ficha' || rota.ficha.id !== pacienteId || rota.ficha.secao !== secao;
+  const admin = painelAdministracao;
+  if (modeloAdminPendente && admin && (rota.tipo !== 'administracao' || rota.area !== admin.area)) {
+    const destino = window.location.href;
+    void (async () => {
+      const permitido = await confirmarSaidaDaSecao(avisoModeloPendente);
+      if (painelAdministracao !== admin || window.location.href !== destino) return;
+      if (permitido) seguirHistoricoComFoco();
+      else trocarRota(`#administracao/${admin.area}`);
+    })();
+    return;
+  }
   if (mudouSecao && fichaAtual && pacienteId && secao && pendencia) {
     const destino = window.location.href;
     void (async () => {
@@ -6266,8 +6287,8 @@ function aoHistorico(): void {
   seguirHistoricoComFoco();
 }
 function executarNaCasca(acao: () => void): void {
-  const pendencia = pendenciaFicha();
-  if (!pendencia) {
+  const mensagem = pendenciaFicha()?.mensagem ?? (modeloAdminPendente ? avisoModeloPendente : null);
+  if (!mensagem) {
     fecharGavetaLateral();
     acao();
     return;
@@ -6277,7 +6298,7 @@ function executarNaCasca(acao: () => void): void {
   const rota = window.location.hash;
   void (async () => {
     if (
-      !(await confirmarSaidaDaSecao(pendencia.mensagem)) ||
+      !(await confirmarSaidaDaSecao(mensagem)) ||
       ficha !== fichaAtual ||
       versao !== revisao ||
       rota !== window.location.hash ||
@@ -6355,7 +6376,7 @@ elemento('administracao-abas').addEventListener('click', (evento) => {
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
   // Escolher no índice leva o foco ao título da área quando ela monta (revisão do #203).
-  irPara(alvo.hash, true);
+  executarNaCasca(() => irPara(alvo.hash, true));
 });
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
@@ -6424,7 +6445,8 @@ homeView.addEventListener('click', (evento) => {
     };
 });
 window.addEventListener('beforeunload', (evento) => {
-  if (!cadastroPendente && !cadastroEmRevalidacao && !pendenciaFicha()) return;
+  if (!cadastroPendente && !cadastroEmRevalidacao && !pendenciaFicha() && !modeloAdminPendente)
+    return;
   // Aviso é apenas mitigação: o navegador pode ignorá-lo e não há recuperação
   // após fechamento sem reconciliação autorizada no servidor.
   evento.preventDefault();

@@ -1,3 +1,4 @@
+import { caminhosModelosPlano } from '../../../packages/contracts/src/modelos-plano.ts';
 import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
 import { caminhosProgressoObjetivos } from '../../../packages/contracts/src/progresso-objetivos.ts';
@@ -49,6 +50,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'meus-casos',
   'operacao',
   'revisao-plano',
+  'modelos-plano',
   'progresso-objetivos',
   'tour',
 ];
@@ -151,6 +153,8 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
   // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
+  { padrao: caminhosModelosPlano.biblioteca, funcao: 'modelos-plano', destino: 'api' },
+  { padrao: caminhosModelosPlano.rascunho, funcao: 'modelos-plano', destino: 'api' },
   { padrao: caminhoBuscaGlobal, funcao: 'busca', destino: 'api' },
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
