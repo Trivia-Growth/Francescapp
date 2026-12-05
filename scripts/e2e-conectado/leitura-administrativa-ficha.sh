@@ -79,4 +79,5 @@ for tentativa in $(seq 1 45); do
   sleep 1
 done
 [ "${execucao:-}" = 1 ] || { echo 'A pilha D5 não ficou pronta.' >&2; exit 69; }
-node --experimental-transform-types --no-warnings scripts/e2e-conectado/leitura-administrativa-ficha.mjs
+"$local/com-trava.sh" testes "$local/guarda-local.sh" \
+  node --experimental-transform-types --no-warnings scripts/e2e-conectado/leitura-administrativa-ficha.mjs
