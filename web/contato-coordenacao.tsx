@@ -21,6 +21,8 @@ import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo, classesCampo, EnvelopeCampo } from './componentes/ui/campo.js';
 import { confirmarDescarte } from './confirmacao.js';
+import { criarServicoDiarioHttp } from './servico-diario-http.js';
+import { criarServicoTarefasHttp } from './servico-tarefas-http.js';
 import { criarServicoDocumentoPacienteHttp } from './servico-documento-paciente-http.js';
 
 type Identidade = { usuario_id: string; session_id: string };
@@ -95,7 +97,7 @@ export function FormularioContato({
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const controle = requisicao.current;
-    if (ocupado || recusado || conferir || !controle || controle.signal.aborted) return;
+    if (ocupado || recusado || !controle || controle.signal.aborted) return;
     const identidade = identidadeAtual();
     if (!identidade) return acessoPerdido(new FalhaApi('nao_autenticado', 401));
 
@@ -143,15 +145,18 @@ export function FormularioContato({
       esperado: 'confirmada' | 'cancelada',
     ) {
       try {
-        const atual = await api.consultarBarreiraTarefa();
-        if (!identidadeVigente() || atual.reserva?.id !== tarefa.reservaId) return;
-        await api.encerrarBarreiraTarefa({
-          epoca: atual.epoca,
-          reserva_id: tarefa.reservaId,
-          comando_id: crypto.randomUUID(),
-        });
+        let atual = await api.consultarBarreiraTarefa();
         if (!identidadeVigente()) return;
-        const { resultado_pendente: resultado } = await api.consultarBarreiraTarefa();
+        if (atual.reserva?.id === tarefa.reservaId) {
+          await api.encerrarBarreiraTarefa({
+            epoca: atual.epoca,
+            reserva_id: tarefa.reservaId,
+            comando_id: crypto.randomUUID(),
+          });
+          if (!identidadeVigente()) return;
+          atual = await api.consultarBarreiraTarefa();
+        }
+        const resultado = atual.resultado_pendente;
         if (
           identidadeVigente() &&
           resultado?.reserva_id === tarefa.reservaId &&
@@ -164,6 +169,33 @@ export function FormularioContato({
       }
     }
 
+    async function conferirEnvio(tarefa: NonNullable<EntradaContato['tarefa']>) {
+      // Encerrar a própria reserva impede que um envio em voo confirme depois da consulta.
+      await concluirReserva(tarefa, 'cancelada');
+      const barreira = await api.consultarBarreiraTarefa();
+      const registros = await criarServicoDiarioHttp(identidadeVigente).consultar(pacienteId);
+      if (!identidadeVigente()) return 'incerto';
+      if (
+        registros.some(
+          (registro) =>
+            registro.tarefa_id === tarefa.tarefaId &&
+            'contatoCoordenacao' in registro.conteudo &&
+            registro.conteudo.contatoCoordenacao,
+        )
+      ) {
+        await concluirReserva(tarefa, 'confirmada');
+        return 'confirmado';
+      }
+      if (barreira.epoca <= tarefa.geracaoReserva) return 'incerto';
+      const tarefas = await criarServicoTarefasHttp(identidadeVigente).consultarTarefas(
+        pacienteId,
+        controle.signal,
+      );
+      return identidadeVigente() && !tarefas.some(({ tarefa_id }) => tarefa_id === tarefa.tarefaId)
+        ? 'cancelado'
+        : 'incerto';
+    }
+
     const enviar = async (comando: EntradaContato, chave: string) => {
       tentativa.current = { entrada: comando, chave };
       await api.registrarContatoCoordenacao(pacienteId, comando, chave, controle.signal);
@@ -171,7 +203,19 @@ export function FormularioContato({
     definirOcupado(true);
     definirAviso('');
     try {
-      if (tentativa.current) {
+      if (conferir && tentativa.current?.entrada.tarefa) {
+        const estado = await conferirEnvio(tentativa.current.entrada.tarefa);
+        if (estado !== 'confirmado') {
+          if (estado === 'cancelado') {
+            tentativa.current = null;
+            definirConferir(false);
+            definirAviso('O envio anterior não foi gravado. Revise o rascunho e tente novamente.');
+          } else {
+            definirAviso('Ainda não foi possível confirmar o envio. Confira novamente.');
+          }
+          return;
+        }
+      } else if (tentativa.current) {
         await enviar(tentativa.current.entrada, tentativa.current.chave);
       } else if (gerarTarefa && entrada.data.proximoPasso) {
         const ciclo = criarCicloTarefaCuidado({
@@ -241,9 +285,7 @@ export function FormularioContato({
         const tarefa = tentativa.current?.entrada.tarefa;
         if (repetindo && tarefa) {
           definirConferir(true);
-          definirAviso(
-            'Confira o contato no Diário e a tarefa em Tarefas antes de iniciar outro envio.',
-          );
+          definirAviso('O resultado ainda precisa ser conferido antes de um novo envio.');
         } else {
           if (tarefa) await concluirReserva(tarefa, 'cancelada');
           tentativa.current = null;
@@ -366,8 +408,14 @@ export function FormularioContato({
         {aviso}
       </output>
       <div className="flex flex-wrap items-center gap-sistema-2">
-        <Botao peso="principal" tipo="submit" disabled={ocupado || recusado || conferir}>
-          {ocupado ? 'Registrando…' : tentativa.current ? 'Confirmar envio' : 'Registrar contato'}
+        <Botao peso="principal" tipo="submit" disabled={ocupado || recusado}>
+          {ocupado
+            ? 'Aguarde…'
+            : conferir
+              ? 'Conferir envio'
+              : tentativa.current
+                ? 'Confirmar envio'
+                : 'Registrar contato'}
         </Botao>
         {aoCancelar ? (
           <Botao

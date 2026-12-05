@@ -168,16 +168,24 @@ function provarPacoteMensalSeIntegrado(registroId: string) {
     return;
   }
   assert.match(registroId, /^[0-9a-f-]{36}$/i);
+  const compartilhado = crypto.randomUUID();
   assert.equal(
     sql(`
     begin;
+    insert into cadastro.diario_registro(id,paciente_id,tipo,autor_usuario_id)
+      values ('${compartilhado}','${caso}','evolucao_profissional','${pessoa(2)}');
+    insert into cadastro.diario_registro_versao(id,diario_registro_id,versao,estado,audiencia,conteudo_cifrado,criado_por_usuario_id)
+      select gen_random_uuid(),'${compartilhado}',1,'publicado','equipe_e_familia',conteudo_cifrado,'${pessoa(2)}'
+      from cadastro.diario_registro_versao where diario_registro_id='${registroId}' and versao=1;
+    set local "request.jwt.claims" = '{"sub":"${pessoa(2)}","role":"authenticated"}';
     set local role ffcmapp_relatorio_mensal_owner;
-    select not exists (
-      select 1 from jsonb_array_elements(operacao.pacote_relatorio_mensal(
+    with pacote as (
+      select jsonb_array_elements(operacao.pacote_relatorio_mensal(
         '${caso}', date_trunc('month', statement_timestamp() at time zone 'America/Sao_Paulo')::date
-      )->'evolucoes') item
-      where item->>'diario_registro_id' = '${registroId}'
-    );
+      )->'evolucoes') as item
+    )
+    select exists (select 1 from pacote where item->>'diario_registro_id' = '${compartilhado}')
+      and not exists (select 1 from pacote where item->>'diario_registro_id' = '${registroId}');
     rollback;`),
     't',
   );
