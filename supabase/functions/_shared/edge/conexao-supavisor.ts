@@ -123,7 +123,8 @@ export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): Cone
   }
 
   return Object.freeze({
-    options: Object.freeze(options),
+    // Destino sem senha: identifica o banco para caches por destino (cofre-nativo.ts).
+    options: Object.freeze({ ...options, host, port: porta, database: banco, user: usuario }),
     connect,
     async executarAutorizado<Linha extends pg.QueryResultRow>(
       entrada: ConsultaAutorizada,

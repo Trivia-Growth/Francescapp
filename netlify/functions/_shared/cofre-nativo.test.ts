@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
-import { describe, expect, it, vi } from 'vitest';
-import { carregarCofreNativo } from './cofre-nativo.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { carregarCofreNativo, entradasCofreNativo, esquecerCofreNativo } from './cofre-nativo.ts';
 
 const referencias = {
   keyIdAtiva: 'v1',
@@ -33,6 +33,9 @@ function criarPool() {
 }
 
 describe('cofre nativo', () => {
+  beforeEach(() => esquecerCofreNativo());
+  afterEach(() => vi.useRealTimers());
+
   it('compõe cifra e atestador com consultas parametrizadas e papéis restritos', async () => {
     const { pool, query, release } = criarPool();
     const { cifra, atestador } = await carregarCofreNativo(pool, referencias, 'v1');
@@ -70,6 +73,7 @@ describe('cofre nativo', () => {
     await expect(
       carregarCofreNativo(pool, referencias, 'v1', undefined, { v1: 'ffcmapp.cifra.hmac' }),
     ).rejects.toThrow('Chave criptográfica indisponível.');
+    esquecerCofreNativo(); // isolate novo: a janela não esconde o cofre fora do ar
     query.mockImplementation(async (sql) => {
       if (sql.includes('ler_chave_cifra_vault')) throw new Error();
       return { rows: [] };
@@ -161,6 +165,9 @@ describe('cofre nativo', () => {
         return { rows: [{ chave: new Uint8Array(32).fill(3) }] };
       return { rows: [] };
     });
+    // A troca no lugar vale quando a janela de 60 s do isolate vence.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 60_001);
     const rotacionado = await carregarCofreNativo(pool, referencias, 'v1');
     await expect(rotacionado.cursor.abrir(token, identidade)).rejects.toThrow();
   });
@@ -221,4 +228,314 @@ describe('cofre nativo', () => {
       }
     },
   );
+
+  describe('janela de 60 s por isolate (diagnóstico de 05/12/2026)', () => {
+    // A Nano entrava em swap com ~4 caminhos ao banco por pedido; a releitura das mesmas chaves
+    // a cada `/api/*` era um deles. Estes casos travam o que a janela pode e não pode fazer.
+    const identidade = {
+      usuarioId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      sessaoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    };
+    const aad = {
+      tabela: 'cadastro.portal_familia_publicacao',
+      registro_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      campo: 'conteudo',
+      formato: 1,
+    } as const;
+
+    const transacoes = (query: ReturnType<typeof criarPool>['query']) =>
+      query.mock.calls.filter(([sql]) => sql.startsWith('BEGIN'));
+
+    it('uma rajada simultânea e as cargas seguintes na janela abrem uma conexão só', async () => {
+      const { pool, query } = criarPool();
+      await Promise.all(
+        Array.from({ length: 5 }, () => carregarCofreNativo(pool, referencias, 'v1')),
+      );
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(1);
+      expect(query).toHaveBeenCalledTimes(6);
+    });
+
+    it('relê o cofre quando a janela vence e quando a referência ativa muda', async () => {
+      const { pool, query } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      await carregarCofreNativo(pool, referencias, 'v1');
+      vi.setSystemTime(Date.now() + 59_000);
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(1);
+      vi.setSystemTime(Date.now() + 1_001);
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(2);
+      await carregarCofreNativo(
+        pool,
+        {
+          ...referencias,
+          keyIdAtiva: 'v2',
+          referenciasCifra: { ...referencias.referenciasCifra, v2: 'ffcmapp.cifra.nova' },
+        },
+        'v1',
+      );
+      expect(transacoes(query)).toHaveLength(3);
+    });
+
+    it('não guarda falha: a carga seguinte tenta o cofre de novo', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      query.mockImplementationOnce(async () => {
+        throw new Error('fora do ar');
+      });
+      await expect(carregarCofreNativo(pool, referencias, 'v1')).rejects.toThrow(
+        'Chave criptográfica indisponível.',
+      );
+      query.mockImplementation(normal as never);
+      await expect(carregarCofreNativo(pool, referencias, 'v1')).resolves.toBeDefined();
+    });
+
+    it('falha ao decifrar ou ao abrir cursor descarta a entrada e força nova leitura', async () => {
+      const { pool, query } = criarPool();
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      const campo = await cofre.cifra.cifrar('conteúdo fictício', aad);
+      // Outro registro no AAD: a autenticação falha, como falharia com chave trocada no lugar.
+      await expect(
+        cofre.cifra.decifrar(campo, {
+          ...aad,
+          registro_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        }),
+      ).rejects.toThrow();
+      const depoisDecifrar = await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(2);
+      await expect(depoisDecifrar.cursor.abrir('adulterado', identidade)).rejects.toThrow();
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(3);
+    });
+
+    it('sucesso de verificação mantém a entrada e o pedido cancelado não recebe o cofre', async () => {
+      const { pool, query } = criarPool();
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      const campo = await cofre.cifra.cifrar('nome fictício', aad);
+      await expect(cofre.cifra.decifrar(campo, aad)).resolves.toBe('nome fictício');
+      const controle = new AbortController();
+      controle.abort();
+      await expect(carregarCofreNativo(pool, referencias, 'v1', controle.signal)).rejects.toThrow(
+        'Chave criptográfica indisponível.',
+      );
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(1);
+    });
+
+    it('um pedido cancelado não derruba a carga de quem ainda espera', async () => {
+      const { pool, query } = criarPool();
+      const controle = new AbortController();
+      const cancelado = carregarCofreNativo(pool, referencias, 'v1', controle.signal);
+      const esperando = carregarCofreNativo(pool, referencias, 'v1', new AbortController().signal);
+      controle.abort();
+      await expect(cancelado).rejects.toThrow('Chave criptográfica indisponível.');
+      await expect(esperando).resolves.toBeDefined();
+      expect(transacoes(query)).toHaveLength(1);
+    });
+
+    it('o limite vale no uso: material recebido e usado depois de 60 s é relido antes de operar', async () => {
+      // Revisão do #258: antes só a aquisição respeitava a janela.
+      const { pool, query } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      const tokenAntigo = await cofre.cursor.emitir(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        identidade,
+      );
+      expect(transacoes(query)).toHaveLength(1);
+      // HMAC trocado no lugar; o pedido continua com o mesmo objeto depois da janela.
+      query.mockImplementation(async (sql, args) => {
+        if (sql.includes('ler_chave_cifra_vault'))
+          return {
+            rows: [
+              {
+                chave: btoa(
+                  String.fromCharCode(
+                    ...new Uint8Array(32).fill(args?.[0]?.endsWith('hmac') ? 6 : 1),
+                  ),
+                ),
+              },
+            ],
+          };
+        if (sql.includes('ler_chave_atestado_vault'))
+          return { rows: [{ chave: new Uint8Array(32).fill(3) }] };
+        return { rows: [] };
+      });
+      vi.setSystemTime(Date.now() + 60_001);
+      await expect(cofre.cursor.abrir(tokenAntigo, identidade)).rejects.toThrow();
+      expect(transacoes(query)).toHaveLength(2);
+      const novo = await cofre.cursor.emitir('cccccccc-cccc-4ccc-8ccc-cccccccccccc', identidade);
+      esquecerCofreNativo();
+      const outroIsolate = await carregarCofreNativo(pool, referencias, 'v1');
+      await expect(outroIsolate.cursor.abrir(novo, identidade)).resolves.toBe(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      );
+    });
+
+    it('a janela conta da leitura do Vault: carga lenta não entrega material já vencido', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      let liberar!: () => void;
+      query.mockImplementationOnce(async (sql) => {
+        await new Promise<void>((resolver) => {
+          liberar = resolver;
+        });
+        return normal?.(sql) as never;
+      });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const carga = carregarCofreNativo(pool, referencias, 'v1');
+      await vi.waitFor(() => expect(liberar).toBeTypeOf('function'));
+      vi.setSystemTime(Date.now() + 70_000);
+      liberar();
+      const cofre = await carga;
+      vi.setSystemTime(Date.now() + 59_000);
+      await cofre.cifra.calcularHmac('comando');
+      expect(transacoes(query)).toHaveLength(1);
+    });
+
+    it('desvincula a entrada vencida sem nova requisição e retém no máximo 8 combinações', async () => {
+      const { pool } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(entradasCofreNativo()).toBe(1);
+      await vi.advanceTimersByTimeAsync(60_001);
+      expect(entradasCofreNativo()).toBe(0);
+      for (let i = 0; i < 10; i += 1) await carregarCofreNativo(pool, referencias, `v${i}`);
+      expect(entradasCofreNativo()).toBe(8);
+    });
+
+    it('destinos diferentes com as mesmas referências nunca compartilham material', async () => {
+      const a = criarPool();
+      const b = criarPool();
+      const destino = (host: string) =>
+        ({
+          options: {
+            connectionTimeoutMillis: 1000,
+            query_timeout: 1000,
+            host,
+            port: 6543,
+            database: 'postgres',
+            user: 'cofre',
+          },
+          connect: async () =>
+            Object.freeze({ query: host === 'a.example' ? a.query : b.query, release: vi.fn() }),
+        }) as unknown as Pool;
+      await carregarCofreNativo(destino('a.example'), referencias, 'v1');
+      await carregarCofreNativo(destino('b.example'), referencias, 'v1');
+      expect(transacoes(a.query)).toHaveLength(1);
+      expect(transacoes(b.query)).toHaveLength(1);
+      // Mesmo destino em outro objeto de conexão (Edge: um por domínio) compartilha.
+      await carregarCofreNativo(destino('a.example'), referencias, 'v1');
+      expect(transacoes(a.query)).toHaveLength(1);
+      // Sem destino declarado: entrada própria por objeto de conexão.
+      await carregarCofreNativo(a.pool, referencias, 'v1');
+      await carregarCofreNativo(b.pool, referencias, 'v1');
+      expect(transacoes(a.query)).toHaveLength(2);
+      expect(transacoes(b.query)).toHaveLength(2);
+    });
+
+    it('janela conta do início da primeira leitura de chave: atraso entre leituras encurta a janela', async () => {
+      // Reconferência do #258: a janela começava no fim da carga.
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      let leituras = 0;
+      query.mockImplementation(async (sql, args) => {
+        if (sql.includes('ler_chave_cifra_vault') && ++leituras === 2)
+          vi.setSystemTime(Date.now() + 5_000); // 5 s entre a 1ª e a 2ª chave
+        return normal?.(sql, args) as never;
+      });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      vi.setSystemTime(Date.now() + 55_001); // 60,001 s desde a 1ª leitura
+      await cofre.cifra.calcularHmac('comando');
+      expect(transacoes(query)).toHaveLength(2);
+    });
+
+    it('carga cujo material chega vencido falha fechada', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      let leituras = 0;
+      query.mockImplementation(async (sql, args) => {
+        if (sql.includes('ler_chave_cifra_vault') && ++leituras === 2)
+          vi.setSystemTime(Date.now() + 60_001);
+        return normal?.(sql, args) as never;
+      });
+      await expect(carregarCofreNativo(pool, referencias, 'v1')).rejects.toThrow(
+        'Chave criptográfica indisponível.',
+      );
+      expect(entradasCofreNativo()).toBe(0);
+    });
+
+    it('chave de idempotência confere a vigência no acesso e falha fechada fora da janela', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      query.mockImplementation(async (sql, args) =>
+        sql.includes('ler_chave_cifra_vault') && args?.[0]?.endsWith('idem-v1')
+          ? { rows: [{ chave: btoa(String.fromCharCode(...new Uint8Array(32).fill(4))) }] }
+          : (normal?.(sql, args) as never),
+      );
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1', undefined, {
+        v1: 'ffcmapp.cifra.idem-v1',
+      });
+      expect(Object.keys(cofre.chavesIdempotencia)).toEqual(['v1']);
+      expect(cofre.chavesIdempotencia.v1).toEqual(new Uint8Array(32).fill(4));
+      vi.setSystemTime(Date.now() + 60_001);
+      expect(() => Object.entries(cofre.chavesIdempotencia)).toThrow(
+        'Chave criptográfica indisponível.',
+      );
+    });
+
+    it('releitura no uso respeita o cancelamento do pedido', async () => {
+      const { pool, query } = criarPool();
+      const controle = new AbortController();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1', controle.signal);
+      vi.setSystemTime(Date.now() + 60_001);
+      controle.abort();
+      await expect(cofre.cifra.calcularHmac('comando')).rejects.toThrow(
+        'Chave criptográfica indisponível.',
+      );
+      expect(transacoes(query)).toHaveLength(1);
+    });
+
+    it('rajada de 9 combinações simultâneas: uma carga cada, sem cascata, 8 prontas retidas', async () => {
+      const { pool, query } = criarPool();
+      await Promise.all(
+        Array.from({ length: 9 }, (_, i) => carregarCofreNativo(pool, referencias, `v${i}`)),
+      );
+      expect(transacoes(query)).toHaveLength(9);
+      expect(entradasCofreNativo()).toBe(8);
+    });
+
+    it('entrada descartada cancela o temporizador de desvínculo', async () => {
+      const { pool } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      expect(vi.getTimerCount()).toBe(1);
+      await expect(cofre.cursor.abrir('adulterado', identidade)).rejects.toThrow();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(entradasCofreNativo()).toBe(0);
+    });
+
+    it('entrega cópias das chaves de idempotência: zerar uma não corrompe a próxima carga', async () => {
+      const { pool, query } = criarPool();
+      query.mockImplementation(async (sql, args) => {
+        if (sql.includes('ler_chave_cifra_vault')) {
+          const byte = args?.[0]?.endsWith('hmac') ? 2 : args?.[0]?.endsWith('idem-v1') ? 4 : 1;
+          return { rows: [{ chave: btoa(String.fromCharCode(...new Uint8Array(32).fill(byte))) }] };
+        }
+        if (sql.includes('ler_chave_atestado_vault'))
+          return { rows: [{ chave: new Uint8Array(32).fill(3) }] };
+        return { rows: [] };
+      });
+      const versoes = { v1: 'ffcmapp.cifra.idem-v1' };
+      const primeiro = await carregarCofreNativo(pool, referencias, 'v1', undefined, versoes);
+      primeiro.chavesIdempotencia.v1?.fill(0);
+      const segundo = await carregarCofreNativo(pool, referencias, 'v1', undefined, versoes);
+      expect(segundo.chavesIdempotencia.v1).toEqual(new Uint8Array(32).fill(4));
+    });
+  });
 });
