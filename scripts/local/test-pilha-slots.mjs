@@ -358,3 +358,27 @@ test('FFCM_PILHA_FORCAR com FFCM_PILHA_SLOT para a pilha registrada antes de ass
     /supabase stop --project-id ffcmapp-outro-0000-s2 --no-backup[\s\S]*subir slot=2/,
   );
 });
+
+test('fim do rodar encerra o que o comando deixou em segundo plano (grupo do comando, sob dash)', async () => {
+  const marca = join(casa, 'pid-de-fundo');
+  const resultado = rodar([
+    'rodar',
+    'sessao',
+    'sh',
+    '-c',
+    `sleep 60 >/dev/null 2>&1 & echo $! > "${marca}"`,
+  ]);
+  assert.equal(resultado.status, 0, resultado.stderr);
+  const pid = Number(readFileSync(marca, 'utf8'));
+  let vivo = true;
+  for (let i = 0; i < 20 && vivo; i++) {
+    try {
+      process.kill(pid, 0);
+      await new Promise((r) => setTimeout(r, 100));
+    } catch {
+      vivo = false;
+    }
+  }
+  if (vivo) process.kill(pid, 'SIGKILL');
+  assert.equal(vivo, false, 'processo de fundo do comando sobreviveu ao rodar');
+});
