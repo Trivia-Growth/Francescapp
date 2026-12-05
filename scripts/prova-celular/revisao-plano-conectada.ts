@@ -293,7 +293,11 @@ try {
       await plano.getByRole('button', { name: 'Registrar revisão' }).click();
       const confirmar = plano.getByRole('button', { name: 'Confirmar revisão' });
       await expect(confirmar).toBeFocused();
-      const [registro] = await Promise.all([aguardarGravacao(), confirmar.press('Enter')]);
+      await expect(confirmar).toBeEnabled();
+      const [registro] = await Promise.all([
+        aguardarGravacao(),
+        integradaCentral ? confirmar.click() : confirmar.press('Enter'),
+      ]);
       assert.equal(registro.status(), 200, await registro.text());
       await expect(plano.getByText('Revisão registrada.')).toBeVisible();
       await expect(plano.getByText(/Próxima revisão em/)).toBeVisible();
