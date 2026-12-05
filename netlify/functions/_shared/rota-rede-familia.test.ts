@@ -56,6 +56,8 @@ function montar(dadosRpc: unknown, opcoes: { erroRpc?: boolean; usuario?: boolea
         headers: cabecalhos,
       }),
       {
+        fonte: {},
+        caminho: `/api/familiar/pacientes/${paciente}/rede`,
         padrao: '/api/familiar/pacientes/:paciente_id/rede',
         parametros: { paciente_id: paciente },
       },
