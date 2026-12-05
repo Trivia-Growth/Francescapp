@@ -179,6 +179,7 @@ describe('quem alcança a seção de dados da família', () => {
       const detalhe = `${carteira}/${caso}`;
       const portal = `${detalhe}/portal`;
       const avisos = `${detalhe}/avisos`;
+      const rede = `${detalhe}/rede`;
       const plano = `/api/pacientes/${caso}/plano`;
       const acompanhamento = `${detalhe}/acompanhamento`;
       const turno = `/api/pacientes/${caso}/ultimo-turno-compartilhado`;
@@ -274,6 +275,7 @@ describe('quem alcança a seção de dados da família', () => {
         `GET ${acompanhamento}`,
         `GET ${turno}`,
         `GET ${avisos}`,
+        `GET ${rede}`,
       ];
       if (!portalAtivo) fontes.push(`GET ${detalhe}`);
       expect(pedidos.slice(2).sort()).toEqual(fontes.sort());

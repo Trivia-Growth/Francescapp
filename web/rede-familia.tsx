@@ -53,11 +53,11 @@ export function SecaoRedeFamilia({ acesso }: { acesso: AcessoRedeFamilia }) {
       },
       (erro: unknown) => {
         if (controle.signal.aborted) return;
-        if (erro instanceof FalhaApi && erro.status === 404) definirEstado({ fase: 'ausente' });
-        else if (
-          erro instanceof FalhaApi &&
-          (erro.status === 401 || erro.status === 403 || erro.exigeReautenticacao)
-        ) {
+        // 404 (interruptor) e 403 (recusa só desta leitura) somem com a seção sem derrubar
+        // o Portal; a perda do caso inteiro é decidida pelas leituras principais.
+        if (erro instanceof FalhaApi && (erro.status === 404 || erro.status === 403))
+          definirEstado({ fase: 'ausente' });
+        else if (erro instanceof FalhaApi && (erro.status === 401 || erro.exigeReautenticacao)) {
           definirEstado({ fase: 'ausente' });
           acesso.aoPerderAcesso(erro);
         } else definirEstado({ fase: 'erro' });
