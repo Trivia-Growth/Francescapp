@@ -544,6 +544,46 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/agenda/compromissos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/agenda/compromissos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_CFF7AC6362B3C3D4F672DBB8"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/compromissos/:compromisso_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/agenda/compromissos/:compromisso_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_71E47F0A14AE9E7487327184"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/remarcacoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/agenda/remarcacoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_528A36C438C60C4D6A4D835E"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/agenda/remarcacoes/:pedido_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/agenda/remarcacoes/:pedido_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_EC8C4FC6AD457BC38E4814C8"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/compromissos/:compromisso_id/remarcacao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/compromissos/:compromisso_id/remarcacao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_6DC1A2DA322EE54F13C1007F"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/operacao/atencao"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/operacao/atencao"
   status = 200
@@ -1597,6 +1637,14 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_ROTA_DF26B93C2782E5DECD4DD3D5"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/equipe-catalogo"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/equipe-catalogo"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_328F662A1667074CDFE49C51"
   headers = { x-region = "sa-east-1" }
 
 # <<< encaminhamento-api

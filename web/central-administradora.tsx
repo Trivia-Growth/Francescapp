@@ -1,3 +1,4 @@
+import { NumeroContado } from './componentes/ui/numero-contado.js';
 import {
   ArrowRight,
   BellRing,
@@ -25,6 +26,7 @@ import {
 import { rotulosSituacao } from './acompanhamento-caso.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { rotulosEtapa } from './linhas-carteira.js';
 import './estilos/central-administradora.css';
@@ -163,7 +165,7 @@ function PainelAtencao({
         </p>
       ) : null}
       {leitura.estado === 'carregando' ? (
-        <output>Carregando os casos que pedem atenção…</output>
+        <EsperaComForma forma="linhas" rotulo="Carregando os casos que pedem atenção…" />
       ) : null}
       {leitura.estado === 'erro' ? (
         <Falha
@@ -347,7 +349,7 @@ function PainelOperacao({
         {dados ? <p className="francescato-escopo">{dataCurta(dados.data)}</p> : null}
       </header>
       {leitura.estado === 'carregando' ? (
-        <output>Carregando os indicadores de operação…</output>
+        <EsperaComForma forma="indicadores" rotulo="Carregando os indicadores de operação…" />
       ) : null}
       {leitura.estado === 'erro' ? (
         <Falha
@@ -365,7 +367,9 @@ function PainelOperacao({
             <Users size={22} aria-hidden="true" />
             <dt>Casos cadastrados</dt>
             <dd>
-              <strong>{dados.casos.total}</strong>
+              <strong>
+                <NumeroContado chave="central-casos" valor={dados.casos.total} />
+              </strong>
               {situacoes.length ? <small>{situacoes.join(' · ')}</small> : null}
             </dd>
           </div>
@@ -373,7 +377,9 @@ function PainelOperacao({
             <CalendarDays size={22} aria-hidden="true" />
             <dt>Turnos previstos hoje</dt>
             <dd>
-              <strong>{dados.turnos.previstos_hoje}</strong>
+              <strong>
+                <NumeroContado chave="central-previstos" valor={dados.turnos.previstos_hoje} />
+              </strong>
               <small>
                 {dados.turnos.em_andamento} em andamento · {dados.turnos.encerrados_hoje}{' '}
                 {dados.turnos.encerrados_hoje === 1 ? 'encerrado' : 'encerrados'}
