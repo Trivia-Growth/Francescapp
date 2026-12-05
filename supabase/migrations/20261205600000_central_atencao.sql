@@ -155,12 +155,14 @@ with parametros as (
 ), pendencia as (
   select c.id as paciente_id, min(case
       when d->>'tipo' = 'revisao_proxima' then substr(d->>'chave_origem', 9)::date
-      when d->>'tipo' = 'tarefa_atrasada' then (d->>'tratada_em')::timestamptz::date
+      when d->>'tipo' = 'tarefa_atrasada'
+        then ((d->>'tratada_em')::timestamptz at time zone 'America/Sao_Paulo')::date
       else nullif(d->>'desde', '')::date end) as desde
   from casos c
   cross join lateral jsonb_array_elements(cadastro.sinal_operacional_caso(c.id)->'pendencias') d
   where d->>'estado' <> 'resolvida'
-    and (d->>'tipo' <> 'revisao_proxima' or substr(d->>'chave_origem', 9)::date < (select hoje from parametros))
+    and case when d->>'tipo' = 'revisao_proxima'
+      then substr(d->>'chave_origem', 9)::date < (select hoje from parametros) else true end
   group by c.id
 ), familia as (
   select f.paciente_id, min(f.registrado_em) as desde from vigentes f
@@ -412,10 +414,13 @@ begin
             select e.etapa, count(*) as n from etapas e where e.etapa is not null group by e.etapa) x) end),
       'turnos', jsonb_build_object(
         'previstos_hoje', (select count(*) from escala),
-        'em_andamento', (select count(*) from cadastro.turno t where t.situacao = 'aberto' and t.aberto_em >= inicio),
+        -- Plantão noturno segue em andamento; "não encerrado" é o aberto há mais de 24 h.
+        'em_andamento', (select count(*) from cadastro.turno t where t.situacao = 'aberto'
+          and t.aberto_em >= statement_timestamp() - interval '24 hours'),
         'encerrados_hoje', (select count(*) from cadastro.turno t
           where t.situacao = 'encerrado' and t.encerrado_em >= inicio and t.encerrado_em < fim),
-        'nao_encerrados', (select count(*) from cadastro.turno t where t.situacao = 'aberto' and t.aberto_em < inicio)),
+        'nao_encerrados', (select count(*) from cadastro.turno t where t.situacao = 'aberto'
+          and t.aberto_em < statement_timestamp() - interval '24 hours')),
       'retorno_familia', jsonb_build_object(
         'aguardando', (select count(*) from pedidos p where not exists (select 1 from respostas r where r.relato = p.id)),
         'mais_antigo', (select to_char(min(p.criado_em at time zone 'America/Sao_Paulo'), 'YYYY-MM-DD') from pedidos p

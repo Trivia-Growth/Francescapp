@@ -83,7 +83,7 @@ it('a falha dos indicadores não apaga os casos em atenção e oferece nova tent
   expect(await screen.findByText('Os indicadores de operação estão indisponíveis.')).toBeTruthy();
   expect(screen.getByText('Maria Fictícia')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-  expect(await screen.findByText('Casos acompanhados')).toBeTruthy();
+  expect(await screen.findByText('Casos cadastrados')).toBeTruthy();
   expect(screen.getByText('Maria Fictícia')).toBeTruthy();
 });
 

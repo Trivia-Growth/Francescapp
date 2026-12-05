@@ -180,7 +180,7 @@
   min-inline-size: 0;
 }
 
-:is(.central-etapas, .central-carga) h4 {
+:is(.central-etapas, .central-carga) :is(h3, h4) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -188,7 +188,7 @@
   font: 600 1.375rem / 1.2 var(--font-display);
 }
 
-:is(.central-etapas, .central-carga) h4 svg {
+:is(.central-etapas, .central-carga) :is(h3, h4) svg {
   color: var(--color-francescato-dourado);
 }
 
@@ -274,9 +274,12 @@
 }
 
 @media (max-width: 479px) {
-  .central-carga-tabela thead th:last-child,
-  .central-carga-tabela td:last-child {
-    display: none;
+  .central-carga-tabela :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  .central-carga-tabela thead th {
+    white-space: normal;
   }
 
   .central-motivos {

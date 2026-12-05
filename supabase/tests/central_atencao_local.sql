@@ -26,6 +26,18 @@ begin
   return resposta;
 end $$;
 
+-- Atestado assinado para outra operação: o banco recusa.
+create function pg_temp.pedir_com(rpc text, sid uuid, operacao text) returns jsonb language plpgsql as $$
+declare resposta jsonb; pedido uuid := gen_random_uuid(); transporte jsonb;
+begin
+  transporte := public.acessos_assinar_fixture(jsonb_build_object('request_id', pedido), operacao);
+  set local role authenticated;
+  if rpc = 'atencao' then resposta := api.operacao_atencao(sid, pedido, transporte);
+  else resposta := api.operacao_indicadores(sid, pedido, transporte); end if;
+  reset role;
+  return resposta;
+end $$;
+
 -- Instante ao meio-dia de São Paulo, `dias` antes de hoje: evita a virada do dia civil.
 create function pg_temp.dia(dias integer) returns timestamptz language sql as $$
   select (((clock_timestamp() at time zone 'America/Sao_Paulo')::date - dias)::timestamp + time '12:00')
@@ -167,12 +179,16 @@ begin
     or pg_temp.pedir('atencao', sid_admin, assinar => false)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.pedir('indicadores', sid_admin, assinar => false)#>>'{erro,codigo}' is distinct from 'sem_permissao'
     or pg_temp.pedir('atencao', gen_random_uuid())#>>'{erro,codigo}' is distinct from 'nao_autenticado'
+    or pg_temp.pedir_com('atencao', sid_admin, 'api.operacao_indicadores')#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    or pg_temp.pedir_com('indicadores', sid_admin, 'api.agenda_periodo')#>>'{erro,codigo}' is distinct from 'sem_permissao'
   then raise exception 'CENTRAL_ENTRADA'; end if;
 
   -- Indicadores de operação, sem financeiro.
   insert into cadastro.turno(id, paciente_id, profissional_usuario_id, aberto_em, encerrado_em, situacao, parametros)
     values (gen_random_uuid(), pa, profissional, pg_temp.dia(0) - interval '1 hour', null, 'aberto', '{}'),
-           (gen_random_uuid(), pb, colega, pg_temp.dia(2), null, 'aberto', '{}');
+           (gen_random_uuid(), pb, colega, pg_temp.dia(2), null, 'aberto', '{}'),
+           -- Plantão noturno aberto há menos de 24 h continua em andamento.
+           (gen_random_uuid(), pf, admin, clock_timestamp() - interval '10 hours', null, 'aberto', '{}');
   insert into cadastro.turno_escala_versao(escala_id, versao, anterior, paciente_id, profissional_previsto_usuario_id,
     inicio_previsto, fim_previsto, tipo, autor_usuario_id)
     values (gen_random_uuid(), 1, null, pa, profissional, pg_temp.dia(0), pg_temp.dia(0) + interval '6 hours', 'previsto', admin),
@@ -187,6 +203,10 @@ begin
     values (gen_random_uuid(), pa, 1, 'ativo', colega, '46000000-0000-4000-8000-000000000001', admin),
            (gen_random_uuid(), pc, 1, 'ativo', profissional, '46000000-0000-4000-8000-000000000003', admin),
            (gen_random_uuid(), pf, 1, 'ativo', colega, '46000000-0000-4000-8000-000000000006', admin);
+  -- C ganha revisão vencida: a carga do profissional passa a mostrar pendência vencida.
+  insert into cadastro.acordo_acompanhamento(id, paciente_id, versao, dias_entre_atualizacoes,
+    dias_antecedencia_revisao, dias_retorno_encaminhamento, proxima_revisao_em, ator_usuario_id)
+    values (gen_random_uuid(), pc, 1, null, 5, 30, (pg_temp.data(2))::date, admin);
   r := pg_temp.pedir('indicadores', sid_admin);
   if r->>'data' is distinct from pg_temp.data(0)
     or r#>>'{casos,total}' is distinct from '5'
@@ -194,7 +214,7 @@ begin
     or r#>>'{casos,por_situacao,ativo}' is distinct from '3'
     or r#>>'{casos,sem_situacao}' is distinct from '1'
     or r#>'{casos,por_etapa}' is distinct from '{}'::jsonb
-    or r->'turnos' is distinct from '{"previstos_hoje":1,"em_andamento":1,"encerrados_hoje":0,"nao_encerrados":1}'::jsonb
+    or r->'turnos' is distinct from '{"previstos_hoje":1,"em_andamento":2,"encerrados_hoje":0,"nao_encerrados":1}'::jsonb
     -- B2: A aguarda há 2 dias; B foi respondido em 24 h, dentro dos 30 dias.
     or r->'retorno_familia' is distinct from jsonb_build_object('aguardando', 1, 'mais_antigo', pg_temp.data(2),
       'respondidos_30d', 1, 'mediana_horas_30d', 24.0)
@@ -204,7 +224,7 @@ begin
     or (r#>'{equipe,responsaveis,0}') - 'nome' is distinct from jsonb_build_object('responsavel_id', colega,
       'casos', 2, 'em_atencao', 1, 'com_pendencia_vencida', 0)
     or (r#>'{equipe,responsaveis,1}') - 'nome' is distinct from jsonb_build_object('responsavel_id', profissional,
-      'casos', 1, 'em_atencao', 1, 'com_pendencia_vencida', 0)
+      'casos', 1, 'em_atencao', 1, 'com_pendencia_vencida', 1)
     or not (r#>'{equipe,responsaveis,0}' ? 'nome')
     or r::text ~ 'valor|recebid|repasse|despesa'
   then raise exception 'CENTRAL_INDICADORES: %', r; end if;
@@ -223,6 +243,7 @@ begin
   grant execute on function operacao.planos_vencidos(uuid[]) to ffcmapp_central_atencao_owner;
   r := pg_temp.pedir('atencao', sid_admin, jsonb_build_object('paciente_id', pc));
   if r#>'{casos,0,motivos}' is distinct from jsonb_build_array(
+      jsonb_build_object('motivo', 'pendencia_vencida', 'desde', pg_temp.data(2)),
       jsonb_build_object('motivo', 'plano_vencido', 'desde', to_char(current_date - 5, 'YYYY-MM-DD')),
       jsonb_build_object('motivo', 'sem_registro', 'desde', null))
   then raise exception 'CENTRAL_EXTENSAO: %', r; end if;

@@ -328,7 +328,7 @@ try {
             animations: 'disabled',
           });
           await pagina.getByRole('button', { name: 'Tentar novamente' }).click();
-          await expect(pagina.getByText('Casos acompanhados')).toBeVisible();
+          await expect(pagina.getByText('Casos cadastrados')).toBeVisible();
 
           // X alterado pela tela de Configuração, com versão e auditoria do catálogo.
           await pagina.route(`**${caminhoConfiguracao}`, async (rota) => {

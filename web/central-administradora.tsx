@@ -146,8 +146,9 @@ function PainelAtencao({
         <Titulo id="central-atencao" tabIndex={-1} ref={titulo}>
           <BellRing size={22} aria-hidden="true" /> Pedem atenção
           {dados ? (
-            <span className="central-contagem" aria-label={`${dados.total} casos`}>
+            <span className="central-contagem">
               {dados.total}
+              <span className="sr-only"> {dados.total === 1 ? 'caso' : 'casos'}</span>
             </span>
           ) : null}
         </Titulo>
@@ -223,16 +224,18 @@ export function duracao(horas: number): string {
 function CargaPorResponsavel({
   equipe,
   aoAbrirCarteiraResponsavel,
+  Titulo,
 }: {
+  Titulo: 'h3' | 'h4';
   equipe: IndicadoresOperacao['equipe'];
   aoAbrirCarteiraResponsavel: ((id: string) => void) | undefined;
 }) {
   return (
     <section className="francescato-painel central-carga" aria-labelledby="central-carga">
       <header className="francescato-painel-cabecalho">
-        <h4 id="central-carga">
+        <Titulo id="central-carga">
           <Users size={20} aria-hidden="true" /> Carga por Case Manager
-        </h4>
+        </Titulo>
       </header>
       {equipe.responsaveis.length ? (
         <table className="central-carga-tabela" aria-labelledby="central-carga">
@@ -312,6 +315,7 @@ function PainelOperacao({
       }))
     : null;
   const maiorEtapa = etapas ? Math.max(1, ...etapas.map((e) => e.quantidade)) : 1;
+  const Detalhe = Titulo === 'h2' ? 'h3' : 'h4';
   return (
     <section className="central-operacao" aria-labelledby="central-operacao">
       <header className="francescato-painel-cabecalho">
@@ -337,7 +341,7 @@ function PainelOperacao({
         <dl className="francescato-indicadores central-indicadores">
           <div>
             <Users size={22} aria-hidden="true" />
-            <dt>Casos acompanhados</dt>
+            <dt>Casos cadastrados</dt>
             <dd>
               <strong>{dados.casos.total}</strong>
               {situacoes.length ? <small>{situacoes.join(' · ')}</small> : null}
@@ -363,7 +367,7 @@ function PainelOperacao({
             <dt>Turnos não encerrados</dt>
             <dd>
               <strong>{dados.turnos.nao_encerrados}</strong>
-              <small>Abertos em dias anteriores</small>
+              <small>Abertos há mais de 24 h</small>
             </dd>
           </div>
           <div data-alerta={dados.retorno_familia.aguardando > 0 ? '' : undefined}>
@@ -388,9 +392,9 @@ function PainelOperacao({
         <div className="central-detalhes" data-com-etapas={etapas ? '' : undefined}>
           {etapas ? (
             <section className="francescato-painel central-etapas" aria-labelledby="central-etapas">
-              <h4 id="central-etapas">
+              <Detalhe id="central-etapas">
                 <ClipboardList size={20} aria-hidden="true" /> Casos por etapa
-              </h4>
+              </Detalhe>
               <ul>
                 {etapas.map(({ etapa, quantidade }) => (
                   <li key={etapa}>
@@ -408,6 +412,7 @@ function PainelOperacao({
             </section>
           ) : null}
           <CargaPorResponsavel
+            Titulo={Detalhe}
             equipe={dados.equipe}
             aoAbrirCarteiraResponsavel={aoAbrirCarteiraResponsavel}
           />

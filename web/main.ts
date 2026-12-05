@@ -3935,7 +3935,12 @@ function fecharHome(): void {
 
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
-  if (revisaoAvisosConcluida === revisaoAvisos && resumoCarteira && !resumoCarteira.emVoo)
+  // A Central (J3) não mostra o resumo da carteira: só espera os avisos.
+  const central = sessao?.usuario.perfil === 'administrador';
+  if (
+    revisaoAvisosConcluida === revisaoAvisos &&
+    (central || (resumoCarteira && !resumoCarteira.emVoo))
+  )
     homeEditorial.liberarRecortes = true;
   // A Home oferece a verificação. O editor só abre na Agenda depois da nova leitura
   // autorizada e da confirmação de que a conta pode iniciar uma operação.
@@ -4469,7 +4474,7 @@ function mostrarHome(): void {
     ...comandos,
     ...(!registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
   };
-  atualizarResumoCarteira(false);
+  if (sessao.usuario.perfil !== 'administrador') atualizarResumoCarteira(false);
   desenharHomeEditorial();
   atualizarAgenda();
 }

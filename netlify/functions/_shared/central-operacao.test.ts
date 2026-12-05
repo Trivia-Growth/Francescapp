@@ -78,6 +78,32 @@ it('Administradora recebe os casos em atenção com o nome projetado no servidor
   expect(rpc).toHaveBeenCalledWith('operacao_atencao', expect.anything());
 });
 
+it('um nome de caso que não decifra não derruba o bloco de atenção', async () => {
+  const { atender } = montar({
+    dias_sem_registro: 7,
+    total: 1,
+    proximo_cursor: null,
+    casos: [{ paciente_id: caso, motivos: [{ motivo: 'sem_registro', desde: null }] }],
+    pacientes: [
+      {
+        paciente_id: caso,
+        nome: {
+          formato: 1,
+          key_id: 'fixture',
+          nonce: 'AAAAAAAAAAAAAAAA',
+          ciphertext: 'YQ',
+          tag: 'AAAAAAAAAAAAAAAAAAAAAA',
+        },
+        nome_preferencia: null,
+        versao: 1,
+      },
+    ],
+  });
+  const resposta = await atender('/api/operacao/atencao');
+  expect(resposta.status).toBe(200);
+  expect((await resposta.json()).dados.casos[0].paciente_nome).toBe('Nome indisponível');
+});
+
 it('indicadores aceitam só o formato operacional e projetam o nome do Case Manager', async () => {
   const cm = '10000000-0000-4000-8000-000000000004';
   const operacao = '30000000-0000-4000-8000-000000000004';

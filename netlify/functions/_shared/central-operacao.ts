@@ -50,9 +50,14 @@ async function projetarAtencao(resposta: unknown, cifra: Cofre['cifra']) {
   const { pacientes, casos, ...resto } = atencaoRpc.parse(resposta);
   const nomes = new Map(
     await Promise.all(
+      // Um nome que não decifra vira rótulo de reserva: não derruba o bloco inteiro.
       pacientes.map(async (paciente) => {
-        const p = await projetarPacienteBasicoExperimental(paciente, cifra);
-        return [p.id, p.nome_preferencia || p.nome] as const;
+        try {
+          const p = await projetarPacienteBasicoExperimental(paciente, cifra);
+          return [p.id, p.nome_preferencia || p.nome] as const;
+        } catch {
+          return [paciente.paciente_id, 'Nome indisponível'] as const;
+        }
       }),
     ),
   );
