@@ -23,6 +23,8 @@ exec scripts/local/pilha.sh rodar plano -- sh -c '
   drive=$(head -n 1 "$log/drive.log")
   case "$drive" in http://127.0.0.1:*) ;; *) echo "Drive local indisponível" >&2; exit 1 ;; esac
   export FFCM_PROVA_DRIVE="$drive"
+  # A agregadora Deno recebe o override final. O servidor web mantém o stub
+  # geral dele no slot para as demais rotas e apenas encaminha o Financeiro.
   scripts/local/pilha.sh servir api FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true     FFCM_PACIENTES_ATIVADO=true FFCM_FINANCEIRO_ATIVO=true FFCM_AUTH_FAMILIAR_ATIVADO=true     FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_CONSULTA_PACIENTE_FAMILIAR=true     FFCM_INTEGRACOES_STUB_URL="$drive" >"$log/servidor.log" 2>&1 &
   servidor=$!
   for i in $(seq 1 60); do

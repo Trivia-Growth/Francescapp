@@ -4,6 +4,7 @@ import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { statusErroHttp } from '../../packages/contracts/src/erros.ts';
 import { caminhoNotasFiscais } from '../../packages/contracts/src/financeiro-notas-fiscais.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
@@ -181,6 +182,17 @@ async function provar() {
     update identidade.concessao_equipe set perfil='financeiro', habilitado_financeiro=false where usuario_id='${pessoa(5)}';
     update public.usuario set perfil='financeiro', ativo=true where id='${pessoa(5)}';
     update identidade.sessao set encerrada_em=null where session_id='${sessao(4)}';
+    insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+      values(gen_random_uuid(),'${caso}','${pessoa(4)}','${pessoa(1)}',
+        '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}');
+    with evento as (
+      insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+      values(gen_random_uuid(),'${pessoa(1)}','fixture.j12b','acompanhamento_caso','${caso}','permitido',gen_random_uuid())
+      returning id
+    )
+    insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
+      select gen_random_uuid(),'${caso}',coalesce((select max(versao) from cadastro.acompanhamento_caso
+        where paciente_id='${caso}'),0)+1,'ativo','${pessoa(4)}',evento.id,'${pessoa(1)}' from evento;
     update identidade.configuracao_sistema set valor='true'
       where chave in ('ffcm.financeiro.ativo','ffcm.pacientes.ativo','ffcm.portal_familia.ativo');
     update identidade.configuracao_sistema set valor=to_jsonb('${raiz}'::text) where chave='ffcm.financeiro.drive_pasta_raiz';
@@ -260,25 +272,25 @@ async function provar() {
         if (perfil.n === 5 && !nota) {
           const chave = randomUUID();
           const { anexo: _anexo, ...semAnexo } = corpo;
-          assert.equal((await gravar(semAnexo, chave)).status(), 400);
-          assert.equal((await gravar(corpo, chave)).status(), 503);
+          assert.equal((await gravar(semAnexo, chave)).status(), statusErroHttp.entrada_invalida);
+          const metaInvalida = (sobrepor: object) => ({
+            ...corpo,
+            anexo: { ...corpo.anexo, ...sobrepor },
+          });
+          assert.equal(
+            (await gravar(metaInvalida({ mime_type: 'image/png' }), chave)).status(),
+            400,
+          );
+          assert.equal(
+            (await gravar(metaInvalida({ tamanho_bytes: 5_242_881 }), chave)).status(),
+            400,
+          );
+          assert.equal((await gravar(corpo, chave)).status(), statusErroHttp.pendencia_externa);
           const segunda = await gravar(corpo, chave);
           assert.equal(segunda.status(), 200, JSON.stringify(await segunda.json()));
           nota = (await segunda.json()).dados.id;
           assert.match(nota, /^[0-9a-f-]{36}$/);
           assert.equal(await (await fetch(`${drive}/contagem`)).json(), 1);
-        }
-        if (perfil.n === 1 && largura === 390) {
-          const resposta = await gravar(
-            {
-              ...corpo,
-              numero: 'REC-28',
-              valor_centavos: 28000,
-              vinculo: { tipo: 'recibo_profissional', turno_id: turno },
-            },
-            randomUUID(),
-          );
-          assert.equal(resposta.status(), 200, JSON.stringify(await resposta.json()));
         }
         const anexo = await direto(`${caminhoNotasFiscais}/${nota}/anexo`);
         assert.equal(anexo.status(), permitido ? 200 : 403);
@@ -304,15 +316,42 @@ async function provar() {
             await pagina.getByLabel('Tipo de documento').selectOption('recibo_profissional');
             await pagina.getByLabel('Profissional', { exact: true }).selectOption(pessoa(2));
             await pagina.getByLabel('Turno apurado').selectOption(turno);
+            if (largura === 390) {
+              await pagina.getByLabel('Número', { exact: true }).fill('REC-28');
+              await pagina.getByLabel('Valor em reais').fill('280,00');
+              await pagina.getByLabel('Data de emissão').fill(dia);
+              await pagina.getByLabel('Anexo', { exact: true }).setInputFiles({
+                name: 'recibo-ficticio.pdf',
+                mimeType: 'application/pdf',
+                buffer: pdf,
+              });
+              await pagina.getByRole('button', { name: 'Salvar registro fiscal' }).click();
+              await expect(pagina.getByText('Registro fiscal salvo.')).toBeVisible();
+              await expect(
+                pagina.getByText('Recibo recebido do profissional · REC-28'),
+              ).toBeVisible();
+              await pagina.getByLabel('Profissional', { exact: true }).selectOption(pessoa(2));
+              await pagina.getByLabel('Turno apurado').selectOption(turno);
+            }
           }
         } else {
           await pagina.goto(`${origem}/#administracao/financeiro/notas-fiscais`);
+          await pagina.waitForLoadState('networkidle');
           await expect(
             pagina.getByRole('heading', { name: 'Registrar nota ou recibo' }),
           ).toHaveCount(0);
           await expect(pagina.getByRole('link', { name: 'Notas fiscais' })).toHaveCount(0);
         }
-        await pagina.evaluate(() => document.fonts.ready);
+        const fontes = await pagina.evaluate(async () => {
+          await document.fonts.ready;
+          return Array.from(document.fonts)
+            .filter((fonte) => fonte.status === 'loaded')
+            .map((fonte) => fonte.family.replaceAll('"', ''));
+        });
+        if (permitido) {
+          assert.ok(fontes.includes('DM Sans'));
+          assert.ok(fontes.includes('Cormorant Garamond'));
+        }
         assert.equal(
           await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           true,

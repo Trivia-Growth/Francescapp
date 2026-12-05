@@ -38,6 +38,7 @@ import { createHash } from 'node:crypto';
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
+  'financeiro-notas-fiscais',
   'operacao',
   'revisao-plano',
 ];
@@ -508,7 +509,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'financeiro',
     destino: 'api',
   },
-  { padrao: '/api/financeiro/notas-fiscais', funcao: 'financeiro', destino: 'api' },
+  { padrao: '/api/financeiro/notas-fiscais', funcao: 'financeiro-notas-fiscais', destino: 'api' },
   { padrao: '/api/financeiro/notas-fiscais/:nota_id/anexo', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/extrato', funcao: 'financeiro', destino: 'api' },
   { padrao: '/api/financeiro/contratos', funcao: 'financeiro', destino: 'api' },
