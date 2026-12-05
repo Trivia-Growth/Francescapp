@@ -1,4 +1,4 @@
--- RASCUNHO, não é migration. Desfaz 20261210400000_revogar_conta_gerenciada.
+-- RASCUNHO, não é migration. Desfaz 20261211400000_revogar_conta_gerenciada.
 -- Recusa se houver conta revogada: desfazer o estado reabriria a entrada sem decisão de ninguém.
 -- Reative as contas pela tela (ou decida caso a caso) antes de rodar.
 begin;

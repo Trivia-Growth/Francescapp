@@ -2,7 +2,7 @@
 
 ## 1. Banco
 
-- [x] 1.1 Migration `20261210400000_revogar_conta_gerenciada`: estado `revogado`, histórico, RPC da Administradora, ponte Auth, privilégios amarrados ao estado, trava e reautorização; rollback em `supabase/drafts/`. Evidência: `scripts/testar-revogar-conta-gerenciada-producao-local.sh` sobre o esquema de produção (fases A a F e concorrência). Ver `estado.md`.
+- [x] 1.1 Migration `20261211400000_revogar_conta_gerenciada`: estado `revogado`, histórico, RPC da Administradora, ponte Auth, privilégios amarrados ao estado, trava e reautorização; rollback em `supabase/drafts/`. Evidência: `scripts/testar-revogar-conta-gerenciada-producao-local.sh` sobre o esquema de produção (fases A a F e concorrência). Ver `estado.md`.
 
 ## 2. Servidor e tela
 
@@ -11,7 +11,7 @@
 
 ## 3. Prova conectada, revisão e ativação
 
-- [ ] 3.1 Prova conectada na pilha (`scripts/e2e-conectado/revogar-conta.sh`): sessão ativa cai, GoTrue recusa renovação e nova entrada, reativação, negativos; capturas a 390 e 1440 px.
-- [ ] 3.2 Revisão independente de segurança; correções.
+- [x] 3.1 Prova conectada na pilha (`scripts/e2e-conectado/revogar-conta.sh`): sessão ativa cai, GoTrue recusa renovação e nova entrada, reativação, negativos; capturas a 390 e 1440 px. Evidência: `ORCA27_REVOGACAO_E2E_OK` em 05/12/2026 (ver `estado.md`).
+- [x] 3.2 Revisão independente de segurança (`~/worktrees/rev-252-relatorio.md`): sem bloqueante; importantes e menores acionáveis corrigidos e reprovados no SQL.
 - [ ] 3.3 Gate de ativação (`verificar:ativacao` e o roteiro Como testar), `pr-pronto`, CI verde.
 - [ ] 3.4 Release autorizado: migration remota e Edge `api` (fora desta fatia).

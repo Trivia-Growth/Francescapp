@@ -1,5 +1,5 @@
 #!/bin/sh
-# Revogar e reativar conta gerenciada (20261210400000), provado sobre o esquema de produção
+# Revogar e reativar conta gerenciada (20261211400000), provado sobre o esquema de produção
 # restaurado (supabase/referencia/producao) mais todas as migrations ainda não aplicadas lá, num
 # PostgreSQL Supabase descartável sem rede. Migrations como `postgres` (NOSUPERUSER), como no db push.
 # Provas: supabase/tests/revogar_conta_gerenciada_producao.sql (fases A a F, desfeita no fim) e

@@ -24,7 +24,7 @@ set local lock_timeout = '5s';
 -- Não redefine `api.acesso_gerenciado_privado` nem `identidade.contexto_acesso_vigente` (outras
 -- frentes os alteram por troca de trecho): o estado `revogado` já fica fora dos dois, que exigem
 -- `ativo`/`aguardando_*`. Auditoria em `auditoria.evento` com o motivo cifrado (AAD do evento).
--- Rollback: supabase/drafts/20261210400000_revogar_conta_gerenciada_rollback.sql.
+-- Rollback: supabase/drafts/20261211400000_revogar_conta_gerenciada_rollback.sql.
 
 create temporary table revogacao_privilegios on commit drop as
  select current_user::text migrador,
