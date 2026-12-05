@@ -156,7 +156,8 @@ async function capturar(pagina: Page, diretorio: string, nome: string) {
     await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     true,
   );
-  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await pagina.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await pagina.waitForFunction(() => window.scrollY === 0);
   await pagina.screenshot({
     path: join(diretorio, `${nome}.png`),
     fullPage: true,
@@ -207,12 +208,14 @@ const tarefasCaso = () =>
   Number(sql(`select count(*) from cadastro.tarefa_cuidado where paciente_id='${caso}'`));
 async function perderRespostaDaCriacao(pagina: Page, caminho: string) {
   const filtro = (url: URL) => url.pathname === caminho;
+  let interceptouCriacao = false;
   const interceptar: Parameters<Page['route']>[1] = async (rota) => {
-    if (rota.request().method() !== 'POST') {
+    if (interceptouCriacao || rota.request().method() !== 'POST') {
       await rota.continue();
       return;
     }
-    await pagina.unroute(filtro, interceptar);
+    // Remover a rota durante o callback liberaria a requisição antes do abort.
+    interceptouCriacao = true;
     const resposta = await rota.fetch();
     if (!resposta.ok()) {
       await rota.fulfill({ response: resposta });
@@ -242,7 +245,16 @@ try {
     const painelAdmin = await admin.contexto.newPage();
     await painelAdmin.goto(`${origem}/#administracao/configuracao`);
     await painelAdmin.getByRole('button', { name: 'Abrir biblioteca' }).click();
-    await expect(painelAdmin.getByText(nomeModelo, { exact: true })).toBeVisible();
+    for (const nome of [
+      nomeModelo,
+      'Acompanhamento de pessoa com TEA',
+      'Acompanhamento em saúde mental',
+    ]) {
+      await expect(painelAdmin.getByText(nome, { exact: true })).toBeVisible();
+    }
+    await expect(painelAdmin.getByText('Para revisão da Edilaine', { exact: true })).toHaveCount(
+      largura === 390 ? 3 : 2,
+    );
     const editorAdmin = painelAdmin.getByRole('button', { name: `Editar ${nomeModelo}` });
     await editorAdmin.click();
     await expect(painelAdmin.getByLabel('Nome do programa')).toHaveValue(nomeModelo);
@@ -392,6 +404,11 @@ try {
       await expect(
         leitura.getByRole('button', { name: 'Aplicar modelo', exact: true }),
       ).toHaveCount(0);
+      if (perfil === familia && largura === 1440) {
+        await expect(
+          leitura.getByText('Objetivo adaptado para o caso fictício', { exact: true }),
+        ).toHaveCount(0);
+      }
       await capturar(leitura, saida, `build-${perfil.nome}-${largura}`);
     }
     await admin.contexto.close();
