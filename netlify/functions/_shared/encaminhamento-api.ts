@@ -7,6 +7,7 @@ import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equip
 import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.ts';
 import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
 import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
+import { caminhosVinculoFamilia } from '../../../packages/contracts/src/vinculo-familia.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -42,6 +43,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'meus-casos',
   'operacao',
   'revisao-plano',
+  'vinculo-familia',
 ];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
@@ -614,4 +616,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
   // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
+  // ── Orca 27 (Acesso da família pela equipe) ───────────────────────────────────────────────
+  { padrao: caminhosVinculoFamilia.revogacao, funcao: 'vinculo-familia', destino: 'api' },
+  { padrao: caminhosVinculoFamilia.vinculos, funcao: 'vinculo-familia', destino: 'api' },
 ] as const);

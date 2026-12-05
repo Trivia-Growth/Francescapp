@@ -1503,6 +1503,22 @@
   signed = "NETLIFY_ASSINATURA_ROTA_DF26B93C2782E5DECD4DD3D5"
   headers = { x-region = "sa-east-1" }
 
+[[redirects]]
+  from = "/api/vinculo-familia/revogacao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/vinculo-familia/revogacao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_B283FEA1EDAA30690D6DE4E3"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/vinculo-familia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/vinculo-familia"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_6064A00724D3C9301A79665C"
+  headers = { x-region = "sa-east-1" }
+
 # <<< encaminhamento-api
 
 # Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para

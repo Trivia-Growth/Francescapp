@@ -70,6 +70,19 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // Orca 27 (E12): domínio novo, sem função legada.
+  'vinculo-familia': async (fonte) => {
+    const [{ atenderVinculoFamilia }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/vinculo-familia.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderVinculoFamilia(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
