@@ -129,6 +129,14 @@ update identidade.concessao_equipe set perfil = 'financeiro' where usuario_id = 
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
   select gen_random_uuid(),paciente_id,'${pessoa(4)}','${pessoa(1)}',motivo_concessao_cifrado
   from cadastro.acesso_paciente where paciente_id='${caso}' and usuario_id='${pessoa(2)}';
+-- A mesma responsabilidade de caso usada na prova conectada da J1.
+insert into auditoria.evento (id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+  values ('45000000-0000-4000-8000-000000000031','${pessoa(1)}','api.editar_paciente',
+    'paciente','${caso}','permitido',gen_random_uuid());
+insert into cadastro.acompanhamento_caso
+  (id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
+  values (gen_random_uuid(),'${caso}',1,'ativo','${pessoa(4)}',
+    '45000000-0000-4000-8000-000000000031','${pessoa(1)}');
 insert into cadastro.rede_cuidado_versao(id,paciente_id,versao,conteudo_cifrado,criado_por_usuario_id)
  values ('${redeId}','${caso}',1,${rede},'${pessoa(1)}');
 insert into cadastro.documento_caso(id,paciente_id,criado_por_usuario_id)

@@ -45,7 +45,8 @@ select set_config('role', current_setting('ffcmapp.j14_migrador'), true);
 grant select (id, perfil, ativo) on public.usuario to ffcmapp_busca_owner;
 grant select (id, codigo_caso, nome_cifrado, nome_preferencia_cifrado, versao)
   on cadastro.paciente to ffcmapp_busca_owner;
-grant select (id, usuario_id, paciente_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_busca_owner;
+grant select (id, usuario_id, paciente_id, revogada_em), update (versao)
+  on cadastro.acesso_paciente to ffcmapp_busca_owner;
 grant select (id, paciente_id, documento_id, versao, conteudo_cifrado, estado, audiencia)
   on cadastro.documento_caso_versao to ffcmapp_busca_owner;
 grant select (id, paciente_id) on cadastro.documento_caso to ffcmapp_busca_owner;
@@ -64,6 +65,9 @@ create policy busca_vinculo on cadastro.acesso_paciente for select to ffcmapp_bu
     usuario_id = (select auth_privado.uid())
     or (select u.perfil from public.usuario u) = 'administrador'
   ));
+-- FOR SHARE precisa do privilégio UPDATE. A policy bloqueia a escrita.
+create policy busca_vinculo_lock on cadastro.acesso_paciente for update to ffcmapp_busca_owner
+  using (revogada_em is null and usuario_id = (select auth_privado.uid())) with check (false);
 create policy busca_paciente on cadastro.paciente for select to ffcmapp_busca_owner
   using ((select u.perfil from public.usuario u) = 'administrador'
     or ((select u.perfil from public.usuario u) in ('profissional','familia')
@@ -159,6 +163,13 @@ begin
     return '{"erro":{"codigo":"sem_permissao"}}';
   end if;
 
+  -- Vincula a autorização de todos os grupos ao mesmo conjunto vigente. Uma
+  -- revogação iniciada antes da trava remove o caso e uma posterior espera a RPC.
+  if perfil in ('profissional','familia') then
+    perform 1 from cadastro.acesso_paciente a
+      where a.usuario_id = ator and a.revogada_em is null
+      order by a.paciente_id for share;
+  end if;
   -- A conta técnica ainda pode ler a Carteira básica. A sessão clínica é exigida
   -- pelos domínios da Rede, dos Documentos da equipe e da Agenda.
   clinico := perfil <> 'familia'

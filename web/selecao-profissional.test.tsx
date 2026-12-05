@@ -69,6 +69,54 @@ it('mostra vínculos retornados e mantém concessão bloqueada', async () => {
   ).toBe(true);
 });
 
+it('resolve o vínculo indicado pela busca mesmo quando só aparece na segunda página', async () => {
+  const listarVinculosProfissionais = vi
+    .fn()
+    .mockResolvedValueOnce({
+      itens: [{ id: 'inicio', usuario_id: 'profissional-inicial', revogado: false, versao: 1 }],
+      proximo_cursor: 'pagina-seguinte',
+    })
+    .mockResolvedValueOnce({
+      itens: [{ id: 'vinculo-alvo', usuario_id: 'profissional-alvo', revogado: false, versao: 1 }],
+      proximo_cursor: null,
+    });
+  const api = {
+    ...barreiraIndisponivel,
+    listarVinculosProfissionais,
+    listarProfissionais: vi.fn().mockResolvedValue({
+      itens: [
+        {
+          perfil: 'profissional',
+          estado: 'vinculada',
+          ativo: true,
+          usuario_id: 'profissional-alvo',
+          email: 'alvo@example.test',
+        },
+      ],
+      proximo_cursor: null,
+    }),
+  } as unknown as ClienteFFCM;
+  const painel = render(
+    createElement(TelaSelecaoProfissional, {
+      pacienteId: 'paciente-ficticio',
+      destacarVinculo: 'vinculo-alvo',
+      api,
+      acessoPerdido: () => false,
+      alteracaoPendente: () => {},
+    }),
+  );
+  try {
+    const nome = await painel.findByText('alvo@example.test', { selector: 'span[tabindex="-1"]' });
+    expect(document.activeElement).toBe(nome);
+    expect(listarVinculosProfissionais).toHaveBeenLastCalledWith(
+      'paciente-ficticio',
+      'pagina-seguinte',
+    );
+  } finally {
+    painel.unmount();
+  }
+});
+
 it('não expõe identificador quando profissional não consta na página consultada', async () => {
   const raiz = document.createElement('div');
   const api = {

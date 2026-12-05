@@ -428,6 +428,21 @@ export function TelaSelecaoProfissional({
       return pendente;
     }
 
+    async function carregarAteDestaque(): Promise<void> {
+      const cursoresVisitados = new Set<string>();
+      while (e.ativa) {
+        if (
+          !(await carregarVinculos()) ||
+          !destacarVinculo ||
+          vinculosExibidos.some((item) => item.id === destacarVinculo) ||
+          !cursorVinculos ||
+          cursoresVisitados.has(cursorVinculos)
+        )
+          return;
+        cursoresVisitados.add(cursorVinculos);
+      }
+    }
+
     async function verificarPendente() {
       const sinal = controlador.current?.signal;
       if (e.verificando) return;
@@ -652,7 +667,7 @@ export function TelaSelecaoProfissional({
     function iniciar() {
       // A ordem é a da versão imperativa: conferência, vínculos, equipe.
       void verificarPendente();
-      void carregarVinculos();
+      void carregarAteDestaque();
       void carregar();
     }
 

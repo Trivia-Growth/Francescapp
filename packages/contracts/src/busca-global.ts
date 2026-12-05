@@ -27,3 +27,7 @@ export const respostaBuscaSchema = z.strictObject({
 export type TipoBusca = z.infer<typeof tipoBuscaSchema>;
 export type ConsultaBusca = z.infer<typeof consultaBuscaSchema>;
 export type RespostaBusca = z.infer<typeof respostaBuscaSchema>;
+
+export function normalizarTermoBusca(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
+}

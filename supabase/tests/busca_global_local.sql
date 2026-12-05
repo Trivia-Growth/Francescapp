@@ -2,7 +2,6 @@
 \ir lista_casos_rica_local.sql
 \ir ../migrations/20261209400000_busca_global.sql
 
-begin;
 create function pg_temp.pedir_busca(sid uuid, entrada jsonb default '{}', assinar boolean default true)
 returns jsonb language plpgsql as $$
 declare
@@ -19,6 +18,7 @@ begin
   return resposta;
 end $$;
 
+begin;
 do $$
 declare
   admin constant uuid := '11000000-0000-4000-8000-000000000001';
@@ -148,3 +148,64 @@ begin
   end if;
 end $$;
 rollback;
+
+
+-- A revogação só pode concluir depois que a leitura autorizada entrega seu retrato.
+create extension if not exists dblink;
+create temp table busca_corrida as select usuario_id as ator, gen_random_uuid() as sid
+  from acessos_contas_fixture where funcao = 'profissional' and metodo = 'interno';
+begin;
+insert into auth.sessions
+  select sid, ator, null from busca_corrida;
+insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+  select gen_random_uuid(),'44000000-0000-4000-8000-000000000001',ator,
+    '11000000-0000-4000-8000-000000000001',public.acessos_envelope_fixture()
+  from busca_corrida on conflict do nothing;
+select public.acessos_claims_fixture(ator,sid,'password') from busca_corrida;
+set local role authenticated;
+do $$ begin
+  if api.admitir_sessao_interna_nativa(gen_random_uuid()) is null then
+    raise exception FIXTURE_CORRIDA_SEM_SESSAO;
+  end if;
+end $$;
+reset role;
+commit;
+
+select dblink_connect('busca_revogacao',format('dbname=%L host=%L user=%L',
+  current_database(),current_setting('unix_socket_directories'),current_user));
+select dblink_exec('busca_revogacao','set lock_timeout = ''250ms''');
+begin;
+do $$
+declare
+  conta busca_corrida%rowtype;
+  revogar text;
+begin
+  select * into strict conta from busca_corrida;
+  revogar := format('update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
+    revogado_por_usuario_id=%L,motivo_revogacao_cifrado=motivo_concessao_cifrado,
+    versao=versao+1 where paciente_id=%L and usuario_id=%L and revogada_em is null',
+    '11000000-0000-4000-8000-000000000001','44000000-0000-4000-8000-000000000001',conta.ator);
+  perform public.acessos_claims_fixture(conta.ator,conta.sid,'password');
+  if jsonb_array_length(pg_temp.pedir_busca(conta.sid,'{"tipo":"caso"}')->'casos') is distinct from 1 then
+    raise exception 'BUSCA_CORRIDA_SEM_CASO';
+  end if;
+  if dblink_exec('busca_revogacao',revogar,false) <> 'ERROR'
+    or dblink_error_message('busca_revogacao') not like '%lock timeout%' then
+    raise exception 'REVOGACAO_NAO_ESPEROU_PROJECAO';
+  end if;
+  perform set_config('ffcmapp.j14_revogacao_fixture',revogar,false);
+end $$;
+commit;
+do $$
+declare conta busca_corrida%rowtype;
+begin
+  select * into strict conta from busca_corrida;
+  if dblink_exec('busca_revogacao',current_setting('ffcmapp.j14_revogacao_fixture')) <> 'UPDATE 1' then
+    raise exception 'REVOGACAO_NAO_CONCLUIU';
+  end if;
+  perform public.acessos_claims_fixture(conta.ator,conta.sid,'password');
+  if jsonb_array_length(pg_temp.pedir_busca(conta.sid,'{"tipo":"caso"}')->'casos') is distinct from 0 then
+    raise exception 'CASO_REAPARECEU_APOS_REVOGACAO';
+  end if;
+end $$;
+select dblink_disconnect('busca_revogacao');

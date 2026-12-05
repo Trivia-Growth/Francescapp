@@ -243,9 +243,6 @@ function Destino({
   );
 }
 
-const normalizarBusca = (texto: string) =>
-  texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
-
 export type BuscarGlobal = (consulta: ConsultaBusca, sinal: AbortSignal) => Promise<RespostaBusca>;
 
 const gruposBusca = {
@@ -282,9 +279,9 @@ function BuscaDestinos({
   const campo = useRef<HTMLInputElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const resultados = useRef<HTMLDivElement>(null);
-  const consulta = normalizarBusca(texto);
+  const consulta = normalizarTermoBusca(texto);
   const encontrados = aberta
-    ? destinos.filter(({ rotulo }) => normalizarBusca(rotulo).includes(consulta))
+    ? destinos.filter(({ rotulo }) => normalizarTermoBusca(rotulo).includes(consulta))
     : [];
   const chave = JSON.stringify([texto.trim(), tipo, tentativa]);
   const consultaAtiva = Boolean(aberta && buscarGlobal && consulta.length >= 2);
@@ -508,8 +505,8 @@ function BuscaDestinos({
                         hash:
                           item.tipo === 'compromisso'
                             ? familia
-                              ? hashFicha(item.paciente_id, 'agenda-familiar')
-                              : '#agenda'
+                              ? hashFicha(item.paciente_id, 'agenda-familiar', item.id)
+                              : `#agenda/compromissos/${item.id}`
                             : hashFicha(
                                 item.paciente_id,
                                 item.secao,

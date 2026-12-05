@@ -3,6 +3,7 @@ import { projetarPacienteBasicoExperimental } from '../../../packages/cadastro/s
 import {
   consultaBuscaSchema,
   limiteResultadosBusca,
+  normalizarTermoBusca,
   respostaBuscaSchema,
   resultadoBuscaSchema,
   type RespostaBusca,
@@ -51,6 +52,7 @@ const candidatosSchema = z.strictObject({
     .max(limiteCandidatos + 1),
   compromissos: resultadoBuscaSchema
     .extend({
+      id: uuidSchema,
       tipo: z.literal('compromisso'),
       secao: z.literal('agenda'),
     })
@@ -59,9 +61,6 @@ const candidatosSchema = z.strictObject({
     .nullable(),
 });
 const recusada = z.strictObject({ erro: z.strictObject({ codigo: codigoErroSchema }) });
-const normalizar = (texto: string) =>
-  texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
-
 async function buscarNosCandidatos(
   candidatos: z.infer<typeof candidatosSchema>,
   consulta: string,
@@ -71,7 +70,8 @@ async function buscarNosCandidatos(
   const itens: RespostaBusca['itens'] = [];
   const parcial = new Set<TipoBusca>();
   const contagem = new Map<TipoBusca, number>();
-  const corresponde = (texto: string | null) => texto && normalizar(texto).includes(consulta);
+  const corresponde = (texto: string | null) =>
+    texto && normalizarTermoBusca(texto).includes(consulta);
   const decifrarRegistro = async (
     item: z.infer<typeof registro>,
     tabela: 'cadastro.documento_caso_versao' | 'cadastro.rede_cuidado_versao',
@@ -217,7 +217,7 @@ export function criarRotaBusca(fonte: FonteDeConfiguracao): AtenderDominio {
       } catch {
         return erro('entrada_invalida');
       }
-      const termo = normalizar(consulta.q);
+      const termo = normalizarTermoBusca(consulta.q);
       if (termo.length < 2) return erro('entrada_invalida');
       const usuario = await contexto.cliente.auth.getUser();
       signal.throwIfAborted();
