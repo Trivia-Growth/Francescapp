@@ -1,6 +1,7 @@
 \set ON_ERROR_STOP on
 \ir auditoria_caso_regras_familia_local.sql
 \ir ../migrations/20261119110000_configuracao_sistema_opcoes.sql
+\ir ../migrations/20261128120000_configuracao_categorias_documento_servidor.sql
 \ir ../migrations/20261204213000_acolhimento_institucional.sql
 
 do $$
@@ -24,6 +25,13 @@ declare
  r jsonb;
  papel text;
 begin
+ begin
+   insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+   values(gen_random_uuid(),'ffcm.regras.lista_ficticia','["item"]','lista','Lista fictícia','publica');
+   raise exception 'LISTA_PUBLICA_FORA_DA_GALERIA_ACEITA';
+ exception when check_violation then
+   if position('configuracao_sistema_publica_texto_chk' in sqlerrm) = 0 then raise; end if;
+ end;
  foreach papel in array array['anon','authenticated','service_role'] loop
    if has_column_privilege(papel,'identidade.configuracao_sistema','valor','SELECT')
      or has_column_privilege(papel,'identidade.configuracao_sistema','valor','UPDATE')

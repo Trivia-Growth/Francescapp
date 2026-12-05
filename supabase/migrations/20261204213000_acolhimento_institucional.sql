@@ -1,5 +1,16 @@
 begin;
 
+-- Preserva o contrato textual do FR-041 para todas as outras chaves públicas.
+-- Somente os quatro lugares da galeria ganham a representação atômica de lista.
+alter table identidade.configuracao_sistema
+  drop constraint configuracao_sistema_publica_texto_chk,
+  add constraint configuracao_sistema_publica_texto_chk check ((
+    exposicao <> 'publica'
+    or (tipo = 'texto' and jsonb_typeof(valor) = 'string' and length(valor #>> '{}') <= 600)
+    or (chave ~ '^ffcm[.]acolhimento[.]equipe[.][1-4]$'
+      and tipo = 'lista' and jsonb_typeof(valor) = 'array')
+  ) is true);
+
 -- A exposição 'publica' do FR-041 é exclusiva de sessões autenticadas. O catálogo
 -- continua escrito pela RPC administrativa existente, com autoria e versão por linha.
 insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, descricao, exposicao)
