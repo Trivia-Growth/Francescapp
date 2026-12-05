@@ -102,13 +102,14 @@ async function abrir(
   rechear: () => typeof material,
   destino = '#regras',
   configurar?: (pedido: import('@playwright/test').Request) => unknown,
+  atraso = 0,
 ) {
   await pagina.addInitScript((sessao) => {
     sessionStorage.setItem('modo-acesso', 'tecnica');
     sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
     sessionStorage.setItem('sessao-tecnica', sessao);
   }, sessaoAdministrador.session_id);
-  await pagina.route('**/*', (rota) => {
+  await pagina.route('**/*', async (rota) => {
     const url = new URL(rota.request().url());
     if (url.protocol === 'blob:') return rota.continue();
     if (url.origin !== origem) return rota.abort();
@@ -122,6 +123,7 @@ async function abrir(
       });
     if (url.pathname === '/api/regras-atendimento') {
       expect(url.search).toBe('?acolhimento=1');
+      if (atraso) await new Promise((resolver) => setTimeout(resolver, atraso));
       return rota.fulfill({
         json: envelope(rechear()),
         headers: { 'Cache-Control': 'private, no-store' },
@@ -243,4 +245,36 @@ test('configuração exige autorização para publicar e retira a versão confir
   await page.getByRole('button', { name: 'Retirar da galeria' }).click();
   await expect(page.getByText('A preencher', { exact: true })).toBeVisible();
   expect(item.valor).toEqual(['retirado']);
+});
+
+test('descarta a resposta atrasada em segundo plano e relê ao voltar', async ({ page }) => {
+  let materialVigente = material;
+  let consultas = 0;
+  await abrir(
+    page,
+    'profissional',
+    () => {
+      consultas++;
+      return materialVigente;
+    },
+    '#regras',
+    undefined,
+    1_200,
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Como funciona e onde pedir ajuda' }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => consultas).toBe(1);
+  await expect(page.getByRole('region', { name: 'Equipe multidisciplinar' })).toHaveCount(0);
+  materialVigente = material.filter((item) => !Array.isArray(item.valor));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.getByRole('heading', { name: 'Onde pedir ajuda' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Equipe multidisciplinar' })).toHaveCount(0);
 });

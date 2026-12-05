@@ -21,9 +21,46 @@ select gen_random_uuid(), format('ffcm.acolhimento.equipe.%s', posicao),
   'Retrato institucional para usuários autenticados. Publique com autorização voluntária do integrante.', 'publica'
 from generate_series(1, 4) posicao;
 
+-- Barreira do banco para a mesma forma simples do retrato da Ficha. A lista contém
+-- exclusivamente a ficha institucional e os blocos de base64 do único quadro VP8.
+create function identidade.retrato_acolhimento_valido(p_valor jsonb) returns boolean
+language plpgsql immutable strict security invoker set search_path = '' as $$
+declare
+  base64 text;
+  bytes bytea;
+  tamanho integer;
+  bloco bigint;
+  quadro integer;
+begin
+  select string_agg(parte, '' order by ordem) into base64
+    from jsonb_array_elements_text(p_valor) with ordinality item(parte, ordem)
+    where ordem > 4;
+  if base64 is null or length(base64) > 9200 or base64 !~ '^[A-Za-z0-9+/]+={0,2}$' then return false; end if;
+  bytes := decode(base64, 'base64');
+  tamanho := length(bytes);
+  if tamanho < 30 or translate(encode(bytes, 'base64'), E'\n', '') <> base64
+    or substring(bytes from 1 for 4) <> decode('52494646','hex')
+    or substring(bytes from 9 for 8) <> decode('5745425056503820','hex')
+    or substring(bytes from 24 for 3) <> decode('9d012a','hex') then return false; end if;
+  if get_byte(bytes, 4) + (get_byte(bytes, 5) << 8) + (get_byte(bytes, 6) << 16) + (get_byte(bytes, 7)::bigint << 24)
+    <> tamanho - 8 then return false; end if;
+  bloco := get_byte(bytes, 16) + (get_byte(bytes, 17) << 8) + (get_byte(bytes, 18) << 16) + (get_byte(bytes, 19)::bigint << 24);
+  quadro := get_byte(bytes, 20) + (get_byte(bytes, 21) << 8) + (get_byte(bytes, 22) << 16);
+  return bloco >= 10 and 20 + bloco + bloco % 2 = tamanho
+    and (bloco % 2 = 0 or get_byte(bytes, tamanho - 1) = 0)
+    and (quadro & 17) = 16 and (quadro >> 5) between 1 and bloco - 10
+    and ((get_byte(bytes, 26) + (get_byte(bytes, 27) << 8)) & 16383) between 1 and 512
+    and ((get_byte(bytes, 28) + (get_byte(bytes, 29) << 8)) & 16383) between 1 and 512;
+exception when invalid_parameter_value or invalid_text_representation then
+  return false;
+end
+$$;
+revoke all on function identidade.retrato_acolhimento_valido(jsonb) from public, anon, authenticated, service_role;
+grant execute on function identidade.retrato_acolhimento_valido(jsonb) to ffcmapp_configuracao_sistema_owner;
+
 -- Uma gravação versionada troca, ou retira, toda a publicação. Nenhuma chave de paciente
 -- ou referência a arquivos de outro domínio participa. No catálogo as 46 partes da foto
--- usam o limite existente de 200 caracteres por item; a entrada HTTP valida o WebP.
+-- usam o limite existente de 200 caracteres por item.
 alter table identidade.configuracao_sistema add constraint acolhimento_equipe_publicacao_chk
 check (
   chave not like 'ffcm.acolhimento.equipe.%' or
@@ -36,6 +73,7 @@ check (
       and length(btrim(valor->>2)) between 1 and 100 and valor->>2 !~* '\[edilaine[[:space:]]*:'
       and valor->>3 ~ '^[1-4]$'
       and not jsonb_path_exists(valor, '$[4 to last] ? (!(@ like_regex "^[A-Za-z0-9+/=]{1,200}$"))')
+      and identidade.retrato_acolhimento_valido(valor)
       and atualizado_por_usuario_id is not null
     ) is true
   end

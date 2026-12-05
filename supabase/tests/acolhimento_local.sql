@@ -12,9 +12,8 @@ declare
  familia constant uuid := '10000000-0000-4000-8000-000000000004';
  sessao_familia constant uuid := '20000000-0000-4000-8000-000000000004';
  membro constant text := 'ffcm.acolhimento.equipe.1';
- -- No banco, o campo audita autorização e identidade institucional; a Edge/Netlify
- -- valida a estrutura WebP antes de assinar a operação. A imagem válida é testada no browser.
- ficha constant jsonb := '["autorizacao_externa_confirmada","Lia de Exemplo","Coordenação","1","QUJD"]';
+ -- WebP de 16 × 16 px gerado com uma cor sólida para a prova do contrato.
+ ficha constant jsonb := '["autorizacao_externa_confirmada","Lia de Exemplo","Coordenação","1","UklGRjIAAABXRUJQVlA4ICYAAACwAQCdASoQABAAAgA0JYgCdLoABKoAAP7Lt/oTY9qK7nWxagAAAA=="]';
  comando jsonb := jsonb_build_object('request_id',gen_random_uuid(),'configuracao_chave',membro,
    'valor',ficha,'versao_esperada',1,'chave_idempotencia','acolhimento-publicar',
    'digest_idempotencia',repeat('a',43),'auditoria_id',gen_random_uuid());
@@ -56,13 +55,21 @@ begin
    'amr',jsonb_build_array(jsonb_build_object('method','oauth')))::text,true);
  begin
    perform api.configuracao_sistema_privado(public.assinar_anamnese_fixture(
-     comando || '{"valor":["sem_autorizacao","Lia de Exemplo","Coordenação","1","QUJD"]}',
+     comando || '{"valor":["sem_autorizacao","Lia de Exemplo","Coordenação","1","UklGRjIAAABXRUJQVlA4ICYAAACwAQCdASoQABAAAgA0JYgCdLoABKoAAP7Lt/oTY9qK7nWxagAAAA=="]}',
      'api.gravar_configuracao_sistema',administrador,sessao_admin));
    raise exception 'PUBLICACAO_SEM_AUTORIZACAO';
  exception when check_violation then
    if position('acolhimento_equipe_publicacao_chk' in sqlerrm) = 0 then raise; end if;
  end;
 
+ begin
+   perform api.configuracao_sistema_privado(public.assinar_anamnese_fixture(
+     comando || '{"valor":["autorizacao_externa_confirmada","Lia de Exemplo","Coordenação","1","QUJD"]}',
+     'api.gravar_configuracao_sistema',administrador,sessao_admin));
+   raise exception 'BYTES_QUE_NAO_SAO_WEBP_ACEITOS';
+ exception when check_violation then
+   if position('acolhimento_equipe_publicacao_chk' in sqlerrm) = 0 then raise; end if;
+ end;
  r := api.configuracao_sistema_privado(public.assinar_anamnese_fixture(
    comando,'api.gravar_configuracao_sistema',administrador,sessao_admin));
  if r->>'ok' is distinct from 'true' or r#>>'{dados,atualizado_por_usuario_id}' is distinct from administrador::text then

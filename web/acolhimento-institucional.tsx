@@ -3,6 +3,7 @@ import {
   chaveEtapa,
   chaveFaixaTexto,
   chaveFaixaTitulo,
+  dadosMembroAcolhimento,
   etapasAcolhimento,
 } from '../packages/contracts/src/acolhimento.ts';
 import type { ItemComoFunciona } from '../packages/contracts/src/regras-atendimento.ts';
@@ -40,9 +41,9 @@ export function AcolhimentoInstitucional({
   });
   const equipe = itens
     .flatMap(({ chave, valor, versao }) =>
-      typeof valor === 'string' ? [] : [{ chave, valor, versao }],
+      typeof valor === 'string' ? [] : [{ chave, versao, ...dadosMembroAcolhimento(valor) }],
     )
-    .sort((a, b) => Number(a.valor[3]) - Number(b.valor[3]) || a.chave.localeCompare(b.chave));
+    .sort((a, b) => a.ordem - b.ordem || a.chave.localeCompare(b.chave));
   const faltaConteudo =
     !titulo ||
     !texto ||
@@ -91,12 +92,12 @@ export function AcolhimentoInstitucional({
                 <Users size={22} aria-hidden="true" /> Equipe multidisciplinar
               </h3>
               <ul className="acolhimento-equipe">
-                {equipe.map(({ chave, versao, valor: [, nome, funcao, , ...foto] }) => (
+                {equipe.map(({ chave, versao, nome, funcao, foto }) => (
                   <li key={chave}>
                     <div className="acolhimento-moldura-foto">
                       <FotoPublicada
                         key={versao}
-                        base64={foto.join('')}
+                        base64={foto}
                         classe="acolhimento-retrato"
                         tamanho={72}
                         carregamento="lazy"

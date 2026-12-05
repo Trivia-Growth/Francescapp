@@ -452,6 +452,7 @@ function Ajuste({
       item={item}
       id={identificador}
       descritores={descritores}
+      invalido={Boolean(erroCampo)}
       bloqueado={salvando || bloqueado || conferindo}
       aoAlterar={() => {
         aoAlterar(true);

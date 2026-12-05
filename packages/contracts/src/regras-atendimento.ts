@@ -24,24 +24,22 @@ export const regraAtendimentoSchema = z
   .strict();
 export type RegraAtendimento = z.output<typeof regraAtendimentoSchema>;
 
-export const regrasAtendimentoSchema = z.array(
-  z.union([
-    regraAtendimentoSchema,
-    regraAtendimentoSchema.extend({
-      chave: z.string().regex(chaveTextoAcolhimento),
-      valor: z.string().max(600).refine(textoProntoAcolhimento),
-    }),
-    regraAtendimentoSchema.extend({
-      chave: z.string().regex(chaveMembroAcolhimento),
-      valor: membroAcolhimentoPublicadoSchema,
-    }),
-  ]),
-);
+export const itemComoFuncionaSchema = z.union([
+  regraAtendimentoSchema,
+  regraAtendimentoSchema.extend({
+    chave: z.string().regex(chaveTextoAcolhimento),
+    valor: z.string().max(600).refine(textoProntoAcolhimento),
+  }),
+  regraAtendimentoSchema.extend({
+    chave: z.string().regex(chaveMembroAcolhimento),
+    valor: membroAcolhimentoPublicadoSchema,
+  }),
+]);
+
+export const regrasAtendimentoSchema = z.array(itemComoFuncionaSchema);
 
 export const respostaRegrasAtendimentoPrivadaSchema = z.discriminatedUnion('ok', [
-  z
-    .object({ ok: z.literal(true), dados: regrasAtendimentoSchema, request_id: uuidSchema })
-    .strict(),
+  z.object({ ok: z.literal(true), dados: z.array(z.unknown()), request_id: uuidSchema }).strict(),
   z
     .object({
       ok: z.literal(false),

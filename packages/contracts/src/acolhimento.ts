@@ -37,3 +37,9 @@ export const membroAcolhimentoSchema = z.union([
   z.tuple([z.literal('retirado')]),
   membroAcolhimentoPublicadoSchema,
 ]);
+
+export function dadosMembroAcolhimento([, nome, funcao, ordem, ...partes]: z.output<
+  typeof membroAcolhimentoPublicadoSchema
+>) {
+  return { nome, funcao, ordem: Number(ordem), foto: partes.join('') };
+}

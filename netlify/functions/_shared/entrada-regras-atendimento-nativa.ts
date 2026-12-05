@@ -42,11 +42,7 @@ export function criarEntradaRegrasAtendimentoNativa(dependencias: Dependencias) 
         });
         const resultado = await comporRegrasAtendimentoNativa(pedido, dependencias);
         if (!resultado.ok) return erro(resultado.erro.codigo, resultado.request_id);
-        const dados = contratosRotas.consultarRegrasAtendimento.saida.parse(
-          url.search
-            ? resultado.dados
-            : resultado.dados.filter((item) => item.chave.startsWith('ffcm.regras.')),
-        );
+        const dados = contratosRotas.consultarRegrasAtendimento.saida.parse(resultado.dados);
         return Response.json({ dados, request_id: resultado.request_id }, { headers });
       } catch (erroResposta) {
         return erro(

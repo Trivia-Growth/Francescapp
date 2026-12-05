@@ -57,7 +57,6 @@ export function TelaRegrasAtendimento({
     status: string;
   }>({ itens: [], carregando: true, status: 'Carregando…' });
   const geracao = useRef(0);
-  const teveGaleria = useRef(false);
   const servicoRef = useRef(servico);
   servicoRef.current = servico;
 
@@ -70,15 +69,14 @@ export function TelaRegrasAtendimento({
     }));
     try {
       const itens = await servicoRef.current.consultar();
-      if (pedido !== geracao.current) return;
-      teveGaleria.current = itens.some((item) => Array.isArray(item.valor));
+      if (pedido !== geracao.current || document.hidden) return;
       definirTela({
         itens,
         carregando: false,
         status: itens.length === 0 ? 'As regras ainda não foram publicadas.' : '',
       });
     } catch {
-      if (pedido !== geracao.current) return;
+      if (pedido !== geracao.current || document.hidden) return;
       definirTela({
         itens: [],
         carregando: false,
@@ -91,7 +89,6 @@ export function TelaRegrasAtendimento({
   useEffect(() => {
     void carregar();
     function aoMudarVisibilidade() {
-      if (!teveGaleria.current) return;
       if (!document.hidden) {
         void carregar();
       } else {
@@ -119,18 +116,22 @@ export function TelaRegrasAtendimento({
 
   return (
     <MolduraTela
-      titulo="Como funciona e onde pedir ajuda"
+      titulo={
+        acolhimento.length > 0 ? 'Central de acolhimento' : 'Como funciona e onde pedir ajuda'
+      }
       acao={
-        <Botao disabled={tela.carregando} aoAtivar={() => void carregar()}>
-          Recarregar
-        </Botao>
+        <div className="flex flex-wrap gap-2">
+          {acolhimento.length > 0 && regras.length > 0 ? (
+            <Botao aoAtivar={() => ajuda.current?.focus()}>Ir para regras e canais de ajuda</Botao>
+          ) : null}
+          <Botao disabled={tela.carregando} aoAtivar={() => void carregar()}>
+            Recarregar
+          </Botao>
+        </div>
       }
       status={tela.status}
       ocupado={tela.carregando}
     >
-      {acolhimento.length > 0 && regras.length > 0 ? (
-        <Botao aoAtivar={() => ajuda.current?.focus()}>Ir para regras e canais de ajuda</Botao>
-      ) : null}
       <AcolhimentoInstitucional
         itens={acolhimento}
         podeEditar={podeEditar && !tela.carregando && !tela.status.startsWith('Não foi possível')}
