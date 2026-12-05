@@ -166,8 +166,7 @@ export function criarPortaDrive(
     tokenDoPedido ??= obterToken(credencial, sinal);
     return tokenDoPedido;
   };
-  const gerarId = async () => {
-    const token = await autenticar();
+  const gerarIdComToken = async (token: string) => {
     const gerados = await chamarGoogle(
       `${ENDERECO_ARQUIVOS}/generateIds?count=1&space=drive&type=files`,
       {
@@ -207,7 +206,7 @@ export function criarPortaDrive(
     return dados as Record<string, unknown>;
   };
   return {
-    gerarId,
+    gerarId: async () => gerarIdComToken(await autenticar()),
     async identificarDriveDaPasta(id) {
       const pasta = await metadadosArquivo(id, 'id,driveId,mimeType,trashed');
       if (
@@ -265,7 +264,7 @@ export function criarPortaDrive(
         if (!/^[A-Za-z0-9_-]{43}$/.test(pastaPaciente) || !reservarPasta)
           throw new ErroDriveIndisponivel();
         // Google admite ID pré-gerado para folders. Reserva DB única precede criação.
-        const reserva = await reservarPasta(pastaRaiz.trim(), await gerarId());
+        const reserva = await reservarPasta(pastaRaiz.trim(), await gerarIdComToken(token));
         if (
           !/^[A-Za-z0-9_-]{1,256}$/.test(reserva.id) ||
           !/^[A-Za-z0-9_-]{43}$/.test(reserva.marcador)
