@@ -315,16 +315,19 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** colunas ou chaves no envelope, validação de −2 a +2 no banco e testes.
 **Dependências:** J9, para registrar o nível na revisão.
 
-- [ ] 19.1 Testes SQL:
+- [x] 19.1 Testes SQL:
   - o nível fora da faixa é recusado;
   - o objetivo sem medida é salvo;
   - quem não tem acesso ao plano é recusado;
   - a família lê só o publicado;
   - o histórico preserva as versões.
-- [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
-- [ ] 19.3 Ativação.
+  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261211150000`, branch `claude/b4-objetivos-gas`).
+- [x] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16). Evidência: prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` passou a 390 e 1440 px (CM, família e Administradora pela API), com capturas em `francescapp-jornadas-2026-12/evidencias/b4/`.
+- [x] 19.3 Ativação. `pnpm run verificar:pr` gravou o selo em `e5cef59a`: Vitest 2.187 aprovados (29 pulados), Playwright 265 aprovados (14 pulados), Deno, suíte SQL B4 e migration `20261211150000` sobre a referência de produção. `scripts/pr-pronto.sh 243` tirou o PR do draft. Publicação, migration remota e variáveis `NETLIFY_ASSINATURA_ROTA_*` dependem de autorização.
 
 **Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
+
+**Decisões de execução (05/12/2026):** a medida tem três campos opcionais (linha de base, resultado esperado e prazo); "Como observar o progresso", já obrigatório, é o indicador observável, sem campo duplicado. O nível só é gravado na confirmação da revisão (J9), pelo CM vigente, na mesma transação da revisão. A família recebe nível e data dos objetivos cuja versão vigente é pública e cujo nível foi registrado enquanto público, sem observação nem autor. Nada é concluído automaticamente e não há IA no fluxo.
 
 ## 20. B5 · Complexidade operacional do caso (FR-118) · P · onda 2 · DEPOIS
 

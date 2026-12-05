@@ -2012,14 +2012,25 @@ function secoesDaFicha(
           // `20261124110000`); por isso não entra em `planoAberto` nem no mecanismo de
           // reconfirmação de acesso do rascunho do colaborador (que leva a `'visao'`, seção
           // que a família não tem) — família não grava, não tem rascunho nem reserva a perder.
-          createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
-            pacienteId: paciente.id,
-            servico: criarServicoPlanoHttp(identidadeAtual),
-            acessoPerdido,
-            alteracaoPendente: pendente,
-            ehFamilia: true,
-            nomeDoUsuario: () => undefined,
-          }),
+          createElement(
+            'div',
+            { className: 'grid min-w-0 gap-sistema-4' },
+            // FR-117: progresso publicado, carregado à parte e sem bloquear os objetivos.
+            createElement(RevisaoPlanoAssincrona, {
+              key: `${sessao?.session_id}:${paciente.id}:familia`,
+              api,
+              pacienteId: paciente.id,
+              familia: true,
+            }),
+            createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+              pacienteId: paciente.id,
+              servico: criarServicoPlanoHttp(identidadeAtual),
+              acessoPerdido,
+              alteracaoPendente: pendente,
+              ehFamilia: true,
+              nomeDoUsuario: () => undefined,
+            }),
+          ),
       },
       {
         id: 'documentos',
@@ -2305,6 +2316,7 @@ function secoesDaFicha(
             key: `${sessao?.session_id}:${aberto.pacienteId}`,
             api,
             pacienteId: aberto.pacienteId,
+            nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
           }),
           telaPlano,
         );

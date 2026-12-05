@@ -46,6 +46,27 @@ it('campos adicionais de objetivo preservam todos valores sem expor UUID de cat�
   for (const chave of Object.keys(extras)) expect(texto).not.toContain(chave);
   expect(texto).toContain('rótulo não disponível nesta versão');
 });
+it('a medida do objetivo (FR-117) entra com rótulos e objetivo antigo segue sem ela', () => {
+  const objetivo = {
+    descricao: 'Objetivo fictício',
+    area: 'Área fictícia',
+    responsavel: 'Responsável fictício',
+    situacaoInicial: 'Situação fictícia',
+    observacaoProgresso: 'Progresso fictício',
+    dataRevisao: '2026-11-19',
+    estado: 'em andamento',
+  };
+  const texto = apresentarFonteCaso('objetivo', {
+    objetivo: {
+      ...objetivo,
+      medida: { linhaBase: 'Zero saídas', resultadoEsperado: 'Duas saídas', prazo: '2027-03-31' },
+    },
+  });
+  expect(texto).toContain('Linha de base: Zero saídas');
+  expect(texto).toContain('Resultado esperado: Duas saídas');
+  expect(texto).toContain('Prazo do resultado: 2027-03-31');
+  expect(apresentarFonteCaso('objetivo', { objetivo })).not.toContain('Linha de base');
+});
 it.each([
   [
     'anamnese',

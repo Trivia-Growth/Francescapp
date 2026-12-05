@@ -15,6 +15,20 @@ const data = z.iso.date().refine((valor) => {
  * `validarCamposExtras`. */
 const camposExtrasSchema = z.record(uuidSchema, z.string()).optional();
 
+const textoMedida = z.string().trim().min(1).max(500);
+/** FR-117. Medida opcional do objetivo, no envelope cifrado e versionada com ele. Objetivos
+ * antigos não têm a chave e continuam válidos ("sem medida definida"). O indicador observável
+ * já é o campo obrigatório `observacaoProgresso` ("Como observar o progresso"). */
+export const medidaObjetivoSchema = z
+  .object({
+    linhaBase: textoMedida.optional(),
+    resultadoEsperado: textoMedida.optional(),
+    prazo: data.optional(),
+  })
+  .strict()
+  .refine((medida) => Object.keys(medida).length > 0);
+export type MedidaObjetivo = z.output<typeof medidaObjetivoSchema>;
+
 export const objetivoSchema = z
   .object({
     descricao: texto,
@@ -25,6 +39,7 @@ export const objetivoSchema = z
     dataRevisao: data,
     estado: z.enum(['proposto', 'em andamento', 'atingido', 'pausado', 'revisar', 'encerrado']),
     camposExtras: camposExtrasSchema,
+    medida: medidaObjetivoSchema.optional(),
   })
   .strict();
 
