@@ -103,6 +103,15 @@ for prova in $provas_nativas; do
   fi
 done
 
+# Integrações no Deno (runtime das Edge): rápido, sem banco; roda quando mexem no ponto único da
+# URL, nos clientes de Google/OpenRouter ou no stub.
+if printf '%s\n' "$alterados" | grep -qE '(integracao-url|stub-integracoes|integracoes-contrato|agenda-google-(oauth|leitura|escrita|revogacao)|google-(jwks|id-token|drive)|openrouter)'; then
+  echo "verificar:pr: contrato das integrações no Deno."
+  [ -d "$HOME/.deno/bin" ] && PATH="$HOME/.deno/bin:$PATH"
+  etapa integracoes deno test --allow-net=127.0.0.1 --allow-env --allow-read \
+    --config supabase/functions/deno.json scripts/local/integracoes-contrato.deno.ts
+fi
+
 if [ -n "$falhas" ]; then
   echo "verificar:pr: FALHOU em:$falhas. Selo não gravado." >&2
   exit 1

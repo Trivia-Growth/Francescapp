@@ -3,7 +3,7 @@
 #                                         sobe, roda o comando com o ambiente da pilha, para e limpa
 #      scripts/local/pilha.sh subir <lote>      pilha persistente + esquema de produção + fixture
 #      scripts/local/pilha.sh resetar <lote>    volta a fixture ao estado inicial, < 1 s
-#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem
+#      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem + stub de integrações
 #      scripts/local/pilha.sh provar <lote>     paridade Netlify × Edge do lote
 #      scripts/local/pilha.sh e2e <lote> <funcao> [VAR=valor...]  Playwright e2e-conectado (pnpm run e2e:conectado)
 #      scripts/local/pilha.sh ambiente          os `export` da pilha deste worktree (eval "$(...)")
@@ -196,7 +196,8 @@ usar_slot() {
   FFCM_PILHA_DIR=${3:-$(dir_de "$slot")}
   FFCM_EDGE_PORTA=${FFCM_EDGE_PORTA:-$((55426 + desloc))}
   porta=${FFCM_SERVIDOR_LOCAL_PORTA:-$((55427 + desloc))}
-  export FFCM_PILHA_SLOT FFCM_PILHA_PROJETO FFCM_PILHA_DIR FFCM_EDGE_PORTA
+  FFCM_STUB_PORTA=${FFCM_STUB_PORTA:-$((55428 + desloc))}
+  export FFCM_PILHA_SLOT FFCM_PILHA_PROJETO FFCM_PILHA_DIR FFCM_EDGE_PORTA FFCM_STUB_PORTA
 }
 
 slot_atual() {
@@ -234,7 +235,7 @@ case "$modo" in
       exit 64
     fi
     # Portas herdadas do shell podiam ser de outro slot (e o `parar` mata quem escuta nelas).
-    unset FFCM_EDGE_PORTA FFCM_SERVIDOR_LOCAL_PORTA
+    unset FFCM_EDGE_PORTA FFCM_SERVIDOR_LOCAL_PORTA FFCM_STUB_PORTA
     reservar
     mkdir -p "$tmp_base"
     TMPDIR=$(mktemp -d "$tmp_base/rodar.XXXXXXXX")
@@ -308,9 +309,15 @@ case "$modo" in
     shift
     usar_slot "$(slot_atual)"
     exigir_dono
-    "$edge" servir "$funcao" "FFCM_APP_ORIGIN=http://localhost:$porta" "$@"
+    origem=http://localhost:$porta
+    [ "${FFCM_APP_ORIGIN:-}" != "https://localhost:$porta" ] || origem=https://localhost:$porta
+    # Integrações vão ao stub (no processo do servidor local) nos dois runtimes; com
+    # FFCM_INTEGRACOES_STUB=0 não há stub e integracao-url.ts as recusa (contraprova).
+    stub=
+    [ "${FFCM_INTEGRACOES_STUB:-1}" = 0 ] || stub="FFCM_INTEGRACOES_STUB_URL=http://127.0.0.1:$FFCM_STUB_PORTA"
+    "$edge" servir "$funcao" "FFCM_APP_ORIGIN=$origem" $stub "$@"
     eval "$("$edge" ambiente)"
-    exec env "$@" FFCM_APP_ORIGIN="http://localhost:$porta" FFCM_SERVIDOR_LOCAL_PORTA="$porta" \
+    exec env "$@" $stub FFCM_APP_ORIGIN="$origem" FFCM_SERVIDOR_LOCAL_PORTA="$porta" \
       FFCM_INTEGRACOES_SIMULADAS=1 "$local_dir/guarda-local.sh" node --experimental-transform-types \
       --no-warnings "$local_dir/servidor-local.ts"
     ;;
@@ -330,10 +337,18 @@ case "$modo" in
     usar_slot "$(slot_atual)"
     exigir_dono
     "$local_dir/com-trava.sh" "$(trava_de "$slot")" "$edge" fixture "$lote"
+    # Complementos do e2e (ex.: agenda Google) sobre a fixture do lote; só dados fictícios.
+    for complemento in "$raiz"/scripts/e2e-conectado/*.sql; do
+      [ -f "$complemento" ] || continue
+      docker exec -i "supabase_db_$FFCM_PILHA_PROJETO" psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+        <"$complemento" >/dev/null
+    done
+    # Identidade Google que o stub devolve: a da pessoa 2 da fixture da sessão (profissional).
+    export FFCM_STUB_GOOGLE_SUB="${FFCM_STUB_GOOGLE_SUB:-google-10000000-0000-4000-8000-000000000002}"
     [ -f "$raiz/web/dist/index.html" ] || (cd "$raiz" && pnpm run -s build:web)
     mkdir -p "$tmp_base"
     log=$(mktemp "$tmp_base/servidor.XXXXXXXX")
-    FFCM_SERVIDOR_LOCAL_PORTA=$porta "$0" servir "$funcao" "$@" >"$log" 2>&1 9>&- &
+    FFCM_APP_ORIGIN="https://localhost:$porta" FFCM_SERVIDOR_LOCAL_PORTA=$porta "$0" servir "$funcao" "$@" >"$log" 2>&1 9>&- &
     servidor=$!
     trap 'kill "$servidor" 2>/dev/null || :; rm -f -- "$log"' EXIT
     for _ in $(seq 1 60); do
@@ -343,6 +358,7 @@ case "$modo" in
     done
     eval "$("$edge" ambiente)"
     cd "$raiz"
+    [ "${FFCM_INTEGRACOES_STUB:-1}" = 0 ] || export FFCM_INTEGRACOES_STUB_URL="http://127.0.0.1:$FFCM_STUB_PORTA"
     FFCM_SERVIDOR_LOCAL_PORTA=$porta "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \
       pnpm exec playwright test --config playwright.e2e-conectado.config.ts
     ;;

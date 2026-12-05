@@ -15,8 +15,12 @@
 const ENDERECO_TOKEN = 'https://oauth2.googleapis.com/token';
 const ENDERECO_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const ENDERECO_ARQUIVOS = 'https://www.googleapis.com/drive/v3/files';
+/** Toda chamada ao Google passa pelo ponto único da URL (stub na pilha local, real em produção). */
+const chamarGoogle = (url: string | URL, init?: RequestInit) =>
+  fetch(resolverUrlIntegracao(url).href, init);
 const ESCOPO = 'https://www.googleapis.com/auth/drive';
 import { TAMANHO_MAXIMO_DOCUMENTO } from '../../../packages/contracts/src/documento-caso.ts';
+import { resolverUrlIntegracao } from '../../../supabase/functions/_shared/integracao-url.ts';
 export { TAMANHO_MAXIMO_DOCUMENTO } from '../../../packages/contracts/src/documento-caso.ts';
 
 /** Não inclui causa nem resposta do provedor: a topologia do cofre e o conteúdo do erro
@@ -111,7 +115,7 @@ async function obterToken(credencial: Credencial, sinal: AbortSignal): Promise<s
       ),
     ),
   );
-  const resposta = await fetch(ENDERECO_TOKEN, {
+  const resposta = await chamarGoogle(ENDERECO_TOKEN, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -153,7 +157,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
   return {
     async obter(fileId) {
       const token = await autenticar();
-      const resposta = await fetch(
+      const resposta = await chamarGoogle(
         `${ENDERECO_ARQUIVOS}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
         { headers: { authorization: `Bearer ${token}` }, signal: sinal, redirect: 'error' },
       );
@@ -195,7 +199,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
         if (!/^[A-Za-z0-9_-]{43}$/.test(pastaPaciente) || !reservarPasta)
           throw new ErroDriveIndisponivel();
         // Google admite ID pré-gerado para folders. Reserva DB única precede criação.
-        const gerados = await fetch(
+        const gerados = await chamarGoogle(
           `${ENDERECO_ARQUIVOS}/generateIds?count=1&space=drive&type=files`,
           {
             headers: { authorization: `Bearer ${token}` },
@@ -224,26 +228,29 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
         pastaDestino = reserva.id;
         const endereco = `${ENDERECO_ARQUIVOS}/${encodeURIComponent(pastaDestino)}?supportsAllDrives=true&fields=id,mimeType,parents,appProperties,trashed`;
         const consultar = () =>
-          fetch(endereco, {
+          chamarGoogle(endereco, {
             headers: { authorization: `Bearer ${token}` },
             signal: sinal,
             redirect: 'error',
           });
         let respostaPasta = await consultar();
         if (respostaPasta.status === 404) {
-          const criada = await fetch(`${ENDERECO_ARQUIVOS}?supportsAllDrives=true&fields=id`, {
-            method: 'POST',
-            headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-            body: JSON.stringify({
-              id: pastaDestino,
-              name: `caso-${reserva.marcador}`,
-              mimeType: 'application/vnd.google-apps.folder',
-              parents: [pastaRaiz.trim()],
-              appProperties: { ffcm_paciente: reserva.marcador },
-            }),
-            signal: sinal,
-            redirect: 'error',
-          });
+          const criada = await chamarGoogle(
+            `${ENDERECO_ARQUIVOS}?supportsAllDrives=true&fields=id`,
+            {
+              method: 'POST',
+              headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+              body: JSON.stringify({
+                id: pastaDestino,
+                name: `caso-${reserva.marcador}`,
+                mimeType: 'application/vnd.google-apps.folder',
+                parents: [pastaRaiz.trim()],
+                appProperties: { ffcm_paciente: reserva.marcador },
+              }),
+              signal: sinal,
+              redirect: 'error',
+            },
+          );
           if (!criada.ok && criada.status !== 409) throw new ErroDriveIndisponivel();
           // Inclui recovery de timeout anterior e 409 concorrente: não adota por nome.
           respostaPasta = await consultar();
@@ -281,7 +288,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
       corpo.set(cabecalho, 0);
       corpo.set(bytes, cabecalho.length);
       corpo.set(rodape, cabecalho.length + bytes.length);
-      const resposta = await fetch(
+      const resposta = await chamarGoogle(
         `${ENDERECO_UPLOAD}?uploadType=multipart&supportsAllDrives=true&fields=id`,
         {
           method: 'POST',
@@ -311,7 +318,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
         url.searchParams.set('fields', 'nextPageToken,permissions(type,deleted)');
         url.searchParams.set('pageSize', '100');
         if (pagina) url.searchParams.set('pageToken', pagina);
-        const resposta = await fetch(url, {
+        const resposta = await chamarGoogle(url, {
           method: 'GET',
           headers: { authorization: `Bearer ${token}` },
           signal: sinal,
@@ -356,7 +363,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
     },
     async remover(fileId) {
       const token = await autenticar();
-      const resposta = await fetch(
+      const resposta = await chamarGoogle(
         `${ENDERECO_ARQUIVOS}/${encodeURIComponent(fileId)}?supportsAllDrives=true`,
         { method: 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: sinal },
       );
@@ -365,7 +372,7 @@ export function criarPortaDrive(segredoJson: string, sinal: AbortSignal): PortaD
     },
     async conferir(fileId) {
       const token = await autenticar();
-      const resposta = await fetch(
+      const resposta = await chamarGoogle(
         `${ENDERECO_ARQUIVOS}/${encodeURIComponent(fileId)}?supportsAllDrives=true&fields=id,trashed`,
         { headers: { authorization: `Bearer ${token}` }, signal: sinal },
       );

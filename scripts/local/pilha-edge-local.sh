@@ -1,6 +1,7 @@
 #!/bin/sh
 # Uso: scripts/local/pilha-edge-local.sh subir <lote>   pilha + esquema de produção + fixture do lote
 #      scripts/local/pilha-edge-local.sh fixture <lote> recarrega só a fixture (zera a anterior)
+#      scripts/local/pilha-edge-local.sh migrar          aplica migrations após a referência descartável
 #      scripts/local/pilha-edge-local.sh cofre          TLS + cofre fictício na pilha de pé (subir já faz)
 #      scripts/local/pilha-edge-local.sh servir <funcao> [env extra...]  Edge Function sob Deno (FFCM_EDGE_PORTA, padrão 55426)
 #      scripts/local/pilha-edge-local.sh ambiente       imprime os `export` para a prova de paridade
@@ -41,7 +42,7 @@ porta_api=$((55421 + desloc))
 porta_db=$((55422 + desloc))
 porta_edge=${FFCM_EDGE_PORTA:-$((55426 + desloc))}
 case "$porta_edge" in *[!0-9]*) echo 'pilha-edge: porta inválida.' >&2; exit 64 ;; esac
-modo=${1:?modo: subir|fixture|servir|ambiente|parar}
+modo=${1:?modo: subir|fixture|migrar|servir|ambiente|parar}
 shift
 
 sql() { docker exec -i "$banco" psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
@@ -103,7 +104,7 @@ set client_min_messages = warning;
 do $$ declare papel text; begin
   foreach papel in array array['ffcmapp_vault_executor', 'ffcmapp_atestado_vault_executor',
     'ffcmapp_configuracao_leitor_executor', 'ffcmapp_admissao_executor',
-    'ffcmapp_segredo_integracao_executor'] loop
+    'ffcmapp_segredo_integracao_executor', 'ffcmapp_agenda_google_executor'] loop
     if exists (select 1 from pg_roles where rolname = papel) then
       execute format('grant %I to ffcmapp_vault_login with inherit false, set true', papel);
     end if;
@@ -145,7 +146,9 @@ case "$modo" in
       grep -vxF -e public -e "$existentes" | while read -r papel; do
         case "$papel" in *_login) atributo=login ;; *) atributo=nologin ;; esac
         echo "create role \"$papel\" $atributo noinherit;"
-      done | sql >/dev/null
+      # Como postgres, como em produção (as migrations os criaram como postgres): no PG16+ o
+      # criador recebe ADMIN automático, que as migrations usam para conceder SET a si mesmas.
+      done | docker exec -i "$banco" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null
     sql < "$referencia/schema.sql" > "$trabalho/restauracao.log" 2>&1 || {
       grep -m5 ERROR "$trabalho/restauracao.log"; exit 1; }
     sql < "$referencia/complemento.sql" >/dev/null
@@ -158,6 +161,24 @@ case "$modo" in
     echo "pilha-edge: de pé no slot $slot (API 127.0.0.1:$porta_api, projeto $projeto)."
     ;;
   fixture) fixture "${1:?lote}" ;;
+  migrar)
+    eval "detida=\${FFCM_TRAVA_DETIDA_$(printf '%s' "$trava" | tr 'a-z-' 'A-Z_'):-}"
+    if [ "$detida" != 1 ]; then
+      exec "$local_dir/com-trava.sh" "$trava" "$local_dir/guarda-local.sh" "$0" migrar
+    fi
+    # A pilha deste diretório precisa ter sido restaurada da referência nesta execução.
+    if [ "$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.workdir" }}' "$banco")" != "$trabalho" ]; then
+      echo 'pilha-edge: migrations exigem a pilha descartável deste diretório.' >&2
+      exit 75
+    fi
+    maxima=$(cat "$raiz/supabase/referencia/producao/versao-maxima.txt")
+    for arquivo in "$raiz"/supabase/migrations/*.sql; do
+      nome=${arquivo##*/}
+      [ "${nome%%_*}" -gt "$maxima" ] || continue
+      sql < "$arquivo" >/dev/null
+    done
+    sql -c "notify pgrst, 'reload schema'" >/dev/null
+    ;;
   cofre) cofre; echo "pilha-edge: TLS e cofre fictício aplicados." ;;
   ambiente)
     (cd "$trabalho" && supabase status -o env 2>/dev/null) | awk -F= '

@@ -18,10 +18,10 @@ import { fichaPlantaoHttp } from '../../../packages/contracts/src/ficha-plantao-
 
 function roteados(): Set<string> {
   const config = (funcao as { config?: { path: string[] } }).config;
-  const edge = tabelaEncaminhamentoApi
-    .filter((rota) => rota.funcao === 'ficha-plantao' && rota.destino === 'edge')
+  const rewrites = tabelaEncaminhamentoApi
+    .filter((rota) => rota.funcao === 'ficha-plantao' && rota.destino !== 'netlify')
     .map((rota) => rota.padrao);
-  return new Set([...(config?.path ?? []), ...edge]);
+  return new Set([...(config?.path ?? []), ...rewrites]);
 }
 
 it('declara no roteamento todos os caminhos que o contrato da ficha anuncia', () => {
@@ -30,9 +30,7 @@ it('declara no roteamento todos os caminhos que o contrato da ficha anuncia', ()
 
   expect(doContrato.length).toBeGreaterThan(0);
   const ausentes = doContrato.filter((caminho) => !declarados.has(caminho));
-  expect(ausentes, `caminhos do contrato ausentes de config.path: ${ausentes.join(', ')}`).toEqual(
-    [],
-  );
+  expect(ausentes, `caminhos do contrato sem roteamento: ${ausentes.join(', ')}`).toEqual([]);
 });
 
 it('declara o caminho das pendências escritas no plantão', () => {

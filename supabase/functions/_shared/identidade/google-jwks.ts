@@ -4,6 +4,7 @@ import {
   validarIdTokenGoogle,
   type ConfiguracaoValidacaoIdTokenGoogle,
 } from './google-id-token.ts';
+import { resolverUrlIntegracao } from '../integracao-url.ts';
 
 // Google OIDC discovery: https://accounts.google.com/.well-known/openid-configuration
 const enderecoJwksGoogle = 'https://www.googleapis.com/oauth2/v3/certs';
@@ -112,7 +113,12 @@ export function criarInfraGoogleJwks(buscar: FetchImplementation = fetch) {
         sinal.addEventListener('abort', abortar, { once: true });
       });
       try {
-        return await Promise.race([buscarLimitado(url, opcoes), expiracao]);
+        // Resolvido a cada busca, não na construção: o módulo é carregado na partida e, na pilha
+        // local sem stub, a recusa deve atingir só a chamada (falha fechada), não o import.
+        return await Promise.race([
+          buscarLimitado(resolverUrlIntegracao(url).href, opcoes),
+          expiracao,
+        ]);
       } finally {
         if (abortar) sinal.removeEventListener('abort', abortar);
       }

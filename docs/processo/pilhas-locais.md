@@ -14,25 +14,18 @@ temporários.
 ```sh
 # paridade Netlify × Edge do lote sessão
 pnpm run pilha rodar sessao -- sh -c \
-  'scripts/local/pilha-edge-local.sh servir auth FFCM_AUTH_ATIVADO=true && pnpm run -s pilha provar sessao'
+  'scripts/local/pilha-edge-local.sh migrar && scripts/local/pilha-edge-local.sh servir auth FFCM_AUTH_ATIVADO=true && pnpm run -s pilha provar sessao'
 
 # e2e conectado (Playwright) contra a agregadora
-FFCM_PROVA_EDGE_FUNCAO=api pnpm run pilha rodar sessao -- pnpm run -s pilha e2e sessao api FFCM_AUTH_ATIVADO=true
+FFCM_PROVA_EDGE_FUNCAO=api pnpm run pilha rodar sessao -- sh -c \
+  'scripts/local/pilha-edge-local.sh migrar && pnpm run -s pilha e2e sessao api FFCM_AUTH_ATIVADO=true'
 ```
 
 A pilha restaura o esquema de produção (`supabase/referencia/producao`). Para que a prova enxergue
-uma migration ainda não publicada (acima de `versao-maxima.txt`), aplique-a dentro do comando antes
-da suíte:
-
-```sh
-maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
-for m in $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m'); do
-  docker exec -i "supabase_db_$FFCM_PILHA_PROJETO" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < "$m"
-done
-docker exec "supabase_db_$FFCM_PILHA_PROJETO" psql -Xq -U supabase_admin -d postgres -c "notify pgrst, 'reload schema'"
-```
-
-O lote `sessao` depende disso: sem `consultar_sessao_pedido_nativa`, os negativos respondem 503.
+as migrations ainda não publicadas (acima de `versao-maxima.txt`), rode
+`scripts/local/pilha-edge-local.sh migrar` dentro do comando, antes da suíte; o modo já usa a
+trava e o projeto do slot. O lote `sessao` depende disso: sem `consultar_sessao_pedido_nativa`, os
+negativos respondem 503.
 
 Dentro do comando valem `FFCM_PILHA_SLOT`, `FFCM_PILHA_PROJETO`, `FFCM_PILHA_DIR`,
 `FFCM_SUPABASE_URL`, `FFCM_EDGE_PORTA`, `FFCM_SERVIDOR_LOCAL_PORTA`, as chaves da pilha local e o
@@ -49,16 +42,16 @@ mesmo slot e não pode abrir um `rodar` ao mesmo tempo.
 
 ## Slots
 
-| Slot | project_id | API | Banco | Pooler¹ | Edge (Deno) | Servidor local | Trava |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `ffcmapp` (a pilha de sempre) | 55421 | 55422 | 55425 | 55426 | 55427 | `ffcm-pilha` |
-| 2 | `ffcmapp-<slug>-s2` | 55441 | 55442 | 55445 | 55446 | 55447 | `ffcm-pilha-2` |
-| 3 | `ffcmapp-<slug>-s3` | 55461 | 55462 | 55465 | 55466 | 55467 | `ffcm-pilha-3` |
-| 4 | `ffcmapp-<slug>-s4` | 55481 | 55482 | 55485 | 55486 | 55487 | `ffcm-pilha-4` |
+| Slot | project_id | API | Banco | Pooler¹ | Edge (Deno) | Servidor local | Stub de integrações | Trava |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `ffcmapp` (a pilha de sempre) | 55421 | 55422 | 55425 | 55426 | 55427 | 55428 | `ffcm-pilha` |
+| 2 | `ffcmapp-<slug>-s2` | 55441 | 55442 | 55445 | 55446 | 55447 | 55448 | `ffcm-pilha-2` |
+| 3 | `ffcmapp-<slug>-s3` | 55461 | 55462 | 55465 | 55466 | 55467 | 55468 | `ffcm-pilha-3` |
+| 4 | `ffcmapp-<slug>-s4` | 55481 | 55482 | 55485 | 55486 | 55487 | 55488 | `ffcm-pilha-4` |
 
 ¹ Só com `FFCM_PILHA_SUPAVISOR=1`.
 
-- Cada slot ocupa 20 portas (as de 55428 a 55439 do slot 1 ficam para Edges extras). O `<slug>` é
+- Cada slot ocupa 20 portas (de 55429 a 55439, no slot 1, ficam livres para Edges extras). O `<slug>` é
   o nome do worktree seguido de 4 dígitos hexadecimais do caminho. Com o número do slot no
   project_id, cada pilha tem seus próprios contêineres, rede e volume
   (`supabase_db_ffcmapp-<slug>-s<k>`), inclusive duas pilhas do mesmo worktree.

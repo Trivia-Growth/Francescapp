@@ -2,6 +2,7 @@ import {
   renovarAcessoAgenda,
   type ConfiguracaoOAuthAgenda,
 } from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
+import { resolverUrlIntegracao } from '../../../supabase/functions/_shared/integracao-url.ts';
 
 type Identidade = Readonly<{ usuarioId: string; sessaoId: string; subjectGoogle: string }>;
 type Credencial = Readonly<{ refresh: string; geracao: string }>;
@@ -94,7 +95,9 @@ export async function processarVinculoAgenda(
     if (!credencial) return erro(503);
     const token = await renovarAcessoAgenda(portas.oauth, credencial.refresh);
     const resposta = await fetch(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(dados.evento_id)}`,
+      resolverUrlIntegracao(
+        `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(dados.evento_id)}`,
+      ).href,
       {
         headers: { Authorization: `Bearer ${token}` },
         redirect: 'error',

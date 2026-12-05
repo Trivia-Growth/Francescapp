@@ -51,10 +51,11 @@ sql() {
 # A trava segue detida desde a checagem de que o projeto local estava parado.
 pilha_iniciada=1
 pnpm run -s pilha subir sessao
+pilha=scripts/local/pilha-edge-local.sh
+"$pilha" migrar
 # Atestado chega ao banco pelo Supavisor com o mesmo contrato das rotas protegidas.
 NODE_OPTIONS=--experimental-transform-types sh scripts/paridade-edge/regras-atendimento-d8.sh
 sql < scripts/paridade-edge/identidade.sql
-pilha=scripts/local/pilha-edge-local.sh
 eval "$($pilha ambiente)"
 # O rewrite termina TLS na origem do app. Deno e Supabase locais recebem HTTP no loopback.
 export FFCM_APP_ORIGIN=https://localhost:5173
