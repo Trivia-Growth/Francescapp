@@ -87,10 +87,19 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** policies restritivas e gates, com rollback em `supabase/drafts`.
 **Dependências:** J3. Interação com `substituicao-temporaria-case-manager`.
 
-- [ ] 6.1 Testes SQL: CM responsável concede e revoga; CM de outro caso é negado; substituto vigente é aceito; responsabilidade transferida perde a alçada; Profissional é negado.
-- [ ] 6.2 "Meus casos" ordenado.
-- [ ] 6.3 Gestão do caso na Ficha.
-- [ ] 6.4 Ativação.
+Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste primeiro PR e **J4b** no seguinte, reaproveitando o mesmo gate.
+
+**J4a · Meus casos, gate único, Acesso da família e Exportação** (`claude/jornadas-meus-casos`)
+
+- [x] 6.1 Gate único `cadastro.gere_caso` e testes SQL (`supabase/tests/meus_casos_local.sql`): CM responsável pré-autoriza, lista e cancela o acesso da família; CM de outro caso, profissional comum e família são negados, sem efeito e com a recusa auditada; substituto vigente é aceito; responsabilidade transferida tira a alçada do ex-titular e do substituto dele; vínculo revogado tira a alçada; Administradora alcança todos. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-meus-casos-local.sh` → saída 0 (05/12/2026).
+- [x] 6.2 "Meus casos" ordenado pela regra de J3, com próxima revisão (J9) e turnos da Agenda, e os casos em que só atua fora da lista (ficam na carteira geral, com aviso no painel; cenário do FR-102). Rota `GET /api/meus-casos` no domínio `meus-casos` da agregadora. Evidência: `meus-casos.test.ts` (4) e `web/meus-casos.test.tsx` (4) verdes; prova conectada `scripts/prova-celular/meus-casos-conectada.sh` → ok, só `main` e integrada com #220/#223 (05/12/2026), capturas em `docs/auditoria-visual-2026-12/evidencias-meus-casos/`.
+- [x] 6.3 Gestão do caso na Ficha liberada pelo servidor: Acesso da família e Exportação para o CM responsável. Evidência: na mesma prova conectada, a Ficha de P31 (responsável) tem as duas seções e a de P34 (só atua) não tem nenhuma.
+- [x] 6.4 Ativação da J4a. Evidência no `estado.md` (05/12/2026): gate de ativação, teste SQL de autorização positivo e negativo, prova conectada; revisão independente PASS.
+
+**J4b · Equipe do caso pelo CM** (PR seguinte)
+
+- [ ] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação).
+- [ ] 6.6 Seção Equipe com acesso na Gestão do caso para o CM responsável e ativação da J4b.
 
 **Aceite:** cenários de FR-102 e FR-103.
 
@@ -113,18 +122,24 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 ## 8. J10 · Hoje do Profissional e registro rápido (FR-108) · M + M · onda 2
 
 **Objetivo:** turno a dois toques e registro em menos de um minuto no celular.
-**Telas:** Início do Profissional (próximo turno ou compromisso, Abrir turno, passagem pendente, minhas tarefas). Registro rápido (pessoa, modelo, texto ou voz) e acesso ao formulário completo.
-**Servidor:** reaproveita `/turnos/atual`, `/turnos/abrir`, escala e a leitura de J2. RPC "minhas tarefas" entre casos. Catálogo `ffcm.registro.modelos`. A voz usa `transcricao-audio-relato`.
-**Migrations:** RPC de tarefas e catálogo de modelos.
-**Dependências:** J2. A transcrição exige seu interruptor e as decisões já registradas naquela mudança.
+**Telas:** Início do Profissional (próximo turno ou compromisso, Abrir turno, passagem pendente). Registro rápido (pessoa, modelo, texto ou voz) e acesso ao formulário completo.
+**Servidor:** reaproveita `/turnos/atual`, `/turnos/abrir`, escala e a leitura de J2. Catálogo `ffcm.registro.modelos`. A voz usa `transcricao-audio-relato`.
+**Migrations:** catálogo de modelos e projeção de ciência pendente no turno próprio.
+**Dependências:** J2 (#214) para escala e turnos. A transcrição exige seu interruptor e as decisões já registradas naquela mudança.
 
-- [ ] 8.1 Hoje do Profissional, com testes de alcance por vínculo.
-- [ ] 8.2 Modelos por tipo, administráveis.
-- [ ] 8.3 Registro rápido por texto, gravando o mesmo relato do Diário.
-- [ ] 8.4 Voz como rascunho revisável.
-- [ ] 8.5 Ativação em 390 px, com teclado e leitor de tela.
+**Pendência da J5:** por decisão da coordenação, a J10 avança com turnos e registro. A seção de próximos compromissos só aparece quando a leitura por vínculo de J5 entregar itens. O contrato deve receber apenas os dados autorizados da agenda do caso.
+
+- [x] 8.1 Hoje do Profissional, com testes de alcance por vínculo. Prova conectada no slot 1 a 390 px e matriz local da Agenda.
+- [x] 8.2 Modelos por tipo, administráveis. A Administradora atualizou o catálogo na prova local, o Profissional recebeu o modelo atualizado e a tentativa de edição pelo Profissional recebeu 403.
+- [x] 8.3 Registro rápido por texto, gravando o mesmo relato do Diário. O reenvio preservou a chave e a entrada, e a leitura devolveu uma única evolução interna.
+- [x] 8.4 Voz como rascunho revisável. A prova conectada usou microfone sintético e provedor local. Confirmou revisão, descarte do original, alternativa por escrito diante de timeout e publicação familiar mediante escolha explícita.
+- [x] 8.5 Ativação em 390 px, com teclado e leitor de tela. O Chromium acionou a abertura em dois passos por Enter, validou o formulário completo e testou a retomada. O GNOME Orca anunciou a ação de registro, o diálogo e os campos de pessoa e atividade. Há capturas a 390 e 1440 px.
 
 **Aceite:** cenários de FR-108.
+
+### Fatia posterior · Atribuição de tarefas a uma conta
+
+- [ ] Definir e implementar a atribuição de tarefa a uma conta vinculada, com regra para tarefas existentes, auditoria e alçadas. Proposta a confirmar: CM responsável e Administradora podem atribuir. A partir dessa atribuição, habilitar a leitura "Minhas tarefas" entre casos. O responsável em texto livre não identifica uma conta.
 
 ## 9. J12a · Contrato e recebimentos (FR-110) · G · onda 2
 
@@ -134,9 +149,14 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** tabelas, RLS do perfil Financeiro e Administradora, retificação versionada.
 **Dependências:** J7 provada.
 
-- [ ] 9.1 Testes SQL: Financeiro e Administradora leem e escrevem; Família, CM e Profissional são negados; retificação preserva o histórico.
-- [ ] 9.2 Telas e extrato.
-- [ ] 9.3 Ativação.
+- [x] 9.1 Testes SQL: Financeiro e Administradora leem e escrevem; Família, CM e Profissional são negados; retificação preserva o histórico.
+  - Evidência (05/12/2026): `scripts/local/verificar-banco.sh scripts/testar-financeiro-receita-producao-local.sh` sobre o esquema de produção restaurado + migrations novas → FASE_A_FINANCEIRO_REGISTRA_OK, FASE_B_RETIFICACAO_HISTORICO_OK, FASE_C_NEGATIVAS_OK (profissional marcado, profissional, CM responsável e família, pela RPC com auditoria e por leitura direta) e FASE_D_PRIVILEGIOS_OK.
+- [x] 9.2 Telas e extrato.
+  - Evidência (05/12/2026): rotas `/api/financeiro/{extrato,contratos,cobrancas,recebimentos,casos/:id/receita,casos/:id/avulsos-sugeridos}` na agregadora (domínio `financeiro`), abas "Cobranças do mês" e "Extrato da família" (carregadas sob demanda). `vitest` de `netlify/functions/_shared/financeiro-receita-nativa.test.ts` (3), `web/financeiro-receita.test.tsx` (3), `web/financeiro.test.tsx` e `web/navegacao-casca.test.tsx` passaram; `scripts/prova-celular/financeiro-receita-capturas.mjs` e `financeiro-perfil-capturas.mjs` passaram a 390 e 1440 px (fontes, sem rolagem horizontal, sem erro de página, nenhuma leitura clínica).
+- [x] 9.3 Ativação.
+  - Evidência (05/12/2026): `pnpm run verificar:ativacao` no servidor, rc=0 (Vitest: 1220, 856, 372, 210 e 137 testes passaram; prova de celular: 263 passaram, 14 pulados por configuração). Prova SQL com as fases C2 (atestado vencido com assinatura válida, Financeiro e Administradora inativos, sessão revogada, profissional marcado com audiência mas sem perfil) e C3 (avulso de outro mês, vigência que deixaria mensalidade fora, reajuste por contrato novo). Revisão independente feita e rerrevisada: achados importantes corrigidos; limitações: mensalidade cancelada não volta a ser lançada pelo botão (corrigir a cancelada), leituras truncam acima de 2.000 lançamentos por caso.
+  - 05/12/2026, pedido da coordenação: uma mensalidade por CASO e competência (índice único `cobranca_mensalidade_unica (paciente_id, competencia)`), mesmo com dois contratos no mês. Prova: fase C3 recusa a segunda mensalidade pelo outro contrato (RPC e escrita direta) e o extrato a dá como lançada.
+  - Pendente fora deste gate: teste do solicitante pelo roteiro do PR e CI.
 
 **Aceite:** cenário "Extrato da família" e negativas de FR-110.
 

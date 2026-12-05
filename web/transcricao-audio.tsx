@@ -31,7 +31,7 @@ import {
   type MimeAudio,
   type Transcricao,
 } from '../packages/contracts/src/transcricao.ts';
-import { exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
+import { exigeNovoAcesso, FalhaApi, mensagemFalha, resultadoIncerto } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 
@@ -54,6 +54,8 @@ type Opcoes = {
   textoInicial?: string;
   /** Teto de gravação em segundos; o servidor tem o seu e manda sobre este. */
   duracaoMaxima?: number;
+  mensagemTranscricaoIndisponivel?: string;
+  aoReterRascunho?(texto: string): void;
   /** Injetável para teste; em produção é sempre `navigator.mediaDevices`. */
   midia?: Pick<MediaDevices, 'getUserMedia'>;
   gravador?: typeof MediaRecorder;
@@ -196,6 +198,8 @@ export function TelaTranscricaoAudio({
    *  de caso atrás dele. */
   function descartarAcesso(erro: unknown): boolean {
     if (!exigeNovoAcesso(erro)) return false;
+    const texto = campoDeTexto(envelope.current)?.value.trim();
+    if (texto && !registroRef.current?.revisao_confirmada_em) opcoes.aoReterRascunho?.(texto);
     ativaRef.current = false;
     limpar();
     flushSync(() => definirDescartada(true));
@@ -356,9 +360,13 @@ export function TelaTranscricaoAudio({
         if (!ativaRef.current) return;
         if (descartarAcesso(erro)) return;
         definirEstadoTexto(
-          resultadoIncerto(erro)
-            ? 'Não foi possível confirmar se a transcrição foi registrada. Seu texto continua aqui; escreva o relato se preferir não esperar.'
-            : `Não foi possível transcrever: ${mensagemFalha(erro)} Escreva o relato no campo abaixo.`,
+          opcoes.mensagemTranscricaoIndisponivel &&
+            erro instanceof FalhaApi &&
+            erro.codigo === 'servico_indisponivel'
+            ? opcoes.mensagemTranscricaoIndisponivel
+            : resultadoIncerto(erro)
+              ? 'Não foi possível confirmar se a transcrição foi registrada. Seu texto continua aqui; escreva o relato se preferir não esperar.'
+              : `Não foi possível transcrever: ${mensagemFalha(erro)} Escreva o relato no campo abaixo.`,
         );
       } finally {
         if (ativaRef.current) definirGravarDesabilitado(temAudioPendente());

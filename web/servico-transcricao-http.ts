@@ -39,6 +39,7 @@ export async function consultarDisponibilidadeTranscricao(sinal: AbortSignal): P
  * verificamos que a identidade não trocou entre o começo e o fim da chamada. */
 export function criarServicoTranscricaoHttp(
   identidadeAtual: () => Identidade | null,
+  prazoRegistro = 90_000,
 ): ServicoTranscricao {
   const identidade = identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
@@ -97,7 +98,7 @@ export function criarServicoTranscricaoHttp(
         referrerPolicy: 'no-referrer',
         // A transcrição espera um provedor externo; o teto aqui é maior que o das demais
         // fatias, mas continua menor que o do servidor para a falha aparecer de um lado só.
-        signal: AbortSignal.timeout(nome === 'registrar' ? 90_000 : 20_000),
+        signal: AbortSignal.timeout(nome === 'registrar' ? prazoRegistro : 20_000),
       });
       if (mutacao && resposta.status === 202) throw new Error();
       if (!resposta.headers.get('content-type')?.includes('application/json')) throw new Error();

@@ -1,10 +1,12 @@
 /**
- * Repórter Playwright: junta os anexos `axe-resultado` e grava `relatorio-axe.json`, versionado.
+ * Repórter Playwright: junta os anexos `axe-resultado` e grava `relatorio-axe.json`.
+ * Os gates leem a referência versionada e gravam na saída da vaga. A chamada direta
+ * pode atualizar a referência.
  * Sem datas nem durações, para o diff só mudar quando as violações mudarem. Rodar um subconjunto
  * (`--grep`) substitui só as entradas dos rótulos que rodaram; as demais permanecem.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import type { ResultadoAxe } from './axe.ts';
 
@@ -12,6 +14,13 @@ const ARQUIVO = resolve(import.meta.dirname, 'relatorio-axe.json');
 
 export default class RelatorioAxe implements Reporter {
   private readonly novos = new Map<string, ResultadoAxe>();
+  private readonly destino: string;
+
+  constructor({ pasta }: { pasta?: string } = {}) {
+    this.destino = pasta
+      ? resolve(import.meta.dirname, '../..', pasta, 'relatorio-axe.json')
+      : ARQUIVO;
+  }
 
   onTestEnd(_teste: TestCase, resultado: TestResult): void {
     for (const anexo of resultado.attachments) {
@@ -35,8 +44,9 @@ export default class RelatorioAxe implements Reporter {
     const paginas = Object.values(atual).sort((a, b) => a.rotulo.localeCompare(b.rotulo));
     const total = (campo: 'violacoes' | 'toleradas') =>
       paginas.reduce((soma, p) => soma + p[campo].length, 0);
+    mkdirSync(dirname(this.destino), { recursive: true });
     writeFileSync(
-      ARQUIVO,
+      this.destino,
       `${JSON.stringify({ resumo: { paginas: paginas.length, violacoes: total('violacoes'), toleradas: total('toleradas') }, paginas }, null, 2)}\n`,
     );
   }
