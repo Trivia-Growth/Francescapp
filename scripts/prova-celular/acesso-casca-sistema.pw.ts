@@ -48,7 +48,7 @@ for (const [largura, altura] of [
       await cartao.evaluate((no) => no.clientHeight),
     );
     await expect(entrada).toBeInViewport({ ratio: 1 });
-    expect((await conferirAxe(page, `Acesso · ${largura} px`)).toleradas).toEqual([]);
+    expect((await conferirAxe(page, `Acesso · ${largura} × ${altura}`)).toleradas).toEqual([]);
     await expect(page.locator('#login-title')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(entrada).toBeFocused();
