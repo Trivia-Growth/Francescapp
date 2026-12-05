@@ -1,10 +1,12 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import {
+  Banknote,
   Bell,
   BookOpen,
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  Download,
   Ellipsis,
   FileText,
   HeartHandshake,
@@ -20,6 +22,7 @@ import {
   Plus,
   Search,
   Shield,
+  UserCog,
   UserRound,
   UsersRound,
   X,
@@ -37,13 +40,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  type AtalhoCaso,
-  atalhoDaRota,
-  atalhosCaso,
-  rotaSeletor,
-  ROTA_PENDENCIAS,
-} from './atalhos-caso.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
@@ -78,17 +74,19 @@ const secoesContextuais = [
   { id: 'execucao-cuidado', rotulo: 'Execução e relatórios', Icone: ClipboardList },
   { id: 'rede', rotulo: 'Rede de cuidado', Icone: UsersRound },
 ] as const;
-
-const iconesDosSeletores = {
-  documentos: FileText,
-  'anexar-documento': FileText,
-  diario: NotebookPen,
-  'registrar-evolucao': NotebookPen,
-  'meu-turno': ClipboardList,
-  tarefas: ClipboardCheck,
-  rede: UsersRound,
-  'execucao-cuidado': ClipboardList,
-} satisfies Record<AtalhoCaso, LucideIcon>;
+/** Gestão do caso (decisão D3 de 04/12): aparece para quem a Ficha oferece estas seções. */
+const secoesGestao = [
+  { id: 'cadastro', rotulo: 'Cadastro', Icone: UserCog },
+  { id: 'equipe', rotulo: 'Equipe com acesso', Icone: UsersRound },
+  { id: 'acesso-familia', rotulo: 'Acesso da família', Icone: HeartHandshake },
+  { id: 'exportacao', rotulo: 'Exportação', Icone: Download },
+] as const;
+const destinoFinanceiro = {
+  id: 'financeiro',
+  hash: '#administracao/financeiro',
+  rotulo: 'Financeiro',
+  Icone: Banknote,
+} as const;
 
 type LinkCasca = {
   id: string;
@@ -119,7 +117,8 @@ export type EstadoNavegacao = {
   areaAdministrativa?: string;
   entradaAdministracao?: string;
   cadastro?: boolean;
-  atalhosCaso?: readonly AtalhoCaso[];
+  /** Perfil de conta só financeiro (decisão D1): lateral sem destino clínico. */
+  financeiro?: boolean;
   agenda?: 'abrir' | 'configurar';
   avisos: {
     identidade: string;
@@ -239,30 +238,114 @@ function Destino({
 const normalizarBusca = (texto: string) =>
   texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
 
+export type PessoaBuscavel = { id: string; nome: string; nomePreferencia?: string | null };
+/** Pessoas que a carteira já autoriza para esta sessão. `parcial` avisa que há mais páginas. */
+export type BuscarPessoas = () => Promise<{ pessoas: readonly PessoaBuscavel[]; parcial: boolean }>;
+type LeituraPessoas =
+  | { estado: 'ociosa' | 'carregando' | 'falha' }
+  | { estado: 'pronta'; pessoas: readonly PessoaBuscavel[]; parcial: boolean };
+const LIMITE_PESSOAS = 6;
+
+function rotuloPessoa({ nome, nomePreferencia }: PessoaBuscavel): string {
+  return nomePreferencia && nomePreferencia !== nome ? `${nomePreferencia} (${nome})` : nome;
+}
+
 function BuscaDestinos({
   estreita,
   destinos,
   seguir,
   registrarResultado,
+  buscarPessoas,
 }: {
   estreita: boolean;
   destinos: readonly LinkCasca[];
   seguir: SeguirLink;
   registrarResultado: Ref<HTMLLIElement>;
+  buscarPessoas?: BuscarPessoas | undefined;
 }) {
   const [aberta, definirAberta] = useState(false);
   const [texto, definirTexto] = useState('');
+  const [leitura, definirLeitura] = useState<LeituraPessoas>({ estado: 'ociosa' });
+  const montada = useRef(true);
   const campo = useRef<HTMLInputElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
-  const resultados = useRef<HTMLUListElement>(null);
+  const resultados = useRef<HTMLDivElement>(null);
   const consulta = normalizarBusca(texto);
   const encontrados = aberta
     ? destinos.filter(({ rotulo }) => normalizarBusca(rotulo).includes(consulta))
     : [];
+  const pessoasEncontradas: LinkCasca[] =
+    aberta && consulta && leitura.estado === 'pronta'
+      ? leitura.pessoas
+          .filter(({ nome, nomePreferencia }) =>
+            [nome, nomePreferencia ?? ''].some((valor) =>
+              normalizarBusca(valor).includes(consulta),
+            ),
+          )
+          .slice(0, LIMITE_PESSOAS)
+          .map((pessoa) => ({
+            id: `pessoa-${pessoa.id}`,
+            rotulo: rotuloPessoa(pessoa),
+            Icone: UserRound,
+            hash: hashFicha(pessoa.id, 'visao'),
+          }))
+      : [];
+  const total = encontrados.length + pessoasEncontradas.length;
+
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+    };
+  }, []);
+
+  // A lista de pessoas só é lida quando alguém digita: abrir a busca não custa consulta.
+  useEffect(() => {
+    if (!aberta || !consulta || !buscarPessoas || leitura.estado !== 'ociosa') return;
+    definirLeitura({ estado: 'carregando' });
+    buscarPessoas().then(
+      (resposta) => {
+        if (montada.current) definirLeitura({ estado: 'pronta', ...resposta });
+      },
+      () => {
+        if (montada.current) definirLeitura({ estado: 'falha' });
+      },
+    );
+  }, [aberta, consulta, buscarPessoas, leitura.estado]);
 
   useLayoutEffect(() => {
     if (estreita && aberta) campo.current?.focus();
   }, [estreita, aberta]);
+
+  const resultado = (link: LinkCasca) => (
+    <li key={link.id} ref={registrarResultado}>
+      <Destino
+        resultado
+        link={
+          link.executar
+            ? {
+                ...link,
+                executar: () => {
+                  fechar(true);
+                  link.executar();
+                },
+              }
+            : link
+        }
+        seguir={(evento, hash) => seguir(evento, hash, () => fechar(true))}
+      />
+    </li>
+  );
+  const anuncioPessoas =
+    !buscarPessoas || !consulta
+      ? ''
+      : leitura.estado === 'carregando'
+        ? 'Procurando pessoas…'
+        : leitura.estado === 'falha'
+          ? 'Não foi possível procurar pessoas agora. Abra Pessoas acompanhadas.'
+          : leitura.estado === 'pronta' && leitura.parcial
+            ? 'Pessoas da primeira página da carteira. Para outras, abra Pessoas acompanhadas.'
+            : '';
 
   function fechar(devolverFoco: boolean) {
     if (devolverFoco) (estreita ? botao.current : campo.current)?.focus();
@@ -288,7 +371,7 @@ function BuscaDestinos({
           type="button"
           ref={botao}
           className="casca-menu casca-busca-abrir"
-          aria-label="Buscar destinos"
+          aria-label="Buscar pessoas e destinos"
           aria-expanded={aberta}
           aria-controls="casca-busca-painel"
           onClick={() => {
@@ -305,17 +388,17 @@ function BuscaDestinos({
           onSubmit={(evento) => {
             evento.preventDefault();
             if (!aberta) definirAberta(true);
-            else resultados.current?.querySelector<HTMLElement>('a, button')?.focus();
+            else resultados.current?.querySelector<HTMLElement>('ul a, ul button')?.focus();
           }}
         >
           <label className="casca-busca-campo">
             <Search size={19} strokeWidth={1.5} aria-hidden="true" />
-            <span className="sr-only">Buscar destinos</span>
+            <span className="sr-only">Buscar pessoas e destinos</span>
             <input
               ref={campo}
               type="search"
               value={texto}
-              placeholder="Buscar destinos"
+              placeholder="Buscar pessoas e destinos"
               autoComplete="off"
               spellCheck={false}
               aria-describedby={aberta ? 'casca-busca-escopo' : undefined}
@@ -329,34 +412,40 @@ function BuscaDestinos({
           </label>
         </form>
         {aberta ? (
-          <div className="casca-busca-resultados">
-            <p id="casca-busca-escopo">Destinos disponíveis para seu perfil.</p>
-            <output className={encontrados.length > 0 ? 'sr-only' : undefined}>
-              {encontrados.length === 0
-                ? 'Nenhum destino encontrado.'
-                : `${encontrados.length} ${encontrados.length === 1 ? 'destino' : 'destinos'}`}
+          <div className="casca-busca-resultados" ref={resultados}>
+            <p id="casca-busca-escopo">
+              {buscarPessoas
+                ? 'Pessoas e destinos disponíveis para seu perfil.'
+                : 'Destinos disponíveis para seu perfil.'}
+            </p>
+            <output className={total > 0 ? 'sr-only' : undefined}>
+              {total === 0
+                ? leitura.estado === 'carregando' && consulta
+                  ? 'Procurando…'
+                  : 'Nada encontrado.'
+                : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
             </output>
-            <ul ref={resultados}>
-              {encontrados.map((link) => (
-                <li key={link.id} ref={registrarResultado}>
-                  <Destino
-                    resultado
-                    link={
-                      link.executar
-                        ? {
-                            ...link,
-                            executar: () => {
-                              fechar(true);
-                              link.executar();
-                            },
-                          }
-                        : link
-                    }
-                    seguir={(evento, hash) => seguir(evento, hash, () => fechar(true))}
-                  />
-                </li>
-              ))}
-            </ul>
+            {pessoasEncontradas.length ? (
+              <>
+                <p className="casca-busca-grupo" id="casca-busca-pessoas">
+                  Pessoas
+                </p>
+                <ul aria-labelledby="casca-busca-pessoas">{pessoasEncontradas.map(resultado)}</ul>
+              </>
+            ) : null}
+            {anuncioPessoas ? <p className="casca-busca-nota">{anuncioPessoas}</p> : null}
+            {encontrados.length ? (
+              <>
+                {buscarPessoas ? (
+                  <p className="casca-busca-grupo" id="casca-busca-destinos">
+                    Destinos
+                  </p>
+                ) : null}
+                <ul aria-labelledby={buscarPessoas ? 'casca-busca-destinos' : undefined}>
+                  {encontrados.map(resultado)}
+                </ul>
+              </>
+            ) : null}
           </div>
         ) : null}
         {aberta ? (
@@ -383,6 +472,7 @@ export function NavegacaoCasca({
   aoSair,
   aoCadastrar,
   aoAbrirAgenda,
+  buscarPessoas,
 }: {
   barra: HTMLElement;
   lateral: HTMLElement;
@@ -392,6 +482,8 @@ export function NavegacaoCasca({
   aoSair: () => void;
   aoCadastrar: () => void;
   aoAbrirAgenda: () => void;
+  /** Busca global (jornadas, fatia 1): encontra pessoas da carteira, além dos destinos. */
+  buscarPessoas?: BuscarPessoas;
 }) {
   const [recolhida, definirRecolhida] = useState(preferenciaRecolhida);
   const [aberta, definirAberta] = useState(false);
@@ -528,70 +620,63 @@ export function NavegacaoCasca({
   const idAcompanhamento = caso?.id ?? vinculoUnico;
   const acompanhamento =
     familia && idAcompanhamento ? destinoDaFicha(idAcompanhamento, 'dados') : undefined;
-  const seletor = atalhoDaRota(estado.rota ?? '');
-  const emPendencias = estado.rota === ROTA_PENDENCIAS;
-
-  const contextuais = caso
-    ? secoesContextuais.flatMap(({ id, rotulo, Icone }) => {
-        if (!caso.secoes.includes(id) || (familia && id === 'meu-turno')) return [];
-        const hash = destinoDaFicha(caso.id, id);
-        return hash
-          ? [{ id, rotulo, Icone, hash, ativo: caso.secao === id, contextual: !familia }]
-          : [];
-      })
-    : [];
-  const principais: LinkCasca[] = [
-    ...(!familia && estado.home ? [{ ...destinos.home, ativo: estado.destino === 'home' }] : []),
-    {
-      ...destinos.carteira,
-      ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
-      hash: acompanhamento ?? destinos.carteira.hash,
-      ativo:
-        destino === 'carteira' &&
-        (caso || (!seletor && !emPendencias)) &&
-        (!familia || !contextuais.some((link) => link.ativo)),
-    },
-  ];
-  const operacao: LinkCasca[] = !familia
+  const somenteFinanceiro = !familia && estado.financeiro === true;
+  const doCaso = (lista: readonly { id: string; rotulo: string; Icone: LucideIcon }[]) =>
+    caso && !somenteFinanceiro
+      ? lista.flatMap(({ id, rotulo, Icone }) => {
+          if (!caso.secoes.includes(id) || (familia && id === 'meu-turno')) return [];
+          const hash = destinoDaFicha(caso.id, id);
+          return hash
+            ? [{ id, rotulo, Icone, hash, ativo: caso.secao === id, contextual: !familia }]
+            : [];
+        })
+      : [];
+  const contextuais: LinkCasca[] = doCaso(secoesContextuais);
+  const gestaoDoCaso: LinkCasca[] = familia ? [] : doCaso(secoesGestao);
+  const principais: LinkCasca[] = somenteFinanceiro
     ? [
-        ...(!caso && estado.home
-          ? [
-              {
-                id: 'ver-pendencias',
-                hash: ROTA_PENDENCIAS,
-                rotulo: 'Ver pendências',
-                Icone: Bell,
-                ativo: emPendencias,
-              },
-              ...(estado.atalhosCaso ?? []).map((id) => ({
-                id,
-                hash: rotaSeletor(id),
-                rotulo: atalhosCaso[id].rotulo,
-                Icone: iconesDosSeletores[id],
-                ativo: id === seletor,
-              })),
-            ]
-          : []),
-        ...(estado.agenda
-          ? [
-              {
-                id: 'agenda',
-                rotulo: estado.agenda === 'configurar' ? 'Configurar agenda' : 'Abrir agenda',
-                Icone: CalendarDays,
-                executar: aoAbrirAgenda,
-              },
-            ]
-          : []),
-        ...(estado.cadastro
-          ? [{ id: 'novo-caso', rotulo: 'Novo caso', Icone: Plus, executar: aoCadastrar }]
-          : []),
+        {
+          ...destinoFinanceiro,
+          ativo: estado.destino === 'administracao' && estado.areaAdministrativa === 'financeiro',
+        },
       ]
-    : [];
+    : [
+        ...(!familia && estado.home
+          ? [{ ...destinos.home, ativo: estado.destino === 'home' }]
+          : []),
+        {
+          ...destinos.carteira,
+          ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
+          hash: acompanhamento ?? destinos.carteira.hash,
+          ativo: destino === 'carteira' && (!familia || !contextuais.some((link) => link.ativo)),
+        },
+      ];
+  // Jornadas, fatia 1: a lateral só leva a telas próprias. Os atalhos "Escolher caso para…"
+  // abriam a mesma lista de pessoas; as ações de caso vivem no cabeçalho da Ficha, e a busca
+  // do topo encontra a pessoa.
+  const operacao: LinkCasca[] =
+    !familia && !somenteFinanceiro
+      ? [
+          ...(estado.agenda
+            ? [
+                {
+                  id: 'agenda',
+                  rotulo: estado.agenda === 'configurar' ? 'Configurar agenda' : 'Abrir agenda',
+                  Icone: CalendarDays,
+                  executar: aoAbrirAgenda,
+                },
+              ]
+            : []),
+          ...(estado.cadastro
+            ? [{ id: 'novo-caso', rotulo: 'Novo caso', Icone: Plus, executar: aoCadastrar }]
+            : []),
+        ]
+      : [];
   // Convidar alguém é ação de Equipe (redesign 3.1): o atalho lateral continua marcado.
   const areaDeEquipe =
     estado.areaAdministrativa === 'equipe' || estado.areaAdministrativa === 'convidar-equipe';
   const gestao: LinkCasca[] =
-    !familia && estado.administracao
+    !familia && !somenteFinanceiro && estado.administracao
       ? [
           ...(estado.equipe
             ? [
@@ -623,7 +708,9 @@ export function NavegacaoCasca({
   const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
   const maisAtivo =
     !principais.some(({ ativo }) => ativo) &&
-    [...operacao, ...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo);
+    [...operacao, ...gestao, ...utilidades, ...outrosContextuais, ...gestaoDoCaso].some(
+      ({ ativo }) => ativo,
+    );
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
@@ -631,7 +718,14 @@ export function NavegacaoCasca({
     (destino === 'home' || destino === 'administracao' || (destino === 'carteira' && !caso));
 
   const caminho = destino === 'administracao' ? '' : estado.pessoa || estado.area;
-  const buscaveis = [...principais, ...operacao, ...contextuais, ...gestao, ...utilidades];
+  const buscaveis = [
+    ...principais,
+    ...operacao,
+    ...contextuais,
+    ...gestaoDoCaso,
+    ...gestao,
+    ...utilidades,
+  ];
   // Na Ficha, o fragmento já identifica a navegação. Os destinos vêm do caso confirmado.
   const rotaFicha = lerRotaFicha(estado.rota ?? '');
   const contextoBusca = JSON.stringify([
@@ -650,6 +744,7 @@ export function NavegacaoCasca({
       destinos={buscaveis}
       seguir={seguir}
       registrarResultado={registrarResultado}
+      buscarPessoas={somenteFinanceiro ? undefined : buscarPessoas}
     />
   );
   const trilho = recolhida && !estreita;
@@ -813,6 +908,7 @@ export function NavegacaoCasca({
               <nav aria-label="Outros destinos" className="casca-destinos">
                 {links(operacao)}
                 {links(outrosContextuais)}
+                {links(gestaoDoCaso)}
                 {links(gestao)}
                 {links(utilidades)}
               </nav>
@@ -850,6 +946,7 @@ export function NavegacaoCasca({
             <nav aria-label="Navegação principal" className="casca-destinos">
               {lista(familia ? 'Acompanhamento' : 'Operação', [...principais, ...operacao])}
               {contextuais.length ? lista('Neste caso', contextuais) : null}
+              {gestaoDoCaso.length ? lista('Gestão do caso', gestaoDoCaso) : null}
               {gestao.length ? lista('Gestão', gestao) : null}
               {lista('Utilidades', utilidades)}
             </nav>

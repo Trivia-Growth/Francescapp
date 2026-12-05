@@ -16,6 +16,7 @@ import { Aba, Abas, FaixaAbas, PainelAba } from './componentes/ui/abas.js';
 import { Botao, type PesoBotao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
+import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
 import { paraVisivel } from './componentes/ui/data-civil.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { MarcaEstado, type TomMarcaEstado } from './componentes/ui/marca-estado.js';
@@ -29,6 +30,7 @@ import {
   MIMES_COMPROVANTE,
   TAMANHO_MAXIMO_COMPROVANTE_BYTES,
 } from '../packages/contracts/src/financeiro.ts';
+import type { ResponsavelOpcao } from './acompanhamento-caso.js';
 import { nomeComprovante, type ServicoFinanceiro } from './servico-financeiro-http.js';
 
 /** Valor é inteiro em centavos no contrato. A conversão vive só aqui: nenhuma tela manda
@@ -98,13 +100,24 @@ function codigoDe(erro: unknown): string {
   return erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
 }
 
-type Contexto = {
+type CasoEscolhivel = { id: string; nome: string; nomePreferencia?: string | null };
+/** Listas que a conta já pode ler. Sem elas, o campo volta ao identificador digitado. */
+type Listas = {
+  /** Catálogo da equipe (só de quem administra concessões). */
+  listarProfissionais?: () => Promise<readonly ResponsavelOpcao[]>;
+  /** Casos da carteira desta conta. */
+  listarCasos?: () => Promise<readonly CasoEscolhivel[]>;
+};
+
+type Contexto = Listas & {
   profissionalPadrao?: string;
   casoPadrao?: string;
   /** Critérios consultados por último nesta sessão, por aba (filtro retomável). */
   retomado?: Retomada;
   /** Guarda o critério consultado de uma aba para a volta à tela. */
   lembrar?: (mudanca: Partial<Omit<Retomada, 'aba'>>) => void;
+  /** Listas já resolvidas pela tela, compartilhadas entre as abas. */
+  escolhas: ReturnType<typeof useListasFinanceiro>;
 };
 
 /** Filtros retomáveis (redesign 3.4): a aba e o critério consultado em cada aba voltam ao
@@ -161,6 +174,121 @@ function CampoDataFinanceiro({
       classeEnvelope="mb-0 min-w-0"
     />
   );
+}
+
+type Opcao = { valor: string; rotulo: string };
+type LeituraOpcoes =
+  | { estado: 'carregando' | 'falha' }
+  | { estado: 'pronta'; opcoes: readonly Opcao[] };
+
+/** Escolha por nome (jornadas, fatia 1). O valor continua no DOM, lido pela referência no
+ *  envio como nos demais campos. Sem lista, ou se ela falhar, o identificador digitado
+ *  continua disponível: a consulta nunca fica sem caminho. */
+function CampoEscolha({
+  rotulo,
+  entrada,
+  listar,
+  valorInicial,
+  textoVazio,
+}: {
+  rotulo: string;
+  entrada: RefObject<HTMLInputElement | HTMLSelectElement | null>;
+  listar?: (() => Promise<readonly Opcao[]>) | undefined;
+  valorInicial?: string | undefined;
+  textoVazio: string;
+}) {
+  const id = useId();
+  const [leitura, definirLeitura] = useState<LeituraOpcoes>({ estado: 'carregando' });
+  useEffect(() => {
+    if (!listar) return;
+    let vivo = true;
+    listar().then(
+      (opcoes) => vivo && definirLeitura({ estado: 'pronta', opcoes }),
+      () => vivo && definirLeitura({ estado: 'falha' }),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [listar]);
+  if (!listar || leitura.estado === 'falha')
+    return (
+      <CampoTexto
+        rotulo={`${rotulo} (identificador)`}
+        entrada={entrada as RefObject<HTMLInputElement | null>}
+        type="text"
+        required
+        autoComplete="off"
+        defaultValue={valorInicial ?? ''}
+        {...(listar ? { title: 'A lista não carregou. Informe o identificador.' } : {})}
+      />
+    );
+  const opcoes = leitura.estado === 'pronta' ? leitura.opcoes : [];
+  return (
+    <SelecaoSimples
+      // Remonta quando a lista chega, para o valor inicial valer sobre as opções reais.
+      key={leitura.estado}
+      id={id}
+      ref={entrada as RefObject<HTMLSelectElement | null>}
+      rotulo={rotulo}
+      required
+      disabled={leitura.estado === 'carregando'}
+      aria-busy={leitura.estado === 'carregando' || undefined}
+      defaultValue={
+        valorInicial && opcoes.some(({ valor }) => valor === valorInicial) ? valorInicial : ''
+      }
+      classeEnvelope="mb-0 min-w-0"
+      {...(leitura.estado === 'pronta' && opcoes.length === 0 ? { dica: textoVazio } : {})}
+    >
+      <option value="">
+        {leitura.estado === 'carregando' ? 'Carregando a lista…' : 'Escolha'}
+      </option>
+      {opcoes.map(({ valor, rotulo: nome }) => (
+        <option key={valor} value={valor}>
+          {nome}
+        </option>
+      ))}
+    </SelecaoSimples>
+  );
+}
+
+const opcoesDeProfissionais = (lista: readonly ResponsavelOpcao[]): Opcao[] =>
+  lista
+    .map(({ usuario_id, rotulo, ativo }) => ({
+      valor: usuario_id,
+      rotulo: ativo ? rotulo : `${rotulo} · inativo`,
+    }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+const opcoesDeCasos = (lista: readonly CasoEscolhivel[]): Opcao[] =>
+  lista
+    .map(({ id, nome, nomePreferencia }) => ({
+      valor: id,
+      rotulo: nomePreferencia && nomePreferencia !== nome ? `${nomePreferencia} (${nome})` : nome,
+    }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+
+/** Uma leitura guardada; a falha não fica guardada e a próxima chamada tenta de novo. */
+function lerUmaVez<T>(obter: () => Promise<T>): () => Promise<T> {
+  let guardada: Promise<T> | null = null;
+  return () => {
+    if (!guardada) {
+      guardada = obter();
+      guardada.catch(() => {
+        guardada = null;
+      });
+    }
+    return guardada;
+  };
+}
+
+/** Uma leitura por tela: as três abas compartilham a mesma promessa. */
+function useListasFinanceiro({ listarProfissionais, listarCasos }: Listas) {
+  const [listas] = useState(() => ({
+    profissionais: listarProfissionais
+      ? lerUmaVez(async () => opcoesDeProfissionais(await listarProfissionais()))
+      : undefined,
+    casos: listarCasos ? lerUmaVez(async () => opcoesDeCasos(await listarCasos())) : undefined,
+  }));
+  return listas;
 }
 
 /** Linha de estado anunciada: sempre montada, o texto muda. */
@@ -334,7 +462,7 @@ function Valores({
   contexto,
   aoGravar,
 }: { servico: ServicoFinanceiro; contexto: Contexto; aoGravar: (gravando: boolean) => void }) {
-  const profissional = useRef<HTMLInputElement>(null);
+  const profissional = useRef<HTMLInputElement | HTMLSelectElement>(null);
   const inicio = useRef<HTMLInputElement>(null);
   const dinheiro = useRef<HTMLInputElement>(null);
   const motivo = useRef<HTMLInputElement>(null);
@@ -411,15 +539,12 @@ function Valores({
             className={`${CLASSES_FORM} flex-[1_1_16rem]`}
             onSubmit={(e) => e.preventDefault()}
           >
-            <CampoTexto
-              rotulo="Profissional (identificador)"
+            <CampoEscolha
+              rotulo="Profissional"
               entrada={profissional}
-              type="text"
-              required
-              autoComplete="off"
-              defaultValue={
-                contexto.retomado?.valores?.profissional ?? contexto.profissionalPadrao ?? ''
-              }
+              listar={contexto.escolhas.profissionais}
+              textoVazio="Nenhum profissional na equipe."
+              valorInicial={contexto.retomado?.valores?.profissional ?? contexto.profissionalPadrao}
             />
           </form>
         }
@@ -557,11 +682,11 @@ function Despesas({
   contexto,
   aoGravar,
 }: { servico: ServicoFinanceiro; contexto: Contexto; aoGravar: (gravando: boolean) => void }) {
-  const caso = useRef<HTMLInputElement>(null);
+  const caso = useRef<HTMLInputElement | HTMLSelectElement>(null);
   const descricao = useRef<HTMLInputElement>(null);
   const dinheiro = useRef<HTMLInputElement>(null);
   const data = useRef<HTMLInputElement>(null);
-  const responsavel = useRef<HTMLInputElement>(null);
+  const responsavel = useRef<HTMLInputElement | HTMLSelectElement>(null);
   const autorizacao = useRef<HTMLInputElement>(null);
   const arquivo = useRef<HTMLInputElement>(null);
   const ciclo = useCiclo<DespesaVersao[]>();
@@ -689,13 +814,12 @@ function Despesas({
             className={`${CLASSES_FORM} flex-[1_1_16rem]`}
             onSubmit={(e) => e.preventDefault()}
           >
-            <CampoTexto
-              rotulo="Caso (identificador)"
+            <CampoEscolha
+              rotulo="Caso"
               entrada={caso}
-              type="text"
-              required
-              autoComplete="off"
-              defaultValue={contexto.retomado?.despesas?.caso ?? contexto.casoPadrao ?? ''}
+              listar={contexto.escolhas.casos}
+              textoVazio="Nenhum caso na sua carteira."
+              valorInicial={contexto.retomado?.despesas?.caso ?? contexto.casoPadrao}
             />
           </form>
         }
@@ -740,11 +864,11 @@ function Despesas({
           placeholder="0,00"
         />
         <CampoDataFinanceiro rotulo="Data" entrada={data} />
-        <CampoTexto
-          rotulo="Responsável (identificador)"
+        <CampoEscolha
+          rotulo="Responsável"
           entrada={responsavel}
-          type="text"
-          required
+          listar={contexto.escolhas.profissionais}
+          textoVazio="Nenhum profissional na equipe."
         />
         <CampoTexto
           rotulo="Autorização aplicável"
@@ -780,7 +904,7 @@ function Despesas({
 }
 
 function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto: Contexto }) {
-  const profissional = useRef<HTMLInputElement>(null);
+  const profissional = useRef<HTMLInputElement | HTMLSelectElement>(null);
   const inicio = useRef<HTMLInputElement>(null);
   const fim = useRef<HTMLInputElement>(null);
   const ciclo = useCiclo<ApuracaoRepasse>();
@@ -795,14 +919,13 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
             onSubmit={(e) => e.preventDefault()}
           >
             <div className="min-w-0 intermediaria:col-span-2">
-              <CampoTexto
-                rotulo="Profissional (identificador)"
+              <CampoEscolha
+                rotulo="Profissional"
                 entrada={profissional}
-                type="text"
-                required
-                autoComplete="off"
-                defaultValue={
-                  contexto.retomado?.apuracao?.profissional ?? contexto.profissionalPadrao ?? ''
+                listar={contexto.escolhas.profissionais}
+                textoVazio="Nenhum profissional na equipe."
+                valorInicial={
+                  contexto.retomado?.apuracao?.profissional ?? contexto.profissionalPadrao
                 }
               />
             </div>
@@ -904,7 +1027,13 @@ export function TelaFinanceiro({
   servico,
   profissionalPadrao,
   casoPadrao,
-}: { servico: ServicoFinanceiro } & Contexto) {
+  listarProfissionais,
+  listarCasos,
+}: { servico: ServicoFinanceiro } & Omit<Contexto, 'escolhas' | 'retomado' | 'lembrar'>) {
+  const escolhas = useListasFinanceiro({
+    ...(listarProfissionais ? { listarProfissionais } : {}),
+    ...(listarCasos ? { listarCasos } : {}),
+  });
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
     identidade ? retomadaFinanceiro.ler(identidade) : undefined,
@@ -919,7 +1048,7 @@ export function TelaFinanceiro({
     const atual = retomadaFinanceiro.ler(identidade) ?? { aba };
     retomadaFinanceiro.gravar(identidade, { ...atual, ...mudanca });
   };
-  const contexto: Contexto = { profissionalPadrao, casoPadrao, retomado, lembrar };
+  const contexto: Contexto = { profissionalPadrao, casoPadrao, retomado, lembrar, escolhas };
   return (
     <section
       data-largura="ampla"

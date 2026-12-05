@@ -590,3 +590,70 @@ describe('filtros retomáveis do financeiro', () => {
     esquecerRetomada();
   });
 });
+
+describe('escolha por nome (jornadas, fatia 1)', () => {
+  it('consulta valores pelo profissional escolhido na lista, sem digitar identificador', async () => {
+    const raiz = document.createElement('div');
+    const listarValores = vi.fn(async () => []);
+    const listarProfissionais = vi.fn(async () => [
+      { usuario_id: profissional, rotulo: 'Ana Fictícia · Profissional', ativo: true },
+      {
+        usuario_id: '10000000-0000-4000-8000-000000000009',
+        rotulo: 'Bruno Fictício · Profissional',
+        ativo: false,
+      },
+    ]);
+    document.body.append(raiz);
+    const desmontar = render(
+      createElement(TelaFinanceiro, {
+        servico: servicoFalso({ listarValores }),
+        listarProfissionais,
+      }),
+      { container: raiz },
+    ).unmount;
+    const seletor = await vi.waitFor(() => {
+      const campo = raiz.querySelector<HTMLSelectElement>('select:not([disabled])');
+      if (!campo) throw new Error('lista ainda carregando');
+      return campo;
+    });
+    expect(raiz.textContent).not.toContain('(identificador)');
+    expect([...seletor.options].map((opcao) => opcao.textContent)).toEqual([
+      'Escolha',
+      'Ana Fictícia · Profissional',
+      'Bruno Fictício · Profissional · inativo',
+    ]);
+    fireEvent.change(seletor, { target: { value: profissional } });
+    await act(async () => fireEvent.click(botao(raiz, 'Consultar valores')));
+    expect(listarValores).toHaveBeenCalledWith(profissional);
+    // As abas reaproveitam a mesma leitura da equipe.
+    abrirAba(raiz, 'Apuração');
+    await vi.waitFor(() => {
+      if (!raiz.querySelector('select:not([disabled])')) throw new Error('carregando');
+    });
+    expect(listarProfissionais).toHaveBeenCalledTimes(1);
+    desmontar();
+    raiz.remove();
+  });
+
+  it('sem a lista da equipe, ou com falha dela, mantém o identificador digitado', async () => {
+    const raiz = document.createElement('div');
+    const desmontar = montarFinanceiro(raiz, servicoFalso());
+    expect(raiz.textContent).toContain('Profissional (identificador)');
+    desmontar();
+    const outra = document.createElement('div');
+    document.body.append(outra);
+    const listarProfissionais = vi.fn(async () => {
+      throw new FalhaApi('sem_permissao', 403);
+    });
+    const fim = render(
+      createElement(TelaFinanceiro, { servico: servicoFalso(), listarProfissionais }),
+      { container: outra },
+    ).unmount;
+    await vi.waitFor(() => {
+      if (!outra.textContent?.includes('Profissional (identificador)')) throw new Error('lista');
+    });
+    fim();
+    raiz.remove();
+    outra.remove();
+  });
+});

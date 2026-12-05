@@ -42,8 +42,10 @@ import {
 import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
+  ACESSO_NEGADO_SECAO,
   hashFicha,
   lerRotaFicha,
+  secaoConhecidaDaFicha,
   type AcaoFichaEquipe,
   type Ficha,
   type PacienteFicha,
@@ -2621,6 +2623,9 @@ function abrirFicha(
   );
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
+  // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
+  let recusaAnunciada = Boolean(secao && inicial !== secao && secaoConhecidaDaFicha(secao));
+  if (recusaAnunciada) aviso('workspace-feedback', ACESSO_NEGADO_SECAO, 'error');
   definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
@@ -2664,6 +2669,12 @@ function abrirFicha(
       confirmar: confirmarSaidaDaSecao,
       aoSelecionar: (escolhida) => {
         fecharAgendaDetalhada();
+        // A recusa vale para o endereço pedido; escolher outra seção a retira.
+        if (recusaAnunciada && escolhida !== inicial) {
+          recusaAnunciada = false;
+          if (elemento('workspace-feedback').textContent === ACESSO_NEGADO_SECAO)
+            aviso('workspace-feedback', '');
+        }
         definirNavegacaoDoCaso({
           id: paciente.id,
           secoes: navegacaoDoCaso?.secoes ?? secoes,
@@ -3446,6 +3457,22 @@ function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
 }
 
+/** A primeira página da carteira, a mesma leitura guardada da lista: a busca do topo e o
+ *  Financeiro escolhem a pessoa pelo nome sem contrato novo (jornadas, fatia 1). */
+async function lerPessoasParaBusca() {
+  const pagina = await lerGuardado(recursoCarteira(), (sinal) =>
+    api.listarPacientes(undefined, undefined, sinal),
+  );
+  return {
+    pessoas: pagina.itens.map((item) => ({
+      id: item.id,
+      nome: item.nome,
+      nomePreferencia: item.nome_preferencia,
+    })),
+    parcial: pagina.proximo_cursor !== null,
+  };
+}
+
 function reiniciarPaginacaoCarteira(): void {
   cursores = [undefined];
   pagina = 0;
@@ -3701,10 +3728,16 @@ const areasAdministracao: AreaAdministracao[] = [
     rotulo: 'Financeiro',
     disponivel: (atual) =>
       atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id),
-    carregar: async () =>
-      createElement((await import('./financeiro.js')).TelaFinanceiro, {
+    carregar: async () => {
+      const atual = sessao;
+      const catalogo = atual ? catalogoDaEquipe(atual) : null;
+      return createElement((await import('./financeiro.js')).TelaFinanceiro, {
         servico: criarServicoFinanceiroHttp(identidadeAtual),
-      }),
+        // Jornadas, fatia 1: escolha por nome, nas listas que a conta já pode ler.
+        ...(catalogo ? { listarProfissionais: catalogo } : {}),
+        listarCasos: async () => (await lerPessoasParaBusca()).pessoas,
+      });
+    },
   },
   {
     id: 'auditoria',
@@ -4427,19 +4460,10 @@ function mostrarHome(): void {
   homeView.hidden = false;
   marcarNavegacao('home');
   if (homeEditorial) return;
-  const atalhos = atalhosDoPerfil(sessao.usuario.perfil);
+  // Jornadas, fatia 1: sem atalhos "Escolher caso para…"; as ações de caso ficam na Ficha.
   const comandos = {
     aoVerPendencias: abrirPendenciasDaCarteira,
     aoAbrirComoFunciona: () => irPara('#regras'),
-    aoAbrirDocumentos: () => abrirSeletor('documentos'),
-    aoAnexarDocumento: () => abrirSeletor('anexar-documento'),
-    aoAbrirDiario: () => abrirSeletor('diario'),
-    aoRegistrarEvolucao: () => abrirSeletor('registrar-evolucao'),
-    aoAbrirRedeCuidado: () => abrirSeletor('rede'),
-    ...(atalhos.includes('meu-turno') ? { aoAbrirTurno: () => abrirSeletor('meu-turno') } : {}),
-    ...(atalhos.includes('execucao-cuidado')
-      ? { aoAbrirRelatorios: () => abrirSeletor('execucao-cuidado') }
-      : {}),
   };
   const controle = new AbortController();
   leituraHome = controle;
@@ -4779,7 +4803,8 @@ function aplicarSessao(atual: Sessao): void {
     ...navegacaoAdministrativa(areasPermitidas),
     familia: !temHome,
     cadastro: podeCadastrar,
-    atalhosCaso: atalhosDoPerfil(atual.usuario.perfil),
+    // Decisão D1 (04/12): o perfil `financeiro` chega por outra frente; a lateral já o recebe.
+    financeiro: (atual.usuario.perfil as string) === 'financeiro',
     revisaoAcesso: revisao,
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]
@@ -6100,6 +6125,7 @@ const casca = iniciarCasca(
     aoSair: () => void sair(),
     aoCadastrar: () => executarNaCasca(abrirCadastroEditorial),
     aoAbrirAgenda: () => executarNaCasca(abrirAgendaDetalhada),
+    buscarPessoas: lerPessoasParaBusca,
   },
   {
     raiz: listaPacientes,

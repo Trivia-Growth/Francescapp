@@ -359,3 +359,17 @@ O sistema SHALL distinguir pré-carga de módulo estático e leitura de dados pr
 
 - **WHEN** a equipe compara a mesma jornada fria e quente com 0, 300 e 1.200 ms de latência simulada, inclusive desistência da navegação antecipada
 - **THEN** registra chamadas por chave, bytes, primeiro quadro útil e primeira ação. Abrir a carteira não gera leitura de uma ficha por pessoa, varredura de páginas para contar, pré-carga de documentos ou consulta de agenda sem consumidor. No cenário auxiliar lento, a captura mostra a linha acionável enquanto o painel ainda aguarda.
+
+### Requirement: VIS-037 — Lateral por perfil com destinos próprios
+
+Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, distinta da tela de outro item. Atalhos que abrem a lista “Escolher caso para…” SHALL ficar fora da lateral, da gaveta e de Seu dia; as ações de caso ficam no cabeçalho da Ficha. A busca do topo SHALL encontrar pessoas da carteira já autorizada, sem contrato novo. Endereço de seção da Ficha fora do acesso da conta SHALL anunciar “Você não tem acesso a esta seção.” em vez de voltar em silêncio. O Financeiro SHALL escolher profissional e caso pelo nome quando a conta já pode ler a lista; sem lista, o identificador continua como alternativa. O perfil de conta `financeiro` SHALL receber somente destinos financeiros.
+
+#### Scenario: SC-VIS-037-A — Nenhum item repete a tela de outro
+
+- **WHEN** cada perfil (Administradora, Case Manager, Financeiro, Profissional e Família) aciona cada item da lateral a 1440 e a 390 px
+- **THEN** nenhum item abre a mesma tela de outro, nenhum leva a `#carteira/<atalho>`, e só o item da tela atual pode não mudar nada.
+
+#### Scenario: SC-VIS-037-B — Seção negada é anunciada
+
+- **WHEN** um profissional abre por endereço uma seção que a Ficha não oferece a ele, como Cadastro
+- **THEN** a Ficha mostra a Visão e anuncia a recusa numa região viva; um endereço desconhecido volta à Visão sem anunciar recusa, e escolher outra seção retira o aviso.

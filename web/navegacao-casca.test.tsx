@@ -3,7 +3,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { createRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { resolverEntradaFamiliar } from './casca-react.js';
-import { type ComandoGaveta, type EstadoNavegacao, NavegacaoCasca } from './navegacao-casca.js';
+import {
+  type BuscarPessoas,
+  type ComandoGaveta,
+  type EstadoNavegacao,
+  NavegacaoCasca,
+} from './navegacao-casca.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
 const outroId = '10000000-0000-4000-8000-000000000002';
@@ -15,7 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function montar(estado: Partial<EstadoNavegacao>, largura = 390) {
+function montar(estado: Partial<EstadoNavegacao>, largura = 390, buscarPessoas?: BuscarPessoas) {
   vi.stubGlobal('innerWidth', largura);
   const barra = document.body.appendChild(document.createElement('div'));
   const lateral = document.body.appendChild(document.createElement('div'));
@@ -34,7 +39,6 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390) {
         pessoa: '',
         area: '',
         avisos: null,
-        atalhosCaso: ['documentos'],
         ...estado,
         ...mudanca,
       }}
@@ -43,6 +47,7 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390) {
       aoSair={() => {}}
       aoCadastrar={() => {}}
       aoAbrirAgenda={() => {}}
+      {...(buscarPessoas ? { buscarPessoas } : {})}
     />
   );
   const vista = render(renderizar({}));
@@ -74,21 +79,48 @@ it.each([390, 1440])(
   },
 );
 
-it('a busca do cabeçalho filtra destinos autorizados e ignora nomes de pessoas', () => {
-  const { atualizar, aoNavegar } = montar({ administracao: false }, 1440);
+it('a busca do cabeçalho encontra destinos autorizados e, ao digitar, pessoas da carteira', async () => {
+  const buscarPessoas = vi.fn<BuscarPessoas>(async () => ({
+    pessoas: [
+      { id, nome: 'Gabriel Fictício' },
+      { id: outroId, nome: 'Marina Fictícia', nomePreferencia: 'Nina' },
+    ],
+    parcial: true,
+  }));
+  const { atualizar, aoNavegar } = montar({ administracao: false }, 1440, buscarPessoas);
   const busca = within(screen.getByRole('banner'));
-  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' }) as HTMLInputElement;
+  const campo = busca.getByRole('searchbox', {
+    name: 'Buscar pessoas e destinos',
+  }) as HTMLInputElement;
   fireEvent.focus(campo);
   expect(campo.getAttribute('aria-describedby')).toBe('casca-busca-escopo');
-  expect(busca.getByText('Destinos disponíveis para seu perfil.')).toBeDefined();
-  expect(busca.getByRole('link', { name: 'Consultar documentos' })).toBeDefined();
+  expect(busca.getByText('Pessoas e destinos disponíveis para seu perfil.')).toBeDefined();
+  expect(busca.getByRole('link', { name: 'Como funciona' })).toBeDefined();
+  expect(busca.queryByRole('link', { name: 'Consultar documentos' })).toBeNull();
   expect(busca.queryByRole('link', { name: 'Administração' })).toBeNull();
-  expect(busca.queryByRole('link', { name: 'Meu turno' })).toBeNull();
+  // Abrir a busca não consulta pessoas: só o texto digitado.
+  expect(buscarPessoas).not.toHaveBeenCalled();
+
+  fireEvent.change(campo, { target: { value: 'gabriel' } });
+  const gabriel = await busca.findByRole('link', { name: 'Gabriel Fictício' });
+  expect(gabriel.getAttribute('href')).toBe(`#paciente/${id}/visao`);
+  expect(busca.getByRole('list', { name: 'Pessoas' })).toBeDefined();
+  expect(
+    busca.getByText(
+      'Pessoas da primeira página da carteira. Para outras, abra Pessoas acompanhadas.',
+    ),
+  ).toBeDefined();
+  fireEvent.change(campo, { target: { value: 'nina' } });
+  expect(busca.getByRole('link', { name: 'Nina (Marina Fictícia)' })).toBeDefined();
+  expect(busca.queryByRole('link', { name: 'Gabriel Fictício' })).toBeNull();
+  expect(buscarPessoas).toHaveBeenCalledTimes(1);
+  fireEvent.click(busca.getByRole('link', { name: 'Nina (Marina Fictícia)' }));
+  expect(aoNavegar).toHaveBeenCalledWith(`#paciente/${outroId}/visao`);
 
   atualizar({ pessoa: 'Pessoa fictícia', caso: { id, secao: 'diario', secoes: ['diario'] } });
-  const noCaso = busca.getByRole('searchbox', { name: 'Buscar destinos' });
-  fireEvent.change(noCaso, { target: { value: 'pessoa fictícia' } });
-  expect(busca.getByRole('status').textContent).toBe('Nenhum destino encontrado.');
+  const noCaso = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+  fireEvent.change(noCaso, { target: { value: 'ninguém daqui' } });
+  expect(await busca.findByText('Nada encontrado.')).toBeDefined();
   fireEvent.change(noCaso, { target: { value: 'DIARIO' } });
   fireEvent.click(busca.getByRole('link', { name: 'Diário' }));
   expect(aoNavegar).toHaveBeenCalledWith(`#paciente/${id}/diario`);
@@ -99,26 +131,77 @@ it('a busca do cabeçalho filtra destinos autorizados e ignora nomes de pessoas'
   expect((busca.getByRole('searchbox') as HTMLInputElement).value).toBe('');
 });
 
-it('oferece seletores em busca e menu só para os destinos liberados', () => {
-  const { atualizar, aoNavegar } = montar(
-    { atalhosCaso: ['documentos', 'anexar-documento', 'meu-turno', 'registrar-evolucao'] },
-    1440,
-  );
-  const nav = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
-  expect(nav.getByRole('link', { name: 'Registrar evolução' }).getAttribute('href')).toBe(
-    '#carteira/registrar-evolucao',
-  );
-  expect(nav.queryByRole('link', { name: 'Execução e relatórios' })).toBeNull();
+it('anuncia a falha da busca de pessoas sem esconder os destinos', async () => {
+  const buscarPessoas = vi.fn<BuscarPessoas>(async () => {
+    throw new Error('indisponível');
+  });
+  montar({ administracao: false }, 1440, buscarPessoas);
   const busca = within(screen.getByRole('banner'));
-  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
-  fireEvent.change(campo, { target: { value: 'anexar' } });
-  fireEvent.click(busca.getByRole('link', { name: 'Anexar documento' }));
-  expect(aoNavegar).toHaveBeenCalledWith('#carteira/anexar-documento');
-  atualizar({ familia: true });
-  expect(nav.queryByRole('link', { name: 'Registrar evolução' })).toBeNull();
-  expect(nav.queryByRole('link', { name: 'Meu turno' })).toBeNull();
-  expect(busca.queryByRole('searchbox', { name: 'Buscar destinos' })).toBeNull();
+  fireEvent.change(busca.getByRole('searchbox'), { target: { value: 'como' } });
+  expect(
+    await busca.findByText('Não foi possível procurar pessoas agora. Abra Pessoas acompanhadas.'),
+  ).toBeDefined();
+  expect(busca.getByRole('link', { name: 'Como funciona' })).toBeDefined();
 });
+
+it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso para…"', () => {
+  const { atualizar } = montar({ cadastro: true, equipe: true, agenda: 'abrir' }, 1440);
+  const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+  const destinos = [...nav.querySelectorAll<HTMLAnchorElement>('a[href]')].map((link) =>
+    link.getAttribute('href'),
+  );
+  expect(new Set(destinos).size).toBe(destinos.length);
+  expect(destinos.filter((hash) => hash?.startsWith('#carteira/'))).toEqual([]);
+  for (const rotulo of ['Ver pendências', 'Consultar documentos', 'Abrir Diário', 'Meu turno'])
+    expect(within(nav).queryByRole('link', { name: rotulo })).toBeNull();
+
+  // Na Ficha, a gestão do caso forma um grupo próprio quando a Ficha oferece as seções.
+  atualizar({
+    pessoa: 'Pessoa fictícia',
+    caso: { id, secao: 'visao', secoes: ['visao', 'diario', 'cadastro', 'exportacao'] },
+  });
+  const gestao = within(screen.getByRole('list', { name: 'Gestão do caso' }));
+  expect(gestao.getByRole('link', { name: 'Cadastro' }).getAttribute('href')).toBe(
+    `#paciente/${id}/cadastro`,
+  );
+  expect(gestao.getByRole('link', { name: 'Exportação' })).toBeDefined();
+  expect(gestao.queryByRole('link', { name: 'Equipe com acesso' })).toBeNull();
+  atualizar({ caso: { id, secao: 'visao', secoes: ['visao', 'diario'] } });
+  expect(screen.queryByRole('list', { name: 'Gestão do caso' })).toBeNull();
+});
+
+it.each([390, 1440])(
+  'o perfil financeiro recebe só destinos sem conteúdo clínico a %s px',
+  (largura) => {
+    const buscarPessoas = vi.fn<BuscarPessoas>();
+    montar(
+      {
+        destino: 'administracao',
+        areaAdministrativa: 'financeiro',
+        financeiro: true,
+        cadastro: true,
+        equipe: true,
+        perfil: 'Financeiro',
+        pessoa: 'Pessoa fictícia',
+        caso: { id, secao: 'diario', secoes: ['diario', 'meu-turno'] },
+      },
+      largura,
+      buscarPessoas,
+    );
+    const links = [...document.querySelectorAll<HTMLElement>('.casca-destino')].map((item) =>
+      item.getAttribute('aria-label'),
+    );
+    expect(links).toContain('Financeiro');
+    for (const clinico of ['Seu dia', 'Pessoas acompanhadas', 'Diário', 'Meu turno', 'Novo caso'])
+      expect(links).not.toContain(clinico);
+    const financeiro = document.querySelector('#nav-financeiro');
+    expect(financeiro?.getAttribute('href')).toBe('#administracao/financeiro');
+    expect(financeiro?.getAttribute('aria-current')).toBe('page');
+    const campo = within(screen.getByRole('banner')).queryByRole('searchbox');
+    if (campo) fireEvent.change(campo, { target: { value: 'pessoa' } });
+    expect(buscarPessoas).not.toHaveBeenCalled();
+  },
+);
 
 it('recalcula a entrada administrativa com o perfil e mantém um único destino lateral ativo', () => {
   const { atualizar } = montar(
@@ -148,9 +231,9 @@ it('recalcula a entrada administrativa com o perfil e mantém um único destino 
 it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou audiência', () => {
   const { atualizar } = montar({ destino: 'home', administracao: false });
   const busca = within(screen.getByRole('banner'));
-  const abrir = busca.getByRole('button', { name: 'Buscar destinos' });
+  const abrir = busca.getByRole('button', { name: 'Buscar pessoas e destinos' });
   fireEvent.click(abrir);
-  const campo = busca.getByRole('searchbox', { name: 'Buscar destinos' });
+  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
   expect(document.activeElement).toBe(campo);
   fireEvent.change(campo, { target: { value: 'como' } });
   fireEvent.keyDown(campo, { key: 'Escape' });
@@ -163,7 +246,7 @@ it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou
   atualizar({ rota: '#carteira', destino: 'carteira' });
   expect(busca.queryByRole('link', { name: 'Como funciona' })).toBeNull();
   atualizar({ familia: true, perfil: 'Familiar' });
-  expect(busca.queryByRole('button', { name: 'Buscar destinos' })).toBeNull();
+  expect(busca.queryByRole('button', { name: 'Buscar pessoas e destinos' })).toBeNull();
 });
 
 it.each([390, 1440])(
@@ -194,13 +277,9 @@ it.each([390, 1440])(
     expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
       'location',
     );
-    atualizar({ rota: '#carteira/documentos', pessoa: '', caso: null });
-    expect(carteira.hasAttribute('aria-current')).toBe(false);
-    expect(
-      within(local)
-        .getByRole('link', { name: 'Consultar documentos' })
-        .getAttribute('aria-current'),
-    ).toBe('page');
+    atualizar({ rota: '#carteira', pessoa: '', caso: null });
+    expect(carteira.getAttribute('aria-current')).toBe('page');
+    expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
   },
 );
 

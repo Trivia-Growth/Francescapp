@@ -329,3 +329,11 @@ Próximo passo operacional: concluir o gate local e acompanhar os jobs obrigató
 Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` do roteiro integrado reproduziu as duas oclusões a 390 × 844 px. A barra começa em y=773 px. Reduzido o espaçamento vertical da Ficha da equipe quando a largura útil está até 30 rem, “Alterar etapa” termina em y=766 e “Passagem e encerramento” em y=760,59. Ambos medem 44 px e aparecem com rolagem zero. Estado do turno, localização opcional e confirmação de audiência seguem nos fluxos existentes. [Recortes e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-prova-integrada/dobra-acoes/README.md)
 
 As demais pendências de composição continuam no aceite da prova 4.3.
+
+## Jornadas · Fatia 1 · Lateral por perfil
+
+Base `4a2bc138`, branch `claude/jornadas-fatia1-lateral`. Código entregue: lateral e gaveta sem os atalhos “Escolher caso para…” e sem “Ver pendências” (que é o mesmo filtro da carteira e continua em Seu dia), busca do topo com pessoas da primeira página da carteira, Seu dia sem Ações rápidas, recusa anunciada de seção por endereço, seletor por nome no Financeiro, lateral só financeira para o perfil `financeiro` (D1) e grupo “Gestão do caso” (D3). Nenhum contrato novo e nenhuma migration.
+
+Evidência local: `pnpm run verificar:rapido` passou. Vitest focal (`navegacao-casca`, `home-profissional`, `financeiro`) passou. `roteamento-casca.pw.ts` passou 32/32, incluindo a recusa anunciada de Cadastro para profissional e o endereço desconhecido sem anúncio. Os cenários que entravam pelo atalho removido foram retirados (Documentos de Seu dia, voltar do seletor pelo menu) ou passaram a entrar pelo endereço antigo (Registrar evolução). Pendentes: roteiro clique a clique por perfil na pilha local, capturas antes × depois, revisão independente, ativação e CI.
+
+Limitações conhecidas: o Financeiro sem a capacidade `administrar_concessoes` não lê o catálogo da equipe e continua com o identificador do profissional; a busca e o seletor de caso cobrem a primeira página da carteira (25 casos). Os roteiros históricos `home-conteudo-francescato.mjs` e `casos-francescato-rico.mjs` ainda exercitam os atalhos removidos e não fazem parte do CI.
