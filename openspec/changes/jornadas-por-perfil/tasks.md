@@ -405,10 +405,25 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 
 **Aceite:** cenários de FR-123.
 
+## 26. Ecomapa da rede de cuidado (FR-124, item Orca 27) · M · pedido do solicitante de 05/12/2026
+
+Pedido do dono: mapa visual da rede, com a pessoa no centro e família, profissionais e serviços em volta. A rede já existia em lista na Ficha (R5). Decisões da coordenação de 05/12/2026 em `design.md` (seção "Ecomapa").
+
+**Dados:** três campos opcionais dentro do JSON cifrado da versão (`natureza`, `servico`, `publicar_familia`), sem migration de dados. Serviço dispensa vínculo. Registro antigo sem os campos aparece só com o tipo e não é publicado.
+
+**Servidor:** migration `20261209700000_rede_cuidado_familia.sql` (faixa 20261209700000–20261209799999; renumerar acima da `main` no merge) com `api.rede_cuidado_familia` security definer: devolve o envelope da versão vigente só a familiar ativo com acesso vigente, Portal e Rede ligados, auditando tudo. A rota `/api/familiar/pacientes/:paciente_id/rede` (domínio exclusivo `rede-familia` da agregadora `api`, E12) decifra no servidor e entrega só nome, grupo e tipo de serviço das pessoas publicadas.
+
+- [x] 26.1 Testes SQL (`scripts/testar-rede-familia-local.sh`): Portal ou Rede desligados → 404; rede vazia; familiar legado e gerenciado recebem a versão vigente do próprio caso; outro caso, sessão trocada, sessão nula, Administradora e Profissional com vínculo recusados; revogação imediata; policy de defesa do dono do Portal; grants estreitos; auditoria permitida e negada.
+- [x] 26.2 Contrato e rota: validação aceita registro antigo; projeção da família sem natureza, contato, observação ou não publicado (Vitest do contrato e da rota com cofre simulado).
+- [x] 26.3 Interface: ecomapa em SVG com lista agrupada acessível e detalhe (Ficha, com natureza e edição dos campos novos; Portal, só o publicado), mapa simplificado no celular, entrada sutil só sem movimento reduzido.
+- [ ] 26.4 Ativação: capturas por perfil a 390 e 1440 px, revisão independente, `scripts/pr-pronto.sh` e CI verde. Produção exigirá a variável `NETLIFY_ASSINATURA_ROTA_39AF064790FC3B4B0C0AD7AA` e a migration remota, com autorização.
+
+**Aceite:** cenários de FR-124.
+
 ## Fora do recorte do benchmark (registrado para não voltar como surpresa)
 
 - Relatório para convênio ou terceiro pagador: hoje quem paga é a família, e ela não vê o financeiro (decisão 12).
 - Cobrança por hora em frações de minutos: o modelo decidido é mensalidade mais avulsos (decisão 9). A duração opcional do contato (B3) serve só como dado operacional.
 - Escore preditivo de risco e IA que executa ações sozinha.
-- Ecomapa visual da rede de cuidado: a rede já existe em lista.
+- Ecomapa visual da rede de cuidado: reaberto pelo solicitante em 05/12/2026 como tarefa 26 (FR-124).
 - Encaminhamento em rede entre organizações.

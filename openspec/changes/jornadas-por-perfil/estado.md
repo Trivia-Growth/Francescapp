@@ -34,6 +34,13 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - **Revisão independente (05/12/2026):** aprovado com ressalvas, sem bloqueantes. Corrigidos: turno noturno (aberto há menos de 24 h segue em andamento; "não encerrado" = aberto há mais de 24 h), nome de caso que não decifra vira "Nome indisponível" sem derrubar o bloco, resumo da carteira não é mais buscado na Home da Administradora, fuso de `tarefa_atrasada`, cast protegido por `case`, rótulo "Casos cadastrados", níveis de título, coluna "Pendência vencida" visível no celular, testes de pendência vencida na carga e de atestado de outra operação. Regra de "registro" confirmada pela coordenação e registrada no design §1. Ficam como nota: substituto temporário na carga (J4), regra de família sem retorno também nos indicadores B2, `motivos_atencao` chamada nas duas leituras (medir antes de otimizar).
 - **Limitações:** a Configuração segue `netlify` na tabela; na bancada a tela foi provada contra o domínio `configuracao-sistema` da agregadora (a função Node exige pool com DNS e CA). Produção precisará das variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos novos (sem publicação nesta fatia).
 
+## Item 27 · Ecomapa da rede de cuidado (tarefa 26, FR-124; branch `claude/mapa-rede-cuidado`)
+
+- **Onde está:** 26.1 a 26.3 concluídas em 05/12/2026; 26.4 (capturas, revisão independente, `pr-pronto`, CI) em andamento.
+- **Evidências:** `scripts/local/com-trava.sh banco scripts/local/pg.sh sh scripts/testar-rede-familia-local.sh` passou em PostgreSQL local com dados fictícios (Portal ou Rede desligados → `nao_encontrado`; rede vazia; legado e gerenciado leem a versão vigente do próprio caso; outro caso, sessão trocada, sessão nula, Administradora e Profissional com vínculo recusados; revogação; policy do dono do Portal positiva e negativa; grants; auditoria). Vitest: contrato (5), rota com cofre simulado (4), componente (3) e tela da Rede (5) passaram. `pnpm run verificar:rapido` com lint e typecheck verdes.
+- **Decisões aplicadas:** as do design, na seção "Ecomapa". A natureza do vínculo nunca vai para a família (coordenação, 05/12/2026).
+- **Limitações:** produção precisará da variável `NETLIFY_ASSINATURA_ROTA_39AF064790FC3B4B0C0AD7AA` e da migration `20261209700000` (renumerar acima da `main` no merge), ambas só com autorização. Sem publicação nesta fatia.
+
 ## J15 e J16 (05/12/2026, branch `claude/pwa-tom-por-perfil`)
 
 - J16 5.1 e 5.2: guia `docs/projeto/tom-por-perfil.md` e textos da família (Portal, agenda e recados, relatórios, atualizações, objetivos, dados do paciente, relato do Diário, erros por `web/tom-familia.ts`). Textos obrigatórios intocados. Regra de negócio inalterada. 5.3 segue contínua.

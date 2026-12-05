@@ -634,3 +634,8 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
     color: #d6bd85;
   }
 }
+
+/* Item 27: a rede de cuidado ocupa a largura toda, abaixo das regiões. */
+.portal-familia-rede {
+  grid-column: 1 / -1;
+}

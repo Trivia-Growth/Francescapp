@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { validarSecoesAnamnese } from '../../../packages/contracts/src/anamnese.ts';
 import { validarRegistrosSaude } from '../../../packages/contracts/src/saude.ts';
 import { validarContextoCuidado } from '../../../packages/contracts/src/contexto-cuidado.ts';
-import { validarRedeCuidado } from '../../../packages/contracts/src/rede-cuidado.ts';
+import {
+  ROTULOS_SERVICO,
+  validarRedeCuidado,
+} from '../../../packages/contracts/src/rede-cuidado.ts';
 import { conteudoDiarioSchema } from '../../../packages/contracts/src/diario.ts';
 import { objetivoSchema } from '../../../packages/contracts/src/plano-cuidado.ts';
 import { tarefaCuidadoSchema } from '../../../packages/contracts/src/tarefa-cuidado.ts';
@@ -72,7 +75,8 @@ export function apresentarRedeMinima(conteudo: unknown): string {
   return (
     validarRedeCuidado(conteudo)
       .map(
-        (p) => `${p.vinculos.map((v) => papeis[v]).join(', ')}: ${p.nome.trim().split(/\s+/)[0]}`,
+        (p) =>
+          `${[...(p.servico ? [ROTULOS_SERVICO[p.servico]] : []), ...p.vinculos.map((v) => papeis[v])].join(', ')}: ${p.nome.trim().split(/\s+/)[0]}`,
       )
       .join('\n') || 'Nenhuma pessoa registrada nesta versão.'
   );

@@ -229,3 +229,21 @@ Os textos de interface SHALL usar linguagem acolhedora e simples nas telas da fa
 #### Scenario: Mesma situação, tom por audiência
 - **WHEN** uma consulta da família e uma da equipe ficam vazias
 - **THEN** cada tela usa o texto do guia para sua audiência, sem jargão técnico na tela da família
+
+### Requirement: FR-124 — Ecomapa da rede de cuidado
+
+**Fase de origem**: Evolução (pedido do solicitante de 05/12/2026, item 27; complementa FR-002).
+
+A Rede de cuidado SHALL ser mostrada também como mapa, com a pessoa acompanhada no centro e a rede agrupada em Família, Profissionais e Serviços, com lista equivalente acessível que abre o mesmo detalhe. Para a equipe, o traço SHALL indicar a natureza do vínculo quando registrada. A família SHALL ver só as pessoas publicadas para ela, com nome, grupo e tipo de serviço, nunca a natureza do vínculo, o contato ou a observação.
+
+#### Scenario: Família vê só o publicado, sem a natureza do vínculo
+- **WHEN** a equipe publica uma familiar com vínculo marcado como tensão e não publica outra pessoa
+- **THEN** o Portal mostra só a pessoa publicada, com nome e grupo, sem a natureza, o contato ou a observação, e a outra pessoa não aparece
+
+#### Scenario: Equipe vê a natureza e o registro antigo
+- **WHEN** a Administradora abre a Rede de cuidado de um caso com uma pessoa marcada como vínculo forte e outra registrada antes dos campos novos
+- **THEN** o mapa desenha o traço forte e o traço neutro "vínculo não informado", e a lista diz o mesmo em texto
+
+#### Scenario: Quem não tem acesso ao caso não recebe a rede
+- **WHEN** um familiar com acesso revogado, um familiar de outro caso ou alguém da equipe chama a leitura da rede da família
+- **THEN** a leitura é recusada e auditada, sem conteúdo

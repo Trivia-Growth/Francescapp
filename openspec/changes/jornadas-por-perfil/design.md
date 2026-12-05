@@ -251,7 +251,18 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 
 **Domingo, 07/12/2026:** só B1 (FR-114) e B2 (FR-115) são candidatos. Eles estendem a função de indicadores da J3 sem tabela nova. Entram somente com prova SQL positiva e negativa, revisão independente e capturas. Orientação do solicitante: qualidade acima do prazo.
 
-**Fora do recorte:** relatório a terceiro pagador, cobrança por hora, escore preditivo, IA que age sozinha, ecomapa visual e encaminhamento em rede entre organizações.
+**Fora do recorte:** relatório a terceiro pagador, cobrança por hora, escore preditivo, IA que age sozinha e encaminhamento em rede entre organizações. O ecomapa visual foi reaberto pelo solicitante em 05/12/2026 (seção seguinte).
+
+## Ecomapa da rede de cuidado (FR-124, 05/12/2026)
+
+Decisões confirmadas pela coordenação em 05/12/2026, a partir do pedido do dono:
+
+- **Dados mínimos, sem migration de dados:** a rede segue no JSON cifrado versionado de FR-002. Por pessoa entram três campos opcionais: `natureza` ∈ {forte, fraco, tensão}, `servico` ∈ {escola, clínica, médico, terapia, hospital, assistência social, outro} e `publicar_familia`. Entrada com `servico` dispensa vínculo; as demais seguem exigindo ao menos um vínculo do FR-002.
+- **Grupos:** Serviços (tem `servico`) > Profissionais (profissional ou cuidador) > Família (familiar, responsável legal, responsável financeiro, contato de emergência). Quem só tem o vínculo "paciente" é o centro.
+- **Registros antigos:** sem os campos, aparecem só com o tipo e traço neutro "vínculo não informado", e não são publicados.
+- **Audiência:** o mapa da equipe usa a leitura atual (Administradora; Profissional com vínculo). A família só vê pessoas publicadas (`publicar_familia`, padrão falso), com **nome, grupo e tipo de serviço**. **A natureza do vínculo nunca vai para a família**: marcar "tensão" entre familiares e mostrar isso à própria família pode ferir. Contato e observação também ficam com a equipe.
+- **Fronteira:** a chave de cifra está na aplicação, então a RPC `api.rede_cuidado_familia` (security definer, dono `ffcmapp_portal_familia_owner`) só entrega o envelope a familiar autorizado e audita. A rota da agregadora `api` (domínio exclusivo `rede-familia`, E12) decifra e projeta no servidor; o envelope e os campos da equipe nunca chegam ao navegador.
+- **Acessibilidade e movimento:** SVG com resumo (`role="img"`) e lista agrupada equivalente para teclado e leitor de tela, que abre o mesmo detalhe. No celular, o desenho perde os nomes (iniciais e grupos) e a lista é a leitura principal. Entrada sutil só sem `prefers-reduced-motion` (VIS-013 reaberta).
 
 ## Pendente de confirmação do solicitante
 

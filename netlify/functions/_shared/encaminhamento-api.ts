@@ -1,3 +1,4 @@
+import { caminhoRedeFamilia } from '../../../packages/contracts/src/rede-cuidado.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
 import {
   caminhoAcompanhamentoFamilia,
@@ -39,6 +40,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
   'operacao',
+  'rede-familia',
   'revisao-plano',
 ];
 
@@ -410,6 +412,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'avisos-familia',
     destino: 'api',
   },
+  // Item 27 (ecomapa) · E12: rede publicada para a família.
+  { padrao: caminhoRedeFamilia, funcao: 'rede-familia', destino: 'api' },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
   {

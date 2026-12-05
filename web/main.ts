@@ -1747,6 +1747,14 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
       marcar: (item, cursor, sinal) => api.marcarAvisoFamilia(pacienteId, item, cursor, sinal),
       aoPerderAcesso: perdeuAcesso,
     },
+    rede: {
+      consultar: (sinal) => api.consultarRedeFamilia(pacienteId, sinal),
+      centro: () =>
+        fichaPaciente?.id === pacienteId
+          ? (fichaPaciente.nome_preferencia ?? fichaPaciente.nome)
+          : undefined,
+      aoPerderAcesso: perdeuAcesso,
+    },
     consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
     consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
     consultarFeed: (sinal, cursor) =>
@@ -2458,6 +2466,7 @@ function secoesDaFicha(
         );
         return createElement((await import('./rede-cuidado.js')).TelaRedeCuidado, {
           pacienteId: paciente.id,
+          nomePaciente: paciente.nome_preferencia ?? paciente.nome,
           servico: { ...servico, salvar: aoConfirmarGravacaoNaCarteira(servico.salvar, Boolean) },
           acessoPerdido,
           alteracaoPendente: pendente,
