@@ -4,7 +4,7 @@ import { cabecalhoAssinaturaProxy, conferirAssinaturaProxy } from './assinatura-
 import { casarCaminho, extrairCaminhoApi, reconstruirRequisicao } from './caminho-edge.ts';
 import { respostaDeErroEdge } from './erro-edge.ts';
 
-/** Borda comum de uma Edge Function de domínio (D7: uma função por domínio).
+/** Borda comum de uma Edge Function: a de cada domínio (D7) e a agregadora `api` (E11).
  *
  * Casa o caminho `/api/*` do sufixo, confere a assinatura da regra da Netlify e reconstrói
  * a requisição na origem pública. Caminhos desconhecidos e assinaturas inválidas recebem
@@ -17,14 +17,16 @@ export type DefinicaoDeFuncaoEdge = Readonly<{
   nome: string;
   /** Os mesmos padrões hoje declarados em `export const config = { path: [...] }`. */
   caminhos: readonly string[];
-  atender(
-    request: Request,
-    contexto: Readonly<{
-      fonte: FonteDeConfiguracao;
-      caminho: string;
-      parametros: Readonly<Record<string, string>>;
-    }>,
-  ): Promise<Response>;
+  atender(request: Request, contexto: ContextoDeAtendimentoEdge): Promise<Response>;
+}>;
+
+/** O que a borda entrega ao atendimento depois de casar o caminho e conferir a assinatura.
+ * `padrao` é o padrão que casou: a agregadora `api` (design E11) escolhe o domínio por ele. */
+export type ContextoDeAtendimentoEdge = Readonly<{
+  fonte: FonteDeConfiguracao;
+  caminho: string;
+  padrao: string;
+  parametros: Readonly<Record<string, string>>;
 }>;
 
 export function criarFuncaoEdge(
@@ -61,6 +63,7 @@ export function criarFuncaoEdge(
       return await definicao.atender(pedido, {
         fonte,
         caminho,
+        padrao: casado.padrao,
         parametros: casado.parametros,
       });
     } catch {

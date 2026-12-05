@@ -57,6 +57,9 @@ it('recupera resultado confirmado após recarga antes de permitir nova solicita�
   montarConvidarEquipe(raiz, api);
   await vi.waitFor(() => expect(raiz.textContent).toContain('Tudo conferido'));
   expect(confirmacoes.chamadas.join(' ')).toContain('revogada');
+  expect(confirmacoes.chamadas.join(' ')).toContain(
+    'O acesso a cada caso depende de concessão na Ficha.',
+  );
   expect(api.reconhecerBarreiraEquipe).toHaveBeenCalledWith({ comando_id: recibo });
   expect(raiz.querySelector('fieldset')?.disabled).toBe(false);
   confirmacoes.encerrar();

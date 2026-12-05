@@ -1,7 +1,7 @@
 import {
   criarErroPublicoSemCampos,
   statusErroHttp,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import {
   configurarDependenciasNativas,

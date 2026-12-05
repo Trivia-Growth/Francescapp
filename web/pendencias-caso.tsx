@@ -33,6 +33,8 @@
  * o `<select>` de atribuição é ação, não leitura, e deve voltar a "Escolha uma pessoa"
  * depois que o servidor confirma a mudança de estado.
  */
+import { ListChecks } from 'lucide-react';
+import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -54,6 +56,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
@@ -271,6 +274,7 @@ export function TelaPendenciasCaso({
     return lidas ? { fase: 'pronta', ...lidas } : { fase: 'carregando' };
   });
   const [atualizando, definirAtualizando] = useState(false);
+  const [tentativa, definirTentativa] = useState(0);
   const guardadasAgora = useRef(guardadas);
   guardadasAgora.current = guardadas;
   const [aviso, definirAviso] = useState('');
@@ -307,6 +311,7 @@ export function TelaPendenciasCaso({
   /* As duas consultas saem juntas, e a lista da equipe nunca atrasa a pendência: ela só
      enriquece a atribuição. Em série, uma equipe lenta deixava a tela no esqueleto de
      carregamento sem nada para mostrar (smoke de 13/11/2026). */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a tentativa só existe para repetir a leitura após o erro.
   useEffect(() => {
     let valida = true;
     definirAtualizando(true);
@@ -356,7 +361,7 @@ export function TelaPendenciasCaso({
     return () => {
       valida = false;
     };
-  }, [pacienteId, descartarAcesso]);
+  }, [pacienteId, descartarAcesso, tentativa]);
 
   const aplicar = useCallback(
     (tratativa: TratarPendencia) => {
@@ -460,10 +465,21 @@ export function TelaPendenciasCaso({
 
   if (estado.fase === 'erro')
     return (
-      // biome-ignore lint/a11y/useSemanticElements: idem; o tom de erro fica no `data-tone`, o papel continua `status`, como na versão imperativa — aqui não havia recuperação própria.
-      <p role="status" data-tone="error" className="m-0 text-(length:--texto-1) text-texto-suave">
-        {mensagemFalha(estado.erro)}
-      </p>
+      <EstadoErro
+        titulo={mensagemFalha(estado.erro)}
+        texto="As pendências não foram carregadas. Isto não quer dizer que não existam."
+        acao={
+          <Botao
+            peso="secundario"
+            aoAtivar={() => {
+              definirEstado({ fase: 'carregando' });
+              definirTentativa((valor) => valor + 1);
+            }}
+          >
+            Tentar novamente
+          </Botao>
+        }
+      />
     );
 
   const { sinal, equipe, escritas } = estado;
@@ -473,202 +489,209 @@ export function TelaPendenciasCaso({
 
   return (
     <Esqueleto ocupado={atualizando} className="grid min-w-0 gap-sistema-6">
-      <h2 className="m-0 font-sans text-secao">Pendências e sinal do acompanhamento</h2>
+      <CabecalhoSecaoFicha icone={ListChecks} titulo="Pendências e sinal do acompanhamento" />
 
-      <div data-estado={sinal.estado} className={`grid gap-sistema-2 ${classeCartao}`}>
-        <MarcaEstado className="justify-self-start">{rotulosEstadoSinal[sinal.estado]}</MarcaEstado>
-        <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
-          {avisoSinalOperacional}
-        </p>
-        <p className="m-0 text-(length:--texto-1) text-texto-suave">
-          {sinal.ultima_atualizacao_em && dataDeInstante(sinal.ultima_atualizacao_em)
-            ? `Última atualização registrada no caso: ${dataDeInstante(sinal.ultima_atualizacao_em)}.`
-            : 'Nenhuma atualização registrada neste caso até agora.'}
-        </p>
-      </div>
-
-      {sinal.pendencias.length ? null : (
-        <EstadoVazio
-          titulo={
-            sinal.estado === 'informacao_insuficiente'
-              ? 'Nenhuma pendência pode ser apurada enquanto a periodicidade do caso não for acordada.'
-              : 'Nenhuma pendência operacional neste caso.'
-          }
-        />
-      )}
-
-      {abertas.length ? (
-        <div className="grid min-w-0 gap-3">
-          <h3 className="m-0 font-sans text-item">Em aberto</h3>
-          <ul className={classeLista}>
-            {abertas.map((pendencia) => (
-              <PendenciaItem
-                key={`${pendencia.chave_origem}:${pendencia.estado}`}
-                pendencia={pendencia}
-                equipe={equipe}
-                gravando={emCurso}
-                aoAplicar={aplicar}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {resolvidas.length ? (
-        <div className="grid min-w-0 gap-3">
-          <h3 className="m-0 font-sans text-item">Resolvidas</h3>
-          <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
-            Resolver não apaga a origem: o registro continua aqui e pode ser reaberto.
-          </p>
-          <ul className={classeLista}>
-            {resolvidas.map((pendencia) => (
-              <PendenciaItem
-                key={`${pendencia.chave_origem}:${pendencia.estado}`}
-                pendencia={pendencia}
-                equipe={equipe}
-                gravando={emCurso}
-                aoAplicar={aplicar}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {mostrarEscritas ? (
-        <div className="grid min-w-0 gap-3">
-          <h3 className="m-0 font-sans text-item">Escritas no plantão</h3>
-          {escritas === null ? (
+      <div className="ficha-secao-colunas">
+        <div className="grid min-w-0 gap-sistema-4">
+          <div data-estado={sinal.estado} className={`grid gap-sistema-2 ${classeCartao}`}>
+            <MarcaEstado className="justify-self-start">
+              {rotulosEstadoSinal[sinal.estado]}
+            </MarcaEstado>
             <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
-              Não foi possível ler as pendências escritas no plantão agora. Isto não quer dizer que
-              não existam — quer dizer que a leitura falhou. As pendências calculadas acima não
-              dependem dessa consulta.
+              {avisoSinalOperacional}
             </p>
-          ) : (
-            <>
+            <p className="m-0 text-(length:--texto-1) text-texto-suave">
+              {sinal.ultima_atualizacao_em && dataDeInstante(sinal.ultima_atualizacao_em)
+                ? `Última atualização registrada no caso: ${dataDeInstante(sinal.ultima_atualizacao_em)}.`
+                : 'Nenhuma atualização registrada neste caso até agora.'}
+            </p>
+          </div>
+
+          {sinal.pendencias.length ? null : (
+            <EstadoVazio
+              titulo={
+                sinal.estado === 'informacao_insuficiente'
+                  ? 'Nenhuma pendência pode ser apurada enquanto a periodicidade do caso não for acordada.'
+                  : 'Nenhuma pendência operacional neste caso.'
+              }
+            />
+          )}
+
+          {abertas.length ? (
+            <div className="grid min-w-0 gap-3">
+              <h3 className="m-0 font-sans text-item">Em aberto</h3>
+              <ul className={classeLista}>
+                {abertas.map((pendencia) => (
+                  <PendenciaItem
+                    key={`${pendencia.chave_origem}:${pendencia.estado}`}
+                    pendencia={pendencia}
+                    equipe={equipe}
+                    gravando={emCurso}
+                    aoAplicar={aplicar}
+                  />
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {resolvidas.length ? (
+            <div className="grid min-w-0 gap-3">
+              <h3 className="m-0 font-sans text-item">Resolvidas</h3>
               <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
-                Origem: escrita por pessoa, não deduzida pelo sistema. Resolver é ato explícito, na
-                ficha do plantão.
+                Resolver não apaga a origem: o registro continua aqui e pode ser reaberto.
               </p>
               <ul className={classeLista}>
-                {escritas.map((item) => {
-                  const marcasEscrita = [
-                    `Situação: ${item.situacao === 'aberta' ? 'Aberta' : 'Resolvida'}`,
-                    `Declarada por ${
-                      equipe.find((opcao) => opcao.usuario_id === item.declarado_por_usuario_id)
-                        ?.rotulo ?? 'profissional do plantão'
-                    }`,
-                    `Plantão ${item.turno_id}`,
-                  ];
-                  if (dataDeInstante(item.registrado_em))
-                    marcasEscrita.push(`Registrada em ${dataDeInstante(item.registrado_em)}`);
-                  if (item.resolvido_em && dataDeInstante(item.resolvido_em))
-                    marcasEscrita.push(`Resolvida em ${dataDeInstante(item.resolvido_em)}`);
-                  return (
-                    <li
-                      key={`${item.turno_id}:${item.origem}`}
-                      data-origem={item.origem}
-                      data-estado={item.situacao}
-                      className={classeItem}
-                    >
-                      <p className="m-0 wrap-anywhere text-item">Pendência escrita no plantão</p>
-                      <p className="m-0 max-w-texto wrap-anywhere whitespace-pre-wrap text-corpo">
-                        {item.texto}
-                      </p>
-                      <p className="m-0 wrap-anywhere text-meta text-sistema-texto-secundario">
-                        {marcasEscrita.join(' · ')}
-                      </p>
-                    </li>
-                  );
-                })}
+                {resolvidas.map((pendencia) => (
+                  <PendenciaItem
+                    key={`${pendencia.chave_origem}:${pendencia.estado}`}
+                    pendencia={pendencia}
+                    equipe={equipe}
+                    gravando={emCurso}
+                    aoAplicar={aplicar}
+                  />
+                ))}
               </ul>
-            </>
+            </div>
+          ) : null}
+
+          {mostrarEscritas ? (
+            <div className="grid min-w-0 gap-3">
+              <h3 className="m-0 font-sans text-item">Escritas no plantão</h3>
+              {escritas === null ? (
+                <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
+                  Não foi possível ler as pendências escritas no plantão agora. Isto não quer dizer
+                  que não existam — quer dizer que a leitura falhou. As pendências calculadas acima
+                  não dependem dessa consulta.
+                </p>
+              ) : (
+                <>
+                  <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
+                    Origem: escrita por pessoa, não deduzida pelo sistema. Resolver é ato explícito,
+                    na ficha do plantão.
+                  </p>
+                  <ul className={classeLista}>
+                    {escritas.map((item) => {
+                      const marcasEscrita = [
+                        `Situação: ${item.situacao === 'aberta' ? 'Aberta' : 'Resolvida'}`,
+                        `Declarada por ${
+                          equipe.find((opcao) => opcao.usuario_id === item.declarado_por_usuario_id)
+                            ?.rotulo ?? 'profissional do plantão'
+                        }`,
+                        `Plantão ${item.turno_id}`,
+                      ];
+                      if (dataDeInstante(item.registrado_em))
+                        marcasEscrita.push(`Registrada em ${dataDeInstante(item.registrado_em)}`);
+                      if (item.resolvido_em && dataDeInstante(item.resolvido_em))
+                        marcasEscrita.push(`Resolvida em ${dataDeInstante(item.resolvido_em)}`);
+                      return (
+                        <li
+                          key={`${item.turno_id}:${item.origem}`}
+                          data-origem={item.origem}
+                          data-estado={item.situacao}
+                          className={classeItem}
+                        >
+                          <p className="m-0 wrap-anywhere text-item">
+                            Pendência escrita no plantão
+                          </p>
+                          <p className="m-0 max-w-texto wrap-anywhere whitespace-pre-wrap text-corpo">
+                            {item.texto}
+                          </p>
+                          <p className="m-0 wrap-anywhere text-meta text-sistema-texto-secundario">
+                            {marcasEscrita.join(' · ')}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </div>
+          ) : null}
+        </div>
+        <div className="grid min-w-0 gap-sistema-3">
+          <h3 className="m-0 font-sans text-item">Periodicidade acordada para este caso</h3>
+          {!sinal.perfil_escrita_acordo ? (
+            <p className={`m-0 wrap-anywhere text-corpo ${classeCartao}`}>
+              {sinal.acordo
+                ? `Atualizar o caso a cada ${sinal.acordo.dias_entre_atualizacoes ?? '—'} dias · Avisar ${sinal.acordo.dias_antecedencia_revisao} dias antes da revisão · Cobrar retorno de encaminhamento em ${sinal.acordo.dias_retorno_encaminhamento} dias${sinal.acordo.proxima_revisao_em ? ` · Próxima revisão em ${dataCivil(sinal.acordo.proxima_revisao_em)}` : ''}`
+                : 'Periodicidade ainda não acordada. A coordenação define esses prazos.'}
+            </p>
+          ) : (
+            <Formulario
+              key={sinal.acordo?.versao ?? 'sem-acordo'}
+              aoEnviar={(formulario) => enviarAcordo(formulario, sinal)}
+              noValidate
+              className={`m-0 grid max-w-none gap-sistema-3 ${classeCartao}`}
+            >
+              <Campo
+                id="pendencia-dias-entre-atualizacoes"
+                classeEnvelope="mb-0 max-w-formulario"
+                name="dias_entre_atualizacoes"
+                rotulo="Atualizar o caso a cada (dias, em branco para não cobrar)"
+                tipo="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                defaultValue={sinal.acordo?.dias_entre_atualizacoes ?? ''}
+                erro={erroAcordo}
+              />
+              <Campo
+                id="pendencia-dias-antecedencia-revisao"
+                classeEnvelope="mb-0 max-w-formulario"
+                name="dias_antecedencia_revisao"
+                rotulo="Avisar antes da revisão (dias)"
+                tipo="number"
+                inputMode="numeric"
+                min={1}
+                max={180}
+                required
+                defaultValue={sinal.acordo?.dias_antecedencia_revisao ?? 14}
+              />
+              <Campo
+                id="pendencia-dias-retorno-encaminhamento"
+                classeEnvelope="mb-0 max-w-formulario"
+                name="dias_retorno_encaminhamento"
+                rotulo="Cobrar retorno de encaminhamento após (dias)"
+                tipo="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                required
+                defaultValue={sinal.acordo?.dias_retorno_encaminhamento ?? 21}
+              />
+              <CampoData
+                id="pendencia-proxima-revisao"
+                classeEnvelope="mb-0 max-w-formulario"
+                name="proxima_revisao_em"
+                rotulo="Próxima revisão"
+                defaultValue={sinal.acordo?.proxima_revisao_em ?? ''}
+              />
+              <div className="flex flex-wrap justify-end">
+                <Botao
+                  className="m-0"
+                  peso="principal"
+                  tipo="submit"
+                  disabled={emCurso}
+                  aria-busy={emCurso || undefined}
+                >
+                  Salvar periodicidade
+                  {emCurso ? <Indicador /> : null}
+                </Botao>
+              </div>
+            </Formulario>
           )}
         </div>
-      ) : null}
 
-      <div className="grid min-w-0 gap-sistema-3">
-        <h3 className="m-0 font-sans text-item">Periodicidade acordada para este caso</h3>
-        {!sinal.perfil_escrita_acordo ? (
-          <p className={`m-0 wrap-anywhere text-corpo ${classeCartao}`}>
-            {sinal.acordo
-              ? `Atualizar o caso a cada ${sinal.acordo.dias_entre_atualizacoes ?? '—'} dias · Avisar ${sinal.acordo.dias_antecedencia_revisao} dias antes da revisão · Cobrar retorno de encaminhamento em ${sinal.acordo.dias_retorno_encaminhamento} dias${sinal.acordo.proxima_revisao_em ? ` · Próxima revisão em ${dataCivil(sinal.acordo.proxima_revisao_em)}` : ''}`
-              : 'Periodicidade ainda não acordada. A coordenação define esses prazos.'}
-          </p>
-        ) : (
-          <Formulario
-            key={sinal.acordo?.versao ?? 'sem-acordo'}
-            aoEnviar={(formulario) => enviarAcordo(formulario, sinal)}
-            noValidate
-            className={`m-0 grid max-w-none gap-sistema-3 ${classeCartao}`}
-          >
-            <Campo
-              id="pendencia-dias-entre-atualizacoes"
-              classeEnvelope="mb-0 max-w-formulario"
-              name="dias_entre_atualizacoes"
-              rotulo="Atualizar o caso a cada (dias, em branco para não cobrar)"
-              tipo="number"
-              inputMode="numeric"
-              min={1}
-              max={365}
-              defaultValue={sinal.acordo?.dias_entre_atualizacoes ?? ''}
-              erro={erroAcordo}
-            />
-            <Campo
-              id="pendencia-dias-antecedencia-revisao"
-              classeEnvelope="mb-0 max-w-formulario"
-              name="dias_antecedencia_revisao"
-              rotulo="Avisar antes da revisão (dias)"
-              tipo="number"
-              inputMode="numeric"
-              min={1}
-              max={180}
-              required
-              defaultValue={sinal.acordo?.dias_antecedencia_revisao ?? 14}
-            />
-            <Campo
-              id="pendencia-dias-retorno-encaminhamento"
-              classeEnvelope="mb-0 max-w-formulario"
-              name="dias_retorno_encaminhamento"
-              rotulo="Cobrar retorno de encaminhamento após (dias)"
-              tipo="number"
-              inputMode="numeric"
-              min={1}
-              max={365}
-              required
-              defaultValue={sinal.acordo?.dias_retorno_encaminhamento ?? 21}
-            />
-            <CampoData
-              id="pendencia-proxima-revisao"
-              classeEnvelope="mb-0 max-w-formulario"
-              name="proxima_revisao_em"
-              rotulo="Próxima revisão"
-              defaultValue={sinal.acordo?.proxima_revisao_em ?? ''}
-            />
-            <div className="flex flex-wrap justify-end">
-              <Botao
-                className="m-0"
-                peso="principal"
-                tipo="submit"
-                disabled={emCurso}
-                aria-busy={emCurso || undefined}
-              >
-                Salvar periodicidade
-                {emCurso ? <Indicador /> : null}
-              </Botao>
-            </div>
-          </Formulario>
-        )}
+        {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas e os leitores de tela procuram. */}
+        <p
+          role="status"
+          aria-live="polite"
+          data-tone={avisoTom}
+          className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+        >
+          {aviso}
+        </p>
       </div>
-
-      {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas e os leitores de tela procuram. */}
-      <p
-        role="status"
-        aria-live="polite"
-        data-tone={avisoTom}
-        className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
-      >
-        {aviso}
-      </p>
     </Esqueleto>
   );
 }

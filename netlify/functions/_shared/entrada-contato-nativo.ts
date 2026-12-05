@@ -1,12 +1,11 @@
 import { criarContatoReservadoHttpSchema } from '../../../packages/contracts/src/barreira-contato-servidor.ts';
+import { cabecalhosMutacaoSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
-  cabecalhosMutacaoSchema,
-  contratosRotas,
   criarErroPublicoSemCampos,
   statusErroHttp,
-  uuidSchema,
   type CodigoErro,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import { comporContatoNativo } from './compor-contato-nativo.ts';
 import { registrarFalhaDeResposta } from './falha-operacional.ts';
 

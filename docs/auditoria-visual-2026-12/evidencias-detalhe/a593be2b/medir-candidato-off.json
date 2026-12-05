@@ -1,0 +1,1836 @@
+{
+  "sha": "a593be2bad47b2679e80c4b29876c2726c77b01a",
+  "recorte": "medir",
+  "chromium": "159.0.8154.6",
+  "node": "v22.23.5",
+  "amostras": [
+    {
+      "largura": 390,
+      "frio": {
+        "casca": 1329,
+        "estrutura": 1364,
+        "titulo": 1329,
+        "plano": 1364,
+        "acao": 1685,
+        "fcp": 204,
+        "pedidos": [
+          {
+            "caminho": "/api/sessao",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 401,
+            "fim": 710
+          },
+          {
+            "caminho": "/api/financeiro/audiencia",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 715,
+            "fim": 1052
+          },
+          {
+            "caminho": "/api/cadastro/barreira",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 716,
+            "fim": 1287
+          },
+          {
+            "caminho": "/api/pacientes/edicao/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 729,
+            "fim": 1288
+          },
+          {
+            "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 729,
+            "fim": 1287
+          },
+          {
+            "caminho": "/api/pacientes",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 734,
+            "fim": 1288
+          },
+          {
+            "caminho": "/api/avisos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 745,
+            "fim": 1289
+          },
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1351,
+            "fim": 1666
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1352,
+            "fim": 1666
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1353,
+            "fim": 1666
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1354,
+            "fim": 1666
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1355,
+            "fim": 1666
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1356,
+            "fim": 1667
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1357,
+            "fim": 1667
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1357,
+            "fim": 1667
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1377,
+            "fim": 1681
+          },
+          {
+            "caminho": "/api/admin/concessoes-equipe",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1378,
+            "fim": 1681
+          }
+        ]
+      },
+      "ida": {
+        "painel": 84,
+        "pedidos": [
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 75,
+            "fim": 379
+          },
+          {
+            "caminho": "/api/admin/campo-extra-plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 75,
+            "fim": 379
+          }
+        ]
+      },
+      "volta": {
+        "casca": 29,
+        "estrutura": 29,
+        "titulo": 29,
+        "plano": 29,
+        "acao": 335,
+        "pedidos": [
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 20,
+            "fim": 325
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 20,
+            "fim": 327
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 21,
+            "fim": 327
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 21,
+            "fim": 327
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 21,
+            "fim": 327
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 22,
+            "fim": 329
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 22,
+            "fim": 329
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 23,
+            "fim": 330
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 48,
+            "fim": 350
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-D6DcWr3H.js",
+        "assets/plano-cuidado-k2ip8SIW.js",
+        "assets/pendencias-caso-_6f9jsif.js"
+      ]
+    },
+    {
+      "largura": 390,
+      "frio": {
+        "casca": 973,
+        "estrutura": 1002,
+        "titulo": 973,
+        "plano": 1002,
+        "acao": 1321,
+        "fcp": 132,
+        "pedidos": [
+          {
+            "caminho": "/api/sessao",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 291,
+            "fim": 599
+          },
+          {
+            "caminho": "/api/financeiro/audiencia",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 603,
+            "fim": 935
+          },
+          {
+            "caminho": "/api/cadastro/barreira",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 604,
+            "fim": 936
+          },
+          {
+            "caminho": "/api/pacientes/edicao/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 616,
+            "fim": 936
+          },
+          {
+            "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 616,
+            "fim": 936
+          },
+          {
+            "caminho": "/api/pacientes",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 621,
+            "fim": 937
+          },
+          {
+            "caminho": "/api/avisos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 630,
+            "fim": 937
+          },
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 987,
+            "fim": 1301
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 988,
+            "fim": 1301
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 990,
+            "fim": 1301
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 991,
+            "fim": 1303
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 992,
+            "fim": 1303
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 993,
+            "fim": 1304
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 993,
+            "fim": 1304
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 994,
+            "fim": 1304
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1010,
+            "fim": 1312
+          },
+          {
+            "caminho": "/api/admin/concessoes-equipe",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1010,
+            "fim": 1313
+          }
+        ]
+      },
+      "ida": {
+        "painel": 79,
+        "pedidos": [
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 67,
+            "fim": 371
+          },
+          {
+            "caminho": "/api/admin/campo-extra-plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 67,
+            "fim": 371
+          }
+        ]
+      },
+      "volta": {
+        "casca": 17,
+        "estrutura": 41,
+        "titulo": 17,
+        "plano": 41,
+        "acao": 352,
+        "pedidos": [
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 27,
+            "fim": 333
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 27,
+            "fim": 333
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 28,
+            "fim": 335
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 28,
+            "fim": 335
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 28,
+            "fim": 336
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 29,
+            "fim": 336
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 29,
+            "fim": 336
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 30,
+            "fim": 338
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 52,
+            "fim": 355
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-D6DcWr3H.js",
+        "assets/plano-cuidado-k2ip8SIW.js",
+        "assets/pendencias-caso-_6f9jsif.js"
+      ]
+    },
+    {
+      "largura": 390,
+      "frio": {
+        "casca": 989,
+        "estrutura": 1020,
+        "titulo": 989,
+        "plano": 1020,
+        "acao": 1335,
+        "fcp": 128,
+        "pedidos": [
+          {
+            "caminho": "/api/sessao",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 289,
+            "fim": 596
+          },
+          {
+            "caminho": "/api/financeiro/audiencia",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 601,
+            "fim": 938
+          },
+          {
+            "caminho": "/api/cadastro/barreira",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 602,
+            "fim": 939
+          },
+          {
+            "caminho": "/api/pacientes/edicao/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 613,
+            "fim": 939
+          },
+          {
+            "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 614,
+            "fim": 939
+          },
+          {
+            "caminho": "/api/pacientes",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 618,
+            "fim": 940
+          },
+          {
+            "caminho": "/api/avisos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 628,
+            "fim": 940
+          },
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1004,
+            "fim": 1316
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1005,
+            "fim": 1317
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1007,
+            "fim": 1317
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1008,
+            "fim": 1317
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1009,
+            "fim": 1318
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1010,
+            "fim": 1318
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1011,
+            "fim": 1318
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1011,
+            "fim": 1319
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1028,
+            "fim": 1331
+          },
+          {
+            "caminho": "/api/admin/concessoes-equipe",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1029,
+            "fim": 1331
+          }
+        ]
+      },
+      "ida": {
+        "painel": 77,
+        "pedidos": [
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 69,
+            "fim": 373
+          },
+          {
+            "caminho": "/api/admin/campo-extra-plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 69,
+            "fim": 374
+          }
+        ]
+      },
+      "volta": {
+        "casca": 3,
+        "estrutura": 46,
+        "titulo": 3,
+        "plano": 46,
+        "acao": 355,
+        "pedidos": [
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 30,
+            "fim": 337
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 30,
+            "fim": 337
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 31,
+            "fim": 337
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 31,
+            "fim": 338
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 32,
+            "fim": 338
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 32,
+            "fim": 339
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 32,
+            "fim": 339
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 33,
+            "fim": 339
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 57,
+            "fim": 360
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-D6DcWr3H.js",
+        "assets/plano-cuidado-k2ip8SIW.js",
+        "assets/pendencias-caso-_6f9jsif.js"
+      ]
+    },
+    {
+      "largura": 1440,
+      "frio": {
+        "casca": 966,
+        "estrutura": 995,
+        "titulo": 966,
+        "plano": 995,
+        "acao": 1309,
+        "fcp": 116,
+        "pedidos": [
+          {
+            "caminho": "/api/sessao",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 277,
+            "fim": 583
+          },
+          {
+            "caminho": "/api/financeiro/audiencia",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 589,
+            "fim": 923
+          },
+          {
+            "caminho": "/api/cadastro/barreira",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 590,
+            "fim": 923
+          },
+          {
+            "caminho": "/api/pacientes/edicao/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 603,
+            "fim": 923
+          },
+          {
+            "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 603,
+            "fim": 924
+          },
+          {
+            "caminho": "/api/pacientes",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 607,
+            "fim": 925
+          },
+          {
+            "caminho": "/api/avisos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 620,
+            "fim": 925
+          },
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 980,
+            "fim": 1292
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 981,
+            "fim": 1292
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 982,
+            "fim": 1292
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 983,
+            "fim": 1292
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 984,
+            "fim": 1292
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 985,
+            "fim": 1293
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 986,
+            "fim": 1294
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 986,
+            "fim": 1294
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 999,
+            "fim": 1303
+          },
+          {
+            "caminho": "/api/admin/concessoes-equipe",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1000,
+            "fim": 1304
+          }
+        ]
+      },
+      "ida": {
+        "painel": 73,
+        "pedidos": [
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 65,
+            "fim": 369
+          },
+          {
+            "caminho": "/api/admin/campo-extra-plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 66,
+            "fim": 369
+          }
+        ]
+      },
+      "volta": {
+        "casca": 15,
+        "estrutura": 32,
+        "titulo": 15,
+        "plano": 32,
+        "acao": 339,
+        "pedidos": [
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 24,
+            "fim": 330
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 25,
+            "fim": 336
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 26,
+            "fim": 338
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 26,
+            "fim": 338
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 26,
+            "fim": 338
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 26,
+            "fim": 338
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 27,
+            "fim": 339
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 27,
+            "fim": 339
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 57,
+            "fim": 359
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js",
+        "assets/area-texto-D6DcWr3H.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/plano-cuidado-k2ip8SIW.js"
+      ]
+    },
+    {
+      "largura": 1440,
+      "frio": {
+        "casca": 976,
+        "estrutura": 1010,
+        "titulo": 976,
+        "plano": 1010,
+        "acao": 1310,
+        "fcp": 128,
+        "pedidos": [
+          {
+            "caminho": "/api/sessao",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 282,
+            "fim": 589
+          },
+          {
+            "caminho": "/api/financeiro/audiencia",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 594,
+            "fim": 931
+          },
+          {
+            "caminho": "/api/cadastro/barreira",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 595,
+            "fim": 931
+          },
+          {
+            "caminho": "/api/pacientes/edicao/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 608,
+            "fim": 931
+          },
+          {
+            "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 608,
+            "fim": 931
+          },
+          {
+            "caminho": "/api/pacientes",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 612,
+            "fim": 932
+          },
+          {
+            "caminho": "/api/avisos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 624,
+            "fim": 932
+          },
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 991,
+            "fim": 1304
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 992,
+            "fim": 1307
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 994,
+            "fim": 1307
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 995,
+            "fim": 1308
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 996,
+            "fim": 1308
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 997,
+            "fim": 1308
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 998,
+            "fim": 1308
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 998,
+            "fim": 1309
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1021,
+            "fim": 1331
+          },
+          {
+            "caminho": "/api/admin/concessoes-equipe",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1021,
+            "fim": 1330
+          }
+        ]
+      },
+      "ida": {
+        "painel": 82,
+        "pedidos": [
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 72,
+            "fim": 377
+          },
+          {
+            "caminho": "/api/admin/campo-extra-plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 73,
+            "fim": 377
+          }
+        ]
+      },
+      "volta": {
+        "casca": 15,
+        "estrutura": 46,
+        "titulo": 15,
+        "plano": 46,
+        "acao": 340,
+        "pedidos": [
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 23,
+            "fim": 329
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 23,
+            "fim": 329
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 24,
+            "fim": 331
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 24,
+            "fim": 331
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 24,
+            "fim": 331
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 25,
+            "fim": 332
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 25,
+            "fim": 332
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 25,
+            "fim": 332
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 50,
+            "fim": 354
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-D6DcWr3H.js",
+        "assets/plano-cuidado-k2ip8SIW.js"
+      ]
+    },
+    {
+      "largura": 1440,
+      "frio": {
+        "casca": 978,
+        "estrutura": 1009,
+        "titulo": 978,
+        "plano": 1009,
+        "acao": 1325,
+        "fcp": 120,
+        "pedidos": [
+          {
+            "caminho": "/api/sessao",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 272,
+            "fim": 579
+          },
+          {
+            "caminho": "/api/financeiro/audiencia",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 583,
+            "fim": 926
+          },
+          {
+            "caminho": "/api/cadastro/barreira",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 585,
+            "fim": 927
+          },
+          {
+            "caminho": "/api/pacientes/edicao/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 599,
+            "fim": 927
+          },
+          {
+            "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 600,
+            "fim": 927
+          },
+          {
+            "caminho": "/api/pacientes",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 605,
+            "fim": 928
+          },
+          {
+            "caminho": "/api/avisos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 619,
+            "fim": 928
+          },
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 994,
+            "fim": 1307
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 995,
+            "fim": 1308
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 997,
+            "fim": 1308
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 998,
+            "fim": 1311
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 999,
+            "fim": 1312
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1000,
+            "fim": 1312
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1001,
+            "fim": 1312
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1001,
+            "fim": 1313
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1017,
+            "fim": 1320
+          },
+          {
+            "caminho": "/api/admin/concessoes-equipe",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 1017,
+            "fim": 1321
+          }
+        ]
+      },
+      "ida": {
+        "painel": 80,
+        "pedidos": [
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 72,
+            "fim": 375
+          },
+          {
+            "caminho": "/api/admin/campo-extra-plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 72,
+            "fim": 375
+          }
+        ]
+      },
+      "volta": {
+        "casca": 2,
+        "estrutura": 45,
+        "titulo": 2,
+        "plano": 45,
+        "acao": 354,
+        "pedidos": [
+          {
+            "caminho": "/api/casos/:id/etapa",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 31,
+            "fim": 337
+          },
+          {
+            "caminho": "/api/casos/:id/andamento",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 32,
+            "fim": 337
+          },
+          {
+            "caminho": "/api/pacientes/:id/pendencias",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 32,
+            "fim": 339
+          },
+          {
+            "caminho": "/api/pacientes/:id/linha-tempo",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 33,
+            "fim": 339
+          },
+          {
+            "caminho": "/api/pacientes/:id/plano",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 33,
+            "fim": 340
+          },
+          {
+            "caminho": "/api/pacientes/:id/rede-cuidado",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 33,
+            "fim": 340
+          },
+          {
+            "caminho": "/api/pacientes/:id/documentos",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 34,
+            "fim": 340
+          },
+          {
+            "caminho": "/api/pacientes/:id/anamnese",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 34,
+            "fim": 340
+          },
+          {
+            "caminho": "/api/pacientes/:id",
+            "metodo": "GET",
+            "status": 200,
+            "estado": "concluida",
+            "inicio": 59,
+            "fim": 362
+          }
+        ]
+      },
+      "scriptsFrios": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js"
+      ],
+      "scriptsAposVolta": [
+        "assets/react-dom-DzaFjaE8.js",
+        "assets/iso-CC2X49AM.js",
+        "assets/react-DfgdOnEH.js",
+        "assets/cadastro-IizoVelY.js",
+        "assets/etapas-caso-Cd4w4UQl.js",
+        "assets/createLucideIcon-DPGqKOcq.js",
+        "assets/comum-C8aT36w5.js",
+        "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+        "assets/index-D4p2lSYj.js",
+        "assets/estado-vazio-DGQgKm8v.js",
+        "assets/datas-D4SHT0YG.js",
+        "assets/visao-caso-CcDQofzZ.js",
+        "assets/consultas-66zn_fok.js",
+        "assets/etapa-e-andamento-DKL47aiA.js",
+        "assets/loader-circle-q6Nk3k-k.js",
+        "assets/area-texto-D6DcWr3H.js",
+        "assets/plano-cuidado-k2ip8SIW.js"
+      ]
+    }
+  ],
+  "d8": {
+    "inicial": {
+      "scripts": [
+        {
+          "caminho": "assets/barreira-tarefa-cuidado-BiPKwU6k.js",
+          "bytes": 8286
+        },
+        {
+          "caminho": "assets/cadastro-IizoVelY.js",
+          "bytes": 1982
+        },
+        {
+          "caminho": "assets/comum-C8aT36w5.js",
+          "bytes": 27339
+        },
+        {
+          "caminho": "assets/createLucideIcon-DPGqKOcq.js",
+          "bytes": 1557
+        },
+        {
+          "caminho": "assets/etapas-caso-Cd4w4UQl.js",
+          "bytes": 880
+        },
+        {
+          "caminho": "assets/index-D4p2lSYj.js",
+          "bytes": 174971
+        },
+        {
+          "caminho": "assets/iso-CC2X49AM.js",
+          "bytes": 145
+        },
+        {
+          "caminho": "assets/react-DfgdOnEH.js",
+          "bytes": 13759
+        },
+        {
+          "caminho": "assets/react-dom-DzaFjaE8.js",
+          "bytes": 1384
+        }
+      ],
+      "kib": 224.9052734375
+    },
+    "adicionalVisao": {
+      "scripts": [
+        {
+          "caminho": "assets/consultas-66zn_fok.js",
+          "bytes": 9525
+        },
+        {
+          "caminho": "assets/datas-D4SHT0YG.js",
+          "bytes": 178
+        },
+        {
+          "caminho": "assets/estado-vazio-DGQgKm8v.js",
+          "bytes": 299
+        },
+        {
+          "caminho": "assets/etapa-e-andamento-DKL47aiA.js",
+          "bytes": 3453
+        },
+        {
+          "caminho": "assets/visao-caso-CcDQofzZ.js",
+          "bytes": 4831
+        }
+      ],
+      "kib": 17.857421875
+    },
+    "adicionalAposVolta": {
+      "scripts": [
+        {
+          "caminho": "assets/area-texto-D6DcWr3H.js",
+          "bytes": 275
+        },
+        {
+          "caminho": "assets/consultas-66zn_fok.js",
+          "bytes": 9525
+        },
+        {
+          "caminho": "assets/datas-D4SHT0YG.js",
+          "bytes": 178
+        },
+        {
+          "caminho": "assets/estado-vazio-DGQgKm8v.js",
+          "bytes": 299
+        },
+        {
+          "caminho": "assets/etapa-e-andamento-DKL47aiA.js",
+          "bytes": 3453
+        },
+        {
+          "caminho": "assets/loader-circle-q6Nk3k-k.js",
+          "bytes": 195
+        },
+        {
+          "caminho": "assets/pendencias-caso-_6f9jsif.js",
+          "bytes": 3854
+        },
+        {
+          "caminho": "assets/plano-cuidado-k2ip8SIW.js",
+          "bytes": 6360
+        },
+        {
+          "caminho": "assets/visao-caso-CcDQofzZ.js",
+          "bytes": 4831
+        }
+      ],
+      "kib": 28.291015625
+    }
+  }
+}

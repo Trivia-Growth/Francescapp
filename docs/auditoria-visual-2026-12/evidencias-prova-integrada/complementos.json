@@ -1,0 +1,419 @@
+[
+  {
+    "tela": "plano",
+    "largura": 390,
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 0,
+    "dobra": 773,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Plano de cuidado",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 32,
+      "y": 708.59375,
+      "width": 326,
+      "height": 24
+    },
+    "estado": {
+      "x": 88,
+      "y": 744.59375,
+      "width": 116,
+      "height": 24
+    }
+  },
+  {
+    "tela": "central",
+    "variante": "paisagem",
+    "largura": 844,
+    "altura": 390,
+    "viewport": 844,
+    "larguraDocumento": 844,
+    "areaSeguraPx": 0,
+    "dobra": 327,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 588.9375,
+      "width": 381,
+      "height": 75.4375
+    },
+    "zoom": {
+      "larguraDocumento": 844,
+      "acao": {
+        "x": 66,
+        "y": 127.078125,
+        "width": 712,
+        "height": 150.875
+      },
+      "operavel": true
+    }
+  },
+  {
+    "tela": "carteira",
+    "variante": "paisagem",
+    "largura": 844,
+    "altura": 390,
+    "viewport": 844,
+    "larguraDocumento": 844,
+    "areaSeguraPx": 0,
+    "dobra": 327,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Pessoas acompanhadas"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 17,
+      "y": 553.1875,
+      "width": 810,
+      "height": 65.375
+    },
+    "zoom": {
+      "larguraDocumento": 844,
+      "acao": {
+        "x": 58,
+        "y": 138.515625,
+        "width": 728,
+        "height": 127.96875
+      },
+      "operavel": true
+    }
+  },
+  {
+    "tela": "ficha",
+    "variante": "paisagem",
+    "largura": 844,
+    "altura": 390,
+    "viewport": 844,
+    "larguraDocumento": 844,
+    "areaSeguraPx": 0,
+    "dobra": 327,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Visão do caso",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 641,
+      "y": 412,
+      "width": 124,
+      "height": 44
+    },
+    "zoom": {
+      "larguraDocumento": 844,
+      "acao": {
+        "x": 465,
+        "y": 159,
+        "width": 247,
+        "height": 88
+      },
+      "operavel": true
+    }
+  },
+  {
+    "tela": "familia",
+    "variante": "paisagem",
+    "largura": 844,
+    "altura": 390,
+    "viewport": 844,
+    "larguraDocumento": 844,
+    "areaSeguraPx": 0,
+    "dobra": 327,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "http://127.0.0.1:35565/c47ae500-1407-4e1f-a003-1789617f8c30",
+        "decodificada": false
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 247.5625,
+      "width": 194,
+      "height": 97.125
+    },
+    "zoom": {
+      "larguraDocumento": 844,
+      "acao": {
+        "x": 32,
+        "y": 71.1875,
+        "width": 177,
+        "height": 264.25
+      },
+      "operavel": true
+    }
+  },
+  {
+    "tela": "turno",
+    "variante": "paisagem",
+    "largura": 844,
+    "altura": 390,
+    "viewport": 844,
+    "larguraDocumento": 844,
+    "areaSeguraPx": 0,
+    "dobra": 327,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": [
+      "Pessoas acompanhadas",
+      "Meu turno",
+      "Visão do caso",
+      "Linha do tempo",
+      "Pendências",
+      "Encaminhamentos",
+      "Orientações",
+      "Diário",
+      "Anamnese",
+      "Saúde",
+      "Plano de cuidado",
+      "Plano de crise",
+      "Rotina e recursos",
+      "Rede de cuidado",
+      "Tarefas",
+      "Meu turno",
+      "Escala de turnos",
+      "Documentos"
+    ],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 390,
+      "y": 573.796875,
+      "width": 236,
+      "height": 44
+    },
+    "zoom": {
+      "larguraDocumento": 844,
+      "acao": {
+        "x": 32,
+        "y": 159.1875,
+        "width": 780,
+        "height": 88
+      },
+      "operavel": true
+    }
+  },
+  {
+    "tela": "configuracao",
+    "variante": "paisagem",
+    "largura": 844,
+    "altura": 390,
+    "viewport": 844,
+    "larguraDocumento": 844,
+    "areaSeguraPx": 0,
+    "dobra": 327,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Configuração"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 365,
+      "y": 357.796875,
+      "width": 438,
+      "height": 44
+    },
+    "zoom": {
+      "larguraDocumento": 844,
+      "acao": {
+        "x": 74,
+        "y": 159.390625,
+        "width": 696,
+        "height": 88
+      },
+      "operavel": true
+    }
+  },
+  {
+    "tela": "equipe",
+    "variante": "paisagem",
+    "largura": 844,
+    "altura": 390,
+    "viewport": 844,
+    "larguraDocumento": 844,
+    "areaSeguraPx": 0,
+    "dobra": 327,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Equipe"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 265.390625,
+      "width": 147,
+      "height": 44
+    },
+    "zoom": {
+      "larguraDocumento": 844,
+      "acao": {
+        "x": 32,
+        "y": 158.796875,
+        "width": 296,
+        "height": 88
+      },
+      "operavel": true
+    }
+  },
+  {
+    "tela": "rodape",
+    "largura": 390,
+    "lateral": 16,
+    "oposto": 16,
+    "casca": 16
+  },
+  {
+    "tela": "rodape",
+    "largura": 768,
+    "lateral": 16,
+    "oposto": 16,
+    "casca": 16
+  },
+  {
+    "tela": "rodape",
+    "largura": 1023,
+    "lateral": 16,
+    "oposto": 16,
+    "casca": 16
+  },
+  {
+    "tela": "rodape",
+    "largura": 1024,
+    "lateral": 40.9531,
+    "oposto": 0,
+    "casca": 24
+  },
+  {
+    "tela": "central",
+    "largura": 390,
+    "variante": "área segura",
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 34,
+    "dobra": 739,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Seu dia"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 33,
+      "y": 677.75,
+      "width": 324,
+      "height": 75.4375
+    }
+  },
+  {
+    "tela": "familia",
+    "largura": 390,
+    "variante": "área segura",
+    "viewport": 390,
+    "larguraDocumento": 390,
+    "areaSeguraPx": 34,
+    "dobra": 739,
+    "fontes": ["Cormorant Garamond", "DM Sans"],
+    "selecoes": ["Meu acompanhamento"],
+    "imagens": [
+      {
+        "fonte": "/convite-familiar/assets/francescato-assinatura.jpg",
+        "decodificada": true
+      },
+      {
+        "fonte": "imagem publicada fictícia",
+        "decodificada": true
+      }
+    ],
+    "acao": {
+      "x": 16,
+      "y": 319.59375,
+      "width": 86.5,
+      "height": 78
+    }
+  }
+]

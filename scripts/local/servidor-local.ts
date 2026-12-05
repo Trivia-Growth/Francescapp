@@ -17,11 +17,18 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createServer } from 'node:https';
+import {
+  createServer as criarServidorHttp,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
+import { createServer as criarServidorHttps } from 'node:https';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
+import {
+  funcaoPublicada,
+  tabelaEncaminhamentoApi,
+} from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import {
   cabecalhoAssinaturaProxy,
   derivarSegredoDaRegra,
@@ -30,7 +37,7 @@ import {
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 
 type Handler = (request: Request) => Promise<Response> | Response;
-type RotaNetlify = { padroes: RegExp[]; arquivo: string; handler?: Handler };
+type RotaNetlify = { padroes: RegExp[]; exclusoes: RegExp[]; arquivo: string; handler?: Handler };
 
 /** `/api/x/:id` → expressão exata. `:parametro` casa um segmento, como na Netlify. (Sem
  * URLPattern: não existe no Node 22, alvo do projeto.) */
@@ -41,9 +48,9 @@ const casador = (padrao: string) =>
 
 const raiz = fileURLToPath(new URL('../..', import.meta.url));
 const porta = Number(process.env.FFCM_SERVIDOR_LOCAL_PORTA ?? 55427);
-// HTTPS, como em produção: a configuração OAuth da agenda recusa redirect_uri sem https, e o
-// cookie de sessão sai com Secure. Certificado autoassinado, gerado uma vez fora do /tmp.
-const origem = `https://localhost:${porta}`;
+// A prova OAuth usa HTTPS porque o redirect_uri da agenda exige HTTPS.
+const https = process.env.FFCM_APP_ORIGIN === `https://localhost:${porta}`;
+const origem = `${https ? 'https' : 'http'}://localhost:${porta}`;
 const edgeBase = process.env.FFCM_PROVA_EDGE_BASE ?? 'http://127.0.0.1:55426';
 // Chave mestra local: o segredo de cada regra é derivado dela, como a CDN assina por regra.
 const segredoProxy = process.env[variavelAssinaturaProxy];
@@ -79,7 +86,7 @@ for (const padrao of forcados) {
   }
 }
 const rotasEdge = tabelaEncaminhamentoApi
-  .filter((rota) => rota.destino === 'edge' || forcados.has(rota.padrao))
+  .filter((rota) => rota.destino !== 'netlify' || forcados.has(rota.padrao))
   .map((rota) => ({ ...rota, casa: casador(rota.padrao) }));
 
 const rotasNetlify: RotaNetlify[] = [];
@@ -89,8 +96,10 @@ for (const nome of readdirSync(`${raiz}/netlify/functions`)) {
   const modulo = await import(pathToFileURL(arquivo).href);
   const caminhos = [modulo.config?.path ?? []].flat() as string[];
   if (caminhos.length === 0) continue;
+  const exclusoes = [modulo.config?.excludedPath ?? []].flat() as string[];
   rotasNetlify.push({
     padroes: caminhos.map(casador),
+    exclusoes: exclusoes.map(casador),
     arquivo: nome,
     handler: modulo.default,
   });
@@ -134,11 +143,11 @@ export async function atenderApi(request: Request): Promise<Response> {
       cabecalhoAssinaturaProxy,
       await assinarComoNetlify(
         { site_url: origem },
-        { segredo: await derivarSegredoDaRegra(segredoProxy, edge.funcao, edge.padrao) },
+        { segredo: await derivarSegredoDaRegra(segredoProxy, funcaoPublicada(edge), edge.padrao) },
       ),
     );
     headers.set('x-region', 'sa-east-1');
-    return fetch(`${edgeBase}/${edge.funcao}${pathname}${search}`, {
+    return fetch(`${edgeBase}/${funcaoPublicada(edge)}${pathname}${search}`, {
       method: request.method,
       headers,
       body: request.body,
@@ -147,7 +156,10 @@ export async function atenderApi(request: Request): Promise<Response> {
       duplex: 'half',
     });
   }
-  const netlify = rotasNetlify.find((rota) => rota.padroes.some((p) => p.test(pathname)));
+  const netlify = rotasNetlify.find(
+    (rota) =>
+      rota.padroes.some((p) => p.test(pathname)) && !rota.exclusoes.some((p) => p.test(pathname)),
+  );
   if (netlify?.handler) return netlify.handler(request);
   return new Response('{"erro":"nao_encontrado"}', { status: 404 });
 }
@@ -181,52 +193,57 @@ function servirArquivo(caminhoUrl: string, res: ServerResponse): void {
   res.end(readFileSync(arquivo));
 }
 
-const pastaTls =
-  process.env.FFCM_SERVIDOR_LOCAL_TLS ??
-  join(process.env.HOME ?? raiz, '.cache', 'ffcm-servidor-local');
-if (!existsSync(join(pastaTls, 'cert.pem'))) {
-  mkdirSync(pastaTls, { recursive: true, mode: 0o700 });
-  execFileSync(
-    'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'rsa:2048',
-      '-nodes',
-      '-days',
-      '30',
-      '-subj',
-      '/CN=localhost',
-      '-addext',
-      'subjectAltName=DNS:localhost,IP:127.0.0.1',
-      '-keyout',
-      join(pastaTls, 'key.pem'),
-      '-out',
-      join(pastaTls, 'cert.pem'),
-    ],
-    { stdio: 'ignore' },
-  );
-}
-const tls = {
-  key: readFileSync(join(pastaTls, 'key.pem')),
-  cert: readFileSync(join(pastaTls, 'cert.pem')),
-};
-
-createServer(tls, async (req, res) => {
-  try {
-    if (req.url?.startsWith('/api/')) {
-      await responder(res, await atenderApi(await paraRequest(req)));
-      return;
-    }
-    servirArquivo(req.url ?? '/', res);
-  } catch (erro) {
-    console.error('servidor-local:', erro instanceof Error ? erro.message : erro);
-    if (!res.headersSent) res.writeHead(502, { 'content-type': 'application/json' });
-    res.end('{"erro":"servidor_local"}');
+function opcoesTls() {
+  const pastaTls =
+    process.env.FFCM_SERVIDOR_LOCAL_TLS ??
+    join(process.env.HOME ?? raiz, '.cache', 'ffcm-servidor-local');
+  if (!existsSync(join(pastaTls, 'cert.pem'))) {
+    mkdirSync(pastaTls, { recursive: true, mode: 0o700 });
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-days',
+        '30',
+        '-subj',
+        '/CN=localhost',
+        '-addext',
+        'subjectAltName=DNS:localhost,IP:127.0.0.1',
+        '-keyout',
+        join(pastaTls, 'key.pem'),
+        '-out',
+        join(pastaTls, 'cert.pem'),
+      ],
+      { stdio: 'ignore' },
+    );
   }
-}).listen(porta, '127.0.0.1', () => {
-  console.log(
-    `servidor-local: ${origem} — ${rotasEdge.length} caminho(s) na Edge, ${rotasNetlify.length} função(ões) Netlify${stubUrl ? `, stub de integrações em ${stubUrl}` : ', sem stub (integrações recusadas)'}.`,
-  );
-});
+  return {
+    key: readFileSync(join(pastaTls, 'key.pem')),
+    cert: readFileSync(join(pastaTls, 'cert.pem')),
+  };
+}
+
+const servidor = https ? criarServidorHttps(opcoesTls()) : criarServidorHttp();
+servidor
+  .on('request', async (req: IncomingMessage, res: ServerResponse) => {
+    try {
+      if (req.url?.startsWith('/api/')) {
+        await responder(res, await atenderApi(await paraRequest(req)));
+        return;
+      }
+      servirArquivo(req.url ?? '/', res);
+    } catch (erro) {
+      console.error('servidor-local:', erro instanceof Error ? erro.message : erro);
+      if (!res.headersSent) res.writeHead(502, { 'content-type': 'application/json' });
+      res.end('{"erro":"servidor_local"}');
+    }
+  })
+  .listen(porta, '127.0.0.1', () => {
+    console.log(
+      `servidor-local: ${origem} — ${rotasEdge.length} caminho(s) na Edge, ${rotasNetlify.length} função(ões) Netlify${stubUrl ? `, stub de integrações em ${stubUrl}` : ', sem stub (integrações recusadas)'}.`,
+    );
+  });

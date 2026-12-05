@@ -32,14 +32,19 @@ for (const viewport of [
     const campo = page.getByRole('textbox', { name: 'Nome completo obrigatório' });
     const botao = page.getByRole('button', { name: 'Ação do assunto' });
     const marca = page.getByText('Em acompanhamento', { exact: true }).first();
-    for (const controle of [campo, botao]) {
-      await expect(controle).toHaveCSS('min-height', '46px');
-      await expect(controle).toHaveCSS('border-top-left-radius', '999px');
-      await expect(controle).toHaveCSS('font-size', '16px');
-      await expect(controle).toHaveCSS('line-height', '24px');
+    for (const [controle, raio, fonte, entrelinha] of [
+      [campo, '10px', '15px', '22px'],
+      [botao, '9px', '14px', '20px'],
+    ] as const) {
+      expect(
+        await controle.evaluate((no) => no.getBoundingClientRect().height),
+      ).toBeGreaterThanOrEqual(44);
+      await expect(controle).toHaveCSS('border-top-left-radius', raio);
+      await expect(controle).toHaveCSS('font-size', fonte);
+      await expect(controle).toHaveCSS('line-height', entrelinha);
     }
     await expect(marca).toHaveCSS('border-top-left-radius', '999px');
-    await expect(marca).toHaveCSS('font-size', '16px');
+    await expect(marca).toHaveCSS('font-size', '14px');
     const lista = page.getByRole('list', { name: 'Pessoas acompanhadas' });
     const nome = 'Ana Fictícia Moreira Em acompanhamento';
     const nomeAcessivel = viewport.width === 390 ? nome : `${nome} Edilaine 2`;

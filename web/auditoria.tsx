@@ -2,6 +2,7 @@
  * instante, operação e objeto. O motivo cifrado e o request_id de cada registro ficam no banco. */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { leituraPorSessao } from './consultas.js';
+import { type PedidoAuditoria as Pedido, retomadaAuditoria } from './retomada-administracao.js';
 import type { EventoAuditoria } from '../packages/contracts/src/auditoria.js';
 import { FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -67,6 +68,31 @@ function limiteDoDia(data: string, fim: boolean): string {
   return new Date(`${data}T${fim ? '23:59:59.999' : '00:00:00'}`).toISOString();
 }
 
+function filtrosDe(tela: {
+  caso: string;
+  acao: string;
+  resultado: string;
+  de: string;
+  ate: string;
+}): Omit<FiltrosAuditoria, 'limite' | 'cursor'> {
+  const entrada: Omit<FiltrosAuditoria, 'limite' | 'cursor'> = {};
+  if (tela.caso) entrada.paciente_id = tela.caso;
+  if (tela.acao.trim()) entrada.acao = tela.acao.trim();
+  if (tela.resultado) entrada.resultado = tela.resultado as FiltrosAuditoria['resultado'];
+  if (tela.de) entrada.instante_de = limiteDoDia(tela.de, false);
+  if (tela.ate) entrada.instante_ate = limiteDoDia(tela.ate, true);
+  return entrada;
+}
+
+type FiltrosTela = Pedido['filtros'];
+
+const FILTROS_VAZIOS: FiltrosTela = { caso: '', acao: '', resultado: '', de: '', ate: '' };
+
+/** Um pedido de página: critérios aplicados, cursor e a pilha de páginas anteriores. A
+ *  pilha só avança quando a página chega; a repetição depois de uma falha refaz o pedido
+ *  que falhou, e não o da última página boa (revisão do #203). */
+const PEDIDO_INICIAL: Pedido = { filtros: FILTROS_VAZIOS, cursor: undefined, anteriores: [] };
+
 /** Política da fatia 9b para a Auditoria: NADA é guardado. O registro de acessos é dado
  *  sensível e sempre lido na hora; o cache de leituras serve só para que pedidos iguais
  *  simultâneos (duplo clique em Aplicar) virem um GET, com `gcTime: 0` — a entrada some
@@ -87,11 +113,17 @@ export function TelaAuditoria({
   const [temAnteriores, definirTemAnteriores] = useState(false);
   const [casos, definirCasos] = useState<readonly Caso[]>([]);
 
-  const [caso, definirCaso] = useState('');
-  const [acao, definirAcao] = useState('');
-  const [resultado, definirResultado] = useState('');
-  const [de, definirDe] = useState('');
-  const [ate, definirAte] = useState('');
+  /* Filtros retomáveis (redesign 3.4): voltar à Auditoria na mesma sessão reabre os
+     critérios e a página pedidos por último. Só critérios, por identidade e sessão
+     (`retomada-administracao.ts`); recusa de acesso, logout e troca de conta os esquecem. */
+  const [retomado] = useState(() => retomadaAuditoria.ler(servico.identidade) ?? PEDIDO_INICIAL);
+  const inicial = retomado.filtros;
+  const [caso, definirCaso] = useState(inicial.caso);
+  const [acao, definirAcao] = useState(inicial.acao);
+  const [resultado, definirResultado] = useState(inicial.resultado);
+  const [de, definirDe] = useState(inicial.de);
+  const [ate, definirAte] = useState(inicial.ate);
+  const [falhou, definirFalhou] = useState(false);
 
   const ativaRef = useRef(true);
   useEffect(
@@ -101,19 +133,26 @@ export function TelaAuditoria({
     [],
   );
 
-  const cursorRef = useRef<string | undefined>(undefined);
-  const anterioresRef = useRef<(string | undefined)[]>([]);
+  /** Última página que chegou; a navegação parte dela. */
+  const confirmadoRef = useRef<Pedido>(retomado);
+  /** Último pedido feito; é o que Tentar de novo repete. */
+  const ultimoPedidoRef = useRef<Pedido>(retomado);
   const proximoCursorRef = useRef<string | null>(null);
 
   const geracaoRef = useRef(0);
   const carregar = useCallback(
-    async (cursor: string | undefined, filtros: Omit<FiltrosAuditoria, 'limite' | 'cursor'>) => {
+    async (pedido: Pedido) => {
       const geracao = ++geracaoRef.current;
       const vigente = () => ativaRef.current && geracao === geracaoRef.current;
+      ultimoPedidoRef.current = pedido;
+      // Lembra o pedido já ao pedir: sair antes da resposta também retoma no mesmo ponto.
+      retomadaAuditoria.gravar(servico.identidade, pedido);
+      const filtros = filtrosDe(pedido.filtros);
       definirOcupada(true);
+      definirFalhou(false);
       definirStatus('Carregando registros…');
       try {
-        const entrada: FiltrosAuditoria = { limite: 25, cursor, ...filtros };
+        const entrada: FiltrosAuditoria = { limite: 25, cursor: pedido.cursor, ...filtros };
         const pagina = await leituraPorSessao(
           servico.identidade,
           ['auditoria', JSON.stringify(entrada)],
@@ -121,8 +160,9 @@ export function TelaAuditoria({
           0,
         ).consultar();
         if (!vigente()) return;
+        confirmadoRef.current = pedido;
         definirItens(pagina.itens);
-        cursorRef.current = cursor;
+        definirTemAnteriores(pedido.anteriores.length > 0);
         proximoCursorRef.current = pagina.proximo_cursor;
         definirProximoCursor(pagina.proximo_cursor);
         // Com filtro por caso, o resultado é incompleto por construção: registros feitos antes
@@ -142,6 +182,10 @@ export function TelaAuditoria({
         proximoCursorRef.current = null;
         definirProximoCursor(null);
         const codigo = erro instanceof FalhaApi ? erro.codigo : null;
+        // Recusa confirmada encerra a retomada: a volta não reaplica critério de um acesso
+        // que deixou de valer.
+        if (codigo === 'sem_permissao') retomadaAuditoria.esquecer();
+        else definirFalhou(true);
         definirStatus(
           codigo === 'sem_permissao'
             ? 'Sua conta não pode consultar o registro de acessos.'
@@ -154,37 +198,49 @@ export function TelaAuditoria({
     [servico],
   );
 
-  const filtrosAtuais = useCallback((): Omit<FiltrosAuditoria, 'limite' | 'cursor'> => {
-    const entrada: Omit<FiltrosAuditoria, 'limite' | 'cursor'> = {};
-    if (caso) entrada.paciente_id = caso;
-    if (acao.trim()) entrada.acao = acao.trim();
-    if (resultado) entrada.resultado = resultado as FiltrosAuditoria['resultado'];
-    if (de) entrada.instante_de = limiteDoDia(de, false);
-    if (ate) entrada.instante_ate = limiteDoDia(ate, true);
-    return entrada;
-  }, [caso, acao, resultado, de, ate]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela — a primeira carga usa sempre os filtros vazios, como na versão anterior.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela — retoma o último pedido desta sessão, ou começa vazia.
   useEffect(() => {
-    void carregar(undefined, {});
+    void carregar(retomado);
   }, []);
 
-  useEffect(() => {
-    if (!opcoes.listarCasos) return;
+  /* A Carteira só é lida quando o filtro de caso é usado (SC-VIS-026-D) ou quando há um caso
+     retomado a nomear. A leitura passa por `lerGuardado` em `main.ts`: pedidos iguais viram
+     um GET da mesma primeira página. Espera e falha têm estado próprio no filtro. */
+  const [estadoCasos, definirEstadoCasos] = useState<'ocioso' | 'carregando' | 'pronto' | 'falhou'>(
+    'ocioso',
+  );
+  const casosPedidosRef = useRef(false);
+  const pedirCasos = useCallback(() => {
+    if (!opcoes.listarCasos || casosPedidosRef.current) return;
+    casosPedidosRef.current = true;
+    definirEstadoCasos('carregando');
     opcoes
       .listarCasos()
       .then((lista) => {
-        if (ativaRef.current) definirCasos(lista);
+        if (!ativaRef.current) return;
+        definirCasos(lista);
+        definirEstadoCasos('pronto');
       })
       .catch(() => {
-        /* sem a lista, o filtro fica só com "Todos" em vez de sumir no meio da sessão */
+        if (!ativaRef.current) return;
+        casosPedidosRef.current = false;
+        definirEstadoCasos('falhou');
       });
   }, [opcoes]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só na montagem, para dar nome a um caso retomado.
+  useEffect(() => {
+    if (inicial.caso) pedirCasos();
+  }, []);
+  /** Caso aplicado que a primeira página da Carteira não nomeia: continua visível como
+   *  aplicado, sem fingir “Todos” e sem mostrar o identificador. */
+  const casoSemNome = caso !== '' && !casos.some((item) => item.id === caso);
 
   function aplicarFiltros() {
-    anterioresRef.current = [];
-    definirTemAnteriores(false);
-    void carregar(undefined, filtrosAtuais());
+    void carregar({
+      filtros: { caso, acao, resultado, de, ate },
+      cursor: undefined,
+      anteriores: [],
+    });
   }
 
   function limparFiltros() {
@@ -193,24 +249,28 @@ export function TelaAuditoria({
     definirResultado('');
     definirDe('');
     definirAte('');
-    anterioresRef.current = [];
-    definirTemAnteriores(false);
-    void carregar(undefined, {});
+    void carregar(PEDIDO_INICIAL);
   }
 
   function avancarPagina() {
     const proximo = proximoCursorRef.current;
     if (!proximo) return;
-    anterioresRef.current.push(cursorRef.current);
-    definirTemAnteriores(true);
-    void carregar(proximo, filtrosAtuais());
+    const atual = confirmadoRef.current;
+    void carregar({
+      filtros: atual.filtros,
+      cursor: proximo,
+      anteriores: [...atual.anteriores, atual.cursor],
+    });
   }
 
   function voltarPagina() {
-    if (anterioresRef.current.length === 0) return;
-    const anterior = anterioresRef.current.pop();
-    definirTemAnteriores(anterioresRef.current.length > 0);
-    void carregar(anterior, filtrosAtuais());
+    const atual = confirmadoRef.current;
+    if (atual.anteriores.length === 0) return;
+    void carregar({
+      filtros: atual.filtros,
+      cursor: atual.anteriores.at(-1),
+      anteriores: atual.anteriores.slice(0, -1),
+    });
   }
 
   const colunas: readonly ColunaTabela<EventoAuditoria>[] = useMemo(
@@ -228,7 +288,14 @@ export function TelaAuditoria({
       {
         titulo: 'Operação',
         largura: 'w-[23%]',
-        celula: (item) => <span title={item.acao}>{acaoLegivel(item.acao)}</span>,
+        celula: (item) => (
+          <span className="auditoria-operacao">
+            <span>{acaoLegivel(item.acao)}</span>
+            {/* Linguagem humana na linha; o nome técnico da operação, que é o valor aceito
+                pelo filtro Operação, fica como detalhe. Nenhum identificador inteiro (FR-039). */}
+            <code className="auditoria-tecnico">{item.acao}</code>
+          </span>
+        ),
       },
       {
         titulo: 'Objeto',
@@ -253,7 +320,7 @@ export function TelaAuditoria({
   );
 
   return (
-    <div data-tela="auditoria" className="min-w-0">
+    <div data-tela="auditoria" data-largura="ampla" className="auditoria min-w-0">
       <MolduraTela
         titulo="Registro de acessos e alterações"
         explicacao="Cada consulta, alteração e mudança de acesso fica registrada com quem fez, quando e sobre o quê. O registro não guarda o conteúdo em si, e não pode ser apagado nem corrigido depois."
@@ -265,29 +332,46 @@ export function TelaAuditoria({
             Filtrar registros
           </h3>
           <form
-            className="@container/filtros m-0 grid min-w-0 max-w-none gap-sistema-4 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+            className="auditoria-filtros @container/filtros m-0 grid min-w-0 max-w-none gap-sistema-4 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
             noValidate
             onSubmit={(evento) => {
               evento.preventDefault();
               aplicarFiltros();
             }}
           >
-            <div className="grid grid-cols-1 gap-sistema-4 @min-[40rem]/filtros:grid-cols-2">
+            <div className="grid grid-cols-1 gap-sistema-4 @min-[40rem]/filtros:grid-cols-2 @min-[60rem]/filtros:grid-cols-3">
               {opcoes.listarCasos ? (
-                <SelecaoAprimorada
-                  id="auditoria-caso"
-                  rotulo="Caso"
-                  value={caso}
-                  onChange={(evento) => definirCaso(evento.currentTarget.value)}
-                  classeEnvelope="mb-0"
+                // A lista de casos só é pedida quando o filtro recebe foco ou toque.
+                <div
+                  className="min-w-0"
+                  onFocusCapture={pedirCasos}
+                  onPointerDownCapture={pedirCasos}
                 >
-                  <option value="">Todos</option>
-                  {casos.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.nome}
-                    </option>
-                  ))}
-                </SelecaoAprimorada>
+                  <SelecaoAprimorada
+                    id="auditoria-caso"
+                    rotulo="Caso"
+                    dica={
+                      estadoCasos === 'carregando'
+                        ? 'Carregando os casos que você pode ver…'
+                        : estadoCasos === 'falhou'
+                          ? 'Não foi possível listar os casos. Toque no filtro para tentar de novo.'
+                          : undefined
+                    }
+                    value={caso}
+                    onChange={(evento) => definirCaso(evento.currentTarget.value)}
+                    classeEnvelope="mb-0"
+                  >
+                    <option value="">Todos</option>
+                    {casoSemNome ? (
+                      <option value={caso}>Caso aplicado (nome indisponível)</option>
+                    ) : null}
+                    {casos.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nome}
+                      </option>
+                    ))}
+                  </SelecaoAprimorada>
+                </div>
               ) : null}
               <Campo
                 id="auditoria-acao"
@@ -338,10 +422,21 @@ export function TelaAuditoria({
           </form>
         </section>
 
+        {falhou ? (
+          <div className="flex flex-wrap items-center gap-sistema-3">
+            <Botao
+              peso="secundario"
+              disabled={ocupada}
+              aoAtivar={() => void carregar(ultimoPedidoRef.current)}
+            >
+              Tentar de novo
+            </Botao>
+          </div>
+        ) : null}
         <section
           aria-label="Resultados da auditoria"
           aria-busy={ocupada}
-          className="@container/auditoria min-w-0 rounded-superficie bg-sistema-superficie px-sistema-4 shadow-cartao empty:hidden lateral:px-sistema-5"
+          className="auditoria-resultados @container/auditoria min-w-0 rounded-superficie border border-borda bg-sistema-superficie px-sistema-4 shadow-cartao empty:hidden lateral:px-sistema-5"
         >
           {itens.length ? (
             <>

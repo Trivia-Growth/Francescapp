@@ -14,13 +14,14 @@ import { expect, it } from 'vitest';
 
 const folha = readFileSync('web/styles.css', 'utf8');
 const tema = readFileSync('web/estilos/tema.css', 'utf8');
+const fundamentos = readFileSync('web/public/convite-familiar/fundamentos.css', 'utf8');
 const temaSemComentarios = tema.replace(/\/\*[\s\S]*?\*\//g, '');
 const blocoSistema = /@theme static\s*\{([^}]+)\}/.exec(temaSemComentarios)?.[1] ?? '';
 
 /** `:root` até o primeiro fechamento — onde todo token precisa nascer. */
 const raiz = folha.slice(folha.indexOf(':root'), folha.indexOf('\n}', folha.indexOf(':root')));
 
-function token(nome: string, origem = raiz): string {
+function token(nome: string, origem = `${fundamentos}\n${raiz}\n${blocoSistema}`): string {
   const achado = new RegExp(`--${nome}:\\s*([^;]+);`).exec(origem);
   if (achado?.[1] === undefined) throw new Error(`Token --${nome} não existe na folha consultada`);
   const valor = achado[1].trim();
@@ -83,9 +84,7 @@ it('mantém todo texto legível sobre o fundo em que é apresentado', () => {
 });
 
 it('impede o oliva institucional de virar cor de texto', () => {
-  /* `--brand-olive` mede 3,35:1 sobre branco. Serve como área, filete e marcação; nunca
-     como texto. Quem precisa do tom da marca em palavra usa `--primary`, que mede 8,11:1.
-     A regra não vale para o logotipo, que é isento de contraste mínimo. */
+  /* O tom claro da marca serve a áreas e filetes. Texto usa o papel de ação. */
   const sobreBranco = contraste(token('brand-olive'), token('white'));
   expect(sobreBranco).toBeLessThan(4.5);
 
@@ -93,8 +92,35 @@ it('impede o oliva institucional de virar cor de texto', () => {
   const comoTexto = /(^|\s)color:\s*var\(--brand-olive\)/m.exec(corpo);
   expect(
     comoTexto?.[0] ?? null,
-    'O oliva institucional mede 3,35:1 sobre branco e não pode ser cor de texto. Use --primary.',
+    'Use o papel de ação como cor de texto, com contraste sobre a superfície.',
   ).toBeNull();
+});
+
+it('mantém contraste na casca oliva e marfim, incluindo as extremidades dos gradientes', () => {
+  const cor = (papel: string) => token(`color-francescato-${papel}`);
+  const fundosEscuros = [
+    'oliva',
+    'oliva-extremo',
+    'oliva-hover',
+    'oliva-pressionado',
+    'dourado',
+    'dourado-fundo',
+    'dourado-hover',
+    'dourado-pressionado',
+  ];
+  for (const fundo of fundosEscuros) {
+    expect(
+      contraste(cor('claro'), cor(fundo)),
+      `Texto e foco sobre ${fundo}`,
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const fundo of ['oliva', 'oliva-extremo', 'oliva-hover', 'oliva-pressionado']) {
+    expect(contraste(cor('ouro'), cor(fundo)), `Ícone sobre ${fundo}`).toBeGreaterThanOrEqual(3);
+  }
+  for (const fundo of ['marfim', 'papel', 'areia', 'areia-pressionada']) {
+    expect(contraste(cor('tinta'), cor(fundo)), `Texto sobre ${fundo}`).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(cor('foco'), cor(fundo)), `Foco sobre ${fundo}`).toBeGreaterThanOrEqual(3);
+  }
 });
 
 it('mantém toda cor nascendo no :root, e não solta no meio das regras', () => {
@@ -130,8 +156,8 @@ it('declara os papéis semânticos que a camada de componente consome', () => {
 });
 
 it('preserva alvo de toque, foco visível e redução de movimento', () => {
-  // 46px é o alvo de toque confortável; abaixo disso o dedo erra em celular.
   expect(Number.parseInt(token('controle-md'), 10)).toBeGreaterThanOrEqual(44);
+  expect(token('spacing-alvo-toque')).toBe(token('controle-md'));
   expect(folha).toContain(':focus-visible');
   expect(folha).toContain('@media (prefers-reduced-motion: reduce)');
 });
@@ -168,7 +194,7 @@ it('expõe as cores do Sistema no @theme estático', () => {
     'fundo-desabilitado',
     'sobreposicao',
   ]) {
-    expect(token(`color-sistema-${papel}`, blocoSistema)).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/i);
+    expect(token(`color-sistema-${papel}`)).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/i);
   }
 });
 
@@ -177,13 +203,11 @@ it.each([
   ['texto-secundario', 'fundo', 4.5],
   ['erro', 'fundo-erro', 4.5],
   ['contorno', 'hoje', 3],
+  ['contorno', 'superficie', 3],
 ] as const)(
   'mantém o contraste do Sistema de %s sobre %s em pelo menos %s:1',
   (frente, fundo, minimo) => {
-    const medido = contraste(
-      token(`color-sistema-${frente}`, blocoSistema),
-      token(`color-sistema-${fundo}`, blocoSistema),
-    );
+    const medido = contraste(token(`color-sistema-${frente}`), token(`color-sistema-${fundo}`));
     expect(medido, `${frente} sobre ${fundo} mede ${medido.toFixed(2)}:1`).toBeGreaterThanOrEqual(
       minimo,
     );
@@ -192,27 +216,26 @@ it.each([
 
 it('expõe a escala de medidas do Sistema com as unidades previstas', () => {
   for (const [nome, valor] of Object.entries({
-    'spacing-sistema-1': '0.25rem',
-    'spacing-sistema-2': '0.5rem',
-    'spacing-sistema-3': '0.75rem',
-    'spacing-sistema-4': '1rem',
-    'spacing-sistema-5': '1.5rem',
-    'spacing-sistema-6': '2rem',
-    'spacing-sistema-7': '3rem',
-    'spacing-sistema-8': '4.5rem',
-    'spacing-alvo-toque': '2.875rem',
+    'spacing-sistema-1': '4px',
+    'spacing-sistema-2': '8px',
+    'spacing-sistema-3': '12px',
+    'spacing-sistema-4': '16px',
+    'spacing-sistema-5': '24px',
+    'spacing-sistema-6': '32px',
+    'spacing-sistema-7': '48px',
+    'spacing-sistema-8': '72px',
     'espessura-borda': '1px',
     'espessura-filete': '3px',
     'espessura-barra-ativa': '4px',
     'espessura-foco': '2px',
     'recuo-foco': '2px',
     'radius-sistema-controle': '10px',
-    'radius-superficie': '24px',
+    'radius-superficie': '14px',
     'radius-dialogo': '16px',
     'radius-pilula': '999px',
     'radius-avatar': '50%',
-    'shadow-cartao': '0 2px 8px rgb(39 49 35 / 6%)',
-    'shadow-dialogo': '0 18px 48px rgb(39 49 35 / 20%)',
+    'shadow-cartao': '0 2px 8px rgb(45 39 25 / 6%)',
+    'shadow-dialogo': '0 18px 48px rgb(45 39 25 / 20%)',
     'container-trabalho': '90rem',
     'container-texto': '65ch',
     'container-formulario': '35rem',
@@ -221,29 +244,29 @@ it('expõe a escala de medidas do Sistema com as unidades previstas', () => {
     'container-apoio': '60rem',
     'breakpoint-intermediaria': '40rem',
     'breakpoint-lateral': '64rem',
-    'movimento-controle': '120ms',
+    'movimento-controle': '160ms',
     'movimento-sobreposicao': '180ms',
   })) {
-    expect(token(nome, blocoSistema), `--${nome}`).toBe(valor);
+    expect(token(nome), `--${nome}`).toBe(valor);
   }
 });
 
 it.each([
   ['pagina-barra', '1.5rem', '1.75rem', '600'],
   ['pagina', '2rem', '2.25rem', '600'],
-  ['pagina-desktop', '2.5rem', '2.75rem', '600'],
-  ['secao', '1.25rem', '1.75rem', '700'],
-  ['item', '1.125rem', '1.5rem', '700'],
-  ['corpo', '1rem', '1.5rem', '400'],
-  ['controle', '1rem', '1.5rem', '600'],
-  ['meta', '0.875rem', '1.25rem', '500'],
+  ['pagina-desktop', '2.25rem', '2.5rem', '600'],
+  ['secao', '1.5rem', '1.75rem', '600'],
+  ['item', '1.125rem', '1.5rem', '600'],
+  ['corpo', '0.9375rem', '1.375rem', '400'],
+  ['controle', '0.875rem', '1.25rem', '600'],
+  ['meta', '0.8125rem', '1.25rem', '500'],
 ] as const)(
   'expõe tamanho, entrelinha e peso do papel tipográfico %s',
   (papel, tamanho, entrelinha, peso) => {
     const nome = `text-${papel}`;
-    expect(token(nome, blocoSistema)).toBe(tamanho);
-    expect(token(`${nome}--line-height`, blocoSistema)).toBe(entrelinha);
-    expect(token(`${nome}--font-weight`, blocoSistema)).toBe(peso);
+    expect(token(nome)).toBe(tamanho);
+    expect(token(`${nome}--line-height`)).toBe(entrelinha);
+    expect(token(`${nome}--font-weight`)).toBe(peso);
   },
 );
 
@@ -262,6 +285,10 @@ it('mantém o CSS legado dentro de uma camada, para a utilitária poder vencer',
 
   expect(tema).toContain('@layer legado, components, utilities;');
   expect(tema).toContain('@import "../styles.css" layer(legado);');
+  expect(tema).toContain('@import "../public/convite-familiar/fundamentos.css" layer(legado);');
+  expect(readFileSync('web/public/convite-familiar/tela.css', 'utf8')).toContain(
+    '@import "./fundamentos.css";',
+  );
   // O kit `ui.css` saiu na limpeza final (fatia 10): nenhuma folha o importa de novo.
   expect(tema).not.toMatch(/ui\.css/);
 

@@ -11,13 +11,15 @@ import {
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { carregarCofreNativo } from '../cofre-nativo.ts';
 import { metadadosAtestadoNativo } from '../compor-pacientes-nativo.ts';
-import { configurarDependenciasNativas } from '../configurar-dependencias-nativas.ts';
+import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
 import { verificarConviteFamiliarNativo } from './verificar-convite-familiar.ts';
 
-let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
-
 /** Rota ainda fechada: RPC de ativação, callback e autorização precisam de prova integrada. */
-export async function ativarConviteFamiliarNativo(request: Request, fonte: FonteDeConfiguracao) {
+export async function ativarConviteFamiliarNativo(
+  request: Request,
+  fonte: FonteDeConfiguracao,
+  obterDependencias: () => DependenciasNativas,
+) {
   const requestId = crypto.randomUUID();
   const headers = {
     'Cache-Control': 'private, no-store',
@@ -74,7 +76,7 @@ export async function ativarConviteFamiliarNativo(request: Request, fonte: Fonte
       dados.data.tipo,
     );
     // O token é de uso único; falhas posteriores exigem reconciliação, não replay automático.
-    dependencias ??= configurarDependenciasNativas(fonte);
+    const dependencias = obterDependencias();
     const cofre = await carregarCofreNativo(
       dependencias.pool,
       dependencias.referencias,

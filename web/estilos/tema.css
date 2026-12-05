@@ -9,8 +9,12 @@
    telas migradas, em silêncio. Trazendo-a para `legado`, que é declarada ANTES de
    `utilities`, a utilitária volta a ganhar de um reset global, que é a intenção.
    Por isso `index.html` liga ESTE arquivo, e não mais `styles.css`. */
+@import "../public/convite-familiar/fundamentos.css" layer(legado);
 @import "../styles.css" layer(legado);
 @import "./casca.css" layer(components);
+@import "./acesso.css" layer(components);
+@import "./francescato-telas.css";
+@import "./administracao.css";
 @import "tailwindcss/theme.css" layer(legado);
 @import "tailwindcss/utilities.css" layer(utilities);
 /* A demonstração local tem folha própria (`web/demonstracao.css`): suas utilitárias
@@ -19,43 +23,60 @@
 @source not "../demonstracao.ts";
 @source not "../documentos-locais.tsx";
 
-/* Tokens do SISTEMA-DE-DESIGN.md §2. Os nomes com "sistema" convivem com as
- * utilitárias em uso. Os valores novos entram nas telas quando elas optarem por
- * essas utilitárias. "static" também expõe os tokens para CSS escrito à mão. */
+/* Papéis do Sistema e aliases Francescato para as utilitárias existentes. */
 @theme static {
-  --color-sistema-fundo: #f4f5f3;
-  --color-sistema-superficie: #ffffff;
-  --color-sistema-texto: #273123;
-  --color-sistema-texto-secundario: #58634f;
-  --color-sistema-acao: #475436;
-  --color-sistema-acao-hover: #38442a;
-  --color-sistema-acao-pressionada: var(--color-sistema-texto);
-  --color-sistema-hoje: #edf2e6;
-  --color-sistema-marca: #839352;
-  --color-sistema-divisor: #dfe5d4;
-  --color-sistema-contorno: #737e67;
-  --color-sistema-foco: var(--color-sistema-acao);
+  --color-francescato-marfim: var(--wash);
+  --color-francescato-papel: var(--white);
+  --color-francescato-tinta: var(--ink);
+  --color-francescato-claro: var(--white);
+  --color-francescato-oliva: var(--primary);
+  --color-francescato-oliva-extremo: #202715;
+  --color-francescato-oliva-hover: var(--primary-hover);
+  --color-francescato-oliva-pressionado: var(--primary-pressionado);
+  --color-francescato-ouro: var(--ouro-fosco);
+  --color-francescato-dourado: #7d6634;
+  --color-francescato-dourado-fundo: #67582d;
+  --color-francescato-dourado-hover: #755f30;
+  --color-francescato-dourado-pressionado: #6c552a;
+  --color-francescato-areia: var(--areia-superficie);
+  --color-francescato-areia-pressionada: #e5d9c2;
+  --color-francescato-foco: var(--foco);
+  --shadow-francescato-superficie: var(--sombra-cartao);
+  --shadow-francescato-navegacao: 0 -3px 12px rgb(45 39 25 / 10%);
+
+  --color-sistema-fundo: var(--wash);
+  --color-sistema-superficie: var(--white);
+  --color-sistema-texto: var(--ink);
+  --color-sistema-texto-secundario: var(--muted);
+  --color-sistema-acao: var(--primary);
+  --color-sistema-acao-hover: var(--primary-hover);
+  --color-sistema-acao-pressionada: var(--primary-pressionado);
+  --color-sistema-hoje: var(--primary-suave);
+  --color-sistema-marca: var(--brand-olive);
+  --color-sistema-divisor: var(--line);
+  --color-sistema-contorno: var(--field-line);
+  --color-sistema-foco: var(--foco);
   --color-sistema-sucesso: var(--color-sistema-acao);
   --color-sistema-fundo-sucesso: var(--color-sistema-hoje);
-  --color-sistema-aviso: #5c431a;
-  --color-sistema-fundo-aviso: #fdf6e7;
-  --color-sistema-erro: #903a30;
-  --color-sistema-fundo-erro: #f6ece9;
+  --color-sistema-aviso: var(--aviso-texto);
+  --color-sistema-fundo-aviso: var(--aviso-superficie);
+  --color-sistema-erro: var(--error);
+  --color-sistema-fundo-erro: var(--error-superficie);
   --color-sistema-perigo-hover: #763027;
   --color-sistema-perigo-pressionada: #5c241d;
   --color-sistema-desabilitado: var(--color-sistema-texto-secundario);
-  --color-sistema-fundo-desabilitado: #e9ede3;
-  --color-sistema-sobreposicao: #27312366;
+  --color-sistema-fundo-desabilitado: var(--soft);
+  --color-sistema-sobreposicao: var(--sobreposicao);
 
-  --spacing-sistema-1: 0.25rem;
-  --spacing-sistema-2: 0.5rem;
-  --spacing-sistema-3: 0.75rem;
-  --spacing-sistema-4: 1rem;
-  --spacing-sistema-5: 1.5rem;
-  --spacing-sistema-6: 2rem;
-  --spacing-sistema-7: 3rem;
-  --spacing-sistema-8: 4.5rem;
-  --spacing-alvo-toque: 2.875rem;
+  --spacing-sistema-1: var(--espaco-1);
+  --spacing-sistema-2: var(--espaco-2);
+  --spacing-sistema-3: var(--espaco-3);
+  --spacing-sistema-4: var(--espaco-4);
+  --spacing-sistema-5: var(--espaco-5);
+  --spacing-sistema-6: var(--espaco-6);
+  --spacing-sistema-7: var(--espaco-7);
+  --spacing-sistema-8: var(--espaco-8);
+  --spacing-alvo-toque: var(--controle-md);
 
   --espessura-borda: 1px;
   --espessura-filete: 3px;
@@ -63,14 +84,14 @@
   --espessura-foco: 2px;
   --recuo-foco: 2px;
 
-  --radius-sistema-controle: 10px;
-  --radius-superficie: 24px;
-  --radius-dialogo: 16px;
+  --radius-sistema-controle: var(--radius-field);
+  --radius-superficie: var(--radius-card);
+  --radius-dialogo: var(--radius-panel);
   --radius-pilula: 999px;
   --radius-avatar: 50%;
 
-  --shadow-cartao: 0 2px 8px rgb(39 49 35 / 6%);
-  --shadow-dialogo: 0 18px 48px rgb(39 49 35 / 20%);
+  --shadow-cartao: var(--sombra-cartao);
+  --shadow-dialogo: var(--sombra-modal);
 
   --container-trabalho: 90rem;
   --container-texto: 65ch;
@@ -81,33 +102,46 @@
   --breakpoint-intermediaria: 40rem;
   --breakpoint-lateral: 64rem;
 
-  --movimento-controle: 120ms;
-  --movimento-sobreposicao: 180ms;
+  --movimento-controle: var(--mov-estado);
+  --movimento-sobreposicao: var(--mov-troca);
 
   --text-pagina-barra: 1.5rem;
   --text-pagina-barra--line-height: 1.75rem;
   --text-pagina-barra--font-weight: 600;
-  --text-pagina: 2rem;
+  --text-pagina: var(--texto-5);
   --text-pagina--line-height: 2.25rem;
   --text-pagina--font-weight: 600;
-  --text-pagina-desktop: 2.5rem;
-  --text-pagina-desktop--line-height: 2.75rem;
+  --text-pagina-desktop: 2.25rem;
+  --text-pagina-desktop--line-height: 2.5rem;
   --text-pagina-desktop--font-weight: 600;
-  --text-secao: 1.25rem;
+  --text-secao: var(--texto-4);
   --text-secao--line-height: 1.75rem;
-  --text-secao--font-weight: 700;
-  --text-item: 1.125rem;
+  --text-secao--font-weight: 600;
+  --text-item: var(--texto-3);
   --text-item--line-height: 1.5rem;
-  --text-item--font-weight: 700;
-  --text-corpo: 1rem;
-  --text-corpo--line-height: 1.5rem;
+  --text-item--font-weight: 600;
+  --text-corpo: var(--texto-2);
+  --text-corpo--line-height: 1.375rem;
   --text-corpo--font-weight: 400;
-  --text-controle: var(--text-corpo);
-  --text-controle--line-height: var(--text-corpo--line-height);
+  --text-controle: 0.875rem;
+  --text-controle--line-height: 1.25rem;
   --text-controle--font-weight: 600;
-  --text-meta: 0.875rem;
+  --text-meta: var(--texto-1);
   --text-meta--line-height: 1.25rem;
   --text-meta--font-weight: 500;
+}
+
+:root {
+  --gradiente-francescato-oliva: linear-gradient(
+    135deg,
+    var(--color-francescato-oliva-extremo),
+    var(--color-francescato-oliva) 55%
+  );
+  --gradiente-francescato-selecao: linear-gradient(
+    104deg,
+    var(--color-francescato-dourado),
+    var(--color-francescato-dourado-fundo)
+  );
 }
 
 /* Apelidos em uso. Fundo geral, raios e espaçamentos legados conservam os
@@ -186,4 +220,19 @@
 
   --ease-entrada: var(--curva-entrada);
   --ease-saida: var(--curva-saida);
+}
+
+/* Botões e campos migram para o raio de controle sem mudar o raio das marcas de estado. */
+@layer utilities {
+  :is(a, button).rounded-pilula {
+    border-radius: var(--radius-control);
+  }
+  input.rounded-pilula {
+    border-radius: var(--radius-field);
+  }
+  @media (pointer: coarse) {
+    :is(input, textarea, select).text-corpo {
+      font-size: 1rem;
+    }
+  }
 }

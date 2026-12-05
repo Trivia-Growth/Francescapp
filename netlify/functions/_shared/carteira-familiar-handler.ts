@@ -1,11 +1,11 @@
 import { processarCarteiraExperimental } from '../../../packages/cadastro/src/carteira-experimental.ts';
 import {
-  contratosRotas,
   criarErroPublicoSemCampos,
   statusErroHttp,
-  type AdaptadorCifra,
   type CodigoErro,
-} from '../../../packages/contracts/src/index.ts';
+} from '../../../packages/contracts/src/erros.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
+import type { AdaptadorCifra } from '../../../packages/contracts/src/rpc.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 type Autorizacao =

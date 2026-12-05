@@ -21,7 +21,7 @@ export const classeControle = juntar(
   'block w-full min-h-controle-md px-3 py-[10px]',
   'rounded-campo border border-borda-forte',
   'bg-superficie text-texto caret-primaria',
-  'font-sans text-(length:--texto-2) font-normal leading-[1.4]',
+  'font-sans text-corpo font-normal leading-[1.4]',
   'disabled:bg-superficie-3 disabled:text-texto-suave',
   'aria-invalid:border-erro',
 );

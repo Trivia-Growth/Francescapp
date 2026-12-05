@@ -1,4 +1,8 @@
 import {
+  type RetomadaFinanceiro as Retomada,
+  retomadaFinanceiro,
+} from './retomada-administracao.js';
+import {
   type ComponentProps,
   type FormEvent,
   type ReactNode,
@@ -82,7 +86,7 @@ const CLASSES_FORM =
 const CLASSES_TITULO_CARTAO = 'm-0 font-sans text-item text-sistema-texto';
 const CLASSES_RECADO = 'm-0 text-meta text-sistema-texto-secundario empty:hidden';
 
-type IdAba = 'valores' | 'despesas' | 'apuracao';
+type IdAba = Retomada['aba'];
 
 const ABAS: { id: IdAba; rotulo: string }[] = [
   { id: 'valores', rotulo: 'Valor por turno' },
@@ -94,8 +98,20 @@ function codigoDe(erro: unknown): string {
   return erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
 }
 
-type Contexto = { profissionalPadrao?: string; casoPadrao?: string };
+type Contexto = {
+  profissionalPadrao?: string;
+  casoPadrao?: string;
+  /** Critérios consultados por último nesta sessão, por aba (filtro retomável). */
+  retomado?: Retomada;
+  /** Guarda o critério consultado de uma aba para a volta à tela. */
+  lembrar?: (mudanca: Partial<Omit<Retomada, 'aba'>>) => void;
+};
 
+/** Filtros retomáveis (redesign 3.4): a aba e o critério consultado em cada aba voltam ao
+ *  reabrir o Financeiro na mesma sessão. Só critérios, nunca valores; a consulta volta a ser
+ *  pedida por ação explícita, porque cada leitura é conferida no servidor. A memória é por
+ *  identidade e sessão (`retomada-administracao.ts`) e é esquecida em recusa, no logout, na
+ *  troca de conta e quando a audiência financeira deixa de valer. */
 /** Campo de texto no mesmo desenho da área: rótulo e controle numa coluna. O valor fica no
  * DOM (não controlado) e é lido pela referência no envio, como a tela imperativa fazia. */
 function CampoTexto({
@@ -128,12 +144,22 @@ function CampoTexto({
 function CampoDataFinanceiro({
   rotulo,
   entrada,
+  valorInicial,
 }: {
   rotulo: string;
   entrada: RefObject<HTMLInputElement | null>;
+  /** Data ISO retomada (filtro retomável da Apuração). */
+  valorInicial?: string;
 }) {
   return (
-    <CampoData id={useId()} ref={entrada} rotulo={rotulo} required classeEnvelope="mb-0 min-w-0" />
+    <CampoData
+      id={useId()}
+      ref={entrada}
+      rotulo={rotulo}
+      required
+      defaultValue={valorInicial}
+      classeEnvelope="mb-0 min-w-0"
+    />
   );
 }
 
@@ -226,7 +252,11 @@ function useCiclo<T>() {
       const dados = await consultar();
       if (geracao.current === minha) definir({ fase: 'ok', dados });
     } catch (erro) {
-      if (geracao.current === minha) definir({ fase: 'erro', codigo: codigoDe(erro) });
+      if (geracao.current !== minha) return;
+      const codigo = codigoDe(erro);
+      // Recusa confirmada encerra a retomada: a volta não repõe critério de um acesso revogado.
+      if (codigo === 'sem_permissao') retomadaFinanceiro.esquecer();
+      definir({ fase: 'erro', codigo });
     }
   };
   return { estado, executar };
@@ -321,8 +351,11 @@ function Valores({
       vivo.current = false;
     };
   }, []);
-  const consultar = () =>
-    ciclo.executar(() => servico.listarValores(profissional.current?.value.trim() ?? ''));
+  const consultar = () => {
+    const alvo = profissional.current?.value.trim() ?? '';
+    contexto.lembrar?.({ valores: { profissional: alvo } });
+    return ciclo.executar(() => servico.listarValores(alvo));
+  };
 
   const registrar = async (evento: FormEvent) => {
     evento.preventDefault();
@@ -384,7 +417,9 @@ function Valores({
               type="text"
               required
               autoComplete="off"
-              defaultValue={contexto.profissionalPadrao ?? ''}
+              defaultValue={
+                contexto.retomado?.valores?.profissional ?? contexto.profissionalPadrao ?? ''
+              }
             />
           </form>
         }
@@ -551,6 +586,7 @@ function Despesas({
 
   const consultar = () => {
     const alvo = caso.current?.value.trim() ?? '';
+    contexto.lembrar?.({ despesas: { caso: alvo } });
     definirCasoConsultado(alvo);
     return ciclo.executar(() => servico.listarDespesas(alvo));
   };
@@ -659,7 +695,7 @@ function Despesas({
               type="text"
               required
               autoComplete="off"
-              defaultValue={contexto.casoPadrao ?? ''}
+              defaultValue={contexto.retomado?.despesas?.caso ?? contexto.casoPadrao ?? ''}
             />
           </form>
         }
@@ -765,11 +801,21 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
                 type="text"
                 required
                 autoComplete="off"
-                defaultValue={contexto.profissionalPadrao ?? ''}
+                defaultValue={
+                  contexto.retomado?.apuracao?.profissional ?? contexto.profissionalPadrao ?? ''
+                }
               />
             </div>
-            <CampoDataFinanceiro rotulo="Início do período" entrada={inicio} />
-            <CampoDataFinanceiro rotulo="Fim do período" entrada={fim} />
+            <CampoDataFinanceiro
+              rotulo="Início do período"
+              entrada={inicio}
+              valorInicial={contexto.retomado?.apuracao?.inicio}
+            />
+            <CampoDataFinanceiro
+              rotulo="Fim do período"
+              entrada={fim}
+              valorInicial={contexto.retomado?.apuracao?.fim}
+            />
           </form>
         }
         ciclo={ciclo.estado}
@@ -779,15 +825,22 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
           vazio: 'Nenhum turno no período consultado.',
           erro: 'Não foi possível apurar o período.',
         }}
-        aoConsultar={() =>
+        aoConsultar={() => {
+          contexto.lembrar?.({
+            apuracao: {
+              profissional: profissional.current?.value.trim() ?? '',
+              inicio: inicio.current?.value ?? '',
+              fim: fim.current?.value ?? '',
+            },
+          });
           void ciclo.executar(() =>
             servico.consultarApuracao({
               profissional_usuario_id: profissional.current?.value.trim() ?? '',
               periodo_inicio: inicio.current?.value ?? '',
               periodo_fim: fim.current?.value ?? '',
             }),
-          )
-        }
+          );
+        }}
         vazio={(apuracao) => apuracao.linhas.length === 0}
       >
         {(apuracao) =>
@@ -804,10 +857,20 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
                 </MarcaEstado>
               }
             >
-              <p className={CLASSES_LINHA_META}>
-                Turno {linha.turno_id}
-                {linha.data ? ` — ${instanteLegivel(linha.data)}` : ''}
-              </p>
+              {/* Pares rotulados (SC-VIS-025-B): turno e data continuam distinguíveis no
+                  estreito, sem depender de texto corrido. */}
+              <dl className="financeiro-pares">
+                <div>
+                  <dt>Turno</dt>
+                  <dd>{linha.turno_id}</dd>
+                </div>
+                {linha.data ? (
+                  <div>
+                    <dt>Data</dt>
+                    <dd>{instanteLegivel(linha.data)}</dd>
+                  </div>
+                ) : null}
+              </dl>
             </Linha>
           ))
         }
@@ -842,23 +905,44 @@ export function TelaFinanceiro({
   profissionalPadrao,
   casoPadrao,
 }: { servico: ServicoFinanceiro } & Contexto) {
-  const [aba, definirAba] = useState<IdAba>('valores');
+  const identidade = servico.identidade;
+  const [retomado] = useState<Retomada | undefined>(() =>
+    identidade ? retomadaFinanceiro.ler(identidade) : undefined,
+  );
+  const [aba, definirAba] = useState<IdAba>(retomado?.aba ?? 'valores');
   // Com uma gravação em curso a aba não troca: desmontar o painel perderia o aviso e a
   // próxima tentativa sairia com outro identificador e outra chave de idempotência, o que
   // duplicaria o lançamento se a primeira já tivesse dado certo.
   const [gravando, definirGravando] = useState(false);
-  const contexto = { profissionalPadrao, casoPadrao };
+  const lembrar = (mudanca: Partial<Retomada>) => {
+    if (!identidade) return;
+    const atual = retomadaFinanceiro.ler(identidade) ?? { aba };
+    retomadaFinanceiro.gravar(identidade, { ...atual, ...mudanca });
+  };
+  const contexto: Contexto = { profissionalPadrao, casoPadrao, retomado, lembrar };
   return (
-    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-4">
-      <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Financeiro do cuidado
-      </h2>
-      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-        Valores combinados por turno, despesas do caso e apuração de repasse. Quem cuida do caso não
-        vê esta área; o acesso vem da concessão financeira e é conferido no servidor a cada
-        consulta.
-      </p>
-      <Abas className="min-w-0" value={aba} onValueChange={(valor) => definirAba(valor as IdAba)}>
+    <section
+      data-largura="ampla"
+      className="administracao-financeiro grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-4"
+    >
+      <header className="administracao-cabecalho">
+        <div>
+          <h2>Financeiro do cuidado</h2>
+          <p>
+            Valores combinados por turno, despesas do caso e apuração de repasse. Quem cuida do caso
+            não vê esta área; o acesso vem da concessão financeira e é conferido no servidor a cada
+            consulta.
+          </p>
+        </div>
+      </header>
+      <Abas
+        className="min-w-0"
+        value={aba}
+        onValueChange={(valor) => {
+          definirAba(valor as IdAba);
+          lembrar({ aba: valor as IdAba });
+        }}
+      >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
           {ABAS.map((item) => (
             <Aba key={item.id} value={item.id} disabled={gravando && item.id !== aba}>
@@ -867,7 +951,8 @@ export function TelaFinanceiro({
           ))}
         </FaixaAbas>
         {ABAS.map((item) => (
-          <PainelAba key={item.id} value={item.id} className="grid gap-sistema-4">
+          // Consulta e registro lado a lado quando há largura útil (composição de R4).
+          <PainelAba key={item.id} value={item.id} className="financeiro-painel grid gap-sistema-4">
             {item.id === 'valores' ? (
               <Valores servico={servico} contexto={contexto} aoGravar={definirGravando} />
             ) : item.id === 'despesas' ? (

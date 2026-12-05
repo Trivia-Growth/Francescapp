@@ -1,4 +1,4 @@
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, type QueryKey, QueryObserver } from '@tanstack/react-query';
 import { aoEsquecerSessao } from './api.ts';
 
 /** O cache de LEITURAS da aplicação (decisão 2 do plano visual de 27/11/2026: TanStack
@@ -53,8 +53,9 @@ export function chaveDaSessao(identidade: IdentidadeConsulta, ...recurso: string
 /** Uma leitura guardada por identidade, no formato que a máquina dos catálogos usa
  *  (`LeituraRetida` em `telas/catalogo-administrado.tsx`).
  *
- *  `consultar` sempre vai ao servidor (`staleTime: 0`) — é o que Atualizar, salvar e
- *  repetir chamam —, mas consultas simultâneas da mesma chave viram um GET só. `retida`
+ *  `consultar` vai ao servidor (`staleTime: 0`, o padrão) — é o que Atualizar, salvar e
+ *  repetir chamam —, mas consultas simultâneas da mesma chave viram um GET só. Leituras não
+ *  clínicas podem pedir `staleTime` (plano de otimização de 03/12/2026, item 5). `retida`
  *  devolve o que a identidade já leu, e `descartar` esquece a entrada (recusa de acesso).
  *
  *  Políticas de retenção (a entrada some sempre antes com a identidade):
@@ -65,10 +66,14 @@ export function chaveDaSessao(identidade: IdentidadeConsulta, ...recurso: string
 export function leituraPorSessao<D>(
   identidade: IdentidadeConsulta,
   recurso: readonly string[],
-  consultar: () => Promise<D>,
+  consultar: (sinal: AbortSignal) => Promise<D>,
   /** Quanto a entrada sobrevive depois da última leitura. Equipe e Plano de cuidado
    *  usam 60 s (decisão da fatia 9b); `0` não guarda nada além da consulta em voo. */
   gcTime?: number,
+  /** Por quanto tempo `consultar` entrega o já lido sem voltar ao servidor. Só leituras não
+   *  clínicas da casca (equipe, sondagens de disponibilidade, configuração) passam
+   *  `NOVIDADE_NAO_CLINICA_MS` de `main.ts`; o resto continua relendo sempre (`0`). */
+  staleTime = 0,
 ) {
   // A troca de identidade é conferida a CADA consulta, não só na criação: se outra
   // identidade passou pelo cache nesse meio-tempo, `chaveDaSessao` o apaga antes de esta
@@ -76,18 +81,67 @@ export function leituraPorSessao<D>(
   // identidade, ao descartar o que era seu, não pode apagar o cache da identidade atual.
   const queryKey = chaveDaSessao(identidade, ...recurso);
   return {
-    consultar: () =>
-      clienteConsultas.fetchQuery({
-        queryKey: chaveDaSessao(identidade, ...recurso),
-        queryFn: consultar,
-        staleTime: 0,
-        ...(gcTime === undefined ? {} : { gcTime }),
-      }),
+    consultar: async (sinal?: AbortSignal) => {
+      sinal?.throwIfAborted();
+      const chave = chaveDaSessao(identidade, ...recurso);
+      const politica = { staleTime, ...(gcTime === undefined ? {} : { gcTime }) };
+      // A Carteira, a Home e a intenção podem consumir a mesma promessa. O TanStack
+      // cancela o transporte só quando sai o último observador.
+      const liberar = sinal
+        ? new QueryObserver(clienteConsultas, {
+            queryKey: chave,
+            enabled: false,
+            ...politica,
+          }).subscribe(() => {})
+        : undefined;
+      const abandonar = () => {
+        // Dá à navegação do mesmo gesto a oportunidade de assumir a leitura em voo.
+        if (liberar) queueMicrotask(liberar);
+      };
+      sinal?.addEventListener('abort', abandonar, { once: true });
+      try {
+        const dado = await clienteConsultas.fetchQuery({
+          queryKey: chave,
+          queryFn: ({ signal }) => consultar(signal),
+          ...politica,
+        });
+        sinal?.throwIfAborted();
+        return dado;
+      } finally {
+        sinal?.removeEventListener('abort', abandonar);
+        liberar?.();
+      }
+    },
     leitura: {
-      retida: () => clienteConsultas.getQueryData<D>(queryKey),
+      retida: (idadeMaximaMs?: number) => {
+        const estado = clienteConsultas.getQueryState<D>(queryKey);
+        // Uma releitura em voo ou mal-sucedida pode adiar a coleta do TanStack.
+        // Apenas uma resposta bem-sucedida renova a janela de exibição da página.
+        if (
+          idadeMaximaMs !== undefined &&
+          estado &&
+          Date.now() - estado.dataUpdatedAt >= idadeMaximaMs
+        )
+          return undefined;
+        return estado?.data;
+      },
       descartar: () => clienteConsultas.removeQueries({ queryKey, exact: true }),
     },
   };
+}
+
+export function descartarGrupoDeLeituras(
+  identidade: IdentidadeConsulta,
+  ...recurso: string[]
+): void {
+  clienteConsultas.removeQueries({ queryKey: chaveDaSessao(identidade, ...recurso) });
+}
+
+export function descartarLeiturasDoCaso(identidade: IdentidadeConsulta, id: string): void {
+  clienteConsultas.removeQueries({
+    queryKey: chaveDaSessao(identidade),
+    predicate: ({ queryKey }) => queryKey.slice(3).includes(id),
+  });
 }
 
 /** A chave da primeira página da Equipe (`concessao-equipe.tsx`), descartada por

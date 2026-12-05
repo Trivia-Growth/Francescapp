@@ -1,0 +1,7 @@
+# Defaults reversíveis para revisão
+
+- **DEFAULT**. Ordem de apresentação Diagnóstico → Planejamento → Implementação → Coordenação → Monitoramento, conforme o gabarito de Casos. O legado começa sem etapa. O editor permite registrar qualquer etapa diferente da atual para acomodar correção ou retrocesso. Não há transição automática.
+- **DEFAULT**. Administrador e case manager vigente do caso podem registrar. A substituta vigente segue o resolvedor existente e precisa de vínculo com o caso, assim como a titular profissional. O motivo livre é opcional, limitado a 500 caracteres, cifrado e disponível somente no histórico da equipe autorizada.
+- **DEFAULT**. Profissional com vínculo e administrador consultam histórico, motivos de atenção e andamento. Família com vínculo consulta só a etapa; nenhuma transição, motivo, autoria, versão ou contagem integra a resposta familiar.
+- **DEFAULT**. Motivo de atenção continua a fonte operacional existente, sem classificação manual de prioridade. Andamento usa os objetivos vigentes da leitura autorizada do plano. Cada objetivo entra uma vez no denominador e somente estado `atingido` entra no numerador. Sem objetivos, a resposta devolve `null`.
+- **DEFAULT**. Distribuição administrativa usa a carteira administrativa inteira no instante da leitura, sem recorte de datas ou situação. A soma dos cinco grupos e dos casos sem etapa é o total. A disponibilidade nasce desativada pela flag de banco.

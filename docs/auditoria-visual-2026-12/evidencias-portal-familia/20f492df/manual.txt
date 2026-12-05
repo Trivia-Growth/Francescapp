@@ -1,0 +1,2 @@
+Chromium | demonstração de Portal em loopback, escolha neutra, Plano fictício, próxima página e marca explícita
+Código de saída: 0

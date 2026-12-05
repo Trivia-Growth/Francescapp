@@ -114,7 +114,7 @@ describe('composição nativa de pacientes', () => {
     const rede = vi.fn(async (input: RequestInfo | URL) => {
       const caminho = new URL(String(input)).pathname;
       if (caminho === '/auth/v1/user') return Response.json(usuario);
-      if (caminho === '/rest/v1/rpc/consultar_sessao_nativa')
+      if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa')
         return Response.json({
           session_id: sessionId,
           usuario: { id: usuario.id, perfil: 'profissional', ativo: true, versao: 1 },
@@ -175,7 +175,7 @@ describe('composição nativa de pacientes', () => {
     const rede = vi.fn(async (input: RequestInfo | URL) => {
       const caminho = new URL(String(input)).pathname;
       if (caminho === '/auth/v1/user') return Response.json(usuario);
-      if (caminho === '/rest/v1/rpc/consultar_sessao_nativa')
+      if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa')
         return Response.json({
           session_id: sessionId,
           usuario: { id: usuario.id, perfil: 'profissional', ativo: true, versao: 1 },
@@ -226,5 +226,273 @@ describe('composição nativa de pacientes', () => {
     expect(
       rede.mock.calls.filter(([input]) => String(input).includes('/rpc/cadastro_composicao')),
     ).toHaveLength(1);
+  });
+});
+
+describe('leituras mínimas da Carteira pela composição compartilhada', () => {
+  const sessao = '33333333-3333-4333-8333-333333333333';
+  const pacienteId = '44444444-4444-4444-8444-444444444444';
+  const usuario = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated' };
+  const caminhoResumo = '/api/pacientes/resumo';
+  const caminhoVinculo = `/api/pacientes/${pacienteId}/vinculo`;
+  const resumo = {
+    escopo: 'carteira_autorizada',
+    total_casos: 0,
+    casos_com_pendencia_aberta: 0,
+    cadastros_na_semana: 0,
+    semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
+    casos_aguardando_retorno: 0,
+    casos_ativos: null,
+    distribuicao_por_situacao: null,
+  };
+
+  function pedir(caminho: string, sid: string = sessao) {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const claims = { sub: usuario.id, session_id: sessao, exp };
+    const token = `${btoa('{"alg":"HS256"}')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.ZmFrZQ`;
+    const dados = {
+      access_token: token,
+      refresh_token: 'ficticio',
+      expires_in: 3600,
+      expires_at: exp,
+      user: usuario,
+    };
+    const cookie = `sb-projeto-ficticio-auth-token=base64-${Buffer.from(JSON.stringify(dados)).toString('base64url')}`;
+    return comporPacientesNativo(
+      new Request(`${fonte.FFCM_APP_ORIGIN}${caminho}`, { headers: { cookie, 'x-sessao': sid } }),
+      'leituras-carteira',
+      dependencias,
+    );
+  }
+
+  function simularTransporte(respostaRpc: Response) {
+    const rede = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      if (new URL(String(input)).pathname === '/auth/v1/user') return Response.json(usuario);
+      return respostaRpc.clone();
+    });
+    vi.stubGlobal('fetch', rede);
+    return rede;
+  }
+
+  it.each([
+    [caminhoResumo, 'consultar_resumo_carteira', resumo, {}],
+    [
+      caminhoVinculo,
+      'confirmar_vinculo_paciente',
+      { paciente_id: pacienteId },
+      { p_paciente_id: pacienteId },
+    ],
+  ])(
+    'entrega %s em um RPC, com a sessão autenticada, sem ler seção ou cofre',
+    async (caminho, rpc, dados, extras) => {
+      const rede = simularTransporte(Response.json(dados));
+      const resposta = await pedir(caminho);
+      const corpo = await resposta.json();
+      expect(resposta.status).toBe(200);
+      expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+      expect(corpo.dados).toEqual(dados);
+      expect(rede).toHaveBeenCalledTimes(2);
+      const chamada = rede.mock.calls[1];
+      expect(new URL(String(chamada?.[0])).pathname).toBe(`/rest/v1/rpc/${rpc}`);
+      expect(new Headers(chamada?.[1]?.headers).get('content-profile')).toBe('api');
+      expect(JSON.parse(String(chamada?.[1]?.body))).toEqual({
+        p_request_id: corpo.request_id,
+        p_sessao_id: sessao,
+        ...extras,
+      });
+    },
+  );
+
+  it.each([
+    [caminhoVinculo, null, 200, 403, 'sem_permissao'],
+    [caminhoResumo, { erro: { codigo: 'sem_permissao' } }, 200, 403, 'sem_permissao'],
+    [caminhoResumo, { erro: { codigo: 'nao_autenticado' } }, 200, 401, 'nao_autenticado'],
+    [caminhoVinculo, { erro: { codigo: 'nao_autenticado' } }, 200, 401, 'nao_autenticado'],
+    [caminhoVinculo, { code: 'PGRST301', message: 'JWT inválido' }, 401, 401, 'nao_autenticado'],
+    [caminhoVinculo, { code: '42501', message: 'falha interna' }, 403, 503, 'servico_indisponivel'],
+    [
+      caminhoVinculo,
+      { paciente_id: '55555555-5555-4555-8555-555555555555' },
+      200,
+      503,
+      'servico_indisponivel',
+    ],
+    [caminhoResumo, { ...resumo, itens: [] }, 200, 503, 'servico_indisponivel'],
+  ])(
+    'traduz %s sem publicar dados indevidos',
+    async (caminho, dados, statusRpc, status, codigo) => {
+      simularTransporte(Response.json(dados, { status: statusRpc }));
+      const resposta = await pedir(caminho);
+      expect(resposta.status).toBe(status);
+      const corpo = await resposta.json();
+      expect(corpo.erro.codigo).toBe(codigo);
+      expect(corpo).not.toHaveProperty('dados');
+    },
+  );
+
+  it('responde igualmente ao pedir um caso alheio ou um caso inexistente', async () => {
+    const inexistente = '55555555-5555-4555-8555-555555555555';
+    const rede = simularTransporte(Response.json(null));
+    const alheio = await pedir(caminhoVinculo);
+    const ausente = await pedir(`/api/pacientes/${inexistente}/vinculo`);
+    expect(alheio.status).toBe(403);
+    expect(ausente.status).toBe(alheio.status);
+    for (const header of [
+      'cache-control',
+      'content-type',
+      'referrer-policy',
+      'x-content-type-options',
+    ]) {
+      expect(ausente.headers.get(header)).toBe(alheio.headers.get(header));
+    }
+    const { request_id: idAlheio, ...corpoAlheio } = await alheio.json();
+    const { request_id: idAusente, ...corpoAusente } = await ausente.json();
+    expect(corpoAusente).toEqual(corpoAlheio);
+    expect(idAusente).not.toBe(idAlheio);
+    expect(JSON.parse(String(rede.mock.calls[1]?.[1]?.body)).p_paciente_id).toBe(pacienteId);
+    expect(JSON.parse(String(rede.mock.calls[3]?.[1]?.body)).p_paciente_id).toBe(inexistente);
+  });
+
+  it('recusa seletor extra, UUID inválido e sessão ausente antes da rede', async () => {
+    const rede = simularTransporte(Response.json(null));
+    expect((await pedir(`${caminhoResumo}?cursor=outra-pagina`)).status).toBe(422);
+    expect((await pedir('/api/pacientes/invalido/vinculo')).status).toBe(422);
+    expect((await pedir(caminhoVinculo, '')).status).toBe(422);
+    expect(rede).not.toHaveBeenCalled();
+  });
+});
+
+describe('transporte do portal da família', () => {
+  const usuario = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated' };
+  const sid = '33333333-3333-4333-8333-333333333333';
+  const caso = '44444444-4444-4444-8444-444444444444';
+  const url = `${fonte.FFCM_APP_ORIGIN}/api/familiar/pacientes/${caso}/portal`;
+  const corte = '2026-12-02T16:21:50.123456+00:00';
+  const cursor = {
+    corte,
+    instante: '2026-12-01T15:00:00+00:00',
+    tipo: 'diario',
+    id: '55555555-5555-4555-8555-555555555555',
+    mac: 'a'.repeat(64),
+  };
+
+  function pedido(metodo: 'GET' | 'POST', query = '', origem = fonte.FFCM_APP_ORIGIN) {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const token = `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: usuario.id, exp })).toString('base64url')}.ZmFrZQ`;
+    const sessao = {
+      access_token: token,
+      refresh_token: 'ficticio',
+      expires_at: exp,
+      user: usuario,
+    };
+    const cookie = `sb-projeto-ficticio-auth-token=base64-${Buffer.from(JSON.stringify(sessao)).toString('base64url')}`;
+    return new Request(`${url}${query}`, {
+      method: metodo,
+      headers: { cookie, 'x-sessao': sid, origin: origem },
+    });
+  }
+
+  it('conserva a precisão do corte e do cursor, com uma RPC por página ou gesto', async () => {
+    const chamadas: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const caminho = new URL(String(input)).pathname;
+      if (caminho === '/auth/v1/user') return Response.json(usuario);
+      expect(caminho).toBe('/rest/v1/rpc/portal_familia');
+      const entrada = JSON.parse(String(init?.body));
+      chamadas.push(entrada);
+      return Response.json(
+        entrada.p_marcar
+          ? { paciente_id: caso, visto_ate: corte }
+          : { paciente_id: caso, corte, proximo_cursor: cursor, itens: [], equipe: [] },
+      );
+    });
+    const primeira = await comporPacientesNativo(pedido('GET'), 'portal-familia', dependencias);
+    expect(primeira.status).toBe(200);
+    expect(primeira.headers.get('cache-control')).toBe('private, no-store');
+    const { dados } = await primeira.json();
+    const pagina = `?cursor=${encodeURIComponent(dados.proximo_cursor)}`;
+    const seguinte = await comporPacientesNativo(
+      pedido('GET', pagina),
+      'portal-familia',
+      dependencias,
+    );
+    expect(seguinte.status).toBe(200);
+    const confirmar = `?corte=${encodeURIComponent(dados.corte)}`;
+    const marca = await comporPacientesNativo(
+      pedido('POST', confirmar),
+      'portal-familia',
+      dependencias,
+    );
+
+    expect(await marca.json()).toMatchObject({ dados: { paciente_id: caso, visto_ate: corte } });
+    const tentativa = await comporPacientesNativo(
+      pedido('POST', confirmar, 'https://externo.example.test'),
+      'portal-familia',
+      dependencias,
+    );
+    expect(tentativa.status).toBe(422);
+    expect(chamadas).toEqual([
+      expect.objectContaining({
+        p_paciente_id: caso,
+        p_sessao_id: sid,
+        p_corte: null,
+        p_marcar: false,
+      }),
+      expect.objectContaining({
+        p_corte: corte,
+        p_marcar: false,
+        p_cursor_instante: cursor.instante,
+        p_cursor_id: cursor.id,
+        p_cursor_mac: cursor.mac,
+      }),
+      expect.objectContaining({ p_corte: corte, p_marcar: true, p_cursor_instante: null }),
+    ]);
+  });
+
+  it('recusa x-sessao ausente antes de consultar Auth ou RPC', async () => {
+    const rede = vi.fn();
+    vi.stubGlobal('fetch', rede);
+    const semSid = pedido('GET');
+    semSid.headers.delete('x-sessao');
+    const resposta = await comporPacientesNativo(semSid, 'portal-familia', dependencias);
+    expect(resposta.status).toBe(422);
+    expect(rede).not.toHaveBeenCalled();
+  });
+
+  it('preserva a recusa da RPC quando x-sessao diverge da sessão da credencial', async () => {
+    const divergente = '66666666-6666-4666-8666-666666666666';
+    const req = pedido('GET');
+    req.headers.set('x-sessao', divergente);
+    const rede = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const caminho = new URL(String(input)).pathname;
+      if (caminho === '/auth/v1/user') return Response.json(usuario);
+      expect(caminho).toBe('/rest/v1/rpc/portal_familia');
+      expect(JSON.parse(String(init?.body))).toMatchObject({ p_sessao_id: divergente });
+      return Response.json({ erro: { codigo: 'nao_autenticado' } });
+    });
+    vi.stubGlobal('fetch', rede);
+    const resposta = await comporPacientesNativo(req, 'portal-familia', dependencias);
+    expect(resposta.status).toBe(401);
+    expect(await resposta.json()).toMatchObject({ erro: { codigo: 'nao_autenticado' } });
+    expect(rede).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['nao_encontrado', 404],
+    ['nao_autenticado', 401],
+    ['sem_permissao', 403],
+  ])('traduz %s da RPC sem incluir o caso na falha', async (codigo, status) => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
+      new URL(String(input)).pathname === '/auth/v1/user'
+        ? Response.json(usuario)
+        : Response.json({ erro: { codigo } }),
+    );
+    const resposta = await comporPacientesNativo(pedido('GET'), 'portal-familia', dependencias);
+    expect(resposta.status).toBe(status);
+    expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+    expect(await resposta.json()).toEqual({
+      erro: expect.objectContaining({ codigo }),
+      request_id: expect.any(String),
+    });
   });
 });

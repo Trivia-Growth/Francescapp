@@ -1,194 +1,720 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
-import type { PacienteLista } from '../../packages/contracts/src/cadastro.js';
-import { TelaListaPacientes, type PropsListaPacientes } from './lista-pacientes.js';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { PacienteLista, ResumoCarteira } from '../../packages/contracts/src/cadastro.js';
+import type { ItemListaCasos } from '../../packages/contracts/src/lista-casos.js';
+import {
+  restaurarFocoCarteira,
+  TelaListaPacientes,
+  type PropsDistribuicaoEtapas,
+  type PropsListaPacientes,
+} from './lista-pacientes.js';
 
-/* Dados fictícios. Nenhum nome, contato ou conteúdo clínico real entra em teste. */
+afterEach(cleanup);
+
+const ID_RESPONSAVEL = '33333333-3333-4333-8333-333333333333';
 const ANA: PacienteLista = {
   id: '11111111-1111-4111-8111-111111111111',
   nome: 'Ana Fictícia Moreira',
   nome_preferencia: 'Aninha Fictícia',
   situacao: 'ativo',
-  sinal: { estado: 'em_dia', motivos: ['Nenhum compromisso operacional em atraso.'] },
+  responsavel_usuario_id: ID_RESPONSAVEL,
+  sinal: { estado: 'atencao_operacional', motivos: ['Revisão atrasada.'] },
 };
 const BRUNO: PacienteLista = {
   id: '22222222-2222-4222-8222-222222222222',
   nome: 'Bruno Fictício Salles',
   situacao: null,
+  responsavel_usuario_id: null,
 };
-const CLARA: PacienteLista = {
-  id: '33333333-3333-4333-8333-333333333333',
-  nome: 'Clara Fictícia Tavares',
-  situacao: 'pausado',
-};
-const PACIENTES: PacienteLista[] = [ANA, BRUNO, CLARA];
 
 function montar(extra: Partial<PropsListaPacientes> = {}) {
-  const raiz = document.createElement('div');
-  document.body.append(raiz);
-  const aoAbrir = vi.fn();
-  const aoFiltrar = vi.fn();
-  const { unmount } = render(
-    <TelaListaPacientes
-      pacientes={PACIENTES}
-      administrador
-      aoFiltrar={aoFiltrar}
-      aoAbrir={aoAbrir}
-      {...extra}
-    />,
-    { container: raiz },
-  );
+  const props = {
+    pacientes: [ANA, BRUNO],
+    administrador: true,
+    aoAbrir: vi.fn(),
+    aoFiltrar: vi.fn(),
+    ...extra,
+  };
+  const montagem = render(<TelaListaPacientes {...props} />);
   return {
-    raiz,
-    aoAbrir,
-    aoFiltrar,
-    encerrar: () => {
-      unmount();
-      raiz.remove();
-    },
+    ...montagem,
+    props,
+    atualizar: (novas: Partial<PropsListaPacientes>) =>
+      montagem.rerender(<TelaListaPacientes {...props} {...novas} />),
   };
 }
 
-const lista = (raiz: HTMLElement) =>
-  raiz.querySelector('ul[aria-label="Pessoas em acompanhamento"]') as HTMLUListElement;
-
-it('apresenta cada pessoa como uma linha sob um cabeçalho, com as mesmas colunas', () => {
-  const { raiz, encerrar } = montar();
-  const linhas = [...lista(raiz).querySelectorAll('li')];
-  expect(linhas).toHaveLength(3);
-  // Cabeçalho único, fora da árvore de acessibilidade, e as colunas na mesma ordem.
-  const cabecalho = lista(raiz).previousElementSibling;
-  expect(cabecalho?.getAttribute('aria-hidden')).toBe('true');
-  expect([...(cabecalho?.children ?? [])].map((coluna) => coluna.textContent)).toEqual([
-    'Nome',
-    'Situação do caso',
-    'Nome preferido',
-    'Sinal operacional',
-  ]);
-  // Toda linha tem o mesmo número de células: é isso que permite comparar duas pessoas.
-  const celulas = linhas.map((linha) => linha.querySelector('button')?.children.length);
-  expect(celulas).toEqual([4, 4, 4]);
-  encerrar();
-});
-
-it('abre a ficha pela linha e descreve a ação para quem ouve', () => {
-  const { raiz, aoAbrir, encerrar } = montar();
-  const linha = [...lista(raiz).querySelectorAll('button')].find((botao) =>
-    botao.textContent?.includes('Ana Fictícia Moreira'),
-  ) as HTMLButtonElement;
-  const idDescricao = linha.getAttribute('aria-describedby');
-  const descricao = [...raiz.querySelectorAll('[id]')].find((no) => no.id === idDescricao);
-  expect(descricao?.textContent).toBe('Abrir ficha de Ana Fictícia Moreira. Situação: Ativo.');
-  linha.click();
-  expect(aoAbrir).toHaveBeenCalledWith(ANA);
-  encerrar();
-});
-
-it('esconde situação de quem não a recebe do servidor', () => {
-  /* Perfil sem autorização para ler a situação não recebe o campo: a coluna deixa de
-     existir em vez de aparecer vazia. A recusa continua sendo do banco. */
-  const { raiz, encerrar } = montar({
-    pacientes: [{ id: ANA.id, nome: 'Ana Fictícia Moreira' }],
+it('mostra a projeção administrativa mesmo sem filtros administrativos e abre a pessoa', () => {
+  const { props, container } = montar({
     administrador: false,
+    projecaoAdministrativa: true,
+    responsaveis: [{ usuario_id: ID_RESPONSAVEL, rotulo: 'Carla Fictícia', ativo: false }],
   });
-  const cabecalho = lista(raiz).previousElementSibling;
-  expect(cabecalho?.getAttribute('aria-hidden')).toBe('true');
-  expect([...(cabecalho?.children ?? [])].map((coluna) => coluna.textContent)).toEqual([
-    'Nome',
-    'Nome preferido',
-  ]);
-  expect(raiz.querySelector('select[name="responsavel"]')).toBeNull();
-  expect(raiz.querySelector('select[name="situacao"]')).toBeNull();
-  encerrar();
+  const tabela = screen.getByRole('table', { name: 'Pessoas em acompanhamento' });
+  expect(
+    within(tabela)
+      .getAllByRole('columnheader')
+      .map((celula) => celula.textContent),
+  ).toEqual(['Pessoa acompanhada', 'Motivo de atenção', 'Responsável', 'Situação']);
+  const linhas = within(tabela).getAllByRole('row').slice(1);
+  expect(linhas.map((linha) => within(linha).getAllByRole('cell').length)).toEqual([4, 4]);
+  expect(linhas[0]?.textContent).toContain('Revisão atrasada.');
+  expect(linhas[0]?.textContent).toContain('Carla Fictícia');
+  expect(linhas[0]?.textContent).toContain('Ativo');
+  expect(linhas[1]?.textContent).toContain('Motivo indisponível');
+  expect(linhas[1]?.textContent).toContain('Sem responsável indicado');
+  expect(linhas[1]?.textContent).toContain('A completar');
+  expect(container.querySelector('select[name="responsavel"]')).toBeNull();
+  expect(container.querySelector('select[name="situacao"]')).toBeNull();
+  fireEvent.click(within(tabela).getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ }));
+  expect(props.aoAbrir).toHaveBeenCalledWith(ANA);
 });
 
-it('distingue preferência ausente de preferência em branco', () => {
-  const { raiz, encerrar } = montar();
-  const bruno = [...lista(raiz).querySelectorAll('li')].find((linha) =>
-    linha.textContent?.includes('Bruno Fictício Salles'),
-  ) as HTMLLIElement;
-  expect(bruno.textContent).toContain('Preferência não informada');
-  expect(bruno.textContent).toContain('A completar');
-  encerrar();
+it('mantém contexto e comandos restritos fora da composição sem audiência confirmada', () => {
+  const { container } = montar({
+    administrador: false,
+    projecaoAdministrativa: false,
+    responsaveis: [{ usuario_id: ID_RESPONSAVEL, rotulo: 'Carla Fictícia', ativo: true }],
+  });
+  expect(screen.queryByRole('columnheader', { name: 'Situação' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  expect(screen.queryByText('Carla Fictícia')).toBeNull();
+  expect(container.querySelector('select[name="responsavel"]')).toBeNull();
+  expect(container.querySelector('select[name="situacao"]')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Novo caso' })).toBeNull();
 });
 
-it('busca dentro da página carregada e oferece saída do estado vazio', async () => {
-  const { user } = await import('@testing-library/user-event').then((modulo) => ({
-    user: modulo.default.setup(),
-  }));
-  const { raiz, encerrar } = montar();
-  const busca = raiz.querySelector('input[type="search"]') as HTMLInputElement;
-  await user.type(busca, 'clara');
-  expect([...lista(raiz).querySelectorAll('li')]).toHaveLength(1);
-  expect(lista(raiz).textContent).toContain('Clara Fictícia Tavares');
-
-  await user.clear(busca);
-  await user.type(busca, 'inexistente');
-  expect(raiz.querySelector('ul[aria-label="Pessoas em acompanhamento"]')).toBeNull();
-  expect(raiz.textContent).toContain('Nenhuma correspondência');
-  const limpar = [...raiz.querySelectorAll('button')].find(
-    (botao) => botao.dataset.acao === 'limpar-busca',
-  ) as HTMLButtonElement;
-  await user.click(limpar);
-  expect([...lista(raiz).querySelectorAll('li')]).toHaveLength(3);
-  encerrar();
+it('distingue responsável sem nome no catálogo de ausência confirmada de atribuição', () => {
+  montar({ administrador: false, projecaoAdministrativa: true });
+  expect(screen.getByText('Nome indisponível')).toBeTruthy();
+  expect(screen.getByText('Sem responsável indicado')).toBeTruthy();
+  expect(screen.queryByText(ID_RESPONSAVEL)).toBeNull();
 });
 
-it('mantém o recorte de filtros chegando a quem carrega a carteira', () => {
-  const { raiz, aoFiltrar, encerrar } = montar();
-  const revisao = raiz.querySelector('select[name="revisao"]') as HTMLSelectElement;
+it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados sem ação como texto', async () => {
+  const usuario = userEvent.setup();
+  const aoAbrirPendencias = vi.fn();
+  const { atualizar, container, props } = montar({
+    administrador: false,
+    aoAbrirPendencias,
+    pacientes: [
+      ANA,
+      {
+        ...BRUNO,
+        sinal: { estado: 'em_dia', motivos: ['Registros em dia.'] },
+      },
+    ],
+  });
+  const pessoa = screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ });
+  const tabela = within(screen.getByRole('table'));
+  const motivo = tabela.getByRole('link', { name: /^Abrir pendências de Aninha Fictícia/ });
+  expect(motivo.getAttribute('href')).toBe(`#paciente/${ANA.id}/pendencias`);
+  expect(within(motivo).getByText('Revisão atrasada.')).toBeTruthy();
+  expect(screen.getByText('Registros em dia.')).toBeTruthy();
+  expect(tabela.getAllByRole('link')).toEqual([motivo]);
+  pessoa.focus();
+  await usuario.tab();
+  expect(document.activeElement).toBe(motivo);
+  await usuario.keyboard('{Enter}');
+  expect(aoAbrirPendencias).toHaveBeenCalledExactlyOnceWith(ANA);
+  expect(props.aoAbrir).not.toHaveBeenCalled();
+  pessoa.focus();
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(motivo);
+  expect(document.activeElement).toBe(motivo);
+
+  atualizar({ pacientes: [{ ...ANA, sinal: undefined }, BRUNO] });
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(pessoa);
+  expect(document.activeElement).toBe(pessoa);
+});
+
+it('mostra até três casos de atenção do recorte local e restaura cada atalho de Pendências', async () => {
+  const aoAbrirPendencias = vi.fn();
+  const { container } = montar({
+    aoAbrirPendencias,
+    pacientes: [
+      ANA,
+      ...['Carla', 'Denise', 'Elisa'].map((nome) => ({
+        ...ANA,
+        id: nome,
+        nome,
+        nome_preferencia: null,
+      })),
+      BRUNO,
+    ],
+  });
+  const apoio = within(screen.getByRole('region', { name: 'Casos que exigem atenção' }));
+  expect(apoio.getByText('Até 3 casos do recorte desta página.')).toBeTruthy();
+  expect(apoio.getAllByRole('link')).toHaveLength(3);
+  expect(apoio.queryByText('Elisa')).toBeNull();
+  expect(apoio.queryByText(/Bruno/)).toBeNull();
+  const atalho = apoio.getByRole('link', { name: /Abrir pendências de Aninha/ });
+  const motivoTabela = within(screen.getByRole('table')).getByRole('link', {
+    name: /Abrir pendências de Aninha/,
+  });
+  expect(atalho.getAttribute('href')).toBe(motivoTabela.getAttribute('href'));
+  expect(within(atalho).getByText('Revisão atrasada.')).toBeTruthy();
+  fireEvent.click(atalho);
+  expect(aoAbrirPendencias).toHaveBeenCalledExactlyOnceWith(ANA, atalho);
+  expect(restaurarFocoCarteira(container, ANA.id, 'atencao')).toBe(atalho);
+  expect(document.activeElement).toBe(atalho);
+  fireEvent.click(motivoTabela);
+  expect(restaurarFocoCarteira(container, ANA.id, 'pendencias')).toBe(motivoTabela);
+  expect(document.activeElement).toBe(motivoTabela);
+
+  await userEvent.setup().type(screen.getByRole('searchbox'), 'Elisa');
+  expect(apoio.getAllByRole('link')).toEqual([apoio.getByRole('link', { name: /Elisa/ })]);
+});
+
+it('busca na página por nome preferido e informa que outras páginas ficam fora do resultado', async () => {
+  const usuario = userEvent.setup();
+  const { props } = montar();
+  const busca = screen.getByRole('searchbox', {
+    name: 'Buscar paciente por nome ou nome preferido',
+  });
+  await usuario.type(busca, 'aninha ficticia');
+  expect(screen.getByText('1 de 2 nesta página correspondem à busca.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Bruno/ })).toBeNull();
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+
+  await usuario.clear(busca);
+  await usuario.type(busca, 'inexistente');
+  expect(screen.getByText('Nenhuma correspondência nesta página.')).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
+  expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
+});
+
+it('mantém visível o recorte ativo com o painel recolhido e entrega mudanças ao chamador', () => {
+  const { container, props } = montar({ filtros: { pendencia: 'abertas' } });
+  const resumo = container.querySelector('summary');
+  expect(resumo?.textContent).toContain('Com pendência em aberto');
+
+  const revisao = container.querySelector('select[name="revisao"]') as HTMLSelectElement;
   revisao.value = 'vencida';
-  revisao.dispatchEvent(new Event('change'));
-  expect(aoFiltrar).toHaveBeenCalledWith({ revisao: 'vencida' });
-  encerrar();
+  fireEvent(revisao, new Event('change'));
+  expect(props.aoFiltrar).toHaveBeenCalledWith({ pendencia: 'abertas', revisao: 'vencida' });
+  expect(resumo?.textContent).toContain('Revisão vencida');
+});
+
+it('restaura busca, filtro, página e foco com contexto autorizado e anuncia uma linha ausente', () => {
+  const { atualizar, container } = montar({
+    busca: 'aninha',
+    filtros: { revisao: 'proxima' },
+    paginacao: { pagina: 2, aoAnterior: vi.fn() },
+  });
+  expect(screen.getByText('Página 2')).toBeTruthy();
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', 'aninha');
+  expect(container.querySelector('summary')?.textContent).toContain('Revisão próxima');
+  expect(restaurarFocoCarteira(container, ANA.id)).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: /Abrir ficha de Aninha/ }),
+  );
+
+  atualizar({ pacientes: [BRUNO] });
+  expect(restaurarFocoCarteira(container, ANA.id)).toBeUndefined();
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Casos' }));
+  expect(screen.getByText('O caso não está mais nesta lista.')).toBeTruthy();
+});
+
+it('agenda elegível passa de espera a resultados ordenados e mantém a lista acionável em falha', () => {
+  const aoAbrir = vi.fn();
+  const { atualizar } = montar({ agenda: { leitura: { estado: 'carregando' }, aoAbrir } });
+  const pessoa = screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ });
+  expect(screen.getByText('Carregando compromissos…')).toBeTruthy();
+
+  atualizar({
+    agenda: {
+      aoAbrir,
+      leitura: {
+        estado: 'pronta',
+        periodo: '1 a 2 de dezembro · São Paulo',
+        compromissos: [
+          { id: 'horario', titulo: 'Revisão fictícia', inicio: '2026-12-01T13:30:00Z' },
+          { id: 'dia', titulo: 'Acompanhamento fictício', inicio: '2026-12-01' },
+        ],
+      },
+    },
+  });
+  const agenda = screen.getByRole('region', { name: 'Próximos compromissos' });
+  expect(within(agenda).getByText('1 a 2 de dezembro · São Paulo')).toBeTruthy();
+  expect(
+    within(agenda)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual([expect.stringContaining('Dia inteiro'), expect.stringContaining('10:30')]);
+  fireEvent.click(within(agenda).getByRole('button', { name: 'Ver agenda' }));
+  expect(aoAbrir).toHaveBeenCalled();
+
+  atualizar({ agenda: { leitura: { estado: 'erro' } } });
+  expect(within(agenda).getByRole('alert').textContent).toContain('A agenda está indisponível.');
+  expect(screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ })).toBe(pessoa);
 });
 
 it('um registro que não pode ser apresentado degrada sozinho', () => {
-  /* VIS-016. Em 24/11/2026 uma única linha com conteúdo inválido apagou a listagem
-     inteira; aqui o registro quebrado some e os demais continuam acionáveis. */
   const quebrado = {
     ...ANA,
-    id: '44444444-4444-4444-8444-444444444444',
     get nome(): string {
       throw new Error('conteúdo ilegível');
     },
-  } as unknown as PacienteLista;
-  const falhas: unknown[] = [];
-  const anterior = console.error;
-  console.error = () => {};
-  const { raiz, encerrar } = montar({
-    pacientes: [quebrado, BRUNO, CLARA],
-    aoFalharLinha: (erro) => falhas.push(erro),
-  });
-  console.error = anterior;
-  expect(falhas).toHaveLength(1);
-  expect(raiz.textContent).toContain('Este registro não pôde ser apresentado');
-  expect(raiz.textContent).toContain('Bruno Fictício Salles');
-  expect(raiz.textContent).toContain('Clara Fictícia Tavares');
-  encerrar();
+  };
+  const aoFalharLinha = vi.fn();
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    montar({ pacientes: [quebrado, BRUNO], aoFalharLinha });
+    expect(aoFalharLinha).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Este registro não pôde ser apresentado/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
+  } finally {
+    consoleError.mockRestore();
+  }
 });
 
-it('erro traz causa e recuperação, sem substituir a moldura da tela', () => {
-  const tentar = vi.fn();
-  const { raiz, encerrar } = montar({
+it('carregamento local não substitui a lista e falha sem dados oferece nova tentativa', () => {
+  const aoTentarNovamente = vi.fn();
+  const { atualizar } = montar({ carregando: true });
+  expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('true');
+  expect(screen.getByRole('button', { name: /Aninha/ })).toBeTruthy();
+
+  atualizar({
     pacientes: [],
+    carregando: false,
     erro: 'A consulta não respondeu a tempo.',
-    aoTentarNovamente: tentar,
+    aoTentarNovamente,
   });
-  expect(raiz.textContent).toContain('Pessoas em acompanhamento');
-  expect(raiz.textContent).toContain('A consulta não respondeu a tempo.');
-  const botao = [...raiz.querySelectorAll('button')].find(
-    (item) => item.dataset.acao === 'tentar-carteira',
-  ) as HTMLButtonElement;
-  botao.click();
-  expect(tentar).toHaveBeenCalled();
-  encerrar();
+  expect(screen.getByRole('heading', { name: 'Casos' })).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('A consulta não respondeu a tempo.');
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(aoTentarNovamente).toHaveBeenCalled();
 });
 
-it('indica carga sem desmontar a lista já apresentada', () => {
-  const { raiz, encerrar } = montar({ carregando: true });
-  expect(lista(raiz).getAttribute('aria-busy')).toBe('true');
-  expect([...lista(raiz).querySelectorAll('li')]).toHaveLength(3);
-  encerrar();
+const DADOS_CARTEIRA: ResumoCarteira = {
+  escopo: 'carteira_autorizada',
+  total_casos: 28,
+  casos_ativos: 0,
+  casos_com_pendencia_aberta: 9,
+  cadastros_na_semana: 4,
+  semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
+  casos_aguardando_retorno: 6,
+  distribuicao_por_situacao: [
+    { situacao: 'pausado', quantidade: 25 },
+    { situacao: 'a_completar', quantidade: 3 },
+    { situacao: 'ativo', quantidade: 0 },
+  ],
+};
+
+it('mantém indicadores e distribuição da carteira quando muda a busca, o filtro ou a página', async () => {
+  const { atualizar } = montar({ resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA } });
+  const indicadores = within(screen.getByRole('region', { name: 'Carteira autorizada' }));
+  expect(indicadores.getByText('Casos ativos').nextElementSibling?.textContent).toBe('0');
+  expect(
+    indicadores.getByText('Casos aguardando retorno de encaminhamento').nextElementSibling
+      ?.textContent,
+  ).toBe('6');
+  expect(indicadores.getByText(/30.*nov.*6.*dez.*2026/)).toBeTruthy();
+  expect(indicadores.queryByText('Total de casos na carteira')).toBeNull();
+  const distribuicao = within(screen.getByRole('region', { name: 'Distribuição por situação' }));
+  expect(distribuicao.getByText('28')).toBeTruthy();
+  expect(distribuicao.getByText('A completar').nextElementSibling?.textContent).toBe('3');
+  expect(distribuicao.getByText('Ativo').nextElementSibling?.textContent).toBe('0');
+
+  atualizar({ pacientes: [BRUNO], filtros: { revisao: 'proxima' }, paginacao: { pagina: 2 } });
+  await userEvent.setup().type(screen.getByRole('searchbox'), 'Nome inexistente');
+  expect(screen.getByText('0 de 1 nesta página correspondem à busca.')).toBeTruthy();
+  expect(indicadores.getByText('9')).toBeTruthy();
+  expect(distribuicao.getByText('28')).toBeTruthy();
+});
+
+it('mantém a lista operável durante a espera e repete somente a fonte do resumo', () => {
+  const aoTentarNovamente = vi.fn();
+  const { atualizar, props } = montar({ resumoCarteira: { estado: 'carregando' } });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  expect(screen.getByText('Carregando indicadores da carteira…')).toBeTruthy();
+  fireEvent.click(pessoa);
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+
+  atualizar({ resumoCarteira: { estado: 'erro', aoTentarNovamente } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBe(pessoa);
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+});
+
+it('preserva o foco no título após repetir o resumo, inclusive se falhar de novo', async () => {
+  const usuario = userEvent.setup();
+  const aoTentarNovamente = vi.fn();
+  const erro = { estado: 'erro', aoTentarNovamente } as const;
+  const carregando = { estado: 'carregando' } as const;
+  const pronto = { estado: 'pronto', dados: DADOS_CARTEIRA } as const;
+  const { atualizar } = montar({ resumoCarteira: erro });
+  const titulo = screen.getByRole('heading', { name: 'Carteira autorizada' });
+  const tentar = () => screen.getByRole('button', { name: 'Tentar novamente' });
+
+  tentar().focus();
+  await usuario.keyboard('{Enter}');
+  atualizar({ resumoCarteira: carregando });
+  expect(document.activeElement).toBe(titulo);
+  atualizar({ resumoCarteira: erro });
+  expect(document.activeElement).toBe(titulo);
+  await usuario.tab();
+  expect(document.activeElement).toBe(tentar());
+  await usuario.keyboard('{Enter}');
+  atualizar({ resumoCarteira: carregando });
+  atualizar({ resumoCarteira: pronto });
+  expect(document.activeElement).toBe(titulo);
+
+  atualizar({ resumoCarteira: erro });
+  tentar().focus();
+  await usuario.keyboard('{Enter}');
+  atualizar({ resumoCarteira: carregando });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  pessoa.focus();
+  atualizar({ resumoCarteira: pronto });
+  expect(document.activeElement).toBe(pessoa);
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(3);
+});
+
+it('combina filtros rápidos com os refinamentos e espelha o recorte restaurado', async () => {
+  const usuario = userEvent.setup();
+  const { atualizar, props } = montar({ filtros: { situacao: 'ativo', revisao: 'proxima' } });
+  const rapidos = within(screen.getByRole('group', { name: 'Filtros rápidos' }));
+  const pendencias = rapidos.getByRole('button', { name: 'Pendências abertas' });
+  const ativos = rapidos.getByRole('button', { name: 'Ativos' });
+  const todos = rapidos.getByRole('button', { name: 'Todos' });
+
+  expect(ativos.getAttribute('aria-pressed')).toBe('true');
+  expect(todos.getAttribute('aria-pressed')).toBe('false');
+  await usuario.click(pendencias);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({
+    situacao: 'ativo',
+    revisao: 'proxima',
+    pendencia: 'abertas',
+  });
+  expect(pendencias.getAttribute('aria-pressed')).toBe('true');
+  await usuario.click(ativos);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({ revisao: 'proxima', pendencia: 'abertas' });
+
+  atualizar({ filtros: { revisao: 'vencida' } });
+  expect(pendencias.getAttribute('aria-pressed')).toBe('false');
+  expect(
+    rapidos.getByRole('button', { name: 'Revisão vencida' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+  await usuario.click(todos);
+  expect(props.aoFiltrar).toHaveBeenLastCalledWith({});
+  expect(todos.getAttribute('aria-pressed')).toBe('true');
+  await usuario.click(todos);
+  expect(props.aoFiltrar).toHaveBeenCalledTimes(3);
+});
+
+it('preserva a seleção da Home e mantém resultados de apoio fora do seletor', () => {
+  const aoVoltar = vi.fn();
+  const { props } = montar({
+    seletor: { acao: 'registrar evolução', rotuloVoltar: 'Voltar ao Seu dia', aoVoltar },
+    administrador: false,
+    agenda: { leitura: { estado: 'carregando' } },
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+    aoAbrirPendencias: vi.fn(),
+    aoCadastrar: vi.fn(),
+  });
+  expect(screen.queryByRole('group', { name: 'Filtros rápidos' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Carteira autorizada' })).toBeNull();
+  expect(screen.queryByRole('link', { name: /Abrir pendências/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Novo caso' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Registrar evolução de Aninha/ }));
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Seu dia' }));
+  expect(aoVoltar).toHaveBeenCalledTimes(1);
+});
+
+it('distingue espera sem resposta, vazio vigente em atualização e erro da lista', () => {
+  const { atualizar, container } = montar({
+    pacientes: [],
+    carregando: true,
+    filtros: { revisao: 'proxima' },
+  });
+  const regiao = () => container.querySelector('.francescato-casos-leitura');
+  expect(regiao()?.getAttribute('data-forma')).toBe('vazio');
+  expect(screen.queryByText(/Nenhuma pessoa/)).toBeNull();
+
+  atualizar({ carregando: false, atualizando: true });
+  expect(regiao()?.getAttribute('data-forma')).toBe('recuo');
+  expect(screen.getByText('Nenhuma pessoa nesta página com os filtros aplicados.')).toBeTruthy();
+  expect(screen.getByText(/Atualizando casos/)).toBeTruthy();
+
+  atualizar({ carregando: false, erro: 'A consulta falhou.', pacientes: [ANA] });
+  expect(screen.getByRole('alert').textContent).toContain('A consulta falhou.');
+  expect(screen.queryByRole('button', { name: /Aninha/ })).toBeNull();
+  expect(regiao()).toBeNull();
+});
+
+it('preserva linha, detalhe e indicação de página durante a releitura vigente', () => {
+  const aoAnterior = vi.fn();
+  const { atualizar } = montar({
+    paginacao: { pagina: 2, aoAnterior },
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+  });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  pessoa.focus();
+  atualizar({ atualizando: true, atualizandoResumo: true });
+  expect(document.activeElement).toBe(pessoa);
+  expect(pessoa.closest('[data-forma]')?.getAttribute('data-forma')).toBe('recuo');
+  expect(screen.getByText('Página 2')).toBeTruthy();
+  expect(screen.getByText(/Atualizando indicadores/)).toBeTruthy();
+  expect(screen.getByText('28')).toBeTruthy();
+  const anterior = screen.getByRole('button', { name: 'Anterior' });
+  expect(anterior.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(anterior);
+  expect(aoAnterior).not.toHaveBeenCalled();
+
+  atualizar({ atualizando: false });
+  fireEvent.click(anterior);
+  expect(aoAnterior).toHaveBeenCalledExactlyOnceWith(expect.anything());
+});
+
+it('mantém a página vigente e os atalhos após falha transitória até a nova tentativa', () => {
+  const aoTentarNovamente = vi.fn();
+  const aoAbrirPendencias = vi.fn();
+  const { atualizar, props } = montar({ aoAbrirPendencias, aoTentarNovamente });
+  const pessoa = screen.getByRole('button', { name: /Abrir ficha de Aninha/ });
+  const emFalha = { paginaConfirmada: true, erro: 'A consulta falhou.' };
+
+  atualizar(emFalha);
+  expect(screen.getByRole('alert').textContent).toContain('A consulta falhou.');
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBe(pessoa);
+  fireEvent.click(pessoa);
+  expect(props.aoAbrir).toHaveBeenCalledExactlyOnceWith(ANA);
+  const apoio = screen.getByRole('region', { name: 'Casos que exigem atenção' });
+  fireEvent.click(within(apoio).getByRole('link', { name: /Abrir pendências de Aninha/ }));
+  expect(aoAbrirPendencias).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+
+  atualizar({ ...emFalha, pacientes: [] });
+  expect(screen.getByText('Nenhuma pessoa nesta página.')).toBeTruthy();
+  expect(screen.getByRole('alert')).toBeTruthy();
+});
+
+const ANA_RICA: ItemListaCasos = {
+  ...ANA,
+  codigo: 'CASO-0001',
+  responsavel_nome: 'Carla Fictícia',
+  etapa: 'coordenacao',
+  proxima_acao: { tipo: 'revisao_objetivo', data: '2026-12-04' },
+  ultimo_contato: { tipo: 'turno', em: '2026-12-02T01:30:00Z' },
+  prazo: '2026-12-08',
+};
+
+it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecidas', () => {
+  montar({
+    casosRicos: [
+      ANA_RICA,
+      { ...BRUNO, proxima_acao: null, prazo: null, etapa: null },
+      {
+        ...ANA,
+        id: '33333333-3333-4333-8333-333333333333',
+        nome_preferencia: null,
+        nome: 'Pessoa com consulta inconclusiva',
+        proxima_acao: null,
+        proxima_acao_estado: 'indisponivel',
+        etapa: 'planejamento',
+      },
+    ],
+  });
+  const tabela = within(screen.getByRole('table'));
+  const [ana, bruno, inconclusiva] = tabela.getAllByRole('row').slice(1);
+  expect(ana?.textContent).toContain('CASO-0001');
+  expect(ana?.textContent).toContain('Carla Fictícia');
+  expect(ana?.textContent).toContain('Coordenação');
+  expect(ana?.textContent).toContain('Revisão de objetivo04/12/2026');
+  expect(ana?.textContent).toContain('Turno01/12/2026');
+  expect(ana?.textContent).toContain('08/12/2026');
+  expect(bruno?.textContent).toContain('Sem ação prevista');
+  expect(bruno?.textContent).toContain('Sem revisão marcada');
+  expect(bruno?.textContent).toContain('Sem etapa definida');
+  expect(bruno?.textContent).toContain('Último registroIndisponível');
+  expect(inconclusiva?.textContent).toContain('Próxima açãoNão foi possível confirmar');
+  expect(inconclusiva?.textContent).toContain('Planejamento');
+  expect(inconclusiva?.textContent).not.toContain('Sem ação prevista');
+  expect(tabela.queryByRole('columnheader', { name: /contato|progresso/i })).toBeNull();
+});
+
+it('mostra o estado inconclusivo sozinho na lista rica e recolhe a coluna no modo compatível', () => {
+  const { atualizar } = montar({
+    pacientes: [ANA],
+    casosRicos: [{ ...ANA, proxima_acao_estado: 'indisponivel' }],
+    projecaoAdministrativa: false,
+  });
+  expect(screen.getByRole('columnheader', { name: 'Próxima ação' })).toBeTruthy();
+  expect(screen.getByText('Não foi possível confirmar')).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  atualizar({ casosRicos: undefined } as Partial<PropsListaPacientes>);
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Próxima ação' })).toBeNull();
+});
+
+it('omite colunas sem projeção e retira dados ricos ao voltar ao modo compatível', () => {
+  const { atualizar } = montar({
+    administrador: false,
+    projecaoAdministrativa: false,
+    casosRicos: [{ ...ANA, codigo: 'CASO-0001', responsavel_nome: 'Carla Fictícia' }],
+  });
+  expect(screen.getByText('CASO-0001')).toBeTruthy();
+  expect(screen.queryByRole('columnheader', { name: 'Responsável' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Situação' })).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Etapa' })).toBeNull();
+  expect(screen.queryByText('Carla Fictícia')).toBeNull();
+  atualizar({ casosRicos: undefined } as Partial<PropsListaPacientes>);
+  expect(screen.queryByText('CASO-0001')).toBeNull();
+  expect(screen.getByText('Busca restrita à página.')).toBeTruthy();
+});
+
+it('separa digitação e termo aplicado e entrega a busca integral por Enter e botão', async () => {
+  const usuario = userEvent.setup();
+  const aoAplicarBusca = vi.fn();
+  const { atualizar, props } = montar({
+    casosRicos: [ANA_RICA],
+    buscaAplicada: 'termo anterior',
+    aoAplicarBusca,
+  });
+  const busca = screen.getByRole('searchbox', { name: 'Buscar por nome ou código do caso' });
+  await usuario.type(busca, '  CASO-0001  ');
+  expect(aoAplicarBusca).not.toHaveBeenCalled();
+  expect(screen.getByText('1 pessoa nesta página para “termo anterior”.')).toBeTruthy();
+  expect(screen.getByText('Aninha Fictícia')).toBeTruthy();
+  await usuario.keyboard('{Enter}');
+  expect(aoAplicarBusca).toHaveBeenLastCalledWith('CASO-0001');
+  await usuario.click(screen.getByRole('button', { name: 'Buscar', exact: true }));
+  expect(aoAplicarBusca).toHaveBeenCalledTimes(2);
+
+  atualizar({ casosRicos: [], buscaAplicada: 'CASO-0001' });
+  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
+  expect(aoAplicarBusca).toHaveBeenLastCalledWith('');
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+});
+
+it('delimita a página vazia de uma busca rica que já retornou pessoas', async () => {
+  const usuario = userEvent.setup();
+  const aoAnterior = vi.fn();
+  const aoProxima = vi.fn();
+  const aoAplicarBusca = vi.fn();
+  const { atualizar } = montar({
+    casosRicos: [ANA_RICA],
+    busca: 'Ana',
+    buscaAplicada: 'Ana',
+    aoAplicarBusca,
+    paginacao: { pagina: 1, aoProxima },
+  });
+  expect(screen.getByRole('button', { name: /Abrir ficha de Aninha/ })).toBeTruthy();
+  await usuario.click(screen.getByRole('button', { name: 'Próxima' }));
+  expect(aoProxima).toHaveBeenCalledOnce();
+
+  atualizar({ casosRicos: [], paginacao: { pagina: 2, aoAnterior } });
+  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
+  expect(screen.getByText('Página 2')).toBeTruthy();
+  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Ana');
+  expect(aoAplicarBusca).not.toHaveBeenCalled();
+  await usuario.click(screen.getByRole('button', { name: 'Anterior' }));
+  expect(aoAnterior).toHaveBeenCalledOnce();
+});
+
+it('envia motivo como estado do sinal junto do recorte rico e conserva a etapa na tabela', () => {
+  const aoFiltrarRicos = vi.fn();
+  const { container, props } = montar({
+    casosRicos: [ANA_RICA],
+    filtrosRicos: { pendencia: 'abertas' },
+    aoFiltrarRicos,
+  });
+  const motivo = container.querySelector('select[name="motivo"]') as HTMLSelectElement;
+  motivo.value = 'informacao_insuficiente';
+  fireEvent(motivo, new Event('change'));
+  expect(aoFiltrarRicos).toHaveBeenCalledExactlyOnceWith({
+    pendencia: 'abertas',
+    motivo: 'informacao_insuficiente',
+  });
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+  expect(container.querySelector('select[name="etapa"]')).toBeNull();
+  expect(screen.getByRole('columnheader', { name: 'Etapa' })).toBeTruthy();
+});
+
+const ETAPAS_PRONTAS = {
+  estado: 'pronta',
+  dados: {
+    total: 14,
+    sem_etapa: 2,
+    etapas: [
+      { etapa: 'diagnostico', quantidade: 0 },
+      { etapa: 'planejamento', quantidade: 3 },
+      { etapa: 'implementacao', quantidade: 5 },
+      { etapa: 'coordenacao', quantidade: 0 },
+      { etapa: 'monitoramento', quantidade: 4 },
+    ],
+  },
+} satisfies PropsDistribuicaoEtapas;
+
+it('exibe a distribuição por etapa da carteira integral com situação em outro painel', () => {
+  const { atualizar } = montar({
+    casosRicos: [ANA_RICA],
+    resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA },
+    distribuicaoEtapas: ETAPAS_PRONTAS,
+  });
+  const painel = within(screen.getByRole('region', { name: 'Distribuição por etapa' }));
+  expect(painel.getByText('14')).toBeTruthy();
+  expect(painel.getAllByRole('term').map((termo) => termo.textContent)).toEqual([
+    'Diagnóstico',
+    'Planejamento',
+    'Implementação',
+    'Coordenação',
+    'Monitoramento',
+    'Sem etapa',
+  ]);
+  expect(painel.getByText('Sem etapa').nextElementSibling?.textContent).toBe('2');
+  expect(screen.getByRole('region', { name: 'Distribuição por situação' })).toBeTruthy();
+
+  atualizar({
+    filtrosRicos: { motivo: 'atencao_operacional' },
+    buscaAplicada: 'CASO-0001',
+    casosRicos: [],
+  });
+  expect(painel.getByText('14')).toBeTruthy();
+  atualizar({ distribuicaoEtapas: { estado: 'negada' } });
+  expect(screen.queryByRole('region', { name: 'Distribuição por etapa' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Distribuição por situação' })).toBeTruthy();
+  atualizar({ projecaoAdministrativa: false });
+  expect(screen.queryByRole('region', { name: 'Distribuição por etapa' })).toBeNull();
+});
+
+it('oferece nova tentativa de etapas, devolve o foco ao título e anuncia vazio confirmado', async () => {
+  const usuario = userEvent.setup();
+  const aoTentarNovamente = vi.fn();
+  const { atualizar, props } = montar({
+    casosRicos: [ANA_RICA],
+    distribuicaoEtapas: { estado: 'erro', aoTentarNovamente },
+  });
+  const painel = within(screen.getByRole('region', { name: 'Distribuição por etapa' }));
+  const titulo = painel.getByRole('heading');
+  const tentar = painel.getByRole('button', { name: 'Tentar novamente' });
+  tentar.focus();
+  await usuario.keyboard('{Enter}');
+  expect(document.activeElement).toBe(titulo);
+  expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
+  expect(props.aoFiltrar).not.toHaveBeenCalled();
+  atualizar({ distribuicaoEtapas: { estado: 'carregando' } });
+  expect(painel.getByText('Carregando a distribuição por etapa…')).toBeTruthy();
+  expect(painel.queryByText('Nenhum caso na carteira autorizada.')).toBeNull();
+  atualizar({
+    distribuicaoEtapas: {
+      estado: 'pronta',
+      dados: {
+        total: 0,
+        sem_etapa: 0,
+        etapas: ETAPAS_PRONTAS.dados.etapas.map((item) => ({ ...item, quantidade: 0 })),
+      },
+    },
+  });
+  expect(document.activeElement).toBe(titulo);
+  expect(painel.getByText('Nenhum caso na carteira autorizada.')).toBeTruthy();
 });

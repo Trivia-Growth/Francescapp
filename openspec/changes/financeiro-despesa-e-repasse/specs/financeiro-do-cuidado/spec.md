@@ -40,7 +40,7 @@ O produto SHALL permitir que Administrador ou perfil financeiro registre o valor
 
 **Fase de origem**: Evolução.
 
-O produto SHALL permitir que Administrador ou perfil financeiro registre despesa relacionada ao cuidado **vinculada a um caso**, com descrição, valor, data, responsável pelo gasto, autorização aplicável e comprovante anexado. Não há teto nem aprovação em duas etapas: quem possui a audiência financeira registra qualquer valor. Despesa sem caso vinculado — despesa da própria instituição — está fora deste requisito. O comprovante SHALL ser guardado em repositório privado sujeito à autorização aplicável, nunca público. Despesa SHALL ser dado financeiro: a sua audiência NÃO SHALL decorrer do vínculo de cuidado nem do fundamento de autorização de saúde do caso.
+O produto SHALL permitir que Administrador ou perfil financeiro registre despesa relacionada ao cuidado **vinculada a um caso**, com descrição, valor, data, responsável pelo gasto, autorização aplicável e comprovante anexado. Não há teto nem aprovação em duas etapas: quem possui a audiência financeira registra qualquer valor. Despesa sem caso vinculado — despesa da própria instituição — está fora deste requisito. O comprovante SHALL ser guardado em repositório privado sujeito à autorização aplicável, nunca público. Despesa SHALL ser dado financeiro: a sua audiência NÃO SHALL decorrer do vínculo de cuidado nem do fundamento de autorização de saúde do caso. Por decisão do dono de 02/12/2026 (item 22), a audiência financeira também NÃO SHALL dispensar o vínculo: o profissional habilitado no financeiro SHALL ter vínculo vigente com o caso da despesa; o Administrador ativo alcança todos os casos.
 
 #### Scenario: Despesa registrada com comprovante
 - **WHEN** perfil financeiro registra despesa fictícia com descrição, valor, data, responsável e comprovante
@@ -57,6 +57,10 @@ O produto SHALL permitir que Administrador ou perfil financeiro registre despesa
 #### Scenario: Audiência de cuidado não alcança despesa
 - **WHEN** profissional com vínculo ativo no caso, ou familiar com fundamento de autorização vigente, consulta as despesas do caso
 - **THEN** a operação é negada, e o acesso ao conteúdo de saúde não concede acesso ao financeiro
+
+#### Scenario: Audiência financeira sem vínculo com o caso não alcança despesa
+- **WHEN** profissional habilitado no financeiro, sem vínculo vigente com o caso, consulta, registra ou retifica despesa desse caso, ou pede o seu comprovante
+- **THEN** a operação é negada e auditada, nada é gravado, e o Administrador ativo continua alcançando a despesa sem vínculo individual
 
 #### Scenario: Despesa sem caso vinculado é recusada
 - **WHEN** a despesa é enviada sem caso vinculado

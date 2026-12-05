@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronDown, FileUp, NotebookPen } from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -13,10 +13,14 @@ import { flushSync } from 'react-dom';
 import { rotulosSituacao } from './acompanhamento-caso.js';
 import { CLASSES_ABA } from './componentes/ui/abas.js';
 import { Botao, classesBotao } from './componentes/ui/botao.js';
+import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { juntar } from './componentes/ui/juntar.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { iniciais, type Ficha, type OpcoesFicha, type SecaoFicha } from './ficha-paciente.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
+import { RetratoEquipe } from './retrato-equipe.js';
+import './estilos/ficha-equipe.css';
 
 const classeAbaFicha = juntar(
   CLASSES_ABA,
@@ -28,6 +32,30 @@ const rotulosAtalhos: Readonly<Record<string, string>> = {
   tarefas: 'Nova tarefa',
   plano: 'Novo objetivo',
 };
+const acoesCabecalho = {
+  'registrar-evolucao': { rotulo: 'Registrar evolução', Icone: NotebookPen, secao: 'diario' },
+  'anexar-documento': { rotulo: 'Anexar documento', Icone: FileUp, secao: 'documentos' },
+  'agendar-compromisso': {
+    rotulo: 'Verificar disponibilidade para agendar',
+    Icone: CalendarDays,
+    secao: undefined,
+  },
+} as const;
+
+const gruposSecoes = [
+  {
+    rotulo: 'Acompanhamento',
+    ids: ['visao', 'linha-tempo', 'diario', 'pendencias', 'orientacoes', 'encaminhamentos'],
+  },
+  { rotulo: 'Plano e contexto', ids: ['plano', 'anamnese', 'saude', 'crise', 'contexto', 'rede'] },
+  {
+    rotulo: 'Trabalho e plantão',
+    ids: ['tarefas', 'meu-turno', 'execucao-cuidado', 'escala-turnos'],
+  },
+  { rotulo: 'Documentos', ids: ['documentos', 'exportacao'] },
+  { rotulo: 'Gestão do caso', ids: ['cadastro', 'equipe', 'acesso-familia'] },
+];
+
 const descartePadrao =
   'Há alterações não confirmadas. Ao sair, elas serão descartadas. Deseja continuar?';
 
@@ -60,6 +88,10 @@ export function TelaFicha({
   primarias,
   nivelTitulo = 1,
   confirmar,
+  acoesEquipe,
+  aoAbrirDestino,
+  consultarRetrato,
+  aoRecusarRetrato,
   aoSelecionar,
   aoVoltar,
   comando,
@@ -75,14 +107,48 @@ export function TelaFicha({
     vazia: true,
   }).current;
   const titulo = useRef<HTMLHeadingElement>(null);
+  const acolhimentoPortal = useRef<HTMLDivElement>(null);
+  const atalhosPortal = useRef<HTMLDivElement>(null);
+  const fotoPortal = useRef<HTMLDivElement>(null);
+  const etiquetasPortal = useRef<HTMLDivElement>(null);
+  const estruturaPortal = secoes.some((secao) => secao.id === selecionada && secao.portalFamiliar);
+  const painel = useRef<HTMLDivElement>(null);
   const mais = useRef<HTMLDetailsElement>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
   const porId = new Map(secoes.map((secao) => [secao.id, secao]));
-  const primariosEncontrados = (primarias ?? [])
+  const equipe = porId.has('visao');
+  const principais = primarias ?? [];
+  const primariosEncontrados = (
+    equipe && principais.length
+      ? [...new Set([...principais, 'linha-tempo', 'documentos', 'meu-turno'])]
+      : principais
+  )
     .map((id) => porId.get(id))
     .filter((secao): secao is SecaoFicha => secao !== undefined);
-  const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoes;
-  const secundarias = secoes.filter((secao) => !grupoPrimario.includes(secao));
+  const secoesDoIndice = secoes.filter((secao) => !secao.destinoPortal || secao.id === selecionada);
+  const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoesDoIndice;
+  const secundarias = secoesDoIndice.filter((secao) => !grupoPrimario.includes(secao));
+  const atalhosEquipe = (Object.keys(acoesCabecalho) as (keyof typeof acoesCabecalho)[]).filter(
+    (acao) => {
+      const secao = acoesCabecalho[acao].secao;
+      return acoesEquipe?.includes(acao) && (!secao || Boolean(porId.get(secao)?.compor));
+    },
+  );
+  const botoesEquipe = aoAbrirDestino
+    ? atalhosEquipe.map((acao) => {
+        const { rotulo, Icone } = acoesCabecalho[acao];
+        return (
+          <Botao
+            key={acao}
+            peso={acao === 'registrar-evolucao' ? 'principal' : 'secundario'}
+            aoAtivar={() => aoAbrirDestino(acao)}
+          >
+            <Icone size={16} className="shrink-0" aria-hidden="true" />
+            {rotulo}
+          </Botao>
+        );
+      })
+    : [];
   const atalhos = secoes
     .filter((secao) => rotulosAtalhos[secao.id] && disponivel(secao))
     .slice(0, 2);
@@ -121,7 +187,15 @@ export function TelaFicha({
     };
     if (!secao.compor) return;
     try {
-      void secao.compor(aoAlterarPendencia).then((tela) => {
+      const acolhimento = acolhimentoPortal.current;
+      const atalhosDoPortal = atalhosPortal.current;
+      const foto = fotoPortal.current;
+      const etiquetas = etiquetasPortal.current;
+      const pontos =
+        secao.portalFamiliar && acolhimento && atalhosDoPortal && foto && etiquetas
+          ? { acolhimento, atalhos: atalhosDoPortal, foto, etiquetas }
+          : undefined;
+      void secao.compor(aoAlterarPendencia, pontos).then((tela) => {
         if (estaAtiva()) mostrar('pronta', geracao, tela);
       }, falhar);
     } catch {
@@ -133,8 +207,9 @@ export function TelaFicha({
     const secao = porId.get(id);
     if (!estado.ativa || !secao) return false;
     if (estado.atual?.id === id) return true;
+    const origem = estado.geracao;
     if (perguntar && estado.pendente && !(await confirmar(mensagemAtual()))) return false;
-    if (!estado.ativa || estado.atual?.id === id) return false;
+    if (!estado.ativa || estado.geracao !== origem) return false;
     descartar();
     estado.atual = secao;
     const secundaria = secundarias.includes(secao);
@@ -142,8 +217,9 @@ export function TelaFicha({
       definirSelecionada(id);
       definirAbaFocavel(secundaria ? (grupoPrimario[0]?.id ?? '') : id);
     });
-    if (mais.current) mais.current.open = secundaria;
-    botoes.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (mais.current) mais.current.open = secundaria && !equipe;
+    if (!secundaria || !equipe)
+      botoes.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     montarConteudo(secao);
     aoSelecionar(id);
     return true;
@@ -201,26 +277,40 @@ export function TelaFicha({
     }
   }
 
-  function aba(secao: SecaoFicha, secundaria: boolean) {
+  function aba(secao: SecaoFicha, secundaria: boolean, atalhoDeAba = false) {
     const ativa = selecionada === secao.id;
     return (
       <button
         type="button"
         key={secao.id}
-        id={`ficha-aba-${secao.id}`}
-        className={classeAbaFicha}
+        id={atalhoDeAba ? undefined : `ficha-aba-${secao.id}`}
+        className={juntar(classeAbaFicha, equipe && 'ficha-equipe-aba')}
         aria-controls="ficha-painel"
         role={secundaria ? undefined : 'tab'}
         aria-current={secundaria ? ativa : undefined}
         aria-selected={secundaria ? undefined : ativa}
         tabIndex={secundaria ? undefined : abaFocavel === secao.id ? 0 : -1}
-        ref={(botao) => {
-          if (botao) botoes.set(secao.id, botao);
-          else botoes.delete(secao.id);
-        }}
+        ref={
+          atalhoDeAba
+            ? undefined
+            : (botao) => {
+                if (botao) botoes.set(secao.id, botao);
+                else botoes.delete(secao.id);
+              }
+        }
         onClick={() =>
           void selecionar(secao.id).then((mudou) => {
-            if (!mudou && estado.atual) botoes.get(estado.atual.id)?.focus();
+            if (atalhoDeAba) {
+              const indice = mais.current;
+              if (mudou && indice) {
+                indice.open = false;
+                indice.querySelector('summary')?.focus();
+              }
+            } else if (mudou && equipe && secundaria) {
+              painel.current?.focus();
+            } else if (!mudou && estado.atual) {
+              botoes.get(estado.atual.id)?.focus();
+            }
           })
         }
       >
@@ -235,44 +325,87 @@ export function TelaFicha({
     );
   }
 
+  const secaoAtual = porId.get(selecionada);
+  const destinosIndice = equipe ? secoes : secundarias;
+  const outrosDestinos = destinosIndice.filter(
+    ({ id }) => !gruposSecoes.some((grupo) => grupo.ids.includes(id)),
+  );
+
+  function voltar() {
+    void (async () => {
+      const origem = estado.geracao;
+      if (estado.pendente && !(await confirmar(mensagemAtual()))) return;
+      if (estado.ativa && estado.geracao === origem) aoVoltar();
+    })();
+  }
+
+  const acaoVoltar = (
+    <Botao
+      id="ficha-voltar"
+      rotuloLeitura={estruturaPortal ? 'Voltar para a lista' : undefined}
+      className="max-w-full justify-self-start"
+      peso="discreto"
+      aoAtivar={voltar}
+    >
+      <ArrowLeft aria-hidden="true" size={16} />
+      {equipe ? 'Voltar aos casos' : estruturaPortal ? 'Voltar' : 'Voltar para a lista'}
+    </Botao>
+  );
+
   return (
     <>
-      <header className="mb-sistema-5 grid min-w-0 gap-sistema-3">
-        <Botao
-          id="ficha-voltar"
-          className="max-w-full justify-self-start"
-          peso="discreto"
-          aoAtivar={() => {
-            void (async () => {
-              if (estado.pendente && !(await confirmar(mensagemAtual()))) return;
-              if (estado.ativa) aoVoltar();
-            })();
-          }}
+      {estruturaPortal ? <div ref={acolhimentoPortal} data-portal-acolhimento /> : null}
+      <header
+        className={equipe ? 'ficha-equipe-cabecalho' : 'mb-sistema-5 grid min-w-0 gap-sistema-3'}
+        data-portal-identidade={estruturaPortal || undefined}
+      >
+        {!estruturaPortal ? acaoVoltar : null}
+        <div
+          className={
+            equipe
+              ? 'ficha-equipe-identidade'
+              : 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-sistema-3 lateral:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)]'
+          }
         >
-          <ArrowLeft aria-hidden="true" size={16} />
-          Voltar para a lista
-        </Botao>
-        <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-sistema-3 lateral:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)]">
-          <span
-            className="inline-grid size-10 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao lateral:size-14 lateral:text-item"
-            aria-hidden="true"
-          >
-            {iniciais(paciente.nome)}
-          </span>
+          {estruturaPortal ? <div ref={fotoPortal} data-portal-foto /> : null}
+          {equipe && consultarRetrato ? (
+            <RetratoEquipe
+              key={paciente.id}
+              nome={paciente.nome}
+              consultar={consultarRetrato}
+              aoRecusar={aoRecusarRetrato}
+            />
+          ) : (
+            <span
+              data-portal-iniciais={estruturaPortal || undefined}
+              className="inline-grid size-10 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao lateral:size-14 lateral:text-item"
+              aria-hidden="true"
+            >
+              {iniciais(paciente.nome)}
+            </span>
+          )}
           <div className="grid min-w-0 gap-sistema-1">
             <Titulo
               id="ficha-title"
-              className="m-0 wrap-anywhere font-sans text-secao"
+              className={
+                equipe
+                  ? 'm-0 wrap-anywhere font-serifada text-pagina lateral:text-pagina-desktop'
+                  : 'm-0 wrap-anywhere font-sans text-secao'
+              }
               ref={titulo}
               tabIndex={-1}
             >
               {paciente.nome}
             </Titulo>
-            <p className="m-0 wrap-anywhere text-corpo text-sistema-texto-secundario">
-              {paciente.nome_preferencia
-                ? `Nome de preferência: ${paciente.nome_preferencia}`
-                : 'Nome de preferência não informado'}
-            </p>
+            {!equipe ||
+            (paciente.nome_preferencia && paciente.nome_preferencia !== paciente.nome) ? (
+              <p className="m-0 wrap-anywhere text-corpo text-sistema-texto-secundario">
+                {paciente.nome_preferencia
+                  ? `Nome de preferência: ${paciente.nome_preferencia}`
+                  : 'Nome de preferência não informado'}
+              </p>
+            ) : null}
+            {estruturaPortal ? <div ref={etiquetasPortal} data-portal-etiquetas /> : null}
             {paciente.situacao ? (
               <MarcaEstado
                 className="mt-sistema-1 justify-self-start"
@@ -282,46 +415,114 @@ export function TelaFicha({
               </MarcaEstado>
             ) : null}
           </div>
-          {atalhos.length ? (
+          {equipe ? (
+            botoesEquipe.length ? (
+              <>
+                <div className="ficha-equipe-acoes ficha-equipe-acoes-amplas">{botoesEquipe}</div>
+                <div className="ficha-equipe-acoes ficha-equipe-acoes-compactas">
+                  {botoesEquipe[0]}
+                  {botoesEquipe.length > 1 ? (
+                    <details className="group ficha-equipe-acoes-secundarias" key={selecionada}>
+                      <summary
+                        className={classesBotao({
+                          peso: 'discreto',
+                          className: 'list-none [&::-webkit-details-marker]:hidden',
+                        })}
+                      >
+                        Mais ações
+                        <ChevronDown
+                          aria-hidden="true"
+                          size={16}
+                          className="shrink-0 group-open:rotate-180"
+                        />
+                      </summary>
+                      <div>{botoesEquipe.slice(1)}</div>
+                    </details>
+                  ) : null}
+                </div>
+              </>
+            ) : null
+          ) : atalhos.length ? (
             <div className="col-span-full flex min-w-0 flex-wrap gap-sistema-2 lateral:col-span-1">
               {atalhos.map((secao) => (
                 <Botao key={secao.id} peso="secundario" aoAtivar={() => void selecionar(secao.id)}>
-                  {rotulosAtalhos[secao.id]}
+                  {secao.rotuloAtalho ?? rotulosAtalhos[secao.id]}
                 </Botao>
               ))}
             </div>
           ) : null}
         </div>
+        {estruturaPortal ? <div ref={atalhosPortal} data-portal-atalhos /> : null}
       </header>
       <div
-        className="flex min-w-0 flex-wrap gap-x-sistema-1 border-b border-sistema-divisor"
-        role="tablist"
-        aria-label="Seções da ficha"
-        onKeyDown={moverFoco}
+        className={equipe ? 'ficha-equipe-navegacao' : undefined}
+        data-portal-indice={estruturaPortal || undefined}
       >
-        {grupoPrimario.map((secao) => aba(secao, false))}
-      </div>
-      {secundarias.length ? (
-        <details
-          id="ficha-mais-secoes"
-          className="group border-b border-sistema-divisor"
-          ref={mais}
+        {estruturaPortal ? acaoVoltar : null}
+        <div
+          className={
+            equipe
+              ? 'ficha-equipe-abas'
+              : 'flex min-w-0 flex-wrap gap-x-sistema-1 border-b border-sistema-divisor'
+          }
+          role="tablist"
+          aria-label="Seções da ficha"
+          onKeyDown={moverFoco}
         >
-          <summary
-            className={classesBotao({
-              peso: 'discreto',
-              className: 'my-sistema-1 list-none [&::-webkit-details-marker]:hidden',
-            })}
+          {grupoPrimario.map((secao) => aba(secao, false))}
+        </div>
+        {destinosIndice.length ? (
+          <details
+            id="ficha-mais-secoes"
+            className={
+              equipe ? 'group ficha-equipe-indice' : 'group border-b border-sistema-divisor'
+            }
+            ref={mais}
           >
-            Mais seções
-            <ChevronDown aria-hidden="true" size={16} className="shrink-0 group-open:rotate-180" />
-          </summary>
-          <div className="flex min-w-0 flex-wrap gap-x-sistema-1 pb-sistema-3">
-            {secundarias.map((secao) => aba(secao, true))}
-          </div>
-        </details>
-      ) : null}
+            <summary
+              className={classesBotao({
+                peso: 'discreto',
+                className: 'my-sistema-1 list-none [&::-webkit-details-marker]:hidden',
+              })}
+            >
+              <span>
+                {equipe ? 'Seções' : 'Mais seções'}
+                {equipe && secaoAtual ? ` · ${secaoAtual.rotulo}` : null}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                size={16}
+                className="shrink-0 group-open:rotate-180"
+              />
+            </summary>
+            {equipe ? (
+              <div className="ficha-equipe-grupos">
+                {gruposSecoes.map(({ rotulo, ids }) => {
+                  const destinos = destinosIndice.filter(({ id }) => ids.includes(id));
+                  return destinos.length ? (
+                    <fieldset key={rotulo}>
+                      <legend>{rotulo}</legend>
+                      {destinos.map((secao) => aba(secao, true, grupoPrimario.includes(secao)))}
+                    </fieldset>
+                  ) : null;
+                })}
+                {outrosDestinos.length ? (
+                  <fieldset>
+                    <legend>Outras seções</legend>
+                    {outrosDestinos.map((secao) => aba(secao, true, grupoPrimario.includes(secao)))}
+                  </fieldset>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex min-w-0 flex-wrap gap-x-sistema-1 pb-sistema-3">
+                {secundarias.map((secao) => aba(secao, true))}
+              </div>
+            )}
+          </details>
+        ) : null}
+      </div>
       <div
+        ref={painel}
         className="min-w-0 pt-sistema-5 pb-sistema-2 focus-visible:[outline-offset:var(--recuo-foco)] lateral:pt-sistema-6"
         id="ficha-painel"
         role="tabpanel"
@@ -337,9 +538,20 @@ export function TelaFicha({
             aria-busy={conteudo.fase === 'carregando' || undefined}
           >
             {conteudo.fase === 'falha' ? (
-              <p className="text-sistema-erro">
-                Não foi possível abrir esta seção. Tente novamente.
-              </p>
+              equipe ? (
+                <EstadoErro
+                  titulo="Não foi possível abrir esta seção."
+                  acao={
+                    <Botao peso="secundario" aoAtivar={() => montarConteudo(conteudo.secao)}>
+                      Tentar novamente
+                    </Botao>
+                  }
+                />
+              ) : (
+                <p className="text-sistema-erro">
+                  Não foi possível abrir esta seção. Tente novamente.
+                </p>
+              )
             ) : conteudo.tela ? (
               <LimiteErroPainel
                 aoFalhar={() => {
@@ -356,7 +568,11 @@ export function TelaFicha({
               >
                 {conteudo.tela}
               </LimiteErroPainel>
-            ) : disponivel(conteudo.secao) ? null : (
+            ) : disponivel(conteudo.secao) ? (
+              equipe ? (
+                <Esqueleto ocupado />
+              ) : null
+            ) : (
               <>
                 <h2>{conteudo.secao.rotulo}: em breve</h2>
                 <p>

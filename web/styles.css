@@ -2,18 +2,17 @@
    continuam podendo sobrescrever o que precisarem, e o que é compartilhado fica
    num arquivo só em vez de repetido em 246 arquivos de tela. */
 
-/* Fontes provisórias do mock (OFL), reduzidas a latim. Trocar os arquivos e
-   as duas variáveis --font-* basta para adotar as fontes definitivas da marca. */
+/* Fontes locais da direção editorial aprovada, com o subconjunto latino. */
 @font-face {
   font-family: "Cormorant Garamond";
   src: url("./assets/fonts/cormorant-garamond-latin.woff2") format("woff2");
-  font-weight: 400 600;
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: Raleway;
-  src: url("./assets/fonts/raleway-latin.woff2") format("woff2");
+  font-family: "DM Sans";
+  src: url("./assets/fonts/dm-sans-latin.woff2") format("woff2");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -21,44 +20,22 @@
 
 :root {
   color-scheme: light;
-  --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-body: Raleway, Arial, sans-serif;
-  --primary: #475436;
-  --primary-hover: #38442a;
-  --brand-olive: #839352;
-  --ink: #273123;
-  --muted: #58634f;
-  --wash: #fbfcf8;
-  --panel: #f2f5eb;
-  --soft: #f1f4e9;
-  --line: #dfe5d4;
-  --field-line: #859077;
-  --white: #fff;
   --error: #903a30;
-
-  /* Papéis semânticos promovidos em 25/11/2026 (tarefa 0.1 de
-     `openspec/changes/archive/2026-12-01-migrar-interface-para-react`). Antes desta data havia 25 cores
-     literais na folha e só 12 declaradas aqui: as outras 13 estavam soltas no meio das
-     regras, e o mesmo papel — aviso, por exemplo — era reescrito por extenso em cada
-     lugar que precisava dele. NENHUM VALOR MUDOU: cada token abaixo recebe exatamente o
-     valor que já estava na regra que o usava. O que muda é existir um nome só, num lugar
-     só, conferido por `web/contrato-visual.test.ts`. */
 
   /* Superfícies e limites. Os aliases existem para o vocabulário ser um só: quem escreve
      componente novo pede a camada, não a cor. */
   --superficie: var(--white);
   --superficie-2: var(--soft);
   --superficie-3: var(--panel);
-  --superficie-trabalho: #fafbf8;
+  --superficie-trabalho: var(--wash);
   --borda: var(--line);
   --borda-forte: var(--field-line);
-  --sobreposicao: rgba(0, 0, 0, 0.3);
+  --sobreposicao: #25271f66;
 
-  /* Marca em área, filete e texto tonal. Oliva dá 3,35:1 sobre branco e por isso nunca é
-     cor de texto; `--primary-texto-suave` é o tom escuro que cumpre esse papel. */
-  --primary-suave: #edf2e6;
-  --primary-filete: #d4ddc8;
-  --primary-texto-suave: #4a5240;
+  /* A marca clara serve a filetes e áreas. Texto tonal usa o oliva escuro. */
+  --primary-suave: #ebeddf;
+  --primary-filete: #d9dfca;
+  --primary-texto-suave: #454d32;
 
   /* Aviso: o sistema existia inteiro e sem nome, repetido literalmente em dois lugares.
      A terceira cópia divergiria. */
@@ -91,16 +68,13 @@
   --perigo-texto: var(--white);
 
   /* Areia: etiqueta de contexto na barra superior. */
-  --areia-superficie: #f4ece1;
+  --areia-superficie: #f1e7d6;
   --areia-texto: #5a4e3b;
 
-  /* Altura de controle. 46px é o alvo de toque confortável e governa o controle padrão;
-     36px é a variante compacta de barra de ferramentas. */
+  /* Variante compacta de barra de ferramentas. */
   --controle-sm: 36px;
-  --controle-md: 46px;
 
   /* Navegação. O recolhimento troca `--sidebar-width` entre estes dois valores. */
-  --largura-sidebar: 248px;
   --largura-trilho: 80px;
 
   /* Ícone: base no corpo do conteúdo, maior na moldura da aplicação. */
@@ -109,42 +83,10 @@
 
   /* Profundidade. Superfície estática repousa em filete e espaço; sombra é reservada ao
      que flutua de verdade. Três degraus e só três. */
-  --sombra-controle: 0 3px 12px rgb(39 49 35 / 12%);
-  --sombra-menu: 0 12px 28px rgb(39 49 35 / 16%);
-  --sombra-modal: 0 18px 48px rgb(39 49 35 / 20%);
-  --radius-field: 7px;
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-panel: 14px;
-  /* Escala tipográfica modular, razão 1,25 ancorada em 16px. Seis degraus, e só seis.
-     Papéis: 6 título de tela; 5 título de tela no celular e de seção; 4 título de bloco;
-     3 subtítulo e entrada de leitura longa; 2 corpo, campo e nome em lista; 1 metadado.
-     Dado operacional nunca usa --font-display: nome e estado são procurados, não lidos. */
-  --texto-1: 0.8125rem;
-  --texto-2: 1rem;
-  --texto-3: 1.25rem;
-  --texto-4: 1.5625rem;
-  --texto-5: 1.9375rem;
-  --texto-6: 2.4375rem;
-  /* Espaçamento de base 4, oito degraus. Dentro de um controle 1–3; entre campos de um
-     grupo 4; entre grupos 5; entre blocos 6; entre seções 7; primeira dobra 8.
-     Alvo de toque de 44px continua restrição de tamanho, não de espaço. */
-  --espaco-1: 4px;
-  --espaco-2: 8px;
-  --espaco-3: 12px;
-  --espaco-4: 16px;
-  --espaco-5: 24px;
-  --espaco-6: 32px;
-  --espaco-7: 48px;
-  --espaco-8: 72px;
-  /* Movimento: três durações e duas curvas. Nada fora disto anima.
-     O atraso de 300ms antes de indicador de espera é anterior a esta escala e permanece. */
-  --mov-estado: 120ms;
-  --mov-troca: 180ms;
-  --mov-contexto: 240ms;
+  --sombra-controle: var(--sombra-cartao);
   --curva-entrada: cubic-bezier(0.2, 0, 0, 1);
   --curva-saida: cubic-bezier(0.4, 0, 1, 1);
-  font: 400 var(--texto-2) / 1.6 var(--font-body);
+  font: 400 1rem / 1.6 var(--font-body);
   font-variant-numeric: lining-nums;
   color: var(--ink);
   background: var(--wash);
@@ -160,6 +102,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100dvh;
+  font-size: var(--texto-2);
   display: flex;
   flex-direction: column;
 }
@@ -190,16 +133,14 @@ textarea {
   font: inherit;
 }
 button {
-  min-height: 46px;
-  border-radius: 8px;
-  padding: 10px 16px;
-  font-size: var(--texto-2);
+  min-height: var(--controle-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  padding: var(--espaco-2) var(--espaco-4);
+  font-size: var(--text-controle);
   font-weight: 600;
   line-height: 1.4;
   cursor: pointer;
-}
-button {
-  border: 1px solid transparent;
 }
 button:disabled,
 button[aria-disabled="true"] {
@@ -221,8 +162,8 @@ p {
 h1,
 h2 {
   font-family: var(--font-display);
-  font-weight: 500;
-  letter-spacing: -.025em;
+  font-weight: 600;
+  letter-spacing: -.02em;
 }
 h1 {
   font-size: var(--texto-6);
@@ -230,7 +171,7 @@ h1 {
   text-wrap: balance;
 }
 h2 {
-  font-size: var(--texto-5);
+  font-size: var(--texto-4);
   line-height: 1.2;
 }
 h3 {
@@ -260,12 +201,11 @@ select,
 textarea {
   display: block;
   width: 100%;
-  min-height: 48px;
-  /* 16px evita o zoom automático do iOS ao focar; o rótulo pai tem 15px e o campo herdava. */
+  min-height: var(--controle-md);
   font-size: var(--texto-2);
   border: 1px solid var(--field-line);
-  border-radius: 7px;
-  padding: 10px 12px;
+  border-radius: var(--radius-field);
+  padding: var(--espaco-2) var(--espaco-3);
   background: var(--white);
   color: var(--ink);
   caret-color: var(--primary);
@@ -283,6 +223,10 @@ input[aria-invalid="true"] {
 @media (max-width: 760px) {
   h1 {
     font-size: var(--texto-5);
+  }
+  /* 16 px evita o zoom automático do iOS ao focar. */
+  :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
+    font-size: 1rem;
   }
 }
 
@@ -335,22 +279,6 @@ input[aria-invalid="true"] {
 #lista-view:not([hidden]),
 #home-view:not([hidden]) {
   animation: mov-entrada-contexto var(--mov-contexto) var(--curva-entrada);
-}
-
-/* Primeiro contato: uma sequência, e só uma. Marca, frase e bloco de acesso entram em
-   240ms, escalonados em 60ms. Nada fica em laço e nada atrasa a interação: os controles
-   já estão na posição final e clicáveis durante a entrada. O aviso de ambiente não entra
-   na sequência — ele informa, não se apresenta. */
-#login-view:not([hidden]) img,
-#login-view:not([hidden]) h1,
-#login-view:not([hidden]) > section {
-  animation: mov-entrada-contexto var(--mov-contexto) var(--curva-entrada) backwards;
-}
-#login-view:not([hidden]) h1 {
-  animation-delay: 60ms;
-}
-#login-view:not([hidden]) > section {
-  animation-delay: 120ms;
 }
 
 /* Troca de conteúdo dentro da mesma tela: dobras do acesso. A aba da ficha usa a mesma

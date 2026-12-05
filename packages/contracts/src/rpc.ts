@@ -1,6 +1,7 @@
 import { metadadosAadExecucaoTurnoSchema } from './turno-execucao.ts';
 import { z } from 'zod';
 import { eventoAuditoriaSchema } from './auditoria.ts';
+import { resumoCarteiraSchema, vinculoPacienteSchema } from './cadastro.ts';
 
 import {
   base64UrlSchema,
@@ -403,7 +404,25 @@ export const metadadosAadFinanceiroSchema = z.union([
 ]);
 export type MetadadosAadFinanceiro = z.infer<typeof metadadosAadFinanceiroSchema>;
 
+const metadadosAadEtapaCasoSchema = z
+  .object({
+    tabela: z.literal('cadastro.etapa_caso_transicao'),
+    registro_id: uuidSchema,
+    campo: z.literal('motivo'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 export const metadadosAadSchema = z.union([
+  z
+    .object({
+      tabela: z.literal('cadastro.portal_familia_publicacao'),
+      registro_id: uuidSchema,
+      campo: z.literal('conteudo'),
+      formato: formatoCifraSchema,
+    })
+    .strict(),
+  metadadosAadEtapaCasoSchema,
   metadadosAadFinanceiroValorSchema,
   metadadosAadFinanceiroDespesaSchema,
   metadadosAadRealizacaoCompromissoSchema,
@@ -1227,6 +1246,28 @@ export const assinaturasRpc = {
       .strict(),
     paginaInterna(eventoAuditoriaSchema),
   ),
+} as const;
+
+const contextoLeiturasCarteiraRpcSchema = z.strictObject({
+  p_sessao_id: uuidSchema,
+  p_request_id: uuidSchema,
+});
+const recusaLeiturasCarteiraRpcSchema = z.strictObject({
+  erro: z.strictObject({ codigo: z.enum(['nao_autenticado', 'sem_permissao']) }),
+});
+
+/** RPCs com argumentos nomeados do PostgREST e identidade do JWT da sessão. */
+export const assinaturasLeiturasCarteiraRpc = {
+  consultarResumoCarteira: {
+    nome: 'consultar_resumo_carteira',
+    entrada: contextoLeiturasCarteiraRpcSchema,
+    saida: z.union([resumoCarteiraSchema, recusaLeiturasCarteiraRpcSchema]),
+  },
+  confirmarVinculoPaciente: {
+    nome: 'confirmar_vinculo_paciente',
+    entrada: contextoLeiturasCarteiraRpcSchema.extend({ p_paciente_id: uuidSchema }),
+    saida: z.union([vinculoPacienteSchema.nullable(), recusaLeiturasCarteiraRpcSchema]),
+  },
 } as const;
 
 /** Catálogo das operações financeiras, montado pelo mesmo `assinatura(...)` das vizinhas.

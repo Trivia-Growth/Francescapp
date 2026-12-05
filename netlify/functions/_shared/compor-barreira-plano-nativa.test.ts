@@ -56,7 +56,7 @@ describe('composição privada da barreira de plano', () => {
     const rede = vi.fn(async (input: RequestInfo | URL) => {
       const caminho = new URL(String(input)).pathname;
       if (caminho === '/auth/v1/user') return Response.json(usuario);
-      if (caminho === '/rest/v1/rpc/consultar_sessao_nativa')
+      if (caminho === '/rest/v1/rpc/consultar_sessao_pedido_nativa')
         return Response.json({
           session_id: sessionId,
           usuario: { id: usuario.id, perfil: 'profissional', ativo: true, versao: 1 },

@@ -4,6 +4,7 @@
     "zod": "npm:zod@4.6.7",
     "jose": "npm:jose@6.2.12",
     "pg": "npm:pg@8.16.3",
+    "pdf-lib": "npm:pdf-lib@1.17.1",
     "@supabase/ssr": "npm:@supabase/ssr@0.12.7",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2.118.0"
   },

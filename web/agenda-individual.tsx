@@ -15,6 +15,11 @@ import {
   RealizacaoAgenda,
   type PunhoRealizacao,
 } from './realizacao-compromisso.js';
+import {
+  chaveDesconexaoAgenda,
+  lerPedidoDesconexao,
+  type PedidoDesconexao,
+} from './agenda-desconexao-local.js';
 import { criarServicoRealizacaoCompromissoHttp } from './servico-realizacao-compromisso-http.js';
 import type { RealizacaoCompromisso } from '../packages/contracts/src/realizacao-compromisso.ts';
 
@@ -49,8 +54,6 @@ type EstadoVinculoItem =
   | { fase: 'retirado' }
   | { fase: 'retirada-erro'; info: InfoVinculo };
 
-type PedidoDesconexao = { operacao_id: string; versao: string };
-
 function instanteFim(fim: string): string | null {
   // O Google devolve `fim` como instante ou como data (evento de dia inteiro, fim
   // exclusivo). A derivação de "realização não confirmada" só precisa saber se já
@@ -78,35 +81,6 @@ function formatarHorario(item: Compromisso): string {
   return `${horarioSaoPaulo.format(new Date(item.inicio))} – ${horarioSaoPaulo.format(new Date(item.fim))} · Horário de São Paulo`;
 }
 
-function lerPedidoDesconexao(usuarioId: string): {
-  pedido: PedidoDesconexao | null;
-  armazenamentoDisponivel: boolean;
-} {
-  const marcador = `ffcm-agenda-desconexao-incerta:${usuarioId}`;
-  try {
-    const salvo = localStorage.getItem(marcador);
-    if (!salvo) return { pedido: null, armazenamentoDisponivel: true };
-    const valor: unknown = JSON.parse(salvo);
-    if (
-      !valor ||
-      typeof valor !== 'object' ||
-      !('operacao_id' in valor) ||
-      typeof valor.operacao_id !== 'string' ||
-      !/^[0-9a-f-]{36}$/i.test(valor.operacao_id) ||
-      !('versao' in valor) ||
-      typeof valor.versao !== 'string' ||
-      !/^\d{1,20}$/.test(valor.versao)
-    )
-      throw new Error();
-    return {
-      pedido: { operacao_id: valor.operacao_id, versao: valor.versao },
-      armazenamentoDisponivel: true,
-    };
-  } catch {
-    return { pedido: null, armazenamentoDisponivel: false };
-  }
-}
-
 function lerRetornoConsentimento(): boolean {
   const retornos = new URL(window.location.href).searchParams.getAll('agenda');
   return retornos.length === 1 && retornos[0] === 'autorizar-novamente';
@@ -116,10 +90,22 @@ type PropsAgendaIndividual = {
   sessaoId: string;
   usuarioId: string;
   listarPacientes: (cursor?: string) => Promise<PaginaPacientes>;
+  abrirCriacao?: boolean;
+  sinal?: AbortSignal;
+  aoNegarEscrita?: () => void;
+  aoAlterarConexao?: (estado: 'conectado' | 'desconectado' | 'incerto' | 'negado') => void;
 };
 
-export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: PropsAgendaIndividual) {
-  const marcadorDesconexao = `ffcm-agenda-desconexao-incerta:${usuarioId}`;
+export function AgendaIndividual({
+  sessaoId,
+  usuarioId,
+  listarPacientes,
+  abrirCriacao,
+  sinal,
+  aoNegarEscrita,
+  aoAlterarConexao,
+}: PropsAgendaIndividual) {
+  const marcadorDesconexao = chaveDesconexaoAgenda(usuarioId);
   const [{ pedido: pedidoInicial, armazenamentoDisponivel }] = useState(() =>
     lerPedidoDesconexao(usuarioId),
   );
@@ -131,6 +117,8 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
   );
   const [status, definirStatus] = useState('');
   const [lista, definirLista] = useState<FaseLista>({ fase: 'ociosa' });
+  const [operacoesLiberadas, definirOperacoesLiberadas] = useState(false);
+  const [escritaNegada, definirEscritaNegada] = useState(false);
   const [vinculoPorId, definirVinculoPorId] = useState<ReadonlyMap<string, EstadoVinculoItem>>(
     new Map(),
   );
@@ -187,8 +175,15 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20000),
+        signal: sinal
+          ? AbortSignal.any([sinal, AbortSignal.timeout(20000)])
+          : AbortSignal.timeout(20000),
       });
+      if (sinal?.aborted || versao !== consultaRef.current) return;
+      if (resposta.status === 401 || resposta.status === 403) {
+        definirOperacoesLiberadas(false);
+        aoAlterarConexao?.('negado');
+      }
       if (!resposta.ok) throw new Error();
       const corpo: unknown = await resposta.json();
       if (
@@ -213,6 +208,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         throw new Error();
       if (versao !== consultaRef.current) return;
       const itens = corpo.dados as Compromisso[];
+      definirOperacoesLiberadas(true);
       definirLista({ fase: 'pronto', itens });
       definirVinculoPorId(new Map(itens.map((item) => [item.id, { fase: 'consultando' }])));
       definirRealizacaoFasePorId(new Map(itens.map((item) => [item.id, 'consultando'])));
@@ -301,7 +297,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         definirLista({ fase: 'erro' });
       }
     }
-  }, [cabecalhos, servicoRealizacao]);
+  }, [cabecalhos, servicoRealizacao, aoAlterarConexao, sinal]);
 
   const aplicarConexao = useCallback(
     (
@@ -314,6 +310,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
       conexaoRef.current = proxima;
       definirConexao(proxima);
       if (estado === 'conectado') void carregar();
+      else definirOperacoesLiberadas(false);
     },
     [carregar],
   );
@@ -326,8 +323,12 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20000),
+        signal: sinal
+          ? AbortSignal.any([sinal, AbortSignal.timeout(20000)])
+          : AbortSignal.timeout(20000),
       });
+      if (sinal?.aborted) return;
+      if (resposta.status === 401 || resposta.status === 403) aoAlterarConexao?.('negado');
       if (!resposta.ok) throw new Error();
       const dados: unknown = await resposta.json();
       if (
@@ -347,6 +348,8 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         dados.autorizacao.length > 8192
       )
         throw new Error();
+      if (sinal?.aborted) return;
+      aoAlterarConexao?.(dados.estado);
       aplicarConexao(dados.estado, dados.versao, dados.operacao_id, dados.autorizacao);
       if (dados.estado === 'desconectado')
         definirStatus('Agenda desconectada. Autorize a conexão para consultá-la.');
@@ -355,7 +358,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         'Não foi possível verificar a conexão. Recarregue a página para tentar novamente.',
       );
     }
-  }, [cabecalhos, aplicarConexao]);
+  }, [cabecalhos, aplicarConexao, aoAlterarConexao, sinal]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: roda uma única vez, na montagem — mesmo gatilho do bloco final do construtor imperativo. `armazenamentoDisponivel`/`pedidoInicial` vêm do `useState` inicial e não mudam depois; `verificarConexao` muda de identidade por causa de `cabecalhos`, e repeti-la recriaria uma segunda consulta que a versão imperativa nunca teve.
   useEffect(() => {
@@ -594,6 +597,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
       definirStatus('Não foi possível preparar a desconexão com segurança.');
       return;
     }
+    aoAlterarConexao?.('incerto');
     pedidoDesconexaoRef.current = pedido;
     definirPedidoDesconexao(pedido);
     consultaRef.current += 1;
@@ -776,12 +780,20 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
         {status}
       </p>
       <div hidden={!conectado} className="grid min-w-0 gap-4">
-        <OperacoesAgenda
-          cabecalhos={cabecalhos}
-          atualizar={() => void carregar()}
-          usuarioId={usuarioId}
-          registrar={registrarOperacoes}
-        />
+        {conectado ? (
+          <OperacoesAgenda
+            cabecalhos={cabecalhos}
+            atualizar={() => void carregar()}
+            usuarioId={usuarioId}
+            registrar={registrarOperacoes}
+            abrirCriacao={abrirCriacao ?? false}
+            edicaoHabilitada={operacoesLiberadas}
+            aoNegarEscrita={() => {
+              definirEscritaNegada(true);
+              aoNegarEscrita?.();
+            }}
+          />
+        ) : null}
         <VinculoAgenda
           cabecalhos={cabecalhos}
           listar={listarPacientes}
@@ -869,7 +881,7 @@ export function AgendaIndividual({ sessaoId, usuarioId, listarPacientes }: Props
                   >
                     Registrar realização
                   </Botao>
-                  {item.etag ? (
+                  {item.etag && operacoesLiberadas && !escritaNegada ? (
                     <>
                       {!/^\d{4}-\d{2}-\d{2}$/.test(item.inicio) ? (
                         <Botao

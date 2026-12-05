@@ -1,8 +1,6 @@
-import {
-  contratosRotas,
-  uuidSchema,
-  type ResultadoAtestacao,
-} from '../../../packages/contracts/src/index.ts';
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
+import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
+import type { ResultadoAtestacao } from '../../../packages/contracts/src/rpc.ts';
 import { prepararCarteiraExperimental } from '../../../packages/cadastro/src/preparar-carteira-experimental.ts';
 import { lerConsultaCarteira } from './consulta-carteira.ts';
 

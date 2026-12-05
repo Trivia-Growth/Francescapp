@@ -115,7 +115,7 @@ test('Rede cabe a 320 px e envia vínculos visíveis sem campo de acesso', async
     largura: no.clientWidth,
   }));
   expect(medida.conteudo, 'o formulário da Rede cabe no painel').toBe(medida.largura);
-  await expect(nome).toHaveCSS('border-radius', '999px');
+  await expect(nome).toHaveCSS('border-radius', '10px');
   await expect(
     painel.getByRole('button', { name: /^Remover pessoa.*Pessoa Fictícia/ }),
   ).toBeVisible();

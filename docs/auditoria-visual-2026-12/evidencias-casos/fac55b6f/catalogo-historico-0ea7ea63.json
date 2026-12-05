@@ -1,0 +1,82 @@
+{
+  "sha": "0ea7ea63430a765f141026ed923e3a83350cf665",
+  "node": "v22.23.5",
+  "chromium": "159.0.8154.6",
+  "transporte": "Vite em loopback, API interceptada com dados fictícios",
+  "somenteLista": false,
+  "resultados": [
+    {
+      "nome": "catálogo com projeção completa",
+      "largura": 1440,
+      "pedidos": [
+        {
+          "caminho": "/api/sessao",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/financeiro/audiencia",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/cadastro/barreira",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/edicao/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/substituicao-case-manager/disponibilidade",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/avisos",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/resumo",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/pacientes/casos",
+          "metodo": "POST",
+          "status": 200,
+          "buscaAplicada": false,
+          "filtros": [],
+          "cursor": false,
+          "temParametrosNaUrl": false
+        },
+        {
+          "caminho": "/api/admin/concessoes-equipe",
+          "metodo": "GET",
+          "status": 200
+        },
+        {
+          "caminho": "/api/carteira/distribuicao-etapas",
+          "metodo": "GET",
+          "status": 200
+        }
+      ],
+      "trustedTypes": true,
+      "marcos": {
+        "entrada": {
+          "get": 9,
+          "post": 1,
+          "catalogo": 1
+        },
+        "abrirFiltro": {
+          "get": 0,
+          "post": 0,
+          "catalogo": 0
+        }
+      }
+    }
+  ]
+}

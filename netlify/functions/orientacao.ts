@@ -3,10 +3,6 @@ import { configurarDependenciasNativas } from './_shared/configurar-dependencias
 import { servicoAtivo } from './_shared/configuracao-servidor.ts';
 import { criarEntradaOrientacaoNativa } from './_shared/entrada-orientacao-nativa.ts';
 
-export const config = {
-  path: ['/api/pacientes/:paciente_id/orientacoes', '/api/orientacoes/disponibilidade'],
-};
-
 let entrada: ReturnType<typeof criarEntradaOrientacaoNativa> | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasNativas> | undefined;
 

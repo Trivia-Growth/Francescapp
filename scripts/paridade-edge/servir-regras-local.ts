@@ -6,4 +6,7 @@ if (!Number.isInteger(porta) || porta < 55426 || porta > 55439)
 const servir = Deno.serve;
 Deno.serve = ((atender: Deno.ServeHandler) =>
   servir({ hostname: '127.0.0.1', port: porta }, atender)) as typeof Deno.serve;
-await import('../../supabase/functions/regras-atendimento/index.ts');
+// Com FFCM_PROVA_EDGE_FUNCAO=api, serve a agregadora no lugar da função de domínio (design E11).
+if (Deno.env.get('FFCM_PROVA_EDGE_FUNCAO') === 'api')
+  await import('../../supabase/functions/api/index.ts');
+else await import('../../supabase/functions/regras-atendimento/index.ts');

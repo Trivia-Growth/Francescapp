@@ -7,6 +7,18 @@ afterEach(() => vi.restoreAllMocks());
 describe('entrada interna de pacientes', () => {
   it.each([
     ['GET', '/api/pacientes', 'carteira'],
+    ['GET', '/api/pacientes/resumo', 'leituras-carteira'],
+    ['GET', '/api/pacientes/d0000000-0000-4000-8000-000000000004/vinculo', 'leituras-carteira'],
+    [
+      'GET',
+      '/api/familiar/pacientes/d0000000-0000-4000-8000-000000000004/portal',
+      'portal-familia',
+    ],
+    [
+      'POST',
+      '/api/familiar/pacientes/d0000000-0000-4000-8000-000000000004/portal',
+      'portal-familia',
+    ],
     ['POST', '/api/pacientes', 'cadastro'],
     ['GET', '/api/cadastro/barreira', 'consultar'],
     ['POST', '/api/cadastro/barreira/reservar', 'reservar'],

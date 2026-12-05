@@ -262,6 +262,7 @@ test('Agenda lista compromissos e preserva a recusa de uma realização', async 
   await preparar(page, 'profissional');
   await page.goto(`${origem}/#carteira`);
   const agenda = page.locator('#agenda-individual');
+  if (!antes) await page.getByRole('button', { name: 'Ver agenda' }).click();
   await expect(agenda.getByText('Consulta fictícia', { exact: true })).toBeVisible();
   await expect(agenda.getByText('Vínculo não disponível', { exact: true })).toBeVisible();
   await conferirPainel(page, '#agenda-individual', 'agenda');
@@ -308,6 +309,7 @@ test('Turno sem plantão aberto e Escala em consulta', async ({ page }) => {
   await preparar(page, 'profissional');
   await page.goto(`${origem}/#paciente/${caso.id}/meu-turno`);
   await expect(page.getByText('Você não tem turno aberto neste caso.')).toBeVisible();
+  await page.getByRole('button', { name: 'Consultar execução', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Registrar aferição', exact: true }),
   ).toBeDisabled();

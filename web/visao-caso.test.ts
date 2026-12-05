@@ -104,8 +104,7 @@ const aguardar = () => new Promise((resolve) => setTimeout(resolve, 0));
 it('apresenta cada bloco com dados consultados e a data da última atualização', async () => {
   montarVisaoCaso(raiz, paciente, fontes(), () => false);
   await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Atualizado em'));
-  expect(bloco('identificacao').textContent).toContain('Helena Fictícia');
-  expect(bloco('identificacao').textContent).toContain('Nome de preferência: Lena');
+  expect(raiz.textContent).not.toContain(paciente.nome);
   expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
   expect(bloco('objetivos').textContent).not.toContain('Objetivo já encerrado');
   expect(bloco('objetivos').textContent).toContain('Revisão prevista: 01/12/2026');
@@ -123,13 +122,14 @@ it('cada bloco com origem oferece link para a seção correspondente na ficha', 
   montarVisaoCaso(raiz, paciente, fontes(), () => false);
   await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Atualizado em'));
   expect(bloco('objetivos').querySelector('a')?.getAttribute('href')).toBe(hashFicha(id, 'plano'));
-  expect(bloco('objetivos').querySelector('a')?.textContent).toBe('Ver em Plano de cuidado');
+  expect(bloco('objetivos').querySelector('a')?.textContent).toBe('Ver plano completo');
   expect(bloco('tarefas').querySelector('a')?.getAttribute('href')).toBe(hashFicha(id, 'tarefas'));
   expect(bloco('anamnese').querySelector('a')?.getAttribute('href')).toBe(
     hashFicha(id, 'anamnese'),
   );
-  // Identificação não tem uma seção própria de origem: nenhum link de acesso aqui.
-  expect(bloco('identificacao').querySelector('a')).toBeNull();
+  expect(bloco('observacoes').querySelector('a')?.getAttribute('href')).toBe(
+    hashFicha(id, 'diario'),
+  );
 });
 
 it('pendências e situação também linkam para a origem (Pendências e Cadastro)', async () => {
@@ -285,7 +285,7 @@ it('mantém a visão administrativa quando somente a Anamnese é recusada', asyn
   await vi.waitFor(() =>
     expect(bloco('anamnese').textContent).toContain('Este bloco não foi carregado.'),
   );
-  expect(raiz.textContent).toContain(paciente.nome);
+  expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
   expect(bloco('anamnese').textContent).not.toContain('Nenhuma anamnese registrada');
   expect(acessoPerdido).not.toHaveBeenCalled();
 });
@@ -556,9 +556,148 @@ it('na volta, cada bloco mostra o que já leu enquanto relê', async () => {
   // Antes da resposta: o guardado à vista, recuado, e a releitura já saiu.
   expect(bloco('tarefas').textContent).toContain('Ligar para a família');
   expect(bloco('tarefas').querySelector('[data-forma="recuo"]')).not.toBeNull();
-  expect(consultarTarefas).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(consultarTarefas).toHaveBeenCalledTimes(1));
   expect(lidos).toContain(`visao/${id}/tarefas`);
   liberar();
   await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Tarefa relida'));
   expect(bloco('tarefas').querySelector('[data-forma]')).toBeNull();
+});
+
+it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo histórico', async () => {
+  let concluirHistorico: ((valor: never[]) => void) | undefined;
+  const consultarHistorico = vi.fn(async () => ({
+    paciente_id: id,
+    papel: 'colaborador' as const,
+    itens: await new Promise<never[]>((resolve) => {
+      concluirHistorico = resolve;
+    }),
+    proximo_cursor: null,
+  }));
+  const aoAbrirDestino = vi.fn();
+  render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      acessoPerdido: () => false,
+      etapaEAndamento: createElement('section', null, 'Etapa e andamento'),
+      acoesEquipe: ['novo-objetivo'],
+      aoAbrirDestino,
+      fontes: fontes({
+        linhaTempo: { consultar: consultarHistorico },
+        rede: {
+          consultar: async () => ({
+            versao: 1,
+            conteudo: [
+              {
+                id,
+                nome: 'Pessoa fictícia da rede',
+                vinculos: ['cuidador'],
+                contato: 'Contato interno de teste',
+                observacao: 'Observação interna de teste',
+              },
+            ],
+          }),
+        },
+        documentos: {
+          consultar: async () => [
+            {
+              documento_id: id,
+              nome_visivel: 'Anexo fictício',
+              categoria: 'Relatório',
+              estado: 'indisponivel',
+              drive_file_id: 'id-interno-da-fixture',
+            },
+          ],
+        },
+      }),
+    }),
+    { container: raiz },
+  );
+
+  await vi.waitFor(() => {
+    expect(bloco('rede').textContent).toContain('Pessoa fictícia da rede');
+    expect(bloco('documentos').textContent).toContain('Anexo fictício');
+    expect(bloco('objetivos').querySelector('button')?.textContent).toBe('Novo objetivo');
+  });
+  expect(bloco('historico').querySelector('[aria-busy="true"]')).not.toBeNull();
+  expect(raiz.textContent?.match(/Etapa e andamento/g)).toHaveLength(1);
+  expect(raiz.textContent).not.toContain('Contato interno de teste');
+  expect(raiz.textContent).not.toContain('Observação interna de teste');
+  expect(bloco('documentos').textContent).toContain('Indisponível');
+  expect(raiz.innerHTML).not.toContain('id-interno-da-fixture');
+  expect(bloco('documentos').querySelector('a')?.hash).toBe(hashFicha(id, 'documentos'));
+  expect(bloco('rede').querySelector('a')?.hash).toBe(hashFicha(id, 'rede'));
+  bloco('objetivos').querySelector('button')?.click();
+  expect(aoAbrirDestino).toHaveBeenCalledExactlyOnceWith('novo-objetivo');
+  expect(consultarHistorico).toHaveBeenCalledExactlyOnceWith(
+    id,
+    { limite: 5 },
+    expect.any(AbortSignal),
+  );
+  concluirHistorico?.([]);
+  await vi.waitFor(() => expect(bloco('historico').textContent).toContain('Nada registrado'));
+});
+
+it('sair da Visão cancela o transporte da prévia sem acionar perda de acesso atrasada', async () => {
+  const perdeu = vi.fn(() => true);
+  let sinalRecebido: AbortSignal | undefined;
+  const consultar = vi.fn(
+    (_: string, sinal?: AbortSignal) =>
+      new Promise<never>((_, rejeitar) => {
+        sinalRecebido = sinal;
+        sinal?.addEventListener('abort', () => rejeitar(new FalhaApi('sem_permissao', 403)));
+      }),
+  );
+  const desmontar = montarVisaoCaso(raiz, paciente, { documentos: { consultar } }, perdeu);
+  await vi.waitFor(() => expect(sinalRecebido?.aborted).toBe(false));
+  desmontar();
+  expect(sinalRecebido?.aborted).toBe(true);
+  await aguardar();
+  expect(perdeu).not.toHaveBeenCalled();
+});
+
+it('retira a prévia recusada e mantém as demais fontes após confirmar o vínculo', async () => {
+  let confirmar: (() => void) | undefined;
+  const perdeu = vi.fn(() => true);
+  const confirmarVinculoFonte = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        confirmar = resolve;
+      }),
+  );
+  const consultar = vi.fn().mockRejectedValue(new FalhaApi('sem_permissao', 403));
+  render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      acessoPerdido: perdeu,
+      confirmarVinculoFonte,
+      guardadas: {
+        ler: async (_recurso, consultar, _gcTime, sinal) =>
+          consultar(sinal ?? new AbortController().signal),
+        lido: <T>(recurso: readonly string[]) =>
+          recurso.at(-1) === 'documentos'
+            ? ([
+                {
+                  documento_id: id,
+                  nome_visivel: 'Resultado anterior',
+                  estado: 'disponivel',
+                  categoria: 'Relatório',
+                },
+              ] as T)
+            : undefined,
+      },
+      fontes: fontes({ documentos: { consultar } }),
+    }),
+    { container: raiz },
+  );
+
+  expect(bloco('documentos').textContent).toContain('Resultado anterior');
+  await vi.waitFor(() => {
+    expect(confirmarVinculoFonte).toHaveBeenCalledTimes(1);
+    expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
+  });
+  expect(bloco('documentos').textContent).not.toContain('Resultado anterior');
+  confirmar?.();
+  await vi.waitFor(() => expect(bloco('documentos').querySelector('[role=alert]')).not.toBeNull());
+  expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
+  expect(perdeu).not.toHaveBeenCalled();
 });
