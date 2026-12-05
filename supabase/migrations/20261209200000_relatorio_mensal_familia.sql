@@ -128,7 +128,7 @@ grant select (paciente_id, usuario_id, revogada_em), update (revogada_em)
 grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_relatorio_mensal_owner;
 -- Fontes do pacote: só as colunas necessárias e só as linhas publicáveis.
 grant select (id, paciente_id, tipo, criado_em) on cadastro.diario_registro to ffcmapp_relatorio_mensal_owner;
-grant select (id, diario_registro_id, versao, estado, audiencia, conteudo_cifrado, criado_em)
+grant select (id, diario_registro_id, versao, estado, audiencia, responde_registro_id, conteudo_cifrado, criado_em)
   on cadastro.diario_registro_versao to ffcmapp_relatorio_mensal_owner;
 grant select (id, paciente_id, aberto_em) on cadastro.turno to ffcmapp_relatorio_mensal_owner;
 grant select (turno_id, tipo_atividade, descricao, compartilhar_com_familia, versao)
@@ -152,7 +152,8 @@ create policy j11_paciente on cadastro.paciente for select to ffcmapp_relatorio_
 create policy j11_paciente_lock on cadastro.paciente for update to ffcmapp_relatorio_mensal_owner
   using (true) with check (false);
 create policy j11_flag on identidade.configuracao_sistema for select to ffcmapp_relatorio_mensal_owner
-  using (chave in ('ffcm.relatorio_mensal.ativo', 'ffcm.plano.ativo'));
+  using (chave in ('ffcm.relatorio_mensal.ativo', 'ffcm.plano.ativo', 'ffcm.diario.ativo',
+    'ffcm.turno.ativo', 'ffcm.portal_familia.ativo'));
 create policy j11_acompanhamento on cadastro.acompanhamento_caso for select to ffcmapp_relatorio_mensal_owner
   using (exists (select 1 from cadastro.paciente p where p.id = paciente_id));
 -- Objetivos: a versão vigente é escolhida antes do filtro de visibilidade, como na J9.
@@ -247,49 +248,57 @@ language sql stable security invoker set search_path = '' as $$
   limit 24;
 $$;
 
--- Pacote do mês: só o publicável à família do caso pedido.
+-- Pacote do mês: só o publicável a TODA a família do caso pedido, com os mesmos interruptores
+-- que o Portal aplica a cada fonte. Retornos a relatos ficam fora: o Diário os mostra só ao
+-- autor do relato (20261118210000), e o relatório é lido por todos os familiares vinculados.
 create function operacao.pacote_relatorio_mensal(p_paciente uuid, p_competencia date)
 returns jsonb language sql stable security invoker set search_path = '' as $$
-  with periodo as (
+  with ligadas as (
+    select array_agg(chave) as chaves from identidade.configuracao_sistema where valor = 'true'::jsonb
+  ), periodo as (
     select (p_competencia::timestamp at time zone 'America/Sao_Paulo') as inicio,
       ((p_competencia + interval '1 month')::timestamp at time zone 'America/Sao_Paulo') as fim
   ), evolucoes as (
     select r.id as diario_registro_id, v.id as registro_id, v.versao, r.criado_em as instante,
       v.conteudo_cifrado as conteudo
-    from cadastro.diario_registro r cross join periodo
+    from cadastro.diario_registro r cross join periodo cross join ligadas
     cross join lateral (
-      select x.id, x.versao, x.estado, x.audiencia, x.conteudo_cifrado
+      select x.id, x.versao, x.estado, x.audiencia, x.responde_registro_id, x.conteudo_cifrado
       from cadastro.diario_registro_versao x where x.diario_registro_id = r.id
       order by x.versao desc limit 1
     ) v
     where r.paciente_id = p_paciente and r.tipo = 'evolucao_profissional'
+      and 'ffcm.diario.ativo' = any(ligadas.chaves)
       and r.criado_em >= periodo.inicio and r.criado_em < periodo.fim
       and v.estado in ('publicado', 'retificado') and v.audiencia = 'equipe_e_familia'
+      and v.responde_registro_id is null
     order by r.criado_em, r.id limit 120
   ), turnos as (
     select t.id as turno_id, g.versao, t.aberto_em as instante, g.tipo_atividade, g.descricao
-    from cadastro.turno t join cadastro.turno_registro g on g.turno_id = t.id cross join periodo
+    from cadastro.turno t join cadastro.turno_registro g on g.turno_id = t.id
+    cross join periodo cross join ligadas
     where t.paciente_id = p_paciente and g.compartilhar_com_familia
+      and 'ffcm.turno.ativo' = any(ligadas.chaves)
       and t.aberto_em >= periodo.inicio and t.aberto_em < periodo.fim
     order by t.aberto_em, t.id limit 120
   ), objetivos as (
     -- O coração do relatório: objetivos do plano já publicados à família (vigente pública).
     select o.id as objetivo_id, v.id as registro_id, v.versao, v.criado_em as instante,
       v.conteudo_cifrado as conteudo
-    from cadastro.objetivo_cuidado o
+    from cadastro.objetivo_cuidado o cross join ligadas
     cross join lateral (
       select x.id, x.versao, x.visibilidade, x.conteudo_cifrado, x.criado_em
       from cadastro.objetivo_cuidado_versao x where x.objetivo_id = o.id
       order by x.versao desc limit 1
     ) v
     where o.paciente_id = p_paciente and v.visibilidade = 'publica'
-      and exists (select 1 from identidade.configuracao_sistema
-        where chave = 'ffcm.plano.ativo' and valor = 'true')
+      and 'ffcm.plano.ativo' = any(ligadas.chaves)
     order by o.id limit 30
   ), publicacoes as (
     select p.id, p.revisao_id, p.tipo, coalesce(p.inicio, p.publicado_em) as instante, p.conteudo
-    from cadastro.portal_familia_publicacao p cross join periodo
+    from cadastro.portal_familia_publicacao p cross join periodo cross join ligadas
     where p.paciente_id = p_paciente and p.visivel and p.tipo in ('recado', 'compromisso')
+      and 'ffcm.portal_familia.ativo' = any(ligadas.chaves)
       and coalesce(p.inicio, p.publicado_em) >= periodo.inicio
       and coalesce(p.inicio, p.publicado_em) < periodo.fim
     order by 4, p.id limit 120

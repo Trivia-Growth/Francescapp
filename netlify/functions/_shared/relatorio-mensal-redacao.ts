@@ -81,8 +81,9 @@ function dataCurta(data: string): string {
   return `${dia}/${mes}`;
 }
 
+// Os sinais de tag saem do texto dos itens: nenhum registro consegue fechar o bloco <itens>.
 function limpo(texto: string): string {
-  return texto.replace(/\s+/g, ' ').trim();
+  return texto.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Ordena e corta pelo mesmo critério nos dois caminhos: o que a IA leu é o que a compilação

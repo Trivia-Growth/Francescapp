@@ -63,6 +63,8 @@ declare
   evo_rascunho uuid := gen_random_uuid();
   evo_outro_caso uuid := gen_random_uuid();
   evo_mes_anterior uuid := gen_random_uuid();
+  relato_da_mae uuid := gen_random_uuid();
+  retorno_a_mae uuid := gen_random_uuid();
   turno_compartilhado uuid := gen_random_uuid();
   turno_interno uuid := gen_random_uuid();
   recado uuid := gen_random_uuid();
@@ -137,7 +139,8 @@ begin
     raise exception 'FLAG_DESLIGADA_RESPONDEU';
   end if;
   update identidade.configuracao_sistema set valor = 'true'
-    where chave in ('ffcm.relatorio_mensal.ativo', 'ffcm.portal_familia.ativo', 'ffcm.diario.ativo');
+    where chave in ('ffcm.relatorio_mensal.ativo', 'ffcm.portal_familia.ativo', 'ffcm.diario.ativo',
+      'ffcm.turno.ativo');
   insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
     values (gen_random_uuid(), 'ffcm.plano.ativo', 'true', 'booleano', 'Plano fictício', 'servidor')
     on conflict (chave) do update set valor = excluded.valor;
@@ -182,7 +185,9 @@ begin
     (evo_retificada, caso_a, 'evolucao_profissional', cm, meio_do_mes),
     (evo_rascunho, caso_a, 'evolucao_profissional', cm, meio_do_mes),
     (evo_outro_caso, caso_b, 'evolucao_profissional', outro_cm, meio_do_mes),
-    (evo_mes_anterior, caso_a, 'evolucao_profissional', cm, meio_do_mes - interval '40 days');
+    (evo_mes_anterior, caso_a, 'evolucao_profissional', cm, meio_do_mes - interval '40 days'),
+    (relato_da_mae, caso_a, 'relato_familiar', familia, meio_do_mes),
+    (retorno_a_mae, caso_a, 'evolucao_profissional', cm, meio_do_mes);
   insert into cadastro.diario_registro_versao
     (id, diario_registro_id, versao, versao_esperada, estado, audiencia, conteudo_cifrado, justificativa_cifrada,
      criado_por_usuario_id) values
@@ -192,7 +197,12 @@ begin
     (gen_random_uuid(), evo_retificada, 2, 1, 'retificado', 'equipe', envelope, envelope, cm),
     (gen_random_uuid(), evo_rascunho, 1, null, 'rascunho', 'equipe_e_familia', envelope, null, cm),
     (gen_random_uuid(), evo_outro_caso, 1, null, 'publicado', 'equipe_e_familia', envelope, null, outro_cm),
-    (gen_random_uuid(), evo_mes_anterior, 1, null, 'publicado', 'equipe_e_familia', envelope, null, cm);
+    (gen_random_uuid(), evo_mes_anterior, 1, null, 'publicado', 'equipe_e_familia', envelope, null, cm),
+    (gen_random_uuid(), relato_da_mae, 1, null, 'publicado', 'equipe', envelope, null, familia);
+  -- Retorno a um relato: o Diário o mostra só ao autor; não pode chegar aos outros familiares.
+  insert into cadastro.diario_registro_versao
+    (id, diario_registro_id, versao, estado, audiencia, responde_registro_id, conteudo_cifrado, criado_por_usuario_id)
+    values (gen_random_uuid(), retorno_a_mae, 1, 'publicado', 'equipe_e_familia', relato_da_mae, envelope, cm);
   insert into cadastro.turno (id, paciente_id, profissional_usuario_id, aberto_em, encerrado_em, situacao, parametros) values
     (turno_compartilhado, caso_a, prof, meio_do_mes, meio_do_mes + interval '1 hour', 'encerrado', '{}'),
     (turno_interno, caso_a, prof, meio_do_mes + interval '2 hours', meio_do_mes + interval '3 hours', 'encerrado', '{}');
@@ -214,12 +224,22 @@ begin
     or position(evo_equipe::text in ids) > 0 or position(evo_retificada::text in ids) > 0
     or position(evo_rascunho::text in ids) > 0 or position(evo_outro_caso::text in ids) > 0
     or position(evo_mes_anterior::text in ids) > 0 or position(turno_interno::text in ids) > 0
+    or position(retorno_a_mae::text in ids) > 0 or position(relato_da_mae::text in ids) > 0
     or position(recado_oculto::text in ids) > 0
     or jsonb_array_length(pacote->'objetivos') <> 1 or pacote#>>'{objetivos,0,objetivo_id}' <> obj_publico::text
     or position(obj_retirado::text in ids) > 0 or position(obj_interno::text in ids) > 0
     or position(obj_outro_caso::text in ids) > 0 then
     raise exception 'PACOTE_FORA_DO_PUBLICAVEL: %', pacote;
   end if;
+  update identidade.configuracao_sistema set valor = 'false'
+    where chave in ('ffcm.diario.ativo', 'ffcm.turno.ativo', 'ffcm.portal_familia.ativo', 'ffcm.plano.ativo');
+  pacote := pg_temp.pedir(sid_cm, 'pacote', alvo);
+  if jsonb_array_length(pacote->'evolucoes') + jsonb_array_length(pacote->'turnos')
+      + jsonb_array_length(pacote->'publicacoes') + jsonb_array_length(pacote->'objetivos') <> 0 then
+    raise exception 'FONTE_DESLIGADA_NO_PACOTE: %', pacote;
+  end if;
+  update identidade.configuracao_sistema set valor = 'true'
+    where chave in ('ffcm.diario.ativo', 'ffcm.turno.ativo', 'ffcm.portal_familia.ativo', 'ffcm.plano.ativo');
   if pg_temp.pedir(sid_cm, 'pacote', jsonb_build_object('paciente_id', caso_a, 'competencia', mes + interval '1 month'))
       #>>'{erro,codigo}' is distinct from 'entrada_invalida'
     or pg_temp.pedir(sid_cm, 'pacote', jsonb_build_object('paciente_id', caso_a, 'competencia', mes + 1))

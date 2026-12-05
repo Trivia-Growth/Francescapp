@@ -110,7 +110,15 @@ export function RelatorioMensalEquipe({
       (dados) => {
         if (controle.signal.aborted) return;
         definirLista(dados);
-        definirMes((atual) => atual ?? dados.relatorios[0]?.competencia ?? dados.competencia_atual);
+        // Abre no relatório com trabalho pendente (o que o lembrete acabou de gerar), depois no
+        // mais recente e, sem nenhum, no mês corrente.
+        definirMes(
+          (atual) =>
+            atual ??
+            dados.relatorios.find((r) => r.estado !== 'publicado')?.competencia ??
+            dados.relatorios[0]?.competencia ??
+            dados.competencia_atual,
+        );
       },
       (erro: unknown) => {
         if (controle.signal.aborted) return;
@@ -483,6 +491,9 @@ export function LembretesRelatorioMensal({
   const [gerando, definirGerando] = useState<string | undefined>();
   const [aviso, avisar] = useState('');
   const [tentativa, tentar] = useState(0);
+  const geracao = useRef<AbortController | null>(null);
+
+  useEffect(() => () => geracao.current?.abort(), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A contagem aciona uma nova consulta.
   useEffect(() => {
@@ -504,20 +515,23 @@ export function LembretesRelatorioMensal({
 
   async function gerar(item: LembreteRelatorioMensal) {
     if (gerando) return;
+    const controle = new AbortController();
+    geracao.current = controle;
     definirGerando(item.paciente_id);
     avisar('');
     try {
       await servico.gravar(
         item.paciente_id,
         { acao: 'gerar', competencia: item.competencia, versao: 0 },
-        new AbortController().signal,
+        controle.signal,
       );
-      navegar(hashFicha(item.paciente_id, 'relatorio-mensal'));
+      if (!controle.signal.aborted) navegar(hashFicha(item.paciente_id, 'relatorio-mensal'));
     } catch {
+      if (controle.signal.aborted) return;
       avisar('Não foi possível gerar o rascunho. Abra a Ficha do caso para conferir.');
       tentar((v) => v + 1);
     } finally {
-      definirGerando(undefined);
+      if (!controle.signal.aborted) definirGerando(undefined);
     }
   }
 

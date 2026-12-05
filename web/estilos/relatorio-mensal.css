@@ -1,6 +1,12 @@
 /* J11 · Relatório mensal. Tokens do Sistema; a única animação é a entrada sutil do cartão
    (VIS-013 reaberta), desligada com prefers-reduced-motion. */
 
+/* A explicação fica sob o título, não ao lado: é a regra do recurso, lida antes da ação. */
+.relatorio-mensal > .francescato-painel-cabecalho {
+  display: grid;
+  justify-content: start;
+}
+
 .relatorio-mensal-cartao {
   min-width: 0;
   padding: var(--espaco-4);

@@ -344,14 +344,14 @@ try {
   await expect(publicar).toBeVisible();
   const [publicado] = await Promise.all([gravacao(), publicar.click()]);
   assert.equal(publicado.status(), 200, await publicado.text());
-  await expect(painel.getByText('Publicado no Portal')).toBeVisible();
+  await expect(painel.getByText('Publicado no Portal', { exact: true })).toBeVisible();
   await capturar(pagina, 'build-equipe-publicado-1440');
   assert.deepEqual(cm.erros, []);
 
   const cm390 = await contextoDaPessoa(navegador, 2, 390, 'google');
   const pagina390 = await cm390.contexto.newPage();
   await pagina390.goto(`${origem}/#paciente/${caso}/relatorio-mensal`);
-  await expect(pagina390.getByText('Publicado no Portal')).toBeVisible();
+  await expect(pagina390.getByText('Publicado no Portal', { exact: true })).toBeVisible();
   await capturar(pagina390, 'build-equipe-publicado-390');
 
   const adminPagina = await admin.contexto.newPage();

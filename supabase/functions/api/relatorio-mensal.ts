@@ -429,7 +429,9 @@ export function criarRotaRelatorioMensal(
             itens,
             iaAtiva,
             modelo,
-            signal,
+            // Prazo próprio do provedor: em tempo esgotado ainda sobra tempo para compilar,
+            // cifrar e gravar dentro do prazo da rota.
+            signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),
             porta: () =>
               portaTeste ??
               criarPortaRedacaoOpenRouter(() => lerSegredoIntegracao(deps.pool, REFERENCIA_CHAVE)),
