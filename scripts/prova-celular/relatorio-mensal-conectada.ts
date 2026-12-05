@@ -234,7 +234,14 @@ async function contextoDaPessoa(
     { sid: sessao(n), fluxo, modo },
   );
   const erros: string[] = [];
-  contexto.on('page', (pagina) => pagina.on('pageerror', (erro) => erros.push(erro.message)));
+  // O script de início da prova também roda em about:blank, onde o sessionStorage é negado;
+  // esse erro é da prova, não da aplicação. Os demais erros de página reprovam.
+  contexto.on('page', (pagina) =>
+    pagina.on('pageerror', (erro) => {
+      if (/sessionStorage.*Access is denied for this document/.test(erro.message)) return;
+      erros.push(erro.message);
+    }),
+  );
   return { contexto, erros, headers: { 'x-sessao': sessao(n), 'x-fluxo': fluxo } };
 }
 

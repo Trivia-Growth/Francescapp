@@ -59,7 +59,8 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
   - Vitest: `relatorio-mensal-redacao.test.ts` e `relatorio-mensal.test.tsx` (12 testes) passaram. Nenhum conteúdo nem a chave aparecem no console; erro HTTP, texto cortado, falha de rede e provedor sem resposta no prazo próprio (35 s) caem na compilação; nenhum item fecha o bloco `<itens>` do prompt; IA desligada, mês sem itens ou modelo fora da lista não chamam o provedor.
   - `pnpm exec openspec validate jornadas-por-perfil --strict` passou. O lint e o typecheck do pre-push passaram.
 - **Revisão independente (05/12/2026):** eixo de padrões reprovou pelo retorno a relato no pacote; corrigido e testado, junto com prazo próprio do provedor e interruptores por fonte. Spec aprovou com ressalvas. Administradora que é CM grava, como na J9 (levado à coordenação).
-- **Pendências:** prova conectada final e capturas a 390 e 1440 px, gate local (`verificar:pr`), `pr-pronto` e CI. Antes de dados reais: política de retenção e treino do provedor.
+- **Prova conectada (05/12/2026, build `53383f64`):** `scripts/prova-celular/relatorio-mensal-conectada.sh` passou no slot 2 com stub do provedor: lembrete em Seu dia e Meus casos a 390/1440, um clique gerou por IA a partir de 3 itens publicados, publicar só depois da revisão, aviso e leitura da família a 390/1440; negativas HTTP de outro caso, outra família, Administradora gravando e POST sem origem. Pilha encerrada. Capturas e pranchas em `francescapp-jornadas-2026-12/evidencias/j11/README.md`.
+- **Pendências:** gate local (`verificar:pr`), `pr-pronto` e CI. Antes de dados reais: política de retenção e treino do provedor.
 
 ## J15 e J16 (05/12/2026, branch `claude/pwa-tom-por-perfil`)
 
