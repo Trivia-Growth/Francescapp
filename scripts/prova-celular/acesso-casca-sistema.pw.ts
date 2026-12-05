@@ -49,8 +49,8 @@ for (const [largura, altura] of [
     );
     await expect(entrada).toBeInViewport({ ratio: 1 });
     expect((await conferirAxe(page, `Acesso · ${largura} px`)).toleradas).toEqual([]);
+    await expect(page.locator('#login-title')).toBeFocused();
     await page.keyboard.press('Tab');
-    await entrada.focus();
     await expect(entrada).toBeFocused();
     await expect(entrada).toHaveCSS('outline-style', 'solid');
     expect(await entrada.evaluate((no) => no.matches(':focus-visible'))).toBe(true);
@@ -60,13 +60,28 @@ for (const [largura, altura] of [
 test('acesso técnico aberto conserva o envio e o feedback em celular baixo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('/web/index.html');
-  await page.locator('#acesso-tecnico > summary').focus();
+  const formulario = page.locator('#login-form');
+  await expect(page.locator('#login-title')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#google-login-submit')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#acesso-interno > summary')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#acesso-tecnico > summary')).toBeFocused();
   await page.keyboard.press('Enter');
-  await page.getByLabel('E-mail', { exact: true }).fill('equipe@example.test');
-  await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia');
-  await page.locator('#login-submit').click();
+  await page.keyboard.press('Tab');
+  await expect(formulario.getByLabel('E-mail', { exact: true })).toBeFocused();
+  await page.keyboard.type('equipe@example.test');
+  await page.keyboard.press('Tab');
+  await expect(formulario.getByLabel('Senha', { exact: true })).toBeFocused();
+  await page.keyboard.type('senha-ficticia');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#toggle-password')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#login-submit')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#login-feedback')).toContainText('Entrada não autorizada');
-  await expect(page.locator('#login-feedback')).toBeInViewport();
+  await expect(page.locator('#login-feedback')).toBeInViewport({ ratio: 0.95 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(700);
 });
 

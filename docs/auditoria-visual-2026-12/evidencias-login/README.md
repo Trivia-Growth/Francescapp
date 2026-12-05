@@ -1,5 +1,7 @@
 # Redesign do login · evidências para aceite
 
+O pedido mais recente resultou na [entrada em tela inteira](tela-inteira/README.md). Abaixo estão as evidências da versão anterior do PR.
+
 [PR #213](https://github.com/Trivia-Growth/Francescapp/pull/213) · OpenSpec `redesign-experiencia-francescato`, tarefa L1 · base `c90a3448`
 
 | Evidência | Celular · 390 × 844 | Desktop · 1440 × 900 |

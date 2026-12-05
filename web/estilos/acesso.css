@@ -12,27 +12,35 @@ body:has(#login-view:not([hidden])) #conteudo {
   flex-direction: column;
   min-height: 0;
 }
-body:has(#login-view:not([hidden])) #rodape {
-  display: none;
-}
 body:has(#login-view:not([hidden])) noscript p {
   background: var(--white);
 }
 
 #topo-acesso {
   background: var(--primary);
-  padding: var(--espaco-3) var(--espaco-4);
+  color: var(--white);
+  border-block-end: 1px solid var(--ouro-fosco);
+  padding: max(var(--espaco-2), env(safe-area-inset-top))
+    max(var(--espaco-4), env(safe-area-inset-right), calc((100% - 1120px) / 2)) var(--espaco-2)
+    max(var(--espaco-4), env(safe-area-inset-left), calc((100% - 1120px) / 2));
+  min-height: var(--altura-barra-movel);
 }
 body:has(#login-view:not([hidden])) #topo-acesso {
   background: transparent;
+  border: 0;
   padding: max(var(--espaco-4), env(safe-area-inset-top))
     max(var(--acesso-recuo), env(safe-area-inset-right)) var(--espaco-2)
     max(var(--acesso-recuo), env(safe-area-inset-left));
 }
 .acesso-assinatura {
   display: block;
-  width: 172px;
+  width: 148px;
   height: auto;
+}
+.acesso-marca-produto {
+  border-inline-start: 1px solid var(--ouro-fosco);
+  padding-inline-start: var(--espaco-4);
+  font: 500 var(--texto-1) / 1.35 var(--font-body);
 }
 body:has(#login-view:not([hidden])) .acesso-assinatura {
   width: clamp(11.5rem, 20vw, 17rem);
@@ -70,8 +78,8 @@ body:has(#login-view:not([hidden])) .acesso-assinatura {
   background: linear-gradient(
       166deg,
       var(--primary),
-      color-mix(in srgb, var(--primary) 87%, transparent) 44%,
-      transparent 75%
+      color-mix(in srgb, var(--primary) 87%, transparent) 35%,
+      transparent 67%
     ), linear-gradient(0deg, color-mix(in srgb, var(--wash) 40%, transparent), transparent 68%);
 }
 
@@ -126,6 +134,18 @@ body:has(#login-view:not([hidden])) .acesso-assinatura {
 }
 .acesso-cartao #google-login-submit {
   width: 100%;
+}
+/* Depois de recusar uma entrada, o foco pode voltar para o e-mail e rolar o cartão.
+   Mantém o anúncio do erro visível sem alterar os eventos ou a região aria-live. */
+.acesso-formas :is(#login-feedback, #interno-feedback):not(:empty) {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: var(--espaco-1);
+  background: var(--white);
+}
+.acesso-cartao:has(:is(#login-feedback, #interno-feedback):not(:empty)) {
+  scroll-padding-block-end: var(--espaco-8);
 }
 .acesso-nota-google {
   margin-block: var(--espaco-2) var(--espaco-3);
@@ -215,12 +235,48 @@ body:has(#login-view:not([hidden])) .acesso-assinatura {
   }
 }
 
+@media (min-width: 860px) {
+  #topo-acesso {
+    min-height: var(--altura-barra);
+  }
+}
+
 @media (max-width: 699px) {
   .acesso-cartao {
     width: 100%;
   }
   .acesso-rodape p {
     min-block-size: 2.9em;
+  }
+}
+
+@media (max-width: 360px) {
+  body:has(#login-view:not([hidden])) {
+    --acesso-recuo: var(--espaco-3);
+  }
+  body:has(#login-view:not([hidden])) #topo-acesso {
+    padding-block-start: max(var(--espaco-3), env(safe-area-inset-top));
+  }
+  body:has(#login-view:not([hidden])) .acesso-assinatura {
+    width: 10.5rem;
+  }
+  #login-title {
+    font-size: 2.25rem;
+  }
+  .acesso-apresentacao p {
+    margin-block-start: var(--espaco-2);
+  }
+  .acesso-cartao {
+    padding: var(--espaco-3);
+  }
+  .acesso-cartao h2 {
+    margin-block-end: var(--espaco-2);
+  }
+  .acesso-cartao #google-login-submit {
+    padding-inline: var(--espaco-2);
+  }
+  .acesso-nota-google {
+    margin-block-end: var(--espaco-2);
   }
 }
 
