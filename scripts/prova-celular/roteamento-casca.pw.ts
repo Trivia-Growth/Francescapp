@@ -327,6 +327,7 @@ test('falha dos filtros preserva a Carteira e a navegação', async ({ page }) =
     rota.fulfill({
       contentType: 'application/javascript',
       body: `export function SinalCarteira() { return null; }
+        export function filtroRapidoDeAtencao() { return false; }
         export function BarraFiltrosCarteira() {
           window.filtrosFalharam = true;
           throw new Error('Falha fictícia nos filtros');
