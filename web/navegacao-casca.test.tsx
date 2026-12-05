@@ -471,8 +471,8 @@ it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu di
     'Extrato da família',
     'Valor por turno',
     'Despesas do caso',
-    'Notas fiscais',
     'Apuração',
+    'Notas fiscais',
   ]);
   expect(
     within(lateral).getByRole('link', { name: 'Despesas do caso' }).getAttribute('aria-current'),
