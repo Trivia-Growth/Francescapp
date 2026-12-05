@@ -273,6 +273,11 @@ try {
     const plano = pagina.getByRole('region', { name: 'Revisão do plano', exact: true });
     await expect(plano.getByText(/Primeira revisão prevista/)).toBeVisible();
     await expect(plano.getByText(/Revisão vencida/)).toBeVisible();
+    assert.ok(
+      await plano.evaluate(
+        (painel) => Number.parseFloat(getComputedStyle(painel).paddingInlineStart) >= 16,
+      ),
+    );
     await expect(
       pagina.getByText('Ampliar a autonomia na rotina da manhã', { exact: true }),
     ).toBeVisible();
