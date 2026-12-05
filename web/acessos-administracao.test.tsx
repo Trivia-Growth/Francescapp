@@ -154,7 +154,14 @@ it('limpa senha antes da chamada e cerca resposta perdida sem repetir escrita, i
 it('cria conta interna do Financeiro com o escopo próprio, sem mandar conceder caso', async () => {
   const p = preparar();
   await vi.waitFor(() => expect(p.raiz.textContent).toContain('Acessos consultados'));
+  preencher(p.raiz, 'Como', 'google_workspace');
   preencher(p.raiz, 'Função', 'financeiro');
+  // Google não é caminho desta conta: a escolha anterior é desfeita e a opção fica indisponível.
+  expect(campo(p.raiz, 'Como').value).toBe('');
+  expect(
+    campo(p.raiz, 'Como').querySelector<HTMLOptionElement>('option[value="google_workspace"]')
+      ?.disabled,
+  ).toBe(true);
   const dica = 'Acesso só ao financeiro de todos os casos, sem conteúdo clínico';
   expect(p.raiz.textContent).toContain(dica);
   for (const [nome, valor] of [

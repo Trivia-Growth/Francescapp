@@ -5,17 +5,22 @@
 --
 -- Fase A: a Administradora cria a conta interna `financeiro` pelo caminho de Acessos (reserva e
 -- confirmação atestadas); sem e-mail confirmado a entrada é recusada; depois do OTP a entrada por
--- senha devolve perfil e função `financeiro`; cada passo auditado. Quem não é Administrador não cria.
--- Fase B: a conta interna opera o financeiro de todos os casos sem vínculo (despesa, comprovante,
--- valor, apuração, catálogo) e é negada no clínico, mesmo com vínculo forçado; vínculo novo é
--- recusado; a contraprova (profissional vinculado) lê o clínico; Acessos continua só do Administrador.
--- Fase C: profissional interno sem a marca segue fora do financeiro; o gate do turno não vê a
--- conta Financeiro interna.
--- Fase D: revogação da concessão, da sessão e desativação da conta cortam o financeiro e a
--- entrada nova; desfeitas, a mesma sessão volta a operar (a negativa veio da revogação).
+-- senha devolve perfil e função `financeiro`; cada passo auditado. Quem não é Administrador (nem a
+-- própria conta Financeiro) não cria; Financeiro gerenciado por Google é entrada inválida.
+-- Fase B: a conta interna opera o financeiro de todos os casos sem vínculo (despesas conferidas por
+-- identificador, comprovante pela decisão que as policies chamam, valor, apuração,
+-- catálogo) e é negada no clínico, mesmo com vínculo forçado; vínculo novo é recusado; contraprovas
+-- (profissional Google e profissional INTERNO, ambos vinculados) leem o clínico.
+-- Fase C: profissional interno vinculado só entra no financeiro com a marca, e só no caso dele;
+-- família interna fica fora; o gate do turno não vê a conta Financeiro interna.
+-- Fase D: um fator por vez, sempre na mesma conta e sessão, desfeito e reconferido: concessão
+-- revogada e conta desativada cortam o financeiro e a entrada nova; sessão revogada, encerrada ou
+-- expirada corta só aquela sessão (uma entrada nova legítima é admitida e a antiga segue negada);
+-- e-mail trocado ou desconfirmado no Auth, OTP no lugar da senha e sessão de outra pessoa negados.
 -- Fase E: conversão continua coerente: recusada para a conta Financeiro interna e para conta
--- interna de profissional marcada; nada muda nelas.
--- Fase F: reversão (rascunho) no mesmo banco descartável.
+-- interna de profissional marcada; a conta Financeiro não converte ninguém; nada muda nelas.
+-- Fase F: reversão (rascunho) como `postgres`: recusa com conta Financeiro existente; sem ela,
+-- desfaz e preserva dono, ACL, SECURITY e configuração das funções.
 -- Dados fictícios; Vault com chave fictícia; Auth com stand-ins.
 \c - supabase_admin
 begin;
@@ -69,7 +74,7 @@ end $$;
 create function pg_temp.fai_rpc(ator uuid,sid uuid,wrapper text,acao text,e jsonb) returns jsonb language plpgsql as $$
 declare t jsonb; r jsonb; req uuid:=gen_random_uuid();
 begin
- perform pg_temp.fai_claims(ator,sid,pg_temp.fai_metodo(ator));
+ perform pg_temp.fai_claims(ator,sid,coalesce(nullif(current_setting('fai.metodo',true),''),pg_temp.fai_metodo(ator)));
  t:=pg_temp.fai_assinar(jsonb_build_object('request_id',req)||e,acao);
  begin
   set local role authenticated;
@@ -80,6 +85,15 @@ begin
   r:=jsonb_build_object('excecao',sqlstate,'mensagem',sqlerrm);
  end;
  return coalesce(r,'{}'::jsonb)||jsonb_build_object('fai_req',req);
+end $$;
+create function pg_temp.fai_falhar(rotulo text) returns void language plpgsql as $$ begin raise exception '%',rotulo; end $$;
+-- Comprovante: a decisão que as policies do Storage chamam, com as claims do ator. Limitação: o
+-- ensaio de produção não tem o schema storage, e `authenticated` não tem USAGE em `operacao` nele
+-- (observação anterior a esta fatia, registrada no estado); a prova é da decisão, não da policy.
+create function pg_temp.fai_comprovante(ator uuid,sid uuid,nome text) returns bigint language plpgsql as $$
+begin
+ perform pg_temp.fai_claims(ator,sid,pg_temp.fai_metodo(ator));
+ return case when operacao.objeto_comprovante_autorizado('financeiro-comprovantes',nome,false) then 1 else 0 end;
 end $$;
 create function pg_temp.fai_ok(r jsonb,rotulo text) returns jsonb language plpgsql as $$
 begin
@@ -185,8 +199,13 @@ insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usu
  ('65000000-0000-4000-8000-00000000000c','64000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-00000000000c','61000000-0000-4000-8000-00000000000a',pg_temp.fai_env());
 insert into financeiro.despesa_lancamento(id,despesa_id,versao,paciente_id,descricao_cifrada,valor_centavos,data,responsavel_usuario_id,
  autorizacao_cifrada,comprovante_objeto_nome,comprovante_mime,comprovante_tamanho_bytes,comprovante_digest,autor_usuario_id)
- values('68000000-0000-4000-8000-000000000002','68000000-0000-4000-8000-000000000002',1,'64000000-0000-4000-8000-000000000002',pg_temp.fai_env(),900,
+ values('68000000-0000-4000-8000-000000000001','68000000-0000-4000-8000-000000000001',1,'64000000-0000-4000-8000-000000000001',pg_temp.fai_env(),700,
+ '2026-12-01','61000000-0000-4000-8000-00000000000a',pg_temp.fai_env(),'fai-d1','application/pdf',10,repeat('d',43),'61000000-0000-4000-8000-00000000000a'),
+ ('68000000-0000-4000-8000-000000000002','68000000-0000-4000-8000-000000000002',1,'64000000-0000-4000-8000-000000000002',pg_temp.fai_env(),900,
  '2026-12-01','61000000-0000-4000-8000-00000000000a',pg_temp.fai_env(),'fai-d2','application/pdf',10,repeat('d',43),'61000000-0000-4000-8000-00000000000a');
+-- Atributos de catálogo das duas funções trocadas (depois da migration): a reversão os preserva.
+create temp table fai_atributos as select p.oid::regprocedure::text assinatura, p.proowner, p.proacl::text acl, p.prosecdef, p.proconfig
+ from pg_proc p where p.oid in ('operacao.financeiro_audiencia_privada(uuid,uuid)'::regprocedure,'api.acesso_gerenciado_privado(jsonb)'::regprocedure);
 
 -- FASE A ------------------------------------------------------------------------------------
 do $$
@@ -194,7 +213,8 @@ declare a uuid:='61000000-0000-4000-8000-00000000000a'; sa uuid:='62000000-0000-
  q uuid:='61000000-0000-4000-8000-00000000000c'; sq uuid:='62000000-0000-4000-8000-00000000000c';
  f uuid:='61000000-0000-4000-8000-0000000000f1'; sf uuid:='62000000-0000-4000-8000-0000000000f1'; opf uuid:='63000000-0000-4000-8000-0000000000f1';
  p uuid:='61000000-0000-4000-8000-0000000000b1'; sp uuid:='62000000-0000-4000-8000-0000000000b1'; opp uuid:='63000000-0000-4000-8000-0000000000b1';
- opx uuid:='63000000-0000-4000-8000-0000000000e1'; r jsonb; sessao jsonb;
+ g uuid:='61000000-0000-4000-8000-0000000000d1'; sg uuid:='62000000-0000-4000-8000-0000000000d1'; opg uuid:='63000000-0000-4000-8000-0000000000d1';
+ opx uuid:='63000000-0000-4000-8000-0000000000e1'; opy uuid:='63000000-0000-4000-8000-0000000000e2'; r jsonb; sessao jsonb;
 begin
  -- Quem não é Administrador não cria conta Financeiro: nem o profissional, nem (depois) a própria.
  r:=pg_temp.fai_rpc(q,sq,'acesso_gerenciado_privado','api.reservar_acesso_gerenciado',jsonb_build_object(
@@ -224,9 +244,30 @@ begin
  end if;
  sessao:=pg_temp.fai_criar_interno(a,sa,'profissional','profissional.interno@example.test',opp,p,sp);
  if sessao#>>'{usuario,perfil}' is distinct from 'profissional' then raise exception 'A_SESSAO_PROFISSIONAL %',sessao; end if;
- -- A própria conta Financeiro não administra Acessos.
+ sessao:=pg_temp.fai_criar_interno(a,sa,'familia','familia.interna@example.test',opg,g,sg);
+ if sessao#>>'{usuario,perfil}' is distinct from 'familia' then raise exception 'A_SESSAO_FAMILIA %',sessao; end if;
+ -- A própria conta Financeiro não administra Acessos: nem lista, nem reserva válida.
  r:=pg_temp.fai_rpc(f,sf,'acesso_gerenciado_privado','api.listar_acessos_gerenciados','{}'::jsonb);
  perform pg_temp.fai_negado(r,'A_FINANCEIRO_LISTA_ACESSOS');
+ r:=pg_temp.fai_rpc(f,sf,'acesso_gerenciado_privado','api.reservar_acesso_gerenciado',jsonb_build_object(
+  'operacao_id',opx,'usuario_id',gen_random_uuid(),'nome_cifrado',pg_temp.fai_env(),'email_cifrado',pg_temp.fai_env(),
+  'motivo_cifrado',pg_temp.fai_env(),'email_hmac',pg_temp.fai_hmac('outro.financeiro@example.test'),'funcao','financeiro','metodo','interno',
+  'chave_idempotencia','fai-chave-'||opx,'digest_idempotencia',repeat('a',43),
+  'email_concessao_cifrado',pg_temp.fai_env(),'motivo_concessao_cifrado',pg_temp.fai_env()));
+ perform pg_temp.fai_negado(r,'A_FINANCEIRO_CRIA_FINANCEIRO');
+ if exists(select 1 from identidade.acesso_gerenciado where operacao_id=opx) then raise exception 'A_FINANCEIRO_RESERVOU'; end if;
+ -- Financeiro gerenciado por Google: entrada inválida mesmo para a Administradora (o caminho
+ -- Google do Financeiro é o convite de Equipe do #219).
+ r:=pg_temp.fai_rpc(a,sa,'acesso_gerenciado_privado','api.reservar_acesso_gerenciado',jsonb_build_object(
+  'operacao_id',opy,'nome_cifrado',pg_temp.fai_env(),'email_cifrado',pg_temp.fai_env(),
+  'motivo_cifrado',pg_temp.fai_env(),'email_hmac',pg_temp.fai_hmac('google.financeiro@example.test'),'funcao','financeiro',
+  'metodo','google_workspace','dominio_email','example.test',
+  'chave_idempotencia','fai-chave-'||opy,'digest_idempotencia',repeat('a',43),
+  'email_concessao_cifrado',pg_temp.fai_env(),'motivo_concessao_cifrado',pg_temp.fai_env()));
+ if r#>>'{erro,codigo}' is distinct from 'entrada_invalida' or exists(select 1 from identidade.acesso_gerenciado where operacao_id=opy)
+  or exists(select 1 from identidade.concessao_equipe where id=opy) then
+  raise exception 'A_FINANCEIRO_GOOGLE_GERENCIADO %',r;
+ end if;
  raise notice 'FASE_A_CRIACAO_E_ENTRADA_OK';
 end $$;
 
@@ -234,14 +275,18 @@ end $$;
 do $$
 declare f uuid:='61000000-0000-4000-8000-0000000000f1'; sf uuid:='62000000-0000-4000-8000-0000000000f1';
  q uuid:='61000000-0000-4000-8000-00000000000c'; sq uuid:='62000000-0000-4000-8000-00000000000c';
+ p uuid:='61000000-0000-4000-8000-0000000000b1'; sp uuid:='62000000-0000-4000-8000-0000000000b1';
  p1 uuid:='64000000-0000-4000-8000-000000000001'; p2 uuid:='64000000-0000-4000-8000-000000000002'; r jsonb; k text;
 begin
- perform pg_temp.fai_ok(pg_temp.fai_despesa(f,sf,'consultar',p1),'B_DESPESA_P1');
+ -- Despesas conferidas pelo identificador semeado em cada caso, com a leitura auditada.
+ r:=pg_temp.fai_ok(pg_temp.fai_despesa(f,sf,'consultar',p1),'B_DESPESA_P1');
+ if jsonb_array_length(r->'dados')<>1 or position('68000000-0000-4000-8000-000000000001' in (r->'dados')::text)=0 then raise exception 'B_DESPESA_P1_LINHAS %',r; end if;
+ if not exists(select 1 from auditoria.evento where request_id=(r->>'fai_req')::uuid and resultado='permitido') then raise exception 'B_DESPESA_SEM_AUDITORIA'; end if;
  r:=pg_temp.fai_ok(pg_temp.fai_despesa(f,sf,'consultar',p2),'B_DESPESA_P2');
- if jsonb_array_length(r->'dados')<>1 then raise exception 'B_DESPESA_P2_LINHAS %',r; end if;
+ if jsonb_array_length(r->'dados')<>1 or position('68000000-0000-4000-8000-000000000002' in (r->'dados')::text)=0 then raise exception 'B_DESPESA_P2_LINHAS %',r; end if;
  perform pg_temp.fai_ok(pg_temp.fai_despesa(f,sf,'registrar',p2),'B_REGISTRO_P2');
- perform pg_temp.fai_claims(f,sf,'password');
- if operacao.objeto_comprovante_autorizado('financeiro-comprovantes','fai-d2',false) is not true then raise exception 'B_COMPROVANTE'; end if;
+ if pg_temp.fai_comprovante(f,sf,'fai-d2')<>1 then raise exception 'B_COMPROVANTE_STORAGE'; end if;
+ if pg_temp.fai_comprovante(q,sq,'fai-d2')<>0 then raise exception 'B_COMPROVANTE_STORAGE_SEM_MARCA'; end if;
  perform pg_temp.fai_ok(pg_temp.fai_rpc(f,sf,'financeiro_valor_privado','api.consultar_valor_acordado',
   jsonb_build_object('profissional_usuario_id',q)),'B_VALOR');
  perform pg_temp.fai_ok(pg_temp.fai_rpc(f,sf,'financeiro_apuracao_privado','api.consultar_apuracao_repasse',
@@ -262,9 +307,17 @@ begin
  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
   values('65000000-0000-4000-8000-0000000000f1',p1,f,'61000000-0000-4000-8000-00000000000a',pg_temp.fai_env());
  set local session_replication_role = origin;
+ -- Contraprovas: profissional Google e profissional INTERNO (mesmo método de entrada que o
+ -- Financeiro), ambos vinculados a P1: a negativa abaixo isola o perfil, não o método.
+ insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+  values('65000000-0000-4000-8000-0000000000b1',p1,p,'61000000-0000-4000-8000-00000000000a',pg_temp.fai_env());
  r:=pg_temp.fai_clinicas(q,sq,p1);
  for k in select jsonb_object_keys(r) loop
   if r#>>array[k,'ok'] is distinct from 'true' then raise exception 'B_CONTRAPROVA_%: %',upper(k),r->k; end if;
+ end loop;
+ r:=pg_temp.fai_clinicas(p,sp,p1);
+ for k in select jsonb_object_keys(r) loop
+  if r#>>array[k,'ok'] is distinct from 'true' then raise exception 'B_CONTRAPROVA_INTERNA_%: %',upper(k),r->k; end if;
  end loop;
  r:=pg_temp.fai_clinicas(f,sf,p1);
  for k in select jsonb_object_keys(r) loop perform pg_temp.fai_negado(r->k,'B_'||upper(k)); end loop;
@@ -276,43 +329,85 @@ end $$;
 do $$
 declare f uuid:='61000000-0000-4000-8000-0000000000f1';
  p uuid:='61000000-0000-4000-8000-0000000000b1'; sp uuid:='62000000-0000-4000-8000-0000000000b1';
- p2 uuid:='64000000-0000-4000-8000-000000000002';
+ g uuid:='61000000-0000-4000-8000-0000000000d1'; sg uuid:='62000000-0000-4000-8000-0000000000d1';
+ opp uuid:='63000000-0000-4000-8000-0000000000b1';
+ p1 uuid:='64000000-0000-4000-8000-000000000001'; p2 uuid:='64000000-0000-4000-8000-000000000002'; r jsonb;
 begin
- perform pg_temp.fai_negado(pg_temp.fai_despesa(p,sp,'consultar',p2),'C_PROFISSIONAL_INTERNO_DESPESA');
+ -- Profissional interno vinculado a P1 (fase B): sem a marca, nem o caso dele.
+ perform pg_temp.fai_negado(pg_temp.fai_despesa(p,sp,'consultar',p1),'C_PROFISSIONAL_INTERNO_SEM_MARCA_P1');
  perform pg_temp.fai_negado(pg_temp.fai_catalogo(p,sp),'C_PROFISSIONAL_INTERNO_CATALOGO');
+ -- Com a marca: o caso vinculado sim, o outro não (regra de 02/12/2026, agora pela entrada interna).
+ update identidade.concessao_equipe set habilitado_financeiro=true where id=opp;
+ r:=pg_temp.fai_ok(pg_temp.fai_despesa(p,sp,'consultar',p1),'C_PROFISSIONAL_INTERNO_MARCADO_P1');
+ if position('68000000-0000-4000-8000-000000000001' in (r->'dados')::text)=0 then raise exception 'C_MARCADO_P1_LINHAS %',r; end if;
+ perform pg_temp.fai_negado(pg_temp.fai_despesa(p,sp,'consultar',p2),'C_PROFISSIONAL_INTERNO_MARCADO_P2');
+ update identidade.concessao_equipe set habilitado_financeiro=false where id=opp;
+ perform pg_temp.fai_negado(pg_temp.fai_despesa(p,sp,'consultar',p1),'C_PROFISSIONAL_INTERNO_DESMARCADO_P1');
+ -- Família interna, com sessão válida: fora do financeiro.
+ perform pg_temp.fai_negado(pg_temp.fai_despesa(g,sg,'consultar',p1),'C_FAMILIA_INTERNA_DESPESA');
+ perform pg_temp.fai_negado(pg_temp.fai_catalogo(g,sg),'C_FAMILIA_INTERNA_CATALOGO');
+ if pg_temp.fai_comprovante(g,sg,'fai-d2')<>0 then raise exception 'C_FAMILIA_INTERNA_COMPROVANTE'; end if;
  if identidade.concessao_interna_ativa('63000000-0000-4000-8000-0000000000f1',f) then raise exception 'C_GATE_TURNO_VE_FINANCEIRO'; end if;
  if not identidade.concessao_interna_ativa('63000000-0000-4000-8000-0000000000b1',p) then raise exception 'C_GATE_TURNO_CONTRAPROVA'; end if;
  raise notice 'FASE_C_PROFISSIONAL_INTERNO_E_TURNO_OK';
 end $$;
 
 -- FASE D ------------------------------------------------------------------------------------
--- Cada revogação roda numa subtransação desfeita no fim; a negativa e a auditoria são
--- conferidas dentro dela. Depois de desfeita, a mesma sessão volta a operar.
+-- Um fator por vez, numa subtransação desfeita no fim; a negativa e a auditoria são conferidas
+-- dentro dela. Depois de desfeita, a mesma sessão volta a operar (a negativa veio do fator).
+-- Revogar UMA sessão corta só aquela sessão (como nas demais contas internas); cortar a entrada
+-- da pessoa é revogar a concessão ou desativar a conta.
 do $$
 declare a uuid:='61000000-0000-4000-8000-00000000000a';
  f uuid:='61000000-0000-4000-8000-0000000000f1'; sf uuid:='62000000-0000-4000-8000-0000000000f1';
+ sq uuid:='62000000-0000-4000-8000-00000000000c';
  sf2 uuid:='62000000-0000-4000-8000-0000000000f2'; opf uuid:='63000000-0000-4000-8000-0000000000f1';
- p2 uuid:='64000000-0000-4000-8000-000000000002'; r jsonb; caso text;
+ p2 uuid:='64000000-0000-4000-8000-000000000002'; r jsonb; caso text; nova jsonb;
 begin
  insert into auth.sessions(id,user_id) values(sf2,f);
- foreach caso in array array['concessao','sessao','conta'] loop
+ -- Sem mutação: OTP no lugar da senha, sessão de outra pessoa e sessão inexistente.
+ perform set_config('fai.metodo','otp',true);
+ perform pg_temp.fai_negado(pg_temp.fai_despesa(f,sf,'consultar',p2),'D_OTP_COMO_SENHA');
+ perform set_config('fai.metodo','',true);
+ if pg_temp.fai_admitir(f,sf2,'otp') is not null then raise exception 'D_OTP_ADMITIDO'; end if;
+ perform pg_temp.fai_negado(pg_temp.fai_despesa(f,sq,'consultar',p2),'D_SESSAO_ALHEIA');
+ perform pg_temp.fai_negado(pg_temp.fai_despesa(f,gen_random_uuid(),'consultar',p2),'D_SESSAO_INEXISTENTE');
+ perform pg_temp.fai_ok(pg_temp.fai_despesa(f,sf,'consultar',p2),'D_BASE');
+ foreach caso in array array['concessao','conta','email_alterado','email_nao_confirmado','sessao','encerrada','expirada'] loop
   begin
    if caso='concessao' then
     update identidade.concessao_equipe set estado='revogada',revogada_em=clock_timestamp(),revogada_por_usuario_id=a,
      motivo_revogacao_cifrado=pg_temp.fai_env(),versao=versao+1 where id=opf;
+   elsif caso='conta' then
+    update public.usuario set ativo=false,versao=versao+1 where id=f;
+   elsif caso='email_alterado' then
+    update auth.users set email='trocado.financeiro@example.test' where id=f;
+   elsif caso='email_nao_confirmado' then
+    update auth.users set email_confirmed_at=null where id=f;
    elsif caso='sessao' then
     update identidade.sessao set revogada_em=clock_timestamp(),revogada_por_usuario_id=a,
      motivo_revogacao_cifrado=pg_temp.fai_env() where session_id=sf;
+   elsif caso='encerrada' then
+    update identidade.sessao set encerrada_em=clock_timestamp() where session_id=sf;
    else
-    update public.usuario set ativo=false,versao=versao+1 where id=f;
+    update auth.sessions set not_after=clock_timestamp()-interval '1 minute' where id=sf;
    end if;
+   if not found then raise exception 'D_%_FIXTURE_SEM_EFEITO',upper(caso); end if;
    r:=pg_temp.fai_despesa(f,sf,'consultar',p2);
    perform pg_temp.fai_negado(r,'D_'||upper(caso));
    if not exists(select 1 from auditoria.evento where request_id=(r->>'fai_req')::uuid and resultado='negado') then
     raise exception 'D_%_SEM_AUDITORIA',upper(caso);
    end if;
    perform pg_temp.fai_negado(pg_temp.fai_catalogo(f,sf),'D_'||upper(caso)||'_CATALOGO');
-   if caso<>'sessao' and pg_temp.fai_admitir(f,sf2,'password') is not null then raise exception 'D_%_ENTRADA_NOVA',upper(caso); end if;
+   nova:=pg_temp.fai_admitir(f,sf2,'password');
+   if caso in ('sessao','encerrada','expirada') then
+    -- Só aquela sessão caiu: a entrada nova legítima é admitida e opera; a antiga segue negada.
+    if nova#>>'{usuario,perfil}' is distinct from 'financeiro' then raise exception 'D_%_ENTRADA_NOVA_RECUSADA %',upper(caso),nova; end if;
+    perform pg_temp.fai_ok(pg_temp.fai_despesa(f,sf2,'consultar',p2),'D_'||upper(caso)||'_SESSAO_NOVA');
+    perform pg_temp.fai_negado(pg_temp.fai_despesa(f,sf,'consultar',p2),'D_'||upper(caso)||'_ANTIGA_APOS_NOVA');
+   elsif nova is not null then
+    raise exception 'D_%_ENTRADA_NOVA %',upper(caso),nova;
+   end if;
    raise exception using message='FAI_DESFAZER';
   exception when raise_exception then
    if sqlerrm<>'FAI_DESFAZER' then raise; end if;
@@ -325,9 +420,21 @@ end $$;
 -- FASE E ------------------------------------------------------------------------------------
 do $$
 declare a uuid:='61000000-0000-4000-8000-00000000000a'; sa uuid:='62000000-0000-4000-8000-00000000000a';
+ f uuid:='61000000-0000-4000-8000-0000000000f1'; sf uuid:='62000000-0000-4000-8000-0000000000f1';
  opf uuid:='63000000-0000-4000-8000-0000000000f1'; opp uuid:='63000000-0000-4000-8000-0000000000b1';
  p uuid:='61000000-0000-4000-8000-0000000000b1'; r jsonb; versao integer;
+ rr uuid:='61000000-0000-4000-8000-0000000000c2'; cr uuid;
 begin
+ -- A conta Financeiro não converte ninguém: alvo conversível (Google, marcado, sem vínculo).
+ cr:=pg_temp.fai_ator(rr,'62000000-0000-4000-8000-0000000000c2','profissional');
+ update identidade.concessao_equipe set habilitado_financeiro=true where id=cr returning habilitacao_financeira_versao into versao;
+ perform pg_temp.fai_negado(pg_temp.fai_converter(f,sf,cr,versao,'fai-conv-por-f'),'E_FINANCEIRO_CONVERTE');
+ if (select perfil from public.usuario where id=rr) is distinct from 'profissional'
+  or (select perfil from identidade.concessao_equipe where id=cr) is distinct from 'profissional' then
+  raise exception 'E_ALVO_ALTERADO_POR_FINANCEIRO';
+ end if;
+ -- Contraprova: o mesmo alvo é conversível pela Administradora (a negativa acima veio do ator).
+ perform pg_temp.fai_ok(pg_temp.fai_converter(a,sa,cr,versao,'fai-conv-por-a'),'E_ADMIN_CONVERTE');
  r:=pg_temp.fai_converter(a,sa,opf,0,'fai-conv-f');
  if r#>>'{erro,codigo}' is distinct from 'conflito' then raise exception 'E_CONVERTER_FINANCEIRO_INTERNO %',r; end if;
  -- Conta interna de profissional, marcada no financeiro: continua não convertível (a função do
@@ -335,19 +442,46 @@ begin
  update identidade.concessao_equipe set habilitado_financeiro=true where id=opp returning habilitacao_financeira_versao into versao;
  r:=pg_temp.fai_converter(a,sa,opp,versao,'fai-conv-p');
  if r#>>'{erro,codigo}' is distinct from 'conflito' then raise exception 'E_CONVERTER_PROFISSIONAL_INTERNO %',r; end if;
- if (select perfil from public.usuario where id=p)<>'profissional'
-  or (select perfil from identidade.concessao_equipe where id=opp)<>'profissional'
-  or (select funcao from identidade.acesso_gerenciado where operacao_id=opp)<>'profissional' then
+ if (select perfil from public.usuario where id=p) is distinct from 'profissional'
+  or (select perfil from identidade.concessao_equipe where id=opp) is distinct from 'profissional'
+  or (select funcao from identidade.acesso_gerenciado where operacao_id=opp) is distinct from 'profissional' then
   raise exception 'E_CONTA_ALTERADA';
  end if;
  raise notice 'FASE_E_CONVERSAO_COERENTE_OK';
 end $$;
 
 -- FASE F ------------------------------------------------------------------------------------
--- A reversão recusa enquanto houver conta Financeiro interna; aqui ela é retirada antes.
-delete from identidade.acesso_gerenciado where funcao='financeiro';
+-- Como `postgres`, o papel indicado no rascunho. Primeiro o freio: com a conta Financeiro
+-- existente, a reversão tem de falhar. Os erros impressos aqui são esperados; o \if confere
+-- que houve falha (sem o freio, todos os comandos passariam e ERROR ficaria falso).
+do $$ begin raise notice 'F_FREIO_ERROS_ESPERADOS_A_SEGUIR_OK'; end $$;
+savepoint fai_freio;
+set local role postgres;
+\set ON_ERROR_STOP off
 \i /repo/supabase/drafts/20261210100000_financeiro_acesso_interno_rollback.sql
+\set ON_ERROR_STOP on
+\if :ERROR
+rollback to savepoint fai_freio;
 do $$ begin
+ if position('contexto_interno' in (select prosrc from pg_proc where oid='operacao.financeiro_audiencia_privada(uuid,uuid)'::regprocedure))=0 then
+  raise exception 'F_FREIO_DESFEZ_ALGO';
+ end if;
+ raise notice 'FASE_F_FREIO_OK';
+end $$;
+\else
+rollback to savepoint fai_freio;
+select pg_temp.fai_falhar('F_FREIO_NAO_DISPAROU');
+\endif
+-- Sem conta Financeiro, a reversão passa como `postgres`.
+delete from identidade.acesso_gerenciado where funcao='financeiro';
+set local role postgres;
+\i /repo/supabase/drafts/20261210100000_financeiro_acesso_interno_rollback.sql
+reset role;
+do $$ begin
+ if exists(select 1 from fai_atributos a join pg_proc p on p.oid=a.assinatura::regprocedure
+   where p.proowner<>a.proowner or p.proacl::text is distinct from a.acl or p.prosecdef<>a.prosecdef or p.proconfig is distinct from a.proconfig) then
+  raise exception 'F_ATRIBUTOS_NAO_PRESERVADOS';
+ end if;
  if position('contexto_interno' in (select prosrc from pg_proc where oid='operacao.financeiro_audiencia_privada(uuid,uuid)'::regprocedure))>0
   or position('''financeiro''' in (select prosrc from pg_proc where oid='api.acesso_gerenciado_privado(jsonb)'::regprocedure))>0
   or position('''financeiro''' in (select pg_get_constraintdef(oid) from pg_constraint where conname='acesso_gerenciado_funcao_check'))>0

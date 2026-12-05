@@ -5,14 +5,26 @@
 --
 -- Aborta se já houver acesso gerenciado com função `financeiro`: desfazer o esquema deixaria
 -- contas sem como entrar, e o que fazer com elas (revogar ou recriar por Google) é decisão do dono.
--- Provada antes da fase E de supabase/tests/financeiro_perfil_proprio_producao.sql e na fase E
--- de supabase/tests/financeiro_acesso_interno_producao.sql.
+-- Provada antes da fase E de supabase/tests/financeiro_perfil_proprio_producao.sql e na fase F
+-- de supabase/tests/financeiro_acesso_interno_producao.sql, como `postgres`.
 set local lock_timeout = '5s';
 
-do $$ begin
-  if exists(select 1 from identidade.acesso_gerenciado where funcao = 'financeiro') then
-    raise exception 'FAI_REVERSAO_COM_CONTAS_FINANCEIRO';
+-- A tabela tem FORCE RLS e nenhuma policy para `postgres`: a conferência roda como o dono de
+-- acessos, que enxerga todas as linhas. Lida como `postgres`, veria zero e liberaria em silêncio.
+do $$
+declare migrador text := current_user; tinha boolean := pg_has_role(current_user, 'ffcmapp_acessos_owner', 'SET');
+  ha_contas boolean;
+begin
+  if not tinha then
+    execute format('grant ffcmapp_acessos_owner to %I with inherit false, set true granted by %I', migrador, migrador);
   end if;
+  perform set_config('role', 'ffcmapp_acessos_owner', true);
+  select exists(select 1 from identidade.acesso_gerenciado where funcao = 'financeiro') into ha_contas;
+  perform set_config('role', migrador, true);
+  if not tinha then
+    execute format('revoke ffcmapp_acessos_owner from %I granted by %I', migrador, migrador);
+  end if;
+  if ha_contas then raise exception 'FAI_REVERSAO_COM_CONTAS_FINANCEIRO'; end if;
 end $$;
 
 create function pg_temp.fai_desfazer(p_assinatura text, p_atual text, p_anterior text) returns void
@@ -64,7 +76,7 @@ select pg_temp.fai_desfazer('operacao.financeiro_audiencia_privada(uuid,uuid)',
   $d$  return autorizado;$d$);
 
 select pg_temp.fai_desfazer('api.acesso_gerenciado_privado(jsonb)',
-  $a$e->>'funcao' not in ('administrador','case_manager','familia','profissional','financeiro')$a$,
+  $a$e->>'funcao' not in ('administrador','case_manager','familia','profissional','financeiro') or (e->>'funcao'='financeiro' and e->>'metodo' is distinct from 'interno')$a$,
   $d$e->>'funcao' not in ('administrador','case_manager','familia','profissional')$d$);
 
 do $$

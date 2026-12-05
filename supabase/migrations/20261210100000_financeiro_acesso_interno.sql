@@ -13,7 +13,9 @@ set local lock_timeout = '5s';
 --      `api.acesso_gerenciado_privado` aceita a função. A confirmação e o contexto de sessão já
 --      derivam o perfil da função sem lista fixa (`case_manager` vira `profissional`; as demais
 --      valem como perfil): a conta nasce com `public.usuario.perfil = 'financeiro'` e concessão
---      `financeiro`/`interno` vinculada, como o perfil do #219 já admite.
+--      `financeiro`/`interno` vinculada, como o perfil do #219 já admite. Só por e-mail e senha:
+--      a conta Financeiro por Google continua pelo convite de Equipe do #219, e a reserva
+--      gerenciada com função `financeiro` e método Google é entrada inválida.
 --   2. Audiência financeira (`operacao.financeiro_audiencia_privada`): ganha o caminho da conta
 --      interna. A autenticação vem do contexto compartilhado das contas gerenciadas
 --      (`identidade.contexto_acesso_vigente`: conta Auth confirmada, HMAC do e-mail aprovado,
@@ -83,7 +85,7 @@ end $f$;
 
 select pg_temp.fai_trocar('api.acesso_gerenciado_privado(jsonb)',
   $a$e->>'funcao' not in ('administrador','case_manager','familia','profissional')$a$,
-  $d$e->>'funcao' not in ('administrador','case_manager','familia','profissional','financeiro')$d$,
+  $d$e->>'funcao' not in ('administrador','case_manager','familia','profissional','financeiro') or (e->>'funcao'='financeiro' and e->>'metodo' is distinct from 'interno')$d$,
   1, $m$'profissional','financeiro')$m$);
 
 -- 2. Audiência financeira: caminho da conta interna ----------------------------------------

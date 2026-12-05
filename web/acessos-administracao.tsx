@@ -60,7 +60,7 @@ const escopoDaConta =
 // O perfil Financeiro não recebe concessão de caso (o banco recusa o vínculo): dizer que ele
 // "depende de concessão na Ficha" mandaria a Administradora procurar um passo que não existe.
 const escopoFinanceiro =
-  'Acesso só ao financeiro de todos os casos, sem conteúdo clínico e sem concessão na Ficha.';
+  'Acesso só ao financeiro de todos os casos, sem conteúdo clínico e sem concessão na Ficha. Entra por e-mail e senha; por Google, use o convite de Equipe.';
 
 function resultadoDaConta(estado: Acesso['estado'], funcao: FuncaoConta): string {
   const contaCriada =
@@ -553,7 +553,12 @@ export function TelaAcessos({
                 dica={funcao === 'financeiro' ? escopoFinanceiro : undefined}
                 required
                 value={funcao}
-                onChange={(evento) => definirFuncao(evento.currentTarget.value)}
+                onChange={(evento) => {
+                  const nova = evento.currentTarget.value;
+                  definirFuncao(nova);
+                  // Financeiro por Google entra pelo convite de Equipe; aqui só e-mail e senha.
+                  if (nova === 'financeiro' && metodo === 'google_workspace') definirMetodo('');
+                }}
                 classeEnvelope="mb-0"
               >
                 <option value="">Selecione a função</option>
@@ -579,7 +584,9 @@ export function TelaAcessos({
                 classeEnvelope="mb-0"
               >
                 <option value="">Selecione o método</option>
-                <option value="google_workspace">Google da organização</option>
+                <option value="google_workspace" disabled={funcao === 'financeiro'}>
+                  Google da organização
+                </option>
                 <option value="interno">E-mail e senha</option>
               </SelecaoAprimorada>
               {/* O campo continua montado quando o método não é interno, e apenas oculto:

@@ -12,9 +12,9 @@ O caderno de teste de domingo (07/12) precisa da conta do Financeiro com usuári
 
 ## What Changes
 
-- Função `financeiro` no acesso gerenciado e na reserva atestada (só o Administrador reserva). A confirmação e o contexto de sessão já derivam o perfil da função: a conta nasce `financeiro`, com concessão `financeiro`/`interno` vinculada.
+- Função `financeiro` no acesso gerenciado e na reserva atestada (só o Administrador reserva, e só pelo método e-mail e senha: Financeiro por Google segue o convite de Equipe do #219). A confirmação e o contexto de sessão já derivam o perfil da função: a conta nasce `financeiro`, com concessão `financeiro`/`interno` vinculada.
 - Caminho `interno` na audiência financeira, com a autenticação do contexto das contas gerenciadas (`identidade.contexto_acesso_vigente`) e a mesma regra de audiência dos outros caminhos.
-- `funcaoContaSchema` com `financeiro`; Configuração › Acessos oferece a função e diz o escopo dela (só financeiro, sem clínico, sem concessão na Ficha).
+- `funcaoContaSchema` com `financeiro` (o ramo Google da criação a exclui); Configuração › Acessos oferece a função, desabilita Google para ela e diz o escopo dela (só financeiro, sem clínico, sem concessão na Ficha).
 
 ### Fora deste recorte
 
