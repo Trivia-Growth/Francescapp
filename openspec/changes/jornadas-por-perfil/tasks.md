@@ -87,10 +87,19 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Migrations:** policies restritivas e gates, com rollback em `supabase/drafts`.
 **Dependências:** J3. Interação com `substituicao-temporaria-case-manager`.
 
-- [ ] 6.1 Testes SQL: CM responsável concede e revoga; CM de outro caso é negado; substituto vigente é aceito; responsabilidade transferida perde a alçada; Profissional é negado.
-- [ ] 6.2 "Meus casos" ordenado.
-- [ ] 6.3 Gestão do caso na Ficha.
-- [ ] 6.4 Ativação.
+Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste primeiro PR e **J4b** no seguinte, reaproveitando o mesmo gate.
+
+**J4a · Meus casos, gate único, Acesso da família e Exportação** (`claude/jornadas-meus-casos`)
+
+- [x] 6.1 Gate único `cadastro.gere_caso` e testes SQL (`supabase/tests/meus_casos_local.sql`): CM responsável pré-autoriza, lista e cancela o acesso da família; CM de outro caso, profissional comum e família são negados, sem efeito e com a recusa auditada; substituto vigente é aceito; responsabilidade transferida tira a alçada do ex-titular e do substituto dele; vínculo revogado tira a alçada; Administradora alcança todos. Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-meus-casos-local.sh` → saída 0 (05/12/2026).
+- [x] 6.2 "Meus casos" ordenado pela regra de J3, com próxima revisão (J9) e turnos da Agenda, e os casos em que só atua fora da lista (ficam na carteira geral, com aviso no painel; cenário do FR-102). Rota `GET /api/meus-casos` no domínio `meus-casos` da agregadora. Evidência: `meus-casos.test.ts` (4) e `web/meus-casos.test.tsx` (4) verdes; prova conectada `scripts/prova-celular/meus-casos-conectada.sh` → ok, só `main` e integrada com #220/#223 (05/12/2026), capturas em `docs/auditoria-visual-2026-12/evidencias-meus-casos/`.
+- [x] 6.3 Gestão do caso na Ficha liberada pelo servidor: Acesso da família e Exportação para o CM responsável. Evidência: na mesma prova conectada, a Ficha de P31 (responsável) tem as duas seções e a de P34 (só atua) não tem nenhuma.
+- [x] 6.4 Ativação da J4a. Evidência no `estado.md` (05/12/2026): gate de ativação, teste SQL de autorização positivo e negativo, prova conectada; revisão independente PASS.
+
+**J4b · Equipe do caso pelo CM** (PR seguinte)
+
+- [ ] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação).
+- [ ] 6.6 Seção Equipe com acesso na Gestão do caso para o CM responsável e ativação da J4b.
 
 **Aceite:** cenários de FR-102 e FR-103.
 

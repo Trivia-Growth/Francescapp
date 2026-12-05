@@ -1495,6 +1495,14 @@
   signed = "NETLIFY_ASSINATURA_ROTA_B3D49DD0A130033A5DB65B55"
   headers = { x-region = "sa-east-1" }
 
+[[redirects]]
+  from = "/api/meus-casos"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/meus-casos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_DF26B93C2782E5DECD4DD3D5"
+  headers = { x-region = "sa-east-1" }
+
 # <<< encaminhamento-api
 
 # Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para
