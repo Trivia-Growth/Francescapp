@@ -16,6 +16,9 @@ vi.mock('./configurar-dependencias-nativas.ts', () => ({
   configurarDependenciasNativas: () => ({ fonte: {}, keyIdAtestado: 'v1' }),
 }));
 vi.mock('./cofre-nativo.ts', () => ({ carregarCofreNativo: auth.cofre }));
+vi.mock('../../../supabase/functions/_shared/hmac-email-concessao.ts', () => ({
+  calcularHmacEmailConcessao: async () => 'e'.repeat(43),
+}));
 vi.mock('./auth-nativo/cliente.ts', () => ({
   criarContextoAuthNativo: (pedido: Request) => ({
     origem: 'https://example.test',
