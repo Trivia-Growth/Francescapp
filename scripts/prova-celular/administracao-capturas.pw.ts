@@ -41,6 +41,11 @@ const acessos = {
       'interno',
       'aguardando_confirmacao_email',
     ],
+    // Conta interna do Financeiro (Orca 27). Só fica na lista quando a captura a pede: a base
+    // anterior não conhece a função e recusaria a linha.
+    ...(process.env.ACESSOS_COM_FINANCEIRO
+      ? [['Fabia Ficticia', 'fabia.ficticia@exemplo.test', 'financeiro', 'interno', 'ativo']]
+      : []),
   ].map(([nome, email, funcao, metodo, estado], n) => ({
     operacao_id: id(31, n + 1),
     usuario_id: estado === 'ativo' ? id(12, n + 1) : null,
@@ -116,6 +121,20 @@ async function abrir(pagina: Page, area: string) {
     .poll(() => pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);
 }
+
+// Formulário com a função Financeiro escolhida: a dica de escopo aparece no campo (Orca 27).
+for (const largura of process.env.ACESSOS_COM_FINANCEIRO ? LARGURAS : [])
+  test(`captura acessos-financeiro a ${largura} px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: largura < 600 ? 844 : 900 });
+    await abrir(page, 'acessos');
+    await page.getByRole('combobox', { name: /^Função/ }).click();
+    await page.getByRole('option', { name: 'Financeiro', exact: true }).click();
+    await expect(page.getByText(/^Acesso só ao financeiro de todos os casos/)).toBeVisible();
+    await page.screenshot({
+      path: join(CAPTURAS ?? '', `acessos-financeiro-${largura}.png`),
+      fullPage: true,
+    });
+  });
 
 for (const largura of LARGURAS)
   for (const area of AREAS)

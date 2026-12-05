@@ -43,6 +43,8 @@ export type EditorDocumento<T> = {
    *  igual ao `desenhar()` da versão imperativa. */
   geracao: number;
   aviso: string;
+  /** O aviso atual é a confirmação de gravação (`textos.salvo`). */
+  salvo: boolean;
   enviando: boolean;
   retryVisivel: boolean;
   conflitoVersao: boolean;
@@ -194,6 +196,7 @@ export function usarEditorDocumentoPaciente<T>(
     consulta,
     geracao,
     aviso,
+    salvo: aviso !== '' && aviso === textos.salvo,
     enviando,
     retryVisivel,
     conflitoVersao,

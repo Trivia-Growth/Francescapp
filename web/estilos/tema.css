@@ -13,6 +13,8 @@
 @import "../styles.css" layer(legado);
 @import "./casca.css" layer(components);
 @import "./acesso.css" layer(components);
+@import "./abertura.css" layer(components);
+@import "./espera-com-forma.css" layer(components);
 @import "./francescato-telas.css";
 @import "./administracao.css";
 @import "tailwindcss/theme.css" layer(legado);
