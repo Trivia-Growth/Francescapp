@@ -15,6 +15,7 @@ import { Campo } from './componentes/ui/campo.js';
 import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
 import { Formulario } from './telas/formulario.js';
 import type { PaginaCarteira } from './home-profissional.js';
+import type { AberturaRegistro } from './hoje-profissional.js';
 import { consultarDisponibilidadeDiario, type ServicoDiario } from './servico-diario-http.js';
 import { consultarDisponibilidadeTranscricao } from './servico-transcricao-http.js';
 import type { ServicoTranscricao } from './transcricao-audio.js';
@@ -50,14 +51,15 @@ function Editor({
   acessoPerdido,
   aoRecusarCaso,
   aoFechar,
-}: Props & { aoFechar(aviso?: string): void }) {
+  pacienteInicial,
+}: Props & { pacienteInicial: string | undefined; aoFechar(aviso?: string): void }) {
   const controle = useRef<AbortController>(null);
   const tentativa = useRef<{ chave: string; entrada: SalvarRegistroDiario } | null>(null);
   const enviando = useRef(false);
   const textoRef = useRef<HTMLTextAreaElement>(null);
   const [pessoas, definirPessoas] = useState<PacienteLista[]>();
   const [cursor, definirCursor] = useState<string>();
-  const [pacienteId, definirPacienteId] = useState('');
+  const [pacienteId, definirPacienteId] = useState<string>();
   const [disponibilidade, definirDisponibilidade] =
     useState<Awaited<ReturnType<typeof consultarDisponibilidadeDiario>>>();
   const [vozDisponivel, definirVozDisponivel] = useState(false);
@@ -91,6 +93,10 @@ function Editor({
       ({ itens, proximo_cursor }) => {
         if (pedido.signal.aborted) return;
         definirPessoas(itens);
+        definirPacienteId(
+          (atual) =>
+            atual ?? (itens.some(({ id }) => id === pacienteInicial) ? pacienteInicial : ''),
+        );
         definirCursor(proximo_cursor ?? undefined);
         definirCarregando(false);
       },
@@ -102,7 +108,7 @@ function Editor({
       },
     );
     return () => pedido.abort();
-  }, [acessoPerdido, listarCasos]);
+  }, [acessoPerdido, listarCasos, pacienteInicial]);
 
   const pessoa = pessoas?.find(({ id }) => id === pacienteId);
   const escolhido = disponibilidade?.modelos.find(({ tipo }) => tipo === modelo);
@@ -171,7 +177,7 @@ function Editor({
     definirAviso('Registrando atendimento…');
     try {
       tentativa.current ??= { chave: crypto.randomUUID(), entrada: entrada.data };
-      await gravar(pacienteId, tentativa.current.entrada, tentativa.current.chave);
+      await gravar(pessoa.id, tentativa.current.entrada, tentativa.current.chave);
       if (!sinal.aborted)
         aoFechar(
           compartilhar
@@ -271,7 +277,7 @@ function Editor({
             <SelecaoAprimorada
               id="rapido-pessoa"
               rotulo="Pessoa acompanhada"
-              value={pacienteId}
+              value={pessoa?.id ?? ''}
               disabled={ocupada || Boolean(texto.trim()) || Boolean(transcricao)}
               onChange={({ currentTarget }) => {
                 definirPacienteId(currentTarget.value);
@@ -404,21 +410,30 @@ function Editor({
   );
 }
 
-export function RegistroRapido(props: Props) {
-  const [aberto, definirAberto] = useState(false);
+export function RegistroRapido({
+  abertura,
+  aoAbrir,
+  aoFechar,
+  ...props
+}: Props & {
+  abertura: AberturaRegistro | null;
+  aoAbrir(): void;
+  aoFechar(): void;
+}) {
   const [aviso, definirAviso] = useState('');
   return (
     <>
       <p>Registre por texto ou voz. Você também pode usar o formulário completo do Diário.</p>
-      <Botao peso="principal" aoAtivar={() => definirAberto(true)}>
+      <Botao peso="principal" aoAtivar={aoAbrir}>
         <PencilLine size={17} aria-hidden /> Registrar atendimento
       </Botao>
       {aviso ? <output>{aviso}</output> : null}
-      {aberto ? (
+      {abertura ? (
         <Editor
           {...props}
+          pacienteInicial={abertura.pacienteId}
           aoFechar={(mensagem) => {
-            definirAberto(false);
+            aoFechar();
             if (mensagem) definirAviso(mensagem);
           }}
         />
