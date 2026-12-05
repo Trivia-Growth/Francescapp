@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
 import {
   caminhoBuscaGlobal,
   respostaBuscaSchema,
 } from '../../packages/contracts/src/busca-global.ts';
+import { sessaoNativaSchema } from '../../packages/contracts/src/identidade.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
-import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
+import { cookiesDaSessao, criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
 const supabaseUrl = process.env.FFCM_SUPABASE_URL;
@@ -166,7 +168,7 @@ set local session_replication_role = origin;
 update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';
 update public.usuario set ativo = true, perfil = 'financeiro' where id = '${pessoa(5)}';
 update identidade.concessao_equipe set perfil = 'financeiro' where usuario_id = '${pessoa(5)}';
--- Conta gerenciada ativa. A prova abre a sessão pelo login interno real da API.
+-- Conta gerenciada ativa. A prova abre a sessão por senha no Auth e usa a admissão interna real.
 delete from auth.identities where user_id='${pessoa(3)}';
 update auth.users set encrypted_password=extensions.crypt(${literal(senhaFinanceiro)},extensions.gen_salt('bf')),
   raw_app_meta_data=jsonb_build_object('provider','email','providers',array['email'],
@@ -224,6 +226,30 @@ insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposica
 commit;
 `);
 
+async function entrarFinanceiroInterno() {
+  const cliente = createClient(ambiente.supabaseUrl, ambiente.anon, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await cliente.auth.signInWithPassword({
+    email: emailFinanceiro,
+    password: senhaFinanceiro,
+  });
+  assert.equal(error, null);
+  assert.ok(data.session);
+  const admissao = await cliente.schema('api').rpc('admitir_sessao_interna_nativa', {
+    p_request_id: crypto.randomUUID(),
+  });
+  assert.equal(admissao.error, null);
+  const admitida = sessaoNativaSchema.parse(admissao.data);
+  assert.equal(admitida.usuario.perfil, 'financeiro');
+  return {
+    sid: admitida.session_id,
+    cookies: await cookiesDaSessao(ambiente.supabaseUrl, ambiente.anon, data.session.access_token, {
+      fluxo,
+    }),
+  };
+}
+
 const navegador = await chromium.launch();
 const latencias: number[] = [];
 try {
@@ -245,26 +271,20 @@ try {
       await contexto.route('**/*', (rota) =>
         new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
       );
-      let sid = sessao(perfil.n);
-      if (perfil.id === 'financeiro-interno') {
-        const login = await contexto.request.post(`${origem}/api/auth/interno`, {
-          headers: { origin: origem, 'x-fluxo': fluxo },
-          data: { email: emailFinanceiro, senha: senhaFinanceiro },
-        });
-        assert.equal(login.status(), 200, await login.text());
-        const { dados } = await login.json();
-        assert.equal(dados.usuario.perfil, 'financeiro');
-        assert.match(dados.session_id, /^[0-9a-f-]{36}$/);
-        sid = dados.session_id;
-      } else {
-        const conta = await criarSessaoFicticia(ambiente, perfil.n, {
-          fluxo,
-          ...(perfil.modo === 'interno' ? { metodoAuth: 'password' } : {}),
-        });
-        await contexto.addCookies(
-          [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
-        );
-      }
+      const conta =
+        perfil.id === 'financeiro-interno'
+          ? await entrarFinanceiroInterno()
+          : {
+              sid: sessao(perfil.n),
+              ...(await criarSessaoFicticia(ambiente, perfil.n, {
+                fluxo,
+                ...(perfil.modo === 'interno' ? { metodoAuth: 'password' } : {}),
+              })),
+            };
+      const { sid } = conta;
+      await contexto.addCookies(
+        [...conta.cookies].map(([name, value]) => ({ name, value, url: origem })),
+      );
       await contexto.addInitScript(
         ({ sid, fluxo, modo }) => {
           sessionStorage.setItem('modo-acesso', modo);
