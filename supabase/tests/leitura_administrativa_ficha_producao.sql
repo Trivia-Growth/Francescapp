@@ -84,6 +84,7 @@ declare
  transporte jsonb;
  resposta jsonb;
  permitido boolean;
+ edicao_esperada jsonb;
  primeiro_caso constant uuid := 'd5300000-0000-4000-8000-000000000001';
  ausente constant uuid := 'd5300000-0000-4000-8000-000000000003';
  revogada boolean;
@@ -132,8 +133,9 @@ begin
       or (not permitido and (resposta ? 'dados' or resposta#>>'{erro,codigo}' is distinct from 'sem_permissao')) then
        raise exception 'D5_AUTORIZACAO: %, %, %, %', pedido.acao, ator.perfil, caso, resposta;
      end if;
+     edicao_esperada := case when ator.perfil = 'administrador' then 'false'::jsonb end;
      if permitido and pedido.rpc = 'anamnese_privada'
-      and resposta->'pode_editar' is distinct from case when ator.perfil = 'administrador' then 'false'::jsonb end then
+      and resposta->'pode_editar' is distinct from edicao_esperada then
        raise exception 'D5_ANAMNESE_EDICAO';
      end if;
      if permitido and pedido.acao = 'api.consultar_escala_turno'
