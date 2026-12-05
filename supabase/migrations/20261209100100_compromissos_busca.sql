@@ -38,14 +38,21 @@ language sql stable security definer set search_path = '' set row_security = on 
   limit greatest(least(coalesce(p_limite, 0), 101), 0)
 $$;
 revoke all on function operacao.compromissos_busca(integer) from public, anon, authenticated, service_role;
+-- O owner da J14 nasce em migration posterior (#235), que repete estes grants. Aqui só se já
+-- existir. EXECUTE sai do dono da função (o migrador não é superusuário em produção) e USAGE
+-- do schema sai do migrador, que controla `operacao`.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'ffcmapp_busca_owner') then
+    grant execute on function operacao.compromissos_busca(integer) to ffcmapp_busca_owner;
+  end if;
+end $$;
 
 select set_config('role', current_setting('ffcmapp.compromissos_busca_migrador'), true);
--- O owner da J14 nasce em migration posterior (#235), que repete este grant. Aqui só se já existir.
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'ffcmapp_busca_owner') then
     grant usage on schema operacao to ffcmapp_busca_owner;
-    grant execute on function operacao.compromissos_busca(integer) to ffcmapp_busca_owner;
   end if;
 end $$;
 revoke create on schema operacao from ffcmapp_compromissos_caso_owner;

@@ -210,6 +210,10 @@ begin
     if has_function_privilege('authenticated', 'operacao.compromissos_busca(integer)', 'execute')
       or has_function_privilege('ffcmapp_portal_familia_owner', 'operacao.compromissos_busca(integer)', 'execute')
       or not has_function_privilege('ffcmapp_busca_owner', 'operacao.compromissos_busca(integer)', 'execute')
+      -- Em produção o migrador não é superusuário: o EXECUTE precisa vir do dono da função.
+      or (select array_agg(distinct grantor::text) from information_schema.routine_privileges
+        where routine_schema = 'operacao' and routine_name = 'compromissos_busca'
+          and grantee = 'ffcmapp_busca_owner') is distinct from array['ffcmapp_compromissos_caso_owner']
     then raise exception 'BUSCA_GRANTS'; end if;
   end;
 
