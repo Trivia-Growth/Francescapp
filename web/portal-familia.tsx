@@ -441,6 +441,14 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
       ))}
     </nav>
   ) : null;
+  const avisos = acesso.avisos ? (
+    <AvisosFamilia
+      key={pacienteId}
+      acesso={acesso.avisos}
+      pacienteId={pacienteId}
+      secoes={secoes}
+    />
+  ) : null;
 
   return (
     <div
@@ -460,14 +468,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
       {!escopoIncerto && identidade?.foto && pontos
         ? createPortal(<FotoPublicada base64={identidade.foto} />, pontos.foto)
         : null}
-      {!escopoIncerto && acesso.avisos ? (
-        <AvisosFamilia
-          key={pacienteId}
-          acesso={acesso.avisos}
-          pacienteId={pacienteId}
-          secoes={secoes}
-        />
-      ) : null}
+      {!escopoIncerto ? (pontos ? createPortal(avisos, pontos.avisos) : avisos) : null}
       {!escopoIncerto && (exibirAgenda || exibirTurno) ? (
         <div className="portal-familia-destaques">
           {exibirAgenda ? (

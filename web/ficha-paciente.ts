@@ -14,6 +14,7 @@ export type PontosPortalFamiliar = {
   foto: HTMLElement;
   etiquetas: HTMLElement;
   atalhos: HTMLElement;
+  avisos: HTMLElement;
 };
 
 export type SecaoFicha = {

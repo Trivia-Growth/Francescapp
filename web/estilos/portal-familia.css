@@ -298,7 +298,8 @@
 }
 
 [data-portal-acolhimento]:empty,
-[data-portal-atalhos]:empty {
+[data-portal-atalhos]:empty,
+[data-portal-avisos]:empty {
   display: none;
 }
 
