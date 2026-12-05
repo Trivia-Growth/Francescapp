@@ -71,7 +71,7 @@ describe('dados do paciente vistos pela conta de família', () => {
     expect(raiz.textContent).not.toContain('Paciente Fictício');
     // A recusa foi tratada fora: aqui não fica botão de repetir nem estado de erro mudo.
     expect(raiz.querySelector<HTMLButtonElement>('button')?.hidden).toBe(true);
-    expect(raiz.querySelector('p[role="status"]')?.textContent).toBe('Consultando paciente…');
+    expect(raiz.querySelector('p[role="status"]')?.textContent).toBe('Abrindo os dados…');
   });
 
   it('paciente de outro vínculo é recusado pela própria seção, sem ser exibido', async () => {
@@ -238,8 +238,12 @@ describe('quem alcança a seção de dados da família', () => {
         expect(document.getElementById('ficha-title')?.textContent).toBe('Paciente Fictício');
         const painel = document.getElementById('ficha-painel');
         if (portalAtivo) {
-          expect(painel?.textContent).toContain('Nenhuma atualização compartilhada por enquanto.');
-          expect(painel?.textContent).toContain('Nenhum objetivo publicado para a família.');
+          expect(painel?.textContent).toContain(
+            'Quando a equipe compartilhar uma novidade, ela aparece aqui.',
+          );
+          expect(painel?.textContent).toContain(
+            'Os objetivos do cuidado aparecem aqui quando a equipe os compartilhar.',
+          );
         } else {
           expect(painel?.querySelector('dd')?.textContent).toBe('Paciente Fictício');
         }

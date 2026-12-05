@@ -40,6 +40,7 @@ import type {
 } from '../packages/contracts/src/diario.ts';
 import { relatoTextualSchema } from '../packages/contracts/src/relato-textual.ts';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
+import { mensagemFalhaFamilia } from './tom-familia.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -264,7 +265,7 @@ function FormularioRelatoFamiliar({
       ...(acaoEl?.value.trim() ? { acaoTomada: acaoEl.value.trim() } : {}),
     });
     if (!resultado.success) {
-      definirAviso('Informe quando aconteceu e o que aconteceu.');
+      definirAviso('Conte quando aconteceu e o que aconteceu para enviar.');
       (dataEl?.value ? descricaoEl : dataEl)?.focus();
       return;
     }
@@ -285,10 +286,14 @@ function FormularioRelatoFamiliar({
       });
       onAlterar(false);
       onAlterarTopoFamiliar(false);
-      aoConcluir(estado === 'rascunho' ? 'Rascunho salvo.' : 'Relato enviado à coordenação.');
+      aoConcluir(
+        estado === 'rascunho'
+          ? 'Rascunho guardado. Você pode continuar depois.'
+          : 'Recebemos seu relato. A coordenação vai ler.',
+      );
     } catch (erro) {
       if (descartarAcesso(erro)) return;
-      definirAviso(mensagemFalha(erro));
+      definirAviso(mensagemFalhaFamilia(erro));
       definirEnviando(null);
       onEstadoEnviandoMudar(false);
       return;
@@ -1157,7 +1162,7 @@ export function TelaDiario({
         definirRelendo(false);
         definirEstadoLeituras('erro');
         definirErroInicial(erro);
-        definirAvisoLeituras(ehFamilia ? mensagemFalha(erro) : '');
+        definirAvisoLeituras(ehFamilia ? mensagemFalhaFamilia(erro) : '');
       });
     }
   };

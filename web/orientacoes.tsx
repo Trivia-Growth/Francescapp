@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Orientacao } from '../packages/contracts/src/orientacao.ts';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
+import { mensagemFalhaFamilia } from './tom-familia.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import './estilos/tema.css';
 import { OrientacoesLocais, type OrientacaoLocal } from './orientacoes-local.js';
@@ -173,7 +174,7 @@ export function TelaOrientacoes({
     return (
       // biome-ignore lint/a11y/useSemanticElements: idem; aqui não havia recuperação própria.
       <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
-        {mensagemFalha(fase.erro)}
+        {ehFamilia ? mensagemFalhaFamilia(fase.erro) : mensagemFalha(fase.erro)}
       </p>
     );
 

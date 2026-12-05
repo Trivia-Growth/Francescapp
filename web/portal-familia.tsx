@@ -482,7 +482,9 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                 <Esqueleto ocupado className="portal-familia-esqueleto" />
               ) : (
                 <>
-                  <p role="alert">Não foi possível consultar a agenda e as mensagens.</p>
+                  <p role="alert">
+                    Não conseguimos abrir a agenda e os recados agora. Tente de novo em instantes.
+                  </p>
                   <Tentar
                     titulo={tituloAgenda}
                     aoAtivar={() => definirRelerAcompanhamento((n) => n + 1)}
@@ -500,7 +502,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
             >
               <div className="portal-familia-cabecalho-destaque">
                 <h2 id="portal-turno" ref={tituloTurno} tabIndex={-1}>
-                  <Clock3 size={21} aria-hidden="true" /> Último turno compartilhado
+                  <Clock3 size={21} aria-hidden="true" /> Último relatório do cuidado compartilhado
                 </h2>
                 {ultimo && secoes.includes('relatorios-turno') ? (
                   <LinkPortal
@@ -527,14 +529,17 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                   </div>
                 ) : null}
                 {turno.fase === 'pronta' && !ultimo ? (
-                  <p>Nenhum turno compartilhado por enquanto.</p>
+                  <p>Quando a equipe compartilhar um relatório do cuidado, ele aparece aqui.</p>
                 ) : null}
                 {turno.fase === 'negada' ? (
-                  <p>Último turno indisponível para este acesso.</p>
+                  <p>O relatório do cuidado não está disponível para o seu acesso.</p>
                 ) : null}
                 {turno.fase === 'erro' ? (
                   <>
-                    <p role="alert">Não foi possível consultar o último turno.</p>
+                    <p role="alert">
+                      Não conseguimos abrir o relatório do cuidado agora. Tente de novo em
+                      instantes.
+                    </p>
                     <Tentar titulo={tituloTurno} aoAtivar={() => definirRelerTurno((n) => n + 1)}>
                       Tentar turno novamente
                     </Tentar>
@@ -570,7 +575,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                 <Esqueleto ocupado className="portal-familia-esqueleto" />
               ) : (
                 <>
-                  <p>As mensagens publicadas voltam com a agenda.</p>
+                  <p>Os recados da equipe voltam junto com a agenda.</p>
                   {diarioLiberado ? (
                     <LinkPortal
                       className="portal-familia-link"
@@ -598,14 +603,16 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
           <Esqueleto ocupado={feed.fase === 'lendo'} className="portal-familia-esqueleto">
             {feed.fase === 'erro' ? (
               <>
-                <p role="alert">Não foi possível consultar as atualizações.</p>
+                <p role="alert">
+                  Não conseguimos abrir as atualizações agora. Tente de novo em instantes.
+                </p>
                 <Tentar titulo={tituloFeed} aoAtivar={() => definirRelerFeed((valor) => valor + 1)}>
                   Tentar atualizações novamente
                 </Tentar>
               </>
             ) : null}
             {lido?.itens.length === 0 ? (
-              <p>Nenhuma atualização compartilhada por enquanto.</p>
+              <p>Quando a equipe compartilhar uma novidade, ela aparece aqui.</p>
             ) : null}
             {lido?.itens.length ? (
               <ul className="portal-familia-lista">
@@ -686,9 +693,14 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                     : 'Marcar como visto'}
             </Botao>
           ) : null}
-          {marca === 'erro' ? <p role="alert">Não foi possível confirmar a marca.</p> : null}
+          {marca === 'erro' ? (
+            <p role="alert">Não conseguimos marcar como visto agora. Tente de novo.</p>
+          ) : null}
           {marca === 'recusada' ? (
-            <p role="alert">Não foi possível usar esse corte para marcar.</p>
+            <p role="alert">
+              Não foi possível marcar essas atualizações como vistas. Atualize a lista e tente de
+              novo.
+            </p>
           ) : null}
         </section>
         <div className="portal-familia-apoio">
@@ -705,8 +717,8 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                 <>
                   <p role="alert">
                     {escopoIncerto
-                      ? 'Não foi possível confirmar o acesso ao acompanhamento.'
-                      : 'Não foi possível consultar os objetivos.'}
+                      ? 'Não conseguimos confirmar o seu acesso agora. Tente de novo.'
+                      : 'Não conseguimos abrir os objetivos agora. Tente de novo em instantes.'}
                   </p>
                   <Tentar
                     titulo={tituloPlano}
@@ -717,9 +729,11 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
                 </>
               ) : null}
               {!planoPermitido || plano.fase === 'negada' ? (
-                <p>Objetivos indisponíveis para este acesso.</p>
+                <p>Os objetivos não estão disponíveis para o seu acesso.</p>
               ) : null}
-              {objetivos?.length === 0 ? <p>Nenhum objetivo publicado para a família.</p> : null}
+              {objetivos?.length === 0 ? (
+                <p>Os objetivos do cuidado aparecem aqui quando a equipe os compartilhar.</p>
+              ) : null}
               {objetivos?.length ? (
                 <ul className="portal-familia-lista portal-familia-objetivos">
                   {objetivos.map(({ id, descricao, estado, dataRevisao }) => (
@@ -754,7 +768,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
               <h2 id="portal-equipe">
                 <Users size={21} aria-hidden="true" /> Equipe de cuidado
               </h2>
-              <p>A equipe ainda não tem informações publicadas para a família.</p>
+              <p>A equipe ainda não compartilhou informações por aqui.</p>
             </section>
           ) : null}
         </div>

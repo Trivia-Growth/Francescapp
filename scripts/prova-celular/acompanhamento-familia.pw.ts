@@ -141,9 +141,9 @@ for (const { width, height, modo } of larguras) {
       await expect(page.getByRole('region', { name: 'Próximos compromissos' })).toContainText(
         encontro,
       );
-      await expect(page.getByRole('region', { name: 'Último turno compartilhado' })).toContainText(
-        turno.descricao,
-      );
+      await expect(
+        page.getByRole('region', { name: 'Último relatório do cuidado compartilhado' }),
+      ).toContainText(turno.descricao);
       const mensagens = page.getByRole('region', { name: 'Mensagens da equipe' });
       await expect(mensagens).toContainText(retornoTexto);
       await expect(mensagens).not.toContainText(recado);
@@ -162,7 +162,7 @@ for (const { width, height, modo } of larguras) {
           return caixa.y + caixa.height;
         };
         const turnoPrevia = page
-          .getByRole('region', { name: 'Último turno compartilhado' })
+          .getByRole('region', { name: 'Último relatório do cuidado compartilhado' })
           .getByText(turno.descricao);
         expect(await fimDe(turnoPrevia)).toBeLessThanOrEqual(dobra);
         if (width === 1440) expect(await fimDe(mensagens)).toBeLessThanOrEqual(dobra);

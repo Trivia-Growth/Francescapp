@@ -51,7 +51,7 @@ export function CompromissosFamilia({
   itens: AcompanhamentoFamilia['compromissos'];
   resumo?: boolean;
 }) {
-  if (!itens.length) return <p>Nenhum compromisso futuro compartilhado.</p>;
+  if (!itens.length) return <p>Não há compromissos marcados por enquanto.</p>;
   return (
     <ul className="portal-familia-lista portal-familia-eventos portal-familia-compromissos">
       {itens.map(({ id, titulo, inicio, fim, profissional }) => (
@@ -113,7 +113,7 @@ export function MensagensFamilia({
       diario: dados.retorno.diario_registro_id,
     });
   mensagens.sort((a, b) => compararInstantes(b.instante, a.instante));
-  if (!mensagens.length) return <p>Nenhuma mensagem compartilhada por enquanto.</p>;
+  if (!mensagens.length) return <p>Ainda não há recados da equipe.</p>;
   return (
     <ul className="portal-familia-lista portal-familia-eventos">
       {(apenasUltima ? mensagens.slice(0, 1) : mensagens).map(
@@ -223,7 +223,7 @@ export function SecaoAcompanhamentoFamilia({
         ) : null}
         {estado === 'erro' ? (
           <>
-            <p role="alert">Não foi possível consultar esta seção.</p>
+            <p role="alert">Não conseguimos abrir esta parte agora. Tente de novo em instantes.</p>
             <Botao
               ref={tentar}
               peso="secundario"
@@ -239,7 +239,9 @@ export function SecaoAcompanhamentoFamilia({
             </Botao>
           </>
         ) : null}
-        {estado === 'indisponivel' ? <p>Seção indisponível para este acesso.</p> : null}
+        {estado === 'indisponivel' ? (
+          <p>Esta parte não está disponível para o seu acesso.</p>
+        ) : null}
       </Esqueleto>
       {/* O Diário tem disponibilidade própria e continua acessível se esta leitura falhar. */}
       {!agenda && diarioLiberado ? (
