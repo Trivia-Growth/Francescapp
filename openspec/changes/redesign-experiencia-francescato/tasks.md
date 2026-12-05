@@ -132,4 +132,4 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 
 ## Jornadas · Fatia 2
 
-- [ ] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.
+- [x] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.
