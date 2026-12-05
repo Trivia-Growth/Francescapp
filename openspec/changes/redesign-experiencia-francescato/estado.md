@@ -329,3 +329,7 @@ Próximo passo operacional: concluir o gate local e acompanhar os jobs obrigató
 Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` do roteiro integrado reproduziu as duas oclusões a 390 × 844 px. A barra começa em y=773 px. Reduzido o espaçamento vertical da Ficha da equipe quando a largura útil está até 30 rem, “Alterar etapa” termina em y=766 e “Passagem e encerramento” em y=760,59. Ambos medem 44 px e aparecem com rolagem zero. Estado do turno, localização opcional e confirmação de audiência seguem nos fluxos existentes. [Recortes e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-prova-integrada/dobra-acoes/README.md)
 
 As demais pendências de composição continuam no aceite da prova 4.3.
+
+## Entrada · redesign do login
+
+Base `c90a3448`, frente `codex/redesign-login`. Decisão do dono em 04/12 registrada em L1. As referências R8/R9 orientam acolhimento, assinatura e acabamento, pois não há um gabarito para login. Próximo passo: compor a entrada e comparar os builds locais. Contratos de autenticação permanecem os vigentes.
