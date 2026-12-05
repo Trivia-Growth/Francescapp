@@ -44,6 +44,22 @@ const rotulos: Record<string, string> = {
 function campos(valor: Record<string, unknown>): string {
   return Object.entries(valor)
     .map(([k, v]) => {
+      // FR-117: a medida opcional do objetivo, achatada com os rótulos da tela.
+      if (k === 'medida') {
+        const medida = objeto(v);
+        const rotulosMedida: Record<string, string> = {
+          linhaBase: 'Linha de base',
+          resultadoEsperado: 'Resultado esperado',
+          prazo: 'Prazo do resultado',
+        };
+        return Object.entries(medida)
+          .map(([chave, item]) => {
+            const rotuloMedida = rotulosMedida[chave];
+            if (!rotuloMedida) throw new Error('Campo de conteúdo sem apresentação aprovada.');
+            return `${rotuloMedida}: ${z.string().parse(item)}`;
+          })
+          .join('\n');
+      }
       if (k === 'camposExtras')
         return Object.values(objeto(v))
           .map(

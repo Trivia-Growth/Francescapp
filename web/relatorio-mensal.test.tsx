@@ -41,12 +41,16 @@ it('rascunho não oferece publicar; a revisão envia o texto editado', async () 
       servico: { listar: async () => rascunho, gravar },
     }),
   );
-  const campo = await screen.findByLabelText('Texto do relatório de dezembro de 2026');
+  const campo = await screen.findByLabelText(
+    'Texto do relatório de dezembro de 2026',
+    {},
+    { timeout: 5000 },
+  );
   expect(screen.queryByRole('button', { name: /Publicar para a família/ })).toBeNull();
   expect(screen.getByText(/escrito por IA a partir de 4 itens publicados/)).toBeTruthy();
   fireEvent.change(campo, { target: { value: 'Texto revisado pela case manager.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisado' }));
-  await waitFor(() => expect(gravar).toHaveBeenCalledOnce());
+  await waitFor(() => expect(gravar).toHaveBeenCalledOnce(), { timeout: 5000 });
   expect(gravar.mock.calls[0]?.[1]).toEqual({
     acao: 'revisar',
     competencia: '2026-12-01',

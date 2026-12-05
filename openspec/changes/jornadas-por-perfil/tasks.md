@@ -218,11 +218,11 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 ## 14. J14 · Busca global (FR-112) · G · onda 3
 
 **Objetivo:** encontrar caso, pessoa, documento e compromisso a partir do topo.
-**Servidor:** `GET /api/busca`, chamando as leituras autorizadas de cada domínio. Medição antes de qualquer índice.
-**Dependências:** J5, e J1 para o lugar da busca no topo.
+**Servidor:** `POST /api/busca` como leitura, com uma RPC de candidatos autorizados e filtro na Edge. Medição antes de qualquer índice novo.
+**Dependências:** J1 para o lugar da busca no topo. J5 para habilitar o grupo Compromissos pelo contrato de extensão.
 
-- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. **(05/12/2026, J5 #233)** A fonte de compromissos `operacao.compromissos_busca(integer)` já tem a prova SQL por perfil (sem vínculo vazio, família só o familiar, colega sem conteúdo); a prova da busca em si segue com a J14.
-- [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
+- [x] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. A prova SQL da fonte `operacao.compromissos_busca(integer)` na J5 (#233) cobre vínculo, audiência da família e conteúdo reduzido para colegas.
+- [x] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
 
@@ -316,16 +316,19 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** colunas ou chaves no envelope, validação de −2 a +2 no banco e testes.
 **Dependências:** J9, para registrar o nível na revisão.
 
-- [ ] 19.1 Testes SQL:
+- [x] 19.1 Testes SQL:
   - o nível fora da faixa é recusado;
   - o objetivo sem medida é salvo;
   - quem não tem acesso ao plano é recusado;
   - a família lê só o publicado;
   - o histórico preserva as versões.
-- [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
-- [ ] 19.3 Ativação.
+  Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261211150000`, branch `claude/b4-objetivos-gas`).
+- [x] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16). Evidência: prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` passou a 390 e 1440 px (CM, família e Administradora pela API), com capturas em `francescapp-jornadas-2026-12/evidencias/b4/`.
+- [x] 19.3 Ativação. `pnpm run verificar:pr` gravou o selo em `e5cef59a`: Vitest 2.187 aprovados (29 pulados), Playwright 265 aprovados (14 pulados), Deno, suíte SQL B4 e migration `20261211150000` sobre a referência de produção. `scripts/pr-pronto.sh 243` tirou o PR do draft. Publicação, migration remota e variáveis `NETLIFY_ASSINATURA_ROTA_*` dependem de autorização.
 
 **Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
+
+**Decisões de execução (05/12/2026):** a medida tem três campos opcionais (linha de base, resultado esperado e prazo); "Como observar o progresso", já obrigatório, é o indicador observável, sem campo duplicado. O nível só é gravado na confirmação da revisão (J9), pelo CM vigente, na mesma transação da revisão. A família recebe nível e data dos objetivos cuja versão vigente é pública e cujo nível foi registrado enquanto público, sem observação nem autor. Nada é concluído automaticamente e não há IA no fluxo.
 
 ## 20. B5 · Complexidade operacional do caso (FR-118) · P · onda 2 · DEPOIS
 

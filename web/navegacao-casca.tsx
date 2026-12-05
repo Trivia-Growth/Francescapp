@@ -1,3 +1,10 @@
+import { uuidSchema } from '../packages/contracts/src/comum.js';
+import {
+  normalizarTermoBusca,
+  type ConsultaBusca,
+  type RespostaBusca,
+  type TipoBusca,
+} from '../packages/contracts/src/busca-global.js';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Bell,
@@ -248,85 +255,100 @@ function Destino({
   );
 }
 
-const normalizarBusca = (texto: string) =>
-  texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
+export type BuscarGlobal = (consulta: ConsultaBusca, sinal: AbortSignal) => Promise<RespostaBusca>;
 
-export type PessoaBuscavel = { id: string; nome: string; nomePreferencia?: string | null };
-/** Pessoas que a carteira já autoriza para esta sessão. `parcial` avisa que há mais páginas. */
-export type BuscarPessoas = () => Promise<{ pessoas: readonly PessoaBuscavel[]; parcial: boolean }>;
-type LeituraPessoas =
-  | { estado: 'ociosa' | 'carregando' | 'falha' }
-  | { estado: 'pronta'; pessoas: readonly PessoaBuscavel[]; parcial: boolean };
-const LIMITE_PESSOAS = 6;
-
-function rotuloPessoa({ nome, nomePreferencia }: PessoaBuscavel): string {
-  return nomePreferencia && nomePreferencia !== nome ? `${nomePreferencia} (${nome})` : nome;
-}
+const gruposBusca = {
+  caso: { rotulo: 'Casos', Icone: HeartHandshake },
+  pessoa: { rotulo: 'Pessoas', Icone: UserRound },
+  documento: { rotulo: 'Documentos', Icone: FileText },
+  compromisso: { rotulo: 'Compromissos', Icone: CalendarDays },
+} satisfies Record<TipoBusca, { rotulo: string; Icone: LucideIcon }>;
+const tiposBusca = Object.keys(gruposBusca) as TipoBusca[];
 
 function BuscaDestinos({
   estreita,
   destinos,
   seguir,
   registrarResultado,
-  buscarPessoas,
+  buscarGlobal,
+  familia,
 }: {
   estreita: boolean;
   destinos: readonly LinkCasca[];
   seguir: SeguirLink;
   registrarResultado: Ref<HTMLLIElement>;
-  buscarPessoas?: BuscarPessoas | undefined;
+  buscarGlobal?: BuscarGlobal | undefined;
+  familia: boolean;
 }) {
   const [aberta, definirAberta] = useState(false);
   const [texto, definirTexto] = useState('');
-  const [leitura, definirLeitura] = useState<LeituraPessoas>({ estado: 'ociosa' });
-  const montada = useRef(true);
+  const [tipo, definirTipo] = useState<TipoBusca>();
+  const [tentativa, tentarNovamente] = useState(0);
+  const [leitura, definirLeitura] = useState<{
+    chave: string;
+    dados?: RespostaBusca;
+  }>();
   const campo = useRef<HTMLInputElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
-  const resultados = useRef<HTMLDivElement>(null);
-  const consulta = normalizarBusca(texto);
+  const resultados = useRef<HTMLElement>(null);
+  const consulta = normalizarTermoBusca(texto);
   const encontrados = aberta
-    ? destinos.filter(({ rotulo }) => normalizarBusca(rotulo).includes(consulta))
+    ? destinos.filter(({ rotulo }) => normalizarTermoBusca(rotulo).includes(consulta))
     : [];
-  const pessoasEncontradas: LinkCasca[] =
-    aberta && consulta && leitura.estado === 'pronta'
-      ? leitura.pessoas
-          .filter(({ nome, nomePreferencia }) =>
-            [nome, nomePreferencia ?? ''].some((valor) =>
-              normalizarBusca(valor).includes(consulta),
-            ),
-          )
-          .slice(0, LIMITE_PESSOAS)
-          .map((pessoa) => ({
-            id: `pessoa-${pessoa.id}`,
-            rotulo: rotuloPessoa(pessoa),
-            Icone: UserRound,
-            hash: hashFicha(pessoa.id, 'visao'),
-          }))
-      : [];
-  const total = encontrados.length + pessoasEncontradas.length;
-  // Sem leitura de pessoas (perfil financeiro), o rótulo não promete pessoas.
-  const rotuloBusca = buscarPessoas ? 'Buscar pessoas e destinos' : 'Buscar destinos';
+  const chave = JSON.stringify([texto.trim(), tipo, tentativa]);
+  const consultaAtiva = Boolean(aberta && buscarGlobal && consulta.length >= 2);
+  const dicaBusca = buscarGlobal
+    ? consultaAtiva
+      ? undefined
+      : 'Digite pelo menos dois caracteres.'
+    : 'Destinos disponíveis para seu perfil.';
+  const leituraAtual = consultaAtiva && leitura?.chave === chave ? leitura : undefined;
+  const itens = leituraAtual?.dados?.itens ?? [];
+  const total = encontrados.length + itens.length;
+  const descricaoBusca = dicaBusca
+    ? 'casca-busca-escopo'
+    : total > 0
+      ? 'casca-busca-teclado'
+      : undefined;
+  const carteira = destinos.find(({ id }) => id === 'carteira');
+  const rotuloBusca = buscarGlobal ? 'Buscar no Francescato' : 'Buscar destinos';
 
   useEffect(() => {
-    montada.current = true;
+    if (!consultaAtiva || !buscarGlobal) return;
+    const controle = new AbortController();
+    const temporizador = window.setTimeout(() => {
+      const entrada = { q: texto.trim(), ...(tipo ? { tipo } : {}) };
+      buscarGlobal(entrada, controle.signal).then(
+        (dados) => {
+          if (!controle.signal.aborted) definirLeitura({ chave, dados });
+        },
+        () => {
+          if (!controle.signal.aborted) definirLeitura({ chave });
+        },
+      );
+    }, 260);
     return () => {
-      montada.current = false;
+      window.clearTimeout(temporizador);
+      controle.abort();
     };
-  }, []);
+  }, [buscarGlobal, consultaAtiva, texto, tipo, chave]);
 
-  // A lista de pessoas só é lida quando alguém digita: abrir a busca não custa consulta.
   useEffect(() => {
-    if (!aberta || !consulta || !buscarPessoas || leitura.estado !== 'ociosa') return;
-    definirLeitura({ estado: 'carregando' });
-    buscarPessoas().then(
-      (resposta) => {
-        if (montada.current) definirLeitura({ estado: 'pronta', ...resposta });
-      },
-      () => {
-        if (montada.current) definirLeitura({ estado: 'falha' });
-      },
-    );
-  }, [aberta, consulta, buscarPessoas, leitura.estado]);
+    const atalho = (evento: KeyboardEvent) => {
+      if (
+        !(evento.ctrlKey || evento.metaKey) ||
+        evento.key.toLowerCase() !== 'k' ||
+        evento.defaultPrevented
+      )
+        return;
+      if (document.querySelector('[role=dialog][data-state=open]')) return;
+      evento.preventDefault();
+      definirAberta(true);
+      campo.current?.focus();
+    };
+    window.addEventListener('keydown', atalho);
+    return () => window.removeEventListener('keydown', atalho);
+  }, []);
 
   useLayoutEffect(() => {
     if (estreita && aberta) campo.current?.focus();
@@ -351,21 +373,12 @@ function BuscaDestinos({
       />
     </li>
   );
-  const anuncioPessoas =
-    !buscarPessoas || !consulta
-      ? ''
-      : leitura.estado === 'carregando'
-        ? 'Procurando pessoas…'
-        : leitura.estado === 'falha'
-          ? 'Não foi possível procurar pessoas agora. Abra Pessoas acompanhadas.'
-          : leitura.estado === 'pronta' && leitura.parcial
-            ? 'Pessoas da primeira página da carteira. Para outras, abra Pessoas acompanhadas.'
-            : '';
-
   function fechar(devolverFoco: boolean) {
     if (devolverFoco) (estreita ? botao.current : campo.current)?.focus();
     definirAberta(false);
     definirTexto('');
+    definirTipo(undefined);
+    definirLeitura(undefined);
   }
 
   return (
@@ -376,9 +389,27 @@ function BuscaDestinos({
         if (!evento.currentTarget.contains(evento.relatedTarget)) fechar(false);
       }}
       onKeyDown={(evento) => {
-        if (evento.key !== 'Escape' || !aberta) return;
+        if (!aberta) return;
+        if (evento.key === 'Escape') {
+          evento.preventDefault();
+          fechar(true);
+          return;
+        }
+        if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
+        if (evento.target instanceof HTMLSelectElement) return;
+        const opcoes = [
+          ...(resultados.current?.querySelectorAll<HTMLElement>('ul a, ul button') ?? []),
+        ];
+        if (!opcoes.length) return;
         evento.preventDefault();
-        fechar(true);
+        const indice = opcoes.indexOf(document.activeElement as HTMLElement);
+        const proximo =
+          evento.key === 'ArrowDown'
+            ? (indice + 1) % opcoes.length
+            : indice <= 0
+              ? opcoes.length - 1
+              : indice - 1;
+        opcoes[proximo]?.focus();
       }}
     >
       {estreita ? (
@@ -415,53 +446,154 @@ function BuscaDestinos({
               value={texto}
               placeholder={rotuloBusca}
               autoComplete="off"
+              maxLength={100}
+              aria-keyshortcuts="Control+K Meta+K"
               spellCheck={false}
-              aria-describedby={aberta ? 'casca-busca-escopo' : undefined}
+              aria-controls={aberta ? 'casca-busca-resultados' : undefined}
+              aria-describedby={aberta ? descricaoBusca : undefined}
               onFocus={() => definirAberta(true)}
               onClick={() => definirAberta(true)}
               onChange={(evento) => {
                 definirTexto(evento.currentTarget.value);
+                tentarNovamente((atual) => atual + 1);
                 definirAberta(true);
               }}
             />
           </label>
         </form>
         {aberta ? (
-          <div className="casca-busca-resultados" ref={resultados}>
-            <p id="casca-busca-escopo">
-              {buscarPessoas
-                ? 'Pessoas e destinos disponíveis para seu perfil.'
-                : 'Destinos disponíveis para seu perfil.'}
-            </p>
-            <output className={total > 0 ? 'sr-only' : undefined}>
-              {total === 0
-                ? leitura.estado === 'carregando' && consulta
-                  ? 'Procurando…'
-                  : 'Nada encontrado.'
-                : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
-            </output>
-            {pessoasEncontradas.length ? (
-              <>
-                <p className="casca-busca-grupo" id="casca-busca-pessoas">
-                  Pessoas
-                </p>
-                <ul aria-labelledby="casca-busca-pessoas">{pessoasEncontradas.map(resultado)}</ul>
-              </>
+          <section
+            id="casca-busca-resultados"
+            className="casca-busca-resultados"
+            aria-label="Resultados da busca"
+            ref={resultados}
+          >
+            {dicaBusca ? (
+              <p id="casca-busca-escopo">{dicaBusca}</p>
+            ) : total > 0 ? (
+              <span className="sr-only" id="casca-busca-teclado">
+                Use as setas para percorrer os resultados e Enter para abrir.
+              </span>
             ) : null}
-            {anuncioPessoas ? <p className="casca-busca-nota">{anuncioPessoas}</p> : null}
+            <output
+              className={
+                total > 0 && (!consultaAtiva || leituraAtual?.dados) ? 'sr-only' : undefined
+              }
+            >
+              {consultaAtiva && !leituraAtual
+                ? 'Procurando…'
+                : consultaAtiva && !leituraAtual?.dados
+                  ? 'Não foi possível concluir a busca.'
+                  : total === 0
+                    ? 'Nada encontrado.'
+                    : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
+            </output>
+            {consultaAtiva && leituraAtual && !leituraAtual.dados ? (
+              <button
+                type="button"
+                className="casca-busca-tentar"
+                onClick={() => {
+                  campo.current?.focus();
+                  tentarNovamente((atual) => atual + 1);
+                }}
+              >
+                Tentar novamente
+              </button>
+            ) : null}
+            {leituraAtual?.dados?.parcial.length ? (
+              <p>
+                Busca parcial. Selecione um tipo
+                {carteira && !familia && carteira.hash ? (
+                  <>
+                    {' '}
+                    ou abra{' '}
+                    <a
+                      href={carteira.hash}
+                      onClick={(evento) =>
+                        seguir(evento, carteira.hash ?? '#carteira', () => fechar(true))
+                      }
+                    >
+                      Pessoas acompanhadas
+                    </a>
+                  </>
+                ) : null}
+                .
+              </p>
+            ) : null}
+            {tiposBusca.map((tipo) => {
+              const grupo = itens.filter((item) => item.tipo === tipo);
+              if (!grupo.length) return null;
+              const { rotulo, Icone } = gruposBusca[tipo];
+              return (
+                <div className="casca-busca-secao" key={tipo}>
+                  <p className="casca-busca-grupo" id={`casca-busca-${tipo}`}>
+                    {rotulo}
+                  </p>
+                  <ul aria-labelledby={`casca-busca-${tipo}`}>
+                    {grupo.map((item) =>
+                      resultado({
+                        id: `${item.paciente_id}-${item.id}-${item.tipo}`,
+                        rotulo: item.rotulo,
+                        Icone,
+                        hash:
+                          item.tipo === 'compromisso'
+                            ? familia
+                              ? hashFicha(item.paciente_id, 'agenda-familiar', item.id)
+                              : `#agenda/compromisso/${item.id}/${item.dia}`
+                            : hashFicha(
+                                item.paciente_id,
+                                item.secao,
+                                item.tipo !== 'caso' && uuidSchema.safeParse(item.id).success
+                                  ? item.id
+                                  : undefined,
+                              ),
+                      }),
+                    )}
+                  </ul>
+                </div>
+              );
+            })}
             {encontrados.length ? (
               <>
-                {buscarPessoas ? (
+                {buscarGlobal ? (
                   <p className="casca-busca-grupo" id="casca-busca-destinos">
                     Destinos
                   </p>
                 ) : null}
-                <ul aria-labelledby={buscarPessoas ? 'casca-busca-destinos' : undefined}>
+                <ul aria-labelledby={buscarGlobal ? 'casca-busca-destinos' : undefined}>
                   {encontrados.map(resultado)}
                 </ul>
               </>
             ) : null}
-          </div>
+            {buscarGlobal ? (
+              <label className="casca-busca-filtro">
+                <span>Filtrar por</span>
+                <select
+                  value={tipo ?? ''}
+                  onChange={({ currentTarget }) => {
+                    const selecionado = tiposBusca.find((item) => item === currentTarget.value);
+                    definirTipo(selecionado);
+                    tentarNovamente((atual) => atual + 1);
+                  }}
+                >
+                  <option value="">Todos</option>
+                  {tiposBusca
+                    .filter(
+                      (item) =>
+                        (!familia || item !== 'pessoa') &&
+                        (item !== 'compromisso' ||
+                          leitura?.dados?.compromissosDisponiveis ||
+                          tipo === item),
+                    )
+                    .map((item) => (
+                      <option value={item} key={item}>
+                        {gruposBusca[item].rotulo}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
+          </section>
         ) : null}
         {aberta ? (
           <button
@@ -487,7 +619,7 @@ export function NavegacaoCasca({
   aoSair,
   aoCadastrar,
   aoAbrirAgenda,
-  buscarPessoas,
+  buscarGlobal,
 }: {
   barra: HTMLElement;
   lateral: HTMLElement;
@@ -498,7 +630,7 @@ export function NavegacaoCasca({
   aoCadastrar: () => void;
   aoAbrirAgenda: () => void;
   /** Busca global (jornadas, fatia 1): encontra pessoas da carteira, além dos destinos. */
-  buscarPessoas?: BuscarPessoas;
+  buscarGlobal?: BuscarGlobal;
 }) {
   const [recolhida, definirRecolhida] = useState(preferenciaRecolhida);
   const [aberta, definirAberta] = useState(false);
@@ -766,14 +898,15 @@ export function NavegacaoCasca({
     estado.entradaAdministracao,
     ...(rotaFicha ? [] : [estado.destino, estado.areaAdministrativa, caso?.id, caso?.secao]),
   ]);
-  const busca = familia ? null : (
+  const busca = (
     <BuscaDestinos
       key={contextoBusca}
       estreita={estreita}
       destinos={buscaveis}
       seguir={seguir}
       registrarResultado={registrarResultado}
-      buscarPessoas={somenteFinanceiro ? undefined : buscarPessoas}
+      buscarGlobal={somenteFinanceiro ? undefined : buscarGlobal}
+      familia={familia}
     />
   );
   const trilho = recolhida && !estreita;
@@ -808,7 +941,7 @@ export function NavegacaoCasca({
       {createPortal(
         <header
           className="casca-topbar"
-          data-busca={!familia || undefined}
+          data-busca
           id={tituloNoConteudo ? 'titulo-casca' : undefined}
           tabIndex={tituloNoConteudo ? -1 : undefined}
           aria-labelledby={tituloNoConteudo ? 'casca-rota-atual' : undefined}
