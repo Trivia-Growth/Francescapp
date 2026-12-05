@@ -881,6 +881,9 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
 test('Ver fila completa do Seu dia abre a carteira com o filtro do servidor', async ({ page }) => {
   await prepararSessao(page, 'tecnica');
   await page.route('**/api/**', (rota) => {
+    // A fila de Seu dia é do Profissional; a Home da Administradora é a Central (J3).
+    if (new URL(rota.request().url()).pathname === '/api/sessao')
+      return rota.fulfill({ json: sessaoProfissional });
     const fixture = responder(rota.request().url());
     return rota.fulfill({ status: fixture ? 200 : 404, json: fixture ?? {} });
   });
