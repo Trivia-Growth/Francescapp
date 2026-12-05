@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` e, desde então, entraram na Edge os lotes 2, 3, 4, 5, 7 (#195, 04/12/2026) e 8, além do passo 1 da `api` (19 padrões, #204). Só o lote 6 (8.4: `agenda-google`, `transcricao`, `exportacoes`) segue na Netlify, à espera da decisão do dono (E2).
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` e, desde então, entraram na Edge os lotes 2, 3, 4, 5, 7 (#195, 04/12/2026) e 8, além dos passos 1 (19 padrões, #204) e 2 (129 caminhos, #211) da `api`. Só o lote 6 (8.4: `agenda-google`, `transcricao`, `exportacoes`) segue na Netlify, à espera da decisão do dono (E2).
 
 ## Última tarefa concluída
 
@@ -124,3 +124,4 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - Simulador com zero falhas. Contra `api`, os roteiros dos lotes 2, 3, 4, 5 e 8 saíram com 0 em 75, 224, 117, 251 e 157 casos, respectivamente. Os cinco caminhos que saem da Netlify pela primeira vez tiveram casos autorizados e negativos. A regressão de identidade, sessão e D8 saiu com 0 em 132 casos no roteiro com `auth`; o Google foi simulado. Nenhuma pilha do ensaio ficou ativa.
 - O PR #211 contém o inventário das 129 variáveis Runtime de `production`, os resultados locais e o acompanhamento do selo e da CI no HEAD.
 - A publicação, a provisão de segredos e a troca de tráfego aguardam autorização e medição do passo 1.
+- **Em produção (04/12/2026):** #211 integrado na `main` em `4a2bc138`, deploy Netlify `6b136d38`. Os lotes 2, 3, 4, 5 e 8 estão inteiros na `api` (129 caminhos novos); a identidade segue em `auth` e o lote 6 na Netlify, em preparação por outra frente. Mediana medida de 430 → 65 ms.
