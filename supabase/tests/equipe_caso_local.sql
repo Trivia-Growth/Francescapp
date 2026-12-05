@@ -337,6 +337,39 @@ begin
     or pg_temp.vinculo(c, prof2) is not null
   then raise exception 'EQUIPE_CM_RESERVA_DE_OUTRO_CASO: % %', res, r; end if;
 
+  -- Duas abas do mesmo CM no mesmo caso e época recebem a mesma reserva derivada, mas só uma
+  -- escrita confirma: a outra (outra chave) responde conflito de idempotência, sem gravar, e a
+  -- reserva continua reconciliável pelo encerramento.
+  select count(*) into antes from cadastro.acesso_paciente;
+  res := pg_temp.reservar(a);
+  r := pg_temp.reservar(a);
+  if res#>>'{dados,estado}' is distinct from 'aberta' or r#>>'{dados,estado}' is distinct from 'aberta'
+    or res->>'reserva' is distinct from r->>'reserva'
+  then raise exception 'EQUIPE_CM_DUAS_ABAS_RESERVA: % %', res, r; end if;
+  -- Em passos separados: a ordem de avaliação de um OR em SQL não é garantida.
+  r := pg_temp.chamar_conceder(a, prof2, 'j4b-aba-1', (res->>'reserva')::uuid, (res->>'epoca')::bigint);
+  if r->>'ok' is distinct from 'true' then raise exception 'EQUIPE_CM_DUAS_ABAS_PRIMEIRA: %', r; end if;
+  r := pg_temp.chamar_conceder(a, prof2, 'j4b-aba-2', (res->>'reserva')::uuid, (res->>'epoca')::bigint);
+  if r#>>'{erro,codigo}' is distinct from 'conflito_idempotencia' or (select count(*) from cadastro.acesso_paciente) <> antes + 1
+  then raise exception 'EQUIPE_CM_DUAS_ABAS_SEGUNDA: %', r; end if;
+  -- Resposta perdida no encerramento: repetir o mesmo comando devolve o mesmo recibo e não
+  -- avança a barreira de novo.
+  r := pg_temp.barreira('api.encerrar_concessao_acesso_profissional', jsonb_build_object(
+    'epoca', (res->>'epoca')::bigint, 'reserva_id', res->>'reserva',
+    'comando_id', pg_temp.id('comando', cm::text, res->>'epoca', res->>'reserva')));
+  antes := (pg_temp.barreira('api.consultar_barreira_concessao_acesso_profissional')#>>'{dados,epoca}')::bigint;
+  if r#>>'{dados,estado}' is distinct from 'confirmada'
+    or pg_temp.barreira('api.encerrar_concessao_acesso_profissional', jsonb_build_object(
+      'epoca', (res->>'epoca')::bigint, 'reserva_id', res->>'reserva',
+      'comando_id', pg_temp.id('comando', cm::text, res->>'epoca', res->>'reserva')))#>>'{dados,estado}' is distinct from 'confirmada'
+    or (pg_temp.barreira('api.consultar_barreira_concessao_acesso_profissional')#>>'{dados,epoca}')::bigint <> antes
+    or antes <> (res->>'epoca')::bigint + 1
+  then raise exception 'EQUIPE_CM_ENCERRAMENTO_REPETIDO: %', r; end if;
+  perform pg_temp.barreira('api.reconhecer_barreira_concessao_acesso_profissional', jsonb_build_object(
+    'comando_id', pg_temp.id('comando', cm::text, res->>'epoca', res->>'reserva')));
+  if pg_temp.revogar(a, pg_temp.vinculo(a, prof2))->>'ok' is distinct from 'true'
+  then raise exception 'EQUIPE_CM_DUAS_ABAS_LIMPEZA'; end if;
+
   -- 2. CM de outro caso (B: sem responsabilidade nem vínculo) e responsável sem vínculo (C).
   select count(*) into antes from cadastro.acesso_paciente;
   if pg_temp.catalogo(b)#>>'{erro,codigo}' is distinct from 'sem_permissao'
