@@ -83,15 +83,18 @@ mesmo slot e não pode abrir um `rodar` ao mesmo tempo.
    (padrão 10), até `FFCM_TRAVA_ESPERA` (padrão 900), e sai com 75, como `com-trava.sh`.
 
 Para um slot específico, use `FFCM_PILHA_SLOT=<k>`. Para assumir a pilha de outra frente, depois
-de combinar com o dono, use `FFCM_PILHA_FORCAR=1 FFCM_PILHA_SLOT=<k>`.
+de combinar com o dono, use `FFCM_PILHA_FORCAR=1 FFCM_PILHA_SLOT=<k>`: a pilha registrada é parada
+pelo project_id dela, e a sua sobe no lugar.
 
 Durante `rodar`, a trava do slot fica presa durante todo o comando, que roda numa sessão própria
 (`setsid`). O dono é registrado antes de subir, com o pid do `rodar` e o do comando. Se o `rodar`
 morrer sem trap (por exemplo `kill -9` ou reinício), o próximo processo que encontrar o pid morto,
-inclusive no próprio worktree, encerra o grupo do comando (com os Deno lançados por ele), para os
-contêineres daquele projeto, apaga os temporários e reaproveita o slot. O `subir` registra o dono
-antes de subir, então uma subida interrompida ainda é parada por `pnpm run pilha parar`, que
-também para pelo project_id do slot. O `parar` de `pilha-edge-local.sh` só para o projeto do
+inclusive no próprio worktree, limpa o slot e o reaproveita. A limpeza encerra os processos que
+herdaram o `TMPDIR` exclusivo daquele `rodar` (o comando e os Deno com `nohup`; um pid reciclado
+não tem esse ambiente), para os contêineres do projeto e apaga os temporários. Quando o `rodar`
+termina normalmente, o trap encerra o grupo do comando. O `subir` registra o dono antes de subir,
+então uma subida interrompida com contêineres de pé ainda é parada por `pnpm run pilha parar`, que
+também para pelo project_id do slot. Uma subida que falha sem contêineres não deixa dono. O `parar` de `pilha-edge-local.sh` só para o projeto do
 próprio slot, e uma pasta cujo `config.toml` é de outro project_id fica intocada.
 
 Um roteiro legado que já segura `ffcm-pilha` num worktree com pilha em outro slot sai na hora

@@ -280,3 +280,48 @@ test('contraprova: roteiro legado segurando ffcm-pilha num worktree com pilha no
   assert.equal(legado.status, 64);
   assert.match(legado.stderr, /já tem pilha no slot 2/);
 });
+
+test('rodar morto: processos órfãos com o TMPDIR dele saem; processo alheio fica', async () => {
+  const tmpMorto = join(casa, '.cache', 'ffcm-tmp', 'outro-0000', 'rodar.ABCDEFGH');
+  mkdirSync(join(tmpMorto, 'pilha'), { recursive: true });
+  const dormir = (tmp) =>
+    spawn('sleep', ['30'], { env: { PATH: process.env.PATH, TMPDIR: tmp }, stdio: 'ignore' });
+  const orfao = dormir(tmpMorto);
+  const alheio = dormir(join(casa, 'outro-tmp'));
+  donoAlheio(2, { projeto: 'ffcmapp-outro-0000-s2', pid: '999999', dir: join(tmpMorto, 'pilha') });
+  const saida = (filho) =>
+    new Promise((resolver) => filho.once('exit', (_c, sinal) => resolver(sinal)));
+  try {
+    const resultado = rodar(['rodar', 'sessao', 'true'], { FFCM_PILHA_SLOT: '2' });
+    assert.equal(resultado.status, 0, resultado.stderr);
+    assert.equal(await saida(orfao), 'SIGTERM');
+    assert.equal(alheio.exitCode, null, 'processo com outro TMPDIR não pode ser atingido');
+    assert.equal(existsSync(tmpMorto), false);
+    assert.match(chamadas(), /supabase stop --project-id ffcmapp-outro-0000-s2 --no-backup/);
+  } finally {
+    orfao.kill();
+    alheio.kill();
+  }
+});
+
+test('subida persistente que falha sem contêineres não deixa dono velho', () => {
+  executavel(join(falso, 'edge.sh'), 'exit 1');
+  const resultado = rodar(['subir', 'plano']);
+  assert.equal(resultado.status, 1);
+  assert.equal(existsSync(join(runtime, 'ffcm-pilha.dono')), false);
+});
+
+test('FFCM_PILHA_FORCAR com FFCM_PILHA_SLOT para a pilha registrada antes de assumir o slot', () => {
+  donoAlheio(2, { projeto: 'ffcmapp-outro-0000-s2' });
+  writeFileSync(join(falso, 'de-pe', 'supabase_db_ffcmapp-outro-0000-s2'), '');
+  const resultado = rodar(['rodar', 'sessao', 'sh', '-c', mostrar], {
+    FFCM_PILHA_FORCAR: '1',
+    FFCM_PILHA_SLOT: '2',
+  });
+  assert.equal(resultado.status, 0, resultado.stderr);
+  assert.equal(resultado.stdout.split('|')[0], '2');
+  assert.match(
+    chamadas(),
+    /supabase stop --project-id ffcmapp-outro-0000-s2 --no-backup[\s\S]*subir slot=2/,
+  );
+});

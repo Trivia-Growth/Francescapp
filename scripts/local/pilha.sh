@@ -90,15 +90,23 @@ meu_slot() {
   done
 }
 
+# Processos de um `rodar` morto: os que herdaram o TMPDIR exclusivo dele (rodar.XXXXXXXX). Um pid
+# reciclado não tem esse ambiente, então nada alheio é atingido.
+encerrar_do_rodar() {
+  for e in /proc/[0-9]*/environ; do
+    p=${e%/environ}; p=${p#/proc/}
+    [ "$p" != "$$" ] || continue
+    tr '\0' '\n' <"$e" 2>/dev/null | grep -qxF "TMPDIR=$1" && kill -TERM "$p" 2>/dev/null || :
+  done
+}
+
 # Pilha de `rodar` cujo processo morreu (SIGKILL, VM reiniciada) não segura o slot para sempre.
 limpar_abandonada() {
   arquivo=$(dono_de "$1")
   echo "pilha: slot $1 abandonado por $(campo worktree "$arquivo") (pid $(campo pid "$arquivo") morto); limpando." >&2
-  # O comando do `rodar` roda em sessão própria (setsid): o grupo inteiro sai, Deno com nohup junto.
-  comando=$(campo comando "$arquivo")
-  [ -z "$comando" ] || kill -TERM -- "-$comando" 2>/dev/null || :
-  "$local_dir/guarda-local.sh" supabase stop --project-id "$(projeto_de "$1")" --no-backup >/dev/null 2>&1 || :
   d=$(campo dir "$arquivo")
+  case "$d" in "$HOME"/.cache/ffcm-tmp/*/rodar.*/pilha) encerrar_do_rodar "$(dirname -- "$d")" ;; esac
+  "$local_dir/guarda-local.sh" supabase stop --project-id "$(projeto_de "$1")" --no-backup >/dev/null 2>&1 || :
   case "$d" in
     "$HOME"/.cache/ffcm-tmp/*/rodar.*/pilha) rm -rf -- "$(dirname -- "$d")" ;;
     "$HOME"/.cache/ffcm-tmp/*) rm -rf -- "$d" ;;
@@ -151,7 +159,13 @@ reservar() {
         if [ "$livre" = 2 ]; then limpar_abandonada "$k"; livre=1; fi
         if [ "$livre" = 1 ]; then
           if [ "$k" = "$proprio" ] && de_pe "$k"; then slot=$k; break 3; fi
-        if [ "${FFCM_PILHA_FORCAR:-}" = 1 ] && [ "$k" = "$fixo" ] && de_pe "$k"; then slot=$k; break 3; fi
+        if [ "${FFCM_PILHA_FORCAR:-}" = 1 ] && [ "$k" = "$fixo" ] && de_pe "$k"; then
+          # Assumir = parar a pilha registrada (pelo project_id dela) e subir a própria no lugar.
+          echo "pilha: FFCM_PILHA_FORCAR: parando a pilha $(projeto_de "$k") do slot $k." >&2
+          "$local_dir/guarda-local.sh" supabase stop --project-id "$(projeto_de "$k")" --no-backup >/dev/null 2>&1 || :
+          rm -f -- "$(dono_de "$k")"
+          slot=$k; break 3
+        fi
           if ! portas_livres "$k"; then
             motivo="portas do slot $k em uso fora do registro"
           elif memoria_ok; then
@@ -230,7 +244,8 @@ case "$modo" in
     limpar() {
       status=$?
       trap - EXIT INT TERM
-      [ -z "$filho" ] || kill -TERM -- "-$filho" 2>/dev/null || kill "$filho" 2>/dev/null || :
+      # O `rodar` está vivo: o grupo do comando (setsid) ainda é dele, Deno com nohup junto.
+      [ -z "$filho" ] || kill -TERM -- "-$filho" 2>/dev/null || :
       "$edge" parar >/dev/null 2>&1 || :
       # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
       if de_pe "$slot"; then
@@ -258,7 +273,7 @@ case "$modo" in
     registrar "$lote" "$$" "$filho"
     status=0
     wait "$filho" || status=$?
-    filho=
+    # O grupo continua sendo encerrado no trap: Deno ou nohup deixados pelo comando saem junto.
     exit "$status"
     ;;
   subir)
@@ -273,7 +288,10 @@ case "$modo" in
     fi
     # Registrado antes: subida que falhar no meio ainda é parada por `pnpm run pilha parar`.
     registrar "$lote"
-    "$local_dir/guarda-local.sh" "$edge" subir "$lote"
+    "$local_dir/guarda-local.sh" "$edge" subir "$lote" || {
+      de_pe "$slot" || rm -f -- "$(dono_de "$slot")"
+      exit 1
+    }
     registrar "$lote"
     echo "pilha: slot $slot registrado para $raiz."
     ;;
