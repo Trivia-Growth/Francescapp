@@ -64,9 +64,15 @@
 }
 
 .progresso-medida div {
-  display: flex;
-  gap: var(--espaco-1);
   min-width: 0;
+}
+
+.progresso-medida :is(dt, dd) {
+  display: inline;
+}
+
+.progresso-medida dt {
+  margin-right: var(--espaco-1);
 }
 
 .progresso-medida dt {
