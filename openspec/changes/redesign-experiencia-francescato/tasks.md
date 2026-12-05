@@ -130,6 +130,12 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 - [x] 4.3.1 Compor a faixa institucional, as cinco etapas ilustradas e a galeria em Como funciona. Usar Configuração (FR-041) para textos e publicação voluntária pelo Administrador, com confirmação explícita da autorização externa, autoria, data, auditoria e retirada. Ocultar conteúdo ausente; mostrar indicação a preencher ao Administrador. Comprovar autenticação, alçada de gravação e retirada em nova leitura, e comparar a composição em 390 e 1440 px com R2/R3. **SC-VIS-028-A/B/C, FR-041.**
 - Evolução a confirmar: aceite da publicação de imagem pelo próprio integrante em seu login.
 
+## Jornadas · Fatia 2
+
+- [x] J2.1 Entregar e validar Agenda da operação em `#agenda` com Dia, Semana, Lista e filtros. **VIS-036, SC-VIS-036-A/B.** Provar em pilha local P31/P32 pela API e banco, revogação, telefone e desktop, estados vazio/erro e comparação por perfil. Escala e turnos são as fontes desta fatia. Realização de compromissos fica para a fatia 6.
+
+- [x] J2.2 Na Semana, mostrar turnos abertos nos dias realmente cruzados. A partir de 24 horas completas, indicar o tempo em aberto e a verificação. Provar a semana futura sem plantões projetados e a negativa após revogar diretamente a sessão no Auth. **SC-VIS-036-B/C.**
+
 ## Item Orca 27 · decisão D5 de 04/12
 
 - [x] D5.1 Liberar na Ficha a leitura de Anamnese, escala, pendências da ficha de plantão e catálogo de execução para a Administradora de qualquer caso (FR-003, FR-039, FR-056, FR-058, FR-064, FR-077). Auditar cada consulta por ator, instante, caso e ação. Manter as alçadas de gravação, inclusive o vínculo onde exigido. Demonstrar as quatro seções conectadas em 390 e 1440 px, a negativa do profissional sem vínculo e os gates SQL. Registrar a revisão independente e o resultado do simulador antes da ativação.

@@ -360,6 +360,25 @@ O sistema SHALL distinguir pré-carga de módulo estático e leitura de dados pr
 - **WHEN** a equipe compara a mesma jornada fria e quente com 0, 300 e 1.200 ms de latência simulada, inclusive desistência da navegação antecipada
 - **THEN** registra chamadas por chave, bytes, primeiro quadro útil e primeira ação. Abrir a carteira não gera leitura de uma ficha por pessoa, varredura de páginas para contar, pré-carga de documentos ou consulta de agenda sem consumidor. No cenário auxiliar lento, a captura mostra a linha acionável enquanto o painel ainda aguarda.
 
+### Requirement: VIS-036 — Consultar a Agenda da operação
+
+A equipe SHALL encontrar a Agenda pelo endereço e pela navegação, consultar Dia, Semana ou Lista, filtrar por caso e profissional, e abrir a Ficha pelos itens. Em tela estreita a apresentação semanal SHALL ser uma lista por data. Cada item SHALL identificar pessoa, profissional, horário e origem operacional (turno previsto, aberto ou encerrado).
+
+#### Scenario: SC-VIS-036-A — Consultar a escala e os turnos
+
+- **WHEN** a administradora ativa abre uma semana com turnos em dois casos
+- **THEN** ambos aparecem e podem ser filtrados, e uma semana sem dados tem estado vazio distinto da falha de leitura.
+
+#### Scenario: SC-VIS-036-B — Restringir a Agenda à equipe autorizada
+
+- **WHEN** um profissional consulta a Agenda antes e depois de perder o vínculo com um caso
+- **THEN** a próxima leitura deixa de mostrar esse caso, inclusive por filtro direto, que recebe recusa. A habilitação financeira segue o mesmo vínculo. A família não pode consultar a Agenda da operação.
+
+#### Scenario: SC-VIS-036-C — Situar plantões abertos que cruzam datas
+
+- **WHEN** um turno continua aberto na leitura
+- **THEN** a Semana o mostra nos dias cruzados entre a abertura e a leitura. A partir de 24 horas em aberto, o cartão mostra o tempo decorrido e pede verificação, sem projeção para datas futuras.
+
 ### Requirement: VIS-037 — Consulta administrativa auditada na Ficha
 
 A Ficha SHALL permitir à Administradora admitida consultar a versão atual da Anamnese, escala de turnos, pendências escritas do plantão e catálogo de execução de qualquer caso. O servidor SHALL conferir a sessão e o banco SHALL confirmar perfil e operação e auditar cada leitura permitida, com ator, instante, caso e seção.
