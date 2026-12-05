@@ -1332,6 +1332,97 @@ for (const secao of ['cadastro', 'xyz']) {
       await page.locator(`a[href="#paciente/${PACIENTE_IDS[0]}/diario"]`).first().click();
       await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/diario$`));
       await expect(aviso).toBeEmpty();
+      // Com a Ficha já aberta, digitar o endereço da seção negada também anuncia.
+      await page.evaluate((id) => {
+        location.hash = `#paciente/${id}/cadastro`;
+      }, PACIENTE_IDS[0]);
+      await expect(aviso).toHaveText('Você não tem acesso a esta seção.');
+      await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[0]}/diario$`));
     }
+  });
+}
+
+// Jornadas, fatia 1: o Financeiro escolhe o profissional pelo nome, a partir do catálogo da
+// equipe, e o caso pela carteira. FFCM_JORNADAS_CAPTURAS guarda as capturas da evidência.
+for (const largura of [390, 1440]) {
+  test(`Financeiro escolhe profissional e caso pelo nome a ${largura} px`, async ({ page }) => {
+    await page.setViewportSize(
+      largura === 390 ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await prepararSessao(page, 'tecnica');
+    const valores: string[] = [];
+    await page.route('**/api/**', (rota) => {
+      const url = new URL(rota.request().url());
+      // Carteira de uma página só: com mais páginas, o caso continua pelo identificador.
+      if (url.pathname === '/api/pacientes')
+        return rota.fulfill({ json: envelope({ ...pacientes, proximo_cursor: null }) });
+      if (url.pathname.endsWith('/valores-acordados')) {
+        valores.push(url.pathname);
+        return rota.fulfill({ json: envelope([]) });
+      }
+      const fixture = responder(url.href);
+      return fixture
+        ? rota.fulfill({ json: fixture })
+        : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+    });
+    await page.goto('/web/index.html#administracao/financeiro');
+    const profissional = page.getByLabel('Profissional', { exact: true });
+    await expect(profissional).toBeEnabled();
+    await expect(page.getByText('Profissional (identificador)')).toHaveCount(0);
+    const opcoes = await profissional.locator('option').allTextContents();
+    expect(opcoes[0]).toBe('Escolha');
+    expect(opcoes.length).toBeGreaterThan(1);
+    const capturas = process.env.FFCM_JORNADAS_CAPTURAS;
+    if (capturas)
+      await page.screenshot({
+        path: `${capturas}/financeiro-seletor-${largura}.png`,
+        fullPage: true,
+      });
+    await profissional.selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Consultar valores' }).click();
+    await expect.poll(() => valores.length).toBe(1);
+    expect(valores[0]).toMatch(/\/profissionais\/[0-9a-f-]{36}\/valores-acordados$/);
+    await page.getByRole('tab', { name: 'Despesas do caso' }).click();
+    await expect(page.getByLabel('Caso', { exact: true })).toBeEnabled();
+    if (capturas)
+      await page.screenshot({ path: `${capturas}/financeiro-caso-${largura}.png`, fullPage: true });
+  });
+}
+
+// Jornadas, fatia 1: a busca do topo acha a pessoa e abre a Ficha só pelo teclado.
+for (const largura of [390, 1440]) {
+  test(`busca do topo abre a Ficha de uma pessoa pelo teclado a ${largura} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(
+      largura === 390 ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await prepararSessao(page, 'tecnica');
+    await page.route('**/api/**', (rota) => {
+      const url = new URL(rota.request().url());
+      if (url.pathname === `/api/pacientes/${PACIENTE_IDS[1]}/vinculo`)
+        return rota.fulfill({ json: envelope({ paciente_id: PACIENTE_IDS[1] }) });
+      const fixture = responder(url.href);
+      return fixture
+        ? rota.fulfill({ json: fixture })
+        : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+    });
+    await page.goto('/web/index.html#home');
+    const busca = page.getByRole('search', { name: 'Destinos' });
+    const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+    if (largura === 390)
+      await busca.getByRole('button', { name: 'Buscar pessoas e destinos' }).press('Enter');
+    else await campo.focus();
+    await expect(campo).toBeFocused();
+    await campo.pressSequentially('bruno');
+    const pessoa = busca.getByRole('link', { name: 'Bruno Costa Ficcional' });
+    await expect(pessoa).toBeVisible();
+    // Enter no campo leva ao primeiro resultado; a pessoa vem antes dos destinos.
+    await campo.press('Enter');
+    await expect(pessoa).toBeFocused();
+    await pessoa.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`#paciente/${PACIENTE_IDS[1]}/visao$`));
+    await expect(page.locator('#ficha-title')).toContainText('Bruno');
+    await expect(busca.getByRole('link', { name: 'Bruno Costa Ficcional' })).toHaveCount(0);
   });
 }

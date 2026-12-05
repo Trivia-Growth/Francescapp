@@ -158,14 +158,17 @@ it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso 
   // Na Ficha, a gestão do caso forma um grupo próprio quando a Ficha oferece as seções.
   atualizar({
     pessoa: 'Pessoa fictícia',
-    caso: { id, secao: 'visao', secoes: ['visao', 'diario', 'cadastro', 'exportacao'] },
+    caso: { id, secao: 'visao', secoes: ['visao', 'diario', 'cadastro', 'exportacao', 'equipe'] },
   });
   const gestao = within(screen.getByRole('list', { name: 'Gestão do caso' }));
+  // Equipe do sistema e Equipe com acesso convivem sem repetir id.
+  const ids = [...document.querySelectorAll('[id^="nav-"]')].map((item) => item.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(gestao.getByRole('link', { name: 'Equipe com acesso' })).toBeDefined();
   expect(gestao.getByRole('link', { name: 'Cadastro' }).getAttribute('href')).toBe(
     `#paciente/${id}/cadastro`,
   );
   expect(gestao.getByRole('link', { name: 'Exportação' })).toBeDefined();
-  expect(gestao.queryByRole('link', { name: 'Equipe com acesso' })).toBeNull();
   atualizar({ caso: { id, secao: 'visao', secoes: ['visao', 'diario'] } });
   expect(screen.queryByRole('list', { name: 'Gestão do caso' })).toBeNull();
 });

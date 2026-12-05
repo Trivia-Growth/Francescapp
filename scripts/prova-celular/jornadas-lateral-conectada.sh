@@ -4,6 +4,7 @@
 # mesmas contas e o mesmo encaminhamento de todas as rotas à agregadora `api`.
 # Uso: scripts/prova-celular/jornadas-lateral-conectada.sh SAIDA DIST_ANTES DIST_DEPOIS
 # DIST_* são builds de `web/dist` (com VITE_FFCM_LISTA_CASOS_RICA=true) copiados à parte.
+# DIST_ANTES=- pula a fase antes.
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
@@ -14,7 +15,7 @@ fi
 saida=${1:?saida}
 dist_antes=${2:?dist antes}
 dist_depois=${3:?dist depois}
-test -f "$dist_antes/index.html"
+[ "$dist_antes" = - ] || test -f "$dist_antes/index.html"
 test -f "$dist_depois/index.html"
 mkdir -p "$saida"
 saida=$(CDPATH= cd -- "$saida" && pwd)
@@ -32,7 +33,7 @@ cp -R netlify packages scripts supabase "$fontes/"
 ln -s "$raiz/node_modules" "$fontes/node_modules"
 mkdir "$fontes/web"
 for item in "$raiz"/web/*; do [ "${item##*/}" = dist ] || ln -s "$item" "$fontes/web/"; done
-cp -R "$dist_antes" "$fontes/web/dist"
+cp -R "$dist_depois" "$fontes/web/dist"
 
 edge=''
 edge_auth=''
@@ -146,12 +147,15 @@ printf '%s\n' "notify pgrst, 'reload schema';" | sql >>"$prova/migrations.log" 2
 { echo 'begin;'; while read -r k; do echo "insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao) values (gen_random_uuid(),'$k','true','booleano','auditoria local','servidor') on conflict (chave) do update set valor='true', exposicao='servidor';"; done <"$prova/flags.txt"; echo 'commit;'; } | sql >>"$prova/migrations.log" 2>&1
 servir jornadas
 eval "$(scripts/local/pilha-edge-local.sh ambiente)"
+semear=1
 for fase in antes depois; do
   eval "dist=\$dist_$fase"
+  [ "$dist" != - ] || continue
   rm -rf "$fontes/web/dist"
   cp -R "$dist" "$fontes/web/dist"
-  AUDITORIA_SAIDA="$saida/$fase" AUDITORIA_SEMEAR=$([ "$fase" = antes ] && echo 1 || echo 0) \
+  AUDITORIA_SAIDA="$saida/$fase" AUDITORIA_SEMEAR=$semear \
     "$guard" node --experimental-transform-types --no-warnings \
     scripts/prova-celular/jornadas-lateral-conectada.ts >"$saida/$fase.log" 2>&1 ||
     echo "FALHA na fase $fase (ver $saida/$fase.log)" >&2
+  semear=0
 done

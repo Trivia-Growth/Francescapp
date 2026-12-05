@@ -632,7 +632,10 @@ export function NavegacaoCasca({
         })
       : [];
   const contextuais: LinkCasca[] = doCaso(secoesContextuais);
-  const gestaoDoCaso: LinkCasca[] = familia ? [] : doCaso(secoesGestao);
+  // Prefixo próprio: "equipe" já identifica o destino Equipe do sistema (id e chave únicos).
+  const gestaoDoCaso: LinkCasca[] = familia
+    ? []
+    : doCaso(secoesGestao).map((link) => ({ ...link, id: `caso-${link.id}` }));
   const principais: LinkCasca[] = somenteFinanceiro
     ? [
         {

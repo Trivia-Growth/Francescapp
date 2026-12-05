@@ -105,8 +105,8 @@ type CasoEscolhivel = { id: string; nome: string; nomePreferencia?: string | nul
 type Listas = {
   /** Catálogo da equipe (só de quem administra concessões). */
   listarProfissionais?: () => Promise<readonly ResponsavelOpcao[]>;
-  /** Casos da carteira desta conta. */
-  listarCasos?: () => Promise<readonly CasoEscolhivel[]>;
+  /** Casos da carteira desta conta. `completa` é falso quando há mais páginas. */
+  listarCasos?: () => Promise<{ casos: readonly CasoEscolhivel[]; completa: boolean }>;
 };
 
 type Contexto = Listas & {
@@ -177,9 +177,9 @@ function CampoDataFinanceiro({
 }
 
 type Opcao = { valor: string; rotulo: string };
-type LeituraOpcoes =
-  | { estado: 'carregando' | 'falha' }
-  | { estado: 'pronta'; opcoes: readonly Opcao[] };
+/** `completa` falso: a lista não cobre todos os valores possíveis (página parcial). */
+type ListaOpcoes = { opcoes: readonly Opcao[]; completa: boolean };
+type LeituraOpcoes = { estado: 'carregando' | 'falha' } | ({ estado: 'pronta' } & ListaOpcoes);
 
 /** Escolha por nome (jornadas, fatia 1). O valor continua no DOM, lido pela referência no
  *  envio como nos demais campos. Sem lista, ou se ela falhar, o identificador digitado
@@ -189,13 +189,11 @@ function CampoEscolha({
   entrada,
   listar,
   valorInicial,
-  textoVazio,
 }: {
   rotulo: string;
   entrada: RefObject<HTMLInputElement | HTMLSelectElement | null>;
-  listar?: (() => Promise<readonly Opcao[]>) | undefined;
+  listar?: (() => Promise<ListaOpcoes>) | undefined;
   valorInicial?: string | undefined;
-  textoVazio: string;
 }) {
   const id = useId();
   const [leitura, definirLeitura] = useState<LeituraOpcoes>({ estado: 'carregando' });
@@ -203,14 +201,22 @@ function CampoEscolha({
     if (!listar) return;
     let vivo = true;
     listar().then(
-      (opcoes) => vivo && definirLeitura({ estado: 'pronta', opcoes }),
+      (lista) => vivo && definirLeitura({ estado: 'pronta', ...lista }),
       () => vivo && definirLeitura({ estado: 'falha' }),
     );
     return () => {
       vivo = false;
     };
   }, [listar]);
-  if (!listar || leitura.estado === 'falha')
+  // Lista parcial, vazia ou sem o critério retomado não pode tirar o caminho do identificador.
+  const semEscolha =
+    leitura.estado === 'pronta' &&
+    (!leitura.completa ||
+      leitura.opcoes.length === 0 ||
+      (valorInicial !== undefined &&
+        valorInicial !== '' &&
+        !leitura.opcoes.some(({ valor }) => valor === valorInicial)));
+  if (!listar || leitura.estado === 'falha' || semEscolha)
     return (
       <CampoTexto
         rotulo={`${rotulo} (identificador)`}
@@ -219,7 +225,6 @@ function CampoEscolha({
         required
         autoComplete="off"
         defaultValue={valorInicial ?? ''}
-        {...(listar ? { title: 'A lista não carregou. Informe o identificador.' } : {})}
       />
     );
   const opcoes = leitura.estado === 'pronta' ? leitura.opcoes : [];
@@ -233,11 +238,8 @@ function CampoEscolha({
       required
       disabled={leitura.estado === 'carregando'}
       aria-busy={leitura.estado === 'carregando' || undefined}
-      defaultValue={
-        valorInicial && opcoes.some(({ valor }) => valor === valorInicial) ? valorInicial : ''
-      }
+      defaultValue={valorInicial ?? ''}
       classeEnvelope="mb-0 min-w-0"
-      {...(leitura.estado === 'pronta' && opcoes.length === 0 ? { dica: textoVazio } : {})}
     >
       <option value="">
         {leitura.estado === 'carregando' ? 'Carregando a lista…' : 'Escolha'}
@@ -252,6 +254,7 @@ function CampoEscolha({
 }
 
 const opcoesDeProfissionais = (lista: readonly ResponsavelOpcao[]): Opcao[] =>
+  // O catálogo da equipe percorre todas as páginas (`criarCatalogoResponsaveis`).
   lista
     .map(({ usuario_id, rotulo, ativo }) => ({
       valor: usuario_id,
@@ -284,9 +287,17 @@ function lerUmaVez<T>(obter: () => Promise<T>): () => Promise<T> {
 function useListasFinanceiro({ listarProfissionais, listarCasos }: Listas) {
   const [listas] = useState(() => ({
     profissionais: listarProfissionais
-      ? lerUmaVez(async () => opcoesDeProfissionais(await listarProfissionais()))
+      ? lerUmaVez(async () => ({
+          opcoes: opcoesDeProfissionais(await listarProfissionais()),
+          completa: true,
+        }))
       : undefined,
-    casos: listarCasos ? lerUmaVez(async () => opcoesDeCasos(await listarCasos())) : undefined,
+    casos: listarCasos
+      ? lerUmaVez(async () => {
+          const { casos, completa } = await listarCasos();
+          return { opcoes: opcoesDeCasos(casos), completa };
+        })
+      : undefined,
   }));
   return listas;
 }
@@ -543,7 +554,6 @@ function Valores({
               rotulo="Profissional"
               entrada={profissional}
               listar={contexto.escolhas.profissionais}
-              textoVazio="Nenhum profissional na equipe."
               valorInicial={contexto.retomado?.valores?.profissional ?? contexto.profissionalPadrao}
             />
           </form>
@@ -818,7 +828,6 @@ function Despesas({
               rotulo="Caso"
               entrada={caso}
               listar={contexto.escolhas.casos}
-              textoVazio="Nenhum caso na sua carteira."
               valorInicial={contexto.retomado?.despesas?.caso ?? contexto.casoPadrao}
             />
           </form>
@@ -868,7 +877,6 @@ function Despesas({
           rotulo="Responsável"
           entrada={responsavel}
           listar={contexto.escolhas.profissionais}
-          textoVazio="Nenhum profissional na equipe."
         />
         <CampoTexto
           rotulo="Autorização aplicável"
@@ -923,7 +931,6 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
                 rotulo="Profissional"
                 entrada={profissional}
                 listar={contexto.escolhas.profissionais}
-                textoVazio="Nenhum profissional na equipe."
                 valorInicial={
                   contexto.retomado?.apuracao?.profissional ?? contexto.profissionalPadrao
                 }

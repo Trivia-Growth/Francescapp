@@ -656,4 +656,23 @@ describe('escolha por nome (jornadas, fatia 1)', () => {
     raiz.remove();
     outra.remove();
   });
+
+  it('com a carteira parcial, o caso continua pelo identificador', async () => {
+    const raiz = document.createElement('div');
+    document.body.append(raiz);
+    const listarCasos = vi.fn(async () => ({
+      casos: [{ id: caso, nome: 'Caso Fictício' }],
+      completa: false,
+    }));
+    const fim = render(createElement(TelaFinanceiro, { servico: servicoFalso(), listarCasos }), {
+      container: raiz,
+    }).unmount;
+    abrirAba(raiz, 'Despesas do caso');
+    await vi.waitFor(() => {
+      if (!raiz.textContent?.includes('Caso (identificador)')) throw new Error('lista');
+    });
+    expect(listarCasos).toHaveBeenCalledTimes(1);
+    fim();
+    raiz.remove();
+  });
 });

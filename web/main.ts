@@ -2548,6 +2548,23 @@ function destinosPrimarios(secoes: SecaoFicha[]): string[] {
   return primarios;
 }
 
+/** Seção mostrada quando a recusa foi anunciada: escolher outra retira o aviso. */
+let secaoNaRecusa: string | null = null;
+
+/** Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio. */
+function anunciarSecaoNegada(pedida: string, mostrada: string): void {
+  if (!secaoConhecidaDaFicha(pedida)) return;
+  secaoNaRecusa = mostrada;
+  aviso('workspace-feedback', ACESSO_NEGADO_SECAO, 'error');
+}
+
+function retirarSecaoNegada(escolhida: string): void {
+  if (secaoNaRecusa === null || escolhida === secaoNaRecusa) return;
+  secaoNaRecusa = null;
+  if (elemento('workspace-feedback').textContent === ACESSO_NEGADO_SECAO)
+    aviso('workspace-feedback', '');
+}
+
 function abrirFicha(
   paciente: PacienteFicha,
   secao: string | undefined,
@@ -2565,6 +2582,7 @@ function abrirFicha(
   fichaPaciente = paciente;
   sondarCadastro();
   aviso('workspace-feedback', '');
+  secaoNaRecusa = null;
   listaView.hidden = true;
   fecharCarteiraEditorial();
   fichaView.hidden = false;
@@ -2624,8 +2642,7 @@ function abrirFicha(
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
   // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
-  let recusaAnunciada = Boolean(secao && inicial !== secao && secaoConhecidaDaFicha(secao));
-  if (recusaAnunciada) aviso('workspace-feedback', ACESSO_NEGADO_SECAO, 'error');
+  if (secao && inicial && inicial !== secao) anunciarSecaoNegada(secao, inicial);
   definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
@@ -2669,12 +2686,7 @@ function abrirFicha(
       confirmar: confirmarSaidaDaSecao,
       aoSelecionar: (escolhida) => {
         fecharAgendaDetalhada();
-        // A recusa vale para o endereço pedido; escolher outra seção a retira.
-        if (recusaAnunciada && escolhida !== inicial) {
-          recusaAnunciada = false;
-          if (elemento('workspace-feedback').textContent === ACESSO_NEGADO_SECAO)
-            aviso('workspace-feedback', '');
-        }
+        retirarSecaoNegada(escolhida);
         definirNavegacaoDoCaso({
           id: paciente.id,
           secoes: navegacaoDoCaso?.secoes ?? secoes,
@@ -3735,7 +3747,10 @@ const areasAdministracao: AreaAdministracao[] = [
         servico: criarServicoFinanceiroHttp(identidadeAtual),
         // Jornadas, fatia 1: escolha por nome, nas listas que a conta já pode ler.
         ...(catalogo ? { listarProfissionais: catalogo } : {}),
-        listarCasos: async () => (await lerPessoasParaBusca()).pessoas,
+        listarCasos: async () => {
+          const { pessoas, parcial } = await lerPessoasParaBusca();
+          return { casos: pessoas, completa: !parcial };
+        },
       });
     },
   },
@@ -4671,7 +4686,11 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
         const aberta = ficha;
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
           if (ficha !== aberta) return;
-          if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+          if (!selecionada) {
+            registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+            if (!navegacaoDoCaso?.secoes.includes(rota.ficha.secao))
+              anunciarSecaoNegada(rota.ficha.secao, aberta.secaoAtual());
+          }
           const foco = document.activeElement;
           if (
             selecionada &&

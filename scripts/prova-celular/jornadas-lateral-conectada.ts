@@ -145,6 +145,8 @@ type Registro = {
   aviso?: string;
 };
 const registros: Registro[] = [];
+/** Respostas de API com erro, por perfil e caminho sem identificadores (limitação de bancada). */
+const falhasApi = new Set<string>();
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function abrir(pagina: Page, url: string) {
   await pagina.goto('about:blank');
@@ -161,9 +163,12 @@ const conteudo = (pagina: Page) =>
   pagina.evaluate(() => {
     const lateral = document.getElementById('patients-sidebar');
     const corpo = document.body.innerText;
-    const dialogos = document.querySelectorAll(
-      '[role="dialog"]:not([hidden]), dialog[open]',
-    ).length;
+    // Pelo nome: na gaveta Mais, ela fecha quando o diálogo do item abre.
+    const dialogos = [
+      ...document.querySelectorAll<HTMLElement>('[role="dialog"]:not([hidden]), dialog[open]'),
+    ]
+      .filter((d) => d.id !== 'patients-sidebar')
+      .map((d) => d.getAttribute('aria-label') || d.id || d.innerText.slice(0, 40));
     return { texto: corpo.replace(lateral?.innerText ?? '', ''), dialogos, hash: location.hash };
   });
 /** A tela, não o endereço: `#carteira/<atalho>` e `#carteira/pendencias` são a mesma lista. */
@@ -243,6 +248,13 @@ async function percorrer(
 ) {
   const contexto = await novoContexto(navegador, p, largura);
   const pagina = await contexto.newPage();
+  pagina.on('response', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.startsWith('/api/') && r.status() >= 400)
+      falhasApi.add(
+        `${p.id} ${r.request().method()} ${u.pathname.replace(/[a-f\d]{8}-[a-f\d-]{27}/gi, ':id')} ${r.status()}`,
+      );
+  });
   await abrir(pagina, `${origem}/`);
   await assentar(pagina);
   await espera(1500);
@@ -272,12 +284,11 @@ async function percorrer(
     }
     await assentar(pagina);
     const depois = await conteudo(pagina);
+    const novoDialogo = depois.dialogos.some((d) => !antes.dialogos.includes(d));
     const efeito =
-      depois.hash === antes.hash &&
-      depois.texto === antes.texto &&
-      depois.dialogos === antes.dialogos
+      depois.hash === antes.hash && depois.texto === antes.texto && !novoDialogo
         ? 'NADA MUDA'
-        : depois.dialogos > antes.dialogos
+        : novoDialogo
           ? 'abre diálogo'
           : depois.hash !== antes.hash
             ? 'navega'
@@ -289,7 +300,7 @@ async function percorrer(
       item: item.rotulo,
       hashAntes: antes.hash,
       hashDepois: depois.hash,
-      tela: telaDe(depois.hash, depois.dialogos > antes.dialogos),
+      tela: telaDe(depois.hash, novoDialogo),
       efeito,
       atual: item.atual,
       captura: await capturar(pagina, p, largura, `item-${item.rotulo}`),
@@ -377,7 +388,10 @@ try {
         if (new Set(nomes).size > 1)
           achados.push(`${p.rotulo} ${largura}: mesma tela ${tela} em ${nomes.join(', ')}`);
     }
-  writeFileSync(`${saida}/lateral.json`, JSON.stringify({ registros, achados }, null, 2));
+  writeFileSync(
+    `${saida}/lateral.json`,
+    JSON.stringify({ registros, achados, falhasApi: [...falhasApi].sort() }, null, 2),
+  );
   console.log(`registros: ${registros.length}`);
   console.log(achados.length ? achados.join('\n') : 'sem itens repetidos nem cliques sem efeito');
 }

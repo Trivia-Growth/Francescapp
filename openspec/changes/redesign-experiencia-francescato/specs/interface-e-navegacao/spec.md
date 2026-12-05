@@ -362,7 +362,7 @@ O sistema SHALL distinguir pré-carga de módulo estático e leitura de dados pr
 
 ### Requirement: VIS-037 — Lateral por perfil com destinos próprios
 
-Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, distinta da tela de outro item. Atalhos que abrem a lista “Escolher caso para…” SHALL ficar fora da lateral, da gaveta e de Seu dia; as ações de caso ficam no cabeçalho da Ficha. A busca do topo SHALL encontrar pessoas da carteira já autorizada, sem contrato novo. Endereço de seção da Ficha fora do acesso da conta SHALL anunciar “Você não tem acesso a esta seção.” em vez de voltar em silêncio. O Financeiro SHALL escolher profissional e caso pelo nome quando a conta já pode ler a lista; sem lista, o identificador continua como alternativa. O perfil de conta `financeiro` SHALL receber somente destinos financeiros.
+Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, distinta da tela de outro item. Atalhos que abrem a lista “Escolher caso para…” SHALL ficar fora da lateral, da gaveta e de Seu dia; as ações de caso ficam no cabeçalho da Ficha. A busca do topo SHALL encontrar pessoas da carteira já autorizada, sem contrato novo. Endereço de seção da Ficha fora do acesso da conta SHALL anunciar “Você não tem acesso a esta seção.” em vez de voltar em silêncio. O Financeiro SHALL escolher profissional e caso pelo nome quando a conta já pode ler a lista; sem lista, o identificador continua como alternativa. O perfil de conta `financeiro` SHALL receber somente destinos financeiros, além da ajuda institucional (Como funciona).
 
 #### Scenario: SC-VIS-037-A — Nenhum item repete a tela de outro
 
@@ -372,4 +372,4 @@ Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, dis
 #### Scenario: SC-VIS-037-B — Seção negada é anunciada
 
 - **WHEN** um profissional abre por endereço uma seção que a Ficha não oferece a ele, como Cadastro
-- **THEN** a Ficha mostra a Visão e anuncia a recusa numa região viva; um endereço desconhecido volta à Visão sem anunciar recusa, e escolher outra seção retira o aviso.
+- **THEN** a Ficha mostra a Visão e anuncia a recusa numa região viva, também quando a Ficha já está aberta; um endereço desconhecido volta à Visão sem anunciar recusa, e escolher outra seção retira o aviso.
