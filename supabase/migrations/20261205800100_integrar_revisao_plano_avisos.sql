@@ -14,6 +14,12 @@ begin
     membro_temporario := not pg_has_role(migrador, 'ffcmapp_central_atencao_owner', 'SET');
     criar_temporario := not has_schema_privilege('ffcmapp_central_atencao_owner', 'operacao', 'CREATE');
     if membro_temporario then
+      if exists (
+        select 1 from pg_auth_members m where m.roleid = 'ffcmapp_central_atencao_owner'::regrole
+          and m.member = migrador::regrole and m.grantor = migrador::regrole
+      ) then
+        raise exception 'MEMBERSHIP_J9_PREEXISTENTE_SEM_SET: ffcmapp_central_atencao_owner';
+      end if;
       grant ffcmapp_central_atencao_owner to current_user with inherit false, set true granted by current_user;
     end if;
     if criar_temporario then grant create on schema operacao to ffcmapp_central_atencao_owner; end if;
@@ -101,6 +107,12 @@ $central$;
     membro_temporario := not pg_has_role(migrador, 'ffcmapp_portal_familia_owner', 'SET');
     criar_temporario := not has_schema_privilege('ffcmapp_portal_familia_owner', 'api', 'CREATE');
     if membro_temporario then
+      if exists (
+        select 1 from pg_auth_members m where m.roleid = 'ffcmapp_portal_familia_owner'::regrole
+          and m.member = migrador::regrole and m.grantor = migrador::regrole
+      ) then
+        raise exception 'MEMBERSHIP_J9_PREEXISTENTE_SEM_SET: ffcmapp_portal_familia_owner';
+      end if;
       grant ffcmapp_portal_familia_owner to current_user with inherit false, set true granted by current_user;
     end if;
     if criar_temporario then grant create on schema api to ffcmapp_portal_familia_owner; end if;

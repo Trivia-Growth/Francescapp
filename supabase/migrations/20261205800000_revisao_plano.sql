@@ -42,6 +42,12 @@ declare dono text;
 begin
   foreach dono in array array['ffcmapp_auth_nativo_owner', 'ffcmapp_atestado_verificador_owner'] loop
     if not pg_has_role(current_user, dono, 'SET') then
+      if exists (
+        select 1 from pg_auth_members m where m.roleid = dono::regrole
+          and m.member = current_user::regrole and m.grantor = current_user::regrole
+      ) then
+        raise exception 'MEMBERSHIP_J9_PREEXISTENTE_SEM_SET: %', dono;
+      end if;
       execute format('grant %I to %I with inherit false, set true granted by %I', dono, current_user, current_user);
       concedidos := array_append(concedidos, dono);
     end if;
