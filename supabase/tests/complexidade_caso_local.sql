@@ -7,7 +7,7 @@
 \ir ../migrations/20261203100000_consulta_sessao_por_pedido.sql
 \ir ../migrations/20261208100000_central_atencao.sql
 \ir ../migrations/20261208400000_meus_casos_gestao_caso.sql
-\ir ../migrations/20261209600000_complexidade_caso.sql
+\ir ../migrations/20261210500000_complexidade_caso.sql
 
 begin;
 create function pg_temp.pedir(sid uuid, acao text, entrada jsonb, assinar boolean default true)

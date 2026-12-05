@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 \ir conversao_diario_tarefa_fixture_local.sql
 \ir ../migrations/20261208700000_registro_modelos.sql
-\ir ../migrations/20261209610000_contato_coordenacao.sql
+\ir ../migrations/20261210510000_contato_coordenacao.sql
 
 begin;
 do $$
