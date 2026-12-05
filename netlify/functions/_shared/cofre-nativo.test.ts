@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { carregarCofreNativo, esquecerCofreNativo } from './cofre-nativo.ts';
+import { carregarCofreNativo, entradasCofreNativo, esquecerCofreNativo } from './cofre-nativo.ts';
 
 const referencias = {
   keyIdAtiva: 'v1',
@@ -332,6 +332,107 @@ describe('cofre nativo', () => {
       await expect(cancelado).rejects.toThrow('Chave criptográfica indisponível.');
       await expect(esperando).resolves.toBeDefined();
       expect(transacoes(query)).toHaveLength(1);
+    });
+
+    it('o limite vale no uso: material recebido e usado depois de 60 s é relido antes de operar', async () => {
+      // Revisão do #258: antes só a aquisição respeitava a janela.
+      const { pool, query } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
+      const tokenAntigo = await cofre.cursor.emitir(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        identidade,
+      );
+      expect(transacoes(query)).toHaveLength(1);
+      // HMAC trocado no lugar; o pedido continua com o mesmo objeto depois da janela.
+      query.mockImplementation(async (sql, args) => {
+        if (sql.includes('ler_chave_cifra_vault'))
+          return {
+            rows: [
+              {
+                chave: btoa(
+                  String.fromCharCode(
+                    ...new Uint8Array(32).fill(args?.[0]?.endsWith('hmac') ? 6 : 1),
+                  ),
+                ),
+              },
+            ],
+          };
+        if (sql.includes('ler_chave_atestado_vault'))
+          return { rows: [{ chave: new Uint8Array(32).fill(3) }] };
+        return { rows: [] };
+      });
+      vi.setSystemTime(Date.now() + 60_001);
+      await expect(cofre.cursor.abrir(tokenAntigo, identidade)).rejects.toThrow();
+      expect(transacoes(query)).toHaveLength(2);
+      const novo = await cofre.cursor.emitir('cccccccc-cccc-4ccc-8ccc-cccccccccccc', identidade);
+      esquecerCofreNativo();
+      const outroIsolate = await carregarCofreNativo(pool, referencias, 'v1');
+      await expect(outroIsolate.cursor.abrir(novo, identidade)).resolves.toBe(
+        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      );
+    });
+
+    it('a janela conta da leitura do Vault: carga lenta não entrega material já vencido', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      let liberar!: () => void;
+      query.mockImplementationOnce(async (sql) => {
+        await new Promise<void>((resolver) => {
+          liberar = resolver;
+        });
+        return normal?.(sql) as never;
+      });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const carga = carregarCofreNativo(pool, referencias, 'v1');
+      await vi.waitFor(() => expect(liberar).toBeTypeOf('function'));
+      vi.setSystemTime(Date.now() + 70_000);
+      liberar();
+      const cofre = await carga;
+      vi.setSystemTime(Date.now() + 59_000);
+      await cofre.cifra.calcularHmac('comando');
+      expect(transacoes(query)).toHaveLength(1);
+    });
+
+    it('desvincula a entrada vencida sem nova requisição e retém no máximo 8 combinações', async () => {
+      const { pool } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(entradasCofreNativo()).toBe(1);
+      await vi.advanceTimersByTimeAsync(60_001);
+      expect(entradasCofreNativo()).toBe(0);
+      for (let i = 0; i < 10; i += 1) await carregarCofreNativo(pool, referencias, `v${i}`);
+      expect(entradasCofreNativo()).toBe(8);
+    });
+
+    it('destinos diferentes com as mesmas referências nunca compartilham material', async () => {
+      const a = criarPool();
+      const b = criarPool();
+      const destino = (host: string) =>
+        ({
+          options: {
+            connectionTimeoutMillis: 1000,
+            query_timeout: 1000,
+            host,
+            port: 6543,
+            database: 'postgres',
+            user: 'cofre',
+          },
+          connect: async () =>
+            Object.freeze({ query: host === 'a.example' ? a.query : b.query, release: vi.fn() }),
+        }) as unknown as Pool;
+      await carregarCofreNativo(destino('a.example'), referencias, 'v1');
+      await carregarCofreNativo(destino('b.example'), referencias, 'v1');
+      expect(transacoes(a.query)).toHaveLength(1);
+      expect(transacoes(b.query)).toHaveLength(1);
+      // Mesmo destino em outro objeto de conexão (Edge: um por domínio) compartilha.
+      await carregarCofreNativo(destino('a.example'), referencias, 'v1');
+      expect(transacoes(a.query)).toHaveLength(1);
+      // Sem destino declarado: entrada própria por objeto de conexão.
+      await carregarCofreNativo(a.pool, referencias, 'v1');
+      await carregarCofreNativo(b.pool, referencias, 'v1');
+      expect(transacoes(a.query)).toHaveLength(2);
+      expect(transacoes(b.query)).toHaveLength(2);
     });
 
     it('entrega cópias das chaves de idempotência: zerar uma não corrompe a próxima carga', async () => {

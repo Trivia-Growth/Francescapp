@@ -20,24 +20,140 @@ type CofreNativo = Awaited<ReturnType<typeof lerCofreNativo>>;
 
 /** Janela do material de chave por isolate (diagnóstico de 05/12/2026, Nano em swap): cada
  * `/api/*` abria uma transação de 4 + N idas e voltas ao Supavisor só para reler as mesmas
- * chaves. Guarda SOMENTE material derivado das referências do ambiente — nada de sessão,
- * usuário, pedido ou dado de caso; autorização continua no banco a cada pedido. A rotação por
- * nova `key_id` muda a chave do cache e não espera a janela; a troca no lugar (HMAC, atestado)
- * vale em até 60 s, e uma falha de verificação (decifrar, abrir cursor) descarta a entrada. */
+ * chaves. Guarda SOMENTE material derivado das referências do ambiente, por destino do banco —
+ * nada de sessão, usuário, pedido ou dado de caso; autorização continua no banco a cada pedido.
+ *
+ * O limite vale para o USO, não só para a aquisição: cada operação de cifra, atestado e cursor
+ * confere se o material lido do Vault tem menos de 60 s e continua vigente; senão relê (ou
+ * entra na releitura em voo) antes de operar. Falha de verificação local (decifrar, abrir
+ * cursor) descarta a entrada. Entrada vencida é desvinculada por temporizador, sem depender
+ * de nova requisição. */
 const JANELA_COFRE_MS = 60_000;
+const MAXIMO_ENTRADAS = 8;
 type EntradaCofre = {
+  /** Instante de leitura do Vault + janela; `Infinity` enquanto a carga está em voo. */
   expiraEm: number;
   carga: Promise<CofreNativo>;
+  valor?: CofreNativo;
   /** Pedidos ainda à espera da carga; quando todos cancelam, a carga também para. */
   interessados: number;
   cancelar: AbortController;
-  concluida: boolean;
 };
 const cacheCofre = new Map<string, EntradaCofre>();
+const destinosSemIdentidade = new WeakMap<object, string>();
 
 /** Só para testes: descarta o material guardado entre casos. */
 export function esquecerCofreNativo(): void {
   cacheCofre.clear();
+}
+
+/** Só para testes: quantas combinações estão retidas agora. */
+export function entradasCofreNativo(): number {
+  return cacheCofre.size;
+}
+
+/** Destino estável do banco, sem senha: conexões equivalentes compartilham a entrada; destinos
+ * diferentes com os mesmos nomes de referência nunca. Conexão sem destino declarado fica com
+ * entrada própria. */
+function destinoDaConexao(pool: ConexaoCofrePostgres): string {
+  const opcoes = (pool?.options ?? {}) as Readonly<Record<string, unknown>>;
+  const { host, port, database, user } = opcoes;
+  if (typeof host === 'string' && typeof user === 'string')
+    return `${user}@${host}:${String(port)}/${String(database)}`;
+  let unico = destinosSemIdentidade.get(pool);
+  if (!unico) {
+    unico = `conexao:${crypto.randomUUID()}`;
+    destinosSemIdentidade.set(pool, unico);
+  }
+  return unico;
+}
+
+function desvincularAoVencer(chave: string, entrada: EntradaCofre) {
+  const temporizador: unknown = setTimeout(
+    () => {
+      if (cacheCofre.get(chave) === entrada) cacheCofre.delete(chave);
+    },
+    Math.max(0, entrada.expiraEm - Date.now()),
+  );
+  // Não segura o processo/isolate vivo só para limpar o cache.
+  if (typeof temporizador === 'object' && temporizador && 'unref' in temporizador)
+    (temporizador as { unref(): void }).unref();
+  else if (typeof temporizador === 'number')
+    (globalThis as { Deno?: { unrefTimer?(id: number): void } }).Deno?.unrefTimer?.(temporizador);
+}
+
+function vigente(chave: string, entrada: EntradaCofre | undefined): entrada is EntradaCofre {
+  return (
+    entrada !== undefined && cacheCofre.get(chave) === entrada && entrada.expiraEm > Date.now()
+  );
+}
+
+/** Devolve material com menos de 60 s desde a leitura do Vault, relendo quando preciso. */
+async function obterMaterial(
+  chave: string,
+  ler: (sinal: AbortSignal) => Promise<CofreNativo>,
+  signal: AbortSignal | undefined,
+): Promise<{ entrada: EntradaCofre; cofre: CofreNativo }> {
+  for (;;) {
+    if (signal?.aborted) throw new ErroCofreIndisponivel();
+    let entrada = cacheCofre.get(chave);
+    if (vigente(chave, entrada) && entrada.valor) return { entrada, cofre: entrada.valor };
+    if (!vigente(chave, entrada)) {
+      // Uma carga em voo por chave: a rajada de uma tela vira uma transação ao cofre, não 20.
+      const cancelar = new AbortController();
+      const nova: EntradaCofre = {
+        expiraEm: Number.POSITIVE_INFINITY,
+        carga: ler(cancelar.signal),
+        interessados: 0,
+        cancelar,
+      };
+      entrada = nova;
+      cacheCofre.set(chave, nova);
+      while (cacheCofre.size > MAXIMO_ENTRADAS) {
+        const maisAntiga = cacheCofre.keys().next().value;
+        if (maisAntiga === undefined) break;
+        cacheCofre.delete(maisAntiga);
+      }
+      nova.carga.then(
+        (valor) => {
+          nova.valor = valor;
+          nova.expiraEm = Date.now() + JANELA_COFRE_MS;
+          desvincularAoVencer(chave, nova);
+        },
+        () => {
+          if (cacheCofre.get(chave) === nova) cacheCofre.delete(chave);
+        },
+      );
+    }
+    const atual = entrada as EntradaCofre;
+    atual.interessados += 1;
+    let desistir: (() => void) | undefined;
+    let saiu = false;
+    try {
+      await Promise.race([
+        atual.carga,
+        new Promise<never>((_resolver, rejeitar) => {
+          if (!signal) return;
+          desistir = () => {
+            saiu = true;
+            atual.interessados -= 1;
+            // Último interessado cancelou com a carga ainda em voo: a conexão que chegar
+            // atrasada não lê o Vault, como antes da janela.
+            if (atual.interessados === 0 && !atual.valor) {
+              if (cacheCofre.get(chave) === atual) cacheCofre.delete(chave);
+              atual.cancelar.abort();
+            }
+            rejeitar(new ErroCofreIndisponivel());
+          };
+          signal.addEventListener('abort', desistir, { once: true });
+        }),
+      ]);
+    } finally {
+      if (!saiu) atual.interessados -= 1;
+      if (desistir) signal?.removeEventListener('abort', desistir);
+    }
+    // Volta ao topo: confere vigência depois da espera (a carga pode ter sido descartada).
+  }
 }
 
 /** O pool pertence ao chamador e exige identidade restrita, TLS verificado e prazos configurados. */
@@ -49,9 +165,10 @@ export async function carregarCofreNativo(
   referenciasIdempotencia?: Readonly<Record<string, string>>,
 ) {
   if (signal?.aborted) throw new ErroCofreIndisponivel();
-  let chaveCache: string;
+  let chave: string;
   try {
-    chaveCache = JSON.stringify([
+    chave = JSON.stringify([
+      destinoDaConexao(pool),
       referencias.keyIdAtiva,
       Object.entries(referencias.referenciasCifra).sort(([a], [b]) => (a < b ? -1 : 1)),
       referencias.referenciaHmac,
@@ -61,83 +178,65 @@ export async function carregarCofreNativo(
   } catch {
     throw new ErroCofreIndisponivel();
   }
-  const agora = Date.now();
-  let entrada = cacheCofre.get(chaveCache);
-  if (!entrada || entrada.expiraEm <= agora) {
-    // Uma carga em voo por chave: a rajada de uma tela vira uma transação ao cofre, não 20.
-    const cancelar = new AbortController();
-    const nova: EntradaCofre = {
-      expiraEm: agora + JANELA_COFRE_MS,
-      carga: lerCofreNativo(
-        pool,
-        referencias,
-        keyIdAtestado,
-        cancelar.signal,
-        referenciasIdempotencia,
-      ),
-      interessados: 0,
-      cancelar,
-      concluida: false,
-    };
-    entrada = nova;
-    cacheCofre.set(chaveCache, nova);
-    nova.carga.then(
-      () => {
-        nova.concluida = true;
-      },
-      () => {
-        nova.concluida = true;
-        if (cacheCofre.get(chaveCache) === nova) cacheCofre.delete(chaveCache);
-      },
-    );
-  }
-  const atual = entrada;
-  atual.interessados += 1;
-  let desistir: (() => void) | undefined;
-  let cofre: CofreNativo;
-  try {
-    cofre = await Promise.race([
-      atual.carga,
-      new Promise<never>((_resolver, rejeitar) => {
-        if (!signal) return;
-        desistir = () => {
-          // Último interessado cancelou com a carga ainda em voo: a conexão que chegar
-          // atrasada é descartada sem consulta, como antes da janela.
-          atual.interessados -= 1;
-          if (atual.interessados === 0 && !atual.concluida) {
-            if (cacheCofre.get(chaveCache) === atual) cacheCofre.delete(chaveCache);
-            atual.cancelar.abort();
-          }
-          rejeitar(new ErroCofreIndisponivel());
-        };
-        signal.addEventListener('abort', desistir, { once: true });
-      }),
-    ]);
-  } finally {
-    if (desistir) signal?.removeEventListener('abort', desistir);
-  }
-  if (signal?.aborted) throw new ErroCofreIndisponivel();
-  const descartar = () => {
-    if (cacheCofre.get(chaveCache) === atual) cacheCofre.delete(chaveCache);
+  const ler = (sinal: AbortSignal) =>
+    lerCofreNativo(pool, referencias, keyIdAtestado, sinal, referenciasIdempotencia);
+  const inicial = await obterMaterial(chave, ler, signal);
+  let ultimo = inicial;
+
+  /** Material vigente no momento do USO; a releitura não herda o sinal do pedido original. */
+  const material = async () => {
+    if (!vigente(chave, ultimo.entrada)) ultimo = await obterMaterial(chave, ler, undefined);
+    return ultimo;
   };
-  const aoFalhar =
-    <A extends unknown[], R>(operacao: (...argumentos: A) => Promise<R>) =>
-    async (...argumentos: A): Promise<R> => {
-      try {
-        return await operacao(...argumentos);
-      } catch (erro) {
-        descartar();
-        throw erro;
-      }
-    };
+  const descartar = (entrada: EntradaCofre) => {
+    if (cacheCofre.get(chave) === entrada) cacheCofre.delete(chave);
+  };
+  /** Métodos assíncronos que usam chave passam pela conferência de vigência; os demais
+   * (ex.: `canonicalizar`, síncrono e sem chave) seguem diretos. */
+  function envolver<P extends 'cifra' | 'atestador' | 'cursor'>(
+    parte: P,
+    comChave: readonly string[],
+    descartarAoFalhar: readonly string[],
+  ): CofreNativo[P] {
+    const original = inicial.cofre[parte] as Readonly<Record<string, unknown>>;
+    const desconhecido = Object.keys(original).find(
+      (nome) =>
+        typeof original[nome] === 'function' &&
+        !comChave.includes(nome) &&
+        nome !== 'canonicalizar',
+    );
+    // Método novo com chave não pode escapar da janela por esquecimento: falha fechada.
+    if (desconhecido !== undefined) throw new ErroCofreIndisponivel();
+    return Object.freeze({
+      ...original,
+      ...Object.fromEntries(
+        comChave.map((nome) => [
+          nome,
+          async (...argumentos: unknown[]) => {
+            const { entrada, cofre } = await material();
+            const metodo = (cofre[parte] as Readonly<Record<string, unknown>>)[nome] as (
+              ...a: unknown[]
+            ) => Promise<unknown>;
+            try {
+              return await metodo(...argumentos);
+            } catch (erro) {
+              if (descartarAoFalhar.includes(nome)) descartar(entrada);
+              throw erro;
+            }
+          },
+        ]),
+      ),
+    }) as CofreNativo[P];
+  }
   return Object.freeze({
-    cifra: Object.freeze({ ...cofre.cifra, decifrar: aoFalhar(cofre.cifra.decifrar) }),
-    atestador: cofre.atestador,
-    cursor: Object.freeze({ ...cofre.cursor, abrir: aoFalhar(cofre.cursor.abrir) }),
-    // Cópias: quem recebe pode zerar a chave depois de usar sem corromper o cache.
+    cifra: envolver('cifra', ['cifrar', 'decifrar', 'calcularHmac'], ['decifrar']),
+    atestador: envolver('atestador', ['atestarEntrada', 'atestar'], []),
+    cursor: envolver('cursor', ['emitir', 'abrir'], ['abrir']),
+    // Cópias: quem recebe pode zerar a chave depois de usar sem corromper o cache. São valores
+    // brutos lidos por quem consome logo em seguida (mesmo pedido), dentro da janela.
     chavesIdempotencia: Object.freeze(
       Object.fromEntries(
-        Object.entries(cofre.chavesIdempotencia).map(([id, chave]) => [id, chave.slice()]),
+        Object.entries(inicial.cofre.chavesIdempotencia).map(([id, valor]) => [id, valor.slice()]),
       ) as Record<string, Uint8Array>,
     ),
   });
