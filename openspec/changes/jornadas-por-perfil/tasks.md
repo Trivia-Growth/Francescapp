@@ -200,7 +200,7 @@ As rotas novas entram como domínio da agregadora `api` da Edge, com RPC `securi
 **Servidor:** `POST /api/busca` como leitura, com uma RPC de candidatos autorizados e filtro na Edge. Medição antes de qualquer índice novo.
 **Dependências:** J1 para o lugar da busca no topo. J5 para habilitar o grupo Compromissos pelo contrato de extensão.
 
-- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza.
+- [x] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza.
 - [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
