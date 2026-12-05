@@ -8,7 +8,7 @@ grant usage on schema operacao to ffcmapp_central_atencao_owner;
 create role ffcmapp_meus_casos_owner nologin nobypassrls;
 grant usage on schema operacao to ffcmapp_meus_casos_owner;
 \endif
-\ir ../migrations/20261205800000_revisao_plano.sql
+\ir ../migrations/20261208300000_revisao_plano.sql
 
 begin;
 create function pg_temp.pedir_revisao(sid uuid, operacao text, entrada jsonb, assinar boolean default true)
