@@ -186,6 +186,13 @@ describe('quem alcança a seção de dados da família', () => {
       const pedidos: string[] = [];
       vi.stubGlobal('fetch', async (entrada: URL | string, opcoes?: RequestInit) => {
         const caminho = new URL(String(entrada), window.location.origin).pathname;
+        // O tour (J13) só lê a marca da própria pessoa e tem provas próprias; fica fora da lista que
+        // guarda "a família lê apenas a própria projeção".
+        if (caminho === '/api/tour')
+          return Response.json({
+            dados: { ativo: false, tour: 'familia', estado: null },
+            request_id: caso,
+          });
         caminhos.push(caminho);
         pedidos.push(`${opcoes?.method ?? 'GET'} ${caminho}`);
         if (caminho === sessao)
