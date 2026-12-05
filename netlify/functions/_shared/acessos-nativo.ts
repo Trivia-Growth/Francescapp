@@ -35,6 +35,8 @@ export type PortasAcessos = {
     decifrar(valor: CampoCifrado, aad: MetadadosAad): Promise<string>;
     calcularHmac(valor: string): Promise<string>;
   };
+  /** HMAC do e-mail com a chave que o banco confere; nunca a chave HMAC geral do cofre. */
+  hmacEmail(email: string): Promise<string>;
   atestador: {
     canonicalizar(valor: unknown): string;
     atestarEntrada(dados: unknown, entrada: Record<string, unknown>): Promise<unknown>;
@@ -229,7 +231,7 @@ export async function operarAcessosNativo(
           formato: 1,
         }),
         dominio_email: corpo.metodo === 'google_workspace' ? email.split('@')[1] : undefined,
-        email_hmac: await portas.cifra.calcularHmac(`email-concessao:${email}`),
+        email_hmac: await portas.hmacEmail(email),
         funcao: corpo.funcao,
         metodo: corpo.metodo,
         chave_idempotencia: chave.data,
