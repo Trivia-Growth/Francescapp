@@ -1351,11 +1351,16 @@ for (const largura of [390, 1440]) {
     );
     await prepararSessao(page, 'tecnica');
     const valores: string[] = [];
+    const despesas: string[] = [];
     await page.route('**/api/**', (rota) => {
       const url = new URL(rota.request().url());
       // Carteira de uma página só: com mais páginas, o caso continua pelo identificador.
       if (url.pathname === '/api/pacientes')
         return rota.fulfill({ json: envelope({ ...pacientes, proximo_cursor: null }) });
+      if (/^\/api\/financeiro\/casos\/[^/]+\/despesas$/.test(url.pathname)) {
+        despesas.push(url.pathname);
+        return rota.fulfill({ json: envelope([]) });
+      }
       if (url.pathname.endsWith('/valores-acordados')) {
         valores.push(url.pathname);
         return rota.fulfill({ json: envelope([]) });
@@ -1383,7 +1388,13 @@ for (const largura of [390, 1440]) {
     await expect.poll(() => valores.length).toBe(1);
     expect(valores[0]).toMatch(/\/profissionais\/[0-9a-f-]{36}\/valores-acordados$/);
     await page.getByRole('tab', { name: 'Despesas do caso' }).click();
-    await expect(page.getByLabel('Caso', { exact: true })).toBeEnabled();
+    const casoCampo = page.getByLabel('Caso', { exact: true });
+    await expect(casoCampo).toBeEnabled();
+    await casoCampo.selectOption({ label: 'Bruno Costa Ficcional' });
+    await page.getByRole('button', { name: 'Consultar despesas' }).click();
+    await expect
+      .poll(() => despesas)
+      .toEqual([`/api/financeiro/casos/${PACIENTE_IDS[1]}/despesas`]);
     if (capturas)
       await page.screenshot({ path: `${capturas}/financeiro-caso-${largura}.png`, fullPage: true });
   });

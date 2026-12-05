@@ -372,4 +372,4 @@ Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, dis
 #### Scenario: SC-VIS-037-B — Seção negada é anunciada
 
 - **WHEN** um profissional abre por endereço uma seção que a Ficha não oferece a ele, como Cadastro
-- **THEN** a Ficha mostra a Visão e anuncia a recusa numa região viva, também quando a Ficha já está aberta; um endereço desconhecido volta à Visão sem anunciar recusa, e escolher outra seção retira o aviso.
+- **THEN** ao abrir a Ficha pelo endereço, ela mostra a Visão e anuncia a recusa numa região viva; com a Ficha já aberta, permanece na seção atual (preservando o que estiver em edição) e anuncia a mesma recusa. Um endereço desconhecido não anuncia recusa, e escolher outra seção retira o aviso.
