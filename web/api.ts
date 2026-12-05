@@ -1,4 +1,10 @@
 import {
+  caminhoBuscaGlobal,
+  consultaBuscaSchema,
+  respostaBuscaSchema,
+  type ConsultaBusca,
+} from '../packages/contracts/src/busca-global.js';
+import {
   caminhoTour,
   estadoTourSchema,
   marcarTourSchema,
@@ -12,6 +18,13 @@ import {
   revisaoPlanoSchema,
   type ComandoRevisaoPlano,
 } from '../packages/contracts/src/revisao-plano.ts';
+import {
+  caminhosProgressoObjetivos,
+  comandoProgressoObjetivosSchema,
+  progressoObjetivosSchema,
+  registroProgressoObjetivosSchema,
+  type ComandoProgressoObjetivos,
+} from '../packages/contracts/src/progresso-objetivos.ts';
 import { contratosBarreiraEquipeHttp } from '../packages/contracts/src/barreira-equipe-servidor.ts';
 import { contratosBarreiraTarefaHttp } from '../packages/contracts/src/barreira-tarefa-cuidado-servidor.ts';
 import { z } from 'zod';
@@ -142,6 +155,12 @@ export class FalhaApi extends Error {
 }
 
 const rotas = {
+  buscarGlobal: {
+    metodo: 'POST',
+    caminho: caminhoBuscaGlobal,
+    entrada: consultaBuscaSchema,
+    saida: respostaBuscaSchema,
+  },
   consultarRevisaoPlano: {
     metodo: 'GET',
     caminho: caminhosRevisaoPlano.plano,
@@ -153,6 +172,24 @@ const rotas = {
     caminho: caminhosRevisaoPlano.plano,
     entrada: comandoRevisaoPlanoSchema,
     saida: revisaoPlanoSchema,
+  },
+  consultarProgressoObjetivos: {
+    metodo: 'GET',
+    caminho: caminhosProgressoObjetivos.equipe,
+    entrada: z.strictObject({}),
+    saida: progressoObjetivosSchema,
+  },
+  consultarProgressoFamilia: {
+    metodo: 'GET',
+    caminho: caminhosProgressoObjetivos.familia,
+    entrada: z.strictObject({}),
+    saida: progressoObjetivosSchema,
+  },
+  registrarProgressoObjetivos: {
+    metodo: 'POST',
+    caminho: caminhosProgressoObjetivos.equipe,
+    entrada: comandoProgressoObjetivosSchema,
+    saida: registroProgressoObjetivosSchema,
   },
   lembretesRevisaoPlano: {
     metodo: 'GET',
@@ -778,7 +815,10 @@ export class ClienteFFCM {
     // A busca de Casos envia o termo no corpo. Ela continua sujeita às
     // garantias de uma leitura confirmada, sem aceitar sessão presumida.
     const mutacaoProtegida =
-      opcoes.protegido && contrato.metodo !== 'GET' && rota !== 'listarCasos';
+      opcoes.protegido &&
+      contrato.metodo !== 'GET' &&
+      rota !== 'listarCasos' &&
+      rota !== 'buscarGlobal';
     const falhaRespostaInvalida = (status: number): FalhaApi => {
       if (mutacaoProtegida)
         return new FalhaApi('servico_indisponivel', 0, status === 401 || status === 403);
@@ -861,13 +901,15 @@ export class ClienteFFCM {
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
         rota === 'marcarAvisoFamilia' ||
+        rota === 'consultarProgressoFamilia' ||
         rota === 'consultarAcompanhamentoFamilia' ||
         rota === 'pedirRemarcacaoFamilia' ||
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
       // O tour de primeiro acesso (J13) atende qualquer perfil, inclusive a família.
       const rotaTour = rota === 'consultarTour' || rota === 'marcarTour';
-      if (familiar && !rotaFamiliar && !rotaTour) throw new FalhaApi('servico_indisponivel', 503);
+      if (familiar && !rotaFamiliar && !rotaTour && rota !== 'buscarGlobal')
+        throw new FalhaApi('servico_indisponivel', 503);
       if (
         (!google && !interno && !tecnica && !familiar) ||
         (!familiar && !((interno || google) && this.#familiaConta) && rotaFamiliar)
@@ -1682,12 +1724,40 @@ export class ClienteFFCM {
     return this.#enviar('reconhecerBarreira', entrada, { protegido: true });
   }
 
+  buscarGlobal(consulta: ConsultaBusca, sinal: AbortSignal) {
+    return this.#enviar('buscarGlobal', consulta, { protegido: true, sinal });
+  }
+
   consultarRevisaoPlano(pacienteId: string, sinal?: AbortSignal) {
     return this.#enviar('consultarRevisaoPlano', {}, { protegido: true, pacienteId, sinal });
   }
 
   gravarRevisaoPlano(pacienteId: string, entrada: ComandoRevisaoPlano, sinal?: AbortSignal) {
     return this.#enviar('gravarRevisaoPlano', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarProgressoObjetivos(pacienteId: string, familia: boolean, sinal?: AbortSignal) {
+    return this.#enviar(
+      familia ? 'consultarProgressoFamilia' : 'consultarProgressoObjetivos',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        sinal,
+      },
+    );
+  }
+
+  registrarProgressoObjetivos(
+    pacienteId: string,
+    entrada: ComandoProgressoObjetivos,
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('registrarProgressoObjetivos', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
   }
 
   lembretesRevisaoPlano(sinal?: AbortSignal) {
