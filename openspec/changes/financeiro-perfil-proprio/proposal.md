@@ -13,7 +13,7 @@ Em 04/12/2026 o dono decidiu (D1): **Financeiro vira perfil de conta próprio**,
 - O perfil `financeiro` fica fora de Diário, Anamnese, Plano, Saúde, Meu turno, Tarefas e Carteira **no banco** (listas fechadas de perfil das funções clínicas) e **na interface** (lateral própria, rota desviada).
 - Catálogo de equipe e casos **por nome** para as listas de escolha (`GET /api/financeiro/catalogo`), sem dado clínico.
 - Conversão de conta profissional marcada em conta do Financeiro como **ação do Administrador** (`POST /api/financeiro/concessoes/:concessao_id/conversao`). Nenhuma conta de produção muda sozinha.
-- Lateral própria da conta do Financeiro: Valores por turno, Despesas, Repasses e Como funciona.
+- Lateral própria da conta do Financeiro: Valor por turno, Despesas do caso, Apuração e Como funciona.
 
 ### Fora deste recorte
 

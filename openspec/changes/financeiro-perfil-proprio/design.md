@@ -26,7 +26,7 @@ Motivação em `proposal.md`. Requisito em `specs/financeiro-do-cuidado/spec.md`
 
 ### P5 — Interface
 
-Lateral própria (`web/navegacao-financeiro.ts`): Valores por turno, Despesas, Repasses (abas com endereço próprio `#administracao/financeiro/<aba>`) e Como funciona. Qualquer outro endereço volta para a área financeira sem ler casos. A área do Financeiro é liberada ao perfil sem sondagem (o servidor confere em cada consulta). Os campos de identificador viraram listas por nome (`SelecaoSimples`), carregadas uma vez por abertura da área; falha dos nomes oferece "Carregar os nomes de novo" e não vira lista vazia. A conta do Financeiro fica fora do catálogo de responsáveis, aprovadores e filtros da equipe clínica.
+Lateral própria (`web/navegacao-financeiro.ts`): Valor por turno, Despesas do caso e Apuração (as mesmas abas da tela, com endereço próprio `#administracao/financeiro/<aba>`) e Como funciona. Qualquer outro endereço volta para a área financeira sem ler casos. A área do Financeiro é liberada ao perfil sem sondagem (o servidor confere em cada consulta). Os campos de identificador viraram listas por nome (`SelecaoSimples`), carregadas uma vez por abertura da área; falha dos nomes oferece "Carregar os nomes de novo" e não vira lista vazia. A conta do Financeiro fica fora do catálogo de responsáveis, aprovadores e filtros da equipe clínica.
 
 ## Plano de migração das contas
 

@@ -1,0 +1,27 @@
+# Estado · financeiro-perfil-proprio
+
+**Onde está:** implementação completa das tarefas 1 a 3 no PR #219 (draft), branch `claude/financeiro-perfil-proprio`, base `origin/main` sincronizada por merge normal. Falta 4.2 (revisão independente, `pr-pronto` e CI).
+
+**Decisões vigentes:** D1 do dono de 04/12/2026 (perfil próprio, sem clínico, sem vínculo). Rodada 3 de 04/12 (base da fatia 8) registrada em `design.md`. Nenhuma conta de produção muda sozinha; conversão é ato do Administrador.
+
+## Evidência (fatos verificados na VM, 04/12/2026)
+
+- `scripts/local/verificar-banco.sh` (com `FFCM_BANCO_SEM_PULO=1`): 2/3 suítes ok e 1 falha esperada já registrada (`testar-cadeia-migrations-sem-superusuario-local.sh`, dívida da cadeia em `20261124160000`). Em seguida `base-producao.sh` aplicou as migrations novas, inclusive `20261205100000` e `20261205100100`, como `postgres` sem superusuário sobre o esquema de produção, e passaram todas as provas `*_producao`, com as cinco fases de `financeiro_perfil_proprio_producao.sql`:
+  - A: Financeiro sem vínculo lê despesas de P1 e P2, registra despesa, abre comprovante, consulta valor; catálogo com 3 casos só com `paciente_id` e `nome_cifrado`, equipe sem família, auditado.
+  - B: Diário, Anamnese, Plano, Saúde, Tarefas e Meu turno negados ao Financeiro com vínculo forçado; contraprova: profissional vinculado lê os seis.
+  - C: profissional sem marca, família e profissional marcado fora do vínculo negados e auditados; marcado continua com o caso vinculado.
+  - D: conversão negada a Financeiro, à própria conta e com vínculo ativo (`vinculo_ativo`), versão divergente e conta sem marca (`conflito`); conversão ok encerra sessões, apaga a marca, é idempotente; sessão nova do convertido lê P2 e é negada nos seis clínicos.
+  - E: impacto e reversão nos rascunhos.
+- Vitest focais: `financeiro.test.tsx` 30, `financeiro-concessao-administracao.test.ts` (com conversão), `financeiro-perfil-nativo.test.ts` 6, `navegacao-casca.test.tsx` 13, simulador e tabela de encaminhamento 14: todos passaram.
+- Playwright: `administracao-carregamento`, `administracao-primitivas`, `administracao-capturas`, `financeiro-controles-proprios`, `conforto-celular`, `administracao-indice` passaram após a troca de campos por listas; `agenda-financeiro.mjs financeiro` passou.
+- Capturas por perfil e pranchas: `/home/lucas/.orca/bots/devinho/reports/francescapp-financeiro-perfil/`.
+
+## Próximo passo
+
+`verificar:ativacao`, revisão independente, `scripts/pr-pronto.sh`, CI verde e aprovação visual do dono.
+
+## Pendências e bloqueadores
+
+- Login por senha para a conta do Financeiro (acessos gerenciados) não coberto; convite por Google Workspace.
+- A sessão segue entregando `consultar_pacientes_vinculados` ao perfil (sem efeito de autorização).
+- Produção: migration não aplicada; conversão das contas reais depende do dono (rascunho de impacto em `supabase/drafts`).

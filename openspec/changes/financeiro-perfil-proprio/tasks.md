@@ -13,7 +13,7 @@
 ## 3. Interface
 
 - [x] 3.1 Lateral própria da conta do Financeiro e desvio de rota; área liberada pelo perfil.
-- [x] 3.2 Listas por nome no lugar dos identificadores (Valores, Despesas, Repasses).
+- [x] 3.2 Listas por nome no lugar dos identificadores (Valor por turno, Despesas do caso, Apuração).
 - [x] 3.3 Conversão em **Quem vê o financeiro** e perfil Financeiro no convite de Equipe.
 
 ## 4. Fechamento
