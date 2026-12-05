@@ -191,7 +191,7 @@ export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; paciente
 
   return (
     <section
-      className="francescato-painel grid gap-sistema-3"
+      className="francescato-painel grid gap-sistema-3 [--francescato-recuo:var(--espaco-4)] lateral:[--francescato-recuo:var(--espaco-5)]"
       aria-labelledby={titulo}
       aria-busy={carregando || ocupada}
     >
