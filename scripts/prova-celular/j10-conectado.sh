@@ -16,7 +16,12 @@ if [ "${1:-}" != --dentro-da-pilha ]; then
     2|3|4) ;;
     *) echo 'J10 exige um slot descartável entre 2 e 4.' >&2; exit 64 ;;
   esac
-  exec scripts/local/com-trava.sh testes scripts/local/pilha.sh rodar clinico -- "$0" --dentro-da-pilha
+  # A pilha usa o descritor 9 para a trava do slot. O shell pai conserva
+  # nesse mesmo descritor a trava de testes enquanto o filho roda a pilha.
+  exec scripts/local/com-trava.sh testes sh -c '
+    scripts/local/pilha.sh rodar clinico -- "$1" --dentro-da-pilha
+    exit $?
+  ' sh "$0"
 fi
 
 if [ "${FFCM_PILHA_DIR:-}" != "${TMPDIR:?}/pilha" ]; then
