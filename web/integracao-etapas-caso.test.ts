@@ -133,9 +133,12 @@ it('lê só na Visão, publica o estágio antes do andamento, esconde a flag fec
       return ligado ? andamento.promessa : falha('nao_encontrado', 404);
   });
   await montarCascaParaTeste();
-  const linha = await within(document.body).findByRole('button', {
-    name: 'Abrir ficha de Ana exemplo',
-  });
+  await vi.dynamicImportSettled();
+  const linha = await within(document.body).findByRole(
+    'button',
+    { name: 'Abrir ficha de Ana exemplo' },
+    { timeout: 5_000 },
+  );
   const ponteiro = new Event('pointerover', { bubbles: true });
   Object.defineProperty(ponteiro, 'pointerType', { value: 'mouse' });
   fireEvent(linha, ponteiro);
