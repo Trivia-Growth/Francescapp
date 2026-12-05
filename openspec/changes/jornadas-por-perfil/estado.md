@@ -101,8 +101,8 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ## B6 · Modelos de plano por programa (FR-119)
 
-- Em implementação na branch `codex/b6-modelos-plano`, base `65917603`.
-- Entrega observável: biblioteca em Configuração e seleção manual de sugestões no Plano existente.
-- Próximo passo: provar criação, aplicação sem gravação, edição e negativas de audiência.
-- FR-117 em paralelo: a medida opcional compõe o objetivo, e o nível GAS só é registrado na revisão.
-- Conteúdo inicial fictício com revisão da Edilaine pendente.
+- PR [#237](https://github.com/Trivia-Growth/Francescapp/pull/237), branch `codex/b6-modelos-plano`, empilhado no [#243](https://github.com/Trivia-Growth/Francescapp/pull/243) para reutilizar o FR-117 (base `fbb47e14`).
+- **21.1 concluída.** `FFCM_BANCO_PARALELO=1 scripts/local/verificar-banco.sh scripts/testar-modelos-plano-local.sh` resultou em 1/1, sem falha esperada. Ensaio local da referência de produção aplicou as 34 novas migrations selecionadas. A prova cobre manutenção versionada, leitura sem gravação, objetivo existente intacto, revogação, outro caso, substituição vigente e expirada, perfil, sessão, grants e atestado.
+- Revisão independente nos commits `61bca5b5`, `dbd6b9b4` e `79f4d8bd`. A última inspeção confirmou a recuperação por identificador original da tarefa/reserva e o isolamento da resposta de uma biblioteca desmontada.
+- **Próximo passo:** concluir navegador conectado em 390/1440, selar o HEAD e ativar o PR após a prova. Três modelos iniciais fictícios aguardam revisão da Edilaine. O nível GAS é registrado na revisão do caso.
+- Escopo local. Migration reservada `20261209800000`, a conferir e renumerar acima da main no merge. A release depende da integração do FR-117 e das operações autorizadas à parte.
