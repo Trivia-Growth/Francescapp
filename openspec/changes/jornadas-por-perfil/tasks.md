@@ -319,8 +319,8 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
   - a família lê só o publicado;
   - o histórico preserva as versões.
   Evidência (05/12/2026): `scripts/local/com-trava.sh banco scripts/local/pg.sh scripts/testar-progresso-objetivos-local.sh` passou no PostgreSQL 17 local (migration `20261210950000`, branch `claude/b4-objetivos-gas`).
-- [ ] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16).
-- [ ] 19.3 Ativação.
+- [x] 19.2 Telas no Plano, na revisão e no Portal (com o tom por perfil, J16). Evidência: prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` passou a 390 e 1440 px (CM, família e Administradora pela API), com capturas em `francescapp-jornadas-2026-12/evidencias/b4/`.
+- [x] 19.3 Ativação. `pnpm run verificar:pr` gravou o selo em `e5cef59a`: Vitest 2.187 aprovados (29 pulados), Playwright 265 aprovados (14 pulados), Deno, suíte SQL B4 e migration `20261210950000` sobre a referência de produção. `scripts/pr-pronto.sh 243` tirou o PR do draft. Publicação, migration remota e variáveis `NETLIFY_ASSINATURA_ROTA_*` dependem de autorização.
 
 **Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
 

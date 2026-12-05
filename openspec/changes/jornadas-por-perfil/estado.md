@@ -170,7 +170,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ### Onde está
 
-- 19.1 concluída. 19.2 implementada, com prova conectada. 19.3 (ativação) pendente do gate local, do `pr-pronto` e da CI.
+- 19.1, 19.2 e 19.3 concluídas. O gate local `verificar:pr` gravou o selo em `e5cef59a` (com a main integrada e a migration renumerada para `20261210950000`), e `scripts/pr-pronto.sh 243` ativou o PR. A CI do HEAD ainda precisa estar verde, e o merge depende do solicitante.
 - Medida opcional no envelope do objetivo (linha de base, resultado esperado e prazo). O nível de −2 a +2 é gravado na confirmação da revisão da J9, junto com ela, em `cadastro.nivel_objetivo`. A RPC `api.progresso_objetivos` (security definer) chama `api.revisao_plano` na mesma transação. As rotas são exclusivas da agregadora (E12): `/api/progresso-objetivos/:paciente_id` e `/api/familiar/pacientes/:paciente_id/progresso-objetivos`.
 - O Plano da equipe mostra o painel "Progresso dos objetivos" com o último nível, um mini-gráfico e o histórico em tabela. No Plano da família aparecem só os objetivos publicados e os níveis registrados enquanto o objetivo era público, sem observação nem autor.
 
@@ -187,7 +187,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
   - profissional com vínculo, sem ser o CM, lê mas não registra;
   - CM sem vínculo no caso, Administradora sem registro e revogação do vínculo;
   - flag desligada.
-- Vitest: `web/progresso-objetivos.test.tsx` (3), PDF com medida e os 85 testes de encaminhamento, agregadora, ficha e plano afetados.
+- Vitest: `web/progresso-objetivos.test.tsx` (3), PDF com medida e os 85 testes de encaminhamento, agregadora, ficha e plano afetados. Primeira rodada do gate: falharam `integracao-etapas-caso` (passou isolado, 12/12) e um `page.goto` com tempo esgotado sob pressão de memória. A rodada seguinte, no HEAD final, passou inteira.
 - A prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` roda numa pilha descartável. Ela registra pela tela, confere as recusas HTTP (outro caso 403, família de outro caso 403, família na rota da equipe, sem origem 422, fora da faixa 422, repetição 409 e Administradora 403 ao registrar) e gera capturas a 390 e 1440 px por perfil. Evidência em `francescapp-jornadas-2026-12/evidencias/b4/`.
 
 ### Decisões vigentes
