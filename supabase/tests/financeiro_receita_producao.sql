@@ -209,6 +209,12 @@ begin
  raise notice 'FASE_A_FINANCEIRO_REGISTRA_OK';
 end $$;
 
+-- A J12b reutiliza os atores, os vínculos e os lançamentos da fase A.
+select to_regprocedure('api.financeiro_nota_fiscal_privado(jsonb)') is not null as provar_notas_fiscais \gset
+\if :provar_notas_fiscais
+\ir financeiro_notas_fiscais_asserts.sql
+\endif
+
 -- FASE B: retificação preserva o histórico; Administradora lê e escreve -----------------------
 do $$
 declare a uuid:='61000000-0000-4000-8000-00000000000a'; sa uuid:='62000000-0000-4000-8000-00000000000a';

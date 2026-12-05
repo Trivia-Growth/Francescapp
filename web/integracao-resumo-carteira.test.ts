@@ -4,6 +4,7 @@ import { within } from '@testing-library/dom';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { ResumoCarteira } from '../packages/contracts/src/cadastro.js';
 import { caminhosRevisaoPlano } from '../packages/contracts/src/revisao-plano.js';
+import { caminhosRelatorioMensal } from '../packages/contracts/src/relatorio-mensal.js';
 import { montarCascaParaTeste } from './teste-casca.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
@@ -41,7 +42,8 @@ function preparar() {
 }
 
 function respostaDaJornada(caminho: string) {
-  if (caminho === caminhosRevisaoPlano.lembretes) return envelope([]);
+  if (caminho === caminhosRevisaoPlano.lembretes || caminho === caminhosRelatorioMensal.lembretes)
+    return envelope([]);
   if (caminho === '/api/sessao')
     return envelope({
       session_id: sessao,
@@ -234,7 +236,9 @@ it('reconsulta na segunda do aparelho e aceita o domingo do servidor sem Date', 
   const viradaNoServidor = Date.parse('2026-12-07T03:00:00Z');
   const pedidos: string[] = [];
   vi.stubGlobal('fetch', async (url: URL) => {
-    if (url.pathname !== caminhosRevisaoPlano.lembretes) pedidos.push(url.pathname);
+    // Lembretes (J9 e J11) são painéis próprios, fora da sequência medida aqui.
+    if (![caminhosRevisaoPlano.lembretes, caminhosRelatorioMensal.lembretes].includes(url.pathname))
+      pedidos.push(url.pathname);
     if (url.pathname !== caminhoResumo) return respostaDaJornada(url.pathname);
     const segundaNoServidor = domingoNoServidor + performance.now() >= viradaNoServidor;
     return envelope(segundaNoServidor ? resumoDaSemanaSeguinte : resumo);
@@ -315,7 +319,9 @@ it('reconcilia a semana sem Date e cancela a próxima verificação ao sair do p
   const pedidos: string[] = [];
   let dados = resumo;
   vi.stubGlobal('fetch', async (url: URL) => {
-    if (url.pathname !== caminhosRevisaoPlano.lembretes) pedidos.push(url.pathname);
+    // Lembretes (J9 e J11) são painéis próprios, fora da sequência medida aqui.
+    if (![caminhosRevisaoPlano.lembretes, caminhosRelatorioMensal.lembretes].includes(url.pathname))
+      pedidos.push(url.pathname);
     return url.pathname === caminhoResumo ? envelope(dados) : respostaDaJornada(url.pathname);
   });
 
@@ -375,7 +381,9 @@ it('renova o período pela segunda-feira do servidor com o relógio do aparelho 
   const pedidos: string[] = [];
   const responderResumo: ((resposta: Response) => void)[] = [];
   vi.stubGlobal('fetch', async (url: URL) => {
-    if (url.pathname !== caminhosRevisaoPlano.lembretes) pedidos.push(url.pathname);
+    // Lembretes (J9 e J11) são painéis próprios, fora da sequência medida aqui.
+    if (![caminhosRevisaoPlano.lembretes, caminhosRelatorioMensal.lembretes].includes(url.pathname))
+      pedidos.push(url.pathname);
     if (url.pathname === caminhoResumo)
       return new Promise<Response>((resolver) => responderResumo.push(resolver));
     return respostaDaJornada(url.pathname);

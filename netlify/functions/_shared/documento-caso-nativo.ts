@@ -384,10 +384,11 @@ export async function operarDocumentoCasoNativo(
         !('documento_id' in comando && comando.operacao === 'ler')
       ) {
         try {
-          compartilhamento = await portas.drive.porta.consultarCompartilhamento(
+          const conferido = await portas.drive.porta.consultarCompartilhamento(
             aberto.drive_file_id,
             item.audiencia,
           );
+          if (conferido !== 'somente_servico') compartilhamento = conferido;
         } catch {
           /* A falha da conferência não transforma ausência de prova em aprovação. */
         }

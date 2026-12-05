@@ -164,11 +164,11 @@ A primeira tela do Profissional SHALL mostrar o próximo turno ou compromisso do
 
 **Fase de origem**: Evolução.
 
-O produto SHALL gerar mensalmente, por caso, um rascunho de relatório escrito por IA a partir somente do conteúdo publicável à família naquele caso e mês. O rascunho NÃO SHALL usar conteúdo de audiência interna, conteúdo clínico restrito nem dados de outros casos. A publicação SHALL exigir revisão do Case Manager responsável, e só o publicado SHALL ficar visível à família, com aviso.
+O produto SHALL oferecer mensalmente ao Case Manager responsável, por caso, um rascunho de relatório escrito por IA a partir somente do conteúdo publicável à família naquele caso e mês, incluindo os objetivos do plano já publicados à família. O rascunho NÃO SHALL usar conteúdo de audiência interna, conteúdo clínico restrito nem dados de outros casos. A publicação SHALL exigir revisão do Case Manager responsável, e só o publicado SHALL ficar visível à família, com aviso.
 
 #### Scenario: Rascunho mensal fica com o CM
-- **WHEN** termina o mês de um caso fictício com turnos compartilhados e compromissos realizados
-- **THEN** um rascunho é criado para o CM responsável, e a família não o vê
+- **WHEN** começa o mês seguinte de um caso fictício com objetivos publicados e registros compartilhados com a família
+- **THEN** Seu dia e Meus casos do CM responsável mostram "Relatório de <mês> pronto para gerar" para o caso, um clique gera o rascunho e abre a Ficha, e a família não o vê até a publicação
 
 #### Scenario: Conteúdo interno não entra no prompt
 - **WHEN** o mês tem registros de audiência somente equipe, Anamnese ou registros de outro caso

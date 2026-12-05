@@ -172,7 +172,7 @@ export const linhaApuracaoSchema = z.discriminatedUnion('situacao', [
       situacao: z.literal('apurada'),
       turno_id: uuidSchema,
       profissional_usuario_id: uuidSchema,
-      data: z.iso.datetime(),
+      data: z.iso.datetime({ offset: true }),
       valor_centavos: valorCentavosSchema,
       vigencia_id: uuidSchema,
     })
@@ -192,7 +192,7 @@ export const linhaApuracaoSchema = z.discriminatedUnion('situacao', [
       situacao: z.literal('pendente_valor'),
       turno_id: uuidSchema,
       profissional_usuario_id: uuidSchema,
-      data: z.iso.datetime(),
+      data: z.iso.datetime({ offset: true }),
       valor_centavos: z.null(),
       vigencia_id: z.null(),
     })
@@ -221,7 +221,7 @@ export const apuracaoRepasseSchema = z.discriminatedUnion('origem', [
       origem: z.literal('consulta_aberta'),
       /** Instante da consulta: duas apurações do mesmo período após uma retificação
        * precisam ser distinguíveis (FR-070). Nunca opcional. */
-      consultado_em: z.iso.datetime(),
+      consultado_em: z.iso.datetime({ offset: true }),
       profissional_usuario_id: uuidSchema,
       periodo_inicio: z.iso.date(),
       periodo_fim: z.iso.date(),

@@ -12,6 +12,16 @@ import type {
   RegistrarValorAcordado,
   ValorAcordado,
 } from '../packages/contracts/src/financeiro.ts';
+import {
+  caminhoNotasFiscais,
+  consultaNotasFiscaisSchema,
+  notaRegistradaSchema,
+  notasFiscaisSchema,
+  registrarNotaFiscalSchema,
+  type ConsultaNotasFiscais,
+  type NotaFiscal,
+  type RegistrarNotaFiscal,
+} from '../packages/contracts/src/financeiro-notas-fiscais.ts';
 import { financeiroHttp } from '../packages/contracts/src/financeiro-http.ts';
 import type {
   AvulsoSugerido,
@@ -28,6 +38,7 @@ import type {
   RetificarRecebimento,
 } from '../packages/contracts/src/financeiro-receita.ts';
 import {
+  chaveIdempotenciaSchema,
   erroRespostaSchema,
   sucessoRespostaSchema,
   uuidSchema,
@@ -65,6 +76,13 @@ export type ServicoFinanceiro = {
   consultarApuracao(entrada: ConsultarApuracao): Promise<ApuracaoRepasse>;
   /** J12a: contrato, cobranças e recebimentos da família. Ausente, a tela não mostra as abas. */
   receita?: ServicoReceita;
+  notasFiscais?: ServicoNotasFiscais;
+};
+
+export type ServicoNotasFiscais = {
+  listar(consulta: ConsultaNotasFiscais): Promise<NotaFiscal[]>;
+  registrar(entrada: RegistrarNotaFiscal, chave: string): Promise<{ id: string }>;
+  baixar(notaId: string): Promise<Blob>;
 };
 
 export type ServicoReceita = {
@@ -131,7 +149,7 @@ export function criarServicoFinanceiroHttp(
     )
       throw new FalhaApi('nao_autenticado', 401);
     headers.set('x-fluxo', fluxo);
-    if (chave) headers.set('x-chave-idempotencia', uuidSchema.parse(chave));
+    if (chave) headers.set('x-chave-idempotencia', chaveIdempotenciaSchema.parse(chave));
     if (metodo !== 'GET') headers.set('Content-Type', 'application/json');
     return headers;
   };
@@ -192,6 +210,35 @@ export function criarServicoFinanceiroHttp(
         throw new FalhaApi(erro.data.erro.codigo, resposta.status);
       }
       return sucessoRespostaSchema(rota.saida as never).parse(envelope).dados as T;
+    } catch (erro) {
+      if (erro instanceof FalhaApi) throw erro;
+      throw new FalhaApi('servico_indisponivel');
+    }
+  };
+
+  const baixarArquivo = async (caminho: string) => {
+    // Bytes a cada leitura, sem URL guardada em lugar nenhum: a resposta é consumida como
+    // Blob e descartada pela tela assim que o download termina.
+    try {
+      const resposta = await pedir(
+        'GET',
+        caminho,
+        undefined,
+        undefined,
+        'application/octet-stream',
+      );
+      conferirIdentidade('GET');
+      if (!resposta.ok) {
+        const envelope: unknown = await resposta.json().catch(() => null);
+        const erro = erroRespostaSchema.safeParse(envelope);
+        throw new FalhaApi(
+          erro.success ? erro.data.erro.codigo : 'servico_indisponivel',
+          resposta.status,
+        );
+      }
+      const arquivo = await resposta.blob();
+      conferirIdentidade('GET');
+      return arquivo;
     } catch (erro) {
       if (erro instanceof FalhaApi) throw erro;
       throw new FalhaApi('servico_indisponivel');
@@ -331,33 +378,33 @@ export function criarServicoFinanceiroHttp(
         chave,
       );
     },
-    baixarComprovante: async (pacienteId, despesaId) => {
-      // Bytes a cada leitura, sem URL guardada em lugar nenhum: a resposta é consumida como
-      // Blob e descartada pela tela assim que o download termina.
-      try {
-        const resposta = await pedir(
-          'GET',
-          caminhoComprovante(pacienteId, despesaId),
-          undefined,
-          undefined,
-          'application/octet-stream',
-        );
-        conferirIdentidade('GET');
-        if (!resposta.ok) {
-          const envelope: unknown = await resposta.json().catch(() => null);
-          const erro = erroRespostaSchema.safeParse(envelope);
-          throw new FalhaApi(
-            erro.success ? erro.data.erro.codigo : 'servico_indisponivel',
-            resposta.status,
-          );
+    baixarComprovante: (pacienteId, despesaId) =>
+      baixarArquivo(caminhoComprovante(pacienteId, despesaId)),
+    ...(opcoes.receita
+      ? {
+          receita,
+          notasFiscais: {
+            listar: (consulta: ConsultaNotasFiscais) => {
+              const parametros = new URLSearchParams(consultaNotasFiscaisSchema.parse(consulta));
+              return enviar(
+                { metodo: 'GET', caminho: caminhoNotasFiscais, saida: notasFiscaisSchema },
+                `${caminhoNotasFiscais}?${parametros}`,
+              );
+            },
+            registrar: (entrada: RegistrarNotaFiscal, chave: string) =>
+              enviar(
+                { metodo: 'POST', caminho: caminhoNotasFiscais, saida: notaRegistradaSchema },
+                caminhoNotasFiscais,
+                registrarNotaFiscalSchema.parse(entrada),
+                chave,
+              ),
+            baixar: (notaId: string) =>
+              baixarArquivo(
+                `${caminhoNotasFiscais}/${encodeURIComponent(uuidSchema.parse(notaId))}/anexo`,
+              ),
+          },
         }
-        return await resposta.blob();
-      } catch (erro) {
-        if (erro instanceof FalhaApi) throw erro;
-        throw new FalhaApi('servico_indisponivel');
-      }
-    },
-    ...(opcoes.receita ? { receita } : {}),
+      : {}),
     consultarApuracao: async (entrada) => {
       const consulta = financeiroHttp.consultarApuracao.entrada.parse(entrada);
       const parametros = new URLSearchParams({
