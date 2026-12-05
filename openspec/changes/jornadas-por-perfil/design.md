@@ -257,3 +257,11 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
+
+### J12b · Registro fiscal
+
+A área Financeiro recebe a aba Notas fiscais. A NF emitida à família exige uma cobrança e pode apontar para um recebimento da mesma cobrança. NF ou recibo recebido do profissional referencia um turno encerrado com valor vigente na apuração. Sessões entram com J12c. O registro guarda número, data, valor e anexo; não emite nem envia documentos.
+
+A agregadora autentica a sessão e usa RPC atestada com as mesmas regras de audiência e perfil da receita. Os vínculos são conferidos antes do upload e na gravação. O anexo tem o limite e os formatos do comprovante de despesa. A gravação registra a origem, o ator e o digest do arquivo. A abertura audita e revalida a audiência após a leitura do Drive. Família, CM e Profissional ficam fora do fluxo, mesmo com vínculo ao caso ou marca financeira legada.
+
+A Administradora configura `ffcm.financeiro.drive_pasta_raiz` em Configuração. A raiz deve pertencer a um Drive compartilhado dedicado, separado da pasta clínica, com acesso operacional pela conta de serviço. O fluxo reutiliza o adaptador e a credencial do Vault de Documentos. A aplicação não cria permissões e entrega o anexo exclusivamente pela rota autenticada. Verificar ACL, disponibilidade e consumo na liberação, antes de dados reais. A prova local usa dados fictícios, sem provisionar ou alterar o Drive de produção.
