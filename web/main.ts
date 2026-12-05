@@ -140,6 +140,26 @@ function elemento<T extends HTMLElement>(id: string): T {
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 const lembretesDaSessao = (sessionId: string) =>
   createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+/** J13 (FR-111): tour de primeiro acesso. Carregado sob demanda, depois da entrada. */
+let controleTour: Promise<import('./tour-montagem.js').ControleTour> | null = null;
+function iniciarTour(atual: { session_id: string; usuario: { id: string } }): void {
+  controleTour ??= import('./tour-montagem.js').then((m) => m.criarControleTourNoCorpo());
+  void controleTour.then((controle) =>
+    controle.iniciar(`${atual.usuario.id}|${atual.session_id}`, {
+      servico: {
+        consultar: (sinal) => api.consultarTour(sinal),
+        marcar: (acao, sinal) => api.marcarTour(acao, sinal),
+      },
+      irPara: (hash) => {
+        window.location.hash = hash;
+      },
+    }),
+  );
+}
+function encerrarTour(): void {
+  void controleTour?.then((controle) => controle.encerrar());
+}
+
 const centralDaApi: ServicoCentral = {
   atencao: (consulta, sinal) => api.consultarAtencaoOperacao(consulta, sinal),
   indicadores: (sinal) => api.consultarIndicadoresOperacao(sinal),
@@ -688,6 +708,7 @@ function atualizarEquipeDoCadastro(controle: ComandoCamposCasoNovo | null): void
 }
 
 export function desmontarCamposDeCadastro(): void {
+  encerrarTour();
   sessao = null;
   cancelarTransicao();
   esquecerContagens();
@@ -3400,6 +3421,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   api.limpar();
   audienciaFinanceira.esquecer();
   esquecerRetomada();
+  encerrarTour();
   sessao = null;
   cancelarTransicao();
   esquecerContagens();
@@ -5100,6 +5122,7 @@ function aplicarSessao(atual: Sessao): void {
     apagarPacientes();
   }
   sessao = atual;
+  iniciarTour(atual);
   lembrarPerfilDaSessao(atual);
   // Com o Financeiro aberto, cada revalidação confere a audiência de novo: ela é concessão
   // e pode ser revogada sem mudar a sessão.
@@ -5875,6 +5898,7 @@ async function sair(): Promise<void> {
   cadastroEmRevalidacao = null;
   audienciaFinanceira.esquecer();
   esquecerRetomada();
+  encerrarTour();
   sessao = null;
   cancelarTransicao();
   esquecerContagens();

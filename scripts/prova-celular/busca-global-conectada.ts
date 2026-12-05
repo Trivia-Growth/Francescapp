@@ -33,6 +33,7 @@ const compromissoPublicado = crypto.randomUUID();
 const compromissoInterno = crypto.randomUUID();
 const compromissoEncerrado = crypto.randomUUID();
 const operacaoFinanceiro = crypto.randomUUID();
+const emailFinanceiro = 'pessoa-ficticia-3@example.test';
 const senhaFinanceiro = 'Senha-ficticia-da-prova-J14!';
 // 02h UTC pertence ao dia anterior em São Paulo.
 const dataUtc = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
@@ -127,6 +128,26 @@ const rede = await cifrarRegistro('cadastro.rede_cuidado_versao', redeId, [
   },
 ]);
 const nomes = await Promise.all([nome(caso, nomeCaso), nome(outroCaso, 'Marina Sem Vínculo')]);
+const emailConcessao = literal(
+  JSON.stringify(
+    await cifra.cifrar(emailFinanceiro, {
+      tabela: 'identidade.concessao_equipe',
+      registro_id: operacaoFinanceiro,
+      campo: 'email',
+      formato: 1,
+    }),
+  ),
+);
+const motivoConcessao = literal(
+  JSON.stringify(
+    await cifra.cifrar('Prova de acesso do Financeiro', {
+      tabela: 'identidade.concessao_equipe',
+      registro_id: operacaoFinanceiro,
+      campo: 'motivo',
+      formato: 1,
+    }),
+  ),
+);
 
 sql(`
 begin;
@@ -156,8 +177,8 @@ insert into auth.identities(provider_id,user_id,identity_data,provider,created_a
 insert into public.usuario(id,perfil,ativo) values('${pessoa(3)}','financeiro',true);
 insert into identidade.concessao_equipe
   (id,usuario_id,perfil,metodo,estado,email_cifrado,email_hmac,motivo_cifrado,vinculada_em)
-  values('${operacaoFinanceiro}','${pessoa(3)}','financeiro','interno','vinculada','{}',
-    identidade.email_auth_hmac_nativo('${pessoa(3)}'),'{}',now());
+  values('${operacaoFinanceiro}','${pessoa(3)}','financeiro','interno','vinculada',${emailConcessao},
+    identidade.email_auth_hmac_nativo('${pessoa(3)}'),${motivoConcessao},now());
 insert into identidade.acesso_gerenciado
   (operacao_id,usuario_id,concessao_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,
    funcao,metodo,estado,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
@@ -228,7 +249,7 @@ try {
       if (perfil.id === 'financeiro-interno') {
         const login = await contexto.request.post(`${origem}/api/auth/interno`, {
           headers: { origin: origem, 'x-fluxo': fluxo },
-          data: { email: `pessoa-ficticia-${perfil.n}@example.test`, senha: senhaFinanceiro },
+          data: { email: emailFinanceiro, senha: senhaFinanceiro },
         });
         assert.equal(login.status(), 200, await login.text());
         const { dados } = await login.json();
