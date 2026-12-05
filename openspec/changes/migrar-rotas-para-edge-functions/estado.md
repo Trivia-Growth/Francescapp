@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` para a Edge Function `auth` em produção. Essa é a única rota cortada.
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` e, desde então, entraram na Edge os lotes 2, 3, 4, 5, 7 (#195, 04/12/2026) e 8, além do passo 1 da `api` (19 padrões, #204). Só o lote 6 (8.4: `agenda-google`, `transcricao`, `exportacoes`) segue na Netlify, à espera da decisão do dono (E2).
 
 ## Última tarefa concluída
 
@@ -29,8 +29,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Próximo passo
 
-- Encaminhar o HEAD do #155 selado e com CI verde. Os 16 caminhos continuam na Netlify até aprovação do corte e cumprimento das dependências de 4.4.
-- O lote da sessão permanece em produção. Os demais caminhos aguardam as provas e autorizações dos respectivos lotes.
+- Lote 6 (8.4) no #186, após a decisão do dono sobre conferir o frontend com o #157. Os demais lotes já estão em produção; esta seção histórica de 02/12 foi atualizada em 04/12/2026.
 
 ## Bloqueadores
 
