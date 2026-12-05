@@ -59,6 +59,7 @@ const equipe = await Promise.all(
   [
     { n: 2, email: 'ana.cuidado@example.test' },
     { n: 4, email: 'bea.coordenacao@example.test' },
+    { n: 5, email: 'caio.financeiro@example.test' },
   ].map(async ({ n, email }) => {
     const id = sql(`select id from identidade.concessao_equipe where usuario_id='${pessoa(n)}'`);
     assert.ok(id);
@@ -94,6 +95,13 @@ insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usu
   select gen_random_uuid(),paciente_id,u,'${pessoa(1)}',motivo_concessao_cifrado
   from cadastro.acesso_paciente cross join unnest(array['${pessoa(4)}'::uuid,'${pessoa(5)}'::uuid]) u
   where paciente_id='${p31}' and usuario_id='${pessoa(2)}';
+with registro as (
+  insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+    values(gen_random_uuid(),'${pessoa(1)}','api.editar_paciente','paciente','${p31}','permitido',gen_random_uuid())
+    returning id
+)
+insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
+  select gen_random_uuid(), '${p31}', 1, 'ativo', '${pessoa(4)}', id, '${pessoa(1)}' from registro;
 insert into cadastro.turno_escala_versao(escala_id,versao,paciente_id,profissional_previsto_usuario_id,
   inicio_previsto,fim_previsto,tipo,autor_usuario_id) values
   (gen_random_uuid(),1,'${p31}','${pessoa(2)}','2026-12-01 09:00-03','2026-12-01 11:00-03','previsto','${pessoa(1)}'),

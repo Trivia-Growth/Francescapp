@@ -65,12 +65,15 @@ async function projetarAgenda(resposta: unknown, cifra: Cifra) {
         const envelope = campoCifradoSchema.safeParse(nome?.conteudo);
         if (!nome || !envelope.success) return [id, null] as const;
         const registro = { registro_id: nome.id, formato: 1 } as const;
-        const valor = await cifra.decifrar(
-          envelope.data,
-          nome.campo === 'nome'
-            ? { ...registro, tabela: 'identidade.acesso_gerenciado', campo: 'nome' }
-            : { ...registro, tabela: 'identidade.concessao_equipe', campo: 'email' },
-        );
+        const valor = await cifra
+          .decifrar(
+            envelope.data,
+            nome.campo === 'nome'
+              ? { ...registro, tabela: 'identidade.acesso_gerenciado', campo: 'nome' }
+              : { ...registro, tabela: 'identidade.concessao_equipe', campo: 'email' },
+          )
+          .catch(() => null);
+        if (!valor) return [id, null] as const;
         const apresentacao =
           nome.campo === 'nome'
             ? valor
