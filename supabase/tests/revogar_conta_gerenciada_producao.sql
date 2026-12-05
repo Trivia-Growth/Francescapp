@@ -108,7 +108,7 @@ begin perform pg_temp.rv_claims(ator,sid,metodo); return identidade.contexto_ace
 -- Conta interna pelo caminho real de Acessos (reserva, Auth stand-in, confirmação, OTP, entrada).
 create function pg_temp.rv_criar_interno(admin uuid,sadmin uuid,funcao text,email text,op uuid,alvo uuid,sid uuid) returns jsonb language plpgsql as $$
 #variable_conflict use_variable
-declare e jsonb; r jsonb; sessao jsonb;
+declare e jsonb; r jsonb; sessao jsonb; pre uuid := gen_random_uuid();
 begin
  e:=jsonb_build_object('operacao_id',op,'usuario_id',alvo,'nome_cifrado',pg_temp.rv_env(),'email_cifrado',pg_temp.rv_env(),
   'motivo_cifrado',pg_temp.rv_env(),'email_hmac',pg_temp.rv_hmac(email),'funcao',funcao,'metodo','interno',
@@ -118,13 +118,17 @@ begin
  insert into auth.users(id,email,aud,role,raw_app_meta_data) values(alvo,email,'authenticated','authenticated',jsonb_build_object('ffcm_provisionamento_id',op));
  perform pg_temp.rv_ok(pg_temp.rv_rpc(admin,sadmin,'acesso_gerenciado_privado','api.confirmar_acesso_gerenciado',
   jsonb_build_object('operacao_id',op,'usuario_id',alvo,'resultado_auth','criado')),'CONFIRMACAO_'||funcao);
- insert into auth.sessions(id,user_id) values(sid,alvo);
+ -- Orca 27: o código usa a própria sessão; a senha abre sessão nova no Auth depois dele
+ -- (a barreira do banco recusa sessão de senha anterior à ativação).
+ insert into auth.sessions(id,user_id) values(pre,alvo);
  update auth.users set email_confirmed_at=clock_timestamp() where id=alvo;
- perform pg_temp.rv_claims(alvo,sid,'otp');
+ perform pg_temp.rv_claims(alvo,pre,'otp');
  set local role authenticated;
  r:=api.confirmar_email_acesso_interno_nativo(gen_random_uuid());
  reset role;
  if r->>'ok' is distinct from 'true' then raise exception 'OTP_% %',funcao,r; end if;
+ delete from auth.sessions where id=pre;
+ insert into auth.sessions(id,user_id) values(sid,alvo);
  sessao:=pg_temp.rv_admitir(alvo,sid,'password');
  if sessao is null then raise exception 'ENTRADA_INTERNA_%',funcao; end if;
  return sessao;
