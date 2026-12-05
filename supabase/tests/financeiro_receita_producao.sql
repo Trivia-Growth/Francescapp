@@ -34,6 +34,13 @@ declare entrada text:=e::text;d jsonb;texto text;mac text;begin
  texto:=d::text;mac:=rtrim(translate(encode(extensions.hmac(convert_to('ffcmapp:atestado:v1:'||texto,'UTF8'),decode(repeat('42',32),'hex'),'sha256'),'base64'),'+/','-_'),'=');
  return jsonb_build_object('entrada',e||jsonb_build_object('atestado',d||jsonb_build_object('mac',mac)),'entrada_canonica',entrada,'dados_canonicos',texto);
 end $$;
+-- Mesmo atestado, com janela escolhida: assinatura válida, só o prazo vencido.
+create function pg_temp.fr_assinar_em(e jsonb,acao text,inicio timestamptz,fim timestamptz) returns jsonb language plpgsql as $$
+declare entrada text:=e::text;d jsonb;texto text;mac text;begin
+ d:=jsonb_build_object('key_id','fr','usuario_id',auth.uid(),'session_id',auth.jwt()->>'session_id','request_id',e->>'request_id','operacao',acao,'emitido_em',inicio,'expira_em',fim,'digest_entrada',rtrim(translate(encode(extensions.digest(convert_to(entrada,'UTF8'),'sha256'),'base64'),'+/','-_'),'='));
+ texto:=d::text;mac:=rtrim(translate(encode(extensions.hmac(convert_to('ffcmapp:atestado:v1:'||texto,'UTF8'),decode(repeat('42',32),'hex'),'sha256'),'base64'),'+/','-_'),'=');
+ return jsonb_build_object('entrada',e||jsonb_build_object('atestado',d||jsonb_build_object('mac',mac)),'entrada_canonica',entrada,'dados_canonicos',texto);
+end $$;
 -- Colaborador Google: conta, identidade, concessão vinculada do mesmo perfil e sessão vigente.
 create function pg_temp.fr_ator(id uuid,sid uuid,perfil text,marca boolean) returns uuid language plpgsql as $$
 #variable_conflict use_variable
@@ -110,6 +117,8 @@ select pg_temp.fr_ator('61000000-0000-4000-8000-00000000000b','62000000-0000-400
 select pg_temp.fr_ator('61000000-0000-4000-8000-00000000000c','62000000-0000-4000-8000-00000000000c','profissional',false);
 select pg_temp.fr_ator('61000000-0000-4000-8000-00000000000d','62000000-0000-4000-8000-00000000000d','profissional',false);
 select pg_temp.fr_familia('61000000-0000-4000-8000-000000000006','62000000-0000-4000-8000-000000000006');
+insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values('6b000000-0000-4000-8000-000000000001','lote-fr','61000000-0000-4000-8000-00000000000a');
+insert into operacao.configuracao_lote_teste(lote_teste_id) values('6b000000-0000-4000-8000-000000000001') on conflict do nothing;
 insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id) values
  ('64000000-0000-4000-8000-000000000001',pg_temp.fr_env(),'61000000-0000-4000-8000-00000000000a'),
  ('64000000-0000-4000-8000-000000000002',pg_temp.fr_env(),'61000000-0000-4000-8000-00000000000a');
@@ -279,6 +288,65 @@ begin
  if exists(select 1 from financeiro.contrato_familia where vigencia_inicio='2027-01-01')
   or exists(select 1 from financeiro.recebimento where valor_centavos=100) then raise exception 'C_NEGADO_GRAVOU'; end if;
  raise notice 'FASE_C_NEGATIVAS_OK';
+end $$;
+
+-- FASE C2: atestado vencido, conta inativa, sessão revogada e marca do profissional ----------
+do $$
+declare f uuid:='61000000-0000-4000-8000-00000000000f'; sf uuid:='62000000-0000-4000-8000-00000000000f';
+ a uuid:='61000000-0000-4000-8000-00000000000a'; sa uuid:='62000000-0000-4000-8000-00000000000a';
+ p uuid:='61000000-0000-4000-8000-00000000000b'; sp uuid:='62000000-0000-4000-8000-00000000000b';
+ p1 uuid:='64000000-0000-4000-8000-000000000001'; e jsonb; t jsonb; r jsonb;
+begin
+ -- O profissional marcado passa na audiência financeira: a negativa da fase C é do perfil.
+ perform pg_temp.fr_claims(p,sp);
+ if operacao.financeiro_audiencia_privada(p,sp) is not true then raise exception 'C2_MARCADO_SEM_AUDIENCIA'; end if;
+ -- Atestado vencido (emitido e expirado no passado): recusado antes de qualquer leitura.
+ perform pg_temp.fr_claims(f,sf);
+ e:=jsonb_build_object('request_id',gen_random_uuid(),'paciente_id',p1);
+ t:=pg_temp.fr_assinar_em(e,'api.consultar_receita_caso',clock_timestamp()-interval '25 seconds',clock_timestamp()-interval '5 seconds');
+ begin
+  set local role authenticated; r:=api.financeiro_receita_privado(t); reset role;
+ exception when others then reset role; r:=jsonb_build_object('excecao',sqlstate); end;
+ perform pg_temp.fr_negado(r,'C2_ATESTADO_VENCIDO');
+ -- Conta do Financeiro desativada: negada; reativada: volta a ler.
+ update public.usuario set ativo=false where id=f;
+ perform pg_temp.fr_negado(pg_temp.fr_receita(f,sf,'api.consultar_receita_caso',jsonb_build_object('paciente_id',p1)),'C2_FINANCEIRO_INATIVO');
+ update public.usuario set ativo=true where id=f;
+ perform pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.consultar_receita_caso',jsonb_build_object('paciente_id',p1)),'C2_FINANCEIRO_REATIVADO');
+ -- Sessão da Administradora revogada: negada, inclusive para gravar.
+ update identidade.sessao set revogada_em=clock_timestamp(),revogada_por_usuario_id=f,motivo_revogacao_cifrado=pg_temp.fr_env() where session_id=sa;
+ perform pg_temp.fr_negado(pg_temp.fr_receita(a,sa,'api.consultar_extrato_receita',jsonb_build_object('competencia','2026-11-01')),'C2_SESSAO_REVOGADA');
+ perform pg_temp.fr_negado(pg_temp.fr_receita(a,sa,'api.registrar_recebimento',jsonb_build_object('recebimento_id',gen_random_uuid(),
+  'paciente_id',p1,'cobranca_id',null,'valor_centavos',777,'data','2026-11-12','forma','pix')),'C2_SESSAO_REVOGADA_ESCRITA');
+ update identidade.sessao set revogada_em=null,revogada_por_usuario_id=null,motivo_revogacao_cifrado=null where session_id=sa;
+ -- Administradora desativada: negada.
+ update public.usuario set ativo=false where id=a;
+ perform pg_temp.fr_negado(pg_temp.fr_receita(a,sa,'api.consultar_receita_caso',jsonb_build_object('paciente_id',p1)),'C2_ADMIN_INATIVA');
+ update public.usuario set ativo=true where id=a;
+ if exists(select 1 from financeiro.recebimento where valor_centavos=777) then raise exception 'C2_NEGADO_GRAVOU'; end if;
+ raise notice 'FASE_C2_REVOGACAO_OK';
+end $$;
+
+-- FASE C3: regras de mês e de vigência ------------------------------------------------------
+do $$
+declare f uuid:='61000000-0000-4000-8000-00000000000f'; sf uuid:='62000000-0000-4000-8000-00000000000f';
+ p1 uuid:='64000000-0000-4000-8000-000000000001'; k1 uuid:='68000000-0000-4000-8000-000000000001'; r jsonb;
+begin
+ -- T2 encerrou em novembro: não vira avulso de dezembro.
+ perform pg_temp.fr_conflito(pg_temp.fr_receita(f,sf,'api.registrar_cobranca',jsonb_build_object('cobranca_id',gen_random_uuid(),
+  'paciente_id',p1,'competencia','2026-12-01','tipo','avulso','origem_tipo','turno','origem_id','67000000-0000-4000-8000-000000000002',
+  'valor_centavos',25000,'vencimento','2026-12-10')),'C3_AVULSO_OUTRO_MES');
+ -- A mensalidade de novembro existe: a vigência não pode passar a começar em dezembro.
+ perform pg_temp.fr_conflito(pg_temp.fr_receita(f,sf,'api.retificar_contrato_familia',jsonb_build_object('contrato_id',k1,
+  'retificacao_id',gen_random_uuid(),'valor_mensal_centavos',300000,'valor_turno_avulso_centavos',25000,'vigencia_inicio','2026-12-01',
+  'vigencia_fim',null,'dia_vencimento',10,'motivo_retificacao_cifrado',pg_temp.fr_env())),'C3_VIGENCIA_DEIXA_MENSALIDADE');
+ -- Reajuste: encerrar em novembro e registrar outro contrato a partir de dezembro.
+ perform pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.retificar_contrato_familia',jsonb_build_object('contrato_id',k1,
+  'retificacao_id',gen_random_uuid(),'valor_mensal_centavos',300000,'valor_turno_avulso_centavos',25000,'vigencia_inicio','2026-10-01',
+  'vigencia_fim','2026-11-30','dia_vencimento',10,'motivo_retificacao_cifrado',pg_temp.fr_env())),'C3_ENCERRA');
+ perform pg_temp.fr_ok(pg_temp.fr_receita(f,sf,'api.registrar_contrato_familia',jsonb_build_object('contrato_id',gen_random_uuid(),'paciente_id',p1,
+  'valor_mensal_centavos',330000,'valor_turno_avulso_centavos',27000,'vigencia_inicio','2026-12-01','vigencia_fim',null,'dia_vencimento',10)),'C3_REAJUSTE');
+ raise notice 'FASE_C3_REGRAS_OK';
 end $$;
 
 -- FASE D: o papel dono não lê tabela clínica nem conteúdo do turno ---------------------------

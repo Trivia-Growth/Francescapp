@@ -3691,7 +3691,10 @@ const areasAdministracao: AreaAdministracao[] = [
       (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
     carregar: async () =>
       createElement((await import('./financeiro.js')).TelaFinanceiro, {
-        servico: criarServicoFinanceiroHttp(identidadeAtual),
+        // Receita da família (J12a): só Financeiro e Administradora; o banco nega os demais.
+        servico: criarServicoFinanceiroHttp(identidadeAtual, {
+          receita: ['administrador', 'financeiro'].includes(sessao?.usuario.perfil ?? ''),
+        }),
       }),
   },
   {

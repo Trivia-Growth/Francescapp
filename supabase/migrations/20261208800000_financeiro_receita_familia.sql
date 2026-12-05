@@ -442,6 +442,15 @@ begin
               and coalesce(o.vigencia_fim, 'infinity'::date) >= v_inicio) then
             codigo := 'conflito';
           end if;
+          -- Corrigir a vigência não pode deixar mensalidade já lançada (e não cancelada) fora
+          -- dela: o reajuste é encerrar este contrato e registrar outro, não reescrever o passado.
+          if codigo is null and acao = 'api.retificar_contrato_familia' and exists(
+              select 1 from (select distinct on (b.cobranca_id) b.* from financeiro.cobranca b
+                where b.contrato_id = alvo order by b.cobranca_id, b.versao desc) m
+              where not m.cancelada and (m.competencia < date_trunc('month', v_inicio)::date
+                or (v_fim is not null and m.competencia > v_fim))) then
+            codigo := 'conflito';
+          end if;
         end if;
         if codigo is null then
           insert into financeiro.contrato_familia(id, contrato_id, versao, paciente_id, valor_mensal_centavos,
@@ -450,14 +459,21 @@ begin
               case when versao > 1 then v_motivo end, ator);
         end if;
       elsif acao = 'api.registrar_cobranca' then
+        -- Mesma trava do contrato: a mensalidade não corre contra uma correção de vigência.
+        if v_tipo = 'mensalidade' then
+          perform pg_advisory_xact_lock(hashtextextended('financeiro.contrato_familia:' || paciente::text, 0));
+        end if;
         if exists(select 1 from financeiro.cobranca d where d.cobranca_id = alvo) then codigo := 'conflito';
         elsif v_tipo = 'mensalidade' and not exists(select 1 from (select distinct on (d.contrato_id) d.*
             from financeiro.contrato_familia d where d.contrato_id = v_contrato order by d.contrato_id, d.versao desc) o
           where o.paciente_id = paciente and o.vigencia_inicio < (competencia + interval '1 month')::date
             and (o.vigencia_fim is null or o.vigencia_fim >= competencia)) then
           codigo := 'conflito';
+        -- O avulso do turno é do mês em que o turno encerrou (fuso de São Paulo).
         elsif v_origem_tipo = 'turno' and not exists(select 1 from cadastro.turno t where t.id = v_origem
-            and t.paciente_id = paciente and t.situacao = 'encerrado') then
+            and t.paciente_id = paciente and t.situacao = 'encerrado'
+            and (t.encerrado_em at time zone 'America/Sao_Paulo')::date >= competencia
+            and (t.encerrado_em at time zone 'America/Sao_Paulo')::date < (competencia + interval '1 month')::date) then
           codigo := 'conflito';
         else
           insert into financeiro.cobranca(id, cobranca_id, versao, paciente_id, competencia, tipo, contrato_id,

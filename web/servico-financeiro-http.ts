@@ -96,6 +96,7 @@ export function nomeComprovante(despesaId: string): string {
  * não autoriza nada, e toda chamada daqui pode voltar `sem_permissao`. */
 export function criarServicoFinanceiroHttp(
   identidadeAtual: () => Identidade | null,
+  opcoes: { receita?: boolean } = {},
 ): ServicoFinanceiro {
   const identidade = identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
@@ -202,6 +203,76 @@ export function criarServicoFinanceiroHttp(
   const caminhoComprovante = (pacienteId: string, despesaId: string) =>
     `${caminhoDespesas(pacienteId)}/${encodeURIComponent(uuidSchema.parse(despesaId))}/comprovante`;
 
+  const receita: ServicoReceita = {
+    consultarExtrato: async (competencia) => {
+      const consulta = financeiroHttp.consultarExtratoReceita.entrada.parse({ competencia });
+      return enviar(
+        financeiroHttp.consultarExtratoReceita,
+        `${financeiroHttp.consultarExtratoReceita.caminho}?${new URLSearchParams(consulta).toString()}`,
+      );
+    },
+    consultarCaso: async (pacienteId) =>
+      enviar(
+        financeiroHttp.consultarReceitaCaso,
+        `/api/financeiro/casos/${encodeURIComponent(uuidSchema.parse(pacienteId))}/receita`,
+      ),
+    sugerirAvulsos: async (pacienteId, competencia) => {
+      const consulta = financeiroHttp.sugerirAvulsos.entrada.parse({ competencia });
+      return enviar(
+        financeiroHttp.sugerirAvulsos,
+        `/api/financeiro/casos/${encodeURIComponent(uuidSchema.parse(pacienteId))}/avulsos-sugeridos?${new URLSearchParams(consulta).toString()}`,
+      );
+    },
+    registrarContrato: async (entrada, chave) =>
+      enviar(
+        financeiroHttp.registrarContratoFamilia,
+        financeiroHttp.registrarContratoFamilia.caminho,
+        financeiroHttp.registrarContratoFamilia.entrada.parse(entrada),
+        chave,
+      ),
+    retificarContrato: async (entrada, chave) => {
+      const corpo = financeiroHttp.retificarContratoFamilia.entrada.parse(entrada);
+      return enviar(
+        financeiroHttp.retificarContratoFamilia,
+        `/api/financeiro/contratos/${encodeURIComponent(corpo.contrato_id)}/retificacoes`,
+        corpo,
+        chave,
+      );
+    },
+    registrarCobranca: async (entrada, chave) =>
+      enviar(
+        financeiroHttp.registrarCobranca,
+        financeiroHttp.registrarCobranca.caminho,
+        financeiroHttp.registrarCobranca.entrada.parse(entrada),
+        chave,
+      ),
+    retificarCobranca: async (entrada, chave) => {
+      const corpo = financeiroHttp.retificarCobranca.entrada.parse(entrada);
+      return enviar(
+        financeiroHttp.retificarCobranca,
+        `/api/financeiro/cobrancas/${encodeURIComponent(corpo.cobranca_id)}/retificacoes`,
+        corpo,
+        chave,
+      );
+    },
+    registrarRecebimento: async (entrada, chave) =>
+      enviar(
+        financeiroHttp.registrarRecebimento,
+        financeiroHttp.registrarRecebimento.caminho,
+        financeiroHttp.registrarRecebimento.entrada.parse(entrada),
+        chave,
+      ),
+    retificarRecebimento: async (entrada, chave) => {
+      const corpo = financeiroHttp.retificarRecebimento.entrada.parse(entrada);
+      return enviar(
+        financeiroHttp.retificarRecebimento,
+        `/api/financeiro/recebimentos/${encodeURIComponent(corpo.recebimento_id)}/retificacoes`,
+        corpo,
+        chave,
+      );
+    },
+  };
+
   return {
     identidade,
     consultarAudiencia: async () => {
@@ -286,75 +357,7 @@ export function criarServicoFinanceiroHttp(
         throw new FalhaApi('servico_indisponivel');
       }
     },
-    receita: {
-      consultarExtrato: async (competencia) => {
-        const consulta = financeiroHttp.consultarExtratoReceita.entrada.parse({ competencia });
-        return enviar(
-          financeiroHttp.consultarExtratoReceita,
-          `${financeiroHttp.consultarExtratoReceita.caminho}?${new URLSearchParams(consulta).toString()}`,
-        );
-      },
-      consultarCaso: async (pacienteId) =>
-        enviar(
-          financeiroHttp.consultarReceitaCaso,
-          `/api/financeiro/casos/${encodeURIComponent(uuidSchema.parse(pacienteId))}/receita`,
-        ),
-      sugerirAvulsos: async (pacienteId, competencia) => {
-        const consulta = financeiroHttp.sugerirAvulsos.entrada.parse({ competencia });
-        return enviar(
-          financeiroHttp.sugerirAvulsos,
-          `/api/financeiro/casos/${encodeURIComponent(uuidSchema.parse(pacienteId))}/avulsos-sugeridos?${new URLSearchParams(consulta).toString()}`,
-        );
-      },
-      registrarContrato: async (entrada, chave) =>
-        enviar(
-          financeiroHttp.registrarContratoFamilia,
-          financeiroHttp.registrarContratoFamilia.caminho,
-          financeiroHttp.registrarContratoFamilia.entrada.parse(entrada),
-          chave,
-        ),
-      retificarContrato: async (entrada, chave) => {
-        const corpo = financeiroHttp.retificarContratoFamilia.entrada.parse(entrada);
-        return enviar(
-          financeiroHttp.retificarContratoFamilia,
-          `/api/financeiro/contratos/${encodeURIComponent(corpo.contrato_id)}/retificacoes`,
-          corpo,
-          chave,
-        );
-      },
-      registrarCobranca: async (entrada, chave) =>
-        enviar(
-          financeiroHttp.registrarCobranca,
-          financeiroHttp.registrarCobranca.caminho,
-          financeiroHttp.registrarCobranca.entrada.parse(entrada),
-          chave,
-        ),
-      retificarCobranca: async (entrada, chave) => {
-        const corpo = financeiroHttp.retificarCobranca.entrada.parse(entrada);
-        return enviar(
-          financeiroHttp.retificarCobranca,
-          `/api/financeiro/cobrancas/${encodeURIComponent(corpo.cobranca_id)}/retificacoes`,
-          corpo,
-          chave,
-        );
-      },
-      registrarRecebimento: async (entrada, chave) =>
-        enviar(
-          financeiroHttp.registrarRecebimento,
-          financeiroHttp.registrarRecebimento.caminho,
-          financeiroHttp.registrarRecebimento.entrada.parse(entrada),
-          chave,
-        ),
-      retificarRecebimento: async (entrada, chave) => {
-        const corpo = financeiroHttp.retificarRecebimento.entrada.parse(entrada);
-        return enviar(
-          financeiroHttp.retificarRecebimento,
-          `/api/financeiro/recebimentos/${encodeURIComponent(corpo.recebimento_id)}/retificacoes`,
-          corpo,
-          chave,
-        );
-      },
-    },
+    ...(opcoes.receita ? { receita } : {}),
     consultarApuracao: async (entrada) => {
       const consulta = financeiroHttp.consultarApuracao.entrada.parse(entrada);
       const parametros = new URLSearchParams({

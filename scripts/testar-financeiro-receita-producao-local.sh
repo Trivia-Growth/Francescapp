@@ -15,7 +15,7 @@ rc=0
 saida=$(PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
 printf '%s\n' "$saida"
 [ "$rc" = 0 ] || exit "$rc"
-for marca in FASE_A_FINANCEIRO_REGISTRA_OK FASE_B_RETIFICACAO_HISTORICO_OK FASE_C_NEGATIVAS_OK \
+for marca in FASE_A_FINANCEIRO_REGISTRA_OK FASE_B_RETIFICACAO_HISTORICO_OK FASE_C_NEGATIVAS_OK FASE_C2_REVOGACAO_OK FASE_C3_REGRAS_OK \
   FASE_D_PRIVILEGIOS_OK; do
   printf '%s\n' "$saida" | grep -q "$marca" || { echo "MARCA_AUSENTE: $marca"; exit 1; }
 done

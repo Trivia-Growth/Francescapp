@@ -176,7 +176,12 @@ function useGravacao(aoGravar?: (gravando: boolean) => void) {
       vivo.current = false;
     };
   }, []);
-  useEffect(() => aoGravar?.(gravando), [gravando, aoGravar]);
+  // Marca a tela como gravando só enquanto ESTA gravação corre; montar não limpa a de outra.
+  useEffect(() => {
+    if (!gravando) return;
+    aoGravar?.(true);
+    return () => aoGravar?.(false);
+  }, [gravando, aoGravar]);
   const gravar = async (
     executar: (id: string, chave: string) => Promise<unknown>,
     mensagens: Mensagens,
@@ -352,6 +357,18 @@ function quando(iso: string): string {
     : formatadorHora.format(instante).replace(', ', ' às ');
 }
 
+/** Dia seguinte a uma data civil. */
+function diaSeguinte(iso: string): string {
+  const data = new Date(`${iso}T12:00:00Z`);
+  data.setUTCDate(data.getUTCDate() + 1);
+  return data.toISOString().slice(0, 10);
+}
+
+/** Data civil (aaaa-mm-dd) de um instante, no fuso da operação. */
+function diaCivil(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
+}
+
 function autoria(contexto: Contexto, linha: { autor_usuario_id: string; registrado_em: string }) {
   const nome = nomeNaEquipe(contexto.catalogo, linha.autor_usuario_id) ?? 'Pessoa da equipe';
   return `${nome} · ${quando(linha.registrado_em)}`;
@@ -491,10 +508,8 @@ export function PainelMensal({
                   { rotulo: 'Cobrado', valor: formatarCentavos(soma('cobrado_centavos')) },
                   { rotulo: 'Recebido', valor: formatarCentavos(soma('recebido_centavos')) },
                   {
-                    rotulo: 'Em aberto',
-                    valor: formatarCentavos(
-                      Math.max(0, soma('cobrado_centavos') - soma('recebido_centavos')),
-                    ),
+                    rotulo: 'Saldo do mês',
+                    valor: formatarCentavos(soma('cobrado_centavos') - soma('recebido_centavos')),
                     destaque: true,
                   },
                   { rotulo: 'Famílias', valor: String(casos.length) },
@@ -503,7 +518,7 @@ export function PainelMensal({
               <ul className="m-0 grid min-w-0 list-none gap-sistema-3 p-0">
                 {casos.map((caso) => (
                   <LinhaMes
-                    key={caso.paciente_id}
+                    key={`${caso.paciente_id}-${dados.competencia}`}
                     caso={caso}
                     nome={nomes.get(caso.paciente_id) ?? 'Caso sem nome na lista'}
                     competencia={dados.competencia}
@@ -545,9 +560,9 @@ function LinhaMes({
     caso.cobrado_centavos === 0 ? (
       <MarcaEstado tom="suave">Sem cobrança</MarcaEstado>
     ) : saldo <= 0 ? (
-      <MarcaEstado>Quitado</MarcaEstado>
+      <MarcaEstado>Recebido no mês</MarcaEstado>
     ) : (
-      <MarcaEstado tom="contorno">Em aberto</MarcaEstado>
+      <MarcaEstado tom="contorno">Saldo a receber</MarcaEstado>
     );
   const contrato = caso.contrato;
   return (
@@ -560,7 +575,7 @@ function LinhaMes({
           ],
           ['Cobrado', formatarCentavos(caso.cobrado_centavos)],
           ['Recebido', formatarCentavos(caso.recebido_centavos)],
-          ['Em aberto', formatarCentavos(Math.max(0, saldo))],
+          ['Saldo do mês', formatarCentavos(saldo)],
         ]}
       />
       {caso.turnos_sem_cobranca > 0 ? (
@@ -724,7 +739,7 @@ export function PainelFamilias({
               competencia={competencia}
               definirCompetencia={(mes) => {
                 definirCompetencia(mes);
-                void consultar(consultado, mes, '');
+                void consultar(consultado, mes);
               }}
               aoGravar={aoGravar}
               aoMudar={recarregar}
@@ -828,7 +843,7 @@ function ExtratoMesAMes({ receita, nome }: { receita: ReceitaCaso; nome: string 
                 Pago
               </th>
               <th scope="col" className="py-sistema-2 text-right font-medium">
-                Em aberto
+                Saldo
               </th>
             </tr>
           </thead>
@@ -849,7 +864,7 @@ function ExtratoMesAMes({ receita, nome }: { receita: ReceitaCaso; nome: string 
                   {formatarCentavos(m.recebido)}
                 </td>
                 <td className="py-sistema-2 text-right tabular-nums">
-                  {formatarCentavos(Math.max(0, m.saldo))}
+                  {formatarCentavos(m.saldo)}
                 </td>
               </tr>
             ))}
@@ -1071,7 +1086,7 @@ function AvulsoDoTurno({
                   origem: { tipo: 'turno', id: turno.turno_id },
                   descricao: null,
                   valor_centavos: centavos,
-                  vencimento: turno.encerrado_em.slice(0, 10),
+                  vencimento: diaCivil(turno.encerrado_em),
                 },
                 chave,
               ),
@@ -1335,7 +1350,27 @@ function ContratoFamilia({
   const [fim, definirFim] = useState(atual?.vigencia_fim ?? '');
   const [dia, definirDia] = useState(String(atual?.dia_vencimento ?? 10));
   const [motivo, definirMotivo] = useState('');
-  const retificando = atual !== null;
+  // Reajuste ou renovação é contrato novo: o atual é encerrado (fim da vigência) e o novo
+  // começa depois. Corrigir é só para erro de lançamento do contrato atual.
+  const [modo, definirModo] = useState<'corrigir' | 'novo'>(atual ? 'corrigir' : 'novo');
+  const retificando = atual !== null && modo === 'corrigir';
+  const trocarModo = (novo: string) => {
+    const escolhido = novo === 'novo' ? 'novo' : 'corrigir';
+    definirModo(escolhido);
+    gravacao.definirAviso('');
+    if (escolhido === 'novo') {
+      definirMensal('');
+      definirAvulso(reais(atual?.valor_turno_avulso_centavos ?? null));
+      definirInicio(atual?.vigencia_fim ? diaSeguinte(atual.vigencia_fim) : '');
+      definirFim('');
+    } else if (atual) {
+      definirMensal(reais(atual.valor_mensal_centavos));
+      definirAvulso(reais(atual.valor_turno_avulso_centavos));
+      definirInicio(atual.vigencia_inicio);
+      definirFim(atual.vigencia_fim ?? '');
+      definirDia(String(atual.dia_vencimento));
+    }
+  };
   return (
     <section className={CLASSES_CARTAO} aria-labelledby="financeiro-contrato-titulo">
       <h3 id="financeiro-contrato-titulo" className={CLASSES_TITULO_CARTAO}>
@@ -1403,7 +1438,7 @@ function ContratoFamilia({
           };
           void gravacao.gravar(
             (id, chave) =>
-              atual
+              atual && retificando
                 ? receita.retificarContrato(
                     {
                       contrato_id: atual.contrato_id,
@@ -1418,16 +1453,28 @@ function ContratoFamilia({
                     chave,
                   ),
             {
-              sucesso: atual ? 'Contrato corrigido.' : 'Contrato registrado.',
-              conflito: 'Já existe outro contrato desta família vigente nesse período.',
+              sucesso: retificando ? 'Contrato corrigido.' : 'Contrato registrado.',
+              conflito: retificando
+                ? 'A correção deixaria uma mensalidade já lançada fora da vigência, ou o período cruza outro contrato. Para reajustar, encerre este contrato e registre um novo.'
+                : 'Já existe contrato desta família vigente nesse período. Encerre o atual (fim da vigência) antes.',
             },
             aoMudar,
           );
         }}
       >
-        <p className="m-0 text-controle text-sistema-texto">
-          {retificando ? 'Corrigir o contrato' : 'Registrar o contrato'}
-        </p>
+        {atual ? (
+          <Escolha
+            rotulo="O que fazer"
+            valor={modo}
+            aoMudar={trocarModo}
+            opcoes={[
+              { valor: 'corrigir', rotulo: 'Corrigir o contrato atual' },
+              { valor: 'novo', rotulo: 'Registrar novo contrato (reajuste ou renovação)' },
+            ]}
+          />
+        ) : (
+          <p className="m-0 text-controle text-sistema-texto">Registrar o contrato</p>
+        )}
         <Dinheiro rotulo="Mensalidade" valor={mensal} aoMudar={definirMensal} />
         <Dinheiro
           rotulo="Valor do turno avulso (opcional)"
@@ -1553,6 +1600,7 @@ function NovoRecebimento({
       />
       <CampoTexto
         rotulo="Referência (opcional)"
+        dica="Só o que identifica o pagamento. Nada de saúde ou do cuidado."
         type="text"
         maxLength={300}
         value={referencia}
@@ -1638,6 +1686,7 @@ function NovoAvulso({
       />
       <CampoTexto
         rotulo="Descrição"
+        dica="Por exemplo, sessão extra. Nada de saúde ou do cuidado."
         type="text"
         required
         maxLength={300}

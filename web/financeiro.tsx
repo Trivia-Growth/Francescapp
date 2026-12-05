@@ -137,6 +137,7 @@ export function CampoTexto({
 }: {
   rotulo: string;
   entrada?: RefObject<HTMLInputElement | null>;
+  dica?: string;
 } & Omit<ComponentProps<'input'>, 'ref' | 'id'>) {
   const id = useId();
   const { type, ...resto } = extras;
