@@ -42,8 +42,10 @@ import {
 import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
+  ACESSO_NEGADO_SECAO,
   hashFicha,
   lerRotaFicha,
+  secaoConhecidaDaFicha,
   type AcaoFichaEquipe,
   type Ficha,
   type PacienteFicha,
@@ -2552,6 +2554,23 @@ function destinosPrimarios(secoes: SecaoFicha[]): string[] {
   return primarios;
 }
 
+/** Seção mostrada quando a recusa foi anunciada: escolher outra retira o aviso. */
+let secaoNaRecusa: string | null = null;
+
+/** Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio. */
+function anunciarSecaoNegada(pedida: string, mostrada: string): void {
+  if (!secaoConhecidaDaFicha(pedida)) return;
+  secaoNaRecusa = mostrada;
+  aviso('workspace-feedback', ACESSO_NEGADO_SECAO, 'error');
+}
+
+function retirarSecaoNegada(escolhida: string): void {
+  if (secaoNaRecusa === null || escolhida === secaoNaRecusa) return;
+  secaoNaRecusa = null;
+  if (elemento('workspace-feedback').textContent === ACESSO_NEGADO_SECAO)
+    aviso('workspace-feedback', '');
+}
+
 function abrirFicha(
   paciente: PacienteFicha,
   secao: string | undefined,
@@ -2569,6 +2588,7 @@ function abrirFicha(
   fichaPaciente = paciente;
   sondarCadastro();
   aviso('workspace-feedback', '');
+  secaoNaRecusa = null;
   listaView.hidden = true;
   fecharCarteiraEditorial();
   fichaView.hidden = false;
@@ -2627,6 +2647,8 @@ function abrirFicha(
   );
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
+  // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
+  if (secao && inicial && inicial !== secao) anunciarSecaoNegada(secao, inicial);
   definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
@@ -2670,6 +2692,7 @@ function abrirFicha(
       confirmar: confirmarSaidaDaSecao,
       aoSelecionar: (escolhida) => {
         fecharAgendaDetalhada();
+        retirarSecaoNegada(escolhida);
         definirNavegacaoDoCaso({
           id: paciente.id,
           secoes: navegacaoDoCaso?.secoes ?? secoes,
@@ -3452,6 +3475,22 @@ const equipePorSessao = criarEquipePorSessao((cursor) =>
 function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   if (!atual.capacidades.includes('administrar_concessoes')) return null;
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
+}
+
+/** A primeira página da carteira, a mesma leitura guardada da lista: a busca do topo
+ *  encontra a pessoa pelo nome sem contrato novo (jornadas, fatia 1). */
+async function lerPessoasParaBusca() {
+  const pagina = await lerGuardado(recursoCarteira(), (sinal) =>
+    api.listarPacientes(undefined, undefined, sinal),
+  );
+  return {
+    pessoas: pagina.itens.map((item) => ({
+      id: item.id,
+      nome: item.nome,
+      nomePreferencia: item.nome_preferencia,
+    })),
+    parcial: pagina.proximo_cursor !== null,
+  };
 }
 
 function reiniciarPaginacaoCarteira(): void {
@@ -4439,19 +4478,10 @@ function mostrarHome(): void {
   homeView.hidden = false;
   marcarNavegacao('home');
   if (homeEditorial) return;
-  const atalhos = atalhosDoPerfil(sessao.usuario.perfil);
+  // Jornadas, fatia 1: sem atalhos "Escolher caso para…"; as ações de caso ficam na Ficha.
   const comandos = {
     aoVerPendencias: abrirPendenciasDaCarteira,
     aoAbrirComoFunciona: () => irPara('#regras'),
-    aoAbrirDocumentos: () => abrirSeletor('documentos'),
-    aoAnexarDocumento: () => abrirSeletor('anexar-documento'),
-    aoAbrirDiario: () => abrirSeletor('diario'),
-    aoRegistrarEvolucao: () => abrirSeletor('registrar-evolucao'),
-    aoAbrirRedeCuidado: () => abrirSeletor('rede'),
-    ...(atalhos.includes('meu-turno') ? { aoAbrirTurno: () => abrirSeletor('meu-turno') } : {}),
-    ...(atalhos.includes('execucao-cuidado')
-      ? { aoAbrirRelatorios: () => abrirSeletor('execucao-cuidado') }
-      : {}),
   };
   const controle = new AbortController();
   leituraHome = controle;
@@ -4732,7 +4762,11 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
         const aberta = ficha;
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
           if (ficha !== aberta) return;
-          if (!selecionada) registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+          if (!selecionada) {
+            registrarRota(rota.ficha.id, aberta.secaoAtual(), false);
+            if (!navegacaoDoCaso?.secoes.includes(rota.ficha.secao))
+              anunciarSecaoNegada(rota.ficha.secao, aberta.secaoAtual());
+          }
           const foco = document.activeElement;
           if (
             selecionada &&
@@ -4869,7 +4903,6 @@ function aplicarSessao(atual: Sessao): void {
     familia: atual.usuario.perfil === 'familia',
     financeiro: atual.usuario.perfil === 'financeiro',
     cadastro: podeCadastrar,
-    atalhosCaso: atalhosDoPerfil(atual.usuario.perfil),
     revisaoAcesso: revisao,
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]
@@ -6191,6 +6224,7 @@ const casca = iniciarCasca(
     aoSair: () => void sair(),
     aoCadastrar: () => executarNaCasca(abrirCadastroEditorial),
     aoAbrirAgenda: () => executarNaCasca(abrirAgendaDetalhada),
+    buscarPessoas: lerPessoasParaBusca,
   },
   {
     raiz: listaPacientes,

@@ -145,9 +145,19 @@ chamar `pnpm exec vitest` ou `tsc` diretamente fica fora: para rodar um arquivo 
 - As provas `casos/detalhe/portal-*-conectado.sh`, que copiam o `pilha-edge-local.sh` trocando
   textos (`banco=supabase_db_ffcmapp`, `554`→`568`), continuam aplicando o patch: o slot padrão
   dessas cópias é 1, e as linhas substituídas foram mantidas.
-- A Edge só aceita o pooler local sem TLS na 55425 (`dependencias-edge.ts`, código de produção,
-  que este ajuste não alterou). As provas de Edge com pooler, portanto, rodam no slot 1. Nos
-  demais slots a Edge falha fechada, sem cair para outro destino.
+- Cofre em qualquer slot. As rotas da Edge que leem o banco (por exemplo `/api/agenda`, Agenda da
+  operação, e a Agenda Google) usam o pooler do cofre. A Edge aceita sem TLS só o pooler local de um
+  slot: portas 55425, 55445, 55465 e 55485, e só com host `127.0.0.1` ou `localhost`
+  (`dependencias-edge.ts`). Qualquer outro destino continua exigindo o pooler hospedado na 6543
+  com CA. Até 05/12/2026 só a 55425 era aceita, e por isso os slots 2 a 4 respondiam 503 nessas
+  rotas.
+- Para servir com o cofre pelo pooler do próprio slot, suba com `FFCM_PILHA_SUPAVISOR=1` e use
+  `FFCM_PILHA_COFRE=pooler pnpm run pilha servir <funcao> ...`, que passa aos dois lados
+  `FFCM_VAULT_DB_HOST=127.0.0.1`, a porta do pooler do slot, o usuário `ffcmapp_vault_login.pooler-dev`
+  e CA vazia. Variáveis passadas depois da função prevalecem.
+- A prova `scripts/local/prova-cofre-slot.sh [slot]` (padrão: slot 2) sobe a pilha descartável
+  com o pooler, aplica as migrations, serve a `api` com o cofre pelo pooler do slot e chama
+  `GET /api/agenda` como a pessoa 1 da fixture `sessao`. Sai com 0 só com 200.
 - A CI não usa a pilha. As contraprovas da escolha de slot (`scripts/local/test-pilha-slots.mjs`,
   com docker/ss/supabase fictícios) entram em `pnpm run test:local`.
 

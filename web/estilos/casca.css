@@ -144,6 +144,16 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   color: var(--color-sistema-texto-secundario);
   font-size: var(--text-meta);
 }
+.casca-busca-resultados > .casca-busca-grupo {
+  margin-block-start: var(--spacing-sistema-2);
+  color: var(--color-francescato-dourado);
+  font: 600 0.75rem / 1.3 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.casca-busca-resultados > .casca-busca-grupo:first-of-type {
+  margin-block-start: 0;
+}
 .casca-busca-resultados ul {
   margin: 0;
   padding: 0;
