@@ -1,6 +1,6 @@
 # Estado · financeiro-perfil-proprio
 
-**Onde está:** implementação completa das tarefas 1 a 3 no PR #219 (draft), branch `claude/financeiro-perfil-proprio`, base `origin/main` sincronizada por merge normal. Falta 4.2 (revisão independente, `pr-pronto` e CI).
+**Onde está:** tarefas 1 a 4.1 concluídas no PR #219 (draft), branch `claude/financeiro-perfil-proprio`, base `origin/main` sincronizada por merge normal; revisão independente concluída sem bloqueante. Falta `pr-pronto`, CI e aprovação do dono.
 
 **Decisões vigentes:** D1 do dono de 04/12/2026 (perfil próprio, sem clínico, sem vínculo). Rodada 3 de 04/12 (base da fatia 8) registrada em `design.md`. Nenhuma conta de produção muda sozinha; conversão é ato do Administrador.
 
@@ -35,12 +35,18 @@ Também acrescentadas: autoconversão do Administrador e conversão de outro Adm
 2. Limite do catálogo: recorte registrado em P7 (sem paginação nesta fatia).
 3. Conta gerenciada: tela explica que conta de Acessos e conta com marca de crise não são convertidas e indica o convite novo.
 4. Valor novo para inativo: registrado em P7 como orientação de interface, não regra; o banco segue como antes.
-5. Fase A ganhou a apuração com auditoria. Disputa com duas transações e Carteira em SQL seguem sem prova executada (limitação registrada).
+5. Fase A ganhou a apuração com auditoria; fase B ganhou a Carteira (negada ao Financeiro, lida pelo profissional vinculado). A disputa conversão × concessão de vínculo foi provada com duas conexões reais (`financeiro_perfil_concorrencia_producao.sql`, dblink), nas duas ordens, com a espera conferida: concessão primeiro → conversão recusada com `vinculo_ativo`; conversão primeiro → concessão relê a conta e é recusada; escrita direta depois → gatilho recusa.
+
+Terceira passada do revisor (`revisao-independente-3.md`): bloqueante resolvido, nenhum outro bloqueante; ajuste menor da mensagem de conversão aplicado.
 Prova SQL A–E verde após esta rodada.
+
+## Gate de ativação (05/12/2026, base mesclada `dcc3552f`)
+
+`verificar:ativacao` com Deno no PATH: rc=0 (Vitest 210 + 137 + 372 + 853 + 1.215 ok, pulados os já previstos; Playwright 263 ok e 14 pulados). Uma rodada anterior teve 2 timeouts em `ficha-casca.pw.ts` enquanto o worktree era editado; o arquivo isolado passou 15/15 e a rodada limpa passou inteira. `verificar-banco`: 2/3 ok + 1 falha esperada já registrada; `base-producao.sh` com todas as provas `*_producao` verde, inclusive concorrência e fases A–E.
 
 ## Próximo passo
 
-`verificar:ativacao`, revisão independente, `scripts/pr-pronto.sh`, CI verde e aprovação visual do dono.
+`scripts/pr-pronto.sh`, CI verde e aprovação visual do dono.
 
 ## Pendências e bloqueadores
 

@@ -117,6 +117,8 @@ begin
   'saude',pg_temp.fp_rpc(ator,sid,'saude_operacao_privada','api.ler_saude',e),
   'tarefas',pg_temp.fp_rpc(ator,sid,'tarefa_cuidado_privado','api.ler_tarefas_cuidado',e),
   'turno',pg_temp.fp_rpc(ator,sid,'turno_privado','api.consultar_turno',e),
+  -- Carteira (Pessoas acompanhadas): lista fechada de perfil na RLS e na função.
+  'carteira',pg_temp.fp_rpc(ator,sid,'listar_pacientes','api.listar_pacientes',jsonb_build_object('limite',20)),
   -- Operações auxiliares de Meu turno pelo gate comum (catálogo da execução, recibo de exportação).
   'turno_catalogo',pg_temp.fp_rpc(ator,sid,'turno_execucao','api.consultar_catalogo_turno',e),
   'turno_exportacao',pg_temp.fp_rpc(ator,sid,'turno_relatorio','api.consultar_exportacao_turno',
@@ -141,7 +143,7 @@ insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,ema
  'google_workspace','ativo',current_setting('fp.concessao_g')::uuid,'g-51000000-0000-4000-8000-0000000000e1',
  '51000000-0000-4000-8000-00000000000a','fp-gerenciada',repeat('g',43));
 insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values('5a000000-0000-4000-8000-000000000001','lote-fp','51000000-0000-4000-8000-00000000000a');
-insert into operacao.configuracao_lote_teste(lote_teste_id) values('5a000000-0000-4000-8000-000000000001');
+insert into operacao.configuracao_lote_teste(lote_teste_id) values('5a000000-0000-4000-8000-000000000001') on conflict do nothing;
 insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id) values
  ('54000000-0000-4000-8000-000000000001',pg_temp.fp_env(),'51000000-0000-4000-8000-00000000000a'),
  ('54000000-0000-4000-8000-000000000002',pg_temp.fp_env(),'51000000-0000-4000-8000-00000000000a'),
@@ -188,7 +190,8 @@ begin
   raise exception 'A_APURACAO_SEM_AUDITORIA';
  end if;
  r:=pg_temp.fp_ok(pg_temp.fp_catalogo(f,sf),'A_CATALOGO');
- if jsonb_array_length(r#>'{dados,casos}')<>3 then raise exception 'A_CATALOGO_CASOS %',r; end if;
+ -- Só os casos desta prova: outras provas *_producao do mesmo banco podem ter gravado casos.
+ if (select count(*) from jsonb_array_elements(r#>'{dados,casos}') x where x->>'paciente_id' like '54000000-%')<>3 then raise exception 'A_CATALOGO_CASOS %',r; end if;
  for caso in select value from jsonb_array_elements(r#>'{dados,casos}') loop
   if (select array_agg(k order by k) from jsonb_object_keys(caso) k)<>array['nome_cifrado','paciente_id'] then
    raise exception 'A_CATALOGO_CAMPO_ALEM_DO_NOME %',caso;

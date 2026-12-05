@@ -18,5 +18,5 @@
 
 ## 4. Fechamento
 
-- [ ] 4.1 Capturas por perfil (Financeiro, Administrador) a 390 e 1440 px.
-- [ ] 4.2 Revisão independente, `verificar:ativacao`, `scripts/pr-pronto.sh` e CI verde.
+- [x] 4.1 Capturas por perfil (Financeiro, Administrador) a 390 e 1440 px, com pranchas referência × build.
+- [ ] 4.2 Revisão independente (feita, três passadas, sem bloqueante) e `verificar:ativacao` (verde); falta `scripts/pr-pronto.sh` e CI verde.
