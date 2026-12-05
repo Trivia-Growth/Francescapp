@@ -13,12 +13,7 @@ if [ "${1:-}" != --dentro-da-pilha ]; then
   export FFCM_PROVA_EDGE_FUNCAO=api
   # O adapter da Edge aceita o Supavisor local na porta fixa do slot 1.
   export FFCM_PILHA_SLOT=1 FFCM_PILHA_SUPAVISOR=1
-  # A pilha usa o descritor 9 para a trava do slot. O shell pai conserva
-  # nesse mesmo descritor a trava de testes enquanto o filho roda a pilha.
-  exec scripts/local/com-trava.sh testes sh -c '
-    scripts/local/pilha.sh rodar clinico -- "$1" --dentro-da-pilha
-    exit $?
-  ' sh "$0"
+  exec scripts/local/pilha.sh rodar clinico -- "$0" --dentro-da-pilha
 fi
 
 if [ "${FFCM_PILHA_DIR:-}" != "${TMPDIR:?}/pilha" ]; then

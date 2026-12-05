@@ -154,6 +154,8 @@ try {
         const home = pagina.locator('.hoje-profissional');
         if (ator !== 2) {
           await expect(home).toHaveCount(0);
+          await pagina.waitForLoadState('networkidle');
+          await pagina.evaluate(() => document.fonts.ready.then(() => {}));
           await pagina.screenshot({ path: join(saida, `perfil-${ator}-${largura}.png`) });
           continue;
         }
@@ -178,7 +180,11 @@ try {
           await pagina.keyboard.press('Enter');
           assert.equal((await abertura).status(), 200);
           await pagina.goto(origem);
-          await expect(home.getByRole('button', { name: 'Retomar turno' })).toBeVisible();
+          await home.getByRole('button', { name: 'Retomar turno' }).click();
+          await expect(
+            pagina.locator('[data-turno-proprio]').getByText('Aberto', { exact: true }),
+          ).toBeVisible();
+          await pagina.goto(origem);
         }
         await home.getByRole('button', { name: 'Registrar atendimento' }).click();
         const editor = pagina.getByRole('dialog', { name: 'Registro rápido' });
