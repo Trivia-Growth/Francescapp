@@ -444,6 +444,17 @@ const metadadosAadEtapaCasoSchema = z
   })
   .strict();
 
+/** FR-117. Observação do nível de alcance; `registro_id` é o `id` da linha em
+ * `cadastro.nivel_objetivo`, gerado antes da cifra. */
+export const metadadosAadNivelObjetivoSchema = z
+  .object({
+    tabela: z.literal('cadastro.nivel_objetivo'),
+    registro_id: uuidSchema,
+    campo: z.literal('observacao'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 // FR-104/FR-105: local do compromisso e motivos do pedido de remarcação.
 const metadadosAadCompromissoCasoSchema = z.discriminatedUnion('tabela', [
   z
@@ -465,6 +476,7 @@ const metadadosAadCompromissoCasoSchema = z.discriminatedUnion('tabela', [
 ]);
 
 export const metadadosAadSchema = z.union([
+  metadadosAadNivelObjetivoSchema,
   metadadosAadCompromissoCasoSchema,
   z
     .object({
