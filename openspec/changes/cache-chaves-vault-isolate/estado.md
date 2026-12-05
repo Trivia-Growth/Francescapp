@@ -15,12 +15,14 @@ Janela de 60 s contada do início da leitura do Vault e conferida em cada uso, i
 
 ## Próximo passo
 
-- 1.3c: suíte afetada e `verificar:rapido`; depois, nova conferência pelo revisor.
+- **Retomar depois do caderno de domingo**, por decisão da coordenação de 05/12/2026.
+- **Bloqueante restante** (3ª revisão, sobre `a958e7a1`): as chaves de idempotência são conferidas só no acesso à cópia. `calcularCandidatosConcessao` (`idempotencia-concessao-equipe.ts`) faz `importKey` e dois `sign` depois do acesso, então uma assinatura pode começar com a chave vencida ou descartada.
+- **Caminho sugerido:** mover o cálculo dos candidatos para dentro do cofre, como método guardado. A vigência seria conferida imediatamente antes de cada `sign`, e as chaves brutas deixariam de sair do cofre. Testar pausando `importKey` ou o primeiro `sign` até vencer.
+- **Observação do revisor:** a guarda dos métodos (cifra, cursor, atestado) fica na entrada da chamada. Se a garantia tiver de valer por chamada ao Web Crypto, métodos com pausa interna, como `atestarEntrada` (digest antes do `sign`), precisam de guarda mais próxima da operação.
 
 ## Bloqueadores
 
-- Nova conferência pendente.
-- A coordenação pediu para manter em draft até depois do caderno de domingo se não convergir até as 22h.
+- Bloqueante de idempotência acima.
 - Medição em produção (1.4) depende de merge e release autorizados.
 
 ## Decisões vigentes nesta mudança
