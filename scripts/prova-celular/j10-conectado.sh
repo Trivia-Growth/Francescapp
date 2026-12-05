@@ -16,7 +16,7 @@ if [ "${1:-}" != --dentro-da-pilha ]; then
     2|3|4) ;;
     *) echo 'J10 exige um slot descartável entre 2 e 4.' >&2; exit 64 ;;
   esac
-  exec scripts/local/pilha.sh rodar clinico -- "$0" --dentro-da-pilha
+  exec scripts/local/com-trava.sh testes scripts/local/pilha.sh rodar clinico -- "$0" --dentro-da-pilha
 fi
 
 if [ "${FFCM_PILHA_DIR:-}" != "${TMPDIR:?}/pilha" ]; then

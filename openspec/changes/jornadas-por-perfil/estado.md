@@ -13,7 +13,10 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 - Candidato em validação: Hoje para Profissional, com Agenda #214, abertura/retomada pelo serviço existente, indicação de passagem, registro rápido interno por padrão e link ao formulário completo do Diário.
 - O catálogo versionado usa a chave `ffcm.registro.modelos` na migration `20261208700000`. A migration `20261208700001` projeta ciência pendente na Agenda do turno próprio. A leitura de disponibilidade do Diário projeta apenas tipos, áreas e instruções genéricas.
 - Revisão independente de `34e37718` encontrou opt-in herdado ao trocar caso, perda de texto na recusa de áudio, agenda sem atualização na virada e fixtures da Home anterior. As correções no candidato ainda precisam de confirmação.
-- Pendente: prova conectada, SQL de autorização, acessibilidade, capturas e revisão independente. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
+- Verificação no servidor: `scripts/local/verificar-banco.sh` com as suítes Agenda, Diário, turno atual e grupo 3 passou 4/4 em 20 s. A restauração descartável aplicou as duas migrations e passou as provas complementares. A agenda projeta ciência pendente no turno próprio, preserva negativas para terceiro caso e vínculo revogado e não registra consulta da passagem.
+- `pnpm exec vitest run web/transcricao-audio.test.ts --reporter=minimal` passou 11 testes, incluindo retenção do texto em recusa de revisão e de exclusão. O pre-push passou lint, TypeScript, consistência das migrations e ambiente para `933054f8`.
+- Revisão independente das correções até `7296bba2` confirmou a projeção SQL, a atualização da data, o reset de audiência e a retenção do texto. A ressalva de duplicação do trecho após revisão e recusa de exclusão foi corrigida em `63f4fdd6`, com contraprova na suíte de áudio.
+- Pendente: prova conectada, acessibilidade, capturas e gate do PR. Compromissos entram pela J5. Atribuição de tarefas por conta fica em outra fatia, conforme `tasks.md`.
 
 ## Última tarefa concluída
 
