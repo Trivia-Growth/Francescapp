@@ -91,6 +91,10 @@ update identidade.concessao_equipe set email_cifrado='${JSON.stringify(emailCm)}
 update cadastro.paciente set nome_cifrado='${JSON.stringify(envelope)}',
   criado_em=statement_timestamp()-interval '20 days' where id='${caso}';
 ${nomes.join('\n')}
+update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';
+insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+  select gen_random_uuid(), paciente_id, '${pessoa(4)}', concedido_por_usuario_id, motivo_concessao_cifrado
+  from cadastro.acesso_paciente where paciente_id='${caso}' and usuario_id='${pessoa(2)}' and revogada_em is null;
 set local session_replication_role = origin;
 insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
  values ('45000000-0000-4000-8000-000000000031','${pessoa(1)}','fixture.supervisao','paciente','${caso}','permitido',gen_random_uuid());
@@ -312,17 +316,25 @@ try {
       await pagina.getByRole('option', { name: 'Contatos', exact: true }).click();
       await expect(pagina.getByText('Contato de coordenação', { exact: true })).toBeVisible();
     }
-    if (largura === 1440) {
-      const hoje = await equipe.contexto.newPage();
-      await hoje.goto(`${origem}/#home`);
-      await hoje.getByRole('button', { name: 'Registrar atendimento' }).click();
-      await hoje.getByRole('combobox', { name: 'Pessoa acompanhada' }).click();
-      await hoje.getByRole('option', { name: nome, exact: true }).click();
-      await hoje.getByRole('combobox', { name: 'Tipo de atendimento' }).click();
-      await hoje.getByRole('option', { name: 'Contato de coordenação' }).click();
-      await expect(hoje.getByRole('dialog', { name: 'Contato de coordenação' })).toBeVisible();
-      await capturar(hoje, 'profissional-j10-contato-1440');
-    }
+    const profissional = await entrar(4, largura);
+    assert.equal(
+      (
+        await profissional.contexto.request.get(origem + complexidade, {
+          headers: profissional.headers,
+        })
+      ).status(),
+      403,
+    );
+    const hoje = await profissional.contexto.newPage();
+    await hoje.goto(`${origem}/#home`);
+    await hoje.getByRole('button', { name: 'Registrar atendimento' }).click();
+    await hoje.getByRole('combobox', { name: 'Pessoa acompanhada' }).click();
+    await hoje.getByRole('option', { name: nome, exact: true }).click();
+    await hoje.getByRole('combobox', { name: 'Tipo de atendimento' }).click();
+    await hoje.getByRole('option', { name: 'Contato de coordenação' }).click();
+    await expect(hoje.getByRole('dialog', { name: 'Contato de coordenação' })).toBeVisible();
+    await capturar(hoje, `profissional-j10-contato-${largura}`);
+    await profissional.contexto.close();
     await equipe.contexto.close();
     await admin.contexto.close();
 
