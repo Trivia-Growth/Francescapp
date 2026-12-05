@@ -255,6 +255,15 @@ try {
     await expect(painelAdmin.getByText('Para revisão da Edilaine', { exact: true })).toHaveCount(
       largura === 390 ? 3 : 2,
     );
+    if (largura === 390) {
+      for (const membro of [cm, profissional]) {
+        const bibliotecaPendente = await membro.contexto.request.get(origem + caminhoBiblioteca, {
+          headers: membro.headers,
+        });
+        assert.equal(bibliotecaPendente.status(), 200);
+        assert.deepEqual((await bibliotecaPendente.json()).dados, []);
+      }
+    }
     const editorAdmin = painelAdmin.getByRole('button', { name: `Editar ${nomeModelo}` });
     await editorAdmin.click();
     await expect(painelAdmin.getByLabel('Nome do programa')).toHaveValue(nomeModelo);
@@ -271,6 +280,14 @@ try {
       ).json()
     ).dados.find((item: { nome: string }) => item.nome === nomeModelo);
     assert.ok(modelo.revisado);
+    const bibliotecaProfissional = await profissional.contexto.request.get(
+      origem + caminhoBiblioteca,
+      {
+        headers: profissional.headers,
+      },
+    );
+    assert.equal(bibliotecaProfissional.status(), 200);
+    assert.deepEqual((await bibliotecaProfissional.json()).dados, [modelo]);
     const dados = { id: modelo.id, versao: modelo.versao };
     for (const perfil of [admin, profissional, familia]) {
       const proibido = await perfil.contexto.request.post(origem + caminhoRascunho, {
@@ -333,12 +350,10 @@ try {
       await expect(formulario.getByLabel('Resultado esperado')).toHaveValue(
         modelo.objetivos[0].medida.resultadoEsperado,
       );
-      await formulario
-        .getByLabel('Resultado esperado')
-        .fill('Rotina adaptada pactuada com a equipe.');
-      await formulario
-        .getByLabel('Objetivo', { exact: true })
-        .fill('Objetivo adaptado para o caso fictício');
+      const resultadoEsperado = 'Rotina adaptada pactuada com a equipe.';
+      const objetivoAdaptado = 'Objetivo adaptado para o caso fictício';
+      await formulario.getByLabel('Resultado esperado').fill(resultadoEsperado);
+      await formulario.getByLabel('Objetivo', { exact: true }).fill(objetivoAdaptado);
       await formulario.getByLabel('Responsável', { exact: true }).fill('Equipe fictícia');
       await formulario.getByLabel('Situação inicial').fill('Conferência inicial da rotina.');
       await formulario.getByLabel('Data de revisão').fill('20/12/2026');
@@ -353,9 +368,10 @@ try {
       await pagina.getByRole('button', { name: 'Conferir e liberar', exact: true }).click();
       await expect(pagina.getByText('Salvo no caso', { exact: true })).toBeVisible();
       await pagina.getByRole('button', { name: 'Entendi, liberar novo objetivo' }).click();
-      await expect(
-        pagina.getByText('Rotina adaptada pactuada com a equipe.', { exact: true }),
-      ).toBeVisible();
+      const objetivoSalvo = pagina.getByRole('article').filter({
+        has: pagina.getByRole('heading', { name: objetivoAdaptado, exact: true }),
+      });
+      await expect(objetivoSalvo.getByText(resultadoEsperado, { exact: true })).toBeVisible();
       assert.equal(objetivosCaso(), antesObjetivos + 1);
       assert.equal(
         sql(
@@ -399,7 +415,10 @@ try {
       const leitura = await perfil.contexto.newPage();
       await leitura.goto(caminhoPlano);
       await expect(
-        leitura.getByText('Ampliar a autonomia na rotina da manhã', { exact: true }),
+        leitura.getByRole('heading', {
+          name: 'Ampliar a autonomia na rotina da manhã',
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
         leitura.getByRole('button', { name: 'Aplicar modelo', exact: true }),

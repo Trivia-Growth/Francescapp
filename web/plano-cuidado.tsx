@@ -1248,6 +1248,10 @@ export function TelaPlanoCuidado({
   const [formAberto, definirFormAberto] = useState<AlvoObjetivo | null>(null);
   const [podeAplicar, definirPodeAplicar] = useState(false);
   const [tarefaAberta, definirTarefaAberta] = useState(false);
+  const atualizarAplicacaoDeModelo = useCallback((permitido: boolean) => {
+    definirPodeAplicar(permitido);
+    if (!permitido) definirTarefaAberta(false);
+  }, []);
   const intencaoCriacao = useRef(abrirCriacao ? pacienteId : null);
   const focarAoAbrir = useRef(false);
   const reservaModelo = useRef<{ id: string; confirmada: () => void } | undefined>(undefined);
@@ -1405,10 +1409,7 @@ export function TelaPlanoCuidado({
             api={modelos.api}
             pacienteId={pacienteId}
             nomeDoUsuario={nomeDoUsuario}
-            aoConsultar={(permitido) => {
-              definirPodeAplicar(permitido);
-              if (!permitido) definirTarefaAberta(false);
-            }}
+            aoConsultar={atualizarAplicacaoDeModelo}
           />
         ) : null}
         {podeAplicar && modelos ? (

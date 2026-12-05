@@ -1,18 +1,29 @@
 \set ON_ERROR_STOP on
 \ir acessos_gerenciados_local.sql
 \ir ../migrations/20261126100000_substituicao_case_manager.sql
-\ir ../migrations/20261211200000_modelos_plano.sql
+\ir ../migrations/20261212100000_modelos_plano.sql
 
 begin;
-create function pg_temp.pedir_modelos(sid uuid, operacao text, entrada jsonb, assinar boolean default true, outra_acao text default null)
+create function pg_temp.pedir_modelos(sid uuid, operacao text, entrada jsonb,
+  assinar boolean default true, dados_atestado jsonb default '{}')
 returns jsonb language plpgsql as $$
 declare
   req uuid := gen_random_uuid();
   resposta jsonb;
+  dados text;
+  mac text;
 begin
   if assinar and operacao in ('criar','editar','arquivar') then
     entrada := public.acessos_assinar_fixture(entrada || jsonb_build_object('request_id', req),
-      coalesce(outra_acao, 'api.modelos_plano.' || operacao));
+      'api.modelos_plano.' || operacao);
+    if dados_atestado <> '{}' then
+      dados := ((entrada->>'dados_canonicos')::jsonb || dados_atestado)::text;
+      -- Mantém a assinatura válida para provar a recusa pelo campo divergente da fixture.
+      mac := rtrim(translate(encode(extensions.hmac(convert_to('ffcmapp:atestado:v1:' || dados, 'UTF8'),
+        decode(repeat('42',32),'hex'), 'sha256'), 'base64'), '+/', '-_'), '=');
+      entrada := jsonb_set(entrada, '{dados_canonicos}', to_jsonb(dados));
+      entrada := jsonb_set(entrada, '{entrada,atestado}', dados::jsonb || jsonb_build_object('mac', mac));
+    end if;
   end if;
   set local role authenticated;
   resposta := api.modelos_plano(sid, req, operacao, entrada);
@@ -49,6 +60,7 @@ declare
   periodo record;
   resposta jsonb;
   membro record;
+  atestado jsonb;
 begin
   if has_table_privilege('authenticated','cadastro.modelo_plano','select,insert,update,delete')
     or has_table_privilege('service_role','cadastro.modelo_plano','select,insert,update,delete')
@@ -95,11 +107,19 @@ begin
   if jsonb_array_length(resposta) <> 3 or exists (select 1 from jsonb_array_elements(resposta) x where x->>'revisado' <> 'false') then
     raise exception 'EXEMPLOS_DEVEM_AGUARDAR_REVISAO';
   end if;
-  if pg_temp.pedir_modelos(sid_admin,'criar',entrada,false)#>>'{erro,codigo}' is distinct from negado
-    or pg_temp.pedir_modelos(sid_admin,'criar',entrada,true,'api.modelos_plano.editar')
-      #>>'{erro,codigo}' is distinct from negado then
+  if pg_temp.pedir_modelos(sid_admin,'criar',entrada,false)#>>'{erro,codigo}' is distinct from negado then
     raise exception 'GRAVACAO_SEM_ATESTADO';
   end if;
+  for atestado in select * from (values
+    ('{"operacao":"api.modelos_plano.editar"}'::jsonb),
+    (jsonb_build_object('session_id', sid_cm)),
+    (jsonb_build_object('request_id', gen_random_uuid())),
+    (jsonb_build_object('emitido_em', instante - interval '20 seconds', 'expira_em', instante - interval '1 second'))
+  ) as a(dados) loop
+    if pg_temp.pedir_modelos(sid_admin,'criar',entrada,true,atestado)#>>'{erro,codigo}' is distinct from negado then
+      raise exception 'ATESTADO_DIVERGENTE_ACEITO';
+    end if;
+  end loop;
   if pg_temp.pedir_modelos(sid_admin,'criar',entrada)->>'versao' is distinct from '1'
     or pg_temp.pedir_modelos(sid_admin,'editar',entrada || '{"versao":1}') ->> 'versao' is distinct from '2'
     or pg_temp.pedir_modelos(sid_admin,'editar',entrada || '{"versao":1}') #>> '{erro,codigo}' is distinct from 'conflito_versao' then
@@ -127,6 +147,9 @@ begin
     from cadastro.modelo_plano m where m.conteudo->'revisado' = 'false' limit 1))#>>'{erro,codigo}' is distinct from negado then
     raise exception 'CM_APLICOU_MODELO_PENDENTE';
   end if;
+  if pg_temp.pedir_modelos(sid_cm,'rascunho',alvo || '{"versao":1}')#>>'{erro,codigo}' is distinct from 'conflito_versao' then
+    raise exception 'RASCUNHO_USOU_VERSAO_OBSOLETA';
+  end if;
   if pg_temp.pedir_modelos(sid_cm,'criar',entrada)#>>'{erro,codigo}' is distinct from negado
     or pg_temp.pedir_modelos(sid_cm,'editar',entrada || '{"versao":2}')#>>'{erro,codigo}' is distinct from negado
     or pg_temp.pedir_modelos(sid_cm,'arquivar',alvo - 'paciente_id')#>>'{erro,codigo}' is distinct from negado
@@ -139,7 +162,8 @@ begin
     raise exception 'OUTRO_CM_APLICOU';
   end if;
   perform public.acessos_claims_fixture(prof,sid_prof,'password');
-  if jsonb_array_length(pg_temp.pedir_modelos(sid_prof,'listar','{}')) <> 4
+  resposta := pg_temp.pedir_modelos(sid_prof,'listar','{}');
+  if jsonb_array_length(resposta) <> 1 or resposta#>>'{0,id}' is distinct from modelo_id::text
     or pg_temp.pedir_modelos(sid_prof,'rascunho',alvo)#>>'{erro,codigo}' is distinct from negado
     or pg_temp.pedir_modelos(sid_prof,'editar',entrada || '{"versao":2}')#>>'{erro,codigo}' is distinct from negado then
     raise exception 'ALCADA_PROFISSIONAL_INCORRETA';
@@ -170,11 +194,27 @@ begin
     raise exception 'FAMILIA_ACESSOU_MODELOS';
   end if;
 
+  perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
+  resposta := pg_temp.pedir_modelos(sid_admin,'editar',entrada || '{"versao":2}'
+    || jsonb_build_object('modelo', conteudo || '{"revisado":false}'));
+  if resposta->>'versao' is distinct from '3' or resposta->>'revisado' is distinct from 'false' then
+    raise exception 'NOVA_VERSAO_DEVE_AGUARDAR_REVISAO';
+  end if;
+  perform public.acessos_claims_fixture(prof,sid_prof,'password');
+  if jsonb_array_length(pg_temp.pedir_modelos(sid_prof,'listar','{}')) <> 0
+    or pg_temp.pedir_modelos(sid_prof,'rascunho',alvo || '{"versao":3}')#>>'{erro,codigo}' is distinct from negado then
+    raise exception 'VERSAO_PENDENTE_APARECEU_PARA_EQUIPE';
+  end if;
+
+  perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
+  if pg_temp.pedir_modelos(sid_admin,'editar',entrada || '{"versao":3}')->>'versao' is distinct from '4' then
+    raise exception 'MODELO_NAO_REVISADO';
+  end if;
+  perform public.acessos_claims_fixture(cm,sid_cm,'password');
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,
     motivo_revogacao_cifrado = public.acessos_envelope_fixture()
     where paciente_id = caso_a and usuario_id = cm and revogada_em is null;
-  perform public.acessos_claims_fixture(cm,sid_cm,'password');
-  if pg_temp.pedir_modelos(sid_cm,'rascunho',alvo)#>>'{erro,codigo}' is distinct from negado then
+  if pg_temp.pedir_modelos(sid_cm,'rascunho',alvo || '{"versao":4}')#>>'{erro,codigo}' is distinct from negado then
     raise exception 'VINCULO_REVOGADO_APLICOU';
   end if;
   delete from auth.sessions where id = sid_cm;
@@ -183,14 +223,19 @@ begin
   end if;
 
   perform public.acessos_claims_fixture(admin,sid_admin,'oauth');
-  resposta := pg_temp.pedir_modelos(sid_admin,'arquivar',alvo - 'paciente_id');
+  resposta := pg_temp.pedir_modelos(sid_admin,'arquivar',jsonb_build_object('id', modelo_id, 'versao', 4));
   if resposta->>'arquivado' is distinct from 'true'
-    or (select count(*) from cadastro.modelo_plano where id = modelo_id) <> 3
-    or (select count(*) from auditoria.evento where tipo_objeto = 'modelo_plano' and objeto_id = modelo_id) <> 3 then
+    or (select count(*) from cadastro.modelo_plano where id = modelo_id) <> 5
+    or (select count(*) from auditoria.evento where tipo_objeto = 'modelo_plano' and objeto_id = modelo_id) <> 5 then
     raise exception 'ARQUIVAMENTO_VERSIONADO_E_AUDITADO: %', resposta;
   end if;
+  if pg_temp.pedir_modelos(sid_admin,'editar',entrada || '{"versao":5}')#>>'{erro,codigo}' is distinct from 'nao_encontrado'
+    or pg_temp.pedir_modelos(sid_admin,'arquivar',jsonb_build_object('id',modelo_id,'versao',5))#>>'{erro,codigo}' is distinct from 'nao_encontrado' then
+    raise exception 'MODELO_ARQUIVADO_PERMITIU_MANUTENCAO';
+  end if;
   perform public.acessos_claims_fixture(prof,sid_prof,'password');
-  if jsonb_array_length(pg_temp.pedir_modelos(sid_prof,'listar','{}')) <> 3 then
+  if jsonb_array_length(pg_temp.pedir_modelos(sid_prof,'listar','{}')) <> 0
+    or pg_temp.pedir_modelos(sid_prof,'rascunho',alvo || '{"versao":5}')#>>'{erro,codigo}' is distinct from 'nao_encontrado' then
     raise exception 'ARQUIVADO_APARECEU_PARA_EQUIPE';
   end if;
 end $$;

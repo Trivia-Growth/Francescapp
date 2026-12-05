@@ -171,7 +171,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 - **21.2 concluída.** A Configuração abre a biblioteca com os exemplos de TEA, demência e saúde mental assinalados para revisão da Edilaine. O Plano abre o rascunho para edição individual. A rodada conectada anterior confirmou a edição e revisão pela Administradora e a abertura de rascunho pelo CM sem gravação de itens, a 390 e 1440 px.
 - Revisão independente nos commits `61bca5b5`, `dbd6b9b4` e `79f4d8bd`. A última inspeção confirmou a recuperação por identificador original da tarefa/reserva e o isolamento da resposta de uma biblioteca desmontada.
 - **21.3 e 21.4 em andamento.** A coordenação autorizou retirar de draft para executar a CI enquanto o servidor local aguardava vaga. As provas de ativação e de banco passaram no [run 47537787858](https://github.com/Trivia-Growth/Francescapp/actions/runs/47537787858) para `666de97f`. Após o merge do FR-117, falta confirmar a CI com base `main` e concluir a prova conectada por perfil. O nível GAS é registrado na revisão do caso.
-- Escopo local. Migration reservada `20261211200000`, a conferir e renumerar acima da main no merge. A release depende da integração do FR-117 e das operações autorizadas à parte.
+- Escopo local. Migration reservada `20261212100000`, a conferir e renumerar acima da main no merge. A release depende da integração do FR-117 e das operações autorizadas à parte.
 
 ## J13 · Tour de primeiro acesso (branch `claude/j13-tour-primeiro-acesso`)
 
@@ -186,7 +186,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ## B4 · Objetivos mensuráveis com escala de progresso (FR-117, tarefa 19)
 
-**Branch** `claude/b4-objetivos-gas` · [PR #243](https://github.com/Trivia-Growth/Francescapp/pull/243) · migration `20261211150000`: acima da `main` (`20261211100000`, J13) e abaixo da B6 (`20261211200000`), que depende dela. Aprovada pela coordenação em 06/12/2026, por delegação do dono.
+**Branch** `claude/b4-objetivos-gas` · [PR #243](https://github.com/Trivia-Growth/Francescapp/pull/243) · migration `20261211150000`: acima da `main` (`20261211100000`, J13) e abaixo da B6 (`20261212100000`), que depende dela. Aprovada pela coordenação em 06/12/2026, por delegação do dono.
 
 ### Onde está
 

@@ -168,8 +168,10 @@ export function RevisaoDoPlano({
       },
       (erro: unknown) => {
         if (controle.signal.aborted) return;
+        const acessoIndisponivel = ignoraAusencia(erro);
+        if (acessoIndisponivel) aoConsultar?.(false);
         definirDados(undefined);
-        avisar(ignoraAusencia(erro) ? '' : 'Não foi possível consultar a revisão do plano.');
+        avisar(acessoIndisponivel ? '' : 'Não foi possível consultar a revisão do plano.');
         definirCarregando(false);
       },
     );
@@ -177,7 +179,7 @@ export function RevisaoDoPlano({
       controle.abort();
       operacao.current?.abort();
     };
-  }, [api, pacienteId, reler]);
+  }, [api, pacienteId, reler, aoConsultar]);
 
   async function gravar(comando: ComandoRevisaoPlano) {
     if (operacao.current) return;

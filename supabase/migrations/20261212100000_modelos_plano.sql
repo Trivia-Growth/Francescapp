@@ -132,7 +132,8 @@ begin
         'id', x.id, 'versao', x.versao, 'arquivado', x.arquivado)
         order by x.conteudo->>'nome', x.id), '[]'::jsonb)
       from (select distinct on (m.id) m.* from cadastro.modelo_plano m order by m.id, m.versao desc) x
-      where perfil = 'administrador' or not x.arquivado
+      -- A decisão usa a última versão, inclusive quando ela retira a anterior da seleção.
+      where perfil = 'administrador' or (not x.arquivado and x.conteudo->'revisado' = 'true'::jsonb)
     );
   end if;
   if gravar then

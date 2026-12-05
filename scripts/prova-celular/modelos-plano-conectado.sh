@@ -18,6 +18,7 @@ exec scripts/local/pilha.sh rodar plano -- sh -c '
   scripts/local/pilha-edge-local.sh migrar >"$log/migrations.log" 2>&1
   scripts/local/pilha.sh servir api \
     FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true \
+    FFCM_CONFIGURACAO_SISTEMA_ATIVO=true \
     FFCM_PACIENTES_ATIVADO=true FFCM_PLANO_ATIVADO=true FFCM_CAMPO_EXTRA_PLANO_ATIVO=true \
     FFCM_TAREFAS_ATIVADAS=true FFCM_TAREFAS_ESCRITA_ATIVADA=true FFCM_BARREIRA_TAREFA_ATIVADA=true \
     FFCM_AUTH_FAMILIAR_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_CONSULTA_PACIENTE_FAMILIAR=true \

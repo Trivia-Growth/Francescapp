@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  conteudoModeloPlanoSchema,
+  conteudoModeloPlanoParaGravarSchema,
   type ComandoModeloPlano,
 } from '../packages/contracts/src/modelos-plano.js';
 import type { Edicao } from './biblioteca-modelos-plano.js';
@@ -43,7 +43,7 @@ export default function EditorModeloPlano({
 
   function salvar(form: HTMLFormElement) {
     if (travado) return;
-    const validado = conteudoModeloPlanoSchema.safeParse({
+    const validado = conteudoModeloPlanoParaGravarSchema.safeParse({
       nome: valorDe(form, 'nome'),
       revisado: new FormData(form).has('revisado'),
       objetivos: objetivos.map(({ chave }) => {
@@ -66,10 +66,7 @@ export default function EditorModeloPlano({
       }),
       tarefas: tarefas.map(({ chave }) => ({ descricao: valorDe(form, chave) })),
     });
-    if (
-      !validado.success ||
-      new TextEncoder().encode(JSON.stringify(validado.data)).length > 7900
-    ) {
+    if (!validado.success) {
       avisar(
         'Confira os campos obrigatórios e reduza os textos se o conjunto exceder o limite do modelo.',
       );
@@ -224,6 +221,11 @@ export default function EditorModeloPlano({
           />
           Revisei o conteúdo e autorizo o uso no Plano
         </label>
+        {atual?.revisado ? (
+          <p className="m-0 text-corpo text-sistema-texto-secundario">
+            Desmarcada, esta opção retira o modelo da seleção do Plano ao salvar a nova versão.
+          </p>
+        ) : null}
       </fieldset>
       <output className="empty:hidden">{aviso}</output>
       <div className="flex flex-wrap gap-sistema-2">

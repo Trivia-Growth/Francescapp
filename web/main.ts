@@ -2297,6 +2297,7 @@ function secoesDaFicha(
           },
         };
         return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+          key: `${sessao?.session_id}:${aberto.pacienteId}`,
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,

@@ -31,6 +31,11 @@ export const conteudoModeloPlanoSchema = z.strictObject({
   revisado: z.boolean(),
 });
 
+// Reserva espaço para os demais campos do comando no limite de 8 KiB da rota.
+export const conteudoModeloPlanoParaGravarSchema = conteudoModeloPlanoSchema.refine(
+  (modelo) => new TextEncoder().encode(JSON.stringify(modelo)).length <= 7900,
+);
+
 export const modeloPlanoSchema = conteudoModeloPlanoSchema.extend({
   id: uuidSchema,
   versao,
@@ -41,13 +46,13 @@ export const comandoModeloPlanoSchema = z.discriminatedUnion('acao', [
   z.strictObject({
     acao: z.literal('criar'),
     id: uuidSchema,
-    modelo: conteudoModeloPlanoSchema,
+    modelo: conteudoModeloPlanoParaGravarSchema,
   }),
   z.strictObject({
     acao: z.literal('editar'),
     id: uuidSchema,
     versao,
-    modelo: conteudoModeloPlanoSchema,
+    modelo: conteudoModeloPlanoParaGravarSchema,
   }),
   z.strictObject({ acao: z.literal('arquivar'), id: uuidSchema, versao }),
 ]);

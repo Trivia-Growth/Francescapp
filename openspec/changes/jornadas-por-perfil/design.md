@@ -293,7 +293,7 @@ A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` 
 
 ### Controles de B6
 
-- A biblioteca armazena somente conteúdo geral do programa. A Administradora revisa cada versão antes que o CM possa escolhê-la. Os três exemplos começam pendentes.
-- Da mesma origem à agregadora `api`, a Edge verifica o usuário e atesta as escritas. A RPC confere sessão, papel e versão. O papel de execução pode ler e anexar versões com RLS forçada, sem escrita direta pelos papéis da API. A auditoria guarda ação e identificador do modelo.
-- A RPC do rascunho é leitura e exige vínculo vigente e CM atual do caso, inclusive substituição vigente. A gravação ocorre por item, no formulário normal de objetivos ou tarefas, usando os controles de autorização e recuperação existentes.
+- A biblioteca armazena somente conteúdo geral do programa. Somente a Administradora vê os três exemplos pendentes e os modelos arquivados. A equipe admitida lê somente a última versão revisada e ativa. A Administradora confirma a revisão de cada nova versão antes que o CM possa escolhê-la.
+- Da mesma origem à agregadora `api`, a Edge verifica o usuário e atesta as escritas. A RPC confere sessão, papel e versão. O papel de execução pode ler e anexar versões com RLS forçada, sem escrita direta pelos papéis da API. A auditoria registra a ação administrativa, o ator e o identificador do modelo. A comparação de versões permite conferir quando o estado de revisão mudou.
+- A RPC do rascunho é leitura e exige vínculo vigente e CM atual do caso, inclusive substituição vigente. A gravação ocorre por item, no formulário normal de objetivos ou tarefas, usando os controles de autorização e recuperação existentes. Os itens salvos pertencem ao Plano do caso e não carregam vínculo com o modelo de origem.
 - O modelo fornece linha de base, resultado esperado e indicador como sugestões. Prazo específico, responsável e nível GAS pertencem ao caso.
