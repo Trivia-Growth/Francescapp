@@ -89,7 +89,7 @@ describe('dados do paciente vistos pela conta de família', () => {
     );
     expect(raiz.querySelectorAll('dd')).toHaveLength(0);
     expect(raiz.textContent).not.toContain('Outro Paciente');
-    expect(raiz.textContent).toContain('Tente novamente');
+    expect(raiz.textContent).toContain('Tente de novo em instantes');
     expect(acessoPerdido).toHaveBeenCalledTimes(1);
   });
 
@@ -124,7 +124,7 @@ describe('dados do paciente vistos pela conta de família', () => {
     const acessoPerdido = vi.fn(tratouRecusa);
     montarDadosFamiliar(raiz, caso, servicoFalso(consultar), acessoPerdido);
 
-    await vi.waitFor(() => expect(raiz.textContent).toContain('Tente novamente'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Tente de novo em instantes'));
     expect(acessoPerdido).toHaveBeenCalledTimes(1);
     expect(acessoPerdido).toHaveReturnedWith(false);
     expect(raiz.querySelectorAll('dd')).toHaveLength(0);

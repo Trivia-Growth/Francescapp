@@ -100,7 +100,7 @@ describe('Portal da família · agenda, mensagens e Falar com a equipe', () => {
     expect(atalhos()).toEqual(ordem);
     const mensagens = screen.getByRole('region', { name: 'Mensagens da equipe' });
     expect(within(mensagens).getByRole('link', { name: /Ver conversas no Diário/ })).toBeTruthy();
-    expect(within(agenda).getByRole('alert').textContent).toContain('agenda e as mensagens');
+    expect(within(agenda).getByRole('alert').textContent).toContain('agenda e os recados');
   });
 
   it('mostra o trecho do retorno mais recente com destino localizado no Diário', async () => {
