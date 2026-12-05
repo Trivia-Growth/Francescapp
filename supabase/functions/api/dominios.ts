@@ -24,6 +24,14 @@ async function comRota(
   return criar(fonte, configurarDependenciasEdge);
 }
 
+const carregarFinanceiro = (fonte: FonteDeConfiguracao) =>
+  comRota(
+    fonte,
+    import('../../../netlify/functions/_shared/rota-financeiro.ts').then(
+      (m) => m.criarRotaFinanceiro,
+    ),
+  );
+
 /** Um carregador por domínio, com especificador literal para que o pacote publicado o inclua. */
 export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   // Identidade: leitura da sessão (3b) e, desde o lote 7, entrada e saída
@@ -270,13 +278,8 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         (m) => m.criarRotaFichaPlantao,
       ),
     ),
-  financeiro: (fonte) =>
-    comRota(
-      fonte,
-      import('../../../netlify/functions/_shared/rota-financeiro.ts').then(
-        (m) => m.criarRotaFinanceiro,
-      ),
-    ),
+  financeiro: carregarFinanceiro,
+  'financeiro-notas-fiscais': carregarFinanceiro,
   'papel-declarado': (fonte) =>
     comRota(
       fonte,

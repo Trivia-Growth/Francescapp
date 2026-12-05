@@ -14,7 +14,7 @@ export type PedidoAuditoria = {
   anteriores: (string | undefined)[];
 };
 export type RetomadaFinanceiro = {
-  aba: 'mensal' | 'familias' | 'valores' | 'despesas' | 'apuracao';
+  aba: 'mensal' | 'familias' | 'valores' | 'despesas' | 'apuracao' | 'notas-fiscais';
   valores?: { profissional: string };
   despesas?: { caso: string };
   apuracao?: { profissional: string; inicio: string; fim: string };

@@ -35,6 +35,13 @@ import {
   type ComandoReceita,
 } from './financeiro-receita-nativa.ts';
 
+import {
+  ACOES_NOTAS_FISCAIS,
+  operarNotasFiscais,
+  type ComandoNotasFiscais,
+  type DriveFiscal,
+} from './financeiro-notas-fiscais-nativo.ts';
+
 /** AAD do financeiro: o tipo do contrato, não uma cópia local. Nenhuma tabela de cuidado
  * aparece aqui, e nenhum campo de cuidado é cifrado por esta composição — a separação do
  * design D1 vale também para a chave. A canonicalização é a de produção, em
@@ -70,7 +77,8 @@ export type ComandoFinanceiro =
       bytes: Uint8Array;
       mime_type: (typeof MIMES_COMPROVANTE)[number];
     }
-  | ComandoReceita;
+  | ComandoReceita
+  | ComandoNotasFiscais;
 
 export type CodigoFinanceiro =
   | 'entrada_invalida'
@@ -128,6 +136,7 @@ export type PortasFinanceiras = {
       };
     },
   ): Promise<unknown>;
+  carregarDriveFiscal?: () => Promise<DriveFiscal>;
   storage: {
     enviar(caminho: string, bytes: Uint8Array, tipo: string): Promise<'criado' | 'existente'>;
     obter(caminho: string): Promise<Uint8Array>;
@@ -152,6 +161,7 @@ const ACOES: Record<ComandoFinanceiro['operacao'], AcaoFinanceira> = {
   lerComprovante: 'api.consultar_despesas',
   enviarComprovante: 'api.consultar_despesas',
   ...ACOES_RECEITA,
+  ...ACOES_NOTAS_FISCAIS,
 };
 
 /** Os schemas do contrato são `.strict()`: a marca de despacho `operacao` não pertence ao
@@ -167,6 +177,7 @@ const MUTACOES = new Set<ComandoFinanceiro['operacao']>([
   'registrarValor',
   'registrarDespesa',
   'retificarDespesa',
+  'registrarNotaFiscal',
   ...(MUTACOES_RECEITA as Set<ComandoFinanceiro['operacao']>),
 ]);
 
@@ -372,7 +383,27 @@ export async function operarFinanceiroNativo(
     let resultado: unknown;
     // J12a: contrato, cobrança e recebimento. Mesma chamada atestada, mesma cifra restrita ao
     // AAD financeiro e mesma revalidação de sessão abaixo.
-    if (ehComandoReceita(comando)) {
+    if (
+      comando.operacao === 'listarNotasFiscais' ||
+      comando.operacao === 'lerAnexoFiscal' ||
+      comando.operacao === 'registrarNotaFiscal'
+    ) {
+      if (!portas.carregarDriveFiscal) return erro('servico_indisponivel');
+      const r = await operarNotasFiscais(
+        comando,
+        {
+          chamar,
+          digestDe,
+          chaveIdempotencia,
+          iniciar: () => {
+            iniciada = true;
+          },
+        },
+        portas.carregarDriveFiscal,
+      );
+      if (!r.ok) return erro(r.codigo);
+      resultado = r.dados;
+    } else if (ehComandoReceita(comando)) {
       const r = await operarReceita(comando, {
         chamar,
         cifrar,

@@ -203,6 +203,14 @@ Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retif
 - O acesso é do perfil Financeiro (J7) e da Administradora. Família, CM e Profissional são negados no banco.
 - O anexo segue o padrão do comprovante de despesa.
 
+#### J12b · Registro fiscal
+
+A área Financeiro recebe a aba Notas fiscais. A NF emitida à família exige uma cobrança e pode apontar para um recebimento da mesma cobrança. NF ou recibo recebido do profissional referencia um turno encerrado com valor vigente na apuração. Sessões entram com J12c. O registro guarda número, data, valor e anexo; não emite nem envia documentos.
+
+A agregadora autentica a sessão e usa RPC atestada com as mesmas regras de audiência e perfil da receita. Os vínculos são conferidos antes do upload e na gravação. A reserva privada vincula a tentativa a um ID pré-gerado do Drive e ao digest do envio. Uma resposta perdida é recuperada pelo mesmo ID e a gravação só é confirmada após conferir os bytes em caso de repetição. O anexo tem o limite e os formatos do comprovante de despesa. A gravação registra a origem, o ator e o digest do arquivo. A abertura audita e revalida a audiência após a leitura do Drive. Família, CM e Profissional ficam fora do fluxo, mesmo com vínculo ao caso ou marca financeira legada.
+
+A Administradora configura `ffcm.financeiro.drive_pasta_raiz` em Configuração. Configure o ID do próprio Drive compartilhado dedicado. O servidor exige metadados de raiz compartilhada, verifica que o Drive clínico é outro e recusa ACL efetiva com destinatários além da conta de serviço. O fluxo reutiliza o adaptador e a credencial do Vault de Documentos. A aplicação não cria permissões e entrega o anexo exclusivamente pela rota autenticada. Verificar ACL, disponibilidade e consumo na liberação, antes de dados reais. A prova local usa dados fictícios, sem provisionar ou alterar o Drive de produção. Reservas sem registro correspondente identificam tentativas interrompidas para reconciliação administrativa; conservar os IDs enquanto houver possibilidade de retomada.
+
 ### 11. Busca global
 
 `POST /api/busca` é leitura no domínio `busca` da agregadora (E12). O corpo carrega o termo para mantê-lo fora da URL e dos logs. A resposta é privada e sem cache.

@@ -46,6 +46,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'busca',
   'compromissos',
   'equipe-caso',
+  'financeiro-notas-fiscais',
   'meus-casos',
   'operacao',
   'revisao-plano',
@@ -535,6 +536,12 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   {
     padrao: '/api/financeiro/casos/:paciente_id/avulsos-sugeridos',
     funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/notas-fiscais', funcao: 'financeiro-notas-fiscais', destino: 'api' },
+  {
+    padrao: '/api/financeiro/notas-fiscais/:nota_id/anexo',
+    funcao: 'financeiro-notas-fiscais',
     destino: 'api',
   },
   { padrao: '/api/financeiro/extrato', funcao: 'financeiro', destino: 'api' },
