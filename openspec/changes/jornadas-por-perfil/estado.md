@@ -11,6 +11,13 @@ Mudança aberta só com documentação: proposta, design, tarefas e spec delta (
 - Nenhuma tarefa de `tasks.md` concluída.
 - Evidência do planejamento: auditoria local registrada em `docs/processo/jornadas-por-perfil-04-12-2026.md`. `pnpm exec openspec validate jornadas-por-perfil --strict` → "Change 'jornadas-por-perfil' is valid".
 
+## J3 · Central da Edilaine (branch `claude/jornadas-central-atencao`)
+
+- **Onde está:** 1.1 concluída (migration `20261205600000_central_atencao.sql` e prova SQL).
+- **Evidência 1.1:** `pnpm run verificar:banco scripts/testar-central-atencao-local.sh` → 1/1 ok (Administradora vê todos; ordem por motivos e motivo mais antigo; X 7→10 muda a marcação; pendência resolvida sai; Profissional só o caso com vínculo, outro caso e indicadores recusados e auditados; revogação retira; família recusada; grants estreitos; X fora de 1–90 recusado pelo banco).
+- **Decisões aplicadas:** X padrão 7 (1 a 90), editável em Configuração pelo catálogo existente (versão e auditoria já vigentes). "Registro" = evolução da equipe vigente no Diário ou turno encerrado; relato da família não conta. "Família sem retorno" = relato vigente com retorno pedido e sem evolução vigente com audiência familiar respondendo. Casos encerrados e transferidos não pedem atenção. `plano_vencido` ausente até J9.
+- **Próximo:** 1.2 rotas, 1.3 Central em React.
+
 ## Próximo passo
 
 - Onda 1: J3 e J8 já despachados pela coordenação. Seguem J9 (2.x), J15 (4.1) e J16 (5.1).
