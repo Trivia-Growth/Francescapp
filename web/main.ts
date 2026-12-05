@@ -5,6 +5,8 @@ import {
   createElement,
   createRef,
   Fragment,
+  lazy,
+  Suspense,
   type ReactElement,
   type ComponentProps,
   useLayoutEffect,
@@ -123,6 +125,13 @@ function elemento<T extends HTMLElement>(id: string): T {
   if (!encontrado) throw new Error('Elemento da interface indisponível.');
   return encontrado as T;
 }
+
+const RevisaoDoPlano = lazy(() =>
+  import('./revisao-plano.js').then((m) => ({ default: m.RevisaoDoPlano })),
+);
+const LembretesDeRevisao = lazy(() =>
+  import('./revisao-plano.js').then((m) => ({ default: m.LembretesDeRevisao })),
+);
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 
@@ -2210,6 +2219,15 @@ function secoesDaFicha(
           acessoPerdido,
           alteracaoPendente: pendente,
           ehFamilia: false,
+          revisaoDoPlano: createElement(
+            Suspense,
+            { fallback: null },
+            createElement(RevisaoDoPlano, {
+              key: `${sessao?.session_id}:${aberto.pacienteId}`,
+              api,
+              pacienteId: aberto.pacienteId,
+            }),
+          ),
           abrirCriacao,
           nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
           acompanharRevalidacao: () => {
@@ -3941,6 +3959,15 @@ function desenharHomeEditorial(): void {
   const tela = createElement(TelaHomeProfissional, {
     ...homeEditorial,
     ...agendaAcoes,
+    ...(homeEditorial.liberarRecortes && sessao
+      ? {
+          lembretesDeRevisao: createElement(
+            Suspense,
+            { fallback: null },
+            createElement(LembretesDeRevisao, { api, key: sessao.session_id }),
+          ),
+        }
+      : {}),
     ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
     ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
   });
@@ -4293,6 +4320,15 @@ function desenharCarteiraEditorial(): void {
           }
         : {}),
       pacientes: pacientesDaPagina,
+      ...(!selecionando && sessao
+        ? {
+            lembretesDeRevisao: createElement(
+              Suspense,
+              { fallback: null },
+              createElement(LembretesDeRevisao, { api, key: sessao.session_id }),
+            ),
+          }
+        : {}),
       carregando: carregandoCarteira,
       ...(erroCarteira ? { erro: erroCarteira.mensagem } : {}),
       aoTentarNovamente: () => void carregarPacientes(),

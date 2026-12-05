@@ -344,6 +344,7 @@ function Atalho({
 }
 
 export type PropsHomeProfissional = {
+  lembretesDeRevisao?: ReactNode;
   servico: ServicoHome;
   acessoPerdido: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
@@ -376,6 +377,7 @@ export function TelaHomeProfissional({
   agenda,
   resumoCarteira,
   liberarRecortes = true,
+  lembretesDeRevisao,
   aoCadastrar,
   aoAbrirTurno,
   aoAbrirDocumentos,
@@ -473,6 +475,7 @@ export function TelaHomeProfissional({
       {resumoCarteira ? (
         <PainelResumoCarteira leitura={resumoCarteira} nivelTitulo={nivelSecao} />
       ) : null}
+      {lembretesDeRevisao}
       <nav className="francescato-atalhos" aria-label="Atalhos do seu dia">
         <a className="francescato-atalho francescato-atalho-principal" href="#carteira">
           <span className="francescato-icone">

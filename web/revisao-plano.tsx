@@ -1,0 +1,250 @@
+import { CalendarClock, ChevronRight } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type {
+  ComandoRevisaoPlano,
+  LembreteRevisaoPlano,
+  RevisaoPlano,
+} from '../packages/contracts/src/revisao-plano.js';
+import { type ClienteFFCM, FalhaApi } from './api.js';
+import { Botao } from './componentes/ui/botao.js';
+import { hashFicha } from './ficha-paciente.js';
+
+function dataCurta(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+function ignoraAusencia(erro: unknown): boolean {
+  return erro instanceof FalhaApi && [401, 403, 404].includes(erro.status);
+}
+
+export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
+  const titulo = useId();
+  const [lembretes, definirLembretes] = useState<LembreteRevisaoPlano[]>([]);
+  const [falhou, definirFalha] = useState(false);
+  const [tentativa, tentar] = useState(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A contagem aciona uma nova consulta.
+  useEffect(() => {
+    const controle = new AbortController();
+    definirFalha(false);
+    api.lembretesRevisaoPlano(controle.signal).then(
+      (dados) => {
+        if (!controle.signal.aborted) definirLembretes(dados);
+      },
+      (erro: unknown) => {
+        if (!controle.signal.aborted) {
+          definirLembretes([]);
+          definirFalha(!ignoraAusencia(erro));
+        }
+      },
+    );
+    return () => controle.abort();
+  }, [api, tentativa]);
+
+  if (!lembretes.length && !falhou) return null;
+
+  return (
+    <section className="francescato-painel grid gap-sistema-2" aria-labelledby={titulo}>
+      <header className="francescato-painel-cabecalho">
+        <h3 id={titulo}>
+          <CalendarClock size={18} aria-hidden="true" /> Revisões do plano
+        </h3>
+      </header>
+      {falhou ? (
+        <div className="flex flex-wrap items-center gap-sistema-2">
+          <output>Não foi possível consultar os lembretes.</output>
+          <Botao aoAtivar={() => tentar((valor) => valor + 1)}>Tentar novamente</Botao>
+        </div>
+      ) : (
+        <ul className="grid gap-sistema-2">
+          {lembretes.map((item) => (
+            <li key={item.paciente_id}>
+              <a
+                className="flex min-h-11 items-center justify-between gap-sistema-3 rounded-controle p-sistema-2 hover:bg-sistema-painel-interno"
+                href={hashFicha(item.paciente_id, 'plano')}
+              >
+                <span className="grid gap-sistema-1">
+                  <strong>{item.nome}</strong>
+                  <span className="text-corpo text-sistema-texto-secundario">
+                    {item.estado === 'vencida' ? 'Vencida desde ' : 'Prevista para '}
+                    <time dateTime={item.proxima_revisao}>{dataCurta(item.proxima_revisao)}</time>
+                  </span>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function RevisaoDoPlano({ api, pacienteId }: { api: ClienteFFCM; pacienteId: string }) {
+  const titulo = useId();
+  const rotuloDias = useId();
+  const [dados, definirDados] = useState<RevisaoPlano | undefined>();
+  const [dias, definirDias] = useState('');
+  const [aviso, avisar] = useState('');
+  const [carregando, definirCarregando] = useState(true);
+  const [reler, definirReleitura] = useState(0);
+  const [ocupada, definirOcupada] = useState(false);
+  const [confirmar, definirConfirmacao] = useState(false);
+  const operacao = useRef<AbortController | null>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A contagem aciona uma nova consulta.
+  useEffect(() => {
+    const controle = new AbortController();
+    definirCarregando(true);
+    api.consultarRevisaoPlano(pacienteId, controle.signal).then(
+      (resultado) => {
+        if (controle.signal.aborted) return;
+        definirDados(resultado);
+        definirDias(String(resultado.intervalo_dias));
+        definirCarregando(false);
+      },
+      (erro: unknown) => {
+        if (controle.signal.aborted) return;
+        definirDados(undefined);
+        avisar(ignoraAusencia(erro) ? '' : 'Não foi possível consultar a revisão do plano.');
+        definirCarregando(false);
+      },
+    );
+    return () => {
+      controle.abort();
+      operacao.current?.abort();
+    };
+  }, [api, pacienteId, reler]);
+
+  async function gravar(comando: ComandoRevisaoPlano) {
+    if (operacao.current) return;
+    const controle = new AbortController();
+    operacao.current = controle;
+    definirOcupada(true);
+    avisar('');
+    try {
+      const resultado = await api.gravarRevisaoPlano(pacienteId, comando, controle.signal);
+      if (controle.signal.aborted) return;
+      definirDados(resultado);
+      definirDias(String(resultado.intervalo_dias));
+      definirConfirmacao(false);
+      avisar(comando.acao === 'registrar' ? 'Revisão registrada.' : 'Cadência atualizada.');
+    } catch (erro) {
+      if (controle.signal.aborted) return;
+      definirDados(undefined);
+      definirConfirmacao(false);
+      avisar(
+        erro instanceof FalhaApi && erro.status === 409
+          ? 'O plano foi atualizado em outra sessão. Confira o novo prazo.'
+          : 'Não foi possível confirmar a alteração. Confira o prazo antes de tentar novamente.',
+      );
+      definirReleitura((valor) => valor + 1);
+    } finally {
+      operacao.current = null;
+      if (!controle.signal.aborted) definirOcupada(false);
+    }
+  }
+
+  if (!carregando && !dados && !aviso) return null;
+
+  return (
+    <section
+      className="francescato-painel grid gap-sistema-3"
+      aria-labelledby={titulo}
+      aria-busy={carregando || ocupada}
+    >
+      <header className="francescato-painel-cabecalho">
+        <h3 id={titulo}>
+          <CalendarClock size={18} aria-hidden="true" /> Revisão do plano
+        </h3>
+      </header>
+      {carregando ? <output>Consultando prazo de revisão…</output> : null}
+      {dados ? (
+        <>
+          <div className="grid gap-sistema-1">
+            <p className="font-semibold">
+              {dados.ultima_revisao ? 'Próxima revisão em ' : 'Primeira revisão prevista para '}
+              <time dateTime={dados.proxima_revisao}>{dataCurta(dados.proxima_revisao)}</time>
+            </p>
+            <p className="text-corpo text-sistema-texto-secundario">
+              {dados.estado === 'vencida'
+                ? 'Revisão vencida. '
+                : dados.estado === 'proxima'
+                  ? 'Revisão se aproximando. '
+                  : ''}
+              A cada {dados.intervalo_dias} {dados.intervalo_dias === 1 ? 'dia' : 'dias'}.
+            </p>
+          </div>
+          {dados.pode_ajustar ? (
+            <form
+              className="flex flex-wrap items-end gap-sistema-2"
+              onSubmit={(evento) => {
+                evento.preventDefault();
+                void gravar({
+                  acao: 'ajustar',
+                  versao: dados.cadencia_versao,
+                  intervalo_dias: Number(dias),
+                });
+              }}
+            >
+              <div className="grid gap-sistema-1">
+                <label htmlFor={rotuloDias}>Intervalo em dias</label>
+                <input
+                  id={rotuloDias}
+                  className="min-h-11 w-32 rounded-controle border border-sistema-borda bg-sistema-superficie px-sistema-2"
+                  type="number"
+                  min={1}
+                  max={36500}
+                  required
+                  value={dias}
+                  disabled={ocupada}
+                  onChange={(evento) => definirDias(evento.currentTarget.value)}
+                />
+              </div>
+              <Botao tipo="submit" aria-disabled={ocupada || Number(dias) === dados.intervalo_dias}>
+                Salvar cadência
+              </Botao>
+            </form>
+          ) : null}
+          {dados.pode_registrar ? (
+            confirmar ? (
+              <div className="grid gap-sistema-2">
+                <p>Confirme que o plano foi revisado hoje. A ação recalcula o próximo prazo.</p>
+                <div className="flex flex-wrap gap-sistema-2">
+                  <Botao
+                    peso="principal"
+                    salvando={ocupada}
+                    aoAtivar={() =>
+                      void gravar({ acao: 'registrar', versao: dados.revisao_versao })
+                    }
+                  >
+                    Confirmar revisão
+                  </Botao>
+                  <Botao aria-disabled={ocupada} aoAtivar={() => definirConfirmacao(false)}>
+                    Cancelar
+                  </Botao>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <Botao
+                  peso="principal"
+                  aria-disabled={ocupada}
+                  aoAtivar={() => definirConfirmacao(true)}
+                >
+                  Registrar revisão
+                </Botao>
+              </div>
+            )
+          ) : null}
+        </>
+      ) : null}
+      {aviso ? <output>{aviso}</output> : null}
+      {!carregando && !dados && aviso ? (
+        <div>
+          <Botao aoAtivar={() => definirReleitura((valor) => valor + 1)}>Tentar novamente</Botao>
+        </div>
+      ) : null}
+    </section>
+  );
+}

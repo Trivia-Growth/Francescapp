@@ -56,6 +56,22 @@
 # >>> encaminhamento-api: gerado por `pnpm run encaminhamento:gerar`; não editar à mão
 
 [[redirects]]
+  from = "/api/revisoes-plano/lembretes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/revisoes-plano/lembretes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_33028122785786EE1F1A624F"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/revisoes-plano/:paciente_id"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/revisoes-plano/:paciente_id"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_ROTA_C40597DE33DC7A6FF7F2F472"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/sessao"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/sessao"
   status = 200

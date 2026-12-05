@@ -1,3 +1,4 @@
+import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPublicacoesFamilia,
@@ -129,6 +130,10 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  * Publicar a Edge Function e apontar o caminho para ela são dois atos distintos; o segundo só
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
+  // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
+  { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
+  { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+
   // Uma seção por frente, separadas: frentes paralelas acrescentam linhas só no fim da própria
   // seção, e o git não junta as alterações num mesmo trecho. Não reordenar entre seções.
 

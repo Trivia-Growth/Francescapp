@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 /* Plano de cuidado no painel React da ficha, com objetivos, campos extras (ESP-06),
  * aprovação, histórico e registro temporário do painel da equipe para revalidação.
  *
@@ -1143,6 +1144,7 @@ export function TelaPlanoCuidado({
   nomeDoUsuario,
   acompanharRevalidacao,
   abrirCriacao = false,
+  revisaoDoPlano,
 }: {
   pacienteId: string;
   servico: ServicoPlanoCuidado;
@@ -1152,6 +1154,7 @@ export function TelaPlanoCuidado({
   nomeDoUsuario: (usuarioId: string) => string | undefined;
   acompanharRevalidacao?: () => () => void;
   abrirCriacao?: boolean;
+  revisaoDoPlano?: ReactNode;
 }) {
   useLayoutEffect(() => acompanharRevalidacao?.(), [acompanharRevalidacao]);
   const [descartada, definirDescartada] = useState(false);
@@ -1351,6 +1354,8 @@ export function TelaPlanoCuidado({
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         A lista pode mudar entre páginas. Atualize para consultar novamente.
       </p>
+
+      {revisaoDoPlano}
 
       {criacaoIncerta && !ehFamilia ? (
         <BarreiraPlano

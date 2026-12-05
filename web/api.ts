@@ -1,3 +1,10 @@
+import {
+  caminhosRevisaoPlano,
+  comandoRevisaoPlanoSchema,
+  lembreteRevisaoPlanoSchema,
+  revisaoPlanoSchema,
+  type ComandoRevisaoPlano,
+} from '../packages/contracts/src/revisao-plano.ts';
 import { contratosBarreiraEquipeHttp } from '../packages/contracts/src/barreira-equipe-servidor.ts';
 import { contratosBarreiraTarefaHttp } from '../packages/contracts/src/barreira-tarefa-cuidado-servidor.ts';
 import { z } from 'zod';
@@ -79,6 +86,25 @@ export class FalhaApi extends Error {
 }
 
 const rotas = {
+  consultarRevisaoPlano: {
+    metodo: 'GET',
+    caminho: caminhosRevisaoPlano.plano,
+    entrada: z.strictObject({}),
+    saida: revisaoPlanoSchema,
+  },
+  gravarRevisaoPlano: {
+    metodo: 'POST',
+    caminho: caminhosRevisaoPlano.plano,
+    entrada: comandoRevisaoPlanoSchema,
+    saida: revisaoPlanoSchema,
+  },
+  lembretesRevisaoPlano: {
+    metodo: 'GET',
+    caminho: caminhosRevisaoPlano.lembretes,
+    entrada: z.strictObject({}),
+    saida: lembreteRevisaoPlanoSchema.array().max(100),
+  },
+
   sessaoAtual: { ...contratosRotas.sessaoAtual, saida: sessaoNativaSchema },
   entrarInterno: {
     metodo: 'POST',
@@ -1335,6 +1361,18 @@ export class ClienteFFCM {
 
   reconhecerBarreira(entrada: { comando_id: string }): Promise<Dados<'reconhecerBarreira'>> {
     return this.#enviar('reconhecerBarreira', entrada, { protegido: true });
+  }
+
+  consultarRevisaoPlano(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('consultarRevisaoPlano', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  gravarRevisaoPlano(pacienteId: string, entrada: ComandoRevisaoPlano, sinal?: AbortSignal) {
+    return this.#enviar('gravarRevisaoPlano', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  lembretesRevisaoPlano(sinal?: AbortSignal) {
+    return this.#enviar('lembretesRevisaoPlano', {}, { protegido: true, sinal });
   }
 
   identidadeAtual(): { usuario_id: string; session_id: string } | null {
