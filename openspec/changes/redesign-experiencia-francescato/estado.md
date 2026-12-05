@@ -329,3 +329,7 @@ Próximo passo operacional: concluir o gate local e acompanhar os jobs obrigató
 Base `c1b36d29` (#209), branch `codex/redesign-dobra-acoes`. O recorte `dobra` do roteiro integrado reproduziu as duas oclusões a 390 × 844 px. A barra começa em y=773 px. Reduzido o espaçamento vertical da Ficha da equipe quando a largura útil está até 30 rem, “Alterar etapa” termina em y=766 e “Passagem e encerramento” em y=760,59. Ambos medem 44 px e aparecem com rolagem zero. Estado do turno, localização opcional e confirmação de audiência seguem nos fluxos existentes. [Recortes e reprodução](../../../docs/auditoria-visual-2026-12/evidencias-prova-integrada/dobra-acoes/README.md)
 
 As demais pendências de composição continuam no aceite da prova 4.3.
+
+## Item Orca 27 · leitura administrativa D5
+
+Decisão de 04/12 abre quatro consultas auditadas da Ficha à Administradora admitida mesmo sem vínculo. Base `4a2bc138`, branch `codex/d5-leitura-administradora`. Próximo passo: implementar a autorização nas RPCs atestadas existentes e demonstrar acesso, auditoria, negativas e interface no simulador. Gravações seguem as alçadas vigentes.
