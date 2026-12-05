@@ -122,6 +122,7 @@ import {
   ROTA_PENDENCIAS,
 } from './atalhos-caso.js';
 import { ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
+import { cancelarTransicao, comTransicao } from './transicao-telas.js';
 
 function elemento<T extends HTMLElement>(id: string): T {
   const encontrado = document.getElementById(id);
@@ -666,6 +667,7 @@ function atualizarEquipeDoCadastro(controle: ComandoCamposCasoNovo | null): void
 
 export function desmontarCamposDeCadastro(): void {
   sessao = null;
+  cancelarTransicao();
   fecharAgendaOperacao();
   cancelarLeituraDaLista();
   fecharSondagensCadastro();
@@ -2730,7 +2732,7 @@ function abrirFicha(
         casca.atualizarNavegacao({ caso: navegacaoDoCaso, rota: window.location.hash });
         primeira = false;
       },
-      aoVoltar: voltarParaLista,
+      aoVoltar: () => comTransicao(() => voltarParaLista()),
     }),
   });
   ficha = comando.current;
@@ -3339,6 +3341,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   audienciaFinanceira.esquecer();
   esquecerRetomada();
   sessao = null;
+  cancelarTransicao();
   revalidacaoPendente = false;
   focoAposLoginOculto = false;
   revisao += 1;
@@ -5097,18 +5100,20 @@ function abrirPacienteDaCarteira(
     ...(destino ? { destino } : {}),
   };
   if (atalho) {
-    irPara(hashFicha(paciente.id, atalhosCaso[atalho].secao));
+    comTransicao(() => irPara(hashFicha(paciente.id, atalhosCaso[atalho].secao)));
     return;
   }
-  abrirFicha(
-    {
-      id: paciente.id,
-      nome: paciente.nome,
-      nome_preferencia: paciente.nome_preferencia,
-      ...(paciente.situacao === undefined ? {} : { situacao: paciente.situacao }),
-    },
-    secao,
-    true,
+  comTransicao(() =>
+    abrirFicha(
+      {
+        id: paciente.id,
+        nome: paciente.nome,
+        nome_preferencia: paciente.nome_preferencia,
+        ...(paciente.situacao === undefined ? {} : { situacao: paciente.situacao }),
+      },
+      secao,
+      true,
+    ),
   );
 }
 
@@ -5651,6 +5656,7 @@ async function sair(): Promise<void> {
   audienciaFinanceira.esquecer();
   esquecerRetomada();
   sessao = null;
+  cancelarTransicao();
   revisao += 1;
   apagarPacientes();
   patientsView.hidden = true;
@@ -5972,8 +5978,10 @@ function seguirHistoricoComFoco(): void {
     voltarDoSeletor();
     return;
   }
-  navegarPelaRota();
-  focarDestinoDaCasca();
+  comTransicao(() => {
+    navegarPelaRota();
+    focarDestinoDaCasca();
+  });
 }
 
 function aoHistorico(): void {
@@ -6041,7 +6049,7 @@ function seguirDestino(destino: string, focoDaVisao?: HTMLAnchorElement): void {
   executarNaCasca(() => {
     const atalho = atalhoDaRota(destino);
     if (atalho) abrirSeletor(atalho, origem);
-    else irPara(destino, focoDaVisao ?? true);
+    else comTransicao(() => irPara(destino, focoDaVisao ?? true));
   });
 }
 

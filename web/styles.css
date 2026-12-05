@@ -287,6 +287,46 @@ input[aria-invalid="true"] {
   animation: mov-entrada-troca var(--mov-troca) var(--curva-entrada);
 }
 
+/* Transição entre telas (`web/transicao-telas.ts`, View Transitions API): Home, Casos e Ficha
+   trocam por uma entrada de contexto única, na mesma duração e curva já aprovadas. Só
+   navegação pedida pela pessoa abre transição; sair e perder o acesso nunca (a função
+   `cancelarTransicao` descarta a imagem no ato). Sem suporte, a troca é seca, como antes.
+
+   Durante a transição, a moldura da casca recebe nome próprio para ficar de fora da imagem
+   da tela: assim a barra, a lateral e a barra móvel não deslizam nem esmaecem — só o
+   conteúdo muda. O nome só existe enquanto `data-transicao` está na raiz, porque nome de
+   transição cria contexto de empilhamento e bloco de contenção. */
+:root[data-transicao] .casca-topbar {
+  view-transition-name: casca-barra;
+}
+:root[data-transicao] .casca-lateral {
+  view-transition-name: casca-lateral;
+}
+:root[data-transicao] .casca-barra-movel {
+  view-transition-name: casca-barra-movel;
+}
+@keyframes mov-transicao-sai {
+  to {
+    opacity: 0;
+  }
+}
+::view-transition-group(root) {
+  animation-duration: 0s;
+}
+::view-transition-old(root) {
+  mix-blend-mode: normal;
+  animation: mov-transicao-sai var(--mov-troca) var(--curva-saida) both;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: mov-entrada-contexto var(--mov-contexto) var(--curva-entrada) both;
+}
+/* Durante a transição ela é o único movimento: a entrada própria da tela, que existe para o
+   navegador sem a API, ficaria somada a ela. */
+:root[data-transicao] :is(#ficha-view, #lista-view, #home-view):not([hidden]) {
+  animation: none;
+}
+
 /* Confirmação de gravação (`ConfirmacaoGravacao`): filete oliva e a mesma entrada de troca.
    Só o sucesso confirmado leva o filete; a mensagem neutra e o erro seguem sem enfeite. */
 [data-confirmacao="salvo"]:not(:empty) {
@@ -374,7 +414,10 @@ input[aria-invalid="true"] {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;

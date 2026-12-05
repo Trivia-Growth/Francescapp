@@ -147,3 +147,5 @@ Ao redesenhar qualquer formulário de criação, inclusive Orientação e Encami
 ## Item Orca 27 · bibliotecas de UI (PR A, B, C')
 
 - [ ] U1 PR A: peça `ConfirmacaoGravacao` (`role="status"`, sem foco, filete oliva, entrada de 180 ms, movimento reduzido) aplicada à Configuração do sistema, ao Contexto do cuidado e à concessão do Financeiro; algarismos de largura fixa nos indicadores; script `scripts/prova-celular/medir-lcp-inp.mjs` e medição de base em `medicao/`. Provas: `confirmacao-gravacao.test.tsx` e `scripts/prova-celular/confirmacao-salvo.mjs` no build. Revisão independente e gate antes de sair de draft.
+
+- [ ] U2 PR B: View Transitions nativas na troca Home ↔ Casos ↔ Ficha (`web/transicao-telas.ts`, regras em `web/styles.css`, 6 pontos em `web/main.ts`). Só navegação pedida; sair/perder acesso chama `cancelarTransicao`. Prova: `transicao-telas.test.ts` e `scripts/prova-celular/transicoes-telas.mjs` na casca real. Revisão independente e gate antes de sair de draft.
