@@ -60,6 +60,7 @@ begin
     or has_function_privilege('authenticated', 'operacao.vinculo_familia(uuid,uuid,jsonb)', 'execute')
     or has_function_privilege('authenticated', 'cadastro.gere_caso(uuid,uuid)', 'execute')
     or has_column_privilege('ffcmapp_vinculo_familia_owner', 'cadastro.paciente', 'nome_cifrado', 'select')
+    or has_column_privilege('ffcmapp_vinculo_familia_owner', 'cadastro.paciente', 'nome_cifrado', 'update')
     or has_column_privilege('ffcmapp_vinculo_familia_owner', 'cadastro.acesso_paciente', 'motivo_concessao_cifrado', 'select')
     or has_table_privilege('ffcmapp_vinculo_familia_owner', 'cadastro.acesso_paciente', 'delete')
     or has_column_privilege('ffcmapp_vinculo_familia_owner', 'cadastro.acesso_paciente', 'usuario_id', 'update')
@@ -222,6 +223,21 @@ begin
   if pg_temp.vincular(sid_cm, a, email_fam, acesso2)->>'repeticao' is distinct from 'false'
     or jsonb_array_length(pg_temp.listar(sid_cm, a)->'itens') is distinct from 2
   then raise exception 'VF_NOVA_CONCESSAO'; end if;
+
+  -- 8b. Teto de 20 contas Família ativas por caso (a lista mostra sempre todas as ativas).
+  insert into auth.users(id, email) select ('46000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+    'teto-' || n || '@example.test' from generate_series(1, 19) n;
+  insert into public.usuario(id, perfil) select ('46000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+    'familia' from generate_series(1, 19) n;
+  insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
+    select gen_random_uuid(), a, ('46000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, admin, env
+    from generate_series(1, 19) n;
+  r := pg_temp.vincular(sid_cm, a, email_fam2);
+  if r#>>'{erro,codigo}' is distinct from 'limite_vinculos'
+    or exists (select 1 from cadastro.acesso_paciente x where x.paciente_id = a and x.usuario_id = familiar2)
+    or (select count(*) from jsonb_array_elements(pg_temp.listar(sid_cm, a)->'itens') i where i->>'revogada_em' is null) <> 20
+  then raise exception 'VF_TETO: %', r; end if;
+  delete from cadastro.acesso_paciente x where x.usuario_id::text like '46000000-%';
 
   -- 9. Transferência da responsabilidade de A para prof: o ex-responsável perde a alçada.
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)

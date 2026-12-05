@@ -39,6 +39,8 @@ function mensagemConcessao(erro: unknown): string {
       return 'Não encontramos uma conta da família ativa com este e-mail. Confira o e-mail e se a conta já foi criada em Acessos e confirmada pelo código.';
     case 'conflito':
       return 'Esta conta já acompanha o caso.';
+    case 'limite_excedido':
+      return 'Este caso já tem 20 contas da família com acesso. Encerre uma antes de dar outro acesso.';
     case 'sem_permissao':
       return 'Você não pode dar acesso a este caso. Só a Administradora e o case manager responsável podem.';
     case 'entrada_invalida':

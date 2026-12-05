@@ -63,6 +63,7 @@ function fornecedor(metodo: 'interno' | 'google_workspace' = 'interno') {
         user: identidade,
       });
     if (url.pathname === '/auth/v1/user') return Response.json(identidade);
+    if (url.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
     if (
       url.pathname === '/rest/v1/rpc/admitir_sessao_interna_nativa' ||
       url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa'
@@ -121,6 +122,10 @@ it('OTP numérico com SDK real não usa PKCE/cookies e nunca admite sessão de a
   expect(rede.mock.calls.some(([url]) => String(url).includes('admitir_sessao'))).toBe(false);
   expect(
     rede.mock.calls.some(([url]) => String(url).includes('confirmar_email_acesso_interno_nativo')),
+  ).toBe(true);
+  // Orca 27: sessões Auth emitidas por senha antes do código caem na confirmação.
+  expect(
+    rede.mock.calls.some(([url]) => String(url).includes('/auth/v1/logout?scope=others')),
   ).toBe(true);
 });
 it('flag interna desabilitada não pode ser contornada pela entrada técnica legada', async () => {

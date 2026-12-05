@@ -54,7 +54,8 @@ begin
 end $$;
 
 grant select (id, perfil, ativo) on public.usuario to ffcmapp_vinculo_familia_owner;
-grant select (id) on cadastro.paciente to ffcmapp_vinculo_familia_owner;
+-- `for update`/`for share` exigem UPDATE: a coluna inócua vem com política que nunca grava.
+grant select (id), update (versao) on cadastro.paciente to ffcmapp_vinculo_familia_owner;
 grant select (operacao_id, usuario_id, email_hmac, funcao, estado, nome_cifrado, email_cifrado)
   on identidade.acesso_gerenciado to ffcmapp_vinculo_familia_owner;
 grant select (id, paciente_id, usuario_id, concedido_em, revogada_em, versao)
@@ -71,6 +72,8 @@ create policy vinculo_familia_usuario on public.usuario for select to ffcmapp_vi
   using (perfil = 'familia');
 create policy vinculo_familia_paciente on cadastro.paciente for select to ffcmapp_vinculo_familia_owner
   using (true);
+create policy vinculo_familia_paciente_lock on cadastro.paciente for update to ffcmapp_vinculo_familia_owner
+  using (true) with check (false);
 create policy vinculo_familia_conta on identidade.acesso_gerenciado for select to ffcmapp_vinculo_familia_owner
   using (funcao = 'familia');
 create policy vinculo_familia_acesso on cadastro.acesso_paciente for select to ffcmapp_vinculo_familia_owner
@@ -113,6 +116,7 @@ declare
   existente record;
   recusa text;
   dados jsonb;
+  existe boolean;
 begin
   if p_sessao_id is null or p_request_id is null or ator is null
     or p_sessao_id::text is distinct from auth_privado.jwt()->>'session_id' then
@@ -174,12 +178,22 @@ begin
     or (op = 'vincular' and coalesce(entrada->>'email_hmac', '') !~ '^[A-Za-z0-9_-]{43}$')) then
     recusa := 'entrada_invalida';
   end if;
+  -- Trava do caso ANTES da alçada (a mesma linha que a substituição de CM trava): uma troca de
+  -- responsável concorrente termina antes ou espera esta operação; a alçada é lida depois.
+  if recusa is null then
+    if op = 'listar' then
+      perform 1 from cadastro.paciente p where p.id = paciente for share;
+    else
+      perform 1 from cadastro.paciente p where p.id = paciente for update;
+    end if;
+    existe := found;
+  end if;
   -- Alçada no caso, conferida a cada pedido (perder a responsabilidade ou o vínculo encerra).
   if recusa is null and (perfil not in ('administrador', 'profissional')
     or not cadastro.gere_caso(ator, paciente)) then
     recusa := 'sem_permissao';
   end if;
-  if recusa is null and not exists (select 1 from cadastro.paciente p where p.id = paciente) then
+  if recusa is null and not existe then
     recusa := 'paciente_indisponivel';
   end if;
 
@@ -221,6 +235,11 @@ begin
       elsif exists (select 1 from cadastro.acesso_paciente a where a.usuario_id = familiar
           and a.paciente_id = paciente and a.revogada_em is null) then
         recusa := 'acesso_ja_existente';
+      -- Teto de contas Família ativas por caso: a lista (100 itens, ativas primeiro) mostra
+      -- sempre todas as ativas, então nenhum acesso perde o controle de encerramento na tela.
+      elsif (select count(*) from cadastro.acesso_paciente a join public.usuario u on u.id = a.usuario_id
+          and u.perfil = 'familia' where a.paciente_id = paciente and a.revogada_em is null) >= 20 then
+        recusa := 'limite_vinculos';
       else
         begin
           insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id,

@@ -38,6 +38,7 @@ const recusas = {
   familiar_indisponivel: 'nao_encontrado',
   vinculo_indisponivel: 'nao_encontrado',
   acesso_ja_existente: 'conflito',
+  limite_vinculos: 'limite_excedido',
   acesso_revogado: 'conflito_idempotencia',
   operacao_divergente: 'conflito_idempotencia',
 } as const satisfies Record<string, CodigoErro>;

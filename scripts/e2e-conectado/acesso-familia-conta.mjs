@@ -177,6 +177,47 @@ assert.equal(
   '0',
 );
 console.log('2. senha antes do código: 401, nenhuma sessão de aplicação');
+// 2b. Mesmo direto no GoTrue (fora da rota), a sessão de senha antes do código não vale para a
+// aplicação e cai quando o código é confirmado.
+const direto = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+  method: 'POST',
+  headers: { apikey: anon, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email, password: senha }),
+});
+assert.equal(direto.status, 200, 'GoTrue aceita a senha (e-mail confirmado pela Administradora)');
+const tokensCedo = await direto.json();
+const rpcCom = (token, nome, corpo) =>
+  fetch(`${supabaseUrl}/rest/v1/rpc/${nome}`, {
+    method: 'POST',
+    headers: {
+      apikey: anon,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'Content-Profile': 'api',
+    },
+    body: JSON.stringify(corpo),
+  }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+const admissaoCedo = await rpcCom(tokensCedo.access_token, 'admitir_sessao_interna_nativa', {
+  p_request_id: crypto.randomUUID(),
+});
+assert.equal(
+  admissaoCedo.json,
+  null,
+  `admissão com JWT pré-código: ${JSON.stringify(admissaoCedo)}`,
+);
+const sessaoCedo = await rpcCom(tokensCedo.access_token, 'consultar_sessao_nativa', {
+  p_request_id: crypto.randomUUID(),
+});
+assert.equal(
+  sessaoCedo.json,
+  null,
+  `sessão de aplicação com JWT pré-código: ${JSON.stringify(sessaoCedo)}`,
+);
+assert.equal(
+  sql(`select count(*) from identidade.sessao where usuario_id='${usuarioFamilia}'`),
+  '0',
+);
+console.log('2b. JWT do GoTrue antes do código: admissão nula, nenhuma sessão de aplicação');
 
 // 3. Código pela rota real e entrada com a MESMA senha.
 const verificado = await pedir(
@@ -204,6 +245,25 @@ const familia = {
   Origin: origem,
 };
 console.log('3. código confirmado pela rota; a mesma senha entra (200, sessão admitida)');
+const renovar = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+  method: 'POST',
+  headers: { apikey: anon, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ refresh_token: tokensCedo.refresh_token }),
+});
+assert.notEqual(
+  renovar.status,
+  200,
+  'a sessão Auth de antes do código precisa cair na confirmação',
+);
+assert.equal(
+  sql(
+    `select count(*) from auth.sessions where id='${JSON.parse(Buffer.from(tokensCedo.access_token.split('.')[1], 'base64url')).session_id}'`,
+  ),
+  '0',
+);
+console.log(
+  '3b. a sessão Auth emitida antes do código foi encerrada na confirmação (renovação recusada)',
+);
 
 // 4. Contraprova: o defeito existe no GoTrue local quando a conta nasce sem confirmação.
 const contraprova = 'contraprova-e2e@example.test';

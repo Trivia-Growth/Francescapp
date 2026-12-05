@@ -15,3 +15,13 @@ Efeito colateral aceito: o GoTrue passa a emitir token para a senha antes do có
 - **Recusas no envelope existente:** conta inexistente/inativa e vínculo de outro caso → `nao_encontrado` (404); já vinculada → `conflito` (409); sem alçada → `sem_permissao` (403). Sem código de erro novo.
 - **Auditoria:** `api.listar_vinculos_familia`, `api.vincular_familia`, `api.revogar_vinculo_familia`, com rota, resultado e caso (o caso só é marcado quando a alçada foi confirmada).
 - **Oráculo aceito:** quem gere um caso descobre se um e-mail tem conta Família ativa (precisa disso para vincular). Recusas são auditadas.
+
+## Revisão independente de segurança (05/12/2026, relatório em `/home/lucas/worktrees/rev-251-relatorio.md`)
+
+Sem bloqueantes. Tratamento:
+
+1. **Corrida na perda de alçada** — corrigido: a RPC trava a linha do caso (`for update` nas escritas, `for share` na lista), a mesma que a substituição de CM trava, e só então lê a alçada. A revogação do vínculo profissional do próprio CM não trava o caso; a janela restante é a de uma operação concorrente de até 30 s (atestado) e não amplia alçada além da que existia no início do pedido.
+2. **Motivo no evento de auditoria** — mantido como está: o motivo da concessão e da revogação fica cifrado na própria linha de `cadastro.acesso_paciente`, referenciada pelo `objeto_id` do evento; a recusa registra ação, rota, resultado e (quando a alçada existia) o caso. Sessão ausente ou alheia sai antes da auditoria, como em `api.meus_casos`.
+3. **Sessão GoTrue antes do código** — corrigido: ao confirmar o código, a rota encerra todas as outras sessões Auth da conta (`signOut({ scope: 'others' })`); se isso falhar, a resposta é 503. Provado na prova conectada (2b e 3b: JWT pré-código sem admissão nem sessão de aplicação; renovação recusada depois do código).
+4. **Lista truncada** — corrigido: teto de 20 contas Família ativas por caso (`limite_vinculos` → `limite_excedido`); a lista traz 100 itens com as ativas primeiro, então todas as ativas sempre aparecem. Provado no SQL (`VF_TETO`).
+5. **Colisão de UUID** — aceito como menor: só quem já gere o caso consegue sondar, a resposta não revela titular nem caso, e o `acesso_id` gerado no navegador é aleatório (UUID v4).
