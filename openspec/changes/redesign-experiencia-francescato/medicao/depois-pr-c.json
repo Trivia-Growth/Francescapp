@@ -1,0 +1,33 @@
+{
+  "rotulo": "depois-pr-c",
+  "sha": "f63a4a2a5b46d582a08951733524d71d13075403",
+  "chromium": "159.0.8154.6",
+  "node": "v24.22.3",
+  "perfil": "390x844, toque, CPU 4x, sem estrangulamento de rede, dublê local",
+  "rodadas": 5,
+  "carga_home": {
+    "lcp_ms": 1632,
+    "cls": 0.078,
+    "lcp_amostras_ms": [1708, 1588, 1480, 1632, 1664]
+  },
+  "peso_primeira_visita": {
+    "js_gzip_kib": 247.84,
+    "css_gzip_kib": 25.87,
+    "arquivos": 10
+  },
+  "carga_casos": {
+    "lcp_ms": 208,
+    "cls": 0.419,
+    "lcp_amostras_ms": [208, 216, 184, 220, 192]
+  },
+  "interacao_home_para_ficha": {
+    "inp_ms": 128,
+    "troca_ms": 397.9,
+    "inp_amostras_ms": [128, 128, 136, 128, 128]
+  },
+  "interacao_casos_para_ficha": {
+    "inp_ms": 120,
+    "troca_ms": 361.1,
+    "inp_amostras_ms": [120, 128, 128, 120, 120]
+  }
+}

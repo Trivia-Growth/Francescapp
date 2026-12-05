@@ -255,9 +255,12 @@ input[aria-invalid="true"] {
    - retirada de conteúdo protegido: sair, perder acesso ou trocar de identidade
      usa `hidden`, que é `display: none` e não tem transição de saída em lugar
      nenhum deste arquivo. Nenhuma regra aqui anima a saída de nada;
-   - números, valores e datas, que não são contados em tela;
-   - revelação por rolagem, parallax, elevação em hover de cartão e brilho;
+   - valores monetários e datas, que não são contados em tela;
+   - revelação por rolagem, parallax e brilho;
    - conclusão de tarefa, plantão ou cadastro, que não é celebrada.
+   Reaberto em 05/12/2026 (VIS-039): a contagem de indicador inteiro na primeira exibição, o
+   cartão de ação que sobe 2 px no hover e no foco, a entrada em sequência e a transição entre
+   telas passaram a ser permitidos, nas regras desta seção, e só eles.
    O único laço continua sendo o da espera já aprovada (esqueleto e indicador),
    com o atraso de 300ms preservado. */
 @keyframes mov-entrada-contexto {
@@ -285,6 +288,89 @@ input[aria-invalid="true"] {
    animação pela utilitária em `web/ficha.tsx`. */
 #login-view details[open] > *:not(summary) {
   animation: mov-entrada-troca var(--mov-troca) var(--curva-entrada);
+}
+
+/* Transição entre telas (`web/transicao-telas.ts`, View Transitions API): Home, Casos e Ficha
+   trocam por uma entrada de contexto única, na mesma duração e curva já aprovadas. Só
+   navegação pedida pela pessoa abre transição; sair e perder o acesso nunca (a função
+   `cancelarTransicao` descarta a imagem no ato). Sem suporte, a troca é seca, como antes.
+
+   Durante a transição, a moldura da casca recebe nome próprio para ficar de fora da imagem
+   da tela: assim a barra, a lateral e a barra móvel não deslizam nem esmaecem — só o
+   conteúdo muda. O nome só existe enquanto `data-transicao` está na raiz, porque nome de
+   transição cria contexto de empilhamento e bloco de contenção. */
+:root[data-transicao] .casca-topbar {
+  view-transition-name: casca-barra;
+}
+:root[data-transicao] .casca-lateral {
+  view-transition-name: casca-lateral;
+}
+:root[data-transicao] .casca-barra-movel {
+  view-transition-name: casca-barra-movel;
+}
+@keyframes mov-transicao-sai {
+  to {
+    opacity: 0;
+  }
+}
+::view-transition-group(root) {
+  animation-duration: 0s;
+}
+::view-transition-old(root) {
+  mix-blend-mode: normal;
+  animation: mov-transicao-sai var(--mov-troca) var(--curva-saida) both;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: mov-entrada-contexto var(--mov-contexto) var(--curva-entrada) both;
+}
+/* Durante a transição ela é o único movimento: a entrada própria da tela, que existe para o
+   navegador sem a API, ficaria somada a ela. */
+:root[data-transicao] :is(#ficha-view, #lista-view, #home-view):not([hidden]) {
+  animation: none;
+}
+
+/* Entrada em sequência: o Portal da família e a Central entram bloco a bloco, 60 ms de
+   diferença entre um e outro, na mesma entrada de troca (180 ms, 4 px) já aprovada. Máximo de
+   cinco degraus, para o último bloco não esperar mais que 240 ms. Só opacidade e deslocamento
+   pequeno; o conteúdo já está na posição final. */
+@keyframes mov-entrada-sequencia {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+:is(.portal-familia, .central-administradora) > :nth-child(-n + 5):not(.central-indicadores),
+.central-indicadores > div:nth-child(-n + 4) {
+  animation: mov-entrada-sequencia var(--mov-troca) var(--curva-entrada) backwards;
+  animation-delay: calc(var(--ordem-entrada, 0) * 60ms);
+}
+:is(.portal-familia, .central-administradora) > :nth-child(2) {
+  --ordem-entrada: 1;
+}
+:is(.portal-familia, .central-administradora) > :nth-child(3) {
+  --ordem-entrada: 2;
+}
+:is(.portal-familia, .central-administradora) > :nth-child(4) {
+  --ordem-entrada: 3;
+}
+:is(.portal-familia, .central-administradora) > :nth-child(5) {
+  --ordem-entrada: 4;
+}
+.central-indicadores > div:nth-child(2) {
+  --ordem-entrada: 1;
+}
+.central-indicadores > div:nth-child(3) {
+  --ordem-entrada: 2;
+}
+.central-indicadores > div:nth-child(4) {
+  --ordem-entrada: 3;
+}
+
+/* Indicadores: algarismos de largura fixa, para o número não dançar ao atualizar. */
+.francescato-indicadores dd,
+.central-indicadores dd {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Erro nunca entra animado: quem já está num momento difícil não espera por uma
@@ -359,7 +445,10 @@ input[aria-invalid="true"] {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;

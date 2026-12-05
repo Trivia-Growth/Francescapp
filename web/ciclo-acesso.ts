@@ -59,6 +59,9 @@ type Portas = {
     identidade: Identidade,
   ): Promise<unknown>;
   reconhecer(entrada: { comando_id: string }, identidade: Identidade): Promise<unknown>;
+  /** J4b: no caminho do Case Manager o banco só aceita ids derivados (vínculo, reserva e
+   *  comando); sem esta porta, os ids são aleatórios, como no caminho da Administradora. */
+  derivarId?(partes: readonly string[]): Promise<string>;
 };
 
 /** Não persiste dados. Portas devem vincular cada pedido à identidade capturada,
@@ -79,6 +82,8 @@ export function criarCicloAcesso(portas: Portas, novoId: () => string = () => cr
   let encerramento: { epoca: number; reserva_id: string | null; comando_id: string } | null = null;
   let reconhecimento: string | null = null;
   const id = () => uuidSchema.parse(novoId());
+  const derivado = async (partes: readonly string[]) =>
+    portas.derivarId ? uuidSchema.parse(await portas.derivarId(partes)).toLowerCase() : id();
   const verificarIdentidade = () => {
     let atual: Identidade | null = null;
     try {
@@ -155,9 +160,23 @@ export function criarCicloAcesso(portas: Portas, novoId: () => string = () => cr
         )
           throw new Error('Acesso bloqueado');
         const epoca = consulta.epoca;
-        const reserva_id = id();
+        const caso = paciente_id.toLowerCase();
+        const reserva_id = await derivado([
+          'reserva',
+          identidade.usuario_id,
+          caso,
+          String(epoca),
+          'conceder',
+          '',
+        ]);
         const chave = id();
-        const acesso_id = id();
+        const acesso_id = await derivado([
+          'acesso',
+          identidade.usuario_id,
+          caso,
+          entrada.usuario_id.toLowerCase(),
+          chave,
+        ]);
         // A chamada pode chegar ao servidor mesmo quando sua resposta se perde.
         inseguro = true;
         cercado = false;
@@ -207,7 +226,14 @@ export function criarCicloAcesso(portas: Portas, novoId: () => string = () => cr
         )
           throw new Error('Acesso bloqueado');
         const epoca = consulta.epoca;
-        const reserva_id = id();
+        const reserva_id = await derivado([
+          'reserva',
+          identidade.usuario_id,
+          paciente_id.toLowerCase(),
+          String(epoca),
+          'revogar',
+          acesso_id.toLowerCase(),
+        ]);
         const chave = id();
         inseguro = true;
         cercado = false;
@@ -251,10 +277,16 @@ export function criarCicloAcesso(portas: Portas, novoId: () => string = () => cr
       executar(async () => {
         if (!encerramento) {
           if (!consulta || consulta.resultado_pendente) throw new Error('Consulta necessária');
+          const reserva_id = consulta.reserva?.id.toLowerCase() ?? null;
           encerramento = {
             epoca: consulta.epoca,
-            reserva_id: consulta.reserva?.id ?? null,
-            comando_id: id(),
+            reserva_id,
+            comando_id: await derivado([
+              'comando',
+              identidade.usuario_id,
+              String(consulta.epoca),
+              reserva_id ?? '',
+            ]),
           };
         }
         inseguro = true;

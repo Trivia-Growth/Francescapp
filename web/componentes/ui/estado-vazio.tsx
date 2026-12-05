@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
+import { IlustracaoBotanica } from './ilustracao-botanica.js';
 
 /** Estado vazio: o que houve e, quando existe, o que fazer a seguir (`ui.css:` bloco
  *  `.ui-vazio`).
  *
- *  Fica DENTRO do painel, não no lugar dele. Sem ilustração: o espaço já separa, e um
- *  desenho decorativo rouba a atenção da única coisa que importa aqui, que é o próximo
- *  passo. Sem inventar métrica nem progresso para preencher o vazio. */
+ *  Fica DENTRO do painel, não no lugar dele. Leva um ramo de oliveira discreto, decorativo e
+ *  fora da leitura de tela (VIS-013 reaberta em 05/12/2026; antes era "sem ilustração"):
+ *  a marca aparece, mas a frase e o próximo passo continuam sendo o que se lê primeiro.
+ *  Sem inventar métrica nem progresso para preencher o vazio. */
 export function EstadoVazio({
   titulo,
   texto,
@@ -18,6 +20,7 @@ export function EstadoVazio({
 }) {
   return (
     <div className="grid justify-items-start gap-2 rounded-cartao border border-dashed border-borda bg-superficie px-5 py-7">
+      <IlustracaoBotanica className="mb-1 size-14" />
       {/* Corpo em Raleway, não a serifa de título. Medido em 25/11/2026: com
           `font-serifada` a 25px, "Nenhuma pessoa com acesso cadastrado" era lido como
           CABEÇALHO DE SEÇÃO, e a tela parecia ter uma seção a mais que não existia.

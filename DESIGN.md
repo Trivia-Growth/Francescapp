@@ -267,6 +267,15 @@ esse valor e identifique explicitamente a indisponibilidade.
 Os tokens de movimento são 160 ms para controle, 180 ms para troca e 240 ms para contexto.
 Respeite `prefers-reduced-motion` na folha do aplicativo e nas páginas públicas.
 
+Regra de movimento reaberta pelo dono em 05/12/2026 (VIS-039). Cabem, e só eles: transição
+nativa entre Home, Casos e Ficha; contagem de 500 ms de indicador inteiro na primeira exibição;
+cartão de ação que sobe 2 px com sombra suave no hover e no foco; entrada em sequência de até
+cinco blocos no Portal da família e na Central; ramo de oliveira decorativo no estado vazio;
+confirmação “Salvo.” com filete oliva. Continuam fora: animar erro, retirar conteúdo protegido
+com transição, contar valor monetário, laço além da espera, parallax, brilho, celebração e
+revelação por rolagem. Com movimento reduzido nada se move. Custo somado até ~100 ms de CPU,
+sem piorar o LCP de forma visível, medido antes e depois.
+
 ## Identidade e licenças
 
 A assinatura oficial recebida em 25/11/2026 é integrada ao fundo oliva da casca e dos

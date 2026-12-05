@@ -1,3 +1,4 @@
+import { NumeroContado } from './componentes/ui/numero-contado.js';
 import {
   ArrowRight,
   BellRing,
@@ -371,7 +372,9 @@ function PainelOperacao({
             <Users size={22} aria-hidden="true" />
             <dt>Casos cadastrados</dt>
             <dd>
-              <strong>{dados.casos.total}</strong>
+              <strong>
+                <NumeroContado chave="central-casos" valor={dados.casos.total} />
+              </strong>
               {situacoes.length ? <small>{situacoes.join(' · ')}</small> : null}
             </dd>
           </div>
@@ -379,7 +382,9 @@ function PainelOperacao({
             <CalendarDays size={22} aria-hidden="true" />
             <dt>Turnos previstos hoje</dt>
             <dd>
-              <strong>{dados.turnos.previstos_hoje}</strong>
+              <strong>
+                <NumeroContado chave="central-previstos" valor={dados.turnos.previstos_hoje} />
+              </strong>
               <small>
                 {dados.turnos.em_andamento} em andamento · {dados.turnos.encerrados_hoje}{' '}
                 {dados.turnos.encerrados_hoje === 1 ? 'encerrado' : 'encerrados'}

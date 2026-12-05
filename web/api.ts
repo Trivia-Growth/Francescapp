@@ -80,6 +80,10 @@ import {
   type CriarConcessaoEquipe,
 } from '../packages/contracts/src/identidade.js';
 import {
+  caminhoEquipeCatalogo,
+  equipeCatalogoSchema,
+} from '../packages/contracts/src/equipe-caso.js';
+import {
   agendaOperacaoSchema,
   caminhoAgendaOperacao,
   filtrosAgendaOperacaoSchema,
@@ -309,6 +313,12 @@ const rotas = {
     caminho: '/api/pacientes/:paciente_id/vinculos-profissionais',
     entrada: consultaVinculosProfissionaisSchema,
     saida: paginaVinculosProfissionaisSchema,
+  },
+  listarEquipeCatalogo: {
+    metodo: 'GET',
+    caminho: caminhoEquipeCatalogo,
+    entrada: z.object({}).strict(),
+    saida: equipeCatalogoSchema,
   },
   listarPacientesFamiliar: {
     ...contratosRotas.listarPacientes,
@@ -1163,6 +1173,11 @@ export class ClienteFFCM {
       protegido: true,
       pacienteId,
     });
+  }
+
+  /** J4b: profissionais ativos para o CM responsável escolher; o banco confere a alçada. */
+  listarEquipeCatalogo(pacienteId: string) {
+    return this.#enviar('listarEquipeCatalogo', {}, { protegido: true, pacienteId });
   }
 
   disponibilidadeEdicao(sinal?: AbortSignal) {

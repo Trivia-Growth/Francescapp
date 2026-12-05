@@ -43,6 +43,7 @@ import {
   criarServicoPapelDeclaradoHttp,
 } from './servico-catalogo-administrado-http.js';
 import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
+import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
@@ -127,6 +128,8 @@ import {
   ROTA_PENDENCIAS,
 } from './atalhos-caso.js';
 import { ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
+import { esquecerContagens } from './componentes/ui/numero-contado.js';
+import { cancelarTransicao, comTransicao } from './transicao-telas.js';
 
 function elemento<T extends HTMLElement>(id: string): T {
   const encontrado = document.getElementById(id);
@@ -671,6 +674,8 @@ function atualizarEquipeDoCadastro(controle: ComandoCamposCasoNovo | null): void
 
 export function desmontarCamposDeCadastro(): void {
   sessao = null;
+  cancelarTransicao();
+  esquecerContagens();
   fecharAgendaOperacao();
   cancelarLeituraDaLista();
   fecharSondagensCadastro();
@@ -2340,7 +2345,9 @@ function secoesDaFicha(
         return comporSecaoCadastro(paciente.id, pendente, acessoPerdido, catalogoResponsaveis);
       },
     });
-  if (administraConcessoes)
+  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
+  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
+  if (administraConcessoes || gereEsteCaso)
     secoes.push({
       id: 'equipe',
       rotulo: 'Equipe com acesso',
@@ -2351,10 +2358,15 @@ function secoesDaFicha(
           api,
           acessoPerdido,
           alteracaoPendente: pendente,
+          // J4b: o CM escolhe pelo catálogo do caso (a alçada é conferida no banco).
+          ...(administraConcessoes
+            ? {}
+            : {
+                catalogo: catalogoEquipeDoCaso(paciente.id, atual),
+                derivarId: (await import('./id-equipe-caso.js')).derivarIdEquipeCaso,
+              }),
         }),
     });
-  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
-  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
   if (administraCadastro || gereEsteCaso)
     secoes.push({
       id: 'gestao-caso',
@@ -2779,7 +2791,7 @@ function abrirFicha(
         casca.atualizarNavegacao({ caso: navegacaoDoCaso, rota: window.location.hash });
         primeira = false;
       },
-      aoVoltar: voltarParaLista,
+      aoVoltar: () => comTransicao(() => voltarParaLista()),
     }),
   });
   ficha = comando.current;
@@ -3393,6 +3405,8 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   audienciaFinanceira.esquecer();
   esquecerRetomada();
   sessao = null;
+  cancelarTransicao();
+  esquecerContagens();
   revalidacaoPendente = false;
   focoAposLoginOculto = false;
   revisao += 1;
@@ -3816,7 +3830,10 @@ const areasAdministracao: AreaAdministracao[] = [
       (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
     carregar: async () =>
       createElement((await import('./financeiro.js')).TelaFinanceiro, {
-        servico: criarServicoFinanceiroHttp(identidadeAtual),
+        // Receita da família (J12a): só Financeiro e Administradora; o banco nega os demais.
+        servico: criarServicoFinanceiroHttp(identidadeAtual, {
+          receita: ['administrador', 'financeiro'].includes(sessao?.usuario.perfil ?? ''),
+        }),
       }),
   },
   {
@@ -4059,6 +4076,33 @@ function fecharHome(): void {
     flushSync(() => arvoreHome.render(null));
   }
   homeView.hidden = true;
+}
+
+/** J4b · catálogo da Equipe do caso para o CM responsável: só quem tem nome identificável
+ * entra (sem nome, a lista mostra a identificação como indisponível, nunca o id); o próprio CM
+ * não é opção de concessão, e o vínculo de quem gere o caso não é oferecido para revogação
+ * (o banco recusa os dois de qualquer forma). */
+function catalogoEquipeDoCaso(pacienteId: string, atual: Sessao): CatalogoEquipe {
+  return async () => {
+    const { profissionais } = await api.listarEquipeCatalogo(pacienteId);
+    return {
+      proximo_cursor: null,
+      // Sem nome, o profissional não é identificado nem oferecido; quem gere o caso continua
+      // marcado como não revogável mesmo assim.
+      itens: profissionais.flatMap(({ id, nome, elegivel, gestor }) =>
+        nome || gestor
+          ? [
+              {
+                usuarioId: id,
+                rotulo: nome ?? '',
+                elegivel: Boolean(nome) && elegivel && id !== atual.usuario.id,
+                revogavel: !gestor,
+              },
+            ]
+          : [],
+      ),
+    };
+  };
 }
 
 /** J4a · papel confirmado pelo servidor em cada caso, por sessão: `true` quando a conta é
@@ -5285,18 +5329,20 @@ function abrirPacienteDaCarteira(
     ...(destino ? { destino } : {}),
   };
   if (atalho) {
-    irPara(hashFicha(paciente.id, atalhosCaso[atalho].secao));
+    comTransicao(() => irPara(hashFicha(paciente.id, atalhosCaso[atalho].secao)));
     return;
   }
-  abrirFicha(
-    {
-      id: paciente.id,
-      nome: paciente.nome,
-      nome_preferencia: paciente.nome_preferencia,
-      ...(paciente.situacao === undefined ? {} : { situacao: paciente.situacao }),
-    },
-    secao,
-    true,
+  comTransicao(() =>
+    abrirFicha(
+      {
+        id: paciente.id,
+        nome: paciente.nome,
+        nome_preferencia: paciente.nome_preferencia,
+        ...(paciente.situacao === undefined ? {} : { situacao: paciente.situacao }),
+      },
+      secao,
+      true,
+    ),
   );
 }
 
@@ -5839,6 +5885,8 @@ async function sair(): Promise<void> {
   audienciaFinanceira.esquecer();
   esquecerRetomada();
   sessao = null;
+  cancelarTransicao();
+  esquecerContagens();
   revisao += 1;
   apagarPacientes();
   patientsView.hidden = true;
@@ -6160,8 +6208,10 @@ function seguirHistoricoComFoco(): void {
     voltarDoSeletor();
     return;
   }
-  navegarPelaRota();
-  focarDestinoDaCasca();
+  comTransicao(() => {
+    navegarPelaRota();
+    focarDestinoDaCasca();
+  });
 }
 
 function aoHistorico(): void {
@@ -6229,7 +6279,7 @@ function seguirDestino(destino: string, focoDaVisao?: HTMLAnchorElement): void {
   executarNaCasca(() => {
     const atalho = atalhoDaRota(destino);
     if (atalho) abrirSeletor(atalho, origem);
-    else irPara(destino, focoDaVisao ?? true);
+    else comTransicao(() => irPara(destino, focoDaVisao ?? true));
   });
 }
 

@@ -406,3 +406,19 @@ Cada item da lateral e da gaveta “Mais” SHALL levar a uma tela própria, dis
 
 - **WHEN** um profissional abre por endereço uma seção que a Ficha não oferece a ele, como Cadastro
 - **THEN** ao abrir a Ficha pelo endereço, ela mostra a Visão e anuncia a recusa numa região viva; com a Ficha já aberta, permanece na seção atual (preservando o que estiver em edição) e anuncia a mesma recusa. Um endereço desconhecido não anuncia recusa, e escolher outra seção retira o aviso.
+
+### Requirement: VIS-039 — Movimento ampliado e ilustração no vazio (reabre VIS-013 em 05/12/2026)
+
+O dono reabriu o vocabulário fechado de `refinamento-visual-ffcmapp` (VIS-013) para dar mais presença à interface. Passam a ser permitidos, e só eles: (1) a transição nativa entre Home, Casos e Ficha (View Transitions) em navegação pedida pela pessoa; (2) a contagem de 500 ms de um indicador inteiro na primeira exibição; (3) o cartão de ação que sobe 2 px com sombra suave no hover e no foco por teclado; (4) a entrada em sequência de até cinco blocos, 60 ms entre eles, no Portal da família e na Central; (5) um ramo de oliveira decorativo no estado vazio; (6) a confirmação “Salvo.” com filete oliva. Valem as mesmas durações e curvas. Continuam proibidos: animar mensagem de erro, retirar conteúdo protegido com transição, contar valor monetário, laço além da espera, parallax, brilho, celebração e revelação por rolagem. Com `prefers-reduced-motion`, nada disso se move: o número já aparece final, o cartão não sobe, a transição não abre e a entrada é seca. A ilustração é decorativa (`aria-hidden`), sem rede e sem peso de biblioteca. Custo somado: até ~100 ms de CPU, sem piorar o LCP de forma visível, medido antes e depois com `scripts/prova-celular/medir-lcp-inp.mjs`.
+
+#### Scenario: SC-VIS-039-A — Troca de tela orientada e encerrada ao sair
+- **WHEN** a pessoa abre uma ficha e volta, e depois a sessão termina durante uma transição
+- **THEN** cada navegação abre uma transição que termina e deixa tela, endereço e foco iguais aos da troca seca, e o fim da sessão descarta a imagem da tela anterior no ato
+
+#### Scenario: SC-VIS-039-B — Contagem só na primeira exibição
+- **WHEN** a Central mostra seus indicadores pela primeira vez na página e depois atualiza ou reabre a tela
+- **THEN** só a primeira exibição conta de zero ao valor, o valor final é o do servidor e a atualização muda o número sem animar
+
+#### Scenario: SC-VIS-039-C — Movimento reduzido desliga tudo
+- **WHEN** o sistema da pessoa indica movimento reduzido
+- **THEN** o número aparece final no primeiro quadro, o cartão não sobe, nenhuma transição abre e a entrada em sequência não anima

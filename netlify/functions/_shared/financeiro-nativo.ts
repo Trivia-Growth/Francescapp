@@ -27,6 +27,13 @@ import {
   type CampoCifrado,
   type MetadadosAadFinanceiro,
 } from '../../../packages/contracts/src/rpc.ts';
+import {
+  ACOES_RECEITA,
+  MUTACOES_RECEITA,
+  ehComandoReceita,
+  operarReceita,
+  type ComandoReceita,
+} from './financeiro-receita-nativa.ts';
 
 /** AAD do financeiro: o tipo do contrato, não uma cópia local. Nenhuma tabela de cuidado
  * aparece aqui, e nenhum campo de cuidado é cifrado por esta composição — a separação do
@@ -62,7 +69,8 @@ export type ComandoFinanceiro =
       despesa_id: string;
       bytes: Uint8Array;
       mime_type: (typeof MIMES_COMPROVANTE)[number];
-    };
+    }
+  | ComandoReceita;
 
 export type CodigoFinanceiro =
   | 'entrada_invalida'
@@ -143,6 +151,7 @@ const ACOES: Record<ComandoFinanceiro['operacao'], AcaoFinanceira> = {
   consultarApuracao: 'api.consultar_apuracao_repasse',
   lerComprovante: 'api.consultar_despesas',
   enviarComprovante: 'api.consultar_despesas',
+  ...ACOES_RECEITA,
 };
 
 /** Os schemas do contrato são `.strict()`: a marca de despacho `operacao` não pertence ao
@@ -158,6 +167,7 @@ const MUTACOES = new Set<ComandoFinanceiro['operacao']>([
   'registrarValor',
   'registrarDespesa',
   'retificarDespesa',
+  ...(MUTACOES_RECEITA as Set<ComandoFinanceiro['operacao']>),
 ]);
 
 /** Rótulo de nome a partir do e-mail institucional (mesma regra de `nomeDeEmail` na tela),
@@ -360,390 +370,412 @@ export async function operarFinanceiroNativo(
     };
 
     let resultado: unknown;
-    switch (comando.operacao) {
-      case 'consultarAudiencia': {
-        const r = await chamar(
-          ACOES.consultarAudiencia,
-          { profissional_usuario_id: identidade.usuario_id },
-          z.array(financeiroValorSaidaSchema),
-        );
-        // Só o booleano atravessa: os valores lidos são descartados aqui dentro.
-        if (!r.ok) {
-          if (r.codigo !== 'sem_permissao') return erro(r.codigo);
-          resultado = { permitida: false };
+    // J12a: contrato, cobrança e recebimento. Mesma chamada atestada, mesma cifra restrita ao
+    // AAD financeiro e mesma revalidação de sessão abaixo.
+    if (ehComandoReceita(comando)) {
+      const r = await operarReceita(comando, {
+        chamar,
+        cifrar,
+        decifrar: (valor, aad) => portas.cifra.decifrar(valor, aad),
+        digestDe,
+        chaveIdempotencia,
+        iniciar: () => {
+          iniciada = true;
+        },
+      });
+      if (!r.ok) return erro(r.codigo);
+      resultado = r.dados;
+    } else
+      switch (comando.operacao) {
+        case 'consultarAudiencia': {
+          const r = await chamar(
+            ACOES.consultarAudiencia,
+            { profissional_usuario_id: identidade.usuario_id },
+            z.array(financeiroValorSaidaSchema),
+          );
+          // Só o booleano atravessa: os valores lidos são descartados aqui dentro.
+          if (!r.ok) {
+            if (r.codigo !== 'sem_permissao') return erro(r.codigo);
+            resultado = { permitida: false };
+            break;
+          }
+          resultado = { permitida: true };
           break;
         }
-        resultado = { permitida: true };
-        break;
-      }
-      case 'listarConcessoes': {
-        // Nenhuma leitura de vínculo de caso acontece aqui (design D1): a lista é da equipe,
-        // e quem pode vê-la é decidido pelo banco, que exige Administrador.
-        const abrirEmail = portas.identidade?.decifrarEmailConcessao;
-        if (!abrirEmail) throw new Error();
-        const r = await chamar(
-          ACOES.listarConcessoes,
-          {},
-          z.array(financeiroConcessaoSaidaSchema).max(500),
-        );
-        if (!r.ok) return erro(r.codigo);
-        resultado = await Promise.all(r.dados.map((linha) => abrirConcessao(linha, abrirEmail)));
-        break;
-      }
-      case 'gravarConcessao': {
-        const abrirEmail = portas.identidade?.decifrarEmailConcessao;
-        if (!abrirEmail) throw new Error();
-        const dados = gravarConcessaoFinanceiraSchema.parse(semOperacao(comando));
-        const concessaoId = dados.concessao_id.toLowerCase();
-        const digest = await digestDe({
-          operacao: ACOES.gravarConcessao,
-          concessao_id: concessaoId,
-          habilitado: dados.habilitado,
-          versao_esperada: dados.versao_esperada,
-        });
-        iniciada = true;
-        const r = await chamar(
-          ACOES.gravarConcessao,
-          {
+        case 'listarConcessoes': {
+          // Nenhuma leitura de vínculo de caso acontece aqui (design D1): a lista é da equipe,
+          // e quem pode vê-la é decidido pelo banco, que exige Administrador.
+          const abrirEmail = portas.identidade?.decifrarEmailConcessao;
+          if (!abrirEmail) throw new Error();
+          const r = await chamar(
+            ACOES.listarConcessoes,
+            {},
+            z.array(financeiroConcessaoSaidaSchema).max(500),
+          );
+          if (!r.ok) return erro(r.codigo);
+          resultado = await Promise.all(r.dados.map((linha) => abrirConcessao(linha, abrirEmail)));
+          break;
+        }
+        case 'gravarConcessao': {
+          const abrirEmail = portas.identidade?.decifrarEmailConcessao;
+          if (!abrirEmail) throw new Error();
+          const dados = gravarConcessaoFinanceiraSchema.parse(semOperacao(comando));
+          const concessaoId = dados.concessao_id.toLowerCase();
+          const digest = await digestDe({
+            operacao: ACOES.gravarConcessao,
             concessao_id: concessaoId,
             habilitado: dados.habilitado,
             versao_esperada: dados.versao_esperada,
-            chave_idempotencia: chaveIdempotencia,
-            digest_idempotencia: digest,
-            auditoria_id: crypto.randomUUID(),
-          },
-          financeiroConcessaoSaidaSchema,
-        );
-        // A negativa vem inteira do banco: `sem_permissao` quando quem chama não é
-        // Administrador, `conflito` quando o alvo não é profissional vinculado — o caso da
-        // autoconcessão, já que a concessão de quem concede tem perfil `administrador`.
-        if (!r.ok) return erro(r.codigo);
-        if (r.dados.concessao_id.toLowerCase() !== concessaoId) throw new Error();
-        // A resposta é a linha relida DEPOIS da gravação: `habilitado` aqui é o estado que a
-        // leitura seguinte vai encontrar, não o que a tela pediu.
-        resultado = await abrirConcessao(r.dados, abrirEmail);
-        break;
-      }
-      case 'converterConta': {
-        const dados = converterContaFinanceiroSchema.parse({
-          versao_esperada: comando.versao_esperada,
-        });
-        const concessaoId = uuidSchema.parse(comando.concessao_id).toLowerCase();
-        const digest = await digestDe({
-          operacao: ACOES.converterConta,
-          concessao_id: concessaoId,
-          versao_esperada: dados.versao_esperada,
-        });
-        iniciada = true;
-        const r = await chamar(
-          ACOES.converterConta,
-          {
+          });
+          iniciada = true;
+          const r = await chamar(
+            ACOES.gravarConcessao,
+            {
+              concessao_id: concessaoId,
+              habilitado: dados.habilitado,
+              versao_esperada: dados.versao_esperada,
+              chave_idempotencia: chaveIdempotencia,
+              digest_idempotencia: digest,
+              auditoria_id: crypto.randomUUID(),
+            },
+            financeiroConcessaoSaidaSchema,
+          );
+          // A negativa vem inteira do banco: `sem_permissao` quando quem chama não é
+          // Administrador, `conflito` quando o alvo não é profissional vinculado — o caso da
+          // autoconcessão, já que a concessão de quem concede tem perfil `administrador`.
+          if (!r.ok) return erro(r.codigo);
+          if (r.dados.concessao_id.toLowerCase() !== concessaoId) throw new Error();
+          // A resposta é a linha relida DEPOIS da gravação: `habilitado` aqui é o estado que a
+          // leitura seguinte vai encontrar, não o que a tela pediu.
+          resultado = await abrirConcessao(r.dados, abrirEmail);
+          break;
+        }
+        case 'converterConta': {
+          const dados = converterContaFinanceiroSchema.parse({
+            versao_esperada: comando.versao_esperada,
+          });
+          const concessaoId = uuidSchema.parse(comando.concessao_id).toLowerCase();
+          const digest = await digestDe({
+            operacao: ACOES.converterConta,
             concessao_id: concessaoId,
             versao_esperada: dados.versao_esperada,
-            chave_idempotencia: chaveIdempotencia,
-            digest_idempotencia: digest,
-            auditoria_id: crypto.randomUUID(),
-          },
-          financeiroConversaoSaidaSchema,
-        );
-        // `vinculo_ativo` chega como `conflito` (ver `chamar`); a tela explica as duas causas.
-        if (!r.ok) return erro(r.codigo);
-        if (r.dados.concessao_id.toLowerCase() !== concessaoId) throw new Error();
-        resultado = r.dados;
-        break;
-      }
-      case 'consultarCatalogo': {
-        const abrirEmail = portas.identidade?.decifrarEmailConcessao;
-        const abrirNome = portas.cadastro?.decifrarNomePaciente;
-        if (!abrirEmail || !abrirNome) throw new Error();
-        const r = await chamar(ACOES.consultarCatalogo, {}, financeiroCatalogoSaidaSchema);
-        if (!r.ok) return erro(r.codigo);
-        // O e-mail é decifrado só para virar rótulo de nome e não sai desta função.
-        const equipe = await Promise.all(
-          r.dados.equipe.map(async (pessoa) => ({
-            usuario_id: pessoa.usuario_id,
-            nome: nomeDoEmail(
-              await abrirEmail(pessoa.email_cifrado, pessoa.concessao_id.toLowerCase()),
-            ),
-            perfil: pessoa.perfil,
-            ativo: pessoa.ativo,
-          })),
-        );
-        const casos = await Promise.all(
-          r.dados.casos.map(async (caso) => ({
-            paciente_id: caso.paciente_id,
-            nome: await abrirNome(caso.nome_cifrado, caso.paciente_id.toLowerCase()),
-          })),
-        );
-        const ordem = new Intl.Collator('pt-BR', { sensitivity: 'base' });
-        equipe.sort((a, b) => ordem.compare(a.nome, b.nome));
-        casos.sort((a, b) => ordem.compare(a.nome, b.nome));
-        resultado = { equipe, casos };
-        break;
-      }
-      case 'consultarValores': {
-        const profissional = uuidSchema.parse(comando.profissional_usuario_id).toLowerCase();
-        const r = await chamar(
-          ACOES.consultarValores,
-          { profissional_usuario_id: profissional },
-          z.array(financeiroValorSaidaSchema),
-        );
-        if (!r.ok) return erro(r.codigo);
-        resultado = await Promise.all(
-          r.dados.map(async (linha) => ({
-            valor_id: linha.valor_id,
-            profissional_usuario_id: linha.profissional_usuario_id,
-            valor_turno_centavos: linha.valor_turno_centavos,
-            vigencia: linha.vigencia,
-            motivo: await portas.cifra.decifrar(linha.motivo_cifrado, {
-              tabela: 'financeiro.valor_acordado_turno',
-              registro_id: linha.valor_id.toLowerCase(),
-              campo: 'motivo',
-              formato: 1,
-            }),
-            autor_usuario_id: linha.autor_usuario_id,
-            registrado_em: linha.registrado_em,
-          })),
-        );
-        break;
-      }
-      case 'registrarValor': {
-        const dados = registrarValorAcordadoSchema.parse(semOperacao(comando));
-        const valorId = dados.valor_id.toLowerCase();
-        const digest = await digestDe({
-          operacao: ACOES.registrarValor,
-          valor_id: valorId,
-          profissional_usuario_id: dados.profissional_usuario_id.toLowerCase(),
-          valor_turno_centavos: dados.valor_turno_centavos,
-          vigencia: dados.vigencia,
-          motivo: dados.motivo,
-        });
-        iniciada = true;
-        const r = await chamar(
-          ACOES.registrarValor,
-          {
+          });
+          iniciada = true;
+          const r = await chamar(
+            ACOES.converterConta,
+            {
+              concessao_id: concessaoId,
+              versao_esperada: dados.versao_esperada,
+              chave_idempotencia: chaveIdempotencia,
+              digest_idempotencia: digest,
+              auditoria_id: crypto.randomUUID(),
+            },
+            financeiroConversaoSaidaSchema,
+          );
+          // `vinculo_ativo` chega como `conflito` (ver `chamar`); a tela explica as duas causas.
+          if (!r.ok) return erro(r.codigo);
+          if (r.dados.concessao_id.toLowerCase() !== concessaoId) throw new Error();
+          resultado = r.dados;
+          break;
+        }
+        case 'consultarCatalogo': {
+          const abrirEmail = portas.identidade?.decifrarEmailConcessao;
+          const abrirNome = portas.cadastro?.decifrarNomePaciente;
+          if (!abrirEmail || !abrirNome) throw new Error();
+          const r = await chamar(ACOES.consultarCatalogo, {}, financeiroCatalogoSaidaSchema);
+          if (!r.ok) return erro(r.codigo);
+          // O e-mail é decifrado só para virar rótulo de nome e não sai desta função.
+          const equipe = await Promise.all(
+            r.dados.equipe.map(async (pessoa) => ({
+              usuario_id: pessoa.usuario_id,
+              nome: nomeDoEmail(
+                await abrirEmail(pessoa.email_cifrado, pessoa.concessao_id.toLowerCase()),
+              ),
+              perfil: pessoa.perfil,
+              ativo: pessoa.ativo,
+            })),
+          );
+          const casos = await Promise.all(
+            r.dados.casos.map(async (caso) => ({
+              paciente_id: caso.paciente_id,
+              nome: await abrirNome(caso.nome_cifrado, caso.paciente_id.toLowerCase()),
+            })),
+          );
+          const ordem = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+          equipe.sort((a, b) => ordem.compare(a.nome, b.nome));
+          casos.sort((a, b) => ordem.compare(a.nome, b.nome));
+          resultado = { equipe, casos };
+          break;
+        }
+        case 'consultarValores': {
+          const profissional = uuidSchema.parse(comando.profissional_usuario_id).toLowerCase();
+          const r = await chamar(
+            ACOES.consultarValores,
+            { profissional_usuario_id: profissional },
+            z.array(financeiroValorSaidaSchema),
+          );
+          if (!r.ok) return erro(r.codigo);
+          resultado = await Promise.all(
+            r.dados.map(async (linha) => ({
+              valor_id: linha.valor_id,
+              profissional_usuario_id: linha.profissional_usuario_id,
+              valor_turno_centavos: linha.valor_turno_centavos,
+              vigencia: linha.vigencia,
+              motivo: await portas.cifra.decifrar(linha.motivo_cifrado, {
+                tabela: 'financeiro.valor_acordado_turno',
+                registro_id: linha.valor_id.toLowerCase(),
+                campo: 'motivo',
+                formato: 1,
+              }),
+              autor_usuario_id: linha.autor_usuario_id,
+              registrado_em: linha.registrado_em,
+            })),
+          );
+          break;
+        }
+        case 'registrarValor': {
+          const dados = registrarValorAcordadoSchema.parse(semOperacao(comando));
+          const valorId = dados.valor_id.toLowerCase();
+          const digest = await digestDe({
+            operacao: ACOES.registrarValor,
             valor_id: valorId,
             profissional_usuario_id: dados.profissional_usuario_id.toLowerCase(),
             valor_turno_centavos: dados.valor_turno_centavos,
-            vigencia_inicio: dados.vigencia.inicio,
-            vigencia_fim: dados.vigencia.fim,
-            motivo_cifrado: await cifrar(dados.motivo, {
-              tabela: 'financeiro.valor_acordado_turno',
-              registro_id: valorId,
-              campo: 'motivo',
-              formato: 1,
-            }),
-            chave_idempotencia: chaveIdempotencia,
-            digest_idempotencia: digest,
-            auditoria_id: crypto.randomUUID(),
-          },
-          financeiroValorSaidaSchema,
-        );
-        if (!r.ok) return erro(r.codigo);
-        if (r.dados.valor_id.toLowerCase() !== valorId) throw new Error();
-        resultado = {
-          valor_id: r.dados.valor_id,
-          profissional_usuario_id: r.dados.profissional_usuario_id,
-          valor_turno_centavos: r.dados.valor_turno_centavos,
-          vigencia: r.dados.vigencia,
-          motivo: dados.motivo,
-          autor_usuario_id: r.dados.autor_usuario_id,
-          registrado_em: r.dados.registrado_em,
-        };
-        break;
-      }
-      case 'consultarDespesas': {
-        const paciente = uuidSchema.parse(comando.paciente_id).toLowerCase();
-        const r = await chamar(
-          ACOES.consultarDespesas,
-          { paciente_id: paciente },
-          z.array(financeiroDespesaSaidaSchema),
-        );
-        if (!r.ok) return erro(r.codigo);
-        resultado = await Promise.all(r.dados.map((linha) => abrirDespesa(linha)));
-        break;
-      }
-      case 'registrarDespesa': {
-        const dados = registrarDespesaSchema.parse(semOperacao(comando));
-        const despesaId = dados.despesa_id.toLowerCase();
-        if (dados.comprovante.objeto_nome !== nomeObjetoComprovante(despesaId))
-          return erro('entrada_invalida');
-        // Versão 1: a linha gravada recebe `id = despesa_id` (`coalesce(retificacao_id,
-        // despesa_id)` na RPC), então o `registro_id` do AAD é conhecido antes da cifra.
-        const aad = {
-          tabela: 'financeiro.despesa_lancamento' as const,
-          registro_id: despesaId,
-          formato: 1 as const,
-        };
-        const digest = await digestDe({
-          operacao: ACOES.registrarDespesa,
-          despesa_id: despesaId,
-          paciente_id: dados.paciente_id.toLowerCase(),
-          descricao: dados.descricao,
-          valor_centavos: dados.valor_centavos,
-          data: dados.data,
-          responsavel_usuario_id: dados.responsavel_usuario_id.toLowerCase(),
-          autorizacao: dados.autorizacao,
-          comprovante: dados.comprovante,
-        });
-        iniciada = true;
-        const r = await chamar(
-          ACOES.registrarDespesa,
-          {
+            vigencia: dados.vigencia,
+            motivo: dados.motivo,
+          });
+          iniciada = true;
+          const r = await chamar(
+            ACOES.registrarValor,
+            {
+              valor_id: valorId,
+              profissional_usuario_id: dados.profissional_usuario_id.toLowerCase(),
+              valor_turno_centavos: dados.valor_turno_centavos,
+              vigencia_inicio: dados.vigencia.inicio,
+              vigencia_fim: dados.vigencia.fim,
+              motivo_cifrado: await cifrar(dados.motivo, {
+                tabela: 'financeiro.valor_acordado_turno',
+                registro_id: valorId,
+                campo: 'motivo',
+                formato: 1,
+              }),
+              chave_idempotencia: chaveIdempotencia,
+              digest_idempotencia: digest,
+              auditoria_id: crypto.randomUUID(),
+            },
+            financeiroValorSaidaSchema,
+          );
+          if (!r.ok) return erro(r.codigo);
+          if (r.dados.valor_id.toLowerCase() !== valorId) throw new Error();
+          resultado = {
+            valor_id: r.dados.valor_id,
+            profissional_usuario_id: r.dados.profissional_usuario_id,
+            valor_turno_centavos: r.dados.valor_turno_centavos,
+            vigencia: r.dados.vigencia,
+            motivo: dados.motivo,
+            autor_usuario_id: r.dados.autor_usuario_id,
+            registrado_em: r.dados.registrado_em,
+          };
+          break;
+        }
+        case 'consultarDespesas': {
+          const paciente = uuidSchema.parse(comando.paciente_id).toLowerCase();
+          const r = await chamar(
+            ACOES.consultarDespesas,
+            { paciente_id: paciente },
+            z.array(financeiroDespesaSaidaSchema),
+          );
+          if (!r.ok) return erro(r.codigo);
+          resultado = await Promise.all(r.dados.map((linha) => abrirDespesa(linha)));
+          break;
+        }
+        case 'registrarDespesa': {
+          const dados = registrarDespesaSchema.parse(semOperacao(comando));
+          const despesaId = dados.despesa_id.toLowerCase();
+          if (dados.comprovante.objeto_nome !== nomeObjetoComprovante(despesaId))
+            return erro('entrada_invalida');
+          // Versão 1: a linha gravada recebe `id = despesa_id` (`coalesce(retificacao_id,
+          // despesa_id)` na RPC), então o `registro_id` do AAD é conhecido antes da cifra.
+          const aad = {
+            tabela: 'financeiro.despesa_lancamento' as const,
+            registro_id: despesaId,
+            formato: 1 as const,
+          };
+          const digest = await digestDe({
+            operacao: ACOES.registrarDespesa,
             despesa_id: despesaId,
             paciente_id: dados.paciente_id.toLowerCase(),
-            descricao_cifrada: await cifrar(dados.descricao, { ...aad, campo: 'descricao' }),
+            descricao: dados.descricao,
             valor_centavos: dados.valor_centavos,
             data: dados.data,
             responsavel_usuario_id: dados.responsavel_usuario_id.toLowerCase(),
-            autorizacao_cifrada: await cifrar(dados.autorizacao, { ...aad, campo: 'autorizacao' }),
+            autorizacao: dados.autorizacao,
             comprovante: dados.comprovante,
-            chave_idempotencia: chaveIdempotencia,
-            digest_idempotencia: digest,
-            auditoria_id: crypto.randomUUID(),
-          },
-          financeiroDespesaSaidaSchema,
-        );
-        if (!r.ok) return erro(r.codigo);
-        if (
-          r.dados.id.toLowerCase() !== despesaId ||
-          r.dados.despesa_id.toLowerCase() !== despesaId ||
-          r.dados.versao !== 1 ||
-          r.dados.comprovante_objeto_nome !== dados.comprovante.objeto_nome
-        )
-          throw new Error();
-        resultado = {
-          despesa_id: r.dados.despesa_id,
-          paciente_id: r.dados.paciente_id,
-          descricao: dados.descricao,
-          valor_centavos: r.dados.valor_centavos,
-          data: r.dados.data,
-          responsavel_usuario_id: r.dados.responsavel_usuario_id,
-          autorizacao: dados.autorizacao,
-          comprovante: dados.comprovante,
-          autor_usuario_id: r.dados.autor_usuario_id,
-          registrado_em: r.dados.registrado_em,
-          versao: 1,
-          retificacao_de_versao: null,
-          motivo_retificacao: null,
-        };
-        break;
-      }
-      case 'retificarDespesa': {
-        const dados = retificarDespesaSchema.parse(semOperacao(comando));
-        const despesaId = dados.despesa_id.toLowerCase();
-        const lancamento = dados.retificacao_id.toLowerCase();
-        // A linha da retificação recebe `id = retificacao_id`, escolhido pelo cliente e
-        // conferido na volta: o `registro_id` do AAD é o da versão nova, não o do lançamento.
-        const aad = {
-          tabela: 'financeiro.despesa_lancamento' as const,
-          registro_id: lancamento,
-          formato: 1 as const,
-        };
-        const digest = await digestDe({
-          operacao: ACOES.retificarDespesa,
-          despesa_id: despesaId,
-          retificacao_id: lancamento,
-          descricao: dados.descricao,
-          valor_centavos: dados.valor_centavos,
-          data: dados.data,
-          responsavel_usuario_id: dados.responsavel_usuario_id.toLowerCase(),
-          autorizacao: dados.autorizacao,
-          motivo: dados.motivo,
-        });
-        iniciada = true;
-        const r = await chamar(
-          ACOES.retificarDespesa,
-          {
+          });
+          iniciada = true;
+          const r = await chamar(
+            ACOES.registrarDespesa,
+            {
+              despesa_id: despesaId,
+              paciente_id: dados.paciente_id.toLowerCase(),
+              descricao_cifrada: await cifrar(dados.descricao, { ...aad, campo: 'descricao' }),
+              valor_centavos: dados.valor_centavos,
+              data: dados.data,
+              responsavel_usuario_id: dados.responsavel_usuario_id.toLowerCase(),
+              autorizacao_cifrada: await cifrar(dados.autorizacao, {
+                ...aad,
+                campo: 'autorizacao',
+              }),
+              comprovante: dados.comprovante,
+              chave_idempotencia: chaveIdempotencia,
+              digest_idempotencia: digest,
+              auditoria_id: crypto.randomUUID(),
+            },
+            financeiroDespesaSaidaSchema,
+          );
+          if (!r.ok) return erro(r.codigo);
+          if (
+            r.dados.id.toLowerCase() !== despesaId ||
+            r.dados.despesa_id.toLowerCase() !== despesaId ||
+            r.dados.versao !== 1 ||
+            r.dados.comprovante_objeto_nome !== dados.comprovante.objeto_nome
+          )
+            throw new Error();
+          resultado = {
+            despesa_id: r.dados.despesa_id,
+            paciente_id: r.dados.paciente_id,
+            descricao: dados.descricao,
+            valor_centavos: r.dados.valor_centavos,
+            data: r.dados.data,
+            responsavel_usuario_id: r.dados.responsavel_usuario_id,
+            autorizacao: dados.autorizacao,
+            comprovante: dados.comprovante,
+            autor_usuario_id: r.dados.autor_usuario_id,
+            registrado_em: r.dados.registrado_em,
+            versao: 1,
+            retificacao_de_versao: null,
+            motivo_retificacao: null,
+          };
+          break;
+        }
+        case 'retificarDespesa': {
+          const dados = retificarDespesaSchema.parse(semOperacao(comando));
+          const despesaId = dados.despesa_id.toLowerCase();
+          const lancamento = dados.retificacao_id.toLowerCase();
+          // A linha da retificação recebe `id = retificacao_id`, escolhido pelo cliente e
+          // conferido na volta: o `registro_id` do AAD é o da versão nova, não o do lançamento.
+          const aad = {
+            tabela: 'financeiro.despesa_lancamento' as const,
+            registro_id: lancamento,
+            formato: 1 as const,
+          };
+          const digest = await digestDe({
+            operacao: ACOES.retificarDespesa,
             despesa_id: despesaId,
             retificacao_id: lancamento,
-            descricao_cifrada: await cifrar(dados.descricao, { ...aad, campo: 'descricao' }),
+            descricao: dados.descricao,
             valor_centavos: dados.valor_centavos,
             data: dados.data,
             responsavel_usuario_id: dados.responsavel_usuario_id.toLowerCase(),
-            autorizacao_cifrada: await cifrar(dados.autorizacao, { ...aad, campo: 'autorizacao' }),
-            motivo_retificacao_cifrado: await cifrar(dados.motivo, {
-              ...aad,
-              campo: 'motivo_retificacao',
-            }),
-            chave_idempotencia: chaveIdempotencia,
-            digest_idempotencia: digest,
-            auditoria_id: crypto.randomUUID(),
-          },
-          financeiroDespesaSaidaSchema,
-        );
-        if (!r.ok) return erro(r.codigo);
-        if (
-          r.dados.id.toLowerCase() !== lancamento ||
-          r.dados.despesa_id.toLowerCase() !== despesaId ||
-          r.dados.versao < 2
-        )
-          throw new Error();
-        resultado = await abrirDespesa(r.dados);
-        break;
-      }
-      case 'consultarApuracao': {
-        const dados = consultarApuracaoSchema.parse(semOperacao(comando));
-        const r = await chamar(
-          ACOES.consultarApuracao,
-          {
-            profissional_usuario_id: dados.profissional_usuario_id.toLowerCase(),
-            periodo_inicio: dados.periodo_inicio,
-            periodo_fim: dados.periodo_fim,
-          },
-          financeiroApuracaoSaidaSchema,
-        );
-        if (!r.ok) return erro(r.codigo);
-        if (
-          r.dados.periodo_inicio !== dados.periodo_inicio ||
-          r.dados.periodo_fim !== dados.periodo_fim
-        )
-          throw new Error();
-        resultado = r.dados;
-        break;
-      }
-      case 'lerComprovante': {
-        const entrega = await entregarComprovante(comando, chamar, portas, request);
-        if (!entrega.ok) return erro(entrega.codigo);
-        resultado = entrega.bytes;
-        break;
-      }
-      case 'enviarComprovante': {
-        const paciente = uuidSchema.parse(comando.paciente_id).toLowerCase();
-        const despesaId = uuidSchema.parse(comando.despesa_id).toLowerCase();
-        if (
-          comando.bytes.byteLength === 0 ||
-          comando.bytes.byteLength > TAMANHO_MAXIMO_COMPROVANTE_BYTES ||
-          !tipoCompativel(comando.bytes, comando.mime_type)
-        )
-          return erro('entrada_invalida');
-        const r = await chamar(
-          ACOES.enviarComprovante,
-          { paciente_id: paciente },
-          z.array(financeiroDespesaSaidaSchema),
-        );
-        if (!r.ok) return erro(r.codigo);
-        const linha = r.dados.find(
-          (item) => item.despesa_id.toLowerCase() === despesaId && item.versao === 1,
-        );
-        if (!linha || linha.comprovante_objeto_nome === null) return erro('nao_encontrado');
-        iniciada = true;
-        const enviado = await portas.storage.enviar(
-          linha.comprovante_objeto_nome,
-          comando.bytes,
-          comando.mime_type,
-        );
-        if (enviado === 'existente') {
-          // Os bytes do comprovante são imutáveis: repetir só é aceitável se o objeto já
-          // guardado for exatamente o mesmo. Divergente é conflito, nunca sobrescrita.
-          const guardado = await portas.storage.obter(linha.comprovante_objeto_nome);
-          if ((await digestBytes(guardado)) !== (await digestBytes(comando.bytes)))
-            return erro('conflito');
+            autorizacao: dados.autorizacao,
+            motivo: dados.motivo,
+          });
+          iniciada = true;
+          const r = await chamar(
+            ACOES.retificarDespesa,
+            {
+              despesa_id: despesaId,
+              retificacao_id: lancamento,
+              descricao_cifrada: await cifrar(dados.descricao, { ...aad, campo: 'descricao' }),
+              valor_centavos: dados.valor_centavos,
+              data: dados.data,
+              responsavel_usuario_id: dados.responsavel_usuario_id.toLowerCase(),
+              autorizacao_cifrada: await cifrar(dados.autorizacao, {
+                ...aad,
+                campo: 'autorizacao',
+              }),
+              motivo_retificacao_cifrado: await cifrar(dados.motivo, {
+                ...aad,
+                campo: 'motivo_retificacao',
+              }),
+              chave_idempotencia: chaveIdempotencia,
+              digest_idempotencia: digest,
+              auditoria_id: crypto.randomUUID(),
+            },
+            financeiroDespesaSaidaSchema,
+          );
+          if (!r.ok) return erro(r.codigo);
+          if (
+            r.dados.id.toLowerCase() !== lancamento ||
+            r.dados.despesa_id.toLowerCase() !== despesaId ||
+            r.dados.versao < 2
+          )
+            throw new Error();
+          resultado = await abrirDespesa(r.dados);
+          break;
         }
-        resultado = { enviado: true };
-        break;
+        case 'consultarApuracao': {
+          const dados = consultarApuracaoSchema.parse(semOperacao(comando));
+          const r = await chamar(
+            ACOES.consultarApuracao,
+            {
+              profissional_usuario_id: dados.profissional_usuario_id.toLowerCase(),
+              periodo_inicio: dados.periodo_inicio,
+              periodo_fim: dados.periodo_fim,
+            },
+            financeiroApuracaoSaidaSchema,
+          );
+          if (!r.ok) return erro(r.codigo);
+          if (
+            r.dados.periodo_inicio !== dados.periodo_inicio ||
+            r.dados.periodo_fim !== dados.periodo_fim
+          )
+            throw new Error();
+          resultado = r.dados;
+          break;
+        }
+        case 'lerComprovante': {
+          const entrega = await entregarComprovante(comando, chamar, portas, request);
+          if (!entrega.ok) return erro(entrega.codigo);
+          resultado = entrega.bytes;
+          break;
+        }
+        case 'enviarComprovante': {
+          const paciente = uuidSchema.parse(comando.paciente_id).toLowerCase();
+          const despesaId = uuidSchema.parse(comando.despesa_id).toLowerCase();
+          if (
+            comando.bytes.byteLength === 0 ||
+            comando.bytes.byteLength > TAMANHO_MAXIMO_COMPROVANTE_BYTES ||
+            !tipoCompativel(comando.bytes, comando.mime_type)
+          )
+            return erro('entrada_invalida');
+          const r = await chamar(
+            ACOES.enviarComprovante,
+            { paciente_id: paciente },
+            z.array(financeiroDespesaSaidaSchema),
+          );
+          if (!r.ok) return erro(r.codigo);
+          const linha = r.dados.find(
+            (item) => item.despesa_id.toLowerCase() === despesaId && item.versao === 1,
+          );
+          if (!linha || linha.comprovante_objeto_nome === null) return erro('nao_encontrado');
+          iniciada = true;
+          const enviado = await portas.storage.enviar(
+            linha.comprovante_objeto_nome,
+            comando.bytes,
+            comando.mime_type,
+          );
+          if (enviado === 'existente') {
+            // Os bytes do comprovante são imutáveis: repetir só é aceitável se o objeto já
+            // guardado for exatamente o mesmo. Divergente é conflito, nunca sobrescrita.
+            const guardado = await portas.storage.obter(linha.comprovante_objeto_nome);
+            if ((await digestBytes(guardado)) !== (await digestBytes(comando.bytes)))
+              return erro('conflito');
+          }
+          resultado = { enviado: true };
+          break;
+        }
       }
-    }
 
     const atual = await portas.revalidar(request);
     if (
