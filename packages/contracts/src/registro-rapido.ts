@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-export const chaveModelosRegistro = 'ffcm.registro.modelos';
-
 export const modeloRegistroSchema = z
   .object({
     tipo: z.string().trim().min(1).max(100),

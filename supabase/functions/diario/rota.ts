@@ -1,7 +1,4 @@
-import {
-  chaveModelosRegistro,
-  modelosDoCatalogo,
-} from '../../../packages/contracts/src/registro-rapido.ts';
+import { modelosDoCatalogo } from '../../../packages/contracts/src/registro-rapido.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { listaConfigurada } from '../../../netlify/functions/_shared/configuracao-servidor.ts';
 import { criarEntradaDiarioNativa } from '../../../netlify/functions/_shared/entrada-diario-nativa.ts';
@@ -40,7 +37,7 @@ export async function atender(
     const [areas, catalogo] = disponivel
       ? await Promise.all([
           listaConfigurada(dependencias.pool, 'ffcm.diario.areas_sintese', []),
-          listaConfigurada(dependencias.pool, chaveModelosRegistro, []),
+          listaConfigurada(dependencias.pool, 'ffcm.registro.modelos', []),
         ])
       : [[], []];
     const modelos = modelosDoCatalogo(catalogo, areas);

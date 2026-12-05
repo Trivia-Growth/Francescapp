@@ -1,7 +1,4 @@
-import {
-  chaveModelosRegistro,
-  modelosDoCatalogo,
-} from '../../packages/contracts/src/registro-rapido.ts';
+import { modelosDoCatalogo } from '../../packages/contracts/src/registro-rapido.ts';
 import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
 import { configurarDependenciasNativas } from './_shared/configurar-dependencias-nativas.ts';
 import { listaConfigurada, servicoAtivo } from './_shared/configuracao-servidor.ts';
@@ -33,7 +30,7 @@ export default async function diario(request: Request): Promise<Response> {
     const [areas, catalogo] = disponivel
       ? await Promise.all([
           listaConfigurada(dependencias.pool, 'ffcm.diario.areas_sintese', []),
-          listaConfigurada(dependencias.pool, chaveModelosRegistro, []),
+          listaConfigurada(dependencias.pool, 'ffcm.registro.modelos', []),
         ])
       : [[], []];
     const modelos = modelosDoCatalogo(catalogo, areas);
