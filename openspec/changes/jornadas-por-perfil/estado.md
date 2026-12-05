@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Mudança aberta só com documentação: proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria de jornadas e das decisões do solicitante de 04/12/2026. Nenhuma fatia desta mudança foi iniciada.
+A mudança começou com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria de jornadas e das decisões de 04/12/2026.
 
 - J10 iniciada na branch `codex/j10-hoje-profissional` a partir de `24f568fe`. A Agenda #214 fornece escala e turnos por vínculo. A coordenação liberou turnos e registro nesta frente e confirmou a dependência de J5 para os compromissos.
 
