@@ -86,3 +86,23 @@ it('uma segunda navegação encerra a primeira e a marca vale para a nova', asyn
   // A primeira terminar não pode apagar a marca da segunda.
   expect(document.documentElement.dataset.transicao).toBe('');
 });
+
+it('uma troca ainda não executada não roda depois de cancelar (fim da sessão)', () => {
+  const chamadas: Array<() => void> = [];
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: () => ({ matches: false }),
+  });
+  Object.defineProperty(document, 'startViewTransition', {
+    configurable: true,
+    value: vi.fn((troca: () => void) => {
+      chamadas.push(troca);
+      return { finished: Promise.resolve(), skipTransition: vi.fn() };
+    }),
+  });
+  const troca = vi.fn();
+  comTransicao(troca);
+  cancelarTransicao();
+  for (const chamada of chamadas) chamada();
+  expect(troca).not.toHaveBeenCalled();
+});

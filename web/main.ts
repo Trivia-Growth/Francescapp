@@ -122,6 +122,7 @@ import {
   ROTA_PENDENCIAS,
 } from './atalhos-caso.js';
 import { ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
+import { esquecerContagens } from './componentes/ui/numero-contado.js';
 import { cancelarTransicao, comTransicao } from './transicao-telas.js';
 
 function elemento<T extends HTMLElement>(id: string): T {
@@ -668,6 +669,7 @@ function atualizarEquipeDoCadastro(controle: ComandoCamposCasoNovo | null): void
 export function desmontarCamposDeCadastro(): void {
   sessao = null;
   cancelarTransicao();
+  esquecerContagens();
   fecharAgendaOperacao();
   cancelarLeituraDaLista();
   fecharSondagensCadastro();
@@ -3342,6 +3344,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   esquecerRetomada();
   sessao = null;
   cancelarTransicao();
+  esquecerContagens();
   revalidacaoPendente = false;
   focoAposLoginOculto = false;
   revisao += 1;
@@ -5657,6 +5660,7 @@ async function sair(): Promise<void> {
   esquecerRetomada();
   sessao = null;
   cancelarTransicao();
+  esquecerContagens();
   revisao += 1;
   apagarPacientes();
   patientsView.hidden = true;

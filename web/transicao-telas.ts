@@ -12,6 +12,9 @@
  *
  *  Sem suporte (ou com movimento reduzido) a troca roda na hora, sem transição nenhuma. */
 let ativa: ViewTransition | null = null;
+/** Sobe a cada `cancelarTransicao`: uma troca já agendada, que o navegador ainda chamaria depois
+ *  do fim da sessão, sai sem agir. */
+let epoca = 0;
 
 function movimentoReduzido(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -28,7 +31,10 @@ export function comTransicao(troca: () => void): void {
   // Enquanto a transição dura, ela é o único movimento: a entrada própria de cada tela
   // (`mov-entrada-contexto`) ficaria somada a ela.
   raiz.dataset.transicao = '';
-  const transicao = document.startViewTransition(troca);
+  const marca = epoca;
+  const transicao = document.startViewTransition(() => {
+    if (marca === epoca) troca();
+  });
   ativa = transicao;
   const encerrar = () => {
     if (ativa === transicao) {
@@ -39,7 +45,8 @@ export function comTransicao(troca: () => void): void {
   transicao.finished.then(encerrar, encerrar);
 }
 
-/** Encerra já a transição em curso, se houver. */
+/** Encerra já a transição em curso e descarta a troca ainda não executada. */
 export function cancelarTransicao(): void {
+  epoca += 1;
   ativa?.skipTransition();
 }

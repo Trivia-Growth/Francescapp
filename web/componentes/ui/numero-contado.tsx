@@ -11,10 +11,17 @@ import { useLayoutEffect, useState } from 'react';
  *  - Sem `matchMedia` (testes) ou com movimento reduzido, mostra o valor final na hora.
  *  - Só inteiros finitos e positivos contam; zero e o resto aparecem direto, porque contar
  *    "de zero para zero" não informa nada.
+ *  - Indicador de alerta (turnos não encerrados, retorno da família) não conta: um "0" passageiro
+ *    num número que pede ação poderia ser lido como "nada pendente".
  *  - Não serve para valor monetário: um valor intermediário errado numa tela de dinheiro
  *    pode ser lido como o valor real. */
 const exibidas = new Set<string>();
 const DURACAO_MS = 500;
+
+/** Nova sessão, nova "primeira exibição": quem entra depois vê a contagem de novo. */
+export function esquecerContagens(): void {
+  exibidas.clear();
+}
 
 function semMovimento(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches !== true;
@@ -32,11 +39,11 @@ export function NumeroContado({
   const [mostrado, definirMostrado] = useState(valor);
   useLayoutEffect(() => {
     const contar = !exibidas.has(chave) && Number.isInteger(valor) && valor > 0 && !semMovimento();
-    exibidas.add(chave);
     if (!contar) {
       definirMostrado(valor);
       return;
     }
+    exibidas.add(chave);
     definirMostrado(0);
     const inicio = performance.now();
     let quadro = 0;

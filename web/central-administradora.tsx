@@ -393,9 +393,7 @@ function PainelOperacao({
             )}
             <dt>Turnos não encerrados</dt>
             <dd>
-              <strong>
-                <NumeroContado chave="central-nao-encerrados" valor={dados.turnos.nao_encerrados} />
-              </strong>
+              <strong>{dados.turnos.nao_encerrados}</strong>
               <small>Abertos há mais de 24 h</small>
             </dd>
           </div>
@@ -403,9 +401,7 @@ function PainelOperacao({
             <MessageSquareReply size={22} aria-hidden="true" />
             <dt>Aguardando retorno</dt>
             <dd>
-              <strong>
-                <NumeroContado chave="central-aguardando" valor={dados.familia.aguardando} />
-              </strong>
+              <strong>{dados.familia.aguardando}</strong>
               <small>
                 {dados.familia.mais_antigo
                   ? `mais antigo em ${dataCurta(dados.familia.mais_antigo).slice(0, 5)}`

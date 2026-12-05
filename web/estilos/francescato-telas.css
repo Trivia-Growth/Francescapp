@@ -1714,3 +1714,14 @@
     transform: none;
   }
 }
+
+/* Fora de `web/styles.css` (camada `legado`) para a cor e o filete vencerem os utilitários e as
+   classes das telas que usam a peça. */
+/* Confirmação de gravação (`ConfirmacaoGravacao`): filete oliva e a mesma entrada de troca.
+   Só o sucesso confirmado leva o filete; a mensagem neutra e o erro seguem sem enfeite. */
+[data-confirmacao="salvo"]:not(:empty) {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--primary);
+  color: var(--primary-texto-suave);
+  animation: mov-entrada-troca var(--mov-troca) var(--curva-entrada);
+}

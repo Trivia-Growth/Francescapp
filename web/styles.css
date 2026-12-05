@@ -340,7 +340,7 @@ input[aria-invalid="true"] {
     transform: translateY(4px);
   }
 }
-:is(.portal-familia, .central-administradora) > :nth-child(-n + 5),
+:is(.portal-familia, .central-administradora) > :nth-child(-n + 5):not(.central-indicadores),
 .central-indicadores > div:nth-child(-n + 4) {
   animation: mov-entrada-sequencia var(--mov-troca) var(--curva-entrada) backwards;
   animation-delay: calc(var(--ordem-entrada, 0) * 60ms);
@@ -365,15 +365,6 @@ input[aria-invalid="true"] {
 }
 .central-indicadores > div:nth-child(4) {
   --ordem-entrada: 3;
-}
-
-/* Confirmação de gravação (`ConfirmacaoGravacao`): filete oliva e a mesma entrada de troca.
-   Só o sucesso confirmado leva o filete; a mensagem neutra e o erro seguem sem enfeite. */
-[data-confirmacao="salvo"]:not(:empty) {
-  padding-inline-start: 10px;
-  border-inline-start: 2px solid var(--primary);
-  color: var(--primary-texto-suave);
-  animation: mov-entrada-troca var(--mov-troca) var(--curva-entrada);
 }
 
 /* Indicadores: algarismos de largura fixa, para o número não dançar ao atualizar. */
