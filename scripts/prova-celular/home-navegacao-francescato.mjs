@@ -137,10 +137,10 @@ async function verificarBusca(pagina, rede, formato, perfil, destino) {
     return { disponivel: false };
   }
   const touch = formato.width < 700;
-  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
-  const abrir = touch ? busca.getByRole('button', { name: 'Buscar pessoas e destinos' }) : campo;
+  const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
+  const abrir = touch ? busca.getByRole('button', { name: 'Buscar no Francescato' }) : campo;
   const resultados = busca.locator('.casca-busca-resultados');
-  const escopo = resultados.getByText('Pessoas e destinos disponíveis para seu perfil.');
+  const escopo = resultados.getByText('Digite pelo menos dois caracteres.');
   const estadoVazio = resultados.getByText('Nada encontrado.');
   const resultado = (nome) => resultados.getByRole('link', { name: nome, exact: true });
   const agir = touch ? (alvo) => alvo.tap() : (alvo) => alvo.click();
@@ -153,7 +153,18 @@ async function verificarBusca(pagina, rede, formato, perfil, destino) {
     // Inclui pedidos iniciados após debounce ou no próximo quadro.
     await esperar(600);
     const pedidos = rede.slice(inicio);
-    assert.deepEqual(pedidos, [], `Rede inesperada na etapa ${etapa}`);
+    const buscaDigitada = [
+      'digitar-com-resultado',
+      'buscar-area-administrativa',
+      'digitar-sem-resultado',
+    ].includes(etapa);
+    if (buscaDigitada) assert.ok(pedidos.length > 0, `Busca ausente na etapa ${etapa}`);
+    assert.ok(
+      pedidos.every(
+        ({ caminho, metodo }) => buscaDigitada && caminho === '/api/busca' && metodo === 'POST',
+      ),
+      `Rede inesperada na etapa ${etapa}`,
+    );
     etapas.push({ etapa, pedidos });
   };
 
@@ -166,9 +177,7 @@ async function verificarBusca(pagina, rede, formato, perfil, destino) {
     assert.ok(await focoVisivel(abrir), 'Acionador da busca com foco visível');
     if (touch) await pagina.keyboard.press('Enter');
     await expect(campo).toBeFocused();
-    await expect(campo).toHaveAccessibleDescription(
-      'Pessoas e destinos disponíveis para seu perfil.',
-    );
+    await expect(campo).toHaveAccessibleDescription('Digite pelo menos dois caracteres.');
     await expect(escopo).toBeVisible();
     semOverflow(await medidasDaTela(pagina, fila));
   });

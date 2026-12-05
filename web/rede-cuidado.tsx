@@ -154,13 +154,14 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
 }
 
 type PropsCorpoRedeCuidado = {
+  destacarPessoa?: string | undefined;
   conteudo: PessoaRede[] | null;
   bloqueado: boolean;
   aoAlterar: () => void;
 };
 
 const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoRedeCuidado>(
-  function CorpoRedeCuidado({ conteudo, bloqueado, aoAlterar }, ref) {
+  function CorpoRedeCuidado({ conteudo, bloqueado, aoAlterar, destacarPessoa }, ref) {
     const [linhas, definirLinhas] = useState<LinhaLocal[]>(() =>
       (conteudo ?? []).map((pessoa) => ({
         id: pessoa.id,
@@ -171,7 +172,7 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
       })),
     );
     const envelope = useRef<HTMLDivElement>(null);
-    const focoPendenteRef = useRef<string | null>(null);
+    const focoPendenteRef = useRef<string | null>(destacarPessoa ?? null);
 
     useImperativeHandle(
       ref,
@@ -276,11 +277,13 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
 
 export function TelaRedeCuidado({
   pacienteId,
+  destacarPessoa,
   servico,
   acessoPerdido,
   alteracaoPendente,
 }: {
   pacienteId: string;
+  destacarPessoa?: string | undefined;
   servico: ServicoRedeCuidado;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
@@ -344,6 +347,7 @@ export function TelaRedeCuidado({
       <CorpoRedeCuidado
         key={editor.geracao}
         ref={corpoRef}
+        destacarPessoa={destacarPessoa}
         conteudo={editor.consulta.conteudo}
         bloqueado={travado}
         aoAlterar={() => alteracaoPendente(true)}
