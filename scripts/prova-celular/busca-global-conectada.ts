@@ -29,6 +29,14 @@ const documentoInterno = '44000000-0000-4000-8000-000000000032';
 const redeId = '44000000-0000-4000-8000-000000000033';
 const nomeCaso = 'Auróra Fictícia';
 const titulo = 'Plano Aurora publicado';
+const compromissoPublicado = crypto.randomUUID();
+const compromissoInterno = crypto.randomUUID();
+// 02h UTC pertence ao dia anterior em São Paulo.
+const dataUtc = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+const inicioCompromisso = new Date(`${dataUtc}T02:00:00Z`);
+const diaCompromisso = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Sao_Paulo',
+}).format(inicioCompromisso);
 
 const sql = (entrada: string) =>
   execFileSync(
@@ -153,7 +161,7 @@ insert into cadastro.documento_caso_versao
 insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
  select gen_random_uuid(), chave, 'true', 'booleano', 'Recurso fictício da J14', 'servidor'
  from unnest(array['ffcm.pacientes.ativo','ffcm.rede_cuidado.ativa','ffcm.documentos.ativo',
-   'ffcm.portal_familia.ativo']) as flags(chave)
+   'ffcm.portal_familia.ativo','ffcm.agenda_caso.ativo']) as flags(chave)
  on conflict (chave) do update set valor = excluded.valor;
 commit;
 `);
@@ -195,24 +203,60 @@ try {
       );
 
       const headers = { 'x-sessao': sessao(perfil.n), 'x-fluxo': fluxo, origin: origem };
+      const financeiro = perfil.id === 'financeiro';
+      const familia = perfil.id === 'familia';
+      const administradora = perfil.id === 'administradora';
+      if (administradora && largura === 390) {
+        for (const compromisso of [
+          { id: compromissoPublicado, tipo: 'consulta', audiencia: 'equipe_e_familia', horas: 0 },
+          { id: compromissoInterno, tipo: 'visita', audiencia: 'equipe', horas: 8 },
+        ]) {
+          const inicio = inicioCompromisso.getTime() + compromisso.horas * 3_600_000;
+          const criado = await contexto.request.post(`${origem}/api/agenda/compromissos`, {
+            headers,
+            data: {
+              id: compromisso.id,
+              versao_id: crypto.randomUUID(),
+              paciente_id: caso,
+              profissional_id: pessoa(2),
+              tipo: compromisso.tipo,
+              modalidade: 'presencial',
+              local: null,
+              audiencia: compromisso.audiencia,
+              inicio: new Date(inicio).toISOString(),
+              fim: new Date(inicio + 3_600_000).toISOString(),
+            },
+          });
+          assert.equal(criado.status(), 200, await criado.text());
+        }
+      }
       const inicio = performance.now();
       const direta = await contexto.request.post(origem + caminhoBuscaGlobal, {
         headers,
         data: { q: 'aurora' },
       });
-      const financeiro = perfil.id === 'financeiro';
-      const familia = perfil.id === 'familia';
       assert.equal(direta.status(), financeiro ? 403 : 200, await direta.text());
       if (!financeiro) {
         latencias.push(performance.now() - inicio);
         assert.match(direta.headers()['cache-control'] ?? '', /no-store/);
         const dados = respostaBuscaSchema.parse((await direta.json()).dados);
-        assert.equal(dados.compromissosDisponiveis, false);
+        assert.equal(dados.compromissosDisponiveis, true);
         assert.deepEqual(dados.parcial, []);
         assert.deepEqual(
           dados.itens.map(({ tipo }) => tipo),
-          familia ? ['caso', 'documento'] : ['caso', 'pessoa', 'documento', 'documento'],
+          familia
+            ? ['caso', 'documento', 'compromisso']
+            : ['caso', 'pessoa', 'documento', 'documento', 'compromisso', 'compromisso'],
           `Grupos do perfil ${perfil.id}`,
+        );
+        const compromissos = dados.itens.filter(({ tipo }) => tipo === 'compromisso');
+        const publicado = compromissos.find(({ id }) => id === compromissoPublicado);
+        assert.ok(publicado?.tipo === 'compromisso');
+        assert.equal(publicado.dia, diaCompromisso);
+        assert.match(publicado.rotulo, /^Consulta · Auróra Fictícia/);
+        assert.equal(
+          compromissos.some(({ id }) => id === compromissoInterno),
+          !familia,
         );
       }
       if (perfil.id === 'profissional' || familia) {
@@ -272,39 +316,35 @@ try {
         await expect(pagina).toHaveURL(new RegExp(documento));
         await expect(pagina.getByText(titulo, { exact: true })).toBeVisible();
       }
-      if (familia && largura === 1440) {
-        // Contrato da extensão, sem instalar a migration de J5 nesta branch.
-        sql(`
-          create function operacao.compromissos_busca(integer)
-          returns table (compromisso_id uuid, paciente_id uuid, inicio timestamptz, fim timestamptz,
-            tipo text, situacao text, completo boolean)
-          language sql stable set search_path = '' as $$
-            select '54000000-0000-4000-8000-000000000001'::uuid, '${caso}'::uuid,
-              '2026-12-03T02:00:00Z'::timestamptz, '2026-12-03T03:00:00Z'::timestamptz,
-              'consulta', 'confirmado', false
-          $$;
-          revoke all on function operacao.compromissos_busca(integer) from public,anon,authenticated,service_role;
-        `);
-        const buscarCompromisso = async () => {
-          const resposta = await contexto.request.post(origem + caminhoBuscaGlobal, {
-            headers,
-            data: { q: 'consulta', tipo: 'compromisso' },
-          });
-          assert.equal(resposta.status(), 200, await resposta.text());
-          return respostaBuscaSchema.parse((await resposta.json()).dados);
-        };
-        assert.equal((await buscarCompromisso()).compromissosDisponiveis, false);
-        sql(
-          'grant execute on function operacao.compromissos_busca(integer) to ffcmapp_busca_owner',
+      if (administradora || familia) {
+        await pagina.keyboard.press('Control+k');
+        await campo.fill('consulta');
+        const compromisso = pagina.getByRole('link', { name: /^Consulta · Auróra Fictícia/ });
+        await expect(compromisso).toHaveAttribute(
+          'href',
+          familia
+            ? `#paciente/${caso}/agenda-familiar/${compromissoPublicado}`
+            : `#agenda/compromisso/${compromissoPublicado}/${diaCompromisso}`,
         );
-        const resposta = await buscarCompromisso();
-        assert.equal(resposta.compromissosDisponiveis, true);
-        assert.equal(resposta.itens.length, 1);
-        const item = resposta.itens[0];
-        assert.ok(item?.tipo === 'compromisso');
-        assert.equal(item.id, '54000000-0000-4000-8000-000000000001');
-        assert.equal(item.dia, '2026-12-02');
-        assert.match(item.rotulo, /^Consulta · Auróra Fictícia/);
+        await compromisso.click();
+        const destino = pagina.locator(
+          familia
+            ? '.portal-familia-compromissos [data-destaque][aria-current="true"]'
+            : `[data-compromisso-id="${compromissoPublicado}"][data-destaque]`,
+        );
+        await expect(destino).toBeFocused();
+        if (familia) {
+          await expect(destino).toContainText('Consulta');
+        } else {
+          await expect(pagina.getByRole('button', { name: 'Dia' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+        }
+        await pagina.screenshot({
+          path: join(saida, `compromisso-${perfil.id}-${largura}.png`),
+          animations: 'disabled',
+        });
       }
       await contexto.close();
     }

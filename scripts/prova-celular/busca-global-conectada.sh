@@ -7,10 +7,22 @@ mkdir -p "${1:?Diretório das capturas}"
 FFCM_J14_CAPTURAS=$(CDPATH= cd -- "$1" && pwd)
 export FFCM_J14_CAPTURAS FFCM_PILHA_SUPAVISOR=1 FFCM_PILHA_COFRE=pooler
 log=$(mktemp -d)
+limpar() {
+  resultado=$?
+  if [ "$resultado" -ne 0 ]; then
+    for arquivo in "$log"/*.log; do
+      [ ! -f "$arquivo" ] || tail -n 15 "$arquivo" >&2
+    done
+  fi
+  rm -r -- "$log"
+}
+trap limpar EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 echo "J14 conectada: logs em $log"
 scripts/local/com-vez-js.sh scripts/local/guarda-local.sh pnpm run build:web >"$log/build.log" 2>&1
 
-exec scripts/local/pilha.sh rodar plano -- sh -c '
+scripts/local/pilha.sh rodar plano -- sh -c '
   set -eu
   log=$1
   scripts/local/pilha-edge-local.sh migrar >"$log/migrations.log" 2>&1
