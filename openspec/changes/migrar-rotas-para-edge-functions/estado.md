@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` para a Edge Function `auth` em produção. Essa é a única rota cortada.
+Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend. O #134 entrou por squash em `904498b`. A leitura de sessão (#138) entrou por squash em `da73cbc2`. O harness local (#147) entrou em `3f3451c8`. O #166 encaminhou `GET /api/sessao` e, desde então, entraram na Edge os lotes 2, 3, 4, 5, 7 (#195, 04/12/2026) e 8, além dos passos 1 (19 padrões, #204) e 2 (129 caminhos, #211) da `api`. Só o lote 6 (8.4: `agenda-google`, `transcricao`, `exportacoes`) segue na Netlify, à espera da decisão do dono (E2).
 
 ## Última tarefa concluída
 
@@ -29,8 +29,7 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 
 ## Próximo passo
 
-- Encaminhar o HEAD do #155 selado e com CI verde. Os 16 caminhos continuam na Netlify até aprovação do corte e cumprimento das dependências de 4.4.
-- O lote da sessão permanece em produção. Os demais caminhos aguardam as provas e autorizações dos respectivos lotes.
+- Lote 6 (8.4) no #186, após a decisão do dono sobre conferir o frontend com o #157. Os demais lotes já estão em produção; esta seção histórica de 02/12 foi atualizada em 04/12/2026.
 
 ## Bloqueadores
 
@@ -57,9 +56,10 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - PR #187, branch `codex/edge-lote7`, base `5c13ec41`. 9.1 concluída em `45d8ed8f` com cookie, CSRF e atestado verificados. Os 11 caminhos novos no inventário continuam na Netlify. Nenhuma migration.
 - 9.2 concluída. `sh scripts/paridade-edge/identidade-rodar.sh` saiu 0 com 132 casos e pilha parada. GoTrue confirmou renovação, recusa de refresh ativo após saída e admissão técnica, familiar e OAuth. A autorização Google foi simulada em fixture local.
 - 9.3 concluída. Entrada, consumo e saída cruzaram Netlify e Edge nos fluxos técnico e familiar. No OAuth os dois destinos iniciaram o fluxo, trocaram o código e consumiram a sessão da outra plataforma. A revisão independente foi feita e os achados tratados na prova que saiu 0.
-- Validação: 8/8 suítes SQL existentes e restauração do esquema passaram. `pnpm run verificar:ativacao` saiu 0, incluindo o Deno check e 191 cenários Playwright. Quatro provas visuais opcionais foram puladas. O selo e a CI são registrados no PR #187. 9.4 aguarda autorização, rotação das chaves, publicação e encaminhamento dos 11 caminhos, além da prova de navegador pelo rewrite HTTPS com Google e o gate de cookies vigente.
-- **Corte 9.4:** PR #195 integrado à `main` `66109f0d` por merge normal. O passo 1 mantém `GET /api/sessao` na `api`, e os 11 rewrites preparados apontam para `auth`. A revisão independente do diff `66109f0d...658055ff` aprovou a preparação e distinguiu a prova local da validação pela CDN. O corte ainda depende da decisão sobre 8.4, da publicação autorizada e da prova Google → sessão → saída pelo mesmo host.
+- Validação inicial: 8/8 suítes SQL existentes e restauração do esquema passaram. `pnpm run verificar:ativacao` saiu 0, incluindo o Deno check e 191 cenários Playwright. Quatro provas visuais opcionais foram puladas. O selo e a CI são registrados no PR #187.
+- **Corte 9.4 ativo:** #195 na `main` em `ea2fa244`, deploy Netlify `6b12cf0696c063afb66627b7`. A revisão independente de `66109f0d...658055ff` aprovou a preparação. O Google real no Chrome, a leitura na `api` v4, as duas saídas em `auth` v8 e as negativas da sessão revogada passaram, com retorno ao app. A CDN confirmou 303 em entrada e callback, 200 na saída e 401 na sessão revogada. A reversão é `6b12c86a700873aadaab6f5f`.
 - **Repetição local:** no código de `658055ff`, o simulador aprovou os dois testes. O roteiro `identidade-rodar.sh` saiu com 0 em 132 casos após aplicar a migration `20261203100000` na pilha descartável com Supavisor. Incluiu renovação observada no GoTrue, encerramento, revogação, recusa sem assinatura e transição Netlify ↔ Edge nos dois sentidos. O Google foi simulado e a pilha foi parada.
+- **Próximo passo:** 8.4 permanece no #186, à espera da decisão do dono sobre conferir o frontend com o #157. A exceção de ordem está em E2 e 9.4.
 
 ## Lote 8 — rotas fora do inventário inicial
 
@@ -124,3 +124,4 @@ Execução retomada por decisão do dono (01/12): a Netlify serve só o frontend
 - Simulador com zero falhas. Contra `api`, os roteiros dos lotes 2, 3, 4, 5 e 8 saíram com 0 em 75, 224, 117, 251 e 157 casos, respectivamente. Os cinco caminhos que saem da Netlify pela primeira vez tiveram casos autorizados e negativos. A regressão de identidade, sessão e D8 saiu com 0 em 132 casos no roteiro com `auth`; o Google foi simulado. Nenhuma pilha do ensaio ficou ativa.
 - O PR #211 contém o inventário das 129 variáveis Runtime de `production`, os resultados locais e o acompanhamento do selo e da CI no HEAD.
 - A publicação, a provisão de segredos e a troca de tráfego aguardam autorização e medição do passo 1.
+- **Em produção (04/12/2026):** #211 integrado na `main` em `4a2bc138`, deploy Netlify `6b136d38`. Os lotes 2, 3, 4, 5 e 8 estão inteiros na `api` (129 caminhos novos); a identidade segue em `auth` e o lote 6 na Netlify, em preparação por outra frente. Mediana medida de 430 → 65 ms.

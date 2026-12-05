@@ -24,6 +24,8 @@ O que torna isso possível: como o proxy preserva a mesma origem, o cookie de se
 
 Logo, durante toda a transição há **uma só autoridade de sessão**, e as 38 rotas restantes migram contra uma identidade conhecida e estável. Trocar isso de ordem — migrar `auth` primeiro — colocaria emissão nova e consumo novo no mesmo passo, sem referência para atribuir uma regressão.
 
+**Exceção autorizada em 04/12/2026.** O corte de identidade (9.4) foi executado antes do lote 6 (8.4). O lote 6 aguarda a decisão do dono sobre a conferência do frontend com o #157. A ordem reduz o risco operacional. A Agenda tem callback próprio em `/api/agenda/google/callback`, ainda na Netlify, e usa seu cookie selado para restaurar `x-sessao` e `x-fluxo` no retorno do Google. As demais chamadas continuam enviando esses cabeçalhos. O cookie de auth por fluxo preserva o host, `Path=/`, `Secure`, `HttpOnly` e `SameSite=Lax`. A Agenda valida a sessão pelo Auth e pelo banco sem requisitar as rotas HTTP cortadas. A entrada e a saída passaram para `auth`; a leitura de sessão permanece na `api` do passo 1.
+
 ### E3 — Lotes por risco crescente, com a matriz reexecutada a cada lote
 
 Sete lotes, do menos arriscado ao mais. Cada um fecha com a matriz de autorização do seu domínio reexecutada **contra as Edge Functions**, não contra o runtime antigo (D5).
