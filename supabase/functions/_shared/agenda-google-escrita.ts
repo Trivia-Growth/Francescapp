@@ -1,4 +1,5 @@
 import { consultarAgendaGoogleIndividual } from './agenda-google-leitura.ts';
+import { resolverUrlIntegracao } from './integracao-url.ts';
 
 type Operacao = Readonly<{
   acao: 'criar' | 'alterar' | 'cancelar';
@@ -49,7 +50,7 @@ export async function escreverAgendaGoogle(
         ? operacao.operacaoId.toLowerCase().replaceAll('-', '')
         : operacao.eventoId;
     if (!id) return indisponivel;
-    const alvo = `${base}/${encodeURIComponent(id)}`;
+    const alvo = resolverUrlIntegracao(`${base}/${encodeURIComponent(id)}`);
     let propriedades: Record<string, string> = {};
     if (operacao.acao !== 'criar') {
       const anterior = await fetch(alvo, {
@@ -101,7 +102,7 @@ export async function escreverAgendaGoogle(
     if (!(await autorizarAntesDaEscrita()) || controle.signal.aborted) return indisponivel;
     // Após o envio, revogação não cancela uma operação já recebida pelo Google.
     enviada = true;
-    const resposta = await fetch(operacao.acao === 'criar' ? base : alvo, {
+    const resposta = await fetch(operacao.acao === 'criar' ? resolverUrlIntegracao(base) : alvo, {
       method: operacao.acao === 'criar' ? 'POST' : operacao.acao === 'alterar' ? 'PATCH' : 'DELETE',
       headers: { ...headers, ...(operacao.etag ? { 'If-Match': operacao.etag } : {}) },
       ...(alteracao ? { body: alteracao } : {}),

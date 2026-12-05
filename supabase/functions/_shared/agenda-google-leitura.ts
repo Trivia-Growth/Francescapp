@@ -1,3 +1,5 @@
+import { resolverUrlIntegracao } from './integracao-url.ts';
+
 /** Uso exclusivo no servidor, após autorização da sessão e obtenção do token pelo cofre. */
 export type CompromissoGoogle = Readonly<{
   id: string;
@@ -49,7 +51,7 @@ export async function consultarAgendaGoogleIndividual(
       url.searchParams.set('orderBy', 'startTime');
       url.searchParams.set('maxResults', '250');
       if (pagina) url.searchParams.set('pageToken', pagina);
-      const resposta = await fetch(url, {
+      const resposta = await fetch(resolverUrlIntegracao(url), {
         headers: { Authorization: `Bearer ${opcoes.token}` },
         redirect: 'error',
         signal: opcoes.sinal ? AbortSignal.any([controle.signal, opcoes.sinal]) : controle.signal,
