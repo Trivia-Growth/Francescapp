@@ -6,13 +6,15 @@ import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-au
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
-const supabaseUrl = 'http://127.0.0.1:55421';
-const origem = 'http://localhost:55427';
-assert.equal(process.env.FFCM_SUPABASE_URL, supabaseUrl);
+const supabaseUrl = process.env.FFCM_SUPABASE_URL;
+const porta = process.env.FFCM_SERVIDOR_LOCAL_PORTA;
+const projeto = process.env.FFCM_PILHA_PROJETO;
 const anon = process.env.FFCM_SUPABASE_ANON_KEY;
 const segredoJwt = process.env.FFCM_PROVA_JWT_SECRET;
 const saida = process.env.FFCM_J9_CAPTURAS;
-assert.ok(anon && segredoJwt && saida);
+assert.ok(supabaseUrl && porta && projeto && anon && segredoJwt && saida);
+assert.match(projeto, /^ffcmapp(?:-[a-z0-9-]+)?$/);
+const origem = `http://localhost:${porta}`;
 const ambiente = { supabaseUrl, anon, segredoJwt };
 const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
 const caso = '40000000-0000-4000-8000-000000000031';
@@ -27,7 +29,7 @@ const sql = (entrada: string) =>
     [
       'exec',
       '-i',
-      'supabase_db_ffcmapp',
+      `supabase_db_${projeto}`,
       'psql',
       '-XAtq',
       '-U',

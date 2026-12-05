@@ -69,6 +69,7 @@ FR-107 e tarefas 2.1–2.3 do [PR de planejamento #221](https://github.com/Trivi
 - **2.3 concluída.** O gate local `pnpm run verificar:pr` gravou o selo de `445354d3` após 1.200 testes Vitest e 263 cenários Playwright aprovados, checagem de Deno, suíte SQL da J9 e ensaio sobre a referência restaurada. Houve dois pulos no Vitest e 14 no Playwright. A prova conectada e os dois cenários SQL de autorização da J9 executaram. `scripts/pr-pronto.sh 223` tirou o PR do draft.
 - A primeira ativação no GitHub identificou a leitura assíncrona do prazo na fixture do teste de reconfirmação de audiência. A fixture agora responde às duas rotas de revisão antes de registrar a sequência da reconfirmação. As cinco provas de revogação e cancelamento passaram no Vitest local após esse ajuste.
 - Após integrar a fatia de Financeiro (#219), a migration da J9 passou a `20261208300000`, na faixa reservada pela coordenação e acima das versões vigentes da `main`. A suíte SQL da J9 passou com o novo nome e a referência local recebeu as migrations de Financeiro seguidas da J9. Os 37 testes afetados de roteamento, reconfirmação e resumo passaram.
+- Após integrar o #232, `scripts/prova-celular/revisao-plano-conectada.sh` passou a usar `pilha rodar` com o pooler do slot e as portas e o projeto fornecidos pela pilha. A prova conectada passou nos slots 2 e 3 a 390 e 1440 px. As portas de ambos os slots ficaram livres após cada execução.
 
 ### Próximo passo
 
