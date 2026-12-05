@@ -20,6 +20,7 @@ import {
   type CasoAtencao,
   type ConsultaAtencao,
   type IndicadoresOperacao,
+  type MotivoAtencao,
   rotulosMotivoAtencao,
   secaoMotivoAtencao,
 } from '../packages/contracts/src/central-operacao.js';
@@ -93,6 +94,13 @@ function Falha({ titulo, erro, repetir }: { titulo: string; erro: unknown; repet
   );
 }
 
+const acoesMotivo: Record<MotivoAtencao, string> = {
+  pendencia_vencida: 'Abrir pendências',
+  plano_vencido: 'Revisar plano',
+  familia_sem_retorno: 'Responder no Diário',
+  sem_registro: 'Ver registros',
+};
+
 function CasoEmAtencao({ caso }: { caso: CasoAtencao }) {
   return (
     <li className="central-caso">
@@ -111,8 +119,11 @@ function CasoEmAtencao({ caso }: { caso: CasoAtencao }) {
               >
                 <span>{rotulosMotivoAtencao[motivo]}</span>
                 <small title={desde ? dataCurta(desde) : undefined}>{tempoDesde(desde)}</small>
-                <span className="sr-only"> — abrir no caso de {caso.paciente_nome}</span>
-                <ArrowRight size={14} aria-hidden="true" />
+                <span className="central-motivo-acao">
+                  {acoesMotivo[motivo]}
+                  <span className="sr-only"> · {caso.paciente_nome}</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </span>
               </a>
             </li>
           ))}
