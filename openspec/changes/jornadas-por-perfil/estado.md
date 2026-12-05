@@ -166,10 +166,11 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ## B6 · Modelos de plano por programa (FR-119)
 
-- PR [#237](https://github.com/Trivia-Growth/Francescapp/pull/237), branch `codex/b6-modelos-plano`, empilhado no [#243](https://github.com/Trivia-Growth/Francescapp/pull/243) para reutilizar o FR-117 (base `fbb47e14`).
+- PR [#237](https://github.com/Trivia-Growth/Francescapp/pull/237), branch `codex/b6-modelos-plano` com base `main`. O FR-117 entrou na `main` por meio do [#243](https://github.com/Trivia-Growth/Francescapp/pull/243), em `be7e589f`.
 - **21.1 concluída.** `FFCM_BANCO_PARALELO=1 scripts/local/verificar-banco.sh scripts/testar-modelos-plano-local.sh` resultou em 1/1, sem falha esperada. Ensaio local da referência de produção aplicou as 34 novas migrations selecionadas. A prova cobre manutenção versionada, leitura sem gravação, objetivo existente intacto, revogação, outro caso, substituição vigente e expirada, perfil, sessão, grants e atestado.
+- **21.2 concluída.** A Configuração abre a biblioteca com os exemplos de TEA, demência e saúde mental assinalados para revisão da Edilaine. O Plano abre o rascunho para edição individual. A rodada conectada anterior confirmou a edição e revisão pela Administradora e a abertura de rascunho pelo CM sem gravação de itens, a 390 e 1440 px.
 - Revisão independente nos commits `61bca5b5`, `dbd6b9b4` e `79f4d8bd`. A última inspeção confirmou a recuperação por identificador original da tarefa/reserva e o isolamento da resposta de uma biblioteca desmontada.
-- **Próximo passo:** concluir a prova no navegador a 390 e 1440 px e confirmar os checks do GitHub. O PR foi retirado de draft para executar a CI por decisão da coordenação, enquanto o servidor local aguardava vaga. Três modelos iniciais fictícios aguardam revisão da Edilaine. O nível GAS é registrado na revisão do caso.
+- **21.3 e 21.4 em andamento.** A coordenação autorizou retirar de draft para executar a CI enquanto o servidor local aguardava vaga. As provas de ativação e de banco passaram no [run 47537787858](https://github.com/Trivia-Growth/Francescapp/actions/runs/47537787858) para `666de97f`. Após o merge do FR-117, falta confirmar a CI com base `main` e concluir a prova conectada por perfil. O nível GAS é registrado na revisão do caso.
 - Escopo local. Migration reservada `20261211200000`, a conferir e renumerar acima da main no merge. A release depende da integração do FR-117 e das operações autorizadas à parte.
 
 ## J13 · Tour de primeiro acesso (branch `claude/j13-tour-primeiro-acesso`)
