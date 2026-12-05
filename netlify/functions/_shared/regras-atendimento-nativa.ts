@@ -1,5 +1,9 @@
 import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
-import { respostaRegrasAtendimentoPrivadaSchema } from '../../../packages/contracts/src/regras-atendimento.ts';
+import {
+  itemComoFuncionaSchema,
+  regraAtendimentoSchema,
+  respostaRegrasAtendimentoPrivadaSchema,
+} from '../../../packages/contracts/src/regras-atendimento.ts';
 import {
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
@@ -98,7 +102,23 @@ export async function consultarRegrasAtendimentoNativa(
       atual.identidade.session_id.toLowerCase() !== identidade.session_id
     )
       return erro('nao_autenticado');
-    return { ok: true as const, dados: resposta.dados, request_id: requestId };
+    // Uma linha editorial inválida não invalida canais de ajuda nem outras publicações.
+    const incluirAcolhimento = new URL(request.url).search === '?acolhimento=1';
+    const dadosPublicados = resposta.dados.flatMap((item) => {
+      if (
+        item &&
+        typeof item === 'object' &&
+        'chave' in item &&
+        typeof item.chave === 'string' &&
+        item.chave.startsWith('ffcm.acolhimento.')
+      ) {
+        if (!incluirAcolhimento) return [];
+        const publicado = itemComoFuncionaSchema.safeParse(item);
+        return publicado.success ? [publicado.data] : [];
+      }
+      return [regraAtendimentoSchema.parse(item)];
+    });
+    return { ok: true as const, dados: dadosPublicados, request_id: requestId };
   } catch {
     return erro('servico_indisponivel');
   }

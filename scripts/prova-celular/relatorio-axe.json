@@ -1,6 +1,6 @@
 {
   "resumo": {
-    "paginas": 127,
+    "paginas": 128,
     "violacoes": 0,
     "toleradas": 0
   },
@@ -77,6 +77,11 @@
     },
     {
       "rotulo": "Acessos vazio · 320 px",
+      "violacoes": [],
+      "toleradas": []
+    },
+    {
+      "rotulo": "Acolhimento institucional",
       "violacoes": [],
       "toleradas": []
     },

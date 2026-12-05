@@ -1,3 +1,12 @@
+import {
+  chaveMembroAcolhimento,
+  chaveTextoAcolhimento,
+  textoProntoAcolhimento,
+} from '../packages/contracts/src/acolhimento.ts';
+import {
+  CamposEquipeAcolhimento,
+  lerMembroAcolhimento,
+} from './configuracao-equipe-acolhimento.tsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { classesAreaTexto, classesCampo } from './componentes/ui/campo.js';
 import {
@@ -326,7 +335,18 @@ function Ajuste({
   }, [item.versao, revisaoCampo]);
   const identificador = `configuracao-${item.chave.replace(/[^a-z0-9]+/g, '-')}`;
   const faixa = faixaDoItem(item);
-  const ajuda = [item.descricao, tipo === 'lista' && 'Escreva uma opção por linha.', faixa]
+  const membro = chaveMembroAcolhimento.test(item.chave);
+  const publicado =
+    membro && Array.isArray(item.valor) && item.valor[0] === 'autorizacao_externa_confirmada';
+  const textoPendente =
+    chaveTextoAcolhimento.test(item.chave) &&
+    typeof item.valor === 'string' &&
+    !textoProntoAcolhimento(item.valor);
+  const ajuda = [
+    item.descricao,
+    tipo === 'lista' && !membro && 'Escreva uma opção por linha.',
+    faixa,
+  ]
     .filter(Boolean)
     .join(' ');
   // Um rótulo visível por controle (SC-VIS-024-A): o título do ajuste é o `<label>`.
@@ -359,16 +379,15 @@ function Ajuste({
     if (erroCampo) definirErroCampo('');
   };
 
-  const enviar = (formulario: HTMLFormElement) => {
+  const salvar = (valor: ValorConfiguracao | undefined, controle: ControleConfiguracao) => {
     if (salvando || bloqueado || conferir || conferindo) return;
-    const controle = formulario.elements.namedItem('valor') as ControleConfiguracao | null;
-    if (!controle) return;
-    const valor = lerCampo(tipo, controle);
     if (valor === undefined || !valorCompativel(tipo, valor)) {
       definirErroCampo(
-        tipo === 'lista'
-          ? 'Escreva pelo menos uma opção, uma por linha.'
-          : 'Confira o valor informado.',
+        membro
+          ? 'Preencha nome, função e foto. Confirme a autorização antes de publicar.'
+          : tipo === 'lista'
+            ? 'Escreva pelo menos uma opção, uma por linha.'
+            : 'Confira o valor informado.',
       );
       definirAviso('');
       controle.focus();
@@ -422,82 +441,104 @@ function Ajuste({
       .finally(() => definirSalvando(false));
   };
 
-  const controle =
-    tipo === 'booleano' ? (
-      <span className="configuracao-interruptor">
-        <input
-          {...comuns}
-          type="checkbox"
-          className="h-5 w-5 flex-none accent-primaria"
-          defaultChecked={item.valor === true}
-          disabled={salvando}
-          onChange={(evento) => {
-            definirLigado(evento.currentTarget.checked);
-            marcarAlteracao(evento.currentTarget);
-          }}
-        />
-        <span aria-hidden="true">{ligado ? 'Ativado' : 'Desativado'}</span>
-      </span>
-    ) : tipo === 'numero' ? (
+  const enviar = (formulario: HTMLFormElement) => {
+    const controle = formulario.elements.namedItem('valor') as ControleConfiguracao | null;
+    if (controle)
+      salvar(membro ? lerMembroAcolhimento(formulario) : lerCampo(tipo, controle), controle);
+  };
+
+  const controle = membro ? (
+    <CamposEquipeAcolhimento
+      item={item}
+      id={identificador}
+      descritores={descritores}
+      invalido={Boolean(erroCampo)}
+      bloqueado={salvando || bloqueado || conferindo}
+      aoAlterar={() => {
+        aoAlterar(true);
+        definirErroCampo('');
+      }}
+    />
+  ) : tipo === 'booleano' ? (
+    <span className="configuracao-interruptor">
       <input
         {...comuns}
-        type="number"
-        inputMode="decimal"
-        className={classesCampo(Boolean(erroCampo), 'configuracao-controle-curto')}
-        // A faixa vem do catálogo do banco (migration `20261128100000`), não da tela:
-        // aqui ela só é APRESENTADA. Quem recusa valor fora da faixa é o banco; sem
-        // isto a pessoa só descobriria a faixa ao receber a recusa.
-        min={typeof item.minimo === 'number' ? item.minimo : undefined}
-        max={typeof item.maximo === 'number' ? item.maximo : undefined}
-        defaultValue={original}
-        readOnly={salvando}
-        onChange={(evento) => marcarAlteracao(evento.currentTarget)}
-      />
-    ) : opcoesConhecidas ? (
-      <SelecaoAprimorada
-        {...comuns}
-        aria-labelledby={`${identificador}-rotulo`}
-        defaultValue={original}
+        type="checkbox"
+        className="h-5 w-5 flex-none accent-primaria"
+        defaultChecked={item.valor === true}
         disabled={salvando}
-        onChange={(evento) => marcarAlteracao(evento.currentTarget)}
-      >
-        {foraDaLista === null ? null : (
-          <option value={foraDaLista}>{`${foraDaLista} (fora da lista atual)`}</option>
-        )}
-        {(item.opcoes ?? []).map((opcao) => (
-          <option key={opcao} value={opcao}>
-            {opcao}
-          </option>
-        ))}
-      </SelecaoAprimorada>
-    ) : tipo === 'texto' ? (
-      <input
-        {...comuns}
-        type="text"
-        maxLength={600}
-        className={classesCampo(Boolean(erroCampo))}
-        defaultValue={original}
-        readOnly={salvando}
-        onChange={(evento) => marcarAlteracao(evento.currentTarget)}
+        onChange={(evento) => {
+          definirLigado(evento.currentTarget.checked);
+          marcarAlteracao(evento.currentTarget);
+        }}
       />
-    ) : (
-      <textarea
-        {...comuns}
-        rows={4}
-        placeholder="Uma opção por linha"
-        className={classesAreaTexto(Boolean(erroCampo))}
-        defaultValue={original}
-        readOnly={salvando}
-        onChange={(evento) => marcarAlteracao(evento.currentTarget)}
-      />
-    );
+      <span aria-hidden="true">{ligado ? 'Ativado' : 'Desativado'}</span>
+    </span>
+  ) : tipo === 'numero' ? (
+    <input
+      {...comuns}
+      type="number"
+      inputMode="decimal"
+      className={classesCampo(Boolean(erroCampo), 'configuracao-controle-curto')}
+      // A faixa vem do catálogo do banco (migration `20261128100000`), não da tela:
+      // aqui ela só é APRESENTADA. Quem recusa valor fora da faixa é o banco; sem
+      // isto a pessoa só descobriria a faixa ao receber a recusa.
+      min={typeof item.minimo === 'number' ? item.minimo : undefined}
+      max={typeof item.maximo === 'number' ? item.maximo : undefined}
+      defaultValue={original}
+      readOnly={salvando}
+      onChange={(evento) => marcarAlteracao(evento.currentTarget)}
+    />
+  ) : opcoesConhecidas ? (
+    <SelecaoAprimorada
+      {...comuns}
+      aria-labelledby={`${identificador}-rotulo`}
+      defaultValue={original}
+      disabled={salvando}
+      onChange={(evento) => marcarAlteracao(evento.currentTarget)}
+    >
+      {foraDaLista === null ? null : (
+        <option value={foraDaLista}>{`${foraDaLista} (fora da lista atual)`}</option>
+      )}
+      {(item.opcoes ?? []).map((opcao) => (
+        <option key={opcao} value={opcao}>
+          {opcao}
+        </option>
+      ))}
+    </SelecaoAprimorada>
+  ) : tipo === 'texto' ? (
+    <input
+      {...comuns}
+      type="text"
+      maxLength={600}
+      className={classesCampo(Boolean(erroCampo))}
+      defaultValue={original}
+      readOnly={salvando}
+      onChange={(evento) => marcarAlteracao(evento.currentTarget)}
+    />
+  ) : (
+    <textarea
+      {...comuns}
+      rows={4}
+      placeholder="Uma opção por linha"
+      className={classesAreaTexto(Boolean(erroCampo))}
+      defaultValue={original}
+      readOnly={salvando}
+      onChange={(evento) => marcarAlteracao(evento.currentTarget)}
+    />
+  );
 
   return (
     <Formulario aoEnviar={enviar} noValidate className="configuracao-ajuste">
       <div className="configuracao-ajuste-contexto">
-        <label id={`${identificador}-rotulo`} htmlFor={identificador}>
-          {item.rotulo}
-        </label>
+        {membro ? (
+          <h3>{item.rotulo}</h3>
+        ) : (
+          <label id={`${identificador}-rotulo`} htmlFor={identificador}>
+            {item.rotulo}
+          </label>
+        )}
+        {textoPendente ? <p>A preencher</p> : null}
         {ajuda ? <p id={`${identificador}-ajuda`}>{ajuda}</p> : null}
       </div>
       <div className="configuracao-ajuste-controle">
@@ -522,8 +563,20 @@ function Ajuste({
             disabled={conferir || conferindo}
             aria-disabled={bloqueado || conferir || conferindo}
           >
-            Salvar
+            {membro ? 'Publicar integrante' : 'Salvar'}
           </Botao>
+          {publicado ? (
+            <Botao
+              peso="secundario"
+              disabled={salvando || bloqueado || conferir || conferindo}
+              aoAtivar={() => {
+                const controle = document.getElementById(identificador) as HTMLInputElement | null;
+                if (controle) salvar(['retirado'], controle);
+              }}
+            >
+              Retirar da galeria
+            </Botao>
+          ) : null}
           {conferir || mudouNoServidor ? (
             <Botao
               peso="secundario"

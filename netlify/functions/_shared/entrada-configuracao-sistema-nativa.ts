@@ -1,3 +1,7 @@
+import {
+  chaveMembroAcolhimento,
+  membroAcolhimentoSchema,
+} from '../../../packages/contracts/src/acolhimento.ts';
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
@@ -86,7 +90,12 @@ export function criarEntradaConfiguracaoSistemaNativa(dependencias: Dependencias
           const corpo = contratosRotas.gravarConfiguracaoSistema.entrada.safeParse(
             JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)),
           );
-          if (!corpo.success) return erro('entrada_invalida');
+          if (
+            !corpo.success ||
+            (chaveMembroAcolhimento.test(corpo.data.configuracao_chave) &&
+              !membroAcolhimentoSchema.safeParse(corpo.data.valor).success)
+          )
+            return erro('entrada_invalida');
           comando = { operacao: 'gravar', ...corpo.data };
         } catch {
           void leitor.cancel().catch(() => {});

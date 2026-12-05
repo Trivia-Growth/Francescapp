@@ -350,6 +350,11 @@ case "$modo" in
     funcao=${2:?funcao}
     shift 2
     usar_slot "$(slot_atual)"
+    # O e2e inteiro sob a trava do slot (a contraprova da agenda mexe em grants do banco).
+    eval "detida=\${$(marcador_de "$slot"):-}"
+    if [ "$detida" != 1 ]; then
+      exec "$local_dir/com-trava.sh" "$(trava_de "$slot")" "$local_dir/guarda-local.sh" "$0" e2e "$lote" "$funcao" "$@"
+    fi
     exigir_dono
     "$local_dir/com-trava.sh" "$(trava_de "$slot")" "$edge" fixture "$lote"
     # Complementos do e2e (ex.: agenda Google) sobre a fixture do lote; só dados fictícios.
@@ -361,11 +366,40 @@ case "$modo" in
     # Identidade Google que o stub devolve: a da pessoa 2 da fixture da sessão (profissional).
     export FFCM_STUB_GOOGLE_SUB="${FFCM_STUB_GOOGLE_SUB:-google-10000000-0000-4000-8000-000000000002}"
     [ -f "$raiz/web/dist/index.html" ] || (cd "$raiz" && pnpm run -s build:web)
+    servidor=
+    log=
+    concedentes=
+    grant_agenda() {
+      docker exec "supabase_db_$FFCM_PILHA_PROJETO" psql -X -q -U "$1" -d postgres -v ON_ERROR_STOP=1 -c "$2" >/dev/null
+    }
+    limpar_e2e() {
+      resultado=$?
+      [ -z "$servidor" ] || kill "$servidor" 2>/dev/null || :
+      [ -z "$log" ] || rm -f -- "$log"
+      for concedente in $concedentes; do
+        grant_agenda "$concedente" 'grant select (id) on vault.secrets to ffcmapp_agenda_vault_owner' || resultado=1
+      done
+      exit "$resultado"
+    }
+    trap limpar_e2e EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
+    if [ "${FFCM_E2E_AGENDA_SEM_SELECT_ID:-}" = 1 ]; then
+      # Revoga apenas os grants locais da coluna id e restaura cada concessão na saída.
+      concedentes=$(docker exec "supabase_db_$FFCM_PILHA_PROJETO" psql -X -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c \
+        "select distinct grantor from information_schema.column_privileges where table_schema = 'vault' and table_name = 'secrets' and column_name = 'id' and grantee = 'ffcmapp_agenda_vault_owner' and privilege_type = 'SELECT'")
+      [ -n "$concedentes" ] || { echo 'pilha: não há grant de id para a contraprova.' >&2; exit 1; }
+      for concedente in $concedentes; do
+        grant_agenda "$concedente" 'revoke select (id) on vault.secrets from ffcmapp_agenda_vault_owner'
+      done
+      [ "$(docker exec "supabase_db_$FFCM_PILHA_PROJETO" psql -X -At -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c \
+        "select has_column_privilege('ffcmapp_agenda_vault_owner', 'vault.secrets', 'id', 'SELECT')")" = f ] ||
+        { echo 'pilha: contraprova sem efeito (select (id) segue concedido).' >&2; exit 1; }
+    fi
     mkdir -p "$tmp_base"
     log=$(mktemp "$tmp_base/servidor.XXXXXXXX")
     FFCM_APP_ORIGIN="https://localhost:$porta" FFCM_SERVIDOR_LOCAL_PORTA=$porta "$0" servir "$funcao" "$@" >"$log" 2>&1 9>&- &
     servidor=$!
-    trap 'kill "$servidor" 2>/dev/null || :; rm -f -- "$log"' EXIT
     for _ in $(seq 1 60); do
       grep -q 'servidor-local:' "$log" && break
       kill -0 "$servidor" 2>/dev/null || { cat "$log"; exit 1; }
