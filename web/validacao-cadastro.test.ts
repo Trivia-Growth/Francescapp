@@ -50,6 +50,7 @@ it('identifica e limpa erros nos campos de preferência e nascimento sem enviar 
   elemento<HTMLInputElement>('password').value = 'senha-ficticia';
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
+  elemento('new-patient-link').click();
   await vi.waitFor(() =>
     expect(document.querySelector<HTMLButtonElement>('[data-acao="encerrar"]')).not.toBeNull(),
   );

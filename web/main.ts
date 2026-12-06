@@ -450,12 +450,13 @@ function adotarPreleitura<D>(recurso: readonly string[]): Promise<D> | undefined
  *  modo. Sem id guardado, sem perfil da equipe confirmado nesta sessão ou fora das rotas da
  *  equipe, nada sai antes. */
 function anteciparAbertura(): void {
-  if (!perfilPresumidoDaEquipe()) return;
+  const perfil = perfilPresumidoDaEquipe();
+  if (!perfil) return;
   const rota = lerRota();
   const carteira = rota.tipo === 'carteira' && !listaRicaHabilitada;
   // A abertura administrativa lê a ficha pelo id. A de profissional ainda usa a projeção
   // da carteira (nome e preferência), pois a edição administrativa exige outra alçada.
-  if ((rota.tipo === 'ficha' && perfilPresumidoDaEquipe() === 'profissional') || carteira)
+  if ((rota.tipo === 'ficha' && perfil === 'profissional') || carteira)
     anteciparLeitura(recursoCarteira(), () => api.listarPacientes());
   if (rota.tipo === 'carteira')
     anteciparLeitura(recursoResumoCarteira, () =>
@@ -2938,7 +2939,9 @@ function abrirFicha(
         }),
       );
       casca.atualizarNavegacao({ caso: navegacaoDoCaso });
-      if (gestor && pediuGestao) void aberta.selecionar(secao, { confirmar: false });
+      // O comando da nova renderização conhece as abas que acabaram de entrar no índice.
+      ficha = comando.current;
+      if (gestor && pediuGestao) void ficha?.selecionar(secao, { confirmar: false });
     });
   }
   // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
@@ -5643,6 +5646,7 @@ async function abrirFichaPelaRota(): Promise<void> {
     }
     if (atalho) await api.confirmarVinculoPaciente(rota.id, signal);
     if (!atual()) return;
+    if (podeLerEdicao && (!rota.secao || rota.secao === 'visao')) sondarCadastro();
     const edicaoInicial =
       !emMemoria && podeLerEdicao
         ? await api.consultarPaciente(rota.id, signal).catch((erro: unknown) => {

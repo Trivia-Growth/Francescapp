@@ -172,6 +172,21 @@ it('acrescenta a Gestão depois de confirmar o papel sem reler a Visão', async 
   expect(chamadas.filter(({ pathname }) => pathname === `${base}/linha-tempo`)).toHaveLength(1);
 });
 
+it('abre o relatório por link direto quando a gestão é confirmada', async () => {
+  preparar(`#paciente/${ana}/relatorio-mensal`, ({ pathname }) =>
+    pathname === '/api/meus-casos'
+      ? envelope({
+          motivos_disponiveis: false,
+          revisao_disponivel: false,
+          casos: [{ paciente_id: ana, paciente_nome: 'Ana fictícia', papel: 'titular' }],
+        })
+      : undefined,
+  );
+  await montarCascaParaTeste();
+  await ficha().findByText('Relatório à família');
+  expect(location.hash).toBe(`#paciente/${ana}/relatorio-mensal`);
+});
+
 it('Enter no link canônico leva o foco ao título da Ficha ao abrir o histórico', async () => {
   preparar(`#paciente/${ana}/visao`, () => undefined);
   await montarCascaParaTeste();
