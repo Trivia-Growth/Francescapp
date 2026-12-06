@@ -302,7 +302,7 @@ A tarefa 1.1 mostrou que o portão de autorização já está copiado dentro de 
 - **Retrato** pela tela só quando a ficha abre na Visão; noutra seção, a rota dele (a tela inteira não vale o retrato). A leitura de edição da Administradora continua a da abertura pelo id (#274).
 - **Sem remontar:** o adaptador vive fora da árvore React (por abertura), e a chegada de `meus-casos` (Gestão tardia) não remonta a Visão (teste do #274 mantido).
 - **Plano** na Visão com até 20 objetivos vem da tela; com mais, a rota do Plano (que traz o cursor). **Documentos** na Visão sem o compartilhamento do Drive (`carregando` não entra na Visão; a seção Documentos confere).
-- **Banco:** a prova conectada achou o bloco Plano recusado sem a linha `ffcm.plano.ativo` no catálogo, onde a rota o entrega; a migration `20261214400000` tira essa exigência do bloco (o Andamento continua exigindo, como Etapas).
+- **Banco:** a prova conectada achou o bloco Plano recusado sem a linha `ffcm.plano.ativo` no catálogo, onde a rota o entrega; a migration `20261214420000` tira essa exigência do bloco (o Andamento continua exigindo, como Etapas).
 
 ## Decisões confirmadas pela coordenação (06/12/2026, dentro do aprovado pelo dono)
 
