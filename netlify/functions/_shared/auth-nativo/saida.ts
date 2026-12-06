@@ -1,6 +1,7 @@
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './cliente.ts';
+import { criarContextoAuthNativo } from './cliente.ts';
+import { verificarTokenAcesso } from './autenticacao-pedido.ts';
 
 export async function encerrarSessaoNativa(request: Request, fonte: FonteDeConfiguracao) {
   const requestId = crypto.randomUUID();
@@ -50,12 +51,11 @@ export async function encerrarSessaoNativa(request: Request, fonte: FonteDeConfi
       }
     }
     if (texto.trim() !== '{}') return erro('entrada_invalida', 422);
-    const identidade = await contexto.cliente.auth.getUser();
-    if (identidade.error)
-      return credencialAuthRejeitada(identidade.error)
+    const token = await verificarTokenAcesso(contexto, { cookiesAlterados: 'ignorar' });
+    if (token.estado !== 'autenticado')
+      return token.estado === 'nao_autenticado'
         ? erro('nao_autenticado', 401)
         : erro('servico_indisponivel', 503);
-    if (!identidade.data.user) return erro('nao_autenticado', 401);
     const resultado = await contexto.cliente
       .schema('api')
       .rpc('encerrar_sessao_nativa', { p_session_id: alvo, p_request_id: requestId });

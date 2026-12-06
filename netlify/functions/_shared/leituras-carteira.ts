@@ -7,7 +7,8 @@ import {
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
 import { assinaturasLeiturasCarteiraRpc } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
-import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 const resumo = contratosRotas.consultarResumoCarteira;
 const vinculo = contratosRotas.confirmarVinculoPaciente;
@@ -43,14 +44,11 @@ export async function consultarLeiturasCarteira(
   if (caso && !caso.success) return erro('entrada_invalida');
   const pacienteId = caso?.data?.toLowerCase();
 
-  const usuario = await contexto.cliente.auth.getUser();
-  if (request.signal.aborted) return erro('servico_indisponivel');
-  if (contexto.cookiesAlterados) return erro('nao_autenticado');
-  if (usuario.error)
-    return erro(
-      credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-    );
-  if (!usuario.data.user) return erro('nao_autenticado');
+  // Pedido cancelado: o `noPrazo` de quem chama já descartou esta resposta.
+  const token = await verificarTokenAcesso(contexto, {
+    verificarCancelamento: () => request.signal.throwIfAborted(),
+  });
+  if (token.estado !== 'autenticado') return erro(token.estado);
 
   const args = { p_sessao_id: sessao.data.toLowerCase(), p_request_id: requestId };
   const api = contexto.cliente.schema('api');

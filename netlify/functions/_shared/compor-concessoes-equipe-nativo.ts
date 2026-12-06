@@ -11,7 +11,7 @@ import {
 import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { calcularCandidatosConcessao } from './idempotencia-concessao-equipe.ts';
 import type { configurarIdempotenciaConcessao } from './configurar-idempotencia-concessao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
@@ -20,6 +20,7 @@ import {
   executarCriacaoConcessaoEquipe,
   executarListagemConcessoesEquipe,
 } from './executor-concessoes-equipe-nativo.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 type Dependencias = DependenciasNativas;
 type Consulta = ReturnType<typeof contratosRotas.listarConcessoes.entrada.parse>;
@@ -57,15 +58,8 @@ export async function comporListagemConcessoesEquipe(
       if (signal.aborted) throw new Error();
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
+      const token = await verificarTokenAcesso(contexto);
+      if (token.estado !== 'autenticado') return { estado: token.estado };
       const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: requestId,
         p_rota: rotaDoPedido(request),
@@ -76,7 +70,7 @@ export async function comporListagemConcessoesEquipe(
         contexto.cookiesAlterados ||
         !sessao.success ||
         !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
+        sessao.data.usuario.id !== token.usuarioId ||
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )
         return { estado: 'nao_autenticado' as const };
@@ -222,15 +216,8 @@ export async function comporCriacaoConcessaoEquipe(
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
       if (signal.aborted) return { estado: 'servico_indisponivel' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
+      const token = await verificarTokenAcesso(contexto);
+      if (token.estado !== 'autenticado') return { estado: token.estado };
       const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: requestId,
         p_rota: rotaDoPedido(request),
@@ -241,7 +228,7 @@ export async function comporCriacaoConcessaoEquipe(
         contexto.cookiesAlterados ||
         !sessao.success ||
         !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
+        sessao.data.usuario.id !== token.usuarioId ||
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )
         return { estado: 'nao_autenticado' as const };

@@ -9,13 +9,13 @@ import {
   caminhoEquipeCatalogo,
   equipeCatalogoSchema,
 } from '../../../packages/contracts/src/equipe-caso.ts';
-import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { decifrarNomesEquipe, profissionalRpcSchema } from './agenda-operacao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
-import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
+import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 /** J4b (FR-103): domínio `equipe-caso` da agregadora `api` (exceção E12, sem função legada).
  * Catálogo de profissionais para o CM responsável escolher a quem conceder acesso. A RPC prova
@@ -79,30 +79,16 @@ export async function atenderEquipeCasoCom(
   const { signal } = request;
 
   // Uma autenticação por leitura (padrão das rotas GET): a sessão do pedido é a do cabeçalho.
-  const autorizar = umaAutenticacaoPorLeitura(request, async () => {
-    const usuario = await contexto.cliente.auth.getUser();
-    signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return 'nao_autenticado' as const;
-    if (usuario.error)
-      return credencialAuthRejeitada(usuario.error)
-        ? ('nao_autenticado' as const)
-        : ('servico_indisponivel' as const);
-    if (!usuario.data.user) return 'nao_autenticado' as const;
-    const atual = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-      p_request_id: crypto.randomUUID(),
-      p_rota: rotaDoPedido(request),
-    });
-    signal.throwIfAborted();
-    if (atual.error) return 'servico_indisponivel' as const;
-    const sessao = sessaoNativaSchema.safeParse(atual.data);
-    return !contexto.cookiesAlterados &&
-      sessao.success &&
-      sessao.data.usuario.ativo &&
-      sessao.data.usuario.id === usuario.data.user.id &&
-      sessao.data.session_id.toLowerCase() === alvo.data.toLowerCase()
-      ? ('autorizado' as const)
-      : ('nao_autenticado' as const);
-  });
+  const autorizar = umaAutenticacaoPorLeitura(
+    request,
+    async () =>
+      (
+        await autenticarSessaoPedido(request, contexto, {
+          alvo: alvo.data,
+          verificarCancelamento: () => signal.throwIfAborted(),
+        })
+      ).estado,
+  );
 
   try {
     const inicial = await autorizar();

@@ -27,6 +27,9 @@ insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exp
 select gen_random_uuid(), c, 'true', 'booleano', 'Medição local', 'servidor'
 from unnest(array['ffcm.documentos.ativo', 'ffcm.plano.ativo', 'ffcm.diario.ativo']) c
 on conflict (chave) do update set valor = 'true';
+-- Instruções aninhadas das funções (só na pilha local), para o custo por consulta interna.
+alter system set pg_stat_statements.track = 'all';
+select pg_reload_conf();
 SQL
 # bff-ficha: FFCM_MEDIDA_TELAS_PERFIS='["administrador","profissional"]' liga a tela da ficha.
 if [ -n "${FFCM_MEDIDA_TELAS_PERFIS:-}" ]; then
@@ -34,7 +37,8 @@ if [ -n "${FFCM_MEDIDA_TELAS_PERFIS:-}" ]; then
     "$FFCM_MEDIDA_TELAS_PERFIS" |
     docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
 fi
-[ -f web/dist/index.html ] || pnpm run -s build:web
+# Build como a produção publica a lista (VITE_FFCM_LISTA_CASOS_RICA=true), refeito a cada medição.
+VITE_FFCM_LISTA_CASOS_RICA=true pnpm run -s build:web >/dev/null
 
 interruptores=$(node -e '
 const a = require("./config/ambientes.json");

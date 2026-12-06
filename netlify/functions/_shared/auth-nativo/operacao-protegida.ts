@@ -2,6 +2,7 @@ import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidad
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { criarContextoAuthNativo } from './cliente.ts';
 import { rotaDoPedido } from './pedido.ts';
+import { verificarTokenAcesso } from './autenticacao-pedido.ts';
 
 /** A operação no banco deve autorizar novamente, de forma transacional. */
 export async function autorizarOperacaoNativa(request: Request, fonte: FonteDeConfiguracao) {
@@ -21,15 +22,13 @@ export async function autorizarOperacaoNativa(request: Request, fonte: FonteDeCo
       )
         return { estado: 'entrada_invalida' } as const;
     }
-    const identidade = await contexto.cliente.auth.getUser();
-    if (identidade.error) {
-      const erro = identidade.error;
-      if (erro.name === 'AuthSessionMissingError' || erro.status === 401 || erro.status === 403)
-        return { estado: 'nao_autenticado' } as const;
-      return { estado: 'servico_indisponivel' } as const;
-    }
-    if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' } as const;
-    if (!identidade.data.user) return { estado: 'nao_autenticado' } as const;
+    const token = await verificarTokenAcesso(contexto, {
+      cookiesAlterados: 'recusar_apos_erro',
+      credencialRecusada: (erro) =>
+        erro.name === 'AuthSessionMissingError' || erro.status === 401 || erro.status === 403,
+    });
+    if (token.estado === 'nao_autenticado') return { estado: 'nao_autenticado' } as const;
+    if (token.estado === 'servico_indisponivel') return { estado: 'servico_indisponivel' } as const;
     const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
       p_request_id: crypto.randomUUID(),
       p_rota: rotaDoPedido(request),
@@ -40,7 +39,7 @@ export async function autorizarOperacaoNativa(request: Request, fonte: FonteDeCo
     if (
       !sessao.success ||
       !sessao.data.usuario.ativo ||
-      sessao.data.usuario.id !== identidade.data.user.id ||
+      sessao.data.usuario.id !== token.usuarioId ||
       sessao.data.session_id !== alvo
     )
       return { estado: 'nao_autenticado' } as const;

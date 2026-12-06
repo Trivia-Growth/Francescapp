@@ -26,7 +26,7 @@ import {
   telaFichaSchema,
 } from '../../../packages/contracts/src/tela-ficha.ts';
 import { abrirAnamnese } from './anamnese-nativa.ts';
-import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import type { carregarCofreNativo } from './cofre-nativo.ts';
 import { DOCUMENTO_REDE_CUIDADO } from './compor-documento-paciente-nativo.ts';
 import { abrirDocumento } from './documento-caso-nativo.ts';
@@ -35,6 +35,7 @@ import { projetarRelatos, projetarRetrato } from './ficha-equipe-leitura.ts';
 import type { PortaDrive } from './google-drive.ts';
 import { abrirObjetivo } from './plano-cuidado-nativo.ts';
 import { abrirTarefas } from './tarefa-cuidado-nativo.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 /** bff-ficha, fatia 1: a ficha do caso em um pedido por tela (`GET /api/telas/ficha/:id`) e os
  * blocos de baixo sob demanda (`.../blocos?nomes=`). A RPC `api.tela_ficha*` admite a sessão uma
@@ -250,14 +251,10 @@ export async function atenderTelaFicha(
   const { signal } = request;
 
   try {
-    const usuario = await contexto.cliente.auth.getUser();
-    signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return erro('nao_autenticado');
-    if (usuario.error)
-      return erro(
-        credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-      );
-    if (!usuario.data.user) return erro('nao_autenticado');
+    const token = await verificarTokenAcesso(contexto, {
+      verificarCancelamento: () => signal.throwIfAborted(),
+    });
+    if (token.estado !== 'autenticado') return erro(token.estado);
 
     const servicos = Object.keys(interruptoresDaTela) as ServicoDaTela[];
     const precisaDrive = nomes?.includes('documentos') && portas.drive;
@@ -287,7 +284,7 @@ export async function atenderTelaFicha(
         emitido_em: new Date(agora).toISOString(),
         expira_em: new Date(agora + 30_000).toISOString(),
         request_id: requestId,
-        usuario_id: usuario.data.user.id,
+        usuario_id: token.usuarioId,
         session_id: sessaoId,
         operacao,
       },
