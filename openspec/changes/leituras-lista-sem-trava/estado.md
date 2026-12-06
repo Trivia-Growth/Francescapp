@@ -4,25 +4,23 @@
 
 ## Onde está
 
-Fatia 1 da lista. As leituras da carteira e de Etapas passaram para a porta de sessão sem trava, com prova sobre o esquema de produção e medição local. Falta a revisão independente.
+Fatia 1 da lista com as ressalvas da revisão independente tratadas. A migration foi renumerada para `20261214350000`, acima da maior da `main`, e a `main` está integrada. Ativação em curso.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.4: medição antes e depois na pilha local (slot 3), Administradora fictícia (conta Google), 5 rodadas da Lista:
-  - `POST /api/pacientes/casos`: mediana de 292 → 213 ms (−27%);
-  - soma do `rpc` por abertura: 547 → 437 ms;
-  - tela: 1.161 → 1.095 ms.
-- Evidência de banco: `pnpm run verificar:base-producao` deu exit 0. São todas as migrations novas mais todas as provas `*_producao`, incluindo a nova.
+- `tasks.md` 1.5a: ressalvas da revisão.
+- Evidência: `pnpm run verificar:base-producao` deu exit 0 depois de integrar a `main`, com todas as migrations novas e todas as provas `*_producao`.
+  - Prova principal ampliada: sessão encerrada, vínculo revogado do Profissional e da Família dedicada, Família lendo Etapas com evento e rota.
+  - Prova nova de concorrência com duas conexões reais: com a leitura em curso, outro leitor não é bloqueado e a porta antiga bloqueia. O encerramento e a revogação concorrentes **esperaram** a leitura em curso, e o pedido seguinte foi recusado.
+- Medição local de 1.4 (a migration é a mesma): `POST /api/pacientes/casos` com mediana de 292 → 213 ms.
 
 ## Próximo passo
 
-- 1.5: revisão independente; depois `verificar:ativacao` e CI.
-- Fatia 2 (`api.tela_lista`) e a fatia sistêmica (abaixo), a combinar com a coordenação.
+- 1.5b: `verificar:ativacao`, sair de draft e CI.
 
 ## Bloqueadores
 
-- Revisão independente pendente.
-- Nada em produção (pedido da coordenação, 06/12/2026).
+- Nada em produção. O release do banco vai no lote da coordenação.
 
 ## Decisões vigentes nesta mudança
 
