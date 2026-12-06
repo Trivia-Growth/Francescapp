@@ -19,8 +19,9 @@ import {
 import type { AdaptadorCifra } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { aadPublicacao, resumirTrecho, webpValido } from './acompanhamento-familia.ts';
-import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import type { carregarCofreNativo } from './cofre-nativo.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 type Decifrador = Pick<AdaptadorCifra, 'decifrar'>;
 
@@ -103,14 +104,10 @@ export async function atenderFichaEquipe(
   const projecao = rota.padrao === caminhosFichaEquipe.retrato ? 'retrato' : 'relatos';
 
   try {
-    const usuario = await contexto.cliente.auth.getUser();
-    request.signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return erro('nao_autenticado');
-    if (usuario.error)
-      return erro(
-        credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-      );
-    if (!usuario.data.user) return erro('nao_autenticado');
+    const token = await verificarTokenAcesso(contexto, {
+      verificarCancelamento: () => request.signal.throwIfAborted(),
+    });
+    if (token.estado !== 'autenticado') return erro(token.estado);
 
     const cofre = await carregarCofre();
     const entrada = { paciente_id, request_id: requestId };
@@ -121,7 +118,7 @@ export async function atenderFichaEquipe(
         emitido_em: new Date(agora).toISOString(),
         expira_em: new Date(agora + 30_000).toISOString(),
         request_id: requestId,
-        usuario_id: usuario.data.user.id,
+        usuario_id: token.usuarioId,
         session_id: sessaoId,
         operacao: `api.ficha_equipe_${projecao}`,
       },

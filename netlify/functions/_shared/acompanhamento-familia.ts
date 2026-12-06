@@ -22,12 +22,13 @@ import {
 } from '../../../packages/contracts/src/portal-familia.ts';
 import type { AdaptadorCifra } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
-import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import type { carregarCofreNativo } from './cofre-nativo.ts';
 import { lerCompromissosFamilia } from './compromissos-caso.ts';
 import { rotuloTipoCompromisso } from '../../../packages/contracts/src/compromisso-caso.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 const civil = new Intl.DateTimeFormat('sv-SE', {
   dateStyle: 'short',
@@ -190,14 +191,10 @@ export async function atenderAcompanhamentoFamilia(
 
   let escritaEnviada = false;
   try {
-    const usuario = await contexto.cliente.auth.getUser();
-    request.signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return erro('nao_autenticado');
-    if (usuario.error)
-      return erro(
-        credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-      );
-    if (!usuario.data.user) return erro('nao_autenticado');
+    const token = await verificarTokenAcesso(contexto, {
+      verificarCancelamento: () => request.signal.throwIfAborted(),
+    });
+    if (token.estado !== 'autenticado') return erro(token.estado);
 
     const publicacao = gravar
       ? gravarPublicacaoFamiliaSchema.safeParse(
@@ -234,7 +231,7 @@ export async function atenderAcompanhamentoFamilia(
           id,
           comando_id: comando_id.toLowerCase(),
           paciente_id: pacienteId,
-          autor_id: usuario.data.user.id,
+          autor_id: token.usuarioId,
         }),
       );
       entrada = {
@@ -265,7 +262,7 @@ export async function atenderAcompanhamentoFamilia(
         emitido_em: new Date(agora).toISOString(),
         expira_em: new Date(agora + 30_000).toISOString(),
         request_id: requestId,
-        usuario_id: usuario.data.user.id,
+        usuario_id: token.usuarioId,
         session_id: sessaoId,
         operacao: gravar ? 'api.gravar_publicacao_familia' : 'api.consultar_acompanhamento_familia',
       },
@@ -324,7 +321,7 @@ export async function atenderAcompanhamentoFamilia(
           cliente: contexto.cliente,
           cofre,
           keyIdAtestado,
-          usuarioId: usuario.data.user.id,
+          usuarioId: token.usuarioId,
           sessaoId,
           signal: request.signal,
         },
