@@ -213,8 +213,8 @@ type Fase<T> =
   | { fase: 'pronto'; dados: T }
   | { fase: 'erro'; erro: unknown };
 
-/** Quanto acima da vista conta como já visto (px): na prática, todo o documento acima. */
-const ACIMA_DA_VISTA_PX = 1_000_000;
+/** Sem `scrollend` no navegador, a rolagem conta como parada depois deste silêncio (ms). */
+const PARADA_DA_ROLAGEM_MS = 150;
 
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
@@ -267,19 +267,40 @@ function Bloco<T>({
     if (naVista) return;
     const alvo = sentinela.current;
     if (!alvo) return;
-    // A área observada se estende para cima: um bloco que a rolagem pulou (salto ao fim,
-    // rolagem rápida, captura da página inteira) passa direto de abaixo para acima da vista
-    // sem nunca cruzá-la, e ficaria em espera para sempre. Abaixo da vista nada muda: o bloco
-    // só lê quando entra nela. A margem vale para a rolagem da janela (a da Visão): num iframe
-    // de outra origem ou num contêiner com `overflow` próprio, o navegador a ignoraria.
-    const observador = new IntersectionObserver(
-      (entradas) => {
-        if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
-      },
-      { rootMargin: `${ACIMA_DA_VISTA_PX}px 0px 0px 0px` },
-    );
+    // Privacidade (caso aberto de passagem não lê o que não foi mostrado): durante uma
+    // rolagem em curso nada é lido. Quando a rolagem para, o bloco lê se está na vista ou se
+    // a rolagem o deixou acima dela (salto ao fim, tecla End, link, rolagem rápida), caminho
+    // em que ele vai de abaixo para acima sem cruzar a vista e o observador nunca avisaria.
+    // Sem rolagem (a página assenta e empurra o bloco para a vista), o observador avisa.
+    let rolando = false;
+    let parada: ReturnType<typeof setTimeout> | undefined;
+    const conferir = () => {
+      if (alvo.getBoundingClientRect().top < window.innerHeight) definirNaVista(true);
+    };
+    const parou = () => {
+      clearTimeout(parada);
+      rolando = false;
+      conferir();
+    };
+    const comScrollend = 'onscrollend' in window;
+    const rolou = () => {
+      rolando = true;
+      if (comScrollend) return;
+      clearTimeout(parada);
+      parada = setTimeout(parou, PARADA_DA_ROLAGEM_MS);
+    };
+    window.addEventListener('scroll', rolou, { passive: true });
+    if (comScrollend) window.addEventListener('scrollend', parou, { passive: true });
+    const observador = new IntersectionObserver((entradas) => {
+      if (!rolando && entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
+    });
     observador.observe(alvo);
-    return () => observador.disconnect();
+    return () => {
+      clearTimeout(parada);
+      window.removeEventListener('scroll', rolou);
+      window.removeEventListener('scrollend', parou);
+      observador.disconnect();
+    };
   }, [naVista]);
   const guardadasAgora = useRef(guardadas);
   guardadasAgora.current = guardadas;

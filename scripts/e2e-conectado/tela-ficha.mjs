@@ -4,7 +4,7 @@
 //
 // Passos do caderno nos pontos alterados, com casos e contas fictícios:
 // - Administradora, CM responsável e Profissional vinculado abrem a Visão de P31 em 390 e 1440
-//   px, rolam (gradual, rápida e salto ao fim) e voltam à aba: toda seção sai da espera; com a tela ligada, um pedido de tela e um de blocos, nenhuma rota de
+//   px, rolam (gradual, rápida, salto ao fim, tecla End e link) e voltam à aba: toda seção sai da espera; com a tela ligada, um pedido de tela e um de blocos, nenhuma rota de
 //   bloco antiga e nenhum bloco em erro; com ela desligada (404), as rotas por bloco, e o mesmo
 //   texto da Visão (sem regressão). Capturas de cada combinação em FFCM_MEDIDA_SAIDA.
 // - Negativos: Profissional em P32 (sem vínculo) não vê o caso; vínculo revogado entre duas
@@ -161,6 +161,53 @@ try {
         }
         window.scrollTo(0, document.body.scrollHeight);
       });
+    } else if (modo === 'end') {
+      // Tecla End.
+      // Foco fora de qualquer controle: na lista de seções, End vai à última aba (e não rola).
+      await pagina.bringToFront();
+      await pagina.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      // Uma folha modal aberta (tour de primeiro acesso) prende o teclado: fecha antes.
+      for (let i = 0; i < 3 && (await pagina.locator('[data-forma="folha"]').count()); i += 1) {
+        await pagina.keyboard.press('Escape');
+        await pagina.waitForTimeout(200);
+      }
+      // Um clique num texto da Visão, como quem lê, define a área que o teclado rola.
+      await pagina.locator('#ficha-painel h3').first().click();
+      const antes = await pagina.evaluate(() => window.scrollY);
+      await pagina.keyboard.press('End');
+      const rolou = await pagina
+        .waitForFunction((y) => window.scrollY > y, antes, { timeout: 5000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      if (!rolou) {
+        const info = await pagina.evaluate(() => {
+          const a = document.activeElement;
+          const cadeia = [];
+          for (let e = a; e; e = e.parentElement) {
+            const st = getComputedStyle(e);
+            if (/(auto|scroll)/.test(st.overflowY))
+              cadeia.push(
+                `${e.tagName}#${e.id}.${e.className} ${e.scrollHeight}/${e.clientHeight}`,
+              );
+          }
+          return {
+            ativo: `${a?.tagName}#${a?.id}`,
+            cadeia,
+            doc: document.documentElement.scrollHeight,
+          };
+        });
+        throw new Error(`End não rolou: ${JSON.stringify(info)}`);
+      }
+    } else if (modo === 'link') {
+      // Link para a última seção (como uma âncora): salto sem passar pelas do meio.
+      await pagina.evaluate(() => {
+        const secoes = document.querySelectorAll('#ficha-painel [data-bloco]');
+        secoes[secoes.length - 1]?.scrollIntoView({ block: 'start' });
+      });
     } else {
       // Salto direto ao fim da página.
       await pagina.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -196,6 +243,8 @@ try {
         ['ligada', 'gradual'],
         ['ligada', 'rapida'],
         ['ligada', 'salto'],
+        ['ligada', 'end'],
+        ['ligada', 'link'],
       ]) {
         ligarTela(modo === 'ligada');
         const { contexto, pagina, pedidos } = await abrir(
