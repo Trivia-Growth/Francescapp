@@ -193,3 +193,54 @@ it('com a primeira dobra em 404, os blocos de baixo vão direto às rotas, sem p
   expect([etapa, plano]).toEqual(['rota', 'rota']);
   expect(blocos).not.toHaveBeenCalled();
 });
+
+it('recusa da primeira dobra vale para os blocos de baixo, sem pedir blocos', async () => {
+  const recusa = new FalhaApi('sem_permissao', 403);
+  const { cliente, blocos } = montar({
+    primeira: async () => {
+      throw recusa;
+    },
+  });
+  const antiga = vi.fn(async () => 'rota');
+  const [etapa, plano] = await Promise.allSettled([
+    cliente.ler('etapa', antiga),
+    cliente.ler('plano', antiga),
+  ]);
+  expect(etapa).toMatchObject({ status: 'rejected', reason: recusa });
+  expect(plano).toMatchObject({ status: 'rejected', reason: recusa });
+  expect(blocos).not.toHaveBeenCalled();
+  expect(antiga).not.toHaveBeenCalled();
+});
+
+it('resposta de outro caso não chega a nenhum bloco', async () => {
+  const outro = '40000000-0000-4000-8000-000000000099';
+  const { cliente } = montar({
+    primeira: async () => ({
+      ...tela({ etapa: { estado: 'ok', dados: 'x' } }),
+      paciente_id: outro,
+    }),
+    blocos: async () =>
+      ({
+        versao: 1,
+        paciente_id: outro,
+        blocos: { plano: { estado: 'ok', dados: 'x' } },
+      }) as unknown as BlocosFicha,
+  });
+  const antiga = vi.fn(async () => 'rota');
+  await expect(cliente.ler('etapa', antiga)).rejects.toMatchObject({
+    codigo: 'servico_indisponivel',
+  });
+  await expect(cliente.ler('plano', antiga)).rejects.toMatchObject({
+    codigo: 'servico_indisponivel',
+  });
+  expect(antiga).not.toHaveBeenCalled();
+});
+
+it('fechar a ficha cancela os blocos de baixo ainda na fila, sem pedir blocos', async () => {
+  const { cliente, blocos } = montar();
+  const pendente = cliente.ler('plano', async () => 'rota');
+  cliente.encerrar();
+  await expect(pendente).rejects.toMatchObject({ name: 'AbortError' });
+  await new Promise((resolver) => setTimeout(resolver, 200));
+  expect(blocos).not.toHaveBeenCalled();
+});

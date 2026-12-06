@@ -92,10 +92,16 @@ export function criarTelaFichaSobDemanda(
     rejeitar: (erro: unknown) => void;
   };
   let fila: Map<NomeBlocoSobDemanda, Espera[]> | undefined;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
 
   const lerPrimeira = () => {
     primeira ??= portas.primeira(pacienteId, controle.signal).then(
-      (tela) => tela,
+      (tela) => {
+        // Defesa: uma resposta de outro caso nunca chega a um bloco deste.
+        if (tela.paciente_id.toLowerCase() !== pacienteId.toLowerCase())
+          throw new FalhaApi('servico_indisponivel');
+        return tela;
+      },
       (erro: unknown) => {
         if (!naoEncontrada(erro)) throw erro;
         portas.indisponivel.marcar();
@@ -111,13 +117,13 @@ export function criarTelaFichaSobDemanda(
       if (!fila) {
         const atual = new Map<NomeBlocoSobDemanda, Espera[]>();
         fila = atual;
-        setTimeout(() => {
+        temporizador = setTimeout(() => {
           if (fila === atual) fila = undefined;
           const nomes = [...atual.keys()];
           // Com a primeira dobra em voo, espera-se a resposta dela: 404 ali já diz que a tela
-          // está desligada, e os blocos vão direto às rotas, sem um segundo 404.
+          // está desligada, e os blocos vão direto às rotas, sem um segundo 404. Recusa da
+          // primeira dobra (401/403, rede) vale também para os blocos: sem novo pedido.
           (primeira ?? Promise.resolve(undefined))
-            .catch(() => undefined)
             .then((tela) =>
               tela === null
                 ? Promise.reject(new FalhaApi('nao_encontrado', 404))
@@ -125,6 +131,11 @@ export function criarTelaFichaSobDemanda(
             )
             .then(
               (resposta) => {
+                const deOutroCaso = resposta.paciente_id.toLowerCase() !== pacienteId.toLowerCase();
+                for (const esperas of atual.values())
+                  for (const espera of esperas)
+                    if (deOutroCaso) espera.rejeitar(new FalhaApi('servico_indisponivel'));
+                if (deOutroCaso) return;
                 for (const [chave, esperas] of atual)
                   for (const espera of esperas)
                     espera.resolver((resposta.blocos[chave] as EstadoBloco | undefined) ?? null);
@@ -174,6 +185,13 @@ export function criarTelaFichaSobDemanda(
       // Sem tela, bloco ausente ou `indisponivel`: a rota do bloco responde por si.
       return antiga();
     },
-    encerrar: () => controle.abort(),
+    encerrar: () => {
+      clearTimeout(temporizador);
+      for (const esperas of fila?.values() ?? [])
+        for (const espera of esperas)
+          espera.rejeitar(new DOMException('Ficha fechada.', 'AbortError'));
+      fila = undefined;
+      controle.abort();
+    },
   };
 }

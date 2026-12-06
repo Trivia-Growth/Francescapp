@@ -29,12 +29,12 @@ Skills: `supabase-postgres-best-practices` (schema, funções, RLS), `security-b
 Skills: `vercel-react-best-practices`.
 
 - [x] 4.1 `abrirFicha` sem esperar `GET /api/pacientes` (entregue pelo #274); Visão montada da resposta da tela; blocos sob demanda pela rota de blocos, juntando nomes no mesmo quadro; recusa do caso e de Documentos pelos caminhos atuais; caminho antigo mantido com o interruptor desligado.
-- [x] 4.2 (Vitest de integração com dublês e prova conectada em navegador, no lugar do Playwright com dublês) Playwright com dublês: por perfil, a abertura faz 1 pedido de tela e nenhum pedido de bloco antigo; rolar faz 1 pedido de blocos; 403 da tela derruba a Visão uma vez; `sem_permissao` de Documentos tira a aba; bloco `erro` mostra nova tentativa só nele; interruptor desligado mantém os pedidos antigos.
+- [x] 4.2 (Vitest de integração da Visão montada com dublês, e prova conectada em navegador, no lugar do Playwright com dublês) Playwright com dublês: por perfil, a abertura faz 1 pedido de tela e nenhum pedido de bloco antigo; rolar faz 1 pedido de blocos; 403 da tela derruba a Visão uma vez; `sem_permissao` de Documentos tira a aba; bloco `erro` mostra nova tentativa só nele; interruptor desligado mantém os pedidos antigos.
 
 ## 5. Fatia 1 · ativação
 
-- [x] 5.1 Prova conectada na pilha local (`pnpm run pilha rodar`) com as contas fictícias de Administradora, CM, Profissional com e sem vínculo e Financeiro, incluindo revogação de vínculo entre dois pedidos.
-- [x] 5.2 Medição de depois (M1, M2; M3 se possível) contra o orçamento do design.
+- [x] 5.1 (Administradora e Profissional com e sem vínculo, e revogação, no navegador; CM e Financeiro pela prova SQL `tela_ficha_producao.sql` e pela matriz, sem conta conectada nesta rodada) Prova conectada na pilha local (`pnpm run pilha rodar`) com as contas fictícias de Administradora, CM, Profissional com e sem vínculo e Financeiro, incluindo revogação de vínculo entre dois pedidos.
+- [x] 5.2 (pedidos, níveis, transações e tempo da tela; o orçamento por etapa na Edge e o tamanho da resposta não foram medidos separadamente) Medição de depois (M1, M2; M3 se possível) contra o orçamento do design.
 - [ ] 5.3 Revisão independente (`code-review`, eixos padrões e especificação, com foco em autorização e auditoria), `verificar:ativacao`, `verificar:banco --todos`, `verificar:pr`, PR pronto pelo `scripts/pr-pronto.sh`.
 - [ ] 5.4 Virada em produção, só com autorização: migration, publicação, interruptor por perfil na ordem do design, medição por passo, reversão pronta.
 

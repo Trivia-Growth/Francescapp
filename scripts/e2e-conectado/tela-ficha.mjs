@@ -232,7 +232,8 @@ try {
   ligarTela(true);
   {
     const { contexto, pagina, pedidos } = await abrir(2, 390, 844, `#paciente/${outroCaso}/visao`);
-    await pagina.waitForTimeout(500);
+    // Estado observável da recusa: a ficha some e a carteira volta.
+    await pagina.waitForFunction(() => location.hash === '#carteira');
     const caminhos = pedidos.filter((p) => p.caminho.startsWith('/api/telas/'));
     const visivel = await pagina.getByText('Marina fictícia').count();
     resultado.negativos.push({
@@ -254,7 +255,8 @@ try {
       where paciente_id='${caso}' and usuario_id='10000000-0000-4000-8000-000000000002';`);
   try {
     const { contexto, pagina, pedidos } = await abrir(2, 390, 844, `#paciente/${caso}/visao`);
-    await pagina.waitForTimeout(500);
+    // Estado observável da recusa: a ficha some e a carteira volta.
+    await pagina.waitForFunction(() => location.hash === '#carteira');
     const tela = pedidos.filter((p) => p.caminho.startsWith('/api/telas/'));
     const visivel = await pagina.locator('.visao-caso').count();
     resultado.negativos.push({

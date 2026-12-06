@@ -393,6 +393,7 @@ const preleituras = new Map<
 >();
 aoEsquecerSessao(() => {
   preleituras.clear();
+  telaFichaIndisponivel = null;
   try {
     sessionStorage.removeItem(PERFIL_DA_SESSAO);
   } catch {
@@ -857,16 +858,22 @@ let edicaoDaAbertura: { paciente: PacienteEdicao; recebidaEm: number } | undefin
 /** bff-ficha: a tela da ficha desta abertura (um pedido para a primeira dobra da Visão e um
  * por rolagem para os blocos de baixo), com as rotas por bloco como reserva. */
 let telaDaFicha: { abertura: number; paciente: string; cliente: TelaFichaSobDemanda } | null = null;
-/** Assinatura da sessão em que a tela respondeu 404 (interruptor sem o perfil). */
+/** Conta e sessão em que a tela respondeu 404 (interruptor sem o perfil); some com a sessão. */
 let telaFichaIndisponivel: string | null = null;
 
-function telaFichaDaAbertura(pacienteId: string, atual: Sessao): TelaFichaSobDemanda | undefined {
+function telaFichaDaAbertura(
+  pacienteId: string,
+  atual: Sessao,
+  abertura: number,
+): TelaFichaSobDemanda | undefined {
   if (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
     return undefined;
-  if (telaDaFicha?.abertura === consultaFicha && telaDaFicha.paciente === pacienteId)
+  // Uma composição atrasada de outra abertura não troca o adaptador da ficha aberta agora.
+  if (abertura !== consultaFicha) return undefined;
+  if (telaDaFicha?.abertura === abertura && telaDaFicha.paciente === pacienteId)
     return telaDaFicha.cliente;
   telaDaFicha?.cliente.encerrar();
-  const assinatura = assinaturaSessao(atual);
+  const assinatura = `${atual.usuario.id}:${assinaturaSessao(atual)}`;
   const cliente = criarTelaFichaSobDemanda(pacienteId, {
     primeira: (id, sinal) => api.consultarTelaFicha(id, sinal),
     blocos: (id, nomes, sinal) => api.consultarBlocosFicha(id, nomes, sinal),
@@ -877,7 +884,7 @@ function telaFichaDaAbertura(pacienteId: string, atual: Sessao): TelaFichaSobDem
       },
     },
   });
-  telaDaFicha = { abertura: consultaFicha, paciente: pacienteId, cliente };
+  telaDaFicha = { abertura, paciente: pacienteId, cliente };
   return cliente;
 }
 aoEsquecerSessao(() => {
@@ -2158,6 +2165,7 @@ function secoesDaFicha(
       descarte:
         'Sair da Visão? Se uma mudança de etapa ficou sem confirmação, confira a etapa e o histórico ao voltar.',
       compor: async (alteracaoPendente) => {
+        const aberturaDaVisao = consultaFicha;
         sondarCadastro();
         const sondagem = sondagemEdicao;
         const [{ TelaVisaoCaso }, { EtapaEAndamento }] = await Promise.all([
@@ -2169,7 +2177,7 @@ function secoesDaFicha(
         const recursoAndamento = ['visao', id, 'andamento', assinaturaSessao(atual)];
         // bff-ficha: a primeira dobra e os blocos de baixo vêm da tela; cada bloco lê a sua parte
         // uma vez, e a rota dele é a reserva (tela desligada, bloco com erro, releitura).
-        const tela = telaFichaDaAbertura(id, atual);
+        const tela = telaFichaDaAbertura(id, atual, aberturaDaVisao);
         const pelaTela = <T>(
           nome: Parameters<TelaFichaSobDemanda['ler']>[0],
           antiga: () => Promise<T>,
@@ -3000,7 +3008,7 @@ function abrirFicha(
               const antiga = () => api.consultarRetratoEquipe(paciente.id, sinal);
               // Só quando a ficha abre na Visão: noutra seção, a tela inteira não vale o retrato.
               const tela =
-                inicial === 'visao' ? telaFichaDaAbertura(paciente.id, atual) : undefined;
+                inicial === 'visao' ? telaFichaDaAbertura(paciente.id, atual, abertura) : undefined;
               return tela ? tela.ler('retrato', antiga, sinal) : antiga();
             },
             aoRecusarRetrato: (erro: unknown, sinal: AbortSignal) => {
