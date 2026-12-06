@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FalhaApi } from './api.js';
 import { hashFicha } from './ficha-paciente.js';
 import { TelaVisaoCaso, type FontesVisaoCaso } from './visao-caso.js';
@@ -752,6 +752,128 @@ it.each([false, true])('bloco abaixo da dobra aguarda a vista (guardado: %s)', a
     retangulo.mockRestore();
     vi.unstubAllGlobals();
   }
+});
+
+describe('bloco que a rolagem pulou', () => {
+  // Salto ao fim, tecla End, link ou rolagem rápida: o bloco vai de abaixo para acima da vista
+  // sem cruzá-la. Ele lê quando a rolagem PARA e ele está acima da vista; durante uma rolagem
+  // em curso nada é lido (caso aberto de passagem não lê o que não foi mostrado).
+  let topo = 5000;
+  let avisos: ((entradas: IntersectionObserverEntry[]) => void)[] = [];
+  class ObservadorFicticio {
+    constructor(callback: (entradas: IntersectionObserverEntry[]) => void) {
+      avisos.push(callback);
+    }
+    observe() {}
+    disconnect() {}
+  }
+  const naVista = () => topo + 200 > 0 && topo < window.innerHeight;
+  const rolarPara = (novo: number) => {
+    topo = novo;
+    window.dispatchEvent(new Event('scroll'));
+    // Todos os blocos se movem juntos neste modelo; cada observador é avisado.
+    for (const avisar of avisos)
+      avisar([{ isIntersecting: naVista() } as IntersectionObserverEntry]);
+  };
+  let retangulo: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    topo = 5000;
+    avisos = [];
+    vi.stubGlobal('IntersectionObserver', ObservadorFicticio);
+    retangulo = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => ({ top: topo, bottom: topo + 200 }) as DOMRect);
+  });
+  afterEach(() => {
+    retangulo.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('salto ao fim: lê quando a rolagem para (sem scrollend, pela pausa)', async () => {
+    // Navegador sem `scrollend`: some com a propriedade da cadeia de protótipos e devolve no fim.
+    let dono: object | null = window;
+    while (dono && !Object.hasOwn(dono, 'onscrollend')) dono = Object.getPrototypeOf(dono);
+    const descritor = dono ? Object.getOwnPropertyDescriptor(dono, 'onscrollend') : undefined;
+    if (dono) Reflect.deleteProperty(dono, 'onscrollend');
+    onTestFinished(() => {
+      if (dono && descritor) Object.defineProperty(dono, 'onscrollend', descritor);
+    });
+    expect('onscrollend' in window).toBe(false);
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
+    await aguardar();
+    expect(consultarTarefas).not.toHaveBeenCalled();
+    rolarPara(-8000);
+    expect(consultarTarefas).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Ligar para a família'));
+    expect(consultarTarefas).toHaveBeenCalledTimes(1);
+  });
+
+  it('com scrollend, lê no fim da rolagem', async () => {
+    if (!('onscrollend' in window)) {
+      Object.defineProperty(window, 'onscrollend', {
+        value: null,
+        configurable: true,
+        writable: true,
+      });
+      onTestFinished(() => Reflect.deleteProperty(window, 'onscrollend'));
+    }
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
+    await aguardar();
+    rolarPara(-8000);
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    expect(consultarTarefas).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('scrollend'));
+    await vi.waitFor(() => expect(consultarTarefas).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['pela pausa', false],
+    ['por scrollend', true],
+  ])('rolagem que para com o bloco abaixo da vista não lê (%s)', async (_rotulo, comScrollend) => {
+    if (!comScrollend) {
+      let dono: object | null = window;
+      while (dono && !Object.hasOwn(dono, 'onscrollend')) dono = Object.getPrototypeOf(dono);
+      const descritor = dono ? Object.getOwnPropertyDescriptor(dono, 'onscrollend') : undefined;
+      if (dono) Reflect.deleteProperty(dono, 'onscrollend');
+      onTestFinished(() => {
+        if (dono && descritor) Object.defineProperty(dono, 'onscrollend', descritor);
+      });
+    } else if (!('onscrollend' in window)) {
+      Object.defineProperty(window, 'onscrollend', {
+        value: null,
+        configurable: true,
+        writable: true,
+      });
+      onTestFinished(() => Reflect.deleteProperty(window, 'onscrollend'));
+    }
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
+    await aguardar();
+    rolarPara(3000); // ainda abaixo da vista
+    if (comScrollend) window.dispatchEvent(new Event('scrollend'));
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    expect(consultarTarefas).not.toHaveBeenCalled();
+    expect(bloco('tarefas').querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('rolagem que não para não lê, nem quando o bloco cruza a vista', async () => {
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
+    await aguardar();
+    // Passagem contínua, um passo a cada 40 ms (abaixo da pausa de parada): o bloco atravessa
+    // a vista e sai por cima sem a rolagem parar.
+    for (const passo of [3000, 1500, 400, -300, -1500, -4000]) {
+      rolarPara(passo);
+      await new Promise((resolver) => setTimeout(resolver, 40));
+      expect(consultarTarefas).not.toHaveBeenCalled();
+    }
+    // Volta para baixo da vista antes de parar: nada foi mostrado nem lido.
+    rolarPara(6000);
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    expect(consultarTarefas).not.toHaveBeenCalled();
+  });
 });
 
 it('bloco que já nasce na vista lê sem esperar o observador', async () => {
