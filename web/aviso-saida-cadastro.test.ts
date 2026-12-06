@@ -74,6 +74,7 @@ it.each(['403', 'logout'])(
       elemento<HTMLInputElement>('password').value = 'senha-ficticia';
       elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
       await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
+      elemento('new-patient-link').click();
     };
     await vi.waitFor(() =>
       expect(elemento<HTMLFieldSetElement>('login-fields').disabled).toBe(false),
@@ -169,6 +170,7 @@ it('avisa antes de sair durante cadastro sem confirmação sem persistir dados p
   elemento<HTMLInputElement>('password').value = 'senha-ficticia';
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
+  elemento('new-patient-link').click();
   await vi.waitFor(() => expect(document.querySelector('[data-acao="encerrar"]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('[data-acao="encerrar"]')?.click();
   await vi.waitFor(() => expect(elemento<HTMLButtonElement>('create-submit').disabled).toBe(false));

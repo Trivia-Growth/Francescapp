@@ -217,6 +217,11 @@ it('na Central, a falha dos indicadores não derruba os casos em atenção', asy
     expect(home?.textContent).toContain('Os indicadores de operação estão indisponíveis.'),
   );
   expect(home?.textContent).toContain('Nenhum caso pede atenção agora.');
+  await vi.waitFor(() => {
+    const indicador = document.getElementById('avisos-indicador');
+    expect(indicador?.hidden).toBe(false);
+    expect(indicador?.textContent).toBe(String(avisos.nao_lidos));
+  });
   expect(document.getElementById('patients-view')?.hidden).toBe(false);
 });
 
