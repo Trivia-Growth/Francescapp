@@ -1,6 +1,7 @@
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './cliente.ts';
+import { criarContextoAuthNativo } from './cliente.ts';
+import { verificarTokenAcesso } from './autenticacao-pedido.ts';
 
 /** Preparação privada: não registrar rota antes da validação integrada. */
 export async function encerrarSessaoFamiliarPrivada(request: Request, fonte: FonteDeConfiguracao) {
@@ -51,12 +52,11 @@ export async function encerrarSessaoFamiliarPrivada(request: Request, fonte: Fon
       }
     }
     if (texto.trim() !== '{}') return erro('entrada_invalida', 422);
-    const identidade = await contexto.cliente.auth.getUser();
-    if (identidade.error)
-      return credencialAuthRejeitada(identidade.error)
+    const token = await verificarTokenAcesso(contexto, { cookiesAlterados: 'ignorar' });
+    if (token.estado !== 'autenticado')
+      return token.estado === 'nao_autenticado'
         ? erro('nao_autenticado', 401)
         : erro('servico_indisponivel', 503);
-    if (!identidade.data.user) return erro('nao_autenticado', 401);
     // Encerrar é a saída comum: `api.encerrar_sessao_nativa` já exige que a sessão
     // seja a do próprio token e audita o evento, e é a única liberada à aplicação.
     // O wrapper familiar permanece privado por checar apenas o método da sessão,

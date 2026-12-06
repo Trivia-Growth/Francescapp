@@ -5,16 +5,16 @@ import {
   criarErroPublicoSemCampos,
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
-import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { paginaVinculosProfissionaisSchema as pagina } from '../../../packages/contracts/src/vinculos-profissionais.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
-import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 import {
   configurarDependenciasNativas,
   type DependenciasNativas,
 } from './configurar-dependencias-nativas.ts';
+import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 const resposta = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), dados: pagina, request_id: uuidSchema }).strict(),
@@ -89,23 +89,10 @@ export function criarRotaVinculosProfissionais(
       const contexto = criarContextoAuthNativo(request, ambiente);
       const alvo = request.headers.get('x-sessao');
       const autorizar = umaAutenticacaoPorLeitura(request, async () => {
-        if (!uuidSchema.safeParse(alvo).success) return false;
-        const usuario = await contexto.cliente.auth.getUser();
-        if (usuario.error || !usuario.data.user || contexto.cookiesAlterados) return false;
-        const atual = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-          p_request_id: crypto.randomUUID(),
-          p_rota: rotaDoPedido(request),
-        });
-        const sessao = sessaoNativaSchema.safeParse(atual.data);
-        return (
-          !atual.error &&
-          !contexto.cookiesAlterados &&
-          sessao.success &&
-          sessao.data.usuario.ativo &&
-          // J4b: sem filtro de perfil; o banco confere a alçada no caso e audita a recusa.
-          sessao.data.usuario.id === usuario.data.user.id &&
-          sessao.data.session_id.toLowerCase() === alvo?.toLowerCase()
-        );
+        if (!alvo || !uuidSchema.safeParse(alvo).success) return false;
+        // J4b: sem filtro de perfil; o banco confere a alçada no caso e audita a recusa.
+        const autenticacao = await autenticarSessaoPedido(request, contexto, { alvo });
+        return autenticacao.estado === 'autorizado';
       });
       if (!(await autorizar())) return erro('nao_autenticado');
       const resultado = await contexto.cliente

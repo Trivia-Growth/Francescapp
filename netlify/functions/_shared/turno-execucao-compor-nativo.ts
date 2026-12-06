@@ -7,7 +7,7 @@ import {
   turnoExecucaoHttp,
   type ComandoExecucaoTurno,
 } from '../../../packages/contracts/src/turno-execucao-http.ts';
-import { criarContextoAuthNativo, credencialAuthRejeitada } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { carregarConfiguracaoServidor } from './configuracao-servidor.ts';
@@ -16,6 +16,7 @@ import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { operarExecucaoTurno } from './turno-execucao-nativo.ts';
 import { lerFonteCasoAutorizada } from './turno-execucao-fontes-caso.ts';
 import { lerFontesCasoPdf } from './turno-execucao-caso-pdf.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 export type DependenciasExecucaoTurno = {
   fonte: FonteDeConfiguracao;
   pool: ConexaoCofrePostgres;
@@ -57,16 +58,8 @@ export async function comporExecucaoTurno(
       verificar();
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      verificar();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
+      const token = await verificarTokenAcesso(contexto, { verificarCancelamento: verificar });
+      if (token.estado !== 'autenticado') return { estado: token.estado };
       let resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
         p_rota: rotaDoPedido(request),
@@ -82,7 +75,7 @@ export async function comporExecucaoTurno(
       if (
         !sessao.success ||
         !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
+        sessao.data.usuario.id !== token.usuarioId ||
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )
         return { estado: 'nao_autenticado' as const };

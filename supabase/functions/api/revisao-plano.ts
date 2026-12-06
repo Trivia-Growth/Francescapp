@@ -9,16 +9,14 @@ import {
   lembreteRevisaoPlanoSchema,
   revisaoPlanoSchema,
 } from '../../../packages/contracts/src/revisao-plano.ts';
-import {
-  criarContextoAuthNativo,
-  credencialAuthRejeitada,
-} from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
 import { carregarCofreNativo } from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import { lerJsonAte8KiB } from '../../../netlify/functions/_shared/ler-json-ate-8-kib.ts';
 import type { AtenderDominio } from '../_shared/edge/agregadora.ts';
 import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
+import { verificarTokenAcesso } from '../../../netlify/functions/_shared/auth-nativo/autenticacao-pedido.ts';
 
 const erros = z.object({ erro: z.object({ codigo: z.enum(codigosErro) }).strict() }).strict();
 const lembretesPrivados = lembreteRevisaoPlanoSchema
@@ -62,14 +60,10 @@ export function criarRotaRevisaoPlano(fonte: FonteDeConfiguracao): AtenderDomini
           return erro('entrada_invalida');
         }
       }
-      const usuario = await contexto.cliente.auth.getUser();
-      signal.throwIfAborted();
-      if (contexto.cookiesAlterados) return erro('nao_autenticado');
-      if (usuario.error)
-        return erro(
-          credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-        );
-      if (!usuario.data.user) return erro('nao_autenticado');
+      const token = await verificarTokenAcesso(contexto, {
+        verificarCancelamento: () => signal.throwIfAborted(),
+      });
+      if (token.estado !== 'autenticado') return erro(token.estado);
 
       const operacao = comando?.acao ?? (lembretes ? 'lembretes' : 'consultar');
       const pacienteId = paciente.data?.toLowerCase();
@@ -90,7 +84,7 @@ export function criarRotaRevisaoPlano(fonte: FonteDeConfiguracao): AtenderDomini
             emitido_em: new Date(agora).toISOString(),
             expira_em: new Date(agora + 30_000).toISOString(),
             request_id: requestId,
-            usuario_id: usuario.data.user.id,
+            usuario_id: token.usuarioId,
             session_id: sessaoId,
             operacao: `api.revisao_plano.${operacao}`,
           },

@@ -13,7 +13,8 @@ import {
   marcaPortalFamiliaSchema,
 } from '../../../packages/contracts/src/portal-familia.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
-import { credencialAuthRejeitada, type criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 export async function atenderPortalFamilia(
   request: Request,
@@ -48,14 +49,11 @@ export async function atenderPortalFamilia(
   if (marcar ? !corte?.success : url.searchParams.size !== 0 && cursor === null)
     return erro('entrada_invalida');
 
-  const usuario = await contexto.cliente.auth.getUser();
-  if (request.signal.aborted) return erro('servico_indisponivel');
-  if (contexto.cookiesAlterados) return erro('nao_autenticado');
-  if (usuario.error)
-    return erro(
-      credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-    );
-  if (!usuario.data.user) return erro('nao_autenticado');
+  // Pedido cancelado: o `noPrazo` de quem chama já descartou esta resposta.
+  const token = await verificarTokenAcesso(contexto, {
+    verificarCancelamento: () => request.signal.throwIfAborted(),
+  });
+  if (token.estado !== 'autenticado') return erro(token.estado);
 
   const resultado = await contexto.cliente.schema('api').rpc('portal_familia', {
     p_sessao_id: sessao.data.toLowerCase(),
