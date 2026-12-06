@@ -8,17 +8,15 @@ Cronômetro por etapa implementado e usado na medição local da etapa (a). Falt
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.5: medição local "antes".
+- `tasks.md` 1.6a: correções da revisão independente.
 - Evidência:
-  - `cronometro-pedido.test.ts`: 6 testes passaram.
-  - `supabase/functions/_shared`, `cofre-nativo`, `configuracao-servidor-falha` e `auth-nativo`: 536 testes passaram, 6 pulados.
-  - `deno check` de `funcao-edge.ts`, `api/index.ts` e `auth/index.ts` passou.
-  - `pnpm run verificar:rapido` passou, assim como `verificar-ambiente.mjs`.
-  - Bancada `medir-telas.sh` na pilha descartável: exit 0. Resultado no relatório da etapa (a), fora do repositório.
+  - `cronometro-pedido.test.ts`: 9 testes passaram (3 novos: método de extensão, formato antes da assinatura, OTP medido).
+  - `supabase/functions`, `auth-nativo`, `cofre-nativo` e configuração: 539 testes passaram, 6 pulados.
+  - `deno check` de `auth` e `api` passou; typecheck sem erro.
 
 ## Próximo passo
 
-- 1.6: revisão independente; depois `verificar:ativacao` e CI.
+- 1.6b: reconferência; depois `verificar:ativacao`, sair de draft e acompanhar a CI.
 
 ## Bloqueadores
 

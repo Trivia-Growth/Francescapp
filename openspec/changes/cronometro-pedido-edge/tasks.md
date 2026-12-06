@@ -5,4 +5,9 @@
 - [x] 1.3 Testes (`cronometro-pedido.test.ts`): classificação pela rota; nada de RPC, caminho ou ID no cabeçalho ou no registro; desligado não muda a resposta; pedidos simultâneos não se misturam; recusa da borda medida
 - [x] 1.4 `scripts/local/agregar-server-timing.mjs` e bancada `scripts/e2e-conectado/medir-telas.sh`/`.mjs`
 - [x] 1.5 Medição local "antes" na pilha descartável (Central, Lista e Ficha)
-- [ ] 1.6 Revisão independente e CI verde
+- [x] 1.6a Revisão independente (06/12/2026), sem bloqueante:
+  - o método no registro passou a ser fechado (`OUTRO` para os demais);
+  - os clientes GoTrue de OTP, admin e convite agora são medidos;
+  - antes da assinatura válida o cabeçalho só traz o total;
+  - o caminho desligado não embrulha nada.
+- [ ] 1.6b Reconferência, ativação e CI verde
