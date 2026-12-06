@@ -12,4 +12,5 @@
   - outro leitor livre; a porta antiga bloqueia;
   - encerramento e revogação concorrentes valem na hora, e a próxima chamada nega.
 - [x] 1.4a Revisão independente (06/12/2026): aprovada; marcador da prova de concorrência corrigido
-- [ ] 1.4b Ativação e CI verde (depois do #287)
+- [x] 1.4b `verificar:ativacao` em `c3164686` (`main` com o #287): exit 0
+- [ ] 1.4c CI verde fora de draft
