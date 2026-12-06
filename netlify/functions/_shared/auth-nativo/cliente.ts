@@ -1,4 +1,5 @@
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
+import { fetchMedido } from '../../../../supabase/functions/_shared/cronometro-pedido.ts';
 import {
   carregarConfiguracao,
   ErroConfiguracaoIndisponivel,
@@ -128,8 +129,9 @@ export function criarContextoAuthNativo(
       },
     },
     global: {
+      // Medido por etapa (auth, sessão, RPC) quando o pedido tem cronômetro (cronometro-pedido.ts).
       fetch: (input, init) =>
-        fetch(input, {
+        fetchMedido(fetch)(input, {
           ...init,
           signal: AbortSignal.any([
             request.signal,

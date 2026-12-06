@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchMedido } from '../../../../supabase/functions/_shared/cronometro-pedido.ts';
 import { uuidSchema } from '../../../../packages/contracts/src/comum.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { carregarConfiguracaoAuthNativo } from './cliente.ts';
@@ -36,7 +37,7 @@ export async function enviarConviteFamiliarNativo(
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     global: {
       fetch: (input, init) =>
-        fetch(input, {
+        fetchMedido(fetch)(input, {
           ...init,
           signal: AbortSignal.any([
             signal,
