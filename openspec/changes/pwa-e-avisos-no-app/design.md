@@ -41,6 +41,8 @@ Isso é continuidade do princípio já adotado no repositório: vazio exige cons
 
 Encerrar sessão apaga os armazenamentos do aplicativo e descarta os caches. Como D1 já impede que conteúdo autenticado entre em cache, essa limpeza é defesa em profundidade — e cobre o caso do mesmo aparelho usado por duas pessoas, que é a realidade de um plantão.
 
+A dispensa do aviso de instalação usa uma única chave local do navegador, com valor fixo, sem conta, sessão ou dados de caso. A limpeza preserva essa preferência pelo nome exato da chave.
+
 *Risco residual aceito:* o navegador pode manter cópias fora do alcance do aplicativo, como histórico ou restauração de aba. O produto não controla isso; a mitigação é não colocar conteúdo de caso onde ele seja recuperável pelo aplicativo.
 
 ### D4 — Atualização assume o controle sem esperar o fechamento

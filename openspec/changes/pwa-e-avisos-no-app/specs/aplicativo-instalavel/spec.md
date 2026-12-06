@@ -20,6 +20,14 @@ O encerramento de sessão SHALL limpar o que o aplicativo mantiver no aparelho. 
 - **WHEN** o profissional ou familiar instala o produto pelo navegador do aparelho
 - **THEN** o aplicativo aparece na tela inicial com nome e ícone próprios e abre em janela de aplicativo
 
+#### Scenario: Guia dentro de Como funciona
+- **WHEN** uma pessoa com acesso ao sistema abre Instalar o app em Como funciona
+- **THEN** o guia indica os passos para o aparelho detectado e permite escolher outro aparelho. No Android, a ação Instalar agora fica disponível quando o navegador oferece a confirmação. Em modo aplicativo, o guia informa que já está instalado.
+
+#### Scenario: Aviso dispensável no celular
+- **WHEN** uma pessoa acessa o sistema pelo navegador do celular
+- **THEN** um aviso discreto leva ao guia. A dispensa é lembrada no navegador sem vínculo com a sessão ou a identidade. Em modo aplicativo, o aviso não aparece.
+
 #### Scenario: Casca disponível sem rede
 - **WHEN** o aplicativo é aberto sem conexão
 - **THEN** a casca da interface carrega a partir do aparelho e cada área de conteúdo apresenta estado de indisponibilidade por falta de rede
