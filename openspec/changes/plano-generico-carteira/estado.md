@@ -8,6 +8,7 @@ A migration e a prova estão prontas. `verificar:base-producao`, com todas as mi
 
 ## Última tarefa concluída
 
+- `tasks.md` 1.4: medição de depois registrada nas tarefas (ganho parcial; o resto depende das conexões quentes, frente C).
 - `tasks.md` 1.3. Tempos na prova, sobre o esquema de produção, 6 chamadas por modo:
   - plano genérico: enriquecimento entre 21,7 e 24,6 ms; resumo entre 24,2 e 27,0 ms;
   - padrão: enriquecimento entre 69,3 e 183,6 ms; resumo entre 24,9 e 71,4 ms.
@@ -15,7 +16,7 @@ A migration e a prova estão prontas. `verificar:base-producao`, com todas as mi
 
 ## Próximo passo
 
-- 1.4: medição de depois. Depois, a revisão e a ativação.
+- 1.5: revisão independente e ativação.
 
 ## Bloqueadores
 
