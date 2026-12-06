@@ -14,7 +14,7 @@ Refatoração provada, revisada e com a ativação local verde. Sai de draft.
 - Como testar, passos 1 e 2: paridade verde; a mutação "aceita outro usuário" faz o retrato falhar.
 - Como testar, passo 3: `medir-telas` (pilha descartável, Administradora fictícia) no ramo e na `origin/main` dão as mesmas telas, com os mesmos pedidos, níveis, não-2xx e contagem de chamadas por etapa (Central 6, Lista 8, Ficha 12). Os não-2xx são iguais nos dois e anteriores a esta mudança. O negativo (outra sessão → 401) é coberto pelo cenário `outra_sessao` do retrato.
 - Evidência:
-  - retrato: 222 padrões, 468 pares método+padrão, 141 deles chegam ao Auth em algum cenário; idêntico ao gerado sobre a `origin/main` antes da refatoração;
+  - retrato: 224 padrões, 470 pares método+padrão (com `/api/telas/ficha` do #282, regenerado sobre a base sem a refatoração), 143 chegam ao Auth em algum cenário; idêntico ao gerado sobre a `origin/main` antes da refatoração;
   - o retrato pega mutações: trocar o resultado do cookie renovado ou ignorar o usuário da sessão fazem o teste falhar (conferido à mão, revertido);
   - 3 gerações seguidas do retrato idênticas (determinístico);
   - `vitest related` dos arquivos alterados: 67 arquivos, 371 testes, verdes;
