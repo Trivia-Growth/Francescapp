@@ -1,10 +1,8 @@
-import {
-  entradaVinculoFamiliarPrivadoSchema,
-  sessaoNativaSchema,
-} from '../../../packages/contracts/src/identidade.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
-import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { entradaVinculoFamiliarPrivadoSchema } from '../../../packages/contracts/src/identidade.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import type { configurarDependenciasNativas } from './configurar-dependencias-nativas.ts';
+import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 /** Consulta server-only desativada: ausência não autoriza repetir a concessão. */
 export async function comporConsultaVinculoFamiliarNativo(
@@ -48,37 +46,18 @@ export async function comporConsultaVinculoFamiliarNativo(
       const alvo = request.headers.get('x-sessao');
       if (!alvo || request.headers.get('origin') !== contexto.origem)
         return { estado: 'nao_autenticado' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-        p_request_id: requestId,
-        p_rota: rotaDoPedido(request),
+      const autenticacao = await autenticarSessaoPedido(request, contexto, {
+        alvo,
+        requestId: requestId,
+        verificarCancelamento,
       });
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (resultado.error) return { estado: 'servico_indisponivel' as const };
-      const sessao = sessaoNativaSchema.safeParse(resultado.data);
-      if (
-        !sessao.success ||
-        !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
-        sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
-      )
-        return { estado: 'nao_autenticado' as const };
-      if (sessao.data.usuario.perfil !== 'administrador')
-        return { estado: 'sem_permissao' as const };
+      if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };
+      const sessao = autenticacao.sessao;
+      if (sessao.usuario.perfil !== 'administrador') return { estado: 'sem_permissao' as const };
       return {
         estado: 'autorizado' as const,
-        usuarioId: sessao.data.usuario.id,
-        sessionId: sessao.data.session_id,
+        usuarioId: sessao.usuario.id,
+        sessionId: sessao.session_id,
       };
     });
     const inicial = await noPrazo(autorizar);

@@ -3,13 +3,13 @@ import {
   criarErroPublicoSemCampos,
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
-import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
-import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { processarBarreiraContatoNativa } from './barreira-contato-handler-nativo.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
+import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 type OperacaoBarreira = Parameters<typeof processarBarreiraContatoNativa>[1];
 
@@ -71,39 +71,20 @@ export async function comporBarreiraContatoNativa(
       if (!alvo) return { estado: 'entrada_invalida' as const };
       if (request.method !== 'GET' && request.headers.get('origin') !== contexto.origem)
         return { estado: 'entrada_invalida' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-        p_request_id: crypto.randomUUID(),
-        p_rota: rotaDoPedido(request),
+      const autenticacao = await autenticarSessaoPedido(request, contexto, {
+        alvo,
+        verificarCancelamento,
       });
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (resultado.error) return { estado: 'servico_indisponivel' as const };
-      const sessao = sessaoNativaSchema.safeParse(resultado.data);
+      if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };
+      const sessao = autenticacao.sessao;
       if (
-        !sessao.success ||
-        !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
-        sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
-      )
-        return { estado: 'nao_autenticado' as const };
-      if (
-        sessao.data.usuario.perfil !== 'administrador' ||
-        !sessao.data.capacidades.includes('administrar_cadastro')
+        sessao.usuario.perfil !== 'administrador' ||
+        !sessao.capacidades.includes('administrar_cadastro')
       )
         return { estado: 'sem_permissao' as const };
       return {
         estado: 'autorizado' as const,
-        identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
+        identidade: { usuario_id: sessao.usuario.id, session_id: sessao.session_id },
       };
     });
     const inicial = await noPrazo(autorizar);

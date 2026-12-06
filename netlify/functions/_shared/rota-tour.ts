@@ -12,8 +12,9 @@ import {
 } from '../../../packages/contracts/src/tour.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 const erroRpcSchema = z
   .object({
@@ -52,14 +53,10 @@ export function criarRotaTour(fonte: FonteDeConfiguracao, criarContexto = criarC
     try {
       const contexto = criarContexto(request, fonte);
       if (gravar && request.headers.get('origin') !== contexto.origem) return erro('sem_permissao');
-      const identidade = await contexto.cliente.auth.getUser();
-      request.signal.throwIfAborted();
-      if (contexto.cookiesAlterados) return erro('nao_autenticado');
-      if (identidade.error)
-        return erro(
-          credencialAuthRejeitada(identidade.error) ? 'nao_autenticado' : 'servico_indisponivel',
-        );
-      if (!identidade.data.user) return erro('nao_autenticado');
+      const token = await verificarTokenAcesso(contexto, {
+        verificarCancelamento: () => request.signal.throwIfAborted(),
+      });
+      if (token.estado !== 'autenticado') return erro(token.estado);
 
       const marca = gravar
         ? marcarTourSchema.safeParse(await lerJsonLimitado(request, 512).catch(() => null))

@@ -7,10 +7,7 @@ import {
 } from '../../../packages/contracts/src/contato-coordenacao.ts';
 import { salvarRegistroDiarioSchema } from '../../../packages/contracts/src/diario.ts';
 import { codigosErro } from '../../../packages/contracts/src/erros.ts';
-import {
-  criarContextoAuthNativo,
-  credencialAuthRejeitada,
-} from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
 import { carregarCofreNativo } from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import { metadadosAtestadoNativo } from '../../../netlify/functions/_shared/compor-pacientes-nativo.ts';
 import { prepararGravacaoDiarioNativa } from '../../../netlify/functions/_shared/diario-nativo.ts';
@@ -21,6 +18,7 @@ import type { AtenderDominio } from '../_shared/edge/agregadora.ts';
 import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
+import { verificarTokenAcesso } from '../../../netlify/functions/_shared/auth-nativo/autenticacao-pedido.ts';
 
 const erroRpc = z.object({ erro: z.object({ codigo: z.enum(codigosErro) }) });
 const dataCivil = new Intl.DateTimeFormat('sv-SE', {
@@ -61,16 +59,12 @@ export function criarRotaContatoCoordenacao(fonte: FonteDeConfiguracao): Atender
         return erro('entrada_invalida');
       }
 
-      const usuario = await contexto.cliente.auth.getUser();
-      signal.throwIfAborted();
-      if (contexto.cookiesAlterados) return erro('nao_autenticado');
-      if (usuario.error)
-        return erro(
-          credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-        );
-      if (!usuario.data.user) return erro('nao_autenticado');
+      const token = await verificarTokenAcesso(contexto, {
+        verificarCancelamento: () => signal.throwIfAborted(),
+      });
+      if (token.estado !== 'autenticado') return erro(token.estado);
       const identidade = {
-        usuario_id: usuario.data.user.id.toLowerCase(),
+        usuario_id: token.usuarioId.toLowerCase(),
         session_id: sessao.data.toLowerCase(),
       };
       const cofre = await carregarCofreNativo(

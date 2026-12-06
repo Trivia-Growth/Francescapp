@@ -1,5 +1,4 @@
 import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
-import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import { TAMANHO_MAXIMO_COMPROVANTE_BYTES } from '../../../packages/contracts/src/financeiro.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
@@ -13,8 +12,8 @@ import {
   type ComandoFinanceiro,
   type PortasFinanceiras,
 } from './financeiro-nativo.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
-import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { referenciaDriveFiscalSchema } from '../../../packages/contracts/src/financeiro-notas-fiscais.ts';
 import { carregarConfiguracaoServidor } from './configuracao-servidor.ts';
 import { lerSegredoIntegracao } from './segredo-integracao.ts';
@@ -24,6 +23,7 @@ import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarFinanceiroNativo } from './executor-financeiro-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 type Resultado = Awaited<ReturnType<typeof operarFinanceiroNativo>>;
 type CifraDoCofre = Awaited<ReturnType<typeof carregarCofreNativo>>['cifra'];
@@ -108,34 +108,15 @@ export async function comporFinanceiroNativo(
       // comprovante, que não é mutação de tabela mas grava no repositório.
       if (!alvo || (!leitura && request.headers.get('origin') !== contexto.origem))
         return { estado: 'nao_autenticado' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-        p_request_id: crypto.randomUUID(),
-        p_rota: rotaDoPedido(request),
+      const autenticacao = await autenticarSessaoPedido(request, contexto, {
+        alvo,
+        verificarCancelamento,
       });
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (resultado.error) return { estado: 'servico_indisponivel' as const };
-      const sessao = sessaoNativaSchema.safeParse(resultado.data);
-      if (
-        !sessao.success ||
-        !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
-        sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
-      )
-        return { estado: 'nao_autenticado' as const };
+      if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };
+      const sessao = autenticacao.sessao;
       return {
         estado: 'autorizado' as const,
-        identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
+        identidade: { usuario_id: sessao.usuario.id, session_id: sessao.session_id },
       };
     });
     const inicial = await noPrazo(autorizar);
