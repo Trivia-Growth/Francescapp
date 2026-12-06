@@ -21,11 +21,11 @@
  *   1. Publicar as cinco Edge Functions que recebem rewrite (`api`, `auth`, `transcricao`,
  *      `exportacoes`, `agenda-google`) com a `conferirAssinaturaProxy` que aceita as duas chaves. O site no ar segue com as regras
  *      por rota e continua passando.
- *   2. `-- --criar` com o checkout desta mudança: cria as ~42 `…PREFIXO_*`. Nenhuma órfã ainda,
- *      porque as `…ROTA_*` estão no `netlify.toml` publicado. Total ≈ 242, abaixo do teto.
+ *   2. `-- --criar` com o checkout desta mudança: cria as ~43 `…PREFIXO_*`. Nenhuma órfã ainda,
+ *      porque as `…ROTA_*` estão no `netlify.toml` publicado. Total ≈ 243, abaixo do teto.
  *   3. Publicar o site com o `netlify.toml` por prefixo. Sondas: `/` 200; 401 nas rotas que
  *      exigem sessão; 404 em `/api/<prefixo-curinga>/inexistente` (resposta da Edge).
- *   4. `-- --apagar-orfas`: as ~200 `…ROTA_*` viram órfãs e saem. Total ≈ 42.
+ *   4. `-- --apagar-orfas`: as ~200 `…ROTA_*` viram órfãs e saem. Total ≈ 43.
  *   5. PR seguinte: a Edge deixa de aceitar a chave por rota (`derivarSegredoDaRegra`) e é
  *      publicada de novo.
  * Reversão:

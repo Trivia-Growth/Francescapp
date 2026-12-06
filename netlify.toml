@@ -1271,6 +1271,14 @@
   signed = "NETLIFY_ASSINATURA_PREFIXO_7D7EB0E6DFF418C97F011FC8"
   headers = { x-region = "sa-east-1" }
 
+[[redirects]]
+  from = "/api/telas/*"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/telas/:splat"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_658F2881A4FFACF32BE6BACC"
+  headers = { x-region = "sa-east-1" }
+
 # <<< encaminhamento-api
 
 # Functions na mesma região do Supabase (São Paulo, `sa-east-1` na AWS, `gru` no Netlify), para

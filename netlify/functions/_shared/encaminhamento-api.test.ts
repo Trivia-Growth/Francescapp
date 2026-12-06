@@ -234,7 +234,7 @@ it('as variáveis de assinatura exigidas ficam abaixo do teto da produção', ()
   );
   expect(assinadasDoToml(ler('netlify.toml'))).toEqual(exigidas);
   expect(exigidas.size).toBeLessThanOrEqual(tetoVariaveisAssinatura);
-  // Número medido na virada (06/12/2026): 42 variáveis e 152 regras para 212 rotas na Edge.
+  // Número medido na virada (06/12/2026): 43 variáveis e 153 regras (com `/api/telas`) para 212 rotas na Edge.
   // Subir muito disto é sinal de prefixo misto novo, não de rota nova.
   expect(exigidas.size).toBeLessThanOrEqual(50);
   expect(regras.length).toBeLessThanOrEqual(170);
@@ -261,6 +261,7 @@ it('prefixo puro vira curinga; prefixo misto mantém uma regra explícita por ro
     // Duas Edge Functions no prefixo: cada rota mantém a sua.
     '/api/sessao → auth',
     '/api/sessao/turno → api',
+    '/api/telas/* → api',
   ]);
   const curinga = toml.parse(gerarBlocoNetlifyToml(tabela).replace(/^#.*$/gm, '')) as {
     redirects: Array<Record<string, unknown>>;
@@ -276,6 +277,20 @@ it('prefixo puro vira curinga; prefixo misto mantém uma regra explícita por ro
   expect(() =>
     regrasNetlify([{ padrao: '/api/:grupo/x', funcao: 'financeiro', destino: 'api' }]),
   ).toThrow();
+});
+
+it('/api/telas tem curinga na agregadora antes das rotas e recusa outro destino', () => {
+  const sem = regrasNetlify([]);
+  expect(sem).toEqual([{ de: '/api/telas/*', funcao: 'api', prefixo: '/api/telas' }]);
+  // Com a rota do BFF na tabela, a regra e a variável continuam as mesmas.
+  const ficha = {
+    padrao: '/api/telas/ficha/:paciente_id',
+    funcao: 'telas',
+    destino: 'api',
+  } as const;
+  expect(regrasNetlify([ficha])).toEqual(sem);
+  expect(() => regrasNetlify([{ ...ficha, destino: 'edge' }])).toThrow();
+  expect(() => regrasNetlify([{ ...ficha, destino: 'netlify' }])).toThrow();
 });
 
 it('lê o signed com aspas duplas ou simples no toml publicado', () => {

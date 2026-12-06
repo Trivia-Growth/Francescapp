@@ -163,7 +163,13 @@ function regraExplicita(rota: RotaEncaminhada): RegraNetlify {
   };
 }
 
-/** As regras do bloco, na ordem da tabela.
+/** Prefixos com regra curinga para a agregadora `api` antes de a tabela ter rotas neles, para a
+ * variável de assinatura já existir quando as rotas chegarem. `/api/telas`: rotas de tela do BFF
+ * (pedido da coordenação, 06/12/2026). Sem linha na tabela, a Edge responde 404 a tudo ali. Toda
+ * linha que entrar num prefixo reservado precisa ter destino `api`. */
+export const prefixosReservadosDaApi: readonly string[] = ['/api/telas'];
+
+/** As regras do bloco, na ordem da tabela, seguidas das dos prefixos reservados sem rota.
  *
  * Prefixo **puro** (todas as linhas da tabela sob ele vão para a mesma Edge Function, nenhuma
  * para a Netlify) vira uma regra curinga `<prefixo>/*`, antecedida da regra exata `<prefixo>`
@@ -190,6 +196,11 @@ export function regrasNetlify(
       ),
     );
   }
+  for (const prefixo of prefixosReservadosDaApi) {
+    const conjunto = destinos.get(prefixo);
+    if (conjunto && (conjunto.size !== 1 || !conjunto.has('api')))
+      throw new TypeError(`Prefixo reservado à agregadora com outro destino: ${prefixo}`);
+  }
   const puro = (prefixo: string) => {
     const conjunto = destinos.get(prefixo);
     return conjunto?.size === 1 && !conjunto.has('');
@@ -211,6 +222,8 @@ export function regrasNetlify(
     if (doPrefixo.some((outra) => outra.padrao !== prefixo))
       regras.push({ de: `${prefixo}/*`, funcao: funcaoPublicada(rota), prefixo });
   }
+  for (const prefixo of prefixosReservadosDaApi)
+    if (!emitidos.has(prefixo)) regras.push({ de: `${prefixo}/*`, funcao: 'api', prefixo });
   return regras;
 }
 
