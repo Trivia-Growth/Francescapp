@@ -10,7 +10,8 @@ Fatia sistêmica, decidida pela coordenação em 06/12/2026 e continuação de #
   - `listar` do caso: `GET /api/agenda/compromissos`;
   - `remarcacoes` do caso: `GET /api/agenda/remarcacoes`;
   - `listar` da família: `GET /api/familiar/pacientes/~/acompanhamento`, aceitando a sessão familiar dedicada.
-- As escritas `criar`, `alterar`, `decidir` e `pedir` seguem na porta com trava (D3), assim como qualquer ação desconhecida (recusada depois como `entrada_invalida`).
+- As escritas `criar`, `alterar`, `decidir` e `pedir` seguem na porta com trava (D3), assim como qualquer outra ação. Na RPC da equipe, uma ação desconhecida é recusada depois como `entrada_invalida`.
+- Ressalva preexistente, fora do escopo e sem mudança aqui: na RPC familiar, uma `acao` ausente ou nula não é `listar` nem `pedir` e cai no ramo de escrita (`20261209100000_compromissos_caso.sql`, `pedir := e->>'acao' = 'pedir'` vira nulo). A Edge sempre atesta `listar` ou `pedir`, e não há entrada HTTP conhecida que chegue a esse caminho. Esse caso fica em D3.
 - Atestado, alcance e auditoria de negócio não mudam.
 
 ## Requisitos

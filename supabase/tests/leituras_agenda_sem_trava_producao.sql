@@ -1,7 +1,8 @@
 -- Agenda e compromissos sem trava de sessão nas leituras (migration 20261214550000), sobre o esquema
 -- de produção. Mesma bateria dos PRs anteriores da fatia sistêmica: perfis e alcance, sem `FOR UPDATE`
 -- na concessão (pgrowlocks) com contraprova, negativos de sessão e de vínculo, eventos por pedido e
--- escritas (`criar`, `alterar`, `decidir`, `pedir`) ainda na porta com trava.
+-- conteúdo com dados fictícios (audiência familiar e fila) e escritas (`criar`, `alterar`, `decidir`,
+-- `pedir`) ainda na porta com trava, cada uma isolada.
 \set ON_ERROR_STOP on
 \c - supabase_admin
 begin;
@@ -10,6 +11,28 @@ insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao
 select gen_random_uuid(),c,'true','booleano','Prova agenda sem trava','servidor'
 from unnest(array['ffcm.agenda_caso.ativo','ffcm.portal_familia.ativo']) c
 on conflict (chave) do update set valor='true';
+
+-- Dados fictícios de compromissos e fila (revisão do #289): K1 publicável à família e K2 interno no
+-- caso 1; K3 no caso 2. Pedido aberto da Família em K1 (fila do CM) e outro em K3 (só a Administradora).
+set local session_replication_role = replica;
+insert into cadastro.compromisso_caso(id,paciente_id,criado_por_usuario_id) values
+ ('7f900000-0000-4000-8000-000000000001','7f300000-0000-4000-8000-000000000001','7f000000-0000-4000-8000-00000000000c'),
+ ('7f900000-0000-4000-8000-000000000002','7f300000-0000-4000-8000-000000000001','7f000000-0000-4000-8000-00000000000c'),
+ ('7f900000-0000-4000-8000-000000000003','7f300000-0000-4000-8000-000000000002','7f000000-0000-4000-8000-00000000000a');
+insert into cadastro.compromisso_caso_versao(id,compromisso_id,paciente_id,versao,tipo,profissional_usuario_id,inicio,fim,
+  modalidade,audiencia,situacao,autor_usuario_id)
+ select gen_random_uuid(),k,c,1,'sessao','7f000000-0000-4000-8000-00000000000b',
+  date_trunc('hour',statement_timestamp())+interval '3 days',date_trunc('hour',statement_timestamp())+interval '3 days 1 hour',
+  'presencial',a,'previsto','7f000000-0000-4000-8000-00000000000c'
+ from (values ('7f900000-0000-4000-8000-000000000001'::uuid,'7f300000-0000-4000-8000-000000000001'::uuid,'equipe_e_familia'),
+  ('7f900000-0000-4000-8000-000000000002'::uuid,'7f300000-0000-4000-8000-000000000001'::uuid,'equipe'),
+  ('7f900000-0000-4000-8000-000000000003'::uuid,'7f300000-0000-4000-8000-000000000002'::uuid,'equipe_e_familia')) x(k,c,a);
+insert into cadastro.pedido_remarcacao(id,compromisso_id,paciente_id,versao_compromisso,solicitante_usuario_id,motivo_cifrado) values
+ ('7f910000-0000-4000-8000-000000000001','7f900000-0000-4000-8000-000000000001','7f300000-0000-4000-8000-000000000001',1,
+  '7f000000-0000-4000-8000-0000000000e1',pg_temp.tf_env()),
+ ('7f910000-0000-4000-8000-000000000003','7f900000-0000-4000-8000-000000000003','7f300000-0000-4000-8000-000000000002',1,
+  '7f000000-0000-4000-8000-00000000000a',pg_temp.tf_env());
+set local session_replication_role = origin;
 
 create extension if not exists pgrowlocks with schema extensions;
 create function pg_temp.ag_modos(rot text) returns text language sql as $$
@@ -63,6 +86,15 @@ begin
  return r;
 end $$;
 
+-- Escrita medida por pedido: trava do ator antes e depois e eventos do pedido. Cada escrita usa um
+-- ator ainda sem trava, para não herdar a de uma escrita anterior (revisão do #289; desfazer a
+-- subtransação não limpa o que o `pgrowlocks` mostra).
+create function pg_temp.ag_escrita(rot text, op text, caso uuid default null) returns jsonb language plpgsql as $$
+declare antes text := pg_temp.ag_modos(rot); r jsonb := pg_temp.ag_ler(rot, op, caso);
+begin
+ return r || jsonb_build_object('antes', antes, 'depois', pg_temp.ag_modos(rot));
+end $$;
+
 do $$
 declare r jsonb; rot text; op text;
  caso1 uuid := '7f300000-0000-4000-8000-000000000001'; caso2 uuid := '7f300000-0000-4000-8000-000000000002';
@@ -97,6 +129,43 @@ begin
  if not (r->'ev') @> '[["consultar_sessao_pedido","permitido","GET /api/familiar/pacientes/~/acompanhamento"]]'
     or not (r->'ev') @> '[["api.listar_compromissos_familia","permitido"]]' then raise exception 'EVENTOS_FAMILIA %', r->'ev'; end if;
 
+ -- (2) Conteúdo com dados fictícios: audiência familiar e fila de remarcações.
+ r := pg_temp.ag_conferir('M', 'familia', caso1, 'ok');
+ if position('7f900000-0000-4000-8000-000000000001' in (r->'r')::text) = 0 then raise exception 'FAMILIA_SEM_O_PUBLICAVEL %', r; end if;
+ if position('7f900000-0000-4000-8000-000000000002' in (r->'r')::text) > 0 then raise exception 'FAMILIA_VE_O_INTERNO %', r; end if;
+ r := pg_temp.ag_conferir('C', 'listar', null, 'ok');
+ if position('7f900000-0000-4000-8000-000000000001' in (r->'r')::text) = 0
+    or position('7f900000-0000-4000-8000-000000000002' in (r->'r')::text) = 0
+    or position('7f900000-0000-4000-8000-000000000003' in (r->'r')::text) > 0 then raise exception 'CM_LISTA_FORA_DO_ALCANCE %', r; end if;
+ r := pg_temp.ag_conferir('S', 'listar', null, 'ok');
+ if position('7f900000' in (r->'r')::text) > 0 then raise exception 'SEM_VINCULO_VE_COMPROMISSO %', r; end if;
+ r := pg_temp.ag_conferir('C', 'remarcacoes', null, 'ok');
+ if position('7f910000-0000-4000-8000-000000000001' in (r->'r')::text) = 0
+    or position('7f910000-0000-4000-8000-000000000003' in (r->'r')::text) > 0 then raise exception 'FILA_DO_CM %', r; end if;
+ r := pg_temp.ag_conferir('A', 'remarcacoes', null, 'ok');
+ if position('7f910000-0000-4000-8000-000000000001' in (r->'r')::text) = 0
+    or position('7f910000-0000-4000-8000-000000000003' in (r->'r')::text) = 0 then raise exception 'FILA_DA_ADMINISTRADORA %', r; end if;
+ foreach rot in array array['P','S'] loop
+  r := pg_temp.ag_conferir(rot, 'remarcacoes', null, 'ok');
+  if position('7f910000' in (r->'r')::text) > 0 then raise exception 'FILA_SEM_GESTAO_% %', rot, r; end if;
+ end loop;
+
+ -- (5) Escritas seguem na porta com trava, cada uma medida por pedido: sem trava antes, `FOR UPDATE` depois,
+ -- evento da porta antiga e nenhum evento D2 no pedido.
+ -- Atores distintos e ainda sem trava (a Administradora fica para a contraprova e o Profissional
+ -- para os negativos). O Financeiro só é recusado depois da porta, que já travou.
+ foreach op in array array['S:criar','C:alterar','F:decidir'] loop
+  rot := split_part(op, ':', 1); op := split_part(op, ':', 2);
+  r := pg_temp.ag_escrita(rot, op);
+  if r->>'antes' ~ 'Update' or r->>'depois' !~ 'Update' then raise exception 'ESCRITA_TRAVA_% %', op, r; end if;
+  if (r->'ev') @> '[["consultar_sessao_pedido"]]' or not (r->'ev') @> '[["consultar_sessao_nativa"]]' then
+   raise exception 'ESCRITA_PORTA_% %', op, r->'ev'; end if;
+ end loop;
+ -- `pedir` com vínculo familiar vigente: a porta antiga recusa a Família e o fallback familiar a
+ -- admite; a entrada vazia é recusada depois, como `entrada_invalida`, sem evento D2.
+ r := pg_temp.ag_escrita('M', 'pedir', caso1);
+ if (r->'ev') @> '[["consultar_sessao_pedido"]]' or not (r->'ev') @> '[["consultar_sessao_nativa"]]'
+    or pg_temp.ag_estado(r->'r') <> 'erro:entrada_invalida' then raise exception 'PEDIR_PORTA %', r; end if;
 end $$;
 
 do $$
@@ -143,14 +212,6 @@ begin
  delete from auth.sessions where id='7f100000-0000-4000-8000-00000000000b';
  foreach op in array array['agenda','listar','remarcacoes'] loop perform pg_temp.ag_conferir('P', op, null, 'nao_autenticado'); end loop;
 
- -- (5) Escritas seguem na porta com trava: a sessão é conferida antes da validação da entrada.
- foreach op in array array['criar','alterar','decidir'] loop
-  r := pg_temp.ag_ler('C', op);
-  if (r->'ev') @> '[["consultar_sessao_pedido"]]' then raise exception 'ESCRITA_SEM_TRAVA % %', op, r->'ev'; end if;
-  if pg_temp.ag_modos('C') !~ 'Update' then raise exception 'ESCRITA_SEM_FOR_UPDATE % %', op, r; end if;
- end loop;
- r := pg_temp.ag_ler('M','pedir',caso1);
- if (r->'ev') @> '[["consultar_sessao_pedido"]]' then raise exception 'PEDIR_SEM_TRAVA %', r->'ev'; end if;
  -- Contraprova da detecção.
  perform pg_temp.tf_claims('A');
  set local role authenticated;
