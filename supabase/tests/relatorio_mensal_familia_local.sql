@@ -9,6 +9,7 @@
 \ir ../migrations/20261208100000_central_atencao.sql
 \ir ../migrations/20261208200000_avisos_familia.sql
 \ir ../migrations/20261213200000_relatorio_mensal_familia.sql
+\ir ../migrations/20261214100000_relatorio_mensal_objetivo_vigente_no_mes.sql
 
 begin;
 create function pg_temp.pedir(sid uuid, operacao text, entrada jsonb)
@@ -74,6 +75,14 @@ declare
   obj_interno uuid := gen_random_uuid();
   obj_outro_caso uuid := gen_random_uuid();
   mes_anterior date;
+  fim_mes_anterior timestamptz;
+  obj_revisado_antes uuid := gen_random_uuid();
+  obj_revisado_no_ultimo_instante uuid := gen_random_uuid();
+  obj_revisado_no_dia_seguinte uuid := gen_random_uuid();
+  obj_revisado_depois_do_fim uuid := gen_random_uuid();
+  obj_despublicado_no_mes uuid := gen_random_uuid();
+  obj_despublicado_depois uuid := gen_random_uuid();
+  obj_publicado_depois uuid := gen_random_uuid();
   auditoria uuid;
   relatorio uuid;
   resposta jsonb;
@@ -231,6 +240,47 @@ begin
     or position(obj_outro_caso::text in ids) > 0 then
     raise exception 'PACOTE_FORA_DO_PUBLICAVEL: %', pacote;
   end if;
+  -- Objetivo vigente no FIM do mês de competência (São Paulo), não a versão mais recente.
+  fim_mes_anterior := mes::timestamp at time zone 'America/Sao_Paulo';
+  insert into cadastro.objetivo_cuidado (id, paciente_id) values
+    (obj_revisado_antes, caso_a), (obj_revisado_no_ultimo_instante, caso_a), (obj_revisado_no_dia_seguinte, caso_a),
+    (obj_revisado_depois_do_fim, caso_a), (obj_despublicado_no_mes, caso_a), (obj_despublicado_depois, caso_a),
+    (obj_publicado_depois, caso_a);
+  insert into cadastro.objetivo_cuidado_versao
+    (id, objetivo_id, versao, versao_esperada, conteudo_cifrado, criado_por_usuario_id, visibilidade, criado_em) values
+    ('45000000-0000-4000-8000-000000000011', obj_revisado_antes, 1, null, envelope, cm, 'publica', fim_mes_anterior - interval '20 days'),
+    ('45000000-0000-4000-8000-000000000012', obj_revisado_antes, 2, 1, envelope, cm, 'publica', fim_mes_anterior - interval '5 days'),
+    ('45000000-0000-4000-8000-000000000021', obj_revisado_no_ultimo_instante, 1, null, envelope, cm, 'publica', fim_mes_anterior - interval '20 days'),
+    ('45000000-0000-4000-8000-000000000022', obj_revisado_no_ultimo_instante, 2, 1, envelope, cm, 'publica', fim_mes_anterior - interval '1 millisecond'),
+    ('45000000-0000-4000-8000-000000000031', obj_revisado_no_dia_seguinte, 1, null, envelope, cm, 'publica', fim_mes_anterior - interval '20 days'),
+    ('45000000-0000-4000-8000-000000000032', obj_revisado_no_dia_seguinte, 2, 1, envelope, cm, 'publica', fim_mes_anterior),
+    ('45000000-0000-4000-8000-000000000041', obj_revisado_depois_do_fim, 1, null, envelope, cm, 'publica', fim_mes_anterior - interval '20 days'),
+    ('45000000-0000-4000-8000-000000000042', obj_revisado_depois_do_fim, 2, 1, envelope, cm, 'publica', fim_mes_anterior + interval '3 days'),
+    ('45000000-0000-4000-8000-000000000051', obj_despublicado_no_mes, 1, null, envelope, cm, 'publica', fim_mes_anterior - interval '20 days'),
+    ('45000000-0000-4000-8000-000000000052', obj_despublicado_no_mes, 2, 1, envelope, cm, 'interna', fim_mes_anterior - interval '2 days'),
+    ('45000000-0000-4000-8000-000000000061', obj_despublicado_depois, 1, null, envelope, cm, 'publica', fim_mes_anterior - interval '20 days'),
+    ('45000000-0000-4000-8000-000000000062', obj_despublicado_depois, 2, 1, envelope, cm, 'interna', fim_mes_anterior + interval '2 days'),
+    ('45000000-0000-4000-8000-000000000071', obj_publicado_depois, 1, null, envelope, cm, 'publica', fim_mes_anterior + interval '1 day');
+  pacote := pg_temp.pedir(sid_cm, 'pacote', jsonb_build_object('paciente_id', caso_a, 'competencia', mes_anterior));
+  ids := pacote#>>'{objetivos}';
+  if jsonb_array_length(pacote->'objetivos') <> 5
+    or (select array_agg(o->>'registro_id' order by o->>'registro_id') from jsonb_array_elements(pacote->'objetivos') o)
+      is distinct from array[
+        '45000000-0000-4000-8000-000000000012', '45000000-0000-4000-8000-000000000022',
+        '45000000-0000-4000-8000-000000000031', '45000000-0000-4000-8000-000000000041',
+        '45000000-0000-4000-8000-000000000061']
+    or position(obj_despublicado_no_mes::text in ids) > 0 or position(obj_publicado_depois::text in ids) > 0
+    or position(obj_publico::text in ids) > 0 or position(obj_outro_caso::text in ids) > 0 then
+    raise exception 'OBJETIVO_FORA_DA_VERSAO_VIGENTE_NO_FIM_DO_MES: %', pacote;
+  end if;
+  -- A família nunca monta o pacote (só lê o relatório publicado, que já passou pela revisão do CM).
+  perform public.acessos_claims_fixture(familia, sid_familia, 'password');
+  if pg_temp.pedir(sid_familia, 'pacote', jsonb_build_object('paciente_id', caso_a, 'competencia', mes_anterior))
+      #>>'{erro,codigo}' is distinct from 'sem_permissao' then
+    raise exception 'FAMILIA_MONTOU_PACOTE_DO_MES_ANTERIOR';
+  end if;
+  perform public.acessos_claims_fixture(cm, sid_cm, 'password');
+
   update identidade.configuracao_sistema set valor = 'false'
     where chave in ('ffcm.diario.ativo', 'ffcm.turno.ativo', 'ffcm.portal_familia.ativo', 'ffcm.plano.ativo');
   pacote := pg_temp.pedir(sid_cm, 'pacote', alvo);
