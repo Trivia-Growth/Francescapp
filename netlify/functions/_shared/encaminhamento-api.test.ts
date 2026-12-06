@@ -278,6 +278,14 @@ it('prefixo puro vira curinga; prefixo misto mantém uma regra explícita por ro
   ).toThrow();
 });
 
+it('lê o signed com aspas duplas ou simples no toml publicado', () => {
+  expect(
+    assinadasDoToml(
+      '  signed = "NETLIFY_ASSINATURA_ROTA_A"\n  signed = \'NETLIFY_ASSINATURA_ROTA_B\'',
+    ),
+  ).toEqual(new Set(['NETLIFY_ASSINATURA_ROTA_A', 'NETLIFY_ASSINATURA_ROTA_B']));
+});
+
 it('órfã é a variável sem regra no checkout nem no deploy publicado', () => {
   const plano = planejar(
     [

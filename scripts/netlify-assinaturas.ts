@@ -33,8 +33,12 @@
  *     a Edge ainda as aceita). As `…PREFIXO_*` ficam e somem como órfãs depois.
  *   - Depois do passo 4: no checkout anterior a esta mudança, `-- --criar` recria as `…ROTA_*`
  *     com o mesmo segredo mestre; depois restaurar a publicação anterior da Netlify.
- *   - Depois do passo 5: reverter também o PR do passo 5 e publicar as Edge Functions.
- *   - Reverter a Edge (passo 1) só é seguro enquanto o site no ar usar regras por rota. */
+ *   - Depois do passo 5: primeiro reverter o PR do passo 5, publicar as cinco Edge Functions e
+ *     conferir que aceitam a chave por rota; só então recriar as `…ROTA_*` e restaurar o site.
+ *     Na ordem inversa, o site por rota chega a uma Edge que só aceita prefixo e responde 404.
+ *   - Reverter a Edge (passo 1) só é seguro enquanto o site no ar usar regras por rota.
+ *   - Não publicar o site enquanto `--apagar-orfas` roda; o script aborta se o deploy publicado
+ *     mudar entre a conferência e a remoção. */
 
 import { readFileSync } from 'node:fs';
 import {
@@ -51,7 +55,8 @@ const api = 'https://api.netlify.com/api/v1';
 
 export function assinadasDoToml(conteudo: string): Set<string> {
   return new Set(
-    [...conteudo.matchAll(/^\s*signed\s*=\s*"([A-Z0-9_]+)"/gm)].map((m) => m[1] ?? ''),
+    // Aspas duplas ou simples: o toml publicado pode ter sido escrito à mão numa reversão.
+    [...conteudo.matchAll(/^\s*signed\s*=\s*(["'])([A-Z0-9_]+)\1/gm)].map((m) => m[2] ?? ''),
   );
 }
 
@@ -161,6 +166,10 @@ async function principal() {
     console.log(`criadas: ${faltantes.length}`);
   }
   if (apagar) {
+    // Uma publicação entre a leitura acima e a remoção pode ter passado a usar uma "órfã".
+    const agora = (await (await pedir(`/sites/${site}`)).json()) as typeof dadosSite;
+    if (agora.published_deploy?.id !== publicado)
+      throw new Error('O deploy publicado mudou durante a conferência: rode de novo.');
     for (const chave of orfas)
       await pedir(`/accounts/${conta}/env/${chave}?site_id=${site}`, { method: 'DELETE' });
     console.log(`apagadas: ${orfas.length}`);

@@ -105,6 +105,11 @@ it('durante a virada aceita a chave antiga por rota, e só para a própria rota'
       { ...regra, origem: regraFicticia.origem },
     ),
   ).resolves.toBe('invalida');
+  // Vetor fixo, calculado com o código da main antes desta mudança (56d6b7e4): a chave por rota
+  // que a produção usa hoje não pode mudar durante a virada.
+  await expect(
+    derivarSegredoDaRegra(segredoProxyFicticio, 'api', '/api/financeiro/:id'),
+  ).resolves.toBe('29c6e00271c08139339c64e5025ce7b0d4c58244eb682fc02e82568503065b53');
   // O rótulo `v2` separa as chaves: a do prefixo `/api/busca` não é a da rota `/api/busca`.
   const comoRota = await derivarSegredoDaRegra(segredoProxyFicticio, 'api', '/api/busca');
   const comoPrefixo = await derivarSegredoDoPrefixo(segredoProxyFicticio, 'api', '/api/busca');
