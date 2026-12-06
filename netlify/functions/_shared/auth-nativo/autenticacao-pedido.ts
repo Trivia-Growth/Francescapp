@@ -22,9 +22,9 @@ import { verificarTokenAcessoLocal } from './token-acesso-local.ts';
  * (`callback`, `tecnica`, `interno`, `familiar`, `confirmar-email-interno`,
  * `verificar-convite-familiar`), que conferem e-mail e identidades logo depois do login, e a
  * agenda Google (`compor-agenda-google`), que lê o `sub` Google das identidades do usuário.
- * O registro de turno (`supabase/functions/_shared/registro-turno-edge.ts`) já verifica o token
- * localmente com `getClaims` e confere o `session_id` ali mesmo: fica como está até a troca da
- * verificação, que deve trazê-lo para este módulo. */
+ * O registro de turno (`supabase/functions/_shared/registro-turno-edge.ts`) confere o
+ * `session_id` ali mesmo; com `FFCM_TOKEN_LOCAL` usa `verificarTokenAcesso` daqui, e desligado
+ * segue no `getClaims` de antes. */
 
 export type ContextoAuthNativo = Pick<
   ReturnType<typeof criarContextoAuthNativo>,

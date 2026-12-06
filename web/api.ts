@@ -215,7 +215,8 @@ export async function buscarProtegido(entrada: string | URL, init: RequestInit):
   const renovacao = await renovador.renovarAoRecusar(enviadoEm);
   if (renovacao !== 'renovada') return resposta;
   if (resposta.body) void resposta.body.cancel().catch(() => undefined);
-  if (escrita && !new Headers(init.headers).has('x-chave-idempotencia'))
+  // Só chave com valor repete (R3-6): cabeçalho vazio não é idempotência.
+  if (escrita && !new Headers(init.headers).get('x-chave-idempotencia')?.trim())
     throw new FalhaApi(CODIGO_SESSAO_RENOVADA, 428);
   return fetch(entrada, init);
 }
@@ -1102,7 +1103,14 @@ export class ClienteFFCM {
         rota === 'marcarPortalFamilia';
       // O tour de primeiro acesso (J13) atende qualquer perfil, inclusive a família.
       const rotaTour = rota === 'consultarTour' || rota === 'marcarTour';
-      if (familiar && !rotaFamiliar && !rotaTour && rota !== 'buscarGlobal')
+      // A renovação do token (item 32) vale para a sessão familiar dedicada também.
+      if (
+        familiar &&
+        !rotaFamiliar &&
+        !rotaTour &&
+        rota !== 'buscarGlobal' &&
+        rota !== 'renovarAcesso'
+      )
         throw new FalhaApi('servico_indisponivel', 503);
       if (
         (!google && !interno && !tecnica && !familiar) ||

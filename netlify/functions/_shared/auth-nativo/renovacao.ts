@@ -98,13 +98,40 @@ export async function renovarAcessoNativo(
     if (atual.estado === 'invalido') return erro('nao_autenticado', 401);
     // Outra aba pode ter entrado com outra sessão: não gira nem apaga, só recusa.
     if (atual.sessionId !== sessaoAlvo) return erro('nao_autenticado', 401);
+
+    /** Admissão no banco: a mesma RPC do pedido comum, com o evento de auditoria da rota.
+     * `p_aceitar_familiar`: a sessão familiar dedicada tem admissão própria; sem ela, a RPC
+     * só tenta as regras da equipe. Não abre nada a mais: só aceita a sessão do próprio token. */
+    const admitir = async (usuarioId: string): Promise<'ok' | 'negada' | 'erro'> => {
+      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+        p_request_id: requestId,
+        p_rota: rotaDoPedido(request),
+        p_aceitar_familiar: true,
+      });
+      if (resultado.error) return 'erro';
+      const sessao = sessaoNativaSchema.safeParse(resultado.data);
+      return resultado.data !== null &&
+        sessao.success &&
+        sessao.data.usuario.ativo &&
+        sessao.data.usuario.id.toLowerCase() === usuarioId &&
+        sessao.data.session_id.toLowerCase() === sessaoAlvo
+        ? 'ok'
+        : 'negada';
+    };
+
     if (atual.estado === 'valido') {
       const agora = opcoes.agora?.() ?? Math.floor(Date.now() / 1000);
-      if (atual.expiraEm - agora > LIMIAR_RENOVACAO_SEGUNDOS)
+      if (atual.expiraEm - agora > LIMIAR_RENOVACAO_SEGUNDOS) {
+        // Com folga não gira, mas confere a sessão: saída ou revogação recusam SEMPRE, e o
+        // cookie é apagado (cenário OpenSpec "saída ou conta revogada").
+        const admissao = await admitir(atual.usuarioId);
+        if (admissao === 'erro') return erro('servico_indisponivel', 503);
+        if (admissao === 'negada') return erro('nao_autenticado', 401, apagar());
         return Response.json(
           { dados: { expira_em: atual.expiraEm, renovado: false }, request_id: requestId },
           { headers: cabecalhosBase },
         );
+      }
     }
 
     // Um único giro, num cliente SEM estado: o cliente do pedido carregaria o par antigo do
@@ -128,21 +155,9 @@ export async function renovarAcessoNativo(
     if (novo.estado !== 'valido' || novo.sessionId !== sessaoAlvo)
       return erro('nao_autenticado', 401, apagar());
 
-    // Admissão no banco: mesma RPC do pedido comum, com evento de auditoria da rota.
-    const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-      p_request_id: requestId,
-      p_rota: rotaDoPedido(request),
-    });
-    if (resultado.error) return contexto.responder(erro('servico_indisponivel', 503));
-    const sessao = sessaoNativaSchema.safeParse(resultado.data);
-    if (
-      resultado.data === null ||
-      !sessao.success ||
-      !sessao.data.usuario.ativo ||
-      sessao.data.usuario.id.toLowerCase() !== novo.usuarioId ||
-      sessao.data.session_id.toLowerCase() !== sessaoAlvo
-    )
-      return erro('nao_autenticado', 401, apagar());
+    const admissao = await admitir(novo.usuarioId);
+    if (admissao === 'erro') return contexto.responder(erro('servico_indisponivel', 503));
+    if (admissao === 'negada') return erro('nao_autenticado', 401, apagar());
     return contexto.responder(
       Response.json(
         { dados: { expira_em: novo.expiraEm, renovado: true }, request_id: requestId },

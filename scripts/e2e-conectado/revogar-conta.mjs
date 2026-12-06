@@ -41,6 +41,9 @@ const {
   FFCM_TOKEN_LOCAL: tokenLocal,
 } = process.env;
 const renovacaoLocal = tokenLocal === 'true';
+// Token da pilha com menos de 180 s de vida: a renovação gira. Com folga (R3-2), não gira,
+// mas confere a sessão no banco e recusa a revogada do mesmo jeito.
+const tokenCurto = Number(process.env.FFCM_PILHA_JWT_EXPIRY ?? 3600) < 180;
 assert.ok(supabaseUrl && anon && segredoJwt && chaveServico);
 assert.equal(new URL(supabaseUrl).hostname, '127.0.0.1', 'Só contra a pilha local.');
 const origem = `http://localhost:${porta}`;
@@ -285,10 +288,10 @@ if (renovacaoLocal) {
   assert.equal(origemAlheia.status, 422, JSON.stringify(origemAlheia.json));
   const renovacao = await renovarAcesso(conta);
   assert.equal(renovacao.status, 200, JSON.stringify(renovacao.json));
-  assert.equal(renovacao.json.dados.renovado, true);
+  assert.equal(renovacao.json.dados.renovado, tokenCurto);
   assert.equal(JSON.stringify(renovacao.json).includes(tokensDiretos.json.refresh_token), false);
   const gravados = renovacao.resposta.headers.getSetCookie();
-  assert.ok(gravados.length > 0);
+  assert.equal(gravados.length > 0, tokenCurto);
   for (const c of gravados) assert.match(c, /HttpOnly/);
   // A admissão depois do giro deixa o evento de auditoria da rota, permitido.
   assert.equal(
@@ -300,7 +303,7 @@ if (renovacaoLocal) {
   aplicarCookies(conta, renovacao.resposta);
   assert.equal((await pedir('/api/sessao', conta)).status, 200);
   console.log(
-    `1b. renovação (item 32): x-sessao alheia ${alheia.status} e origem alheia ${origemAlheia.status} sem girar; giro 200 com cookie HttpOnly e a sessão segue (200)`,
+    `1b. renovação (item 32): x-sessao alheia ${alheia.status} e origem alheia ${origemAlheia.status} sem girar; ${tokenCurto ? 'giro 200 com cookie HttpOnly' : 'com folga 200 sem girar, sessão conferida no banco'} e a sessão segue (200)`,
   );
 }
 
@@ -363,7 +366,9 @@ if (renovacaoLocal) {
     apagados.some((c) => c.startsWith(`ffcm-auth-${fluxoConta}=`) && /Max-Age=0/i.test(c)),
     JSON.stringify(apagados),
   );
-  console.log('3b. depois de revogar_conta_gerenciada: renovação 401 e cookie da sessão apagado');
+  console.log(
+    `3b. depois de revogar_conta_gerenciada: renovação 401 e cookie da sessão apagado (${tokenCurto ? 'ramo que gira' : 'ramo com folga, token ainda vigente'})`,
+  );
 }
 
 // 4. Lista e auditoria.

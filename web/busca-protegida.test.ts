@@ -101,3 +101,16 @@ it('desligada: fetch puro, sem renovação', async () => {
   expect(r.status).toBe(401);
   expect(chamadas).toEqual(['GET /api/sessao', 'GET /api/servico']);
 });
+
+it('cabeçalho de chave vazio não conta como idempotência (R3-6)', async () => {
+  const { api, chamadas } = await montar({ renovar: renovada, servico: recusa });
+  const erro = await api
+    .buscarProtegido('/api/servico', {
+      method: 'POST',
+      headers: { 'x-chave-idempotencia': ' ' },
+      body: '{}',
+    })
+    .catch((e: unknown) => e);
+  expect(api.mensagemFalha(erro)).toBe('Sua sessão foi renovada, envie de novo.');
+  expect(chamadas.filter((c) => c === 'POST /api/servico')).toHaveLength(1);
+});

@@ -143,3 +143,21 @@ describe('renovação da sessão na aba', () => {
     expect(pedidos()).toBe(0);
   });
 });
+
+it('depois de uma falha, renovação sob demanda respeita a espera (R3-5)', async () => {
+  const { relogio, renovador, pedidos } = montar([
+    'falha',
+    { expira_em: 2_000_000_000, renovado: true },
+  ]);
+  renovador.iniciar();
+  await expect(renovador.renovarAoRecusar()).resolves.toBe('indisponivel');
+  expect(pedidos()).toBe(1);
+  // Dentro dos 30 s: nem a recuperação de um 401 nem a de antes da escrita saem.
+  await relogio.avancar(10_000);
+  await expect(renovador.renovarAoRecusar()).resolves.toBe('indisponivel');
+  await renovador.garantirAntesDeEscrever();
+  expect(pedidos()).toBe(1);
+  // Passada a espera, o agendamento tenta de novo.
+  await relogio.avancar(20_000);
+  expect(pedidos()).toBe(2);
+});

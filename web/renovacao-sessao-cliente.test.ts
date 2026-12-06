@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Item 32: leitura recusada com 401 → uma renovação → uma repetição. Dados fictícios.
 const id = '10000000-0000-4000-8000-000000000001';
@@ -294,4 +294,91 @@ it('escrita com o token a menos de 3 min do fim: renova ANTES de enviar', async 
   const depoisDaLeitura = chamadas.slice(chamadas.lastIndexOf('GET /api/cadastro/barreira') + 1);
   expect(depoisDaLeitura).toEqual(['POST /api/auth/renovar', `POST /api/casos/${PACIENTE}/etapa`]);
   cliente.limpar();
+});
+
+describe('sessão familiar dedicada (R3-1)', () => {
+  const familia = {
+    session_id: '20000000-0000-4000-8000-000000000009',
+    usuario: { id, perfil: 'familia', ativo: true, versao: 1 },
+    capacidades: ['consultar_pacientes_vinculados'],
+  };
+  beforeEach(() => {
+    sessionStorage.clear();
+    sessionStorage.setItem('modo-acesso', 'familiar');
+    sessionStorage.setItem('fluxo-familiar', 'FFFFFFFFFFFFFFFFFFFFFF');
+    sessionStorage.setItem('sessao-familiar', familia.session_id);
+  });
+
+  async function montarFamilia(roteiro: Record<string, () => Response>) {
+    const chamadas: string[] = [];
+    const contagem = new Map<string, number>();
+    vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+      const chave = `${init.method} ${url.pathname}`;
+      chamadas.push(chave);
+      contagem.set(chave, (contagem.get(chave) ?? 0) + 1);
+      if (url.pathname === '/api/auth/renovar') {
+        expect(new Headers(init.headers).get('x-sessao')).toBe(familia.session_id);
+        expect(new Headers(init.headers).get('x-fluxo')).toBe('FFFFFFFFFFFFFFFFFFFFFF');
+        return renovada();
+      }
+      const resposta = roteiro[chave];
+      if (!resposta) throw new Error(`inesperado ${chave}`);
+      return resposta();
+    });
+    const api = await import('./api.js');
+    api.ligarRenovacaoSessao(true);
+    return { api, chamadas, contagem };
+  }
+
+  it('reabertura com o token vencido renova com o id da família e confirma', async () => {
+    let n = 0;
+    const { api, chamadas } = await montarFamilia({
+      'GET /api/familiar/sessao': () => (++n === 1 ? recusa() : envelope(familia)),
+    });
+    const cliente = new api.ClienteFFCM();
+    await expect(cliente.consultarSessaoFamiliar()).resolves.toMatchObject({
+      session_id: familia.session_id,
+    });
+    expect(chamadas).toEqual([
+      'GET /api/familiar/sessao',
+      'POST /api/auth/renovar',
+      'GET /api/familiar/sessao',
+    ]);
+    cliente.limpar();
+  });
+
+  it('leitura familiar recusada renova uma vez e repete', async () => {
+    let n = 0;
+    const { api, chamadas } = await montarFamilia({
+      'GET /api/familiar/sessao': () => envelope(familia),
+      'GET /api/familiar/pacientes': () =>
+        ++n === 1 ? recusa() : envelope({ itens: [], proximo_cursor: null }),
+    });
+    const cliente = new api.ClienteFFCM();
+    await cliente.consultarSessaoFamiliar();
+    await cliente.listarPacientes();
+    expect(chamadas.slice(1)).toEqual([
+      'GET /api/familiar/pacientes',
+      'POST /api/auth/renovar',
+      'GET /api/familiar/pacientes',
+    ]);
+    cliente.limpar();
+  });
+
+  it('saída familiar com o token vencido renova e encerra', async () => {
+    let n = 0;
+    const { api, chamadas } = await montarFamilia({
+      'GET /api/familiar/sessao': () => envelope(familia),
+      'POST /api/familiar/sessao/sair': () =>
+        ++n === 1 ? recusa() : envelope({ encerrada_localmente: true, pendencia_externa: false }),
+    });
+    const cliente = new api.ClienteFFCM();
+    await cliente.consultarSessaoFamiliar();
+    await expect(cliente.sairFamiliar()).resolves.toMatchObject({ encerrada_localmente: true });
+    expect(chamadas.slice(1)).toEqual([
+      'POST /api/familiar/sessao/sair',
+      'POST /api/auth/renovar',
+      'POST /api/familiar/sessao/sair',
+    ]);
+  });
 });

@@ -68,7 +68,7 @@ const valido = (expiraEm: number, sessionId = sessao): ResultadoVerificacaoToken
   expiraEm,
 });
 
-function rede(opcoes: { refresh?: 'ok' | 400 | 429; rpc?: unknown | 500 } = {}) {
+function rede(opcoes: { refresh?: 'ok' | 400 | 429; rpc?: unknown | 500; bearer?: string } = {}) {
   const chamadas: string[] = [];
   const buscar = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -93,8 +93,13 @@ function rede(opcoes: { refresh?: 'ok' | 400 | 429; rpc?: unknown | 500 } = {}) 
       });
     }
     if (url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa') {
-      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer acesso-novo');
-      expect(JSON.parse(String(init?.body))).toMatchObject({ p_rota: 'POST /api/auth/renovar' });
+      expect(new Headers(init?.headers).get('authorization')).toBe(
+        `Bearer ${opcoes.bearer ?? 'acesso-novo'}`,
+      );
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        p_rota: 'POST /api/auth/renovar',
+        p_aceitar_familiar: true,
+      });
       if (opcoes.rpc === 500) return Response.json({ message: 'falha' }, { status: 500 });
       return Response.json(opcoes.rpc);
     }
@@ -145,16 +150,42 @@ describe('POST /api/auth/renovar', () => {
     expect(chamadas).toEqual([]);
   });
 
-  it('com folga, devolve o exp sem ir ao Auth nem ao banco', async () => {
-    const chamadas = rede();
-    const resposta = await renovarAcessoNativo(pedido(), fonte, {
-      verificador: verificadorPorToken({ 'acesso-antigo': valido(agora + 600) }),
-      agora: () => agora,
+  // Com folga o par não gira, mas a sessão é conferida no banco com o token atual.
+  const comFolga = () =>
+    pedido({
+      cookie: cookieDe('acesso-antigo', 'refresh-antigo', Math.floor(Date.now() / 1000) + 600),
     });
+  const opcoesComFolga = {
+    verificador: verificadorPorToken({ 'acesso-antigo': valido(agora + 600) }),
+    agora: () => agora,
+  };
+
+  it('com folga e sessão vigente: devolve o exp sem girar e sem mexer em cookie', async () => {
+    const chamadas = rede({ rpc: sessaoAtiva, bearer: 'acesso-antigo' });
+    const resposta = await renovarAcessoNativo(comFolga(), fonte, opcoesComFolga);
     expect(resposta.status).toBe(200);
     expect((await resposta.json()).dados).toEqual({ expira_em: agora + 600, renovado: false });
     expect(resposta.headers.getSetCookie()).toEqual([]);
-    expect(chamadas).toEqual([]);
+    expect(chamadas).toEqual(['/rest/v1/rpc/consultar_sessao_pedido_nativa']);
+  });
+
+  it.each([
+    ['sessão encerrada (saída)', null],
+    ['conta revogada', { ...sessaoAtiva, usuario: { ...sessaoAtiva.usuario, ativo: false } }],
+  ])('com folga e %s: 401 e apaga o cookie, sem girar', async (_, rpc) => {
+    const chamadas = rede({ rpc, bearer: 'acesso-antigo' });
+    const resposta = await renovarAcessoNativo(comFolga(), fonte, opcoesComFolga);
+    expect(resposta.status).toBe(401);
+    expect(resposta.headers.getSetCookie()).toEqual(cookiesApagados(resposta));
+    expect(cookiesApagados(resposta).length).toBeGreaterThan(0);
+    expect(chamadas).not.toContain('/auth/v1/token');
+  });
+
+  it('com folga e banco fora: 503 sem mexer em cookie', async () => {
+    rede({ rpc: 500, bearer: 'acesso-antigo' });
+    const resposta = await renovarAcessoNativo(comFolga(), fonte, opcoesComFolga);
+    expect(resposta.status).toBe(503);
+    expect(resposta.headers.getSetCookie()).toEqual([]);
   });
 
   it('recusa x-sessao de outra sessão sem apagar o cookie (outra aba)', async () => {

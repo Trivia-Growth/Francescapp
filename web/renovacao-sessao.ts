@@ -46,6 +46,9 @@ export class RenovadorSessao {
   #emCurso: Promise<ResultadoRenovacao> | null = null;
   #alca: unknown = null;
   #falhas = 0;
+  /** Depois de uma falha de serviço, nenhuma renovação sai antes deste instante: nem o
+   * agendamento, nem a de antes da escrita, nem a da recuperação de um 401 (R3-5). */
+  #esperaAteMs = Number.NEGATIVE_INFINITY;
   #ultimaRenovadaMs = Number.NEGATIVE_INFINITY;
   #expiraEmMs: number | null = null;
   #geracao = 0;
@@ -74,6 +77,7 @@ export class RenovadorSessao {
     this.#ativo = false;
     this.#emCurso = null;
     this.#falhas = 0;
+    this.#esperaAteMs = Number.NEGATIVE_INFINITY;
     this.#ultimaRenovadaMs = Number.NEGATIVE_INFINITY;
     this.#expiraEmMs = null;
     if (this.#alca !== null) this.#relogio.cancelar(this.#alca);
@@ -90,6 +94,7 @@ export class RenovadorSessao {
   async garantirAntesDeEscrever(): Promise<void> {
     if (!this.#ativo || this.#expiraEmMs === null) return;
     if (this.#expiraEmMs - this.#relogio.agora() >= FOLGA_ANTES_DE_ESCREVER_MS) return;
+    if (!this.#emCurso && this.#relogio.agora() < this.#esperaAteMs) return;
     await (this.#emCurso ?? this.#renovar());
   }
 
@@ -100,6 +105,7 @@ export class RenovadorSessao {
     if (!this.#ativo) return Promise.resolve('encerrada');
     if (this.#ultimaRenovadaMs >= enviadoEm) return Promise.resolve('renovada');
     if (this.#emCurso) return this.#emCurso;
+    if (this.#relogio.agora() < this.#esperaAteMs) return Promise.resolve('indisponivel');
     if (this.#relogio.agora() - this.#ultimaRenovadaMs < JANELA_SEM_REPETIR_MS)
       return Promise.resolve('vigente');
     return this.#renovar();
@@ -127,11 +133,14 @@ export class RenovadorSessao {
           return 'encerrada';
         }
         this.#falhas += 1;
-        this.#agendar(Math.min(ESPERA_MINIMA_MS * 2 ** (this.#falhas - 1), ESPERA_MAXIMA_FALHA_MS));
+        const espera = Math.min(ESPERA_MINIMA_MS * 2 ** (this.#falhas - 1), ESPERA_MAXIMA_FALHA_MS);
+        this.#esperaAteMs = this.#relogio.agora() + espera;
+        this.#agendar(espera);
         return 'indisponivel';
       }
       if (geracao !== this.#geracao) return 'encerrada';
       this.#falhas = 0;
+      this.#esperaAteMs = Number.NEGATIVE_INFINITY;
       this.#expiraEmMs = resposta.expira_em * 1000;
       if (resposta.renovado) this.#ultimaRenovadaMs = this.#relogio.agora();
       this.#agendar(
