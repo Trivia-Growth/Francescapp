@@ -14,5 +14,5 @@
   - Agenda e compromissos: outro leitor livre; a porta antiga bloqueia;
   - encerramento e revogação concorrentes valem na hora, e a próxima chamada nega.
 - [x] 1.4a Revisão independente (06/12/2026): PASS com ressalvas. Corrigidos o isolamento das provas de escrita (um ator por escrita) e o conteúdo com dados fictícios. A ressalva menor da ação nula na RPC familiar ficou registrada na proposta.
-- [ ] 1.4b `verificar:ativacao`
+- [x] 1.4b `verificar:ativacao` em `f498c4fd`: exit 0 (Vitest 1378 passados; Playwright 275 passados)
 - [ ] 1.4c CI verde fora de draft
