@@ -33,11 +33,16 @@ mkdirSync(saida, { recursive: true });
 const caso = '40000000-0000-4000-8000-000000000031';
 const outroCaso = '40000000-0000-4000-8000-000000000032';
 const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
-const telas = [
+const todasAsTelas = [
   ['central', '#home'],
   ['lista', '#carteira'],
   ['ficha', `#paciente/${caso}/visao`],
 ];
+// FFCM_MEDIDA_TELAS=lista,ficha escolhe as telas (padrão: todas).
+const escolhidas = (process.env.FFCM_MEDIDA_TELAS ?? '').split(',').filter(Boolean);
+const telas = escolhidas.length
+  ? todasAsTelas.filter(([nome]) => escolhidas.includes(nome))
+  : todasAsTelas;
 
 const sql = (entrada) =>
   execFileSync(
@@ -88,22 +93,23 @@ const contadores = () => {
     from pg_stat_database where datname='postgres'`);
   const [commits, rollbacks] = linha.split('|').map(Number);
   const funcoes = Object.fromEntries(
-    sql(`select schemaname||'.'||funcname||'='||calls from pg_stat_user_functions
-      where schemaname in ('api','identidade','auth_privado')`)
+    sql(`select schemaname||'.'||funcname||'='||calls||'='||round(self_time::numeric,1)
+      from pg_stat_user_functions where schemaname in ('api','identidade','auth_privado','operacao','cadastro')`)
       .split('\n')
       .filter(Boolean)
       .map((par) => {
-        const [nomeFuncao, chamadas] = par.split('=');
-        return [nomeFuncao, Number(chamadas)];
+        const [nomeFuncao, chamadas, proprio] = par.split('=');
+        return [nomeFuncao, { n: Number(chamadas), ms: Number(proprio) }];
       }),
   );
   return { commits, rollbacks, funcoes };
 };
 const delta = (antes, depois) => {
   const funcoes = {};
-  for (const [nomeFuncao, chamadas] of Object.entries(depois.funcoes)) {
-    const diferenca = chamadas - (antes.funcoes[nomeFuncao] ?? 0);
-    if (diferenca > 0) funcoes[nomeFuncao] = diferenca;
+  for (const [nomeFuncao, { n, ms }] of Object.entries(depois.funcoes)) {
+    const anterior = antes.funcoes[nomeFuncao] ?? { n: 0, ms: 0 };
+    if (n - anterior.n > 0)
+      funcoes[nomeFuncao] = { n: n - anterior.n, ms: Math.round((ms - anterior.ms) * 10) / 10 };
   }
   return {
     commits: depois.commits - antes.commits,
@@ -169,6 +175,7 @@ try {
     await pagina.waitForLoadState('networkidle');
   }
   for (const [nomeTela, hash] of telas) {
+    sql('select extensions.pg_stat_statements_reset()');
     const medidas = [];
     for (let rodada = 0; rodada < rodadas; rodada += 1) {
       await pagina.goto(`${origem}/#ajuda`);
@@ -193,6 +200,15 @@ try {
       medidas.push({ tempo, pedidos: ordenados, niveis: Math.max(0, ...niveis), banco });
     }
     resultado.telas[nomeTela] = medidas;
+    // Instruções mais caras da tela (track = all inclui as internas das funções), por abertura.
+    writeFileSync(
+      join(saida, `instrucoes-${nomeTela}.tsv`),
+      sql(`select calls, round(total_exec_time::numeric, 1), round(mean_exec_time::numeric, 2),
+          regexp_replace(left(query, 160), '[[:space:]]+', ' ', 'g')
+        from extensions.pg_stat_statements
+        where query not ilike '%pg_stat%' and query not ilike '%track_functions%'
+        order by total_exec_time desc limit 40`),
+    );
   }
 } finally {
   await navegador.close();
@@ -219,7 +235,8 @@ for (const [nomeTela, medidas] of Object.entries(resultado.telas)) {
       }
   const funcoes = {};
   for (const medida of medidas)
-    for (const [f, n] of Object.entries(medida.banco.funcoes)) funcoes[f] = (funcoes[f] ?? 0) + n;
+    for (const [f, { n }] of Object.entries(medida.banco.funcoes))
+      funcoes[f] = (funcoes[f] ?? 0) + n;
   const k = medidas.length;
   const naoOk = medidas.flatMap((m) =>
     m.pedidos.filter((p) => !(p.status >= 200 && p.status < 300)),
