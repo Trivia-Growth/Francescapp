@@ -196,11 +196,12 @@ export function regrasNetlify(
       ),
     );
   }
-  for (const prefixo of prefixosReservadosDaApi) {
-    const conjunto = destinos.get(prefixo);
-    if (conjunto && (conjunto.size !== 1 || !conjunto.has('api')))
-      throw new TypeError(`Prefixo reservado à agregadora com outro destino: ${prefixo}`);
-  }
+  for (const rota of tabela)
+    if (
+      prefixosReservadosDaApi.includes(prefixoDaAssinatura(rota.padrao)) &&
+      rota.destino !== 'api'
+    )
+      throw new TypeError(`Prefixo reservado à agregadora com outro destino: ${rota.padrao}`);
   const puro = (prefixo: string) => {
     const conjunto = destinos.get(prefixo);
     return conjunto?.size === 1 && !conjunto.has('');
@@ -219,7 +220,10 @@ export function regrasNetlify(
     const doPrefixo = tabela.filter((outra) => prefixoDaAssinatura(outra.padrao) === prefixo);
     const exata = doPrefixo.find((outra) => outra.padrao === prefixo);
     if (exata) regras.push(regraExplicita(exata));
-    if (doPrefixo.some((outra) => outra.padrao !== prefixo))
+    if (
+      prefixosReservadosDaApi.includes(prefixo) ||
+      doPrefixo.some((outra) => outra.padrao !== prefixo)
+    )
       regras.push({ de: `${prefixo}/*`, funcao: funcaoPublicada(rota), prefixo });
   }
   for (const prefixo of prefixosReservadosDaApi)

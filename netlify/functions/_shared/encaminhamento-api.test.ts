@@ -290,6 +290,11 @@ it('/api/telas tem curinga na agregadora antes das rotas e recusa outro destino'
   } as const;
   expect(regrasNetlify([ficha])).toEqual(sem);
   expect(() => regrasNetlify([{ ...ficha, destino: 'edge' }])).toThrow();
+  expect(() => regrasNetlify([{ ...ficha, funcao: 'api', destino: 'edge' }])).toThrow();
+  // Só a rota exata no prefixo: o curinga continua.
+  expect(
+    regrasNetlify([{ padrao: '/api/telas', funcao: 'telas', destino: 'api' }]).map((r) => r.de),
+  ).toEqual(['/api/telas', '/api/telas/*']);
   expect(() => regrasNetlify([{ ...ficha, destino: 'netlify' }])).toThrow();
 });
 
