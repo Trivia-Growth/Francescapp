@@ -165,25 +165,6 @@ it('aba reaberta com sessão encerrada: uma renovação recusada e volta ao logi
   expect(chamadas).toEqual(['GET /api/sessao', 'POST /api/auth/renovar']);
 });
 
-it('escrita recusada renova em segundo plano e não é repetida', async () => {
-  const chamadas: string[] = [];
-  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
-    chamadas.push(`${init.method} ${url.pathname}`);
-    if (url.pathname === '/api/sessao') return envelope(sessao);
-    if (url.pathname === '/api/auth/renovar')
-      return envelope({ expira_em: Math.floor(Date.now() / 1000) + 900, renovado: true });
-    return recusa();
-  });
-  const { ClienteFFCM, ligarRenovacaoSessao } = await import('./api.js');
-  ligarRenovacaoSessao(true);
-  const cliente = new ClienteFFCM();
-  await cliente.consultarSessao();
-  await expect(cliente.reconhecerBarreira({ comando_id: id })).rejects.toBeInstanceOf(Error);
-  await vi.waitFor(() => expect(chamadas).toContain('POST /api/auth/renovar'));
-  expect(chamadas.filter((c) => c === 'POST /api/cadastro/barreira/reconhecer')).toHaveLength(1);
-  cliente.limpar();
-});
-
 it('saída com o token vencido renova uma vez e encerra a sessão no servidor', async () => {
   const chamadas: string[] = [];
   let saidas = 0;
@@ -209,4 +190,108 @@ it('saída com o token vencido renova uma vez e encerra a sessão no servidor', 
     'POST /api/auth/renovar',
     'POST /api/sessao/sair',
   ]);
+});
+
+// Decisão de 06/12/2026: ninguém perde o que digitou.
+const PACIENTE = '30000000-0000-4000-8000-000000000003';
+const CHAVE = 'chave-idempotencia-ficticia-0001';
+
+async function montarEscrita(roteiro: {
+  renovar: () => Response;
+  escrita: (init: RequestInit) => Response;
+  barreira?: () => Response;
+}) {
+  const chamadas: string[] = [];
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    chamadas.push(`${init.method} ${url.pathname}`);
+    if (url.pathname === '/api/sessao') return envelope(sessao);
+    if (url.pathname === '/api/auth/renovar') return roteiro.renovar();
+    if (url.pathname === '/api/cadastro/barreira') return (roteiro.barreira ?? recusa)();
+    return roteiro.escrita(init);
+  });
+  const api = await import('./api.js');
+  api.ligarRenovacaoSessao(true);
+  const cliente = new api.ClienteFFCM();
+  await cliente.consultarSessao();
+  return { api, cliente, chamadas };
+}
+const renovada = (segundos = 900) =>
+  envelope({ expira_em: Math.floor(Date.now() / 1000) + segundos, renovado: true });
+const etapaGravada = () => envelope({ etapa: 'planejamento', versao: 2 });
+type Cliente = InstanceType<Awaited<typeof import('./api.js')>['ClienteFFCM']>;
+const registrar = (cliente: Cliente) =>
+  cliente.registrarEtapa(
+    PACIENTE,
+    { etapa: 'planejamento', versao_esperada: 1 },
+    CHAVE,
+    new AbortController().signal,
+  );
+
+it('escrita com chave de idempotência: renova e repete UMA vez com a mesma chave', async () => {
+  const chaves: (string | null)[] = [];
+  let escritas = 0;
+  const { cliente, chamadas } = await montarEscrita({
+    renovar: () => renovada(),
+    escrita: (init) => {
+      chaves.push(new Headers(init.headers).get('x-chave-idempotencia'));
+      return ++escritas === 1 ? recusa() : etapaGravada();
+    },
+  });
+  await expect(registrar(cliente)).resolves.toEqual({ etapa: 'planejamento', versao: 2 });
+  expect(chamadas.filter((c) => c === 'POST /api/auth/renovar')).toHaveLength(1);
+  expect(chaves).toEqual([CHAVE, CHAVE]);
+  cliente.limpar();
+});
+
+it('escrita com chave recusada de novo depois de renovar: não repete outra vez', async () => {
+  const { cliente, chamadas } = await montarEscrita({
+    renovar: () => renovada(),
+    escrita: recusa,
+  });
+  const erro = await registrar(cliente).catch((e: unknown) => e);
+  expect((await import('./api.js')).exigeNovoAcesso(erro)).toBe(true);
+  expect(chamadas.filter((c) => c.startsWith('POST /api/casos/'))).toHaveLength(2);
+  expect(chamadas.filter((c) => c === 'POST /api/auth/renovar')).toHaveLength(1);
+  cliente.limpar();
+});
+
+it('escrita sem chave: renova, não repete, avisa e não pede nova entrada', async () => {
+  const { api, cliente, chamadas } = await montarEscrita({
+    renovar: () => renovada(),
+    escrita: recusa,
+  });
+  const erro = await cliente.reconhecerBarreira({ comando_id: id }).catch((e: unknown) => e);
+  expect(erro).toMatchObject({ codigo: api.CODIGO_SESSAO_RENOVADA });
+  expect(api.mensagemFalha(erro)).toBe('Sua sessão foi renovada, envie de novo.');
+  expect(api.exigeNovoAcesso(erro)).toBe(false);
+  expect(api.resultadoIncerto(erro)).toBe(false);
+  expect(chamadas.filter((c) => c.endsWith('/reconhecer'))).toHaveLength(1);
+  expect(chamadas.filter((c) => c === 'POST /api/auth/renovar')).toHaveLength(1);
+  // A sessão segue confirmada: a próxima leitura sai normalmente.
+  expect(cliente.sessaoPresumida()).toBe(sessao.session_id);
+  cliente.limpar();
+});
+
+it('escrita com a renovação recusada (sessão acabou): segue o 401 e pede nova entrada', async () => {
+  const { api, cliente } = await montarEscrita({ renovar: recusa, escrita: recusa });
+  const erro = await cliente.reconhecerBarreira({ comando_id: id }).catch((e: unknown) => e);
+  expect(api.exigeNovoAcesso(erro)).toBe(true);
+});
+
+it('escrita com o token a menos de 3 min do fim: renova ANTES de enviar', async () => {
+  let leituras = 0;
+  const { cliente, chamadas } = await montarEscrita({
+    // A primeira renovação (pela leitura) devolve um exp perto; a de antes da escrita, longe.
+    renovar: () =>
+      chamadas.filter((c) => c === 'POST /api/auth/renovar').length === 1
+        ? renovada(100)
+        : renovada(),
+    barreira: () => (++leituras === 1 ? recusa() : envelope(barreira)),
+    escrita: () => etapaGravada(),
+  });
+  await cliente.consultarBarreira();
+  await expect(registrar(cliente)).resolves.toEqual({ etapa: 'planejamento', versao: 2 });
+  const depoisDaLeitura = chamadas.slice(chamadas.lastIndexOf('GET /api/cadastro/barreira') + 1);
+  expect(depoisDaLeitura).toEqual(['POST /api/auth/renovar', `POST /api/casos/${PACIENTE}/etapa`]);
+  cliente.limpar();
 });

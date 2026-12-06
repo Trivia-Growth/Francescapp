@@ -187,6 +187,39 @@ function renovacaoLigada(): boolean {
   return renovacaoAtiva;
 }
 
+/** Renovador da página (o `ClienteFFCM` de `main.ts`), para os serviços HTTP que chamam a API
+ * fora do cliente. */
+let renovadorDaPagina: RenovadorSessao | null = null;
+
+/**
+ * `fetch` dos serviços protegidos (`servico-*-http.ts`, agenda) com a mesma regra do
+ * `ClienteFFCM` (item 32; decisão de 06/12/2026, ninguém perde o que digitou):
+ * - escrita com o token perto de vencer renova ANTES de sair;
+ * - 401 com a sessão confirmada: uma renovação compartilhada; leitura repete UMA vez;
+ * - escrita repete UMA vez só com `x-chave-idempotencia`; sem chave, não repete e lança
+ *   `sessao_renovada` (a tela mantém o formulário e avisa para enviar de novo);
+ * - renovação recusada devolve o 401 original, e a tela segue o fluxo de nova entrada.
+ * Desligada (`VITE_FFCM_RENOVACAO_SESSAO`), é o `fetch` puro. Só repete corpo reutilizável
+ * (texto, `FormData`, `Blob`), que é o que os serviços enviam.
+ */
+export async function buscarProtegido(entrada: string | URL, init: RequestInit): Promise<Response> {
+  const renovador = renovacaoAtiva ? renovadorDaPagina : null;
+  if (!renovador) return fetch(entrada, init);
+  const metodo = (init.method ?? 'GET').toUpperCase();
+  const escrita = metodo !== 'GET' && metodo !== 'HEAD';
+  if (escrita) await renovador.garantirAntesDeEscrever();
+  init.signal?.throwIfAborted();
+  const enviadoEm = Date.now();
+  const resposta = await fetch(entrada, init);
+  if (resposta.status !== 401) return resposta;
+  const renovacao = await renovador.renovarAoRecusar(enviadoEm);
+  if (renovacao !== 'renovada') return resposta;
+  if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+  if (escrita && !new Headers(init.headers).has('x-chave-idempotencia'))
+    throw new FalhaApi(CODIGO_SESSAO_RENOVADA, 428);
+  return fetch(entrada, init);
+}
+
 export class FalhaApi extends Error {
   constructor(
     readonly codigo: string,
@@ -738,7 +771,14 @@ async function lerJsonLimitado(resposta: Response, sinal: AbortSignal): Promise<
   }
 }
 
+/** Escrita sem chave de idempotência recusada por token vencido, com a sessão já renovada:
+ * nada foi repetido, o formulário continua preenchido e a pessoa envia de novo. Não pede
+ * nova entrada (`exigeNovoAcesso` falso) nem é resultado incerto. */
+export const CODIGO_SESSAO_RENOVADA = 'sessao_renovada';
+
 export function mensagemFalha(erro: unknown): string {
+  if (erro instanceof FalhaApi && erro.codigo === CODIGO_SESSAO_RENOVADA)
+    return 'Sua sessão foi renovada, envie de novo.';
   if (erro instanceof FalhaApi && Object.hasOwn(mensagensErro, erro.codigo)) {
     return mensagensErro[erro.codigo as keyof typeof mensagensErro];
   }
@@ -867,7 +907,9 @@ export class ClienteFFCM {
       (erro.status === 401 || erro.status === 403 || erro.exigeReautenticacao),
   );
 
-  constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {}
+  constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {
+    renovadorDaPagina = this.#renovador;
+  }
 
   limpar(): void {
     this.#renovador.parar();
@@ -1120,6 +1162,20 @@ export class ClienteFFCM {
         referrerPolicy: 'no-referrer',
         signal: sinal,
       });
+    const escrita = contrato.metodo !== 'GET' && rota !== 'listarCasos' && rota !== 'buscarGlobal';
+    const escritaRenovavel =
+      escrita &&
+      renovacaoLigada() &&
+      opcoes.protegido &&
+      !opcoes.encerramento &&
+      rota !== 'renovarAcesso' &&
+      sessaoConfirmada !== null;
+    // Item 32 (decisão de 06/12/2026, ninguém perde o que digitou): escrita com o token perto
+    // de vencer espera a renovação antes de sair.
+    if (escritaRenovavel) {
+      await this.#renovador.garantirAntesDeEscrever();
+      opcoes.sinal?.throwIfAborted();
+    }
     const enviadoEm = Date.now();
     try {
       resposta = await (sessaoAntecipada ?? buscar());
@@ -1127,8 +1183,10 @@ export class ClienteFFCM {
       opcoes.sinal?.throwIfAborted();
       throw new FalhaApi('servico_indisponivel');
     }
-    // Item 32: leitura recusada com a sessão confirmada pode ser token vencido. Renova uma
-    // vez (compartilhada entre pedidos) e repete UMA vez; escrita nunca é repetida aqui.
+    // Item 32: pedido recusado com a sessão confirmada pode ser token vencido. Renova uma vez
+    // (compartilhada entre pedidos). Leitura repete UMA vez. Escrita repete UMA vez só com
+    // chave de idempotência (o servidor devolve o resultado já gravado, sem duplicar); sem
+    // chave, não repete e avisa para enviar de novo, sem tirar a pessoa da tela.
     if (
       resposta.status === 401 &&
       renovacaoLigada() &&
@@ -1140,19 +1198,18 @@ export class ClienteFFCM {
       sessaoConfirmada === this.#sessionId &&
       rota !== 'renovarAcesso'
     ) {
-      // Escrita recusada: renova em segundo plano para a próxima tentativa, sem repetir.
-      if (contrato.metodo !== 'GET' && rota !== 'listarCasos' && rota !== 'buscarGlobal') {
-        void this.#renovador.renovarAoRecusar(enviadoEm);
-      } else {
-        const renovacao = await this.#renovador.renovarAoRecusar(enviadoEm);
-        if (renovacao === 'renovada' && revisao === this.#revisao) {
-          if (resposta.body) void resposta.body.cancel().catch(() => undefined);
-          try {
-            resposta = await buscar();
-          } catch {
-            opcoes.sinal?.throwIfAborted();
-            throw new FalhaApi('servico_indisponivel');
-          }
+      const renovacao = await this.#renovador.renovarAoRecusar(enviadoEm);
+      if (escrita && renovacao === 'renovada' && revisao === this.#revisao && !opcoes.chave) {
+        if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+        throw new FalhaApi(CODIGO_SESSAO_RENOVADA, 428);
+      }
+      if (renovacao === 'renovada' && revisao === this.#revisao) {
+        if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+        try {
+          resposta = await buscar();
+        } catch {
+          opcoes.sinal?.throwIfAborted();
+          throw new FalhaApi('servico_indisponivel');
         }
       }
     }

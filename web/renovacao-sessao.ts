@@ -34,6 +34,10 @@ export const ESPERA_MINIMA_MS = 30_000;
 export const ESPERA_MAXIMA_FALHA_MS = 300_000;
 export const JANELA_SEM_REPETIR_MS = 10_000;
 export const ATRASO_INICIAL_MS = 15_000;
+/** Antes de uma escrita: renova se o token vence em menos de 60 s além da margem de 120 s
+ * em que o servidor já o trata como vencido (decisão de 06/12/2026: ninguém perde o que
+ * digitou). */
+export const FOLGA_ANTES_DE_ESCREVER_MS = 180_000;
 
 export class RenovadorSessao {
   readonly #pedir: () => Promise<RespostaRenovacao>;
@@ -43,6 +47,7 @@ export class RenovadorSessao {
   #alca: unknown = null;
   #falhas = 0;
   #ultimaRenovadaMs = Number.NEGATIVE_INFINITY;
+  #expiraEmMs: number | null = null;
   #geracao = 0;
   #ativo = false;
 
@@ -70,12 +75,22 @@ export class RenovadorSessao {
     this.#emCurso = null;
     this.#falhas = 0;
     this.#ultimaRenovadaMs = Number.NEGATIVE_INFINITY;
+    this.#expiraEmMs = null;
     if (this.#alca !== null) this.#relogio.cancelar(this.#alca);
     this.#alca = null;
   }
 
   get ativo(): boolean {
     return this.#ativo;
+  }
+
+  /** Antes de uma escrita: se o `exp` conhecido está perto, espera uma renovação (a em curso
+   * ou uma nova). Sem `exp` conhecido ou com falha, segue: a recusa da escrita é tratada
+   * depois. Nunca lança. */
+  async garantirAntesDeEscrever(): Promise<void> {
+    if (!this.#ativo || this.#expiraEmMs === null) return;
+    if (this.#expiraEmMs - this.#relogio.agora() >= FOLGA_ANTES_DE_ESCREVER_MS) return;
+    await (this.#emCurso ?? this.#renovar());
   }
 
   /** Chamado por um pedido recusado com 401, com o instante em que ele saiu. Só
@@ -117,6 +132,7 @@ export class RenovadorSessao {
       }
       if (geracao !== this.#geracao) return 'encerrada';
       this.#falhas = 0;
+      this.#expiraEmMs = resposta.expira_em * 1000;
       if (resposta.renovado) this.#ultimaRenovadaMs = this.#relogio.agora();
       this.#agendar(
         Math.max(

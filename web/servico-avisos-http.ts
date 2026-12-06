@@ -5,7 +5,7 @@ import {
   erroRespostaSchema,
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
 import type { ServicoAvisos } from './avisos.js';
 
@@ -58,7 +58,7 @@ export function criarServicoAvisosHttp(identidadeAtual: () => Identidade | null)
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(new URL(caminho, window.location.origin), {
+      resposta = await buscarProtegido(new URL(caminho, window.location.origin), {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

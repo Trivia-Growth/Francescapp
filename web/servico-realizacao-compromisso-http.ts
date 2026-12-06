@@ -5,7 +5,7 @@ import type {
 } from '../packages/contracts/src/realizacao-compromisso.ts';
 import { sucessoRespostaSchema, erroRespostaSchema } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.js';
+import { buscarProtegido, FalhaApi } from './api.js';
 
 export type PedidoEvento = { evento_id: string; fim?: string | null };
 
@@ -32,7 +32,7 @@ export function criarServicoRealizacaoCompromissoHttp(
     if (nome === 'registrar') headers.set('x-chave-idempotencia', crypto.randomUUID());
     let resposta: Response;
     try {
-      resposta = await fetch(rota.caminho, {
+      resposta = await buscarProtegido(rota.caminho, {
         method: rota.metodo,
         headers,
         body: JSON.stringify(entrada),

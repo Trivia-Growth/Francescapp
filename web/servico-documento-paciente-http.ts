@@ -5,7 +5,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -75,7 +75,7 @@ export function criarServicoDocumentoPacienteHttp<T>(
     if (metodo !== 'GET') headers.set('Content-Type', 'application/json');
     const prazo = AbortSignal.timeout(20_000);
     try {
-      const resposta = await fetch(caminho, {
+      const resposta = await buscarProtegido(caminho, {
         method: metodo,
         headers,
         ...(metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

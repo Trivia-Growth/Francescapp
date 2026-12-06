@@ -15,7 +15,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 /** A lista só contém metadados. Corpo limitado também durante uma resposta interrompida. */
@@ -97,7 +97,7 @@ export function criarServicoAcessosHttp(identidadeAtual: () => Identidade | null
     try {
       const sinal = AbortSignal.any([controle.signal, AbortSignal.timeout(20_000)]);
       enviada = corpo !== undefined;
-      const resposta = await fetch(caminho, {
+      const resposta = await buscarProtegido(caminho, {
         method: corpo ? 'POST' : 'GET',
         headers: {
           Accept: 'application/json',
@@ -168,7 +168,7 @@ export function criarServicoConfirmacaoInterna() {
     controles.add(controle);
     try {
       const sinal = AbortSignal.any([controle.signal, AbortSignal.timeout(20_000)]);
-      const resposta = await fetch(`/api/auth/interno/confirmacao/${caminho}`, {
+      const resposta = await buscarProtegido(`/api/auth/interno/confirmacao/${caminho}`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify(corpo),
