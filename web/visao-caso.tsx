@@ -215,6 +215,8 @@ type Fase<T> =
 
 /** Sem `scrollend` no navegador, a rolagem conta como parada depois deste silêncio (ms). */
 const PARADA_DA_ROLAGEM_MS = 150;
+/** Com `scrollend`, reserva para quando ele não vem depois de um `scroll` (ms). */
+const PARADA_DE_RESERVA_MS = 1000;
 
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
@@ -285,9 +287,10 @@ function Bloco<T>({
     const comScrollend = 'onscrollend' in window;
     const rolou = () => {
       rolando = true;
-      if (comScrollend) return;
       clearTimeout(parada);
-      parada = setTimeout(parou, PARADA_DA_ROLAGEM_MS);
+      // Com `scrollend`, o prazo longo é só reserva para um `scroll` sem fim anunciado (ajuste
+      // de âncora): a rolagem nunca fica marcada como em curso para sempre.
+      parada = setTimeout(parou, comScrollend ? PARADA_DE_RESERVA_MS : PARADA_DA_ROLAGEM_MS);
     };
     window.addEventListener('scroll', rolou, { passive: true });
     if (comScrollend) window.addEventListener('scrollend', parou, { passive: true });

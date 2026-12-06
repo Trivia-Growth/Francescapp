@@ -828,6 +828,36 @@ describe('bloco que a rolagem pulou', () => {
     await vi.waitFor(() => expect(consultarTarefas).toHaveBeenCalledTimes(1));
   });
 
+  it.each([
+    ['pela pausa', false],
+    ['por scrollend', true],
+  ])('rolagem que para com o bloco abaixo da vista não lê (%s)', async (_rotulo, comScrollend) => {
+    if (!comScrollend) {
+      let dono: object | null = window;
+      while (dono && !Object.hasOwn(dono, 'onscrollend')) dono = Object.getPrototypeOf(dono);
+      const descritor = dono ? Object.getOwnPropertyDescriptor(dono, 'onscrollend') : undefined;
+      if (dono) Reflect.deleteProperty(dono, 'onscrollend');
+      onTestFinished(() => {
+        if (dono && descritor) Object.defineProperty(dono, 'onscrollend', descritor);
+      });
+    } else if (!('onscrollend' in window)) {
+      Object.defineProperty(window, 'onscrollend', {
+        value: null,
+        configurable: true,
+        writable: true,
+      });
+      onTestFinished(() => Reflect.deleteProperty(window, 'onscrollend'));
+    }
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
+    await aguardar();
+    rolarPara(3000); // ainda abaixo da vista
+    if (comScrollend) window.dispatchEvent(new Event('scrollend'));
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    expect(consultarTarefas).not.toHaveBeenCalled();
+    expect(bloco('tarefas').querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
   it('rolagem que não para não lê, nem quando o bloco cruza a vista', async () => {
     const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
     montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
