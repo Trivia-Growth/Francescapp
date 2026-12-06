@@ -20,8 +20,12 @@ banco=supabase_db_${FFCM_PILHA_PROJETO:-ffcmapp}
 # Fixture fictícia: todos os interruptores do catálogo ligados, como numa operação completa.
 docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
 update identidade.configuracao_sistema set valor = 'true'::jsonb where tipo = 'booleano';
+-- Instruções aninhadas das funções (só na pilha local), para o custo por consulta interna.
+alter system set pg_stat_statements.track = 'all';
+select pg_reload_conf();
 SQL
-[ -f web/dist/index.html ] || pnpm run -s build:web
+# Build como a produção publica a lista (VITE_FFCM_LISTA_CASOS_RICA=true), refeito a cada medição.
+VITE_FFCM_LISTA_CASOS_RICA=true pnpm run -s build:web >/dev/null
 
 interruptores=$(node -e '
 const a = require("./config/ambientes.json");

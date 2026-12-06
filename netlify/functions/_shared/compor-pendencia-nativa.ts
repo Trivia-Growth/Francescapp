@@ -1,15 +1,15 @@
 import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
-import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
 import { operarPendenciaNativa } from './pendencia-nativa.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
-import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarPendenciaNativa } from './executor-pendencia-nativo.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 type Comando = Parameters<typeof operarPendenciaNativa>[1];
 type Resultado = Awaited<ReturnType<typeof operarPendenciaNativa>>;
@@ -67,46 +67,22 @@ export async function comporPendenciaNativa(
       // mesmo código de erro usado em `concessoes-equipe.ts`.
       if (comando.operacao !== 'ler' && request.headers.get('origin') !== contexto.origem)
         return { estado: 'entrada_invalida' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error) {
-        if (credencialAuthRejeitada(usuario.error)) return { estado: 'nao_autenticado' as const };
-        registrarFalhaOperacional({
-          rota: 'pendencias',
-          etapa: 'autorizacao',
-          request_id: requestIdFalha,
-          causa: causaDaFalha(usuario.error),
-        });
-        return { estado: 'servico_indisponivel' as const };
-      }
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-        p_request_id: crypto.randomUUID(),
-        p_rota: rotaDoPedido(request),
+      const autenticacao = await autenticarSessaoPedido(request, contexto, {
+        alvo,
+        verificarCancelamento,
       });
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (resultado.error) {
+      if (autenticacao.estado === 'servico_indisponivel')
         registrarFalhaOperacional({
           rota: 'pendencias',
           etapa: 'autorizacao',
           request_id: requestIdFalha,
-          causa: causaDaFalha(resultado.error),
+          causa: causaDaFalha(autenticacao.erro),
         });
-        return { estado: 'servico_indisponivel' as const };
-      }
-      const sessao = sessaoNativaSchema.safeParse(resultado.data);
-      if (
-        !sessao.success ||
-        !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
-        sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
-      )
-        return { estado: 'nao_autenticado' as const };
+      if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };
+      const sessao = autenticacao.sessao;
       return {
         estado: 'autorizado' as const,
-        identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
+        identidade: { usuario_id: sessao.usuario.id, session_id: sessao.session_id },
       };
     });
     const inicial = await noPrazo(autorizar);

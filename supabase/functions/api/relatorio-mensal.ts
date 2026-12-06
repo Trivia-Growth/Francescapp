@@ -16,10 +16,7 @@ import {
   relatorioMensalFamiliaSchema,
 } from '../../../packages/contracts/src/relatorio-mensal.ts';
 import { aadPublicacao } from '../../../netlify/functions/_shared/acompanhamento-familia.ts';
-import {
-  criarContextoAuthNativo,
-  credencialAuthRejeitada,
-} from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
 import { carregarCofreNativo } from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import {
   servicoAtivo,
@@ -40,6 +37,7 @@ import type { AtenderDominio } from '../_shared/edge/agregadora.ts';
 import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
+import { verificarTokenAcesso } from '../../../netlify/functions/_shared/auth-nativo/autenticacao-pedido.ts';
 
 /** J11 · FR-109 (E12, domínio exclusivo da agregadora). A Edge valida sessão, origem e
  * esquema; a RPC `api.relatorio_mensal_familia` revalida a sessão, a assinatura das mutações,
@@ -278,15 +276,11 @@ export function criarRotaRelatorioMensal(
           return erro('entrada_invalida');
         }
       }
-      const usuario = await contexto.cliente.auth.getUser();
-      signal.throwIfAborted();
-      if (contexto.cookiesAlterados) return erro('nao_autenticado');
-      if (usuario.error)
-        return erro(
-          credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-        );
-      if (!usuario.data.user) return erro('nao_autenticado');
-      const usuarioId = usuario.data.user.id;
+      const token = await verificarTokenAcesso(contexto, {
+        verificarCancelamento: () => signal.throwIfAborted(),
+      });
+      if (token.estado !== 'autenticado') return erro(token.estado);
+      const usuarioId = token.usuarioId;
 
       let cofreCarregado: ReturnType<typeof carregarCofreNativo> | undefined;
       const cofre = () => {

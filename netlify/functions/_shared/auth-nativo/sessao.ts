@@ -1,8 +1,9 @@
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './cliente.ts';
+import { criarContextoAuthNativo } from './cliente.ts';
 import { rotaDoPedido } from './pedido.ts';
+import { verificarTokenAcesso } from './autenticacao-pedido.ts';
 
 /** Identidade Auth não substitui concessão/perfil vigentes, consultados no banco.
  * Consulta nunca publica cookies: resposta antiga poderia sobrescrever novo login. */
@@ -23,13 +24,11 @@ export async function consultarSessaoNativa(request: Request, fonte: FonteDeConf
 
   try {
     const contexto = criarContextoAuthNativo(request, fonte);
-    const identidade = await contexto.cliente.auth.getUser();
-    if (identidade.error)
-      return credencialAuthRejeitada(identidade.error)
+    const token = await verificarTokenAcesso(contexto, { cookiesAlterados: 'recusar_apos_erro' });
+    if (token.estado !== 'autenticado')
+      return token.estado === 'nao_autenticado'
         ? erro('nao_autenticado', 401)
         : erro('servico_indisponivel', 503);
-    if (contexto.cookiesAlterados) return erro('nao_autenticado', 401);
-    if (!identidade.data.user) return erro('nao_autenticado', 401);
     const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
       p_request_id: requestId,
       p_rota: rotaDoPedido(request),
@@ -41,7 +40,7 @@ export async function consultarSessaoNativa(request: Request, fonte: FonteDeConf
     if (
       !sessao.success ||
       !sessao.data.usuario.ativo ||
-      sessao.data.usuario.id !== identidade.data.user.id ||
+      sessao.data.usuario.id !== token.usuarioId ||
       (request.headers.has('x-sessao') &&
         request.headers.get('x-sessao') !== sessao.data.session_id)
     )
