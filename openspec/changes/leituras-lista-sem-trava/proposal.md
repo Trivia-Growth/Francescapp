@@ -11,7 +11,7 @@ A causa é o achado aberto de `consulta-sessao-por-pedido` (design, "Achados"): 
 
 ## O que muda
 
-Migration `20261214200000_leituras_lista_sem_trava.sql`. Só a conferência de sessão das leituras passa para a porta revisada sem trava, `api.consultar_sessao_pedido_nativa` (D2 de `consulta-sessao-por-pedido`). Ela tem as mesmas condições e o mesmo JSON (paridade provada naquela mudança) e grava um evento `consultar_sessao_pedido` por consulta, com a rota declarada.
+Migration `20261214350000_leituras_lista_sem_trava.sql`. Só a conferência de sessão das leituras passa para a porta revisada sem trava, `api.consultar_sessao_pedido_nativa` (D2 de `consulta-sessao-por-pedido`). Ela tem as mesmas condições e o mesmo JSON (paridade provada naquela mudança) e grava um evento `consultar_sessao_pedido` por consulta, com a rota declarada.
 
 - **`identidade.perfil_leitura_carteira`**, que serve `enriquecer_lista_casos`, `consultar_resumo_carteira` e `confirmar_vinculo_paciente`. Só equipe, como antes. Rota declarada: `GET /api/carteira/leitura`.
 - **`api.etapas_caso`, nas operações de leitura** (`consultar`, `historico`, `lote`, `distribuicao`, `andamento`). Equipe e família, como antes. Rota `GET /api/etapas/<operação>`.
@@ -28,4 +28,4 @@ Autorização de caso, vínculo, atestado e evento próprio de cada RPC não mud
 ## Requisitos
 
 - **FR-039** (registrar consultas com identidade, data e objeto) é preservado: cada leitura grava o evento de sessão e o evento da própria RPC. O evento de sessão passa de `consultar_sessao_nativa`/`consultar_sessao_gerenciada` para `consultar_sessao_pedido`, agora com a rota.
-- **Revogação continua imediata:** a checagem continua no banco, na transação da leitura.
+- **Revogação:** a checagem continua no banco, em cada leitura. Uma revogação, encerramento ou desativação **confirmada antes** de uma leitura nega essa leitura e todas as seguintes. Uma leitura que já passou pela checagem antes do commit da revogação termina com o snapshot que a autorizou (regra D2, `READ COMMITTED`). O pedido seguinte já é recusado. É a janela da operação em curso, limitada pelo `statement_timeout` de 8 s de `authenticated` e dentro dos 15 min aceitos pelo dono. Provado com duas conexões reais em `leituras_lista_sem_trava_concorrencia_producao.sql`.

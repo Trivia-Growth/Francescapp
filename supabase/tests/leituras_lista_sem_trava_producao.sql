@@ -1,4 +1,4 @@
--- Leituras da lista sem trava de sessão (migration 20261214200000), sobre o esquema de produção.
+-- Leituras da lista sem trava de sessão (migration 20261214350000), sobre o esquema de produção.
 -- Prova: (1) as leituras continuam respondendo por perfil como antes; (2) não seguram mais a
 -- concessão com `FOR UPDATE` (pgrowlocks), com contraprova pela porta antiga;
 -- (3) sessão encerrada, concessão revogada, usuário inativo e sessão Auth removida negam;
@@ -143,6 +143,41 @@ begin
     or pg_temp.ls_estado((pg_temp.ls_ler('P','etapa'))->'r') <> 'nao_autenticado' then
   raise exception 'SESSAO_AUTH_REMOVIDA_LEU';
  end if;
+
+ -- Sessão encerrada (encerrada_em, predicado distinto da revogação) nega.
+ insert into auth.sessions(id,user_id) values('7f100000-0000-4000-8000-00000000000b','7f000000-0000-4000-8000-00000000000b')
+  on conflict do nothing;
+ update identidade.sessao set encerrada_em=clock_timestamp() where session_id='7f100000-0000-4000-8000-00000000000b';
+ if pg_temp.ls_estado((pg_temp.ls_ler('P','resumo'))->'r') <> 'nao_autenticado'
+    or pg_temp.ls_estado((pg_temp.ls_ler('P','lote'))->'r') <> 'nao_autenticado' then
+  raise exception 'SESSAO_ENCERRADA_LEU';
+ end if;
+ update identidade.sessao set encerrada_em=null where session_id='7f100000-0000-4000-8000-00000000000b';
+ if pg_temp.ls_estado((pg_temp.ls_ler('P','etapa'))->'r') <> 'ok' then raise exception 'SESSAO_RESTAURADA_NAO_LEU'; end if;
+
+ -- Revogação efetiva do vínculo: o Profissional perde o caso na confirmação, em Etapas e no
+ -- enriquecimento; o lote passa a vir vazio.
+ update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
+   motivo_revogacao_cifrado=pg_temp.tf_env()
+   where paciente_id=caso1 and usuario_id='7f000000-0000-4000-8000-00000000000b' and revogada_em is null;
+ foreach op in array array['vinculo','etapa','enriquecer'] loop
+  r := pg_temp.ls_ler('P',op);
+  if pg_temp.ls_estado(r->'r') not in ('negado','erro:sem_permissao') then raise exception 'VINCULO_REVOGADO_% %', op, r; end if;
+ end loop;
+ if (pg_temp.ls_ler('P','lote'))#>'{r,itens}' is distinct from '[]'::jsonb then raise exception 'VINCULO_REVOGADO_LOTE'; end if;
+
+ -- Família dedicada em Etapas (porta sem trava com sessão familiar): lê a etapa do caso com
+ -- vínculo vigente e perde a leitura quando o vínculo é revogado.
+ r := pg_temp.ls_ler('M','etapa');
+ if pg_temp.ls_estado(r->'r') <> 'ok' then raise exception 'FAMILIA_ETAPA %', r; end if;
+ if not (r->'ev') @> '[["consultar_sessao_pedido","permitido","GET /api/etapas/consultar"]]' then
+  raise exception 'FAMILIA_EVENTO %', r->'ev';
+ end if;
+ update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
+   motivo_revogacao_cifrado=pg_temp.tf_env()
+   where paciente_id=caso1 and usuario_id='7f000000-0000-4000-8000-0000000000e1' and revogada_em is null;
+ r := pg_temp.ls_ler('M','etapa');
+ if pg_temp.ls_estado(r->'r') = 'ok' then raise exception 'FAMILIA_VINCULO_REVOGADO_LEU %', r; end if;
 
  -- Contraprova da detecção: a porta antiga (que a escrita de Etapas continua usando) trava a
  -- concessão da Administradora nesta transação.
