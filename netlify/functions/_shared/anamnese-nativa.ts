@@ -32,9 +32,10 @@ type Comando =
 /** Decifra e valida uma versão da anamnese. Também usada pela tela da ficha. */
 export async function abrirAnamnese(
   pacienteId: string,
-  registro: { registro_id: string; versao: number; conteudo: CampoCifrado },
+  registro: { paciente_id: string; registro_id: string; versao: number; conteudo: CampoCifrado },
   cifra: { decifrar(valor: CampoCifrado, aad: Aad): Promise<string> },
 ) {
+  if (registro.paciente_id.toLowerCase() !== pacienteId) throw new Error();
   const aad: Aad = {
     tabela: 'cadastro.anamnese_versao',
     paciente_id: pacienteId,

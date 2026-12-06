@@ -127,11 +127,9 @@ async function abrir(
   if (modo === 'tela') {
     const tela = telaFichaSchema.parse((pedidos[0]?.corpo as { dados: unknown }).dados);
     const demanda = blocosFichaSchema.parse((pedidos[1]?.corpo as { dados: unknown }).dados);
+    // Todos os interruptores estão ligados na prova: qualquer bloco fora de `ok` é falha.
     for (const [nome, bloco] of Object.entries({ ...tela.blocos, ...demanda.blocos }))
-      assert.ok(
-        bloco && ['ok', 'indisponivel'].includes(bloco.estado),
-        `${perfil} ${nome}: ${JSON.stringify(bloco)}`,
-      );
+      assert.equal(bloco?.estado, 'ok', `${perfil} ${nome}: ${JSON.stringify(bloco)}`);
     assert.equal(tela.cabecalho.nome, 'Pessoa Fictícia 1');
     assert.deepEqual(tela.blocos.andamento, {
       estado: 'ok',

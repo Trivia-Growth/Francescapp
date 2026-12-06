@@ -48,7 +48,11 @@ export function atenderTelaFichaEdge(
     return Promise.resolve(
       Response.json(criarErroPublicoSemCampos('servico_indisponivel', crypto.randomUUID()), {
         status: statusErroHttp.servico_indisponivel,
-        headers: { 'Cache-Control': 'private, no-store' },
+        headers: {
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
+        },
       }),
     );
   }

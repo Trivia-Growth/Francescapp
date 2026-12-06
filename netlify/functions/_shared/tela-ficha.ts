@@ -20,6 +20,7 @@ import { respostaTarefaPrivadaSchema } from '../../../packages/contracts/src/tar
 import type { AdaptadorCifra } from '../../../packages/contracts/src/rpc.ts';
 import {
   blocosFichaSchema,
+  blocosTelaFichaSchemas,
   consultaBlocosFichaSchema,
   type NomeBlocoSobDemanda,
   telaFichaSchema,
@@ -185,9 +186,9 @@ function projecoes(
       const { documentos } = dadosDaRota(respostaDocumentoPrivadaSchema, dados, {
         repeticao: false,
       });
-      const abertos = await Promise.all(
-        documentos.map((item) => abrirDocumento(id, item, cifra, consultar)),
-      );
+      // Com o Drive, um documento por vez, como a rota (sem rajada contra o Google).
+      const abertos = [];
+      for (const item of documentos) abertos.push(await abrirDocumento(id, item, cifra, consultar));
       return sobDemanda
         ? abertos
         : abertos.map((documento) => ({ ...documento, compartilhamento: 'carregando' }));
@@ -281,6 +282,9 @@ export async function atenderTelaFicha(
       ]),
     );
     signal.throwIfAborted();
+    // Com `ffcm.pacientes.ativo` desligado a ficha não abre pela lista; a primeira dobra (que
+    // traz o nome) também não abre. Nos blocos, retrato e relatos ficam de fora.
+    if (!sobDemanda && !ativos[servicos.indexOf('retrato')]) return erro('nao_encontrado');
     const listaDesligados = servicos
       .filter((_, indice) => !ativos[indice])
       .flatMap((servico) => interruptoresDaTela[servico]);
@@ -340,14 +344,15 @@ export async function atenderTelaFicha(
               const projecao = projetar[nome];
               if (!projecao) throw new Error();
               const dados = await projecao(bloco.dados, pacienteId, cofre.cifra);
-              return [
-                nome,
-                {
-                  estado: 'ok',
-                  dados,
-                  ...(bloco.pode_editar === false ? { pode_editar: false } : {}),
-                },
-              ] as const;
+              const esquema = blocosTelaFichaSchemas[nome as keyof typeof blocosTelaFichaSchemas];
+              // O esquema público de cada bloco também é conferido aqui: falhar nele é `erro`
+              // só neste bloco, não 503 na tela inteira.
+              const publico = esquema.parse({
+                estado: 'ok',
+                dados,
+                ...(bloco.pode_editar === false ? { pode_editar: false } : {}),
+              });
+              return [nome, publico] as const;
             } catch {
               return [nome, { estado: 'erro' }] as const;
             }

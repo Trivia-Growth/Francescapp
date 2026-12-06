@@ -66,6 +66,7 @@ export async function abrirObjetivo(
   registro: RegistroObjetivoPrivado,
   cifra: { decifrar(valor: CampoCifrado, aad: Aad): Promise<string> },
 ) {
+  if (registro.paciente_id.toLowerCase() !== pacienteId) throw new Error();
   const aad: Aad = {
     tabela: 'cadastro.objetivo_cuidado_versao',
     paciente_id: pacienteId,

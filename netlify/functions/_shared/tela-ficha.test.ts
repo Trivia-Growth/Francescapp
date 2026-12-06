@@ -10,6 +10,7 @@ import { atenderTelaFicha, type PortasTelaFicha, type ServicoDaTela } from './te
 const sessao = '20000000-0000-4000-8000-000000000006';
 const usuario = '10000000-0000-4000-8000-000000000002';
 const caso = '40000000-0000-4000-8000-000000000031';
+const outroCaso = '40000000-0000-4000-8000-000000000099';
 const documento = '40000000-0000-4000-8000-0000000000d1';
 const registroDocumento = '40000000-0000-4000-8000-0000000000d2';
 const cifra = criarCifraAutenticada({
@@ -193,10 +194,110 @@ it('leva à RPC, atestados, os serviços desligados; plano desligado tira també
   });
 });
 
-it('o interruptor de pacientes desliga retrato e relatos juntos', async () => {
-  const { atender, atestarEntrada } = montar(await primeiraDobra(), { desligados: ['retrato'] });
-  expect((await atender(`/api/telas/ficha/${caso}`)).status).toBe(200);
+it('com o interruptor de pacientes desligado, a primeira dobra não abre e os blocos perdem os relatos', async () => {
+  const { atender, rpc, atestarEntrada } = montar(await primeiraDobra(), {
+    desligados: ['retrato'],
+  });
+  expect((await atender(`/api/telas/ficha/${caso}`)).status).toBe(404);
+  expect(rpc).not.toHaveBeenCalled();
+  await atender(`/api/telas/ficha/${caso}/blocos?nomes=relatos`);
   expect(atestarEntrada.mock.calls[0]?.[1]).toMatchObject({ desligados: ['retrato', 'relatos'] });
+});
+
+it('bloco com registro de outro caso vira erro só nele', async () => {
+  const fixture = await primeiraDobra();
+  const { atender } = montar({
+    ...fixture,
+    blocos: {
+      ...fixture.blocos,
+      pendencias: {
+        estado: 'ok',
+        dados: { ...fixture.blocos.pendencias.dados, paciente_id: outroCaso },
+      },
+    },
+  });
+  const { dados } = await (await atender(`/api/telas/ficha/${caso}`)).json();
+  expect(dados.blocos.pendencias).toEqual({ estado: 'erro' });
+  expect(dados.blocos.etapa.estado).toBe('ok');
+});
+
+it('decifra anamnese e plano sob demanda com o AAD das rotas; anamnese de outro caso é erro', async () => {
+  const registroAnamnese = '40000000-0000-4000-8000-0000000000e1';
+  const objetivo = '40000000-0000-4000-8000-0000000000f1';
+  const registroObjetivo = '40000000-0000-4000-8000-0000000000f2';
+  const secoes = [{ id: 'História', camposEsperados: ['Relato'], respostas: [] }];
+  const anamnese = (paciente_id: string) => ({
+    registro_id: registroAnamnese,
+    paciente_id,
+    versao: 1,
+    conteudo: null as unknown,
+  });
+  const valida = anamnese(caso);
+  valida.conteudo = await cifra.cifrar(JSON.stringify(secoes), {
+    tabela: 'cadastro.anamnese_versao',
+    paciente_id: caso,
+    registro_id: registroAnamnese,
+    versao: 1,
+    campo: 'conteudo',
+    formato: 1,
+  });
+  const plano = {
+    itens: [
+      {
+        registro_id: registroObjetivo,
+        objetivo_id: objetivo,
+        paciente_id: caso,
+        versao: 1,
+        visibilidade: 'interna',
+        aprovacoes: [],
+        conteudo: await cifra.cifrar(
+          JSON.stringify({
+            objetivo: {
+              descricao: 'objetivo fictício',
+              area: 'saude',
+              responsavel: 'equipe',
+              situacaoInicial: 'inicial',
+              observacaoProgresso: 'progresso',
+              dataRevisao: '2026-12-01',
+              estado: 'proposto',
+            },
+            ator_usuario_id: usuario,
+            data: '2026-11-01T10:00:00.000Z',
+          }),
+          {
+            tabela: 'cadastro.objetivo_cuidado_versao',
+            paciente_id: caso,
+            objetivo_id: objetivo,
+            registro_id: registroObjetivo,
+            versao: 1,
+            campo: 'conteudo',
+            formato: 1,
+          },
+        ),
+      },
+    ],
+    proximo_cursor: null,
+  };
+  const fixture = await primeiraDobra();
+  const corpo = (blocos: Record<string, unknown>) => ({ ...fixture, blocos });
+  const ok = montar(
+    corpo({ anamnese: { estado: 'ok', dados: valida }, plano: { estado: 'ok', dados: plano } }),
+  );
+  const { dados } = await (
+    await ok.atender(`/api/telas/ficha/${caso}/blocos?nomes=anamnese,plano`)
+  ).json();
+  expect(dados.blocos.anamnese).toEqual({ estado: 'ok', dados: { versao: 1, secoes } });
+  expect(dados.blocos.plano).toMatchObject({
+    estado: 'ok',
+    dados: { mais: false, itens: [{ objetivo_id: objetivo }] },
+  });
+  const outro = montar(
+    corpo({ anamnese: { estado: 'ok', dados: { ...valida, paciente_id: outroCaso } } }),
+  );
+  const recusado = await (
+    await outro.atender(`/api/telas/ficha/${caso}/blocos?nomes=anamnese`)
+  ).json();
+  expect(recusado.dados.blocos.anamnese).toEqual({ estado: 'erro' });
 });
 
 it('pedido de blocos com documentos confere o compartilhamento no Drive', async () => {
