@@ -48,6 +48,11 @@ it('rascunho não oferece publicar; a revisão envia o texto editado', async () 
   );
   expect(screen.queryByRole('button', { name: /Publicar para a família/ })).toBeNull();
   expect(screen.getByText(/escrito por IA a partir de 4 itens publicados/)).toBeTruthy();
+  // O campo aparece antes do efeito que copia o texto da versão vigente; sob carga, editar antes
+  // disso deixava o efeito sobrescrever a edição com o rascunho.
+  await waitFor(() => expect((campo as HTMLTextAreaElement).value).toBe('Rascunho fictício.'), {
+    timeout: 5000,
+  });
   fireEvent.change(campo, { target: { value: 'Texto revisado pela case manager.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisado' }));
   await waitFor(() => expect(gravar).toHaveBeenCalledOnce(), { timeout: 5000 });
