@@ -151,13 +151,8 @@ it('monta a primeira dobra: decifra cada bloco, isola o que falha e não consult
   const resposta = await atender(`/api/telas/ficha/${caso}`);
   expect(resposta.status).toBe(200);
   expect(resposta.headers.get('cache-control')).toBe('private, no-store');
-  const tempos = resposta.headers.get('server-timing') ?? '';
-  expect(tempos.split(', ').map((t) => t.split(';')[0])).toEqual([
-    'auth',
-    'cofre',
-    'banco',
-    'decifra',
-  ]);
+  // O Server-Timing é da borda (cronômetro do #275), não da tela.
+  expect(resposta.headers.has('server-timing')).toBe(false);
   const { dados } = await resposta.json();
   const tela = telaFichaSchema.parse(dados);
   expect(tela.cabecalho).toEqual({ nome: 'Pessoa Fictícia', nome_preferencia: null });

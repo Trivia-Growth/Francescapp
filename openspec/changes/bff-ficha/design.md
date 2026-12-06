@@ -292,6 +292,7 @@ A tarefa 1.1 mostrou que o portão de autorização já está copiado dentro de 
 - **Documentos:** a primeira dobra traz `compartilhamento: 'carregando'` e não fala com o Google; `/blocos?nomes=documentos` lê de novo (mesma regra e evento) e confere no Drive. A mesma migration aceita `documentos` em `/blocos`.
 - **Plano** na tela: primeira página (até 20) e `mais`; a continuação é a rota do Plano (o cursor selado é da rota).
 - **Cabeçalho** que não decifra derruba o pedido (503), como a lista; bloco que não decifra vira `erro` só nele.
+- **Tempo por etapa:** o `Server-Timing` é o da borda (cronômetro do #275, que mede auth, cofre, config e rpc); a tela não escreve o seu. A janela de 60 s do cofre (#258) vale para ela.
 - **Autenticação:** ainda `getUser` no ponto atual; a troca pela verificação local do token (15 min) é a etapa "autenticação num lugar só".
 
 ## Decisões confirmadas pela coordenação (06/12/2026, dentro do aprovado pelo dono)

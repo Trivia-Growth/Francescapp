@@ -223,23 +223,10 @@ export async function atenderTelaFicha(
   portas: PortasTelaFicha,
 ): Promise<Response> {
   const requestId = crypto.randomUUID();
-  const tempos: [string, number][] = [];
-  const medir = async <T>(etapa: string, fazer: () => Promise<T>) => {
-    const inicio = performance.now();
-    try {
-      return await fazer();
-    } finally {
-      tempos.push([etapa, performance.now() - inicio]);
-    }
-  };
-  const comTempos = () => ({
-    ...headers,
-    'Server-Timing': tempos.map(([etapa, ms]) => `${etapa};dur=${ms.toFixed(1)}`).join(', '),
-  });
   const erro = (codigo: CodigoErro) =>
     Response.json(criarErroPublicoSemCampos(codigo, requestId), {
       status: statusErroHttp[codigo],
-      headers: comTempos(),
+      headers,
     });
 
   const url = new URL(request.url);
@@ -263,7 +250,7 @@ export async function atenderTelaFicha(
   const { signal } = request;
 
   try {
-    const usuario = await medir('auth', () => contexto.cliente.auth.getUser());
+    const usuario = await contexto.cliente.auth.getUser();
     signal.throwIfAborted();
     if (contexto.cookiesAlterados) return erro('nao_autenticado');
     if (usuario.error)
@@ -274,13 +261,11 @@ export async function atenderTelaFicha(
 
     const servicos = Object.keys(interruptoresDaTela) as ServicoDaTela[];
     const precisaDrive = nomes?.includes('documentos') && portas.drive;
-    const [cofre, ativos, consultar] = await medir('cofre', () =>
-      Promise.all([
-        portas.carregarCofre(),
-        Promise.all(servicos.map((servico) => portas.servicoAtivo(servico))),
-        precisaDrive ? portas.drive?.().catch(() => undefined) : Promise.resolve(undefined),
-      ]),
-    );
+    const [cofre, ativos, consultar] = await Promise.all([
+      portas.carregarCofre(),
+      Promise.all(servicos.map((servico) => portas.servicoAtivo(servico))),
+      precisaDrive ? portas.drive?.().catch(() => undefined) : Promise.resolve(undefined),
+    ]);
     signal.throwIfAborted();
     // Com `ffcm.pacientes.ativo` desligado a ficha não abre pela lista; a primeira dobra (que
     // traz o nome) também não abre. Nos blocos, retrato e relatos ficam de fora.
@@ -309,20 +294,18 @@ export async function atenderTelaFicha(
       entrada,
     );
     signal.throwIfAborted();
-    const resultado = await medir('banco', async () =>
-      contexto.cliente
-        .schema('api')
-        .rpc(sobDemanda ? 'tela_ficha_blocos' : 'tela_ficha', {
-          p_sessao_id: sessaoId,
-          p_request_id: requestId,
-          p_comando: {
-            entrada: { ...entrada, atestado: prova.atestado },
-            entrada_canonica: prova.entradaCanonica,
-            dados_canonicos: prova.dadosCanonicos,
-          },
-        })
-        .abortSignal(signal),
-    );
+    const resultado = await contexto.cliente
+      .schema('api')
+      .rpc(sobDemanda ? 'tela_ficha_blocos' : 'tela_ficha', {
+        p_sessao_id: sessaoId,
+        p_request_id: requestId,
+        p_comando: {
+          entrada: { ...entrada, atestado: prova.atestado },
+          entrada_canonica: prova.entradaCanonica,
+          dados_canonicos: prova.dadosCanonicos,
+        },
+      })
+      .abortSignal(signal);
     if (contexto.cookiesAlterados || resultado.status === 401) return erro('nao_autenticado');
     signal.throwIfAborted();
     if (resultado.error) return erro('servico_indisponivel');
@@ -335,35 +318,33 @@ export async function atenderTelaFicha(
     if (rpc.paciente_id.toLowerCase() !== pacienteId) return erro('servico_indisponivel');
 
     const projetar = projecoes(consultar, sobDemanda);
-    const blocos = await medir('decifra', async () =>
-      Object.fromEntries(
-        await Promise.all(
-          Object.entries(rpc.blocos).map(async ([nome, bloco]) => {
-            if (bloco.estado !== 'ok') return [nome, bloco] as const;
-            try {
-              const projecao = projetar[nome];
-              if (!projecao) throw new Error();
-              const dados = await projecao(bloco.dados, pacienteId, cofre.cifra);
-              const esquema = blocosTelaFichaSchemas[nome as keyof typeof blocosTelaFichaSchemas];
-              // O esquema público de cada bloco também é conferido aqui: falhar nele é `erro`
-              // só neste bloco, não 503 na tela inteira.
-              const publico = esquema.parse({
-                estado: 'ok',
-                dados,
-                ...(bloco.pode_editar === false ? { pode_editar: false } : {}),
-              });
-              return [nome, publico] as const;
-            } catch {
-              return [nome, { estado: 'erro' }] as const;
-            }
-          }),
-        ),
+    const blocos = Object.fromEntries(
+      await Promise.all(
+        Object.entries(rpc.blocos).map(async ([nome, bloco]) => {
+          if (bloco.estado !== 'ok') return [nome, bloco] as const;
+          try {
+            const projecao = projetar[nome];
+            if (!projecao) throw new Error();
+            const dados = await projecao(bloco.dados, pacienteId, cofre.cifra);
+            const esquema = blocosTelaFichaSchemas[nome as keyof typeof blocosTelaFichaSchemas];
+            // O esquema público de cada bloco também é conferido aqui: falhar nele é `erro`
+            // só neste bloco, não 503 na tela inteira.
+            const publico = esquema.parse({
+              estado: 'ok',
+              dados,
+              ...(bloco.pode_editar === false ? { pode_editar: false } : {}),
+            });
+            return [nome, publico] as const;
+          } catch {
+            return [nome, { estado: 'erro' }] as const;
+          }
+        }),
       ),
     );
     signal.throwIfAborted();
     if (sobDemanda) {
       const corpo = blocosFichaSchema.parse({ versao: 1, paciente_id: pacienteId, blocos });
-      return Response.json({ dados: corpo, request_id: requestId }, { headers: comTempos() });
+      return Response.json({ dados: corpo, request_id: requestId }, { headers });
     }
     const cabecalhoRpc = z
       .object({
@@ -403,7 +384,7 @@ export async function atenderTelaFicha(
         ...(rpc.perfil === 'profissional' ? ['tarefas'] : []),
       ],
     });
-    return Response.json({ dados: corpo, request_id: requestId }, { headers: comTempos() });
+    return Response.json({ dados: corpo, request_id: requestId }, { headers });
   } catch {
     return erro('servico_indisponivel');
   }
