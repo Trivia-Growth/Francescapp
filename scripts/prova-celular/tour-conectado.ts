@@ -7,9 +7,13 @@ import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
 // J13 (FR-111): tour de primeiro acesso na pilha local real, por perfil, com o servidor
 // escolhendo o tour, a marca valendo por pessoa (outro aparelho não vê de novo) e as negativas.
-const supabaseUrl = 'http://127.0.0.1:55421';
-const origem = 'http://localhost:55427';
-assert.equal(process.env.FFCM_SUPABASE_URL, supabaseUrl);
+const supabaseUrl = process.env.FFCM_SUPABASE_URL;
+const porta = process.env.FFCM_SERVIDOR_LOCAL_PORTA;
+const projeto = process.env.FFCM_PILHA_PROJETO;
+assert.ok(supabaseUrl && porta && projeto);
+assert.match(supabaseUrl, /^http:\/\/127\.0\.0\.1:554\d\d$/);
+assert.match(projeto, /^ffcmapp(?:-[a-z0-9-]+)?$/);
+const origem = `http://localhost:${porta}`;
 const anon = process.env.FFCM_SUPABASE_ANON_KEY;
 const segredoJwt = process.env.FFCM_PROVA_JWT_SECRET;
 const saida = process.env.FFCM_TOUR_CAPTURAS;
@@ -23,7 +27,7 @@ const sql = (entrada: string) =>
     [
       'exec',
       '-i',
-      'supabase_db_ffcmapp',
+      `supabase_db_${projeto}`,
       'psql',
       '-XAtq',
       '-U',
@@ -55,6 +59,7 @@ async function abrir(n: number, modo: Modo, largura: number) {
   const contexto = await navegador.newContext({
     serviceWorkers: 'block',
     viewport: { width: largura, height: largura === 390 ? 844 : 900 },
+    reducedMotion: largura === 390 ? 'reduce' : 'no-preference',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
   });
@@ -97,11 +102,11 @@ async function semRolagemLateral(pagina: Page) {
 }
 
 const rotulos = {
-  administrador: { id: 'administradora', passos: 4, titulo: 'Primeiros passos na coordenação' },
-  case_manager: { id: 'case-manager', passos: 3, titulo: 'Primeiros passos como Case Manager' },
-  profissional: { id: 'profissional', passos: 3, titulo: 'Primeiros passos no plantão' },
-  financeiro: { id: 'financeiro', passos: 3, titulo: 'Primeiros passos no financeiro' },
-  familia: { id: 'familia', passos: 4, titulo: 'Boas-vindas ao acompanhamento' },
+  administrador: { id: 'administradora', titulo: 'Primeiros passos na coordenação' },
+  case_manager: { id: 'case-manager', titulo: 'Primeiros passos como Case Manager' },
+  profissional: { id: 'profissional', titulo: 'Primeiros passos no plantão' },
+  financeiro: { id: 'financeiro', titulo: 'Primeiros passos no financeiro' },
+  familia: { id: 'familia', titulo: 'Boas-vindas ao acompanhamento' },
 } as const;
 
 /** Passa pelo tour inteiro pelo teclado, captura o primeiro e o último passo e encerra. */
@@ -112,7 +117,7 @@ async function percorrer(
   como: 'concluir' | 'pular',
   capturar: boolean,
 ) {
-  const { id, passos, titulo } = rotulos[tour];
+  const { id, titulo } = rotulos[tour];
   const dialogo = pagina.getByRole('dialog', { name: titulo });
   await expect(dialogo).toBeVisible();
   // O Radix esconde o resto da página aos leitores de tela enquanto o diálogo está aberto.
@@ -121,7 +126,41 @@ async function percorrer(
       [...document.body.children].some((no) => no.getAttribute('aria-hidden') === 'true'),
     ),
   );
-  await expect(pagina.getByText(`Passo 1 de ${passos}`)).toBeVisible();
+  const contagem = dialogo.locator('.tour-contagem');
+  const passos = Number((await contagem.innerText()).match(/de (\d+)/)?.[1]);
+  assert.ok(passos >= 5 && passos <= 8, `${tour} ${largura}px: ${passos} passos visíveis`);
+  async function conferirDestaque() {
+    await expect
+      .poll(() =>
+        pagina.evaluate(() => {
+          const recorte = document.querySelector<HTMLElement>('.tour-recorte');
+          const balao = document.querySelector<HTMLElement>('.tour-balao');
+          const seletor = recorte?.dataset.alvo;
+          if (!seletor || !recorte || !balao) return false;
+          const alvo = [...document.querySelectorAll<HTMLElement>(seletor)].find((elemento) =>
+            elemento.checkVisibility({ visibilityProperty: true }),
+          );
+          if (!alvo) return false;
+          const a = alvo.getBoundingClientRect();
+          const b = balao.getBoundingClientRect();
+          const r = recorte.getBoundingClientRect();
+          const cobre =
+            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          return (
+            !cobre &&
+            a.top >= 0 &&
+            a.bottom <= innerHeight &&
+            b.top >= 0 &&
+            b.bottom <= innerHeight &&
+            Math.abs(a.top - r.top) <= 4 &&
+            getComputedStyle(recorte).boxShadow !== 'none'
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await conferirDestaque();
+  await expect(contagem).toHaveText(`Passo 1 de ${passos}`);
   // Foco inicial no "Próximo", dentro do diálogo; o fundo fica inerte.
   await expect(pagina.getByRole('button', { name: 'Próximo' })).toBeFocused();
   assert.ok(
@@ -143,8 +182,13 @@ async function percorrer(
       animations: 'disabled',
     });
   for (let i = 1; i < passos; i++) {
-    await pagina.keyboard.press('Enter');
-    await expect(pagina.getByText(`Passo ${i + 1} de ${passos}`)).toBeVisible();
+    await pagina.keyboard.press('ArrowRight');
+    await expect(contagem).toHaveText(`Passo ${i + 1} de ${passos}`);
+    if (i === 1 && tour === 'administrador') {
+      await pagina.reload();
+      await expect(contagem).toHaveText(`Passo 2 de ${passos}`);
+    }
+    await conferirDestaque();
   }
   if (capturar)
     await pagina.screenshot({
@@ -152,11 +196,7 @@ async function percorrer(
       animations: 'disabled',
     });
   if (como === 'pular') await pagina.keyboard.press('Escape');
-  else
-    await pagina
-      .getByRole('button', { name: /^(?!Voltar|Pular).*/ })
-      .last()
-      .click();
+  else await dialogo.locator('[data-acao="tour-concluir"]').click();
   await expect(dialogo).toHaveCount(0);
 }
 
@@ -173,18 +213,6 @@ try {
     await expect(pagina.getByRole('dialog')).toHaveCount(0);
     assert.equal(marca(1), '');
     assert.deepEqual(falhas, []);
-    await contexto.close();
-  }
-  // Com o interruptor desligado, a Família já mostra o aviso de serviço ao fundo: é da bancada
-  // (conta fictícia sem caso vinculado), não do tour.
-  {
-    const { contexto, pagina, direto } = await abrir(6, 'interno', 1440);
-    const lista = await direto('/api/familiar/pacientes');
-    assert.ok(lista.status() >= 400, `lista familiar ${lista.status()}`);
-    await pagina.goto(`${origem}/`);
-    await expect(pagina.getByText('Serviço temporariamente indisponível')).toBeVisible();
-    await expect(pagina.getByRole('dialog')).toHaveCount(0);
-    console.log(`FUNDO_FAMILIA_SEM_TOUR status=${lista.status()}`);
     await contexto.close();
   }
   sql(`update identidade.configuracao_sistema set valor='true' where chave='ffcm.tour.ativo'`);

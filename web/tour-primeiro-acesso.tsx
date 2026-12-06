@@ -1,137 +1,208 @@
-import { useEffect, useRef, useState } from 'react';
-import { Dialogo } from './componentes/ui/dialogo.js';
-import type { DefinicaoTour } from './tour-passos.js';
+import * as Radix from '@radix-ui/react-dialog';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Botao } from './componentes/ui/botao.js';
+import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
+import type { DefinicaoTour, PassoTour } from './tour-passos.js';
 import './estilos/tour.css';
 
-/** J13 (FR-111): tour de primeiro acesso em diálogo. Reaproveita `Dialogo` (Radix): foco preso,
- * `aria-modal`, Esc e devolução de foco já resolvidos. Aqui entram só os passos: um título por
- * passo numa região `aria-live="polite"`, indicador "Passo N de M" lido por texto, Voltar e
- * Próximo por teclado, "Pular o tour" sempre à mão e o último passo levando à primeira ação.
- * Esc pula (a pessoa pediu para sair; não reaparece). Sem biblioteca de tour. */
+export function encontrarAlvo(seletor: string): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>(seletor)].find(
+    (alvo) =>
+      alvo.checkVisibility?.({ visibilityProperty: true }) ??
+      (alvo.getClientRects().length > 0 && getComputedStyle(alvo).visibility === 'visible'),
+  );
+}
 
 export type PropsTour = {
   definicao: DefinicaoTour;
-  /** Ao concluir (último passo) ou pular (Esc, botão). `hash` só quando a primeira ação navega. */
+  passos: readonly PassoTour[];
+  inicial: number;
+  aoMudarPasso: (id: string) => void;
   aoEncerrar: (como: 'concluir' | 'pular', hash?: string) => void;
-  /** Revisão pelo "Como funciona": nada é gravado ao fechar. */
-  revisao?: boolean;
+  revisao: boolean;
 };
 
-export function TourPrimeiroAcesso({ definicao, aoEncerrar, revisao = false }: PropsTour) {
-  const [posicao, definirPosicao] = useState(0);
-  const total = definicao.passos.length;
-  const passo = definicao.passos[posicao];
-  const ultimo = posicao === total - 1;
-  const encerrado = useRef(false);
-  const corpo = useRef<HTMLDivElement>(null);
+const margem = 12;
+const folgaAlvo = 4;
 
-  useEffect(() => {
-    // O botão principal é trocado no último passo e o Voltar some no primeiro: se o foco estava
-    // num botão que saiu da árvore, volta ao principal e Enter segue avançando. Foco que
-    // continua num botão do tour não é mexido, para o leitor de tela terminar de anunciar o
-    // passo pela região `aria-live`.
-    if (posicao === 0) return;
-    const dialogo = corpo.current?.closest('[role="dialog"]');
-    const ativo = document.activeElement;
-    if (
-      ativo instanceof HTMLElement &&
-      ativo.isConnected &&
-      ativo.hasAttribute('data-acao') &&
-      dialogo?.contains(ativo)
-    )
-      return;
-    dialogo
-      ?.querySelector<HTMLElement>('[data-acao="tour-proximo"], [data-acao="tour-concluir"]')
-      ?.focus();
-  }, [posicao]);
+function posicionar(alvo: HTMLElement, recorte: HTMLElement, balao: HTMLElement) {
+  const retangulo = alvo.getBoundingClientRect();
+  const largura = document.documentElement.clientWidth;
+  const altura = window.innerHeight;
+  const esquerda = Math.max(0, retangulo.left - folgaAlvo);
+  const direita = Math.min(largura, retangulo.right + folgaAlvo);
+  const topo = Math.max(0, retangulo.top - folgaAlvo);
+  const base = Math.min(altura, retangulo.bottom + folgaAlvo);
+
+  Object.assign(recorte.style, {
+    left: `${esquerda}px`,
+    top: `${topo}px`,
+    width: `${Math.max(0, direita - esquerda)}px`,
+    height: `${Math.max(0, base - topo)}px`,
+  });
+
+  const larguraBalao = balao.offsetWidth;
+  const alturaBalao = balao.scrollHeight;
+  const cabeADireita = largura - direita >= larguraBalao + margem * 2;
+  const cabeAEsquerda = esquerda >= larguraBalao + margem * 2;
+  const acima = topo - margem * 2;
+  const abaixo = altura - base - margem * 2;
+  const lado = cabeADireita || cabeAEsquerda;
+  const mostrarAbaixo = abaixo >= alturaBalao || abaixo >= acima;
+  const x = lado
+    ? cabeADireita
+      ? direita + margem
+      : esquerda - larguraBalao - margem
+    : Math.max(margem, Math.min(esquerda, largura - larguraBalao - margem));
+  const limite = lado ? altura - margem * 2 : Math.max(0, mostrarAbaixo ? abaixo : acima);
+  const y = lado
+    ? Math.max(margem, Math.min(topo, altura - Math.min(alturaBalao, limite) - margem))
+    : mostrarAbaixo
+      ? base + margem
+      : topo - margem - Math.min(alturaBalao, limite);
+
+  Object.assign(balao.style, {
+    left: `${x}px`,
+    top: `${y}px`,
+    maxHeight: `${limite}px`,
+  });
+}
+
+export function TourPrimeiroAcesso({
+  definicao,
+  passos,
+  inicial,
+  aoMudarPasso,
+  aoEncerrar,
+  revisao,
+}: PropsTour) {
+  const [posicao, definirPosicao] = useState(inicial);
+  const recorte = useRef<HTMLDivElement>(null);
+  const [balao, definirBalao] = useState<HTMLDivElement | null>(null);
+  const principal = useRef<HTMLButtonElement>(null);
+  const voltar = useRef<HTMLButtonElement>(null);
+  const origem = useRef(document.activeElement);
+  const descricao = useId();
+  const passo = passos[posicao];
+  const ultimo = posicao === passos.length - 1;
+
+  useTravaRolagem(true);
+
+  useLayoutEffect(() => {
+    const moldura = recorte.current;
+    const painel = balao;
+    if (!moldura || !painel || !passo) return;
+    let alvo = encontrarAlvo(passo.alvo);
+    alvo?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    let quadro = 0;
+    const atualizar = () => {
+      const visivel = encontrarAlvo(passo.alvo);
+      if (visivel && visivel !== alvo) {
+        alvo = visivel;
+        alvo.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      }
+      if (visivel) posicionar(visivel, moldura, painel);
+    };
+    const agendar = () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(atualizar);
+    };
+    atualizar();
+    const redimensionar = new ResizeObserver(agendar);
+    if (alvo) redimensionar.observe(alvo);
+    redimensionar.observe(document.body);
+    redimensionar.observe(painel);
+    window.addEventListener('resize', agendar);
+    window.addEventListener('scroll', agendar, { capture: true, passive: true });
+    return () => {
+      cancelAnimationFrame(quadro);
+      redimensionar.disconnect();
+      window.removeEventListener('resize', agendar);
+      window.removeEventListener('scroll', agendar, true);
+    };
+  }, [balao, passo]);
 
   if (!passo) return null;
 
-  const encerrar = (como: 'concluir' | 'pular', hash?: string) => {
-    if (encerrado.current) return;
-    encerrado.current = true;
-    if (hash) aoEncerrar(como, hash);
-    else aoEncerrar(como);
+  const mover = (deslocamento: number) => {
+    let proximo = posicao + deslocamento;
+    let destino = passos[proximo];
+    while (destino && !encontrarAlvo(destino.alvo)) {
+      proximo += deslocamento;
+      destino = passos[proximo];
+    }
+    if (!destino) return false;
+    // Na primeira etapa, Voltar fica desabilitado. Mantém o foco em uma ação disponível.
+    if (proximo === 0 && document.activeElement === voltar.current) principal.current?.focus();
+    definirPosicao(proximo);
+    aoMudarPasso(destino.id);
+    return true;
   };
-  const { primeiraAcao } = definicao;
-
-  const acoes = [
-    {
-      rotulo: revisao ? 'Fechar' : 'Pular o tour',
-      peso: 'discreto' as const,
-      marca: 'tour-pular',
-      fecha: false,
-      aoAtivar: () => {
-        encerrar('pular');
-        return false;
-      },
-    },
-    ...(posicao > 0
-      ? [
-          {
-            rotulo: 'Voltar',
-            marca: 'tour-voltar',
-            fecha: false,
-            aoAtivar: () => {
-              definirPosicao((atual) => Math.max(0, atual - 1));
-              return false;
-            },
-          },
-        ]
-      : []),
-    ultimo
-      ? {
-          rotulo: primeiraAcao.rotulo,
-          peso: 'principal' as const,
-          marca: 'tour-concluir',
-          fecha: false,
-          aoAtivar: () => {
-            encerrar('concluir', primeiraAcao.hash);
-            return false;
-          },
-        }
-      : {
-          rotulo: 'Próximo',
-          peso: 'principal' as const,
-          marca: 'tour-proximo',
-          fecha: false,
-          focoInicial: true,
-          aoAtivar: () => {
-            definirPosicao((atual) => Math.min(total - 1, atual + 1));
-            return false;
-          },
-        },
-  ];
 
   return (
-    <Dialogo
-      aberto
-      aoFechar={() => encerrar('pular')}
-      titulo={definicao.titulo}
-      medida="decisao"
-      acoes={acoes}
-      classe="tour"
-    >
-      <div ref={corpo} className="tour-corpo" data-passo={posicao}>
-        <p className="tour-contagem">
-          Passo {posicao + 1} de {total}
-        </p>
-        <ol className="tour-pontos" aria-hidden="true">
-          {definicao.passos.map((item, indice) => (
-            <li
-              key={item.titulo}
-              data-estado={indice === posicao ? 'atual' : indice < posicao ? 'feito' : 'proximo'}
-            />
-          ))}
-        </ol>
-        {/* A região é fixa (anuncia a troca); a chave refaz só o passo e dispara a transição. */}
-        <div aria-live="polite" aria-atomic="true">
-          <div key={posicao} className="tour-passo">
-            <h3 className="tour-titulo">{passo.titulo}</h3>
+    <Radix.Root open>
+      <Radix.Portal>
+        <div className="tour-fundo" aria-hidden="true">
+          <div className="tour-recorte" ref={recorte} data-alvo={passo.alvo} />
+        </div>
+        <Radix.Content
+          ref={definirBalao}
+          className="tour-balao"
+          aria-modal="true"
+          aria-describedby={descricao}
+          onInteractOutside={(evento) => evento.preventDefault()}
+          onEscapeKeyDown={(evento) => {
+            evento.preventDefault();
+            aoEncerrar('pular');
+          }}
+          onOpenAutoFocus={(evento) => {
+            evento.preventDefault();
+            principal.current?.focus({ preventScroll: true });
+          }}
+          onCloseAutoFocus={(evento) => {
+            evento.preventDefault();
+            if (document.activeElement === document.body && origem.current instanceof HTMLElement)
+              origem.current.focus({ preventScroll: true });
+          }}
+          onKeyDown={(evento) => {
+            if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return;
+            evento.preventDefault();
+            mover(evento.key === 'ArrowRight' ? 1 : -1);
+          }}
+        >
+          <Radix.Title className="sr-only">{definicao.titulo}</Radix.Title>
+          <div id={descricao} aria-live="polite" aria-atomic="true" className="tour-passo">
+            <p className="tour-contagem">
+              Passo {posicao + 1} de {passos.length}
+            </p>
+            <h2 className="tour-titulo">{passo.titulo}</h2>
             <p className="tour-texto">{passo.texto}</p>
           </div>
-        </div>
-      </div>
-    </Dialogo>
+          <div className="tour-acoes">
+            <Botao peso="discreto" marca="tour-pular" aoAtivar={() => aoEncerrar('pular')}>
+              {revisao ? 'Fechar' : 'Pular o tour'}
+            </Botao>
+            <Botao
+              ref={voltar}
+              marca="tour-voltar"
+              disabled={posicao === 0}
+              aoAtivar={() => mover(-1)}
+            >
+              Voltar
+            </Botao>
+            <Botao
+              ref={principal}
+              peso="principal"
+              marca={ultimo ? 'tour-concluir' : 'tour-proximo'}
+              aoAtivar={() => {
+                if (!mover(1)) aoEncerrar('concluir', definicao.primeiraAcao.hash);
+              }}
+            >
+              {ultimo ? definicao.primeiraAcao.rotulo : 'Próximo'}
+            </Botao>
+          </div>
+        </Radix.Content>
+      </Radix.Portal>
+    </Radix.Root>
   );
 }

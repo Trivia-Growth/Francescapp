@@ -1,51 +1,30 @@
 #!/bin/sh
-# J13: prova conectada do tour em Deno, Auth, PostgREST e Vault locais.
-# Uso: scripts/prova-celular/tour-conectado.sh CAMINHO_DAS_CAPTURAS
+# J13: prova conectada em Auth, Deno, PostgREST e Vault locais.
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
-guard="$raiz/scripts/local/guarda-local.sh"
-if [ "${FFCM_TRAVA_DETIDA_PILHA:-}" != 1 ]; then
-  exec "$raiz/scripts/local/com-trava.sh" pilha "$guard" "$0" "$@"
-fi
-saida=${1:?Diretório de evidências}
-mkdir -p "$saida"
-saida=$(CDPATH= cd -- "$saida" && pwd)
-export FFCM_TOUR_CAPTURAS="$saida"
-log=$(mktemp -d)
-servidor=''
-limpar() {
-  if [ -n "$servidor" ]; then kill "$servidor" 2>/dev/null || :; wait "$servidor" 2>/dev/null || :; fi
-  dono="${FFCM_PILHA_DONO:-${XDG_RUNTIME_DIR:-/tmp}/ffcm-pilha.dono}"
-  if grep -Fxq "worktree=$raiz" "$dono" 2>/dev/null; then
-    pnpm run pilha parar >>"$log/pilha.log" 2>&1
-  fi
-  echo "Tour conectado: logs em $log"
-}
-trap limpar EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+guarda="$raiz/scripts/local/guarda-local.sh"
+mkdir -p "${1:?Diretório das capturas}"
+FFCM_TOUR_CAPTURAS=$(CDPATH= cd -- "$1" && pwd)
+export FFCM_TOUR_CAPTURAS FFCM_PILHA_SUPAVISOR=1 FFCM_PILHA_COFRE=pooler
 
-pnpm run build:web >"$log/build.log" 2>&1
-FFCM_PILHA_SUPAVISOR=1 pnpm run pilha subir plano >"$log/pilha.log" 2>&1
-scripts/local/pilha-edge-local.sh migrar >"$log/migrations.log" 2>&1
-eval "$(scripts/local/pilha-edge-local.sh ambiente)"
-for tentativa in $(seq 1 90); do
-  estado=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $FFCM_SUPABASE_ANON_KEY" \
-    "$FFCM_SUPABASE_URL/rest/v1/" || :)
-  case "$estado" in 000 | 503) sleep 1 ;; *) break ;; esac
-done
-
-scripts/local/pilha.sh servir api \
-  FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=55425 FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev \
-  FFCM_VAULT_DB_CA='' FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true \
-  FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_CONSULTA_PACIENTE_FAMILIAR=true FFCM_PACIENTES_ATIVADO=true \
-  FFCM_CONFIGURACAO_SISTEMA_ATIVO=true FFCM_AUTH_FAMILIAR_ATIVADO=true \
-  >"$log/servidor.log" 2>&1 &
-servidor=$!
-for tentativa in $(seq 1 60); do
-  grep -q 'servidor-local:' "$log/servidor.log" && break
-  kill -0 "$servidor"
-  sleep 1
-done
-"$guard" node --experimental-transform-types --no-warnings scripts/prova-celular/tour-conectado.ts
+"$guarda" pnpm run build:web
+scripts/local/pilha.sh rodar plano -- sh -c '
+  scripts/local/pilha-edge-local.sh migrar || exit $?
+  log="$TMPDIR/tour-servidor.log"
+  scripts/local/pilha.sh servir api \
+    FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true \
+    FFCM_PACIENTES_ATIVADO=true FFCM_CONFIGURACAO_SISTEMA_ATIVO=true \
+    FFCM_AUTH_FAMILIAR_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true \
+    FFCM_CONSULTA_PACIENTE_FAMILIAR=true FFCM_PLANO_ATIVADO=true \
+    >"$log" 2>&1 &
+  servidor=$!
+  for tentativa in $(seq 1 60); do
+    grep -q "servidor-local:" "$log" && break
+    kill -0 "$servidor" 2>/dev/null || break
+    sleep 1
+  done
+  grep -q "servidor-local:" "$log" || { tail -n 30 "$log"; exit 1; }
+  scripts/local/com-trava.sh testes scripts/local/guarda-local.sh \
+    node --experimental-transform-types --no-warnings scripts/prova-celular/tour-conectado.ts
+'

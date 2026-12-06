@@ -611,7 +611,12 @@ export function TelaCentralAdministradora({
           <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
         </a>
         {aoCadastrar ? (
-          <button className="francescato-atalho" type="button" onClick={aoCadastrar}>
+          <button
+            className="francescato-atalho"
+            type="button"
+            data-tour-alvo="novo-caso"
+            onClick={aoCadastrar}
+          >
             <span className="francescato-icone">
               <Plus size={23} aria-hidden="true" />
             </span>

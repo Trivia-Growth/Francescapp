@@ -1,18 +1,47 @@
 // @vitest-environment jsdom
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { EstadoTour } from '../packages/contracts/src/tour.js';
 import { criarControleTour, type ServicoTour } from './tour-montagem.js';
 import { pedirReaberturaDoTour } from './tour-estado.js';
 import { tours } from './tour-passos.js';
 
+beforeEach(() => {
+  Object.defineProperties(HTMLElement.prototype, {
+    checkVisibility: {
+      configurable: true,
+      value(this: HTMLElement) {
+        return this.isConnected && !this.closest('[hidden]');
+      },
+    },
+    scrollIntoView: { configurable: true, value: vi.fn() },
+  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
 afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
   cleanup();
   document.body.replaceChildren();
 });
 
 function montar(lido: EstadoTour | Error) {
+  const alvos = document.body.appendChild(document.createElement('section'));
+  alvos.innerHTML = `
+    <div id="central-atencao"></div>
+    <div id="central-operacao"></div>
+    <div data-portal-familia></div>
+    <a id="nav-carteira" href="#carteira">Pessoas</a>
+    <a id="nav-regras" href="#regras">Ajuda</a>
+    <a id="nav-documentos" hidden href="#docs">Documentos</a>
+  `;
   const destino = document.body.appendChild(document.createElement('div'));
   const marcar = vi.fn(async (acao: 'concluir' | 'pular') => ({
     ativo: true,
@@ -26,7 +55,8 @@ function montar(lido: EstadoTour | Error) {
   const servico: ServicoTour = { consultar, marcar };
   const irPara = vi.fn();
   const controle = criarControleTour(destino);
-  const iniciar = (chave = 'a|1') => controle.iniciar(chave, { servico, irPara });
+  const iniciar = (chave = 'a|1') =>
+    controle.iniciar(chave, { servico, irPara, usuario: chave.split('|')[0] ?? 'a' });
   return { controle, iniciar, consultar, marcar, irPara };
 }
 
@@ -81,8 +111,7 @@ it('concluir navega à primeira ação do perfil e grava concluir', async () => 
   const t = montar({ tour: 'administrador', ativo: true, estado: null });
   t.iniciar();
   await screen.findByRole('dialog');
-  for (let i = 1; i < tours.administrador.passos.length; i++)
-    await usuario.click(screen.getByRole('button', { name: 'Próximo' }));
+  for (let i = 1; i < 4; i++) await usuario.click(screen.getByRole('button', { name: 'Próximo' }));
   await usuario.click(
     screen.getByRole('button', { name: tours.administrador.primeiraAcao.rotulo }),
   );
@@ -97,4 +126,31 @@ it('trocar de sessão fecha o tour da pessoa anterior', async () => {
   await screen.findByRole('dialog');
   t.controle.encerrar();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('espera o modal fechar e pula um destino oculto', async () => {
+  const outro = document.body.appendChild(document.createElement('div'));
+  outro.setAttribute('role', 'dialog');
+  const t = montar({ ...base, ativo: true, estado: null });
+  t.iniciar();
+  await waitFor(() => expect(t.consultar).toHaveBeenCalled());
+  expect(screen.queryByRole('dialog', { name: titulo })).toBeNull();
+  outro.remove();
+  expect(await screen.findByText('Passo 1 de 2')).toBeTruthy();
+  t.controle.encerrar();
+});
+
+it('retoma por conta e perfil depois de recarregar', async () => {
+  const usuario = userEvent.setup();
+  const t = montar({ ...base, ativo: true, estado: null });
+  t.iniciar();
+  await usuario.click(await screen.findByRole('button', { name: 'Próximo' }));
+  expect(screen.getByText('Passo 2 de 2')).toBeTruthy();
+  t.controle.encerrar();
+  t.iniciar('b|2');
+  expect(await screen.findByText('Passo 1 de 2')).toBeTruthy();
+  t.controle.encerrar();
+  t.iniciar('a|3');
+  expect(await screen.findByText('Passo 2 de 2')).toBeTruthy();
+  t.controle.encerrar();
 });
