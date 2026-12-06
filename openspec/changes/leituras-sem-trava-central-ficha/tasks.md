@@ -20,4 +20,5 @@
   - sessão encerrada;
   - vínculo revogado na atenção pontual, no retrato e nos relatos;
   - delimitação da prova de concorrência.
-- [ ] 1.4b Ativação e CI verde (depois do #284)
+- [x] 1.4b `verificar:ativacao` em `b0404635` (`main` com o #284): exit 0
+- [ ] 1.4c CI verde fora de draft

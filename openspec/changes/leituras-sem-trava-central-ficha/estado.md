@@ -13,7 +13,8 @@ A Central e a Ficha (retrato e relatos) passaram para a porta de sessão sem tra
 
 ## Próximo passo
 
-- 1.4b: ativação e CI, depois que o #284 entrar.
+- 1.4c: CI fora de draft; merge e lote do banco com a coordenação.
+- Ativação local em `b0404635`: exit 0. Contratos 215, cadastro 137 (+9 pulados), funções 398 (+6), web e proxy 966 (+16), mais 1.330; prova de celular: 275 cenários passaram.
 - Próximos PRs da fatia sistêmica: lembretes (relatório mensal, revisão do plano), `meus_casos`, agenda e compromissos, e o resto.
 
 ## Bloqueadores
