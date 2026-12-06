@@ -105,6 +105,88 @@ it('reconfirma vínculo mínimo e preserva a Visão quando apenas Pendências é
   expect(chamadas.some(({ pathname }) => pathname.endsWith('/diario'))).toBe(false);
 }, 12_000);
 
+it.each([true, false])(
+  'abre a ficha administrativa diretamente quando autorizada (%s)',
+  async (permitida) => {
+    const chamadas = preparar(
+      `#paciente/${ana}/visao`,
+      ({ pathname }) => {
+        if (pathname === '/api/sessao')
+          return envelope({
+            session_id: sessao,
+            usuario: { id: ana, perfil: 'administrador', ativo: true, versao: 1 },
+            capacidades: ['administrar_cadastro', 'consultar_carteira_integral'],
+          });
+        if (pathname === base)
+          return permitida
+            ? envelope({
+                ...pessoa(ana, 'Ana fictícia'),
+                data_nascimento: null,
+                contatos: [],
+                acompanhamento: [],
+              })
+            : recusa();
+        if (pathname === '/api/pacientes/edicao/disponibilidade')
+          return envelope({ disponivel: true });
+      },
+      true,
+    );
+    await montarCascaParaTeste();
+    if (permitida) {
+      await vi.waitFor(() =>
+        expect(
+          painel().getByText(/situação do caso e responsável ainda não indicados/),
+        ).toBeDefined(),
+      );
+      expect(titulo()?.textContent).toBe('Ana fictícia');
+      expect(chamadas.filter(({ pathname }) => pathname === base)).toHaveLength(1);
+      expect(chamadas.some(({ pathname }) => pathname === '/api/pacientes')).toBe(false);
+    } else {
+      await vi.waitFor(() => expect(location.hash).toBe('#carteira'));
+      expect(titulo()).toBeNull();
+      expect(chamadas.some(({ pathname }) => pathname === `${base}/pendencias`)).toBe(false);
+    }
+  },
+);
+
+it('acrescenta a Gestão depois de confirmar o papel sem reler a Visão', async () => {
+  let liberarGestao: (resposta: Response) => void = () => {};
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    pathname === '/api/meus-casos'
+      ? new Promise<Response>((resolver) => {
+          liberarGestao = resolver;
+        })
+      : undefined,
+  );
+  await montarCascaParaTeste();
+  const historico = await ficha().findByRole('link', { name: 'Ver histórico completo' });
+  liberarGestao(
+    envelope({
+      motivos_disponiveis: false,
+      revisao_disponivel: false,
+      casos: [{ paciente_id: ana, paciente_nome: 'Ana fictícia', papel: 'titular' }],
+    }),
+  );
+  await vi.waitFor(() => expect(ficha().getByText('Relatório à família')).toBeDefined());
+  expect(ficha().getByRole('link', { name: 'Ver histórico completo' })).toBe(historico);
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/linha-tempo`)).toHaveLength(1);
+});
+
+it('abre o relatório por link direto quando a gestão é confirmada', async () => {
+  preparar(`#paciente/${ana}/relatorio-mensal`, ({ pathname }) =>
+    pathname === '/api/meus-casos'
+      ? envelope({
+          motivos_disponiveis: false,
+          revisao_disponivel: false,
+          casos: [{ paciente_id: ana, paciente_nome: 'Ana fictícia', papel: 'titular' }],
+        })
+      : undefined,
+  );
+  await montarCascaParaTeste();
+  await ficha().findByText('Relatório à família');
+  expect(location.hash).toBe(`#paciente/${ana}/relatorio-mensal`);
+});
+
 it('Enter no link canônico leva o foco ao título da Ficha ao abrir o histórico', async () => {
   preparar(`#paciente/${ana}/visao`, () => undefined);
   await montarCascaParaTeste();
@@ -128,6 +210,34 @@ it('Enter no link canônico leva o foco ao título da Ficha ao abrir o históric
     expect(location.hash).toBe(`#paciente/${ana}/linha-tempo`);
     expect(document.activeElement?.id).toBe('ficha-title');
   });
+});
+
+it('confere a audiência de Documentos na abertura mesmo abaixo da dobra', async () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const geometria = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 3000, 200, 100));
+  try {
+    const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+      pathname === `${base}/documentos` ? recusa() : undefined,
+    );
+    await montarCascaParaTeste();
+    await vi.waitFor(() => {
+      expect(chamadas.some(({ pathname }) => pathname === `${base}/vinculo`)).toBe(true);
+      expect(ficha().queryByRole('tab', { name: 'Documentos' })).toBeNull();
+    });
+    expect(titulo()?.textContent).toBe('Ana fictícia');
+    expect(ficha().queryByRole('button', { name: 'Anexar documento' })).toBeNull();
+    expect(chamadas.some(({ pathname }) => pathname === `${base}/linha-tempo`)).toBe(false);
+  } finally {
+    geometria.mockRestore();
+  }
 });
 
 it('retira o atalho de anexar após negativa da seção e o recupera em outro caso', async () => {

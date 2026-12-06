@@ -1154,9 +1154,9 @@ for (const manterBusca of [true, false]) {
   }) => {
     await prepararSessao(page, 'tecnica');
     const id = PACIENTE_IDS[0];
-    let liberarCarteira = () => {};
-    const carteiraPendente = new Promise<void>((resolver) => {
-      liberarCarteira = resolver;
+    let liberarIdentidade = () => {};
+    const identidadePendente = new Promise<void>((resolver) => {
+      liberarIdentidade = resolver;
     });
     let liberar = () => {};
     const espera = new Promise<void>((resolver) => {
@@ -1164,7 +1164,7 @@ for (const manterBusca of [true, false]) {
     });
     await page.route('**/api/**', async (rota) => {
       const url = new URL(rota.request().url());
-      if (url.pathname === '/api/pacientes') await carteiraPendente;
+      if (url.pathname === `/api/pacientes/${id}`) await identidadePendente;
       if (url.pathname === `/api/pacientes/${id}/diario`) {
         await espera;
         return rota.fulfill({ status: 403, json: criarErroPublico('sem_permissao', id) });
@@ -1182,7 +1182,7 @@ for (const manterBusca of [true, false]) {
       const resultado = busca.getByRole('link', { name: 'Diário', exact: true });
       await expect(resultado).toHaveCount(0);
       const pedidoDiario = page.waitForRequest(`**/api/pacientes/${id}/diario`);
-      liberarCarteira();
+      liberarIdentidade();
       await pedidoDiario;
       await expect(page.locator('#ficha-title')).toBeVisible();
       await expect(campo).toBeFocused();
@@ -1204,7 +1204,7 @@ for (const manterBusca of [true, false]) {
         await expect(voltar).toBeFocused();
       }
     } finally {
-      liberarCarteira();
+      liberarIdentidade();
       liberar();
     }
   });

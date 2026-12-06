@@ -79,6 +79,7 @@ async function preparar(status: number, formato: 'invalido' | 'divergente' = 'in
     elemento<HTMLInputElement>('password').value = 'senha-ficticia';
     elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
     await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
+    elemento('new-patient-link').click();
   };
   await vi.waitFor(() =>
     expect(elemento<HTMLFieldSetElement>('login-fields').disabled).toBe(false),

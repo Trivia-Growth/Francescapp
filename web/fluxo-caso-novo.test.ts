@@ -81,9 +81,11 @@ async function abrir(
   desmontarCampos = (await import('./main.js')).desmontarCamposDeCadastro;
   const botao = () =>
     document.querySelector<HTMLButtonElement>('#cadastro-acoes button[data-acao]');
+  await vi.waitFor(() => expect(el('new-patient-link').hidden).toBe(false));
+  expect(chamadas.some(({ caminho }) => caminho === '/api/cadastro/barreira')).toBe(false);
+  el('new-patient-link').click();
   await vi.waitFor(() => expect(botao()?.dataset.acao).toBe('encerrar'));
   botao()?.click();
-  el('new-patient-link').click();
   await vi.waitFor(() => expect(el<HTMLButtonElement>('create-submit').disabled).toBe(false));
   return {
     chamadas,

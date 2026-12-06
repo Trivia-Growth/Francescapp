@@ -15,7 +15,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('restaura a ficha do profissional e sonda edição apenas ao abrir Casos como administrador', async () => {
+it('restaura a ficha do profissional e sonda edição apenas ao abrir a Visão como administrador', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   window.history.replaceState(null, '', `/#paciente/${casoId}/visao`);
   sessionStorage.setItem('modo-acesso', 'tecnica');
@@ -73,6 +73,10 @@ it('restaura a ficha do profissional e sonda edição apenas ao abrir Casos como
   await vi.waitFor(() => expect(elemento('home-view').hidden).toBe(false));
   expect(disponibilidades).toEqual([]);
   window.history.pushState(null, '', '#carteira');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  await vi.waitFor(() => expect(elemento('lista-view').hidden).toBe(false));
+  expect(disponibilidades).toEqual([]);
+  window.history.pushState(null, '', `#paciente/${casoId}/visao`);
   window.dispatchEvent(new PopStateEvent('popstate'));
   // O Administrador consulta a própria disponibilidade, com a própria sessão.
   await vi.waitFor(() => expect(disponibilidades).toEqual([sessaoAdministrador]));
