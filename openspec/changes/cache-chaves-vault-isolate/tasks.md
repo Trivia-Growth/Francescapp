@@ -7,5 +7,6 @@
 - [x] 1.3c Retomada em 06/12/2026 (plano de arquitetura, etapa a), sobre o PR do cronômetro: janela limitando a aquisição (revogação em até 15 min) e envoltórios por uso removidos
 - [x] 1.3d Medição local antes e depois (`scripts/e2e-conectado/medir-telas.sh`, pilha descartável). Leituras de chave do Vault pela Edge por abertura: Central 13,3 → 0, Lista 10,0 → 0,7, Ficha 15,3 → 1,3. Tempo de `cofre` por abertura: 110–190 ms → ~0
 - [x] 1.3e Revisão independente de 06/12/2026, sem bloqueante. Corrigidos: relógio monotônico, cancelamento sem leitura dupla, teto sem releitura sob rajada, proposta alinhada ao escopo e procedimento de rotação
-- [ ] 1.3f Reconferência, ativação e CI verde
+- [x] 1.3f Reconferência de 06/12/2026: reprovada de novo pela fronteira de cancelamento. A coordenação mandou simplificar: sem carga compartilhada, coalescência ou lógica de cancelamento
+- [ ] 1.3g Reconferência final da versão simples, ativação e CI verde
 - [ ] 1.4 Após merge e release autorizados: medir em produção, com uma sessão por vez, as leituras de `ler_chave_cifra_vault` por abertura de ficha (esperado: ≤ 1 transação por isolate a cada 60 s)

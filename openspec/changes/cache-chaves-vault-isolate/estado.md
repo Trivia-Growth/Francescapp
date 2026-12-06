@@ -4,20 +4,19 @@
 
 ## Onde está
 
-Retomada em 06/12/2026 como item 2 da etapa (a) do plano de arquitetura, empilhada sobre o PR do cronômetro (`claude/server-timing`). A janela limita a aquisição, conforme a decisão de revogação em até 15 min, e os envoltórios por uso saíram. Faltam a medição local e a revisão.
+Versão simples por ordem da coordenação (06/12/2026), empilhada sobre o #275, já aprovado. É um `Map` por isolate com janela de 60 s pelo relógio monotônico, falha fechada em erro e teto de 8. Falta a reconferência final.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3e: correções da revisão de 06/12/2026.
+- `tasks.md` 1.3f: simplificação.
 - Evidência:
-  - `pnpm exec vitest run netlify supabase/functions`: 1.344 testes passaram, 22 pulados.
-  - `cofre-nativo.test.ts`: 3 testes novos (relógio civil recuando; último cancelamento sem segunda leitura simultânea; rajada de 9 com publicação simultânea, 9 transações e 8 retidas).
-  - Typecheck sem erro.
-- A medição local de 1.3d continua válida para o ganho: as correções mexem em concorrência e relógio, não na taxa de acerto.
+  - `cofre-nativo`, `compor-pacientes-nativo` e `concessoes-equipe-rota`: 52 testes passaram.
+  - Testes curtos cobrem: fresco e vencido; erro sem gravar; carga vencida; relógio civil recuando; pedido termina com o material que recebeu; descarte por falha de verificação; destino e teto; cópias de idempotência.
+- A medição local (1.3d) continua válida para o ganho no aquecido: sem pedidos simultâneos, a taxa de acerto não muda.
 
 ## Próximo passo
 
-- 1.3f: reconferência; depois `verificar:ativacao`, sair de draft (depois do #275) e acompanhar a CI.
+- 1.3g: reconferência final; depois ativação, sair de draft (depois do #275) e CI.
 
 ## Bloqueadores
 

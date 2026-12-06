@@ -10,7 +10,7 @@ Cada `/api/*` com cifra abre uma transação no Supavisor só para reler as mesm
   - A janela conta do início da leitura no Vault, pelo relógio monotônico, e limita a aquisição. O uso vai até o fim do pedido: no máximo ~210 s na Edge Free (60 s + 150 s de vida do worker), dentro dos 15 min aceitos pelo dono em 06/12/2026.
 - A chave do cache é composta pelo **destino do banco** (usuário, host, porta e banco, sem senha) e pelas referências do ambiente: `key_id` ativa, mapa de cifra, HMAC, atestado e idempotência.
 - **Escopo do módulo:** vale para todos os chamadores de `carregarCofreNativo`. Isso inclui as funções da Netlify mantidas para reversão e a composição da Agenda Google, que usa o cofre compartilhado ao lado da sua leitura de chave específica. Essa leitura continua direta e zera a cópia depois do uso.
-- **Cargas simultâneas:** a mesma chave vira uma carga só. Ela é abortada quando todos os pedidos que esperam cancelam.
+- **Sem coalescência:** pedidos simultâneos com a entrada vencida podem ler o Vault cada um (versão simples, coordenação, 06/12/2026).
 - **Falhas:** carga que falha não fica guardada. Falha ao decifrar ou ao abrir cursor descarta a entrada.
 - **Chaves de idempotência:** são entregues em cópia a cada chamada.
 
