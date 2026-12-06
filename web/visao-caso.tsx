@@ -213,6 +213,11 @@ type Fase<T> =
   | { fase: 'pronto'; dados: T }
   | { fase: 'erro'; erro: unknown };
 
+/** Sem `scrollend` no navegador, a rolagem conta como parada depois deste silêncio (ms). */
+const PARADA_DA_ROLAGEM_MS = 150;
+/** Com `scrollend`, reserva para quando ele não vem depois de um `scroll` (ms). */
+const PARADA_DE_RESERVA_MS = 1000;
+
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
   id,
@@ -264,11 +269,41 @@ function Bloco<T>({
     if (naVista) return;
     const alvo = sentinela.current;
     if (!alvo) return;
+    // Privacidade (caso aberto de passagem não lê o que não foi mostrado): durante uma
+    // rolagem em curso nada é lido. Quando a rolagem para, o bloco lê se está na vista ou se
+    // a rolagem o deixou acima dela (salto ao fim, tecla End, link, rolagem rápida), caminho
+    // em que ele vai de abaixo para acima sem cruzar a vista e o observador nunca avisaria.
+    // Sem rolagem (a página assenta e empurra o bloco para a vista), o observador avisa.
+    let rolando = false;
+    let parada: ReturnType<typeof setTimeout> | undefined;
+    const conferir = () => {
+      if (alvo.getBoundingClientRect().top < window.innerHeight) definirNaVista(true);
+    };
+    const parou = () => {
+      clearTimeout(parada);
+      rolando = false;
+      conferir();
+    };
+    const comScrollend = 'onscrollend' in window;
+    const rolou = () => {
+      rolando = true;
+      clearTimeout(parada);
+      // Com `scrollend`, o prazo longo é só reserva para um `scroll` sem fim anunciado (ajuste
+      // de âncora): a rolagem nunca fica marcada como em curso para sempre.
+      parada = setTimeout(parou, comScrollend ? PARADA_DE_RESERVA_MS : PARADA_DA_ROLAGEM_MS);
+    };
+    window.addEventListener('scroll', rolou, { passive: true });
+    if (comScrollend) window.addEventListener('scrollend', parou, { passive: true });
     const observador = new IntersectionObserver((entradas) => {
-      if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
+      if (!rolando && entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
     });
     observador.observe(alvo);
-    return () => observador.disconnect();
+    return () => {
+      clearTimeout(parada);
+      window.removeEventListener('scroll', rolou);
+      window.removeEventListener('scrollend', parou);
+      observador.disconnect();
+    };
   }, [naVista]);
   const guardadasAgora = useRef(guardadas);
   guardadasAgora.current = guardadas;

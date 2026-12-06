@@ -42,7 +42,7 @@ VITE_FFCM_LISTA_CASOS_RICA=true pnpm run -s build:web >/dev/null
 
 interruptores=$(node -e '
 const a = require("./config/ambientes.json");
-console.log(a.variaveis.interruptores.filter((n) => n !== "FFCM_SERVER_TIMING").map((n) => `${n}=true`).join(" "));')
+console.log(a.variaveis.interruptores.filter((n) => n !== "FFCM_SERVER_TIMING" && n !== "FFCM_TOKEN_LOCAL").map((n) => `${n}=true`).join(" "));')
 servidor=
 limpar() {
   status=$?
