@@ -21,21 +21,23 @@ begin
  perform pg_temp.tf_claims(rot);
  select a.sid into sid from tf_ator a where a.rotulo=rot;
  if op in ('retrato','relatos') then
-  r := (pg_temp.tf_bloco(rot, op, caso))->'r';
+  t := pg_temp.tf_bloco(rot, op, caso);
   select coalesce(jsonb_agg(jsonb_build_array(x.acao,x.resultado,x.rota) order by x.acao,x.resultado),'[]') into ev
-   from auditoria.evento x where x.ator_usuario_id=(select id from tf_ator where rotulo=rot)
-    and x.instante >= statement_timestamp() and x.acao in ('consultar_sessao_pedido','consultar_sessao_nativa');
-  return jsonb_build_object('r',r,'ev',ev);
+   from auditoria.evento x where x.request_id=(t->>'req')::uuid;
+  return jsonb_build_object('r',t->'r','ev',ev,'req',t->>'req');
  end if;
  t := pg_temp.tf_assinar(case op
    when 'atencao' then jsonb_build_object('request_id',req,'limite',10)
+   when 'atencao_caso' then jsonb_build_object('request_id',req,'limite',10,'paciente_id',caso)
    when 'indicadores' then jsonb_build_object('request_id',req)
    else jsonb_build_object('request_id',req,'paciente_id',caso) end,
-  case op when 'atencao' then 'api.operacao_atencao' when 'indicadores' then 'api.operacao_indicadores'
+  case op when 'atencao' then 'api.operacao_atencao' when 'atencao_caso' then 'api.operacao_atencao'
+   when 'indicadores' then 'api.operacao_indicadores'
    else 'api.complexidade_caso.consultar' end);
  begin
   set local role authenticated;
   r := case op when 'atencao' then api.operacao_atencao(sid,req,t)
+   when 'atencao_caso' then api.operacao_atencao(sid,req,t)
    when 'indicadores' then api.operacao_indicadores(sid,req,t)
    else api.complexidade_caso(sid,req,'consultar',t) end;
   reset role;
@@ -82,6 +84,34 @@ begin
   if pg_temp.cf_estado(r->'r') not in ('negado','nao_autenticado') then raise exception 'FINANCEIRO_% %', op, r; end if;
  end loop;
 
+ -- Família recusada na Central e na complexidade; CM responsável lê a complexidade do caso,
+ -- Profissional que não é o CM não lê.
+ foreach op in array array['atencao','complexidade'] loop
+  r := pg_temp.cf_ler('M',op);
+  if pg_temp.cf_estado(r->'r') not in ('negado','nao_autenticado') then raise exception 'FAMILIA_% %', op, r; end if;
+ end loop;
+ r := pg_temp.cf_ler('C','complexidade');
+ if pg_temp.cf_estado(r->'r') <> 'ok' then raise exception 'CM_COMPLEXIDADE %', r; end if;
+ r := pg_temp.cf_ler('P','complexidade');
+ if pg_temp.cf_estado(r->'r') <> 'negado' then raise exception 'PROFISSIONAL_COMPLEXIDADE %', r; end if;
+ -- Auditoria por pedido: evento D2 com a rota e evento da operação.
+ r := pg_temp.cf_ler('A','complexidade');
+ if not (r->'ev') @> '[["consultar_sessao_pedido","permitido","GET /api/complexidade-caso/~"]]' then
+  raise exception 'EVENTOS_COMPLEXIDADE %', r->'ev';
+ end if;
+ foreach op in array array['retrato','relatos'] loop
+  r := pg_temp.cf_ler('P',op);
+  if not (r->'ev') @> jsonb_build_array(jsonb_build_array('consultar_sessao_pedido','permitido',
+      case op when 'retrato' then 'GET /api/pacientes/~/retrato-equipe' else 'GET /api/pacientes/~/previa-relatos' end))
+     or not (r->'ev') @> jsonb_build_array(jsonb_build_array('api.ficha_equipe_'||op,'permitido',null))
+     or (r->'ev') @> '[["consultar_sessao_nativa"]]' then
+   raise exception 'EVENTOS_FICHA_% %', op, r->'ev';
+  end if;
+ end loop;
+ -- Atenção pontual do caso: Profissional com vínculo lê; sem vínculo é recusado.
+ if pg_temp.cf_estado((pg_temp.cf_ler('P','atencao_caso'))->'r') <> 'ok' then raise exception 'ATENCAO_CASO_PROFISSIONAL'; end if;
+ if pg_temp.cf_estado((pg_temp.cf_ler('S','atencao_caso'))->'r') <> 'negado' then raise exception 'ATENCAO_CASO_SEM_VINCULO'; end if;
+
  -- (2) Nenhuma leitura deixou `FOR UPDATE` na concessão.
  foreach rot in array array['A','P','S'] loop
   if pg_temp.cf_modos(rot) ~ 'Update' then raise exception 'LEITURA_TRAVOU % (%)', rot, pg_temp.cf_modos(rot); end if;
@@ -125,6 +155,26 @@ begin
     or pg_temp.cf_estado((pg_temp.cf_ler('P','relatos'))->'r') <> 'nao_autenticado' then
   raise exception 'SESSAO_AUTH_REMOVIDA_LEU';
  end if;
+
+ -- Sessão encerrada (encerrada_em) nega na Central e na Ficha.
+ insert into auth.sessions(id,user_id) values('7f100000-0000-4000-8000-00000000000b','7f000000-0000-4000-8000-00000000000b')
+  on conflict do nothing;
+ update identidade.sessao set encerrada_em=clock_timestamp() where session_id='7f100000-0000-4000-8000-00000000000b';
+ if pg_temp.cf_estado((pg_temp.cf_ler('P','atencao'))->'r') <> 'nao_autenticado'
+    or pg_temp.cf_estado((pg_temp.cf_ler('P','retrato'))->'r') <> 'nao_autenticado' then
+  raise exception 'SESSAO_ENCERRADA_LEU';
+ end if;
+ update identidade.sessao set encerrada_em=null where session_id='7f100000-0000-4000-8000-00000000000b';
+ if pg_temp.cf_estado((pg_temp.cf_ler('P','retrato'))->'r') <> 'ok' then raise exception 'SESSAO_RESTAURADA_NAO_LEU'; end if;
+
+ -- Vínculo efetivamente revogado: o Profissional perde a atenção pontual, o retrato e os relatos.
+ update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
+   motivo_revogacao_cifrado=pg_temp.tf_env()
+   where paciente_id=caso1 and usuario_id='7f000000-0000-4000-8000-00000000000b' and revogada_em is null;
+ foreach op in array array['atencao_caso','retrato','relatos'] loop
+  r := pg_temp.cf_ler('P',op);
+  if pg_temp.cf_estado(r->'r') <> 'negado' then raise exception 'VINCULO_REVOGADO_% %', op, r; end if;
+ end loop;
 
  -- Contraprova da detecção: a porta antiga trava a concessão da Administradora.
  perform pg_temp.tf_claims('A');

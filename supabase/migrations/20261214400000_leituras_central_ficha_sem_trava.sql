@@ -75,7 +75,7 @@ begin
     sessao := api.consultar_sessao_pedido_nativa(p_request_id, case p_operacao
       when 'api.operacao_atencao' then 'GET /api/operacao/atencao'
       when 'api.operacao_indicadores' then 'GET /api/operacao/indicadores'
-      else 'GET /api/pacientes/~/complexidade' end, false);
+      else 'GET /api/complexidade-caso/~' end, false);
   else
     sessao := api.consultar_sessao_nativa(p_request_id);
   end if;

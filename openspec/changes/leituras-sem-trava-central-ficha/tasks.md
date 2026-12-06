@@ -7,7 +7,17 @@
   - negativos de sessão, concessão, usuário inativo e sessão Auth;
   - eventos;
   - escrita com trava.
-- [x] 1.3 Prova `leituras_central_ficha_sem_trava_concorrencia_producao.sql`, com duas conexões reais:
-  - outro leitor livre durante a leitura; a porta antiga bloqueia;
-  - encerramento e revogação concorrentes valem na hora, e o pedido seguinte nega.
-- [ ] 1.4 Revisão independente, ativação e CI verde
+- [x] 1.3 Prova `leituras_central_ficha_sem_trava_concorrencia_producao.sql`, com duas conexões reais. **Mede a transação mantida aberta depois que a RPC retorna:**
+  - nenhuma trava conflitante fica na concessão depois da leitura, e outro leitor é atendido; a porta antiga bloqueia;
+  - encerramento e revogação feitos por outra conexão nessa janela valem na hora, e a próxima chamada nega.
+
+  A revogação confirmada **entre a admissão e o fim** da RPC não é exercitada: é inferência pelo isolamento `READ COMMITTED` (regra D2), dentro do `statement_timeout` de 8 s.
+- [x] 1.4a Revisão independente (06/12/2026): aprovada com ressalvas, sem bloqueante. Tratadas:
+  - rota da complexidade (`GET /api/complexidade-caso/~`);
+  - Família recusada na Central e na complexidade; CM lê a complexidade e o Profissional que não é CM não lê;
+  - auditoria por `request_id` na Ficha e na complexidade;
+  - atenção pontual com e sem vínculo;
+  - sessão encerrada;
+  - vínculo revogado na atenção pontual, no retrato e nos relatos;
+  - delimitação da prova de concorrência.
+- [ ] 1.4b Ativação e CI verde (depois do #284)

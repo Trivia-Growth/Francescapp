@@ -9,7 +9,7 @@ Migration `20261214400000_leituras_central_ficha_sem_trava.sql`. A porta revisad
 - **`operacao.central_admitir`**, só nas leituras de uma lista fechada:
   - `api.operacao_atencao` (rota `GET /api/operacao/atencao`);
   - `api.operacao_indicadores` (`GET /api/operacao/indicadores`);
-  - `api.complexidade_caso.consultar`.
+  - `api.complexidade_caso.consultar` (rota `GET /api/complexidade-caso/~`, como no contrato).
 
   A escrita `api.complexidade_caso.classificar`, que reaproveita a mesma admissão, e qualquer operação fora da lista continuam com a porta com trava (D3).
 - **`api.ficha_equipe_leitura`**: retrato e prévia de relatos da equipe na Ficha, ambos leitura.
@@ -23,4 +23,4 @@ As demais RPCs de leitura na porta antiga ficam para os próximos PRs da fatia s
 ## Requisitos
 
 - **FR-039** preservado: evento de sessão com a rota mais o evento da RPC.
-- **Revogação:** checada no banco a cada leitura. Uma revogação confirmada antes nega, e o pedido seguinte a uma revogação concorrente é recusado. Provado com duas conexões reais.
+- **Revogação:** checada no banco a cada leitura. Uma revogação confirmada antes nega, e a próxima chamada depois de uma revogação concorrente é recusada. Provado com duas conexões reais, na transação mantida aberta depois que a RPC retorna. A revogação confirmada entre a admissão e o fim da RPC segue a regra D2: a leitura em curso termina com o snapshot dela, dentro do `statement_timeout` de 8 s.

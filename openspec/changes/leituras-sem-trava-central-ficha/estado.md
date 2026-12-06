@@ -8,17 +8,17 @@ A Central e a Ficha (retrato e relatos) passaram para a porta de sessão sem tra
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3.
-- Evidência: `pnpm run verificar:base-producao` deu exit 0, com todas as migrations novas e todas as provas `*_producao`, incluindo as duas novas. Na Central, o encerramento e a revogação concorrentes valeram na hora, porque a leitura não segura nada na concessão, e o pedido seguinte negou.
+- `tasks.md` 1.4a: ressalvas da revisão tratadas.
+- Evidência, depois das correções: `pnpm run verificar:base-producao` deu exit 0, com todas as migrations novas e todas as provas `*_producao`, incluindo as duas novas. Na Central, o encerramento e a revogação concorrentes valeram na hora, porque a leitura não segura nada na concessão, e o pedido seguinte negou.
 
 ## Próximo passo
 
-- 1.4: revisão independente; depois ativação e CI.
+- 1.4b: ativação e CI, depois que o #284 entrar.
 - Próximos PRs da fatia sistêmica: lembretes (relatório mensal, revisão do plano), `meus_casos`, agenda e compromissos, e o resto.
 
 ## Bloqueadores
 
-- Revisão independente pendente. Nada em produção.
+- O #284 entra antes. Nada em produção.
 
 ## Decisões vigentes nesta mudança
 
