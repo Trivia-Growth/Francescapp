@@ -203,9 +203,6 @@ type Fase<T> =
   | { fase: 'pronto'; dados: T }
   | { fase: 'erro'; erro: unknown };
 
-/** Quanto antes de entrar na vista um bloco começa a ler (px). */
-const MARGEM_VISTA = 300;
-
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
   id,
@@ -220,7 +217,6 @@ function Bloco<T>({
   confirmarVinculoFonte,
   aoRecusarFonte,
   guardadas,
-  imediato = false,
 }: {
   id: string;
   titulo: string;
@@ -234,8 +230,6 @@ function Bloco<T>({
   confirmarVinculoFonte?: (sinal: AbortSignal) => Promise<unknown>;
   aoRecusarFonte?: () => void;
   guardadas?: LeiturasGuardadas;
-  /** Lê na montagem, mesmo fora da vista: a recusa dele tem efeito na Ficha inteira. */
-  imediato?: boolean;
 }) {
   const [tentativa, definirTentativa] = useState(0);
   const [recurso] = useState(() => ['visao', pacienteId, id] as const);
@@ -244,31 +238,26 @@ function Bloco<T>({
     return lido === undefined ? { fase: 'carregando' } : { fase: 'pronto', dados: lido };
   });
   const [atualizando, definirAtualizando] = useState(false);
-  /* Carregamento progressivo (Orca 29): o bloco só lê quando chega perto da vista. A Visão
+  /* Carregamento progressivo (Orca 29): o bloco só lê quando entra na vista. A Visão
      pedia as dez leituras de uma vez ao abrir, quase todas abaixo da dobra no celular; agora a
      primeira dobra não divide a rede e a CPU com o que ninguém está vendo, e um caso aberto
      só de passagem não lê o que não foi mostrado. Com o guardado à vista (volta em até 60 s)
      ele relê já, como antes; sem `IntersectionObserver` (e nos testes em jsdom), também. */
-  const [naVista, definirNaVista] = useState(
-    () => imediato || typeof IntersectionObserver === 'undefined' || estado.fase === 'pronto',
-  );
+  const [naVista, definirNaVista] = useState(() => typeof IntersectionObserver === 'undefined');
   const sentinela = useRef<HTMLDivElement>(null);
   // O bloco que já nasce na vista lê antes da primeira pintura, sem esperar o observador.
   useLayoutEffect(() => {
     const alvo = sentinela.current;
-    if (!naVista && alvo && alvo.getBoundingClientRect().top < window.innerHeight + MARGEM_VISTA)
+    if (!naVista && alvo && alvo.getBoundingClientRect().top < window.innerHeight)
       definirNaVista(true);
   }, [naVista]);
   useEffect(() => {
     if (naVista) return;
     const alvo = sentinela.current;
     if (!alvo) return;
-    const observador = new IntersectionObserver(
-      (entradas) => {
-        if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
-      },
-      { rootMargin: `${MARGEM_VISTA}px 0px` },
-    );
+    const observador = new IntersectionObserver((entradas) => {
+      if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
+    });
     observador.observe(alvo);
     return () => observador.disconnect();
   }, [naVista]);
@@ -785,8 +774,6 @@ export function TelaVisaoCaso({
               ) : null}
               {documentos ? (
                 <Bloco
-                  // A recusa de Documentos tira a aba da Ficha (`aoRecusarFonte`): lê na abertura.
-                  imediato
                   {...comum}
                   id="documentos"
                   aoRecusarFonte={aoRecusarDocumentos}

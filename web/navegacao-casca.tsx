@@ -130,7 +130,7 @@ export type EstadoNavegacao = {
   agenda?: 'abrir' | 'configurar';
   avisos: {
     identidade: string;
-    revisao: number;
+    revisao: number | undefined;
     servico: ServicoAvisos;
     aoConcluir?: () => void;
   } | null;

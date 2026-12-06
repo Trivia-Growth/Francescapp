@@ -446,8 +446,7 @@ function adotarPreleitura<D>(recurso: readonly string[]): Promise<D> | undefined
  *  modo. Sem id guardado, sem perfil da equipe confirmado nesta sessão ou fora das rotas da
  *  equipe, nada sai antes. */
 function anteciparAbertura(): void {
-  const perfil = perfilPresumidoDaEquipe();
-  if (!perfil) return;
+  if (!perfilPresumidoDaEquipe()) return;
   const rota = lerRota();
   const carteira = rota.tipo === 'carteira' && !listaRicaHabilitada;
   // A ficha procura o caso na primeira página. Seu dia começa só com a sessão confirmada.
@@ -457,12 +456,6 @@ function anteciparAbertura(): void {
     anteciparLeitura(recursoResumoCarteira, () =>
       api.consultarResumoCarteira(new AbortController().signal),
     );
-  // Interruptores de configuração, sem sessão nem dado no servidor; a Visão e o Cadastro do
-  // Administrador esperam por eles (`sondarCadastro`).
-  if (perfil === 'administrador' && (rota.tipo === 'ficha' || carteira)) {
-    anteciparLeitura(['sondagem', 'edicao'], () => api.disponibilidadeEdicao());
-    anteciparLeitura(['sondagem', 'substituicao'], () => api.disponibilidadeSubstituicao());
-  }
 }
 
 /** Pendências com o guardado da aba (F5): tratar ou acordar periodicidade esquece o que foi
@@ -857,14 +850,15 @@ let consultaFicha = 0;
 let planoAberto: { pacienteId: string; servico: ReturnType<typeof criarServicoPlanoHttp> } | null =
   null;
 let turnoAberto: { pacienteId: string; revalidar(sinal: AbortSignal): Promise<void> } | null = null;
-/** Sondagens de edição e de substituição temporária (FR-037) da última `carregarPacientes`.
+/** Sondagens de edição e de substituição temporária (FR-037), pedidas pela primeira seção
+ * que as usa.
  *  Quem monta seção da ficha que depende delas espera a promessa e usa o valor que ELA
  *  devolve, não uma variável solta: uma sondagem superada não deixa valor anterior para trás.
  *  Falsas por padrão; com a flag desligada a seção é desenhada em estado honesto de
  *  indisponibilidade, não com erro. */
 type SondagemEdicao = { disponivel: boolean } | { erro: unknown };
-let sondagemEdicao: Promise<SondagemEdicao> = Promise.resolve({ disponivel: false });
-let substituicaoPronta: Promise<boolean> = Promise.resolve(false);
+let sondagemEdicao: Promise<SondagemEdicao> | undefined;
+let substituicaoPronta: Promise<boolean> | undefined;
 let pacientesDaPagina: PacienteLista[] = [];
 let buscaTexto = '';
 let leituraHome: AbortController | null = null;
@@ -1338,21 +1332,20 @@ async function comporSecaoTarefas(
 function fecharSondagensCadastro(): void {
   sondagensCadastro?.abort();
   sondagensCadastro = null;
-  sondagemEdicao = Promise.resolve({ disponivel: false });
-  substituicaoPronta = Promise.resolve(false);
+  sondagemEdicao = undefined;
+  substituicaoPronta = undefined;
 }
 
 /** Cada sondagem governa apenas a sua ação. Visão e Cadastro partilham a sondagem
  * da edição; uma falha mantém a ação correspondente indisponível. */
-function sondarCadastro(): void {
+function sondarCadastro(incluirSubstituicao = false): void {
   if (
-    sondagensCadastro ||
     sessao?.usuario.perfil !== 'administrador' ||
     !sessao.capacidades.includes('administrar_cadastro')
   )
     return;
-  const controle = new AbortController();
-  sondagensCadastro = controle;
+  sondagensCadastro ??= new AbortController();
+  const controle = sondagensCadastro;
   const sondar = async (
     ler: (sinal: AbortSignal) => Promise<{ disponivel: boolean }>,
   ): Promise<SondagemEdicao> => {
@@ -1373,18 +1366,18 @@ function sondarCadastro(): void {
     sondar((sinal) =>
       lerGuardado(
         ['sondagem', recurso],
-        (sinalConsulta) =>
-          adotarPreleitura<{ disponivel: boolean }>(['sondagem', recurso]) ?? ler(sinalConsulta),
+        ler,
         RETENCAO_LEITURA_MS,
         sinal,
         false,
         NOVIDADE_NAO_CLINICA_MS,
       ),
     );
-  sondagemEdicao = sondarGuardado('edicao', (sinal) => api.disponibilidadeEdicao(sinal));
-  substituicaoPronta = sondarGuardado('substituicao', (sinal) =>
-    api.disponibilidadeSubstituicao(sinal),
-  ).then((resposta) => 'disponivel' in resposta && resposta.disponivel);
+  sondagemEdicao ??= sondarGuardado('edicao', (sinal) => api.disponibilidadeEdicao(sinal));
+  if (incluirSubstituicao)
+    substituicaoPronta ??= sondarGuardado('substituicao', (sinal) =>
+      api.disponibilidadeSubstituicao(sinal),
+    ).then((resposta) => 'disponivel' in resposta && resposta.disponivel);
 }
 
 /** `null` quando a fatia está desligada ou a sessão não serve: a seção é desenhada em estado
@@ -1423,7 +1416,7 @@ async function comporSecaoCadastro(
     import('./editar-paciente.js'),
     import('./contatos-paciente.js'),
     import('./servico-edicao-paciente-http.js'),
-    sondagemEdicao.then((resposta) => 'disponivel' in resposta && resposta.disponivel),
+    sondagemEdicao?.then((resposta) => 'disponivel' in resposta && resposta.disponivel),
     substituicaoPronta,
   ]);
   const estado = { edicao: false, contato: false };
@@ -1439,7 +1432,7 @@ async function comporSecaoCadastro(
             editar: aoConfirmarGravacaoNaCarteira(servicoEdicao.ciclo.editar),
           },
           ...(listarResponsaveis ? { listarResponsaveis } : {}),
-          substituicao: servicoSubstituicaoCm(substituicaoCmDisponivel),
+          substituicao: servicoSubstituicaoCm(substituicaoCmDisponivel === true),
         },
         acessoPerdido,
         alteracaoPendente: (valor) => {
@@ -2418,7 +2411,7 @@ function secoesDaFicha(
       rotulo: 'Cadastro',
       descarte: descarteCadastro,
       compor: async (pendente) => {
-        sondarCadastro();
+        sondarCadastro(true);
         return comporSecaoCadastro(paciente.id, pendente, acessoPerdido, catalogoResponsaveis);
       },
     });
@@ -2766,7 +2759,6 @@ function abrirFicha(
   fecharHome();
   marcarNavegacao('carteira');
   fichaPaciente = paciente;
-  sondarCadastro();
   aviso('workspace-feedback', '');
   secaoNaRecusa = null;
   listaView.hidden = true;
@@ -5295,7 +5287,8 @@ function aplicarSessao(atual: Sessao): void {
       encerrar: async (entrada) => (await api.encerrarBarreira(entrada)).estado,
       reconhecer: async (entrada) => (await api.reconhecerBarreira(entrada)).estado,
     });
-    void consultarCadastro();
+    createFields.disabled = true;
+    createButton.disabled = true;
   } else if (!podeCadastrar) {
     ciclo = null;
     cadastroLiberado = false;
@@ -5346,7 +5339,8 @@ function aplicarSessao(atual: Sessao): void {
     avisos: temHome
       ? {
           identidade: [atual.usuario.id, atual.session_id, atual.usuario.perfil].join('|'),
-          revisao: revisaoDaLeitura,
+          // A Central não depende dos avisos. A Administradora consulta ao abrir o sino.
+          revisao: atual.usuario.perfil === 'profissional' ? revisaoDaLeitura : undefined,
           servico: criarServicoAvisosHttp(identidadeAtual),
           aoConcluir: () => {
             if (revisaoDaLeitura !== revisaoAvisos) return;
@@ -5579,7 +5573,6 @@ async function abrirFichaPelaRota(): Promise<void> {
     !ficha &&
     sessao !== null;
   try {
-    sondarCadastro();
     const emMemoria = daFila || daHome || daLista;
     // A consulta começa antes de sair da Home, reaproveitando a primeira página em voo.
     const primeira = emMemoria ? undefined : lerCarteira({}, signal);
@@ -5795,7 +5788,6 @@ async function carregarPacientes(): Promise<boolean> {
         sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando pacientes…',
       );
     }
-    sondarCadastro();
     const resultado = await pedido;
     if (!atual()) return false;
     atualizandoCarteira = false;
@@ -6299,7 +6291,6 @@ async function revalidarAcesso(): Promise<void> {
       else navegarPelaRota();
       // A área recusada já foi limpa. Reexiba a ficha e o aviso sem reabrir a área.
       if (ficha && ficha === fichaRevalidada && !secaoNegada) {
-        if (ficha.secaoAtual() === 'cadastro') sondarCadastro();
         ficha.remontarSecao();
       }
       if (focoAposLoginOculto) {
@@ -6541,6 +6532,7 @@ elemento('administracao-abas').addEventListener('click', (evento) => {
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
   if (registration.hidden || patientsView.hidden) return;
+  if (!cadastroLiberado && !cadastroOcupado) void consultarCadastro();
   atualizarEquipeDoCadastro(comandoCasoNovo.current);
   elemento('create-title').focus();
   registration.scrollIntoView?.({ block: 'start' });

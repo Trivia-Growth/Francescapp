@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ClienteFFCM } from './api.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
 
@@ -23,16 +23,19 @@ export function LembretesRelatorioAssincronos({ api }: { api: ClienteFFCM }) {
     };
   }, []);
 
+  const servico = useMemo<import('./relatorio-mensal.js').ServicoLembretesRelatorio>(
+    () => ({
+      lembretes: (sinal) => api.lembretesRelatorioMensal(sinal),
+      gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
+    }),
+    [api],
+  );
+
   if (!modulo) return null;
   const { LembretesRelatorioMensal } = modulo;
   return (
     <LimiteErroPainel key={tentativa} aoTentarNovamente={() => tentar((valor) => valor + 1)}>
-      <LembretesRelatorioMensal
-        servico={{
-          lembretes: (sinal) => api.lembretesRelatorioMensal(sinal),
-          gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
-        }}
-      />
+      <LembretesRelatorioMensal servico={servico} />
     </LimiteErroPainel>
   );
 }
