@@ -10,4 +10,5 @@
   - os clientes GoTrue de OTP, admin e convite agora são medidos;
   - antes da assinatura válida o cabeçalho só traz o total;
   - o caminho desligado não embrulha nada.
-- [ ] 1.6b Reconferência, ativação e CI verde
+- [x] 1.6b Reconferência aprovada (06/12/2026); `verificar:ativacao` em `cd4b3ccb`: exit 0
+- [ ] 1.6c CI verde fora de draft
