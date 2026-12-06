@@ -4,11 +4,15 @@
 
 ## Onde está
 
-Refatoração feita, provada contra o retrato da `main` e aprovada na revisão independente. PR #283 em draft.
+Refatoração provada, revisada e com a ativação local verde. Sai de draft.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.4 (e 1.3).
+- `tasks.md` 1.5a (ativação local).
+- `verificar:pr` em `003a2008`: Vitest related 68 arquivos, 375 testes; sem Playwright afetado; Deno ok; sem suíte de banco afetada.
+- `verificar:ativacao` (`PATH` com `~/.deno/bin`): exit 0. Contratos 137 (+9 pulados), funções 398 (+6), proxy e web 947 (+16), mais 1.330; celular: 275 cenários.
+- Como testar, passos 1 e 2: paridade verde; a mutação "aceita outro usuário" faz o retrato falhar.
+- Como testar, passo 3: `medir-telas` (pilha descartável, Administradora fictícia) no ramo e na `origin/main` dão as mesmas telas, com os mesmos pedidos, níveis, não-2xx e contagem de chamadas por etapa (Central 6, Lista 8, Ficha 12). Os não-2xx são iguais nos dois e anteriores a esta mudança. O negativo (outra sessão → 401) é coberto pelo cenário `outra_sessao` do retrato.
 - Evidência:
   - retrato: 222 padrões, 468 pares método+padrão, 141 deles chegam ao Auth em algum cenário; idêntico ao gerado sobre a `origin/main` antes da refatoração;
   - o retrato pega mutações: trocar o resultado do cookie renovado ou ignorar o usuário da sessão fazem o teste falhar (conferido à mão, revertido);
@@ -25,7 +29,7 @@ Refatoração feita, provada contra o retrato da `main` e aprovada na revisão i
 
 ## Próximo passo
 
-- 1.5: `verificar:pr`, ativação e CI fora de draft.
+- 1.5b: CI verde fora de draft; merge pela coordenação.
 
 ## Bloqueadores
 
