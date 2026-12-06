@@ -68,6 +68,13 @@ Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por 
   - **R3-6:** cabeçalho de chave vazio não repete (teste).
   - **Verificações:** 249 testes afetados passando; `typecheck` e `deno check` verdes.
 
+- **Reconferência 4:** aprovou as seis correções. A lacuna registrada (pré-escrita na espera depois de uma falha) foi coberta em `9483ab10`; a mutação faz o teste falhar.
+- **Ativação no HEAD `9483ab10`:**
+  - `verificar:pr`: selo gravado; Playwright 275 passaram (14 pulados); typecheck do Deno ok; nenhuma suíte de banco afetada (sem migration).
+  - `verificar:ativacao`: rc 0. Contratos 215; cadastro 137 (+9 pulados); funções 423 (+6); proxy/web 992 (+16); web 1.363; prova de celular 275 (14 pulados).
+  - Roteiro "Como testar" do PR: os três roteiros conectados rodaram nesta sessão (`PROVA_TOKEN_LOCAL_OK`, `ORCA27_REVOGACAO_E2E_OK` com 175 e 600 s e no modo antigo, `RENOVACAO_FAMILIAR_E2E_OK` com 175 e 600 s), mais os Vitest do passo 4.
+  - PR #281 fora de draft por `scripts/pr-pronto.sh`.
+
 ## Próximo passo
 
 - 1.9 e 1.11. Revisão do diff da integração.
@@ -79,7 +86,6 @@ Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por 
 
 ## Bloqueadores
 
-- Merge do #281 depende do merge do #283.
 - Saída com token vencido no modo local: o servidor responde 401 sem encerrar, e a aba renova uma vez e repete. Se a renovação também falhar (Auth fora), a sessão fica viva até o refresh expirar, e a tela mostra a falha da saída, como hoje em falha de rede.
 
 ## Decisões vigentes nesta mudança
