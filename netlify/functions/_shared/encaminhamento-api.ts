@@ -15,6 +15,7 @@ import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.
 import { caminhoEquipeCatalogo } from '../../../packages/contracts/src/equipe-caso.ts';
 import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
 import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
+import { caminhosTelaFicha } from '../../../packages/contracts/src/tela-ficha-caminhos.ts';
 import { caminhosVinculoFamilia } from '../../../packages/contracts/src/vinculo-familia.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
@@ -62,6 +63,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'rede-familia',
   'relatorio-mensal',
   'revisao-plano',
+  'telas',
   'tour',
   'vinculo-familia',
 ];
@@ -794,4 +796,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // ── Orca 27 (Acesso da família pela equipe) ───────────────────────────────────────────────
   { padrao: caminhosVinculoFamilia.revogacao, funcao: 'vinculo-familia', destino: 'api' },
   { padrao: caminhosVinculoFamilia.vinculos, funcao: 'vinculo-familia', destino: 'api' },
+  // bff-ficha: tela da ficha em um pedido, atrás de `ffcm.telas.ficha.perfis` (no banco).
+  { padrao: caminhosTelaFicha.ficha, funcao: 'telas', destino: 'api' },
+  { padrao: caminhosTelaFicha.blocos, funcao: 'telas', destino: 'api' },
 ] as const);

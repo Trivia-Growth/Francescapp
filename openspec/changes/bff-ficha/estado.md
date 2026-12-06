@@ -4,21 +4,22 @@
 
 ## Onde está
 
-Fatia 1, lado do banco, implementada e provada sobre o esquema de produção: `api.tela_ficha` e `api.tela_ficha_blocos` (migration aditiva `20261214150000_tela_ficha.sql`, interruptor `ffcm.telas.ficha.perfis` nascendo vazio). A rota na Edge (tarefas 3.x) vai num PR seguinte, depois do prefixo `/api/telas/*` (#276). Nada em produção.
+Fatia 1 do servidor completa: banco (PR #279, na `main`) e rota na Edge (branch `claude/bff-ficha-edge`): `GET /api/telas/ficha/:paciente_id` e `.../blocos?nomes=`, atrás do interruptor `ffcm.telas.ficha.perfis` (vazio). Front (grupo 4) depois do #274. Nada em produção.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.1, 1.2, 2.2 e 2.3 (2.1 ajustada, ver design "Ajustes da implementação").
-- Evidência 1.1 (matriz das rotas por bloco, por perfil, com eventos): `supabase/tests/tela_ficha_matriz_producao.sql` → `TELA_FICHA_MATRIZ_OK`. Confirma a decisão 6: Administradora lê todos os blocos de qualquer caso, menos `tarefas`; CM e Profissional só no caso com vínculo, sem `situacao`; Profissional sem vínculo e Financeiro recusados em todos (Financeiro recebe 401 em Etapas); família só nos rastros familiares (etapa, linha do tempo, documentos, plano). Cada chamada grava exatamente um evento do bloco, além dos de sessão.
-- Evidência 2.3: `supabase/tests/tela_ficha_producao.sql` → `TELA_FICHA_OK` e `TELA_FICHA_GRANTS_OK`. Paridade de dados e de eventos com as rotas por bloco para Administradora (caso com e sem vínculo), CM e Profissional; uma admissão de sessão por pedido; D5; bloco negado só no bloco; recusa do caso (Profissional sem vínculo, outro caso, caso inexistente, Financeiro) com um evento sem id do caso e nenhum bloco; família 401; vínculo revogado entre dois pedidos; atestado ausente, de outra operação, de outra entrada e expirado; sessão divergente, encerrada e usuário inativo; nomes inválidos; interruptor do perfil; interruptores de serviço da Edge; grants (funções internas sem EXECUTE para anon/authenticated/service_role; owner sem BYPASSRLS e sem escrita além da auditoria). Mutação: com o portão de vínculo removido, a prova falha (`TELA_FICHA_RECUSA_CASO`).
-- Revisão independente (subagente, eixos padrões e especificação, diff `origin/main...91ccb7f1`): PASS com ressalvas, sem bypass. Tratado: fixture com documentos (versões, removido, indisponível), contato, retrato e evento real do acompanhamento; prova de dados não vazios; concessão revogada; Financeiro sem nenhuma chamada a `tela_ficha_bloco`; exceção num bloco isolada (rede `erro`, anamnese ok, sem evento da rede); spec e design ajustados (paridade em vez de extração, serviço desligado sem evento, cabeçalho sem evento próprio). Mutações conferidas: portão de vínculo e filtro de documentos removidos fazem a prova falhar. Sem tratar: sessão gerenciada (`contexto_acesso_vigente`) não exercitada pela fixture.
-- `pnpm run verificar:base-producao` (todas as migrations novas e todas as provas `*_producao`): rc=0.
-- Medição local no banco (`supabase/tests/tela_ficha_medicao.sql`, mediana de 9 rodadas, VM com carga ~10): abertura completa da ficha, Administradora 184 → 47 ms, Profissional 160 → 46 ms; chamadas RPC 11 → 2; `contexto_acesso_vigente` 25–28 → 0; verificações de atestado 9 → 2; eventos de auditoria 26 → 14 (12 de bloco + 2 de sessão). Fora da medição (Edge): cada uma das 11 chamadas antigas também fazia `getUser` e uma transação do cofre.
+- `tasks.md` 3.1 a 3.4 (rota na Edge).
+- Contrato `packages/contracts/src/tela-ficha.ts`; atendimento `netlify/functions/_shared/tela-ficha.ts`; migration `20261214300000_tela_ficha_blocos_documentos.sql` (documentos em `/blocos`, cabeçalho com versão, todos os interruptores da Edge em `desligados`).
+- Refatoração sem mudança de comportamento das decifras das rotas: Vitest relacionado 387 de 387.
+- `tela-ficha.test.ts` 17 de 17: decifra real com a cifra do projeto e o AAD de cada rota, isolamento de bloco, `carregando` sem Drive na primeira dobra, Drive só em `/blocos`, `desligados` atestados, recusas 401/403/404/422 sem dado, entrada inválida sem chamar nada, resposta de outro caso recusada, `Server-Timing` só com `auth`, `cofre`, `banco`, `decifra`.
+- `verificar:base-producao`: rc=0, `TELA_FICHA_MATRIZ_OK`, `TELA_FICHA_OK` (agora com documentos sob demanda), `TELA_FICHA_GRANTS_OK`.
+- Prova ponta a ponta na pilha (slot 1, Supavisor, Edge `api` sob Deno, fixture `clinico` com nome, documento e objetivos cifrados pelo cofre local): `TELA_FICHA_PILHA_OK` com 8 negativos (Profissional sem vínculo 403 na tela e nos blocos, sem concessão 401, sessão encerrada 401, usuário inativo 401, sem cookie 401, nomes inválidos 422, interruptor vazio 404). Medição, mediana de 10 aberturas completas depois de 2 de aquecimento, VM com carga ~5: Administradora 11 pedidos → 2, 181 → 142 ms, 126 → 8 transações no banco; Profissional 11 → 2, 210 → 140 ms, 51 → 7 transações. As transações contam todas as roles (GoTrue, PostgREST, cofre); a tela ainda faz `getUser` e a leitura do cofre por pedido.
+- Achado na prova: a primeira rajada fria das rotas por bloco em paralelo pode responder 503 na pilha local (isolate e cofre frios); fica fora da medida (aquecimento).
 
 ## Próximo passo
 
-- Este PR (#279) sai só com o banco, dormente (interruptor vazio), decisão da coordenação de 06/12/2026.
-- PR seguinte, depois que o prefixo `/api/telas/*` (#276) estiver na `main`: tarefas 3.1 a 3.3, rota na Edge. Documentos chegam com compartilhamento `carregando` e o estado é buscado sob demanda no bloco Documentos, sem atrasar a abertura nem fixar `indisponivel`.
+- Revisão independente do PR da Edge e PR pronto.
+- Grupo 4 (front), depois do #274: a Visão consome a tela quando o perfil estiver no interruptor.
 
 ## Dívida registrada
 
@@ -26,8 +27,8 @@ Fatia 1, lado do banco, implementada e provada sobre o esquema de produção: `a
 
 ## Bloqueadores
 
-- Registro da rota `/api/telas/*` na tabela de encaminhamento depende da frente que migra o `netlify.toml` para regras por prefixo (o teste da agregadora exige regra para todo domínio).
-- `verificar:banco` não cobre estas provas: elas rodam no `verificar:base-producao` (esquema real), que passou.
+- Nenhum para este PR. Release de banco (migrations `20261214150000` e `20261214300000`) no próximo lote, com autorização.
+- Verificação local do token (15 min) depende de ligar as chaves assimétricas do Auth em produção (autorização do dono).
 
 ## Decisões vigentes nesta mudança
 

@@ -136,6 +136,14 @@ begin
   raise exception 'TELA_FICHA_FIXTURE_VAZIA: %',t;
  end if;
 
+ -- Documentos sob demanda (conferência de compartilhamento na Edge): mesma lista e o mesmo
+ -- evento da primeira dobra.
+ x := pg_temp.tf_tela('A',caso1,array['documentos']);
+ if x#>'{r,blocos,documentos}' is distinct from t#>'{r,blocos,documentos}'
+   or x->'ev' <> jsonb_build_array(jsonb_build_array('api.ler_documentos','permitido','paciente',caso1)) then
+  raise exception 'TELA_FICHA_DOCUMENTOS_SOB_DEMANDA: %',x;
+ end if;
+
  -- 2. D5: a Administradora sem vínculo lê a anamnese sem poder editar; com vínculo, sem a marca.
  t := pg_temp.tf_tela('A',caso2,array['anamnese']);
  if t#>>'{r,blocos,anamnese,pode_editar}' is distinct from 'false' or t#>>'{r,blocos,anamnese,estado}' <> 'ok' then

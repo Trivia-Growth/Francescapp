@@ -65,6 +65,25 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // bff-ficha: telas montadas em um pedido (BFF por tela), sem função legada.
+  telas: async (fonte) => {
+    const [{ atenderTelaFichaEdge }, { configurarDependenciasEdge }, { decidirServicoAtivo }] =
+      await Promise.all([
+        import('../../../netlify/functions/_shared/tela-ficha-dependencias.ts'),
+        import('../_shared/edge/dependencias-edge.ts'),
+        import('../_shared/edge/ambiente-isolate.ts'),
+      ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderTelaFichaEdge(
+        request,
+        () => {
+          dependencias ??= configurarDependenciasEdge(fonte);
+          return dependencias;
+        },
+        (pool, chave, variavel) => decidirServicoAtivo(pool, chave, fonte, variavel),
+      );
+  },
   // J4a (E12): domínio novo, sem função legada.
   'meus-casos': async (fonte) => {
     const [{ atenderMeusCasos }, { configurarDependenciasEdge }] = await Promise.all([

@@ -15,7 +15,8 @@ import {
 } from './barreira-plano.ts';
 
 const epoca = z.number().int().positive().safe();
-const registro = conteudoPlanoSchema
+/** Objetivo do plano como a rota o devolve (também a tela da ficha). */
+export const registroObjetivoPlanoSchema = conteudoPlanoSchema
   .extend({
     registro_id: uuidSchema.optional(),
     aprovacoes: z.array(aprovacaoObjetivoPlanoSchema).optional(),
@@ -31,7 +32,10 @@ const paginacao = z
   })
   .strict();
 const pagina = z
-  .object({ itens: z.array(registro).max(20), proximo_cursor: cursorSchema.nullable() })
+  .object({
+    itens: z.array(registroObjetivoPlanoSchema).max(20),
+    proximo_cursor: cursorSchema.nullable(),
+  })
   .strict();
 const vazio = z.object({}).strict();
 /** Contrato preparado, sem registrar rota pública. */
@@ -60,7 +64,7 @@ export const planoHttp = {
         geracao_reserva: epoca,
       })
       .strict(),
-    saida: registro,
+    saida: registroObjetivoPlanoSchema,
   },
   revisar: {
     metodo: 'PATCH',
@@ -73,7 +77,7 @@ export const planoHttp = {
         visibilidade: visibilidadeObjetivoSchema,
       })
       .strict(),
-    saida: registro,
+    saida: registroObjetivoPlanoSchema,
   },
   consultarReserva: {
     metodo: 'POST',
