@@ -63,7 +63,9 @@ it('ignora a conclusão de avisos da audiência anterior antes de liberar os rec
   const home = document.getElementById('home-view');
   await vi.waitFor(() => expect(home?.textContent).toContain('Pedem atenção'));
   await vi.waitFor(() => expect(recortes).toEqual(['administrador', 'administrador']));
-  expect(responderAvisos).toHaveLength(1);
+  expect(responderAvisos).toHaveLength(0);
+  document.querySelector<HTMLButtonElement>('#avisos-sino')?.click();
+  await vi.waitFor(() => expect(responderAvisos).toHaveLength(1));
   Object.defineProperty(document, 'hidden', { configurable: true, value: true });
   document.dispatchEvent(new Event('visibilitychange'));
   Reflect.deleteProperty(document, 'hidden');

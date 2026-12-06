@@ -21,7 +21,11 @@ import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
-import type { CriarPaciente, PacienteLista } from '../packages/contracts/src/cadastro.js';
+import type {
+  CriarPaciente,
+  PacienteEdicao,
+  PacienteLista,
+} from '../packages/contracts/src/cadastro.js';
 import type { sessaoNativaSchema } from '../packages/contracts/src/identidade.js';
 import {
   aoEsquecerSessao,
@@ -449,8 +453,9 @@ function anteciparAbertura(): void {
   if (!perfilPresumidoDaEquipe()) return;
   const rota = lerRota();
   const carteira = rota.tipo === 'carteira' && !listaRicaHabilitada;
-  // A ficha procura o caso na primeira página. Seu dia começa só com a sessão confirmada.
-  if (rota.tipo === 'ficha' || carteira)
+  // A abertura administrativa lê a ficha pelo id. A de profissional ainda usa a projeção
+  // da carteira (nome e preferência), pois a edição administrativa exige outra alçada.
+  if ((rota.tipo === 'ficha' && perfilPresumidoDaEquipe() === 'profissional') || carteira)
     anteciparLeitura(recursoCarteira(), () => api.listarPacientes());
   if (rota.tipo === 'carteira')
     anteciparLeitura(recursoResumoCarteira, () =>
@@ -844,6 +849,8 @@ function pedirCategoriasDeDocumento(): Promise<void> {
 
 let ficha: Ficha | null = null;
 let fichaPaciente: PacienteFicha | null = null;
+/** Resultado da abertura direta administrativa, consumido pela primeira Visão desta ficha. */
+let edicaoDaAbertura: { paciente: PacienteEdicao; recebidaEm: number } | undefined;
 /** Retorno escolhido em Mensagens da equipe. Vale para a próxima abertura do Diário do caso. */
 let retornoEmDestaque: { pacienteId: string; registroId: string } | undefined;
 let consultaFicha = 0;
@@ -964,6 +971,7 @@ function fecharFicha(): void {
   casca.fecharVista('ficha');
   ficha = null;
   fichaPaciente = null;
+  edicaoDaAbertura = undefined;
   definirNavegacaoDoCaso(null);
   etapaAberta = null;
   suspenderLeituraDaVisao(false);
@@ -1693,7 +1701,17 @@ function VisaoComSituacao({
       if (tentativa > 0 && sondagemEdicao === sondagem) sondagemEdicao = Promise.resolve(resposta);
       if (resposta.disponivel) {
         definirSituacao({
-          consultarPaciente: () => api.consultarPaciente(id, signal),
+          consultarPaciente: async () => {
+            signal.throwIfAborted();
+            const inicial = edicaoDaAbertura;
+            edicaoDaAbertura = undefined;
+            if (
+              inicial?.paciente.id === id &&
+              Date.now() - inicial.recebidaEm < PRAZO_PRELEITURA_MS
+            )
+              return inicial.paciente;
+            return api.consultarPaciente(id, signal);
+          },
           ...(listarResponsaveis
             ? {
                 listarResponsaveis: async () => {
@@ -2415,10 +2433,10 @@ function secoesDaFicha(
         return comporSecaoCadastro(paciente.id, pendente, acessoPerdido, catalogoResponsaveis);
       },
     });
-  // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
-  const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
-  // J11: a mesma leitura de papel já usada na gestão distingue o CM responsável.
-  if (atual.usuario.perfil === 'administrador' || gereEsteCaso)
+  // J4a e J11: para profissional, as seções ficam disponíveis para composição somente
+  // quando incluídas na navegação após a confirmação do papel.
+  const podeGerir = atual.usuario.perfil === 'profissional';
+  if (atual.usuario.perfil === 'administrador' || podeGerir)
     secoes.push({
       id: 'relatorio-mensal',
       rotulo: 'Relatório à família',
@@ -2433,7 +2451,7 @@ function secoesDaFicha(
           },
         }),
     });
-  if (administraConcessoes || gereEsteCaso)
+  if (administraConcessoes || podeGerir)
     secoes.push({
       id: 'equipe',
       rotulo: 'Equipe com acesso',
@@ -2454,7 +2472,7 @@ function secoesDaFicha(
               }),
         }),
     });
-  if (administraCadastro || gereEsteCaso)
+  if (administraCadastro || podeGerir)
     secoes.push({
       id: 'gestao-caso',
       rotulo: 'Gestão do caso',
@@ -2465,7 +2483,7 @@ function secoesDaFicha(
           alteracaoPendente: pendente,
         }),
     });
-  if (administraCadastro || gereEsteCaso)
+  if (administraCadastro || podeGerir)
     secoes.push({
       id: 'exportacao',
       rotulo: 'Exportação',
@@ -2478,7 +2496,7 @@ function secoesDaFicha(
           pacienteRotulo: paciente.nome_preferencia ?? paciente.nome,
         }),
     });
-  if (administraConcessoes || gereEsteCaso)
+  if (administraConcessoes || podeGerir)
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
@@ -2749,6 +2767,7 @@ function abrirFicha(
   secao: string | undefined,
   empilhar: boolean,
   atalhoInicial?: AtalhoCaso | 'abrir-turno-hoje',
+  edicaoInicial?: PacienteEdicao,
 ): void {
   encerrarResumoCarteira();
   const atual = sessao;
@@ -2759,6 +2778,8 @@ function abrirFicha(
   fecharHome();
   marcarNavegacao('carteira');
   fichaPaciente = paciente;
+  if (edicaoInicial && (!secao || secao === 'visao'))
+    edicaoDaAbertura = { paciente: edicaoInicial, recebidaEm: Date.now() };
   aviso('workspace-feedback', '');
   secaoNaRecusa = null;
   listaView.hidden = true;
@@ -2819,8 +2840,12 @@ function abrirFicha(
     intencao,
     comandosEquipe,
   );
-  const inicial = secaoInicialDaFicha(secoesAtual, secao);
-  const secoes = secoesAtual.map(({ id }) => id);
+  const profissional = atual.usuario.perfil === 'profissional';
+  const gerenciais = secoesAtual.filter(({ id }) => profissional && secoesDeGestao.has(id));
+  const gere = gestaoDoCaso(atual, paciente.id) === true;
+  const visiveis = gere ? secoesAtual : secoesAtual.filter((item) => !gerenciais.includes(item));
+  const inicial = secaoInicialDaFicha(visiveis, secao);
+  const secoes = visiveis.map(({ id }) => id);
   // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
   if (
     secao &&
@@ -2889,8 +2914,33 @@ function abrirFicha(
   });
   ficha = comando.current;
   if (inicial) void ficha?.selecionar(inicial, { confirmar: false });
-  if (atual.usuario.perfil === 'profissional')
-    sondarGestaoDoCaso(atual, paciente, secao, gestaoDoCaso(atual, paciente.id) === true);
+  if (profissional) {
+    sondarGestaoDoCaso(atual, paciente.id, (gestor) => {
+      const aberta = ficha;
+      const navegacao = navegacaoDoCaso;
+      if (!aberta || !navegacao || aberta.pendencia()) return;
+      const selecionada = aberta.secaoAtual();
+      const pediuGestao =
+        (secao === 'gestao-caso' || secao === 'relatorio-mensal') && selecionada === 'visao';
+      if (pediuGestao && !gestor) anunciarSecaoNegada(secao, selecionada);
+      if (gestor === gere) return;
+      const atuais = new Set(navegacao.secoes);
+      if (gestor) for (const item of gerenciais) atuais.add(item.id);
+      else for (const item of gerenciais) atuais.delete(item.id);
+      // Preserve a Visão montada ao confirmar a Gestão. Se a área que estava aberta
+      // deixou de fazer parte da audiência, volte à Visão e limpe seu conteúdo.
+      if (!atuais.has(selecionada)) void aberta.selecionar('visao', { confirmar: false });
+      flushSync(() =>
+        definirNavegacaoDoCaso({
+          ...navegacao,
+          secao: aberta.secaoAtual(),
+          secoes: secoesAtual.map(({ id }) => id).filter((id) => atuais.has(id)),
+        }),
+      );
+      casca.atualizarNavegacao({ caso: navegacaoDoCaso });
+      if (gestor && pediuGestao) void aberta.selecionar(secao, { confirmar: false });
+    });
+  }
   // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
   if (!document.activeElement?.closest('#casca-barra .casca-busca')) ficha?.focarTitulo();
 }
@@ -4234,30 +4284,29 @@ function gestaoDoCaso(atual: Sessao, pacienteId: string): boolean | undefined {
     : undefined;
 }
 
-/** A cada abertura da Ficha, confirma o papel no servidor. Se diferir do que foi desenhado
- * (gestão ganha ou perdida na mesma sessão), remonta a Ficha sem descartar alteração pendente.
- * Resposta de uma abertura antiga é descartada. */
+const secoesDeGestao = new Set([
+  'relatorio-mensal',
+  'equipe',
+  'gestao-caso',
+  'exportacao',
+  'acesso-familia',
+]);
+
+/** A abertura da ficha confirma o papel mais uma vez. A leitura só altera a navegação da
+ * instância que a iniciou, sem remontar a Visão ou repetir os pedidos dos outros blocos. */
 function sondarGestaoDoCaso(
   atual: Sessao,
-  paciente: PacienteFicha,
-  secao: string | undefined,
-  desenhada: boolean,
+  id: string,
+  aoConfirmar: (gestor: boolean) => void,
 ): void {
   const abertura = consultaFicha;
   const controle = new AbortController();
-  void api.consultarMeusCasos({ paciente_id: paciente.id }, controle.signal).then(
+  leituraFicha = controle;
+  void api.consultarMeusCasos({ paciente_id: id }, controle.signal).then(
     (dados) => {
-      // Resposta de outra abertura não grava nada: pode ser anterior a uma transferência.
-      if (sessao !== atual || abertura !== consultaFicha || fichaPaciente?.id !== paciente.id)
-        return;
-      registrarGestaoDosCasos(atual, dados.casos, paciente.id);
-      const gere = gestaoDoCaso(atual, paciente.id) === true;
-      const atualDaFicha = ficha?.secaoAtual();
-      const pediuSecaoDoCM =
-        (secao === 'gestao-caso' || secao === 'relatorio-mensal') && atualDaFicha === 'visao';
-      if (pediuSecaoDoCM && !gere) anunciarSecaoNegada(secao, atualDaFicha);
-      if (gere === desenhada || ficha?.pendencia()) return;
-      abrirFicha(paciente, gere && pediuSecaoDoCM ? secao : atualDaFicha || secao, false);
+      if (controle.signal.aborted || sessao !== atual || abertura !== consultaFicha) return;
+      registrarGestaoDosCasos(atual, dados.casos, id);
+      aoConfirmar(gestaoDoCaso(atual, id) === true);
     },
     () => undefined,
   );
@@ -5574,8 +5623,18 @@ async function abrirFichaPelaRota(): Promise<void> {
     sessao !== null;
   try {
     const emMemoria = daFila || daHome || daLista;
-    // A consulta começa antes de sair da Home, reaproveitando a primeira página em voo.
-    const primeira = emMemoria ? undefined : lerCarteira({}, signal);
+    const perfil = atualSessao.usuario.perfil;
+    const podeLerEdicao =
+      perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
+    // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
+    const primeira = emMemoria || podeLerEdicao ? undefined : lerCarteira({}, signal);
+    const localizarNaCarteira = async (pedido?: Promise<PaginaDaCarteira>) => {
+      const paginaInicial = await (pedido ?? lerCarteira({}, signal)).catch((erro: unknown) => {
+        if (perfil === 'profissional' || exigeNovoAcesso(erro) || signal.aborted) throw erro;
+        return undefined;
+      });
+      return paginaInicial?.itens.find((item) => item.id === rota.id);
+    };
     fecharHome();
     listaView.hidden = true;
     if (!emMemoria || atalho) {
@@ -5584,24 +5643,20 @@ async function abrirFichaPelaRota(): Promise<void> {
     }
     if (atalho) await api.confirmarVinculoPaciente(rota.id, signal);
     if (!atual()) return;
-    // Só o Administrador e a Família têm rota para consultar um paciente fora da página
-    // carregada; negar a Profissional não pode ser confundido com perda de acesso.
-    const perfil = atualSessao.usuario.perfil;
-    const paginaInicial = await primeira?.catch((erro: unknown) => {
-      if (perfil === 'profissional' || exigeNovoAcesso(erro) || signal.aborted) throw erro;
-      // Família e Administração têm leitura direta autorizada, inclusive quando a lista falha.
-      return undefined;
-    });
-    const daPrimeira = paginaInicial?.itens.find((item) => item.id === rota.id);
+    const edicaoInicial =
+      !emMemoria && podeLerEdicao
+        ? await api.consultarPaciente(rota.id, signal).catch((erro: unknown) => {
+            if (exigeNovoAcesso(erro) || signal.aborted) throw erro;
+            // Com a fatia de edição indisponível, a carteira ainda permite consultar o caso.
+            return undefined;
+          })
+        : undefined;
     if (!atual()) return;
     const paciente =
       emMemoria ||
-      daPrimeira ||
-      (perfil === 'familia'
-        ? await api.consultarPacienteFamiliar(rota.id, signal)
-        : perfil === 'administrador'
-          ? await api.consultarPaciente(rota.id, signal)
-          : null);
+      edicaoInicial ||
+      (await localizarNaCarteira(primeira)) ||
+      (perfil === 'familia' ? await api.consultarPacienteFamiliar(rota.id, signal) : null);
     if (!atual()) return;
     if (!paciente) {
       trocarRota('#carteira');
@@ -5619,6 +5674,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       rota.secao,
       false,
       atalho,
+      edicaoInicial && 'acompanhamento' in edicaoInicial ? edicaoInicial : undefined,
     );
   } catch (erro) {
     if (!atual()) return;
@@ -6560,6 +6616,7 @@ document.addEventListener('visibilitychange', () => {
     }
   }
   if (document.hidden && ficha && fichaPaciente) {
+    edicaoDaAbertura = undefined;
     if (sessao?.usuario.perfil !== 'familia') suspenderLeituraDaVisao(true);
     const secao = ficha.secaoAtual();
     if (secao === 'visao' && ficha.pendencia()?.secao === 'visao') {
