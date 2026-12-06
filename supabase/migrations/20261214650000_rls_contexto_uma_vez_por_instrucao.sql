@@ -1,42 +1,30 @@
 -- RLS: contexto de acesso avaliado uma vez por instrução, não por linha (bff-lista, frente A2;
 -- coordenação 06/12/2026).
 --
--- 28 políticas FOR SELECT chamavam `identidade.contexto_acesso_vigente(false)` direto no USING
--- (3 a 6 vezes cada em `cadastro.paciente`). Como a chamada não depende da linha, mas também não
+-- 20 políticas FOR SELECT de `cadastro.paciente` (uma por owner de domínio) chamavam
+-- `identidade.contexto_acesso_vigente(false)` direto no USING, 3 a 6 vezes cada. (As 8 políticas de
+-- apoio da carteira já usavam `(select contexto_acesso_vigente(false) ->> …)` e ficam como estão.) Como a chamada não depende da linha, mas também não
 -- vinha embrulhada num `(select …)`, o PostgreSQL revalidava a sessão inteira a cada linha lida
--- (~6 consultas, ~1–1,5 ms por linha). Com 200 casos fictícios: resumo da Carteira da
--- Administradora 1.003 → 88 ms, enriquecimento do CM 1.202 → 64 ms, sobre o esquema de produção.
+-- (~6 consultas, ~1–1,5 ms por linha). Com 200 casos fictícios, sobre o esquema de produção:
+-- resumo da Carteira da Administradora 1.047 → 135 ms, enriquecimento do CM 1.232 → 71 ms.
 --
 -- Única mudança: cada `identidade.contexto_acesso_vigente(false)` dessas políticas vira
 -- `(SELECT identidade.contexto_acesso_vigente(false) AS contexto)`, que o PostgreSQL avalia uma vez
 -- por instrução (InitPlan). Mesma função, mesmos argumentos, mesmos predicados e papéis; a função
 -- não lê a linha e, com `p_admitir = false`, só lê. Nenhuma outra política é tocada.
--- Reversão: o inverso da troca nas mesmas 28 políticas (`supabase/tests/rls_contexto_por_instrucao_producao.sql`
+-- Janela: a decisão de contexto passa a valer para a instrução inteira. Uma sessão expirada ou
+-- removida no Auth no meio de UMA instrução só é vista na instrução seguinte (antes, podia ser vista
+-- na linha seguinte). As travas compartilhadas da função sobre sessão local, usuário e concessão
+-- continuam até o fim da transação, e as políticas mantêm as próprias checagens de sessão por linha.
+-- Reversão: o inverso da troca nas mesmas 20 políticas (`supabase/tests/rls_contexto_por_instrucao_producao.sql`
 -- exercita a ida e a volta).
 begin;
 set local lock_timeout = '5s';
 -- Expressões das políticas desparseadas com nomes totalmente qualificados e reaplicadas no mesmo
 -- caminho de busca.
 set local search_path = '';
-select set_config('ffcmapp.rls_contexto_migrador', current_user, true),
-  set_config('ffcmapp.rls_contexto_set', pg_has_role(current_user, 'ffcmapp_agenda_google_owner', 'SET')::text, true);
-do $$
-begin
-  if current_setting('ffcmapp.rls_contexto_set') = 'false' then
-    if exists (select 1 from pg_catalog.pg_auth_members where roleid = 'ffcmapp_agenda_google_owner'::pg_catalog.regrole
-        and member = current_user::pg_catalog.regrole and grantor = current_user::pg_catalog.regrole) then
-      raise exception 'MEMBERSHIP_AGENDA_GOOGLE_EXISTENTE_SEM_SET';
-    end if;
-    execute pg_catalog.format('grant ffcmapp_agenda_google_owner to %I with inherit false, set true granted by %I',
-      current_user, current_user);
-  end if;
-end $$;
-
 create temporary table rls_contexto_alvo(esquema text, tabela text, politica text, chamadas int) on commit drop;
 insert into rls_contexto_alvo values
-  ('cadastro','diario_registro','casos_diario',1),
-  ('cadastro','encaminhamento','carteira_encaminhamento',1),
-  ('cadastro','objetivo_cuidado','casos_objetivo',1),
   ('cadastro','paciente','anamnese_owner_paciente',3),
   ('cadastro','paciente','audio_transcricao_paciente',3),
   ('cadastro','paciente','carteira_nativa_paciente',3),
@@ -56,13 +44,8 @@ insert into rls_contexto_alvo values
   ('cadastro','paciente','rede_owner_paciente',3),
   ('cadastro','paciente','saude_owner_paciente',3),
   ('cadastro','paciente','tarefa_owner_paciente',3),
-  ('cadastro','paciente','turno_owner_paciente',3),
-  ('cadastro','tarefa_cuidado','casos_tarefa',1),
-  ('cadastro','turno','casos_turno',1),
-  ('identidade','acesso_gerenciado','casos_responsavel_gerenciado',1),
-  ('identidade','agenda_google_vinculo_paciente','casos_vinculo_agenda',2),
-  ('identidade','concessao_equipe','casos_responsavel_concessao',1);
-grant select on rls_contexto_alvo to ffcmapp_agenda_google_owner;
+  ('cadastro','paciente','turno_owner_paciente',3);
+
 
 do $$
 declare
@@ -84,28 +67,19 @@ begin
       raise exception 'RLS_CONTEXTO_POLITICA_DIVERGENTE %.%.%', alvo.esquema, alvo.tabela, alvo.politica;
     end if;
     novo := pg_catalog.replace(pol.qual, chamada, embrulho);
-    if alvo.tabela = 'agenda_google_vinculo_paciente' then
-      execute 'set local role ffcmapp_agenda_google_owner';
-    end if;
     execute pg_catalog.format('alter policy %I on %I.%I using (%s)', alvo.politica, alvo.esquema, alvo.tabela, novo);
-    if alvo.tabela = 'agenda_google_vinculo_paciente' then
-      perform pg_catalog.set_config('role', pg_catalog.current_setting('ffcmapp.rls_contexto_migrador'), true);
-    end if;
     feitas := feitas + 1;
   end loop;
-  if feitas <> 28 then raise exception 'RLS_CONTEXTO_CONTAGEM %', feitas; end if;
-  -- Nenhuma política do banco fica com a chamada direta.
-  if exists (select 1 from pg_catalog.pg_policies p
-      where pg_catalog.replace(pg_catalog.replace(coalesce(p.qual, '') || ' ' || coalesce(p.with_check, ''), embrulho, ''),
-        'SELECT identidade.contexto_acesso_vigente', '') like '%contexto_acesso_vigente%') then
+  if feitas <> 20 then raise exception 'RLS_CONTEXTO_CONTAGEM %', feitas; end if;
+  -- Nenhuma política do banco fica com a chamada direta: toda ocorrência está logo depois de um
+  -- `SELECT` de subconsulta escalar (a forma nova, ou a `SELECT (… ->> …)` que as 8 políticas de apoio
+  -- da carteira já usavam).
+  if exists (select 1 from pg_catalog.pg_policies p,
+      lateral (select coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '') as e) x
+      where (select pg_catalog.count(*) from pg_catalog.regexp_matches(x.e, 'contexto_acesso_vigente\(', 'g'))
+        <> (select pg_catalog.count(*) from pg_catalog.regexp_matches(x.e, 'SELECT \(?identidade\.contexto_acesso_vigente\(', 'g'))) then
     raise exception 'RLS_CONTEXTO_CHAMADA_DIRETA_RESTANTE';
   end if;
 end $$;
 
-do $$
-begin
-  if current_setting('ffcmapp.rls_contexto_set') = 'false' then
-    execute pg_catalog.format('revoke ffcmapp_agenda_google_owner from %I granted by %I', current_user, current_user);
-  end if;
-end $$;
 commit;

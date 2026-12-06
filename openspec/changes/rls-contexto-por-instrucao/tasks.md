@@ -1,16 +1,21 @@
 ## 1. Contexto de acesso uma vez por instrução nas políticas RLS
 
 - [x] 1.1 Diagnóstico: perfil com 200 casos fictícios (`track = all`). `contexto_acesso_vigente` chamado 3 vezes por linha de `cadastro.paciente` (600 vezes no resumo da Administradora), ~1–1,5 ms por chamada.
-- [x] 1.2 Inventário no esquema com todas as migrations: 28 políticas, todas FOR SELECT no USING, nenhuma no WITH CHECK, nenhuma já embrulhada (20 em `cadastro.paciente` e 8 da carteira nas tabelas de apoio).
-- [x] 1.3 Migration `20261214650000`: lista fechada, conferência de nome, comando, número de chamadas e forma, troca só do texto da chamada, contagem 28, nenhuma chamada direta restante no banco; membership temporária só para a política de `agenda_google_vinculo_paciente`.
-- [x] 1.4 Prova `rls_contexto_por_instrucao_producao.sql`:
+- [x] 1.2 Inventário no esquema com todas as migrations: 28 políticas citam a função, todas FOR SELECT no USING e nenhuma no WITH CHECK. As 20 de `cadastro.paciente` chamam direto; as 8 da carteira nas tabelas de apoio já usavam subconsulta escalar e ficam fora (revisão).
+- [x] 1.3 Migration `20261214650000`: lista fechada das 20, conferência de nome, comando, número de chamadas e forma, troca só do texto da chamada, contagem 20, nenhuma chamada fora de subconsulta escalar no banco; janela de revalidação documentada.
+- [x] 1.4 Prova `rls_contexto_por_instrucao_producao.sql` (refeita após a revisão):
   - catálogo;
-  - paridade linha a linha das linhas visíveis por papel dono e por perfil (A, C, P, S, F, M) com a política nova e com a antiga restaurada: 150 comparações;
-  - positivos e negativos explícitos na carteira;
-  - sessão revogada sem linhas;
-  - contagem de chamadas do contexto por instrução.
-- [x] 1.5 Medição `rls_contexto_por_instrucao_medicao.sql` (fora do ensaio automático), 200 casos, p50 em ms, política antiga → nova:
+  - paridade dos casos visíveis por papel dono (17) e por perfil, com a política nova e com a antiga restaurada, em dois estados (normal; sessões de A e G revogadas e vínculo de P revogado): 272 comparações. Perfis: A, C, P, S, F, Família dedicada (M), **Família gerenciada com conta interna (G)** e **pedido sem claims (X)**;
+  - positivos e negativos explícitos;
+  - plano: na forma nova o contexto nunca fica em filtro por linha. Na leitura simples, o planejador já içava a forma antiga (0 de 17 papéis com filtro por linha). A avaliação por linha aparecia nas consultas das RPCs, o que a medição registra.
+- [x] 1.5 Medição (repetida após a revisão, com o mesmo resultado: resumo A 978 → 115 ms, CM 1.185 → 60 ms no enriquecimento) `rls_contexto_por_instrucao_medicao.sql` (fora do ensaio automático), 200 casos, p50 em ms, política antiga → nova:
   - resumo: Administradora 1.047 → 135; CM 552 → 45; Profissional com 3 casos 326 → 23;
   - enriquecimento: Administradora 668 → 108; CM 1.232 → 71; Profissional 217 → 60.
 - [ ] 1.6 Bateria RLS inteira: `verificar:base-producao` (todas as `*_producao`) e `verificar:banco --todos`.
-- [ ] 1.7 Revisão independente obrigatória (autorização), `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.
+- [x] 1.7a Revisão independente (Codex, 06/12/2026): PASS com ressalvas. Tratado:
+  - janela documentada;
+  - matriz com sem claims, revogação nas duas versões e Família gerenciada;
+  - as 8 políticas com subconsulta saíram do diff;
+  - o contador sem asserção virou asserção sobre o plano;
+  - os caminhos de escrita ficam com a bateria inteira (1.6).
+- [ ] 1.7b `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.

@@ -77,7 +77,7 @@ declare x record;
 begin
  perform pg_temp.rc_medir('NOVA');
  for x in select schemaname, tablename, policyname, qual from pg_policies
-   where qual like '%( SELECT identidade.contexto_acesso_vigente(false) AS contexto)%' loop
+   where schemaname='cadastro' and tablename='paciente' and qual like '%( SELECT identidade.contexto_acesso_vigente(false) AS contexto)%' loop
   execute format('alter policy %I on %I.%I using (%s)', x.policyname, x.schemaname, x.tablename,
    replace(x.qual, '( SELECT identidade.contexto_acesso_vigente(false) AS contexto)', 'identidade.contexto_acesso_vigente(false)'));
  end loop;
