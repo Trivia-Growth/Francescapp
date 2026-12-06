@@ -11,4 +11,5 @@
 - [x] 1.3 Prova `leituras_meus_casos_sem_trava_concorrencia_producao.sql`, com duas conexões reais, medindo a transação mantida aberta depois que a RPC retorna:
   - outro leitor livre; a porta antiga bloqueia;
   - encerramento e revogação concorrentes valem na hora, e a próxima chamada nega.
-- [ ] 1.4 Revisão independente, ativação e CI verde
+- [x] 1.4a Revisão independente (06/12/2026): aprovada; marcador da prova de concorrência corrigido
+- [ ] 1.4b Ativação e CI verde (depois do #287)

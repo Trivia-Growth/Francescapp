@@ -136,4 +136,4 @@ select lmc.escrever($q$update identidade.concessao_equipe set estado='revogada',
 select lmc.exigir(lmc.atencao()='nao_autenticado','LMC_PEDIDO_SEGUINTE_A_REVOGACAO_NEGA','resumo');
 
 select dblink_disconnect('outra');
-select 'leituras_lista_sem_trava_concorrencia_producao: ok' as resultado;
+select 'leituras_meus_casos_sem_trava_concorrencia_producao: ok' as resultado;
