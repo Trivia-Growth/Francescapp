@@ -1,4 +1,12 @@
 import type { FonteDeConfiguracao } from '../configuracao.ts';
+import {
+  cabecalhoServerTiming,
+  comMedidor,
+  medirEtapa,
+  modoServerTiming,
+  novoMedidor,
+  registroServerTiming,
+} from '../cronometro-pedido.ts';
 import { lerAmbienteDoIsolate } from './ambiente-isolate.ts';
 import { cabecalhoAssinaturaProxy, conferirAssinaturaProxy } from './assinatura-proxy.ts';
 import { casarCaminho, extrairCaminhoApi, reconstruirRequisicao } from './caminho-edge.ts';
@@ -33,7 +41,31 @@ export function criarFuncaoEdge(
   definicao: DefinicaoDeFuncaoEdge,
   fonte: FonteDeConfiguracao = lerAmbienteDoIsolate(),
 ): (request: Request) => Promise<Response> {
-  return async function atenderNaBorda(request: Request): Promise<Response> {
+  const modo = modoServerTiming(fonte.FFCM_SERVER_TIMING);
+  if (!modo.cabecalho && !modo.registro) return atenderNaBorda;
+  // Cronômetro por etapa (FFCM_SERVER_TIMING): desligado por padrão; não muda o atendimento.
+  return async function atenderCronometrado(request: Request): Promise<Response> {
+    const medidor = novoMedidor();
+    const contexto = { padrao: '' };
+    const resposta = await comMedidor(medidor, () => atenderNaBorda(request, contexto));
+    if (modo.registro)
+      console.log(
+        registroServerTiming(medidor, contexto.padrao || '-', request.method, resposta.status),
+      );
+    if (!modo.cabecalho) return resposta;
+    const cabecalhos = new Headers(resposta.headers);
+    cabecalhos.set('Server-Timing', cabecalhoServerTiming(medidor));
+    return new Response(resposta.body, {
+      status: resposta.status,
+      statusText: resposta.statusText,
+      headers: cabecalhos,
+    });
+  };
+
+  async function atenderNaBorda(
+    request: Request,
+    medido: { padrao: string } = { padrao: '' },
+  ): Promise<Response> {
     const url = new URL(request.url);
     const caminho = extrairCaminhoApi(url, definicao.nome);
     // Caminho desconhecido responde o mesmo envelope `nao_encontrado` que a composição já
@@ -41,6 +73,7 @@ export function criarFuncaoEdge(
     if (caminho === null) return respostaDeErroEdge('nao_encontrado');
     const casado = casarCaminho(definicao.caminhos, caminho);
     if (casado === null) return respostaDeErroEdge('nao_encontrado');
+    medido.padrao = casado.padrao;
     // O pedido chega com a origem do projeto Supabase, mas a composição enxerga o que a Netlify
     // enxergava: a origem pública do site. Rotas de identidade conferem `request.url` contra
     // `FFCM_APP_ORIGIN` e recusariam a origem `supabase.co` (achado da paridade de 01/12/2026).
@@ -49,11 +82,13 @@ export function criarFuncaoEdge(
     const origem = origemPublica(fonte);
     if (origem === null) return respostaDeErroEdge('servico_indisponivel');
     // O casamento do padrão seleciona a chave da regra. Composição só após a verificação.
-    const assinatura = await conferirAssinaturaProxy(request, fonte, {
-      funcao: definicao.nome,
-      padrao: casado.padrao,
-      origem,
-    });
+    const assinatura = await medirEtapa('borda', () =>
+      conferirAssinaturaProxy(request, fonte, {
+        funcao: definicao.nome,
+        padrao: casado.padrao,
+        origem,
+      }),
+    );
     if (assinatura === 'sem_segredo') return respostaDeErroEdge('servico_indisponivel');
     if (assinatura === 'invalida') return respostaDeErroEdge('nao_encontrado');
     const pedido = reconstruirRequisicao(request, definicao.nome, origem);
@@ -71,7 +106,7 @@ export function criarFuncaoEdge(
       // stack ou nome de variável atravessa a borda.
       return respostaDeErroEdge('servico_indisponivel');
     }
-  };
+  }
 }
 
 /** `FFCM_APP_ORIGIN` como origem (https, ou http só em localhost), ou `null`. Aceita o mesmo
