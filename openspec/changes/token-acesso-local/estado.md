@@ -55,6 +55,19 @@ Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por 
   - O mesmo e2e sem o interruptor, em HS256, também passou. A primeira tentativa caiu por porta ocupada no slot compartilhado; passou na repetição.
 - **Harness:** `jwtDaPessoa` assina ES256 com a chave da pilha quando `FFCM_PROVA_CHAVE_ES256` existe (`pilha-edge-local.sh ambiente`); `FFCM_PILHA_JWT_EXPIRY` encurta o token da pilha.
 
+- **Reconferência 3** (`reconferencia-3.md`): os seis achados foram corrigidos em `d834c540`, mais a prova familiar.
+  - **R3-1, família dedicada:**
+    - a aba permite `renovarAcesso` no modo familiar;
+    - a RPC da renovação usa `p_aceitar_familiar`;
+    - testes de reabertura, leitura e saída; a mutação faz 3 testes falharem;
+    - prova conectada `scripts/e2e-conectado/renovacao-familiar.*`, com Edge `auth` real e TTL de 175 s e de 600 s, `RENOVACAO_FAMILIAR_E2E_OK`: entrada, renovação 200, outra sessão sai e a renovação dela dá 401, vínculo revogado dá 401 com cookie apagado.
+  - **R3-2, revogação com folga:** a renovação com folga também admite no banco. `revogar-conta` com TTL de 600 s: `ORCA27_REVOGACAO_E2E_OK`, ramo com folga dando 401 com cookie apagado. Com TTL de 175 s também passou.
+  - **R3-3, registro de turno:** usa `verificarTokenAcesso` com o interruptor ligado. Teste `registro-turno-edge.test.ts`, 5/5: ES256 passa sem Auth; HS256, sessão alheia e `kid` desconhecido dão 401 sem RPC; desligado segue no `getClaims`.
+  - **R3-4, Agenda:** mantém o formulário aberto e preenchido no `sessao_renovada`. Teste de tela; a mutação o faz falhar.
+  - **R3-5:** a espera depois de uma falha vale também para a renovação sob demanda (teste).
+  - **R3-6:** cabeçalho de chave vazio não repete (teste).
+  - **Verificações:** 249 testes afetados passando; `typecheck` e `deno check` verdes.
+
 ## Próximo passo
 
 - 1.9 e 1.11. Revisão do diff da integração.
