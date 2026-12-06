@@ -13,11 +13,10 @@ Só a especificação: proposta, design, specs e tarefas da tela da ficha em um 
 
 ## Próximo passo
 
-- `tasks.md` 1.1 — inventário por perfil com prova na pilha local, confirmando a matriz da decisão 6 do design.
+- Em PR separado (lado servidor da fatia 1): `tasks.md` 1.1 — inventário por perfil com prova na pilha local, confirmando a matriz da decisão 6 do design.
 
 ## Bloqueadores
 
-- Respostas do dono às três pendências abaixo (bloqueiam o grupo 2, não o grupo 1).
 - Dependências para o ganho completo: ponto único de autenticação, PR #258 (cofre em 60 s), regra assinada por prefixo (o `netlify.toml` já tem 200 blocos e o limite comprovado é 199). Chaves assimétricas do Auth em produção exigem autorização do dono.
 
 ## Decisões vigentes nesta mudança
@@ -27,6 +26,4 @@ Só a especificação: proposta, design, specs e tarefas da tela da ficha em um 
 
 ## Pendente de confirmação do solicitante
 
-- Os 15 min como teto só para decisões da Edge, mantendo a checagem no banco (revogação imediata na ficha).
-- Família na mesma rota (`audiencia: "familia"`) em vez de rota própria.
-- Auditoria por paridade até decisão sobre reduzir eventos de leitura.
+- Nenhuma. As três pendências foram decididas pela coordenação em 06/12/2026 (design, "Decisões confirmadas").

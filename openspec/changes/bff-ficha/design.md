@@ -264,8 +264,10 @@ As provas SQL existentes de cada bloco passam sem alteração depois da extraç�
 5. **Reverter:** tirar o perfil da lista (efeito no pedido seguinte, sem deploy). Se a falha for no banco, reverter as Functions e então a migration (remover agregadora, owner e grants; as funções internas podem ficar, pois as `*_privado` as usam). Nenhum dado é migrado, então não há reversão de dado.
 6. **Arquivar** a mudança só depois de uma semana com a tela ligada para todos os perfis da equipe sem regressão; então remover do front o caminho antigo da Visão. As rotas por bloco ficam, porque outras seções e o Portal as usam.
 
-## Pendente de confirmação do dono
+## Decisões confirmadas pela coordenação (06/12/2026, dentro do aprovado pelo dono)
 
-1. **Interpretação dos 15 minutos.** Este design mantém a checagem de sessão no banco em todo pedido da tela, então a revogação é imediata aqui; os 15 min valem como teto para decisões tomadas só pelo token na Edge. Confirmar que é isso, e não um pedido para tirar a checagem do banco.
-2. **Família na mesma rota** (decisão 9) em vez de `/api/telas/portal`.
-3. **Auditoria por paridade** (decisão 7) até o dono decidir se quer reduzir os eventos de leitura.
+1. **Uma admissão de sessão no banco**, dentro da transação da agregadora: dá o contexto da RLS e da auditoria e mantém a revogação imediata. O teto de 15 min vale para o token validado localmente na Edge, sem `getUser`.
+2. **Família na mesma rota**, com `audiencia: "familia"`, na fatia 2 (decisão 9).
+3. **Auditoria por paridade** com a de hoje (D5 e leituras clínicas), sem registro extra (decisão 7).
+
+Implementação: a fatia 1 sai só pelo lado servidor (banco e Edge, atrás do interruptor desligado), num PR próprio; o front e a regra da Netlify são de outras frentes (a rota entra no prefixo `/api/telas/*` da migração por prefixo).
