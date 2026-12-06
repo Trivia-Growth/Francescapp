@@ -4,24 +4,22 @@
 
 ## Onde está
 
-Versão simples por ordem da coordenação (06/12/2026), empilhada sobre o #275, já aprovado. É um `Map` por isolate com janela de 60 s pelo relógio monotônico, falha fechada em erro e teto de 8. Falta a reconferência final.
+Versão simples aprovada na reconferência final. `main` integrada com o #275 já mergeado, base `main`, ativação local verde. Sai de draft.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3f: simplificação.
-- Evidência:
-  - `cofre-nativo`, `compor-pacientes-nativo` e `concessoes-equipe-rota`: 52 testes passaram.
-  - Testes curtos cobrem: fresco e vencido; erro sem gravar; carga vencida; relógio civil recuando; pedido termina com o material que recebeu; descarte por falha de verificação; destino e teto; cópias de idempotência.
-- A medição local (1.3d) continua válida para o ganho no aquecido: sem pedidos simultâneos, a taxa de acerto não muda.
+- `tasks.md` 1.3h: `verificar:ativacao` em `09246f3e`, exit 0. Contratos 215; cadastro 137 (+9 pulados); funções 398 (+6); web e proxy 942 (+16); mais 1.324; prova de celular: 275 cenários passaram.
+- **Limitação:** sem SQL no diff, as provas de RLS não são selecionadas. O cache não carrega identidade.
+- **Produção, sem o #258** (cronômetro ligado só para diagnóstico em 06/12/2026): o `cofre` custa p50 de 48 ms, p90 de 79 ms e máximo de 986 ms por pedido, em 104 pedidos da Visão.
 
 ## Próximo passo
 
-- 1.3g: reconferência final; depois ativação, sair de draft (depois do #275) e CI.
+- 1.3i: CI; merge e publicação da Edge `api` com a coordenação.
+- 1.4: medir em produção com `Server-Timing` (`cofre;dur` perto de 0 no aquecido), uma sessão só e com autorização.
 
 ## Bloqueadores
 
-- Revisão independente pendente.
-- Nada em produção nesta etapa (suspensão de 06/12/2026).
+- Merge e release dependem da autorização do solicitante.
 
 ## Decisões vigentes nesta mudança
 

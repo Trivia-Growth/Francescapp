@@ -9,5 +9,6 @@
 - [x] 1.3e Revisão independente de 06/12/2026, sem bloqueante. Corrigidos: relógio monotônico, cancelamento sem leitura dupla, teto sem releitura sob rajada, proposta alinhada ao escopo e procedimento de rotação
 - [x] 1.3f Reconferência de 06/12/2026: reprovada de novo pela fronteira de cancelamento. A coordenação mandou simplificar: sem carga compartilhada, coalescência ou lógica de cancelamento
 - [x] 1.3g Reconferência final da versão simples (06/12/2026): aprovada
-- [ ] 1.3h Ativação e CI verde, depois do merge do #275
+- [x] 1.3h `verificar:ativacao` em `09246f3e` (`main` com o #275): exit 0
+- [ ] 1.3i CI verde fora de draft
 - [ ] 1.4 Após merge e release autorizados: medir em produção, com uma sessão por vez, as leituras de `ler_chave_cifra_vault` por abertura de ficha (esperado: ≤ 1 transação por isolate a cada 60 s)
