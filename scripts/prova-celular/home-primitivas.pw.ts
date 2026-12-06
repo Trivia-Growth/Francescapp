@@ -289,7 +289,8 @@ test('título da casca mantém o foco e mostra contorno após navegação por te
 
   const carteira = page.getByRole('link', { name: 'Pessoas acompanhadas', exact: true });
   await carteira.press('Enter');
-  const tituloCarteira = page.locator('[data-titulo-carteira]');
+  // O título provisório é substituído quando o módulo da Carteira termina de carregar.
+  const tituloCarteira = page.locator('.francescato-casos [data-titulo-carteira]');
   await expect(tituloCarteira).toHaveText('Casos');
   await expect(tituloCarteira).toBeFocused();
   await expect(tituloCarteira).toHaveCSS('outline-style', 'solid');

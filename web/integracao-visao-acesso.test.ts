@@ -149,18 +149,26 @@ it.each([true, false])(
   },
 );
 
-it('acrescenta a Gestão depois de confirmar o papel sem reler a Visão', async () => {
-  let liberarGestao: (resposta: Response) => void = () => {};
-  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
-    pathname === '/api/meus-casos'
-      ? new Promise<Response>((resolver) => {
-          liberarGestao = resolver;
-        })
-      : undefined,
-  );
+it('confirma a Gestão sem remontar a Visão ou cancelar leituras em curso', async () => {
+  const gestao = Promise.withResolvers<Response>();
+  const historico = Promise.withResolvers<Response>();
+  let sinalDoHistorico: AbortSignal | undefined;
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }, init) => {
+    if (pathname === '/api/meus-casos') return gestao.promise;
+    if (pathname === `${base}/linha-tempo`) {
+      sinalDoHistorico = init.signal ?? undefined;
+      return historico.promise;
+    }
+    if (pathname === `${base}/retrato-equipe`) return envelope({ foto: null });
+  });
   await montarCascaParaTeste();
-  const historico = await ficha().findByRole('link', { name: 'Ver histórico completo' });
-  liberarGestao(
+  await vi.waitFor(() => expect(sinalDoHistorico?.aborted).toBe(false));
+  const sinal = sinalDoHistorico;
+  const visao = document.querySelector('.visao-caso');
+  expect(visao).not.toBeNull();
+  expect(ficha().queryByRole('tab', { name: 'Relatório à família' })).toBeNull();
+
+  gestao.resolve(
     envelope({
       motivos_disponiveis: false,
       revisao_disponivel: false,
@@ -168,8 +176,20 @@ it('acrescenta a Gestão depois de confirmar o papel sem reler a Visão', async 
     }),
   );
   await vi.waitFor(() => expect(ficha().getByText('Relatório à família')).toBeDefined());
-  expect(ficha().getByRole('link', { name: 'Ver histórico completo' })).toBe(historico);
-  expect(chamadas.filter(({ pathname }) => pathname === `${base}/linha-tempo`)).toHaveLength(1);
+  expect(document.querySelector('.visao-caso')).toBe(visao);
+  expect(sinal?.aborted).toBe(false);
+
+  historico.resolve(
+    envelope({ paciente_id: ana, papel: 'colaborador', itens: [], proximo_cursor: null }),
+  );
+  await ficha().findByRole('link', { name: 'Ver histórico completo' });
+  const leituras = chamadas
+    .map(({ pathname }) => pathname)
+    .filter((rota) => rota.startsWith(`${base}/`) || rota === '/api/meus-casos');
+  expect(leituras).toContain(`${base}/retrato-equipe`);
+  expect(leituras).toContain(`${base}/linha-tempo`);
+  expect(leituras).toContain('/api/meus-casos');
+  expect(leituras).toHaveLength(new Set(leituras).size);
 });
 
 it('abre o relatório por link direto quando a gestão é confirmada', async () => {
