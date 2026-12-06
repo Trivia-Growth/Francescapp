@@ -28,4 +28,5 @@
     | enriquecer · Profissional (lote 3) | 269 | 213 | 410 |
 
     O genérico não fica pior que o padrão em nenhum perfil. As rodadas repetidas no fim (genérico e padrão) reproduzem as primeiras, sem efeito de ordem. Com 200 casos, porém, o custo é de **execução**, e o ganho do genérico fica entre 2% e 21%. A execução do resumo e do enriquecimento com carteira grande (1 s para a Administradora, 0,33 s até para o Profissional com 3 casos) é o próximo alvo, na tela da lista (B).
-- [ ] 1.5b `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.
+- [x] 1.5b `verificar:ativacao` em `4165c5e5`: exit 0 (Vitest 1378; Playwright 275).
+- [ ] 1.5c `verificar:pr`, PR pronto e CI verde.
