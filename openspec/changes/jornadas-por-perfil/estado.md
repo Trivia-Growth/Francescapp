@@ -307,3 +307,9 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 - **Prova conectada na base integrada `a4e2bdc9`:** `CONTATOS_COMPLEXIDADE_CONECTADOS_OK` a 390 e 1440 px, com J11 aplicada só na pilha de teste. A legenda e a carga refletiram Intensiva de 3 para 5. As capturas por perfil foram atualizadas e a pilha descartável foi encerrada.
 - **Telas de 20.2 verificadas:** o CM salvou a classificação e a Central exibiu três pontos. A Administradora gravou o peso 5 pela tela de Configuração e a Central recalculou a carga. A prova a 390 e 1440 px conferiu fontes e ausência de rolagem lateral. [Comparativos por perfil](../../../docs/auditoria-visual-2026-12/evidencias-contatos-complexidade/README.md). A pilha foi encerrada.
 - **18.3 e 20.2 concluídas:** `verificar:ativacao` passou em lint, TypeScript, Deno, contratos, cadastro, funções e proxy. A expectativa da Ficha foi ajustada para a Gestão do caso da Administradora. Build, Trusted Types, PWA, configuração, scripts locais, migrations e ambiente passaram na complementação. Após corrigir a fixture de rolagem da Home, `verificar:pr` selou `9e5180ea` com 2.184 testes Vitest, 265 cenários Playwright, Deno, as duas suítes SQL e aplicação no esquema descartável restaurado. Houve 29 pulos no Vitest e 14 no Playwright. A prova de bootstrap selecionada pelo Vitest passou no PostgreSQL descartável pelo runner nativo de banco. `scripts/pr-pronto.sh 236` ativou a revisão no HEAD selado.
+
+## J13 · Destaque no elemento real (item 34)
+
+- **Onde está:** recorte definido na branch `codex/tour-spotlight`, baseada em `8160a179`. Próximo passo: implementar 15.4 e provar 15.5 na aplicação local.
+- **Decisões:** usar o interruptor e a marca final da J13. Guardar somente o identificador do passo em armazenamento local, por conta e roteiro. Selecionar elementos da interface já disponíveis por perfil.
+- **Pendência:** incorporar sugestões de texto da avaliação de usabilidade quando publicadas.
