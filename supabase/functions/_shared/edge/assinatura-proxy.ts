@@ -27,24 +27,50 @@ export type ResultadoAssinatura = 'valida' | 'invalida' | 'sem_segredo';
 const codificador = new TextEncoder();
 const hmac = { name: 'HMAC', hash: 'SHA-256' } as const;
 
-/** O `signed` da Netlify não inclui caminho no JWS. Cada regra usa uma chave própria,
- * derivada do segredo mestre que fica exclusivamente no projeto Supabase. */
-export async function derivarSegredoDaRegra(
+/** O `signed` da Netlify não inclui caminho no JWS: a chave da regra é que amarra o JWS ao
+ * destino. Cada chave é derivada do segredo mestre, que fica exclusivamente no projeto Supabase.
+ *
+ * Desde 06/12/2026 a chave é por **função + prefixo** (`/api/<grupo>`), não mais por rota: o
+ * volume de variáveis `NETLIFY_ASSINATURA_*` em production derrubou a criação do deploy (500,
+ * 05/12/2026). A assinatura só prova a passagem pela borda da Netlify; a autorização continua no
+ * banco, e a chave por rota não protegia nada além disso (revisão de arquitetura de 06/12/2026).
+ * Uma assinatura vazada continua presa à função e ao prefixo, e por no máximo
+ * `vidaMaximaSegundos + toleranciaSegundos`. */
+
+/** O grupo da chave: os dois primeiros segmentos do padrão (`/api/financeiro/:id` →
+ * `/api/financeiro`). O gerador do `netlify.toml` e a Edge usam esta mesma função. */
+export function prefixoDaAssinatura(padrao: string): string {
+  const [vazio, api, grupo] = padrao.split('/');
+  if (vazio !== '' || api !== 'api' || !grupo) throw new TypeError('Padrão fora de /api/<grupo>.');
+  return `/api/${grupo}`;
+}
+
+async function derivar(mestre: string, rotulo: string): Promise<string> {
+  const chave = await crypto.subtle.importKey('raw', codificador.encode(mestre), hmac, false, [
+    'sign',
+  ]);
+  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', chave, codificador.encode(rotulo)));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Chave da regra por prefixo (v2). O rótulo `v2` separa estas chaves das antigas por rota:
+ * `/api/busca` como prefixo e como rota nunca dão a mesma chave. */
+export function derivarSegredoDoPrefixo(
+  mestre: string,
+  funcao: string,
+  prefixo: string,
+): Promise<string> {
+  return derivar(mestre, `ffcm-proxy:v2:${funcao}:${prefixo}`);
+}
+
+/** Chave antiga, por rota (v1). Aceita pela Edge só durante a virada para as regras por prefixo;
+ * sai no PR que encerra a virada (roteiro em `scripts/netlify-assinaturas.ts`). */
+export function derivarSegredoDaRegra(
   mestre: string,
   funcao: string,
   padrao: string,
 ): Promise<string> {
-  const chave = await crypto.subtle.importKey('raw', codificador.encode(mestre), hmac, false, [
-    'sign',
-  ]);
-  const bytes = new Uint8Array(
-    await crypto.subtle.sign(
-      'HMAC',
-      chave,
-      codificador.encode(`ffcm-proxy:v1:${funcao}:${padrao}`),
-    ),
-  );
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return derivar(mestre, `ffcm-proxy:v1:${funcao}:${padrao}`);
 }
 
 function decodificarBase64Url(texto: string): Uint8Array<ArrayBuffer> | null {
@@ -103,19 +129,26 @@ export async function conferirAssinaturaProxy(
 
   const assinatura = decodificarBase64Url(assinaturaJws);
   if (assinatura === null) return 'invalida';
+  const assinado = codificador.encode(`${cabecalhoJws}.${cargaJws}`);
   try {
-    const segredo = await derivarSegredoDaRegra(mestre, regra.funcao, regra.padrao);
-    const chave = await crypto.subtle.importKey('raw', codificador.encode(segredo), hmac, false, [
-      'verify',
-    ]);
-    // `verify` compara em tempo constante; não comparar os bytes à mão.
-    const confere = await crypto.subtle.verify(
-      'HMAC',
-      chave,
-      assinatura,
-      codificador.encode(`${cabecalhoJws}.${cargaJws}`),
-    );
-    return confere ? 'valida' : 'invalida';
+    // Chave por prefixo primeiro (regras novas); a por rota só cobre a virada. Nenhuma das duas
+    // vale fora da função e do prefixo do padrão que a Edge casou pela URL.
+    const segredos = [
+      () => derivarSegredoDoPrefixo(mestre, regra.funcao, prefixoDaAssinatura(regra.padrao)),
+      () => derivarSegredoDaRegra(mestre, regra.funcao, regra.padrao),
+    ];
+    for (const segredo of segredos) {
+      const chave = await crypto.subtle.importKey(
+        'raw',
+        codificador.encode(await segredo()),
+        hmac,
+        false,
+        ['verify'],
+      );
+      // `verify` compara em tempo constante; não comparar os bytes à mão.
+      if (await crypto.subtle.verify('HMAC', chave, assinatura, assinado)) return 'valida';
+    }
+    return 'invalida';
   } catch {
     return 'invalida';
   }

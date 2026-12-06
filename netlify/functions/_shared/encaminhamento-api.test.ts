@@ -11,9 +11,10 @@ import {
   gerarBlocoNetlifyToml,
   type RotaEncaminhada,
   regraNetlify,
-  rotasComRegraNetlify,
+  regrasNetlify,
   tabelaEncaminhamentoApi,
   variavelAssinaturaDaRegra,
+  variavelAssinaturaDoPrefixo,
 } from './encaminhamento-api.ts';
 import {
   assinadasDoToml,
@@ -146,8 +147,12 @@ it('a regra é rewrite assinado em sa-east-1, preservando parâmetro e consulta 
       headers: { 'x-region': 'sa-east-1' },
     },
   ]);
-  expect(nomeDoSegredo).toMatch(/^NETLIFY_ASSINATURA_ROTA_[A-F0-9]{24}$/);
-  expect(variavelAssinaturaDaRegra({ ...rota, padrao: `${rota.padrao}/historico` })).not.toBe(
+  expect(nomeDoSegredo).toMatch(/^NETLIFY_ASSINATURA_PREFIXO_[A-F0-9]{24}$/);
+  // A chave é de função + prefixo: outra rota do prefixo usa a mesma; outro prefixo, não.
+  expect(variavelAssinaturaDaRegra({ ...rota, padrao: `${rota.padrao}/historico` })).toBe(
+    nomeDoSegredo,
+  );
+  expect(variavelAssinaturaDaRegra({ ...rota, padrao: '/api/plano/:paciente_id' })).not.toBe(
     nomeDoSegredo,
   );
   // Padrão ou função fora do formato não vira regra: o `to` nunca é montado com entrada torta.
@@ -164,7 +169,7 @@ it('caminho com destino api tem o domínio na agregadora (E11)', () => {
     expect(Object.hasOwn(dominiosDaApi, rota.funcao), `${rota.padrao} → ${rota.funcao}`).toBe(true);
 });
 
-it('destino api aponta a regra para a agregadora, com o segredo de api + padrão (E11)', () => {
+it('destino api aponta a regra para a agregadora, com o segredo de api + prefixo (E11)', () => {
   const dominio = {
     padrao: '/api/pacientes/:paciente_id/plano',
     funcao: 'plano',
@@ -197,7 +202,18 @@ it('reverter um caminho é trocar a linha da tabela: a regra some e nada mais mu
   expect(cortado).toContain('from = "/api/regras-atendimento"');
   const revertido = gerarBlocoNetlifyToml([{ ...regras, destino: 'netlify' }, auditoria]);
   expect(revertido).not.toContain('from = "/api/regras-atendimento"');
-  expect(revertido).toContain('from = "/api/admin/auditoria"');
+  expect(revertido).toContain('from = "/api/admin/*"');
+  // Reverter uma rota de um prefixo puro desfaz o curinga: as outras ganham regra explícita,
+  // e a revertida fica sem regra, com a função Netlify que a declara.
+  const concessoes: RotaEncaminhada = {
+    padrao: '/api/admin/concessoes',
+    funcao: 'concessoes-equipe',
+    destino: 'edge',
+  };
+  const misto = gerarBlocoNetlifyToml([auditoria, { ...concessoes, destino: 'netlify' }]);
+  expect(misto).not.toContain('from = "/api/admin/*"');
+  expect(misto).toContain('from = "/api/admin/auditoria"');
+  expect(misto).not.toContain('from = "/api/admin/concessoes"');
   expect(() => gerarBlocoNetlifyToml([regras, regras])).toThrow();
 });
 
@@ -211,28 +227,102 @@ it('preserva os cabeçalhos de /api/* declarados em netlify.toml (2.2)', () => {
 
 it('as variáveis de assinatura exigidas ficam abaixo do teto da produção', () => {
   // 05/12/2026: a criação do deploy de produção falhou com 500 com 356 variáveis de assinatura
-  // no site e voltou com 211. Cada regra assinada exige uma; as órfãs saem pela release.
-  const exigidas = new Set(rotasComRegraNetlify().map(variavelAssinaturaDaRegra));
-  expect(exigidas.size).toBe(rotasComRegraNetlify().length);
+  // no site e voltou com 211. Uma variável por função + prefixo, compartilhada pelas regras.
+  const regras = regrasNetlify();
+  const exigidas = new Set(
+    regras.map((regra) => variavelAssinaturaDoPrefixo(regra.funcao, regra.prefixo)),
+  );
   expect(assinadasDoToml(ler('netlify.toml'))).toEqual(exigidas);
   expect(exigidas.size).toBeLessThanOrEqual(tetoVariaveisAssinatura);
+  // Número medido na virada (06/12/2026): 43 variáveis e 153 regras (com `/api/telas`) para 212 rotas na Edge.
+  // Subir muito disto é sinal de prefixo misto novo, não de rota nova.
+  expect(exigidas.size).toBeLessThanOrEqual(50);
+  expect(regras.length).toBeLessThanOrEqual(170);
+});
+
+it('prefixo puro vira curinga; prefixo misto mantém uma regra explícita por rota', () => {
+  const tabela: RotaEncaminhada[] = [
+    { padrao: '/api/financeiro', funcao: 'financeiro', destino: 'api' },
+    { padrao: '/api/financeiro/:id', funcao: 'financeiro', destino: 'api' },
+    { padrao: '/api/financeiro/turnos/:id', funcao: 'financeiro', destino: 'api' },
+    { padrao: '/api/saude/disponibilidade', funcao: 'saude', destino: 'api' },
+    { padrao: '/api/admin/auditoria', funcao: 'auditoria', destino: 'api' },
+    { padrao: '/api/admin/regras', funcao: 'regras-atendimento', destino: 'netlify' },
+    { padrao: '/api/sessao', funcao: 'auth', destino: 'edge' },
+    { padrao: '/api/sessao/turno', funcao: 'turnos', destino: 'api' },
+  ];
+  expect(regrasNetlify(tabela).map(({ de, funcao }) => `${de} → ${funcao}`)).toEqual([
+    // A exata vem antes: não dependemos de `/x/*` casar `/x` na Netlify.
+    '/api/financeiro → api',
+    '/api/financeiro/* → api',
+    '/api/saude/* → api',
+    // Rota Netlify no prefixo: um curinga com `force` passaria por cima do `config.path`.
+    '/api/admin/auditoria → api',
+    // Duas Edge Functions no prefixo: cada rota mantém a sua.
+    '/api/sessao → auth',
+    '/api/sessao/turno → api',
+    '/api/telas/* → api',
+  ]);
+  const curinga = toml.parse(gerarBlocoNetlifyToml(tabela).replace(/^#.*$/gm, '')) as {
+    redirects: Array<Record<string, unknown>>;
+  };
+  const financeiro = curinga.redirects.filter((r) => String(r.from).startsWith('/api/financeiro'));
+  expect(financeiro.map((r) => r.to)).toEqual([
+    'https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro',
+    'https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/financeiro/:splat',
+  ]);
+  expect(new Set(financeiro.map((r) => r.signed)).size).toBe(1);
+  const sessao = curinga.redirects.filter((r) => String(r.from).startsWith('/api/sessao'));
+  expect(sessao[0]?.signed).not.toBe(sessao[1]?.signed);
+  expect(() =>
+    regrasNetlify([{ padrao: '/api/:grupo/x', funcao: 'financeiro', destino: 'api' }]),
+  ).toThrow();
+});
+
+it('/api/telas tem curinga na agregadora antes das rotas e recusa outro destino', () => {
+  const sem = regrasNetlify([]);
+  expect(sem).toEqual([{ de: '/api/telas/*', funcao: 'api', prefixo: '/api/telas' }]);
+  // Com a rota do BFF na tabela, a regra e a variável continuam as mesmas.
+  const ficha = {
+    padrao: '/api/telas/ficha/:paciente_id',
+    funcao: 'telas',
+    destino: 'api',
+  } as const;
+  expect(regrasNetlify([ficha])).toEqual(sem);
+  expect(() => regrasNetlify([{ ...ficha, destino: 'edge' }])).toThrow();
+  expect(() => regrasNetlify([{ ...ficha, funcao: 'api', destino: 'edge' }])).toThrow();
+  // Só a rota exata no prefixo: o curinga continua.
+  expect(
+    regrasNetlify([{ padrao: '/api/telas', funcao: 'telas', destino: 'api' }]).map((r) => r.de),
+  ).toEqual(['/api/telas', '/api/telas/*']);
+  expect(() => regrasNetlify([{ ...ficha, destino: 'netlify' }])).toThrow();
+});
+
+it('lê o signed com aspas duplas ou simples no toml publicado', () => {
+  expect(
+    assinadasDoToml(
+      '  signed = "NETLIFY_ASSINATURA_ROTA_A"\n  signed = \'NETLIFY_ASSINATURA_ROTA_B\'',
+    ),
+  ).toEqual(new Set(['NETLIFY_ASSINATURA_ROTA_A', 'NETLIFY_ASSINATURA_ROTA_B']));
 });
 
 it('órfã é a variável sem regra no checkout nem no deploy publicado', () => {
   const plano = planejar(
     [
-      'NETLIFY_ASSINATURA_ROTA_A',
+      'NETLIFY_ASSINATURA_PREFIXO_A',
       'NETLIFY_ASSINATURA_ROTA_B',
       'NETLIFY_ASSINATURA_ROTA_C',
+      'NETLIFY_ASSINATURA_PREFIXO_E',
       'FFCM_X',
     ],
-    new Set(['NETLIFY_ASSINATURA_ROTA_A', 'NETLIFY_ASSINATURA_ROTA_D']),
+    new Set(['NETLIFY_ASSINATURA_PREFIXO_A', 'NETLIFY_ASSINATURA_PREFIXO_D']),
     new Set(['NETLIFY_ASSINATURA_ROTA_B']),
   );
-  // B ainda serve o site no ar; outras variáveis nunca entram na conta.
+  // Na virada, a ROTA_B ainda serve o site no ar; a ROTA_C e a PREFIXO_E não servem a ninguém.
+  // Outras variáveis nunca entram na conta.
   expect(plano).toEqual({
-    atuais: 3,
-    faltantes: ['NETLIFY_ASSINATURA_ROTA_D'],
-    orfas: ['NETLIFY_ASSINATURA_ROTA_C'],
+    atuais: 4,
+    faltantes: ['NETLIFY_ASSINATURA_PREFIXO_D'],
+    orfas: ['NETLIFY_ASSINATURA_PREFIXO_E', 'NETLIFY_ASSINATURA_ROTA_C'],
   });
 });

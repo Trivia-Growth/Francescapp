@@ -4,24 +4,21 @@
 
 ## Onde está
 
-Cronômetro por etapa implementado e usado na medição local da etapa (a). Falta a revisão independente e a CI.
+Aprovado na reconferência independente e com a ativação local verde. Sai de draft.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.6a: correções da revisão independente.
-- Evidência:
-  - `cronometro-pedido.test.ts`: 9 testes passaram (3 novos: método de extensão, formato antes da assinatura, OTP medido).
-  - `supabase/functions`, `auth-nativo`, `cofre-nativo` e configuração: 539 testes passaram, 6 pulados.
-  - `deno check` de `auth` e `api` passou; typecheck sem erro.
+- `tasks.md` 1.6b.
+- Evidência: `verificar:ativacao` (`PATH` com `~/.deno/bin`) em `cd4b3ccb`, exit 0. Contratos 215, cadastro 137 (+9 pulados), funções 396 (+6), web e proxy 930 (+16), mais 1.324; prova de celular: 275 cenários passaram.
+- **Limitação:** sem mudança de SQL, as provas de RLS não são selecionadas. O cronômetro não toca em decisão de autorização.
 
 ## Próximo passo
 
-- 1.6b: reconferência; depois `verificar:ativacao`, sair de draft e acompanhar a CI.
+- 1.6c: CI; merge pela coordenação. O #258 entra depois, empilhado sobre este PR.
 
 ## Bloqueadores
 
-- Revisão independente pendente.
-- Nada em produção nesta etapa: testes automáticos em produção estão suspensos em 06/12/2026.
+- Merge depende da autorização do solicitante.
 
 ## Decisões vigentes nesta mudança
 
