@@ -25,7 +25,26 @@ insert into cadastro.anamnese_versao(id,paciente_id,versao,conteudo_cifrado,cria
 insert into cadastro.tarefa_cuidado(id,paciente_id) values('7f600000-0000-4000-8000-000000000001','7f300000-0000-4000-8000-000000000001');
 insert into cadastro.tarefa_cuidado_versao(id,tarefa_id,versao,conteudo_cifrado,criado_por_usuario_id)
  values(gen_random_uuid(),'7f600000-0000-4000-8000-000000000001',1,pg_temp.tf_env(),'7f000000-0000-4000-8000-00000000000b');
+-- Documentos: um com duas versões, um removido, um indisponível para a família; contato,
+-- retrato publicado e o evento real do acompanhamento (motivo cifrado da leitura de edição).
+insert into cadastro.documento_caso(id,paciente_id,criado_por_usuario_id) select d,'7f300000-0000-4000-8000-000000000001',
+ '7f000000-0000-4000-8000-00000000000c' from unnest(array['7f700000-0000-4000-8000-000000000001','7f700000-0000-4000-8000-000000000002',
+ '7f700000-0000-4000-8000-000000000003']::uuid[]) d;
+insert into cadastro.documento_caso_versao(id,documento_id,paciente_id,versao,versao_esperada,categoria,origem,data_documento,audiencia,estado,conteudo_cifrado,criado_por_usuario_id,criado_em)
+ select gen_random_uuid(),d,'7f300000-0000-4000-8000-000000000001',v,nullif(v-1,0),'laudo','prova',date '2026-11-01'+v,a,e,pg_temp.tf_env(),
+  '7f000000-0000-4000-8000-00000000000c',clock_timestamp()
+ from (values ('7f700000-0000-4000-8000-000000000001'::uuid,1,'equipe','disponivel'),('7f700000-0000-4000-8000-000000000001'::uuid,2,'equipe','disponivel'),
+  ('7f700000-0000-4000-8000-000000000002'::uuid,1,'equipe','removido'),('7f700000-0000-4000-8000-000000000003'::uuid,1,'equipe_e_familia','indisponivel')) x(d,v,a,e);
+insert into cadastro.contato_paciente(id,paciente_id,tipo,valor_cifrado,versao,criado_em)
+ values(gen_random_uuid(),'7f300000-0000-4000-8000-000000000001','telefone',pg_temp.tf_env(),1,clock_timestamp());
+insert into cadastro.portal_familia_publicacao(id,paciente_id,revisao_id,versao,autor_id,tipo,visivel,exibir_idade,conteudo)
+ values('7f300000-0000-4000-8000-000000000001','7f300000-0000-4000-8000-000000000001',gen_random_uuid(),1,
+  '7f000000-0000-4000-8000-00000000000c','identidade',true,false,pg_temp.tf_env());
+insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id,motivo_cifrado)
+ select a.auditoria_id,'7f000000-0000-4000-8000-00000000000a','api.editar_paciente','paciente',a.paciente_id,'permitido',gen_random_uuid(),pg_temp.tf_env()
+ from cadastro.acompanhamento_caso a where a.paciente_id='7f300000-0000-4000-8000-000000000001';
 set local session_replication_role = origin;
+set local track_functions = 'all';
 update identidade.configuracao_sistema set valor='["administrador","profissional"]' where chave='ffcm.telas.ficha.perfis';
 
 -- Pedido à tela como `authenticated`, com atestado. `ajuste` altera a entrada assinada ou o
@@ -108,6 +127,15 @@ begin
   end if;
  end loop;
 
+ -- A paridade acima comparou dado de verdade nos blocos de projeção própria.
+ t := pg_temp.tf_tela('A',caso1);
+ if jsonb_array_length(t#>'{r,blocos,documentos,dados,documentos}') <> 2
+   or t#>'{r,blocos,retrato,dados,dados}' is null
+   or jsonb_array_length(t#>'{r,blocos,situacao,dados,contatos}') <> 1
+   or t#>'{r,blocos,situacao,dados,acompanhamento,0,motivo}' is null then
+  raise exception 'TELA_FICHA_FIXTURE_VAZIA: %',t;
+ end if;
+
  -- 2. D5: a Administradora sem vínculo lê a anamnese sem poder editar; com vínculo, sem a marca.
  t := pg_temp.tf_tela('A',caso2,array['anamnese']);
  if t#>>'{r,blocos,anamnese,pode_editar}' is distinct from 'false' or t#>>'{r,blocos,anamnese,estado}' <> 'ok' then
@@ -142,6 +170,25 @@ begin
  t := pg_temp.tf_tela('M',caso1);
  if t->'r' is distinct from '{"erro":{"codigo":"nao_autenticado"}}' or t->'ev' <> '[]' then raise exception 'TELA_FICHA_FAMILIA: %',t; end if;
 
+ -- Financeiro: nenhuma função de bloco chega a rodar.
+ perform pg_stat_clear_snapshot();
+ declare antes bigint := coalesce((select calls from pg_stat_xact_user_functions where funcname='tela_ficha_bloco'),0); begin
+  perform pg_temp.tf_tela('F',caso1);
+  perform pg_temp.tf_tela('F',caso1,array['anamnese']);
+  if coalesce((select calls from pg_stat_xact_user_functions where funcname='tela_ficha_bloco'),0) <> antes then
+   raise exception 'TELA_FICHA_FINANCEIRO_LEU_BLOCO';
+  end if;
+ end;
+
+ -- Exceção num bloco: só ele vira `erro`, sem o evento dele; os outros seguem.
+ revoke select (conteudo_cifrado) on cadastro.rede_cuidado_versao from ffcmapp_tela_ficha_owner;
+ t := pg_temp.tf_tela('C',caso1,array['rede','anamnese']);
+ grant select (conteudo_cifrado) on cadastro.rede_cuidado_versao to ffcmapp_tela_ficha_owner;
+ if t#>'{r,blocos,rede}' <> '{"estado":"erro"}' or t#>>'{r,blocos,anamnese,estado}' <> 'ok'
+   or t->'ev' <> jsonb_build_array(jsonb_build_array('api.ler_anamnese','permitido','paciente',caso1)) then
+  raise exception 'TELA_FICHA_ISOLAMENTO: %',t;
+ end if;
+
  -- 5. Vínculo revogado entre dois pedidos.
  if (pg_temp.tf_tela('P',caso1))->'r' ? 'erro' then raise exception 'TELA_FICHA_ANTES_REVOGACAO'; end if;
  update cadastro.acesso_paciente set revogada_em=clock_timestamp(), revogado_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
@@ -166,6 +213,12 @@ begin
  t := pg_temp.tf_tela('A',caso1);
  if t->'r' is distinct from '{"erro":{"codigo":"nao_autenticado"}}' then raise exception 'TELA_FICHA_USUARIO_INATIVO: %',t; end if;
  update public.usuario set ativo=true where id='7f000000-0000-4000-8000-00000000000a';
+ update identidade.concessao_equipe set estado='revogada', revogada_em=clock_timestamp(),
+  revogada_por_usuario_id='7f000000-0000-4000-8000-00000000000a', motivo_revogacao_cifrado=pg_temp.tf_env()
+  where usuario_id='7f000000-0000-4000-8000-00000000000d';
+ perform pg_temp.tf_claims('S');
+ t := pg_temp.tf_tela('S',caso2);
+ if t->'r' is distinct from '{"erro":{"codigo":"nao_autenticado"}}' or t->'ev' <> '[]' then raise exception 'TELA_FICHA_CONCESSAO_REVOGADA: %',t; end if;
 
  -- 8. Entrada inválida e interruptor.
  if (pg_temp.tf_tela('A',caso1,array['etapa']))->'r' is distinct from '{"erro":{"codigo":"entrada_invalida"}}'

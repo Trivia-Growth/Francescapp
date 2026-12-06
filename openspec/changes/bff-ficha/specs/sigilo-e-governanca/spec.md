@@ -21,7 +21,7 @@ A montagem de uma tela num pedido SHALL rodar numa única transação do banco, 
 
 ### Requirement: Regra única por bloco, atestado e cifra na tela agregada
 
-Cada bloco da tela SHALL aplicar a mesma função de regra usada pela rota separada do bloco. A agregadora SHALL exigir um atestado da Edge válido para a operação e a entrada do pedido. Campos clínicos SHALL sair do banco cifrados e ser decifrados só na Edge.
+Cada bloco da tela SHALL aplicar a mesma regra de autorização e a mesma projeção da rota separada do bloco, com a equivalência provada por paridade de dados e de auditoria por perfil. A agregadora SHALL exigir um atestado da Edge válido para a operação e a entrada do pedido. Campos clínicos SHALL sair do banco cifrados e ser decifrados só na Edge.
 
 #### Scenario: Administradora sem vínculo lê a anamnese
 
@@ -59,8 +59,8 @@ Um pedido de tela SHALL gravar, na mesma transação e com um único `request_id
 
 #### Scenario: recusa auditada uma vez
 
-- **WHEN** a admissão recusa o pedido
-- **THEN** existe um único evento negado com o `request_id` do pedido e nenhum evento de bloco
+- **WHEN** a admissão recusa o caso (perfil sem ficha, sem vínculo, caso inexistente ou atestado inválido)
+- **THEN** existe um único evento negado da tela com o `request_id` do pedido, sem o id do caso, e nenhum evento de bloco; a recusa de sessão segue a porta de sessão (evento de sessão negado), e o `session_id` divergente do token é recusado antes de qualquer gravação
 
 ### Requirement: Financeiro e família na tela da ficha
 
