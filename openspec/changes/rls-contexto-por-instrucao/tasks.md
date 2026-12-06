@@ -11,7 +11,10 @@
 - [x] 1.5 Medição (repetida após a revisão, com o mesmo resultado: resumo A 978 → 115 ms, CM 1.185 → 60 ms no enriquecimento) `rls_contexto_por_instrucao_medicao.sql` (fora do ensaio automático), 200 casos, p50 em ms, política antiga → nova:
   - resumo: Administradora 1.047 → 135; CM 552 → 45; Profissional com 3 casos 326 → 23;
   - enriquecimento: Administradora 668 → 108; CM 1.232 → 71; Profissional 217 → 60.
-- [ ] 1.6 Bateria RLS inteira: `verificar:base-producao` (todas as `*_producao`) e `verificar:banco --todos`.
+- [x] 1.6 Bateria RLS inteira:
+  - `verificar:base-producao`, com todas as `*_producao`: exit 0 depois da revisão (`RC_CATALOGO_OK`, `RC_PARIDADE_OK 272 comparacoes`, `RC_PLANO_OK`);
+  - `verificar:banco --todos`: 176/180 ok, 1 falha esperada (dívida registrada da cadeia) e 3 falhas em `testar-{conteudo-clinico,financeiro-aprovacao,coordenacao-plano}-vinculo-producao-local.sh`;
+  - essas 3 suítes não aplicam esta migration e passaram, exit 0, uma por vez. A causa provável é preexistente: `scripts/ensaiar-esquema-producao-local.sh` usa o contêiner fixo `ffcm-ensaio-producao`, e as rodadas em paralelo removem o contêiner umas das outras. Registrado para um PR próprio.
 - [x] 1.7a Revisão independente (Codex, 06/12/2026): PASS com ressalvas. Tratado:
   - janela documentada;
   - matriz com sem claims, revogação nas duas versões e Família gerenciada;

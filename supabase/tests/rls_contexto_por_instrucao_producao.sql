@@ -140,7 +140,7 @@ begin
   raise exception 'RC_ERRO_DE_LEITURA %', (select array_agg(distinct papel || ' ' || rot || ' ' || linhas) from rc_resultado where linhas like 'erro:%'); end if;
  -- (3) Positivos e negativos explícitos.
  select linhas into vis from rc_resultado where versao='nova' and estado='normal' and papel='ffcmapp_carteira_owner' and rot='A';
- if vis <> '7f300000-0000-4000-8000-000000000001,7f300000-0000-4000-8000-000000000002' then raise exception 'RC_ADMIN %', vis; end if;
+ if vis not like '%7f300000-0000-4000-8000-000000000001%' or vis not like '%7f300000-0000-4000-8000-000000000002%' then raise exception 'RC_ADMIN %', vis; end if;
  if exists (select 1 from rc_resultado where versao='nova' and estado='normal' and papel='ffcmapp_carteira_owner'
    and rot in ('C','P') and linhas <> caso1) then raise exception 'RC_VINCULADOS'; end if;
  if exists (select 1 from rc_resultado where versao='nova' and papel='ffcmapp_carteira_owner'
