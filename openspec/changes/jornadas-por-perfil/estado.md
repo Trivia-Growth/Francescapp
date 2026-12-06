@@ -310,6 +310,8 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ## J13 · Destaque no elemento real (item 34)
 
-- **Onde está:** recorte definido na branch `codex/tour-spotlight`, baseada em `8160a179`. Próximo passo: implementar 15.4 e provar 15.5 na aplicação local.
+- **Onde está:** implementação em `codex/tour-spotlight` ([PR #295](https://github.com/Trivia-Growth/Francescapp/pull/295)), base `8160a179`. Próximo passo: fechar a prova conectada em 15.5.
+- **Evidência:** `pnpm exec openspec validate jornadas-por-perfil` passou. Os 13 testes dos dois arquivos `web/tour-*.test.tsx` passaram pelo semáforo JS. A prova J13 `scripts/local/com-trava.sh banco scripts/local/pg.sh sh scripts/testar-tour-primeiro-acesso-local.sh` saiu com código 0, incluindo marcas por perfil, sessão revogada, ausência de sessão e acesso direto à preferência.
+- **Revisão independente:** padrões e especificação revisaram `8160a179...222fd983`. A revisão apontou a tela Hoje do Profissional, o acesso por link direto, o sumiço de alvos após abrir, a geometria em alvos extensos e o progresso removido antes da confirmação da marca. O roteiro agora usa os títulos enxutos de turno/registro em Hoje, ajusta-se aos alvos disponíveis e guarda o progresso até a confirmação. A prova conectada mede cada destaque nas duas larguras. Uma conta sem vínculo pode ter menos alvos disponíveis que o roteiro.
 - **Decisões:** usar o interruptor e a marca final da J13. Guardar somente o identificador do passo em armazenamento local, por conta e roteiro. Selecionar elementos da interface já disponíveis por perfil.
 - **Pendência:** incorporar sugestões de texto da avaliação de usabilidade quando publicadas.

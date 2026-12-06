@@ -77,23 +77,21 @@ export function criarControleTour(destino: HTMLElement): ControleTour {
     const minha = geracao;
     const definicao = tours[tour];
     const chave = chaveProgresso(deps.usuario, tour);
+    const reabertoNasRegras = revisao && window.location.hash === '#regras';
     const tentar = () => {
       if (minha !== geracao || aberto) return;
       if (encontrarAlvo('dialog[open], [role="alertdialog"], [role="dialog"]')) return;
+      if (document.documentElement.hasAttribute('data-entrada-familiar-pendente')) return;
+      const hash = window.location.hash;
+      const homeEquipe = tour !== 'familia' && tour !== 'financeiro' && (!hash || hash === '#home');
+      const entradaFamiliar = tour === 'familia' && (!hash || hash.startsWith('#paciente/'));
       if (
-        window.location.hash === '#regras' ||
-        document.documentElement.hasAttribute('data-entrada-familiar-pendente') ||
+        (revisao || homeEquipe || entradaFamiliar || tour === 'financeiro') &&
         !encontrarAlvo(definicao.pronto)
       )
         return;
-      const passos = definicao.passos.filter(({ alvo }) => encontrarAlvo(alvo));
-      if (passos.length === 0) return;
-      const anterior = estado?.estado === null ? lerProgresso(chave) : null;
-      const ordem = definicao.passos.findIndex(({ id }) => id === anterior);
-      const seguinte = definicao.passos
-        .slice(Math.max(0, ordem))
-        .find((passo) => passos.includes(passo));
-      const inicial = seguinte ? passos.indexOf(seguinte) : 0;
+      if (revisao && hash === '#regras') return;
+      if (!definicao.passos.some(({ alvo }) => encontrarAlvo(alvo))) return;
       cancelarEspera();
       aberto = true;
       const gravarProgresso = estado?.estado === null;
@@ -101,8 +99,7 @@ export function criarControleTour(destino: HTMLElement): ControleTour {
       raiz.render(
         createElement(TourPrimeiroAcesso, {
           definicao,
-          passos,
-          inicial,
+          inicial: gravarProgresso ? (lerProgresso(chave) ?? undefined) : undefined,
           revisao,
           aoMudarPasso: (id) => {
             if (gravarProgresso) guardarProgresso(chave, id);
@@ -111,13 +108,14 @@ export function criarControleTour(destino: HTMLElement): ControleTour {
             if (minha !== geracao || !aberto) return;
             fechar();
             if (hash) deps.irPara(hash);
+            else if (reabertoNasRegras) deps.irPara('#regras');
             // Rever não sobrescreve a primeira marca da J13.
             if (revisao) return;
-            guardarProgresso(chave, null);
             if (!controlador) return;
             void deps.servico
               .marcar(como, controlador.signal)
               .then((novo) => {
+                if (novo.estado !== null) guardarProgresso(chave, null);
                 if (minha === geracao) estado = novo;
               })
               .catch(() => undefined);
@@ -141,7 +139,7 @@ export function criarControleTour(destino: HTMLElement): ControleTour {
         'data-tone',
       ],
     });
-    if (revisao && window.location.hash === '#regras') deps.irPara(definicao.entrada);
+    if (reabertoNasRegras) deps.irPara(definicao.entrada);
     tentar();
   };
 

@@ -37,7 +37,7 @@ function montar(lido: EstadoTour | Error) {
   alvos.innerHTML = `
     <div id="central-atencao"></div>
     <div id="central-operacao"></div>
-    <div data-portal-familia></div>
+    <div class="portal-familia-acolhimento"></div>
     <a id="nav-carteira" href="#carteira">Pessoas</a>
     <a id="nav-regras" href="#regras">Ajuda</a>
     <a id="nav-documentos" hidden href="#docs">Documentos</a>
@@ -137,6 +137,17 @@ it('espera o modal fechar e pula um destino oculto', async () => {
   expect(screen.queryByRole('dialog', { name: titulo })).toBeNull();
   outro.remove();
   expect(await screen.findByText('Passo 1 de 2')).toBeTruthy();
+  t.controle.encerrar();
+});
+
+it('avança quando o alvo em destaque desaparece', async () => {
+  const t = montar({ ...base, ativo: true, estado: null });
+  t.iniciar();
+  expect(await screen.findByText('Passo 1 de 2')).toBeTruthy();
+  document.getElementById('nav-carteira')?.remove();
+  expect(await screen.findByText('Passo 1 de 1')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Como funciona' })).toBeTruthy();
+  expect(t.marcar).not.toHaveBeenCalled();
   t.controle.encerrar();
 });
 

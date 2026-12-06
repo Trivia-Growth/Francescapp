@@ -15,12 +15,15 @@ export function encontrarAlvo(seletor: string): HTMLElement | undefined {
 
 export type PropsTour = {
   definicao: DefinicaoTour;
-  passos: readonly PassoTour[];
-  inicial: number;
+  inicial: string | undefined;
   aoMudarPasso: (id: string) => void;
   aoEncerrar: (como: 'concluir' | 'pular', hash?: string) => void;
   revisao: boolean;
 };
+
+function passosVisiveis(definicao: DefinicaoTour): PassoTour[] {
+  return definicao.passos.filter(({ alvo }) => encontrarAlvo(alvo));
+}
 
 const margem = 12;
 const folgaAlvo = 4;
@@ -70,23 +73,55 @@ function posicionar(alvo: HTMLElement, recorte: HTMLElement, balao: HTMLElement)
 
 export function TourPrimeiroAcesso({
   definicao,
-  passos,
   inicial,
   aoMudarPasso,
   aoEncerrar,
   revisao,
 }: PropsTour) {
-  const [posicao, definirPosicao] = useState(inicial);
+  const [id, definirId] = useState(inicial);
+  const [passos, definirPassos] = useState(() => passosVisiveis(definicao));
   const recorte = useRef<HTMLDivElement>(null);
   const [balao, definirBalao] = useState<HTMLDivElement | null>(null);
   const principal = useRef<HTMLButtonElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
   const origem = useRef(document.activeElement);
   const descricao = useId();
-  const passo = passos[posicao];
+  const ordem = definicao.passos.findIndex((item) => item.id === id);
+  const passo =
+    definicao.passos.slice(Math.max(0, ordem)).find((item) => passos.includes(item)) ??
+    passos.at(-1);
+  const posicao = passo ? passos.indexOf(passo) : -1;
   const ultimo = posicao === passos.length - 1;
 
-  useTravaRolagem(true);
+  useTravaRolagem(Boolean(passo));
+
+  useLayoutEffect(() => {
+    if (passo) aoMudarPasso(passo.id);
+  }, [passo, aoMudarPasso]);
+
+  useLayoutEffect(() => {
+    const atualizar = () => {
+      const atuais = passosVisiveis(definicao);
+      definirPassos((anteriores) =>
+        anteriores.length === atuais.length && anteriores.every((item, i) => item === atuais[i])
+          ? anteriores
+          : atuais,
+      );
+    };
+    const mudancas = new MutationObserver(atualizar);
+    mudancas.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'class'],
+    });
+    atualizar();
+    window.addEventListener('resize', atualizar);
+    return () => {
+      mudancas.disconnect();
+      window.removeEventListener('resize', atualizar);
+    };
+  }, [definicao]);
 
   useLayoutEffect(() => {
     const moldura = recorte.current;
@@ -125,18 +160,12 @@ export function TourPrimeiroAcesso({
   if (!passo) return null;
 
   const mover = (deslocamento: number) => {
-    let proximo = posicao + deslocamento;
-    let destino = passos[proximo];
-    while (destino && !encontrarAlvo(destino.alvo)) {
-      proximo += deslocamento;
-      destino = passos[proximo];
-    }
-    if (!destino) return false;
+    const proximo = posicao + deslocamento;
+    const destino = passos[proximo];
+    if (!destino) return;
     // Na primeira etapa, Voltar fica desabilitado. Mantém o foco em uma ação disponível.
     if (proximo === 0 && document.activeElement === voltar.current) principal.current?.focus();
-    definirPosicao(proximo);
-    aoMudarPasso(destino.id);
-    return true;
+    definirId(destino.id);
   };
 
   return (
@@ -150,6 +179,7 @@ export function TourPrimeiroAcesso({
           className="tour-balao"
           aria-modal="true"
           aria-describedby={descricao}
+          aria-keyshortcuts="ArrowLeft ArrowRight Escape"
           onInteractOutside={(evento) => evento.preventDefault()}
           onEscapeKeyDown={(evento) => {
             evento.preventDefault();
@@ -194,9 +224,9 @@ export function TourPrimeiroAcesso({
               ref={principal}
               peso="principal"
               marca={ultimo ? 'tour-concluir' : 'tour-proximo'}
-              aoAtivar={() => {
-                if (!mover(1)) aoEncerrar('concluir', definicao.primeiraAcao.hash);
-              }}
+              aoAtivar={() =>
+                ultimo ? aoEncerrar('concluir', definicao.primeiraAcao.hash) : mover(1)
+              }
             >
               {ultimo ? definicao.primeiraAcao.rotulo : 'Próximo'}
             </Botao>

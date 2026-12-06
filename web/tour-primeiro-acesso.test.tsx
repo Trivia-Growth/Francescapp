@@ -39,8 +39,10 @@ it('define de 5 a 8 passos para cada um dos cinco perfis, com a primeira ação'
 
 function abrir(tour: Tour, revisao = false) {
   const aoEncerrar = vi.fn();
-  const definicao = tours[tour];
-  const passos = definicao.passos.map((passo) => ({ ...passo, alvo: '#alvo-teste' }));
+  const definicao = {
+    ...tours[tour],
+    passos: tours[tour].passos.map((passo) => ({ ...passo, alvo: '#alvo-teste' })),
+  };
   render(
     <>
       <button type="button" id="alvo-teste">
@@ -48,8 +50,7 @@ function abrir(tour: Tour, revisao = false) {
       </button>
       <TourPrimeiroAcesso
         definicao={definicao}
-        passos={passos}
-        inicial={0}
+        inicial={undefined}
         aoMudarPasso={vi.fn()}
         aoEncerrar={aoEncerrar}
         revisao={revisao}

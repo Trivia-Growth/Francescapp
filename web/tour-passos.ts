@@ -91,7 +91,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
   case_manager: {
     titulo: 'Primeiros passos como Case Manager',
     entrada: '#home',
-    pronto: '#home-fila',
+    pronto: '#home-fila, #hoje-turno',
     passos: [
       {
         id: 'meus-casos',
@@ -108,6 +108,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       },
       agenda,
       avisos,
+      busca,
       ajuda,
     ],
     primeiraAcao: { rotulo: 'Abrir pessoas acompanhadas', hash: '#carteira' },
@@ -115,8 +116,20 @@ export const tours: Record<Tour, DefinicaoTour> = {
   profissional: {
     titulo: 'Primeiros passos no plantão',
     entrada: '#home',
-    pronto: '#home-fila',
+    pronto: '#hoje-turno, #home-fila',
     passos: [
+      {
+        id: 'turno',
+        alvo: '#hoje-turno',
+        titulo: 'Meu turno',
+        texto: 'Veja seu plantão de hoje e abra ou retome o turno quando ele estiver disponível.',
+      },
+      {
+        id: 'registro',
+        alvo: '#hoje-registro',
+        titulo: 'Registrar atendimento',
+        texto: 'Escolha a pessoa atendida e registre o que aconteceu durante o cuidado.',
+      },
       {
         ...carteira,
         texto:
@@ -133,43 +146,49 @@ export const tours: Record<Tour, DefinicaoTour> = {
   financeiro: {
     titulo: 'Primeiros passos no financeiro',
     entrada: '#administracao/financeiro/valores',
-    pronto: '#nav-financeiro-valores',
+    pronto: '#tour-financeiro-titulo',
     passos: [
       {
+        id: 'financeiro',
+        alvo: '#tour-financeiro-titulo',
+        titulo: 'Financeiro do cuidado',
+        texto: 'Use as abas para consultar registros financeiros e conferir a apuração do cuidado.',
+      },
+      {
         id: 'mensal',
-        alvo: '#nav-financeiro-mensal',
+        alvo: '[data-tour-aba-financeiro="mensal"]',
         titulo: 'Cobranças do mês',
         texto: 'Confira as cobranças da competência e acompanhe o recebimento.',
       },
       {
         id: 'familias',
-        alvo: '#nav-financeiro-familias',
+        alvo: '[data-tour-aba-financeiro="familias"]',
         titulo: 'Extrato da família',
         texto: 'Consulte o histórico financeiro por família.',
       },
       {
         id: 'valores',
-        alvo: '#nav-financeiro-valores',
+        alvo: '[data-tour-aba-financeiro="valores"]',
         titulo: 'Valor por turno',
         texto:
           'Consulte ou registre o valor acordado para um profissional e a data em que ele passa a valer.',
       },
       {
         id: 'despesas',
-        alvo: '#nav-financeiro-despesas',
+        alvo: '[data-tour-aba-financeiro="despesas"]',
         titulo: 'Despesas do caso',
         texto:
           'Registre despesas do cuidado e inclua o comprovante. O histórico guarda as correções.',
       },
       {
         id: 'apuracao',
-        alvo: '#nav-financeiro-apuracao',
+        alvo: '[data-tour-aba-financeiro="apuracao"]',
         titulo: 'Apuração',
         texto: 'Confira o valor dos turnos encerrados por profissional no período escolhido.',
       },
       {
         id: 'notas',
-        alvo: '#nav-financeiro-notas-fiscais',
+        alvo: '[data-tour-aba-financeiro="notas-fiscais"]',
         titulo: 'Notas fiscais',
         texto: 'Consulte e registre as notas fiscais das cobranças.',
       },
@@ -181,7 +200,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
     titulo: 'Boas-vindas ao acompanhamento',
     entrada: '',
     pronto:
-      '[data-portal-familia], #list-empty, #list-status[data-tone=error], #nav-carteira[href="#carteira"][aria-current=page]',
+      '.portal-familia-acolhimento, #list-empty, #list-status[data-tone=error], #patients-body',
     passos: [
       {
         id: 'acompanhamento',
