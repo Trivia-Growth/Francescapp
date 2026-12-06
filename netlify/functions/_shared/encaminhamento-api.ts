@@ -41,6 +41,7 @@ import { caminhosVinculoFamilia } from '../../../packages/contracts/src/vinculo-
  * a execução em `sa-east-1`, na região do banco. */
 
 import { createHash } from 'node:crypto';
+import { prefixoDaAssinatura } from '../../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 
 /** `edge`: a Edge Function do domínio (D7). `api`: a agregadora (design E11), que atende o mesmo
  * padrão com a mesma composição. Os dois passam pelo rewrite assinado; `netlify` não gera regra. */
@@ -98,68 +99,119 @@ const padraoValido = /^\/api(?:\/(?:[a-z0-9][a-z0-9-]*|:[a-z][a-z0-9_]*))+$/;
 const funcaoValida = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 /** A Edge Function que recebe o rewrite: a do domínio ou a agregadora `api` (E11). A chave da
- * regra é derivada dela + padrão, logo trocar o destino troca também o segredo da regra. */
+ * regra é derivada dela + prefixo, logo trocar o destino troca também o segredo da regra. */
 export function funcaoPublicada(rota: RotaEncaminhada): string {
   return rota.destino === 'api' ? 'api' : rota.funcao;
 }
 
-/** Nome público da variável Runtime exclusiva de production para esta regra. */
-export function variavelAssinaturaDaRegra(rota: RotaEncaminhada): string {
-  const id = createHash('sha256')
-    .update(`${funcaoPublicada(rota)}:${rota.padrao}`)
-    .digest('hex')
-    .slice(0, 24);
-  return `NETLIFY_ASSINATURA_ROTA_${id.toUpperCase()}`;
+/** Uma regra `[[redirects]]` do bloco gerado. `de` é o `from` da regra: um padrão da tabela
+ * (regra explícita) ou `<prefixo>/*` (regra curinga do prefixo). */
+export type RegraNetlify = Readonly<{
+  de: string;
+  /** Edge Function que recebe o rewrite (`funcaoPublicada`). */
+  funcao: string;
+  /** Grupo da chave de assinatura (`prefixoDaAssinatura`). */
+  prefixo: string;
+}>;
+
+/** Nome público da variável Runtime exclusiva de production para a chave de função + prefixo.
+ * As regras do mesmo par compartilham a variável; `ROTA_` era o nome das chaves por rota. */
+export function variavelAssinaturaDoPrefixo(funcao: string, prefixo: string): string {
+  const id = createHash('sha256').update(`v2:${funcao}:${prefixo}`).digest('hex').slice(0, 24);
+  return `NETLIFY_ASSINATURA_PREFIXO_${id.toUpperCase()}`;
 }
 
-/** Uma regra de rewrite. `:parametro` é placeholder nos dois lados, como a Netlify documenta;
- * a Edge Function reconstrói o caminho `/api/*` a partir do sufixo (`caminho-edge.ts`). */
-export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProducao): string {
-  if (!padraoValido.test(rota.padrao)) throw new TypeError(`Padrão inválido: ${rota.padrao}`);
-  if (!funcaoValida.test(rota.funcao)) throw new TypeError(`Função inválida: ${rota.funcao}`);
+export function variavelAssinaturaDaRegra(rota: RotaEncaminhada): string {
+  return variavelAssinaturaDoPrefixo(funcaoPublicada(rota), prefixoDaAssinatura(rota.padrao));
+}
+
+/** Uma regra de rewrite. `:parametro` é placeholder nos dois lados, como a Netlify documenta, e
+ * `*` vira `:splat`; a Edge Function reconstrói o caminho `/api/*` a partir do sufixo
+ * (`caminho-edge.ts`) e casa o padrão de novo, recusando o que não está na sua tabela. */
+export function regraNetlify(
+  rota: RotaEncaminhada | RegraNetlify,
+  base: string = baseEdgeProducao,
+): string {
+  const regra = 'de' in rota ? rota : regraExplicita(rota);
+  const padrao = regra.de.endsWith('/*') ? regra.de.slice(0, -2) : regra.de;
+  if (!padraoValido.test(padrao)) throw new TypeError(`Padrão inválido: ${regra.de}`);
+  if (!funcaoValida.test(regra.funcao)) throw new TypeError(`Função inválida: ${regra.funcao}`);
+  if (prefixoDaAssinatura(padrao) !== regra.prefixo)
+    throw new TypeError(`Prefixo divergente: ${regra.de}`);
   const origem = new URL(base);
   if (origem.protocol !== 'https:' || origem.pathname !== '/')
     throw new TypeError('Base das Edge Functions inválida.');
+  const para = regra.de.endsWith('/*') ? `${padrao}/:splat` : padrao;
   return [
     '[[redirects]]',
-    `  from = "${rota.padrao}"`,
-    `  to = "${origem.origin}/functions/v1/${funcaoPublicada(rota)}${rota.padrao}"`,
+    `  from = "${regra.de}"`,
+    `  to = "${origem.origin}/functions/v1/${regra.funcao}${para}"`,
     '  status = 200',
     '  force = true',
-    `  signed = "${variavelAssinaturaDaRegra(rota)}"`,
+    `  signed = "${variavelAssinaturaDoPrefixo(regra.funcao, regra.prefixo)}"`,
     `  headers = { x-region = "${regiaoEdge}" }`,
   ].join('\n');
 }
 
-/** Rotas da tabela que ficam SEM regra no `netlify.toml`. Sem regra, o caminho responde 404 na
- * Netlify; a Edge e a tabela não mudam. São rotas sem cliente: sondagens `/disponibilidade` que
- * o web não chama, e os convites familiares e a ativação do convite (travados por
- * `FFCM_CONVITE_FAMILIAR_ATIVO`, só respondem 503). Cada regra assinada exige uma variável
- * Runtime de production, e o volume dessas variáveis é o limite real da Netlify (05/12/2026:
- * a criação do deploy de produção falhou com 500 com 356 variáveis de assinatura e voltou com
- * 211). Ver `scripts/netlify-assinaturas.ts`. */
-export const rotasSemRegraNetlify: ReadonlySet<string> = new Set([
-  '/api/plano-crise/disponibilidade',
-  '/api/orientacoes/disponibilidade',
-  '/api/encaminhamentos/disponibilidade',
-  '/api/saude/disponibilidade',
-  '/api/pendencias/disponibilidade',
-  '/api/avisos/disponibilidade',
-  '/api/financeiro/disponibilidade',
-  '/api/agenda/realizacao/disponibilidade',
-  '/api/admin/convites-familiares',
-  '/api/admin/convites-familiares/cancelamento',
-  '/api/admin/convites-familiares/consulta',
-  '/api/auth/familiar/ativar',
-]);
+function regraExplicita(rota: RotaEncaminhada): RegraNetlify {
+  if (!funcaoValida.test(rota.funcao)) throw new TypeError(`Função inválida: ${rota.funcao}`);
+  if (!padraoValido.test(rota.padrao)) throw new TypeError(`Padrão inválido: ${rota.padrao}`);
+  return {
+    de: rota.padrao,
+    funcao: funcaoPublicada(rota),
+    prefixo: prefixoDaAssinatura(rota.padrao),
+  };
+}
 
-/** As rotas que geram regra assinada no `netlify.toml`, cada uma com sua variável. */
-export function rotasComRegraNetlify(
+/** As regras do bloco, na ordem da tabela.
+ *
+ * Prefixo **puro** (todas as linhas da tabela sob ele vão para a mesma Edge Function, nenhuma
+ * para a Netlify) vira uma regra curinga `<prefixo>/*`, antecedida da regra exata `<prefixo>`
+ * quando a tabela tem essa rota (não dependemos de o curinga casar o caminho sem barra). Prefixo
+ * **misto** (rota atendida pela Netlify, ou mais de uma Edge Function) mantém uma regra explícita
+ * por rota, na ordem da tabela: um curinga com `force` passaria por cima do `config.path` da
+ * função Netlify. Em ambos os casos a variável é a de função + prefixo.
+ *
+ * O curinga leva à Edge caminhos que a tabela não tem; a Edge os recusa com o mesmo 404 público
+ * (`casarCaminho`), e a assinatura não muda isso. Um `config.path` de função Netlify fora da
+ * tabela sob um prefixo puro seria capturado pelo curinga: `encaminhamento-simulador.test.ts`
+ * recusa esse estado. */
+export function regrasNetlify(
   tabela: readonly RotaEncaminhada[] = tabelaEncaminhamentoApi,
-): RotaEncaminhada[] {
-  return tabela.filter(
-    (rota) => rota.destino !== 'netlify' && !rotasSemRegraNetlify.has(rota.padrao),
-  );
+): RegraNetlify[] {
+  const destinos = new Map<string, Set<string>>();
+  for (const rota of tabela) {
+    const prefixo = prefixoDaAssinatura(rota.padrao);
+    if (prefixo.includes(':')) throw new TypeError(`Grupo parametrizado: ${rota.padrao}`);
+    destinos.set(
+      prefixo,
+      (destinos.get(prefixo) ?? new Set()).add(
+        rota.destino === 'netlify' ? '' : funcaoPublicada(rota),
+      ),
+    );
+  }
+  const puro = (prefixo: string) => {
+    const conjunto = destinos.get(prefixo);
+    return conjunto?.size === 1 && !conjunto.has('');
+  };
+  const regras: RegraNetlify[] = [];
+  const emitidos = new Set<string>();
+  for (const rota of tabela) {
+    if (rota.destino === 'netlify') continue;
+    const prefixo = prefixoDaAssinatura(rota.padrao);
+    if (!puro(prefixo)) {
+      regras.push(regraExplicita(rota));
+      continue;
+    }
+    if (emitidos.has(prefixo)) continue;
+    emitidos.add(prefixo);
+    const doPrefixo = tabela.filter((outra) => prefixoDaAssinatura(outra.padrao) === prefixo);
+    const exata = doPrefixo.find((outra) => outra.padrao === prefixo);
+    if (exata) regras.push(regraExplicita(exata));
+    if (doPrefixo.some((outra) => outra.padrao !== prefixo))
+      regras.push({ de: `${prefixo}/*`, funcao: funcaoPublicada(rota), prefixo });
+  }
+  return regras;
 }
 
 /** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` ou `api` geram regra:
@@ -173,7 +225,7 @@ export function gerarBlocoNetlifyToml(
     if (vistos.has(rota.padrao)) throw new TypeError(`Padrão repetido: ${rota.padrao}`);
     vistos.add(rota.padrao);
   }
-  const regras = rotasComRegraNetlify(tabela).map((rota) => regraNetlify(rota, base));
+  const regras = regrasNetlify(tabela).map((regra) => regraNetlify(regra, base));
   return [marcadorInicio, ...regras.flatMap((regra) => ['', regra]), '', marcadorFim].join('\n');
 }
 

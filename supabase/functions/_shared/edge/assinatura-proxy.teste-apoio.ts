@@ -1,10 +1,13 @@
 import {
   cabecalhoAssinaturaProxy,
   derivarSegredoDaRegra,
+  derivarSegredoDoPrefixo,
+  prefixoDaAssinatura,
   variavelAssinaturaProxy,
 } from './assinatura-proxy.ts';
 
-/** Apoio de teste: assina como a Netlify assina o rewrite (`signed`), com segredo fictício. */
+/** Apoio de teste: assina como a Netlify assina o rewrite (`signed`), com segredo fictício.
+ * Por padrão com a chave da regra por prefixo; `legada` usa a chave antiga, por rota. */
 
 export const segredoProxyFicticio = 'segredo-ficticio-de-teste-com-mais-de-32-caracteres';
 export const origemFicticia = 'https://site-ficticio.netlify.app';
@@ -33,6 +36,7 @@ export async function assinarComoNetlify(
     segredo?: string;
     cabecalho?: Record<string, unknown>;
     regra?: Readonly<{ funcao: string; padrao: string }>;
+    legada?: boolean;
   }> = {},
 ): Promise<string> {
   const cabecalho = texto(opcoes.cabecalho ?? { alg: 'HS256', typ: 'JWT' });
@@ -46,7 +50,13 @@ export async function assinarComoNetlify(
   const regra = opcoes.regra ?? regraFicticia;
   const segredo =
     opcoes.segredo ??
-    (await derivarSegredoDaRegra(segredoProxyFicticio, regra.funcao, regra.padrao));
+    (opcoes.legada
+      ? await derivarSegredoDaRegra(segredoProxyFicticio, regra.funcao, regra.padrao)
+      : await derivarSegredoDoPrefixo(
+          segredoProxyFicticio,
+          regra.funcao,
+          prefixoDaAssinatura(regra.padrao),
+        ));
   const chave = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(segredo),

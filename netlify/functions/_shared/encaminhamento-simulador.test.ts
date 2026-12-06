@@ -2,9 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { dominiosDaApi } from '../../../supabase/functions/api/dominios.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
+import { prefixoDaAssinatura } from '../../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import {
   funcaoPublicada,
   type RotaEncaminhada,
+  regrasNetlify,
   tabelaEncaminhamentoApi,
 } from './encaminhamento-api.ts';
 
@@ -14,8 +16,9 @@ import {
  * 1. Na Netlify, o rewrite com `force` vence o `config.path` da função (medido no corte do lote 4,
  *    03/12/2026, #196), e entre regras vale a primeira que casa, na ordem da tabela.
  * 2. Sem regra que case, atende a função cujo `config.path` casa e cujo `excludedPath` não.
- * 3. Com destino `api`, a agregadora casa de novo, na ordem da tabela, e precisa chegar ao mesmo
- *    padrão da regra. A chave da assinatura é a da regra, e padrão diferente daria 404.
+ * 3. A Edge Function que recebe o rewrite casa de novo, na ordem da tabela (a agregadora pelos
+ *    domínios dela; a de domínio pelos próprios padrões). A chave que ela confere é a de
+ *    função + prefixo do padrão casado, e precisa ser a da regra (`signed`); senão daria 404.
  *
  * Um caminho de exemplo de cada padrão precisa chegar a quem a tabela diz que o atende. */
 
@@ -66,20 +69,21 @@ function simular(
   funcoes: readonly Funcao[],
   tabela: readonly RotaEncaminhada[] = tabelaEncaminhamentoApi,
 ): Destino | string {
-  const regra = tabela.find(
-    (rota) => rota.destino !== 'netlify' && casaNetlify(rota.padrao, caminho),
-  );
+  const regra = regrasNetlify(tabela).find((candidata) => casaNetlify(candidata.de, caminho));
   if (regra) {
-    const via = funcaoPublicada(regra);
-    if (via === 'api') {
-      const daApi = tabela.filter((rota) => Object.hasOwn(dominiosDaApi, rota.funcao));
-      const naApi = casarCaminho(
-        daApi.map((rota) => rota.padrao),
-        caminho,
-      )?.padrao;
-      if (naApi !== regra.padrao) return `api casou ${naApi}, a regra assina ${regra.padrao}`;
-    }
-    return { via, funcao: regra.funcao, padrao: regra.padrao };
+    const via = regra.funcao;
+    const naEdge = tabela.filter((rota) =>
+      via === 'api' ? Object.hasOwn(dominiosDaApi, rota.funcao) : rota.funcao === via,
+    );
+    const padrao = casarCaminho(
+      naEdge.map((rota) => rota.padrao),
+      caminho,
+    )?.padrao;
+    if (padrao === undefined) return `${via} não casou ${caminho} (regra ${regra.de})`;
+    if (prefixoDaAssinatura(padrao) !== regra.prefixo)
+      return `${via} casou ${padrao}, a regra assina ${regra.prefixo}`;
+    const funcao = naEdge.find((rota) => rota.padrao === padrao)?.funcao ?? '';
+    return { via, funcao, padrao };
   }
   const donos = funcoes.filter(
     (f) =>
@@ -131,4 +135,15 @@ it('o simulador pega a captura do corte do lote 4 (rota por ID sem resumo e caso
     funcao: 'edicao-paciente',
     padrao: '/api/pacientes/:paciente_id',
   });
+});
+
+it('caminho fora da tabela sob um curinga chega à Edge e ela recusa (404), sem cair na Netlify', () => {
+  const curingas = regrasNetlify().filter((regra) => regra.de.endsWith('/*'));
+  expect(curingas.length).toBeGreaterThan(0);
+  for (const regra of curingas) {
+    const obtido = simular(`${regra.prefixo}/rota-inexistente/x`, funcoesNetlify());
+    expect(obtido, regra.de).toBe(
+      `${regra.funcao} não casou ${regra.prefixo}/rota-inexistente/x (regra ${regra.de})`,
+    );
+  }
 });

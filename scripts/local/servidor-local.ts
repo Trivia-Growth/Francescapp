@@ -31,7 +31,8 @@ import {
 } from '../../netlify/functions/_shared/encaminhamento-api.ts';
 import {
   cabecalhoAssinaturaProxy,
-  derivarSegredoDaRegra,
+  derivarSegredoDoPrefixo,
+  prefixoDaAssinatura,
   variavelAssinaturaProxy,
 } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
@@ -143,7 +144,14 @@ export async function atenderApi(request: Request): Promise<Response> {
       cabecalhoAssinaturaProxy,
       await assinarComoNetlify(
         { site_url: origem },
-        { segredo: await derivarSegredoDaRegra(segredoProxy, funcaoPublicada(edge), edge.padrao) },
+        // A chave da regra por prefixo, a mesma que o `netlify.toml` gerado nomeia.
+        {
+          segredo: await derivarSegredoDoPrefixo(
+            segredoProxy,
+            funcaoPublicada(edge),
+            prefixoDaAssinatura(edge.padrao),
+          ),
+        },
       ),
     );
     headers.set('x-region', 'sa-east-1');
