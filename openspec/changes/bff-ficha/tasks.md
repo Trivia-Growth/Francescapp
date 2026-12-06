@@ -1,7 +1,7 @@
 ## 0. Especificação
 
 - [x] 0.1 Proposta, design, specs e tarefas da tela da ficha, validados com `openspec validate bff-ficha --strict`, em PR só de documentação (draft).
-- [ ] 0.2 Respostas do dono às três pendências do design (15 min, família na mesma rota, auditoria por paridade). Sem elas, a fatia 1 pode começar só pelo grupo 1.
+- [x] 0.2 Pendências decididas pela coordenação em 06/12/2026: uma admissão no banco, família na mesma rota (fatia 2), auditoria por paridade.
 
 ## 1. Linha de base (sem código de produção)
 
