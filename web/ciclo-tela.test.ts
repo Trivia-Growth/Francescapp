@@ -57,6 +57,9 @@ it('exige confirmação para liberar e envia reserva vinculada à criação', as
     throw new Error('Rota inesperada');
   });
   await montarCascaParaTeste();
+  const novo = document.getElementById('new-patient-link');
+  await vi.waitFor(() => expect(novo?.hidden).toBe(false));
+  novo?.click();
   const botao = () =>
     document.querySelector<HTMLButtonElement>('#cadastro-acoes button[data-acao]');
   const enviar = document.getElementById('create-submit') as HTMLButtonElement;
@@ -100,6 +103,9 @@ it('remove dados protegidos quando consulta da barreira recebe revogação', asy
     throw new Error('Rota inesperada');
   });
   await montarCascaParaTeste();
+  const novo = document.getElementById('new-patient-link');
+  await vi.waitFor(() => expect(novo?.hidden).toBe(false));
+  novo?.click();
   await vi.waitFor(() => expect(document.getElementById('login-view')?.hidden).toBe(false));
   expect(document.getElementById('patients-view')?.hidden).toBe(true);
   expect(document.getElementById('login-feedback')?.textContent).toContain('validado novamente');
@@ -125,6 +131,9 @@ it('mantém foco no controle ao tentar consulta e ao falhar encerramento', async
     throw new Error('Rota inesperada');
   });
   await montarCascaParaTeste();
+  const novo = document.getElementById('new-patient-link');
+  await vi.waitFor(() => expect(novo?.hidden).toBe(false));
+  novo?.click();
   const botao = () =>
     document.querySelector<HTMLButtonElement>('#cadastro-acoes button[data-acao]');
   await vi.waitFor(() => expect(botao()?.dataset.acao).toBe('consultar'));

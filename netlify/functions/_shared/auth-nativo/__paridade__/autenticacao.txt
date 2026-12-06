@@ -1,4 +1,4 @@
-# 223 padrões, 473 pares método+padrão, 141 chegam ao Auth
+# 225 padrões, 475 pares método+padrão, 143 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -19938,5 +19938,98 @@ cookies=[]
 etapas=[borda;desc="1"]
   > auth POST /token refresh_token
 origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/telas/ficha/:paciente_id
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tela_ficha api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tela_ficha api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tela_ficha api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tela_ficha api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tela_ficha api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tela_ficha api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tela_ficha api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+## GET /api/telas/ficha/:paciente_id/blocos
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+  > auth POST /token refresh_token
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]

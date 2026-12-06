@@ -702,7 +702,7 @@ it('retira a prévia recusada e mantém as demais fontes após confirmar o vínc
   expect(perdeu).not.toHaveBeenCalled();
 });
 
-it('bloco abaixo da dobra só lê quando chega perto da vista', async () => {
+it.each([false, true])('bloco abaixo da dobra aguarda a vista (guardado: %s)', async (guardado) => {
   // Carregamento progressivo (Orca 29): o observador decide quando cada bloco lê.
   const observados = new Map<Element, (entradas: IntersectionObserverEntry[]) => void>();
   class ObservadorFicticio {
@@ -722,19 +722,29 @@ it('bloco abaixo da dobra só lê quando chega perto da vista', async () => {
   try {
     const consultarAnamnese = vi.fn(async () => anamnese);
     const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
-    montarVisaoCaso(
-      raiz,
-      paciente,
-      fontes({ anamnese: { consultarAnamnese }, tarefas: { consultarTarefas } }),
-      () => false,
+    const leituras = new Map<string, unknown>();
+    if (guardado) leituras.set(`visao/${id}/tarefas`, [tarefa('Tarefa anterior', 'pendente')]);
+    render(
+      createElement(TelaVisaoCaso, {
+        paciente,
+        fontes: fontes({ anamnese: { consultarAnamnese }, tarefas: { consultarTarefas } }),
+        acessoPerdido: () => false,
+        guardadas: {
+          lido: <T>(recurso: readonly string[]) => leituras.get(recurso.join('/')) as T | undefined,
+          ler: async (_recurso, consultar) => consultar(),
+        },
+      }),
+      { container: raiz },
     );
     await aguardar();
     expect(consultarAnamnese).not.toHaveBeenCalled();
     expect(consultarTarefas).not.toHaveBeenCalled();
     expect(bloco('anamnese').querySelector('[aria-busy="true"]')).not.toBeNull();
+    if (guardado) expect(bloco('tarefas').textContent).toContain('Tarefa anterior');
 
-    const sentinela = bloco('tarefas').querySelector('[aria-busy="true"]') as Element;
-    observados.get(sentinela)?.([{ isIntersecting: true } as IntersectionObserverEntry]);
+    const entrarNaVista = observados.get(bloco('tarefas'));
+    expect(entrarNaVista).toBeDefined();
+    entrarNaVista?.([{ isIntersecting: true } as IntersectionObserverEntry]);
     await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Ligar para a família'));
     expect(consultarTarefas).toHaveBeenCalledTimes(1);
     expect(consultarAnamnese).not.toHaveBeenCalled();

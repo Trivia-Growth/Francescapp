@@ -55,6 +55,43 @@ type Comando =
       visibilidade?: unknown;
     };
 /** Operação interna sem rota ou grant; banco autoriza e audita antes da leitura. */
+/** Decifra e valida uma versão de objetivo do plano. Também usada pela tela da ficha. */
+type RegistroObjetivoPrivado = Exclude<
+  Extract<ReturnType<typeof respostaPlanoPrivadaSchema.parse>, { ok: true }>['dados'],
+  { itens: unknown }
+>;
+
+export async function abrirObjetivo(
+  pacienteId: string,
+  registro: RegistroObjetivoPrivado,
+  cifra: { decifrar(valor: CampoCifrado, aad: Aad): Promise<string> },
+) {
+  if (registro.paciente_id.toLowerCase() !== pacienteId) throw new Error();
+  const aad: Aad = {
+    tabela: 'cadastro.objetivo_cuidado_versao',
+    paciente_id: pacienteId,
+    objetivo_id: registro.objetivo_id.toLowerCase(),
+    registro_id: registro.registro_id.toLowerCase(),
+    versao: registro.versao,
+    campo: 'conteudo',
+    formato: 1,
+  };
+  if (registro.aprovacoes?.some((aprovacao) => aprovacao.registro_id !== registro.registro_id))
+    throw new Error();
+  const conteudo = conteudoPlanoSchema.parse(
+    JSON.parse(await cifra.decifrar(registro.conteudo, aad)),
+  );
+  if (registro.versao > 1 && !conteudo.motivo) throw new Error();
+  return {
+    registro_id: aad.registro_id,
+    aprovacoes: registro.aprovacoes ?? [],
+    objetivo_id: aad.objetivo_id,
+    versao: registro.versao,
+    visibilidade: registro.visibilidade,
+    ...conteudo,
+  };
+}
+
 export async function operarPlanoCuidadoNativo(
   request: Request,
   comando: Comando,
@@ -352,29 +389,7 @@ export async function operarPlanoCuidadoNativo(
         throw new Error();
       vistos.add(registro.objetivo_id.toLowerCase());
       ultimoObjetivo = registro.objetivo_id.toLowerCase();
-      const aad: Aad = {
-        tabela: 'cadastro.objetivo_cuidado_versao',
-        paciente_id: pacienteId,
-        objetivo_id: registro.objetivo_id.toLowerCase(),
-        registro_id: registro.registro_id.toLowerCase(),
-        versao: registro.versao,
-        campo: 'conteudo',
-        formato: 1,
-      };
-      if (registro.aprovacoes?.some((aprovacao) => aprovacao.registro_id !== registro.registro_id))
-        throw new Error();
-      const conteudo = conteudoPlanoSchema.parse(
-        JSON.parse(await portas.cifra.decifrar(registro.conteudo, aad)),
-      );
-      if (registro.versao > 1 && !conteudo.motivo) throw new Error();
-      resultado.push({
-        registro_id: aad.registro_id,
-        aprovacoes: registro.aprovacoes ?? [],
-        objetivo_id: aad.objetivo_id,
-        versao: registro.versao,
-        visibilidade: registro.visibilidade,
-        ...conteudo,
-      });
+      resultado.push(await abrirObjetivo(pacienteId, registro, portas.cifra));
     }
     let proximoCursor: string | null = null;
     if (

@@ -55,7 +55,7 @@ export function comporAndamentoPlanoNativo(
         const resultado = await executar({ operacao: 'ler', paciente_id, cursor });
         if (!resultado.ok) return resultado;
         const pagina = resultado.dados;
-        if (!pagina?.itens) throw new Error('Página de objetivos inválida.');
+        if (!pagina || !('itens' in pagina)) throw new Error('Página de objetivos inválida.');
         for (const item of pagina.itens) {
           if (objetivos.has(item.objetivo_id)) throw new Error('Objetivo duplicado.');
           objetivos.add(item.objetivo_id);

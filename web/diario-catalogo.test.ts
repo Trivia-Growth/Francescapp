@@ -41,6 +41,12 @@ it.each([
     if (/^\/api\/pacientes\/[0-9a-f]{8}-/i.test(pathname)) consultasDoCaso.push(pathname);
     if (pathname === '/api/sessao') return Response.json(envelope(sessaoAdministrador));
     if (pathname === '/api/pacientes') return Response.json(envelope(pacientes));
+    if (pathname === caminhoCaso) {
+      const pessoa = pacientes.itens.find(({ id }) => id === paciente);
+      if (!pessoa) throw new Error('Paciente fictício ausente');
+      const { id, nome, nome_preferencia, versao } = pessoa;
+      return Response.json(envelope({ id, nome, nome_preferencia, versao }));
+    }
     if (pathname === `${caminhoCaso}/vinculo`)
       return Response.json(envelope({ paciente_id: paciente }));
     if (pathname === `${caminhoCaso}/diario`)
@@ -102,7 +108,7 @@ it.each([
       }
     }
     expect(consultasDoCaso).toEqual([
-      ...(atalho ? [`${caminhoCaso}/vinculo`] : []),
+      atalho ? `${caminhoCaso}/vinculo` : caminhoCaso,
       `${caminhoCaso}/retrato-equipe`,
       `${caminhoCaso}/diario`,
     ]);

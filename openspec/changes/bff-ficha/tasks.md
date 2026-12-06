@@ -18,9 +18,11 @@ Skills: `supabase-postgres-best-practices` (schema, funções, RLS), `security-b
 
 ## 3. Fatia 1 · Edge e contrato
 
-- [ ] 3.1 `packages/contracts/src/tela-ficha.ts` com os esquemas da primeira dobra, dos blocos e das recusas; teste de contrato (sucesso por perfil, bloco `sem_permissao`/`erro`, 401/403/404/422, `nomes` fora da lista, tamanho).
-- [ ] 3.2 Domínio `telas` na Edge `api` pelo ponto único de autenticação: atestado, uma RPC, decifra por bloco com falha isolada, `Cache-Control: no-store`, `Server-Timing` sem dado pessoal, interruptor por perfil. Regra assinada por prefixo `/api/telas/*` sem passar de 199 regras.
-- [ ] 3.3 Teste da rota (Vitest): decifra que falha num bloco não derruba os outros; 401/403 do banco mapeados; interruptor desligado → 404 sem chamar o banco.
+- [x] 3.1 `packages/contracts/src/tela-ficha.ts` com os esquemas da primeira dobra, dos blocos e das recusas; teste de contrato (sucesso por perfil, bloco `sem_permissao`/`erro`, 401/403/404/422, `nomes` fora da lista, tamanho).
+- [x] 3.2 Domínio `telas` na Edge `api` pelo ponto único de autenticação: atestado, uma RPC, decifra por bloco com falha isolada, `Cache-Control: no-store`, `Server-Timing` sem dado pessoal, interruptor por perfil. Regra assinada por prefixo `/api/telas/*` sem passar de 199 regras.
+- [x] 3.3 Teste da rota (Vitest): decifra que falha num bloco não derruba os outros; 401/403 do banco mapeados; interruptor desligado → 404 sem chamar o banco.
+
+- [x] 3.4 Prova local ponta a ponta (pilha + Edge `api` sob Deno, fixture `clinico`): `scripts/paridade-edge/tela-ficha-rodar.sh`, com medição de pedidos, tempo e transações contra as rotas por bloco e negativos.
 
 ## 4. Fatia 1 · front
 

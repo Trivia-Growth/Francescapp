@@ -21,7 +21,10 @@ import { verificarTokenAcessoLocal } from './token-acesso-local.ts';
  * Ficam fora, de propósito, os `getUser` que não validam um pedido comum: as entradas
  * (`callback`, `tecnica`, `interno`, `familiar`, `confirmar-email-interno`,
  * `verificar-convite-familiar`), que conferem e-mail e identidades logo depois do login, e a
- * agenda Google (`compor-agenda-google`), que lê o `sub` Google das identidades do usuário. */
+ * agenda Google (`compor-agenda-google`), que lê o `sub` Google das identidades do usuário.
+ * O registro de turno (`supabase/functions/_shared/registro-turno-edge.ts`) já verifica o token
+ * localmente com `getClaims` e confere o `session_id` ali mesmo: fica como está até a troca da
+ * verificação, que deve trazê-lo para este módulo. */
 
 export type ContextoAuthNativo = Pick<
   ReturnType<typeof criarContextoAuthNativo>,
