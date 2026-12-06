@@ -212,6 +212,34 @@ it('Enter no link canônico leva o foco ao título da Ficha ao abrir o históric
   });
 });
 
+it('confere a audiência de Documentos na abertura mesmo abaixo da dobra', async () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const geometria = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 3000, 200, 100));
+  try {
+    const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+      pathname === `${base}/documentos` ? recusa() : undefined,
+    );
+    await montarCascaParaTeste();
+    await vi.waitFor(() => {
+      expect(chamadas.some(({ pathname }) => pathname === `${base}/vinculo`)).toBe(true);
+      expect(ficha().queryByRole('tab', { name: 'Documentos' })).toBeNull();
+    });
+    expect(titulo()?.textContent).toBe('Ana fictícia');
+    expect(ficha().queryByRole('button', { name: 'Anexar documento' })).toBeNull();
+    expect(chamadas.some(({ pathname }) => pathname === `${base}/linha-tempo`)).toBe(false);
+  } finally {
+    geometria.mockRestore();
+  }
+});
+
 it('retira o atalho de anexar após negativa da seção e o recupera em outro caso', async () => {
   let negarDocumentos = false;
   const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>

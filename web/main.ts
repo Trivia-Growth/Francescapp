@@ -852,6 +852,9 @@ let ficha: Ficha | null = null;
 let fichaPaciente: PacienteFicha | null = null;
 /** Resultado da abertura direta administrativa, consumido pela primeira Visão desta ficha. */
 let edicaoDaAbertura: { paciente: PacienteEdicao; recebidaEm: number } | undefined;
+aoEsquecerSessao(() => {
+  edicaoDaAbertura = undefined;
+});
 /** Retorno escolhido em Mensagens da equipe. Vale para a próxima abertura do Diário do caso. */
 let retornoEmDestaque: { pacienteId: string; registroId: string } | undefined;
 let consultaFicha = 0;
@@ -5391,8 +5394,7 @@ function aplicarSessao(atual: Sessao): void {
     avisos: temHome
       ? {
           identidade: [atual.usuario.id, atual.session_id, atual.usuario.perfil].join('|'),
-          // A Central não depende dos avisos. A Administradora consulta ao abrir o sino.
-          revisao: atual.usuario.perfil === 'profissional' ? revisaoDaLeitura : undefined,
+          revisao: revisaoDaLeitura,
           servico: criarServicoAvisosHttp(identidadeAtual),
           aoConcluir: () => {
             if (revisaoDaLeitura !== revisaoAvisos) return;
@@ -5627,6 +5629,7 @@ async function abrirFichaPelaRota(): Promise<void> {
   try {
     const emMemoria = daFila || daHome || daLista;
     const perfil = atualSessao.usuario.perfil;
+    // A leitura de edição exige administrar_cadastro no servidor.
     const podeLerEdicao =
       perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
