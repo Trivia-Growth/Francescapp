@@ -8,7 +8,8 @@
 - [x] 1.6 Renovação na aba sem laço e repetição única da leitura, com testes
 - [x] 1.7 Pilha local com ES256 opcional e prova conectada (`PROVA_TOKEN_LOCAL_OK`)
 - [x] 1.8 Integrar no `verificarTokenAcesso` do ponto único (#283, `97426f9b`); paridade com o interruptor ligado e desligado
-- [ ] 1.9 Prova conectada da rota de renovação com a fixture de sessão (o harness de paridade precisa assinar ES256)
+- [x] 1.9 Prova conectada da rota de renovação com a fixture de sessão e `revogar_conta_gerenciada` (#252), em pilha ES256
+- [x] 1.9b Escrita não perde o que foi digitado (decisão de 06/12/2026): renova antes de enviar; 401 com chave repete uma vez; sem chave avisa sem expulsar
 - [x] 1.10 Revisão independente da fatia (achados tratados; reconferência do diff corrigido)
 - [ ] 1.11 Ativação: `verificar:ativacao` e roteiro "Como testar"
 

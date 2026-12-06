@@ -40,6 +40,21 @@ Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por 
 - **Reconferência independente:** B1, I1, I2, M1–M3 corrigidos; I3 parcial (escrita); N1 (saída com token vencido) tratado na aba, com teste; N2 (renovações de alvo simultâneas) agora compartilha a mesma renovação.
 - **Depois da integração:** Vitest de `auth-nativo`, do verificador e da aba: 223 testes, todos passando; paridade 2/2; `typecheck` rc 0; `deno check` de `auth`/`api` rc 0.
 
+- **Decisão da coordenação de 06/12/2026, dentro do aprovado pelo dono: ninguém perde o que digitou.** Implementada em `web/api.ts` e `web/renovacao-sessao.ts`, e em `buscarProtegido` para os serviços HTTP fora do `ClienteFFCM` (`servico-*-http.ts` e agenda):
+  - escrita com o token a menos de 180 s do `exp` (60 s além da margem de 120 s do servidor) renova antes de sair;
+  - 401 numa escrita: renova; com `x-chave-idempotencia`, repete uma vez com a mesma chave;
+  - sem chave, não repete e lança `sessao_renovada` (428), com a mensagem "Sua sessão foi renovada, envie de novo." Não pede nova entrada nem é resultado incerto, então o formulário fica preenchido (as telas só limpam no sucesso; conferido por varredura de `reset()` perto de `catch`);
+  - renovação recusada segue o 401 e o login.
+  - Testes: cliente 15, `buscarProtegido` 5. Vitest relacionado aos 35 arquivos web tocados: 994 testes, todos passando.
+- **1.9, prova conectada** (`scripts/e2e-conectado/revogar-conta.*`, com `FFCM_PILHA_ES256=1 FFCM_PILHA_JWT_EXPIRY=175 FFCM_TOKEN_LOCAL=true FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/revogar-conta.sh`), `ORCA27_REVOGACAO_E2E_OK`:
+  - a conta interna real (GoTrue) entra;
+  - `/api/auth/renovar` na Edge `auth` real gira o refresh (200, cookie HttpOnly, evento `consultar_sessao_pedido` permitido da rota), e a sessão segue (200);
+  - `x-sessao` alheia dá 401 e origem alheia dá 422, sem girar;
+  - a Administradora (sessão fictícia assinada ES256 com a chave da pilha) revoga pela rota real (`revogar_conta_gerenciada`, #252): sessão 401 na hora, e a renovação dá 401 e apaga o cookie;
+  - a reativação funciona.
+  - O mesmo e2e sem o interruptor, em HS256, também passou. A primeira tentativa caiu por porta ocupada no slot compartilhado; passou na repetição.
+- **Harness:** `jwtDaPessoa` assina ES256 com a chave da pilha quando `FFCM_PROVA_CHAVE_ES256` existe (`pilha-edge-local.sh ambiente`); `FFCM_PILHA_JWT_EXPIRY` encurta o token da pilha.
+
 ## Próximo passo
 
 - 1.9 e 1.11. Revisão do diff da integração.
@@ -53,7 +68,6 @@ Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por 
 
 - Merge do #281 depende do merge do #283.
 - Saída com token vencido no modo local: o servidor responde 401 sem encerrar, e a aba renova uma vez e repete. Se a renovação também falhar (Auth fora), a sessão fica viva até o refresh expirar, e a tela mostra a falha da saída, como hoje em falha de rede.
-- 1.9: o harness `prova-paridade-edge-local.ts` forja tokens HS256. Com a pilha em ES256, ele precisa assinar com a chave da pilha. **Sem essa prova, a rota de renovação só tem testes com transporte fictício.**
 
 ## Decisões vigentes nesta mudança
 
@@ -66,7 +80,6 @@ Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por 
 
 ## Pendente de confirmação do solicitante
 
-- Escrita com token vencido (I3): a aba renova em segundo plano, mas a escrita volta 401 e leva ao login. O agendamento 150 s antes do `exp` evita isso com a aba aberta e acordada. Decidir antes de P4 se isso basta.
 
 - Que a revogação de dado clínico continue imediata (banco) e os 15 min valham só para a assinatura (README, seção 5, hipótese 1).
 - Ordem e autorização de P1 a P4 (README, seção 7).

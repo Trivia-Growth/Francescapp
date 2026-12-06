@@ -145,6 +145,13 @@ case "$modo" in
         "$trabalho/supabase/config.toml" > "$trabalho/supabase/config.es256"
       mv "$trabalho/supabase/config.es256" "$trabalho/supabase/config.toml"
     fi
+    if [ -n "${FFCM_PILHA_JWT_EXPIRY:-}" ]; then
+      # Item 32: validade curta do token para provar a renovação sem esperar uma hora.
+      case "$FFCM_PILHA_JWT_EXPIRY" in *[!0-9]*) echo 'FFCM_PILHA_JWT_EXPIRY: segundos.' >&2; exit 64 ;; esac
+      awk -v s="$FFCM_PILHA_JWT_EXPIRY" '{ print } /^\[auth\]$/{ print "jwt_expiry = " s }' \
+        "$trabalho/supabase/config.toml" > "$trabalho/supabase/config.exp"
+      mv "$trabalho/supabase/config.exp" "$trabalho/supabase/config.toml"
+    fi
     excluidos=studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,edge-runtime
     if [ "${FFCM_PILHA_SUPAVISOR:-}" != 1 ]; then excluidos="$excluidos,supavisor"; fi
     (cd "$trabalho" && "$local_dir/com-trava.sh" "$trava" supabase start --ignore-health-check \
@@ -198,6 +205,10 @@ case "$modo" in
     [ -f "$trabalho/assinatura" ] || (umask 077; head -c 36 /dev/urandom | base64 | tr '+/' '-_' > "$trabalho/assinatura")
     echo "export FFCM_PROXY_ASSINATURA_MESTRA=$(cat "$trabalho/assinatura")"
     echo "export FFCM_SUPABASE_URL=http://127.0.0.1:$porta_api"
+    # Pilha ES256 (FFCM_PILHA_ES256=1): as sessões fictícias das provas assinam com a chave dela.
+    if [ -f "$trabalho/supabase/signing_keys.json" ]; then
+      echo "export FFCM_PROVA_CHAVE_ES256='$trabalho/supabase/signing_keys.json'"
+    fi
     if [ "$slot" != 1 ]; then
       echo "export FFCM_PILHA_SLOT=$slot FFCM_PILHA_PROJETO=$projeto FFCM_PILHA_DIR='$trabalho'"
     fi
