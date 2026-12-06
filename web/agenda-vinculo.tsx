@@ -12,6 +12,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { confirmar } from './confirmacao.js';
+import { buscarProtegido } from './api.js';
 
 type Pagina = { itens: readonly { id: string; nome: string }[]; proximo_cursor: string | null };
 
@@ -122,7 +123,7 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
     try {
       const headers = cabecalhos();
       headers.set('Content-Type', 'application/json');
-      const resposta = await fetch('/api/agenda/google/vinculos', {
+      const resposta = await buscarProtegido('/api/agenda/google/vinculos', {
         method: 'POST',
         headers,
         body: JSON.stringify({ evento_id: eventoId, paciente_id: pacienteId }),

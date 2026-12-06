@@ -11,7 +11,7 @@ import {
   sucessoRespostaSchema,
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 const CAMINHO = '/api/admin/solicitacoes-titular';
@@ -75,7 +75,7 @@ export function criarServicoSolicitacaoTitularHttp(
     if (chave) headers.set('x-chave-idempotencia', uuidSchema.parse(chave));
     if (metodo === 'POST') headers.set('Content-Type', 'application/json');
     try {
-      const resposta = await fetch(alvo, {
+      const resposta = await buscarProtegido(alvo, {
         method: metodo,
         headers,
         ...(metodo === 'POST' ? { body: JSON.stringify(corpo) } : {}),

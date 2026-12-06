@@ -3,6 +3,8 @@
 #   FFCM_MEDIDA_SAIDA=/caminho/absoluto FFCM_PILHA_SUPAVISOR=1 FFCM_PILHA_COFRE=pooler \
 #     FFCM_PROVA_EDGE_FUNCAO=api pnpm run pilha rodar plano -- sh scripts/e2e-conectado/medir-telas.sh
 #
+# FFCM_MEDIDA_ROTEIRO=tela-ficha.mjs roda, no mesmo ambiente, a prova conectada da ficha (bff-ficha).
+#
 # Medição local por tela (plano de arquitetura de 06/12/2026, etapa a): Central, Lista e Ficha
 # da Administradora fictícia, com a Edge `api` local cronometrada (FFCM_SERVER_TIMING) e os
 # contadores do banco da pilha. Resultado em $FFCM_MEDIDA_SAIDA (medida.md, medida.json, edge.md).
@@ -20,10 +22,21 @@ banco=supabase_db_${FFCM_PILHA_PROJETO:-ffcmapp}
 # Fixture fictícia: todos os interruptores do catálogo ligados, como numa operação completa.
 docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
 update identidade.configuracao_sistema set valor = 'true'::jsonb where tipo = 'booleano';
+-- Interruptores que a fixture não traz como linha (sem ela, a rota os lê como desligados).
+insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+select gen_random_uuid(), c, 'true', 'booleano', 'Medição local', 'servidor'
+from unnest(array['ffcm.documentos.ativo', 'ffcm.plano.ativo', 'ffcm.diario.ativo']) c
+on conflict (chave) do update set valor = 'true';
 -- Instruções aninhadas das funções (só na pilha local), para o custo por consulta interna.
 alter system set pg_stat_statements.track = 'all';
 select pg_reload_conf();
 SQL
+# bff-ficha: FFCM_MEDIDA_TELAS_PERFIS='["administrador","profissional"]' liga a tela da ficha.
+if [ -n "${FFCM_MEDIDA_TELAS_PERFIS:-}" ]; then
+  printf "update identidade.configuracao_sistema set valor = '%s'::jsonb where chave = 'ffcm.telas.ficha.perfis';\n" \
+    "$FFCM_MEDIDA_TELAS_PERFIS" |
+    docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
+fi
 # Build como a produção publica a lista (VITE_FFCM_LISTA_CASOS_RICA=true), refeito a cada medição.
 VITE_FFCM_LISTA_CASOS_RICA=true pnpm run -s build:web >/dev/null
 
@@ -58,7 +71,7 @@ done
 [ "${pronto:-}" = 1 ] || { tail -20 "$FFCM_MEDIDA_SAIDA/servidor.log" >&2; exit 69; }
 
 FFCM_SERVIDOR_LOCAL_PORTA=$porta "$local/com-trava.sh" testes "$local/guarda-local.sh" \
-  node --experimental-transform-types --no-warnings scripts/e2e-conectado/medir-telas.mjs
+  node --experimental-transform-types --no-warnings "scripts/e2e-conectado/${FFCM_MEDIDA_ROTEIRO:-medir-telas.mjs}"
 
 # Registro da Edge (uma linha por pedido) agregado por rota.
 log=$(ls "$FFCM_PILHA_DIR"/deno-api-*.log 2>/dev/null | head -1)

@@ -12,7 +12,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { criarCicloPlano } from './ciclo-plano.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
 import type { ServicoPlanoCuidado } from './plano-cuidado.js';
 
@@ -91,7 +91,7 @@ export function criarServicoPlanoHttp(
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

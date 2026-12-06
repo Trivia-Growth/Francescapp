@@ -6,7 +6,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 type Nome = keyof typeof encaminhamentoHttp;
@@ -80,7 +80,7 @@ export function criarServicoEncaminhamentosHttp(
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

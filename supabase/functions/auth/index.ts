@@ -14,6 +14,7 @@ export const caminhos = [
   '/api/auth/familiar',
   '/api/auth/familiar/ativar',
   '/api/auth/callback',
+  '/api/auth/renovar',
   '/api/sessao/sair',
   '/api/familiar/sessao',
   '/api/familiar/sessao/sair',

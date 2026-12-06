@@ -11,7 +11,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Operacao = keyof typeof turnoExecucaoHttp;
 type Entrada<K extends Operacao> = z.input<(typeof turnoExecucaoHttp)[K]['entrada']>;
@@ -98,7 +98,7 @@ export function criarServicoTurnoExecucaoHttp(
       );
       if (sinal.aborted) throw new Error();
       enviada = mutacao;
-      const resposta = await fetch(caminho, {
+      const resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         ...(mutacao ? { body: JSON.stringify(dados) } : {}),

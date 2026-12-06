@@ -10,7 +10,7 @@ import {
   erroRespostaSchema,
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
@@ -90,7 +90,7 @@ export function criarServicoDocumentosHttp(
     if (corpo && 'json' in corpo) headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         ...(corpo ? { body: 'json' in corpo ? JSON.stringify(corpo.json) : corpo.formulario } : {}),
@@ -154,7 +154,7 @@ export function criarServicoDocumentosHttp(
         const caminho = documentoCasoHttp.arquivo.caminho
           .replace(':paciente_id', encodeURIComponent(uuidSchema.parse(paciente)))
           .replace(':documento_id', encodeURIComponent(uuidSchema.parse(documento)));
-        const resposta = await fetch(caminho, {
+        const resposta = await buscarProtegido(caminho, {
           headers: {
             Accept: 'application/octet-stream',
             'x-sessao': atual.session_id,
@@ -224,7 +224,7 @@ export async function consultarDisponibilidadeDocumentos(): Promise<{
   categorias: readonly string[];
 }> {
   try {
-    const resposta = await fetch('/api/documentos/disponibilidade', {
+    const resposta = await buscarProtegido('/api/documentos/disponibilidade', {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       cache: 'no-store',

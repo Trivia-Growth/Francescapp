@@ -7,7 +7,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 type Nome = keyof typeof diarioHttp;
@@ -70,7 +70,7 @@ export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null)
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),
@@ -117,7 +117,7 @@ export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null)
 export async function consultarDisponibilidadeDiario(sinal?: AbortSignal) {
   const indisponivel = { disponivel: false, areas: [], modelos: [] };
   try {
-    const resposta = await fetch('/api/diario/disponibilidade', {
+    const resposta = await buscarProtegido('/api/diario/disponibilidade', {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       cache: 'no-store',

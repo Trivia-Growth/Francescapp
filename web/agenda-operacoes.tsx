@@ -19,6 +19,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
+import { buscarProtegido, CODIGO_SESSAO_RENOVADA, FalhaApi, mensagemFalha } from './api.js';
 
 type Evento = { id: string; inicio: string; fim: string; etag?: string };
 type Acao = 'criar' | 'alterar' | 'cancelar';
@@ -153,7 +154,7 @@ export function OperacoesAgenda({
     definirReconciliarDesligado(true);
     definirResultado('Verificando operações pendentes…');
     try {
-      const resposta = await fetch('/api/agenda/google/pendencia', {
+      const resposta = await buscarProtegido('/api/agenda/google/pendencia', {
         headers: cabecalhos(),
         credentials: 'same-origin',
         cache: 'no-store',
@@ -256,7 +257,7 @@ export function OperacoesAgenda({
       envioSemRespostaRef.current = true;
       const headers = cabecalhos();
       headers.set('Content-Type', 'application/json');
-      const resposta = await fetch('/api/agenda/google/operacoes', {
+      const resposta = await buscarProtegido('/api/agenda/google/operacoes', {
         method: 'POST',
         headers,
         body: JSON.stringify(dados),
@@ -301,7 +302,16 @@ export function OperacoesAgenda({
         return;
       }
       throw new Error();
-    } catch {
+    } catch (erro) {
+      // Item 32: sessão renovada depois de uma recusa que acontece ANTES da reserva e do Google
+      // (`agenda-google-escrita-handler`: autoriza, depois reserva). Nada ficou pendente: o
+      // formulário segue aberto e preenchido, e a pessoa envia de novo.
+      if (erro instanceof FalhaApi && erro.codigo === CODIGO_SESSAO_RENOVADA) {
+        localStorage.removeItem(marcador);
+        envioSemRespostaRef.current = envioLegado;
+        definirFeedback(mensagemFalha(erro));
+        return;
+      }
       definirIncerto(true);
       definirMostrarConfirmar(false);
       definirFeedback(
@@ -342,7 +352,7 @@ export function OperacoesAgenda({
     try {
       const headers = cabecalhos();
       headers.set('Content-Type', 'application/json');
-      const resposta = await fetch('/api/agenda/google/reconciliar', {
+      const resposta = await buscarProtegido('/api/agenda/google/reconciliar', {
         method: 'POST',
         headers,
         body: '{}',
