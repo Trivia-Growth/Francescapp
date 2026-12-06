@@ -270,7 +270,8 @@ function Bloco<T>({
     // A área observada se estende para cima: um bloco que a rolagem pulou (salto ao fim,
     // rolagem rápida, captura da página inteira) passa direto de abaixo para acima da vista
     // sem nunca cruzá-la, e ficaria em espera para sempre. Abaixo da vista nada muda: o bloco
-    // só lê quando entra nela.
+    // só lê quando entra nela. A margem vale para a rolagem da janela (a da Visão): num iframe
+    // de outra origem ou num contêiner com `overflow` próprio, o navegador a ignoraria.
     const observador = new IntersectionObserver(
       (entradas) => {
         if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);

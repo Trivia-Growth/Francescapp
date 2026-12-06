@@ -132,16 +132,17 @@ const texto = (pagina) =>
     .then((t) => t.replace(/\s+/g, ''));
 
 try {
-  // CM: o Profissional vinculado como responsável do caso (versão nova do acompanhamento).
+  // CM: o Profissional vinculado como responsável do caso (versão nova do acompanhamento, que
+  // a limpeza apaga pelo próprio id).
+  const versaoCm = '7e000000-0000-4000-8000-0000000000c1';
   const tornarCm = (sim) =>
     sql(`begin; set local session_replication_role=replica;
       ${
         sim
           ? `insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
-             select gen_random_uuid(),'${caso}',coalesce(max(versao),0)+1,'ativo','10000000-0000-4000-8000-000000000002',
+             select '${versaoCm}','${caso}',coalesce(max(versao),0)+1,'ativo','10000000-0000-4000-8000-000000000002',
                gen_random_uuid(),'10000000-0000-4000-8000-000000000001' from cadastro.acompanhamento_caso where paciente_id='${caso}';`
-          : `delete from cadastro.acompanhamento_caso where paciente_id='${caso}'
-             and responsavel_usuario_id='10000000-0000-4000-8000-000000000002';`
+          : `delete from cadastro.acompanhamento_caso where id='${versaoCm}';`
       } commit;`);
   const rolar = async (pagina, modo) => {
     if (modo === 'gradual') {
