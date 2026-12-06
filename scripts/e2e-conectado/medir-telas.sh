@@ -29,6 +29,8 @@ from unnest(array['ffcm.documentos.ativo', 'ffcm.plano.ativo', 'ffcm.diario.ativ
 on conflict (chave) do update set valor = 'true';
 -- Instruções aninhadas das funções (só na pilha local), para o custo por consulta interna.
 alter system set pg_stat_statements.track = 'all';
+-- Tempo de planejamento por instrução (planos refeitos a cada chamada pesam numa função grande).
+alter system set pg_stat_statements.track_planning = on;
 select pg_reload_conf();
 SQL
 # bff-ficha: FFCM_MEDIDA_TELAS_PERFIS='["administrador","profissional"]' liga a tela da ficha.
@@ -42,6 +44,8 @@ VITE_FFCM_LISTA_CASOS_RICA=true pnpm run -s build:web >/dev/null
 
 interruptores=$(node -e '
 const a = require("./config/ambientes.json");
+// FFCM_TOKEN_LOCAL fica como em produção (desligado, e fixado abaixo contra um valor herdado do shell):
+// ligado, a Edge exige ES256 e a pilha emite HS256.
 console.log(a.variaveis.interruptores.filter((n) => n !== "FFCM_SERVER_TIMING" && n !== "FFCM_TOKEN_LOCAL").map((n) => `${n}=true`).join(" "));')
 servidor=
 limpar() {
@@ -54,7 +58,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # shellcheck disable=SC2086
-"$local/pilha.sh" servir api FFCM_SERVER_TIMING=cabecalho,registro $interruptores \
+"$local/pilha.sh" servir api FFCM_SERVER_TIMING=cabecalho,registro FFCM_TOKEN_LOCAL=false $interruptores \
   >"$FFCM_MEDIDA_SAIDA/servidor.log" 2>&1 &
 servidor=$!
 eval "$("$local/pilha-edge-local.sh" ambiente)"

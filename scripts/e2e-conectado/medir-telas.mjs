@@ -200,14 +200,16 @@ try {
       medidas.push({ tempo, pedidos: ordenados, niveis: Math.max(0, ...niveis), banco });
     }
     resultado.telas[nomeTela] = medidas;
-    // Instruções mais caras da tela (track = all inclui as internas das funções), por abertura.
+    // Instruções mais caras da tela (track = all inclui as internas das funções), por abertura:
+    // chamadas | execução total | execução média | planejamento total | planos | texto.
     writeFileSync(
       join(saida, `instrucoes-${nomeTela}.tsv`),
       sql(`select calls, round(total_exec_time::numeric, 1), round(mean_exec_time::numeric, 2),
+          round(total_plan_time::numeric, 1), plans,
           regexp_replace(left(query, 160), '[[:space:]]+', ' ', 'g')
         from extensions.pg_stat_statements
         where query not ilike '%pg_stat%' and query not ilike '%track_functions%'
-        order by total_exec_time desc limit 40`),
+        order by total_exec_time + total_plan_time desc limit 40`),
     );
   }
 } finally {
