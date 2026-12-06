@@ -281,6 +281,7 @@ A tarefa 1.1 mostrou que o portão de autorização já está copiado dentro de 
 - **Cabeçalho** (nome e preferência cifrados; situação para a Administradora) sai na mesma transação sem evento próprio; antes vinha da lista (`api.listar_pacientes`). O caso fica auditado pelos eventos dos blocos do mesmo pedido.
 - **Dívida registrada:** como as projeções são cópias, uma mudança futura numa rota por bloco precisa ser repetida na tela; a prova de paridade falha quando isso não acontece (conferido por mutação em documentos e no portão de vínculo). A extração para uma fonte só fica para a etapa "autenticação num lugar só".
 - **Exceção num bloco vira `erro` só nele** (subbloco desfaz a leitura e o evento dele); `sem_permissao` só vem da regra explícita do bloco.
+- **Documentos na Edge (PR seguinte):** o estado de compartilhamento no Drive chega como `carregando` e é buscado sob demanda no bloco Documentos, sem atrasar a abertura (coordenação, 06/12/2026).
 - **Registro da rota na Edge depende da frente de prefixo:** a tabela de encaminhamento gera o `netlify.toml` e o teste exige regra para todo domínio; a rota `/api/telas/*` entra na tabela quando a regra por prefixo daquela frente estiver na `main`.
 
 ## Decisões confirmadas pela coordenação (06/12/2026, dentro do aprovado pelo dono)

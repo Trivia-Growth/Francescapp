@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Fatia 1, lado do banco, implementada e provada sobre o esquema de produção: `api.tela_ficha` e `api.tela_ficha_blocos` (migration aditiva `20261214150000_tela_ficha.sql`, interruptor `ffcm.telas.ficha.perfis` nascendo vazio). Falta a rota na Edge (tarefas 3.x), que só entra na tabela de encaminhamento quando a regra por prefixo `/api/telas/*` da outra frente estiver na `main`. Nada em produção.
+Fatia 1, lado do banco, implementada e provada sobre o esquema de produção: `api.tela_ficha` e `api.tela_ficha_blocos` (migration aditiva `20261214150000_tela_ficha.sql`, interruptor `ffcm.telas.ficha.perfis` nascendo vazio). A rota na Edge (tarefas 3.x) vai num PR seguinte, depois do prefixo `/api/telas/*` (#276). Nada em produção.
 
 ## Última tarefa concluída
 
@@ -17,8 +17,12 @@ Fatia 1, lado do banco, implementada e provada sobre o esquema de produção: `a
 
 ## Próximo passo
 
-- Tarefas 3.1 a 3.3: contrato e atendimento da rota na Edge (decifra por bloco reaproveitando as projeções das rotas), testados sem registrar o domínio; registro na tabela quando a regra por prefixo existir.
-- Revisão independente do diff e PR pronto.
+- Este PR (#279) sai só com o banco, dormente (interruptor vazio), decisão da coordenação de 06/12/2026.
+- PR seguinte, depois que o prefixo `/api/telas/*` (#276) estiver na `main`: tarefas 3.1 a 3.3, rota na Edge. Documentos chegam com compartilhamento `carregando` e o estado é buscado sob demanda no bloco Documentos, sem atrasar a abertura nem fixar `indisponivel`.
+
+## Dívida registrada
+
+- **Unificação das projeções (aceita pela coordenação em 06/12/2026, com condição).** A tela repete a regra e a projeção de cada bloco das rotas antigas. Guarda: `supabase/tests/tela_ficha_producao.sql` (paridade por perfil e bloco) e `tela_ficha_matriz_producao.sql` rodam em todo PR e push no job `verificar-banco` da CI (passo "Ensaio sobre o esquema de produção", `verificar:base-producao`, que executa todas as provas `*_producao.sql`, não só as do diff). Mudança numa rota antiga sem a mesma mudança na tela quebra o build. Pagar na etapa "autenticação num lugar só": uma função de projeção por bloco, chamada pela rota e pela tela.
 
 ## Bloqueadores
 
