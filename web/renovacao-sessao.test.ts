@@ -161,3 +161,26 @@ it('depois de uma falha, renovação sob demanda respeita a espera (R3-5)', asyn
   await relogio.avancar(20_000);
   expect(pedidos()).toBe(2);
 });
+
+it('renovação antes da escrita também respeita a espera depois de uma falha (R3-5)', async () => {
+  const agoraS = segundos(1_900_000_000_000);
+  // 1ª: exp perto (100 s) → a escrita quer renovar. 2ª: falha. 3ª: sucesso.
+  const { relogio, renovador, pedidos } = montar([
+    { expira_em: agoraS + 100, renovado: true },
+    'falha',
+    { expira_em: agoraS + 1000, renovado: true },
+  ]);
+  renovador.iniciar();
+  await renovador.renovarAoRecusar();
+  expect(pedidos()).toBe(1);
+  // Pré-escrita com exp perto: tenta e falha (2º pedido), abrindo a espera de 30 s.
+  await renovador.garantirAntesDeEscrever();
+  expect(pedidos()).toBe(2);
+  // Dentro da espera, outra escrita não gera pedido.
+  await relogio.avancar(5_000);
+  await renovador.garantirAntesDeEscrever();
+  expect(pedidos()).toBe(2);
+  // Passada a espera, volta a renovar.
+  await relogio.avancar(26_000);
+  expect(pedidos()).toBe(3);
+});
