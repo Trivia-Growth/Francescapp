@@ -46,7 +46,7 @@ export function criarFuncaoEdge(
   // Cronômetro por etapa (FFCM_SERVER_TIMING): desligado por padrão; não muda o atendimento.
   return async function atenderCronometrado(request: Request): Promise<Response> {
     const medidor = novoMedidor();
-    const contexto = { padrao: '' };
+    const contexto = { padrao: '', assinado: false };
     const resposta = await comMedidor(medidor, () => atenderNaBorda(request, contexto));
     if (modo.registro)
       console.log(
@@ -54,7 +54,7 @@ export function criarFuncaoEdge(
       );
     if (!modo.cabecalho) return resposta;
     const cabecalhos = new Headers(resposta.headers);
-    cabecalhos.set('Server-Timing', cabecalhoServerTiming(medidor));
+    cabecalhos.set('Server-Timing', cabecalhoServerTiming(medidor, undefined, contexto.assinado));
     return new Response(resposta.body, {
       status: resposta.status,
       statusText: resposta.statusText,
@@ -64,7 +64,7 @@ export function criarFuncaoEdge(
 
   async function atenderNaBorda(
     request: Request,
-    medido: { padrao: string } = { padrao: '' },
+    medido: { padrao: string; assinado: boolean } = { padrao: '', assinado: false },
   ): Promise<Response> {
     const url = new URL(request.url);
     const caminho = extrairCaminhoApi(url, definicao.nome);
@@ -91,6 +91,7 @@ export function criarFuncaoEdge(
     );
     if (assinatura === 'sem_segredo') return respostaDeErroEdge('servico_indisponivel');
     if (assinatura === 'invalida') return respostaDeErroEdge('nao_encontrado');
+    medido.assinado = true;
     const pedido = reconstruirRequisicao(request, definicao.nome, origem);
     if (pedido === null) return respostaDeErroEdge('nao_encontrado');
     pedido.headers.delete(cabecalhoAssinaturaProxy);

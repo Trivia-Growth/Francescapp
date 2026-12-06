@@ -138,3 +138,55 @@ it('ligado: cabeçalho com borda, rpc e total; registro com o padrão, nunca o c
   expect(recusa.headers.get('Server-Timing')).toMatch(/^total;dur=/);
   registro.mockRestore();
 });
+
+it('registro só aceita métodos esperados: método de extensão vira OUTRO', () => {
+  // Revisão do #275: um método de extensão pode carregar texto livre, inclusive um identificador.
+  const linha = registroServerTiming(novoMedidor(), '/api/x', 'IDENTIFICADORLIVRE123', 405);
+  expect(JSON.parse(linha).server_timing.metodo).toBe('OUTRO');
+  expect(linha).not.toContain('IDENTIFICADORLIVRE123');
+  expect(
+    JSON.parse(registroServerTiming(novoMedidor(), '/api/x', 'PATCH', 200)).server_timing.metodo,
+  ).toBe('PATCH');
+});
+
+it('antes da assinatura válida o cabeçalho tem o mesmo formato para rota conhecida e desconhecida', async () => {
+  const atender = criarFuncaoEdge(definicao, {
+    ...fonteComSegredoProxy,
+    FFCM_SERVER_TIMING: 'cabecalho',
+  });
+  const assinaturaInvalida = await atender(new Request(`${base}${caminhoConcreto}`));
+  const desconhecida = await atender(new Request(`${base}/api/desconhecida`));
+  expect(assinaturaInvalida.status).toBe(desconhecida.status);
+  expect(assinaturaInvalida.headers.get('Server-Timing')).toMatch(/^total;dur=[\d.]+$/);
+  expect(desconhecida.headers.get('Server-Timing')).toMatch(/^total;dur=[\d.]+$/);
+});
+
+it('o cliente GoTrue de OTP (confirmação na Edge auth) também mede a etapa auth', async () => {
+  const { criarClienteOtpNativo } = await import(
+    '../../../netlify/functions/_shared/auth-nativo/cliente-otp.ts'
+  );
+  const rede = vi.fn(async () => Response.json({}));
+  vi.stubGlobal('fetch', rede);
+  try {
+    const fonte = {
+      FFCM_APP_ORIGIN: 'https://app.example',
+      FFCM_SUPABASE_URL: supabase,
+      FFCM_SUPABASE_ANON_KEY: 'chave-anon-ficticia',
+      FFCM_COOKIE_SEALING_KEY: 'a'.repeat(44),
+      FFCM_ALLOWED_ORIGINS: 'https://app.example',
+    };
+    const { cliente } = criarClienteOtpNativo(new Request('https://app.example/api/x'), fonte);
+    const medidor = novoMedidor();
+    await comMedidor(medidor, async () => {
+      await cliente.auth.verifyOtp({
+        email: 'pessoa@example.test',
+        token: '123456',
+        type: 'email',
+      });
+    });
+    expect(rede).toHaveBeenCalled();
+    expect(medidor.etapas.get('auth')?.n).toBe(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

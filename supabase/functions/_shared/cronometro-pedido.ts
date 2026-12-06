@@ -41,14 +41,11 @@ function acumular(etapa: EtapaDoPedido, ms: number) {
 
 /** Mede `operacao` na etapa indicada. Chamadas paralelas da mesma etapa somam o tempo de cada
  * uma (o total do pedido continua sendo o relógio de parede). */
-export async function medirEtapa<T>(etapa: EtapaDoPedido, operacao: () => Promise<T>): Promise<T> {
+export function medirEtapa<T>(etapa: EtapaDoPedido, operacao: () => Promise<T>): Promise<T> {
+  // Fora de um pedido medido (cronômetro desligado): a promessa original, sem embrulho.
   if (!armazem.getStore()) return operacao();
   const inicio = performance.now();
-  try {
-    return await operacao();
-  } finally {
-    acumular(etapa, performance.now() - inicio);
-  }
+  return operacao().finally(() => acumular(etapa, performance.now() - inicio));
 }
 
 /** RPCs que só leem ou admitem sessão: contam como `sessao`, não como dado do domínio. */
@@ -72,18 +69,27 @@ export function etapaDaUrl(url: string): EtapaDoPedido | null {
 /** Envolve um `fetch` para medir cada chamada na etapa da sua rota. */
 export function fetchMedido(base: typeof fetch): typeof fetch {
   return (input, init) => {
+    if (!armazem.getStore()) return base(input, init);
     const url = input instanceof Request ? input.url : String(input);
     const etapa = etapaDaUrl(url);
     return etapa === null ? base(input, init) : medirEtapa(etapa, () => base(input, init));
   };
 }
 
+const metodosRegistrados = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+
 const arredondar = (ms: number) => Math.round(ms * 10) / 10;
 
 /** `Server-Timing`: uma métrica por etapa medida (`dur` = soma em ms, `desc` = contagem) e o
  * total do pedido. */
-export function cabecalhoServerTiming(medidor: MedidorDoPedido, agora = performance.now()) {
-  const partes = etapasDoPedido.flatMap((etapa) => {
+export function cabecalhoServerTiming(
+  medidor: MedidorDoPedido,
+  agora = performance.now(),
+  comEtapas = true,
+) {
+  // Antes da assinatura válida, só o total: rota desconhecida e assinatura inválida respondem
+  // no mesmo formato, como a borda pretende.
+  const partes = (comEtapas ? etapasDoPedido : []).flatMap((etapa) => {
     const acumulado = medidor.etapas.get(etapa);
     return acumulado ? [`${etapa};dur=${arredondar(acumulado.ms)};desc="${acumulado.n}"`] : [];
   });
@@ -107,7 +113,8 @@ export function registroServerTiming(
   }
   return JSON.stringify({
     server_timing: {
-      metodo,
+      // Método de extensão pode carregar texto livre: só os métodos esperados passam.
+      metodo: metodosRegistrados.has(metodo) ? metodo : 'OUTRO',
       padrao,
       status,
       total: arredondar(agora - medidor.inicio),
