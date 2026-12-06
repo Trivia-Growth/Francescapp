@@ -334,45 +334,6 @@ describe('cofre nativo', () => {
       expect(transacoes(query)).toHaveLength(1);
     });
 
-    it('o limite vale no uso: material recebido e usado depois de 60 s é relido antes de operar', async () => {
-      // Revisão do #258: antes só a aquisição respeitava a janela.
-      const { pool, query } = criarPool();
-      vi.useFakeTimers({ toFake: ['Date'] });
-      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
-      const tokenAntigo = await cofre.cursor.emitir(
-        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-        identidade,
-      );
-      expect(transacoes(query)).toHaveLength(1);
-      // HMAC trocado no lugar; o pedido continua com o mesmo objeto depois da janela.
-      query.mockImplementation(async (sql, args) => {
-        if (sql.includes('ler_chave_cifra_vault'))
-          return {
-            rows: [
-              {
-                chave: btoa(
-                  String.fromCharCode(
-                    ...new Uint8Array(32).fill(args?.[0]?.endsWith('hmac') ? 6 : 1),
-                  ),
-                ),
-              },
-            ],
-          };
-        if (sql.includes('ler_chave_atestado_vault'))
-          return { rows: [{ chave: new Uint8Array(32).fill(3) }] };
-        return { rows: [] };
-      });
-      vi.setSystemTime(Date.now() + 60_001);
-      await expect(cofre.cursor.abrir(tokenAntigo, identidade)).rejects.toThrow();
-      expect(transacoes(query)).toHaveLength(2);
-      const novo = await cofre.cursor.emitir('cccccccc-cccc-4ccc-8ccc-cccccccccccc', identidade);
-      esquecerCofreNativo();
-      const outroIsolate = await carregarCofreNativo(pool, referencias, 'v1');
-      await expect(outroIsolate.cursor.abrir(novo, identidade)).resolves.toBe(
-        'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-      );
-    });
-
     it('a janela conta da leitura do Vault: carga lenta não entrega material já vencido', async () => {
       const { pool, query } = criarPool();
       const normal = query.getMockImplementation();
@@ -435,6 +396,19 @@ describe('cofre nativo', () => {
       expect(transacoes(b.query)).toHaveLength(2);
     });
 
+    it('a janela limita a aquisição: o pedido termina com o material que recebeu; o próximo relê', async () => {
+      // Decisão do dono de 06/12/2026 (revogação em até 15 min): sem guarda a cada uso. O pior
+      // caso é 60 s mais a duração do pedido, limitada pelo prazo da composição e da Edge.
+      const { pool, query } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const doPedido = await carregarCofreNativo(pool, referencias, 'v1');
+      vi.setSystemTime(Date.now() + 60_001);
+      await expect(doPedido.cifra.calcularHmac('comando')).resolves.toBeTypeOf('string');
+      expect(transacoes(query)).toHaveLength(1);
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(2);
+    });
+
     it('janela conta do início da primeira leitura de chave: atraso entre leituras encurta a janela', async () => {
       // Reconferência do #258: a janela começava no fim da carga.
       const { pool, query } = criarPool();
@@ -446,9 +420,12 @@ describe('cofre nativo', () => {
           vi.setSystemTime(Date.now() + 5_000); // 5 s entre a 1ª e a 2ª chave
         return normal?.(sql, args) as never;
       });
-      const cofre = await carregarCofreNativo(pool, referencias, 'v1');
-      vi.setSystemTime(Date.now() + 55_001); // 60,001 s desde a 1ª leitura
-      await cofre.cifra.calcularHmac('comando');
+      await carregarCofreNativo(pool, referencias, 'v1');
+      vi.setSystemTime(Date.now() + 54_999); // 59,999 s desde a 1ª leitura: ainda vale
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(1);
+      vi.setSystemTime(Date.now() + 2); // 60,001 s: o próximo pedido relê
+      await carregarCofreNativo(pool, referencias, 'v1');
       expect(transacoes(query)).toHaveLength(2);
     });
 
@@ -466,39 +443,6 @@ describe('cofre nativo', () => {
         'Chave criptográfica indisponível.',
       );
       expect(entradasCofreNativo()).toBe(0);
-    });
-
-    it('chave de idempotência confere a vigência no acesso e falha fechada fora da janela', async () => {
-      const { pool, query } = criarPool();
-      const normal = query.getMockImplementation();
-      query.mockImplementation(async (sql, args) =>
-        sql.includes('ler_chave_cifra_vault') && args?.[0]?.endsWith('idem-v1')
-          ? { rows: [{ chave: btoa(String.fromCharCode(...new Uint8Array(32).fill(4))) }] }
-          : (normal?.(sql, args) as never),
-      );
-      vi.useFakeTimers({ toFake: ['Date'] });
-      const cofre = await carregarCofreNativo(pool, referencias, 'v1', undefined, {
-        v1: 'ffcmapp.cifra.idem-v1',
-      });
-      expect(Object.keys(cofre.chavesIdempotencia)).toEqual(['v1']);
-      expect(cofre.chavesIdempotencia.v1).toEqual(new Uint8Array(32).fill(4));
-      vi.setSystemTime(Date.now() + 60_001);
-      expect(() => Object.entries(cofre.chavesIdempotencia)).toThrow(
-        'Chave criptográfica indisponível.',
-      );
-    });
-
-    it('releitura no uso respeita o cancelamento do pedido', async () => {
-      const { pool, query } = criarPool();
-      const controle = new AbortController();
-      vi.useFakeTimers({ toFake: ['Date'] });
-      const cofre = await carregarCofreNativo(pool, referencias, 'v1', controle.signal);
-      vi.setSystemTime(Date.now() + 60_001);
-      controle.abort();
-      await expect(cofre.cifra.calcularHmac('comando')).rejects.toThrow(
-        'Chave criptográfica indisponível.',
-      );
-      expect(transacoes(query)).toHaveLength(1);
     });
 
     it('rajada de 9 combinações simultâneas: uma carga cada, sem cascata, 8 prontas retidas', async () => {

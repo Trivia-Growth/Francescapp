@@ -4,15 +4,17 @@
 - **Chave do cache = destino do banco + referências do ambiente.**
   - O destino é `user@host:porta/banco`, sem senha (revisão do #258, achado 3). Conexões equivalentes compartilham a entrada: na Edge, cada domínio da agregadora cria a sua conexão, mas todas apontam para o mesmo destino. Destinos diferentes com os mesmos nomes de referência nunca compartilham.
   - A conexão do Supavisor passou a expor esse destino em `options`. Uma conexão sem destino declarado fica com entrada própria por objeto.
-- **O limite vale no uso e conta do início da leitura** (revisão e reconferência do #258, achado 1).
-  - A janela de 60 s começa no início da primeira leitura de chave no Vault (`lidoEm`), não no fim da carga. Uma carga cujo material chega vencido falha fechada.
-  - Cada operação com chave (cifrar, decifrar, `calcularHmac`, atestar, emitir e abrir cursor) confere a vigência de forma síncrona e é invocada na mesma volta. Se a entrada estiver vencida ou descartada, relê antes de operar, com o sinal do pedido.
-  - As chaves de idempotência são getters que conferem a vigência a cada acesso e entregam cópia. Fora da janela, o acesso falha fechado (`ErroCofreIndisponivel`): o consumidor (`Object.entries` em `calcularCandidatosConcessao`) lê de forma síncrona e não poderia esperar uma releitura.
-  - Métodos sem chave (`canonicalizar`) seguem diretos. Um método novo não listado faz a carga falhar fechada.
-- **Retenção** (achado 2).
-  - O temporizador de desvínculo guarda só a chave e o número da entrada, nunca o material, e é cancelado quando a entrada sai antes (descarte, expulsão ou teste).
-  - Cargas em voo nunca são expulsas. O teto de 8 vale para entradas prontas, então uma rajada de 9 combinações faz 9 cargas, sem cascata.
-  - O objeto entregue ao pedido mantém a última entrada usada enquanto o pedido viver. Isso é retenção do pedido, não do cache.
+- **A janela limita a aquisição e conta do início da leitura.** Decisão do dono de 06/12/2026, no plano de arquitetura: a revogação pode levar até 15 min.
+  - A janela de 60 s começa no início da primeira leitura de chave no Vault (`lidoEm`). Uma carga cujo material chega vencido falha fechada, e erro de leitura nunca fica guardado.
+  - O pedido usa o material que recebeu até terminar. O pior caso é 60 s mais a duração do pedido, que é limitada pelo prazo da composição e pelo teto de parede da Edge (150 s). Isso fica bem abaixo dos 15 min aceitos.
+  - As três revisões de 05/12 exigiam guarda a cada uso, inclusive nas assinaturas de idempotência. Essa exigência saiu, e com ela os envoltórios por método e os getters de chave: menos código no caminho da cifra.
+  - Uma falha local de verificação (decifrar, abrir cursor) ainda descarta a entrada para os próximos pedidos.
+- **Retenção.** Mantido o que as revisões aprovaram:
+  - o temporizador guarda só a chave e o número da entrada e é cancelado na remoção;
+  - cargas em voo nunca são expulsas;
+  - o teto de 8 vale só para entradas prontas;
+  - uma carga em voo por chave, abortada só quando todos os interessados cancelam.
+- **Cronômetro.** `carregarCofreNativo` conta na etapa `cofre` do `Server-Timing` (`cronometro-pedido.ts`), o que permite medir a taxa de acerto da janela por pedido.
 - **Rotação.**
   - Uma `key_id` nova muda a chave do cache e vale no pedido seguinte **das instâncias que já receberam a nova configuração**. Uma instância aquecida mantém a fotografia de ambiente da criação do handler até ser reciclada (revisão do #258, achado 5).
   - A troca no lugar de um segredo com a mesma referência (HMAC, atestado) vale em até 60 s.
@@ -30,7 +32,7 @@
 |---|---|---|---|
 | Material de chave vive mais tempo na memória do isolate | Chaves de cifra, HMAC e atestado | Já existia por pedido no mesmo isolate. Agora o cache solta a referência 60 s depois da leitura, por temporizador, e retém no máximo 8 combinações. Não sai do isolate, não é logado e não vai a nenhuma resposta. | Baixa |
 | Resposta de um usuário servida a outro | Dados de caso, sessão | O cache não guarda nada por usuário. Sessão, concessão e atestado são conferidos no banco a cada pedido, como antes. | Não aplicável |
-| Chave revogada ou trocada no lugar continua em uso | Integridade e sigilo | Até 60 s da leitura, conferido em cada uso. A `key_id` nova não espera, nas instâncias com a configuração nova. Falha de verificação local descarta a entrada. | Baixa (troca no lugar é rara e manual) |
+| Chave revogada ou trocada no lugar continua em uso | Integridade e sigilo | A aquisição vale até 60 s depois da leitura, e o uso vai até o fim do pedido (≤ 60 s + 150 s), dentro dos 15 min aceitos pelo dono. A `key_id` nova não espera, nas instâncias com a configuração nova. Falha de verificação local descarta a entrada. | Baixa (troca no lugar é rara e manual) |
 | Dois bancos com os mesmos nomes de referência | Sigilo entre ambientes | O destino entra na chave do cache. | Coberto por teste |
 | Forçar o descarte com cursor ou campo adulterado (amplificação) | Disponibilidade do banco | No pior caso, volta ao comportamento anterior: uma carga por pedido. | Baixa |
 | Falha do cofre mascarada pelo cache | Fechamento por falha | Falha não fica guardada. Carga nova falha fechada (`ErroCofreIndisponivel`). | Coberto por teste |
