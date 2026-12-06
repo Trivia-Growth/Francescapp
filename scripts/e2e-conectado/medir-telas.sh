@@ -46,8 +46,7 @@ interruptores=$(node -e '
 const a = require("./config/ambientes.json");
 // FFCM_TOKEN_LOCAL fica como em produção (desligado, e fixado abaixo contra um valor herdado do shell):
 // ligado, a Edge exige ES256 e a pilha emite HS256.
-const fora = new Set(["FFCM_SERVER_TIMING", "FFCM_TOKEN_LOCAL"]);
-console.log(a.variaveis.interruptores.filter((n) => !fora.has(n)).map((n) => `${n}=true`).join(" "));')
+console.log(a.variaveis.interruptores.filter((n) => n !== "FFCM_SERVER_TIMING" && n !== "FFCM_TOKEN_LOCAL").map((n) => `${n}=true`).join(" "));')
 servidor=
 limpar() {
   status=$?
