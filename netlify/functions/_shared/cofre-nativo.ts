@@ -2,6 +2,7 @@ import type {
   ClienteCofrePostgres,
   ConexaoCofrePostgres,
 } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
+import { medirEtapa } from '../../../supabase/functions/_shared/cronometro-pedido.ts';
 import { criarCursorCarteira } from '../../../packages/cadastro/src/cursor-carteira.ts';
 import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
@@ -17,7 +18,19 @@ const referenciaCifraValida = /^ffcmapp\.cifra\.[a-z0-9][a-z0-9_-]{0,63}$/;
 const referenciaAtestadoValida = /^ffcmapp\.atestado\.[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /** O pool pertence ao chamador e exige identidade restrita, TLS verificado e prazos configurados. */
-export async function carregarCofreNativo(
+export function carregarCofreNativo(
+  pool: ConexaoCofrePostgres,
+  referencias: ReferenciasCifraCofre,
+  keyIdAtestado: string,
+  signal?: AbortSignal,
+  referenciasIdempotencia?: Readonly<Record<string, string>>,
+) {
+  return medirEtapa('cofre', () =>
+    lerCofreNativo(pool, referencias, keyIdAtestado, signal, referenciasIdempotencia),
+  );
+}
+
+async function lerCofreNativo(
   pool: ConexaoCofrePostgres,
   referencias: ReferenciasCifraCofre,
   keyIdAtestado: string,

@@ -9,6 +9,7 @@ import {
   type TipoConfiguracao,
   type ValorConfiguracao,
 } from '../../../packages/contracts/src/configuracao-sistema.ts';
+import { medirEtapa } from '../../../supabase/functions/_shared/cronometro-pedido.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
 
 /** Leitura da configuração gravada no banco pelo processo do servidor.
@@ -51,7 +52,11 @@ export function esquecerConfiguracaoServidor(): void {
   emVoo = undefined;
 }
 
-async function ler(pool: ConexaoCofrePostgres): Promise<ReadonlyMap<string, Linha>> {
+function ler(pool: ConexaoCofrePostgres): Promise<ReadonlyMap<string, Linha>> {
+  return medirEtapa('config', () => lerDoBanco(pool));
+}
+
+async function lerDoBanco(pool: ConexaoCofrePostgres): Promise<ReadonlyMap<string, Linha>> {
   let cliente: ClienteCofrePostgres | undefined;
   let destruir = true;
   try {

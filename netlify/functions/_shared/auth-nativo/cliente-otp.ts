@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchMedido } from '../../../../supabase/functions/_shared/cronometro-pedido.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { carregarConfiguracaoAuthNativo } from './cliente.ts';
 
@@ -16,7 +17,7 @@ export function criarClienteOtpNativo(request: Request, fonte: FonteDeConfigurac
     },
     global: {
       fetch: (input, init) =>
-        fetch(input, {
+        fetchMedido(fetch)(input, {
           ...init,
           signal: AbortSignal.any([
             request.signal,
