@@ -65,7 +65,10 @@ export async function verificarTokenAcesso(
 ): Promise<ResultadoToken> {
   // Item 32, parte 2: com `FFCM_TOKEN_LOCAL`, assinatura conferida pelo JWKS em memória, sem
   // ida ao Auth. O SDK não vê sessão vencendo (`cliente.ts`), então nenhum cookie muda aqui.
-  if (contexto.tokenLocal && contexto.lerTokensDoPedido && contexto.supabaseUrl) {
+  if (contexto.tokenLocal) {
+    // Interruptor ligado nunca volta ao `getUser`: contexto incompleto falha fechado.
+    if (!contexto.lerTokensDoPedido || !contexto.supabaseUrl)
+      return { estado: 'servico_indisponivel', erro: new Error('Contexto sem leitura do token.') };
     const local = await verificarTokenAcessoLocal({
       lerTokensDoPedido: contexto.lerTokensDoPedido,
       supabaseUrl: contexto.supabaseUrl,

@@ -2118,6 +2118,8 @@ export class ClienteFFCM {
         !(erro instanceof FalhaApi && (erro.status === 401 || erro.exigeReautenticacao))
       )
         throw erro;
+      // O agendamento não pode girar o mesmo refresh ao mesmo tempo.
+      this.#renovador.parar();
       let renovou = false;
       try {
         renovou = (await this.#enviar('renovarAcesso', {}, { protegido: true, encerramento: true }))
