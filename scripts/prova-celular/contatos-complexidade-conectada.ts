@@ -5,7 +5,7 @@ import { chromium, expect, type Locator, type Page } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import {
   cabecalhoAssinaturaProxy,
-  derivarSegredoDaRegra,
+  derivarSegredoDoPadrao,
   variavelAssinaturaProxy,
 } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
@@ -40,7 +40,7 @@ async function encaminharConfiguracaoLocal(pagina: Page) {
   const segredo = process.env[variavelAssinaturaProxy];
   assert.ok(edge && segredo);
   assert.equal(edge, `http://127.0.0.1:${Number(porta) - 1}`);
-  const regra = await derivarSegredoDaRegra(segredo, 'api', caminhoConfiguracao);
+  const regra = await derivarSegredoDoPadrao(segredo, 'api', caminhoConfiguracao);
   await pagina.route(origem + caminhoConfiguracao, async (rota) => {
     const pedido = rota.request();
     const headers = new Headers(await pedido.allHeaders());
