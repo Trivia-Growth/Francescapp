@@ -24,7 +24,7 @@ import type { carregarCofreNativo } from './cofre-nativo.ts';
 
 type Decifrador = Pick<AdaptadorCifra, 'decifrar'>;
 
-async function projetarRetrato(resposta: unknown, id: string, cifra: Decifrador) {
+export async function projetarRetrato(resposta: unknown, id: string, cifra: Decifrador) {
   const { paciente_id, dados } = fichaEquipeRpcSchemas.retrato.parse(resposta);
   if (paciente_id !== id) throw new Error();
   if (!dados) return { foto: null };
@@ -34,7 +34,7 @@ async function projetarRetrato(resposta: unknown, id: string, cifra: Decifrador)
   return retratoEquipeSchema.parse({ foto: foto && webpValido(foto) ? foto : null });
 }
 
-async function projetarRelatos(resposta: unknown, id: string, cifra: Decifrador) {
+export async function projetarRelatos(resposta: unknown, id: string, cifra: Decifrador) {
   const { paciente_id, dados } = fichaEquipeRpcSchemas.relatos.parse(resposta);
   if (paciente_id !== id) throw new Error();
   const relatos = await Promise.all(

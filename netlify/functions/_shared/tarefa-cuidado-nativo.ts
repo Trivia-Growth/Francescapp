@@ -66,6 +66,45 @@ type PortasTarefaNativa = {
   ): Promise<unknown>;
 };
 
+/** Decifra e valida as tarefas lidas (sem repetição de tarefa). Também usada pela tela da ficha. */
+export async function abrirTarefas(
+  pacienteId: string,
+  registros: readonly {
+    paciente_id: string;
+    tarefa_id: string;
+    registro_id: string;
+    versao: number;
+    conteudo: CampoCifrado;
+  }[],
+  cifra: Pick<PortasTarefaNativa['cifra'], 'decifrar'>,
+) {
+  const vistos = new Set<string>();
+  const resultado = [];
+  for (const registro of registros) {
+    if (
+      registro.paciente_id.toLowerCase() !== pacienteId ||
+      vistos.has(registro.tarefa_id.toLowerCase())
+    )
+      throw new Error();
+    vistos.add(registro.tarefa_id.toLowerCase());
+    const aad: Aad = {
+      tabela: 'cadastro.tarefa_cuidado_versao',
+      paciente_id: pacienteId,
+      tarefa_id: registro.tarefa_id.toLowerCase(),
+      registro_id: registro.registro_id.toLowerCase(),
+      versao: registro.versao,
+      campo: 'conteudo',
+      formato: 1,
+    };
+    resultado.push({
+      tarefa_id: aad.tarefa_id,
+      versao: registro.versao,
+      ...conteudoTarefaSchema.parse(JSON.parse(await cifra.decifrar(registro.conteudo, aad))),
+    });
+  }
+  return resultado;
+}
+
 export async function operarTarefaCuidadoNativo(
   request: Request,
   comando: ComandoTarefa,
@@ -178,32 +217,7 @@ export async function operarTarefaCuidadoNativo(
         registros[0]?.versao !== comando.versao_esperada + 1)
     )
       throw new Error();
-    const vistos = new Set<string>();
-    const resultado = [];
-    for (const registro of registros) {
-      if (
-        registro.paciente_id.toLowerCase() !== pacienteId ||
-        vistos.has(registro.tarefa_id.toLowerCase())
-      )
-        throw new Error();
-      vistos.add(registro.tarefa_id.toLowerCase());
-      const aad: Aad = {
-        tabela: 'cadastro.tarefa_cuidado_versao',
-        paciente_id: pacienteId,
-        tarefa_id: registro.tarefa_id.toLowerCase(),
-        registro_id: registro.registro_id.toLowerCase(),
-        versao: registro.versao,
-        campo: 'conteudo',
-        formato: 1,
-      };
-      resultado.push({
-        tarefa_id: aad.tarefa_id,
-        versao: registro.versao,
-        ...conteudoTarefaSchema.parse(
-          JSON.parse(await portas.cifra.decifrar(registro.conteudo, aad)),
-        ),
-      });
-    }
+    const resultado = await abrirTarefas(pacienteId, registros, portas.cifra);
     const atual = await portas.revalidar(request);
     if (
       request.signal.aborted ||
