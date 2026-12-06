@@ -9,6 +9,10 @@
   - O pedido usa o material que recebeu até terminar. O pior caso é 60 s mais a duração do pedido, que é limitada pelo prazo da composição e pelo teto de parede da Edge (150 s). Isso fica bem abaixo dos 15 min aceitos.
   - As três revisões de 05/12 exigiam guarda a cada uso, inclusive nas assinaturas de idempotência. Essa exigência saiu, e com ela os envoltórios por método e os getters de chave: menos código no caminho da cifra.
   - Uma falha local de verificação (decifrar, abrir cursor) ainda descarta a entrada para os próximos pedidos.
+- **Revisão de 06/12/2026 (Codex), corrigida:**
+  - relógio monotônico (`performance.now`) na janela e no temporizador;
+  - a carga abortada pelo último cancelamento fica marcada como "encerrando" até devolver a conexão, e o pedido novo espera, sem segunda leitura simultânea da mesma combinação;
+  - quem já esperava uma carga recebe o material fresco mesmo que o teto de 8 o tenha tirado do cache, sem releitura. Falha, vencimento e descarte continuam recusando.
 - **Retenção.** Mantido o que as revisões aprovaram:
   - o temporizador guarda só a chave e o número da entrada e é cancelado na remoção;
   - cargas em voo nunca são expulsas;
@@ -36,6 +40,17 @@
 | Dois bancos com os mesmos nomes de referência | Sigilo entre ambientes | O destino entra na chave do cache. | Coberto por teste |
 | Forçar o descarte com cursor ou campo adulterado (amplificação) | Disponibilidade do banco | No pior caso, volta ao comportamento anterior: uma carga por pedido. | Baixa |
 | Falha do cofre mascarada pelo cache | Fechamento por falha | Falha não fica guardada. Carga nova falha fechada (`ErroCofreIndisponivel`). | Coberto por teste |
+
+## Rotação de chave com a janela
+
+- **Troca de `key_id` de cifra:**
+  1. publicar a configuração nova;
+  2. esperar drenar os workers com a configuração anterior e os pedidos em voo (até ~210 s na Edge Free);
+  3. só então fazer a varredura final de recriptografia.
+
+  Até lá, um pedido em voo ainda pode cifrar com o `key_id` que capturou. O segredo histórico fica no Vault até confirmar a janela de recuperação, como pede `docs/desenvolvimento/cifra-autenticada.md`.
+- **Troca no lugar** de uma chave AES sob o mesmo `key_id` quebra a leitura dos envelopes existentes, com ou sem cache. Não fazer.
+- **Troca da chave HMAC:** segue o procedimento separado já documentado.
 
 ## Fora deste PR (registrado)
 

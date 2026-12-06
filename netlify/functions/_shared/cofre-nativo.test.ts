@@ -146,6 +146,7 @@ describe('cofre nativo', () => {
       usuarioId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       sessaoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     };
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     const primeiro = await carregarCofreNativo(pool, referencias, 'v1');
     const token = await primeiro.cursor.emitir('cccccccc-cccc-4ccc-8ccc-cccccccccccc', identidade);
     query.mockImplementation(async (sql, args) => {
@@ -166,8 +167,7 @@ describe('cofre nativo', () => {
       return { rows: [] };
     });
     // A troca no lugar vale quando a janela de 60 s do isolate vence.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 60_001);
+    vi.advanceTimersByTime(60_001);
     const rotacionado = await carregarCofreNativo(pool, referencias, 'v1');
     await expect(rotacionado.cursor.abrir(token, identidade)).rejects.toThrow();
   });
@@ -258,12 +258,12 @@ describe('cofre nativo', () => {
 
     it('relê o cofre quando a janela vence e quando a referência ativa muda', async () => {
       const { pool, query } = criarPool();
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       await carregarCofreNativo(pool, referencias, 'v1');
-      vi.setSystemTime(Date.now() + 59_000);
+      vi.advanceTimersByTime(59_000);
       await carregarCofreNativo(pool, referencias, 'v1');
       expect(transacoes(query)).toHaveLength(1);
-      vi.setSystemTime(Date.now() + 1_001);
+      vi.advanceTimersByTime(1_001);
       await carregarCofreNativo(pool, referencias, 'v1');
       expect(transacoes(query)).toHaveLength(2);
       await carregarCofreNativo(
@@ -344,20 +344,20 @@ describe('cofre nativo', () => {
         });
         return normal?.(sql) as never;
       });
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       const carga = carregarCofreNativo(pool, referencias, 'v1');
       await vi.waitFor(() => expect(liberar).toBeTypeOf('function'));
-      vi.setSystemTime(Date.now() + 70_000);
+      vi.advanceTimersByTime(70_000);
       liberar();
       const cofre = await carga;
-      vi.setSystemTime(Date.now() + 59_000);
+      vi.advanceTimersByTime(59_000);
       await cofre.cifra.calcularHmac('comando');
       expect(transacoes(query)).toHaveLength(1);
     });
 
     it('desvincula a entrada vencida sem nova requisição e retém no máximo 8 combinações', async () => {
       const { pool } = criarPool();
-      vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout'] });
       await carregarCofreNativo(pool, referencias, 'v1');
       expect(entradasCofreNativo()).toBe(1);
       await vi.advanceTimersByTimeAsync(60_001);
@@ -400,9 +400,9 @@ describe('cofre nativo', () => {
       // Decisão do dono de 06/12/2026 (revogação em até 15 min): sem guarda a cada uso. O pior
       // caso é 60 s mais a duração do pedido, limitada pelo prazo da composição e da Edge.
       const { pool, query } = criarPool();
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       const doPedido = await carregarCofreNativo(pool, referencias, 'v1');
-      vi.setSystemTime(Date.now() + 60_001);
+      vi.advanceTimersByTime(60_001);
       await expect(doPedido.cifra.calcularHmac('comando')).resolves.toBeTypeOf('string');
       expect(transacoes(query)).toHaveLength(1);
       await carregarCofreNativo(pool, referencias, 'v1');
@@ -413,18 +413,18 @@ describe('cofre nativo', () => {
       // Reconferência do #258: a janela começava no fim da carga.
       const { pool, query } = criarPool();
       const normal = query.getMockImplementation();
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       let leituras = 0;
       query.mockImplementation(async (sql, args) => {
         if (sql.includes('ler_chave_cifra_vault') && ++leituras === 2)
-          vi.setSystemTime(Date.now() + 5_000); // 5 s entre a 1ª e a 2ª chave
+          vi.advanceTimersByTime(5_000); // 5 s entre a 1ª e a 2ª chave
         return normal?.(sql, args) as never;
       });
       await carregarCofreNativo(pool, referencias, 'v1');
-      vi.setSystemTime(Date.now() + 54_999); // 59,999 s desde a 1ª leitura: ainda vale
+      vi.advanceTimersByTime(54_999); // 59,999 s desde a 1ª leitura: ainda vale
       await carregarCofreNativo(pool, referencias, 'v1');
       expect(transacoes(query)).toHaveLength(1);
-      vi.setSystemTime(Date.now() + 2); // 60,001 s: o próximo pedido relê
+      vi.advanceTimersByTime(2); // 60,001 s: o próximo pedido relê
       await carregarCofreNativo(pool, referencias, 'v1');
       expect(transacoes(query)).toHaveLength(2);
     });
@@ -432,11 +432,11 @@ describe('cofre nativo', () => {
     it('carga cujo material chega vencido falha fechada', async () => {
       const { pool, query } = criarPool();
       const normal = query.getMockImplementation();
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       let leituras = 0;
       query.mockImplementation(async (sql, args) => {
         if (sql.includes('ler_chave_cifra_vault') && ++leituras === 2)
-          vi.setSystemTime(Date.now() + 60_001);
+          vi.advanceTimersByTime(60_001);
         return normal?.(sql, args) as never;
       });
       await expect(carregarCofreNativo(pool, referencias, 'v1')).rejects.toThrow(
@@ -456,12 +456,74 @@ describe('cofre nativo', () => {
 
     it('entrada descartada cancela o temporizador de desvínculo', async () => {
       const { pool } = criarPool();
-      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
       const cofre = await carregarCofreNativo(pool, referencias, 'v1');
       expect(vi.getTimerCount()).toBe(1);
       await expect(cofre.cursor.abrir('adulterado', identidade)).rejects.toThrow();
       expect(vi.getTimerCount()).toBe(0);
       expect(entradasCofreNativo()).toBe(0);
+    });
+
+    it('relógio civil voltando para trás não faz material vencido parecer recente', async () => {
+      // Revisão do #258 (06/12): a janela usa o relógio monotônico.
+      const { pool, query } = criarPool();
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+      await carregarCofreNativo(pool, referencias, 'v1');
+      vi.advanceTimersByTime(60_001);
+      vi.setSystemTime(Date.now() - 120_000); // relógio civil recua 2 min
+      await carregarCofreNativo(pool, referencias, 'v1');
+      expect(transacoes(query)).toHaveLength(2);
+    });
+
+    it('último cancelamento: pedido novo espera a carga abortada devolver a conexão, sem 2ª leitura simultânea', async () => {
+      const { pool, query, release } = criarPool();
+      const normal = query.getMockImplementation();
+      let liberar!: () => void;
+      let abertas = 0;
+      let maximo = 0;
+      query.mockImplementation(async (sql, args) => {
+        if (sql.startsWith('BEGIN')) {
+          abertas += 1;
+          maximo = Math.max(maximo, abertas);
+          if (abertas === 1 && !liberar)
+            await new Promise<void>((resolver) => {
+              liberar = resolver;
+            });
+        }
+        return normal?.(sql, args) as never;
+      });
+      release.mockImplementation(() => {
+        abertas -= 1;
+      });
+      const controle = new AbortController();
+      const cancelado = carregarCofreNativo(pool, referencias, 'v1', controle.signal);
+      await vi.waitFor(() => expect(liberar).toBeTypeOf('function'));
+      controle.abort();
+      await expect(cancelado).rejects.toThrow('Chave criptográfica indisponível.');
+      const novo = carregarCofreNativo(pool, referencias, 'v1');
+      await new Promise((resolver) => setTimeout(resolver, 10));
+      expect(transacoes(query)).toHaveLength(1); // o novo ainda espera
+      liberar();
+      await expect(novo).resolves.toBeDefined();
+      expect(maximo).toBe(1);
+    });
+
+    it('rajada de 9 combinações com publicação simultânea: quem esperava recebe o material, sem releitura', async () => {
+      const { pool, query } = criarPool();
+      const normal = query.getMockImplementation();
+      const pendentes: (() => void)[] = [];
+      query.mockImplementation(async (sql, args) => {
+        if (sql === 'COMMIT') await new Promise<void>((resolver) => pendentes.push(resolver));
+        return normal?.(sql, args) as never;
+      });
+      const cargas = Array.from({ length: 9 }, (_, i) =>
+        carregarCofreNativo(pool, referencias, `v${i}`),
+      );
+      await vi.waitFor(() => expect(pendentes).toHaveLength(9));
+      for (const liberar of pendentes) liberar();
+      await Promise.all(cargas);
+      expect(transacoes(query)).toHaveLength(9);
+      expect(entradasCofreNativo()).toBe(8);
     });
 
     it('entrega cópias das chaves de idempotência: zerar uma não corrompe a próxima carga', async () => {

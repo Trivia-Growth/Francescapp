@@ -8,18 +8,16 @@ Retomada em 06/12/2026 como item 2 da etapa (a) do plano de arquitetura, empilha
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3d: medição local antes e depois.
-  - Pilha descartável, Administradora fictícia, 3 rodadas por tela.
-  - Leituras de chave do Vault pela Edge por abertura: Central 13,3 → 0, Lista 10,0 → 0,7, Ficha 15,3 → 1,3.
-  - `Server-Timing` `cofre` somado por abertura: 134/109/194 ms → 0/0/1 ms.
-  - O tempo de tela local não muda (±5 %), porque a pilha não reproduz a Nano.
-  - Relatório fora do repositório: `reports/francescapp-arquitetura-etapa-a/`.
-- Testes: `cofre-nativo`, `compor-pacientes-nativo`, `concessoes-equipe-rota` e `cronometro-pedido`: 65 testes passaram.
+- `tasks.md` 1.3e: correções da revisão de 06/12/2026.
+- Evidência:
+  - `pnpm exec vitest run netlify supabase/functions`: 1.344 testes passaram, 22 pulados.
+  - `cofre-nativo.test.ts`: 3 testes novos (relógio civil recuando; último cancelamento sem segunda leitura simultânea; rajada de 9 com publicação simultânea, 9 transações e 8 retidas).
+  - Typecheck sem erro.
+- A medição local de 1.3d continua válida para o ganho: as correções mexem em concorrência e relógio, não na taxa de acerto.
 
 ## Próximo passo
 
-- 1.3e: nova revisão independente sobre a regra simplificada; depois CI e ativação.
-- Este PR está empilhado sobre o #275 (cronômetro). Mergear o #275 antes.
+- 1.3f: reconferência; depois `verificar:ativacao`, sair de draft (depois do #275) e acompanhar a CI.
 
 ## Bloqueadores
 

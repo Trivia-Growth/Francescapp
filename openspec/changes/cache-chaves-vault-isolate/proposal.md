@@ -7,7 +7,9 @@ Cada `/api/*` com cifra abre uma transação no Supavisor só para reler as mesm
 ## O que muda
 
 - `carregarCofreNativo` guarda por 60 s, por isolate, o material derivado das chaves (cifra, atestador, cursor e chaves de idempotência).
-- A chave do cache é composta só pelas referências do ambiente: `key_id` ativa, mapa de cifra, HMAC, atestado e idempotência.
+  - A janela conta do início da leitura no Vault, pelo relógio monotônico, e limita a aquisição. O uso vai até o fim do pedido: no máximo ~210 s na Edge Free (60 s + 150 s de vida do worker), dentro dos 15 min aceitos pelo dono em 06/12/2026.
+- A chave do cache é composta pelo **destino do banco** (usuário, host, porta e banco, sem senha) e pelas referências do ambiente: `key_id` ativa, mapa de cifra, HMAC, atestado e idempotência.
+- **Escopo do módulo:** vale para todos os chamadores de `carregarCofreNativo`. Isso inclui as funções da Netlify mantidas para reversão e a composição da Agenda Google, que usa o cofre compartilhado ao lado da sua leitura de chave específica. Essa leitura continua direta e zera a cópia depois do uso.
 - **Cargas simultâneas:** a mesma chave vira uma carga só. Ela é abortada quando todos os pedidos que esperam cancelam.
 - **Falhas:** carga que falha não fica guardada. Falha ao decifrar ou ao abrir cursor descarta a entrada.
 - **Chaves de idempotência:** são entregues em cópia a cada chamada.
@@ -16,7 +18,7 @@ Cada `/api/*` com cifra abre uma transação no Supavisor só para reler as mesm
 
 - Sessão, usuário, perfil, concessão e qualquer dado de caso: nada disso é guardado. A autorização continua no banco a cada pedido.
 - Leitura de configuração. Já tem janela própria de 30 s (`configuracao-servidor.ts`).
-- Composição da Agenda Google (`compor-agenda-google.ts`), que lê a chave por conta própria e a zera após o uso.
+- A leitura de chave própria da Agenda Google (`compor-agenda-google.ts`), que continua direta e zera a cópia após o uso.
 - Pool do PostgREST e do GoTrue: é a opção C do diagnóstico, operacional, fora deste PR.
 
 ## Requisitos
