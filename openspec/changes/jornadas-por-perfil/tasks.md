@@ -177,23 +177,24 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Objetivo:** rascunho mensal escrito por IA a partir dos registros publicáveis do mês, que o CM revisa e publica.
 **Telas:** na Ficha, lista de relatórios com editor e marcação "revisado". No Portal, só os publicados.
 **Servidor:**
-- job mensal (pg_cron) que monta o pacote publicável por caso;
-- chamada ao OpenRouter, uma por caso;
-- `cadastro.relatorio_mensal_familia` (rascunho, revisão e publicação versionados);
-- RPCs de edição, revisão e publicação;
-- interruptor `ffcm.relatorio_mensal.ia_ativa`, com compilação determinística como alternativa;
-- aviso J8 na publicação.
+- no início de cada mês, Seu dia e Meus casos do CM mostram "Relatório de <mês> pronto para gerar" por caso e um clique gera. Sem pg_cron: o banco não decifra o pacote nem pode chamar o provedor sem guardar a chave fora do Vault (design §9);
+- chamada ao modelo Claude via OpenRouter, uma por caso, sem histórico entre chamadas;
+- `cadastro.relatorio_mensal_familia` e `cadastro.relatorio_mensal_familia_versao` (rascunho, revisão e publicação versionados, append-only);
+- RPC única `api.relatorio_mensal_familia` (listar, lembretes, pacote, gerar, revisar, publicar, família) na rota exclusiva da agregadora `api` (E12);
+- pacote com os objetivos do plano já publicados à família, evoluções do Diário com audiência familiar, turnos compartilhados e recados e compromissos do Portal;
+- interruptores `ffcm.relatorio_mensal.ativo` e `ffcm.relatorio_mensal.ia_ativa` (ambos desligados por padrão) e modelo em `ffcm.relatorio_mensal.modelo`, com compilação determinística como alternativa;
+- aviso J8 `relatorio_mensal` na publicação.
 
 **Cuidados obrigatórios:** só conteúdo publicável à família no prompt; nada clínico restrito; sem dados de outros casos; revisão do CM obrigatória antes de publicar; pacote e texto fora de logs.
 **Dependências:** J8, J9 e a configuração do OpenRouter já usada pela transcrição.
 
-- [ ] 11.1 Testes SQL:
+- [x] 11.1 Testes SQL (`scripts/testar-relatorio-mensal-local.sh`, PostgreSQL 17 descartável, 05/12/2026):
   - o pacote do prompt não contém registro de audiência equipe nem de Anamnese, Saúde, Crise ou ficha interna;
   - o pacote contém só o caso pedido;
   - publicar sem revisão é recusado;
   - só o CM responsável vigente ou substituto revisa e publica;
   - a família lê só o publicado.
-- [ ] 11.2 Geração com IA atrás do interruptor, com teste de que nenhum conteúdo vai para log e alternativa determinística em falha.
+- [x] 11.2 Geração com IA atrás do interruptor, com teste de que nenhum conteúdo vai para log e alternativa determinística em falha (`relatorio-mensal-redacao.test.ts`).
 - [ ] 11.3 Telas e ativação. Conferir a política de retenção e treino do provedor antes de dados reais.
 
 ## 12. J12b · Notas fiscais (FR-110) · M · onda 3
@@ -202,8 +203,8 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **Servidor:** `financeiro.nota_fiscal`, com anexo no padrão do comprovante de despesa e ligação a cobrança ou linha de repasse.
 **Dependências:** J12a.
 
-- [ ] 12.1 Testes SQL e de anexo: sem arquivo é recusado; negativas por perfil.
-- [ ] 12.2 Telas e ativação.
+- [x] 12.1 Testes SQL e de anexo: sem arquivo é recusado; negativas por perfil.
+- [x] 12.2 Telas e ativação.
 
 ## 13. J12c · Repasse legível e por sessão (FR-110) · M · onda 3
 
@@ -217,11 +218,11 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 ## 14. J14 · Busca global (FR-112) · G · onda 3
 
 **Objetivo:** encontrar caso, pessoa, documento e compromisso a partir do topo.
-**Servidor:** `GET /api/busca`, chamando as leituras autorizadas de cada domínio. Medição antes de qualquer índice.
-**Dependências:** J5, e J1 para o lugar da busca no topo.
+**Servidor:** `POST /api/busca` como leitura, com uma RPC de candidatos autorizados e filtro na Edge. Medição antes de qualquer índice novo.
+**Dependências:** J1 para o lugar da busca no topo. J5 para habilitar o grupo Compromissos pelo contrato de extensão.
 
-- [ ] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. **(05/12/2026, J5 #233)** A fonte de compromissos `operacao.compromissos_busca(integer)` já tem a prova SQL por perfil (sem vínculo vazio, família só o familiar, colega sem conteúdo); a prova da busca em si segue com a J14.
-- [ ] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
+- [x] 14.1 Testes por perfil: sem vínculo não encontra; família só encontra o publicado; a contagem não vaza. A prova SQL da fonte `operacao.compromissos_busca(integer)` na J5 (#233) cobre vínculo, audiência da família e conteúdo reduzido para colegas.
+- [x] 14.2 Interface com teclado e resultados agrupados. Medição de latência registrada.
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
 
@@ -288,7 +289,7 @@ Orientação do solicitante: qualidade acima do prazo. Nada entra no domingo sem
 
 **Objetivo:** o CM registra uma ligação ou visita em menos de um minuto, e o próximo passo vira tarefa.
 **Telas:** no registro rápido (J10), o modelo "Contato de coordenação" com:
-- campos obrigatórios: quando, com quem, meio e resumo;
+- data e hora preenchidas e ajustáveis, com três campos obrigatórios para preencher: com quem, meio e resumo;
 - campos recolhidos: duração e próximo passo.
 
 Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos".
@@ -296,14 +297,14 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** campos estruturados do contato no envelope do registro, RPC transacional e grants.
 **Dependências:** J10 (catálogo de modelos).
 
-- [ ] 18.1 Testes SQL:
+- [x] 18.1 Testes SQL:
   - com vínculo grava;
   - sem vínculo e revogado são recusados;
   - a tarefa nasce ligada ao contato;
   - o contato com audiência equipe não aparece na leitura familiar nem no pacote de FR-109;
   - o contato conta como registro em `motivos_atencao`.
-- [ ] 18.2 Modelo, ação na Ficha e filtro na linha do tempo, em 390 px.
-- [ ] 18.3 Ativação.
+- [x] 18.2 Modelo, ação na Ficha e filtro na linha do tempo, em 390 px.
+- [x] 18.3 Ativação.
 
 **Aceite:** cenários de FR-116. O formulário tem no máximo 4 campos obrigatórios.
 
@@ -337,12 +338,12 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** tabela, RLS, RPC, chave de configuração e extensão do indicador de 16.
 **Dependências:** J4 (gate do responsável) e 16.
 
-- [ ] 20.1 Testes SQL:
+- [x] 20.1 Testes SQL:
   - o CM responsável e a Administradora gravam;
   - o CM de outro caso e o Profissional são recusados;
   - a família não lê;
   - a mudança de peso altera a carga ponderada.
-- [ ] 20.2 Telas e ativação.
+- [x] 20.2 Telas e ativação.
 
 **Aceite:** cenários de FR-118.
 
@@ -354,9 +355,11 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 **Migrations:** tabela, RLS (escrita só da Administradora, leitura da equipe admitida) e RPCs.
 **Dependências:** FR-117, se o modelo trouxer indicador e resultado esperado. A tarefa funciona sem FR-117, só com objetivos.
 
-- [ ] 21.1 Testes SQL: a escrita por não administrador é recusada; aplicar não sobrescreve objetivo existente; o rascunho não grava até confirmar.
-- [ ] 21.2 Telas e três modelos de exemplo fictícios para a equipe validar. O conteúdo real vem da Edilaine.
-- [ ] 21.3 Ativação.
+- [x] 21.1 Testes SQL: a escrita por não administrador é recusada; aplicar não sobrescreve objetivo existente; o rascunho não grava até confirmar.
+- [x] 21.2 Telas e três modelos de exemplo fictícios para a equipe validar. O conteúdo real vem da Edilaine.
+- [x] 21.3 Ativação.
+- [x] 21.4 Integrar as sugestões de medida ao contrato FR-117, provar o rascunho no navegador
+  a 390 e 1440 px por audiência e registrar a revisão independente e o HEAD ativado.
 
 **Aceite:** cenários de FR-119.
 
@@ -431,10 +434,25 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 
 **Aceite:** cenários de FR-123.
 
+## 26. Ecomapa da rede de cuidado (FR-124, item Orca 27) · M · pedido do solicitante de 05/12/2026
+
+Pedido do dono: mapa visual da rede, com a pessoa no centro e família, profissionais e serviços em volta. A rede já existia em lista na Ficha (R5). Decisões da coordenação de 05/12/2026 em `design.md` (seção "Ecomapa").
+
+**Dados:** três campos opcionais dentro do JSON cifrado da versão (`natureza`, `servico`, `publicar_familia`), sem migration de dados. Serviço dispensa vínculo. Registro antigo sem os campos aparece só com o tipo e não é publicado.
+
+**Servidor:** migration `20261213800000_rede_cuidado_familia.sql` (renumerada em 05/12 acima da `main` e dos PRs abertos; conferir de novo no merge) com `api.rede_cuidado_familia` security definer: devolve o envelope da versão vigente só a familiar ativo com acesso vigente, Portal e Rede ligados, auditando tudo. A rota `/api/familiar/pacientes/:paciente_id/rede` (domínio exclusivo `rede-familia` da agregadora `api`, E12) decifra no servidor e entrega só nome, grupo e tipo de serviço das pessoas publicadas.
+
+- [x] 26.1 Testes SQL (`scripts/testar-rede-familia-local.sh`): Portal ou Rede desligados → 404; rede vazia; familiar legado e gerenciado recebem a versão vigente do próprio caso; outro caso, sessão trocada, sessão nula, Administradora e Profissional com vínculo recusados; revogação imediata; policy de defesa do dono do Portal; grants estreitos; auditoria permitida e negada.
+- [x] 26.2 Contrato e rota: validação aceita registro antigo; projeção da família sem natureza, contato, observação ou não publicado (Vitest do contrato e da rota com cofre simulado).
+- [x] 26.3 Interface: ecomapa em SVG com lista agrupada acessível e detalhe (Ficha, com natureza e edição dos campos novos; Portal, só o publicado), mapa simplificado no celular, entrada sutil só sem movimento reduzido.
+- [ ] 26.4 Ativação: capturas por perfil a 390 e 1440 px, revisão independente, `scripts/pr-pronto.sh` e CI verde. Produção exigirá a variável `NETLIFY_ASSINATURA_ROTA_39AF064790FC3B4B0C0AD7AA` e a migration remota, com autorização.
+
+**Aceite:** cenários de FR-124.
+
 ## Fora do recorte do benchmark (registrado para não voltar como surpresa)
 
 - Relatório para convênio ou terceiro pagador: hoje quem paga é a família, e ela não vê o financeiro (decisão 12).
 - Cobrança por hora em frações de minutos: o modelo decidido é mensalidade mais avulsos (decisão 9). A duração opcional do contato (B3) serve só como dado operacional.
 - Escore preditivo de risco e IA que executa ações sozinha.
-- Ecomapa visual da rede de cuidado: a rede já existe em lista.
+- Ecomapa visual da rede de cuidado: reaberto pelo solicitante em 05/12/2026 como tarefa 26 (FR-124).
 - Encaminhamento em rede entre organizações.

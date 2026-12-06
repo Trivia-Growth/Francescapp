@@ -172,7 +172,7 @@ export const linhaApuracaoSchema = z.discriminatedUnion('situacao', [
       situacao: z.literal('apurada'),
       turno_id: uuidSchema,
       profissional_usuario_id: uuidSchema,
-      data: z.iso.datetime(),
+      data: z.iso.datetime({ offset: true }),
       valor_centavos: valorCentavosSchema,
       vigencia_id: uuidSchema,
     })
@@ -192,7 +192,7 @@ export const linhaApuracaoSchema = z.discriminatedUnion('situacao', [
       situacao: z.literal('pendente_valor'),
       turno_id: uuidSchema,
       profissional_usuario_id: uuidSchema,
-      data: z.iso.datetime(),
+      data: z.iso.datetime({ offset: true }),
       valor_centavos: z.null(),
       vigencia_id: z.null(),
     })
@@ -221,7 +221,7 @@ export const apuracaoRepasseSchema = z.discriminatedUnion('origem', [
       origem: z.literal('consulta_aberta'),
       /** Instante da consulta: duas apurações do mesmo período após uma retificação
        * precisam ser distinguíveis (FR-070). Nunca opcional. */
-      consultado_em: z.iso.datetime(),
+      consultado_em: z.iso.datetime({ offset: true }),
       profissional_usuario_id: uuidSchema,
       periodo_inicio: z.iso.date(),
       periodo_fim: z.iso.date(),
@@ -311,6 +311,9 @@ export const contaConvertidaSchema = z
   .strict();
 export type ContaConvertida = z.infer<typeof contaConvertidaSchema>;
 
+/** Negocia a chave nova sem invalidar o contrato estrito dos clientes anteriores. */
+export const cabecalhoHistoricoProfissional = 'x-ffcm-historico-profissional';
+
 /** Nomes para escolher em lista, em vez de identificador digitado (fatia 7). Só identificação:
  *  o rótulo da pessoa vem do e-mail institucional, sem o endereço; o caso traz só o nome. Nada
  *  clínico atravessa esta superfície. */
@@ -326,6 +329,8 @@ export const catalogoFinanceiroSchema = z
             /** Conta ativa com acesso vigente: só ela recebe lançamento novo. As demais ficam
              *  na lista para consultar o histórico (apuração de turnos antigos). */
             ativo: z.boolean(),
+            /** Existência de turno encerrado ou valor registrado para uma conta Financeiro. */
+            tem_historico_profissional: z.boolean().optional(),
           })
           .strict(),
       )

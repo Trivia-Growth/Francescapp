@@ -105,7 +105,7 @@ it('reserva auditada antecede Auth e senha só cruza fronteira Auth, sem derivad
     expect.objectContaining({
       id: registro.usuario_id,
       password: entrada.senha,
-      email_confirm: false,
+      email_confirm: true,
       app_metadata: { ffcm_provisionamento_id: operacaoId },
     }),
   );
@@ -189,13 +189,13 @@ it('R-07: confirmação da recusa perdida preserva incerteza sem repetir criaç�
     recusado: true,
   });
   const executar = portas.executar;
-  portas.executar = vi.fn(async (transporte) => {
+  portas.executar = vi.fn(async (transporte, funcao) => {
     if (
       (transporte.entrada.atestado as { operacao: string }).operacao ===
       'api.confirmar_acesso_gerenciado'
     )
       throw new Error('resposta perdida');
-    return executar(transporte);
+    return executar(transporte, funcao);
   });
   const resposta = await operarAcessosNativo(pedido(), { operacao: 'criar', entrada }, portas);
   expect((await resposta.json()).erro.codigo).toBe('pendencia_externa');
@@ -259,4 +259,167 @@ it('revogação após reserva impede efeito Auth', async () => {
     503,
   );
   expect(portas.auth.criar).not.toHaveBeenCalled();
+});
+
+// ── Orca 27: revogar e reativar conta ─────────────────────────────────────────────────────
+const revogador = '55555555-5555-4555-8555-555555555555';
+/** Banco de mentira só para revogação: guarda o histórico com o motivo cifrado recebido. */
+function bancoRevogacao(opcoes: { erro?: string } = {}) {
+  const historico: { evento_id: string; motivo_cifrado: unknown }[] = [];
+  const funcoes: string[] = [];
+  portas.executar = vi.fn(async (transporte, funcao) => {
+    tramas.push(transporte);
+    funcoes.push(funcao);
+    const dados = transporte.entrada;
+    const operacao = (dados.atestado as { operacao: string }).operacao;
+    const req = dados.request_id;
+    if (opcoes.erro) return { ok: false, erro: { codigo: opcoes.erro }, request_id: req };
+    if (
+      operacao === 'api.revogar_acesso_gerenciado' ||
+      operacao === 'api.reativar_acesso_gerenciado'
+    ) {
+      const revogar = operacao === 'api.revogar_acesso_gerenciado';
+      registro = { ...registro, estado: revogar ? 'revogado' : 'ativo' };
+      if (revogar)
+        historico.push({
+          evento_id: dados.evento_id as string,
+          motivo_cifrado: dados.motivo_cifrado,
+        });
+      return {
+        ok: true,
+        repeticao: false,
+        dados: { ...registro, ...(revogar ? { sessoes_encerradas: 2 } : {}) },
+        request_id: req,
+      };
+    }
+    if (operacao === 'api.consultar_revogacoes_acesso') {
+      const ultimo = historico.at(-1);
+      return {
+        ok: true,
+        repeticao: false,
+        dados: {
+          itens:
+            registro.estado === 'revogado' && ultimo
+              ? [
+                  {
+                    operacao_id: operacaoId,
+                    evento_id: ultimo.evento_id,
+                    revogado_em: '2026-12-05T10:00:00Z',
+                    revogado_por_usuario_id: revogador,
+                    motivo_cifrado: ultimo.motivo_cifrado,
+                  },
+                ]
+              : [],
+        },
+        request_id: req,
+      };
+    }
+    return {
+      ok: true,
+      repeticao: false,
+      dados: { itens: [registro], proximo_cursor: null },
+      request_id: req,
+    };
+  });
+  return { historico, funcoes };
+}
+const mudar = (entradaMudanca: unknown) =>
+  operarAcessosNativo(
+    pedido(),
+    { operacao: 'mudar_situacao', operacao_id: operacaoId, entrada: entradaMudanca },
+    portas,
+  );
+
+it('revogar: motivo só cifrado (histórico e evento, AAD distintos) e a resposta traz quem, quando e motivo', async () => {
+  registro = { ...registro, estado: 'ativo' };
+  const { historico, funcoes } = bancoRevogacao();
+  const resposta = await mudar({ acao: 'revogar', motivo: 'Desligamento fictício' });
+  expect(resposta.status).toBe(200);
+  const corpo = await resposta.json();
+  expect(corpo.dados).toMatchObject({
+    estado: 'revogado',
+    sessoes_encerradas: 2,
+    revogacao: { por_usuario_id: revogador, motivo: 'Desligamento fictício' },
+  });
+  expect(funcoes).toEqual([
+    'revogacao_acesso_gerenciado_privado',
+    'revogacao_acesso_gerenciado_privado',
+  ]);
+  expect(JSON.stringify(tramas)).not.toContain('Desligamento fictício');
+  const pedidoRevogar = (tramas[0] as { entrada: Record<string, unknown> }).entrada;
+  const evento = pedidoRevogar.evento_id as string;
+  // O envelope do evento não abre como motivo do histórico (e vice-versa).
+  await expect(
+    cifra.decifrar(pedidoRevogar.motivo_evento_cifrado as never, {
+      tabela: 'identidade.revogacao_acesso_gerenciado',
+      registro_id: evento,
+      campo: 'motivo',
+      formato: 1,
+    }),
+  ).rejects.toThrow();
+  expect(
+    await cifra.decifrar(pedidoRevogar.motivo_evento_cifrado as never, {
+      tabela: 'auditoria.evento',
+      registro_id: evento,
+      campo: 'motivo',
+      formato: 1,
+    }),
+  ).toBe('Desligamento fictício');
+  expect(historico).toHaveLength(1);
+});
+it('revogar: perfil não administrativo (CM é profissional) recebe 403 antes de cifra e banco', async () => {
+  bancoRevogacao();
+  portas.autorizar = vi.fn(async () => ({
+    estado: 'autorizado' as const,
+    identidade: { usuario_id: ator, session_id: sessao, perfil: 'profissional' },
+  }));
+  expect((await mudar({ acao: 'revogar', motivo: 'Tentativa do CM' })).status).toBe(403);
+  expect(portas.executar).not.toHaveBeenCalled();
+});
+it('revogar: corpo inválido não chega ao banco', async () => {
+  bancoRevogacao();
+  for (const corpo of [
+    { acao: 'revogar', motivo: '   ' },
+    { acao: 'apagar', motivo: 'x' },
+    { acao: 'revogar', motivo: 'x', usuario_id: ator },
+  ])
+    expect((await mudar(corpo)).status).toBe(422);
+  expect(portas.executar).not.toHaveBeenCalled();
+});
+it('revogar: última Administradora e conta técnica viram conflito, sem detalhe', async () => {
+  for (const codigo of ['ultima_administradora', 'conta_protegida', 'conflito']) {
+    bancoRevogacao({ erro: codigo });
+    const resposta = await mudar({ acao: 'revogar', motivo: 'Fictício' });
+    expect(resposta.status).toBe(409);
+    expect((await resposta.json()).erro.codigo).toBe('conflito');
+  }
+});
+it('revogar a própria conta: a sessão cai na mesma transação e a resposta é 401', async () => {
+  registro = { ...registro, estado: 'ativo' };
+  bancoRevogacao();
+  let chamadas = 0;
+  portas.autorizar = vi.fn(async () =>
+    ++chamadas <= 2
+      ? {
+          estado: 'autorizado' as const,
+          identidade: { usuario_id: ator, session_id: sessao, perfil: 'administrador' },
+        }
+      : { estado: 'nao_autenticado' as const },
+  );
+  const resposta = await mudar({ acao: 'revogar', motivo: 'Saída fictícia' });
+  expect(resposta.status).toBe(401);
+  expect(registro.estado).toBe('revogado');
+});
+it('reativar: devolve a conta sem revogação e a lista só consulta revogações quando há revogada', async () => {
+  registro = { ...registro, estado: 'ativo' };
+  const { funcoes } = bancoRevogacao();
+  await mudar({ acao: 'revogar', motivo: 'Fictício' });
+  const lista = await operarAcessosNativo(pedido(), { operacao: 'listar' }, portas);
+  const itens = (await lista.json()).dados.itens;
+  expect(itens[0]).toMatchObject({ estado: 'revogado', revogacao: { motivo: 'Fictício' } });
+  const reativada = await mudar({ acao: 'reativar', motivo: 'Retorno fictício' });
+  expect((await reativada.json()).dados).toMatchObject({ estado: 'ativo' });
+  funcoes.length = 0;
+  await operarAcessosNativo(pedido(), { operacao: 'listar' }, portas);
+  expect(funcoes).toEqual(['acesso_gerenciado_privado']);
 });

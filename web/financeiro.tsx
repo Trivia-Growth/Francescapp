@@ -433,13 +433,15 @@ const PERFIS_EQUIPE: Record<CatalogoFinanceiro['equipe'][number]['perfil'], stri
   financeiro: 'Financeiro',
 };
 
-/** Quem pode ter valor e turno: profissionais, inclusive quem saiu ou virou conta do
- *  Financeiro, para o histórico continuar consultável. A marca no rótulo diz quem não recebe
- *  lançamento novo. */
-function opcoesProfissionais(catalogo?: EstadoCatalogo) {
+/** Profissionais inativos e contas Financeiro com atuação comprovada aparecem como histórico. */
+export function opcoesProfissionais(catalogo?: EstadoCatalogo) {
   return catalogo?.ciclo.fase === 'ok'
     ? catalogo.ciclo.dados.equipe
-        .filter((pessoa) => pessoa.perfil !== 'administrador')
+        .filter(
+          (pessoa) =>
+            pessoa.perfil === 'profissional' ||
+            (pessoa.perfil === 'financeiro' && pessoa.tem_historico_profissional === true),
+        )
         .map((pessoa) => ({
           valor: pessoa.usuario_id,
           rotulo:
@@ -1028,19 +1030,11 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
                 </MarcaEstado>
               }
             >
-              {/* Pares rotulados (SC-VIS-025-B): turno e data continuam distinguíveis no
-                  estreito, sem depender de texto corrido. */}
               <dl className="financeiro-pares">
                 <div>
-                  <dt>Turno</dt>
-                  <dd>{linha.turno_id}</dd>
+                  <dt>{linha.data ? 'Encerramento do turno' : 'Turno'}</dt>
+                  <dd>{linha.data ? instanteLegivel(linha.data, true) : 'Em andamento'}</dd>
                 </div>
-                {linha.data ? (
-                  <div>
-                    <dt>Data</dt>
-                    <dd>{instanteLegivel(linha.data)}</dd>
-                  </div>
-                ) : null}
               </dl>
             </Linha>
           ))
@@ -1075,6 +1069,7 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
 const PainelMensal = lazy(() =>
   import('./financeiro-receita.js').then((m) => ({ default: m.PainelMensal })),
 );
+const PainelNotasFiscais = lazy(() => import('./financeiro-notas-fiscais.js'));
 const PainelFamilias = lazy(() =>
   import('./financeiro-receita.js').then((m) => ({ default: m.PainelFamilias })),
 );
@@ -1095,7 +1090,8 @@ export function TelaFinanceiro({
   servico,
   profissionalPadrao,
   casoPadrao,
-}: { servico: ServicoFinanceiro } & Contexto) {
+  contaFinanceiro = false,
+}: { servico: ServicoFinanceiro; contaFinanceiro?: boolean } & Contexto) {
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
     identidade ? retomadaFinanceiro.ler(identidade) : undefined,
@@ -1103,11 +1099,18 @@ export function TelaFinanceiro({
   // O endereço escolhe a aba quando a pede (lateral da conta do Financeiro, fatia 7); sem
   // pedido, vale a aba retomada.
   const receita = servico.receita;
-  const abas = receita ? [...ABAS_RECEITA, ...ABAS] : ABAS;
+  const notasFiscais = servico.notasFiscais;
+  const abas = receita ? [...ABAS_RECEITA, ...ABAS] : [...ABAS];
+  if (notasFiscais && receita) abas.push({ id: 'notas-fiscais', rotulo: 'Notas fiscais' });
   const [aba, definirAba] = useState<IdAba>(() => {
-    const pedida = abaDaRotaFinanceira(window.location.hash) ?? retomado?.aba ?? 'valores';
-    return abas.some((item) => item.id === pedida) ? pedida : 'valores';
+    const inicial = contaFinanceiro && receita ? 'mensal' : 'valores';
+    const preferencias = [abaDaRotaFinanceira(window.location.hash), retomado?.aba];
+    return preferencias.find((id) => abas.some((item) => item.id === id)) ?? inicial;
   });
+  useEffect(() => {
+    // A lateral da conta Financeiro também precisa anunciar a aba escolhida na entrada.
+    if (contaFinanceiro && !abaDaRotaFinanceira(window.location.hash)) registrarAbaNoEndereco(aba);
+  }, [aba, contaFinanceiro]);
   // A linha do mês abre o extrato da família já consultado; `vez` remonta o painel.
   const [familia, definirFamilia] = useState(() => ({
     caso: retomado?.familias?.caso ?? '',
@@ -1130,10 +1133,15 @@ export function TelaFinanceiro({
     () =>
       assinarRota(() => {
         const pedida = abaDaRotaFinanceira(window.location.hash);
-        if (pedida && !gravandoRef.current && (receita || !['mensal', 'familias'].includes(pedida)))
+        if (
+          pedida &&
+          !gravandoRef.current &&
+          (receita || !['mensal', 'familias', 'notas-fiscais'].includes(pedida)) &&
+          (pedida !== 'notas-fiscais' || notasFiscais)
+        )
           definirAba(pedida);
       }),
-    [receita],
+    [receita, notasFiscais],
   );
   const lembrar = (mudanca: Partial<Retomada>) => {
     if (!identidade) return;
@@ -1202,6 +1210,17 @@ export function TelaFinanceiro({
                   casoInicial={familia.caso}
                   consultarAoAbrir={familia.vez > 0}
                   competenciaInicial={familia.competencia}
+                  aoGravar={aoGravarReceita}
+                />
+              </Suspense>
+            ) : item.id === 'notas-fiscais' && notasFiscais && receita ? (
+              <Suspense fallback={<Esqueleto ocupado>{null}</Esqueleto>}>
+                <PainelNotasFiscais
+                  notas={notasFiscais}
+                  receita={receita}
+                  consultarApuracao={servico.consultarApuracao}
+                  catalogo={contexto.catalogo}
+                  competenciaInicial={competenciaAtual()}
                   aoGravar={aoGravarReceita}
                 />
               </Suspense>

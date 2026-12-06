@@ -371,21 +371,8 @@
   padding-block-start: 0;
 }
 
-body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
-  .casca-contexto:has(> #crumb-paciente:only-child) {
-  display: none;
-}
-
-body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
-  #titulo-casca:not(:focus) {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
+/* O título e o caminho da casca saem da vista no Portal: regra em `estilos/casca.css`, que
+   carrega com a casca, para valer desde a entrada da família. */
 
 .portal-familia [tabindex="-1"]:focus-visible {
   outline: 2px solid var(--color-francescato-foco);
@@ -680,4 +667,9 @@ body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]:not(:empty))
   border-radius: var(--radius-field);
   outline: 2px solid var(--color-francescato-ouro);
   outline-offset: 4px;
+}
+
+/* Item 27: a rede de cuidado ocupa a largura toda, abaixo das regiões. */
+.portal-familia-rede {
+  grid-column: 1 / -1;
 }

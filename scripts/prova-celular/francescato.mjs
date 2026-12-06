@@ -24,10 +24,11 @@ import {
   exigeTransporteFixture,
   fluxoFixture,
   objetivo,
-  obterResposta,
   recorte,
   transporteFixtureValido,
 } from './francescato-fixture.mjs';
+import { id } from '../../web/fixtures/comum.ts';
+import { iniciarDetalhe, responderDetalhe } from './detalhe-francescato-fixture.mjs';
 
 const [build, saida, modo, cenarioSelecionado] = process.argv.slice(2);
 const interacoesDoVinculo = [
@@ -44,7 +45,6 @@ const interacoes = [
   'retorno-paginado',
   'retorno-atencao',
   'acesso-negado',
-  'familia-com-vinculo',
   'familia-sem-vinculo',
   'casos-administrador',
   'resumo-lento',
@@ -78,6 +78,12 @@ const rotas = {
     acao: fila,
     resumo: '#home-view .francescato-resumo dd strong',
   },
+  // Central da Administradora (J3): a primeira ação é abrir os casos.
+  central: {
+    hash: '#home',
+    estrutura: '#home-saudacao',
+    acao: '#home-view a[href="#carteira"]',
+  },
   casos: {
     hash: '#carteira',
     estrutura: '#lista-view :is(#list-status, #scope-description, [data-titulo-carteira])',
@@ -100,6 +106,65 @@ const rotas = {
     acao: '#casca-orientacao-familiar p',
   },
 };
+
+/* Leituras auxiliares que a casca e as telas fazem desde o #181 (Detalhe), o J9 (revisão do
+ * plano), o J4a (Meus casos), o J11 (relatório mensal) e o J13 (tour): respostas mínimas e
+ * válidas, para que a asserção "Requisições sem fixture" continue pegando leitura nova de
+ * verdade. Cada uma tem prova própria (`estados-restantes.mjs`, `*-conectad*.ts`). */
+function respostaAuxiliar(caminho, metodo, perfil) {
+  if (metodo !== 'GET') return undefined;
+  const sucesso = (dados) => ({ status: 200, corpo: { dados, request_id: id(99, 7) } });
+  if (caminho === '/api/tour')
+    return sucesso({
+      ativo: false,
+      tour:
+        perfil === 'familia'
+          ? 'familia'
+          : perfil === 'administrador'
+            ? 'administrador'
+            : 'case_manager',
+      estado: null,
+    });
+  if (perfil === 'familia') return undefined;
+  if (/^\/api\/pacientes\/[\da-f-]{36}\/retrato-equipe$/.test(caminho))
+    return sucesso({ foto: null });
+  if (/^\/api\/pacientes\/[\da-f-]{36}\/previa-relatos$/.test(caminho)) return sucesso([]);
+  if (caminho === '/api/revisoes-plano/lembretes') return sucesso([]);
+  if (caminho === '/api/relatorios-mensais/lembretes') return sucesso([]);
+  if (caminho === '/api/meus-casos')
+    return sucesso({ motivos_disponiveis: false, revisao_disponivel: false, casos: [] });
+  // Central da Administradora (J3): prova própria em `central-atencao-conectada.ts`.
+  if (caminho === '/api/operacao/atencao')
+    return sucesso({ dias_sem_registro: 7, total: 0, proximo_cursor: null, casos: [] });
+  if (caminho === '/api/operacao/indicadores')
+    return sucesso({
+      data: '2026-12-05',
+      casos: { total: 0, por_situacao: {}, sem_situacao: 0, por_etapa: null },
+      turnos: { previstos_hoje: 0, em_andamento: 0, encerrados_hoje: 0, nao_encerrados: 0 },
+      familia: { aguardando: 0, mais_antigo: null, respondidos_30d: 0, mediana_dias_30d: null },
+    });
+  return undefined;
+}
+
+/* Blocos da Visão (#181) que a fixture do Detalhe só responde para `caso`. Para outro caso
+ * autorizado (a segunda página da carteira), a mesma forma, pelo mesmo caminho do Detalhe. */
+const blocosDaVisao =
+  /^\/api\/(casos|pacientes)\/([\da-f-]{36})\/(etapa|andamento|documentos|linha-tempo|rede-cuidado)$/;
+
+/** Fixture do roteiro, depois a do Detalhe (#181), que cai na de conteúdo e na do roteiro. */
+function responder(url, metodo, cenario) {
+  const perfil = cenario.perfil ?? 'profissional';
+  const detalhe = { ...iniciarDetalhe(perfil), ...cenario };
+  const resposta =
+    respostaAuxiliar(url.pathname, metodo, perfil) ?? responderDetalhe(url, metodo, detalhe);
+  const bloco = blocosDaVisao.exec(url.pathname);
+  if (bloco && bloco[2] !== caso.id && (!resposta || resposta.status === 404)) {
+    const doCaso = new URL(url);
+    doCaso.pathname = url.pathname.replace(bloco[2], caso.id);
+    return responderDetalhe(doCaso, metodo, detalhe);
+  }
+  return resposta;
+}
 
 const arredondar = (valor) => Math.round(valor * 10) / 10;
 function semId(caminho) {
@@ -275,7 +340,7 @@ function registrarRede(pagina, origem, cenario) {
 
       const geral = url.pathname === caminhoLista && recorte(url) === 'geral';
       const ordemDoPedido = geral ? ++ordemGeral : 0;
-      const resposta = obterResposta(url, pedido.method(), {
+      const resposta = responder(url, pedido.method(), {
         ...cenario,
         ordemGeral: ordemDoPedido,
       });
@@ -290,11 +355,6 @@ function registrarRede(pagina, origem, cenario) {
         await geralRetido.promise;
       if (cenario.extra === 'agenda-lenta-acao' && url.pathname === caminhoAgenda)
         await agendaRetida.promise;
-      if (
-        ['clique-em-voo', 'revogacao-em-voo'].includes(cenario.extra) &&
-        url.pathname === caminhoResumo
-      )
-        await resumoRetido.promise;
       if (
         interacoesDoVinculo.includes(cenario.extra) &&
         url.pathname === caminhoVinculo(casoForaDaPagina.id)
@@ -348,7 +408,11 @@ function registrarRede(pagina, origem, cenario) {
 
 async function medirFase(pagina, rede, nome, alvo, desde, formato) {
   await pagina.waitForFunction(() => !!window.provaFrancescato.fase.marcas.acao);
-  if (alvo === 'ficha') await pagina.getByText(objetivo, { exact: false }).first().waitFor();
+  if (alvo === 'ficha') {
+    // A Visão lê cada bloco quando ele chega perto da vista (carregamento progressivo).
+    await pagina.locator('[data-bloco="objetivos"]').scrollIntoViewIfNeeded();
+    await pagina.getByText(objetivo, { exact: false }).first().waitFor();
+  }
   await rede.estabilizar();
   const resultado = await pagina.evaluate(() => {
     const { fase, deslocamentos } = window.provaFrancescato;
@@ -577,9 +641,21 @@ async function verificarResumo(pagina, entrada, perfil) {
     administrador ? 'Casos ativos' : 'Total de casos na carteira',
   );
   await total.waitFor();
-  const medir = async (rotulo) => Number(await indicador(pagina, alvo, rotulo).textContent());
+  // Os indicadores contam de zero até o valor em 500 ms na primeira exibição (VIS-039, #240):
+  // lê o número depois de ele parar de mudar.
+  const lerFinal = async (alvoNumero) => {
+    let anterior = Number.NaN;
+    for (let tentativa = 0; tentativa < 40; tentativa += 1) {
+      const atual = Number(await alvoNumero.textContent());
+      if (atual === anterior) return atual;
+      anterior = atual;
+      await esperar(100);
+    }
+    return anterior;
+  };
+  const medir = (rotulo) => lerFinal(indicador(pagina, alvo, rotulo));
   const retornos = indicador(pagina, alvo, 'Casos aguardando retorno de encaminhamento');
-  assert.equal(Number(await total.textContent()), administrador ? 21 : 25);
+  assert.equal(await lerFinal(total), administrador ? 21 : 25);
   assert.equal(await medir('Casos com pendência aberta'), 22);
   assert.equal(await medir('Cadastros na semana'), 2);
   const distribuicao = pagina.getByRole('region', { name: 'Distribuição por situação' });
@@ -596,11 +672,11 @@ async function verificarResumo(pagina, entrada, perfil) {
       assert.equal(await distribuicao.getByText('26', { exact: true }).count(), 1);
     }
   } else {
-    assert.equal(Number(await retornos.textContent()), 2);
+    assert.equal(await lerFinal(retornos), 2);
     assert.equal(await distribuicao.count(), 0);
     assert.equal(await indicador(pagina, alvo, 'Casos ativos').count(), 0);
   }
-  return Number(await total.textContent());
+  return lerFinal(total);
 }
 
 async function medirInteracao(pagina, rede, cenario, formato, medir) {
@@ -636,8 +712,9 @@ async function medirInteracao(pagina, rede, cenario, formato, medir) {
   assert.equal(gerais().length, 1, 'A Home abriu uma leitura geral');
   assert.equal(gerais()[0].estado, 'pendente', 'O GET geral ainda está em voo');
   const resumos = () => rede.rede.filter(({ caminho }) => caminho === caminhoResumo);
+  // Desde o #207, Seu dia só pede os recortes da carteira depois do resumo e dos avisos: o
+  // resumo já respondeu quando o GET geral está em voo.
   await esperarEstado(() => resumos().length > 0, 'A Home abriu a leitura agregada');
-  assert.equal(resumos()[0].estado, 'pendente', 'O resumo ainda está em voo');
   if (cenario.extra === 'clique-em-voo') {
     await interagir(atalho, 'casos', formato);
     await pagina.waitForURL('**/#carteira');
@@ -653,8 +730,8 @@ async function medirInteracao(pagina, rede, cenario, formato, medir) {
     assert.equal(gerais().length, 1, 'Casos não repete o GET geral');
     assert.equal(gerais()[0].metodo, 'GET');
     assert.equal(gerais()[0].status, 200);
-    assert.equal(resumos().length, 1, 'Casos adota o resumo em voo quando o painel o consome');
-    assert.equal(resumos()[0].status, 200);
+    assert.ok(resumos().length >= 1, 'Casos mostra o resumo já lido pela Home');
+    assert.ok(resumos().every(({ status }) => status === 200));
     if (formato.width === 390) {
       const { ponteiros } = abertura.intencao;
       assert.ok(
@@ -696,6 +773,11 @@ async function medirInteracao(pagina, rede, cenario, formato, medir) {
 async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
   const ficha = pagina.locator('#ficha-view');
   const objetivoDaFicha = ficha.getByText(objetivo, { exact: false }).first();
+  // A Visão lê o Plano quando o bloco chega perto da vista (carregamento progressivo).
+  const esperarObjetivoDaFicha = async () => {
+    await ficha.locator('[data-bloco="objetivos"]').scrollIntoViewIfNeeded();
+    await objetivoDaFicha.waitFor();
+  };
   const linhaAlvo = pagina.locator(`${linha}[data-paciente-id="${casoForaDaPagina.id}"]`);
   await pagina.locator(linha).first().waitFor();
   assert.equal(await linhaAlvo.count(), 0, 'O caso só aparece na página seguinte');
@@ -706,11 +788,13 @@ async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
   const status = revogado ? 403 : cenario.extra === 'vinculo-sessao-expirada' ? 401 : 200;
   const leituraAnterior = () => rede.rede.find(({ caminho }) => caminho === semId(planoDoCaso));
   if (revogado) {
+    // O Plano só lê quando o bloco chega perto da vista (carregamento progressivo, #256).
+    await ficha.locator('[data-bloco="objetivos"]').scrollIntoViewIfNeeded();
     await esperarEstado(() => Boolean(leituraAnterior()), 'A seção abriu uma leitura em voo');
     assert.equal(leituraAnterior().estado, 'pendente');
     cenario.vinculoRevogado = true;
   } else {
-    await objetivoDaFicha.waitFor();
+    await esperarObjetivoDaFicha();
     await rede.estabilizar();
   }
   const desde = rede.rede.length;
@@ -734,7 +818,7 @@ async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
 
   if (status === 200) {
     await ficha.waitFor();
-    await objetivoDaFicha.waitFor();
+    await esperarObjetivoDaFicha();
   } else {
     if (status === 401) {
       await pagina.locator('#login-view').waitFor();
@@ -772,8 +856,12 @@ async function medirRevalidacaoDoVinculo(pagina, rede, cenario, formato) {
   };
 }
 
-async function executar(navegador, origem, formato, cenario, entrada, jornada) {
-  const perfil = cenario.perfil ?? 'profissional';
+async function executar(navegador, origem, formato, cenarioPedido, entrada, jornada) {
+  const perfil = cenarioPedido.perfil ?? 'profissional';
+  // Desde o J10 (#229) o Profissional sem caso sob responsabilidade abre no Hoje; a fila de
+  // "Casos que precisam de atenção" que este roteiro mede é o Seu dia do Case Manager.
+  const cenario =
+    perfil === 'profissional' ? { funcao: 'case_manager', ...cenarioPedido } : cenarioPedido;
   const dispositivo = formato.width === 390;
   const contexto = await navegador.newContext({
     viewport: formato,
@@ -832,7 +920,10 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         caminhoListaFamiliar,
         ...(comVinculo ? [`${caminhoListaFamiliar}/:id`] : []),
       ];
-      const consultas = fase.requisicoes.filter(({ tipo }) => tipo === 'api');
+      // O tour (J13) lê só a marca da própria pessoa e tem prova própria (`tour-conectado.ts`).
+      const consultas = fase.requisicoes.filter(
+        ({ tipo, caminho }) => tipo === 'api' && caminho !== '/api/tour',
+      );
       assert.deepEqual(
         new Set(consultas.map(({ caminho }) => caminho)),
         new Set(rotasPermitidas),
@@ -906,7 +997,11 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         if (cenario.extra === 'resumo-lento') {
           fria.resumo.resposta = resumos[0].resposta;
           fria.resumo.acaoAntesDaResposta = fria.marcos.acao.ms < resumos[0].resposta;
-          assert.ok(fria.resumo.acaoAntesDaResposta, 'A ação fica disponível antes do resumo');
+          // Em Seu dia a fila sai depois do resumo, por requisito (`priorizar-seu-dia-login`).
+          if (entrada === 'casos')
+            assert.ok(fria.resumo.acaoAntesDaResposta, 'A ação fica disponível antes do resumo');
+          else
+            assert.ok(!fria.resumo.acaoAntesDaResposta, 'Seu dia libera a fila depois do resumo');
         }
       }
       if (cenario.extra === 'sessao-lenta') {
@@ -960,7 +1055,10 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
         const recuperacao = await medir('recuperar-resumo', entrada, inicio);
         assert.deepEqual(
           recuperacao.requisicoes
-            .filter(({ tipo }) => tipo === 'api')
+            .filter(
+              ({ tipo, caminho }) =>
+                tipo === 'api' && caminho !== '/api/relatorios-mensais/lembretes',
+            )
             .map(({ caminho, metodo, status }) => [caminho, metodo, status]),
           [[caminhoResumo, 'GET', 200]],
         );
@@ -969,8 +1067,8 @@ async function executar(navegador, origem, formato, cenario, entrada, jornada) {
       }
       if (cenario.extra === 'casos-administrador') {
         let desde = rede.rede.length;
-        await interagir(pagina.locator('a[href="#home"]:visible').first(), 'home', formato);
-        await medir('home-administrador', 'home', desde);
+        await interagir(pagina.locator('a[href="#home"]:visible').first(), 'central', formato);
+        await medir('home-administrador', 'central', desde);
         desde = rede.rede.length;
         await interagir(pagina.locator(atalhos).first(), 'casos', formato);
         const chegada = await medir('casos-administrador-por-home', 'casos', desde);
@@ -1224,7 +1322,8 @@ try {
         await verificar(formato, 'retorno-atencao', 'casos');
         await verificar(formato, 'acesso-negado', 'ficha', false, 'administrador');
         await verificar(formato, 'casos-administrador', 'casos', false, 'administrador');
-        await verificar(formato, 'familia-com-vinculo', 'familia', false, 'familia');
+        // A família com vínculo abre no Portal (#182), que tem roteiro e dublê próprios
+        // (`portal-familia.pw.ts`, `portal-familia-fixture-ui.mjs`).
         await verificar(formato, 'familia-sem-vinculo', 'familiaSemVinculo', false, 'familia');
         for (const extra of ['resumo-lento', 'resumo-falha']) {
           await verificar(formato, extra, 'home');

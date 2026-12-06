@@ -33,6 +33,7 @@ import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { hashFicha, type PontosPortalFamiliar } from './ficha-paciente.js';
 import './estilos/portal-familia.css';
 import { AvisosFamilia, type AcessoAvisosFamilia } from './avisos-familia.js';
+import { SecaoRedeFamilia, type AcessoRedeFamilia } from './rede-familia.js';
 
 type Publicacao = FeedPortalFamilia['itens'][number];
 
@@ -78,6 +79,8 @@ type ObjetivosPortalFamilia = {
 
 export type AcessoPortalFamilia = {
   avisos?: AcessoAvisosFamilia;
+  /** Item 27: rede publicada para a família (ecomapa). */
+  rede?: AcessoRedeFamilia;
   consultarAcompanhamento: (sinal: AbortSignal) => Promise<AcompanhamentoFamilia>;
   consultarUltimoTurno: (sinal: AbortSignal) => Promise<UltimoTurnoCompartilhado>;
   consultarFeed: (sinal: AbortSignal, cursor?: string) => Promise<FeedPortalFamilia>;
@@ -783,6 +786,9 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
           ) : null}
         </div>
       </div>
+      {acesso.rede && !escopoIncerto ? (
+        <SecaoRedeFamilia key={pacienteId} acesso={acesso.rede} />
+      ) : null}
     </div>
   );
 }

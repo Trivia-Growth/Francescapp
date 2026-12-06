@@ -3,9 +3,11 @@ import {
   acessoSchema,
   criarAcessoSchema,
   listaAcessosSchema,
+  mudarSituacaoAcessoSchema,
   solicitarConfirmacaoInternaSchema,
   verificarConfirmacaoInternaSchema,
   type CriarAcesso,
+  type MudarSituacaoAcesso,
 } from '../packages/contracts/src/acessos.ts';
 import {
   erroRespostaSchema,
@@ -78,7 +80,7 @@ export function criarServicoAcessosHttp(identidadeAtual: () => Identidade | null
   async function enviar<T>(
     caminho: string,
     schema: z.ZodType<T>,
-    corpo?: CriarAcesso,
+    corpo?: CriarAcesso | MudarSituacaoAcesso,
     chave?: string,
   ): Promise<T> {
     const identidade = verificar();
@@ -101,12 +103,8 @@ export function criarServicoAcessosHttp(identidadeAtual: () => Identidade | null
           Accept: 'application/json',
           'x-sessao': identidade.session_id,
           'x-fluxo': fluxo,
-          ...(corpo
-            ? {
-                'Content-Type': 'application/json',
-                'x-chave-idempotencia': uuidSchema.parse(chave),
-              }
-            : {}),
+          ...(corpo ? { 'Content-Type': 'application/json' } : {}),
+          ...(chave ? { 'x-chave-idempotencia': uuidSchema.parse(chave) } : {}),
         },
         ...(corpo ? { body: JSON.stringify(corpo) } : {}),
         credentials: 'same-origin',
@@ -144,6 +142,13 @@ export function criarServicoAcessosHttp(identidadeAtual: () => Identidade | null
       enviar('/api/acessos', acessoSchema, criarAcessoSchema.parse(entrada), chave),
     consultarOperacao: (id: string) =>
       enviar(`/api/acessos/operacoes/${uuidSchema.parse(id)}`, acessoSchema.nullable()),
+    /** Revogar ou reativar a conta. Sem repetição automática: o resultado incerto é conferido. */
+    mudarSituacao: (id: string, entrada: MudarSituacaoAcesso) =>
+      enviar(
+        `/api/acessos/operacoes/${uuidSchema.parse(id)}`,
+        acessoSchema,
+        mudarSituacaoAcessoSchema.parse(entrada),
+      ),
     desmontar() {
       ativa = false;
       for (const controle of controles) controle.abort();

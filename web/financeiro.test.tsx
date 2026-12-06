@@ -12,6 +12,7 @@ import type { ServicoFinanceiro } from './servico-financeiro-http';
 const profissional = '10000000-0000-4000-8000-000000000001';
 const caso = '20000000-0000-4000-8000-000000000002';
 const despesa = '30000000-0000-4000-8000-000000000003';
+const financeiroSemHistorico = '30000000-0000-4000-8000-000000000004';
 const catalogoFicticio = {
   equipe: [
     {
@@ -20,7 +21,20 @@ const catalogoFicticio = {
       perfil: 'profissional' as const,
       ativo: true,
     },
-    { usuario_id: despesa, nome: 'Bia Fictícia', perfil: 'financeiro' as const, ativo: true },
+    {
+      usuario_id: despesa,
+      nome: 'Bia Fictícia',
+      perfil: 'financeiro' as const,
+      ativo: true,
+      tem_historico_profissional: true,
+    },
+    {
+      usuario_id: financeiroSemHistorico,
+      nome: 'Dani Fictícia',
+      perfil: 'financeiro' as const,
+      ativo: true,
+      tem_historico_profissional: false,
+    },
     { usuario_id: caso, nome: 'Edi Fictícia', perfil: 'administrador' as const, ativo: true },
   ],
   casos: [{ paciente_id: caso, nome: 'Gabriel Fictício' }],
@@ -281,7 +295,7 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
     expect(raiz.textContent).not.toMatch(/R\$/);
   });
 
-  it('a apuração não mostra total antes da consulta e mostra o instante depois', async () => {
+  it('a apuração não mostra total antes da consulta e identifica os turnos pela situação ou horário de encerramento', async () => {
     const raiz = document.createElement('div');
     const consultarApuracao = vi.fn(async () => ({
       origem: 'consulta_aberta' as const,
@@ -289,9 +303,26 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
       profissional_usuario_id: profissional,
       periodo_inicio: '2026-11-01',
       periodo_fim: '2026-11-30',
-      linhas: [],
+      linhas: [
+        {
+          turno_id: '00000000-0000-4000-8000-000000000010',
+          profissional_usuario_id: profissional,
+          situacao: 'pendente_valor' as const,
+          data: '2026-11-19T01:15:00Z',
+          valor_centavos: null,
+          vigencia_id: null,
+        },
+        {
+          turno_id: '00000000-0000-4000-8000-000000000011',
+          profissional_usuario_id: profissional,
+          situacao: 'pendente_resolucao' as const,
+          data: null,
+          valor_centavos: null,
+          vigencia_id: null,
+        },
+      ],
       total_centavos: 0,
-      pendentes: 0,
+      pendentes: 2,
     }));
     montarFinanceiro(raiz, servicoFalso({ consultarApuracao } as Partial<ServicoFinanceiro>), {
       profissionalPadrao: profissional,
@@ -300,7 +331,9 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
     expect(raiz.textContent).not.toMatch(/R\$/);
     botao(raiz, 'Apurar período').click();
     await vi.waitFor(() => expect(raiz.textContent).toContain('19/11/2026 às 09:00:10'));
-    expect(raiz.textContent).toContain('Nenhum turno no período consultado.');
+    expect(raiz.textContent).toContain('18/11/2026 às 22:15:00');
+    expect(raiz.textContent).toContain('Em andamento');
+    expect(raiz.textContent).not.toContain('00000000-0000-4000-8000-00000000001');
   });
 });
 
@@ -616,7 +649,7 @@ describe('listas por nome no financeiro (fatia 7)', () => {
     const listarValores = vi.fn(async () => []);
     montarFinanceiro(raiz, servicoFalso({ listarValores } as Partial<ServicoFinanceiro>));
     const lista = await escolha(raiz, 'Profissional');
-    // Administração fica fora; quem virou conta do Financeiro aparece como histórico.
+    // Financeiro aparece como histórico apenas quando o catálogo confirma atuação anterior.
     expect([...lista.options].map((opcao) => opcao.textContent)).toEqual([
       'Selecione',
       'Ana Fictícia',
@@ -626,6 +659,19 @@ describe('listas por nome no financeiro (fatia 7)', () => {
     fireEvent.change(lista, { target: { value: profissional } });
     botao(raiz, 'Consultar valores').click();
     await vi.waitFor(() => expect(listarValores).toHaveBeenCalledWith(profissional));
+  });
+
+  it('usa a mesma elegibilidade na Apuração e mantém Financeiro ativo nas despesas', async () => {
+    const raiz = document.createElement('div');
+    montarFinanceiro(raiz, servicoFalso());
+    abrirAba(raiz, 'Apuração');
+    expect(
+      [...(await escolha(raiz, 'Profissional')).options].map((opcao) => opcao.textContent),
+    ).toEqual(['Selecione', 'Ana Fictícia', 'Bia Fictícia (histórico)']);
+    abrirAba(raiz, 'Despesas do caso');
+    expect(
+      [...(await escolha(raiz, 'Responsável pela despesa')).options].map((opcao) => opcao.value),
+    ).toContain(financeiroSemHistorico);
   });
 
   it('falha dos nomes não vira lista vazia e oferece carregar de novo', async () => {

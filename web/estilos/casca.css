@@ -17,6 +17,27 @@ body:has(#patients-view:not([hidden])) > :is(main, #casca-barra) {
 body:has(#patients-view:not([hidden])) > main {
   min-height: 100dvh;
 }
+/* Portal da família: o acolhimento já diz onde a família está, então o título e o caminho da
+   barra saem da vista (continuam para o leitor de tela). Vale desde a entrada da família e
+   desde que a Ficha monta a estrutura do Portal, e não só quando o acolhimento chega: antes, a
+   barra crescia de 64 para 110 e 147 px e voltava a 64, empurrando a tela três vezes (CLS 0,27
+   medido a 390 px em 05/12/2026). Na espera pela lista de vínculos (`marcarEntradaFamiliar`) o
+   título sai mesmo com o foco que a casca põe nele ao abrir: é transitório, e o foco segue
+   para a Ficha. A escolha entre pessoas e o "sem vínculo" mantêm o título. */
+html[data-entrada-familiar-pendente] #titulo-casca,
+body:has(#ficha-view:not([hidden]) [data-portal-acolhimento]) #titulo-casca:not(:focus-visible) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body:has(#ficha-view:not([hidden]) [data-portal-acolhimento])
+  .casca-contexto:has(> #crumb-paciente:only-child) {
+  display: none;
+}
 body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 #cadastro-dialogo:not([open]),
 #workspace-feedback:empty {
@@ -37,15 +58,28 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   margin-block-start: var(--spacing-sistema-3);
   color: var(--color-sistema-texto-secundario);
 }
-#lista-view:has([data-escolha-familiar]) > div:has(> div > #scope-description) {
+#lista-view:has([data-escolha-familiar], [data-sem-acompanhamento]:not([hidden]))
+  > div:has(> div > #scope-description) {
   display: none !important;
 }
-#lista-view:has([data-escolha-familiar]) #workspace > section {
+#lista-view:has([data-escolha-familiar], [data-sem-acompanhamento]:not([hidden]))
+  #workspace
+  > section {
   display: flex;
   flex-direction: column;
 }
 #lista-view:has([data-escolha-familiar]) #casca-orientacao-familiar {
   order: -1;
+}
+#list-empty[data-sem-acompanhamento] {
+  order: -1;
+  margin-block-end: var(--spacing-sistema-4);
+}
+#list-empty[data-sem-acompanhamento] #list-empty-title {
+  display: none;
+}
+#workspace:has([data-sem-acompanhamento]:not([hidden])) #list-status:empty {
+  margin: 0;
 }
 #casca-orientacao-familiar [data-escolha-familiar] {
   margin: 0 0 var(--spacing-sistema-4);
@@ -150,7 +184,25 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   color: var(--color-sistema-texto-secundario);
   font-size: var(--text-meta);
 }
-.casca-busca-resultados > .casca-busca-grupo {
+.casca-busca-filtro {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sistema-2);
+  padding: var(--spacing-sistema-1) var(--spacing-sistema-3);
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--text-meta);
+}
+.casca-busca-filtro select,
+.casca-busca-tentar {
+  min-height: var(--spacing-alvo-toque);
+  padding-inline: var(--spacing-sistema-2);
+  border: var(--espessura-borda) solid var(--color-sistema-contorno);
+  border-radius: var(--radius-sistema-controle);
+  color: var(--color-sistema-texto);
+  background: var(--color-sistema-superficie);
+}
+.casca-busca-resultados .casca-busca-grupo {
+  padding-inline: var(--spacing-sistema-3);
   margin-block-start: var(--spacing-sistema-2);
   color: var(--color-francescato-dourado);
   font: 600 0.75rem / 1.3 var(--font-body);

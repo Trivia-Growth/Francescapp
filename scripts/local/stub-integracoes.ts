@@ -11,7 +11,8 @@
  *   devolve novo access_token; /revoke responde 200;
  * - google-apis    /oauth2/v3/certs: JWKS da chave deste stub; agenda primary/events: lista
  *   vazia, criação e consulta de evento fictício; drive: id fictício;
- * - openrouter     /api/v1/audio/transcriptions: texto fictício.
+ * - openrouter     /api/v1/audio/transcriptions: texto fictício;
+ *                  /api/v1/chat/completions: rascunho fictício do relatório mensal (J11).
  * Rota sem simulação → 501, nunca resposta inventada. `GET /__chamadas` devolve as chamadas
  * (método e caminho; nada de corpo, token ou credencial) e `DELETE /__chamadas` as zera.
  *
@@ -175,6 +176,24 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
         return req.socket.destroy();
       }
       return json(res, { text: 'transcrição fictícia' });
+    }
+    if (integracao === 'openrouter' && caminho === '/api/v1/chat/completions') {
+      for await (const _ of req) {
+        /* descarta o pacote fictício sem registrá-lo */
+      }
+      return json(res, {
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: {
+              role: 'assistant',
+              content:
+                // As notas imitam o modelo real em produção (05/12): o servidor as tira do texto.
+                'Rascunho fictício do relatório do mês, escrito pelo simulador local a partir dos registros publicados à família.\n\n---\n\n**Notas para revisão (não fazem parte do relatório)**\n- Nota fictícia só para quem revisa.',
+            },
+          },
+        ],
+      });
     }
     return json(res, { error: 'sem_simulacao' }, 501);
   });

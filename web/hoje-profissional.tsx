@@ -6,6 +6,7 @@ import type {
 } from '../packages/contracts/src/agenda-operacao.js';
 import { exigeNovoAcesso, mensagemFalha, semPermissao } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { PainelAgendaEditorial } from './home-profissional.js';
 import './hoje-profissional.css';
 
@@ -30,6 +31,7 @@ type Turnos = { itens: ItemAgendaOperacao[] } | { erro: unknown };
 
 // J5 fornece a projeção autorizada. O título da linha deve ser o tipo do compromisso.
 type CompromissoDoCaso = { id: string; tipo: string; inicio: string };
+export type AberturaRegistro = { pacienteId?: string };
 
 export type PropsHojeProfissional = {
   usuarioId: string;
@@ -37,7 +39,13 @@ export type PropsHojeProfissional = {
   lerAgenda(filtros: FiltrosAgendaOperacao, sinal: AbortSignal): Promise<ItemAgendaOperacao[]>;
   aoTurno(item: ItemAgendaOperacao): Promise<void>;
   acessoPerdido(erro: unknown): void;
-  registro(aoRecusarCaso: () => void): ReactNode;
+  registro(controle: {
+    abertura: AberturaRegistro | null;
+    aoAbrir(): void;
+    aoAbrirNoTurno?: () => void;
+    aoFechar(): void;
+    aoRecusarCaso(): void;
+  }): ReactNode;
   compromissos?: readonly CompromissoDoCaso[];
   meusCasos?: ReactNode;
   lembretesDeRevisao?: ReactNode;
@@ -72,6 +80,7 @@ export function HojeProfissional({
   const [turnos, definirTurnos] = useState<Turnos>();
   const [abrindo, definirAbrindo] = useState(false);
   const [falhaTurno, definirFalhaTurno] = useState('');
+  const [aberturaRegistro, definirAberturaRegistro] = useState<AberturaRegistro | null>(null);
   const atualizarTurnos = useCallback(() => {
     definirTurnos(undefined);
     definirAgora(new Date());
@@ -112,6 +121,9 @@ export function HojeProfissional({
   const emAndamento = itens.find((item) => item.tipo === 'aberto');
   const principal =
     emAndamento ?? previstos.find((item) => diaCivil.format(new Date(item.inicio)) <= hoje);
+  const abrirRegistroNoTurno = emAndamento
+    ? () => definirAberturaRegistro({ pacienteId: emAndamento.paciente_id })
+    : undefined;
   const proximos = previstos.filter(
     (item) =>
       item.id !== principal?.id &&
@@ -176,7 +188,9 @@ export function HojeProfissional({
               <Clock3 size={22} aria-hidden /> Meu turno
             </h3>
           </header>
-          {turnos === undefined ? <output>Consultando seu turno…</output> : null}
+          {turnos === undefined ? (
+            <EsperaComForma forma="linhas" rotulo="Consultando seu turno…" quantidade={1} />
+          ) : null}
           {turnos && 'erro' in turnos ? (
             <div>
               <p role="alert">{mensagemFalha(turnos.erro)}</p>
@@ -199,17 +213,24 @@ export function HojeProfissional({
                   <p>Passagem anterior com ciência pendente.</p>
                 ) : null}
               </div>
-              <Botao
-                peso="principal"
-                disabled={abrindo}
-                aoAtivar={() => void abrirTurno(principal)}
-              >
-                {abrindo
-                  ? 'Confirmando acesso…'
-                  : principal.tipo === 'aberto'
-                    ? 'Retomar turno'
-                    : 'Abrir turno'}
-              </Botao>
+              <div className="flex flex-wrap gap-sistema-2">
+                <Botao
+                  peso="principal"
+                  disabled={abrindo}
+                  aoAtivar={() => void abrirTurno(principal)}
+                >
+                  {abrindo
+                    ? 'Confirmando acesso…'
+                    : principal.tipo === 'aberto'
+                      ? 'Retomar turno'
+                      : 'Abrir turno'}
+                </Botao>
+                {principal.tipo === 'aberto' ? (
+                  <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
+                    Registrar neste turno
+                  </Botao>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {falhaTurno ? <p role="alert">{falhaTurno}</p> : null}
@@ -223,7 +244,13 @@ export function HojeProfissional({
               <NotebookPen size={22} aria-hidden /> Registrar atendimento
             </h3>
           </header>
-          {registro(atualizarTurnos)}
+          {registro({
+            abertura: aberturaRegistro,
+            aoAbrir: () => definirAberturaRegistro({}),
+            ...(abrirRegistroNoTurno ? { aoAbrirNoTurno: abrirRegistroNoTurno } : {}),
+            aoFechar: () => definirAberturaRegistro(null),
+            aoRecusarCaso: atualizarTurnos,
+          })}
         </section>
         <div
           className="hoje-profissional-turnos"

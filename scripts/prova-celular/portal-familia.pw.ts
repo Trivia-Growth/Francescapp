@@ -30,12 +30,18 @@ test('zero vínculos orienta e vários exigem uma escolha antes de qualquer GET 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('Servidor local necessário.');
-  const vazio = await browser.newContext({ serviceWorkers: 'block' });
+  const vazio = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: 'block',
+  });
   try {
     const { estado } = await instalarPortal(vazio, baseURL, { pessoas: [] });
     const paginaVazia = await vazio.newPage();
     await paginaVazia.goto(`${baseURL}/web/index.html`);
-    await expect(paginaVazia.getByText(/procure a equipe pelo canal que já usa/)).toBeVisible();
+    await expect(paginaVazia.getByRole('heading', { name: 'Meu acompanhamento' })).toBeVisible();
+    await expect(paginaVazia.getByText(/fale com a equipe pelo canal que já usa/)).toBeVisible();
+    await expect(paginaVazia.getByRole('button', { name: 'Atualizar lista' })).toBeVisible();
+    await expect(paginaVazia.getByText('0 pessoas nesta página.')).toHaveCount(0);
     expect(estado.pedidos.map(({ pathname }) => pathname)).toEqual([sessoes.familiar, vinculos]);
   } finally {
     await vazio.close();
@@ -81,6 +87,7 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
           vinculos,
           portalGabriel,
           avisosDe(gabriel.id),
+          `${vinculos}/${gabriel.id}/rede`,
           planoGabriel,
           `${vinculos}/${gabriel.id}/acompanhamento`,
           secaoDe(gabriel.id, 'ultimo-turno-compartilhado'),

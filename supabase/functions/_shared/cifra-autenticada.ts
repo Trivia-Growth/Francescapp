@@ -49,6 +49,7 @@ const formatoAtual = 1;
 const codificador = new TextEncoder();
 const decodificador = new TextDecoder('utf-8', { fatal: true });
 const tabelasAad = new Set([
+  'cadastro.complexidade_caso',
   'cadastro.paciente',
   'cadastro.etapa_caso_transicao',
   'cadastro.portal_familia_publicacao',
@@ -203,6 +204,23 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       !['nome', 'email', 'motivo'].includes(aad.campo) ||
       aad.formato !== formatoAtual
     )
+      throw new ErroCifraAutenticada();
+    return codificador.encode(
+      JSON.stringify({
+        tabela: aad.tabela,
+        registro_id: aad.registro_id,
+        campo: aad.campo,
+        formato: aad.formato,
+      }),
+    );
+  }
+  // Orca 27: motivo da revogação/reativação de conta, ligado à linha do histórico.
+  if (
+    typeof aad === 'object' &&
+    aad !== null &&
+    aad.tabela === 'identidade.revogacao_acesso_gerenciado'
+  ) {
+    if (!uuid.test(aad.registro_id) || aad.campo !== 'motivo' || aad.formato !== formatoAtual)
       throw new ErroCifraAutenticada();
     return codificador.encode(
       JSON.stringify({
@@ -512,7 +530,8 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       aad.tabela === 'cadastro.contexto_cuidado_versao' ||
       aad.tabela === 'cadastro.rede_cuidado_versao' ||
       aad.tabela === 'cadastro.plano_crise_versao' ||
-      aad.tabela === 'cadastro.documento_caso_versao')
+      aad.tabela === 'cadastro.documento_caso_versao' ||
+      aad.tabela === 'cadastro.relatorio_mensal_familia_versao')
   ) {
     if (
       typeof aad.paciente_id !== 'string' ||
@@ -731,6 +750,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     typeof aad !== 'object' ||
     aad === null ||
     !tabelasAad.has(aad.tabela) ||
+    (aad.tabela === 'cadastro.complexidade_caso' && aad.campo !== 'justificativa') ||
     (aad.tabela === 'cadastro.portal_familia_publicacao' && aad.campo !== 'conteudo') ||
     (aad.tabela === 'cadastro.compromisso_caso_versao' && aad.campo !== 'local') ||
     (aad.tabela === 'cadastro.pedido_remarcacao' &&

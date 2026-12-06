@@ -1,4 +1,10 @@
+import { caminhoContatoCoordenacao } from '../../../packages/contracts/src/contato-coordenacao.ts';
+import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complexidade-caso.ts';
+import { caminhosModelosPlano } from '../../../packages/contracts/src/modelos-plano.ts';
+import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
+import { caminhoRedeFamilia } from '../../../packages/contracts/src/rede-cuidado.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
+import { caminhosRelatorioMensal } from '../../../packages/contracts/src/relatorio-mensal.ts';
 import { caminhosProgressoObjetivos } from '../../../packages/contracts/src/progresso-objetivos.ts';
 import {
   caminhoAcompanhamentoFamilia,
@@ -9,6 +15,7 @@ import { caminhosEtapasCaso } from '../../../packages/contracts/src/etapas-caso.
 import { caminhoEquipeCatalogo } from '../../../packages/contracts/src/equipe-caso.ts';
 import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
 import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
+import { caminhosVinculoFamilia } from '../../../packages/contracts/src/vinculo-familia.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -41,13 +48,21 @@ import { createHash } from 'node:crypto';
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
   'avisos-familia',
+  'busca',
+  'complexidade-caso',
   'compromissos',
+  'contatos-coordenacao',
   'equipe-caso',
+  'financeiro-notas-fiscais',
   'meus-casos',
+  'modelos-plano',
   'operacao',
-  'revisao-plano',
   'progresso-objetivos',
+  'rede-familia',
+  'relatorio-mensal',
+  'revisao-plano',
   'tour',
+  'vinculo-familia',
 ];
 
 export type DestinoDeCaminho = 'netlify' | 'edge' | 'api';
@@ -116,6 +131,37 @@ export function regraNetlify(rota: RotaEncaminhada, base: string = baseEdgeProdu
   ].join('\n');
 }
 
+/** Rotas da tabela que ficam SEM regra no `netlify.toml`. Sem regra, o caminho responde 404 na
+ * Netlify; a Edge e a tabela não mudam. São rotas sem cliente: sondagens `/disponibilidade` que
+ * o web não chama, e os convites familiares e a ativação do convite (travados por
+ * `FFCM_CONVITE_FAMILIAR_ATIVO`, só respondem 503). Cada regra assinada exige uma variável
+ * Runtime de production, e o volume dessas variáveis é o limite real da Netlify (05/12/2026:
+ * a criação do deploy de produção falhou com 500 com 356 variáveis de assinatura e voltou com
+ * 211). Ver `scripts/netlify-assinaturas.ts`. */
+export const rotasSemRegraNetlify: ReadonlySet<string> = new Set([
+  '/api/plano-crise/disponibilidade',
+  '/api/orientacoes/disponibilidade',
+  '/api/encaminhamentos/disponibilidade',
+  '/api/saude/disponibilidade',
+  '/api/pendencias/disponibilidade',
+  '/api/avisos/disponibilidade',
+  '/api/financeiro/disponibilidade',
+  '/api/agenda/realizacao/disponibilidade',
+  '/api/admin/convites-familiares',
+  '/api/admin/convites-familiares/cancelamento',
+  '/api/admin/convites-familiares/consulta',
+  '/api/auth/familiar/ativar',
+]);
+
+/** As rotas que geram regra assinada no `netlify.toml`, cada uma com sua variável. */
+export function rotasComRegraNetlify(
+  tabela: readonly RotaEncaminhada[] = tabelaEncaminhamentoApi,
+): RotaEncaminhada[] {
+  return tabela.filter(
+    (rota) => rota.destino !== 'netlify' && !rotasSemRegraNetlify.has(rota.padrao),
+  );
+}
+
 /** O bloco inteiro do `netlify.toml`, entre os marcadores. Só caminhos em `edge` ou `api` geram regra:
  * caminho em `netlify` continua atendido pela função que o declara em `config.path`. */
 export function gerarBlocoNetlifyToml(
@@ -127,9 +173,7 @@ export function gerarBlocoNetlifyToml(
     if (vistos.has(rota.padrao)) throw new TypeError(`Padrão repetido: ${rota.padrao}`);
     vistos.add(rota.padrao);
   }
-  const regras = tabela
-    .filter((rota) => rota.destino !== 'netlify')
-    .map((rota) => regraNetlify(rota, base));
+  const regras = rotasComRegraNetlify(tabela).map((rota) => regraNetlify(rota, base));
   return [marcadorInicio, ...regras.flatMap((regra) => ['', regra]), '', marcadorFim].join('\n');
 }
 
@@ -148,8 +192,15 @@ export function aplicarBlocoNetlifyToml(conteudo: string, bloco: string): string
  * ocorre depois da paridade provada e com o corte autorizado pelo solicitante. */
 export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze([
   // J9 · E12, domínio exclusivo da agregadora. Literal antes do parâmetro.
+  { padrao: caminhosModelosPlano.biblioteca, funcao: 'modelos-plano', destino: 'api' },
+  { padrao: caminhosModelosPlano.rascunho, funcao: 'modelos-plano', destino: 'api' },
+  { padrao: caminhoBuscaGlobal, funcao: 'busca', destino: 'api' },
   { padrao: caminhosRevisaoPlano.lembretes, funcao: 'revisao-plano', destino: 'api' },
   { padrao: caminhosRevisaoPlano.plano, funcao: 'revisao-plano', destino: 'api' },
+  // J11 · E12, domínio exclusivo da agregadora. Literais antes do parâmetro final.
+  { padrao: caminhosRelatorioMensal.lembretes, funcao: 'relatorio-mensal', destino: 'api' },
+  { padrao: caminhosRelatorioMensal.familia, funcao: 'relatorio-mensal', destino: 'api' },
+  { padrao: caminhosRelatorioMensal.equipe, funcao: 'relatorio-mensal', destino: 'api' },
   // B4 · FR-117, também exclusivo da agregadora.
   { padrao: caminhosProgressoObjetivos.equipe, funcao: 'progresso-objetivos', destino: 'api' },
   { padrao: caminhosProgressoObjetivos.familia, funcao: 'progresso-objetivos', destino: 'api' },
@@ -432,6 +483,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'avisos-familia',
     destino: 'api',
   },
+  // Item 27 (ecomapa) · E12: rede publicada para a família.
+  { padrao: caminhoRedeFamilia, funcao: 'rede-familia', destino: 'api' },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
   {
@@ -528,6 +581,12 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   {
     padrao: '/api/financeiro/casos/:paciente_id/avulsos-sugeridos',
     funcao: 'financeiro',
+    destino: 'api',
+  },
+  { padrao: '/api/financeiro/notas-fiscais', funcao: 'financeiro-notas-fiscais', destino: 'api' },
+  {
+    padrao: '/api/financeiro/notas-fiscais/:nota_id/anexo',
+    funcao: 'financeiro-notas-fiscais',
     destino: 'api',
   },
   { padrao: '/api/financeiro/extrato', funcao: 'financeiro', destino: 'api' },
@@ -658,7 +717,12 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
+  { padrao: caminhoContatoCoordenacao, funcao: 'contatos-coordenacao', destino: 'api' },
+  { padrao: caminhoComplexidadeCaso, funcao: 'complexidade-caso', destino: 'api' },
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
   // ── Jornadas — J4b (Equipe do caso pelo CM) ───────────────────────────────────────────────
   { padrao: caminhoEquipeCatalogo, funcao: 'equipe-caso', destino: 'api' },
+  // ── Orca 27 (Acesso da família pela equipe) ───────────────────────────────────────────────
+  { padrao: caminhosVinculoFamilia.revogacao, funcao: 'vinculo-familia', destino: 'api' },
+  { padrao: caminhosVinculoFamilia.vinculos, funcao: 'vinculo-familia', destino: 'api' },
 ] as const);

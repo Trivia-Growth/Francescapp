@@ -189,6 +189,9 @@ for (const sessao of [
     page,
   }) => {
     const cursores = await abrirEquipe(page, sessao);
+    await expect(page.locator('#workspace-feedback')).toHaveText(
+      'Você não tem acesso a esta área da Administração.',
+    );
     if (sessao.usuario.perfil === 'profissional') {
       await expect(page).toHaveURL(/#carteira$/);
       await expect(page.locator('#lista-view')).toContainText('Ângela Souza Ficcional');
@@ -199,6 +202,7 @@ for (const sessao of [
         'href',
         '#administracao/equipe',
       );
+      await expect(page).not.toHaveURL(/#administracao\/equipe$/);
       await expect(page.locator('#administracao-conteudo')).not.toHaveAttribute(
         'aria-busy',
         'true',

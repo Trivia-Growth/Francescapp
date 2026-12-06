@@ -7,7 +7,7 @@ import {
   Plus,
   UsersRound,
 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
 import type { RelatosEquipe } from '../packages/contracts/src/ficha-equipe.js';
@@ -38,6 +38,7 @@ import './estilos/visao-caso.css';
 import { type AcaoFichaEquipe, hashFicha, iniciais, type PacienteFicha } from './ficha-paciente.js';
 import type { ServicoLinhaTempo } from './linha-tempo.js';
 import type { ServicoRedeCuidado } from './rede-cuidado.js';
+import { rotuloTipoPessoa } from '../packages/contracts/src/rede-cuidado.js';
 import type { ServicoDocumentos } from './servico-documentos-http.js';
 import type { ObjetivoAtual, Pagina, ServicoPlanoCuidado } from './plano-cuidado.js';
 import type { ServicoTarefasCuidado } from './tarefas-cuidado.js';
@@ -111,16 +112,6 @@ const tiposHistorico: Record<ItemLinhaTempo['tipo_evento'], string> = {
   atualizacao: 'Atualização',
   retificacao: 'Retificação',
   rascunho: 'Rascunho',
-};
-
-const rotulosRede = {
-  paciente: 'Paciente',
-  familiar: 'Familiar',
-  cuidador: 'Cuidador',
-  responsavel_legal: 'Responsável legal',
-  contato_emergencia: 'Contato de emergência',
-  profissional: 'Profissional',
-  responsavel_financeiro: 'Responsável financeiro',
 };
 
 const estadosDocumento = {
@@ -212,6 +203,9 @@ type Fase<T> =
   | { fase: 'pronto'; dados: T }
   | { fase: 'erro'; erro: unknown };
 
+/** Quanto antes de entrar na vista um bloco começa a ler (px). */
+const MARGEM_VISTA = 300;
+
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
   id,
@@ -226,6 +220,7 @@ function Bloco<T>({
   confirmarVinculoFonte,
   aoRecusarFonte,
   guardadas,
+  imediato = false,
 }: {
   id: string;
   titulo: string;
@@ -239,6 +234,8 @@ function Bloco<T>({
   confirmarVinculoFonte?: (sinal: AbortSignal) => Promise<unknown>;
   aoRecusarFonte?: () => void;
   guardadas?: LeiturasGuardadas;
+  /** Lê na montagem, mesmo fora da vista: a recusa dele tem efeito na Ficha inteira. */
+  imediato?: boolean;
 }) {
   const [tentativa, definirTentativa] = useState(0);
   const [recurso] = useState(() => ['visao', pacienteId, id] as const);
@@ -247,6 +244,34 @@ function Bloco<T>({
     return lido === undefined ? { fase: 'carregando' } : { fase: 'pronto', dados: lido };
   });
   const [atualizando, definirAtualizando] = useState(false);
+  /* Carregamento progressivo (Orca 29): o bloco só lê quando chega perto da vista. A Visão
+     pedia as dez leituras de uma vez ao abrir, quase todas abaixo da dobra no celular; agora a
+     primeira dobra não divide a rede e a CPU com o que ninguém está vendo, e um caso aberto
+     só de passagem não lê o que não foi mostrado. Com o guardado à vista (volta em até 60 s)
+     ele relê já, como antes; sem `IntersectionObserver` (e nos testes em jsdom), também. */
+  const [naVista, definirNaVista] = useState(
+    () => imediato || typeof IntersectionObserver === 'undefined' || estado.fase === 'pronto',
+  );
+  const sentinela = useRef<HTMLDivElement>(null);
+  // O bloco que já nasce na vista lê antes da primeira pintura, sem esperar o observador.
+  useLayoutEffect(() => {
+    const alvo = sentinela.current;
+    if (!naVista && alvo && alvo.getBoundingClientRect().top < window.innerHeight + MARGEM_VISTA)
+      definirNaVista(true);
+  }, [naVista]);
+  useEffect(() => {
+    if (naVista) return;
+    const alvo = sentinela.current;
+    if (!alvo) return;
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
+      },
+      { rootMargin: `${MARGEM_VISTA}px 0px` },
+    );
+    observador.observe(alvo);
+    return () => observador.disconnect();
+  }, [naVista]);
   const guardadasAgora = useRef(guardadas);
   guardadasAgora.current = guardadas;
 
@@ -266,6 +291,7 @@ function Bloco<T>({
   // `tentativa` é o GATILHO de recarga do bloco (o botão "Tentar novamente" a incrementa) e
   // distingue a primeira leitura, que mantém o guardado à vista, das novas tentativas.
   useEffect(() => {
+    if (!naVista) return;
     const controle = new AbortController();
     // Com o guardado à vista (só na montagem), ele fica, recuado; nova tentativa esvazia.
     definirEstado((anterior) =>
@@ -335,15 +361,16 @@ function Bloco<T>({
     return () => {
       controle.abort();
     };
-  }, [tentativa, recurso]);
+  }, [tentativa, recurso, naVista]);
 
   function corpo(): ReactNode {
     if (estado.fase === 'carregando')
       return (
         <>
           {/* Vazio de propósito: a regra global de `web/styles.css` desenha a forma do que
-              vem para a região `[aria-busy] :empty`, com o atraso que impede o piscar. */}
-          <Esqueleto ocupado />
+              vem para a região `[aria-busy] :empty`, com o atraso que impede o piscar. É
+              também a sentinela que libera a leitura quando o bloco chega perto da vista. */}
+          <Esqueleto ocupado ref={sentinela} />
           <p className="sr-only">Carregando…</p>
         </>
       );
@@ -745,7 +772,7 @@ export function TelaVisaoCaso({
                             </span>
                             <strong>{pessoa.nome}</strong>
                             <span className="text-meta text-sistema-texto-secundario">
-                              {pessoa.vinculos.map((vinculo) => rotulosRede[vinculo]).join(' · ')}
+                              {rotuloTipoPessoa(pessoa)}
                             </span>
                           </li>
                         ))}
@@ -758,6 +785,8 @@ export function TelaVisaoCaso({
               ) : null}
               {documentos ? (
                 <Bloco
+                  // A recusa de Documentos tira a aba da Ficha (`aoRecusarFonte`): lê na abertura.
+                  imediato
                   {...comum}
                   id="documentos"
                   aoRecusarFonte={aoRecusarDocumentos}

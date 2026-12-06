@@ -187,6 +187,14 @@ Decisão do solicitante (04/12/2026): o rascunho é **escrito por IA** como resu
 - Se a IA falhar ou estiver desligada (`ffcm.relatorio_mensal.ia_ativa`), o rascunho é a compilação determinística dos mesmos itens. A publicação gera aviso (J8).
 - Antes do uso com dados reais, conferir a política de retenção e treino do provedor (mesma pendência registrada em `transcricao-audio-relato`).
 
+**Implementação J11 (05/12/2026).**
+- **Geração em um clique, sem pg_cron** (coordenação, 05/12/2026, aproximando o "rascunho automático mensal" do dono). O conteúdo é cifrado pela aplicação; o banco não decifra o pacote nem chama o provedor sem a chave fora do Vault. No início de cada mês, Seu dia e Meus casos do CM vigente mostram "Relatório de <mês anterior> pronto para gerar" por caso (operação `lembretes`), e um clique gera e abre a Ficha. Depois de gerado, o lembrete passa a "aguardando publicação" até publicar.
+- **Fontes do pacote:** objetivos do plano com versão vigente pública (o fio do relatório, pedido da coordenação; até 30, com o Plano ligado), evoluções vigentes do Diário com audiência `equipe_e_familia` (a versão vigente é escolhida antes do filtro de audiência, como na J8; retornos a relatos ficam fora, porque o Diário os mostra só ao autor do relato), turnos com registro compartilhado e recados e compromissos visíveis no Portal, cada fonte só com o interruptor que o Portal já exige (Diário, Turno, Portal, Plano). O papel dono não tem privilégio em Anamnese, Saúde, Plano de crise, ficha de plantão, documentos ou áudio (asserção na prova SQL).
+- **Estados:** `rascunho` (IA ou compilação) → `revisado` (texto do CM) → `publicado` (aponta para a versão revisada). A guarda da tabela recusa publicar sem a revisão imediatamente anterior feita pelo CM vigente; a RPC repete a regra. Editar um publicado cria nova revisão e retira o relatório do Portal até nova publicação, o que também retira o aviso.
+- **Provedor e modelo:** OpenRouter com a chave já catalogada `ffcmapp.integracao.openrouter`; modelo Claude em `ffcm.relatorio_mensal.modelo` (lista fechada: `anthropic/claude-opus-5.5`, `anthropic/claude-sonnet-5.5`). Endereço fixo no código. Identificadores conferidos no catálogo público do OpenRouter em 05/12/2026. Toda chamada exige retenção zero (`provider: { data_collection: 'deny', zdr: true }`); sem endpoint ZDR o OpenRouter recusa e o rascunho sai pela compilação. Em 05/12/2026 a lista pública de endpoints ZDR tinha os dois modelos via Amazon Bedrock e Google Vertex. Os interruptores começam desligados; a coordenação liga no release se a chave responder. Sem resposta da chave, o rascunho sai pela compilação. Antes de dados reais: política de retenção e treino do provedor.
+- **Administradora** que não é CM do caso lê a lista sem vínculo, mas não monta pacote nem grava. Grava só o CM vigente (titular ou substituto), inclusive quando esse CM tem perfil de Administradora, como na J9.
+- **Lembrete:** o mês anterior aparece durante todo o mês corrente até a publicação, mesmo sem itens publicados (o rascunho então diz que não houve registros), para o CM não perder o relatório do mês.
+
 ### 10. Financeiro de recebimentos e NF
 
 Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retificação e auditoria:
@@ -203,14 +211,24 @@ Novas tabelas no esquema `financeiro`, todas com versão, autor, motivo na retif
 - O acesso é do perfil Financeiro (J7) e da Administradora. Família, CM e Profissional são negados no banco.
 - O anexo segue o padrão do comprovante de despesa.
 
+#### J12b · Registro fiscal
+
+A área Financeiro recebe a aba Notas fiscais. A NF emitida à família exige uma cobrança e pode apontar para um recebimento da mesma cobrança. NF ou recibo recebido do profissional referencia um turno encerrado com valor vigente na apuração. Sessões entram com J12c. O registro guarda número, data, valor e anexo; não emite nem envia documentos.
+
+A agregadora autentica a sessão e usa RPC atestada com as mesmas regras de audiência e perfil da receita. Os vínculos são conferidos antes do upload e na gravação. A reserva privada vincula a tentativa a um ID pré-gerado do Drive e ao digest do envio. Uma resposta perdida é recuperada pelo mesmo ID e a gravação só é confirmada após conferir os bytes em caso de repetição. O anexo tem o limite e os formatos do comprovante de despesa. A gravação registra a origem, o ator e o digest do arquivo. A abertura audita e revalida a audiência após a leitura do Drive. Família, CM e Profissional ficam fora do fluxo, mesmo com vínculo ao caso ou marca financeira legada.
+
+A Administradora configura `ffcm.financeiro.drive_pasta_raiz` em Configuração. Configure o ID do próprio Drive compartilhado dedicado. O servidor exige metadados de raiz compartilhada, verifica que o Drive clínico é outro e recusa ACL efetiva com destinatários além da conta de serviço. O fluxo reutiliza o adaptador e a credencial do Vault de Documentos. A aplicação não cria permissões e entrega o anexo exclusivamente pela rota autenticada. Verificar ACL, disponibilidade e consumo na liberação, antes de dados reais. A prova local usa dados fictícios, sem provisionar ou alterar o Drive de produção. Reservas sem registro correspondente identificam tentativas interrompidas para reconciliação administrativa; conservar os IDs enquanto houver possibilidade de retomada.
+
 ### 11. Busca global
 
-`GET /api/busca?q=&tipos=` está no domínio `busca` da agregadora.
+`POST /api/busca` é leitura no domínio `busca` da agregadora (E12). O corpo carrega o termo para mantê-lo fora da URL e dos logs. A resposta é privada e sem cache.
 
-- A RPC chama, por tipo, as leituras já autorizadas: lista de casos com busca sem acento, documentos por título, compromissos (J5) e pessoas da rede e equipe do caso.
-- Cada tipo aplica o gate do próprio domínio. Não há índice paralelo que contorne a RLS.
-- O limite de resultados é por tipo.
-- A família busca só no próprio acompanhamento e apenas no que foi publicado.
+- Uma RPC seleciona candidatos já autorizados por vínculo, perfil e audiência. O termo nunca é persistido. A Edge usa a cifra aprovada para ler nomes e títulos da projeção, compara sem acento e retorna somente rótulo e destino.
+- A seleção tem limite de 100 candidatos por fonte e usa os índices de vínculo e de versão vigentes. A Edge mostra até seis resultados por tipo. Quando houver mais candidatos autorizados do que o limite, a busca indica o recorte parcial e oferece filtro por tipo e acesso à Carteira quando disponível.
+- A família encontra apenas o próprio acompanhamento e documentos disponíveis da audiência vigente. O perfil Financeiro mantém atalhos de navegação financeira. Nenhum resultado ou contador clínico passa para esse perfil.
+- A busca da equipe usa `operacao.compromissos_busca(integer)`. A busca familiar usa `operacao.compromissos_busca_familia(integer)` quando a Agenda da J5 está instalada. A projeção familiar seleciona as versões vigentes de audiência familiar com fim posterior ao instante da leitura e retém os primeiros 60 itens por caso na mesma ordem da Agenda, antes do limite geral da busca. As funções são conferidas por `to_regprocedure` e `has_function_privilege` e concedidas a `ffcmapp_busca_owner`. A J14 usa ID, caso, início e tipo para montar o rótulo na Edge. Os destinos são `#agenda/compromisso/<id>/<dia>` para equipe e `#paciente/<caso>/agenda-familiar/<id>` para família. Sem a projeção correspondente ou o grant, os demais grupos seguem disponíveis.
+- Fronteiras: a agregadora aceita pedido assinado, a Edge valida a sessão e atesta a operação, e o banco revalida a sessão e a autorização antes da leitura. O owner isolado tem grants apenas de leitura e auditoria. A auditoria guarda identidade, pedido e resultado da autorização, sem termo, rótulo ou IDs dos resultados.
+- Provas requeridas: execução direta sem atestado, sessão trocada, vínculo ausente ou revogado, documento interno ou de audiência revogada e chamadas do Financeiro. O teste da extensão cobre ausência, existência sem grant e execução autorizada com escopo.
 
 ### 12. Tour e tom
 
@@ -272,7 +290,18 @@ Fonte: [benchmark internacional](../../../docs/processo/benchmark-case-managemen
 
 **Domingo, 07/12/2026:** só B1 (FR-114) e B2 (FR-115) são candidatos. Eles estendem a função de indicadores da J3 sem tabela nova. Entram somente com prova SQL positiva e negativa, revisão independente e capturas. Orientação do solicitante: qualidade acima do prazo.
 
-**Fora do recorte:** relatório a terceiro pagador, cobrança por hora, escore preditivo, IA que age sozinha, ecomapa visual e encaminhamento em rede entre organizações.
+**Fora do recorte:** relatório a terceiro pagador, cobrança por hora, escore preditivo, IA que age sozinha e encaminhamento em rede entre organizações. O ecomapa visual foi reaberto pelo solicitante em 05/12/2026 (seção seguinte).
+
+## Ecomapa da rede de cuidado (FR-124, 05/12/2026)
+
+Decisões confirmadas pela coordenação em 05/12/2026, a partir do pedido do dono:
+
+- **Dados mínimos, sem migration de dados:** a rede segue no JSON cifrado versionado de FR-002. Por pessoa entram três campos opcionais: `natureza` ∈ {forte, fraco, tensão}, `servico` ∈ {escola, clínica, médico, terapia, hospital, assistência social, outro} e `publicar_familia`. Entrada com `servico` dispensa vínculo; as demais seguem exigindo ao menos um vínculo do FR-002.
+- **Grupos:** Serviços (tem `servico`) > Profissionais (profissional ou cuidador) > Família (familiar, responsável legal, responsável financeiro, contato de emergência). Quem só tem o vínculo "paciente" é o centro.
+- **Registros antigos:** sem os campos, aparecem só com o tipo e traço neutro "vínculo não informado", e não são publicados.
+- **Audiência:** o mapa da equipe usa a leitura atual (Administradora; Profissional com vínculo). A família só vê pessoas publicadas (`publicar_familia`, padrão falso), com **nome, grupo e tipo de serviço**. **A natureza do vínculo nunca vai para a família**: marcar "tensão" entre familiares e mostrar isso à própria família pode ferir. Contato e observação também ficam com a equipe.
+- **Fronteira:** a chave de cifra está na aplicação, então a RPC `api.rede_cuidado_familia` (security definer, dono `ffcmapp_portal_familia_owner`) só entrega o envelope a familiar autorizado e audita. A rota da agregadora `api` (domínio exclusivo `rede-familia`, E12) decifra e projeta no servidor; o envelope e os campos da equipe nunca chegam ao navegador.
+- **Acessibilidade e movimento:** SVG com resumo (`role="img"`) e lista agrupada equivalente para teclado e leitor de tela, que abre o mesmo detalhe. No celular, o desenho fica só com as iniciais (o grupo aparece na cor do nó e nos títulos da lista), e a lista é a leitura principal. Entrada sutil só sem `prefers-reduced-motion` (VIS-013 reaberta).
 
 ## Pendente de confirmação do solicitante
 
@@ -290,3 +319,24 @@ A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` 
 - **Compartilhamento indevido ou envio repetido.** A síntese rápida usa o contrato de evolução do Diário, mesmo controle de audiência e chave de idempotência. A opção de família começa desmarcada. Uma resposta incerta mantém a mesma entrada e chave para reconciliação. Em uma recusa por vínculo, o formulário retira os dados do caso e conserva em memória o texto digitado pela pessoa.
 - **Microfone e destino externo.** O fluxo de transcrição existente controla a permissão, o descarte do áudio e a revisão. O registro rápido limita a gravação a 15 segundos e mantém a entrada manual quando a função síncrona excede o prazo. Confirmar a revisão prepara o texto para gravar no Diário. A publicação exige ação separada. A política do navegador permite solicitar o microfone somente na própria origem e reproduzir o original por URL de objeto local.
 - **Conteúdo configurável.** A chave de modelos usa o catálogo administrativo com versão e auditoria. A disponibilidade do Diário projeta orientações genéricas validadas. O navegador renderiza os valores como texto.
+
+### Controles de B6
+
+- A biblioteca armazena somente conteúdo geral do programa. Somente a Administradora vê os três exemplos pendentes e os modelos arquivados. A equipe admitida lê somente a última versão revisada e ativa. A Administradora confirma a revisão de cada nova versão antes que o CM possa escolhê-la.
+- Da mesma origem à agregadora `api`, a Edge verifica o usuário e atesta as escritas. A RPC confere sessão, papel e versão. O papel de execução pode ler e anexar versões com RLS forçada, sem escrita direta pelos papéis da API. A auditoria registra a ação administrativa, o ator e o identificador do modelo. A comparação de versões permite conferir quando o estado de revisão mudou.
+- A RPC do rascunho é leitura e exige vínculo vigente e CM atual do caso, inclusive substituição vigente. A gravação ocorre por item, no formulário normal de objetivos ou tarefas, usando os controles de autorização e recuperação existentes. Os itens salvos pertencem ao Plano do caso e não carregam vínculo com o modelo de origem.
+- O modelo fornece linha de base, resultado esperado e indicador como sugestões. Prazo específico, responsável e nível GAS pertencem ao caso.
+
+## FR-116 e FR-118 · Contato e carga operacional
+
+- Contato de coordenação usa o modelo do registro rápido de J10 e a mesma entrada a partir do Diário da Ficha. Data e hora vêm preenchidas e ficam ajustáveis. Com quem, meio e resumo são os três campos manuais obrigatórios. A seleção de um nome inequívoco da rede do caso mantém sua referência no envelope cifrado. Duração e próximo passo são opcionais.
+- Ao escolher criar tarefa, o responsável continua em texto conforme FR-017, com o autor sugerido, e o prazo passa a ser obrigatório. A tarefa nasce pendente e segue o controle de conclusão de FR-017. A RPC de composição usa as operações atestadas de Diário e tarefa na mesma transação, incluindo a reserva vigente. A falha do Diário reverte a escrita da tarefa e a confirmação da reserva. Reenvio reutiliza o comando e a chave enquanto a confirmação estiver pendente.
+- A área reservada identifica a evolução para o filtro Contatos na Linha do tempo. Com quem, instante, meio, duração e resumo ficam no envelope cifrado. O banco mantém audiência equipe em todas as versões, inclusive na retificação. O Portal e os consumidores de publicações usam apenas o que está autorizado à sua audiência.
+- A classificação é versionada em `cadastro.complexidade_caso`. A justificativa tem cifra vinculada ao identificador da versão. A Administradora gere todos os casos, inclusive sem vínculo, e a consulta e a gravação são auditadas. O responsável titular ou substituto vigente com vínculo usa o controle de J4. O caso ativo sem classificação soma o peso vigente do nível Baixa na Central e a Gestão do caso informa “Sem classificação”, sem gravar um nível. A Central lê somente os níveis atuais e devolve a carga agregada com os pesos vigentes.
+- A Configuração usa três entradas numéricas do catálogo administrativo, `ffcm.complexidade.pesos.baixa`, `ffcm.complexidade.pesos.moderada` e `ffcm.complexidade.pesos.intensiva`, com padrões 1, 2 e 3. Ajustar os pesos recalcula a carga na próxima leitura da Central.
+
+### Fronteiras a verificar
+
+- Sessão e atestado ligam gravação ao ator, caso e operação. Revogação durante o fluxo e troca do caso exigem nova validação no banco. As RPCs privadas limitam o alcance, e a Ficha descarta a leitura quando perde a autorização.
+- Leitura direta ou promoção de audiência poderia expor conteúdo da coordenação ou a justificativa. O Diário aplica o vínculo e mantém o contato interno mesmo em nova versão. A justificativa usa grants próprios e nunca é concedida ao papel da Central.
+- Retentativa e falha entre escritas poderiam duplicar ou deixar tarefa sem contato. A composição usa a transação e a idempotência do Diário e da tarefa, e a classificação usa versão esperada sob bloqueio do caso.

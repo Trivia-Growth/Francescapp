@@ -178,7 +178,7 @@ end $$;
 -- e-mail e entrada por senha. Confere a recusa antes do OTP e devolve a sessão admitida.
 create function pg_temp.fai_criar_interno(admin uuid,sadmin uuid,funcao text,email text,op uuid,alvo uuid,sid uuid) returns jsonb language plpgsql as $$
 #variable_conflict use_variable
-declare e jsonb; r jsonb; sessao jsonb;
+declare e jsonb; r jsonb; sessao jsonb; pre uuid := gen_random_uuid();
 begin
  perform pg_temp.fai_claims(admin,sadmin,'oauth');
  e:=jsonb_build_object('operacao_id',op,'usuario_id',alvo,'nome_cifrado',pg_temp.fai_env(),'email_cifrado',pg_temp.fai_env(),
@@ -194,16 +194,20 @@ begin
  r:=pg_temp.fai_ok(pg_temp.fai_rpc(admin,sadmin,'acesso_gerenciado_privado','api.confirmar_acesso_gerenciado',
   jsonb_build_object('operacao_id',op,'usuario_id',alvo,'resultado_auth','criado')),'CONFIRMACAO_'||funcao);
  if r#>>'{dados,estado}' is distinct from 'aguardando_confirmacao_email' then raise exception 'CONFIRMACAO_ESTADO_% %',funcao,r; end if;
- insert into auth.sessions(id,user_id) values(sid,alvo);
- if pg_temp.fai_admitir(alvo,sid,'password') is not null or exists(select 1 from identidade.sessao where session_id=sid) then
+ -- Sessão aberta antes do código (Orca 27: a barreira do banco a recusa mesmo depois dele).
+ insert into auth.sessions(id,user_id) values(pre,alvo);
+ if pg_temp.fai_admitir(alvo,pre,'password') is not null or exists(select 1 from identidade.sessao where session_id=pre) then
   raise exception 'ENTRADA_SEM_EMAIL_CONFIRMADO_%',funcao;
  end if;
  update auth.users set email_confirmed_at=clock_timestamp() where id=alvo;
- perform pg_temp.fai_claims(alvo,sid,'otp');
+ perform pg_temp.fai_claims(alvo,pre,'otp');
  set local role authenticated;
  r:=api.confirmar_email_acesso_interno_nativo(gen_random_uuid());
  reset role;
  if r->>'ok' is distinct from 'true' then raise exception 'OTP_% %',funcao,r; end if;
+ if pg_temp.fai_admitir(alvo,pre,'password') is not null then raise exception 'SESSAO_PRE_CODIGO_ADMITIDA_%',funcao; end if;
+ -- A entrada por senha abre sessão nova no Auth, depois do código.
+ insert into auth.sessions(id,user_id) values(sid,alvo);
  sessao:=pg_temp.fai_admitir(alvo,sid,'password');
  if sessao is null then raise exception 'ENTRADA_INTERNA_%',funcao; end if;
  return sessao;

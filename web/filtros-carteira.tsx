@@ -1,5 +1,13 @@
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import type { output } from 'zod';
 import type { FiltrosCarteira } from '../packages/contracts/src/cadastro.js';
@@ -107,6 +115,7 @@ export type PropsFiltrosCarteira = {
   apresentacao?: 'editorial';
   busca?: ReactNode;
   mostrarRapidos?: boolean;
+  voltarATodosRef?: Ref<{ voltarATodos(): void }>;
   aoSolicitarResponsaveis?: () => void;
 };
 
@@ -128,9 +137,11 @@ export function BarraFiltrosCarteira({
   modoRico = false,
   busca,
   mostrarRapidos = false,
+  voltarATodosRef,
   aoSolicitarResponsaveis,
 }: PropsFiltrosCarteira) {
   const formulario = useRef<HTMLFormElement>(null);
+  const botaoTodos = useRef<HTMLButtonElement>(null);
   const avisar = useRef(aoFiltrar);
   avisar.current = aoFiltrar;
   const campos = recortes(administrador, responsaveis, modoRico);
@@ -154,10 +165,18 @@ export function BarraFiltrosCarteira({
     flushSync(() => definirEscolhidos(filtros));
     avisar.current(filtros);
   }, [selecoes]);
-  const limpar = useCallback(() => {
-    for (const campo of selecoes()) campo.value = '';
+  function limpar(somenteAtencao = false) {
+    for (const campo of selecoes()) {
+      if (!somenteAtencao || filtroRapidoDeAtencao(campo.name, campo.value)) campo.value = '';
+    }
     aplicar();
-  }, [aplicar, selecoes]);
+  }
+  useImperativeHandle(voltarATodosRef, () => ({
+    voltarATodos() {
+      botaoTodos.current?.focus();
+      limpar(true);
+    },
+  }));
 
   useEffect(() => {
     const form = formulario.current;
@@ -180,6 +199,7 @@ export function BarraFiltrosCarteira({
         <fieldset className="francescato-filtros-rapidos">
           <legend className="sr-only">Filtros rápidos</legend>
           <Botao
+            ref={botaoTodos}
             aria-pressed={!ativos.length}
             aoAtivar={() => {
               if (ativos.length) limpar();
@@ -292,13 +312,19 @@ export function BarraFiltrosCarteira({
             peso="secundario"
             marca="limpar-filtros"
             className="justify-self-start"
-            aoAtivar={limpar}
+            aoAtivar={() => limpar()}
           >
             Limpar filtros
           </Botao>
         </form>
       </details>
     </>
+  );
+}
+
+export function filtroRapidoDeAtencao(nome: string, valor: unknown): boolean {
+  return (
+    (nome === 'pendencia' && valor === 'abertas') || (nome === 'revisao' && valor === 'vencida')
   );
 }
 

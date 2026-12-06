@@ -190,6 +190,18 @@ const metadadosAadDocumentoCasoSchema = z
   })
   .strict();
 
+// J11 · FR-109: texto do relatório mensal, ligado à linha da versão e ao caso.
+const metadadosAadRelatorioMensalSchema = z
+  .object({
+    tabela: z.literal('cadastro.relatorio_mensal_familia_versao'),
+    paciente_id: uuidSchema,
+    registro_id: uuidSchema,
+    versao: z.number().int().min(1).max(2147483647),
+    campo: z.literal('conteudo'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
 const metadadosAadContextoCuidadoSchema = z
   .object({
     tabela: z.literal('cadastro.contexto_cuidado_versao'),
@@ -285,6 +297,17 @@ export const metadadosAadAcessoGerenciadoSchema = z
     tabela: z.literal('identidade.acesso_gerenciado'),
     registro_id: uuidSchema,
     campo: z.enum(['nome', 'email', 'motivo']),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
+/** Orca 27. Motivo da revogação/reativação de conta gerenciada: `registro_id` é o id da linha do
+ *  histórico, o mesmo do evento de auditoria (que leva o motivo sob AAD de `auditoria.evento`). */
+export const metadadosAadRevogacaoAcessoSchema = z
+  .object({
+    tabela: z.literal('identidade.revogacao_acesso_gerenciado'),
+    registro_id: uuidSchema,
+    campo: z.literal('motivo'),
     formato: formatoCifraSchema,
   })
   .strict();
@@ -480,6 +503,14 @@ export const metadadosAadSchema = z.union([
   metadadosAadCompromissoCasoSchema,
   z
     .object({
+      tabela: z.literal('cadastro.complexidade_caso'),
+      registro_id: uuidSchema,
+      campo: z.literal('justificativa'),
+      formato: formatoCifraSchema,
+    })
+    .strict(),
+  z
+    .object({
       tabela: z.literal('cadastro.portal_familia_publicacao'),
       registro_id: uuidSchema,
       campo: z.literal('conteudo'),
@@ -500,6 +531,7 @@ export const metadadosAadSchema = z.union([
   metadadosAadFichaPlantaoRascunhoSchema,
   metadadosAadExecucaoTurnoSchema,
   metadadosAadAcessoGerenciadoSchema,
+  metadadosAadRevogacaoAcessoSchema,
   metadadosAadEscalaTurnoSchema,
   metadadosAadExportacaoSchema,
   metadadosAadSolicitacaoTitularSchema,
@@ -520,6 +552,7 @@ export const metadadosAadSchema = z.union([
   metadadosAadPlanoCriseSchema,
   metadadosAadAudioTranscricaoSchema,
   metadadosAadDocumentoCasoSchema,
+  metadadosAadRelatorioMensalSchema,
 ]);
 
 export const dadosAtestadoSchema = z
@@ -945,6 +978,7 @@ export const financeiroCatalogoSaidaSchema = z
             concessao_id: uuidSchema,
             perfil: z.enum(['administrador', 'profissional', 'financeiro']),
             ativo: z.boolean(),
+            tem_historico_profissional: z.boolean().optional(),
             email_cifrado: campoCifradoSchema,
           })
           .strict(),
@@ -1063,6 +1097,11 @@ export const wrapperFinanceiro = Object.freeze({
   'api.listar_catalogo_financeiro': 'financeiro_catalogo_privado',
   'api.converter_conta_financeiro': 'financeiro_conversao_privado',
   // J12a: contrato, cobrança e recebimento da família, num wrapper só.
+  'api.listar_notas_fiscais': 'financeiro_nota_fiscal_privado',
+  'api.consultar_anexo_nota_fiscal': 'financeiro_nota_fiscal_privado',
+  'api.preautorizar_nota_fiscal': 'financeiro_nota_fiscal_privado',
+  'api.reservar_anexo_nota_fiscal': 'financeiro_nota_fiscal_privado',
+  'api.registrar_nota_fiscal': 'financeiro_nota_fiscal_privado',
   'api.consultar_receita_caso': 'financeiro_receita_privado',
   'api.consultar_extrato_receita': 'financeiro_receita_privado',
   'api.sugerir_avulsos': 'financeiro_receita_privado',

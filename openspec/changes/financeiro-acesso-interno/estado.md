@@ -35,3 +35,11 @@ Teste e aprovação do dono (roteiro "Como testar" do PR). Merge e migração re
 - Storage provado por stub com as policies da migration, não pelo Storage real da plataforma. No roteiro "Como testar", enviar e abrir um comprovante com a conta interna cobre o caminho real.
 - Arquivamento: depende do arquivamento de `financeiro-perfil-proprio`, porque o delta modifica FR-094, que entra por ele.
 - Produção: migration não aplicada; nada criado fora do banco descartável.
+
+## Produção, lote 4 (05/12/2026) · PR `claude/financeiro-producao`
+
+Diagnóstico por logs da Edge `api` e leitura do banco de produção (nada alterado lá):
+
+- **Valor por turno e despesa (corrigido neste PR):** o PostgreSQL devolve `registrado_em` como `…840393+00:00`; o contrato HTTP do valor e da despesa (o mesmo que a tela valida) aceita só UTC com `Z`. Log `falha_operacional rota=financeiro etapa=resposta causa=excecao_ZodError`: a RPC comitava e a borda respondia 503 `pendencia_externa`. Efeitos vistos: valor de R$ 120 gravado com "Nada foi salvo" e 409 no reenvio; consulta do profissional sempre 503; duas despesas gravadas no caso [TESTE] A sem objeto no Storage (o comprovante nunca foi enviado). Bucket, policies e Storage estavam corretos. Correção: `financeiro-nativo.ts` normaliza o instante para ISO UTC na saída; teste em `financeiro-nativo.test.ts` com o formato do banco, validando pelo contrato HTTP da tela (4 casos reprovam sem a correção). Basta redeploy da Edge `api`; o site não muda.
+- **Nota fiscal com anexo (configuração, pendente):** `ffcm.financeiro.drive_pasta_raiz` está vazio em produção; a carga do Drive fiscal lança antes de qualquer gravação → 503 `servico_indisponivel`. Exige Drive compartilhado dedicado ao fiscal, com a conta de serviço do Drive como única permissão (regra `somente_servico`), e o ID gravado na configuração. Pedido ao dono pela coordenação.
+- **"Quem vê o financeiro" para a Administradora interna (pendência, decisão da coordenação de 05/12/2026):** `operacao.financeiro_concessao_privada` só aceita administradora Google ou exceção técnica; esta fatia deu o ramo interno só à audiência. Fica para depois de domingo: o teste de 06/12 usa a Administradora Google. Não abrir a gestão de concessões a conta interna sem decisão e revisão independente.

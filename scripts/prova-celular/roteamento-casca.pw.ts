@@ -250,7 +250,8 @@ test('link direto de Administração não monta área nem consulta recursos para
     return rota.fulfill({ status: 403, json: { codigo: 'sem_permissao' } });
   });
   await page.goto('/web/index.html#administracao/configuracao');
-  await expect(page.locator('#patients-title')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meu acompanhamento' })).toBeVisible();
+  await expect(page.getByText(/fale com a equipe pelo canal que já usa/)).toBeVisible();
   await expect(page).toHaveURL(/#carteira$/);
   await expect(page.locator('#administracao-view')).toBeHidden();
   await expect(page.locator('#filtros-carteira')).toBeEmpty();
@@ -326,6 +327,7 @@ test('falha dos filtros preserva a Carteira e a navegação', async ({ page }) =
     rota.fulfill({
       contentType: 'application/javascript',
       body: `export function SinalCarteira() { return null; }
+        export function filtroRapidoDeAtencao() { return false; }
         export function BarraFiltrosCarteira() {
           window.filtrosFalharam = true;
           throw new Error('Falha fictícia nos filtros');
@@ -575,8 +577,8 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
           proximo_cursor: null,
         }),
       });
-    if (adiarResumo && url.pathname === '/api/pacientes/resumo') {
-      await resumoAtrasado;
+    if (url.pathname === '/api/pacientes/resumo') {
+      if (adiarResumo) await resumoAtrasado;
       const resumo = obterResposta(url, 'GET', { perfil: 'profissional' });
       return rota.fulfill({ status: resumo?.status ?? 404, json: resumo?.corpo ?? {} });
     }
@@ -586,6 +588,10 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto('/web/index.html#home');
+  const resumoPronto = page
+    .locator('#home-view')
+    .getByText('Total de casos na carteira', { exact: true });
+  await expect(resumoPronto).toBeVisible();
   const link = page.locator(`#home-view a[data-paciente-id="${PACIENTE_IDS[0]}"]`).first();
   await link.focus();
   const posicao = await page.evaluate(() => scrollY);
@@ -611,9 +617,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
   await pedidoResumo;
   await expect(recente).toBeFocused();
   liberarResumo();
-  await expect(
-    page.locator('#home-view').getByText('Total de casos na carteira', { exact: true }),
-  ).toBeVisible();
+  await expect(resumoPronto).toBeVisible();
   await expect
     .poll(() =>
       recente.evaluate(
@@ -1131,8 +1135,8 @@ test('foco da busca sobrevive às duas travessias do limite de 1024 px', async (
   await page.setViewportSize({ width: 1024, height: 844 });
   await page.goto('/web/index.html#home');
   const busca = page.getByRole('search', { name: 'Destinos' });
-  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
-  const abrir = busca.getByRole('button', { name: 'Buscar pessoas e destinos' });
+  const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
+  const abrir = busca.getByRole('button', { name: 'Buscar no Francescato' });
   await campo.fill('funciona');
   await campo.press('Tab');
   await expect(busca.getByRole('link', { name: 'Como funciona' })).toBeFocused();
@@ -1172,8 +1176,8 @@ for (const manterBusca of [true, false]) {
       await page.goto(`/web/index.html#paciente/${id}/diario`);
       await expect(page.locator('#workspace-feedback')).toContainText('Confirmando acesso à ficha');
       const busca = page.getByRole('search', { name: 'Destinos' });
-      await busca.getByRole('button', { name: 'Buscar pessoas e destinos' }).press('Enter');
-      const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+      await busca.getByRole('button', { name: 'Buscar no Francescato' }).press('Enter');
+      const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
       await campo.fill('Diário');
       const resultado = busca.getByRole('link', { name: 'Diário', exact: true });
       await expect(resultado).toHaveCount(0);
@@ -1222,8 +1226,8 @@ test('buscar a seção atual conserva rascunho, histórico e foco sem confirmaç
   const atividade = page.locator('#ficha-painel textarea').first();
   await atividade.fill('Rascunho fictício ainda aberto');
   const busca = page.getByRole('search', { name: 'Destinos' });
-  await busca.getByRole('button', { name: 'Buscar pessoas e destinos' }).press('Enter');
-  const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+  await busca.getByRole('button', { name: 'Buscar no Francescato' }).press('Enter');
+  const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
   await campo.fill('Diário');
   await campo.press('Tab');
   await busca.getByRole('link', { name: 'Diário' }).press('Enter');
@@ -1269,8 +1273,8 @@ for (const { largura, origem } of [
       await atividade.fill(rascunho);
 
       const busca = page.getByRole('search', { name: 'Destinos' });
-      const abrirBusca = busca.getByRole('button', { name: 'Buscar pessoas e destinos' });
-      const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+      const abrirBusca = busca.getByRole('button', { name: 'Buscar no Francescato' });
+      const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
       const mais = page.getByRole('button', { name: 'Mais', exact: true });
       const gaveta = page.getByRole('dialog', { name: 'Mais' });
       const linkPlano = (origem === 'Mais' ? gaveta : busca).getByRole('link', {
@@ -1329,6 +1333,73 @@ for (const { largura, origem } of [
   });
 }
 
+test('Administração aberta pelo endereço informa a recusa ao profissional', async ({ page }) => {
+  await prepararSessao(page, 'tecnica');
+  await page.route('**/api/**', (rota) => {
+    const pedido = rota.request();
+    const url = new URL(pedido.url());
+    if (url.pathname === '/api/financeiro/audiencia')
+      return rota.fulfill({ json: envelope({ permitida: false }) });
+    const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+    return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
+  });
+
+  await page.goto('/web/index.html#administracao/configuracao');
+  await expect(page).toHaveURL(/#carteira$/);
+  await expect(page.locator('#administracao-view')).toBeHidden();
+  await expect(page.locator('#workspace-feedback')).toHaveText(
+    'Você não tem acesso a esta área da Administração.',
+  );
+});
+
+for (const papel of ['atuo', 'titular', 'substituto'] as const) {
+  test(`Relatório mensal pelo endereço com papel ${papel}`, async ({ page }) => {
+    await prepararSessao(page, 'tecnica');
+    const id = PACIENTE_IDS[0];
+    let consultas = 0;
+    await page.route('**/api/**', (rota) => {
+      const pedido = rota.request();
+      const url = new URL(pedido.url());
+      if (url.pathname === '/api/meus-casos')
+        return rota.fulfill({
+          json: envelope({
+            casos: [{ paciente_id: id, paciente_nome: 'Pessoa fictícia', papel }],
+            motivos_disponiveis: false,
+            revisao_disponivel: false,
+          }),
+        });
+      if (url.pathname === `/api/relatorios-mensais/${id}`) {
+        consultas += 1;
+        return rota.fulfill({
+          json: envelope({ pode_gerar: true, competencia_atual: '2026-12-01', relatorios: [] }),
+        });
+      }
+      const fixture = obterResposta(url, pedido.method(), { perfil: 'profissional' });
+      return rota.fulfill({ status: fixture?.status ?? 404, json: fixture?.corpo ?? {} });
+    });
+
+    const enderecoCaso = `#paciente/${id}/`;
+    await page.goto(`/web/index.html${enderecoCaso}relatorio-mensal`);
+    const aviso = page.locator('#workspace-feedback');
+    if (papel === 'atuo') {
+      await expect(page).toHaveURL(new RegExp(`${enderecoCaso}visao$`));
+      await expect(aviso).toHaveText('Você não tem acesso a esta seção.');
+    } else {
+      await expect.poll(() => consultas).toBeGreaterThan(0);
+      await expect(page).toHaveURL(new RegExp(`${enderecoCaso}relatorio-mensal$`));
+      await expect(aviso).toBeEmpty();
+    }
+    await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+    const link = page.getByRole('link', { name: 'Relatório mensal', exact: true });
+    if (papel === 'atuo') {
+      await expect(link).toHaveCount(0);
+      expect(consultas).toBe(0);
+    } else {
+      await expect(link).toBeVisible();
+    }
+  });
+}
+
 // Jornadas, fatia 1: seção sem permissão, aberta por endereço, é recusa anunciada.
 for (const secao of ['cadastro', 'xyz']) {
   test(`endereço da seção ${secao} ${secao === 'xyz' ? 'desconhecida volta à Visão sem anunciar recusa' : 'fora do acesso anuncia a recusa'}`, async ({
@@ -1376,6 +1447,22 @@ for (const largura of [390, 1440]) {
     await prepararSessao(page, 'tecnica');
     await page.route('**/api/**', (rota) => {
       const url = new URL(rota.request().url());
+      if (url.pathname === '/api/busca')
+        return rota.fulfill({
+          json: envelope({
+            itens: [
+              {
+                tipo: 'caso',
+                paciente_id: PACIENTE_IDS[1],
+                id: PACIENTE_IDS[1],
+                rotulo: 'Bruno Costa Ficcional',
+                secao: 'visao',
+              },
+            ],
+            parcial: [],
+            compromissosDisponiveis: false,
+          }),
+        });
       if (url.pathname === `/api/pacientes/${PACIENTE_IDS[1]}/vinculo`)
         return rota.fulfill({ json: envelope({ paciente_id: PACIENTE_IDS[1] }) });
       const fixture = responder(url.href);
@@ -1385,9 +1472,9 @@ for (const largura of [390, 1440]) {
     });
     await page.goto('/web/index.html#home');
     const busca = page.getByRole('search', { name: 'Destinos' });
-    const campo = busca.getByRole('searchbox', { name: 'Buscar pessoas e destinos' });
+    const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
     if (largura === 390)
-      await busca.getByRole('button', { name: 'Buscar pessoas e destinos' }).press('Enter');
+      await busca.getByRole('button', { name: 'Buscar no Francescato' }).press('Enter');
     else await campo.focus();
     await expect(campo).toBeFocused();
     await campo.pressSequentially('bruno');

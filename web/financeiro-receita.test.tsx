@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { TelaFinanceiro } from './financeiro';
 import { extratoPorMes, vencimentoNoMes } from './financeiro-receita';
 import { FalhaApi } from './api';
-import { esquecerRetomada } from './retomada-administracao';
+import { esquecerRetomada, retomadaFinanceiro } from './retomada-administracao';
 import type { ReceitaCaso } from '../packages/contracts/src/financeiro-receita.ts';
 import type { ServicoFinanceiro, ServicoReceita } from './servico-financeiro-http';
 
@@ -114,6 +114,30 @@ function servicoCom(receita: Partial<ServicoReceita>): ServicoFinanceiro {
 }
 
 describe('cobranças do mês', () => {
+  it.each([
+    { contaFinanceiro: true, rota: '', aba: 'Cobranças do mês' },
+    { contaFinanceiro: false, rota: '', aba: 'Valor por turno' },
+    { contaFinanceiro: true, rota: '', retomada: 'apuracao', aba: 'Apuração' },
+    { contaFinanceiro: true, rota: '/despesas', retomada: 'apuracao', aba: 'Despesas do caso' },
+    { contaFinanceiro: true, rota: '', retomada: 'notas-fiscais', aba: 'Cobranças do mês' },
+  ] as const)(
+    'define $aba na entrada com rota $rota e retomada $retomada',
+    async ({ contaFinanceiro, rota, aba, ...opcoes }) => {
+      window.history.replaceState(null, '', `#administracao/financeiro${rota}`);
+      const servico = servicoCom({});
+      if (servico.identidade && 'retomada' in opcoes)
+        retomadaFinanceiro.gravar(servico.identidade, { aba: opcoes.retomada });
+      const tela = render(createElement(TelaFinanceiro, { servico, contaFinanceiro }));
+      expect(tela.getByRole('tab', { name: aba, selected: true })).toBeDefined();
+      if (aba === 'Cobranças do mês') {
+        expect(window.location.hash).toBe('#administracao/financeiro/mensal');
+        await tela.findByRole('button', { name: 'Lançar mensalidade' });
+        expect(servico.receita?.consultarExtrato).toHaveBeenCalledTimes(1);
+        expect(servico.listarValores).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it('mostra a família pelo nome e lança a mensalidade com o vencimento do contrato', async () => {
     const registrarCobranca = vi.fn(async () => ({}) as never);
     window.location.hash = '#administracao/financeiro/mensal';

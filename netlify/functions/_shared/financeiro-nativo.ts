@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
+  cabecalhoHistoricoProfissional,
   MIMES_COMPROVANTE,
   TAMANHO_MAXIMO_COMPROVANTE_BYTES,
   registrarDespesaSchema,
@@ -34,6 +35,13 @@ import {
   operarReceita,
   type ComandoReceita,
 } from './financeiro-receita-nativa.ts';
+
+import {
+  ACOES_NOTAS_FISCAIS,
+  operarNotasFiscais,
+  type ComandoNotasFiscais,
+  type DriveFiscal,
+} from './financeiro-notas-fiscais-nativo.ts';
 
 /** AAD do financeiro: o tipo do contrato, não uma cópia local. Nenhuma tabela de cuidado
  * aparece aqui, e nenhum campo de cuidado é cifrado por esta composição — a separação do
@@ -70,7 +78,8 @@ export type ComandoFinanceiro =
       bytes: Uint8Array;
       mime_type: (typeof MIMES_COMPROVANTE)[number];
     }
-  | ComandoReceita;
+  | ComandoReceita
+  | ComandoNotasFiscais;
 
 export type CodigoFinanceiro =
   | 'entrada_invalida'
@@ -128,6 +137,7 @@ export type PortasFinanceiras = {
       };
     },
   ): Promise<unknown>;
+  carregarDriveFiscal?: () => Promise<DriveFiscal>;
   storage: {
     enviar(caminho: string, bytes: Uint8Array, tipo: string): Promise<'criado' | 'existente'>;
     obter(caminho: string): Promise<Uint8Array>;
@@ -152,6 +162,7 @@ const ACOES: Record<ComandoFinanceiro['operacao'], AcaoFinanceira> = {
   lerComprovante: 'api.consultar_despesas',
   enviarComprovante: 'api.consultar_despesas',
   ...ACOES_RECEITA,
+  ...ACOES_NOTAS_FISCAIS,
 };
 
 /** Os schemas do contrato são `.strict()`: a marca de despacho `operacao` não pertence ao
@@ -167,6 +178,7 @@ const MUTACOES = new Set<ComandoFinanceiro['operacao']>([
   'registrarValor',
   'registrarDespesa',
   'retificarDespesa',
+  'registrarNotaFiscal',
   ...(MUTACOES_RECEITA as Set<ComandoFinanceiro['operacao']>),
 ]);
 
@@ -186,6 +198,11 @@ export function nomeDoEmail(email: string): string {
 export function nomeObjetoComprovante(despesaId: string): string {
   return `${despesaId.toLowerCase()}/comprovante`;
 }
+
+/** O PostgreSQL serializa `timestamptz` como `2026-12-05T21:59:08.840393+00:00`, e o contrato
+ * HTTP do valor e da despesa (o mesmo que a tela valida) aceita só o instante em UTC com `Z`.
+ * Sem esta conversão a gravação comitava e a borda respondia 503 `pendencia_externa`. */
+const instanteUtc = (instante: string) => new Date(instante).toISOString();
 
 const digestBytes = async (bytes: Uint8Array) =>
   btoa(
@@ -356,7 +373,7 @@ export async function operarFinanceiroNativo(
           campo: 'autorizacao',
         }),
         autor_usuario_id: linha.autor_usuario_id,
-        registrado_em: linha.registrado_em,
+        registrado_em: instanteUtc(linha.registrado_em),
         versao: linha.versao,
         retificacao_de_versao: linha.versao > 1 ? linha.versao - 1 : null,
         motivo_retificacao: linha.motivo_retificacao_cifrado
@@ -372,7 +389,27 @@ export async function operarFinanceiroNativo(
     let resultado: unknown;
     // J12a: contrato, cobrança e recebimento. Mesma chamada atestada, mesma cifra restrita ao
     // AAD financeiro e mesma revalidação de sessão abaixo.
-    if (ehComandoReceita(comando)) {
+    if (
+      comando.operacao === 'listarNotasFiscais' ||
+      comando.operacao === 'lerAnexoFiscal' ||
+      comando.operacao === 'registrarNotaFiscal'
+    ) {
+      if (!portas.carregarDriveFiscal) return erro('servico_indisponivel');
+      const r = await operarNotasFiscais(
+        comando,
+        {
+          chamar,
+          digestDe,
+          chaveIdempotencia,
+          iniciar: () => {
+            iniciada = true;
+          },
+        },
+        portas.carregarDriveFiscal,
+      );
+      if (!r.ok) return erro(r.codigo);
+      resultado = r.dados;
+    } else if (ehComandoReceita(comando)) {
       const r = await operarReceita(comando, {
         chamar,
         cifrar,
@@ -482,7 +519,12 @@ export async function operarFinanceiroNativo(
           const abrirEmail = portas.identidade?.decifrarEmailConcessao;
           const abrirNome = portas.cadastro?.decifrarNomePaciente;
           if (!abrirEmail || !abrirNome) throw new Error();
-          const r = await chamar(ACOES.consultarCatalogo, {}, financeiroCatalogoSaidaSchema);
+          const incluirHistorico = request.headers.get(cabecalhoHistoricoProfissional) === '1';
+          const r = await chamar(
+            ACOES.consultarCatalogo,
+            incluirHistorico ? { incluir_historico_profissional: true } : {},
+            financeiroCatalogoSaidaSchema,
+          );
           if (!r.ok) return erro(r.codigo);
           // O e-mail é decifrado só para virar rótulo de nome e não sai desta função.
           const equipe = await Promise.all(
@@ -493,6 +535,9 @@ export async function operarFinanceiroNativo(
               ),
               perfil: pessoa.perfil,
               ativo: pessoa.ativo,
+              ...(incluirHistorico
+                ? { tem_historico_profissional: pessoa.tem_historico_profissional }
+                : {}),
             })),
           );
           const casos = await Promise.all(
@@ -528,7 +573,7 @@ export async function operarFinanceiroNativo(
                 formato: 1,
               }),
               autor_usuario_id: linha.autor_usuario_id,
-              registrado_em: linha.registrado_em,
+              registrado_em: instanteUtc(linha.registrado_em),
             })),
           );
           break;
@@ -574,7 +619,7 @@ export async function operarFinanceiroNativo(
             vigencia: r.dados.vigencia,
             motivo: dados.motivo,
             autor_usuario_id: r.dados.autor_usuario_id,
-            registrado_em: r.dados.registrado_em,
+            registrado_em: instanteUtc(r.dados.registrado_em),
           };
           break;
         }
@@ -651,7 +696,7 @@ export async function operarFinanceiroNativo(
             autorizacao: dados.autorizacao,
             comprovante: dados.comprovante,
             autor_usuario_id: r.dados.autor_usuario_id,
-            registrado_em: r.dados.registrado_em,
+            registrado_em: instanteUtc(r.dados.registrado_em),
             versao: 1,
             retificacao_de_versao: null,
             motivo_retificacao: null,

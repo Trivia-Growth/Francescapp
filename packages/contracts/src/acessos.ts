@@ -16,7 +16,23 @@ export const estadoAcessoSchema = z.enum([
   'ativo',
   'conflito',
   'falha_confirmada',
+  'revogado',
 ]);
+/** Revogação vigente de uma conta: quem, quando e o motivo (só para a Administração). */
+export const revogacaoAcessoSchema = z
+  .object({
+    em: z.string().datetime({ offset: true }),
+    por_usuario_id: uuidSchema,
+    motivo: z.string().min(1).max(500),
+  })
+  .strict();
+/** Revogar ou reativar a conta. O motivo é obrigatório nas duas direções e fica cifrado. */
+export const mudarSituacaoAcessoSchema = z
+  .object({
+    acao: z.enum(['revogar', 'reativar']),
+    motivo: z.string().trim().min(1).max(500),
+  })
+  .strict();
 export const criarAcessoSchema = z.discriminatedUnion('metodo', [
   z
     .object({
@@ -52,10 +68,13 @@ export const acessoSchema = z
     estado: estadoAcessoSchema,
     criado_em: z.string().datetime({ offset: true }),
     criado_por_usuario_id: uuidSchema,
+    revogacao: revogacaoAcessoSchema.nullable().optional(),
+    /** Só na resposta de revogar: sessões da aplicação e do Auth encerradas agora. */
+    sessoes_encerradas: z.number().int().nonnegative().optional(),
   })
   .strict();
 export const acessoPrivadoSchema = acessoSchema
-  .omit({ nome: true, email: true })
+  .omit({ nome: true, email: true, revogacao: true })
   .extend({ nome_cifrado: campoCifradoSchema, email_cifrado: campoCifradoSchema });
 export const listaAcessosSchema = z
   .object({ itens: z.array(acessoSchema).max(50), proximo_cursor: uuidSchema.nullable() })
@@ -78,3 +97,4 @@ export type FuncaoConta = z.infer<typeof funcaoContaSchema>;
 export type CriarAcesso = z.infer<typeof criarAcessoSchema>;
 export type Acesso = z.infer<typeof acessoSchema>;
 export type ListaAcessos = z.infer<typeof listaAcessosSchema>;
+export type MudarSituacaoAcesso = z.infer<typeof mudarSituacaoAcessoSchema>;

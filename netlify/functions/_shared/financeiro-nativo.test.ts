@@ -4,6 +4,7 @@ import {
   criarCifraAutenticada,
   ErroCifraAutenticada,
 } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
+import { financeiroHttp } from '../../../packages/contracts/src/financeiro-http.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import {
   nomeObjetoComprovante,
@@ -190,19 +191,27 @@ describe('matriz de autorização no servidor (tarefa 5.1)', () => {
     },
   );
 
-  it('permite quando o banco confirma a audiência financeira', async () => {
+  it('consulta linhas apuradas com os instantes retornados pelo PostgreSQL', async () => {
+    const linha = {
+      situacao: 'apurada',
+      turno_id: despesa_id,
+      profissional_usuario_id: profissional_id,
+      data: '2026-11-19T12:00:00+00:00',
+      valor_centavos: 20_000,
+      vigencia_id: valor_id,
+    };
     const { portas, request } = preparar({
       responder: (entrada) => ({
         ok: true,
         request_id: entrada.request_id,
         dados: {
           origem: 'consulta_aberta',
-          consultado_em: '2026-11-19T12:00:10.000Z',
+          consultado_em: '2026-11-19T12:00:10.123456+00:00',
           profissional_usuario_id: profissional_id,
           periodo_inicio: '2026-11-01',
           periodo_fim: '2026-11-30',
-          linhas: [],
-          total_centavos: 0,
+          linhas: [linha],
+          total_centavos: 20_000,
           pendentes: 0,
         },
       }),
@@ -217,7 +226,7 @@ describe('matriz de autorização no servidor (tarefa 5.1)', () => {
       },
       portas,
     );
-    expect(resultado.ok).toBe(true);
+    expect(resultado).toMatchObject({ ok: true, dados: { linhas: [linha] } });
   });
 
   it('a sondagem de audiência devolve só o booleano, nunca valores', async () => {
@@ -268,6 +277,83 @@ describe('matriz de autorização no servidor (tarefa 5.1)', () => {
       portas,
     );
     expect(resultado).toMatchObject({ ok: true, dados: { permitida: false } });
+  });
+});
+
+describe('instante gravado no formato do PostgreSQL (produção, 05/12/2026)', () => {
+  // O banco serializa `timestamptz` com microssegundos e `+00:00`. O contrato HTTP do valor e
+  // da despesa — o mesmo que a tela valida — aceita só UTC com `Z`. Antes da correção a RPC
+  // comitava e a borda respondia 503 `pendencia_externa`: valor gravado com "Nada foi salvo",
+  // consulta do profissional sempre 503 e despesa gravada sem o envio do comprovante.
+  const doBanco = '2026-12-05T21:59:08.840393+00:00';
+  const cifra = cifraDeTeste();
+  const aadValor = {
+    tabela: 'financeiro.valor_acordado_turno',
+    registro_id: valor_id,
+    campo: 'motivo',
+    formato: 1,
+  } as const;
+  const aadDespesa = {
+    tabela: 'financeiro.despesa_lancamento',
+    registro_id: despesa_id,
+    formato: 1,
+  } as const;
+  const linhaValor = async () => ({
+    valor_id,
+    profissional_usuario_id: profissional_id,
+    valor_turno_centavos: 20_000,
+    vigencia: { inicio: '2026-11-01', fim: null },
+    motivo_cifrado: await cifra.cifrar('Motivo fictício', aadValor),
+    autor_usuario_id: usuario_id,
+    registrado_em: doBanco,
+  });
+  const linhaDespesaDoBanco = async () =>
+    linhaDespesa(await cifra.cifrar('Transporte fictício', { ...aadDespesa, campo: 'descricao' }), {
+      autorizacao_cifrada: await cifra.cifrar('Autorização fictícia da coordenação', {
+        ...aadDespesa,
+        campo: 'autorizacao',
+      }),
+      registrado_em: doBanco,
+    });
+
+  it.each([
+    {
+      nome: 'registro do valor',
+      comando: superficies[1]?.comando as ComandoFinanceiro,
+      dados: linhaValor,
+      saida: financeiroHttp.registrarValorAcordado.saida,
+    },
+    {
+      nome: 'consulta dos valores',
+      comando: superficies[0]?.comando as ComandoFinanceiro,
+      dados: async () => [await linhaValor()],
+      saida: financeiroHttp.consultarValoresAcordados.saida,
+    },
+    {
+      nome: 'registro da despesa',
+      comando: comandoDespesa,
+      dados: linhaDespesaDoBanco,
+      saida: financeiroHttp.registrarDespesa.saida,
+    },
+    {
+      nome: 'consulta das despesas',
+      comando: { operacao: 'consultarDespesas', paciente_id } as ComandoFinanceiro,
+      dados: async () => [await linhaDespesaDoBanco()],
+      saida: financeiroHttp.consultarDespesas.saida,
+    },
+  ])('$nome responde no contrato HTTP da tela', async ({ comando, dados, saida }) => {
+    const linha = await dados();
+    const { portas, request } = preparar({
+      responder: (entrada) => ({ ok: true, request_id: entrada.request_id, dados: linha }),
+    });
+    const resultado = await operarFinanceiroNativo(request, comando, portas);
+    expect(resultado).toMatchObject({ ok: true });
+    if (!resultado.ok) return;
+    const http = saida.parse(resultado.dados);
+    const instantes = (Array.isArray(http) ? http : [http]).map(
+      (item: { registrado_em: string }) => item.registrado_em,
+    );
+    expect(instantes).toEqual(['2026-12-05T21:59:08.840Z']);
   });
 });
 

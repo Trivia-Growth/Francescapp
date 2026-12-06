@@ -20,8 +20,18 @@
  *   edição em curso.
  *
  */
+import { Phone } from 'lucide-react';
+import { Dialogo } from './componentes/ui/dialogo.js';
+import type { PortasContato } from './contato-coordenacao.js';
+import {
+  areaContatoCoordenacao,
+  modeloContatoCoordenacao,
+  rotulosMeioContato,
+} from '../packages/contracts/src/contato-coordenacao.js';
 import { LoaderCircle } from 'lucide-react';
 import {
+  lazy,
+  Suspense,
   type ReactNode,
   type Ref,
   useEffect,
@@ -645,6 +655,9 @@ function FormularioRetificacao({
         retorno_solicitado: registro.retorno_solicitado,
         origem_conteudo: registro.origem_conteudo,
         conteudo,
+        ...((registro.conteudo as ConteudoEvolucaoDiario).contatoCoordenacao && registro.tarefa_id
+          ? { tarefa_id: registro.tarefa_id }
+          : {}),
         justificativa,
       } as SalvarRegistroDiario);
       onAlterarTopoFamiliar?.(false);
@@ -796,6 +809,7 @@ function RegistroArtigo({
   const [inlineAberto, definirInlineAberto] = useState<AcaoInline | null>(null);
   const conteudoRelato = registro.conteudo as ConteudoRelatoDiario;
   const conteudoEvolucao = registro.conteudo as ConteudoEvolucaoDiario;
+  const contato = conteudoEvolucao.contatoCoordenacao;
   const ehProprio = registro.autor_usuario_id === usuarioId;
 
   function aoConcluirLocal(aviso: string) {
@@ -819,7 +833,11 @@ function RegistroArtigo({
         }
       >
         <h3 className="m-0 font-sans text-item">
-          {registro.tipo === 'relato_familiar' ? 'Relato da família' : 'Evolução profissional'}
+          {contato
+            ? modeloContatoCoordenacao
+            : registro.tipo === 'relato_familiar'
+              ? 'Relato da família'
+              : 'Evolução profissional'}
         </h3>
         <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
           <MarcaEstado tom={registro.estado === 'rascunho' ? 'suave' : 'padrao'}>
@@ -851,7 +869,10 @@ function RegistroArtigo({
         ) : (
           <>
             {conteudoEvolucao.atividade ? (
-              <Trecho titulo="Atividade" texto={conteudoEvolucao.atividade} />
+              <Trecho
+                titulo={contato ? 'Resumo' : 'Atividade'}
+                texto={conteudoEvolucao.atividade}
+              />
             ) : null}
             {conteudoEvolucao.observacoesCompartilhaveis ? (
               <Trecho
@@ -868,13 +889,31 @@ function RegistroArtigo({
             {conteudoEvolucao.proximoPasso ? (
               <Trecho titulo="Próximo passo" texto={conteudoEvolucao.proximoPasso} />
             ) : null}
-            <CamposCurtos
-              itens={[
-                ['Área', conteudoEvolucao.area],
-                ['Data do atendimento', conteudoEvolucao.data],
-                ['Objetivo relacionado', conteudoEvolucao.objetivoRelacionado],
-              ]}
-            />
+            {contato ? (
+              <CamposCurtos
+                itens={[
+                  ['Com quem', contato.comQuem],
+                  ['Meio', rotulosMeioContato[contato.meio]],
+                  [
+                    'Quando',
+                    new Date(contato.quando).toLocaleString('pt-BR', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                      timeZone: 'America/Sao_Paulo',
+                    }),
+                  ],
+                  ['Duração', contato.duracaoMinutos ? `${contato.duracaoMinutos} min` : undefined],
+                ]}
+              />
+            ) : (
+              <CamposCurtos
+                itens={[
+                  ['Área', conteudoEvolucao.area],
+                  ['Data do atendimento', conteudoEvolucao.data],
+                  ['Objetivo relacionado', conteudoEvolucao.objetivoRelacionado],
+                ]}
+              />
+            )}
           </>
         )}
         {registro.justificativa ? (
@@ -945,11 +984,15 @@ function RegistroArtigo({
             </Botao>
           )
         ) : null}
-        {conversao}
+        {contato ? null : conversao}
       </article>
     </li>
   );
 }
+
+const FormularioContato = lazy(async () => ({
+  default: (await import('./contato-coordenacao.js')).FormularioContato,
+}));
 
 type EditorFamiliar =
   | { tipo: 'novo' }
@@ -975,7 +1018,9 @@ export function TelaDiario({
   solicitarRetorno = false,
   areasProntas,
   destacarRegistro,
+  contato,
 }: {
+  contato?: PortasContato;
   /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
   destacarRegistro?: string;
   pacienteId: string;
@@ -995,6 +1040,7 @@ export function TelaDiario({
   solicitarRetorno?: boolean;
   areasProntas?: Promise<void>;
 }) {
+  const [contatoAberto, abrirContato] = useState(false);
   const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
   const geracaoRef = useRef(0);
@@ -1241,6 +1287,32 @@ export function TelaDiario({
       {mensagemTopo ? (
         // biome-ignore lint/a11y/useSemanticElements: idem.
         <p role="status">{mensagemTopo}</p>
+      ) : null}
+      {!ehFamilia && contato ? (
+        <div>
+          <Botao peso="secundario" aoAtivar={() => abrirContato(true)}>
+            <Phone size={17} aria-hidden="true" /> Registrar contato
+          </Botao>
+          {contatoAberto ? (
+            <Dialogo aberto titulo="Contato de coordenação" aoFechar={() => {}} comFechar={false}>
+              <Suspense fallback={<output>Abrindo registro de contato…</output>}>
+                <FormularioContato
+                  pacienteId={pacienteId}
+                  portas={contato}
+                  aoAlterar={(pendente) =>
+                    registrarPendenciaDaConversao('contato-coordenacao', pendente)
+                  }
+                  aoCancelar={() => abrirContato(false)}
+                  aoConcluir={(aviso) => {
+                    definirMensagemTopo(aviso);
+                    abrirContato(false);
+                    void consultar();
+                  }}
+                />
+              </Suspense>
+            </Dialogo>
+          ) : null}
+        </div>
       ) : null}
       <div ref={envelopeEditorRef}>
         {ehFamilia ? (

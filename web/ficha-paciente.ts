@@ -78,8 +78,11 @@ export function lerRotaFicha(hash: string): RotaFicha | null {
   if (!encontrada) return null;
   const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
-  // J14: a Agenda da família aceita um compromisso em destaque, como Diário e Documentos.
-  if (item && (!['diario', 'documentos', 'agenda-familiar'].includes(secao) || !UUID.test(item)))
+  if (
+    item &&
+    (!['diario', 'documentos', 'rede', 'equipe', 'agenda-familiar'].includes(secao) ||
+      !UUID.test(item))
+  )
     return null;
   if (!item) return { id: id.toLowerCase(), secao };
   // A Ficha regrava o endereço sem o item antes de a seção montar: o destaque espera aqui.
@@ -124,6 +127,7 @@ const SECOES_CONHECIDAS = new Set([
   'acesso-familia',
   'dados',
   'relatorios-turno',
+  'relatorio-mensal',
   'agenda-familiar',
   'falar-com-equipe',
   'mensagens-familia',

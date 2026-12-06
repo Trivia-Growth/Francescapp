@@ -164,11 +164,11 @@ A primeira tela do Profissional SHALL mostrar o próximo turno ou compromisso do
 
 **Fase de origem**: Evolução.
 
-O produto SHALL gerar mensalmente, por caso, um rascunho de relatório escrito por IA a partir somente do conteúdo publicável à família naquele caso e mês. O rascunho NÃO SHALL usar conteúdo de audiência interna, conteúdo clínico restrito nem dados de outros casos. A publicação SHALL exigir revisão do Case Manager responsável, e só o publicado SHALL ficar visível à família, com aviso.
+O produto SHALL oferecer mensalmente ao Case Manager responsável, por caso, um rascunho de relatório escrito por IA a partir somente do conteúdo publicável à família naquele caso e mês, incluindo os objetivos do plano já publicados à família. O rascunho NÃO SHALL usar conteúdo de audiência interna, conteúdo clínico restrito nem dados de outros casos. A publicação SHALL exigir revisão do Case Manager responsável, e só o publicado SHALL ficar visível à família, com aviso.
 
 #### Scenario: Rascunho mensal fica com o CM
-- **WHEN** termina o mês de um caso fictício com turnos compartilhados e compromissos realizados
-- **THEN** um rascunho é criado para o CM responsável, e a família não o vê
+- **WHEN** começa o mês seguinte de um caso fictício com objetivos publicados e registros compartilhados com a família
+- **THEN** Seu dia e Meus casos do CM responsável mostram "Relatório de <mês> pronto para gerar" para o caso, um clique gera o rascunho e abre a Ficha, e a família não o vê até a publicação
 
 #### Scenario: Conteúdo interno não entra no prompt
 - **WHEN** o mês tem registros de audiência somente equipe, Anamnese ou registros de outro caso
@@ -177,6 +177,14 @@ O produto SHALL gerar mensalmente, por caso, um rascunho de relatório escrito p
 #### Scenario: Publicar sem revisão é recusado
 - **WHEN** o rascunho gerado por IA é enviado para publicação sem revisão registrada do CM responsável, inclusive pela API
 - **THEN** a publicação é recusada e a família não vê o relatório
+
+#### Scenario: Rascunho só com o mês de competência
+- **WHEN** o caso tem registros publicados à família um instante antes e um instante depois do mês de competência, no fuso de São Paulo, ou um objetivo publicado só depois do fim do mês
+- **THEN** nem o pacote enviado à IA nem a compilação determinística usam esses itens; os objetivos publicados até o fim do mês entram como plano vigente, sem data de acontecimento
+
+#### Scenario: Notas para quem revisa ficam fora do texto
+- **WHEN** o modelo devolve, junto com o relatório, notas, separadores ou observações dirigidas a quem revisa
+- **THEN** o texto salvo como rascunho, e portanto o que pode ser publicado à família, não contém essas notas; resposta que é só nota cai na compilação determinística
 
 ### Requirement: FR-110 — Recebimentos da família, repasse e notas fiscais
 
@@ -229,3 +237,21 @@ Os textos de interface SHALL usar linguagem acolhedora e simples nas telas da fa
 #### Scenario: Mesma situação, tom por audiência
 - **WHEN** uma consulta da família e uma da equipe ficam vazias
 - **THEN** cada tela usa o texto do guia para sua audiência, sem jargão técnico na tela da família
+
+### Requirement: FR-124 — Ecomapa da rede de cuidado
+
+**Fase de origem**: Evolução (pedido do solicitante de 05/12/2026, item 27; complementa FR-002).
+
+A Rede de cuidado SHALL ser mostrada também como mapa, com a pessoa acompanhada no centro e a rede agrupada em Família, Profissionais e Serviços, com lista equivalente acessível que abre o mesmo detalhe. Para a equipe, o traço SHALL indicar a natureza do vínculo quando registrada. A família SHALL ver só as pessoas publicadas para ela, com nome, grupo e tipo de serviço, nunca a natureza do vínculo, o contato ou a observação.
+
+#### Scenario: Família vê só o publicado, sem a natureza do vínculo
+- **WHEN** a equipe publica uma familiar com vínculo marcado como tensão e não publica outra pessoa
+- **THEN** o Portal mostra só a pessoa publicada, com nome e grupo, sem a natureza, o contato ou a observação, e a outra pessoa não aparece
+
+#### Scenario: Equipe vê a natureza e o registro antigo
+- **WHEN** a Administradora abre a Rede de cuidado de um caso com uma pessoa marcada como vínculo forte e outra registrada antes dos campos novos
+- **THEN** o mapa desenha o traço forte e o traço neutro "vínculo não informado", e a lista diz o mesmo em texto
+
+#### Scenario: Quem não tem acesso ao caso não recebe a rede
+- **WHEN** um familiar com acesso revogado, um familiar de outro caso ou alguém da equipe chama a leitura da rede da família
+- **THEN** a leitura é recusada e auditada, sem conteúdo

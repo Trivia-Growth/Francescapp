@@ -24,6 +24,14 @@ async function comRota(
   return criar(fonte, configurarDependenciasEdge);
 }
 
+const carregarFinanceiro = (fonte: FonteDeConfiguracao) =>
+  comRota(
+    fonte,
+    import('../../../netlify/functions/_shared/rota-financeiro.ts').then(
+      (m) => m.criarRotaFinanceiro,
+    ),
+  );
+
 /** Um carregador por domínio, com especificador literal para que o pacote publicado o inclua. */
 export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   // Identidade: leitura da sessão (3b) e, desde o lote 7, entrada e saída
@@ -96,6 +104,19 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         return dependencias;
       });
   },
+  // Orca 27 (E12): domínio novo, sem função legada.
+  'vinculo-familia': async (fonte) => {
+    const [{ atenderVinculoFamilia }, { configurarDependenciasEdge }] = await Promise.all([
+      import('../../../netlify/functions/_shared/vinculo-familia.ts'),
+      import('../_shared/edge/dependencias-edge.ts'),
+    ]);
+    let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    return (request) =>
+      atenderVinculoFamilia(request, () => {
+        dependencias ??= configurarDependenciasEdge(fonte);
+        return dependencias;
+      });
+  },
   // Lote 1
   'configuracao-sistema': async () => (await import('../configuracao-sistema/rota.ts')).atender,
   'regras-atendimento': async () => (await import('../regras-atendimento/rota.ts')).atender,
@@ -108,10 +129,22 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   'barreira-contato': async () => (await import('../barreira-contato/rota.ts')).atender,
   'barreira-equipe': async () => (await import('../barreira-equipe/rota.ts')).atender,
   'barreira-tarefa': async () => (await import('../barreira-tarefa/rota.ts')).atender,
+  'contatos-coordenacao': async (fonte) =>
+    (await import('./contatos-coordenacao.ts')).criarRotaContatoCoordenacao(fonte),
+  'complexidade-caso': async (fonte) =>
+    (await import('./complexidade-caso.ts')).criarRotaComplexidadeCaso(fonte),
+  'modelos-plano': async (fonte) =>
+    (await import('./modelos-plano.ts')).criarRotaModelosPlano(fonte),
+  busca: async (fonte) => (await import('./busca.ts')).criarRotaBusca(fonte),
   'revisao-plano': async (fonte) =>
     (await import('./revisao-plano.ts')).criarRotaRevisaoPlano(fonte),
+  // J11 (E12): domínio novo, sem função legada.
+  'relatorio-mensal': async (fonte) =>
+    (await import('./relatorio-mensal.ts')).criarRotaRelatorioMensal(fonte),
   'progresso-objetivos': async (fonte) =>
     (await import('./progresso-objetivos.ts')).criarRotaProgressoObjetivos(fonte),
+  // Item 27 (ecomapa) · E12: rede publicada para a família, domínio exclusivo.
+  'rede-familia': async (fonte) => (await import('./rede-familia.ts')).criarRotaRedeFamilia(fonte),
   // Lote 3
   plano: async () => (await import('../plano/rota.ts')).atender,
   'aprovador-plano': async () => (await import('../aprovador-plano/rota.ts')).atender,
@@ -267,13 +300,8 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         (m) => m.criarRotaFichaPlantao,
       ),
     ),
-  financeiro: (fonte) =>
-    comRota(
-      fonte,
-      import('../../../netlify/functions/_shared/rota-financeiro.ts').then(
-        (m) => m.criarRotaFinanceiro,
-      ),
-    ),
+  financeiro: carregarFinanceiro,
+  'financeiro-notas-fiscais': carregarFinanceiro,
   'papel-declarado': (fonte) =>
     comRota(
       fonte,

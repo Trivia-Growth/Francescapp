@@ -190,7 +190,9 @@ describe('tela de rede de cuidado (FR-002)', () => {
     );
     if (!adicionar) throw new Error('Botão de adicionar ausente');
     adicionar.click();
-    const caixas = [...raiz.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
+    const caixas = [
+      ...raiz.querySelectorAll('input[type=checkbox][data-linha]'),
+    ] as HTMLInputElement[];
     expect(caixas.map((c) => c.value)).toEqual([...VINCULOS_REDE]);
     expect(raiz.textContent).toContain('não dá acesso à ficha');
 
@@ -225,5 +227,63 @@ describe('tela de rede de cuidado (FR-002)', () => {
       'contato',
       'observacao',
     ]);
+  });
+
+  it('grava serviço sem vínculo, natureza e publicação, e mantém o registro antigo intacto (item 27)', async () => {
+    const antiga = {
+      id: 'antiga',
+      nome: 'Avó Fictícia',
+      vinculos: ['familiar'] as const,
+      contato: null,
+      observacao: null,
+    };
+    const salvar = vi.fn(async (_p: string, versao: number, conteudo: unknown) => ({
+      versao: versao + 1,
+      conteudo: conteudo as never,
+    }));
+    const raiz = document.createElement('div');
+    document.body.append(raiz);
+    const desmontar = montarRedeCuidado(
+      raiz,
+      paciente,
+      {
+        consultar: async () => ({
+          versao: 1,
+          conteudo: [{ ...antiga, vinculos: [...antiga.vinculos] }],
+        }),
+        salvar,
+      },
+      () => {
+        throw new Error('não deveria perder acesso');
+      },
+    );
+    await vi.waitFor(() => expect(raiz.querySelector('[id="rede-antiga-servico"]')).toBeTruthy());
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Adicionar pessoa')?.click();
+    const nomes = [...raiz.querySelectorAll<HTMLInputElement>('input[id$="-nome"]')];
+    const nova = nomes[1] as HTMLInputElement;
+    nova.value = 'Escola Fictícia';
+    const prefixo = nova.id.replace(/-nome$/, '');
+    (raiz.querySelector(`[id="${prefixo}-servico"]`) as HTMLSelectElement).value = 'escola';
+    (raiz.querySelector(`[id="${prefixo}-natureza"]`) as HTMLSelectElement).value = 'fraco';
+    (raiz.querySelector(`[id="${prefixo}-publicar"]`) as HTMLInputElement).checked = true;
+    (raiz.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await esperar();
+    expect(salvar).toHaveBeenCalledOnce();
+    const enviado = salvar.mock.calls[0]?.[2] as Record<string, unknown>[];
+    expect(enviado[0]).toEqual({ ...antiga, vinculos: ['familiar'] });
+    expect(enviado[1]).toMatchObject({
+      nome: 'Escola Fictícia',
+      vinculos: [],
+      servico: 'escola',
+      natureza: 'fraco',
+      publicar_familia: true,
+    });
+    // O mapa chega por import sob demanda: espera montar antes de desmontar, para nenhum
+    // trabalho do React sobrar depois do fim do ambiente.
+    await vi.waitFor(() => expect(raiz.querySelector('.ecomapa-svg')).toBeTruthy());
+    desmontar();
+    raiz.remove();
   });
 });

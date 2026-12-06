@@ -50,6 +50,7 @@ const rotaRica = '/api/pacientes/casos';
 const rotaBasica = '/api/pacientes';
 const rotaEquipe = '/api/admin/concessoes-equipe';
 const rotaEtapas = caminhosEtapasCaso.distribuicao;
+const cm = '10000000-0000-4000-8000-000000000002';
 const distribuicao = {
   total: 11,
   sem_etapa: 1,
@@ -109,6 +110,28 @@ async function montar({
       );
     if (url.pathname === `/api/pacientes/${id}/vinculo`)
       return Promise.resolve(envelope({ paciente_id: id }));
+    if (url.pathname === '/api/operacao/indicadores')
+      return Promise.resolve(
+        envelope({
+          data: '2026-12-04',
+          casos: { total: 2, por_situacao: {}, sem_situacao: 2, por_etapa: null },
+          turnos: { previstos_hoje: 0, em_andamento: 0, encerrados_hoje: 0, nao_encerrados: 0 },
+          familia: { aguardando: 0, mais_antigo: null, respondidos_30d: 0, mediana_dias_30d: null },
+          carteira: {
+            casos_sem_responsavel: 1,
+            sem_responsavel_em_atencao: 0,
+            responsaveis: [
+              {
+                responsavel_id: cm,
+                nome: 'CM fictício',
+                casos: 1,
+                em_atencao: 0,
+                com_pendencia_vencida: 0,
+              },
+            ],
+          },
+        }),
+      );
     if (
       [rotaBasica, rotaRica, rotaEtapas, rotaEquipe, '/api/familiar/pacientes'].includes(
         url.pathname,
@@ -158,6 +181,61 @@ afterEach(() => {
   vi.resetModules();
   sessionStorage.clear();
   window.history.replaceState(null, '', '/');
+});
+
+it('aplica o responsável da Central ao entrar na lista rica e conserva o recorte se ela faltar', async () => {
+  const leitura = await montar({ rota: '#home', perfil: 'administrador', integral: true });
+  const home = within(document.getElementById('home-view') as HTMLElement);
+  const linha = await vi.waitFor(() => home.getByRole('button', { name: /CM fictício/ }));
+  linha.click();
+  const primeira = await leitura.pedido(rotaRica);
+  expect(corpo(primeira)).toEqual({ limite: 20, filtros: { responsavel: cm } });
+  primeira.responder(new Response(null, { status: 404 }));
+  const basica = await vi.waitFor(() => {
+    const pedido = leitura
+      .de(rotaBasica)
+      .find(({ url }) => url.searchParams.has('filtro_responsavel'));
+    if (!pedido) throw new Error('A lista básica não recebeu o recorte.');
+    return pedido;
+  });
+  expect(basica.url.searchParams.get('filtro_responsavel')).toBe(cm);
+  basica.responder(paginaBasica('Pessoa acompanhada pelo CM'));
+  const casos = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() =>
+    expect(casos.getByRole('button', { name: /Pessoa acompanhada pelo CM/ })).toBeDefined(),
+  );
+
+  irPara('#home');
+  const semResponsavel = await vi.waitFor(() =>
+    home.getByRole('button', { name: /Sem responsável/ }),
+  );
+  semResponsavel.click();
+  await vi.waitFor(() =>
+    expect(leitura.de(rotaBasica).at(-1)?.url.searchParams.get('filtro_responsavel')).toBe(
+      'nenhum',
+    ),
+  );
+}, 10_000);
+
+it('orienta a família sem vínculo na própria lista', async () => {
+  const leitura = await montar({ perfil: 'familia' });
+  (await leitura.pedido('/api/familiar/pacientes')).responder(
+    envelope({ itens: [], proximo_cursor: null }),
+  );
+  const lista = within(document.getElementById('lista-view') as HTMLElement);
+  await vi.waitFor(() =>
+    expect(
+      lista.getByText(
+        'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.',
+      ),
+    ).toBeDefined(),
+  );
+  expect(
+    within(document.body).getByRole('heading', { name: 'Meu acompanhamento', level: 1 }),
+  ).toBeDefined();
+  expect(lista.getByRole('region', { name: 'Quem você acompanha' })).toBeDefined();
+  expect(lista.getByRole('status').textContent).toBe('');
+  expect(lista.getByRole('button', { name: 'Atualizar lista' })).toBeDefined();
 });
 
 it('publica a ação inconclusiva com a página autorizada e mantém o cursor sem outra leitura', async () => {

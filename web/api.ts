@@ -1,3 +1,38 @@
+import { caminhoRedeFamilia, redeFamiliaSchema } from '../packages/contracts/src/rede-cuidado.js';
+import {
+  caminhoContatoCoordenacao,
+  entradaContatoSchema,
+  reciboContatoSchema,
+  type EntradaContato,
+} from '../packages/contracts/src/contato-coordenacao.js';
+import {
+  caminhoComplexidadeCaso,
+  classificarComplexidadeSchema,
+  complexidadeCasoSchema,
+  type ClassificarComplexidade,
+} from '../packages/contracts/src/complexidade-caso.js';
+import {
+  caminhosRelatorioMensal,
+  comandoRelatorioMensalSchema,
+  gravacaoRelatorioMensalSchema,
+  lembreteRelatorioMensalSchema,
+  listaRelatorioMensalSchema,
+  relatorioMensalFamiliaSchema,
+  type ComandoRelatorioMensal,
+} from '../packages/contracts/src/relatorio-mensal.ts';
+import {
+  caminhosModelosPlano,
+  comandoModeloPlanoSchema,
+  modeloPlanoSchema,
+  selecionarModeloPlanoSchema,
+  type ComandoModeloPlano,
+} from '../packages/contracts/src/modelos-plano.ts';
+import {
+  caminhoBuscaGlobal,
+  consultaBuscaSchema,
+  respostaBuscaSchema,
+  type ConsultaBusca,
+} from '../packages/contracts/src/busca-global.js';
 import {
   caminhoTour,
   estadoTourSchema,
@@ -149,6 +184,50 @@ export class FalhaApi extends Error {
 }
 
 const rotas = {
+  registrarContatoCoordenacao: {
+    metodo: 'POST',
+    caminho: caminhoContatoCoordenacao,
+    entrada: entradaContatoSchema,
+    saida: reciboContatoSchema,
+  },
+
+  consultarComplexidadeCaso: {
+    metodo: 'GET',
+    caminho: caminhoComplexidadeCaso,
+    entrada: z.strictObject({}),
+    saida: complexidadeCasoSchema,
+  },
+  classificarComplexidadeCaso: {
+    metodo: 'POST',
+    caminho: caminhoComplexidadeCaso,
+    entrada: classificarComplexidadeSchema,
+    saida: complexidadeCasoSchema,
+  },
+
+  listarModelosPlano: {
+    metodo: 'GET',
+    caminho: caminhosModelosPlano.biblioteca,
+    entrada: z.strictObject({}),
+    saida: modeloPlanoSchema.array(),
+  },
+  gravarModeloPlano: {
+    metodo: 'POST',
+    caminho: caminhosModelosPlano.biblioteca,
+    entrada: comandoModeloPlanoSchema,
+    saida: modeloPlanoSchema,
+  },
+  rascunharModeloPlano: {
+    metodo: 'POST',
+    caminho: caminhosModelosPlano.rascunho,
+    entrada: selecionarModeloPlanoSchema,
+    saida: modeloPlanoSchema,
+  },
+  buscarGlobal: {
+    metodo: 'POST',
+    caminho: caminhoBuscaGlobal,
+    entrada: consultaBuscaSchema,
+    saida: respostaBuscaSchema,
+  },
   consultarRevisaoPlano: {
     metodo: 'GET',
     caminho: caminhosRevisaoPlano.plano,
@@ -184,6 +263,30 @@ const rotas = {
     caminho: caminhosRevisaoPlano.lembretes,
     entrada: z.strictObject({}),
     saida: lembreteRevisaoPlanoSchema.array(),
+  },
+  listarRelatorioMensal: {
+    metodo: 'GET',
+    caminho: caminhosRelatorioMensal.equipe,
+    entrada: z.strictObject({}),
+    saida: listaRelatorioMensalSchema,
+  },
+  gravarRelatorioMensal: {
+    metodo: 'POST',
+    caminho: caminhosRelatorioMensal.equipe,
+    entrada: comandoRelatorioMensalSchema,
+    saida: gravacaoRelatorioMensalSchema,
+  },
+  lembretesRelatorioMensal: {
+    metodo: 'GET',
+    caminho: caminhosRelatorioMensal.lembretes,
+    entrada: z.strictObject({}),
+    saida: lembreteRelatorioMensalSchema.array(),
+  },
+  relatorioMensalFamilia: {
+    metodo: 'GET',
+    caminho: caminhosRelatorioMensal.familia,
+    entrada: z.strictObject({}),
+    saida: relatorioMensalFamiliaSchema.array(),
   },
 
   sessaoAtual: { ...contratosRotas.sessaoAtual, saida: sessaoNativaSchema },
@@ -432,6 +535,12 @@ const rotas = {
     caminho: caminhoAvisosFamilia,
     entrada: z.object({ cursor: z.string().max(200).optional() }).strict(),
     saida: listaAvisosFamiliaSchema,
+  },
+  consultarRedeFamilia: {
+    metodo: 'GET',
+    caminho: caminhoRedeFamilia,
+    entrada: z.object({}).strict(),
+    saida: redeFamiliaSchema,
   },
   marcarAvisoFamilia: {
     metodo: 'POST',
@@ -803,7 +912,10 @@ export class ClienteFFCM {
     // A busca de Casos envia o termo no corpo. Ela continua sujeita às
     // garantias de uma leitura confirmada, sem aceitar sessão presumida.
     const mutacaoProtegida =
-      opcoes.protegido && contrato.metodo !== 'GET' && rota !== 'listarCasos';
+      opcoes.protegido &&
+      contrato.metodo !== 'GET' &&
+      rota !== 'listarCasos' &&
+      rota !== 'buscarGlobal';
     const falhaRespostaInvalida = (status: number): FalhaApi => {
       if (mutacaoProtegida)
         return new FalhaApi('servico_indisponivel', 0, status === 401 || status === 403);
@@ -885,6 +997,8 @@ export class ClienteFFCM {
         rota === 'consultarPacienteFamiliar' ||
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
+        rota === 'consultarRedeFamilia' ||
+        rota === 'relatorioMensalFamilia' ||
         rota === 'marcarAvisoFamilia' ||
         rota === 'consultarProgressoFamilia' ||
         rota === 'consultarAcompanhamentoFamilia' ||
@@ -893,7 +1007,8 @@ export class ClienteFFCM {
         rota === 'marcarPortalFamilia';
       // O tour de primeiro acesso (J13) atende qualquer perfil, inclusive a família.
       const rotaTour = rota === 'consultarTour' || rota === 'marcarTour';
-      if (familiar && !rotaFamiliar && !rotaTour) throw new FalhaApi('servico_indisponivel', 503);
+      if (familiar && !rotaFamiliar && !rotaTour && rota !== 'buscarGlobal')
+        throw new FalhaApi('servico_indisponivel', 503);
       if (
         (!google && !interno && !tecnica && !familiar) ||
         (!familiar && !((interno || google) && this.#familiaConta) && rotaFamiliar)
@@ -1483,6 +1598,10 @@ export class ClienteFFCM {
     );
   }
 
+  consultarRedeFamilia(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarRedeFamilia', {}, { protegido: true, pacienteId, sinal });
+  }
+
   marcarAvisoFamilia(
     pacienteId: string,
     aviso: MarcarAvisoFamilia,
@@ -1708,6 +1827,56 @@ export class ClienteFFCM {
     return this.#enviar('reconhecerBarreira', entrada, { protegido: true });
   }
 
+  registrarContatoCoordenacao(
+    pacienteId: string,
+    entrada: EntradaContato,
+    chave: string,
+    sinal: AbortSignal,
+  ) {
+    return this.#enviar('registrarContatoCoordenacao', entrada, {
+      protegido: true,
+      pacienteId,
+      chave,
+      sinal,
+    });
+  }
+
+  consultarComplexidadeCaso(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarComplexidadeCaso', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  classificarComplexidadeCaso(
+    pacienteId: string,
+    entrada: ClassificarComplexidade,
+    sinal: AbortSignal,
+  ) {
+    return this.#enviar('classificarComplexidadeCaso', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
+  }
+
+  listarModelosPlano(sinal?: AbortSignal) {
+    return this.#enviar('listarModelosPlano', {}, { protegido: true, sinal });
+  }
+
+  gravarModeloPlano(comando: ComandoModeloPlano) {
+    return this.#enviar('gravarModeloPlano', comando, { protegido: true });
+  }
+
+  rascunharModeloPlano(
+    pacienteId: string,
+    modelo: { id: string; versao: number },
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('rascunharModeloPlano', modelo, { protegido: true, pacienteId, sinal });
+  }
+
+  buscarGlobal(consulta: ConsultaBusca, sinal: AbortSignal) {
+    return this.#enviar('buscarGlobal', consulta, { protegido: true, sinal });
+  }
+
   consultarRevisaoPlano(pacienteId: string, sinal?: AbortSignal) {
     return this.#enviar('consultarRevisaoPlano', {}, { protegido: true, pacienteId, sinal });
   }
@@ -1742,6 +1911,22 @@ export class ClienteFFCM {
 
   lembretesRevisaoPlano(sinal?: AbortSignal) {
     return this.#enviar('lembretesRevisaoPlano', {}, { protegido: true, sinal });
+  }
+
+  listarRelatorioMensal(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('listarRelatorioMensal', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  gravarRelatorioMensal(pacienteId: string, entrada: ComandoRelatorioMensal, sinal?: AbortSignal) {
+    return this.#enviar('gravarRelatorioMensal', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  lembretesRelatorioMensal(sinal?: AbortSignal) {
+    return this.#enviar('lembretesRelatorioMensal', {}, { protegido: true, sinal });
+  }
+
+  relatorioMensalFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('relatorioMensalFamilia', {}, { protegido: true, pacienteId, sinal });
   }
 
   identidadeAtual(): { usuario_id: string; session_id: string } | null {

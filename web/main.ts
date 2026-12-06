@@ -1,5 +1,6 @@
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
+import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
 /// <reference types="vite/client" />
 
 import {
@@ -77,7 +78,6 @@ import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
 import { criarServicoExportacaoHttp } from './servico-exportacao-http.js';
-import { criarServicoPreautorizacoesHttp } from './servico-preautorizacoes-http.js';
 import {
   consultarDisponibilidadeDocumentos,
   criarServicoDocumentosHttp,
@@ -139,7 +139,12 @@ function elemento<T extends HTMLElement>(id: string): T {
 
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 const lembretesDaSessao = (sessionId: string) =>
-  createElement(RevisaoPlanoAssincrona, { api, key: sessionId });
+  createElement(
+    Fragment,
+    { key: sessionId },
+    createElement(RevisaoPlanoAssincrona, { api }),
+    createElement(LembretesRelatorioAssincronos, { api }),
+  );
 /** J13 (FR-111): tour de primeiro acesso. Carregado sob demanda, depois da entrada. */
 let controleTour: Promise<import('./tour-montagem.js').ControleTour> | null = null;
 function iniciarTour(atual: { session_id: string; usuario: { id: string } }): void {
@@ -1248,6 +1253,7 @@ async function comporSecaoTarefas(
   pacienteId: string,
   pendente: (valor: boolean) => void,
   acessoPerdido: (erro: unknown) => boolean,
+  sugestao?: import('./tarefas-cuidado.js').TarefaSugerida,
 ): Promise<ReactElement> {
   const [
     { TarefasComDisponibilidade },
@@ -1322,6 +1328,7 @@ async function comporSecaoTarefas(
           servico,
           acessoPerdido,
           alteracaoPendente: pendente,
+          sugestao,
         });
       },
     },
@@ -1796,6 +1803,14 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
       marcar: (item, cursor, sinal) => api.marcarAvisoFamilia(pacienteId, item, cursor, sinal),
       aoPerderAcesso: perdeuAcesso,
     },
+    rede: {
+      consultar: (sinal) => api.consultarRedeFamilia(pacienteId, sinal),
+      centro: () =>
+        fichaPaciente?.id === pacienteId
+          ? (fichaPaciente.nome_preferencia ?? fichaPaciente.nome)
+          : undefined,
+      aoPerderAcesso: perdeuAcesso,
+    },
     consultarAcompanhamento: (sinal) => api.consultarAcompanhamentoFamilia(pacienteId, sinal),
     consultarUltimoTurno: (sinal) => api.consultarUltimoTurnoCompartilhado(pacienteId, sinal),
     consultarFeed: (sinal, cursor) =>
@@ -2002,6 +2017,16 @@ function secoesDaFicha(
               alteracaoPendente: pendente,
             },
           ),
+      },
+      {
+        id: 'relatorio-mensal',
+        rotulo: 'Relatório do mês',
+        compor: async () =>
+          createElement((await import('./relatorio-mensal.js')).RelatorioMensalFamilia, {
+            pacienteId: paciente.id,
+            servico: { listar: (id, sinal) => api.relatorioMensalFamilia(id, sinal) },
+            aoPerderAcesso: portal.aoPerderAcesso,
+          }),
       },
       {
         id: 'plano',
@@ -2294,13 +2319,24 @@ function secoesDaFicha(
               : {}),
           },
         };
-        const telaPlano = createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+          key: `${sessao?.session_id}:${aberto.pacienteId}`,
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
           acessoPerdido,
           alteracaoPendente: pendente,
           ehFamilia: false,
           abrirCriacao,
+          modelos: {
+            api,
+            comporTarefa: (descricao, tarefaId, confirmada, cancelar) =>
+              comporSecaoTarefas(aberto.pacienteId, pendente, acessoPerdido, {
+                descricao,
+                tarefaId,
+                confirmada,
+                cancelar,
+              }),
+          },
           nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
           acompanharRevalidacao: () => {
             planoAberto = aberto;
@@ -2309,17 +2345,6 @@ function secoesDaFicha(
             };
           },
         });
-        return createElement(
-          'div',
-          { className: 'grid min-w-0 gap-sistema-4' },
-          createElement(RevisaoPlanoAssincrona, {
-            key: `${sessao?.session_id}:${aberto.pacienteId}`,
-            api,
-            pacienteId: aberto.pacienteId,
-            nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
-          }),
-          telaPlano,
-        );
       },
     },
     {
@@ -2399,6 +2424,22 @@ function secoesDaFicha(
     });
   // J4a (D3): o CM responsável vê a Gestão do caso quando o servidor confirma o papel.
   const gereEsteCaso = gestaoDoCaso(atual, paciente.id) === true;
+  // J11: a mesma leitura de papel já usada na gestão distingue o CM responsável.
+  if (atual.usuario.perfil === 'administrador' || gereEsteCaso)
+    secoes.push({
+      id: 'relatorio-mensal',
+      rotulo: 'Relatório à família',
+      descarte: 'Descartar a edição do relatório?',
+      compor: async (pendente) =>
+        createElement((await import('./relatorio-mensal.js')).RelatorioMensalEquipe, {
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
+          servico: {
+            listar: (id, sinal) => api.listarRelatorioMensal(id, sinal),
+            gravar: (id, comando, sinal) => api.gravarRelatorioMensal(id, comando, sinal),
+          },
+        }),
+    });
   if (administraConcessoes || gereEsteCaso)
     secoes.push({
       id: 'equipe',
@@ -2407,6 +2448,7 @@ function secoesDaFicha(
       compor: async (pendente) =>
         createElement((await import('./selecao-profissional.js')).TelaSelecaoProfissional, {
           pacienteId: paciente.id,
+          destacarVinculo: itemDaRotaFicha(paciente.id, 'equipe'),
           api,
           acessoPerdido,
           alteracaoPendente: pendente,
@@ -2417,6 +2459,17 @@ function secoesDaFicha(
                 catalogo: catalogoEquipeDoCaso(paciente.id, atual),
                 derivarId: (await import('./id-equipe-caso.js')).derivarIdEquipeCaso,
               }),
+        }),
+    });
+  if (administraCadastro || gereEsteCaso)
+    secoes.push({
+      id: 'gestao-caso',
+      rotulo: 'Gestão do caso',
+      compor: async (pendente) =>
+        createElement((await import('./complexidade-caso.js')).PainelComplexidadeCaso, {
+          api,
+          pacienteId: paciente.id,
+          alteracaoPendente: pendente,
         }),
     });
   if (administraCadastro || gereEsteCaso)
@@ -2436,15 +2489,18 @@ function secoesDaFicha(
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
-      compor: async () =>
-        createElement(
-          (await import('./preautorizacoes-familiares.js')).TelaPreautorizacoesFamiliares,
-          {
-            pacienteId: paciente.id,
-            servico: criarServicoPreautorizacoesHttp(identidadeAtual),
-            acessoPerdido,
-          },
-        ),
+      // Orca 27: vínculo de conta Família pela equipe; o convite por e-mail segue desligado.
+      compor: async () => {
+        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
+          import('./acesso-familia.js'),
+          import('./servico-vinculo-familia-http.js'),
+        ]);
+        return createElement(TelaAcessoFamilia, {
+          pacienteId: paciente.id,
+          servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
+          acessoPerdido,
+        });
+      },
     });
   secoes.push(
     {
@@ -2536,6 +2592,8 @@ function secoesDaFicha(
         );
         return createElement((await import('./rede-cuidado.js')).TelaRedeCuidado, {
           pacienteId: paciente.id,
+          destacarPessoa: itemDaRotaFicha(paciente.id, 'rede'),
+          nomePaciente: paciente.nome_preferencia ?? paciente.nome,
           servico: { ...servico, salvar: aoConfirmarGravacaoNaCarteira(servico.salvar, Boolean) },
           acessoPerdido,
           alteracaoPendente: pendente,
@@ -2561,6 +2619,7 @@ function secoesDaFicha(
         alteracaoPendente: pendente,
         ehFamilia: false,
         focarEnvio,
+        destacarDocumento: itemDaRotaFicha(paciente.id, 'documentos'),
       });
     },
   });
@@ -2610,6 +2669,21 @@ function secoesDaFicha(
               retidos:
                 lidoGuardado<Awaited<ReturnType<typeof servicoDiario.consultar>>>(recursoDiario),
             }),
+        ...(usaContaDaEquipe
+          ? {
+              contato: {
+                api,
+                identidadeAtual,
+                acessoPerdido,
+                sugerirResponsavel: () => equipePorSessao.nome(atual.usuario.id),
+                aoConfirmar: (id: string) => {
+                  esquecerGuardado(['diario', id]);
+                  esquecerGuardado(['linha-tempo', id]);
+                  atualizarCarteiraAposGravacao(id);
+                },
+              },
+            }
+          : {}),
         focarEvolucao,
         destacarRegistro: destaque,
         ...(focarEvolucao ? { areasProntas } : {}),
@@ -2756,7 +2830,15 @@ function abrirFicha(
   const inicial = secaoInicialDaFicha(secoesAtual, secao);
   const secoes = secoesAtual.map(({ id }) => id);
   // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
-  if (secao && inicial && inicial !== secao) anunciarSecaoNegada(secao, inicial);
+  if (
+    secao &&
+    inicial &&
+    inicial !== secao &&
+    ((secao !== 'gestao-caso' && secao !== 'relatorio-mensal') ||
+      gestaoDoCaso(atual, paciente.id) !== undefined)
+  ) {
+    anunciarSecaoNegada(secao, inicial);
+  }
   definirNavegacaoDoCaso(inicial ? { id: paciente.id, secoes, secao: inicial } : null);
   casca.atualizarNavegacao({ caso: navegacaoDoCaso });
   const comando = createRef<Ficha>();
@@ -3210,6 +3292,7 @@ function cancelarLeituraDaLista(): void {
   leituraLista?.abort();
   leituraLista = null;
   atualizandoCarteira = false;
+  marcarEntradaFamiliar();
 }
 
 function limparContextoCarteira(erro?: string): void {
@@ -3413,6 +3496,18 @@ function apagarPacientes(): void {
   aviso('workspace-feedback', '');
 }
 
+/** A leitura da lista de vínculos que decide por onde a família entra. Enquanto ela está em voo,
+ *  a barra não mostra título: ele sairia da vista logo depois, no Portal, empurrando a tela
+ *  (`estilos/casca.css`). A marca acompanha só essa leitura: rota direta, falha, cancelamento ou
+ *  saída a retiram. */
+let leituraEntradaFamiliar: AbortController | null = null;
+function marcarEntradaFamiliar(): void {
+  document.documentElement.toggleAttribute(
+    'data-entrada-familiar-pendente',
+    Boolean(leituraEntradaFamiliar && !leituraEntradaFamiliar.signal.aborted),
+  );
+}
+
 /** A forma da casca de `abertura.ts` vale só até a primeira decisão desta aba: casca com a
  *  sessão confirmada ou tela de entrada. */
 function encerrarAbertura(): void {
@@ -3421,6 +3516,8 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
+  leituraEntradaFamiliar = null;
+  marcarEntradaFamiliar();
   ciclo = null;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -3600,22 +3697,6 @@ function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
 }
 
-/** A primeira página da carteira, a mesma leitura guardada da lista: a busca do topo
- *  encontra a pessoa pelo nome sem contrato novo (jornadas, fatia 1). */
-async function lerPessoasParaBusca() {
-  const pagina = await lerGuardado(recursoCarteira(), (sinal) =>
-    api.listarPacientes(undefined, undefined, sinal),
-  );
-  return {
-    pessoas: pagina.itens.map((item) => ({
-      id: item.id,
-      nome: item.nome,
-      nomePreferencia: item.nome_preferencia,
-    })),
-    parcial: pagina.proximo_cursor !== null,
-  };
-}
-
 function reiniciarPaginacaoCarteira(): void {
   cursores = [undefined];
   pagina = 0;
@@ -3787,6 +3868,10 @@ const areasAdministracao: AreaAdministracao[] = [
       // A configuração inclui retratos institucionais retirados a qualquer momento.
       // Ler o catálogo diretamente evita guardar bytes de imagens entre montagens.
       return createElement(TelaConfiguracaoSistema, {
+        apiModelos: api,
+        aoAlterarModelo: (pendente) => {
+          modeloAdminPendente = pendente;
+        },
         servico: {
           ...servico,
           gravar: async (entrada) => {
@@ -3857,6 +3942,7 @@ const areasAdministracao: AreaAdministracao[] = [
       (atual.usuario.perfil !== 'familia' && audienciaFinanceira.permitidaPara(atual.session_id)),
     carregar: async () =>
       createElement((await import('./financeiro.js')).TelaFinanceiro, {
+        contaFinanceiro: sessao?.usuario.perfil === 'financeiro',
         // Receita da família (J12a): só Financeiro e Administradora; o banco nega os demais.
         servico: criarServicoFinanceiroHttp(identidadeAtual, {
           receita: ['administrador', 'financeiro'].includes(sessao?.usuario.perfil ?? ''),
@@ -3916,6 +4002,8 @@ function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
   };
 }
 
+const avisoModeloPendente = 'As alterações não salvas no modelo de plano serão descartadas.';
+let modeloAdminPendente = false;
 let painelAdministracao: { area: string; desmontar: () => void } | null = null;
 let vistaReact: 'regras' | null = null;
 
@@ -3930,6 +4018,7 @@ function descartarAreaNaoPermitida(permitidas: AreaAdministracao[]): void {
 }
 
 function fecharAdministracao(): void {
+  modeloAdminPendente = false;
   painelAdministracao?.desmontar();
   painelAdministracao = null;
   elemento('administracao-conteudo').removeAttribute('aria-busy');
@@ -4170,8 +4259,13 @@ function sondarGestaoDoCaso(
       if (sessao !== atual || abertura !== consultaFicha || fichaPaciente?.id !== paciente.id)
         return;
       registrarGestaoDosCasos(atual, dados.casos, paciente.id);
-      if ((gestaoDoCaso(atual, paciente.id) === true) !== desenhada && !ficha?.pendencia())
-        abrirFicha(paciente, ficha?.secaoAtual() || secao, false);
+      const gere = gestaoDoCaso(atual, paciente.id) === true;
+      const atualDaFicha = ficha?.secaoAtual();
+      const pediuSecaoDoCM =
+        (secao === 'gestao-caso' || secao === 'relatorio-mensal') && atualDaFicha === 'visao';
+      if (pediuSecaoDoCM && !gere) anunciarSecaoNegada(secao, atualDaFicha);
+      if (gere === desenhada || ficha?.pendencia()) return;
+      abrirFicha(paciente, gere && pediuSecaoDoCM ? secao : atualDaFicha || secao, false);
     },
     () => undefined,
   );
@@ -4364,10 +4458,18 @@ function voltarDoSeletor(): void {
 
 /** J3 · FR-114: a linha do Case Manager na Central abre a carteira filtrada por ele. */
 function abrirCarteiraDoResponsavel(responsavel: string): void {
-  filtrosCarteira = { responsavel };
-  buscaTexto = buscaCampo.value = '';
-  buscaAplicada = '';
-  reiniciarPaginacaoCarteira();
+  const recorte: ContextoCarteira = {
+    filtros: { responsavel },
+    cursores: [undefined],
+    pagina: 0,
+    proximoCursor: null,
+    busca: '',
+    buscaAplicada: '',
+  };
+  // A Central escolhe um recorte novo para a carteira, inclusive se a rota mudar
+  // para o modo rico ou precisar voltar ao básico.
+  restaurarContextoCarteira(recorte);
+  contextosCarteira[modoCarteira === 'rica' ? 'basica' : 'rica'] = recorte;
   fecharCarteiraEditorial();
   irPara('#carteira');
 }
@@ -4806,6 +4908,17 @@ function mostrarHome(): void {
           confirmarAbertura ? 'abrir-turno-hoje' : destino,
         );
       },
+      contato: {
+        api,
+        identidadeAtual,
+        acessoPerdido: homeEditorial.acessoPerdido,
+        sugerirResponsavel: () =>
+          identidade ? equipePorSessao.nome(identidade.usuario_id) : undefined,
+        aoConfirmar: (id) => {
+          esquecerGuardado(['diario', id]);
+          esquecerGuardado(['linha-tempo', id]);
+        },
+      },
       aoRegistrar: (id) => {
         esquecerGuardado(['diario', id]);
         esquecerGuardado(['linha-tempo', id]);
@@ -4819,21 +4932,25 @@ function mostrarHome(): void {
   atualizarAgenda();
 }
 
+const ACESSO_NEGADO_ADMINISTRACAO = 'Você não tem acesso a esta área da Administração.';
+
 function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const atual = sessao;
   if (!atual) return;
   const focoAntesDaTroca = document.activeElement;
   const disponiveis = areasDisponiveis(atual);
   const entradaGeral = areaId === '';
+  const solicitada = disponiveis.find((item) => item.id === areaId);
+  const areaConhecida = areasAdministracao.some((item) => item.id === areaId);
   const area =
-    disponiveis.find((item) => item.id === areaId) ??
+    solicitada ??
     (entradaGeral ? disponiveis.find((item) => item.id === 'configuracao') : undefined) ??
     disponiveis[0];
   if (!area) {
-    // Sem nenhuma área autorizada a administração não existe para esta conta.
     trocarRota('#carteira');
     fecharFicha();
     mostrarCarteira();
+    aviso('workspace-feedback', ACESSO_NEGADO_ADMINISTRACAO, 'error');
     focarDestinoDaCasca();
     return;
   }
@@ -4849,8 +4966,10 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const vista = elemento('administracao-view');
   vista.hidden = false;
   marcarNavegacao('administracao', area.rotulo, area.id);
-  // A entrada geral fica no endereço exato da área mostrada e abre o índice compacto.
-  if (entradaGeral && area) trocarRota(`#administracao/${area.id}`);
+  // O endereço acompanha a área mostrada também quando a área pedida foi recusada.
+  const solicitacaoNegada = areaConhecida && !solicitada;
+  if (entradaGeral || solicitacaoNegada) trocarRota(`#administracao/${area.id}`);
+  if (solicitacaoNegada) aviso('workspace-feedback', ACESSO_NEGADO_ADMINISTRACAO, 'error');
   desenharIndiceAdministracao(
     elemento('administracao-abas'),
     elemento('administracao-caminho'),
@@ -4859,6 +4978,7 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
     { abrirSeletor: entradaGeral && disponiveis.length > 1 },
   );
   if (painelAdministracao?.area === area.id) return;
+  modeloAdminPendente = false;
   // A equipe só é consultada pelas telas que trocam identificador por nome.
   if (['configuracao', 'integracoes', 'auditoria'].includes(area.id))
     nomeDoUsuarioNaEquipe.carregar(atual);
@@ -5045,8 +5165,15 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
 }
 
 function navegarPelaRota(focarTitulo: boolean | Element = false): void {
-  if (!sessao || patientsView.hidden || desviarFinanceiro()) return;
+  if (!sessao || patientsView.hidden) return;
+  if (elemento('workspace-feedback').textContent === ACESSO_NEGADO_ADMINISTRACAO)
+    aviso('workspace-feedback', '');
   const rota = lerRota();
+  if (desviarFinanceiro()) {
+    if (rota.tipo === 'administracao')
+      aviso('workspace-feedback', ACESSO_NEGADO_ADMINISTRACAO, 'error');
+    return;
+  }
   if (rota.tipo !== 'agenda') fecharAgendaOperacao();
   if (rota.tipo !== 'ficha' && !ficha && leituraFicha) {
     consultaFicha += 1;
@@ -5232,14 +5359,18 @@ function aplicarSessao(atual: Sessao): void {
   descartarAreaNaoPermitida(areasPermitidas);
   registration.hidden = !podeCadastrar;
   newPatientLink.hidden = !podeCadastrar;
-  elemento('scope-description').textContent = atual.capacidades.includes(
-    'consultar_carteira_integral',
-  )
-    ? 'Consulte os pacientes e mantenha o cadastro organizado.'
-    : 'Pacientes disponíveis conforme seus vínculos de acesso.';
-  elemento('empty-description').textContent = podeCadastrar
-    ? 'Cadastre o primeiro paciente informando todos os campos exigidos.'
-    : 'Nenhum paciente foi disponibilizado para seu acesso nesta consulta.';
+  const familia = atual.usuario.perfil === 'familia';
+  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Pacientes');
+  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de pacientes';
+  elemento('list-empty-title').textContent = familia
+    ? 'Nenhum acompanhamento por enquanto'
+    : 'Nenhum paciente nesta lista';
+  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de pacientes');
+  elemento('scope-description').textContent = familia
+    ? 'Veja o que a equipe compartilha sobre quem você acompanha.'
+    : atual.capacidades.includes('consultar_carteira_integral')
+      ? 'Consulte os pacientes e mantenha o cadastro organizado.'
+      : 'Pacientes disponíveis conforme seus vínculos de acesso.';
 }
 
 async function entrar(evento: SubmitEvent): Promise<void> {
@@ -5554,13 +5685,19 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
     )
   )
     solicitarResponsaveisCarteira();
-  if (sessao?.usuario.perfil === 'familia' && pagina === 0) {
+  const familia = sessao?.usuario.perfil === 'familia';
+  if (familia && pagina === 0) {
     entradaFamiliar = resolverEntradaFamiliar(resultado);
     casca.atualizarNavegacao({ entradaFamiliar });
   }
+  const semAcompanhamento = familia && pagina === 0 && entradaFamiliar === 'sem-vinculo';
   listEmpty.hidden = resultado.itens.length !== 0;
-  elemento('empty-description').textContent =
-    pagina > 0 && resultado.proximo_cursor
+  listEmpty.toggleAttribute('data-sem-acompanhamento', semAcompanhamento);
+  elemento('empty-description').textContent = familia
+    ? semAcompanhamento
+      ? 'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.'
+      : 'Use os botões da lista para escolher outra página.'
+    : pagina > 0 && resultado.proximo_cursor
       ? 'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.'
       : pagina > 0
         ? 'Nenhum paciente nesta página. Volte à página anterior para continuar a consulta.'
@@ -5569,10 +5706,15 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
           : !registration.hidden
             ? 'Cadastre o primeiro paciente informando todos os campos exigidos.'
             : 'Nenhum paciente foi disponibilizado para seu acesso nesta consulta.';
-  aviso(
-    'list-status',
-    `${resultado.itens.length} ${resultado.itens.length === 1 ? 'paciente nesta página' : 'pacientes nesta página'}.`,
-  );
+  const quantidade = resultado.itens.length;
+  const rotulo = familia
+    ? quantidade === 1
+      ? 'pessoa'
+      : 'pessoas'
+    : quantidade === 1
+      ? 'paciente'
+      : 'pacientes';
+  aviso('list-status', semAcompanhamento ? '' : `${quantidade} ${rotulo} nesta página.`);
   elemento('page-number').textContent = `Página ${pagina + 1}`;
   const semAnterior = pagina === 0;
   const semProximo = proximoCursor === null;
@@ -5605,6 +5747,10 @@ async function carregarPacientes(): Promise<boolean> {
   cancelarLeituraDaLista();
   const controle = new AbortController();
   leituraLista = controle;
+  if (sessao.usuario.perfil === 'familia' && entradaFamiliar === null && pagina === 0) {
+    leituraEntradaFamiliar = controle;
+    marcarEntradaFamiliar();
+  }
   const versao = revisao;
   const numeroConsulta = consulta;
   const atual = () => versao === revisao && numeroConsulta === consulta && !controle.signal.aborted;
@@ -5644,7 +5790,10 @@ async function carregarPacientes(): Promise<boolean> {
       proximoCursor = null;
       renderizarLista();
       listEmpty.hidden = true;
-      aviso('list-status', 'Consultando pacientes…');
+      aviso(
+        'list-status',
+        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando pacientes…',
+      );
     }
     sondarCadastro();
     const resultado = await pedido;
@@ -5709,6 +5858,10 @@ async function carregarPacientes(): Promise<boolean> {
       erroCarteira = { mensagem, paginaConfirmada };
       if (paginaConfirmada) {
         renderizarLista();
+        if (listEmpty.hasAttribute('data-sem-acompanhamento')) {
+          listEmpty.hidden = true;
+          listEmpty.removeAttribute('data-sem-acompanhamento');
+        }
         aviso('list-status', `${mensagem} Use “Atualizar lista” para tentar novamente.`, 'error');
         return false;
       }
@@ -5748,6 +5901,10 @@ async function carregarPacientes(): Promise<boolean> {
     }
     return false;
   } finally {
+    if (leituraEntradaFamiliar === controle) {
+      leituraEntradaFamiliar = null;
+      marcarEntradaFamiliar();
+    }
     if (atual()) {
       // Os caminhos de sucesso e erro já publicaram o estado editorial.
       listLoading.hidden = true;
@@ -6263,6 +6420,17 @@ function aoHistorico(): void {
   const pendencia = fichaAtual?.pendencia();
   const mudouSecao =
     rota.tipo !== 'ficha' || rota.ficha.id !== pacienteId || rota.ficha.secao !== secao;
+  const admin = painelAdministracao;
+  if (modeloAdminPendente && admin && (rota.tipo !== 'administracao' || rota.area !== admin.area)) {
+    const destino = window.location.href;
+    void (async () => {
+      const permitido = await confirmarSaidaDaSecao(avisoModeloPendente);
+      if (painelAdministracao !== admin || window.location.href !== destino) return;
+      if (permitido) seguirHistoricoComFoco();
+      else trocarRota(`#administracao/${admin.area}`);
+    })();
+    return;
+  }
   if (mudouSecao && fichaAtual && pacienteId && secao && pendencia) {
     const destino = window.location.href;
     void (async () => {
@@ -6279,8 +6447,8 @@ function aoHistorico(): void {
   seguirHistoricoComFoco();
 }
 function executarNaCasca(acao: () => void): void {
-  const pendencia = pendenciaFicha();
-  if (!pendencia) {
+  const mensagem = pendenciaFicha()?.mensagem ?? (modeloAdminPendente ? avisoModeloPendente : null);
+  if (!mensagem) {
     fecharGavetaLateral();
     acao();
     return;
@@ -6290,7 +6458,7 @@ function executarNaCasca(acao: () => void): void {
   const rota = window.location.hash;
   void (async () => {
     if (
-      !(await confirmarSaidaDaSecao(pendencia.mensagem)) ||
+      !(await confirmarSaidaDaSecao(mensagem)) ||
       ficha !== fichaAtual ||
       versao !== revisao ||
       rota !== window.location.hash ||
@@ -6368,7 +6536,7 @@ elemento('administracao-abas').addEventListener('click', (evento) => {
   if (!(alvo instanceof HTMLAnchorElement)) return;
   evento.preventDefault();
   // Escolher no índice leva o foco ao título da área quando ela monta (revisão do #203).
-  irPara(alvo.hash, true);
+  executarNaCasca(() => irPara(alvo.hash, true));
 });
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
@@ -6437,7 +6605,8 @@ homeView.addEventListener('click', (evento) => {
     };
 });
 window.addEventListener('beforeunload', (evento) => {
-  if (!cadastroPendente && !cadastroEmRevalidacao && !pendenciaFicha()) return;
+  if (!cadastroPendente && !cadastroEmRevalidacao && !pendenciaFicha() && !modeloAdminPendente)
+    return;
   // Aviso é apenas mitigação: o navegador pode ignorá-lo e não há recuperação
   // após fechamento sem reconciliação autorizada no servidor.
   evento.preventDefault();
@@ -6475,6 +6644,18 @@ async function restaurarSessao(): Promise<void> {
       prepararTelaCarteira();
       if (listaRicaHabilitada && !atalhoDaRota(window.location.hash)) prepararListaCasos();
     }
+    // Carregamento progressivo (Orca 29), só código: a tela de entrada provável desce junto com
+    // a confirmação, em vez de depois dela. O Hoje do Profissional e o Portal da família são
+    // módulos à parte; nenhum dado sai antes da sessão.
+    if (modoDeAcessoAtual() === 'familiar') {
+      void import('./portal-familia.js').catch(() => undefined);
+      precarregarSecao('dados');
+    } else if (
+      rota.tipo === 'home' &&
+      modoDeAcessoAtual() !== 'tecnica' &&
+      perfilPresumidoDaEquipe() === 'profissional'
+    )
+      void import('./hoje-profissional-vinculo.js').catch(() => undefined);
     const atual = await confirmando;
     if (versao !== revisao) return;
     aplicarSessao(atual);
@@ -6543,7 +6724,7 @@ const casca = iniciarCasca(
     aoSair: () => void sair(),
     aoCadastrar: () => executarNaCasca(abrirCadastroEditorial),
     aoAbrirAgenda: () => executarNaCasca(abrirAgendaDetalhada),
-    buscarPessoas: lerPessoasParaBusca,
+    buscarGlobal: (consulta, sinal) => api.buscarGlobal(consulta, sinal),
   },
   {
     raiz: listaPacientes,
