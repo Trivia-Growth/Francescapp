@@ -5,5 +5,6 @@
 - [x] 1.3a Revisão independente (Codex, 05/12/2026): 1 bloqueante, 3 importantes e 2 menores. Corrigidos 1, 2, 3, 5 e 6; o 4 é preexistente e foi encaminhado à parte
 - [x] 1.3b Reconferência (05/12/2026): o bloqueante continuava parcialmente aberto (janela contada do fim da carga, idempotência sem guarda) e havia dois importantes (expulsão de cargas em voo, sinal ignorado na releitura). Corrigidos com testes de fronteira
 - [x] 1.3c Retomada em 06/12/2026 (plano de arquitetura, etapa a), sobre o PR do cronômetro: janela limitando a aquisição (revogação em até 15 min) e envoltórios por uso removidos
-- [ ] 1.3d Medição local antes/depois (`scripts/e2e-conectado/medir-telas.sh`), nova revisão independente e CI verde
+- [x] 1.3d Medição local antes e depois (`scripts/e2e-conectado/medir-telas.sh`, pilha descartável). Leituras de chave do Vault pela Edge por abertura: Central 13,3 → 0, Lista 10,0 → 0,7, Ficha 15,3 → 1,3. Tempo de `cofre` por abertura: 110–190 ms → ~0
+- [ ] 1.3e Nova revisão independente e CI verde
 - [ ] 1.4 Após merge e release autorizados: medir em produção, com uma sessão por vez, as leituras de `ler_chave_cifra_vault` por abertura de ficha (esperado: ≤ 1 transação por isolate a cada 60 s)

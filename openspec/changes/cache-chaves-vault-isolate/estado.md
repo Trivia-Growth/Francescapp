@@ -8,12 +8,18 @@ Retomada em 06/12/2026 como item 2 da etapa (a) do plano de arquitetura, empilha
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3c.
-- Evidência: `cofre-nativo`, `compor-pacientes-nativo`, `concessoes-equipe-rota` e `cronometro-pedido`: 65 testes passaram.
+- `tasks.md` 1.3d: medição local antes e depois.
+  - Pilha descartável, Administradora fictícia, 3 rodadas por tela.
+  - Leituras de chave do Vault pela Edge por abertura: Central 13,3 → 0, Lista 10,0 → 0,7, Ficha 15,3 → 1,3.
+  - `Server-Timing` `cofre` somado por abertura: 134/109/194 ms → 0/0/1 ms.
+  - O tempo de tela local não muda (±5 %), porque a pilha não reproduz a Nano.
+  - Relatório fora do repositório: `reports/francescapp-arquitetura-etapa-a/`.
+- Testes: `cofre-nativo`, `compor-pacientes-nativo`, `concessoes-equipe-rota` e `cronometro-pedido`: 65 testes passaram.
 
 ## Próximo passo
 
-- 1.3d: medir na pilha antes e depois, pedir a revisão independente e acompanhar a CI.
+- 1.3e: nova revisão independente sobre a regra simplificada; depois CI e ativação.
+- Este PR está empilhado sobre o #275 (cronômetro). Mergear o #275 antes.
 
 ## Bloqueadores
 
