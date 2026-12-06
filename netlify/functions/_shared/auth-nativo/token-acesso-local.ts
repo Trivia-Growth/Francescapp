@@ -18,7 +18,7 @@ export function tokenLocalLigado(fonte: FonteDeConfiguracao): boolean {
 export type ResultadoTokenLocal =
   | Readonly<{ estado: 'autenticado'; usuarioId: string; sessionId: string }>
   | Readonly<{ estado: 'nao_autenticado' }>
-  | Readonly<{ estado: 'servico_indisponivel' }>;
+  | Readonly<{ estado: 'servico_indisponivel'; erro: unknown }>;
 
 type ContextoComTokens = Pick<
   ReturnType<typeof criarContextoAuthNativo>,
@@ -46,7 +46,7 @@ export async function verificarTokenAcessoLocal(
         sessionId: resultado.sessionId,
       };
     case 'indisponivel':
-      return { estado: 'servico_indisponivel' };
+      return { estado: 'servico_indisponivel', erro: new Error('JWKS indisponível') };
     default:
       return { estado: 'nao_autenticado' };
   }

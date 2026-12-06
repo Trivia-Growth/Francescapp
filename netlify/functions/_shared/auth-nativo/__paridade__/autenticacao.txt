@@ -1,4 +1,4 @@
-# 222 padrões, 468 pares método+padrão, 141 chegam ao Auth
+# 223 padrões, 473 pares método+padrão, 141 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -2838,6 +2838,191 @@ renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 origem_outra: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/auth/renovar
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/auth/renovar
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## PUT /api/auth/renovar
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## PATCH /api/auth/renovar
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## DELETE /api/auth/renovar
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/sessao/sair

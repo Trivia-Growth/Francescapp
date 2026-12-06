@@ -7,7 +7,7 @@
 - [x] 1.5 `POST /api/auth/renovar` e testes (CSRF, um giro, admissão no banco, cookie apagado na recusa, par novo gravado com o banco fora)
 - [x] 1.6 Renovação na aba sem laço e repetição única da leitura, com testes
 - [x] 1.7 Pilha local com ES256 opcional e prova conectada (`PROVA_TOKEN_LOCAL_OK`)
-- [ ] 1.8 Integrar no `verificarTokenAcesso` do ponto único quando publicado; paridade com o interruptor ligado e desligado
+- [x] 1.8 Integrar no `verificarTokenAcesso` do ponto único (#283, `97426f9b`); paridade com o interruptor ligado e desligado
 - [ ] 1.9 Prova conectada da rota de renovação com a fixture de sessão (o harness de paridade precisa assinar ES256)
 - [x] 1.10 Revisão independente da fatia (achados tratados; reconferência do diff corrigido)
 - [ ] 1.11 Ativação: `verificar:ativacao` e roteiro "Como testar"

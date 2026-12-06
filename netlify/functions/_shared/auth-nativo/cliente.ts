@@ -192,6 +192,8 @@ export function criarContextoAuthNativo(
     cliente,
     origem: config.origem,
     supabaseUrl: config.supabaseUrl,
+    /** `FFCM_TOKEN_LOCAL` lido deste pedido (item 32). */
+    tokenLocal,
     /** Tokens da sessão vigentes neste contexto, sem renovar nem regravar cookie. Leitura
      * só do servidor (item 32): o acesso vai ao verificador local; o refresh, à renovação. */
     lerTokensDoPedido: () =>

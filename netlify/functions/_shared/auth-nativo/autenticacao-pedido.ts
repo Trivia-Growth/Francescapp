@@ -2,6 +2,7 @@ import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidad
 import type { z } from 'zod';
 import { credencialAuthRejeitada, type criarContextoAuthNativo } from './cliente.ts';
 import { rotaDoPedido } from './pedido.ts';
+import { verificarTokenAcessoLocal } from './token-acesso-local.ts';
 
 /** Ponto único da autenticação por pedido (item 32 do plano de arquitetura de 06/12/2026).
  *
@@ -25,7 +26,13 @@ import { rotaDoPedido } from './pedido.ts';
 export type ContextoAuthNativo = Pick<
   ReturnType<typeof criarContextoAuthNativo>,
   'cliente' | 'cookiesAlterados'
->;
+> &
+  Partial<
+    Pick<
+      ReturnType<typeof criarContextoAuthNativo>,
+      'tokenLocal' | 'lerTokensDoPedido' | 'supabaseUrl'
+    >
+  >;
 
 export type SessaoNativa = z.infer<typeof sessaoNativaSchema>;
 
@@ -56,6 +63,16 @@ export async function verificarTokenAcesso(
   contexto: ContextoAuthNativo,
   opcoes: OpcoesToken = {},
 ): Promise<ResultadoToken> {
+  // Item 32, parte 2: com `FFCM_TOKEN_LOCAL`, assinatura conferida pelo JWKS em memória, sem
+  // ida ao Auth. O SDK não vê sessão vencendo (`cliente.ts`), então nenhum cookie muda aqui.
+  if (contexto.tokenLocal && contexto.lerTokensDoPedido && contexto.supabaseUrl) {
+    const local = await verificarTokenAcessoLocal({
+      lerTokensDoPedido: contexto.lerTokensDoPedido,
+      supabaseUrl: contexto.supabaseUrl,
+    });
+    opcoes.verificarCancelamento?.();
+    return local;
+  }
   const cookies = opcoes.cookiesAlterados ?? 'recusar';
   const recusada = opcoes.credencialRecusada ?? credencialAuthRejeitada;
   const usuario = await contexto.cliente.auth.getUser();

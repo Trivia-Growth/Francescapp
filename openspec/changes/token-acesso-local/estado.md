@@ -4,7 +4,7 @@
 
 ## Onde está
 
-O código local está pronto e atrás de interruptores desligados. Falta encaixar no ponto único, que ainda não foi publicado pela frente `ctx_f1028cb55d8f`. Nada em produção.
+Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por merge; o PR #281 fica empilhado sobre o #283). Código atrás de interruptores desligados. Nada em produção.
 
 ## Última tarefa concluída
 
@@ -32,14 +32,22 @@ O código local está pronto e atrás de interruptores desligados. Falta encaixa
 - Achado da revisão, B1: o `@supabase/ssr` gira o refresh em segundo plano ao criar o cliente, quando a sessão vence em menos de 90 s. Com `FFCM_TOKEN_LOCAL` ligado, `cliente.ts` esconde do SDK a sessão vencendo (menos de 120 s), e a renovação gira num cliente sem estado.
 - Depois das correções: Vitest dos arquivos afetados 180/180; `typecheck` rc 0; `deno check` de `auth`/`api` rc 0; prova conectada `PROVA_TOKEN_LOCAL_OK`.
 
+- **1.8:** `verificarTokenAcesso` usa `verificarTokenAcessoLocal` quando `contexto.tokenLocal`. A paridade (`paridade-autenticacao.test.ts`, novo caso) roda as 473 combinações de método e padrão, em 12 cenários, nos dois modos, cada modo num grafo de módulos próprio:
+  - mesmo status e mesmo código público em todos os casos;
+  - nenhuma ida a `/auth/v1/*` no modo local, fora a própria renovação;
+  - exceções aceitas e comentadas no teste: Auth fora (o modo local segue pelo JWKS em memória), `/api/auth/renovar` (só existe com o interruptor) e saída com token vencido (503 → 401, e a aba renova e repete a saída).
+- **Achado da paridade:** `configurarDependenciasComConexao` repassava às rotas uma `fonte` recortada, sem `FFCM_TOKEN_LOCAL`. Cerca de 60 rotas teriam seguido no `getUser` com o interruptor ligado. Corrigido; a mutação (tirar a correção) faz a paridade falhar.
+- **Reconferência independente:** B1, I1, I2, M1–M3 corrigidos; I3 parcial (escrita); N1 (saída com token vencido) tratado na aba, com teste; N2 (renovações de alvo simultâneas) agora compartilha a mesma renovação.
+- **Depois da integração:** Vitest de `auth-nativo`, do verificador e da aba: 223 testes, todos passando; paridade 2/2; `typecheck` rc 0; `deno check` de `auth`/`api` rc 0.
+
 ## Próximo passo
 
-- 1.8: quando o ponto único publicar o SHA, rebasear e trocar o corpo de `verificarTokenAcesso`. Contrato combinado: `ResultadoToken` com `sessionId: string | null`; `cookiesAlterados` dentro dele; código do 401 inalterado.
+- 1.9 e 1.11. Revisão do diff da integração.
 
 ## Bloqueadores
 
-- 1.8 depende do módulo `autenticacao-pedido.ts` (frente `ctx_f1028cb55d8f`).
-- Saída com token já vencido no modo local responde 401 (o SDK não vê a sessão): tratar na integração do ponto único.
+- Merge do #281 depende do merge do #283.
+- Saída com token vencido no modo local: o servidor responde 401 sem encerrar, e a aba renova uma vez e repete. Se a renovação também falhar (Auth fora), a sessão fica viva até o refresh expirar, e a tela mostra a falha da saída, como hoje em falha de rede.
 - 1.9: o harness `prova-paridade-edge-local.ts` forja tokens HS256. Com a pilha em ES256, ele precisa assinar com a chave da pilha. **Sem essa prova, a rota de renovação só tem testes com transporte fictício.**
 
 ## Decisões vigentes nesta mudança
@@ -52,6 +60,8 @@ O código local está pronto e atrás de interruptores desligados. Falta encaixa
   - o par novo é gravado mesmo com o banco fora do ar depois do giro.
 
 ## Pendente de confirmação do solicitante
+
+- Escrita com token vencido (I3): a aba renova em segundo plano, mas a escrita volta 401 e leva ao login. O agendamento 150 s antes do `exp` evita isso com a aba aberta e acordada. Decidir antes de P4 se isso basta.
 
 - Que a revogação de dado clínico continue imediata (banco) e os 15 min valham só para a assinatura (README, seção 5, hipótese 1).
 - Ordem e autorização de P1 a P4 (README, seção 7).

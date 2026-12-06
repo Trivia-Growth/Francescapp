@@ -847,14 +847,17 @@ export class ClienteFFCM {
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
 
-  /** Renovação com alvo explícito, para a aba que ainda não confirmou a sessão. */
-  async #renovarParaAlvo(alvo: string): Promise<boolean> {
-    try {
-      const r = await this.#enviar('renovarAcesso', {}, { protegido: true, sessaoAlvo: alvo });
-      return r.renovado;
-    } catch {
-      return false;
-    }
+  /** Renovação com alvo explícito, para a aba que ainda não confirmou a sessão. Consultas de
+   * sessão simultâneas compartilham a mesma renovação (um giro só do refresh). */
+  #renovacaoAlvo: Promise<boolean> | null = null;
+  #renovarParaAlvo(alvo: string): Promise<boolean> {
+    this.#renovacaoAlvo ??= this.#enviar('renovarAcesso', {}, { protegido: true, sessaoAlvo: alvo })
+      .then((r) => r.renovado)
+      .catch(() => false)
+      .finally(() => {
+        this.#renovacaoAlvo = null;
+      });
+    return this.#renovacaoAlvo;
   }
 
   readonly #renovador = new RenovadorSessao(
@@ -2095,11 +2098,36 @@ export class ClienteFFCM {
     this.#saindo = true;
     this.#revisao += 1;
     // Rede incerta preserva somente o alvo para nova tentativa, sem liberar consultas.
-    const resultado = await this.#enviar(
-      familiar ? 'sairFamiliar' : 'sairSessao',
-      {},
-      { protegido: true, encerramento: true },
-    );
+    const enviarSaida = () =>
+      this.#enviar(
+        familiar ? 'sairFamiliar' : 'sairSessao',
+        {},
+        {
+          protegido: true,
+          encerramento: true,
+        },
+      );
+    let resultado: Dados<'sairSessao'>;
+    try {
+      resultado = await enviarSaida();
+    } catch (erro) {
+      // Item 32: com o token já vencido, a saída é recusada (401) sem encerrar nada, e a
+      // sessão ficaria viva no servidor com o refresh no cookie. Renova uma vez e repete.
+      if (
+        !renovacaoLigada() ||
+        !(erro instanceof FalhaApi && (erro.status === 401 || erro.exigeReautenticacao))
+      )
+        throw erro;
+      let renovou = false;
+      try {
+        renovou = (await this.#enviar('renovarAcesso', {}, { protegido: true, encerramento: true }))
+          .renovado;
+      } catch {
+        /* Sessão já encerrada ou serviço fora: devolve a recusa original. */
+      }
+      if (!renovou) throw erro;
+      resultado = await enviarSaida();
+    }
     try {
       sessionStorage.setItem('modo-acesso', 'bloqueada');
       sessionStorage.removeItem('fluxo-google');

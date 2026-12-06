@@ -183,3 +183,30 @@ it('escrita recusada renova em segundo plano e não é repetida', async () => {
   expect(chamadas.filter((c) => c === 'POST /api/cadastro/barreira/reconhecer')).toHaveLength(1);
   cliente.limpar();
 });
+
+it('saída com o token vencido renova uma vez e encerra a sessão no servidor', async () => {
+  const chamadas: string[] = [];
+  let saidas = 0;
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    chamadas.push(`${init.method} ${url.pathname}`);
+    if (url.pathname === '/api/sessao') return envelope(sessao);
+    if (url.pathname === '/api/auth/renovar')
+      return envelope({ expira_em: Math.floor(Date.now() / 1000) + 900, renovado: true });
+    if (url.pathname === '/api/sessao/sair')
+      return ++saidas === 1
+        ? recusa()
+        : envelope({ encerrada_localmente: true, pendencia_externa: false });
+    throw new Error(`inesperado ${url.pathname}`);
+  });
+  const { ClienteFFCM, ligarRenovacaoSessao } = await import('./api.js');
+  ligarRenovacaoSessao(true);
+  const cliente = new ClienteFFCM();
+  await cliente.consultarSessao();
+  await expect(cliente.sair()).resolves.toMatchObject({ encerrada_localmente: true });
+  expect(chamadas).toEqual([
+    'GET /api/sessao',
+    'POST /api/sessao/sair',
+    'POST /api/auth/renovar',
+    'POST /api/sessao/sair',
+  ]);
+});
