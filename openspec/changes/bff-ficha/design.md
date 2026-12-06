@@ -264,6 +264,22 @@ As provas SQL existentes de cada bloco passam sem alteração depois da extraç�
 5. **Reverter:** tirar o perfil da lista (efeito no pedido seguinte, sem deploy). Se a falha for no banco, reverter as Functions e então a migration (remover agregadora, owner e grants; as funções internas podem ficar, pois as `*_privado` as usam). Nenhum dado é migrado, então não há reversão de dado.
 6. **Arquivar** a mudança só depois de uma semana com a tela ligada para todos os perfis da equipe sem regressão; então remover do front o caminho antigo da Visão. As rotas por bloco ficam, porque outras seções e o Portal as usam.
 
+## Ajustes da implementação (fatia 1, servidor, 06/12/2026)
+
+A tarefa 1.1 mostrou que o portão de autorização já está copiado dentro de cada função de bloco (10 a 25 KB de PL/pgSQL cada) e que a leitura de cada bloco, depois do portão, é uma projeção pequena ou uma função interna já existente (`cadastro.sinal_operacional_caso`, `cadastro.linha_tempo_caso`, `cadastro.previa_relato_equipe`). Por isso a fatia 1 ficou assim, sem mudar o que o dono aprovou:
+
+- **Migration só aditiva.** `api.tela_ficha` e `api.tela_ficha_blocos` (com `operacao.tela_ficha_montar`, `_bloco` e `_atestado`) têm owner exclusivo `ffcmapp_tela_ficha_owner`, sem `BYPASSRLS`, com `SELECT` só das colunas projetadas, policies próprias e `INSERT` só no evento de auditoria (padrão da Central J3). As funções e rotas por bloco não mudam; reverter é esvaziar o interruptor e, se preciso, remover as funções.
+- **Regra única garantida por prova, não por extração.** As projeções da tela repetem as das rotas (e chamam as mesmas funções internas onde existem). A equivalência é a prova SQL de paridade por perfil e bloco (dados e eventos). Apontar as funções antigas para projeções compartilhadas fica para a etapa "autenticação num lugar só", que já vai mexer nesses portões.
+- **Admissão única pela porta revisada** `api.consultar_sessao_pedido_nativa` (leitura sem trava de `consulta-sessao-por-pedido`): um evento de sessão por pedido de tela, no lugar de um por bloco.
+- **Recusa do caso** grava `api.tela_ficha`/`api.tela_ficha_blocos` negado **sem o id do caso**, como Etapas e a Ficha da equipe; caso inexistente e caso sem vínculo respondem igual.
+- **Família na fatia 1** recebe 401, como nas rotas só da equipe (retrato, relatos, vínculo); o ramo familiar é a fatia 2.
+- **Interruptor no banco:** perfil fora de `ffcm.telas.ficha.perfis` recebe `indisponivel` (404) depois da admissão, sem ler o caso; Financeiro e Família recebem a recusa antes do interruptor.
+- **Andamento** lê todos os objetivos vigentes de uma vez (a rota lia o plano página a página, com um evento por página); grava os eventos `api.etapas.andamento` e `api.ler_plano_cuidado`.
+- **Interruptores de serviço** que as rotas decidem na Edge (`ffcm.linha_tempo.ativa`, `ffcm.documentos.ativo`, `ffcm.anamnese.ativa`, `ffcm.rede_cuidado.ativa`, `ffcm.plano.ativo`, catálogo com padrão do ambiente) são decididos pela Edge da tela com a mesma função e chegam na entrada atestada (`desligados`): o bloco vem `indisponivel`, sem leitura nem evento. Os que as rotas decidem no banco (Etapas, Plano, Diário, Portal) são conferidos no banco.
+- **Linha do tempo** com limite 5 (a prévia da Visão). **Documentos** com a lista inteira, como a rota.
+- **Exceção num bloco vira `erro` só nele** (subbloco desfaz a leitura e o evento dele); `sem_permissao` só vem da regra explícita do bloco.
+- **Registro da rota na Edge depende da frente de prefixo:** a tabela de encaminhamento gera o `netlify.toml` e o teste exige regra para todo domínio; a rota `/api/telas/*` entra na tabela quando a regra por prefixo daquela frente estiver na `main`.
+
 ## Decisões confirmadas pela coordenação (06/12/2026, dentro do aprovado pelo dono)
 
 1. **Uma admissão de sessão no banco**, dentro da transação da agregadora: dá o contexto da RLS e da auditoria e mantém a revogação imediata. O teto de 15 min vale para o token validado localmente na Edge, sem `getUser`.

@@ -5,16 +5,16 @@
 
 ## 1. Linha de base (sem código de produção)
 
-- [ ] 1.1 Inventário confirmado por prova: na pilha local com a fixture fictícia, abrir a Visão com Administradora, CM responsável, Profissional com vínculo, Profissional sem vínculo e Financeiro; registrar pedidos por perfil (M1), resposta e eventos de auditoria de cada rota de bloco. Confirmar ou corrigir a matriz da decisão 6 do design. Divergência volta à coordenação antes do grupo 2.
-- [ ] 1.2 Medição de antes (M2): `xact_commit`, chamadas de `contexto_acesso_vigente`, de `consultar_sessao_pedido_nativa` e das leituras do cofre por abertura, e tempo por bloco no banco.
+- [x] 1.1 Inventário confirmado por prova: na pilha local com a fixture fictícia, abrir a Visão com Administradora, CM responsável, Profissional com vínculo, Profissional sem vínculo e Financeiro; registrar pedidos por perfil (M1), resposta e eventos de auditoria de cada rota de bloco. Confirmar ou corrigir a matriz da decisão 6 do design. Divergência volta à coordenação antes do grupo 2.
+- [x] 1.2 Medição de antes (M2): `xact_commit`, chamadas de `contexto_acesso_vigente`, de `consultar_sessao_pedido_nativa` e das leituras do cofre por abertura, e tempo por bloco no banco.
 
 ## 2. Fatia 1 · banco
 
 Skills: `supabase-postgres-best-practices` (schema, funções, RLS), `security-best-practices`, `security-threat-model` (atualizar o resumo do design com o que mudar), `tdd` nas provas SQL.
 
-- [ ] 2.1 Extração da regra de leitura de cada bloco da primeira dobra e de baixo da dobra para `ler_<bloco>(p_ator, p_perfil, p_paciente_id, p_opcoes)`, com o owner do domínio, `p_ator = auth_privado.uid()` e grants restritos; as `*_privado` passam a chamá-las. Evidência: todas as provas SQL existentes dos blocos passam sem alteração.
-- [ ] 2.2 `api.tela_ficha` e `api.tela_ficha_blocos` com owner `ffcmapp_tela_ficha_owner`: admissão única sem trava, atestado único, subbloco por bloco, auditoria por paridade, Financeiro negado antes dos blocos, `nomes` validado.
-- [ ] 2.3 Prova SQL `scripts/testar-tela-ficha-local.sh`, positiva e negativa por perfil (tabela "Plano de testes" do design), paridade de dados e de auditoria com as rotas separadas, grants das funções internas e do owner, uma admissão por pedido (`track_functions`), nenhuma linha travada na leitura. `pnpm run verificar:banco` e `verificar:base-producao`.
+- [~] 2.1 (ajustada, ver design "Ajustes da implementação") Extração da regra de leitura de cada bloco da primeira dobra e de baixo da dobra para `ler_<bloco>(p_ator, p_perfil, p_paciente_id, p_opcoes)`, com o owner do domínio, `p_ator = auth_privado.uid()` e grants restritos; as `*_privado` passam a chamá-las. Evidência: todas as provas SQL existentes dos blocos passam sem alteração.
+- [x] 2.2 `api.tela_ficha` e `api.tela_ficha_blocos` com owner `ffcmapp_tela_ficha_owner`: admissão única sem trava, atestado único, subbloco por bloco, auditoria por paridade, Financeiro negado antes dos blocos, `nomes` validado.
+- [x] 2.3 Prova SQL (`supabase/tests/tela_ficha_producao.sql`, no `verificar:base-producao`; era `scripts/testar-tela-ficha-local.sh`), positiva e negativa por perfil (tabela "Plano de testes" do design), paridade de dados e de auditoria com as rotas separadas, grants das funções internas e do owner, uma admissão por pedido (contada na medição com `track_functions`); nenhum `FOR SHARE/UPDATE` no código da tela nem nas leituras reaproveitadas (conferido no catálogo; a conta gerenciada herda o `FOR SHARE` de `contexto_acesso_vigente`, como registrado em `consulta-sessao-por-pedido` D2). `pnpm run verificar:banco` e `verificar:base-producao`.
 
 ## 3. Fatia 1 · Edge e contrato
 
