@@ -213,6 +213,9 @@ type Fase<T> =
   | { fase: 'pronto'; dados: T }
   | { fase: 'erro'; erro: unknown };
 
+/** Quanto acima da vista conta como já visto (px): na prática, todo o documento acima. */
+const ACIMA_DA_VISTA_PX = 1_000_000;
+
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
   id,
@@ -264,9 +267,16 @@ function Bloco<T>({
     if (naVista) return;
     const alvo = sentinela.current;
     if (!alvo) return;
-    const observador = new IntersectionObserver((entradas) => {
-      if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
-    });
+    // A área observada se estende para cima: um bloco que a rolagem pulou (salto ao fim,
+    // rolagem rápida, captura da página inteira) passa direto de abaixo para acima da vista
+    // sem nunca cruzá-la, e ficaria em espera para sempre. Abaixo da vista nada muda: o bloco
+    // só lê quando entra nela.
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
+      },
+      { rootMargin: `${ACIMA_DA_VISTA_PX}px 0px 0px 0px` },
+    );
     observador.observe(alvo);
     return () => observador.disconnect();
   }, [naVista]);

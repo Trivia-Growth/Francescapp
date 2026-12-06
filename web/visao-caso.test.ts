@@ -754,6 +754,64 @@ it.each([false, true])('bloco abaixo da dobra aguarda a vista (guardado: %s)', a
   }
 });
 
+it('bloco que a rolagem pulou (de abaixo para acima da vista, sem cruzá-la) também lê', async () => {
+  // Salto ao fim da página, rolagem rápida ou captura da página inteira: o bloco nunca fica
+  // dentro da vista. O observador fictício decide como o do navegador, pela geometria e pela
+  // `rootMargin`; sem a área acima da vista, o bloco ficava em espera para sempre.
+  let topo = 5000;
+  const observadores: {
+    avisar: (e: IntersectionObserverEntry[]) => void;
+    acima: number;
+    alvos: Element[];
+  }[] = [];
+  class ObservadorGeometrico {
+    readonly registro;
+    constructor(
+      avisar: (e: IntersectionObserverEntry[]) => void,
+      opcoes?: IntersectionObserverInit,
+    ) {
+      const acima = Number(/^(-?\d+)px/.exec(opcoes?.rootMargin ?? '0px')?.[1] ?? 0);
+      this.registro = { avisar, acima, alvos: [] as Element[] };
+      observadores.push(this.registro);
+    }
+    observe(alvo: Element) {
+      this.registro.alvos.push(alvo);
+    }
+    disconnect() {
+      this.registro.alvos = [];
+    }
+  }
+  const rolar = (novoTopo: number) => {
+    topo = novoTopo;
+    for (const { avisar, acima, alvos } of observadores)
+      if (alvos.length)
+        avisar(
+          alvos.map(
+            () =>
+              ({
+                isIntersecting: topo + 200 > -acima && topo < window.innerHeight,
+              }) as IntersectionObserverEntry,
+          ),
+        );
+  };
+  vi.stubGlobal('IntersectionObserver', ObservadorGeometrico);
+  const retangulo = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(() => ({ top: topo, bottom: topo + 200 }) as DOMRect);
+  try {
+    const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
+    await aguardar();
+    expect(consultarTarefas).not.toHaveBeenCalled();
+    rolar(-8000); // salto ao fim: o bloco agora está bem acima da vista
+    await vi.waitFor(() => expect(bloco('tarefas').textContent).toContain('Ligar para a família'));
+    expect(consultarTarefas).toHaveBeenCalledTimes(1);
+  } finally {
+    retangulo.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('bloco que já nasce na vista lê sem esperar o observador', async () => {
   vi.stubGlobal(
     'IntersectionObserver',

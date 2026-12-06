@@ -17,6 +17,12 @@ Fatia 1 completa no código: banco (#279), Edge (#282) e front (branch `claude/b
 - Revisão independente (subagente, diff `origin/main...5cbef0ab`): PASS com ressalvas, sem vazamento entre casos ou sessões. Tratado: composição atrasada de outra abertura não troca o adaptador; marca de 404 por conta e limpa ao esquecer a sessão; `/blocos` não sai depois de recusa da primeira dobra; temporizador cancelado ao fechar; conferência de `paciente_id` no cliente; testes de integração dos três cenários; negativos da prova esperam a volta à carteira e exigem nenhum 200 da tela; escopo de 4.2, 5.1 e 5.2 descrito nas tarefas. Limitações registradas: CM e Financeiro sem conta conectada nesta rodada (cobertos pela prova SQL); orçamento por etapa na Edge e tamanho da resposta não medidos separadamente; um segundo leitor simultâneo do mesmo bloco vai à rota.
 - Achado e corrigido pela prova: bloco Plano recusado sem a linha `ffcm.plano.ativo` (migration `20261214420000`, renumerada após o #285; caso novo em `tela_ficha_producao.sql`, `verificar:base-producao` rc=0).
 
+## Correção de 06/12/2026: seções em espera permanente
+
+- Sintoma em produção (tela ligada): "Linha do tempo do acompanhamento" e "Situação e responsável" em esqueleto, embora a tela respondesse 200 com os blocos `ok`. Reproduzido localmente (pilha, navegador): o defeito não é do adaptador — com a tela ligada e desligada o resultado é idêntico. Um bloco que a rolagem pula (salto ao fim, rolagem rápida, captura da página inteira) passa de abaixo para acima da vista sem cruzá-la, o `IntersectionObserver` nunca avisa e o bloco fica em espera.
+- Correção em `web/visao-caso.tsx`: a área observada se estende para cima (`rootMargin` só no topo). Teste jsdom com observador geométrico (falha sem a correção) e prova conectada `TELA_FICHA_CONECTADA_OK`: Administradora, CM responsável e Profissional, 390 e 1440, rolagem gradual, rápida e salto ao fim, toda seção sai da espera com os dados da tela, sem rota de bloco antiga.
+- `medir-telas.sh` deixa de ligar `FFCM_TOKEN_LOCAL` (#281): na pilha o token é HS256 e a verificação local ES256 recusava toda sessão (401).
+
 ## Próximo passo
 
 - Revisão independente, `verificar:pr` e PR pronto.
