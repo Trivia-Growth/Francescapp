@@ -1,11 +1,27 @@
 -- Plano genérico nas leituras da Carteira (migration 20261214600000), sobre o esquema de produção:
 -- configuração e privilégios das funções, mesmo resultado com e sem o plano genérico por perfil
--- (Administradora, CM, Profissional com e sem vínculo), negativos (Financeiro, Família, sem
+-- (Administradora, CM, Profissional com e sem vínculo), comparado ao padrão e ao plano sempre sob
+-- medida, com objetivos e tarefas comparados como conjunto; negativos (Financeiro, Família, sem
 -- vínculo no enriquecimento) e o tempo por chamada como evidência, sem asserção de tempo.
 \set ON_ERROR_STOP on
 \c - supabase_admin
 begin;
 \ir tela_ficha_fixture.sql
+
+-- Caso 1 com vários objetivos (um com duas versões) e várias tarefas: as listas do enriquecimento
+-- não têm ordem definida (`jsonb_agg` sem `order by`), por isso a paridade as compara como conjunto.
+set local session_replication_role = replica;
+insert into cadastro.objetivo_cuidado(id,paciente_id)
+ select ('7fa00000-0000-4000-8000-00000000000'||i)::uuid,'7f300000-0000-4000-8000-000000000001' from generate_series(1,3) i;
+insert into cadastro.objetivo_cuidado_versao(id,objetivo_id,versao,versao_esperada,conteudo_cifrado,criado_por_usuario_id)
+ select gen_random_uuid(),('7fa00000-0000-4000-8000-00000000000'||i)::uuid,v,nullif(v-1,0),pg_temp.tf_env(),'7f000000-0000-4000-8000-00000000000c'
+ from generate_series(1,3) i cross join generate_series(1,case when i=1 then 2 else 1 end) v;
+insert into cadastro.tarefa_cuidado(id,paciente_id)
+ select ('7fb00000-0000-4000-8000-00000000000'||i)::uuid,'7f300000-0000-4000-8000-000000000001' from generate_series(1,3) i;
+insert into cadastro.tarefa_cuidado_versao(id,tarefa_id,versao,conteudo_cifrado,criado_por_usuario_id)
+ select gen_random_uuid(),('7fb00000-0000-4000-8000-00000000000'||i)::uuid,1,pg_temp.tf_env(),'7f000000-0000-4000-8000-00000000000c'
+ from generate_series(1,3) i;
+set local session_replication_role = origin;
 
 do $$
 declare f regprocedure;
@@ -40,6 +56,14 @@ begin
  set local role authenticated; r := api.enriquecer_lista_casos(t); reset role;
  return r - 'request_id';
 end $$;
+-- Ordena objetivos e tarefas de cada caso (conjuntos sem ordem definida na função).
+create function pg_temp.pg_norm(r jsonb) returns jsonb language sql as $$
+ select case when jsonb_typeof(r->'dados') is distinct from 'array' then r
+  else jsonb_set(r, '{dados}', (select coalesce(jsonb_agg(
+    c || jsonb_build_object(
+     'objetivos', (select coalesce(jsonb_agg(o order by o::text), '[]') from jsonb_array_elements(c->'objetivos') o),
+     'tarefas', (select coalesce(jsonb_agg(t order by t::text), '[]') from jsonb_array_elements(c->'tarefas') t))
+    order by n), '[]') from jsonb_array_elements(r->'dados') with ordinality x(c, n))) end $$;
 create function pg_temp.pg_tempo(op text, rot text) returns numeric language plpgsql as $$
 declare t0 timestamptz := clock_timestamp();
 begin
@@ -54,7 +78,7 @@ begin
  -- Com o plano genérico (estado da migration).
  foreach rot in array array['A','C','P','S','F','M'] loop
   insert into pg_resultado values ('generico','resumo',rot,pg_temp.pg_resumo(rot));
-  insert into pg_resultado values ('generico','enriquecer',rot,pg_temp.pg_enriquecer(rot));
+  insert into pg_resultado values ('generico','enriquecer',rot,pg_temp.pg_norm(pg_temp.pg_enriquecer(rot)));
  end loop;
  for i in 1..6 loop
   tempos_e := tempos_e || pg_temp.pg_tempo('enriquecer','A');
@@ -67,7 +91,7 @@ begin
  alter function api.consultar_resumo_carteira(uuid,uuid) reset plan_cache_mode;
  foreach rot in array array['A','C','P','S','F','M'] loop
   insert into pg_resultado values ('padrao','resumo',rot,pg_temp.pg_resumo(rot));
-  insert into pg_resultado values ('padrao','enriquecer',rot,pg_temp.pg_enriquecer(rot));
+  insert into pg_resultado values ('padrao','enriquecer',rot,pg_temp.pg_norm(pg_temp.pg_enriquecer(rot)));
  end loop;
  tempos_e := '{}'; tempos_r := '{}';
  for i in 1..6 loop
@@ -75,6 +99,14 @@ begin
   tempos_r := tempos_r || pg_temp.pg_tempo('resumo','A');
  end loop;
  raise notice 'PLANO_PADRAO_TEMPOS_OK enriquecer=% resumo=%', tempos_e, tempos_r;
+
+ -- Plano sempre sob medida, para comparar também com o caso realmente personalizado.
+ alter function api.enriquecer_lista_casos(jsonb) set plan_cache_mode = force_custom_plan;
+ alter function api.consultar_resumo_carteira(uuid,uuid) set plan_cache_mode = force_custom_plan;
+ foreach rot in array array['A','C','P','S','F','M'] loop
+  insert into pg_resultado values ('custom','resumo',rot,pg_temp.pg_resumo(rot));
+  insert into pg_resultado values ('custom','enriquecer',rot,pg_temp.pg_norm(pg_temp.pg_enriquecer(rot)));
+ end loop;
 end $$;
 
 do $$
@@ -82,9 +114,14 @@ declare x record;
 begin
  -- Paridade: mesmo JSON por perfil e operação nos dois modos.
  for x in select g.op, g.rot, g.r as gen, p.r as pad from pg_resultado g
-   join pg_resultado p on p.op = g.op and p.rot = g.rot and p.modo = 'padrao' where g.modo = 'generico' loop
+   join pg_resultado p on p.op = g.op and p.rot = g.rot and p.modo in ('padrao','custom') where g.modo = 'generico' loop
   if x.gen is distinct from x.pad then raise exception 'PARIDADE_% % generico=% padrao=%', x.op, x.rot, x.gen, x.pad; end if;
  end loop;
+ if (select count(*) from pg_resultado where modo='custom') <> 12 then raise exception 'RODADA_CUSTOM_INCOMPLETA'; end if;
+ -- O caso 1 traz os 3 objetivos (versão vigente) e as 3 tarefas.
+ if (select jsonb_array_length(r#>'{dados,0,objetivos}') from pg_resultado where modo='generico' and op='enriquecer' and rot='C') <> 3
+   or (select jsonb_array_length(r#>'{dados,0,tarefas}') from pg_resultado where modo='generico' and op='enriquecer' and rot='C') <> 3 then
+  raise exception 'OBJETIVOS_TAREFAS %', (select r from pg_resultado where modo='generico' and op='enriquecer' and rot='C'); end if;
  -- Positivos: Administradora, CM e Profissional com vínculo leem o caso 1.
  for x in select * from pg_resultado where modo = 'generico' and rot in ('A','C','P') loop
   if x.r ? 'erro' or (x.r->>'ok') = 'false' then raise exception 'POSITIVO_% % %', x.op, x.rot, x.r; end if;

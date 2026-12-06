@@ -44,7 +44,8 @@ VITE_FFCM_LISTA_CASOS_RICA=true pnpm run -s build:web >/dev/null
 
 interruptores=$(node -e '
 const a = require("./config/ambientes.json");
-// FFCM_TOKEN_LOCAL fica como em produção (desligado): ligado, a Edge exige ES256 e a pilha emite HS256.
+// FFCM_TOKEN_LOCAL fica como em produção (desligado, e fixado abaixo contra um valor herdado do shell):
+// ligado, a Edge exige ES256 e a pilha emite HS256.
 const fora = new Set(["FFCM_SERVER_TIMING", "FFCM_TOKEN_LOCAL"]);
 console.log(a.variaveis.interruptores.filter((n) => !fora.has(n)).map((n) => `${n}=true`).join(" "));')
 servidor=
@@ -58,7 +59,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # shellcheck disable=SC2086
-"$local/pilha.sh" servir api FFCM_SERVER_TIMING=cabecalho,registro $interruptores \
+"$local/pilha.sh" servir api FFCM_SERVER_TIMING=cabecalho,registro FFCM_TOKEN_LOCAL=false $interruptores \
   >"$FFCM_MEDIDA_SAIDA/servidor.log" 2>&1 &
 servidor=$!
 eval "$("$local/pilha-edge-local.sh" ambiente)"

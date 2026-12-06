@@ -13,4 +13,19 @@
   - tela: de 1.120 para 1.058 ms;
   - resumo sem mudança visível (plano de ~25 ms por chamada nos dois).
   - Limite: cada uma das 4 chamadas medidas planejou de novo, porque caiu numa conexão que ainda não tinha plano. O ganho cheio (23 ms do enriquecimento e 26 ms do resumo, na prova SQL) depende de a conexão ser reaproveitada; é a frente C.
-- [ ] 1.5 Revisão independente, `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.
+- [x] 1.5a Revisão independente (06/12/2026): PASS com ressalvas. Tratado:
+  - **paridade:** objetivos e tarefas comparados como conjunto, com 3 de cada no caso 1 (um objetivo com 2 versões), mais uma rodada com `force_custom_plan`;
+  - **bancada:** exporta `plans` e fixa `FFCM_TOKEN_LOCAL=false` contra o shell herdado;
+  - **medição com carteira maior:** `supabase/tests/plano_generico_carteira_medicao.sql`, fora do ensaio automático, com 200 casos e 3 objetivos e 3 tarefas por caso; ms, p50 de 9 chamadas na mesma conexão:
+
+    | RPC · perfil | padrão | genérico | sob medida |
+    |---|---|---|---|
+    | resumo · Administradora (200 casos) | 1.025 | 997 | 1.711 |
+    | resumo · CM (60 casos) | 548 | 521 | 974 |
+    | resumo · Profissional (3 casos) | 356 | 332 | 598 |
+    | enriquecer · Administradora (lote 20) | 713 | 652 | 1.211 |
+    | enriquecer · CM (lote 20) | 1.253 | 1.210 | 2.175 |
+    | enriquecer · Profissional (lote 3) | 269 | 213 | 410 |
+
+    O genérico não fica pior que o padrão em nenhum perfil. As rodadas repetidas no fim (genérico e padrão) reproduzem as primeiras, sem efeito de ordem. Com 200 casos, porém, o custo é de **execução**, e o ganho do genérico fica entre 2% e 21%. A execução do resumo e do enriquecimento com carteira grande (1 s para a Administradora, 0,33 s até para o Profissional com 3 casos) é o próximo alvo, na tela da lista (B).
+- [ ] 1.5b `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.

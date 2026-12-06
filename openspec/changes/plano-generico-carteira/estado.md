@@ -4,7 +4,7 @@
 
 ## Onde está
 
-A migration e a prova estão prontas. `verificar:base-producao`, com todas as migrations novas e esta prova, deu exit 0.
+A migration e a prova estão prontas, e as ressalvas da revisão foram tratadas (ver 1.5a). `verificar:base-producao`, com todas as migrations novas e esta prova, deu exit 0.
 
 ## Última tarefa concluída
 
@@ -16,7 +16,7 @@ A migration e a prova estão prontas. `verificar:base-producao`, com todas as mi
 
 ## Próximo passo
 
-- 1.5: revisão independente e ativação.
+- 1.5b: ativação e CI. Depois, a frente B (tela da lista), que começa pela execução do resumo e do enriquecimento com carteira grande.
 
 ## Bloqueadores
 

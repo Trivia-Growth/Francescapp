@@ -17,5 +17,6 @@ No modo padrão, o PL/pgSQL usa plano sob medida nas primeiras chamadas de cada 
 
 ## Requisitos
 
-- Sem mudança funcional. Mesmo JSON por perfil nos dois modos de plano, provado sobre o esquema de produção.
+- Sem mudança funcional: mesmo JSON por perfil no modo genérico, no padrão e no sempre sob medida, provado sobre o esquema de produção.
+- Objetivos e tarefas do enriquecimento são comparados como conjunto. O `jsonb_agg` deles não tem `order by` (preexistente), e a Edge só usa as menores datas.
 - **Reversão:** `alter function … reset plan_cache_mode` nas duas funções, sem dado a migrar.
