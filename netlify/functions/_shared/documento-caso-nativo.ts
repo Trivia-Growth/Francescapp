@@ -50,6 +50,58 @@ export type ComandoDocumento =
 
 /** Documentos: autorização de operação/caso precede qualquer efeito Drive; a RPC final
  * reautoriza e audita na mesma transação da versão. Falha incerta nunca apaga arquivo. */
+type ItemDocumentoPrivado = Extract<
+  ReturnType<typeof respostaDocumentoPrivadaSchema.parse>,
+  { ok: true }
+>['dados']['documentos'][number];
+
+/** Decifra e valida um documento lido e, quando há porta do Drive, confere o compartilhamento.
+ * Também usada pela tela da ficha (que abre sem consultar o Drive e confere sob demanda). */
+export async function abrirDocumento(
+  pacienteId: string,
+  item: ItemDocumentoPrivado,
+  cifra: { decifrar(valor: CampoCifrado, aad: Aad): Promise<string> },
+  consultarCompartilhamento?: NonNullable<PortaDrive['consultarCompartilhamento']>,
+): Promise<DocumentoCaso> {
+  if (item.paciente_id.toLowerCase() !== pacienteId) throw new Error();
+  const aad: Aad = {
+    tabela: 'cadastro.documento_caso_versao',
+    paciente_id: pacienteId,
+    registro_id: item.registro_id.toLowerCase(),
+    versao: item.versao,
+    campo: 'conteudo',
+    formato: 1,
+  };
+  const aberto = conteudoDocumentoSchema.parse(
+    JSON.parse(await cifra.decifrar(item.conteudo, aad)),
+  );
+  let compartilhamento: 'divergente' | 'revisao_necessaria' | 'indisponivel' = 'indisponivel';
+  if (consultarCompartilhamento) {
+    try {
+      const conferido = await consultarCompartilhamento(aberto.drive_file_id, item.audiencia);
+      if (conferido !== 'somente_servico') compartilhamento = conferido;
+    } catch {
+      /* A falha da conferência não transforma ausência de prova em aprovação. */
+    }
+  }
+  return documentoCasoSchema.parse({
+    compartilhamento,
+    documento_id: item.documento_id,
+    registro_id: item.registro_id,
+    versao: item.versao,
+    categoria: item.categoria,
+    ...(item.origem === undefined ? {} : { origem: item.origem }),
+    ...(item.data_documento === undefined ? {} : { data_documento: item.data_documento }),
+    audiencia: item.audiencia,
+    estado: item.estado,
+    ...(item.criado_por_usuario_id === undefined
+      ? {}
+      : { criado_por_usuario_id: item.criado_por_usuario_id }),
+    ...(item.criado_em === undefined ? {} : { criado_em: item.criado_em }),
+    ...aberto,
+  });
+}
+
 export async function operarDocumentoCasoNativo(
   request: Request,
   comando: ComandoDocumento,
@@ -364,54 +416,14 @@ export async function operarDocumentoCasoNativo(
       );
     }
     if (comando.operacao === 'ler') conferirVersaoExportacao(comando, resposta.dados);
+    const consultar =
+      portas.drive?.porta.consultarCompartilhamento &&
+      !('documento_id' in comando && comando.operacao === 'ler')
+        ? portas.drive.porta.consultarCompartilhamento.bind(portas.drive.porta)
+        : undefined;
     const documentos: DocumentoCaso[] = [];
-    for (const item of resposta.dados.documentos) {
-      if (item.paciente_id.toLowerCase() !== pacienteId) throw new Error();
-      const aad: Aad = {
-        tabela: 'cadastro.documento_caso_versao',
-        paciente_id: pacienteId,
-        registro_id: item.registro_id.toLowerCase(),
-        versao: item.versao,
-        campo: 'conteudo',
-        formato: 1,
-      };
-      const aberto = conteudoDocumentoSchema.parse(
-        JSON.parse(await portas.cifra.decifrar(item.conteudo, aad)),
-      );
-      let compartilhamento: 'divergente' | 'revisao_necessaria' | 'indisponivel' = 'indisponivel';
-      if (
-        portas.drive?.porta.consultarCompartilhamento &&
-        !('documento_id' in comando && comando.operacao === 'ler')
-      ) {
-        try {
-          const conferido = await portas.drive.porta.consultarCompartilhamento(
-            aberto.drive_file_id,
-            item.audiencia,
-          );
-          if (conferido !== 'somente_servico') compartilhamento = conferido;
-        } catch {
-          /* A falha da conferência não transforma ausência de prova em aprovação. */
-        }
-      }
-      documentos.push(
-        documentoCasoSchema.parse({
-          compartilhamento,
-          documento_id: item.documento_id,
-          registro_id: item.registro_id,
-          versao: item.versao,
-          categoria: item.categoria,
-          ...(item.origem === undefined ? {} : { origem: item.origem }),
-          ...(item.data_documento === undefined ? {} : { data_documento: item.data_documento }),
-          audiencia: item.audiencia,
-          estado: item.estado,
-          ...(item.criado_por_usuario_id === undefined
-            ? {}
-            : { criado_por_usuario_id: item.criado_por_usuario_id }),
-          ...(item.criado_em === undefined ? {} : { criado_em: item.criado_em }),
-          ...aberto,
-        }),
-      );
-    }
+    for (const item of resposta.dados.documentos)
+      documentos.push(await abrirDocumento(pacienteId, item, portas.cifra, consultar));
     const atual = await portas.revalidar(request);
     if (
       request.signal.aborted ||

@@ -29,6 +29,24 @@ type Comando =
   | { operacao: 'gravar'; paciente_id: string; versao_esperada: number; secoes: unknown };
 /** Composição interna, sem rota ou privilégio de banco. A execução deve usar o
  * contexto autenticado da mesma requisição; autorização e auditoria são do banco. */
+/** Decifra e valida uma versão da anamnese. Também usada pela tela da ficha. */
+export async function abrirAnamnese(
+  pacienteId: string,
+  registro: { registro_id: string; versao: number; conteudo: CampoCifrado },
+  cifra: { decifrar(valor: CampoCifrado, aad: Aad): Promise<string> },
+) {
+  const aad: Aad = {
+    tabela: 'cadastro.anamnese_versao',
+    paciente_id: pacienteId,
+    registro_id: registro.registro_id.toLowerCase(),
+    versao: registro.versao,
+    campo: 'conteudo',
+    formato: 1,
+  };
+  const conteudo = await cifra.decifrar(registro.conteudo, aad);
+  return { versao: registro.versao, secoes: validarSecoesAnamnese(JSON.parse(conteudo)) };
+}
+
 export async function operarAnamneseNativa(
   request: Request,
   comando: Comando,
@@ -209,23 +227,13 @@ export async function operarAnamneseNativa(
           registro.versao >= comando.antes_versao)
       )
         throw new Error();
-      const aad: Aad = {
-        tabela: 'cadastro.anamnese_versao',
-        paciente_id: pacienteId,
-        registro_id: registro.registro_id.toLowerCase(),
-        versao: registro.versao,
-        campo: 'conteudo',
-        formato: 1,
-      };
-      const conteudo = await portas.cifra.decifrar(registro.conteudo, aad);
       if (
         comando.operacao === 'historico' &&
         (!registro.criado_por_usuario_id || !registro.criado_em)
       )
         throw new Error();
       resultado = {
-        versao: registro.versao,
-        secoes: validarSecoesAnamnese(JSON.parse(conteudo)),
+        ...(await abrirAnamnese(pacienteId, registro, portas.cifra)),
         ...(comando.operacao === 'historico'
           ? { criado_por_usuario_id: registro.criado_por_usuario_id, criado_em: registro.criado_em }
           : {}),
