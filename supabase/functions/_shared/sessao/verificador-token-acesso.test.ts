@@ -97,7 +97,19 @@ describe('verificador local do token de acesso', () => {
   it('separa vencido (autêntico) de inválido', async () => {
     const verificar = verificador(servidorJwks(() => [publicaPrincipal]).buscar);
     const vencido = await assinar({}, { iat: agora - 1000, exp: agora - 100 });
-    await expect(verificar(vencido)).resolves.toEqual({ estado: 'expirado' });
+    await expect(verificar(vencido)).resolves.toEqual({
+      estado: 'expirado',
+      usuarioId: usuario,
+      sessionId: sessao,
+    });
+  });
+
+  it('a menos de 120 s do exp conta como vencido (o SDK giraria o refresh na RPC)', async () => {
+    const verificar = verificador(servidorJwks(() => [publicaPrincipal]).buscar);
+    const quase = await assinar({}, { iat: agora - 840, exp: agora + 60 });
+    await expect(verificar(quase)).resolves.toMatchObject({ estado: 'expirado' });
+    const folga = await assinar({}, { iat: agora - 750, exp: agora + 150 });
+    await expect(verificar(folga)).resolves.toMatchObject({ estado: 'valido' });
   });
 
   it('recusa assinatura de outra chave com o mesmo kid', async () => {

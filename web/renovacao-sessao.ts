@@ -7,7 +7,8 @@
  * - uma renovação por vez (pedidos simultâneos compartilham a mesma promessa);
  * - depois de renovar, uma recusa nos 10 s seguintes não renova de novo: o 401 não era de
  *   token vencido, e repetir não ajudaria;
- * - próxima tentativa agendada pelo `expira_em`, nunca antes de 30 s;
+ * - próxima tentativa agendada 150 s antes do `expira_em` (o servidor trata menos de 120 s
+ *   como vencido e gira com menos de 180 s), nunca antes de 30 s;
  * - falha de serviço espera 30 s, 60 s, 120 s… até 5 min; nunca repete na hora;
  * - sessão recusada (401/403) para tudo até a próxima entrada.
  */
@@ -28,7 +29,7 @@ const relogioPadrao: Relogio = {
   cancelar: (alca) => clearTimeout(alca as ReturnType<typeof setTimeout>),
 };
 
-export const MARGEM_ANTES_DO_EXP_MS = 120_000;
+export const MARGEM_ANTES_DO_EXP_MS = 150_000;
 export const ESPERA_MINIMA_MS = 30_000;
 export const ESPERA_MAXIMA_FALHA_MS = 300_000;
 export const JANELA_SEM_REPETIR_MS = 10_000;
@@ -73,10 +74,16 @@ export class RenovadorSessao {
     this.#alca = null;
   }
 
-  /** Chamado por um pedido recusado com 401. Só `'renovada'` autoriza repetir o pedido,
-   * e o chamador repete no máximo uma vez. */
-  renovarAoRecusar(): Promise<ResultadoRenovacao> {
+  get ativo(): boolean {
+    return this.#ativo;
+  }
+
+  /** Chamado por um pedido recusado com 401, com o instante em que ele saiu. Só
+   * `'renovada'` autoriza repetir o pedido, e o chamador repete no máximo uma vez. Pedido
+   * que saiu antes de uma renovação já concluída repete sem nova renovação. */
+  renovarAoRecusar(enviadoEm = Number.POSITIVE_INFINITY): Promise<ResultadoRenovacao> {
     if (!this.#ativo) return Promise.resolve('encerrada');
+    if (this.#ultimaRenovadaMs >= enviadoEm) return Promise.resolve('renovada');
     if (this.#emCurso) return this.#emCurso;
     if (this.#relogio.agora() - this.#ultimaRenovadaMs < JANELA_SEM_REPETIR_MS)
       return Promise.resolve('vigente');

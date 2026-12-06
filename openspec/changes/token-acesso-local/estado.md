@@ -8,7 +8,7 @@ O código local está pronto e atrás de interruptores desligados. Falta encaixa
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.1 a 1.7.
+- `tasks.md` 1.1 a 1.7, e 1.10 (revisão independente) tratada: B1, I1–I3 e M1–M4 corrigidos; M5 aceito e documentado. Detalhes no README do item 32, seção 9.
 - **Produção (só leitura, 06/12/2026):**
   - assinatura ES256 `in_use` (kid `045e357d…`) desde 01/12; HS256 `previously_used`;
   - `jwt_exp` 3600;
@@ -29,6 +29,9 @@ O código local está pronto e atrás de interruptores desligados. Falta encaixa
   - O refresh mantém o `session_id`.
   - O refresh é negado depois do logout e depois de apagar a conta.
 
+- Achado da revisão, B1: o `@supabase/ssr` gira o refresh em segundo plano ao criar o cliente, quando a sessão vence em menos de 90 s. Com `FFCM_TOKEN_LOCAL` ligado, `cliente.ts` esconde do SDK a sessão vencendo (menos de 120 s), e a renovação gira num cliente sem estado.
+- Depois das correções: Vitest dos arquivos afetados 180/180; `typecheck` rc 0; `deno check` de `auth`/`api` rc 0; prova conectada `PROVA_TOKEN_LOCAL_OK`.
+
 ## Próximo passo
 
 - 1.8: quando o ponto único publicar o SHA, rebasear e trocar o corpo de `verificarTokenAcesso`. Contrato combinado: `ResultadoToken` com `sessionId: string | null`; `cookiesAlterados` dentro dele; código do 401 inalterado.
@@ -36,6 +39,7 @@ O código local está pronto e atrás de interruptores desligados. Falta encaixa
 ## Bloqueadores
 
 - 1.8 depende do módulo `autenticacao-pedido.ts` (frente `ctx_f1028cb55d8f`).
+- Saída com token já vencido no modo local responde 401 (o SDK não vê a sessão): tratar na integração do ponto único.
 - 1.9: o harness `prova-paridade-edge-local.ts` forja tokens HS256. Com a pilha em ES256, ele precisa assinar com a chave da pilha. **Sem essa prova, a rota de renovação só tem testes com transporte fictício.**
 
 ## Decisões vigentes nesta mudança

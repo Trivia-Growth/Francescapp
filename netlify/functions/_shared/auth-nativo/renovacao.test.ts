@@ -20,14 +20,19 @@ const usuarioId = '11111111-1111-4111-8111-111111111111';
 const agora = 1_900_000_000;
 const usuario = { id: usuarioId, aud: 'authenticated', app_metadata: { provider: 'google' } };
 
-function cookieDe(accessToken: string, refreshToken: string) {
+// `expires_at` no relógio real: é ele que o SDK usa para decidir renovar sozinho.
+function cookieDe(
+  accessToken: string,
+  refreshToken: string,
+  expiraEm = Math.floor(Date.now() / 1000) - 10,
+) {
   const valor = Buffer.from(
     JSON.stringify({
       access_token: accessToken,
       refresh_token: refreshToken,
       token_type: 'bearer',
       expires_in: 900,
-      expires_at: agora,
+      expires_at: expiraEm,
       user: usuario,
     }),
   ).toString('base64url');
@@ -107,7 +112,7 @@ const sessaoAtiva = {
 
 const opcoesVencido = {
   verificador: verificadorPorToken({
-    'acesso-antigo': { estado: 'expirado' },
+    'acesso-antigo': { estado: 'expirado', usuarioId, sessionId: sessao },
     'acesso-novo': valido(agora + 900),
   }),
   agora: () => agora,
@@ -169,6 +174,8 @@ describe('POST /api/auth/renovar', () => {
     const chamadas = rede({ rpc: sessaoAtiva });
     const resposta = await renovarAcessoNativo(pedido(), fonte, opcoesVencido);
     expect(resposta.status).toBe(200);
+    // Um único giro: o cliente do pedido não gira o par antigo por conta própria.
+    expect(chamadas.filter((c) => c === '/auth/v1/token')).toHaveLength(1);
     const texto = await resposta.text();
     expect(JSON.parse(texto).dados).toEqual({ expira_em: agora + 900, renovado: true });
     expect(texto).not.toContain('acesso-novo');
@@ -214,21 +221,56 @@ describe('POST /api/auth/renovar', () => {
     expect(cookies.every((c) => !/Max-Age=0/.test(c))).toBe(true);
   });
 
-  it('Auth recusando por limite de taxa: 503 sem mexer em cookie', async () => {
-    rede({ refresh: 429 });
+  it('Auth recusando por limite de taxa: 503 sem mexer em cookie e um só giro', async () => {
+    const chamadas = rede({ refresh: 429 });
     const resposta = await renovarAcessoNativo(pedido(), fonte, opcoesVencido);
     expect(resposta.status).toBe(503);
     expect(resposta.headers.getSetCookie()).toEqual([]);
+    expect(chamadas).toEqual(['/auth/v1/token']);
   });
 
-  it('token forjado: 401, apaga o cookie e não gira o refresh', async () => {
+  it('a menos de 3 min do exp (ainda válido): gira uma vez', async () => {
+    const chamadas = rede({ rpc: sessaoAtiva });
+    const exp = Math.floor(Date.now() / 1000) + 60;
+    const resposta = await renovarAcessoNativo(
+      pedido({ cookie: cookieDe('acesso-antigo', 'refresh-antigo', exp) }),
+      fonte,
+      {
+        verificador: verificadorPorToken({
+          'acesso-antigo': valido(agora + 120),
+          'acesso-novo': valido(agora + 900),
+        }),
+        agora: () => agora,
+      },
+    );
+    expect(resposta.status).toBe(200);
+    expect(chamadas.filter((c) => c === '/auth/v1/token')).toHaveLength(1);
+  });
+
+  it('vencido de outra sessão: 401 sem girar nem apagar', async () => {
+    const chamadas = rede();
+    const resposta = await renovarAcessoNativo(pedido(), fonte, {
+      verificador: verificadorPorToken({
+        'acesso-antigo': {
+          estado: 'expirado',
+          usuarioId,
+          sessionId: '44444444-4444-4444-8444-444444444444',
+        },
+      }),
+    });
+    expect(resposta.status).toBe(401);
+    expect(resposta.headers.getSetCookie()).toEqual([]);
+    expect(chamadas).toEqual([]);
+  });
+
+  it('token inválido (forjado ou kid ainda não visto): 401 sem girar nem apagar', async () => {
     const chamadas = rede();
     const resposta = await renovarAcessoNativo(pedido(), fonte, {
       verificador: verificadorPorToken({}),
       agora: () => agora,
     });
     expect(resposta.status).toBe(401);
-    expect(cookiesApagados(resposta).length).toBeGreaterThan(0);
+    expect(resposta.headers.getSetCookie()).toEqual([]);
     expect(chamadas).toEqual([]);
   });
 

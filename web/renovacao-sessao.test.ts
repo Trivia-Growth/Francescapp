@@ -62,7 +62,7 @@ describe('renovação da sessão na aba', () => {
     expect(resultados).toEqual(['renovada', 'renovada', 'renovada']);
     expect(pedidos()).toBe(1);
     // Agendou a próxima 2 min antes do exp, e cancelou a verificação inicial de 15 s.
-    expect(relogio.esperas()).toEqual([780_000]);
+    expect(relogio.esperas()).toEqual([750_000]);
   });
 
   it('nova recusa logo depois de renovar não renova de novo (sem laço)', async () => {
@@ -85,7 +85,7 @@ describe('renovação da sessão na aba', () => {
     expect(relogio.esperas()).toEqual([15_000]);
     await relogio.avancar(15_000);
     expect(pedidos()).toBe(1);
-    expect(relogio.esperas()).toEqual([480_000]);
+    expect(relogio.esperas()).toEqual([450_000]);
   });
 
   it('exp no passado ou perto demais nunca agenda abaixo de 30 s', async () => {

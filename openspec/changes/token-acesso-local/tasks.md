@@ -9,7 +9,7 @@
 - [x] 1.7 Pilha local com ES256 opcional e prova conectada (`PROVA_TOKEN_LOCAL_OK`)
 - [ ] 1.8 Integrar no `verificarTokenAcesso` do ponto único quando publicado; paridade com o interruptor ligado e desligado
 - [ ] 1.9 Prova conectada da rota de renovação com a fixture de sessão (o harness de paridade precisa assinar ES256)
-- [ ] 1.10 Revisão independente da fatia
+- [x] 1.10 Revisão independente da fatia (achados tratados; reconferência do diff corrigido)
 - [ ] 1.11 Ativação: `verificar:ativacao` e roteiro "Como testar"
 
 ## 2. Produção (cada passo exige autorização do dono; README, seção 7)

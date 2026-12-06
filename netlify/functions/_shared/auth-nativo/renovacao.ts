@@ -8,6 +8,7 @@ import {
 } from '../../../../supabase/functions/_shared/sessao/verificador-token-acesso.ts';
 import { lerJsonLimitado } from '../ler-json-ate-8-kib.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './cliente.ts';
+import { criarClienteOtpNativo } from './cliente-otp.ts';
 import { rotaDoPedido } from './pedido.ts';
 import { nomeCookieSessao } from './sessao-cookie.ts';
 import { tokenLocalLigado } from './token-acesso-local.ts';
@@ -30,8 +31,8 @@ const cabecalhosBase = {
  * - O refresh token só existe no cookie HttpOnly/Secure/SameSite=Lax; nunca sai em resposta.
  * - CSRF: exige `Origin` igual à origem do app, `Content-Type: application/json`, corpo
  *   `{}` e `x-sessao` igual ao `session_id` do token (outro site não lê o id da aba).
- * - Uma única rotação por chamada, com o refresh lido do cookie (o `getSession()` do SDK
- *   girava sozinho e a chamada viraria duas rotações).
+ * - Uma única rotação por chamada, num cliente sem estado, com o refresh lido do cookie; o
+ *   par novo é gravado no formato do SDK antes de qualquer chamada `auth` do contexto.
  * - Depois de girar, a sessão é admitida no banco (`consultar_sessao_pedido_nativa`, com
  *   auditoria): sessão encerrada, conta revogada (#252) ou inativa → 401 e cookies apagados.
  * - Se o Auth girou mas o banco não respondeu, os cookies novos SÃO gravados (503): o refresh
@@ -92,10 +93,12 @@ export async function renovarAcessoNativo(
     if (!tokens) return erro('nao_autenticado', 401);
     const atual = await verificar(tokens.accessToken);
     if (atual.estado === 'indisponivel') return erro('servico_indisponivel', 503);
-    if (atual.estado === 'invalido') return erro('nao_autenticado', 401, apagar());
+    // Inválido (inclusive `kid` ainda não visto, na espera entre buscas) não apaga nada: o
+    // cookie não abre acesso sem verificar, e a próxima entrada o substitui.
+    if (atual.estado === 'invalido') return erro('nao_autenticado', 401);
+    // Outra aba pode ter entrado com outra sessão: não gira nem apaga, só recusa.
+    if (atual.sessionId !== sessaoAlvo) return erro('nao_autenticado', 401);
     if (atual.estado === 'valido') {
-      // Outra aba pode ter entrado com outra sessão: não apaga nada, só recusa.
-      if (atual.sessionId !== sessaoAlvo) return erro('nao_autenticado', 401);
       const agora = opcoes.agora?.() ?? Math.floor(Date.now() / 1000);
       if (atual.expiraEm - agora > LIMIAR_RENOVACAO_SEGUNDOS)
         return Response.json(
@@ -104,15 +107,22 @@ export async function renovarAcessoNativo(
         );
     }
 
-    const giro = await contexto.cliente.auth.refreshSession({ refresh_token: tokens.refreshToken });
+    // Um único giro, num cliente SEM estado: o cliente do pedido carregaria o par antigo do
+    // cookie e, a menos de 90 s do `exp`, giraria por conta própria antes (duas rotações, e a
+    // segunda falha perderia o par novo). Nenhuma chamada `auth` do contexto antes de gravar.
+    const giro = await criarClienteOtpNativo(request, fonte).cliente.auth.refreshSession({
+      refresh_token: tokens.refreshToken,
+    });
     if (giro.error || !giro.data.session) {
       // Refresh revogado, reusado fora da janela ou conta banida: a sessão acabou.
       if (!giro.error || credencialAuthRejeitada(giro.error))
         return erro('nao_autenticado', 401, apagar());
       return erro('servico_indisponivel', 503);
     }
+    // O refresh antigo foi consumido: daqui em diante toda resposta que não for recusa
+    // definitiva grava o par novo (`responder`).
+    contexto.gravarSessaoNoCookie(giro.data.session);
     const novo = await verificar(giro.data.session.access_token);
-    // JWKS fora do ar depois do giro: grava o par novo e pede nova tentativa.
     if (novo.estado === 'indisponivel')
       return contexto.responder(erro('servico_indisponivel', 503));
     if (novo.estado !== 'valido' || novo.sessionId !== sessaoAlvo)

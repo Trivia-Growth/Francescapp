@@ -847,6 +847,16 @@ export class ClienteFFCM {
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
 
+  /** Renovação com alvo explícito, para a aba que ainda não confirmou a sessão. */
+  async #renovarParaAlvo(alvo: string): Promise<boolean> {
+    try {
+      const r = await this.#enviar('renovarAcesso', {}, { protegido: true, sessaoAlvo: alvo });
+      return r.renovado;
+    } catch {
+      return false;
+    }
+  }
+
   readonly #renovador = new RenovadorSessao(
     () => this.#enviar('renovarAcesso', {}, { protegido: true }),
     (erro) =>
@@ -921,6 +931,8 @@ export class ClienteFFCM {
       acessoId?: string;
       parametros?: Readonly<Record<string, string>>;
       fluxoEntrada?: string;
+      /** Só `renovarAcesso` antes da confirmação: o id que a aba guardou. */
+      sessaoAlvo?: string;
       sinal?: AbortSignal | undefined;
       respostaDireta?: boolean;
       aoReceberDataHttp?: (data: string | null) => void;
@@ -955,9 +967,19 @@ export class ClienteFFCM {
     const antecipada =
       opcoes.protegido && contrato.metodo === 'GET' && !sessaoConfirmada ? this.#presumida : null;
     const confirmacao = antecipada ? this.#confirmacao : null;
-    const sessionId = sessaoConfirmada ?? antecipada;
+    const alvoRenovacao =
+      rota === 'renovarAcesso' &&
+      !sessaoConfirmada &&
+      opcoes.sessaoAlvo &&
+      UUID.test(opcoes.sessaoAlvo)
+        ? opcoes.sessaoAlvo
+        : null;
+    const sessionId = sessaoConfirmada ?? antecipada ?? alvoRenovacao;
     const conferirGeracao = () => {
-      if (revisao !== this.#revisao || (opcoes.protegido && sessionId !== this.#sessionId)) {
+      if (
+        revisao !== this.#revisao ||
+        (opcoes.protegido && !alvoRenovacao && sessionId !== this.#sessionId)
+      ) {
         if (mutacaoProtegida) throw new FalhaApi('servico_indisponivel');
         throw new FalhaApi('nao_autenticado', 401);
       }
@@ -1095,6 +1117,7 @@ export class ClienteFFCM {
         referrerPolicy: 'no-referrer',
         signal: sinal,
       });
+    const enviadoEm = Date.now();
     try {
       resposta = await (sessaoAntecipada ?? buscar());
     } catch {
@@ -1112,17 +1135,21 @@ export class ClienteFFCM {
       !confirmacao &&
       sessaoConfirmada !== null &&
       sessaoConfirmada === this.#sessionId &&
-      rota !== 'renovarAcesso' &&
-      (contrato.metodo === 'GET' || rota === 'listarCasos' || rota === 'buscarGlobal')
+      rota !== 'renovarAcesso'
     ) {
-      const renovacao = await this.#renovador.renovarAoRecusar();
-      if (renovacao === 'renovada' && revisao === this.#revisao) {
-        if (resposta.body) void resposta.body.cancel().catch(() => undefined);
-        try {
-          resposta = await buscar();
-        } catch {
-          opcoes.sinal?.throwIfAborted();
-          throw new FalhaApi('servico_indisponivel');
+      // Escrita recusada: renova em segundo plano para a próxima tentativa, sem repetir.
+      if (contrato.metodo !== 'GET' && rota !== 'listarCasos' && rota !== 'buscarGlobal') {
+        void this.#renovador.renovarAoRecusar(enviadoEm);
+      } else {
+        const renovacao = await this.#renovador.renovarAoRecusar(enviadoEm);
+        if (renovacao === 'renovada' && revisao === this.#revisao) {
+          if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+          try {
+            resposta = await buscar();
+          } catch {
+            opcoes.sinal?.throwIfAborted();
+            throw new FalhaApi('servico_indisponivel');
+          }
         }
       }
     }
@@ -1308,8 +1335,28 @@ export class ClienteFFCM {
     )
       throw new FalhaApi('nao_autenticado', 401);
     let atual: Dados<'sessaoAtual'>;
+    const consultar = () =>
+      this.#enviar(familiar ? 'sessaoFamiliar' : 'sessaoAtual', {}, { sinal });
     try {
-      atual = await this.#enviar(familiar ? 'sessaoFamiliar' : 'sessaoAtual', {}, { sinal });
+      try {
+        atual = await consultar();
+      } catch (erro) {
+        // Item 32: aba reaberta depois do `exp`. Uma renovação com o id que a aba guardou
+        // e uma nova consulta; o servidor confere o id contra o token do cookie.
+        const alvo = anterior ?? this.sessaoPresumida();
+        if (
+          !(erro instanceof FalhaApi && erro.status === 401) ||
+          !renovacaoLigada() ||
+          entrada ||
+          !alvo ||
+          revisao !== this.#revisao ||
+          this.#saindo ||
+          !(await this.#renovarParaAlvo(alvo)) ||
+          revisao !== this.#revisao
+        )
+          throw erro;
+        atual = await consultar();
+      }
     } catch (erro) {
       if (
         erro instanceof FalhaApi &&
@@ -1358,7 +1405,7 @@ export class ClienteFFCM {
     const novaSessao = this.#sessionId !== atual.session_id;
     this.#sessionId = atual.session_id;
     this.#usuarioId = atual.usuario.id;
-    if (novaSessao && renovacaoLigada()) this.#renovador.iniciar();
+    if (renovacaoLigada() && (novaSessao || !this.#renovador.ativo)) this.#renovador.iniciar();
     return atual;
   }
 

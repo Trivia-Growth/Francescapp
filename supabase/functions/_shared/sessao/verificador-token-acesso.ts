@@ -40,6 +40,10 @@ export type ConfiguracaoVerificadorToken = Readonly<{
   esperaEntreBuscasMs?: number;
   /** Prazo de cada busca do JWKS. Padrão: 3 s. */
   prazoBuscaMs?: number;
+  /** Token a menos disto do `exp` conta como vencido. Padrão: 120 s, acima dos 90 s em que
+   * o `auth-js` renova sozinho ao carregar a sessão, e igual à margem em que `cliente.ts`
+   * esconde a sessão vencendo do SDK (`MARGEM_SESSAO_VENCENDO_SEGUNDOS`). */
+  margemSegundos?: number;
   /** Injeção para testes; em produção, `fetch` global. */
   buscar?: typeof fetch;
   /** Relógio (segundos Unix) para testes. */
@@ -56,8 +60,9 @@ export type TokenVerificado = Readonly<{
 
 export type ResultadoVerificacaoToken =
   | TokenVerificado
-  /** Assinatura autêntica, mas vencido: a aba pode tentar UMA renovação. */
-  | Readonly<{ estado: 'expirado' }>
+  /** Assinatura autêntica, mas vencido: a aba pode tentar UMA renovação. Os ids vêm do
+   * corpo já verificado; servem só para a renovação conferir `x-sessao` antes de girar. */
+  | Readonly<{ estado: 'expirado'; usuarioId: string; sessionId: string }>
   /** Forjado, malformado, de outro emissor/audiência, algoritmo não aceito ou `kid` que o
    * JWKS não publica. */
   | Readonly<{ estado: 'invalido' }>
@@ -67,7 +72,6 @@ export type ResultadoVerificacaoToken =
 export type VerificadorTokenAcesso = (token: string) => Promise<ResultadoVerificacaoToken>;
 
 const invalido = Object.freeze({ estado: 'invalido' as const });
-const expirado = Object.freeze({ estado: 'expirado' as const });
 const indisponivel = Object.freeze({ estado: 'indisponivel' as const });
 
 /** Erros que dizem "este token não vale". Qualquer outro (rede, prazo, JWKS malformado,
@@ -83,6 +87,25 @@ function tokenRejeitado(erro: unknown): boolean {
     erro instanceof errors.JOSEAlgNotAllowed ||
     erro instanceof errors.JOSENotSupported
   );
+}
+
+function identidade(
+  payload: Record<string, unknown>,
+  idadeMaxima: number,
+): { usuarioId: string; sessionId: string } | null {
+  if (
+    payload.role !== 'authenticated' ||
+    payload.is_anonymous === true ||
+    typeof payload.sub !== 'string' ||
+    !uuid.test(payload.sub) ||
+    typeof payload.session_id !== 'string' ||
+    !uuid.test(payload.session_id) ||
+    typeof payload.exp !== 'number' ||
+    typeof payload.iat !== 'number' ||
+    payload.exp - payload.iat > idadeMaxima
+  )
+    return null;
+  return { usuarioId: payload.sub.toLowerCase(), sessionId: payload.session_id.toLowerCase() };
 }
 
 export function emissorDoProjeto(supabaseUrl: URL): string {
@@ -117,6 +140,7 @@ export function criarVerificadorTokenAcesso(
     },
   );
   const agora = configuracao.agora;
+  const margem = configuracao.margemSegundos ?? 120;
 
   return async (token) => {
     if (typeof token !== 'string' || token.length === 0 || token.length > tamanhoMaximoToken)
@@ -151,27 +175,24 @@ export function criarVerificadorTokenAcesso(
         clockTolerance: 5,
         ...(agora ? { currentDate: new Date(agora() * 1000) } : {}),
       });
-      if (
-        payload.role !== 'authenticated' ||
-        payload.is_anonymous === true ||
-        typeof payload.sub !== 'string' ||
-        !uuid.test(payload.sub) ||
-        typeof payload.session_id !== 'string' ||
-        !uuid.test(payload.session_id) ||
-        typeof payload.exp !== 'number' ||
-        typeof payload.iat !== 'number' ||
-        payload.exp - payload.iat > idadeMaxima
-      )
-        return invalido;
+      const ids = identidade(payload, idadeMaxima);
+      if (!ids) return invalido;
+      // A menos de `margemSegundos` do fim conta como vencido: o SDK não vê essa sessão
+      // (cliente.ts) e, se visse, giraria o refresh sozinho.
+      const relogio = agora?.() ?? Math.floor(Date.now() / 1000);
+      if ((payload.exp as number) - relogio < margem)
+        return Object.freeze({ estado: 'expirado' as const, ...ids });
       return Object.freeze({
         estado: 'valido' as const,
-        usuarioId: payload.sub.toLowerCase(),
-        sessionId: payload.session_id.toLowerCase(),
-        expiraEm: payload.exp,
+        ...ids,
+        expiraEm: payload.exp as number,
       });
     } catch (erro) {
-      // `JWTExpired` só sai depois da assinatura conferida: é token autêntico vencido.
-      if (erro instanceof errors.JWTExpired) return expirado;
+      // `JWTExpired` só sai depois da assinatura e de `iss`/`aud` conferidos: autêntico vencido.
+      if (erro instanceof errors.JWTExpired) {
+        const ids = identidade(erro.payload, idadeMaxima);
+        return ids ? Object.freeze({ estado: 'expirado' as const, ...ids }) : invalido;
+      }
       if (tokenRejeitado(erro)) return invalido;
       return indisponivel;
     }

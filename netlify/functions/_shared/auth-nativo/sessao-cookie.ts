@@ -1,4 +1,10 @@
-import { combineChunks, stringFromBase64URL } from '@supabase/ssr';
+import {
+  combineChunks,
+  createChunks,
+  isChunkLike,
+  stringFromBase64URL,
+  stringToBase64URL,
+} from '@supabase/ssr';
 
 /** Tokens guardados pelo `@supabase/ssr` no cookie HttpOnly da sessão. Ficam só no
  * servidor: nunca entram em resposta, log ou erro. */
@@ -19,6 +25,46 @@ export async function lerTokensDoCookie(
   cookies: ReadonlyMap<string, string>,
   nome: string,
 ): Promise<TokensDoCookie | null> {
+  const sessao = await lerSessaoDoCookie(cookies, nome);
+  if (!sessao) return null;
+  const { access_token: accessToken, refresh_token: refreshToken } = sessao;
+  if (
+    typeof accessToken !== 'string' ||
+    accessToken.length === 0 ||
+    accessToken.length > 16_384 ||
+    typeof refreshToken !== 'string' ||
+    refreshToken.length === 0 ||
+    refreshToken.length > 1_024
+  )
+    return null;
+  return Object.freeze({ accessToken, refreshToken });
+}
+
+/** Margem, em segundos, em que a sessão do cookie é escondida do SDK (item 32). Maior que
+ * os 90 s em que o `auth-js` gira o refresh sozinho ao carregar a sessão. */
+export const MARGEM_SESSAO_VENCENDO_SEGUNDOS = 120;
+
+/**
+ * Verdadeiro quando o cookie guarda uma sessão que vence em menos de
+ * `MARGEM_SESSAO_VENCENDO_SEGUNDOS` (ou ilegível). O `@supabase/ssr` registra
+ * `onAuthStateChange` ao criar o cliente, e a sessão inicial carregada gira um refresh
+ * vencendo em segundo plano, sem ninguém gravar o par novo: o refresh antigo se perde.
+ */
+export async function sessaoVencendoNoCookie(
+  cookies: ReadonlyMap<string, string>,
+  nome: string,
+  agoraSegundos = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+  const sessao = await lerSessaoDoCookie(cookies, nome);
+  if (!sessao) return false;
+  const expira = sessao.expires_at;
+  return typeof expira !== 'number' || expira - agoraSegundos < MARGEM_SESSAO_VENCENDO_SEGUNDOS;
+}
+
+async function lerSessaoDoCookie(
+  cookies: ReadonlyMap<string, string>,
+  nome: string,
+): Promise<Record<string, unknown> | null> {
   let bruto: string | null;
   try {
     bruto = await combineChunks(nome, (parte) => cookies.get(parte) ?? null);
@@ -40,19 +86,26 @@ export async function lerTokensDoCookie(
   } catch {
     return null;
   }
-  if (typeof sessao !== 'object' || sessao === null) return null;
-  const { access_token: accessToken, refresh_token: refreshToken } = sessao as Record<
-    string,
-    unknown
-  >;
-  if (
-    typeof accessToken !== 'string' ||
-    accessToken.length === 0 ||
-    accessToken.length > 16_384 ||
-    typeof refreshToken !== 'string' ||
-    refreshToken.length === 0 ||
-    refreshToken.length > 1_024
-  )
-    return null;
-  return Object.freeze({ accessToken, refreshToken });
+  return typeof sessao === 'object' && sessao !== null && !Array.isArray(sessao)
+    ? (sessao as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Cookies que gravam `sessao` no mesmo formato do `@supabase/ssr` (`base64-` + pedaços de até
+ * 3180 caracteres), e os pedaços antigos que sobram, com valor vazio, para expirar. Serve à
+ * renovação, que gira o refresh num cliente sem estado e só então grava o par novo: assim o
+ * cliente do pedido nunca vê o par antigo e não gira o refresh por conta própria.
+ */
+export function cookiesDaSessao(
+  nome: string,
+  sessao: unknown,
+  existentes: Iterable<string>,
+): { name: string; value: string }[] {
+  const novos = createChunks(nome, `base64-${stringToBase64URL(JSON.stringify(sessao))}`);
+  const gravados = new Set(novos.map(({ name }) => name));
+  const sobras = Array.from(existentes)
+    .filter((n) => isChunkLike(n, nome) && !gravados.has(n))
+    .map((name) => ({ name, value: '' }));
+  return [...novos, ...sobras];
 }
