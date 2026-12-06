@@ -44,6 +44,11 @@ Integrado ao ponto único (`claude/auth-ponto-unico` @ `97426f9b`, PR #283, por 
 
 - 1.9 e 1.11. Revisão do diff da integração.
 
+- **Reconferência 2** (commit de integração), sem bloqueante. Aplicados em `92d494e9`:
+  - interruptor ligado com contexto incompleto falha fechado;
+  - a saída para o agendamento antes de renovar.
+  Pendentes menores, registrados no README: teste negativo da saída (renovação recusada, sem segunda saída); teste de N2 simultâneo; paridade com JWKS nunca carregado e fora do ar; cenário de token a menos de 120 s; apagar o cookie na recusa da saída no servidor.
+
 ## Bloqueadores
 
 - Merge do #281 depende do merge do #283.
