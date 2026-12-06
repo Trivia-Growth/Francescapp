@@ -107,6 +107,8 @@ function preparar(
       return envelope({ itens: pessoas, proximo_cursor: null });
     if (url.pathname === `/api/familiar/pacientes/${ana}`) return envelope(pessoas[0]);
     if (url.pathname === vinculo) return envelope({ paciente_id: ana });
+    // Tela da ficha desligada (interruptor vazio): a Visão usa as rotas por bloco.
+    if (url.pathname.includes('/api/telas/')) return new Response(null, { status: 404 });
     return new Response(null, { status: 503 });
   });
   vi.stubGlobal('fetch', fetch);

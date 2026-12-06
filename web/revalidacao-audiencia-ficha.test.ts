@@ -79,6 +79,8 @@ async function abrirFicha(
     if (rota === `${caso}/plano`) return envelope(planoVazio);
     if (rota === `${caso}/pendencias`) return envelope(sinalSemPendencias);
     if (rota === '/api/admin/campo-extra-plano') return envelope([]);
+    // Tela da ficha desligada (interruptor vazio): a Visão usa as rotas por bloco.
+    if (rota.includes('/api/telas/')) return new Response(null, { status: 404 });
     return new Response(null, { status: 503 });
   });
   const registrar = vi.spyOn(document, 'addEventListener');

@@ -81,6 +81,8 @@ import { esquecerRetomada, retomadaFinanceiro } from './retomada-administracao.j
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
+import { etapaCasoEquipeSchema } from '../packages/contracts/src/etapas-caso.js';
+import { criarTelaFichaSobDemanda, type TelaFichaSobDemanda } from './tela-ficha-cliente.js';
 import { criarServicoExportacaoHttp } from './servico-exportacao-http.js';
 import {
   consultarDisponibilidadeDocumentos,
@@ -852,6 +854,32 @@ let ficha: Ficha | null = null;
 let fichaPaciente: PacienteFicha | null = null;
 /** Resultado da abertura direta administrativa, consumido pela primeira Visão desta ficha. */
 let edicaoDaAbertura: { paciente: PacienteEdicao; recebidaEm: number } | undefined;
+/** bff-ficha: a tela da ficha desta abertura (um pedido para a primeira dobra da Visão e um
+ * por rolagem para os blocos de baixo), com as rotas por bloco como reserva. */
+let telaDaFicha: { abertura: number; paciente: string; cliente: TelaFichaSobDemanda } | null = null;
+/** Assinatura da sessão em que a tela respondeu 404 (interruptor sem o perfil). */
+let telaFichaIndisponivel: string | null = null;
+
+function telaFichaDaAbertura(pacienteId: string, atual: Sessao): TelaFichaSobDemanda | undefined {
+  if (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
+    return undefined;
+  if (telaDaFicha?.abertura === consultaFicha && telaDaFicha.paciente === pacienteId)
+    return telaDaFicha.cliente;
+  telaDaFicha?.cliente.encerrar();
+  const assinatura = assinaturaSessao(atual);
+  const cliente = criarTelaFichaSobDemanda(pacienteId, {
+    primeira: (id, sinal) => api.consultarTelaFicha(id, sinal),
+    blocos: (id, nomes, sinal) => api.consultarBlocosFicha(id, nomes, sinal),
+    indisponivel: {
+      consultar: () => telaFichaIndisponivel === assinatura,
+      marcar: () => {
+        telaFichaIndisponivel = assinatura;
+      },
+    },
+  });
+  telaDaFicha = { abertura: consultaFicha, paciente: pacienteId, cliente };
+  return cliente;
+}
 aoEsquecerSessao(() => {
   edicaoDaAbertura = undefined;
 });
@@ -966,6 +994,8 @@ function trocarRota(hash: string): void {
 
 function fecharFicha(): void {
   consultaFicha += 1;
+  telaDaFicha?.cliente.encerrar();
+  telaDaFicha = null;
   leituraFicha?.abort();
   leituraFicha = null;
   reconfirmacaoDocumentos?.abort();
@@ -2137,8 +2167,27 @@ function secoesDaFicha(
         const id = paciente.id;
         const recursoEtapa = ['visao', id, 'etapa-atual', assinaturaSessao(atual)];
         const recursoAndamento = ['visao', id, 'andamento', assinaturaSessao(atual)];
-        const consultarEtapa = (sinal: AbortSignal) => api.consultarEtapaDaEquipe(id, sinal);
-        const consultarAndamento = (sinal: AbortSignal) => api.consultarAndamentoDoCaso(id, sinal);
+        // bff-ficha: a primeira dobra e os blocos de baixo vêm da tela; cada bloco lê a sua parte
+        // uma vez, e a rota dele é a reserva (tela desligada, bloco com erro, releitura).
+        const tela = telaFichaDaAbertura(id, atual);
+        const pelaTela = <T>(
+          nome: Parameters<TelaFichaSobDemanda['ler']>[0],
+          antiga: () => Promise<T>,
+          sinal?: AbortSignal,
+          mapear?: (dados: unknown) => T | undefined,
+        ) => (tela ? tela.ler(nome, antiga, sinal, mapear) : antiga());
+        const consultarEtapa = (sinal: AbortSignal) =>
+          pelaTela(
+            'etapa',
+            () => api.consultarEtapaDaEquipe(id, sinal),
+            sinal,
+            (dados) => {
+              const etapa = etapaCasoEquipeSchema.safeParse(dados);
+              return etapa.success ? etapa.data : undefined;
+            },
+          );
+        const consultarAndamento = (sinal: AbortSignal) =>
+          pelaTela('andamento', () => api.consultarAndamentoDoCaso(id, sinal), sinal);
         const revisaoVisao = revisao;
         const confirmarVinculoFonte = (sinal: AbortSignal) => confirmarVinculoDaVisao(id, sinal);
         const revalidacaoDaEtapa = {
@@ -2177,15 +2226,50 @@ function secoesDaFicha(
           acessoPerdido,
           alteracaoPendente,
         });
+        const linhaTempo = criarServicoLinhaTempoHttp(identidadeAtual);
+        const documentos = criarServicoDocumentosHttp(identidadeAtual);
+        const rede = criarServicoDocumentoPacienteHttp(
+          identidadeAtual,
+          'rede-cuidado',
+          documentoRedeCuidadoSchema,
+          'pessoas',
+        );
+        const plano = criarServicoPlanoHttp(identidadeAtual);
         const fontesExtras = {
-          linhaTempo: criarServicoLinhaTempoHttp(identidadeAtual),
-          documentos: criarServicoDocumentosHttp(identidadeAtual),
-          rede: criarServicoDocumentoPacienteHttp(
-            identidadeAtual,
-            'rede-cuidado',
-            documentoRedeCuidadoSchema,
-            'pessoas',
-          ),
+          linhaTempo: {
+            ...linhaTempo,
+            consultar: ((pacienteId, opcoes, sinal) =>
+              // A tela traz a prévia da Visão (5 itens, sem filtro nem cursor).
+              opcoes && Object.keys(opcoes).length === 1 && opcoes.limite === 5
+                ? pelaTela(
+                    'linha_tempo',
+                    () => linhaTempo.consultar(pacienteId, opcoes, sinal),
+                    sinal,
+                  )
+                : linhaTempo.consultar(pacienteId, opcoes, sinal)) as typeof linhaTempo.consultar,
+          },
+          documentos: {
+            ...documentos,
+            consultar: (pacienteId: string, sinal?: AbortSignal) =>
+              pelaTela(
+                'documentos',
+                () => documentos.consultar(pacienteId, sinal),
+                sinal,
+                // O compartilhamento no Drive não entra na Visão; a seção Documentos o confere.
+                (dados) =>
+                  (dados as Awaited<ReturnType<typeof documentos.consultar>>).map(
+                    ({ compartilhamento, ...documento }) =>
+                      (compartilhamento as string) === 'carregando'
+                        ? documento
+                        : { ...documento, compartilhamento },
+                  ),
+              ),
+          },
+          rede: {
+            ...rede,
+            consultar: (pacienteId: string, sinal?: AbortSignal) =>
+              pelaTela('rede', () => rede.consultar(pacienteId, sinal), sinal),
+          },
         };
         const visao = {
           ...comandosEquipe,
@@ -2198,18 +2282,55 @@ function secoesDaFicha(
             lido: <D>(recurso: readonly string[]) => lidoGuardado<D>(recurso, RETENCAO_LEITURA_MS),
           },
           fontes: {
-            relatos: (id, sinal) => api.consultarRelatosEquipe(id, sinal),
-            objetivos: criarServicoPlanoHttp(identidadeAtual),
+            relatos: (id, sinal) =>
+              pelaTela('relatos', () => api.consultarRelatosEquipe(id, sinal), sinal),
+            objetivos: {
+              ...plano,
+              consultarObjetivos: (pacienteId, cursor, sinal) =>
+                cursor
+                  ? plano.consultarObjetivos(pacienteId, cursor, sinal)
+                  : pelaTela(
+                      'plano',
+                      () => plano.consultarObjetivos(pacienteId, cursor, sinal),
+                      sinal,
+                      // Com mais de 20 objetivos, a rota do Plano traz o cursor de continuação.
+                      (dados) => {
+                        const pagina = dados as { itens: unknown[]; mais: boolean };
+                        return pagina.mais
+                          ? undefined
+                          : ({ itens: pagina.itens, proximo_cursor: null } as unknown as Awaited<
+                              ReturnType<typeof plano.consultarObjetivos>
+                            >);
+                      },
+                    ),
+            },
             ...fontesExtras,
-            anamnese: { consultarAnamnese: (id, sinal) => api.consultarAnamnese(id, sinal) },
+            anamnese: {
+              consultarAnamnese: (id, sinal) =>
+                pelaTela('anamnese', () => api.consultarAnamnese(id, sinal), sinal),
+            },
             ...(atual.usuario.perfil === 'profissional'
-              ? {
-                  tarefas: (await import('./servico-tarefas-http.js')).criarServicoTarefasHttp(
-                    identidadeAtual,
-                  ),
-                }
+              ? await (async () => {
+                  const tarefas = (
+                    await import('./servico-tarefas-http.js')
+                  ).criarServicoTarefasHttp(identidadeAtual);
+                  return {
+                    tarefas: {
+                      ...tarefas,
+                      consultarTarefas: (pacienteId: string, sinal?: AbortSignal) =>
+                        pelaTela(
+                          'tarefas',
+                          () => tarefas.consultarTarefas(pacienteId, sinal),
+                          sinal,
+                        ),
+                    },
+                  };
+                })()
               : {}),
-            pendencias: { consultar: (id, sinal) => api.consultarPendenciasDoCaso(id, sinal) },
+            pendencias: {
+              consultar: (id, sinal) =>
+                pelaTela('pendencias', () => api.consultarPendenciasDoCaso(id, sinal), sinal),
+            },
           },
           acessoPerdido,
         } satisfies PropsVisao;
@@ -2875,8 +2996,13 @@ function abrirFicha(
       paciente,
       ...(atual.usuario.perfil !== 'familia'
         ? {
-            consultarRetrato: (sinal: AbortSignal) =>
-              api.consultarRetratoEquipe(paciente.id, sinal),
+            consultarRetrato: (sinal: AbortSignal) => {
+              const antiga = () => api.consultarRetratoEquipe(paciente.id, sinal);
+              // Só quando a ficha abre na Visão: noutra seção, a tela inteira não vale o retrato.
+              const tela =
+                inicial === 'visao' ? telaFichaDaAbertura(paciente.id, atual) : undefined;
+              return tela ? tela.ler('retrato', antiga, sinal) : antiga();
+            },
             aoRecusarRetrato: (erro: unknown, sinal: AbortSignal) => {
               if (abertura !== consultaFicha || sinal.aborted || !exigeNovoAcesso(erro)) return;
               if (!semPermissao(erro)) {

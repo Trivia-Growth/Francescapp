@@ -1,3 +1,9 @@
+import {
+  blocosFichaSchema,
+  caminhosTelaFicha,
+  type NomeBlocoSobDemanda,
+  telaFichaSchema,
+} from '../packages/contracts/src/tela-ficha.js';
 import { caminhoRedeFamilia, redeFamiliaSchema } from '../packages/contracts/src/rede-cuidado.js';
 import {
   caminhoContatoCoordenacao,
@@ -499,6 +505,19 @@ const rotas = {
     caminho: caminhosFichaEquipe.relatos,
     entrada: z.object({}).strict(),
     saida: relatosEquipeSchema,
+  },
+  // bff-ficha: a Visão do caso em um pedido por tela, com os blocos de baixo sob demanda.
+  consultarTelaFicha: {
+    metodo: 'GET',
+    caminho: caminhosTelaFicha.ficha,
+    entrada: z.object({}).strict(),
+    saida: telaFichaSchema,
+  },
+  consultarBlocosFicha: {
+    metodo: 'GET',
+    caminho: caminhosTelaFicha.blocos,
+    entrada: z.object({ nomes: z.string().regex(/^[a-z_]+(,[a-z_]+){0,5}$/) }).strict(),
+    saida: blocosFichaSchema,
   },
   consultarAcompanhamentoFamilia: {
     metodo: 'GET',
@@ -1520,6 +1539,22 @@ export class ClienteFFCM {
 
   consultarRetratoEquipe(pacienteId: string, sinal: AbortSignal) {
     return this.#enviar('consultarRetratoEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarTelaFicha(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarTelaFicha', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarBlocosFicha(
+    pacienteId: string,
+    nomes: readonly NomeBlocoSobDemanda[],
+    sinal: AbortSignal,
+  ) {
+    return this.#enviar(
+      'consultarBlocosFicha',
+      { nomes: nomes.join(',') },
+      { protegido: true, pacienteId, sinal },
+    );
   }
 
   consultarRelatosEquipe(pacienteId: string, sinal: AbortSignal) {

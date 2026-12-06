@@ -71,6 +71,8 @@ function preparar(
     if (pathname.endsWith('/anamnese') || pathname.endsWith('/rede-cuidado')) return envelope(null);
     if (pathname === '/api/documentos/disponibilidade')
       return envelope({ categorias: ['Relatório'] });
+    // Tela da ficha desligada (interruptor vazio): a Visão usa as rotas por bloco.
+    if (pathname.includes('/api/telas/')) return new Response(null, { status: 404 });
     return new Response(null, { status: 503 });
   });
   return chamadas;
@@ -893,4 +895,78 @@ it.each([
     }),
   );
   await painel().findByText(mensagemPendencias);
+});
+
+it('com a tela ligada, a Visão lê a primeira dobra e os blocos de baixo em dois pedidos', async () => {
+  const blocosAntigos = [
+    'retrato-equipe',
+    'pendencias',
+    'linha-tempo',
+    'documentos',
+    'plano',
+    'rede-cuidado',
+    'tarefas',
+    'anamnese',
+    'previa-relatos',
+  ].map((sufixo) => `${base}/${sufixo}`);
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) => {
+    if (pathname === `/api/telas/ficha/${ana}`)
+      return envelope({
+        versao: 1,
+        paciente_id: ana,
+        perfil: 'profissional',
+        gere_caso: false,
+        cabecalho: { nome: 'Ana fictícia', nome_preferencia: null },
+        blocos: {
+          retrato: { estado: 'ok', dados: { foto: null } },
+          etapa: {
+            estado: 'ok',
+            dados: { etapa: 'diagnostico', versao: 1, pode_alterar: false, motivos_atencao: [] },
+          },
+          andamento: { estado: 'ok', dados: { andamento: null } },
+          pendencias: {
+            estado: 'ok',
+            dados: {
+              paciente_id: ana,
+              estado: 'em_dia',
+              acordo: null,
+              ultima_atualizacao_em: null,
+              pendencias: [],
+              perfil_escrita_acordo: false,
+            },
+          },
+          linha_tempo: {
+            estado: 'ok',
+            dados: { paciente_id: ana, papel: 'colaborador', itens: [], proximo_cursor: null },
+          },
+          documentos: { estado: 'ok', dados: [] },
+        },
+        sob_demanda: ['plano', 'rede', 'anamnese', 'relatos', 'documentos', 'tarefas'],
+      });
+    if (pathname === `/api/telas/ficha/${ana}/blocos`)
+      return envelope({
+        versao: 1,
+        paciente_id: ana,
+        blocos: {
+          plano: { estado: 'ok', dados: { itens: [], mais: false } },
+          rede: { estado: 'ok', dados: null },
+          tarefas: { estado: 'ok', dados: [] },
+          anamnese: { estado: 'ok', dados: null },
+          relatos: { estado: 'ok', dados: [] },
+        },
+      });
+  });
+  await montarCascaParaTeste();
+  await vi.waitFor(() => {
+    expect(chamadas.some(({ pathname }) => pathname === `/api/telas/ficha/${ana}/blocos`)).toBe(
+      true,
+    );
+    expect(painel().getByText('Nenhuma anamnese registrada ainda.')).toBeDefined();
+  });
+  const caminhos = chamadas.map(({ pathname }) => pathname);
+  expect(caminhos.filter((c) => c === `/api/telas/ficha/${ana}`)).toHaveLength(1);
+  expect(caminhos.filter((c) => c === `/api/telas/ficha/${ana}/blocos`)).toHaveLength(1);
+  expect(caminhos.filter((c) => blocosAntigos.includes(c))).toEqual([]);
+  expect(caminhos.some((c) => c.startsWith('/api/casos/'))).toBe(false);
+  expect(titulo()?.textContent).toBe('Ana fictícia');
 });

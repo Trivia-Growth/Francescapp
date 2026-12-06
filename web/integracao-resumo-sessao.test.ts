@@ -29,6 +29,7 @@ it('descarta a visão do caso ao trocar profissional durante revalidação', asy
   });
   vi.stubGlobal('fetch', async (url: URL | string) => {
     const caminho = typeof url === 'string' ? url.split('?')[0] : url.pathname;
+    if (caminho.includes('/api/telas/')) return new Response(null, { status: 404 });
     if (caminho === '/api/sessao') {
       if (usuario === usuarioB) consultasB += 1;
       return envelope({
