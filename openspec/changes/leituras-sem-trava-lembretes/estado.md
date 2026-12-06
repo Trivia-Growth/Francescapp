@@ -8,17 +8,17 @@ As leituras do relatório mensal e da revisão do plano passaram para a porta de
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3.
+- `tasks.md` 1.4a: ressalvas da revisão tratadas.
 - Evidência: `pnpm run verificar:base-producao` deu exit 0, com todas as migrations novas e todas as provas `*_producao`, incluindo as duas novas.
 
 ## Próximo passo
 
-- 1.4: revisão independente; depois ativação e CI.
+- 1.4b: ativação e CI.
 - Próximos PRs: `meus_casos`, agenda e compromissos.
 
 ## Bloqueadores
 
-- Revisão independente pendente. Nada em produção.
+- Nada em produção.
 
 ## Decisões vigentes nesta mudança
 
@@ -26,4 +26,4 @@ As leituras do relatório mensal e da revisão do plano passaram para a porta de
 
 ## Pendente de confirmação do solicitante
 
-- Nenhuma.
+- Ciência da nuance 401 × 403 para a Família sem nenhum vínculo vigente (`proposal.md`).

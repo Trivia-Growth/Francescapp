@@ -134,4 +134,4 @@ update identidade.configuracao_sistema set valor=(select valor from public.llb_p
  and exists (select 1 from public.llb_plano_original);
 delete from identidade.configuracao_sistema where chave='ffcm.plano.ativo' and not exists (select 1 from public.llb_plano_original);
 drop table public.llb_plano_original;
-select 'leituras_lista_sem_trava_concorrencia_producao: ok' as resultado;
+select 'leituras_lembretes_sem_trava_concorrencia_producao: ok' as resultado;

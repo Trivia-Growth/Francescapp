@@ -6,7 +6,7 @@
 -- junto com as outras leituras, enfileirando-as. Só as LEITURAS passam à porta revisada sem trava
 -- `api.consultar_sessao_pedido_nativa` (D2), com um evento `consultar_sessao_pedido` e rota:
 --   * `api.relatorio_mensal_familia`: listar, pacote, familia, lembretes (família aceita, como
---     antes); escritas gerar, revisar e publicar seguem com trava (D3);
+--     antes), com a rota do contrato HTTP; escritas gerar, revisar e publicar seguem com trava (D3);
 --   * `api.revisao_plano`: consultar e lembretes (só equipe, como antes); escritas ajustar e
 --     registrar seguem com trava (D3).
 -- Atestado, alcance, auditoria e o resto das funções não mudam. Reversão: recriar as duas com a
@@ -93,7 +93,13 @@ begin
   if gravar then
     sessao := coalesce(api.consultar_sessao_nativa(p_request_id), api.consultar_sessao_familiar_nativa(p_request_id));
   else
-    sessao := api.consultar_sessao_pedido_nativa(p_request_id, 'GET /api/relatorios-mensais/' || p_operacao, true);
+    -- Rótulos de rota pelo contrato HTTP (padrões mascarados); `pacote` é o passo interno de
+    -- `POST /api/relatorios-mensais/:paciente_id` (geração).
+    sessao := api.consultar_sessao_pedido_nativa(p_request_id, case p_operacao
+      when 'listar' then 'GET /api/relatorios-mensais/~'
+      when 'familia' then 'GET /api/relatorios-mensais/~/familia'
+      when 'pacote' then 'POST /api/relatorios-mensais/~'
+      else 'GET /api/relatorios-mensais/lembretes' end, true);
   end if;
   perfil := sessao#>>'{usuario,perfil}';
   if sessao->>'session_id' is distinct from p_sessao_id::text
@@ -313,7 +319,8 @@ begin
   if gravar then
     sessao := api.consultar_sessao_nativa(p_request_id);
   else
-    sessao := api.consultar_sessao_pedido_nativa(p_request_id, 'GET /api/revisoes-plano/' || p_operacao, false);
+    sessao := api.consultar_sessao_pedido_nativa(p_request_id, case p_operacao
+      when 'consultar' then 'GET /api/revisoes-plano/~' else 'GET /api/revisoes-plano/lembretes' end, false);
   end if;
   perfil := sessao#>>'{usuario,perfil}';
   if sessao->>'session_id' is distinct from p_sessao_id::text

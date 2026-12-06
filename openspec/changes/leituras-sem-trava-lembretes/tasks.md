@@ -12,4 +12,10 @@
 - [x] 1.3 Prova `leituras_lembretes_sem_trava_concorrencia_producao.sql`, com duas conexões reais e o interruptor `ffcm.plano.ativo` restaurado no fim. Mede a transação mantida aberta depois que a RPC retorna:
   - outro leitor livre; a porta antiga bloqueia;
   - encerramento e revogação concorrentes valem na hora, e a próxima chamada nega.
-- [ ] 1.4 Revisão independente, ativação e CI verde
+- [x] 1.4a Revisão independente (06/12/2026): aprovada com ressalvas, sem bloqueante. Tratadas:
+  - rotas pelo contrato HTTP;
+  - prova de `familia` com fixture de relatório publicado e não publicado: a Família lê só o publicado do próprio caso, outro caso é negado, vínculo revogado recusa;
+  - prova de `pacote`: só o CM vigente e vinculado; Administradora, Profissional não CM, sem vínculo e Família recusados; vínculo revogado recusa;
+  - dupla de eventos por `request_id` em todas as leituras;
+  - marcador da prova de concorrência.
+- [ ] 1.4b Ativação e CI verde

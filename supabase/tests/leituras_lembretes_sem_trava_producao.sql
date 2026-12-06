@@ -8,6 +8,23 @@ begin;
 \ir tela_ficha_fixture.sql
 update identidade.configuracao_sistema set valor='true' where chave in ('ffcm.relatorio_mensal.ativo','ffcm.plano.ativo');
 
+-- Relatórios do caso 1: um publicado (mês passado, rascunho → revisado → publicado) e um só em
+-- rascunho (dois meses antes). A família só pode receber o publicado.
+set local session_replication_role = replica;
+insert into cadastro.relatorio_mensal_familia(id,paciente_id,competencia) values
+ ('7f810000-0000-4000-8000-000000000001','7f300000-0000-4000-8000-000000000001',
+  (date_trunc('month', statement_timestamp() at time zone 'America/Sao_Paulo') - interval '1 month')::date),
+ ('7f810000-0000-4000-8000-000000000002','7f300000-0000-4000-8000-000000000001',
+  (date_trunc('month', statement_timestamp() at time zone 'America/Sao_Paulo') - interval '2 months')::date);
+insert into cadastro.relatorio_mensal_familia_versao(id,relatorio_id,versao,estado,origem,conteudo_cifrado,conteudo_versao,versao_prompt,itens,autor_usuario_id,auditoria_id)
+ select gen_random_uuid(),r,v,e,o,case when e='publicado' then null else pg_temp.tf_env() end,case when e='publicado' then 2 end,
+  case when e='rascunho' then 'v1' end,case when e='rascunho' then 1 end,'7f000000-0000-4000-8000-00000000000c',gen_random_uuid()
+ from (values ('7f810000-0000-4000-8000-000000000001'::uuid,1,'rascunho','compilacao'),
+  ('7f810000-0000-4000-8000-000000000001'::uuid,2,'revisado','case_manager'),
+  ('7f810000-0000-4000-8000-000000000001'::uuid,3,'publicado','case_manager'),
+  ('7f810000-0000-4000-8000-000000000002'::uuid,1,'rascunho','compilacao')) x(r,v,e,o);
+set local session_replication_role = origin;
+
 create extension if not exists pgrowlocks with schema extensions;
 create function pg_temp.lb_modos(rot text) returns text language sql as $$
  select coalesce(string_agg(distinct m, ','), '') from (
@@ -26,6 +43,9 @@ begin
   r := case op
    when 'rel_listar' then api.relatorio_mensal_familia(sid,req,'listar',jsonb_build_object('paciente_id',caso))
    when 'rel_lembretes' then api.relatorio_mensal_familia(sid,req,'lembretes','{}'::jsonb)
+   when 'rel_familia' then api.relatorio_mensal_familia(sid,req,'familia',jsonb_build_object('paciente_id',caso))
+   when 'rel_pacote' then api.relatorio_mensal_familia(sid,req,'pacote',jsonb_build_object('paciente_id',caso,
+     'competencia',date_trunc('month', statement_timestamp() at time zone 'America/Sao_Paulo')::date))
    when 'rev_consultar' then api.revisao_plano(sid,req,'consultar',jsonb_build_object('paciente_id',caso))
    when 'rev_lembretes' then api.revisao_plano(sid,req,'lembretes','{}'::jsonb) end;
   reset role;
@@ -94,11 +114,52 @@ begin
   if not (r->'ev') @> jsonb_build_array(jsonb_build_array('consultar_sessao_pedido','permitido',case op
        when 'rel_lembretes' then 'GET /api/relatorios-mensais/lembretes'
        when 'rev_lembretes' then 'GET /api/revisoes-plano/lembretes'
-       else 'GET /api/revisoes-plano/consultar' end))
+       else 'GET /api/revisoes-plano/~' end))
      or (r->'ev') @> '[["consultar_sessao_nativa"]]' then
    raise exception 'EVENTOS_% %', op, r->'ev';
   end if;
  end loop;
+
+ -- Família vinculada lê só o relatório publicado do próprio caso; outro caso é recusado.
+ r := pg_temp.lb_ler('M','rel_familia');
+ if pg_temp.lb_estado(r->'r') <> 'ok' or jsonb_typeof(r->'r') <> 'array' or jsonb_array_length(r->'r') <> 1
+    or r#>>'{r,0,relatorio_id}' <> '7f810000-0000-4000-8000-000000000001'
+    or position('7f810000-0000-4000-8000-000000000002' in (r->'r')::text) > 0 then
+  raise exception 'FAMILIA_PUBLICADO %', r;
+ end if;
+ if not (r->'ev') @> '[["consultar_sessao_pedido","permitido","GET /api/relatorios-mensais/~/familia"]]'
+    or not (r->'ev') @> '[["api.relatorio_mensal.familia","permitido"]]' then
+  raise exception 'EVENTOS_FAMILIA %', r->'ev';
+ end if;
+ r := pg_temp.lb_ler('M','rel_familia','7f300000-0000-4000-8000-000000000002');
+ if pg_temp.lb_estado(r->'r') <> 'negado' then raise exception 'FAMILIA_OUTRO_CASO %', r; end if;
+ -- Pacote só para o CM vigente e vinculado; Administradora sem vínculo, Profissional não CM,
+ -- sem vínculo e Família recusados.
+ r := pg_temp.lb_ler('C','rel_pacote');
+ if pg_temp.lb_estado(r->'r') <> 'ok' then raise exception 'CM_PACOTE %', r; end if;
+ if not (r->'ev') @> '[["consultar_sessao_pedido","permitido","POST /api/relatorios-mensais/~"]]'
+    or not (r->'ev') @> '[["api.relatorio_mensal.pacote","permitido"]]' then
+  raise exception 'EVENTOS_PACOTE %', r->'ev';
+ end if;
+ foreach rot in array array['A','P','S','M'] loop
+  r := pg_temp.lb_ler(rot,'rel_pacote');
+  if pg_temp.lb_estado(r->'r') not in ('negado','nao_autenticado') then raise exception 'PACOTE_FORA_DA_REGRA_% %', rot, r; end if;
+ end loop;
+ -- Dupla de eventos por pedido nas demais leituras permitidas.
+ foreach op in array array['rel_listar','rel_lembretes','rev_consultar','rev_lembretes'] loop
+  r := pg_temp.lb_ler('C',op);
+  if not (r->'ev') @> jsonb_build_array(jsonb_build_array(case op
+       when 'rel_listar' then 'api.relatorio_mensal.listar' when 'rel_lembretes' then 'api.relatorio_mensal.lembretes'
+       when 'rev_consultar' then 'api.revisao_plano.consultar' else 'api.revisao_plano.lembretes' end, 'permitido'))
+     or jsonb_array_length(r->'ev') <> 2 then
+   raise exception 'DUPLA_DE_EVENTOS_% %', op, r->'ev';
+  end if;
+ end loop;
+ -- Rotas de listar e de consultar pelo contrato HTTP.
+ r := pg_temp.lb_ler('A','rel_listar');
+ if not (r->'ev') @> '[["consultar_sessao_pedido","permitido","GET /api/relatorios-mensais/~"]]' then
+  raise exception 'ROTA_LISTAR %', r->'ev';
+ end if;
 
  -- (3) Negativos de sessão e de vínculo.
  update identidade.sessao set revogada_em=clock_timestamp(),revogada_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
@@ -129,9 +190,17 @@ begin
  update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
    motivo_revogacao_cifrado=pg_temp.tf_env()
    where paciente_id=caso1 and usuario_id='7f000000-0000-4000-8000-00000000000c' and revogada_em is null;
- foreach op in array array['rel_listar','rev_consultar'] loop
+ foreach op in array array['rel_listar','rev_consultar','rel_pacote'] loop
   if pg_temp.lb_estado((pg_temp.lb_ler('C',op))->'r') <> 'negado' then raise exception 'VINCULO_REVOGADO_LEU %', op; end if;
  end loop;
+ update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
+   motivo_revogacao_cifrado=pg_temp.tf_env()
+   where paciente_id=caso1 and usuario_id='7f000000-0000-4000-8000-0000000000e1' and revogada_em is null;
+ -- Sem nenhum vínculo vigente, a sessão familiar dedicada (D2) deixa de valer: a recusa vem na
+ -- admissão (`nao_autenticado`), antes da regra do caso (`sem_permissao`). Os dois recusam.
+ r := pg_temp.lb_ler('M','rel_familia');
+ if pg_temp.lb_estado(r->'r') not in ('negado','nao_autenticado')
+    or jsonb_typeof(r->'r') = 'array' then raise exception 'FAMILIA_VINCULO_REVOGADO_LEU %', r; end if;
  delete from auth.sessions where id='7f100000-0000-4000-8000-00000000000c';
  if pg_temp.lb_estado((pg_temp.lb_ler('C','rel_lembretes'))->'r') <> 'nao_autenticado' then raise exception 'SESSAO_AUTH_REMOVIDA_LEU'; end if;
 
