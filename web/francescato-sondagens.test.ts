@@ -20,7 +20,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('publica a lista antes das sondagens e remove o recorte quando a mesma sessão muda de perfil', async () => {
+it('sonda edição só na ficha e remove o recorte quando a mesma sessão muda de perfil', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   window.history.replaceState(null, '', '/#carteira');
   sessionStorage.setItem('modo-acesso', 'tecnica');
@@ -59,8 +59,11 @@ it('publica a lista antes das sondagens e remove o recorte quando a mesma sessã
   });
   await montarCascaParaTeste();
   const lista = () => document.querySelector(`[data-paciente-id="${id}"]`);
-  await vi.waitFor(() => expect(sondagens).toHaveLength(2));
   await vi.waitFor(() => expect(lista()?.textContent).toContain('Pessoa do acesso administrativo'));
+  expect(sondagens).toHaveLength(0);
+  (lista() as HTMLAnchorElement).click();
+  await vi.waitFor(() => expect(sondagens).toHaveLength(1));
+  window.history.replaceState(null, '', '/#carteira');
 
   mudouPerfil = true;
   Object.defineProperty(document, 'hidden', { configurable: true, value: true });
@@ -73,6 +76,6 @@ it('publica a lista antes das sondagens e remove o recorte quando a mesma sessã
   for (const { responder } of sondagens) responder(resposta({ disponivel: true }));
   responderNovaLista?.(pagina('Pessoa do acesso profissional'));
   await vi.waitFor(() => expect(lista()?.textContent).toContain('Pessoa do acesso profissional'));
-  expect(sondagens).toHaveLength(2);
+  expect(sondagens).toHaveLength(1);
   expect(document.getElementById('new-patient-link')?.hidden).toBe(true);
 });

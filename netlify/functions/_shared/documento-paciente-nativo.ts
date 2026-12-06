@@ -76,6 +76,27 @@ export type PortasDocumentoPaciente = {
 
 /** Composição interna, sem rota ou privilégio de banco. A execução deve usar o
  * contexto autenticado da mesma requisição; autorização e auditoria são do banco. */
+/** Decifra e valida a versão lida de um documento do paciente. Também usada pela tela da ficha
+ * (`tela-ficha.ts`), que recebe o mesmo registro da agregadora. */
+export async function abrirDocumentoPaciente<T>(
+  definicao: Pick<DefinicaoDocumentoPaciente<T>, 'tabela' | 'validar'>,
+  pacienteId: string,
+  registro: { paciente_id: string; registro_id: string; versao: number; conteudo: CampoCifrado },
+  cifra: Pick<PortasDocumentoPaciente['cifra'], 'decifrar'>,
+): Promise<{ versao: number; conteudo: T }> {
+  if (registro.paciente_id.toLowerCase() !== pacienteId) throw new Error();
+  const aad: Aad = {
+    tabela: definicao.tabela,
+    paciente_id: pacienteId,
+    registro_id: registro.registro_id.toLowerCase(),
+    versao: registro.versao,
+    campo: 'conteudo',
+    formato: 1,
+  };
+  const claro = await cifra.decifrar(registro.conteudo, aad);
+  return { versao: registro.versao, conteudo: definicao.validar(JSON.parse(claro)) };
+}
+
 export async function operarDocumentoPacienteNativo<T>(
   request: Request,
   definicao: DefinicaoDocumentoPaciente<T>,
@@ -211,21 +232,9 @@ export async function operarDocumentoPacienteNativo<T>(
     )
       throw new Error();
     if (comando.operacao === 'ler') conferirVersaoExportacao(comando, resposta.dados);
-    let resultado: { versao: number; conteudo: T } | null = null;
-    if (resposta.dados) {
-      const registro = resposta.dados;
-      if (registro.paciente_id.toLowerCase() !== pacienteId) throw new Error();
-      const aad: Aad = {
-        tabela: definicao.tabela,
-        paciente_id: pacienteId,
-        registro_id: registro.registro_id.toLowerCase(),
-        versao: registro.versao,
-        campo: 'conteudo',
-        formato: 1,
-      };
-      const claro = await portas.cifra.decifrar(registro.conteudo, aad);
-      resultado = { versao: registro.versao, conteudo: definicao.validar(JSON.parse(claro)) };
-    }
+    const resultado = resposta.dados
+      ? await abrirDocumentoPaciente(definicao, pacienteId, resposta.dados, portas.cifra)
+      : null;
     const atual = await portas.revalidar(request);
     if (
       request.signal.aborted ||

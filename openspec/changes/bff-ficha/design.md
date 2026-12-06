@@ -284,6 +284,17 @@ A tarefa 1.1 mostrou que o portão de autorização já está copiado dentro de 
 - **Documentos na Edge (PR seguinte):** o estado de compartilhamento no Drive chega como `carregando` e é buscado sob demanda no bloco Documentos, sem atrasar a abertura (coordenação, 06/12/2026).
 - **Registro da rota na Edge depende da frente de prefixo:** a tabela de encaminhamento gera o `netlify.toml` e o teste exige regra para todo domínio; a rota `/api/telas/*` entra na tabela quando a regra por prefixo daquela frente estiver na `main`.
 
+## Ajustes da implementação (fatia 1, Edge, 06/12/2026)
+
+- **Rota:** domínio `telas` na agregadora `api`, linhas na tabela de encaminhamento sob o prefixo `/api/telas/*` (#276); o `netlify.toml` não muda (mesma regra por prefixo e variável). Atendimento em `netlify/functions/_shared/tela-ficha.ts`, portas em `tela-ficha-dependencias.ts`.
+- **Uma fonte por projeção na Edge:** a decifra de documentos, plano, rede, tarefas, anamnese, retrato e relatos saiu das rotas para funções exportadas (`abrirDocumento`, `abrirObjetivo`, `abrirDocumentoPaciente`, `abrirTarefas`, `abrirAnamnese`, `projetarRetrato`, `projetarRelatos`), usadas pela rota e pela tela; cada bloco é validado pelo mesmo esquema privado da rota (que normaliza nulos).
+- **Interruptores de serviço:** a Edge decide os mesmos que as rotas por bloco decidem nela (`ffcm.pacientes.ativo` para retrato e relatos, `ffcm.pendencias.ativas`, `ffcm.linha_tempo.ativa`, `ffcm.documentos.ativo`, `ffcm.cadastro.edicao_ativa`, `ffcm.plano.ativo` para plano e andamento, `ffcm.rede_cuidado.ativa`, `ffcm.tarefas.ativas`, `ffcm.anamnese.ativa`, com o ambiente como padrão) e os manda atestados em `desligados`. A migration `20261214300000` amplia a lista aceita (a prova ponta a ponta mostrou que retrato, relatos e situação também têm interruptor na rota).
+- **Documentos:** a primeira dobra traz `compartilhamento: 'carregando'` e não fala com o Google; `/blocos?nomes=documentos` lê de novo (mesma regra e evento) e confere no Drive. A mesma migration aceita `documentos` em `/blocos`.
+- **Plano** na tela: primeira página (até 20) e `mais`; a continuação é a rota do Plano (o cursor selado é da rota).
+- **Cabeçalho** que não decifra derruba o pedido (503), como a lista; bloco que não decifra vira `erro` só nele.
+- **Tempo por etapa:** o `Server-Timing` é o da borda (cronômetro do #275, que mede auth, cofre, config e rpc); a tela não escreve o seu. A janela de 60 s do cofre (#258) vale para ela.
+- **Autenticação:** ainda `getUser` no ponto atual; a troca pela verificação local do token (15 min) é a etapa "autenticação num lugar só".
+
 ## Decisões confirmadas pela coordenação (06/12/2026, dentro do aprovado pelo dono)
 
 1. **Uma admissão de sessão no banco**, dentro da transação da agregadora: dá o contexto da RLS e da auditoria e mantém a revogação imediata. O teto de 15 min vale para o token validado localmente na Edge, sem `getUser`.

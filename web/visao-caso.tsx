@@ -7,7 +7,15 @@ import {
   Plus,
   UsersRound,
 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
 import type { RelatosEquipe } from '../packages/contracts/src/ficha-equipe.js';
@@ -161,6 +169,7 @@ function MolduraBloco({
   origem,
   pacienteId,
   acao,
+  alvo,
   children,
 }: {
   id: string;
@@ -168,11 +177,12 @@ function MolduraBloco({
   origem?: Origem;
   pacienteId: string;
   acao?: ReactNode;
+  alvo?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
   const Icone = iconesBlocos[id];
   return (
-    <section data-bloco={id} className="visao-caso-regiao">
+    <section ref={alvo} data-bloco={id} className="visao-caso-regiao">
       <div className="visao-caso-titulo flex min-w-0 flex-wrap items-center justify-between gap-x-sistema-3">
         <h3 className="m-0 flex min-w-0 items-center gap-sistema-2 wrap-anywhere font-serifada text-secao">
           {Icone ? (
@@ -203,9 +213,6 @@ type Fase<T> =
   | { fase: 'pronto'; dados: T }
   | { fase: 'erro'; erro: unknown };
 
-/** Quanto antes de entrar na vista um bloco começa a ler (px). */
-const MARGEM_VISTA = 300;
-
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
   id,
@@ -220,7 +227,6 @@ function Bloco<T>({
   confirmarVinculoFonte,
   aoRecusarFonte,
   guardadas,
-  imediato = false,
 }: {
   id: string;
   titulo: string;
@@ -234,8 +240,6 @@ function Bloco<T>({
   confirmarVinculoFonte?: (sinal: AbortSignal) => Promise<unknown>;
   aoRecusarFonte?: () => void;
   guardadas?: LeiturasGuardadas;
-  /** Lê na montagem, mesmo fora da vista: a recusa dele tem efeito na Ficha inteira. */
-  imediato?: boolean;
 }) {
   const [tentativa, definirTentativa] = useState(0);
   const [recurso] = useState(() => ['visao', pacienteId, id] as const);
@@ -244,31 +248,25 @@ function Bloco<T>({
     return lido === undefined ? { fase: 'carregando' } : { fase: 'pronto', dados: lido };
   });
   const [atualizando, definirAtualizando] = useState(false);
-  /* Carregamento progressivo (Orca 29): o bloco só lê quando chega perto da vista. A Visão
-     pedia as dez leituras de uma vez ao abrir, quase todas abaixo da dobra no celular; agora a
-     primeira dobra não divide a rede e a CPU com o que ninguém está vendo, e um caso aberto
-     só de passagem não lê o que não foi mostrado. Com o guardado à vista (volta em até 60 s)
-     ele relê já, como antes; sem `IntersectionObserver` (e nos testes em jsdom), também. */
+  // Documentos confirma logo a audiência da aba. Os demais blocos, inclusive os
+  // que mostram uma resposta guardada, consultam ao entrar na área visível.
   const [naVista, definirNaVista] = useState(
-    () => imediato || typeof IntersectionObserver === 'undefined' || estado.fase === 'pronto',
+    () => aoRecusarFonte !== undefined || typeof IntersectionObserver === 'undefined',
   );
-  const sentinela = useRef<HTMLDivElement>(null);
+  const sentinela = useRef<HTMLElement>(null);
   // O bloco que já nasce na vista lê antes da primeira pintura, sem esperar o observador.
   useLayoutEffect(() => {
     const alvo = sentinela.current;
-    if (!naVista && alvo && alvo.getBoundingClientRect().top < window.innerHeight + MARGEM_VISTA)
+    if (!naVista && alvo && alvo.getBoundingClientRect().top < window.innerHeight)
       definirNaVista(true);
   }, [naVista]);
   useEffect(() => {
     if (naVista) return;
     const alvo = sentinela.current;
     if (!alvo) return;
-    const observador = new IntersectionObserver(
-      (entradas) => {
-        if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
-      },
-      { rootMargin: `${MARGEM_VISTA}px 0px` },
-    );
+    const observador = new IntersectionObserver((entradas) => {
+      if (entradas.some((entrada) => entrada.isIntersecting)) definirNaVista(true);
+    });
     observador.observe(alvo);
     return () => observador.disconnect();
   }, [naVista]);
@@ -368,9 +366,8 @@ function Bloco<T>({
       return (
         <>
           {/* Vazio de propósito: a regra global de `web/styles.css` desenha a forma do que
-              vem para a região `[aria-busy] :empty`, com o atraso que impede o piscar. É
-              também a sentinela que libera a leitura quando o bloco chega perto da vista. */}
-          <Esqueleto ocupado ref={sentinela} />
+              vem para a região `[aria-busy] :empty`, com o atraso que impede o piscar. */}
+          <Esqueleto ocupado />
           <p className="sr-only">Carregando…</p>
         </>
       );
@@ -406,6 +403,7 @@ function Bloco<T>({
 
   return (
     <MolduraBloco
+      alvo={sentinela}
       id={id}
       titulo={titulo}
       origem={origem}
@@ -785,8 +783,6 @@ export function TelaVisaoCaso({
               ) : null}
               {documentos ? (
                 <Bloco
-                  // A recusa de Documentos tira a aba da Ficha (`aoRecusarFonte`): lê na abertura.
-                  imediato
                   {...comum}
                   id="documentos"
                   aoRecusarFonte={aoRecusarDocumentos}

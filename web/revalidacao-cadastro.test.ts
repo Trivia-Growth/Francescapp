@@ -72,6 +72,7 @@ it('revalida acesso ao retornar à aba durante cadastro ainda em andamento', asy
   elemento<HTMLInputElement>('password').value = 'senha-ficticia';
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
+  elemento('new-patient-link').click();
   await vi.waitFor(() => expect(document.querySelector('[data-acao="encerrar"]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('[data-acao="encerrar"]')?.click();
   await vi.waitFor(() => expect(elemento<HTMLButtonElement>('create-submit').disabled).toBe(false));
@@ -103,6 +104,7 @@ it('revalida acesso ao retornar à aba durante cadastro ainda em andamento', asy
   elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
   expect(elemento<HTMLButtonElement>('create-submit').disabled).toBe(true);
+  elemento('new-patient-link').click();
   await vi.waitFor(() =>
     expect(elemento('create-feedback').textContent).toContain('O cadastro enviado antes foi salvo'),
   );
