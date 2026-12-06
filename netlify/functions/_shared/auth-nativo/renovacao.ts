@@ -1,0 +1,166 @@
+import { serializeCookieHeader } from '@supabase/ssr';
+import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
+import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidade.ts';
+import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
+import {
+  type VerificadorTokenAcesso,
+  verificadorTokenAcessoDoIsolate,
+} from '../../../../supabase/functions/_shared/sessao/verificador-token-acesso.ts';
+import { lerJsonLimitado } from '../ler-json-ate-8-kib.ts';
+import { credencialAuthRejeitada, criarContextoAuthNativo } from './cliente.ts';
+import { rotaDoPedido } from './pedido.ts';
+import { nomeCookieSessao } from './sessao-cookie.ts';
+import { tokenLocalLigado } from './token-acesso-local.ts';
+
+/** Gira o refresh só quando faltam menos que isto para o acesso vencer. Com folga, responde
+ * o `exp` atual sem ir ao Auth nem ao banco, e a aba agenda a próxima tentativa. */
+export const LIMIAR_RENOVACAO_SEGUNDOS = 180;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const cabecalhosBase = {
+  'Cache-Control': 'private, no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+} as const;
+
+/**
+ * `POST /api/auth/renovar` (item 32): renovação em segundo plano do token de acesso.
+ *
+ * - O refresh token só existe no cookie HttpOnly/Secure/SameSite=Lax; nunca sai em resposta.
+ * - CSRF: exige `Origin` igual à origem do app, `Content-Type: application/json`, corpo
+ *   `{}` e `x-sessao` igual ao `session_id` do token (outro site não lê o id da aba).
+ * - Uma única rotação por chamada, com o refresh lido do cookie (o `getSession()` do SDK
+ *   girava sozinho e a chamada viraria duas rotações).
+ * - Depois de girar, a sessão é admitida no banco (`consultar_sessao_pedido_nativa`, com
+ *   auditoria): sessão encerrada, conta revogada (#252) ou inativa → 401 e cookies apagados.
+ * - Se o Auth girou mas o banco não respondeu, os cookies novos SÃO gravados (503): o refresh
+ *   antigo já foi consumido, e reapresentá-lo fora da janela de reuso derrubaria a sessão.
+ */
+export async function renovarAcessoNativo(
+  request: Request,
+  fonte: FonteDeConfiguracao,
+  opcoes: Readonly<{ verificador?: VerificadorTokenAcesso; agora?: () => number }> = {},
+): Promise<Response> {
+  const requestId = crypto.randomUUID();
+  const erro = (
+    codigo: 'entrada_invalida' | 'nao_autenticado' | 'servico_indisponivel',
+    status: number,
+    extras: readonly string[] = [],
+  ) => {
+    const resposta = Response.json(criarErroPublicoSemCampos(codigo, requestId), {
+      status,
+      headers: cabecalhosBase,
+    });
+    for (const cookie of extras) resposta.headers.append('Set-Cookie', cookie);
+    return resposta;
+  };
+  if (!tokenLocalLigado(fonte)) return erro('servico_indisponivel', 503);
+  const url = new URL(request.url);
+  const alvo = request.headers.get('x-sessao');
+  if (
+    request.method !== 'POST' ||
+    url.pathname !== '/api/auth/renovar' ||
+    url.search ||
+    url.hash ||
+    !alvo ||
+    !UUID.test(alvo) ||
+    request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json'
+  )
+    return erro('entrada_invalida', 422);
+  try {
+    const contexto = criarContextoAuthNativo(request, fonte);
+    if (request.headers.get('origin') !== contexto.origem) return erro('entrada_invalida', 422);
+    let corpo: unknown;
+    try {
+      corpo = await lerJsonLimitado(request, 64);
+    } catch {
+      return erro('entrada_invalida', 422);
+    }
+    if (
+      typeof corpo !== 'object' ||
+      corpo === null ||
+      Array.isArray(corpo) ||
+      Object.keys(corpo).length > 0
+    )
+      return erro('entrada_invalida', 422);
+
+    const sessaoAlvo = alvo.toLowerCase();
+    const apagar = () => cookiesDeEncerramento(request, contexto.supabaseUrl, fonte);
+    const verificar = opcoes.verificador ?? verificadorTokenAcessoDoIsolate(contexto.supabaseUrl);
+    const tokens = await contexto.lerTokensDoPedido();
+    if (!tokens) return erro('nao_autenticado', 401);
+    const atual = await verificar(tokens.accessToken);
+    if (atual.estado === 'indisponivel') return erro('servico_indisponivel', 503);
+    if (atual.estado === 'invalido') return erro('nao_autenticado', 401, apagar());
+    if (atual.estado === 'valido') {
+      // Outra aba pode ter entrado com outra sessão: não apaga nada, só recusa.
+      if (atual.sessionId !== sessaoAlvo) return erro('nao_autenticado', 401);
+      const agora = opcoes.agora?.() ?? Math.floor(Date.now() / 1000);
+      if (atual.expiraEm - agora > LIMIAR_RENOVACAO_SEGUNDOS)
+        return Response.json(
+          { dados: { expira_em: atual.expiraEm, renovado: false }, request_id: requestId },
+          { headers: cabecalhosBase },
+        );
+    }
+
+    const giro = await contexto.cliente.auth.refreshSession({ refresh_token: tokens.refreshToken });
+    if (giro.error || !giro.data.session) {
+      // Refresh revogado, reusado fora da janela ou conta banida: a sessão acabou.
+      if (!giro.error || credencialAuthRejeitada(giro.error))
+        return erro('nao_autenticado', 401, apagar());
+      return erro('servico_indisponivel', 503);
+    }
+    const novo = await verificar(giro.data.session.access_token);
+    // JWKS fora do ar depois do giro: grava o par novo e pede nova tentativa.
+    if (novo.estado === 'indisponivel')
+      return contexto.responder(erro('servico_indisponivel', 503));
+    if (novo.estado !== 'valido' || novo.sessionId !== sessaoAlvo)
+      return erro('nao_autenticado', 401, apagar());
+
+    // Admissão no banco: mesma RPC do pedido comum, com evento de auditoria da rota.
+    const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
+      p_request_id: requestId,
+      p_rota: rotaDoPedido(request),
+    });
+    if (resultado.error) return contexto.responder(erro('servico_indisponivel', 503));
+    const sessao = sessaoNativaSchema.safeParse(resultado.data);
+    if (
+      resultado.data === null ||
+      !sessao.success ||
+      !sessao.data.usuario.ativo ||
+      sessao.data.usuario.id.toLowerCase() !== novo.usuarioId ||
+      sessao.data.session_id.toLowerCase() !== sessaoAlvo
+    )
+      return erro('nao_autenticado', 401, apagar());
+    return contexto.responder(
+      Response.json(
+        { dados: { expira_em: novo.expiraEm, renovado: true }, request_id: requestId },
+        { headers: cabecalhosBase },
+      ),
+    );
+  } catch {
+    return erro('servico_indisponivel', 503);
+  }
+}
+
+/** Expira o cookie de sessão deste fluxo e seus pedaços, presentes ou recém-gravados. */
+function cookiesDeEncerramento(
+  request: Request,
+  supabaseUrl: URL,
+  fonte: FonteDeConfiguracao,
+): string[] {
+  const fluxo = request.headers.get('x-fluxo');
+  const nome = nomeCookieSessao(supabaseUrl, fluxo);
+  const https = new URL(fonte.FFCM_APP_ORIGIN ?? 'https://invalido.test').protocol === 'https:';
+  const nomes = new Set([nome, ...Array.from({ length: 5 }, (_, i) => `${nome}.${i}`)]);
+  return Array.from(nomes, (n) =>
+    serializeCookieHeader(n, '', {
+      maxAge: 0,
+      httpOnly: true,
+      secure: https,
+      sameSite: 'lax',
+      path: '/',
+    }),
+  );
+}

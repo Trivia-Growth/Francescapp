@@ -112,6 +112,7 @@ import {
 } from '../packages/contracts/src/etapas-caso.js';
 import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
 import {
+  renovacaoAcessoSchema,
   sessaoNativaSchema,
   entrarTecnicoSchema,
   entrarFamiliarSchema,
@@ -172,6 +173,19 @@ import {
   marcaPortalFamiliaSchema,
 } from '../packages/contracts/src/portal-familia.js';
 import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
+
+import { RenovadorSessao } from './renovacao-sessao.js';
+
+/** Item 32: renovação do token de acesso em segundo plano. Desligada por padrão; `main.ts`
+ * liga por `VITE_FFCM_RENOVACAO_SESSAO`, só junto com `FFCM_TOKEN_LOCAL` na Edge (sem ela
+ * `/api/auth/renovar` responde 503). */
+let renovacaoAtiva = false;
+export function ligarRenovacaoSessao(ligada: boolean): void {
+  renovacaoAtiva = ligada;
+}
+function renovacaoLigada(): boolean {
+  return renovacaoAtiva;
+}
 
 export class FalhaApi extends Error {
   constructor(
@@ -290,6 +304,12 @@ const rotas = {
   },
 
   sessaoAtual: { ...contratosRotas.sessaoAtual, saida: sessaoNativaSchema },
+  renovarAcesso: {
+    metodo: 'POST',
+    caminho: '/api/auth/renovar',
+    entrada: z.strictObject({}),
+    saida: renovacaoAcessoSchema,
+  },
   entrarInterno: {
     metodo: 'POST',
     caminho: '/api/auth/interno',
@@ -827,9 +847,17 @@ export class ClienteFFCM {
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
 
+  readonly #renovador = new RenovadorSessao(
+    () => this.#enviar('renovarAcesso', {}, { protegido: true }),
+    (erro) =>
+      erro instanceof FalhaApi &&
+      (erro.status === 401 || erro.status === 403 || erro.exigeReautenticacao),
+  );
+
   constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {}
 
   limpar(): void {
+    this.#renovador.parar();
     descartarSessaoAntecipada();
     this.#sessionId = null;
     this.#usuarioId = null;
@@ -1056,21 +1084,47 @@ export class ClienteFFCM {
       rota === 'sessaoAtual' || rota === 'sessaoFamiliar'
         ? adotarSessaoAntecipada(url.pathname, headers.get('x-fluxo'))
         : undefined;
+    const buscar = () =>
+      fetch(url, {
+        method: contrato.metodo,
+        headers,
+        body: corpo,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        signal: sinal,
+      });
     try {
-      resposta = await (sessaoAntecipada ??
-        fetch(url, {
-          method: contrato.metodo,
-          headers,
-          body: corpo,
-          credentials: 'same-origin',
-          cache: 'no-store',
-          redirect: 'error',
-          referrerPolicy: 'no-referrer',
-          signal: sinal,
-        }));
+      resposta = await (sessaoAntecipada ?? buscar());
     } catch {
       opcoes.sinal?.throwIfAborted();
       throw new FalhaApi('servico_indisponivel');
+    }
+    // Item 32: leitura recusada com a sessão confirmada pode ser token vencido. Renova uma
+    // vez (compartilhada entre pedidos) e repete UMA vez; escrita nunca é repetida aqui.
+    if (
+      resposta.status === 401 &&
+      renovacaoLigada() &&
+      opcoes.protegido &&
+      !opcoes.encerramento &&
+      !sessaoAntecipada &&
+      !confirmacao &&
+      sessaoConfirmada !== null &&
+      sessaoConfirmada === this.#sessionId &&
+      rota !== 'renovarAcesso' &&
+      (contrato.metodo === 'GET' || rota === 'listarCasos' || rota === 'buscarGlobal')
+    ) {
+      const renovacao = await this.#renovador.renovarAoRecusar();
+      if (renovacao === 'renovada' && revisao === this.#revisao) {
+        if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+        try {
+          resposta = await buscar();
+        } catch {
+          opcoes.sinal?.throwIfAborted();
+          throw new FalhaApi('servico_indisponivel');
+        }
+      }
     }
     // A resposta antecipada espera a sessão: sem confirmação do MESMO id, `conferirGeracao`
     // recusa abaixo, porque `#sessionId` continua vazio ou é outro.
@@ -1301,8 +1355,10 @@ export class ClienteFFCM {
       }
     }
     this.#familiaConta = atual.usuario.perfil === 'familia';
+    const novaSessao = this.#sessionId !== atual.session_id;
     this.#sessionId = atual.session_id;
     this.#usuarioId = atual.usuario.id;
+    if (novaSessao && renovacaoLigada()) this.#renovador.iniciar();
     return atual;
   }
 

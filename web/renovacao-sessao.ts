@@ -1,0 +1,128 @@
+/**
+ * Renovação em segundo plano do token de acesso (item 32).
+ *
+ * A aba nunca vê token: chama `POST /api/auth/renovar`, que gira o refresh guardado no
+ * cookie HttpOnly e responde só `expira_em`. Este controlador decide QUANDO chamar, com
+ * travas contra laço:
+ * - uma renovação por vez (pedidos simultâneos compartilham a mesma promessa);
+ * - depois de renovar, uma recusa nos 10 s seguintes não renova de novo: o 401 não era de
+ *   token vencido, e repetir não ajudaria;
+ * - próxima tentativa agendada pelo `expira_em`, nunca antes de 30 s;
+ * - falha de serviço espera 30 s, 60 s, 120 s… até 5 min; nunca repete na hora;
+ * - sessão recusada (401/403) para tudo até a próxima entrada.
+ */
+
+export type ResultadoRenovacao = 'renovada' | 'vigente' | 'encerrada' | 'indisponivel';
+
+export type RespostaRenovacao = Readonly<{ expira_em: number; renovado: boolean }>;
+
+type Relogio = Readonly<{
+  agora: () => number;
+  agendar: (tarefa: () => void, ms: number) => unknown;
+  cancelar: (alca: unknown) => void;
+}>;
+
+const relogioPadrao: Relogio = {
+  agora: () => Date.now(),
+  agendar: (tarefa, ms) => setTimeout(tarefa, ms),
+  cancelar: (alca) => clearTimeout(alca as ReturnType<typeof setTimeout>),
+};
+
+export const MARGEM_ANTES_DO_EXP_MS = 120_000;
+export const ESPERA_MINIMA_MS = 30_000;
+export const ESPERA_MAXIMA_FALHA_MS = 300_000;
+export const JANELA_SEM_REPETIR_MS = 10_000;
+export const ATRASO_INICIAL_MS = 15_000;
+
+export class RenovadorSessao {
+  readonly #pedir: () => Promise<RespostaRenovacao>;
+  readonly #recusada: (erro: unknown) => boolean;
+  readonly #relogio: Relogio;
+  #emCurso: Promise<ResultadoRenovacao> | null = null;
+  #alca: unknown = null;
+  #falhas = 0;
+  #ultimaRenovadaMs = Number.NEGATIVE_INFINITY;
+  #geracao = 0;
+  #ativo = false;
+
+  constructor(
+    pedir: () => Promise<RespostaRenovacao>,
+    recusada: (erro: unknown) => boolean,
+    relogio: Relogio = relogioPadrao,
+  ) {
+    this.#pedir = pedir;
+    this.#recusada = recusada;
+    this.#relogio = relogio;
+  }
+
+  /** Começa a acompanhar uma sessão recém-confirmada. Reinicia contadores. */
+  iniciar(atrasoMs = ATRASO_INICIAL_MS): void {
+    this.parar();
+    this.#ativo = true;
+    this.#agendar(atrasoMs);
+  }
+
+  /** Esquece a sessão (saída, troca de conta). Resultados atrasados são descartados. */
+  parar(): void {
+    this.#geracao += 1;
+    this.#ativo = false;
+    this.#emCurso = null;
+    this.#falhas = 0;
+    this.#ultimaRenovadaMs = Number.NEGATIVE_INFINITY;
+    if (this.#alca !== null) this.#relogio.cancelar(this.#alca);
+    this.#alca = null;
+  }
+
+  /** Chamado por um pedido recusado com 401. Só `'renovada'` autoriza repetir o pedido,
+   * e o chamador repete no máximo uma vez. */
+  renovarAoRecusar(): Promise<ResultadoRenovacao> {
+    if (!this.#ativo) return Promise.resolve('encerrada');
+    if (this.#emCurso) return this.#emCurso;
+    if (this.#relogio.agora() - this.#ultimaRenovadaMs < JANELA_SEM_REPETIR_MS)
+      return Promise.resolve('vigente');
+    return this.#renovar();
+  }
+
+  #agendar(ms: number): void {
+    if (this.#alca !== null) this.#relogio.cancelar(this.#alca);
+    const geracao = this.#geracao;
+    this.#alca = this.#relogio.agendar(() => {
+      this.#alca = null;
+      if (geracao === this.#geracao && this.#ativo && !this.#emCurso) void this.#renovar();
+    }, ms);
+  }
+
+  #renovar(): Promise<ResultadoRenovacao> {
+    const geracao = this.#geracao;
+    const tarefa = (async (): Promise<ResultadoRenovacao> => {
+      let resposta: RespostaRenovacao;
+      try {
+        resposta = await this.#pedir();
+      } catch (erro) {
+        if (geracao !== this.#geracao) return 'encerrada';
+        if (this.#recusada(erro)) {
+          this.parar();
+          return 'encerrada';
+        }
+        this.#falhas += 1;
+        this.#agendar(Math.min(ESPERA_MINIMA_MS * 2 ** (this.#falhas - 1), ESPERA_MAXIMA_FALHA_MS));
+        return 'indisponivel';
+      }
+      if (geracao !== this.#geracao) return 'encerrada';
+      this.#falhas = 0;
+      if (resposta.renovado) this.#ultimaRenovadaMs = this.#relogio.agora();
+      this.#agendar(
+        Math.max(
+          ESPERA_MINIMA_MS,
+          resposta.expira_em * 1000 - this.#relogio.agora() - MARGEM_ANTES_DO_EXP_MS,
+        ),
+      );
+      return resposta.renovado ? 'renovada' : 'vigente';
+    })();
+    this.#emCurso = tarefa;
+    void tarefa.finally(() => {
+      if (this.#emCurso === tarefa) this.#emCurso = null;
+    });
+    return tarefa;
+  }
+}

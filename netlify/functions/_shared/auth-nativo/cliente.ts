@@ -5,6 +5,7 @@ import {
   ErroConfiguracaoIndisponivel,
   type FonteDeConfiguracao,
 } from '../../../../supabase/functions/_shared/configuracao.ts';
+import { lerTokensDoCookie, nomeCookieSessao } from './sessao-cookie.ts';
 
 /** Só rejeições de credenciais são 401; falhas desconhecidas permanecem indisponíveis. */
 export function credencialAuthRejeitada(erro: { name: string; status?: number }): boolean {
@@ -169,6 +170,11 @@ export function criarContextoAuthNativo(
   return {
     cliente,
     origem: config.origem,
+    supabaseUrl: config.supabaseUrl,
+    /** Tokens da sessão vigentes neste contexto, sem renovar nem regravar cookie. Leitura
+     * só do servidor (item 32): o acesso vai ao verificador local; o refresh, à renovação. */
+    lerTokensDoPedido: () =>
+      lerTokensDoCookie(cookies, nomeCookieSessao(config.supabaseUrl, fluxo)),
     get cookiesAlterados(): boolean {
       return alteracoes.size > 0;
     },

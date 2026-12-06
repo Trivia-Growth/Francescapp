@@ -29,6 +29,7 @@ import {
   type ConsultaListaCasos,
   exigeNovoAcesso,
   FalhaApi,
+  ligarRenovacaoSessao,
   mensagemFalha,
   prepararListaCasos,
   resultadoIncerto,
@@ -137,6 +138,7 @@ function elemento<T extends HTMLElement>(id: string): T {
   return encontrado as T;
 }
 
+ligarRenovacaoSessao(import.meta.env.VITE_FFCM_RENOVACAO_SESSAO === 'true');
 const api = new ClienteFFCM(atualizarCarteiraAposGravacao);
 const lembretesDaSessao = (sessionId: string) =>
   createElement(

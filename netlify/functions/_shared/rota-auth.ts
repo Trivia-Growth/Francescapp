@@ -7,6 +7,7 @@ import { encerrarSessaoFamiliarPrivada } from './auth-nativo/saida-familiar.ts';
 import { consultarSessaoNativa } from './auth-nativo/sessao.ts';
 import { consultarSessaoFamiliarPrivada } from './auth-nativo/sessao-familiar.ts';
 import { encerrarSessaoNativa } from './auth-nativo/saida.ts';
+import { renovarAcessoNativo } from './auth-nativo/renovacao.ts';
 import { entrarTecnicaNativa } from './auth-nativo/tecnica.ts';
 import { entrarInternoNativo } from './auth-nativo/interno.ts';
 import { confirmarEmailInternoNativo } from './auth-nativo/confirmar-email-interno.ts';
@@ -76,6 +77,8 @@ export function criarRotaAuth(
         return concluirGoogleNativo(request, fonte);
       case '/api/sessao':
         return consultarSessaoNativa(request, fonte);
+      case '/api/auth/renovar':
+        return renovarAcessoNativo(request, fonte);
       case '/api/sessao/sair':
         return encerrarSessaoNativa(request, fonte);
       case '/api/familiar/sessao':
